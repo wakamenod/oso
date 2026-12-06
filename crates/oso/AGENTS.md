@@ -98,7 +98,10 @@ often, so it must rebuild within 2 s.
 - `src/sessions.rs` and `src/sessions/` are agent sessions (ADR 0121): the rules that read a
   hosted session's state from its screen, the tracker, the `oso-sessions` worker, and worktree
   sessions (`sessions/worktree/`), whose git and `gh` jobs run on `oso-sessions-git`, beside the
-  worker; a removal's `git worktree remove` runs on `oso-sessions-remove`, with no time limit. Their patterns use `regex`, compiled with size limits; the screen is untrusted text.
+  worker; a removal's `git worktree remove` runs on `oso-sessions-remove`, with no time limit.
+  The pull requests a space's worktrees opened (`spaces/pulls`, ADR 0243) are kept in
+  `space-pulls` by the worker and fed from those jobs' `gh` reads by
+  `app/sessions/watch/pane/pulls.rs`. Their patterns use `regex`, compiled with size limits; the screen is untrusted text.
   Hosted sessions get ready and start their terminal on `oso-session-start` (`start`), with a
   command line built by pure functions (`command`, `launch`, and `settings` for its
   `--settings`); Claude Code's registry

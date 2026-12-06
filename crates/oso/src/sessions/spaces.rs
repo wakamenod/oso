@@ -22,6 +22,7 @@ pub mod migrate;
 pub mod orchestrator;
 pub mod plain;
 pub mod probe;
+pub mod pulls;
 pub mod record;
 pub mod rekey;
 pub mod stored;

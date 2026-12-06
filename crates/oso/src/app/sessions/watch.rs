@@ -56,6 +56,8 @@ pub(in crate::app) struct Watch {
     attention: Attention,
     list: List,
     spaces: Spaces,
+    /// The spaces' pull requests (ADR 0243).
+    pulls: crate::sessions::spaces::pulls::SpacePulls,
     view: view::View,
     seen: alerts::Seen,
     looks: alerts::Looks,

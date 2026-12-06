@@ -115,6 +115,8 @@ pub struct Recalled {
     /// Whether the `spaces` file could be read, or was missing: if not, sessions are placed
     /// in this instance only, and keep the spaces their record names.
     pub readable: bool,
+    /// The spaces' pull requests kept (ADR 0243).
+    pub pulls: Vec<super::spaces::pulls::SpacePull>,
     pub fresh: Vec<super::spaces::SpaceId>,
     /// The sessions among them a worktree removal left behind, for the app to archive
     /// ([`super::record::stranded`], ADR 0121).
@@ -130,6 +132,13 @@ pub enum SpaceJob {
     Remember {
         directory: PathBuf,
         spaces: Vec<super::spaces::Stored>,
+        known: std::collections::HashSet<super::spaces::SpaceId>,
+    },
+    /// Keep the spaces' pull requests in this state directory, keeping those of the spaces not
+    /// in `known`, another instance's (ADR 0243).
+    RememberPulls {
+        directory: PathBuf,
+        pulls: Vec<super::spaces::pulls::SpacePull>,
         known: std::collections::HashSet<super::spaces::SpaceId>,
     },
     /// Read this many ids for new spaces.
@@ -481,6 +490,25 @@ fn rekey_recalled(
             log::warn!("could not keep the sessions' migrated identities: {e}");
         }
     }
+}
+
+/// Keeps what `job` asks to keep, the spaces or their pull requests (ADR 0243); any other job
+/// is given back.
+fn keep_records(job: SpaceJob) -> Option<SpaceJob> {
+    match job {
+        SpaceJob::Remember {
+            directory,
+            spaces,
+            known,
+        } => super::spaces::record::keep(&directory, &spaces, &known),
+        SpaceJob::RememberPulls {
+            directory,
+            pulls,
+            known,
+        } => super::spaces::pulls::record::keep(&directory, &pulls, &known),
+        job => return Some(job),
+    }
+    None
 }
 
 /// Hands the screens in the slot to `core`, emptying it.

@@ -351,5 +351,12 @@ pub fn write(state_dir: &Path, spaces: &[Stored], known: &HashSet<SpaceId>) -> i
     replace_file(&directory, FILE, PART, &text)
 }
 
+/// [`write`]s, saying in the log when it could not.
+pub fn keep(state_dir: &Path, spaces: &[Stored], known: &HashSet<SpaceId>) {
+    if let Err(e) = write(state_dir, spaces, known) {
+        log::warn!("could not keep the spaces: {e}");
+    }
+}
+
 #[cfg(all(test, unix))]
 mod tests;

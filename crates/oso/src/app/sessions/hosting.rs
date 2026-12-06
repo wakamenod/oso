@@ -217,9 +217,11 @@ impl App {
             spaces,
             migrated,
             readable,
+            pulls,
             fresh,
             stranded,
         } = recalled;
+        self.recall_pulls(pulls);
         // Spaces made from the sessions are kept at once, with the sessions' spaces, so that
         // they are made once; with none made, nothing is written.
         let made = migrated && !spaces.is_empty();

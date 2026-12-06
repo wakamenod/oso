@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use super::super::checks::{self, Depth};
 use super::super::facts::RepoFacts;
 use super::super::git::Repo;
-use super::super::merged;
+use super::super::merged::{self, Merged};
 use super::{Jobs, Report, Snapshot, Trust, remove};
 use crate::git::Gh;
 
@@ -158,6 +158,16 @@ fn list(
             return;
         }
         let merged = merged::by_pull_request(repo, &gh, &facts, &branch, &tip);
+        // What merged it goes to its space's record, for the person's listing and an agent's
+        // alike (ADR 0243).
+        if let (Merged::PullRequest(pull), Some((_, github))) = (&merged, &facts.github) {
+            send(Report::MergedPull {
+                path: path.clone(),
+                repo: github.as_str().to_owned(),
+                branch: branch.clone(),
+                pull: (**pull).clone(),
+            });
+        }
         send(Report::Merged {
             token,
             path,

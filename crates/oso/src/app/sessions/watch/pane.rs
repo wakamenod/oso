@@ -10,9 +10,11 @@
 //! found through a buffer of it, a file's or a session's, as worktree sessions find it.
 
 mod mouse;
+mod pulls;
 mod rows;
 
 use crate::sessions::worktree::git::{OpenPull, pull_line};
+use crate::sessions::worktree::jobs::TreeRead;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -272,7 +274,7 @@ impl App {
             return;
         };
         self.watch.view.pane.asked.insert(root.to_owned());
-        let pulls = self.pulls_due(root);
+        let pulls = self.pulls_asked(root);
         self.worktree_jobs()
             .tree_worktrees(trust, root.to_owned(), pulls);
     }
@@ -338,20 +340,31 @@ impl App {
         self.watch.stale = true;
     }
 
-    /// The open pull requests of the tree's repository at `root` came.
-    pub(in crate::app) fn tree_pulls(&mut self, root: PathBuf, pulls: Vec<OpenPull>) {
-        self.watch.view.pane.pulls.insert(root, pulls);
+    /// The open pull requests of the tree's repository at `root` came, with the state of those
+    /// a space's record followed up (ADR 0243); or why `gh` gave none, which keeps what the
+    /// rows showed.
+    pub(in crate::app) fn tree_pulls(&mut self, root: PathBuf, read: Result<TreeRead, String>) {
+        match read {
+            Ok(read) => {
+                self.record_tree_read(&root, &read);
+                self.watch.view.pane.pulls.insert(root, read.open);
+            }
+            Err(why) => log::info!("the tree's pull requests were not read: {why}"),
+        }
         self.watch.stale = true;
+    }
+
+    /// What `root`'s read of pull requests asks for with its worktrees now, if one is due: the
+    /// numbers a space's record calls open there, to follow up (ADR 0243).
+    fn pulls_asked(&mut self, root: &Path) -> Option<Vec<u64>> {
+        self.pulls_due(root)
+            .then(|| self.watch.pulls().open_numbers(root))
     }
 
     /// Whether `root`'s open pull requests are asked for with its worktrees now: not for an
     /// agent's doing, and at most once a minute (ADR 0127, step 5b-2).
     fn pulls_due(&mut self, root: &Path) -> bool {
-        if self.gits.by_agent {
-            return false;
-        }
-        let last = self.watch.view.pane.pulls_read.get(root);
-        if last.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(60)) {
+        if !self.pulls_ready(root) {
             return false;
         }
         self.watch
@@ -360,6 +373,26 @@ impl App {
             .pulls_read
             .insert(root.to_owned(), std::time::Instant::now());
         true
+    }
+
+    /// Whether `root`'s open pull requests may be read now, as [`Self::pulls_due`] says, without
+    /// counting it as read.
+    fn pulls_ready(&self, root: &Path) -> bool {
+        let last = self.watch.view.pane.pulls_read.get(root);
+        !self.gits.by_agent
+            && last.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(60))
+    }
+
+    /// The person entered the pane (`C-c a s`): each project whose pull requests are due is
+    /// listed again with them (ADR 0243).
+    pub(in crate::app) fn pane_entered(&mut self) {
+        let roots: Vec<PathBuf> = (self.watch.view.pane.listed.keys())
+            .filter(|root| self.pulls_ready(root))
+            .cloned()
+            .collect();
+        for root in roots {
+            self.relist(&root, true);
+        }
     }
 
     /// `g`: every project is listed again.
@@ -379,7 +412,7 @@ impl App {
         }
         if let Some(trust) = self.trusted_project(root) {
             self.watch.view.pane.asked.insert(root.to_owned());
-            let pulls = pulls && self.pulls_due(root);
+            let pulls = if pulls { self.pulls_asked(root) } else { None };
             self.worktree_jobs()
                 .tree_worktrees(trust, root.to_owned(), pulls);
         }

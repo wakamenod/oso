@@ -1,0 +1,257 @@
+//! A space's pull requests: which a worktree's branch takes, how a later read changes them, and
+//! the bounds.
+//!
+//! Must not depend on: `app`.
+
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
+
+use proptest::prelude::*;
+
+use super::{
+    Found, HeldWorktree, MAX_ALL, MAX_FOLLOWED, MAX_PER_SPACE, MAX_TITLE, PullState, SpacePull,
+    SpacePulls, made_after, to_follow,
+};
+use crate::sessions::identity::SessionId;
+use crate::sessions::spaces::SpaceId;
+use crate::vcs::pr::status::PullStatus;
+
+const REPO: &str = "github.com/o/r";
+
+fn space(n: u8) -> SpaceId {
+    SpaceId::from_random([n; 16])
+}
+
+fn session(n: u8) -> (SessionId, String) {
+    let id = format!("{n:08x}-0000-4000-8000-000000000000");
+    (SessionId::parse(&id).unwrap(), format!("s{n}"))
+}
+
+/// Seconds since 1970 as a time.
+fn at(seconds: u64) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(seconds)
+}
+
+fn held(n: u8, branch: &str, made: Option<u64>) -> HeldWorktree {
+    HeldWorktree {
+        space: space(n),
+        root: PathBuf::from("/src/r"),
+        path: PathBuf::from(format!("/src/r/.claude/worktrees/{branch}")),
+        branch: branch.to_owned(),
+        made: made.map(at),
+        sessions: vec![session(n)],
+    }
+}
+
+fn found(number: u64, branch: &str, state: PullState, created: Option<u64>) -> Found {
+    Found {
+        number,
+        branch: branch.to_owned(),
+        title: format!("Pull {number}"),
+        state,
+        created,
+        ended: (!state.is_open()).then_some(created.unwrap_or(0) + 10),
+    }
+}
+
+fn status(number: u64, branch: &str, state: PullState) -> PullStatus {
+    PullStatus {
+        number,
+        state,
+        title: "Renamed".to_owned(),
+        branch: branch.to_owned(),
+        cross: false,
+        created: Some(1_000),
+        ended: (!state.is_open()).then_some(2_000),
+    }
+}
+
+#[test]
+fn a_worktree_s_branch_takes_its_pull_request() {
+    let mut pulls = SpacePulls::default();
+    let w = held(1, "fix", Some(1_000));
+    assert!(pulls.seen(REPO, &found(7, "fix", PullState::Open, None), &w, 5));
+    assert!(!pulls.seen(REPO, &found(8, "other", PullState::Open, None), &w, 5));
+    let first = space(1);
+    let kept: Vec<&SpacePull> = pulls.of_space(&first).collect();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].number, 7);
+    assert_eq!(kept[0].sessions, vec![session(1)]);
+    assert_eq!(pulls.of_space(&space(2)).count(), 0);
+    assert!(pulls.take_unsaved().is_some());
+    assert!(pulls.take_unsaved().is_none());
+}
+
+#[test]
+fn a_reused_branch_s_older_ended_pull_request_is_not_the_worktree_s() {
+    let mut pulls = SpacePulls::default();
+    let w = held(1, "fix", Some(10_000));
+    // Merged long before the worktree was made: another's work on a branch of that name.
+    assert!(!pulls.seen(
+        REPO,
+        &found(1, "fix", PullState::Merged, Some(5_000)),
+        &w,
+        5
+    ));
+    // Within the clocks' slack, and after: the worktree's.
+    assert!(pulls.seen(
+        REPO,
+        &found(2, "fix", PullState::Merged, Some(9_990)),
+        &w,
+        5
+    ));
+    assert!(pulls.seen(
+        REPO,
+        &found(3, "fix", PullState::Closed, Some(20_000)),
+        &w,
+        5
+    ));
+    // An open one made before counts: a worktree moved into the space may carry it.
+    assert!(pulls.seen(REPO, &found(4, "fix", PullState::Open, Some(1)), &w, 5));
+    assert!(made_after(None, Some(at(10))));
+    assert!(made_after(Some(1), None));
+}
+
+#[test]
+fn a_later_read_changes_what_is_kept() {
+    let mut pulls = SpacePulls::default();
+    let w = held(1, "fix", None);
+    pulls.seen(REPO, &found(7, "fix", PullState::Open, None), &w, 5);
+    pulls.status(REPO, &status(7, "fix", PullState::Merged), 9);
+    let kept = &pulls.all()[0];
+    assert_eq!(kept.state, PullState::Merged);
+    assert_eq!(kept.title, "Renamed");
+    assert_eq!(
+        (kept.created, kept.ended, kept.read),
+        (Some(1_000), Some(2_000), 9)
+    );
+    // Seen again with no session: the names kept stay.
+    let mut alone = held(1, "fix", None);
+    alone.sessions.clear();
+    pulls.seen(REPO, &found(7, "fix", PullState::Merged, None), &alone, 10);
+    assert_eq!(pulls.all()[0].sessions, vec![session(1)]);
+    assert_eq!(pulls.all()[0].created, Some(1_000));
+    // Its head now names another branch, or a fork's: no longer the space's.
+    pulls.status(REPO, &status(7, "other", PullState::Open), 11);
+    assert!(pulls.all().is_empty());
+}
+
+#[test]
+fn a_fork_s_head_is_dropped() {
+    let mut pulls = SpacePulls::default();
+    pulls.seen(
+        REPO,
+        &found(7, "fix", PullState::Open, None),
+        &held(1, "fix", None),
+        5,
+    );
+    let mut fork = status(7, "fix", PullState::Open);
+    fork.cross = true;
+    pulls.status(REPO, &fork, 6);
+    assert!(pulls.all().is_empty());
+}
+
+#[test]
+fn the_open_ones_left_out_of_a_list_are_followed_up_at_most_eight() {
+    let mut pulls = SpacePulls::default();
+    for n in 1..=12u64 {
+        let branch = format!("b{n}");
+        let w = held(1, &branch, None);
+        pulls.seen(REPO, &found(n, &branch, PullState::Open, None), &w, n);
+    }
+    let w = held(1, "done", None);
+    pulls.seen(REPO, &found(99, "done", PullState::Merged, None), &w, 99);
+    assert_eq!(
+        pulls.open_numbers(std::path::Path::new("/src/other")),
+        Vec::<u64>::new()
+    );
+    // Read most recently first, those still listed left out, the merged one never.
+    let open = pulls.open_numbers(std::path::Path::new("/src/r"));
+    let follow = to_follow(&open, &[12, 11]);
+    assert_eq!(follow.len(), MAX_FOLLOWED);
+    assert_eq!(follow[0], 10);
+    assert!(!follow.contains(&99));
+}
+
+#[test]
+fn renamed_sessions_show_in_the_record() {
+    let mut pulls = SpacePulls::default();
+    let w = held(1, "fix", None);
+    pulls.seen(REPO, &found(7, "fix", PullState::Open, None), &w, 5);
+    pulls.take_unsaved();
+    let (id, _) = session(1);
+    pulls.name_sessions(&w.path, &[(id.clone(), "new".to_owned())]);
+    assert_eq!(pulls.all()[0].sessions, vec![(id, "new".to_owned())]);
+    assert!(pulls.take_unsaved().is_some());
+    pulls.name_sessions(&w.path, &[]);
+    assert!(pulls.take_unsaved().is_none());
+}
+
+#[test]
+fn a_space_keeps_its_open_ones_and_the_newest_ended() {
+    let mut pulls = SpacePulls::default();
+    for n in 0..5u64 {
+        let branch = format!("open{n}");
+        let w = held(1, &branch, None);
+        pulls.seen(
+            REPO,
+            &found(1_000 + n, &branch, PullState::Open, None),
+            &w,
+            1,
+        );
+    }
+    for n in 0..(MAX_PER_SPACE as u64 + 10) {
+        let branch = format!("m{n}");
+        let w = held(1, &branch, None);
+        pulls.seen(
+            REPO,
+            &found(n + 1, &branch, PullState::Merged, Some(n)),
+            &w,
+            1,
+        );
+    }
+    let first = space(1);
+    let kept: Vec<&SpacePull> = pulls.of_space(&first).collect();
+    assert_eq!(kept.len(), MAX_PER_SPACE);
+    assert_eq!(kept.iter().filter(|p| p.state.is_open()).count(), 5);
+    // The oldest ended went first.
+    assert!(kept.iter().all(|p| p.state.is_open() || p.number > 15));
+}
+
+#[test]
+fn the_whole_record_is_bounded() {
+    let mut items = Vec::new();
+    for n in 0..(MAX_ALL as u64 + 30) {
+        let s = u8::try_from(n % 200).unwrap();
+        items.push(SpacePull {
+            space: space(s),
+            repo: REPO.to_owned(),
+            root: PathBuf::from("/src/r"),
+            number: n + 1,
+            branch: format!("b{n}"),
+            title: String::new(),
+            state: PullState::Closed,
+            created: None,
+            ended: Some(n),
+            worktree: PathBuf::from("/w"),
+            sessions: Vec::new(),
+            read: 0,
+        });
+    }
+    let pulls = SpacePulls::recalled(items);
+    assert!(pulls.all().len() <= MAX_ALL);
+    assert!(pulls.all().iter().all(|p| p.number > 30));
+}
+
+proptest! {
+    #[test]
+    fn a_title_is_kept_cut(title in "\\PC{0,400}") {
+        let mut pulls = SpacePulls::default();
+        let mut f = found(1, "b", PullState::Open, None);
+        f.title.clone_from(&title);
+        pulls.seen(REPO, &f, &held(1, "b", None), 1);
+        let kept = &pulls.all()[0].title;
+        prop_assert!(kept.chars().count() <= MAX_TITLE);
+        prop_assert!(title.starts_with(kept.as_str()));
+    }
+}

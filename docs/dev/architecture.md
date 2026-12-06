@@ -1078,7 +1078,9 @@ The UI thread never blocks on I/O or parsing:
   notices (`sessions/attention.rs`, pure), which ask for attention through
   `oso_platform::notify` on macOS and the window's urgency elsewhere. Issue spaces
   (`sessions/spaces.rs`, ADR 0136) swap oso-core's opaque `WindowTree` whole; the worker
-  keeps them in the `spaces` file beside `sessions` (`sessions/spaces/record.rs`), and
+  keeps them in the `spaces` file beside `sessions` (`sessions/spaces/record.rs`), and the pull
+  requests their worktrees' branches opened in `space-pulls` (`sessions/spaces/pulls.rs`, fed by
+  the tree's reads and the merged tests in `app/sessions/watch/pane/pulls.rs`, ADR 0243), and
   `app/sessions/watch/placing.rs` puts each session in one; a new space's names come from the
   person's `claude`, run on an `oso-space-naming` thread (`sessions/spaces/summary.rs`, ADR
   0159). A turn's end takes a

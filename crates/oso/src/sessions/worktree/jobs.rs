@@ -164,10 +164,19 @@ pub enum Report {
         token: u64,
         pulls: Vec<super::git::OpenPull>,
     },
-    /// The open pull requests of the tree's repository at `root`, after its worktrees.
+    /// The open pull requests of the tree's repository at `root`, after its worktrees, with
+    /// the state of those a space's record followed up; or why `gh` gave none (ADR 0243).
     TreePulls {
         root: PathBuf,
-        pulls: Vec<super::git::OpenPull>,
+        read: Result<TreeRead, String>,
+    },
+    /// A merged pull request of `repo` (`HOST/OWNER/NAME`) merged the branch of the worktree at
+    /// `path`, as a listing's or a removal's merged test found (ADR 0243).
+    MergedPull {
+        path: PathBuf,
+        repo: String,
+        branch: String,
+        pull: super::git::MergedPr,
     },
     /// What `gh` said of a listed row's branch, after every row; `clean`, when the row's look
     /// began, if it found nothing uncommitted or untracked there.
@@ -218,6 +227,15 @@ pub enum Report {
         token: u64,
         result: Result<(Prepared, Option<TrustedRoot>, Vec<Member>), String>,
     },
+}
+
+/// What a tree's read of pull requests found (ADR 0243): the repository asked about,
+/// `HOST/OWNER/NAME`, its open pull requests, and the state of each followed up by number.
+#[derive(Clone, Debug)]
+pub struct TreeRead {
+    pub repo: String,
+    pub open: Vec<super::git::OpenPull>,
+    pub statuses: Vec<(u64, Result<crate::vcs::pr::status::PullStatus, String>)>,
 }
 
 /// What a removal's checks found, once none refuses.
@@ -428,8 +446,8 @@ impl Jobs {
                         repo,
                         gh_host.as_deref(),
                         registry.as_deref(),
-                        &path,
-                        &snapshot,
+                        (&path, &snapshot),
+                        send,
                     )
                 };
                 send(Report::Checked {
@@ -492,13 +510,13 @@ fn main_of(project: &Path, hooks: &Path) -> Result<PathBuf, String> {
 }
 
 /// The checks of a removal of the worktree at `path`: what git ignores there and its branch if
-/// not merged, or the first check that refuses.
+/// not merged, or the first check that refuses. What merged its branch is sent on.
 fn check(
     repo: &Repo,
     gh_host: Option<&str>,
     registry: Option<&Path>,
-    path: &Path,
-    snapshot: &Snapshot,
+    (path, snapshot): (&Path, &Snapshot),
+    send: &dyn Fn(Report),
 ) -> Result<Checked, Check> {
     let listed = repo.worktrees().map_err(Check::Unknown)?;
     let Some(listed) = listed
@@ -525,6 +543,17 @@ fn check(
         Removal::Merged => None,
         Removal::Unmerged(unmerged) => Some(unmerged),
     };
+    // What merged it goes to its space's record, removed or not (ADR 0243).
+    if let (Some(Merged::PullRequest(pull)), Some(branch), Some((_, github))) =
+        (&looked.merged, &looked.listed.branch, &facts.github)
+    {
+        send(Report::MergedPull {
+            path: path.to_owned(),
+            repo: github.as_str().to_owned(),
+            branch: branch.clone(),
+            pull: (**pull).clone(),
+        });
+    }
     Ok(Checked {
         ignored: looked.ignored,
         unmerged,

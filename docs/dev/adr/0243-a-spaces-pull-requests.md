@@ -1,0 +1,333 @@
+# 0243. A space's pull requests
+
+- Status: Accepted
+- Date: 2026-12-06
+
+## Context
+
+A session in a space opens a pull request with `gh pr create` in its own shell, and says its
+address once in its transcript. The author then cannot find that address again, and asks the
+orchestrator each time. What oso shows today:
+
+- **Open pull requests only, and only while the worktree is there.** ADR 0127 step 5b-2 reads
+  each repository's open pull requests (`gh pr list --state open --limit 100`) and matches them
+  to worktrees by head branch. `*Worktrees*` and the worktree rows of the `*Spaces*` tree show
+  `PR #12 open, approved ✓ 3 ✗ 0 ● 1` beside the branch. The tree reads when it first shows a
+  repository and on `g`, at most once a minute per repository, never for an agent's doing and
+  never on a timer.
+- **Nothing once a pull request is merged or closed.** The row's line goes. Once the worktree is
+  removed (ADR 0121 step 4, which reads `gh pr list --head BRANCH --state merged` for its
+  merged test) the row goes too, and with it every trace of the pull request in oso.
+- **No key on a `*Spaces*` row opens or copies the address.** `C-x v N v` and `*pr: #N*` (ADR
+  0127 step 5a-1) do, but only for the branch checked out in the current project, and `o`
+  opens the system's browser, not oso's browser area (ADR 0234).
+
+The orchestrator offered the author three proposals: (1) each worktree row in `*Spaces*` shows
+its pull request and a key opens it in oso's browser area; (2) a command lists the space's pull
+requests, merged ones staying after their worktree is removed; (3) `space_status` returns each
+session's pull request. All three need the same thing underneath: oso must keep, per space,
+which pull requests its work opened, and their last known state, past the worktree's removal.
+
+## Decision
+
+Build **the space's pull-request record**, and two views of it: **the rows in `*Spaces*`**
+(proposal 1) and **the list `*pulls: SPACE*`** (proposal 2). `space_status` and `session_list`
+are unchanged (proposal 3 is not taken; the author, Q7).
+
+### The record
+
+- **What it keeps, per space:** for each pull request, the repository (`HOST/OWNER/NAME` as
+  `GhRepo` names it) and the member's root, the number, the head branch, the title, the state
+  (`open`, `draft`, `merged`, `closed`), when it was made and merged or closed (from `gh`), the
+  worktree it was found in, the sessions that ran there (id and name, at most 4), and when it
+  was last read. The address is not kept: oso builds it from the repository and the number,
+  `https://HOST/OWNER/NAME/pull/N`, as ADR 0127 step 5a-1 does for `o`.
+- **Where:** a new file `oso/space-pulls` in the per-user state directory, beside `spaces` and
+  `sessions`, one JSON object a line, read and written by the sessions worker as `spaces` is
+  (ADR 0136): only a private directory and a regular file of this user's, at most 256 KiB; a
+  bad line is left out and counted in the log; a write replaces the file whole through a
+  `.part`, and keeps lines of spaces this instance does not know. Not in `spaces` itself, so
+  that a state change does not rewrite every space, and a build before this ADR, which rewrites
+  `spaces` without fields it does not know, loses nothing.
+- **Bounds:** at most 64 pull requests a space (the oldest merged or closed go first; an open
+  one is never dropped for room), 2,000 in all; a title escaped as ADR 0127's Q13 says and cut
+  at 200 characters; a branch as git allows it, at most 255 bytes.
+- **Lifetime:** a record lives as long as its space's record. Closing a space keeps it;
+  forgetting a space forgets its pull requests.
+
+### How a pull request is tied to a space
+
+- **By head branch, in a worktree the space holds.** A pull request is the space's when its
+  head branch is the branch of a linked worktree in the space's `worktrees` (each worktree is in
+  one space only, ADR 0136), in one of the space's member repositories, and its head is in that
+  repository (a fork's is left out, as in step 5b-2).
+- **Not the main checkout** (Q4 (a)). A member's main checkout is shared by every space of that
+  repository, so its branch's pull request belongs to none.
+- **Branch names are reused.** A merged or closed pull request counts only if it was made
+  after the worktree was (its `.git` file's change time, which the tree reads already), less a
+  minute for clocks. An open one always counts: a worktree moved into the space (ADR 0151) may
+  carry one made before.
+- **The sessions** are the hosted sessions whose directory is that worktree, as the tree
+  nests them, kept by id with their name at the time; a rename later updates the name while
+  the session is known.
+- **After the worktree is removed,** the record keeps the worktree's path (shown as gone), the
+  branch and the sessions' names. Nothing is matched any more; the record's state changes only
+  through the reads below, by number.
+
+### Where the data comes from
+
+No new kind of `gh` call is made. Every read is one of today's, or `gh pr view` by number,
+which `*pr: #N*` already runs.
+
+1. **The open list** (step 5b-2's read, unchanged: `gh pr list --repo R --state open --limit
+   100 --json …,isCrossRepository`). Each open pull request that matches a space's worktree is
+   added to, or updated in, that space's record.
+2. **A state follow-up,** right after 1 in the same job: each of the record's pull requests of
+   that repository that the record calls open and that is no longer in 1's answer is read by
+   number, `gh pr view N --repo R --json
+   number,state,isDraft,title,headRefName,isCrossRepository,createdAt,mergedAt,closedAt`. At
+   most 8 a read, the most recently seen first; the others wait for the next read. A pull
+   request whose answer names another head branch or a fork is dropped from the record.
+3. **The merged test, for free.** ADR 0121 step 4's `gh pr list --head B --state merged`
+   (the person's removal, `*Worktrees*`, an agent's `worktree_list` and `worktree_remove`)
+   gains `title,createdAt,mergedAt` in its `--json` fields: the same call, no new request. A
+   merged pull request it finds for a space's worktree goes into the record. So a pull request
+   made and merged between two reads is still recorded when its worktree is removed.
+4. **oso's own `N c`** (ADR 0127 step 5a-2), in a space's worktree, adds the pull request it
+   made.
+
+**When 1 and 2 run,** each at most once a minute per repository, the limit step 5b-2 has:
+
+- as today, when the tree first shows a repository and on `g` in `*Spaces*`;
+- when the person opens the list (`space-pulls`) or presses `g` there, and when the person
+  enters the pane (`C-c a s`);
+- **after a hosted session's `gh pr create`** (Q1 (b)): once a native session's `Bash` tool
+  call whose command runs `gh pr create` has its result, whatever the result, the repository of
+  the session's worktree is read. "Runs" is: a part of the command, split at `&&`, `||`, `;`,
+  `|` and line breaks, whose first three words are `gh pr create`. The command and its output
+  are the agent's words: they only start a read, which the once-a-minute limit bounds; nothing
+  from them goes into the record. A session in no worktree of a space starts none.
+  - A TUI session's tool calls are not seen by oso (ADR 0121, Q15), so its `gh pr create` is
+    found by the next read the person causes. A hook for it, as `steer_worktrees`'s, is left
+    for later.
+- never on a timer, and never when the worker sees worktrees change.
+
+**In numbers:** 1 is one GraphQL query per repository (about 1 point of GitHub's 5,000 an
+hour); 2 adds at most 8. Even with a read every minute all hour in a one-repository space: at
+most 60 + 480 points, about a tenth of the hourly budget, shared with the person's own `gh`.
+Real use is a few reads an hour.
+
+- **Timeouts and sizes:** each run as `gh` runs for step 5b-2 today: in the empty private
+  directory, with ADR 0121's variables and tokens of the one host asked about, 10 s and the
+  list's byte limit for 1, 10 s and 64 KiB for each run of 2. On the worktree jobs' pool, at
+  most 2 `git` and `gh` jobs at once; a read never holds a row back.
+- **No `gh`, a remote off GitHub:** nothing is read, and the record keeps what it had. Rows say
+  nothing, as step 5b-2's listings do; the list's header says "gh not found" or "not a GitHub
+  remote".
+- **Not logged in** (`gh` exits 4) **or offline** (no answer in 10 s, or `gh`'s network error):
+  the record keeps its last state and its time; the list's header says "gh is not logged in
+  (gh auth login)" or "gh did not answer: shown as read at 14:02". Nothing retries.
+- **Caching:** the record is the cache. Every view draws from it at once, with its age; a read
+  only updates it. The open list stays in memory per repository as today.
+
+### Privacy and security
+
+- **Nothing new leaves the machine.** Only `github.com`, or the host `GH_HOST` names, is asked,
+  through `gh`, about repositories the person already reads this way, by repository, branch and
+  number, which step 4 and step 5b-2 send today. No address is fetched by oso; no other host.
+- **The record holds no transcript text:** numbers, branches, paths, session names, and titles,
+  which are GitHub's words. It is in the private state directory.
+- **GitHub's words are data:** a title is escaped on every row, as Q13 of ADR 0127 says.
+- **Only oso's own address opens:** `https://HOST/OWNER/NAME/pull/N`, built from the record,
+  never an address `gh` or a session gave.
+
+### Agent reach
+
+- **No agent tool changes.** `space_status`, `session_list` and `worktree_list` reply as
+  today. `worktree_list` keeps its own `gh` exception (ADR 0121, step 6) and only feeds the
+  record from answers it already gets.
+- **An agent can cause one read**, through `gh pr create` in a native session, bounded as above;
+  it cannot cause more, and sees nothing back.
+- **The new commands are `Person`:** opening the list and `g` run `gh`; `o` opens a page; `w`
+  and `y` write the clipboard. An agent may read the list's buffer through `text`, as data, as
+  it reads `*pull requests: NAME*`.
+- **An agent wanting the person to see a pull request** uses `browser_show`, which asks first,
+  as today.
+
+### The rows in `*Spaces*`
+
+- **A worktree's row** keeps step 5b-2's line for an open pull request. With no open one and a
+  merged or closed one in the record, it shows `PR #12 merged` or `PR #12 closed`, dimmed, as a
+  merged worktree's other words are.
+- **A session's row** shows nothing new: its worktree's row, right above it, has the line, and
+  the pane is 24 to 80 columns.
+- **Keys** on a worktree row, or a session row under one; and on the orchestrator's row, for
+  the space's newest open pull request, else its newest (Q3 (a)):
+  - `o`: open the pull request in the browser area (ADR 0234), as `browser-open` places a page,
+    the selection staying in the pane. In a build without the browser (Linux, Windows, an Intel
+    Mac) the system's browser opens it, as `N o` does.
+  - `y`: copy its address (`w` already starts a worktree session here).
+  - With several (a worktree whose branch had a closed one and then an open one), the open one,
+    else the newest.
+  - With none: "No pull request known for BRANCH: g reads them".
+- `RET` keeps its meaning: it shows the session.
+- **A removed worktree's pull requests** are not in the tree; the list has them (Q2 (a)).
+- `?` and the user docs' key table name `o` and `y`.
+
+### The list: `*pulls: SPACE*`
+
+`space-pulls` (`C-c a p`, the space menu's `p`) shows the space in front's record, newest first,
+open ones on top:
+
+```
+Pull requests of oso-2, read 14:02 (1 min ago)
+
+  #911  open    ✓ 12 ✗ 0 ● 1  space-prs-plan   space-prs-plan        A space's pull requests
+  #908  merged  12-06 13:40   pdf-view-hide    pdf-keys (gone)       Hide a page's view only…
+  #904  closed  12-05 22:10   org-tangle-win   org-tangle (gone)     Plan Org tangle targets…
+```
+
+- Columns: number, state (with checks for an open one, as step 5b-2's line; the day and time
+  for the others), branch, the session (or the worktree's directory, with `(gone)`), and the
+  title, cut to the window.
+- **Keys,** as `*pull requests: NAME*` and `*pr: #N*` have them:
+  - `RET`, `o`: open it in the browser area, as above.
+  - `w`: copy its address, as in `*pr: #N*` (`y` too, as in `*issues: NAME*`).
+  - `v`: `*pr: #N*`, with its checks and threads, in that member's project (trusted only).
+  - `g`: read again (once a minute; sooner says when it may).
+  - `n`, `p`, `q`, `?`, as every list.
+- **Opening it reads** (1 and 2 above, if due), and shows the record first, so it never waits
+  on `gh`.
+- **`C-u C-c a p`** lists every open space's, grouped by space (Q5 (a)).
+- `o` in `*pr: #N*`, `*pull requests: NAME*` and `N o` stay on the system's browser (Q8 (a)); a
+  later ADR moves ADR 0127's openers to the area together.
+
+### Library items
+
+- `oso-core`: `Mode::SpacePulls` for the list's buffer, and the editor's record of its rows, as
+  `Mode::GitPrList` has (ADR 0127 step 5a-1).
+- `oso`: `sessions::spaces::pulls` (the record, its file and matching), the record's reads in
+  `sessions::worktree::jobs`, and the commands `space-pulls`, `space-pull-open`,
+  `space-pull-copy-link` and `space-pull-view`. No new crate, crate edge or trait; no
+  dependency.
+
+### Tests
+
+- **No real `gh`.** Every test uses a stand-in `gh` script, as `sessions/worktree/tests.rs` and
+  `vcs/pr/work/tests.rs` do, and the e2e tests `OSO_DEV_GH` (dev builds only), as
+  `tests/e2e/git_pr.rs` does. The stand-in logs its arguments so tests can say which calls ran.
+- **The record:** matching by branch; a fork's, the main checkout's, and a merged one made
+  before its worktree left out; an open one from before kept; the 64 and 2,000 bounds, open ones
+  never dropped; the file: private directory, bad lines, other spaces' lines kept, a write that
+  fails leaves it whole; property tests over titles and branches for the escaping and the cut.
+- **The reads:** open becomes merged and closed through 2; 2's limit of 8; 3 recording from the
+  merged test; `gh` missing, exit 4, a run past its time (the stand-in sleeps; the time is made
+  short in the test), a run that says too much, JSON of another shape: the record unchanged and
+  the header's words; at most one read a minute; none for an agent's `worktree_list` beyond 3's
+  free answers.
+- **The `gh pr create` trigger:** the command splitter (`cd x && gh pr create`, `echo "gh pr
+  create"`, `gh  pr  create`, `gh pr list`, `ghx pr create`), with a property test; the read
+  started once at the result and bounded by the minute; none for a session outside a space's
+  worktree.
+- **The views:** a worktree row's merged and closed line, escaped; `o` and `y` asking for the
+  built address (the opening itself is asserted at the request it makes; no test opens a
+  browser); the list's rows, order and keys; `C-u`'s grouping.
+- **e2e:** one flow with the stand-in: a worktree session's branch gets an open pull request,
+  `*Spaces*` shows it, the stand-in merges it, the worktree is removed, `C-c a p` lists it as
+  merged, `w` copies the address. The rest is unit-tested.
+- **In the app:** `verify-in-app` with a scratch state directory and the stand-in `gh`, for the
+  rows' look and `o` placing the page in the area.
+
+### PR split
+
+| PR | What | About |
+|---|---|---|
+| 1 | The record: file, matching, reads 1–4 and their person triggers, the merged test's fields; no view yet | 900 lines with tests |
+| 2 | The list: `*pulls: SPACE*`, `C-c a p`, the space menu's `p`, `C-u`, keys, user docs | 700 |
+| 3 | The rows: merged and closed lines, `o` and `y` in `*Spaces*`, `?`, user docs | 400 |
+| 4 | The read after a native session's `gh pr create` | 250 |
+
+Each PR updates `docs/user/daily-use.md` where it changes what the person sees, and this ADR's
+"As built".
+
+## Changes to accepted ADRs
+
+- **[ADR 0127](0127-source-control-and-github.md), step 5b-2:** "It reads when the tree first
+  shows the repository and on the person's `g`": it also reads when the person opens
+  `space-pulls`, presses `g` there, or enters the pane, and after a native session's `gh pr
+  create`, under the same once-a-minute limit. "It never reads for an agent's doing" holds but
+  for that one read. Its answers also feed the space's record. "With no `gh` … nothing shows and
+  nothing is said" holds for rows; the list says why.
+- **[ADR 0121](0121-agent-sessions-and-spaces.md), step 4's squash test:** its `--json` fields
+  gain `title,createdAt,mergedAt`, and a merged pull request it finds for a space's worktree is
+  recorded. Its decision is unchanged.
+- **[ADR 0136](0136-issue-spaces.md):** a space's record gains a companion file,
+  `space-pulls`, forgotten with it.
+
+## Consequences
+
+- The author finds every pull request a space's sessions opened, in one list or on the rows,
+  for as long as the space is kept, with no question to the orchestrator.
+- A native session's new pull request shows within a minute; a TUI session's at the person's
+  next read.
+- A pull request opened from a main checkout, or from a branch pushed under another name, is
+  not found.
+- Orchestrators still answer "where is the PR" with `gh` or their transcript.
+- One more file in the state directory; no new dependency, process kind or host.
+
+## Alternatives considered
+
+- **`space_status` returning the record** (proposal 3): no new process, and orchestrators
+  answer without `gh`. Not taken (the author, Q7).
+- **Taking the address from a session's `gh pr create` output.** No `gh` call is needed, but the
+  output is the agent's words, and an agent could name any address. It only starts a read.
+- **`gh pr list --state all` in place of `--state open`.** One call, but its 100 newest pull
+  requests of a busy repository cover a few days: an open one older than that would vanish from
+  the rows, which `--state open` keeps.
+- **One `gh pr list --head B --state all` per worktree.** Exact, but a call per worktree on every
+  read, against one per repository.
+- **Keep the record in `spaces`.** Every state change would rewrite every space, and a build
+  before this ADR rewrites `spaces` without the field.
+- **A timer.** Fresh without asking, but step 5b-2 ruled out reading on a timer, and it spends
+  the person's rate limit while no one looks.
+- **A group row under each space in `*Spaces*` for removed worktrees' pull requests** (Q2
+  (b)). Not taken: the list holds them.
+
+## The author's answers (2026-12-06, through the orchestrator)
+
+1. **Freshness:** (b) the person's doing, and one read after a hosted session's `gh pr create`,
+   at most once a minute per repository. oso sees only a native session's tool calls, so a TUI
+   session's is read at the person's next read (see "When 1 and 2 run").
+2. **Removed worktrees in `*Spaces*`:** (a) only in the list.
+3. **The orchestrator's row:** (a) `o` and `y` act on the space's newest open pull request,
+   else its newest.
+4. **The main checkout:** (a) its branch's pull request belongs to no space.
+5. **`C-u C-c a p`:** (a) every open space's, grouped by space.
+6. **A per-session field:** dropped with proposal 3.
+7. **Which proposals:** 1 and 2; not 3.
+8. **`o` elsewhere:** (a) ADR 0127's openers stay on the system's browser for now.
+
+## As built
+
+### PR 1: the record (2026-12-06)
+
+- `sessions/spaces/pulls.rs` keeps the record (`SpacePulls`) and ties what a read found to a
+  held worktree; `sessions/spaces/pulls/record.rs` reads and writes `space-pulls`;
+  `vcs/pr/status.rs` reads `gh pr view N`'s answer; `app/sessions/watch/pane/pulls.rs` feeds
+  the record from the tree's reads and the merged tests. The worker writes it as `SpaceJob::
+  RememberPulls`, beside `Remember`, and gives it back with the recalled spaces.
+- **The follow-up's numbers are the root's:** the app asks the job to follow up the numbers the
+  record calls open among those found in that repository's root, the most recently read first;
+  the job leaves out those its open list holds and reads at most 8.
+- **A tree's read that fails is now reported** (`Report::TreePulls` carries a `Result`), so
+  that the list can say why; the rows keep what they showed, as before, and the app only logs
+  it until PR 2.
+- **The merged test** reports what merged a branch as `Report::MergedPull`, from a listing's
+  `gh` answers (the person's and an agent's) and from a removal's checks, before the removal
+  clears the worktree from its space. `Merged::PullRequest` carries the pull request read, not
+  only its number.
+- **Deviations:** (1) Read 4, oso's own `N c`, does not parse the number from `gh pr create`'s
+  run: it starts a read of the repository, as a native session's `gh pr create` does, and is
+  built with that in PR 4. (2) oso never forgets a space today, so nothing but the bounds
+  removes a record. (3) `gh` exiting 4 is said as "gh is not logged in (gh auth login)" for the
+  worktree jobs' `gh` reads only.

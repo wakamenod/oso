@@ -58,6 +58,9 @@ fn recall(directory: Option<&Path>) -> Out {
         spaces,
         migrated,
         readable,
+        pulls: directory
+            .map(spaces::pulls::record::read)
+            .unwrap_or_default(),
         fresh: space_ids(FRESH_SPACE_IDS),
         stranded,
     })
@@ -80,13 +83,12 @@ pub(super) fn runs_apart(job: &SpaceJob) -> bool {
 /// What the spaces asked of the worker (ADR 0136).
 pub(super) fn space_job(job: SpaceJob) -> Vec<Out> {
     use spaces::probe;
+    let Some(job) = super::keep_records(job) else {
+        return Vec::new();
+    };
     let out = match job {
-        SpaceJob::Remember {
-            directory,
-            spaces,
-            known,
-        } => return keep_spaces(&directory, &spaces, &known),
         SpaceJob::Ids(count) => Out::SpaceIds(space_ids(count)),
+        SpaceJob::Remember { .. } | SpaceJob::RememberPulls { .. } => return Vec::new(),
         SpaceJob::MakeDirectory {
             id,
             root,
@@ -152,18 +154,6 @@ pub(super) fn space_job(job: SpaceJob) -> Vec<Out> {
         }
     };
     vec![out]
-}
-
-/// Keeps `spaces` in `directory`, with another instance's: those not in `known`.
-fn keep_spaces(
-    directory: &Path,
-    spaces: &[spaces::Stored],
-    known: &HashSet<spaces::SpaceId>,
-) -> Vec<Out> {
-    if let Err(e) = spaces::record::write(directory, spaces, known) {
-        log::warn!("could not keep the spaces: {e}");
-    }
-    Vec::new()
 }
 
 /// `count` ids for new spaces, from the system's random bytes; fewer if they cannot be read,

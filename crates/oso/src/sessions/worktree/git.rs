@@ -26,6 +26,7 @@ use super::porcelain;
 use crate::git::ListedWorktree;
 use crate::git::{Gh, GhRepo, Git, GitError, MAX_GH, MAX_SHORT, RUN_LIMIT};
 use crate::project::linked_worktree;
+use crate::vcs::pr::status::PullStatus;
 
 /// The most bytes of a listing read: worktrees, branches, refs, paths.
 pub const MAX_LISTING: usize = 4 * 1024 * 1024;
@@ -33,6 +34,13 @@ pub const MAX_LISTING: usize = 4 * 1024 * 1024;
 pub const MAX_NAMES: usize = 10_000;
 /// How many merged pull requests of a branch `gh` is asked for.
 const MERGED_ASKED: &str = "30";
+/// The fields of a branch's merged pull requests: what the merged test reads, and what a
+/// space's record keeps of one (ADR 0243).
+const MERGED_FIELDS: &str = "number,headRefOid,baseRefName,title,createdAt,mergedAt";
+/// What `gh` exits with when it is not logged in.
+const GH_NOT_LOGGED_IN: i32 = 4;
+/// Why `gh` gave no answer when it is not logged in.
+pub const NOT_LOGGED_IN: &str = "gh is not logged in (gh auth login)";
 
 /// A repository's main checkout, run in by git.
 #[derive(Clone, Debug)]
@@ -169,6 +177,11 @@ pub struct MergedPr {
     pub head: String,
     /// The branch it was merged into.
     pub base: String,
+    /// Its title, anyone's words (ADR 0127, Q13), for a space's record (ADR 0243).
+    pub title: String,
+    /// When it was made and merged, in seconds since 1970.
+    pub created: Option<u64>,
+    pub merged_at: Option<u64>,
 }
 
 /// The merged pull requests whose head is `branch` in `repo`, `gh` run in `cwd`, an empty
@@ -194,20 +207,33 @@ pub fn merged_pulls(
         "--state",
         "merged",
         "--json",
-        "number,headRefOid,baseRefName",
+        MERGED_FIELDS,
         "--limit",
         MERGED_ASKED,
     ];
-    let out = gh.run(repo, &args, cwd, MAX_GH, RUN_LIMIT)?.into_stdout()?;
+    let out = answered(gh.run(repo, &args, cwd, MAX_GH, RUN_LIMIT)?)?;
     parse_merged(&out).ok_or_else(|| "gh gave an unexpected answer".to_owned())
+}
+
+/// What `gh` wrote, if it succeeded; else why not, a `gh` that is not logged in said as such
+/// (its exit code 4).
+fn answered(answer: crate::git::GhAnswer) -> Result<Vec<u8>, String> {
+    if answer.code == Some(GH_NOT_LOGGED_IN) {
+        return Err(NOT_LOGGED_IN.to_owned());
+    }
+    answer.into_stdout()
 }
 
 /// A repository's open pull request whose head is in the repository itself, by its head branch,
 /// and the line a worktree's row shows of it (ADR 0127, step 5b-2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpenPull {
+    pub number: u64,
     pub branch: String,
     pub line: String,
+    /// Its title, anyone's words, for a space's record (ADR 0243).
+    pub title: String,
+    pub draft: bool,
 }
 
 /// The open pull requests of `repo` whose heads are in it, not in a fork, `gh` run in `cwd`, an
@@ -230,11 +256,40 @@ pub fn open_pulls(gh: &Gh, repo: &GhRepo, cwd: &Path) -> Result<Vec<OpenPull>, S
         "--json",
         LIST_FIELDS,
     ];
-    let out = gh
-        .run(repo, &args, cwd, MAX_LIST, RUN_LIMIT)?
-        .into_stdout()?;
+    let out = answered(gh.run(repo, &args, cwd, MAX_LIST, RUN_LIMIT)?)?;
     let items = read_list(&out).ok_or("gh gave an unexpected answer")?;
     Ok(own_pulls(&items))
+}
+
+/// The state of each pull request of `repo` numbered in `numbers`, read one by one (ADR 0243),
+/// `gh` run in `cwd`, an empty private directory: each its state, or why `gh` gave none.
+pub fn pull_statuses(
+    gh: &Gh,
+    repo: &GhRepo,
+    numbers: &[u64],
+    cwd: &Path,
+) -> Vec<(u64, Result<PullStatus, String>)> {
+    use crate::vcs::pr::status::{MAX_STATUS, STATUS_FIELDS, read_status};
+    let one = |number: u64| -> Result<PullStatus, String> {
+        let n = number.to_string();
+        let args = [
+            "pr",
+            "view",
+            &n,
+            "--repo",
+            repo.as_str(),
+            "--json",
+            STATUS_FIELDS,
+        ];
+        let out = answered(gh.run(repo, &args, cwd, MAX_STATUS, RUN_LIMIT)?)?;
+        read_status(&out)
+            .filter(|status| status.number == number)
+            .ok_or_else(|| "gh gave an unexpected answer".to_owned())
+    };
+    numbers
+        .iter()
+        .map(|&number| (number, one(number)))
+        .collect()
 }
 
 /// The pull requests of `items` whose heads are in the repository itself: a fork's head branch
@@ -242,8 +297,11 @@ pub fn open_pulls(gh: &Gh, repo: &GhRepo, cwd: &Path) -> Result<Vec<OpenPull>, S
 fn own_pulls(items: &[crate::vcs::pr::Listed]) -> Vec<OpenPull> {
     (items.iter().filter(|item| !item.cross))
         .map(|item| OpenPull {
+            number: item.number,
             branch: item.branch.clone(),
             line: crate::vcs::pr::write::pull_summary(item),
+            title: item.title.clone(),
+            draft: item.draft,
         })
         .collect()
 }
@@ -271,8 +329,8 @@ pub fn github_of(
     })
 }
 
-/// The pull requests in `gh pr list --json number,headRefOid,baseRefName`'s answer; `None` if it
-/// is not that shape. Entries missing a field are left out.
+/// The pull requests in `gh pr list --json` [`MERGED_FIELDS`]'s answer; `None` if it is not that
+/// shape. Entries missing a field the merged test reads are left out.
 pub fn parse_merged(json: &[u8]) -> Option<Vec<MergedPr>> {
     let Value::Array(items) = serde_json::from_slice::<Value>(json).ok()? else {
         return None;
@@ -281,10 +339,17 @@ pub fn parse_merged(json: &[u8]) -> Option<Vec<MergedPr>> {
         items
             .iter()
             .filter_map(|item| {
+                let at = |field: &str| item.get(field)?.as_str().and_then(crate::vcs::pr::seconds);
                 Some(MergedPr {
                     number: item.get("number")?.as_u64()?,
                     head: item.get("headRefOid")?.as_str()?.to_owned(),
                     base: item.get("baseRefName")?.as_str()?.to_owned(),
+                    title: item
+                        .get("title")
+                        .and_then(crate::vcs::pr::text)
+                        .unwrap_or_default(),
+                    created: at("createdAt"),
+                    merged_at: at("mergedAt"),
                 })
             })
             .collect(),
@@ -322,8 +387,11 @@ mod tests {
         assert_eq!(
             pulls,
             [OpenPull {
+                number: 7,
                 branch: "feature".into(),
                 line: "PR #7 open".into(),
+                title: "t".into(),
+                draft: false,
             }]
         );
         assert_eq!(pull_line(&pulls, Some("main")), None);
@@ -352,9 +420,18 @@ mod tests {
             Some(vec![MergedPr {
                 number: 12,
                 head: "abc".into(),
-                base: "main".into()
+                base: "main".into(),
+                title: String::new(),
+                created: None,
+                merged_at: None,
             }])
         );
+        let full = br#"[{"number":3,"headRefOid":"d","baseRefName":"main","title":"Fix",
+            "createdAt":"2026-12-06T10:00:00Z","mergedAt":"2026-12-06T11:00:00Z"}]"#;
+        let read = parse_merged(full).unwrap();
+        assert_eq!(read[0].title, "Fix");
+        assert_eq!(read[0].created, Some(1_796_551_200));
+        assert_eq!(read[0].merged_at, Some(1_796_554_800));
         assert_eq!(parse_merged(b"[]"), Some(Vec::new()));
         assert_eq!(parse_merged(b"{}"), None);
         assert_eq!(parse_merged(b"not json"), None);
