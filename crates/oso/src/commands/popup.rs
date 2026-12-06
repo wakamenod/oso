@@ -30,7 +30,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "completion-popup-insert",
-        doc: "Insert the completion popup's selected item in place of the word, and close it, as Corfu's `corfu-insert`.\n\nWith several cursors, it goes in at each one whose word before it is the primary's. `RET` runs it only once the selection was moved; otherwise `RET` closes the popup and breaks the line.",
+        doc: "Insert the completion popup's selected item in place of the word, and close it, as Corfu's `corfu-insert`.\n\nWith several cursors, it goes in at each one whose word before it is the primary's.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: insert,

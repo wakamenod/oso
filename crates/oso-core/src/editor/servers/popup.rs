@@ -109,8 +109,6 @@ pub struct CompletionPopup {
     matched: Candidates,
     /// What each row shows, by item.
     shown: Arc<[Candidate]>,
-    /// The selection was moved, so that `RET` inserts.
-    moved: bool,
     /// The answer's ask's serial, and whether the answer said the list is incomplete.
     serial: u64,
     incomplete: bool,
@@ -138,11 +136,6 @@ impl CompletionPopup {
     /// Whether none matches.
     pub fn is_empty(&self) -> bool {
         self.matched.is_empty()
-    }
-
-    /// Whether the selection was moved since it opened, so that `RET` inserts it.
-    pub fn moved(&self) -> bool {
-        self.moved
     }
 
     /// Whether the server said its list is incomplete, so that typing asks again.
@@ -177,15 +170,18 @@ impl Editor {
     /// Opens the popup for `answer`, if nothing moved since it was asked: the selected window
     /// shows its buffer at the revision asked about with the primary cursor where it was, no
     /// prompt is open, and the buffer does not hold secrets. A popup that was open closes.
+    /// When no popup was open, it does not open for one match that is the word as typed, as
+    /// `corfu-auto` does not and `completion-at-point` says `Sole match` (ADR 0236).
     ///
     /// # Errors
     ///
-    /// `Some("No completions")` with nothing to show, or `None` for a stale answer, which says
-    /// nothing.
+    /// `Some("No completions")` with nothing to show, `Some("Sole match")` with only the word
+    /// itself, or `None` for a stale answer, which says nothing.
     pub fn open_completion_popup(
         &mut self,
         answer: CompletionPopupAnswer,
     ) -> Result<(), Option<&'static str>> {
+        let was_open = self.servers.popup.is_some();
         self.close_completion_popup();
         let (window, buffer) = self.current();
         let cursor = window.selections.primary().cursor;
@@ -206,6 +202,14 @@ impl Editor {
             self.free_on_the_worker(Box::new(popup));
             return Err(Some("No completions"));
         }
+        // An open popup kept its sole exact match as the word was typed on to it; a new one
+        // has nothing to complete.
+        let sole_exact = popup.matched.len() == 1
+            && popup.matched.get(0).is_some_and(|only| only.text() == word);
+        if !was_open && sole_exact {
+            self.free_on_the_worker(Box::new(popup));
+            return Err(Some("Sole match"));
+        }
         self.servers.popup = Some(popup);
         Ok(())
     }
@@ -225,7 +229,6 @@ impl Editor {
         let to = (isize::try_from(at).unwrap_or(0) + by).rem_euclid(len);
         popup.matched.select(usize::try_from(to).unwrap_or(0));
         popup.matched.keep_in_view(COMPLETION_POPUP_ROWS);
-        popup.moved = true;
     }
 
     /// Closes the popup, if one is open; what it held is freed on the completion worker.
@@ -479,7 +482,6 @@ fn popup_of(
         inserts,
         matched: Candidates::in_given_order(matched.into()),
         shown: shown.into(),
-        moved: false,
         serial: answer.serial,
         incomplete: answer.incomplete,
         extras: extras_at,

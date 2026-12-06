@@ -3592,7 +3592,6 @@ pub fn oso_core::editor::CompletionPopup::highlights(&self, &oso_core::complete:
 pub fn oso_core::editor::CompletionPopup::incomplete(&self) -> bool
 pub fn oso_core::editor::CompletionPopup::is_empty(&self) -> bool
 pub fn oso_core::editor::CompletionPopup::len(&self) -> usize
-pub fn oso_core::editor::CompletionPopup::moved(&self) -> bool
 pub fn oso_core::editor::CompletionPopup::rows(&self) -> impl core::iter::traits::iterator::Iterator<Item = (bool, &oso_core::complete::Candidate)>
 impl core::fmt::Debug for oso_core::editor::CompletionPopup
 pub fn oso_core::editor::CompletionPopup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

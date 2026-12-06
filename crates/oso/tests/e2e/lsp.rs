@@ -1388,34 +1388,16 @@ fn completion_at_point_pops_up_narrows_and_inserts() {
 
 /// The person's typing asks by itself: a trigger character at once, three identifier
 /// characters once the typing rests. The selected item is resolved, and `TAB` inserts it with
-/// the `use` line its resolve gave, as one step.
+/// the `use` line its resolve gave, as one step. `RET` inserts the first row at once, as
+/// `corfu-preselect` `valid`, and a word typed whole that is the only item opens nothing, so
+/// `RET` then breaks the line (ADR 0236).
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn typing_opens_the_completion_popup_and_a_resolved_use_line_goes_in_with_it() {
     let scratch = Scratch::new("lsp-completion-typed");
     set_mode(scratch.path(), 0o700);
     let root = project(&scratch, "proj-lsp", &["main.rs"]);
-    let at = |line: u32, character: u32| json!({"line": line, "character": character});
-    let script = json!({
-        "rules": [
-            {"method": "initialize", "do": [{"reply": {"capabilities": {
-                "positionEncoding": "utf-8",
-                "textDocumentSync": {"openClose": true, "change": 2, "save": true},
-                "completionProvider": {"triggerCharacters": ["."], "resolveProvider": true},
-            }}}]},
-            {"method": "textDocument/completion", "do": [{"reply": [
-                {"label": "len", "kind": 2, "sortText": "1", "data": 1},
-                {"label": "abcdef", "kind": 3, "sortText": "2", "data": 2},
-            ]}]},
-            {"method": "completionItem/resolve", "do": [{"reply": {
-                "label": "len",
-                "additionalTextEdits": [{"range": {"start": at(0, 0), "end": at(0, 0)}, "newText": "use std::fmt;\n"}],
-            }}]},
-            {"method": "shutdown", "do": [{"reply": null}]},
-        ],
-        "log_documents": true,
-        "encoding": "utf-8",
-    });
+    let script = typed_completion_script();
     let script = scratch.write("conf/fake-lsp.json", script.to_string().as_bytes());
     let toml = format!(
         "[lsp.servers.rust-analyzer]\ncommand = [{:?}, {:?}]\n",
@@ -1455,9 +1437,62 @@ fn typing_opens_the_completion_popup_and_a_resolved_use_line_goes_in_with_it() {
         !state["popup"].is_null()
     });
     assert_eq!(state["popup"]["rows"], json!(["abcdef"]), "{state}");
-    app.send_keys("C-g");
-    app.wait_for("closed", |state| state["popup"].is_null());
+    assert_eq!(state["popup"]["selected"], 0, "{state}");
+    // `RET` inserts the first row at once, and breaks no line: the cursor ends the row, which
+    // the `RET` before indented.
+    app.send_keys("RET");
+    let state = app.wait_for("inserted by RET", |state| state["popup"].is_null());
+    let text = app.call("get-text", Some(json!({ "start_row": 0, "rows": 4 })));
+    let row = text["rows"][3].as_str().unwrap_or_default();
+    assert_eq!(row.trim_start(), "abcdef", "{text}");
+    assert_eq!(state["cursor"]["row"], 3, "{state}");
+    assert_eq!(state["cursor"]["column"], row.len(), "{state}");
+
+    // The word typed whole, the server's only match for it: no popup, and `RET` breaks the line.
+    app.send_keys("RET a b c d e f");
+    lsp_log_with(&mut app, "main.rs", "answered with 2 completions", 3);
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(
+        app.state()["popup"].is_null(),
+        "a sole exact match opens nothing"
+    );
+    app.send_keys("RET");
+    app.wait_for("the line broken", |state| state["cursor"]["row"] == 5);
+    let text = app.call("get-text", Some(json!({ "start_row": 4, "rows": 1 })));
+    assert_eq!(
+        text["rows"][0].as_str().map(str::trim_start),
+        Some("abcdef"),
+        "{text}"
+    );
     lsp_log_with(&mut app, "main.rs", "resolved with 1 more edits", 1);
+}
+
+/// The fake server's script for typed completion: two items, a `.` trigger, and a `use` line
+/// from the first resolve only.
+fn typed_completion_script() -> Value {
+    let at = |line: u32, character: u32| json!({"line": line, "character": character});
+    json!({
+        "rules": [
+            {"method": "initialize", "do": [{"reply": {"capabilities": {
+                "positionEncoding": "utf-8",
+                "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+                "completionProvider": {"triggerCharacters": ["."], "resolveProvider": true},
+            }}}]},
+            {"method": "textDocument/completion", "do": [{"reply": [
+                {"label": "len", "kind": 2, "sortText": "1", "data": 1},
+                {"label": "abcdef", "kind": 3, "sortText": "2", "data": 2},
+            ]}]},
+            {"method": "completionItem/resolve", "nth": 1, "do": [{"reply": {
+                "label": "len",
+                "additionalTextEdits": [{"range": {"start": at(0, 0), "end": at(0, 0)}, "newText": "use std::fmt;\n"}],
+            }}]},
+            // Later resolves give nothing more, so that the flow's `RET` inserts one row.
+            {"method": "completionItem/resolve", "do": [{"reply": {"label": "abcdef"}}]},
+            {"method": "shutdown", "do": [{"reply": null}]},
+        ],
+        "log_documents": true,
+        "encoding": "utf-8",
+    })
 }
 
 /// The fake server's rules for code actions in the file at `uri`: one with its edit, one
