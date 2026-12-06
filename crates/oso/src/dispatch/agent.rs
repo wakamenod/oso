@@ -455,6 +455,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Brief
         | Mode::Composer
         | Mode::Worktrees
+        | Mode::SpacePulls
         | Mode::Review
         | Mode::ReviewFiles
         | Mode::ReviewCommits

@@ -133,6 +133,9 @@ impl App {
             }
             SpaceRequest::Confirmed => self.space_confirmed(),
             SpaceRequest::ReplaceOrchestrator => self.replace_orchestrator(),
+            SpaceRequest::Pulls { all } => self.show_space_pulls(all),
+            SpaceRequest::PullsRefresh => self.refresh_space_pulls(),
+            SpaceRequest::Pull(act) => self.space_pull_act(act),
         }
         self.sessions_touched();
         self.request_redraw();

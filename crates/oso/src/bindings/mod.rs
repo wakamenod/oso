@@ -791,14 +791,15 @@ mod tests {
             let plain = KeyPress::new(key.modifiers.without(Modifiers::CONTROL), key.key).unwrap();
             let id = registry.lookup(name).unwrap();
             match head(plain) {
-                Some(action) => {
+                Some(action) if *name != "sessions" => {
                     assert_eq!(action, HeadAction::Command(id), "{keys}");
                     twins += 1;
                 }
                 // Only session mode's own keys have no head: help, reading, `C-c C-u` and the
                 // clipboard's image (ADR 0142); and the pane, `s` in the menu, is `C-c C-p`, as
-                // `C-c C-s` is the live search.
-                None => assert!(
+                // `C-c C-s` is the live search, while the menu's `p` lists the space's pull
+                // requests (ADR 0243).
+                _ => assert!(
                     [
                         "session-help",
                         "terminal-allow-agent-read",

@@ -17,6 +17,7 @@
 //!   [`MAX_TITLE`] characters; it is anyone's words (ADR 0127, Q13), escaped where it is shown.
 
 pub mod record;
+pub mod view;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};

@@ -34,6 +34,8 @@ pub(super) struct Modes {
     worktrees: [Keymap; 2],
     /// `*Spaces*`'s own keys, above the global ones in it (ADR 0121).
     sessions: Keymap,
+    /// `*pulls: SPACE*`'s own keys, above the global ones in it (ADR 0243).
+    space_pulls: Keymap,
     /// A review buffer's own keys, above the global ones (ADR 0122).
     review: Keymap,
     /// A directory listing's own keys, above the global ones (ADR 0134), and those while its
@@ -100,6 +102,9 @@ impl Modes {
         let (list, copy) = bindings::recovery_keymaps(registry);
         let [image, image_text, pdf] = bindings::image_keymaps(registry);
         let image = [image, image_text];
+        // `*pulls: SPACE*`'s table is its commands' own, as a pull request's is (ADR 0243).
+        let pulls = crate::commands::agent_sessions::PULL_KEYS;
+        let space_pulls = Keymap::from_table(registry, pulls).unwrap_or_default();
         Self {
             copy: [list, copy],
             markdown: bindings::markdown_keymap(registry),
@@ -111,6 +116,7 @@ impl Modes {
             ],
             worktrees: bindings::worktree_keymaps(registry),
             sessions: bindings::sessions_keymap(registry),
+            space_pulls,
             review: bindings::review_keymap(registry),
             dired: bindings::dired_keymaps(registry),
             rename_preview: bindings::rename_preview_keymap(registry),
@@ -152,7 +158,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 45] {
+    pub(super) fn all(&self) -> [&Keymap; 46] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -161,6 +167,7 @@ impl Modes {
             org: [org, tangle],
             worktrees: [brief, worktrees],
             sessions,
+            space_pulls,
             review,
             dired: [dired, wdired],
             rename_preview,
@@ -206,6 +213,7 @@ impl Modes {
             brief,
             worktrees,
             sessions,
+            space_pulls,
             review,
             dired,
             wdired,
@@ -306,6 +314,7 @@ impl Modes {
             Mode::Brief => Some(&self.worktrees[0]),
             Mode::Worktrees => Some(&self.worktrees[1]),
             Mode::Sessions => Some(&self.sessions),
+            Mode::SpacePulls => Some(&self.space_pulls),
             Mode::CopyList => Some(&self.copy[0]),
             Mode::CopyView => Some(&self.copy[1]),
             Mode::Page => Some(&self.page),

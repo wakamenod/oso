@@ -24,6 +24,7 @@ use oso_core::project::ProjectId;
 use crate::app::App;
 use crate::sessions::list::{ClosedSpace, SpaceInput, SpaceRows, Tree, Worktree, space_rows};
 use crate::sessions::worker::Job;
+pub(super) use pulls::PullsList;
 
 /// What the app keeps of the tree's projects.
 #[derive(Debug, Default)]
@@ -34,6 +35,10 @@ pub(super) struct Pane {
     /// apart from the listing, so that a listing that reads none keeps them (ADR 0127, 5b-2).
     pulls_read: HashMap<PathBuf, std::time::Instant>,
     pulls: HashMap<PathBuf, Vec<OpenPull>>,
+    /// When each repository's last read of pull requests came, in ms since 1970, and why it
+    /// gave nothing if it did; and those whose read is under way (ADR 0243).
+    pulls_said: HashMap<PathBuf, (u64, Option<String>)>,
+    pulls_reading: HashSet<PathBuf>,
     /// Projects whose listing was asked for and has not come.
     asked: HashSet<PathBuf>,
     /// The `worktrees` directories the worker watches, as last told.
@@ -326,7 +331,15 @@ impl App {
             Ok(worktrees) => {
                 pane.listed.insert(root, worktrees);
             }
-            Err(why) => log::info!("the tree's worktrees were not listed: {why}"),
+            Err(why) => {
+                log::info!("the tree's worktrees were not listed: {why}");
+                // No read of its pull requests follows a listing that failed.
+                if pane.pulls_reading.remove(&root) {
+                    pane.pulls_said
+                        .insert(root, (crate::sessions::spaces::stored::now_ms(), Some(why)));
+                    self.lay_out_pulls_lists();
+                }
+            }
         }
         self.watch.stale = true;
     }
@@ -344,21 +357,34 @@ impl App {
     /// a space's record followed up (ADR 0243); or why `gh` gave none, which keeps what the
     /// rows showed.
     pub(in crate::app) fn tree_pulls(&mut self, root: PathBuf, read: Result<TreeRead, String>) {
+        let now = crate::sessions::spaces::stored::now_ms();
+        let pane = &mut self.watch.view.pane;
+        pane.pulls_reading.remove(&root);
         match read {
             Ok(read) => {
+                pane.pulls_said.insert(root.clone(), (now, None));
                 self.record_tree_read(&root, &read);
                 self.watch.view.pane.pulls.insert(root, read.open);
             }
-            Err(why) => log::info!("the tree's pull requests were not read: {why}"),
+            Err(why) => {
+                log::info!("the tree's pull requests were not read: {why}");
+                pane.pulls_said.insert(root, (now, Some(why)));
+            }
         }
+        self.lay_out_pulls_lists();
         self.watch.stale = true;
     }
 
     /// What `root`'s read of pull requests asks for with its worktrees now, if one is due: the
     /// numbers a space's record calls open there, to follow up (ADR 0243).
     fn pulls_asked(&mut self, root: &Path) -> Option<Vec<u64>> {
-        self.pulls_due(root)
-            .then(|| self.watch.pulls().open_numbers(root))
+        let asked = self
+            .pulls_due(root)
+            .then(|| self.watch.pulls().open_numbers(root));
+        if asked.is_some() {
+            self.watch.view.pane.pulls_reading.insert(root.to_owned());
+        }
+        asked
     }
 
     /// Whether `root`'s open pull requests are asked for with its worktrees now: not for an
@@ -406,15 +432,18 @@ impl App {
 
     /// Lists `root` again, keeping its rows until the new listing comes, with its open pull
     /// requests if `pulls` and they are due: the person's `g`, never the worker's change.
-    fn relist(&mut self, root: &Path, pulls: bool) {
+    /// Whether a listing was asked for.
+    fn relist(&mut self, root: &Path, pulls: bool) -> bool {
         if self.watch.view.pane.asked.contains(root) {
-            return;
+            return false;
         }
-        if let Some(trust) = self.trusted_project(root) {
-            self.watch.view.pane.asked.insert(root.to_owned());
-            let pulls = if pulls { self.pulls_asked(root) } else { None };
-            self.worktree_jobs()
-                .tree_worktrees(trust, root.to_owned(), pulls);
-        }
+        let Some(trust) = self.trusted_project(root) else {
+            return false;
+        };
+        self.watch.view.pane.asked.insert(root.to_owned());
+        let pulls = if pulls { self.pulls_asked(root) } else { None };
+        self.worktree_jobs()
+            .tree_worktrees(trust, root.to_owned(), pulls);
+        true
     }
 }

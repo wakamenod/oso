@@ -58,6 +58,7 @@ const NEED_SPACES: &[&str] = &[
     "space-orchestrator-start",
     "space-orchestrator-replace",
     "space-directory",
+    "space-pulls",
 ];
 
 /// Whether the command called `name` is refused while spaces are off, as [`SPACES_OFF`]
