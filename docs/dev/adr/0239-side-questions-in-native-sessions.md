@@ -157,8 +157,8 @@ The scrubbed lines are the fixture `fixtures/2.1.337/side_question.jsonl`.
 
 ### What is and isn't kept
 
-- **Kept, in memory, for the life of the session in oso:** the exchanges, each answer cut to
-  256 KiB. They survive a process respawn, such as tier 1's interrupt or a mode switch: the
+- **Kept, in memory, for the life of the session in oso:** the last 100 exchanges, each answer
+  cut to 256 KiB. They survive a process respawn, such as tier 1's interrupt or a mode switch: the
   conversation is the same one.
 - **Not kept:** nothing on disk. The CLI writes nothing to its transcript, as ECC measured. oso
   writes nothing to the session's state, `session-search` (ADR 0145) does not see the exchanges,
@@ -207,19 +207,22 @@ The scrubbed lines are the fixture `fixtures/2.1.337/side_question.jsonl`.
 
 ### Where it lives
 
-- `sessions::native::wire::control`: `Request::SideQuestion { question, history }`, the cancel
-  line, and of an answer `response`, `synthetic` and `refusal_fallback`'s two model names and
-  content, each held as the status line's texts are (a model's name a label, text cut to its
-  limit). `wire` reads `control_request_progress` into an event of its own, so that it is never
-  drawn as a note row.
+- `sessions::native::wire::side`: the request's line with its `history`, and of an answer
+  `response`, `synthetic` and `refusal_fallback`'s two model names and content, each held as the
+  status line's texts are (a model's name whole or not at all, text cut to its limit).
+  `control_request_progress` is read into an event of its own, so that it is never drawn as a
+  note row. `wire::control` has the request's kind, `Request::SideQuestion`, and the cancel
+  line, which any request could use.
 - `sessions::native::side`: the rules, with no thread and no UI. That covers the exchanges, the
   question in flight with its deadline, the `history` built within its bounds, what each answer
   and failure comes to, and the `/btw` match.
-- `app/sessions/hosting/native/side.rs`: the buffer, the float, the footer mark, the deadline
-  in `natives_deadline` and `natives_due`, and the route from `control_event`.
+- `app/sessions/hosting/native/side.rs`: the time-out in `natives_deadline` and `natives_due`,
+  and in PR 2 the buffer, the float and the footer mark. `control_event` routes the progress and
+  the answer, and a process's end ends the question in flight.
+- `sessions::stream`: `Stream::side` writes the lines `side` makes, of a type only it makes.
 - `commands::agent_sessions` and `bindings::agent_sessions`: `side-question` and the float's
   keys.
-- The CLI stand-in for e2e (`sessions::native::stand_in`) answers `side_question` from a fixture.
+- The e2e tests' fake `claude -p` answers `side_question` as the recording did.
 
 ### The public API it expects
 
@@ -236,14 +239,15 @@ No new `Highlight`: the float uses `SessionHeading`, `SessionQuiet` and the warn
 ### PR split
 
 1. **The wire and the rules.** `Request::SideQuestion`, the cancel line, the progress event,
-   the answer's fields, `sessions::native::side`, and the stand-in's answer. Fixtures: the
-   signed-out lines measured here, and the signed-in recording of an answer, a follow-up, a
-   question during a turn, a cancel and an interrupt (Q9). Unit tests
-   and the fuzz target for the new lines. No UI.
+   the answer's fields, `sessions::native::side`, and the app's routing of the answer, the
+   progress, the time-out and the process's end. Fixtures: the signed-out lines measured here,
+   and the signed-in recording of an answer, a follow-up, a question during a turn, a cancel and
+   an interrupt (Q9). Unit tests and the fuzz target for the new lines. No UI: as nothing asks
+   yet, the rules that only the UI calls are marked as expected dead code until PR 2.
 2. **The float and the keys.** The `/btw` match in `composer_send`, completion, `*btw: NAME*`,
    `Mode::SideQuestion`, the centred float, `side-question` on `C-c a q`, the footer mark, the
    time-out and the public items above. Also the `ui.md` section and e2e tests over the dev
-   socket with the stand-in: ask, answer while open, answer while closed, cancel, time-out, a
+   socket with a fake `claude -p` in `crates/oso/tests` (protected): ask, answer while open, answer while closed, cancel, time-out, a
    follow-up's `history`, and two sessions.
 
 ## Improvements over ECC

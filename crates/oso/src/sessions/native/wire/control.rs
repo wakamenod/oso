@@ -6,13 +6,15 @@
 //! - Only `initialize`, `interrupt` (step 2c), `get_usage` (part 3a, and ADR 0208 with or
 //!   without `skip_behaviors`),
 //!   `set_permission_mode` (part 3b, with one of [`PermissionMode`]'s) and `remote_control`
-//!   (ADR 0181, at the person's command alone) are written, each with an id of oso's, `oso-N`: an
-//!   answer whose id is not one of these is no answer of oso's.
+//!   (ADR 0181, at the person's command alone) are written, and `side_question` with its cancel
+//!   (ADR 0239, whose lines are `side`'s), each with an id of oso's, `oso-N`: an answer whose id
+//!   is not one of these is no answer of oso's.
 //! - Of an answer only its id, whether it succeeded, its error, cut to [`super::MAX_NAME`],
 //!   the slash commands it lists (`commands`, step 2d), and what the status line reads (the
 //!   models, the usage, part 3a, `status_line`), the permission mode `initialize` says
-//!   the session is in (part 3b), whether it says Remote Control is available, and what
-//!   `remote_control`'s gives (ADR 0181, `remote`) are read: what `initialize` answers otherwise
+//!   the session is in (part 3b), whether it says Remote Control is available, what
+//!   `remote_control`'s gives (ADR 0181, `remote`) and what a side question's gives (ADR 0239,
+//!   `side`) are read: what `initialize` answers otherwise
 //!   (the account, the agents) is not kept.
 //! - A `control_response` with another id than oso's is no answer: the CLI writes back each answer
 //!   oso gave one of its own requests, by the CLI's id (measured in ADR 0195's P1).
@@ -22,6 +24,7 @@
 use serde_json::{Map, Value};
 
 use super::remote::{self, Asked, Enable, Enabled};
+use super::side::{self, SideAnswer};
 use super::slash::{SlashCommand, commands};
 use super::status_line::{Model, Usage, models, usage};
 use super::usage_report::{Report, report};
@@ -45,6 +48,10 @@ pub enum Request {
     /// Remote Control (ADR 0181): [`request`] writes only that it is turned off, before its
     /// process is ended; [`enable`] alone turns it on.
     RemoteControl,
+    /// A question asked beside the conversation (ADR 0239): [`side::request`] writes it with
+    /// its question and the exchanges before it; [`request`] writes one that asks nothing,
+    /// which oso never sends.
+    SideQuestion,
 }
 
 /// What a `control_response` says of a request.
@@ -69,6 +76,8 @@ pub struct Answer {
     pub remote_available: Option<bool>,
     /// What `remote_control`'s gives of the session on claude.ai (ADR 0181).
     pub remote: Option<Box<Enabled>>,
+    /// What a side question's gives (ADR 0239).
+    pub side: Option<Box<SideAnswer>>,
 }
 
 /// The id of `initialize`, the first request; the others have the ids after it.
@@ -94,6 +103,7 @@ pub fn request(id: u64, request: Request) -> String {
                 serde_json::json!({ "subtype": "set_permission_mode", "mode": mode.name() })
             }
             Request::RemoteControl => remote::request(None),
+            Request::SideQuestion => side::body("", &[]),
         },
     )
 }
@@ -105,23 +115,44 @@ pub fn enable(asked: &Asked, enable: &Enable<'_>) -> String {
 }
 
 /// The line of a request whose body is `body`, with id `id`, ending in `\n`.
-fn line(id: u64, body: &Value) -> String {
-    let line = serde_json::json!({
+pub(super) fn line(id: u64, body: &Value) -> String {
+    ended(&serde_json::json!({
         "type": "control_request",
-        "request_id": format!("{PREFIX}{id}"),
+        "request_id": request_id(id),
         "request": body,
-    });
+    }))
+}
+
+/// The line that withdraws oso's request `id`, ending in `\n` (ADR 0239).
+pub fn cancel(id: u64) -> String {
+    ended(&serde_json::json!({
+        "type": "control_cancel_request",
+        "request_id": request_id(id),
+    }))
+}
+
+/// `line` as one line, ending in `\n`.
+fn ended(line: &Value) -> String {
     let mut line = line.to_string();
     line.push('\n');
     line
+}
+
+/// The id oso writes for its request `id`.
+fn request_id(id: u64) -> String {
+    format!("{PREFIX}{id}")
+}
+
+/// The request of oso's that `request_id` names, if it names one.
+pub(super) fn id_of(request_id: &str) -> Option<u64> {
+    request_id.strip_prefix(PREFIX)?.parse().ok()
 }
 
 /// What a `control_response` line, read into `object`, says; `None` when it holds no
 /// response, or answers no request of oso's.
 pub(super) fn answer(object: &Map<String, Value>) -> Option<Answer> {
     let response = object.get("response")?.as_object()?;
-    let id = string(response, "request_id");
-    let id = Some(id.strip_prefix(PREFIX)?.parse().ok()?);
+    let id = Some(id_of(&string(response, "request_id"))?);
     let error = match string(response, "subtype").as_str() {
         "success" => None,
         _ => Some(string(response, "error")).map(|error| match error.is_empty() {
@@ -144,5 +175,6 @@ pub(super) fn answer(object: &Map<String, Value>) -> Option<Answer> {
             .and_then(|body| body.get("remote_control_available"))
             .and_then(Value::as_bool),
         remote: body.and_then(remote::enabled).map(Box::new),
+        side: body.and_then(side::answer).map(Box::new),
     })
 }

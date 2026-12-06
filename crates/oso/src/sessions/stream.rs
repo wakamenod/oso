@@ -47,6 +47,7 @@ use oso_platform::process::{Child, Signal};
 use serde_json::Value;
 
 use super::native::asks::Made;
+use super::native::side;
 use super::native::wire::control::{self, INITIALIZE, Request};
 use super::native::wire::permission;
 use super::native::wire::remote::{Asked, Enable};
@@ -236,6 +237,12 @@ impl Stream {
     /// refused as [`Stream::send`] refuses.
     pub fn request(&self, id: u64, request: Request) -> Result<(), NotSent> {
         self.offer_line(control::request(id, request))
+    }
+
+    /// Hands a side question's line, its request or its cancel, to the writer, never waiting:
+    /// refused as [`Stream::send`] refuses (ADR 0239).
+    pub fn side(&self, line: side::Line) -> Result<(), NotSent> {
+        self.offer_line(line.into_text())
     }
 
     /// Hands the request `asked`, which connects the session to claude.ai as `enable` says, to

@@ -81,7 +81,7 @@ fn shaped() -> impl Strategy<Value = String> {
         Just("\"\\n\"".to_owned()),
         "\"[a-z\\n]{0,40}\"",
     ];
-    (0..15usize, id.clone(), id, value, 0..3u64).prop_map(|(kind, a, b, v, index)| match kind {
+    (0..17usize, id.clone(), id, value, 0..3u64).prop_map(|(kind, a, b, v, index)| match kind {
         0 => format!(r#"{{"type":"stream_event","api_message_id":"m","parent_tool_use_id":{v},"event":{{"type":"content_block_start","index":{index},"content_block":{{"type":"tool_use","id":"{a}","name":{v}}}}}}}"#),
         1 => format!(r#"{{"type":"stream_event","api_message_id":"m","event":{{"type":"content_block_start","index":{index},"content_block":{{"type":"text"}}}}}}"#),
         2 => format!(r#"{{"type":"stream_event","api_message_id":"m","event":{{"type":"content_block_delta","index":{index},"delta":{{"type":"text_delta","text":{v}}}}}}}"#),
@@ -96,6 +96,8 @@ fn shaped() -> impl Strategy<Value = String> {
         11 => format!(r#"{{"type":"user","isReplay":true,"origin":{v},"uuid":{v},"message":{{"content":{v}}}}}"#),
         13 => format!(r#"{{"type":"user","isReplay":true,"isSynthetic":true,"origin":{v},"message":{{"content":{v}}}}}"#),
         12 => format!(r#"{{"type":"control_response","response":{{"subtype":"success","request_id":"oso-1","response":{{"session_url":{v},"bridge_session_id":{v},"remote_control_available":{v}}}}}}}"#),
+        14 => format!(r#"{{"type":"system","subtype":"control_request_progress","request_id":"oso-{index}","status":{v},"attempt":{v},"max_retries":{v}}}"#),
+        15 => format!(r#"{{"type":"control_response","response":{{"subtype":"success","request_id":"oso-{index}","response":{{"response":{v},"synthetic":{v},"refusal_fallback":{{"original_model":{v},"fallback_model":{v},"content":{v}}}}}}}}}"#),
         _ => format!(r#"{{"type":"system","subtype":"compact_boundary","compact_metadata":{{"pre_tokens":{v},"post_tokens":{v},"trigger":{v}}}}}"#),
     })
 }
