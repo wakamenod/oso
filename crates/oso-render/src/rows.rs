@@ -143,6 +143,8 @@ pub(crate) struct Rows {
     revision: u64,
     /// The fold revision of its display (ADR 0229), which its revision says nothing of.
     folds: u64,
+    /// The conceal revision of its display (ADR 0244), which its revision says nothing of.
+    conceals: u64,
     rows: HashMap<(usize, usize), ShapedRow>,
     /// The frame being drawn, counted at each [`Rows::begin`] and [`Rows::begin_lines`].
     frame: u64,
@@ -205,6 +207,18 @@ impl Rows {
             self.folds = fold_revision;
             self.rows.clear();
             self.pieces.clear();
+        }
+    }
+
+    /// Reads every row again once what the buffer's display conceals changes (ADR 0244), and
+    /// shapes again only those whose text to show changed: the cursor's lines when it moves
+    /// from one line to another. Called after [`Rows::begin`].
+    pub(crate) fn set_conceals(&mut self, conceal_revision: u64) {
+        if self.conceals != conceal_revision {
+            self.conceals = conceal_revision;
+            for row in self.rows.values_mut() {
+                row.moved = true;
+            }
         }
     }
 
@@ -855,6 +869,38 @@ pub(crate) mod tests {
         assert_eq!(draw(&mut rows, &at(&[0])), Some(Sprite::Review));
         assert_eq!(rows.shaped_count(), before + 1);
         assert_eq!(draw(&mut rows, &Sprites::default()), None);
+    }
+
+    #[test]
+    fn a_change_of_conceals_reads_every_row_again_and_shapes_only_one_that_changed() {
+        use oso_core::buffer::Mode;
+        use oso_core::editor::Editor;
+        let mut buffer = Buffer::from_text("t.org", "C d\nA *b*\n");
+        assert!(buffer.set_mode(Mode::Org));
+        let mut editor = Editor::with_buffer(buffer);
+        let id = editor.current().0.buffer();
+        editor.org_opened(id);
+        let typed = editor.buffer(id).unwrap().display();
+        // The cursor's line, the first, shows as typed.
+        assert_eq!(editor.org_toggle_emphasis_markers(), Ok(true));
+        let concealed = editor.buffer(id).unwrap().display();
+        assert_ne!(typed.conceal_revision(), concealed.conceal_revision());
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        let mut draw = |rows: &mut Rows, display: &DisplaySnapshot| {
+            rows.begin(buffer_id(), 1);
+            rows.set_conceals(display.conceal_revision());
+            let first = rows.row(display, 0, 0..128, None, &mut system).text.clone();
+            let second = rows.row(display, 1, 0..128, None, &mut system).text.clone();
+            (first, second)
+        };
+        assert_eq!(draw(&mut rows, &typed).1, "A *b*");
+        let before = rows.shaped_count();
+        assert_eq!(
+            draw(&mut rows, &concealed),
+            ("C d".to_owned(), "A b".to_owned())
+        );
+        assert_eq!(rows.shaped_count(), before + 1);
     }
 
     #[test]

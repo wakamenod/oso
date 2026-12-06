@@ -200,6 +200,9 @@ impl Editor {
         self.note_pushed_marks();
         // A cursor it left inside a fold shows that fold (ADR 0229, 5).
         self.show_folds_at_cursors();
+        // Org's markup hides again where the command edited, and shows as typed on the lines
+        // that hold a cursor (ADR 0244, 3).
+        self.conceal_after_command();
     }
 
     /// Shows `text` in the echo area alone, for what must stay out of the log and

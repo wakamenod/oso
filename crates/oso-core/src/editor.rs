@@ -76,6 +76,7 @@ mod marks;
 mod messages;
 mod migemo;
 mod order;
+mod org_conceal;
 mod org_indent;
 mod org_modern;
 mod org_visibility;

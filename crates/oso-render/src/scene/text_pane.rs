@@ -144,6 +144,7 @@ pub(super) fn draw_text<G: GlyphSource>(
     rows.set_sprites(&view.sprites);
     rows.begin(view.buffer, view.revision);
     rows.set_folds(display.fold_revision());
+    rows.set_conceals(display.conceal_revision());
     let screen = view.screen;
     // From the window's left column; 0 while wrapped.
     let shaped = layout.shaped_columns();

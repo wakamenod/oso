@@ -164,18 +164,21 @@ impl ConcealMap {
         }
         let (a, b) = (replaced.start, replaced.end);
         let mut stretch = self.take(a, b);
-        stretch.conceals = stretch
-            .conceals
-            .into_iter()
-            .filter(|conceal| conceal.end <= a || conceal.start >= b)
-            .map(|conceal| {
-                if conceal.start >= b {
-                    conceal.start + inserted - (b - a)..conceal.end + inserted - (b - a)
-                } else {
-                    conceal
-                }
-            })
-            .collect();
+        // Two that a deletion brings together are one.
+        stretch.conceals = join(
+            stretch
+                .conceals
+                .into_iter()
+                .filter(|conceal| conceal.end <= a || conceal.start >= b)
+                .map(|conceal| {
+                    if conceal.start >= b {
+                        conceal.start + inserted - (b - a)..conceal.end + inserted - (b - a)
+                    } else {
+                        conceal
+                    }
+                })
+                .collect(),
+        );
         stretch.end = stretch.end + inserted - (b - a);
         self.put(stretch);
         debug_assert_eq!(self.len(), new_len);
@@ -212,23 +215,25 @@ impl ConcealMap {
                 left = kept;
             }
         }
-        let mut right = rest;
         let mut reached = from
             + middle
                 .iter()
                 .map(|item| item.summary().bytes)
                 .sum::<usize>();
-        // Every item that starts at or before `end`, and after a conceal, the gap after it.
-        while let Some(first) = right.iter().next().cloned() {
+        // Every item that starts at or before `end`, and after a conceal, the gap after it:
+        // read in order, and cut from the rest in one split.
+        let mut taken = 0;
+        for first in rest.iter() {
             let after_conceal = matches!(middle.last(), Some(ConcealItem::Hidden(_)));
             if reached > end && !(after_conceal && matches!(first, ConcealItem::Gap(_))) {
                 break;
             }
             let bytes = first.summary().bytes;
-            right = right.split(&Bytes(bytes), Bias::Right).1;
             reached += bytes;
-            middle.push(first);
+            taken += bytes;
+            middle.push(first.clone());
         }
+        let right = rest.split(&Bytes(taken), Bias::Right).1;
         let mut at = from;
         let mut conceals = Vec::new();
         for item in middle {
@@ -247,7 +252,7 @@ impl ConcealMap {
         }
     }
 
-    /// Puts back a stretch with its conceals changed, in order and apart.
+    /// Puts back a stretch with its conceals changed, in order and apart, as one tree.
     fn put(&mut self, stretch: Stretch) {
         let Stretch {
             mut left,
@@ -257,19 +262,124 @@ impl ConcealMap {
             right,
         } = stretch;
         let mut at = start;
+        let mut items = Vec::with_capacity(conceals.len() * 2 + 1);
         for conceal in conceals {
             debug_assert!(at <= conceal.start && conceal.end <= end && !conceal.is_empty());
             if conceal.start > at {
-                left.push(ConcealItem::Gap(conceal.start - at));
+                items.push(ConcealItem::Gap(conceal.start - at));
             }
-            left.push(ConcealItem::Hidden(conceal.len()));
+            items.push(ConcealItem::Hidden(conceal.len()));
             at = conceal.end;
         }
         if end > at {
-            left.push(ConcealItem::Gap(end - at));
+            items.push(ConcealItem::Gap(end - at));
         }
+        left.append(items.into_iter().collect());
         left.append(right);
         self.tree = left;
+    }
+}
+
+/// The most ranges a [`ConcealWatch`] keeps apart: past them, one range over them all.
+const MOST_DIRT: usize = 64;
+
+/// What changed of a buffer's text since the mode that conceals its markup last read it, and
+/// where the lines it shows as typed for the cursors are, both following the edits since
+/// (ADR 0244, 3). Not in a snapshot.
+#[derive(Clone, Default)]
+pub(crate) struct ConcealWatch {
+    /// Whether a mode conceals the buffer's markup.
+    pub(crate) on: bool,
+    /// The ranges of text edits made or changed since it was read, in order and apart.
+    dirt: Vec<Range<usize>>,
+    /// An offset on each line shown as typed.
+    shown: Vec<usize>,
+}
+
+impl fmt::Debug for ConcealWatch {
+    /// Leaves out the offsets (see the module docs).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ConcealWatch")
+            .field("on", &self.on)
+            .field("dirt", &self.dirt.len())
+            .field("shown", &self.shown.len())
+            .finish()
+    }
+}
+
+impl ConcealWatch {
+    /// A watch with nothing to read again, on if `on`.
+    pub(crate) fn new(on: bool) -> Self {
+        Self {
+            on,
+            ..Self::default()
+        }
+    }
+
+    /// Follows an edit that replaced `replaced` with `inserted` bytes: what it made is dirt,
+    /// and the rest moves with the text.
+    pub(crate) fn edit(&mut self, replaced: &Range<usize>, inserted: usize) {
+        if !self.on {
+            return;
+        }
+        let (a, b, made) = (replaced.start, replaced.end, replaced.start + inserted);
+        let after = |at: usize| at + inserted - (b - a);
+        let start = |at: usize| match at {
+            _ if at <= a => at,
+            _ if at >= b => after(at),
+            _ => a,
+        };
+        let end = |at: usize| match at {
+            _ if at <= a => at,
+            _ if at >= b => after(at),
+            _ => made,
+        };
+        for range in &mut self.dirt {
+            *range = start(range.start)..end(range.end);
+        }
+        for at in &mut self.shown {
+            *at = start(*at);
+        }
+        self.dirty(a..made);
+    }
+
+    /// Adds `range` to the dirt.
+    pub(crate) fn dirty(&mut self, range: Range<usize>) {
+        if !self.on {
+            return;
+        }
+        self.dirt.push(range);
+        self.dirt.sort_by_key(|range| range.start);
+        self.dirt = join(std::mem::take(&mut self.dirt));
+        if self.dirt.len() > MOST_DIRT {
+            let start = self.dirt[0].start;
+            let end = self
+                .dirt
+                .iter()
+                .map(|range| range.end)
+                .max()
+                .unwrap_or(start);
+            self.dirt.clear();
+            self.dirt.push(start..end);
+        }
+    }
+
+    /// Takes the dirt and the lines shown as typed: what to read again.
+    pub(crate) fn take(&mut self) -> (Vec<Range<usize>>, Vec<usize>) {
+        (
+            std::mem::take(&mut self.dirt),
+            std::mem::take(&mut self.shown),
+        )
+    }
+
+    /// Adds `starts`, offsets on lines shown as typed.
+    pub(crate) fn add_shown(&mut self, starts: &[usize]) {
+        self.shown.extend_from_slice(starts);
+    }
+
+    /// Sets an offset on each line now shown as typed.
+    pub(crate) fn set_shown(&mut self, shown: Vec<usize>) {
+        self.shown = shown;
     }
 }
 

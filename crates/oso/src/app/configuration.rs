@@ -431,6 +431,10 @@ impl App {
         // And how far their src code is indented past its block (ADR 0242).
         (self.editor)
             .set_org_src_content_indentation(configuration.in_force.org_src_content_indentation);
+        // And what they hide of their markup, as Org's settings of the same names (ADR 0244).
+        (self.editor)
+            .set_org_hide_emphasis_markers(configuration.in_force.org_hide_emphasis_markers);
+        (self.editor).set_org_link_descriptive(configuration.in_force.org_link_descriptive);
         // The first look's, for the Org buffers that opened before it, as the file named at
         // launch or those a restart carried (ADR 0240).
         self.editor.settle_org_startup();

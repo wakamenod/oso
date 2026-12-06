@@ -452,7 +452,9 @@ fn mark_state(mark: Option<usize>, display: &DisplaySnapshot) -> Value {
 /// across either edge is included. Stops at [`MAX_VISIBLE_TEXT`] and says so. A preedit is no
 /// buffer's text: the rows are laid out without it, so they say nothing of one. `leads`, only
 /// where a row has one, are the blank cells each row is drawn after (ADR 0237); `glyphs`, only
-/// where a row has one, each row as drawn with its glyphs, or null (ADR 0240).
+/// where a row has one, each row as drawn with its glyphs, or null (ADR 0240); `shown`, only
+/// where a row hides text, each row as it shows with what it conceals left out, or null
+/// (ADR 0244).
 fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Value {
     let mut screen = Screen::default();
     editor.text_screen(&mut screen);
@@ -461,6 +463,7 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
     // The blank cells before each row's text, a line's prefix (ADR 0237).
     let mut leads = Vec::new();
     let mut glyphs = Vec::new();
+    let mut shown = Vec::new();
     let mut truncated = false;
     for row in screen.rows() {
         let origin = screen.origin(row);
@@ -491,6 +494,7 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
             }
             budget -= drawn.len();
             rows.push(drawn);
+            shown.push(None);
             continue;
         }
         if end - start > budget {
@@ -499,7 +503,13 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
             break;
         }
         budget -= end - start;
-        rows.push(slice(text, start..end));
+        let typed = slice(text, start..end);
+        // A row that conceals shows less than its text (ADR 0244).
+        let from = DisplayPoint::new(row.line, origin);
+        let drawn = crate::channel::state::drawn_row(display, from, right);
+        let drawn = drawn.trim_end_matches(['\n', '\r']);
+        shown.push((drawn != typed).then(|| drawn.to_owned()));
+        rows.push(typed);
     }
     let mut text = json!({
         "start_row": screen.top(),
@@ -514,6 +524,10 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
     // Only where a row has one, as in an Org buffer with `org-modern-mode` on.
     if glyphs.iter().any(Option::is_some) {
         text["glyphs"] = json!(glyphs);
+    }
+    // Only where a row hides text, as in an Org buffer that hides its markup.
+    if shown.iter().any(Option::is_some) {
+        text["shown"] = json!(shown);
     }
     text
 }

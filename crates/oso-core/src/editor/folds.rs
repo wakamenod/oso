@@ -99,10 +99,6 @@ impl Editor {
     /// (ADR 0244), as Org hides its markup: each range inside one line, shown as nothing. The
     /// windows on the buffer follow in one splice over the lines, as for a fold. Whether what
     /// is concealed changed; false for a buffer that is gone.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "Org's conceals call it from ADR 0244's step 2")
-    )]
     pub(crate) fn conceal(
         &mut self,
         id: BufferId,

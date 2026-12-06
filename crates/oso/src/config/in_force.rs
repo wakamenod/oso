@@ -202,6 +202,12 @@ pub struct InForce {
     /// The columns an Org src block's code is indented past the block
     /// (`org-src-content-indentation`, ADR 0242).
     pub org_src_content_indentation: usize,
+    /// Whether Org buffers hide emphasis's markers (`org-hide-emphasis-markers`, ADR 0244).
+    /// It applies to the buffers opened after it.
+    pub org_hide_emphasis_markers: bool,
+    /// Whether Org buffers show links' descriptions in their place (`org-link-descriptive`,
+    /// ADR 0244). It applies to the buffers opened after it.
+    pub org_link_descriptive: bool,
     /// Each mode's indentation, in the order of `config::MODES`, with where each property
     /// came from: the file or the compiled-in default.
     pub mode_indents: [(indent::Settings, indent::Origins); super::MODE_COUNT],
@@ -277,6 +283,8 @@ impl InForce {
             org_startup_indented: false,
             org_modern: false,
             org_src_content_indentation: 2,
+            org_hide_emphasis_markers: false,
+            org_link_descriptive: true,
             // Each mode's own default (ADR 0164): two spaces in HTML or JavaScript, a tab in Go.
             mode_indents: std::array::from_fn(|index| {
                 (super::MODES[index].1.default_indent(), Default::default())
@@ -337,6 +345,11 @@ impl InForce {
             org_modern: or(settings.org.modern, compiled.org_modern),
             org_src_content_indentation: (settings.org.src_content_indentation)
                 .unwrap_or(compiled.org_src_content_indentation),
+            org_hide_emphasis_markers: or(
+                settings.org.hide_emphasis_markers,
+                compiled.org_hide_emphasis_markers,
+            ),
+            org_link_descriptive: or(settings.org.link_descriptive, compiled.org_link_descriptive),
             mode_indents: std::array::from_fn(|index| {
                 let mode = settings.modes[index];
                 (mode.over(compiled.mode_indents[index].0), mode.origins())
@@ -547,6 +560,8 @@ mod tests {
                 org_startup_indented: false,
                 org_modern: false,
                 org_src_content_indentation: 2,
+                org_hide_emphasis_markers: false,
+                org_link_descriptive: true,
                 // Each mode's own default: two spaces in HTML, a tab in Go (ADR 0164).
                 mode_indents: crate::config::MODES
                     .map(|(_, mode)| (mode.default_indent(), indent::Origins::default())),
@@ -569,6 +584,21 @@ mod tests {
             }
         );
         assert_eq!(InForce::of(&Settings::default(), THEMES), compiled);
+    }
+
+    #[test]
+    fn what_org_hides_is_in_force_as_the_file_says() {
+        let settings = Settings {
+            org: crate::config::org::Org {
+                hide_emphasis_markers: Some(true),
+                link_descriptive: Some(false),
+                ..crate::config::org::Org::default()
+            },
+            ..Settings::default()
+        };
+        let in_force = InForce::of(&settings, THEMES);
+        assert!(in_force.org_hide_emphasis_markers);
+        assert!(!in_force.org_link_descriptive);
     }
 
     #[test]
@@ -601,6 +631,7 @@ mod tests {
                 startup_indented: Some(true),
                 modern: Some(true),
                 src_content_indentation: Some(0),
+                ..crate::config::org::Org::default()
             },
             ..Settings::default()
         };
@@ -630,6 +661,8 @@ mod tests {
                 org_startup_indented: true,
                 org_modern: true,
                 org_src_content_indentation: 0,
+                org_hide_emphasis_markers: false,
+                org_link_descriptive: true,
                 // Each mode's own default: two spaces in HTML, a tab in Go (ADR 0164).
                 mode_indents: crate::config::MODES
                     .map(|(_, mode)| (mode.default_indent(), indent::Origins::default())),
