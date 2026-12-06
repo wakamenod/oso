@@ -40,6 +40,7 @@ fn open(editor: &mut Editor, items: Vec<CompletionPopupItem>) {
     let answer = CompletionPopupAnswer {
         serial: 9,
         incomplete: false,
+        invoked: false,
         at,
         revision: at.revision,
         items,

@@ -93,6 +93,9 @@ impl App {
             revision,
             items,
             incomplete,
+            // `C-M-i`'s ask, the only one that is not quiet, inserts a sole match or the
+            // common prefix first (ADR 0238).
+            invoked: !asker.quiet(),
         };
         if let Err(Some(why)) = self.editor.open_completion_popup(answer)
             && !asker.quiet()

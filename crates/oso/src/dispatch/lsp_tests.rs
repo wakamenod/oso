@@ -337,6 +337,7 @@ fn pop(editor: &mut Editor, labels: &[&str]) {
     let answer = CompletionPopupAnswer {
         serial: 1,
         incomplete: false,
+        invoked: false,
         at,
         revision: at.revision,
         items,
