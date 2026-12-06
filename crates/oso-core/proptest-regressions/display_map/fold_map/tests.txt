@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 6ded02cfc458411ac6ba8023ec3f5a718c8b7057b7ccf960e854cf0b0ccf5705 # shrinks to text = "a日\naaa\n\naa\naa\n日a\n日aa\n日a日日a日", ops = [Fold(6554472281272595316, 3693109223249632), Edit(4327058660325356844, 1, "")]
+cc 954e960ed6e3ee433c0fdc43eccc29195f71cabdd40281cd87b4b9a7277f0e64 # shrinks to text = "aa日日\naa日日日a\naa\n日日a", ops = [Fold(160546558291653174, 10637896782915646619), Refold(7116103030122594165, 489251307327189349, [(62204292807220023, 2623146218536728383)]), Unfold(5471353051490238666, 0)]

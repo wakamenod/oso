@@ -50,6 +50,34 @@ impl Editor {
         folded
     }
 
+    /// Folds `range` of buffer `id` again in one batch, as Org's visibility commands change
+    /// their outline folds (ADR 0228, step 10): every fold inside it, at any depth, goes
+    /// unless `keep` keeps it, and `folds`, clipped to `range`, come in behind `placeholder`,
+    /// nested with those that stay. A fold that reaches past `range` stays. The windows follow
+    /// in one splice, and cursors inside a fold go to its end, as [`Editor::fold`] takes them.
+    /// Whether a fold went or came. False, changing nothing, for a placeholder
+    /// [`Editor::fold`] refuses while `folds` hide something, or a buffer that is gone.
+    pub fn refold(
+        &mut self,
+        id: BufferId,
+        range: Range<usize>,
+        keep: impl Fn(&Range<usize>) -> bool,
+        folds: &[Range<usize>],
+        placeholder: &str,
+    ) -> bool {
+        let Some(before) = self.buffer(id).map(Buffer::display) else {
+            return false;
+        };
+        let changed = self
+            .buffer_mut(id)
+            .is_some_and(|buffer| buffer.refold(range.clone(), &keep, folds, placeholder));
+        if changed {
+            self.folds_changed(id, before, range);
+            self.cursors_out_of_folds(id);
+        }
+        changed
+    }
+
     /// Shows the outermost folds of buffer `id` that meet `range`; the folds inside them stay
     /// folded, as Emacs's nested overlays do. An empty range meets the fold that holds its
     /// offset or starts there. Whether it showed one.

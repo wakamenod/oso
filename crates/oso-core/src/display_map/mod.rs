@@ -310,6 +310,26 @@ impl DisplayMap {
         folded
     }
 
+    /// Folds `range` again in one batch (ADR 0229; ADR 0228, step 10): every fold inside it
+    /// goes unless `keep` keeps it, and `folds`, clipped to `range`, come in behind
+    /// `placeholder`, nested with those that stay; a fold that reaches past `range` stays.
+    /// Whether a fold went or came. False, changing nothing, for a placeholder
+    /// [`DisplayMap::fold`] refuses while `folds` hide something. O(f log f) in the folds
+    /// `range` meets and those that come.
+    pub fn refold(
+        &mut self,
+        range: std::ops::Range<usize>,
+        keep: &dyn Fn(&std::ops::Range<usize>) -> bool,
+        folds: &[std::ops::Range<usize>],
+        placeholder: &str,
+    ) -> bool {
+        let changed = self
+            .folds
+            .refold(range, keep, folds, placeholder, &self.tab_map);
+        self.fold_revision += u64::from(changed);
+        changed
+    }
+
     /// Shows the outermost folds that meet `range`; the folds inside them stay folded. An
     /// empty range meets the fold that holds its offset or starts there. Whether it showed
     /// one.

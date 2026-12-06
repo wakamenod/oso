@@ -22,9 +22,11 @@ mod parse;
 mod reader;
 mod scan;
 pub mod tangle;
+mod visibility;
 
 pub use markup::{Inline, inline};
-pub use outline::{Headline, Outline, SrcBlock};
+pub use outline::{Container, Headline, Outline, SrcBlock};
+pub use visibility::{Cycle, Cycled, Hidden, Startup, Visibility, cycle, global_folds};
 
 /// The most bytes of an Org src block that is highlighted as its language, its `#+begin_src`
 /// and `#+end_src` lines included (ADR 0228): a larger one stays plain. A block at 64 KiB took
