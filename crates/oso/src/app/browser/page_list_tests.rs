@@ -132,6 +132,7 @@ fn a_row_with_an_icon_leaves_its_cells_blank_for_it() {
     rows[0].icon = Some(Icon(PaneImage {
         id: 1,
         version: 1,
+        keep: false,
         width: 1,
         height: 1,
         pixels: std::sync::Arc::from(vec![0, 0, 0, 255]),

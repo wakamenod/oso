@@ -195,6 +195,7 @@ mod tests {
         let image = PaneImage {
             id: 1,
             version: 1,
+            keep: false,
             width: 2,
             height: 1,
             pixels: Arc::from(vec![0u8; 8]),
@@ -242,6 +243,7 @@ mod tests {
         let image = PaneImage {
             id: 1,
             version: 1,
+            keep: false,
             width: 2,
             height: 1,
             pixels: Arc::from(vec![0u8; 8]),

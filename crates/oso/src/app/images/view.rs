@@ -164,6 +164,7 @@ impl View {
                 self.picture = Some(PaneImage {
                     id: VIEW_IDS | self.slot,
                     version,
+                    keep: true,
                     width,
                     height,
                     pixels: rgba,

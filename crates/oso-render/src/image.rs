@@ -6,8 +6,11 @@
 //! Must not depend on: `text`, `scene` or `paint`; it knows pictures and textures.
 //!
 //! - A picture larger than the GPU takes in a texture is not drawn, and costs nothing.
-//! - Textures of pictures no pane showed in a frame are dropped after it, so a page's snapshot
-//!   holds GPU memory only while it shows.
+//! - Textures of pictures no pane showed in a frame go after it, so a page's snapshot holds GPU
+//!   memory only while it shows (ADR 0206), unless their picture asks to be kept: those are kept
+//!   up to [`KEPT_UNDRAWN`] in all and [`KEPT_MOST`] of them, the most recently drawn first, so
+//!   that showing one again uploads nothing (ADR 0231, step 4d). A kept texture is used again
+//!   only for the same id and version.
 
 use std::ops::Range;
 
@@ -16,6 +19,13 @@ use wgpu::util::DeviceExt;
 
 use crate::pane::PaneImage;
 use crate::shape::Uniforms;
+
+/// The bytes of the textures of pictures no pane drew in a frame that stay on the GPU.
+const KEPT_UNDRAWN: u64 = 64 << 20;
+
+/// The most textures of pictures no pane drew that stay, however small, so that finding one by
+/// its id stays cheap.
+const KEPT_MOST: usize = 4 * MAX_IMAGES;
 
 /// The most pictures a frame draws: a page's snapshot a window, and a list's icons, which a
 /// float shows a row each (ADR 0206).
@@ -62,8 +72,14 @@ struct Kept {
     id: u64,
     version: u64,
     bind_group: wgpu::BindGroup,
+    /// Its texture's bytes.
+    bytes: u64,
+    /// It may stay when no pane draws it ([`PaneImage::keep`]).
+    keep: bool,
     /// Drawn by this frame.
     used: bool,
+    /// The frame it was last drawn in.
+    drawn_in: u64,
 }
 
 /// The pipeline of pictures, their textures and the frame's instances.
@@ -78,6 +94,8 @@ pub(crate) struct ImageRenderer {
     /// The texture of each of this frame's pictures, by its index in `kept`, or none for a
     /// picture not drawn, in the scene's order.
     drawn: Vec<Option<usize>>,
+    /// Counts the frames prepared.
+    frame: u64,
 }
 
 impl ImageRenderer {
@@ -123,6 +141,7 @@ impl ImageRenderer {
             instances,
             kept: Vec::new(),
             drawn: Vec::new(),
+            frame: 0,
         }
     }
 
@@ -132,8 +151,9 @@ impl ImageRenderer {
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
     }
 
-    /// Uploads what `draws` needs that the GPU does not hold yet, drops what no draw needs, and
-    /// writes the instances. The scene keeps at most [`MAX_IMAGES`].
+    /// Uploads what `draws` needs that the GPU does not hold yet, keeps of what no draw needs
+    /// only the most recently drawn up to [`KEPT_UNDRAWN`], and writes the instances. The scene
+    /// keeps at most [`MAX_IMAGES`].
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -143,6 +163,7 @@ impl ImageRenderer {
         for kept in &mut self.kept {
             kept.used = false;
         }
+        self.frame += 1;
         self.drawn.clear();
         let largest = device.limits().max_texture_dimension_2d;
         let mut instances = Vec::with_capacity(draws.len());
@@ -160,35 +181,41 @@ impl ImageRenderer {
                 instances.push(ImageInstance::zeroed());
                 continue;
             }
-            let at = match self.kept.iter().position(|kept| kept.id == image.id) {
-                Some(at) if self.kept[at].version == image.version => at,
-                Some(at) => {
-                    self.kept[at] = self.upload(device, queue, image);
-                    at
-                }
+            let same = |kept: &Kept| (kept.id, kept.version) == (image.id, image.version);
+            let at = match self.kept.iter().position(same) {
+                Some(at) => at,
                 None => {
                     self.kept.push(self.upload(device, queue, image));
                     self.kept.len() - 1
                 }
             };
             self.kept[at].used = true;
+            self.kept[at].drawn_in = self.frame;
             self.drawn.push(Some(at));
             instances.push(draw.instance);
         }
         if !instances.is_empty() {
             queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&instances));
         }
-        // What no picture of this frame uses goes; the indices of those kept move down.
+        // What no picture of this frame uses goes past what is kept; the indices of those that
+        // stay move down.
+        let stays = stays(self.kept.iter().map(|kept| Stay {
+            drawn: kept.used,
+            keep: kept.keep,
+            drawn_in: kept.drawn_in,
+            bytes: kept.bytes,
+        }));
         let mut moved = Vec::with_capacity(self.kept.len());
         let mut index = 0;
-        for kept in &self.kept {
-            moved.push(kept.used.then_some(index));
-            index += usize::from(kept.used);
+        for stay in &stays {
+            moved.push(stay.then_some(index));
+            index += usize::from(*stay);
         }
         for at in self.drawn.iter_mut().flatten() {
             *at = moved[*at].unwrap_or(*at);
         }
-        self.kept.retain(|kept| kept.used);
+        let mut stays = stays.into_iter();
+        self.kept.retain(|_| stays.next().unwrap_or(false));
     }
 
     /// A texture holding `image`, and its bind group.
@@ -237,7 +264,10 @@ impl ImageRenderer {
             id: image.id,
             version: image.version,
             bind_group,
+            bytes: u64::from(image.width) * u64::from(image.height) * 4,
+            keep: image.keep,
             used: true,
+            drawn_in: self.frame,
         }
     }
 
@@ -260,6 +290,44 @@ impl ImageRenderer {
             pass.draw(0..4, instance..instance + 1);
         }
     }
+}
+
+/// What decides whether a texture stays after a frame.
+#[derive(Clone, Copy)]
+struct Stay {
+    /// This frame drew it.
+    drawn: bool,
+    /// Its picture asks to be kept when not drawn.
+    keep: bool,
+    /// The frame it was last drawn in.
+    drawn_in: u64,
+    bytes: u64,
+}
+
+/// Which of the textures `kept` stay: every one drawn, and of the others those whose picture
+/// asks to be kept, the most recently drawn first, while they come to at most [`KEPT_UNDRAWN`]
+/// and [`KEPT_MOST`].
+fn stays(kept: impl Iterator<Item = Stay>) -> Vec<bool> {
+    let kept: Vec<Stay> = kept.collect();
+    let mut undrawn: Vec<usize> = (0..kept.len())
+        .filter(|at| !kept[*at].drawn && kept[*at].keep)
+        .collect();
+    undrawn.sort_by_key(|at| std::cmp::Reverse(kept[*at].drawn_in));
+    let mut stays: Vec<bool> = kept.iter().map(|each| each.drawn).collect();
+    let (mut total, mut count) = (0, 0);
+    for at in undrawn {
+        let bytes = kept[at].bytes;
+        if total + bytes > KEPT_UNDRAWN {
+            continue;
+        }
+        if count == KEPT_MOST {
+            break;
+        }
+        total += bytes;
+        count += 1;
+        stays[at] = true;
+    }
+    stays
 }
 
 /// The layouts of the bind groups: the projection's, and a picture's texture and sampler.
@@ -342,4 +410,59 @@ fn pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{KEPT_MOST, KEPT_UNDRAWN, Stay, stays};
+
+    /// A texture image-mode asks to keep, not drawn now.
+    const fn kept(drawn_in: u64, bytes: u64) -> Stay {
+        Stay {
+            drawn: false,
+            keep: true,
+            drawn_in,
+            bytes,
+        }
+    }
+
+    #[test]
+    fn drawn_textures_stay_and_undrawn_ones_the_most_recent_within_the_budget() {
+        let quarter = KEPT_UNDRAWN / 4;
+        let textures = [
+            // Drawn now, however large.
+            Stay {
+                drawn: true,
+                ..kept(9, KEPT_UNDRAWN * 2)
+            },
+            kept(5, quarter * 2),
+            kept(8, quarter * 2),
+            kept(7, quarter),
+            kept(6, quarter),
+        ];
+        assert_eq!(
+            stays(textures.into_iter()),
+            [true, false, true, true, true],
+            "the oldest that does not fit goes; a smaller, newer one stays"
+        );
+        assert_eq!(stays([kept(1, KEPT_UNDRAWN + 1)].into_iter()), [false]);
+        assert!(stays(std::iter::empty()).is_empty());
+        // However small, at most KEPT_MOST stay, the most recent.
+        let small = stays((0..=KEPT_MOST as u64).map(|frame| kept(frame, 1)));
+        assert_eq!(small.iter().filter(|stay| **stay).count(), KEPT_MOST);
+        assert!(!small[0], "the oldest goes");
+    }
+
+    #[test]
+    fn a_picture_not_asked_to_be_kept_goes_after_the_first_frame_that_does_not_draw_it() {
+        // A page's snapshot or icon (ADR 0206): drawn, it stays; not drawn, it goes, however
+        // recent and small, while a kept one beside it stays.
+        let page = |drawn| Stay {
+            drawn,
+            keep: false,
+            ..kept(3, 16)
+        };
+        assert_eq!(stays([page(true), kept(2, 16)].into_iter()), [true, true]);
+        assert_eq!(stays([page(false), kept(2, 16)].into_iter()), [false, true]);
+    }
 }

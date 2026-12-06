@@ -205,6 +205,7 @@ mod tests {
         Some(PaneImage {
             id: 1,
             version: 1,
+            keep: false,
             width: 1,
             height: 1,
             pixels: Arc::from(vec![0, 0, 0, 255]),

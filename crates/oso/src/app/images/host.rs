@@ -600,6 +600,7 @@ mod tests {
                 PaneImage {
                     id,
                     version: 1,
+                    keep: false,
                     width: 1,
                     height: 1,
                     pixels: vec![0; bytes].into(),

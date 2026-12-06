@@ -247,6 +247,7 @@ impl App {
                 page.shot.image = Some(PaneImage {
                     id: page.buffer.get(),
                     version: u64::from(decoded.id),
+                    keep: false,
                     width: rgba.width,
                     height: rgba.height,
                     pixels: Arc::from(rgba.pixels),
