@@ -220,6 +220,7 @@ impl Editor {
         if invoked {
             self.complete_invoked();
         }
+        self.fit_completion_preview();
         Ok(())
     }
 
@@ -238,10 +239,13 @@ impl Editor {
         let to = (isize::try_from(at).unwrap_or(0) + by).rem_euclid(len);
         popup.matched.select(usize::try_from(to).unwrap_or(0));
         popup.matched.keep_in_view(COMPLETION_POPUP_ROWS);
+        self.fit_completion_preview();
     }
 
-    /// Closes the popup, if one is open; what it held is freed on the completion worker.
+    /// Closes the popup, if one is open, and its preview with it, which inserts nothing; what
+    /// it held is freed on the completion worker.
     pub fn close_completion_popup(&mut self) {
+        self.servers.preview = None;
         if let Some(popup) = self.servers.popup.take() {
             self.free_on_the_worker(Box::new(popup));
         }
@@ -339,6 +343,7 @@ impl Editor {
         if popup.matched.is_empty() {
             self.close_completion_popup();
         }
+        self.fit_completion_preview();
     }
 
     /// Where the popup goes over the selected window's text area, as `screen` shows the window
@@ -493,12 +498,14 @@ fn popup_of(
 
 mod expand;
 mod extra;
+mod preview;
 mod text;
 mod typed;
 
 use text::{moved_to, others_with_word, shown_text, text_holds, text_of, word_start};
 
 pub(in crate::editor) use extra::Inserted;
+pub(in crate::editor) use preview::Preview;
 pub use typed::CompletionTyped;
 
 #[cfg(test)]

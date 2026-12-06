@@ -27,20 +27,7 @@ impl Editor {
             return;
         };
         if popup.matched.len() == 1 {
-            let Some(item) = popup.matched.selected_item() else {
-                return;
-            };
-            // Its resolve, if it needs one, is asked for once it went in.
-            if popup.extras.get(item).is_none_or(Option::is_none) {
-                popup.resolving = Some(item);
-                self.servers.resolve_inserted = Some((popup.serial, item));
-            }
-            if let Err(error) = self.completion_popup_insert() {
-                self.servers.resolve_inserted = None;
-                if let Some(error) = error {
-                    self.message(error.to_string());
-                }
-            }
+            self.insert_resolving_after();
             return;
         }
         let Some(prefix) = self.common_prefix() else {
@@ -69,6 +56,28 @@ impl Editor {
         match self.apply_edits(id, &edits) {
             Ok(()) => self.follow_completion_popup(),
             Err(error) => self.message(error.to_string()),
+        }
+    }
+
+    /// Inserts the selected item as `TAB` does, its resolve, if it needs one and was not asked
+    /// for yet, asked for once it went in; an error goes to the echo area.
+    pub(super) fn insert_resolving_after(&mut self) {
+        let Some(popup) = self.servers.popup.as_mut() else {
+            return;
+        };
+        let Some(item) = popup.matched.selected_item() else {
+            return;
+        };
+        let asked = popup.resolving == Some(item);
+        if !asked && popup.extras.get(item).is_none_or(Option::is_none) {
+            popup.resolving = Some(item);
+            self.servers.resolve_inserted = Some((popup.serial, item));
+        }
+        if let Err(error) = self.completion_popup_insert() {
+            self.servers.resolve_inserted = None;
+            if let Some(error) = error {
+                self.message(error.to_string());
+            }
         }
     }
 

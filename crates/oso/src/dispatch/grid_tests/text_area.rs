@@ -82,7 +82,12 @@ pub(super) fn draw_text_area(
         (display, point)
     };
     let mark = if id == editor.window().id() { '^' } else { 'o' };
-    let preedit = editor.preedit().filter(|_| screen.preedit().is_some());
+    // Or the completion popup's preview, drawn as a preedit is (ADR 0238).
+    let preedit = (editor.preedit())
+        .or_else(|| editor.completion_preview())
+        .filter(|_| screen.preedit().is_some());
+    // Where it starts: before the word a preview is drawn over.
+    let splice_at = screen.preedit().map_or(point.column, |(at, _)| at.column);
     // The cursor box as the renderer draws it.
     let (place, cells) = motion::cursor_box(&display, point, preedit);
     let cursor = frame::cursor_rect(area, screen, place, cells);
@@ -109,7 +114,7 @@ pub(super) fn draw_text_area(
             });
         let spliced = preedit
             .filter(|_| row.as_ref().is_some_and(|row| row.line == point.row))
-            .map(|preedit| (point.column, preedit));
+            .map(|preedit| (splice_at, preedit));
         let style = Style {
             cursor: mark,
             whitespace,
@@ -133,7 +138,9 @@ pub(super) fn draw_text_area(
             .rows()
             .get(index)
             .and_then(|row| Some((row, screen.preedit_on(row)?)));
-        if let (Some((at, preedit)), Some((shown, columns))) = (spliced, on_row) {
+        // A preview has no underline.
+        let underlined = spliced.filter(|(_, preedit)| !preedit.is_preview());
+        if let (Some((at, preedit)), Some((shown, columns))) = (underlined, on_row) {
             let line = underline(at, preedit, (screen.origin(shown), columns), area.columns);
             if line.contains(['-', '=']) {
                 lines.push(format!("_{pad}{}", &line['_'.len_utf8()..]));

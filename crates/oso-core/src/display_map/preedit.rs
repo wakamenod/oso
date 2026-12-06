@@ -1,15 +1,17 @@
 //! Text an input method is composing, the preedit, and a display row's clusters
 //! with it spliced in at the cursor (ADR 0069). It is no buffer's: nothing here
 //! changes the display map, and the renderer and the text-grid snapshots both read
-//! the cursor's row through [`row_clusters`], so they agree.
+//! the cursor's row through [`row_clusters`], so they agree. A completion's preview
+//! (ADR 0238, (b)) is a preedit that also hides the cells of the word it would
+//! replace, before the cursor.
 //!
 //! Must not depend on: `tab_map`'s internals, or anything that knows where the
 //! cursor is; the caller says where the preedit goes.
 //!
 //! The preedit's cells come from [`text_clusters`], so it takes the cells and
 //! escapes it would take as text that is no buffer's. What follows it on the row
-//! keeps its own cells, moved right by the preedit's width; a tab there keeps the
-//! width of its buffer column.
+//! keeps its own cells, moved right by the preedit's width less the cells it hides;
+//! a tab there keeps the width of its buffer column.
 
 use std::ops::{ControlFlow, Range};
 
@@ -46,6 +48,10 @@ pub struct Preedit {
     segment: Option<Range<usize>>,
     /// Its clusters, by column from its start.
     clusters: Vec<Cluster>,
+    /// The cells of the line it is drawn over, from where it starts: a preview's word.
+    hides: usize,
+    /// Whether it is a completion's preview, drawn as text, not as a composition.
+    preview: bool,
 }
 
 impl Preedit {
@@ -90,7 +96,29 @@ impl Preedit {
             caret,
             segment,
             clusters,
+            hides: 0,
+            preview: false,
         }
+    }
+
+    /// A completion's preview of `text` (ADR 0238, (b)), drawn over the `hides` cells of the
+    /// word before the cursor that it would replace, with the cursor after it.
+    pub fn preview(text: String, hides: usize) -> Self {
+        Self {
+            hides,
+            preview: true,
+            ..Self::new(text, None)
+        }
+    }
+
+    /// The cells of the line it is drawn over, from where it starts: none for a composition.
+    pub fn hides(&self) -> usize {
+        self.hides
+    }
+
+    /// Whether it is a completion's preview, drawn in the text's face with no underline.
+    pub fn is_preview(&self) -> bool {
+        self.preview
     }
 
     /// The preedit's clusters from the one that covers `column` of its own, with
@@ -171,8 +199,8 @@ impl Preedit {
 
 /// Calls `each` for the clusters of `start.row` from the one that covers
 /// `start.column`, as [`DisplaySnapshot::clusters`] gives them, with `preedit`
-/// spliced in at column `at` and what follows it moved right by its cells, until
-/// `each` breaks. Each cluster comes with whether it is the preedit's, and a preedit
+/// spliced in at column `at` in place of the cells it hides there, and what follows
+/// those moved by its cells less them, until `each` breaks. Each cluster comes with whether it is the preedit's, and a preedit
 /// cluster's offset is in the preedit's text. `at` is where a cluster starts, as a
 /// cursor is.
 pub fn row_clusters<'a>(
@@ -214,10 +242,10 @@ pub fn row_clusters<'a>(
             return;
         }
     }
-    let width = preedit.cells;
-    let from = start.column.saturating_sub(width).max(at);
+    let (width, hides) = (preedit.cells, preedit.hides);
+    let from = (start.column + hides).saturating_sub(width).max(at + hides);
     for mut cluster in display.clusters(DisplayPoint::new(start.row, from)) {
-        cluster.column += width;
+        cluster.column = (cluster.column + width).saturating_sub(hides);
         if each(marked(cluster), false).is_break() {
             return;
         }
@@ -388,6 +416,26 @@ mod tests {
                 assert_eq!(got.1, want.1, "from column {column}");
             }
         }
+    }
+
+    #[test]
+    fn a_preview_is_drawn_over_the_cells_it_hides() {
+        let display = snapshot("x = pri;\n");
+        // Longer than the word, and shorter, with the rest moved either way.
+        for (text, row_text) in [("println", "x = println;"), ("pr", "x = pr;")] {
+            let preview = Preedit::preview(text.into(), 3);
+            let spliced = row(&display, DisplayPoint::new(0, 0), Some((4, &preview)));
+            assert_eq!(texts(&spliced), row_text);
+            let last = spliced.last().unwrap();
+            assert_eq!(last.0, 4 + text.len(), "`;` right after it");
+            assert!(preview.is_preview() && preview.caret().is_none());
+        }
+        // Read from inside it and from past it.
+        let preview = Preedit::preview("println".into(), 3);
+        let inside = row(&display, DisplayPoint::new(0, 6), Some((4, &preview)));
+        assert_eq!(texts(&inside), "intln;");
+        let past = row(&display, DisplayPoint::new(0, 11), Some((4, &preview)));
+        assert_eq!(past, [(11, ";".to_owned(), false)]);
     }
 
     #[test]

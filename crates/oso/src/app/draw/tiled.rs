@@ -531,8 +531,10 @@ fn text<'a>(
         },
         others: &cells.others,
         // Where the screen was laid out with it: the selected window, not beneath a prompt
-        // (ADR 0104).
-        preedit: editor.preedit().filter(|_| screen.preedit().is_some()),
+        // (ADR 0104); or the completion popup's preview (ADR 0238).
+        preedit: (editor.preedit())
+            .or_else(|| editor.completion_preview())
+            .filter(|_| screen.preedit().is_some()),
         fills,
         labels: drawn.labels.get(labels).unwrap_or_default(),
         whitespace: editor.visual_aids().whitespace
