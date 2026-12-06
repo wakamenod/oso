@@ -156,7 +156,9 @@ changes no column. InlayMap, which would insert text below the TabMap, is not bu
   the rest one also from the line's leading blanks and bullet, at most 1,024 columns of it. The
   WrapMap's `Fit::prefix` gives either a transcript's indent or a line's prefixes, each at most
   half a row; its fast path for a line that fits reads the first prefix only. A rewrap stops
-  only where a row starts with the prefixes it had, at a line's start too, and an edit within
+  only where a row starts with the prefixes it had, at a line's start too, and the line after
+  it kept its own, as an edit that makes a heading leaves its own line's prefixes but changes
+  the lines after (a property-test seed of 2026-12-06), and an edit within
   half a row of a line's start lays the line out again from its start. A `ScreenRow`'s indent is
   its first prefix on a line's first row; `Screen::lead` gives the blank cells before its origin,
   and `Screen::shown_end` the column past the text area. `editor/org_indent.rs` sets the rule and

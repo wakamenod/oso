@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc f5fc8884ff236c85f9f1e78fe409d04a3e5a1289460084171deadbe01c199481 # shrinks to text = "", columns = 8
+cc 461e03a67131378e04db14d556917e3f54dd35da2c00a5cf705294d3e1639a2e # shrinks to text = "- 1\n 1-- *\n1a -a1\na1*a1--1-1-1*--  \n-a* a *a-\n1  *\na1  \n \n-\n-1- **a1*\n\n    aa1a- **a1\n1- *aa*1-\na", edits = [(70, 1, "*")], columns = 10

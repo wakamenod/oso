@@ -70,7 +70,7 @@ pub(super) struct Ahead {
 
 impl Ahead {
     /// Whether line `line` of `display` has the prefixes the one that held `old` in `before`
-    /// had (ADR 0165, ADR 0237).
+    /// had, and the line after it those of the line after that one (ADR 0165, ADR 0237).
     pub(super) fn same_indent(
         &mut self,
         fit: Fit,
@@ -84,9 +84,20 @@ impl Ahead {
         }
         let old_line = before.offset_to_display_point(old).row;
         // The first prefixes, cheaper, tell most apart: a heading's changed level, every line
-        // to the next heading.
-        let same = fit.first_prefix(before, old_line) == fit.first_prefix(display, line)
-            && fit.prefix(before, old_line) == fit.prefix(display, line);
+        // to the next heading. The line after must have kept its own too, as an edit that
+        // makes or unmakes a heading on this line leaves this line's prefixes as they were
+        // but changes every line after it.
+        let same_at = |old_line: usize, line: usize| {
+            fit.first_prefix(before, old_line) == fit.first_prefix(display, line)
+                && fit.prefix(before, old_line) == fit.prefix(display, line)
+        };
+        let (old_last, last) = (before.max_point().row, display.max_point().row);
+        let next_same = match (old_line < old_last, line < last) {
+            (true, true) => same_at(old_line + 1, line + 1),
+            (false, false) => true,
+            _ => false,
+        };
+        let same = same_at(old_line, line) && next_same;
         self.indent = Some((line, same));
         same
     }
