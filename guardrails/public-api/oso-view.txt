@@ -1,0 +1,133 @@
+pub mod oso_view
+pub mod oso_view::channel
+pub struct oso_view::channel::Channel(_)
+impl oso_view::channel::Channel
+pub fn oso_view::channel::Channel::new(oso_platform::control::unix::ControlStream) -> Self
+pub fn oso_view::channel::Channel::receive_reply(&self) -> std::io::error::Result<oso_view::message::Reply>
+pub fn oso_view::channel::Channel::receive_request(&self) -> std::io::error::Result<(oso_view::message::Request, std::os::fd::owned::OwnedFd)>
+pub fn oso_view::channel::Channel::send_reply(&self, &oso_view::message::Reply) -> std::io::error::Result<()>
+pub fn oso_view::channel::Channel::send_request(&self, &oso_view::message::Request, std::os::fd::owned::BorrowedFd<'_>) -> std::io::error::Result<()>
+pub fn oso_view::channel::Channel::stream(&self) -> &oso_platform::control::unix::ControlStream
+impl core::fmt::Debug for oso_view::channel::Channel
+pub fn oso_view::channel::Channel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub mod oso_view::limits
+pub const oso_view::limits::BYTES_PER_PIXEL: u64
+pub const oso_view::limits::DECODER_MEMORY: u64
+pub const oso_view::limits::KILL_MEMORY: u64
+pub const oso_view::limits::MAP_LEN: usize
+pub const oso_view::limits::MAX_ANIMATION_BYTES: u64
+pub const oso_view::limits::MAX_FRAMES: u32
+pub const oso_view::limits::MAX_IMAGE_FILE: u64
+pub const oso_view::limits::MAX_PIXELS: u64
+pub const oso_view::limits::MAX_SIDE: u32
+pub const oso_view::limits::REQUEST_TIME: core::time::Duration
+pub fn oso_view::limits::allowed(u32, u32) -> bool
+pub fn oso_view::limits::fit(u32, u32, u32, u32) -> (u32, u32)
+pub fn oso_view::limits::rgba_len(u32, u32) -> core::option::Option<usize>
+pub mod oso_view::message
+pub enum oso_view::message::Error
+pub oso_view::message::Error::Bounds
+pub oso_view::message::Error::Long
+pub oso_view::message::Error::Short
+pub oso_view::message::Error::Unknown
+impl core::clone::Clone for oso_view::message::Error
+pub fn oso_view::message::Error::clone(&self) -> oso_view::message::Error
+impl core::cmp::Eq for oso_view::message::Error
+impl core::cmp::PartialEq for oso_view::message::Error
+pub fn oso_view::message::Error::eq(&self, &oso_view::message::Error) -> bool
+impl core::fmt::Debug for oso_view::message::Error
+pub fn oso_view::message::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_view::message::Error
+impl core::marker::StructuralPartialEq for oso_view::message::Error
+pub enum oso_view::message::Format
+pub oso_view::message::Format::Bmp
+pub oso_view::message::Format::Gif
+pub oso_view::message::Format::Heic
+pub oso_view::message::Format::Jpeg
+pub oso_view::message::Format::Png
+pub oso_view::message::Format::Svg
+pub oso_view::message::Format::Tiff
+pub oso_view::message::Format::Webp
+impl core::clone::Clone for oso_view::message::Format
+pub fn oso_view::message::Format::clone(&self) -> oso_view::message::Format
+impl core::cmp::Eq for oso_view::message::Format
+impl core::cmp::PartialEq for oso_view::message::Format
+pub fn oso_view::message::Format::eq(&self, &oso_view::message::Format) -> bool
+impl core::fmt::Debug for oso_view::message::Format
+pub fn oso_view::message::Format::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_view::message::Format
+impl core::marker::StructuralPartialEq for oso_view::message::Format
+pub enum oso_view::message::Refusal
+pub oso_view::message::Refusal::FileTooLarge
+pub oso_view::message::Refusal::Memory
+pub oso_view::message::Refusal::NoFrame
+pub oso_view::message::Refusal::TooLarge
+pub oso_view::message::Refusal::TooLarge::height: u32
+pub oso_view::message::Refusal::TooLarge::width: u32
+pub oso_view::message::Refusal::Unknown
+impl core::clone::Clone for oso_view::message::Refusal
+pub fn oso_view::message::Refusal::clone(&self) -> oso_view::message::Refusal
+impl core::cmp::Eq for oso_view::message::Refusal
+impl core::cmp::PartialEq for oso_view::message::Refusal
+pub fn oso_view::message::Refusal::eq(&self, &oso_view::message::Refusal) -> bool
+impl core::fmt::Debug for oso_view::message::Refusal
+pub fn oso_view::message::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_view::message::Refusal
+impl core::marker::StructuralPartialEq for oso_view::message::Refusal
+pub enum oso_view::message::Reply
+pub oso_view::message::Reply::Failed
+pub oso_view::message::Reply::Failed::id: u64
+pub oso_view::message::Reply::Info
+pub oso_view::message::Reply::Info::format: oso_view::message::Format
+pub oso_view::message::Reply::Info::frames: u32
+pub oso_view::message::Reply::Info::height: u32
+pub oso_view::message::Reply::Info::id: u64
+pub oso_view::message::Reply::Info::width: u32
+pub oso_view::message::Reply::Pixels
+pub oso_view::message::Reply::Pixels::delay_ms: u32
+pub oso_view::message::Reply::Pixels::frame: u32
+pub oso_view::message::Reply::Pixels::height: u32
+pub oso_view::message::Reply::Pixels::id: u64
+pub oso_view::message::Reply::Pixels::width: u32
+pub oso_view::message::Reply::Ready
+pub oso_view::message::Reply::Refused
+pub oso_view::message::Reply::Refused::id: u64
+pub oso_view::message::Reply::Refused::refusal: oso_view::message::Refusal
+impl oso_view::message::Reply
+pub fn oso_view::message::Reply::decode(&[u8]) -> core::result::Result<Self, oso_view::message::Error>
+pub fn oso_view::message::Reply::encode(&self) -> alloc::vec::Vec<u8>
+pub fn oso_view::message::Reply::id(&self) -> core::option::Option<u64>
+impl core::clone::Clone for oso_view::message::Reply
+pub fn oso_view::message::Reply::clone(&self) -> oso_view::message::Reply
+impl core::cmp::Eq for oso_view::message::Reply
+impl core::cmp::PartialEq for oso_view::message::Reply
+pub fn oso_view::message::Reply::eq(&self, &oso_view::message::Reply) -> bool
+impl core::fmt::Debug for oso_view::message::Reply
+pub fn oso_view::message::Reply::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_view::message::Reply
+impl core::marker::StructuralPartialEq for oso_view::message::Reply
+pub enum oso_view::message::Request
+pub oso_view::message::Request::Decode
+pub oso_view::message::Request::Decode::frame: u32
+pub oso_view::message::Request::Decode::id: u64
+pub oso_view::message::Request::Decode::max_height: u32
+pub oso_view::message::Request::Decode::max_width: u32
+pub oso_view::message::Request::Hello
+pub oso_view::message::Request::Hello::map_len: u32
+pub oso_view::message::Request::Probe
+pub oso_view::message::Request::Probe::id: u64
+impl oso_view::message::Request
+pub fn oso_view::message::Request::decode(&[u8]) -> core::result::Result<Self, oso_view::message::Error>
+pub fn oso_view::message::Request::encode(&self) -> alloc::vec::Vec<u8>
+pub fn oso_view::message::Request::id(&self) -> core::option::Option<u64>
+impl core::clone::Clone for oso_view::message::Request
+pub fn oso_view::message::Request::clone(&self) -> oso_view::message::Request
+impl core::cmp::Eq for oso_view::message::Request
+impl core::cmp::PartialEq for oso_view::message::Request
+pub fn oso_view::message::Request::eq(&self, &oso_view::message::Request) -> bool
+impl core::fmt::Debug for oso_view::message::Request
+pub fn oso_view::message::Request::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_view::message::Request
+impl core::marker::StructuralPartialEq for oso_view::message::Request
+pub const oso_view::message::MAX_MESSAGE: usize
+pub fn oso_view::message::body_len([u8; 4]) -> core::result::Result<usize, oso_view::message::Error>

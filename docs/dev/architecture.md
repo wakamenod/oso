@@ -57,6 +57,10 @@ crates/
 │                   bin: the executable of the browser's two helper apps
 │                   in oso.app; only `main`, which runs oso-browser's
 │                   helper, built only with its `browser` feature
+├── oso-view/       the view helper's protocol: requests, replies, the
+│                   limits both sides check, and the channel over a control
+│                   stream's pair; used by the tip crate and the helper
+│                   (ADR 0231)
 └── oso-platform/   OS abstractions: the text-system trait and its
                     shaping/rasterizing backends, the window layer,
                     clipboard, filesystem and paths (the home
@@ -107,7 +111,8 @@ executable of the helper apps CEF starts, and `OSO_BROWSER=1 just install` and `
 put it into `oso.app` with CEF's framework (`packaging/macos/browser-bundle.sh`). `oso-browser`
 calls CEF through function pointers that `oso_platform::library` finds with `dlsym`, after
 `oso_platform::signature` has checked the framework; it has no `extern` block and links
-nothing. These rules, and the allowed layers of
+nothing. `oso-view` depends on `oso-platform` only; the tip crate and `oso-view-helper` will use it
+([ADR 0231](adr/0231-images-and-pdfs.md)). These rules, and the allowed layers of
 modules inside each crate, are listed in
 [`guardrails/layers.txt`](../../guardrails/layers.txt) and enforced by
 `crates/oso/tests/architecture`
