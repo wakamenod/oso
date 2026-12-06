@@ -1,6 +1,6 @@
 # 0154. consult-line
 
-- Status: Accepted
+- Status: Accepted, amended by 0233
 - Date: 2026-11-18
 
 ## Context

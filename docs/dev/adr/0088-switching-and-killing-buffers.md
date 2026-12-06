@@ -1,6 +1,6 @@
 # 0088. Switching and killing buffers
 
-- Status: Accepted, amended by 0100, 0112, 0114, 0138, 0148, 0171 and 0232
+- Status: Accepted, amended by 0100, 0112, 0114, 0138, 0148, 0171, 0232 and 0233
 - Date: 2026-11-08
 
 ## Context
