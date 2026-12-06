@@ -8,14 +8,14 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use oso_core::buffer::{Baseline, Buffer, Replacement};
+use oso_core::buffer::{Baseline, Buffer, ChangedBy, Replacement};
 use oso_core::editor::Editor;
 use oso_core::org::tangle::Scope;
 use oso_core::rope::Rope;
 use oso_core::window::{Screen, ViewSize};
 
 use super::remembered::Remembered;
-use super::work::{Done, Planned, planned, write};
+use super::work::{Done, Planned, plan, planned, write};
 use super::{Next, next, question, remember_yes, unsaved_visit};
 use crate::saver::tangle::Outcome;
 
@@ -79,7 +79,7 @@ fn a_yes_remembers_and_the_same_set_asks_nothing_after() {
     let text = block("a.sh", "", "echo a");
     let planned = plan_in(&dir, &text, Scope::File).unwrap();
     let mut remembered = Remembered::start(None, || {});
-    assert_eq!(remember_yes(&mut remembered, &planned), Some(true));
+    assert_eq!(remember_yes(&mut remembered, &planned, None), Some(true));
     let again = plan_in(&dir, &text, Scope::File).unwrap();
     assert_eq!(next(&remembered, &again), Next::Write);
     // Another body to the same file is the same set.
@@ -93,7 +93,7 @@ fn a_changed_set_asks_again_and_marks_what_is_new() {
     let dir = scratch();
     let mut remembered = Remembered::start(None, || {});
     let first = plan_in(&dir, &block("a.sh", "", "echo a"), Scope::File).unwrap();
-    remember_yes(&mut remembered, &first);
+    remember_yes(&mut remembered, &first, None);
     // A target added.
     let text = [block("a.sh", "", "echo a"), block("c.sh", "", "echo c")].concat();
     let added = plan_in(&dir, &text, Scope::File).unwrap();
@@ -113,7 +113,7 @@ fn a_changed_set_asks_again_and_marks_what_is_new() {
     let renamed = plan_in(&dir, &block("b.sh", "", "echo a"), Scope::File).unwrap();
     assert!(matches!(next(&remembered, &renamed), Next::Ask(Some(_))));
     // A target removed.
-    remember_yes(&mut remembered, &added);
+    remember_yes(&mut remembered, &added, None);
     assert!(matches!(next(&remembered, &first), Next::Ask(Some(_))));
     let _ = fs::remove_dir_all(&dir);
 }
@@ -131,7 +131,7 @@ fn a_part_asks_about_the_whole_file_s_set() {
     assert_eq!(part.set.paths(), paths(&dir, &["a.sh", "b.sh"]));
     assert_eq!(next(&remembered, &part), Next::Ask(None));
     // Once the file's set is remembered, C-u asks nothing.
-    assert_eq!(remember_yes(&mut remembered, &part), Some(true));
+    assert_eq!(remember_yes(&mut remembered, &part, None), Some(true));
     let again = plan_in(&dir, &text, Scope::TargetOf(at)).unwrap();
     assert_eq!(next(&remembered, &again), Next::Write);
     // With the set changed elsewhere in the file, C-u asks.
@@ -174,10 +174,10 @@ fn a_part_tangles_though_the_rest_is_refused_and_its_yes_is_not_remembered() {
     );
     assert!(listing.contains("this yes is not remembered"), "{listing}");
     let mut remembered = Remembered::start(None, || {});
-    assert_eq!(remember_yes(&mut remembered, &part), None);
+    assert_eq!(remember_yes(&mut remembered, &part, None), None);
     assert_eq!(remembered.files().count(), 0);
     // Even with the scope's set remembered by some other way, a part always asks.
-    remembered.remember(part.canonical.as_deref().unwrap(), part.set.paths());
+    remembered.remember(part.canonical.as_deref().unwrap(), part.set.paths(), None);
     assert!(matches!(next(&remembered, &part), Next::Ask(Some(_))));
     // The targets are looked at on disk as a whole file's are.
     fs::create_dir(dir.join("b.sh.d")).unwrap();
@@ -234,9 +234,20 @@ fn refusals_come_before_any_question() {
     // The Org file by its own name, which the plan refuses with its line.
     let refused = plan_in(&dir, &block("init.org", "", "echo a"), Scope::File);
     assert!(refused.err().unwrap().contains("(line 1)"));
-    // A file with no block to tangle says so.
-    let none = plan_in(&dir, "* Notes\n", Scope::File).err().unwrap();
-    assert_eq!(none, "No block of init.org tangles to a file");
+    // A file with no block to tangle says so, but not after a save.
+    assert!(
+        plan_in(&dir, "* Notes\n", Scope::File)
+            .unwrap()
+            .targets
+            .is_empty()
+    );
+    let source = dir.join("init.org");
+    match plan(1, &Rope::from("* Notes\n"), &source, Scope::File, false) {
+        Done::Said { said, .. } => assert_eq!(said, "No block of init.org tangles to a file"),
+        done => panic!("{done:?}"),
+    }
+    let quiet = plan(1, &Rope::from("* Notes\n"), &source, Scope::File, true);
+    assert!(matches!(quiet, Done::Untangled { number: 1 }), "{quiet:?}");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -246,7 +257,7 @@ fn a_symlinked_org_path_matches_its_record() {
     let text = block("a.sh", "", "echo a");
     let first = plan_in(&dir, &text, Scope::File).unwrap();
     let mut remembered = Remembered::start(None, || {});
-    remember_yes(&mut remembered, &first);
+    remember_yes(&mut remembered, &first, None);
     #[cfg(unix)]
     {
         let link = dir.join("link.org");
@@ -265,6 +276,28 @@ fn a_symlinked_org_path_matches_its_record() {
     // Forgotten, it asks again.
     assert!(remembered.forget(first.canonical.as_deref().unwrap()));
     assert_eq!(next(&remembered, &first), Next::Ask(None));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_question_says_who_changed_the_file_since_its_last_yes() {
+    let dir = scratch();
+    let mut planned = plan_in(&dir, &block("a.sh", "", "echo a"), Scope::File).unwrap();
+    planned.changed_by = Some(ChangedBy::Agent);
+    assert_eq!(
+        question::label(&planned),
+        "An agent changed init.org: tangle it into this file?"
+    );
+    planned.changed_by = Some(ChangedBy::Outside);
+    assert_eq!(
+        question::label(&planned),
+        "init.org changed outside oso: tangle it into this file?"
+    );
+    planned.partial = Some("why".into());
+    assert_eq!(
+        question::label(&planned),
+        "init.org changed outside oso: tangle part of it into this file?"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 

@@ -56,6 +56,7 @@ mod view;
 pub(crate) use trim::{Reads, TooLong, Trim, TrimRules, as_spans, trailing_whitespace};
 
 pub use crate::secret::Verdict;
+pub use agent::ChangedBy;
 pub use baseline::{Baseline, DiskState, FileStamp};
 pub use carried::FileFacts;
 pub use copy_marks::CopyMarks;
@@ -203,6 +204,8 @@ pub struct Buffer {
     kept_from_agent_changes: bool,
     /// The agent channel opened it (ADR 0085).
     opened_by_agent: bool,
+    /// Who other than the person changed the text since the host cleared it (ADR 0228).
+    changed_by: Option<ChangedBy>,
     /// What an agent's open or save would have started, waiting for the person (ADR 0118).
     waits: Waits,
     /// What the modeline says of the language server that follows it (ADR 0138).
@@ -297,6 +300,7 @@ impl Buffer {
             withheld_from_agents: false,
             kept_from_agent_changes: false,
             opened_by_agent: false,
+            changed_by: None,
             waits: Waits::default(),
             server: None,
             terminal: false,

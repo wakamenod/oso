@@ -24,6 +24,7 @@ mod conversations;
 mod dired;
 mod edits;
 mod finding;
+mod folds;
 mod git_status;
 mod lsp;
 mod review;
@@ -157,6 +158,7 @@ pub fn run_all(exe: &Path, scale: &Scale) -> Result<Report, String> {
     wrote.map_err(|e| format!("{}: {e}", mixed.display()))?;
     key_latency(exe, &mixed, scale, &mut report)?;
     windows::windows(exe, &mixed, &dir, scale, &mut report)?;
+    folds::folds(exe, scale.key_runs, scale.keys / 2, &mut report)?;
     finding::finding(exe, scale.key_runs, scale.keys, &mut report)?;
     dired::dired(exe, scale.key_runs, scale.keys, &mut report)?;
     syntax::highlighted_typing(exe, scale.key_runs, scale.keys, &mut report)?;

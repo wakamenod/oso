@@ -11,8 +11,9 @@
 //! - A fold hides `start..end`. A line break inside one ends no row: a **display line** is a
 //!   buffer line with what the folds that start on it hide, and the rest of the line each
 //!   ends on, joined to it. Folds that touch are one run of hidden text, shown as one
-//!   placeholder, the first's. A display line and an offset convert in O(log f · log n), f the
-//!   outermost folds.
+//!   placeholder, the first's. Each fold counts the line breaks it hides and each gap those that
+//!   show, so a display line and an offset convert in one seek of the tree and one of the
+//!   TabMap, O(log f + log n), f the outermost folds.
 //!
 //! No `Debug` here prints an offset, as where folds are tells where a buffer's headings are.
 
@@ -68,8 +69,12 @@ struct Hidden {
 
 #[derive(Clone)]
 enum FoldItem {
-    /// Text that shows, never empty.
-    Gap(usize),
+    /// Text that shows, never empty, and the line breaks in it; 0 in a fold inside another,
+    /// whose lines nothing reads, and before the first fold is made.
+    Gap {
+        bytes: usize,
+        breaks: usize,
+    },
     Fold(Hidden),
 }
 
@@ -80,6 +85,9 @@ struct FoldSummary {
     folds: usize,
     /// The line breaks folds hide.
     breaks: usize,
+    /// The line breaks in the text that shows: a fold's display line is how many come before
+    /// it.
+    shown: usize,
 }
 
 impl Summary for FoldSummary {
@@ -87,6 +95,7 @@ impl Summary for FoldSummary {
         self.bytes += other.bytes;
         self.folds += other.folds;
         self.breaks += other.breaks;
+        self.shown += other.shown;
     }
 }
 
@@ -95,14 +104,16 @@ impl Item for FoldItem {
 
     fn summary(&self) -> FoldSummary {
         match self {
-            Self::Gap(bytes) => FoldSummary {
+            Self::Gap { bytes, breaks } => FoldSummary {
                 bytes: *bytes,
+                shown: *breaks,
                 ..FoldSummary::default()
             },
             Self::Fold(hidden) => FoldSummary {
                 bytes: hidden.bytes,
                 folds: 1,
                 breaks: hidden.breaks,
+                shown: 0,
             },
         }
     }
@@ -124,13 +135,25 @@ impl Dimension<FoldSummary> for Bytes {
     }
 }
 
+#[cfg(test)]
 /// A position in folds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct Folds(usize);
 
+#[cfg(test)]
 impl Dimension<FoldSummary> for Folds {
     fn add_summary(&mut self, summary: &FoldSummary) {
         self.0 += summary.folds;
+    }
+}
+
+/// A position in the line breaks that show.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Shown(usize);
+
+impl Dimension<FoldSummary> for Shown {
+    fn add_summary(&mut self, summary: &FoldSummary) {
+        self.0 += summary.shown;
     }
 }
 
@@ -181,7 +204,10 @@ impl FoldMap {
     pub(crate) fn new(len: usize) -> Self {
         let mut tree = SumTree::new();
         if len > 0 {
-            tree.push(FoldItem::Gap(len));
+            tree.push(FoldItem::Gap {
+                bytes: len,
+                breaks: 0,
+            });
         }
         Self { tree }
     }
@@ -388,9 +414,9 @@ impl FoldMap {
         // The last item of `left`, if a gap.
         if from > 0 {
             let (kept, last) = left.split(&Bytes(from - 1), Bias::Right);
-            if let Some(FoldItem::Gap(bytes)) = last.iter().next() {
+            if let Some(gap @ FoldItem::Gap { bytes, .. }) = last.iter().next() {
                 from -= bytes;
-                middle.push(FoldItem::Gap(*bytes));
+                middle.push(gap.clone());
                 left = kept;
             }
         }
@@ -409,7 +435,7 @@ impl FoldMap {
                     .iter()
                     .map(|item| item.summary().bytes)
                     .sum::<usize>();
-            if reached > end && !(after_fold && matches!(first, FoldItem::Gap(_))) {
+            if reached > end && !(after_fold && matches!(first, FoldItem::Gap { .. })) {
                 break;
             }
             right = right.split(&Bytes(first.summary().bytes), Bias::Right).1;
@@ -438,7 +464,8 @@ impl FoldMap {
     }
 
     /// Puts back a stretch with its folds changed, in order and apart, `tab` the tab map now
-    /// for the outermost folds, which count the line breaks they hide.
+    /// for the outermost folds and the gaps between them, which count their line breaks. Reads
+    /// one line from `tab` at each edge of a fold and of the stretch.
     fn put(&mut self, stretch: Stretch, tab: Option<&TabMap>) {
         let Stretch {
             mut left,
@@ -447,28 +474,39 @@ impl FoldMap {
             folds,
             right,
         } = stretch;
-        let mut at = start;
+        let line = |offset| tab.map_or(0, |tab| line_of(tab, offset));
+        let (mut at, mut at_line) = (start, line(start));
         for fold in folds {
             debug_assert!(at <= fold.range.start && fold.range.end <= end);
             debug_assert_eq!(fold.inner.len(), fold.range.len());
+            let start_line = line(fold.range.start);
             if fold.range.start > at {
-                left.push(FoldItem::Gap(fold.range.start - at));
+                left.push(FoldItem::Gap {
+                    bytes: fold.range.start - at,
+                    breaks: start_line - at_line,
+                });
             }
+            let end_line = line(fold.range.end);
             left.push(FoldItem::Fold(Hidden {
                 bytes: fold.range.len(),
-                breaks: tab.map_or(0, |tab| {
-                    line_of(tab, fold.range.end) - line_of(tab, fold.range.start)
-                }),
+                breaks: end_line - start_line,
                 placeholder: fold.placeholder,
                 inner: fold.inner,
             }));
-            at = fold.range.end;
+            (at, at_line) = (fold.range.end, end_line);
         }
         if end > at {
-            left.push(FoldItem::Gap(end - at));
+            left.push(FoldItem::Gap {
+                bytes: end - at,
+                breaks: line(end) - at_line,
+            });
         }
         left.append(right);
         self.tree = left;
+        if let Some(tab) = tab {
+            let summary = self.tree.summary();
+            debug_assert_eq!(summary.breaks + summary.shown, tab.summary().lines);
+        }
     }
 
     /// The outermost folds that meet `range`, in order; an empty range meets the fold whose
@@ -503,7 +541,7 @@ impl FoldMap {
         cursor.seek(&Bytes(offset), Bias::Right);
         match cursor.item()? {
             FoldItem::Fold(hidden) => Some((&hidden.inner, cursor.start().0)),
-            FoldItem::Gap(_) => None,
+            FoldItem::Gap { .. } => None,
         }
     }
 

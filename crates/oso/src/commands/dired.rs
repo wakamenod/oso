@@ -1,6 +1,6 @@
 //! The directory editor's commands (ADR 0134), step 1a: listing a directory, moving between
-//! its rows and directories, opening what a row names, refreshing, ordering, hiding details
-//! and copying names.
+//! its rows and directories, going to a row by its name, opening what a row names, refreshing,
+//! ordering, hiding details, copying names and saying the main keys.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
 //! and asks the host, which lists directories on the lister's threads. A command whose request
@@ -62,8 +62,19 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dired-goto-file",
+        doc: "In a listing, move point to the name of the row of a file read in the prompt, which starts at the listing's directory.\n\nThe mark is set where point was first, as Emacs's dired does. A path that is not an entry of the directory listed, as one in a directory below, leaves point where it is.",
+        args: ArgSpec::File {
+            prompt: "Goto file:",
+            history: "file",
+        },
+        reach: Reach::Look,
+        run: goto_file,
+        state: None,
+    },
+    Command {
         name: "dired-next-line",
-        doc: "In a listing, move down a row, or a count of rows, to the start of its name.",
+        doc: "In a listing, move down a row, or a count of rows, to the start of its name.\n\nWith Shift, as `S-<down>`, it selects, as `next-line` does.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: next_line,
@@ -71,10 +82,34 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "dired-previous-line",
-        doc: "In a listing, move up a row, or a count of rows, to the start of its name.",
+        doc: "In a listing, move up a row, or a count of rows, to the start of its name.\n\nWith Shift, as `S-<up>`, it selects, as `previous-line` does.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: previous_line,
+        state: None,
+    },
+    Command {
+        name: "dired-next-dirline",
+        doc: "In a listing, move down to the next directory's row, or a count of them, to the start of its name.\n\n`.` and `..` are directories; a link to one is not. With no such row, point stays and it says so.",
+        args: ArgSpec::Count,
+        reach: Reach::Look,
+        run: next_dirline,
+        state: None,
+    },
+    Command {
+        name: "dired-prev-dirline",
+        doc: "In a listing, move up to the previous directory's row, or a count of them, to the start of its name.\n\n`.` and `..` are directories; a link to one is not. With no such row, point stays and it says so.",
+        args: ArgSpec::Count,
+        reach: Reach::Look,
+        run: prev_dirline,
+        state: None,
+    },
+    Command {
+        name: "dired-summary",
+        doc: "In a listing, say its main keys in the echo area, as dired's `?` does.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: summary,
         state: None,
     },
     Command {
@@ -115,11 +150,21 @@ pub const COMMANDS: &[Command] = &[
 pub const KEYS: &[(&str, &str)] = &[
     ("RET", "dired-find-file"),
     ("f", "dired-find-file"),
+    ("e", "dired-find-file"),
     ("o", "dired-find-file-other-window"),
     ("^", "dired-up-directory"),
+    ("j", "dired-goto-file"),
     ("n", "dired-next-line"),
     ("SPC", "dired-next-line"),
     ("p", "dired-previous-line"),
+    // dired remaps `next-line` and `previous-line`, so their keys go to the names too.
+    ("C-n", "dired-next-line"),
+    ("<down>", "dired-next-line"),
+    ("C-p", "dired-previous-line"),
+    ("<up>", "dired-previous-line"),
+    (">", "dired-next-dirline"),
+    ("<", "dired-prev-dirline"),
+    ("?", "dired-summary"),
     ("g", "dired-revert"),
     ("w", "dired-copy-filename-as-kill"),
     ("(", "dired-hide-details-mode"),
@@ -233,6 +278,19 @@ fn up_directory(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// Sets the mark where the cursors are, as dired's `push-mark` does before it looks, and asks the
+/// host to move them to the row that names the path read.
+fn goto_file(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let buffer = listing(ctx)?;
+    let path = PathBuf::from(ctx.answer().unwrap_or_default());
+    ctx.editor.current_mut().0.selections.push_marks();
+    ctx.editor.message("Mark set");
+    ctx.editor
+        .request_listing(ListingRequest::Goto { buffer, path });
+    ctx.request_redraw();
+    Ok(())
+}
+
 /// Moves every cursor `n` rows, to the start of the row's name, staying on the rows.
 pub(super) fn move_rows(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
     let buffer = listing(ctx)?;
@@ -260,11 +318,44 @@ pub(super) fn move_rows(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError>
 }
 
 fn next_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    listing(ctx)?;
+    super::mark::shift_select(ctx);
     move_rows(ctx, args.count())
 }
 
 fn previous_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    listing(ctx)?;
+    super::mark::shift_select(ctx);
     move_rows(ctx, args.count().saturating_neg())
+}
+
+/// Asks the host to move the cursors `count` directory rows, as only its rows say which are
+/// directories: with the details hidden, the text has no mode to tell.
+fn dirline(ctx: &mut Ctx<'_>, count: isize) -> Result<(), CommandError> {
+    let buffer = listing(ctx)?;
+    ctx.editor
+        .request_listing(ListingRequest::Dirline { buffer, count });
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn next_dirline(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    dirline(ctx, args.count())
+}
+
+fn prev_dirline(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    dirline(ctx, args.count().saturating_neg())
+}
+
+/// What `?` says: dired's summary, but `h-elp`, as oso has no `describe-mode` yet.
+pub(super) const SUMMARY: &str =
+    "d-elete, u-ndelete, x-punge, f-ind, o-ther window, R-ename, C-opy";
+
+fn summary(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    listing(ctx)?;
+    ctx.editor.message(SUMMARY);
+    ctx.request_redraw();
+    Ok(())
 }
 
 fn revert(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

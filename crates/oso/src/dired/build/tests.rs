@@ -66,6 +66,7 @@ fn shown(details: bool, entries: &[Entry]) -> (String, super::Shown) {
         notes: &[],
         details,
         marked: &marked,
+        flagged: &HashSet::new(),
     };
     let shown = build(&shape, &refs, at(), &mut |_| 0);
     (shown.text.text().to_string(), shown)
@@ -187,6 +188,7 @@ fn notes_go_under_the_header() {
         notes: &notes,
         details: true,
         marked: &marked,
+        flagged: &HashSet::new(),
     };
     let shown = build(&shape, &refs, at(), &mut |_| 0);
     assert_eq!(shown.header_lines, 2);
@@ -229,6 +231,7 @@ fn a_marked_row_shows_its_mark_and_its_name_in_the_marked_face() {
         notes: &[],
         details: false,
         marked: &marked,
+        flagged: &HashSet::new(),
     };
     let shown = build(&shape, &refs, at(), &mut |_| 0);
     let text = shown.text.text().to_string();

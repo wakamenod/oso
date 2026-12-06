@@ -3,13 +3,24 @@
 //! the file may hold secrets, which the channel refuses to open, a review judges the names its
 //! files go by with, and a review's side is opened for highlighting under (ADR 0122); and
 //! whether the channel may read its text at all, which a terminal's copy has from its terminal
-//! (ADR 0203).
+//! (ADR 0203); and whether the channel, or something outside oso, changed its text since the
+//! person last vouched for it, so that an Org file asks before it tangles again (ADR 0228).
 //!
 //! Must not depend on: the editor or the host's channel.
 
 use std::path::Path;
 
 use super::{Buffer, Verdict};
+
+/// Who changed a buffer's text, other than the person at its keys, since the host last cleared
+/// the mark (ADR 0228, Q11): an Org file so changed asks again before it tangles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChangedBy {
+    /// A command the agent channel ran, or the one the person's `y` to its question ran.
+    Agent,
+    /// Something outside oso changed the file, and the buffer read it.
+    Outside,
+}
 
 impl Buffer {
     /// Whether `path`, as it is spelled, names a file that may hold secrets, by the patterns
@@ -59,6 +70,24 @@ impl Buffer {
     /// [`Self::keep_from_agent_changes`].
     pub fn kept_from_agent_changes(&self) -> bool {
         self.kept_from_agent_changes
+    }
+
+    /// Who other than the person changed the text since [`Self::forget_changed_by`]: the agent
+    /// channel if it did, whatever else did too.
+    pub fn changed_by(&self) -> Option<ChangedBy> {
+        self.changed_by
+    }
+
+    /// Notes that `by` changed the text. The agent's mark is kept over the outside's.
+    pub fn note_changed_by(&mut self, by: ChangedBy) {
+        if self.changed_by != Some(ChangedBy::Agent) {
+            self.changed_by = Some(by);
+        }
+    }
+
+    /// Clears the mark: the person vouched for the text as it is now.
+    pub fn forget_changed_by(&mut self) {
+        self.changed_by = None;
     }
 
     /// Notes that the agent channel opened it.

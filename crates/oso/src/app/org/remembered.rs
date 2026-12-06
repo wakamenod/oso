@@ -6,6 +6,10 @@
 //!
 //! - Each record is an Org file's canonical path on a line, then its targets, each on a line
 //!   of its own after a tab, as the plan's target set gives them: absolute, sorted, each once.
+//!   After the Org file's path and a tab comes its stamp as oso last saved or read it unmarked
+//!   (ADR 0228, step 7): its time in seconds and nanoseconds, its length, and its device and
+//!   inode or `-`. No path kept holds a tab or a line break, so neither part can pass for the
+//!   other. A record with no stamp, as step 6 wrote them, or one that cannot be read, has none.
 //! - A thread of its own reads the file once, then applies each change to what the file holds
 //!   by then, and writes it whole through a `.part`, so that another instance's records stay. A
 //!   file it could not read, as one past [`MOST_BYTES`] or not this user's, is never replaced.
@@ -22,6 +26,9 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
+use std::time::{Duration, SystemTime};
+
+use oso_core::buffer::FileStamp;
 use oso_platform::privacy::PrivateDir;
 
 use crate::app::agent::sites::TANGLE_FILES;
@@ -42,6 +49,8 @@ pub(super) struct Record {
     pub(super) file: PathBuf,
     /// Its targets: absolute, sorted, each once.
     pub(super) targets: Vec<PathBuf>,
+    /// The Org file as oso last saved or read it with no mark (ADR 0228, step 7), if known.
+    pub(super) stamp: Option<FileStamp>,
 }
 
 /// A change to the file.
@@ -116,6 +125,29 @@ impl Remembered {
             .map(|record| record.targets.as_slice())
     }
 
+    /// The Org file at `file` as oso last saved or read it unmarked, if it is kept with a stamp.
+    pub(super) fn stamp(&self, file: &Path) -> Option<FileStamp> {
+        (self.records.iter())
+            .find(|record| record.file == file)
+            .and_then(|record| record.stamp)
+    }
+
+    /// Keeps `stamp` for `file`, if it is kept: the person saved it unmarked.
+    pub(super) fn restamp(&mut self, file: &Path, stamp: FileStamp) {
+        let Some(record) = self.records.iter().find(|record| record.file == file) else {
+            return;
+        };
+        if record.stamp == Some(stamp) {
+            return;
+        }
+        let record = Record {
+            stamp: Some(stamp),
+            ..record.clone()
+        };
+        put(&mut self.records, record.clone());
+        self.send(Job::Set(record));
+    }
+
     /// The Org files kept, the newest first.
     pub(super) fn files(&self) -> impl Iterator<Item = &Path> {
         self.records
@@ -124,12 +156,18 @@ impl Remembered {
             .map(|record| record.file.as_path())
     }
 
-    /// Keeps `targets` for `file`, here and in the file: false if either is no path to keep,
-    /// or there are too many targets, so that the file asks each time.
-    pub(super) fn remember(&mut self, file: &Path, targets: &[PathBuf]) -> bool {
+    /// Keeps `targets` for `file`, with its `stamp`, here and in the file: false if either is
+    /// no path to keep, or there are too many targets, so that the file asks each time.
+    pub(super) fn remember(
+        &mut self,
+        file: &Path,
+        targets: &[PathBuf],
+        stamp: Option<FileStamp>,
+    ) -> bool {
         let record = Record {
             file: file.to_path_buf(),
             targets: targets.to_vec(),
+            stamp,
         };
         if !keeps(&record) {
             return false;
@@ -223,12 +261,17 @@ fn parse(bytes: &[u8]) -> Vec<Record> {
         }
         finish(current.take(), spoilt, &mut records);
         spoilt = false;
-        let path = std::str::from_utf8(line).ok().map(PathBuf::from);
+        let (file, stamp) = match line.iter().position(|&b| b == b'\t') {
+            Some(at) => (&line[..at], parse_stamp(&line[at + 1..])),
+            None => (line, None),
+        };
+        let path = std::str::from_utf8(file).ok().map(PathBuf::from);
         current = path
             .filter(|path| kept_path(path).is_some())
             .map(|file| Record {
                 file,
                 targets: Vec::new(),
+                stamp,
             });
     }
     finish(current, spoilt, &mut records);
@@ -247,6 +290,10 @@ fn text(records: &[Record]) -> String {
             continue;
         };
         text.push_str(file);
+        if let Some(stamp) = record.stamp.and_then(stamp_text) {
+            text.push('\t');
+            text.push_str(&stamp);
+        }
         text.push('\n');
         for target in record.targets.iter().filter_map(|target| kept_path(target)) {
             text.push('\t');
@@ -255,6 +302,47 @@ fn text(records: &[Record]) -> String {
         }
     }
     text
+}
+
+/// `stamp` as a record keeps it, if its time is one it can say.
+fn stamp_text(stamp: FileStamp) -> Option<String> {
+    let since = stamp.modified.duration_since(SystemTime::UNIX_EPOCH).ok()?;
+    let identity = stamp.identity.map_or_else(
+        || "-".to_owned(),
+        |(device, inode)| format!("{device}:{inode}"),
+    );
+    Some(format!(
+        "{}.{:09} {} {identity}",
+        since.as_secs(),
+        since.subsec_nanos(),
+        stamp.len
+    ))
+}
+
+/// The stamp `bytes` say, as [`stamp_text`] writes it: none if they say none.
+fn parse_stamp(bytes: &[u8]) -> Option<FileStamp> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut parts = text.split(' ');
+    let (time, len, identity) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() {
+        return None;
+    }
+    let (seconds, nanos) = time.split_once('.')?;
+    let nanos: u32 = (nanos.len() == 9).then(|| nanos.parse().ok()).flatten()?;
+    let since = Duration::new(seconds.parse().ok()?, nanos);
+    let identity = match identity {
+        "-" => None,
+        both => {
+            let (device, inode) = both.split_once(':')?;
+            Some((device.parse().ok()?, inode.parse().ok()?))
+        }
+    };
+    Some(FileStamp {
+        modified: SystemTime::UNIX_EPOCH.checked_add(since)?,
+        len: len.parse().ok()?,
+        mode: 0,
+        identity,
+    })
 }
 
 /// The file's records, none if there is none.

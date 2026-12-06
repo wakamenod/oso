@@ -108,7 +108,7 @@ mod wraps;
 mod write;
 mod yank_pop;
 
-pub use crate::search::{SearchJob, SearchReport};
+pub use crate::search::{SearchJob, SearchReport, compile_regex};
 pub use agent::AgentChannel;
 pub use aids::{ViewSample, VisualAids};
 pub use browser::{BrowserRequest, PageEdit, PageListAct, PageScroll};
@@ -133,7 +133,9 @@ pub use isearch::{Isearch, MatchCells};
 pub use jejeje::JejejeRequest;
 pub use jump::{Chose, JumpActionError, JumpCells, LabelCells};
 pub use kill::{ClipboardWrite, YankError};
-pub use listings::{Listing, ListingOrder, ListingRequest, ListingShown, RowMark};
+pub use listings::{
+    Listing, ListingOrder, ListingRequest, ListingShown, RowKind, RowMark, RowState,
+};
 pub use macros::{MAX_MACRO_EVENTS, MAX_MACRO_TEXT, MacroError, MacroEvent};
 pub use messages::row_text;
 pub use migemo::PageFind;

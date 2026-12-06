@@ -60,7 +60,7 @@ impl Gpu {
 /// The budgets in `docs/dev/roadmap.md`, with "no freeze" as 100 ms. Each key's
 /// latency, as a 99th percentile, fails over its budget on a real GPU; the rest are
 /// read by hand on the author's Mac (ADR 0025, ADR 0046, ADR 0123).
-pub const BUDGETS: [(&str, f64); 27] = [
+pub const BUDGETS: [(&str, f64); 31] = [
     ("key_p99_ms", 8.0),
     ("type_p99_ms", 8.0),
     ("del_p99_ms", 8.0),
@@ -75,6 +75,10 @@ pub const BUDGETS: [(&str, f64); 27] = [
     ("win16_other_p99_ms", 8.0),
     ("syntax_type_p99_ms", 8.0),
     ("indent_ret_p99_ms", 8.0),
+    ("fold_keys_p99_ms", 8.0),
+    ("fold_type_p99_ms", 8.0),
+    ("fold_wrap_keys_p99_ms", 8.0),
+    ("fold_wrap_type_p99_ms", 8.0),
     ("big_keys_p99_ms", 8.0),
     ("big_type_p99_ms", 8.0),
     ("big_del_p99_ms", 8.0),

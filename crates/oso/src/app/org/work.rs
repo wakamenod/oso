@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
+use oso_core::buffer::ChangedBy;
 use oso_core::org::tangle::{self, Refusal, Scope, Target, TargetSet};
 use oso_core::rope::Rope;
 
@@ -18,12 +19,14 @@ use crate::saver::tangle::{self as writer, Outcome};
 
 /// What the thread is asked.
 pub(super) enum Job {
-    /// Plan `text`, an Org buffer's, whose file is at `source`, for `scope`.
+    /// Plan `text`, an Org buffer's, whose file is at `source`, for `scope`; `quiet` for a
+    /// save's, which says nothing of a file with no target (ADR 0228, step 7).
     Plan {
         number: u64,
         text: Rope,
         source: PathBuf,
         scope: Scope,
+        quiet: bool,
     },
     /// Write each target, or skip one whose flag is set, as a buffer visiting it has unsaved
     /// changes.
@@ -40,6 +43,8 @@ pub(crate) enum Done {
     Planned(Box<Planned>),
     /// What a tangle that writes nothing says: why it is refused, or that it has no target.
     Said { number: u64, said: String },
+    /// A save's file has no target, and nothing is said.
+    Untangled { number: u64 },
     /// How each target's write ended, in the plan's order, for the Org file `name`.
     Written {
         number: u64,
@@ -60,6 +65,7 @@ impl fmt::Debug for Done {
                 .field("targets", &planned.targets.len())
                 .finish_non_exhaustive(),
             Self::Said { number, .. } => write!(f, "Said {{ number: {number}, .. }}"),
+            Self::Untangled { number } => write!(f, "Untangled {{ number: {number} }}"),
             Self::Written { number, rows, .. } => f
                 .debug_struct("Written")
                 .field("number", number)
@@ -86,6 +92,9 @@ pub(crate) struct Planned {
     pub(super) partial: Option<String>,
     /// What to write.
     pub(super) targets: Vec<Target>,
+    /// Who other than the person changed the buffer since its last yes, which the host says
+    /// and the question names (ADR 0228, Q11).
+    pub(super) changed_by: Option<ChangedBy>,
 }
 
 /// How one target's write ended, for the report.
@@ -111,7 +120,8 @@ pub(super) fn start(waker: Waker) -> Option<Sender<Job>> {
                         text,
                         source,
                         scope,
-                    } => plan(number, &text, &source, scope),
+                        quiet,
+                    } => plan(number, &text, &source, scope, quiet),
                     Job::Write {
                         number,
                         name,
@@ -147,19 +157,25 @@ pub(super) fn shown(path: &Path, home: &Path) -> String {
     }
 }
 
-/// Plans `text` for `scope`, as the whole file's when it can, and looks at each target.
-pub(super) fn plan(number: u64, text: &Rope, source: &Path, scope: Scope) -> Done {
+/// Plans `text` for `scope`, as the whole file's when it can, and looks at each target. A file
+/// with no target says so, unless `quiet`.
+pub(super) fn plan(number: u64, text: &Rope, source: &Path, scope: Scope, quiet: bool) -> Done {
     let said = |said: String| Done::Said { number, said };
     let Some(home) = oso_platform::privacy::home() else {
         return said("Tangle refused: the home directory is not known, so ~ cannot be read".into());
     };
     match planned(number, text, source, &home, scope) {
+        Ok(planned) if planned.targets.is_empty() && quiet => Done::Untangled { number },
+        Ok(planned) if planned.targets.is_empty() => {
+            said(format!("No block of {} tangles to a file", planned.name))
+        }
         Ok(planned) => Done::Planned(Box::new(planned)),
         Err(why) => said(why),
     }
 }
 
-/// [`plan`] with the home directory given, as tests give their own.
+/// [`plan`] with the home directory given, as tests give their own: a file with no target
+/// plans no target.
 pub(super) fn planned(
     number: u64,
     text: &Rope,
@@ -178,9 +194,6 @@ pub(super) fn planned(
         || source.display().to_string(),
         |name| name.to_string_lossy().into_owned(),
     );
-    if targets.is_empty() {
-        return Err(format!("No block of {name} tangles to a file"));
-    }
     for target in &targets {
         let path = shown(&target.path, home);
         match writer::look(&target.path, source) {
@@ -201,6 +214,7 @@ pub(super) fn planned(
         set,
         partial,
         targets,
+        changed_by: None,
     })
 }
 

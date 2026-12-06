@@ -7,7 +7,7 @@
 //! takes what was asked.
 
 use super::Editor;
-use crate::buffer::{Buffer, BufferId};
+use crate::buffer::{Buffer, BufferId, ChangedBy};
 use crate::minibuffer::{self, Kind, PromptError, PromptId};
 
 /// The name of the internal buffer that lists the channel's requests.
@@ -108,10 +108,24 @@ impl Editor {
 
     /// Runs `work` as the agent channel's: each prompt it opens is the agent's, and its label
     /// starts with `Agent: `, after its depth (ADR 0085).
+    ///
+    /// Each buffer visiting a file whose text `work` changed is marked as the agent's
+    /// ([`ChangedBy::Agent`]), so that an Org file asks before it tangles again (ADR 0228, Q11).
     pub fn for_agent<R>(&mut self, work: impl FnOnce(&mut Self) -> R) -> R {
+        let revisions: Vec<(BufferId, u64)> = (self.buffers.iter())
+            .filter(|(_, buffer)| buffer.path().is_some())
+            .map(|(id, buffer)| (*id, buffer.revision()))
+            .collect();
         let outer = std::mem::replace(&mut self.agent.running, true);
         let out = work(self);
         self.agent.running = outer;
+        for (id, revision) in revisions {
+            if let Some(buffer) = self.buffer_mut(id)
+                && buffer.revision() != revision
+            {
+                buffer.note_changed_by(ChangedBy::Agent);
+            }
+        }
         out
     }
 
@@ -231,7 +245,47 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::{AGENT_LOG, AgentChannel, BROWSER_LOG, MAX_AGENT_LOG};
+    use crate::buffer::{Buffer, ChangedBy, Replacement};
     use crate::editor::Editor;
+
+    #[test]
+    fn a_file_buffer_the_agent_changed_is_marked_as_the_agents_until_forgotten() {
+        let mut editor = Editor::default();
+        let visiting = |path: &str| {
+            let mut buffer = Buffer::visiting(path.into());
+            buffer.finish_empty();
+            buffer
+        };
+        let notes = editor.add_buffer(visiting("/tmp/notes.org"));
+        let other = editor.add_buffer(visiting("/tmp/other.org"));
+        let unnamed = editor.add_buffer(Buffer::from_text("scratch", ""));
+        let insert = |text| [Replacement { range: 0..0, text }];
+        editor.apply_edits(notes, &insert("typed ")).unwrap();
+        assert_eq!(
+            editor.buffer(notes).unwrap().changed_by(),
+            None,
+            "the person's"
+        );
+        editor.for_agent(|editor| {
+            editor.apply_edits(notes, &insert("agent ")).unwrap();
+            editor.apply_edits(unnamed, &insert("agent ")).unwrap();
+        });
+        let changed_by = |editor: &Editor, id| editor.buffer(id).unwrap().changed_by();
+        assert_eq!(changed_by(&editor, notes), Some(ChangedBy::Agent));
+        assert_eq!(changed_by(&editor, other), None, "unchanged");
+        assert_eq!(changed_by(&editor, unnamed), None, "no file");
+        let buffer = editor.buffer_mut(notes).unwrap();
+        buffer.note_changed_by(ChangedBy::Outside);
+        assert_eq!(
+            buffer.changed_by(),
+            Some(ChangedBy::Agent),
+            "the agent's is kept"
+        );
+        buffer.forget_changed_by();
+        assert_eq!(buffer.changed_by(), None);
+        buffer.note_changed_by(ChangedBy::Outside);
+        assert_eq!(buffer.changed_by(), Some(ChangedBy::Outside));
+    }
 
     #[test]
     fn a_prompt_the_agent_caused_says_so_after_its_depth() {

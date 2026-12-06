@@ -24,6 +24,7 @@ mod editorconfig;
 mod enghi;
 mod enghi_dates;
 mod files;
+mod folds;
 mod git_agent;
 mod git_annotate;
 mod git_commit;

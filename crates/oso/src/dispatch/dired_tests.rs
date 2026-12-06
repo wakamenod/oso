@@ -1,0 +1,132 @@
+//! Scenario tests of a listing's keys through the [`Dispatcher`] (ADR 0134): the keymap a
+//! listing has, the prompts its commands read and what they ask of the host.
+//!
+//! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
+//! window.
+
+use std::path::PathBuf;
+
+use oso_core::buffer::BufferId;
+use oso_core::editor::{Editor, Listing, ListingOrder, ListingRequest, ListingShown};
+use oso_core::load::decode_all;
+use oso_core::syntax::Highlights;
+use oso_core::window::ViewSize;
+
+use super::Dispatcher;
+use super::motion_tests::send;
+
+const TEXT: &str = "  ~/d/:\n  drwx  .\n  drwx  ..\n  -rw-  a.md\n  -rw-  b.md\n";
+
+/// A dispatcher and an editor showing a listing of `/tmp/d` with four rows, point on `a.md`.
+fn listed() -> (Dispatcher, Editor, BufferId) {
+    let mut editor = Editor::default();
+    editor.set_view_size(ViewSize::new(10, 40));
+    let id = editor.add_listing(PathBuf::from("/tmp/d"));
+    editor.show(id);
+    let shown = ListingShown {
+        record: Listing {
+            directory: PathBuf::from("/tmp/d"),
+            header_lines: 1,
+            name_column: 8,
+            rows: 4,
+            details: true,
+            order: ListingOrder::Name,
+            marked: 0,
+            flagged: 0,
+        },
+        highlights: Highlights::new(TEXT.len()),
+        resolved: Some(vec![PathBuf::from("/tmp/d")]),
+        line: 3,
+        lines: Vec::new(),
+    };
+    editor.set_listing_text(id, decode_all(TEXT.as_bytes(), Default::default()), shown);
+    (Dispatcher::new(), editor, id)
+}
+
+fn cursor(editor: &Editor) -> usize {
+    editor.window().selections.primary().cursor
+}
+
+#[test]
+fn m_del_reads_one_mark_and_ret_means_every_mark() {
+    let (mut d, mut editor, id) = listed();
+    send(&mut d, &mut editor, "M-DEL");
+    let prompt = editor.prompt().expect("M-DEL reads a mark");
+    assert_eq!(prompt.label(), "Remove marks (RET means all):");
+    send(&mut d, &mut editor, "RET");
+    assert!(editor.prompt().is_none());
+    send(&mut d, &mut editor, "M-DEL *");
+    assert!(editor.prompt().is_none(), "one character ends it");
+    send(&mut d, &mut editor, "* ? D");
+    assert_eq!(
+        editor.take_listing_requests(),
+        [
+            ListingRequest::UnmarkAll {
+                buffer: id,
+                mark: None
+            },
+            ListingRequest::UnmarkAll {
+                buffer: id,
+                mark: Some('*')
+            },
+            ListingRequest::UnmarkAll {
+                buffer: id,
+                mark: Some('D')
+            },
+        ]
+    );
+}
+
+#[test]
+fn d_flags_and_moves_down_and_x_asks_to_delete_the_flagged() {
+    let (mut d, mut editor, id) = listed();
+    send(&mut d, &mut editor, "d");
+    assert_eq!(cursor(&editor), TEXT.find("b.md").unwrap());
+    send(&mut d, &mut editor, "x");
+    assert_eq!(
+        editor.take_listing_requests(),
+        [
+            ListingRequest::Flag {
+                buffer: id,
+                lines: vec![3]
+            },
+            ListingRequest::DeleteFlagged { buffer: id },
+        ]
+    );
+}
+
+#[test]
+fn percent_m_reads_a_regexp_and_c_u_unmarks() {
+    let (mut d, mut editor, id) = listed();
+    send(&mut d, &mut editor, "% m");
+    let prompt = editor.prompt().expect("% m reads a regexp");
+    assert_eq!(prompt.label(), "Mark files (regexp):");
+    send(&mut d, &mut editor, "\\ . m d $ RET");
+    send(&mut d, &mut editor, "C-u * % a RET");
+    assert_eq!(
+        editor.take_listing_requests(),
+        [
+            ListingRequest::MarkRegexp {
+                buffer: id,
+                pattern: r"\.md$".to_owned(),
+                lines: None,
+                on: true
+            },
+            ListingRequest::MarkRegexp {
+                buffer: id,
+                pattern: "a".to_owned(),
+                lines: None,
+                on: false
+            },
+        ]
+    );
+}
+
+#[test]
+fn c_n_and_down_go_by_rows_to_the_names() {
+    let (mut d, mut editor, _) = listed();
+    send(&mut d, &mut editor, "C-n");
+    assert_eq!(cursor(&editor), TEXT.find("b.md").unwrap());
+    send(&mut d, &mut editor, "<up>");
+    assert_eq!(cursor(&editor), TEXT.find("a.md").unwrap());
+}

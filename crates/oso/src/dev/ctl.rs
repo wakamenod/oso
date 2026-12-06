@@ -32,6 +32,10 @@ methods:
   run-command NAME [ARG]
                     runs a command by name, with a numeric argument if it takes one
   show-buffer ID    shows a buffer, by the id get-state reports
+  fold START END [PLACEHOLDER]
+                    hides bytes START..END of the selected window's buffer behind
+                    PLACEHOLDER, \"...\" if none is given
+  unfold START END  shows the outermost folds of that buffer that meet START..END
   check-handover    the generation, or why a restart would lose text
   export-state      what a new instance needs to take over: paths and positions,
                     and the generation
@@ -163,6 +167,7 @@ fn parse_params(
             Some(json!({ "start_row": start, "rows": rows }))
         }
         "show-buffer" => Some(json!({ "buffer": parse_number(method, "ID", positional)? })),
+        "fold" | "unfold" => Some(parse_fold(method, positional)?),
         "import-state" => {
             let state = positional.next().ok_or("import-state needs JSON")?;
             let state: Value =
@@ -229,6 +234,21 @@ fn parse_params(
         _ => None,
     };
     Ok(params)
+}
+
+/// The arguments of `fold`, `START END [PLACEHOLDER]`, and of `unfold`, `START END`.
+fn parse_fold(
+    method: &str,
+    positional: &mut impl Iterator<Item = String>,
+) -> Result<Value, String> {
+    let start = parse_number(method, "START", positional)?;
+    let end = parse_number(method, "END", positional)?;
+    let placeholder = if method == "fold" {
+        positional.next()
+    } else {
+        None
+    };
+    Ok(json!({ "start": start, "end": end, "placeholder": placeholder }))
 }
 
 /// The next argument of `method`, called `what` in messages, as a number.
@@ -336,6 +356,26 @@ mod tests {
             parse(&["screenshot", "--pid=7"]).unwrap().unwrap().pid,
             Some(7)
         );
+    }
+
+    #[test]
+    fn parses_fold_and_unfold() {
+        let params = |args: &[&str]| parse(args).unwrap().unwrap().params;
+        assert_eq!(
+            params(&["fold", "3", "9", " ▼"]),
+            Some(json!({ "start": 3, "end": 9, "placeholder": " ▼" }))
+        );
+        assert_eq!(
+            params(&["fold", "3", "9"]),
+            Some(json!({ "start": 3, "end": 9, "placeholder": null }))
+        );
+        assert_eq!(
+            params(&["unfold", "3", "3"]),
+            Some(json!({ "start": 3, "end": 3, "placeholder": null }))
+        );
+        assert!(parse(&["unfold", "3", "3", "x"]).is_err());
+        assert!(parse(&["fold", "3"]).unwrap_err().contains("END"));
+        assert!(parse(&["fold", "a", "3"]).unwrap_err().contains("START"));
     }
 
     #[test]

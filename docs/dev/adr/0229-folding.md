@@ -335,3 +335,33 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
   fold's start landed inside it, and `C-b` from its end stayed there.
 - A trailing blank hidden at the end of a fold's text is not read for `C-e`'s code end: the
   code ends at the fold's edge where Emacs's would end before the blank and be adjusted out.
+
+### Step 9c-2: the dev socket and the benchmark
+
+- The dev socket's `fold` and `unfold` fold the selected window's buffer as an Org command
+  will, and `get-state`'s `folds` lists the outermost folds in view, at most 256, for the
+  end-to-end flows. `fold` takes up to 65,536 ranges in one request, so that the benchmark
+  folds its 100,000 headings in five. A buffer that may hold secrets gets no fold from there
+  and shows none, as whether a range hides anything tells its length. The agent channel is
+  unchanged (6).
+- The benchmark's keys and typing over the folded buffer, wrapped or not, are held to the 8 ms
+  budget of every key; their thresholds against the baseline wait for six runs on `main`, and
+  until then they are reported only, as folding and unfolding the whole buffer are.
+- Fold-all over 100,000 wrapped headings took about 9 s against 0.7 s unwrapped, about 90 µs
+  a fold, as each fold rewraps its row: step 10's `S-TAB` must apply its folds as one batch.
+  Typing over the wrapped folded buffer reached a p99 of 7 ms against the 8 ms budget.
+- That cost is the folds', not the file's: on the same 9 MB file, a key took 4.2 ms at p50
+  folded against 1.5 ms unfolded (macOS, the app's own key-to-present times). Folding's own work
+  on an edit is about 0.1 ms; the rest is finding where display lines start, O(log² f) rope
+  and tree reads per drawn row, several times a frame. A follow-up keeps each gap's line breaks
+  in the fold tree's summary, so that a display line's start is one seek.
+
+### Display lines in one seek, after 9c-2
+
+- The text that shows between folds counts its line breaks in the fold tree, as each fold counts
+  those it hides, so a display line's start is one seek: after the line breaks that show before
+  it, past those the folds before it hide. Before, a search over the folds read the rope at each
+  step, O(log² f) reads for each drawn row. With 100,000 folds a display line's start took
+  0.27 µs against 4.3 µs (in-process, release build).
+- The counts come from the TabMap where a stretch of the tree is put back: one line read at
+  each edge of a fold, as the folds' own counts took before.

@@ -71,13 +71,44 @@ fn counted(names: &[String]) -> String {
     format!("{} {noun} ({})", names.len(), shown.join(", "))
 }
 
+/// The rows an operation acts on.
+#[derive(Clone, Copy)]
+pub(super) enum Chosen<'a> {
+    /// The marked rows, or with none the rows at these lines, as `C`, `R` and `D` take them.
+    MarkedOr(&'a [usize]),
+    /// The rows flagged for deletion, as `x` takes them.
+    Flagged,
+}
+
+/// The rows `chosen` names in `listing`, each once: the marked ones, or with none those at the
+/// lines named, or the flagged ones.
+fn chosen_rows<'a>(listing: &'a super::Listing, chosen: Chosen<'_>) -> Vec<&'a crate::dired::Row> {
+    let rows: Vec<&crate::dired::Row> = match chosen {
+        Chosen::MarkedOr(lines) if listing.marked.is_empty() => lines
+            .iter()
+            .filter_map(|line| listing.row_at(*line))
+            .filter(|row| row.name != "." && row.name != "..")
+            .collect(),
+        Chosen::MarkedOr(_) => (listing.rows.iter())
+            .filter(|row| listing.marked.contains(&row.name))
+            .collect(),
+        Chosen::Flagged => (listing.rows.iter())
+            .filter(|row| listing.flagged.contains(&row.name))
+            .collect(),
+    };
+    let mut seen = std::collections::HashSet::new();
+    rows.into_iter()
+        .filter(|row| seen.insert(row.name.clone()))
+        .collect()
+}
+
 impl App {
     /// Starts the operation a command asked for, or the question before it.
     pub(super) fn ask_for_operation(
         &mut self,
         buffer: BufferId,
         kind: Kind,
-        lines: &[usize],
+        chosen: Chosen<'_>,
         target: PathBuf,
     ) {
         if self.dired.ops.running.is_some() {
@@ -89,23 +120,7 @@ impl App {
         if listing.rows_of != listing.directory {
             return self.editor.message("Still listing the directory");
         }
-        // The marked rows, or with none those the command named, and which are directories.
-        let rows: Vec<&crate::dired::Row> = if listing.marked.is_empty() {
-            lines
-                .iter()
-                .filter_map(|line| listing.row_at(*line))
-                .filter(|row| row.name != "." && row.name != "..")
-                .collect()
-        } else {
-            (listing.rows.iter())
-                .filter(|row| listing.marked.contains(&row.name))
-                .collect()
-        };
-        let mut seen = std::collections::HashSet::new();
-        let rows: Vec<&crate::dired::Row> = rows
-            .into_iter()
-            .filter(|row| seen.insert(row.name.clone()))
-            .collect();
+        let rows = chosen_rows(listing, chosen);
         let shown: Vec<String> = rows
             .iter()
             .map(|row| {
@@ -121,7 +136,10 @@ impl App {
             .map(|row| row.face == Some(oso_core::syntax::Highlight::DiredDirectory))
             .collect();
         if names.is_empty() {
-            return self.editor.message("No file on this line");
+            return self.editor.message(match chosen {
+                Chosen::MarkedOr(_) => "No file on this line",
+                Chosen::Flagged => "(No deletions requested)",
+            });
         }
         let plan = Plan {
             kind,
@@ -369,11 +387,19 @@ impl App {
         relisted.sort_unstable();
         relisted.dedup();
         for id in relisted {
+            // What was asked to go is no longer marked or flagged, whether it went or not.
             if let Some(listing) = self.dired.by_buffer.get_mut(&id)
                 && kind == Kind::Delete
                 && id == running.buffer
             {
-                listing.marked = std::sync::Arc::default();
+                for set in [&mut listing.marked, &mut listing.flagged] {
+                    if running.plan.names.iter().any(|name| set.contains(name)) {
+                        let set = std::sync::Arc::make_mut(set);
+                        for name in &running.plan.names {
+                            set.remove(name);
+                        }
+                    }
+                }
             }
             self.list_again(id);
         }

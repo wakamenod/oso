@@ -628,7 +628,9 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   that cannot be read says why.
 - `n`/`p` (and `SPC`) go by rows to the name, `RET` (or `f`) opens a file or lists a directory in
   the same buffer, `o` does it in another window, `^` lists the directory above with point on
-  the one left, `g` lists it again, `w` copies the names at the cursors (`0 w` their absolute
+  the one left, `j` reads a file's path from the listing's directory and goes to its row's
+  name, setting the mark where point was (a path not in the directory listed moves nothing, as
+  in Emacs), `g` lists it again, `w` copies the names at the cursors (`0 w` their absolute
   paths), `q` shows the buffer before. `C-x k` kills a listing, and `C-x b` goes back to one.
 - A shown listing is listed again within a second of its directory changing, each window's
   point on the name it was on.
@@ -636,6 +638,25 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   unmarks, each with a count, or over the rows a shown region covers; `U` unmarks every row and
   `t` toggles every mark. A mark is a `*` before the row, in the warning's colour with the row's
   name, and the modeline counts them: `Dired by name  3 marked`. Marks stay over a refresh.
+  `U` says how many marks it removed.
+- As in dired, `C-n`/`C-p` and `<down>`/`<up>` go by rows to the name too, and Shift selects
+  with them; `e` opens as `f` does; `>` and `<` go to the next and previous directory's row
+  (`.` and `..` among them, no link), or say `No more subdirectories`; `M-}` and `M-{` (also
+  `* C-n` and `* C-p`) go to the next and previous marked row, from the other end once past the
+  last, saying `(Wraparound for next marked file)`. `* /` marks every directory's row and `* @`
+  every link's, in the shown region if there is one, `C-u` unmarking them, and each says how
+  many changed. `* m`, `* u`, `* DEL`, `* !` and `* t` are `m`, `u`, `DEL`, `U` and `t`. `?`
+  names the main keys.
+- `d` flags the row at point for deletion and moves down, as `m` marks: a `D` before the row, in
+  a terminal's red with its name, and the modeline counts them (`1 marked  2 flagged`). A row
+  is marked or flagged, not both: `m` on a flagged row marks it and `d` on a marked one flags it;
+  `t` leaves flagged rows. `x` deletes the flagged rows after the question `D` asks, or says
+  `(No deletions requested)`. `M-DEL` (also `* ?`) reads `*` or `D` and takes that mark off
+  every row, `RET` every mark.
+- `% m` (also `* %`) marks the rows whose names a regexp matches, in the shown region if there is
+  one, `C-u` unmarking them, and says how many changed. The regexp is the one
+  `query-replace-regexp` reads (`\.md$`, not Emacs's `\.md\'`), ignoring case unless it holds
+  an uppercase letter.
 - `C` copies and `R` moves the marked rows, or the row at point, to a path read from the
   directory of the next window's listing (`C-u`: this one's). `D` deletes them after a question
   that names them, and `+` makes a directory with its parents. Before writing over anything, a

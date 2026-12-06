@@ -6,8 +6,6 @@
 //! longer wanted, is freed off the UI thread, and no name is looked for row by row but the one a
 //! command asked for, once the whole listing is in.
 
-use std::collections::HashSet;
-use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -104,7 +102,8 @@ impl App {
                 Some((*window, header + index))
             })
             .collect();
-        let stale = built.done && whole_listing_in(listing, built.marked_names, built.stamp);
+        let said = (built.remarked.as_ref()).and_then(|remarked| remarked.said.clone());
+        let stale = built.done && whole_listing_in(listing, built.remarked, built.stamp);
         let record = Record {
             directory: listing.directory.clone(),
             header_lines: header,
@@ -113,6 +112,7 @@ impl App {
             details: listing.options.details,
             order: sort,
             marked: built.marked,
+            flagged: built.flagged,
         };
         // Kept, at O(1), so that what the listing replaces is freed off the UI thread.
         let old_text = (self.editor.buffer(answer.buffer))
@@ -131,6 +131,9 @@ impl App {
         // What the listing replaced is freed off this thread.
         self.freer.free((old_text, refused, old_rows));
         self.buffers_changed();
+        if let Some(said) = said.filter(|_| built.done) {
+            self.editor.message(said);
+        }
         if stale {
             self.list_again(answer.buffer);
         }
@@ -182,19 +185,20 @@ impl App {
     }
 }
 
-/// Notes that the whole listing asked for is in: what a command asked for is done, the marks it
-/// inverted, as `t` asked, are the ones kept from now on, and the stamp read before it is the
-/// listing's. Whether the watcher saw the directory change while it was read.
+/// Notes that the whole listing asked for is in: what a command asked for is done, the marks
+/// its remarks made, as `t` and `% m` asked, are the ones kept from now on, and the stamp read
+/// before it is the listing's. Whether the watcher saw the directory change while it was read.
 fn whole_listing_in(
     listing: &mut super::Listing,
-    marked: Option<Arc<HashSet<OsString>>>,
+    remarked: Option<dired::Remarked>,
     stamp: Option<FileStamp>,
 ) -> bool {
     listing.point = None;
     listing.line = None;
-    if let Some(marked) = marked {
-        listing.marked = marked;
-        listing.invert = false;
+    if let Some(remarked) = remarked {
+        listing.marked = remarked.marked;
+        listing.flagged = remarked.flagged;
+        listing.remarks.clear();
     }
     listing.stamp = Some(stamp);
     listing.whole = true;

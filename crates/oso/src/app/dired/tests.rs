@@ -4,7 +4,8 @@
 
 use std::path::{Path, PathBuf};
 
-use super::lexically_clean;
+use super::{entry_named, lexically_clean, nth_dirline};
+use crate::dired::Row;
 
 #[test]
 fn a_directory_is_cleaned_by_its_words() {
@@ -18,4 +19,86 @@ fn a_directory_is_cleaned_by_its_words() {
         PathBuf::from("/start/sub")
     );
     assert_eq!(lexically_clean(Path::new("/.."), start), PathBuf::from("/"));
+}
+
+#[test]
+fn j_finds_an_entry_of_the_directory_listed_by_its_name() {
+    let row = |name: &str| Row {
+        name: name.into(),
+        enters: name == "sub",
+        modified: None,
+        face: None,
+        name_len: name.len(),
+    };
+    let rows: Vec<Row> = [".", "..", "a.md", "a.md~", "b.md", "sub"]
+        .into_iter()
+        .map(row)
+        .collect();
+    let directory = Path::new("/tmp/d");
+    let find = |path: &str| entry_named(directory, &rows, Path::new(path));
+    assert_eq!(find("/tmp/d/b.md"), Some(4));
+    assert_eq!(find("b.md"), Some(4));
+    assert_eq!(find("a.md~"), Some(3));
+    assert_eq!(find("/tmp/d/sub/"), Some(5));
+    assert_eq!(find("/tmp/d/x/../b.md"), Some(4));
+    // As in Emacs: no listed row for the directory itself, the one above, a name in another
+    // case or a path below.
+    for none in [
+        "/tmp/d/",
+        "/tmp/d/.",
+        "/tmp/d/..",
+        "/tmp/d/B.MD",
+        "/tmp/d/b",
+        "/tmp/d/nope",
+        "/tmp/d/sub/inner.txt",
+        "/tmp/b.md",
+        "/",
+    ] {
+        assert_eq!(find(none), None, "{none}");
+    }
+}
+
+#[test]
+fn angle_brackets_count_directory_rows_and_no_links() {
+    use oso_core::syntax::Highlight;
+    let row = |name: &str, face| Row {
+        name: name.into(),
+        enters: false,
+        modified: None,
+        face,
+        name_len: name.len(),
+    };
+    let dir = Some(Highlight::DiredDirectory);
+    // Header on line 0; rows from line 1.
+    let rows = [
+        row(".", dir),
+        row("..", dir),
+        row("adir", dir),
+        row("b.md", None),
+        row("dlink", Some(Highlight::DiredSymlink)),
+        row("zdir", dir),
+    ];
+    // `from` is the first line looked at going down: the cursor's next, or its own at its start.
+    assert_eq!(nth_dirline(&rows, 1, 0, 1), Some(1), "from the header, `.`");
+    assert_eq!(nth_dirline(&rows, 1, 4, 1), Some(6), "past the link, zdir");
+    assert_eq!(nth_dirline(&rows, 1, 1, 3), Some(3));
+    assert_eq!(nth_dirline(&rows, 1, 7, 1), None, "none below zdir");
+    assert_eq!(nth_dirline(&rows, 1, 1, 9), None, "too many: none");
+    // Going up, `from` is the cursor's line plus one: rows before the cursor's.
+    assert_eq!(
+        nth_dirline(&rows, 1, 7, -1),
+        Some(3),
+        "from zdir, past the link, adir"
+    );
+    assert_eq!(nth_dirline(&rows, 1, 7, -3), Some(1));
+    assert_eq!(nth_dirline(&rows, 1, 2, -1), None, "none above `.`");
+    assert_eq!(nth_dirline(&rows, 1, 1, -1), None, "none above the header");
+    assert_eq!(
+        nth_dirline(&rows, 1, 5, 0),
+        Some(4),
+        "0: the cursor's own row"
+    );
+    assert_eq!(nth_dirline(&rows, 1, 1, 0), None, "0 on the header: none");
+    assert_eq!(nth_dirline(&rows, 1, 1, isize::MIN), None);
+    assert_eq!(nth_dirline(&rows, 1, usize::MAX, 1), None);
 }

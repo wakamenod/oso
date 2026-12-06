@@ -30,6 +30,7 @@ fn shown(
             details: true,
             order: super::super::ListingOrder::Name,
             marked: 0,
+            flagged: 0,
         },
         highlights,
         resolved: Some(vec![PathBuf::from(directory)]),
@@ -168,11 +169,11 @@ fn a_mark_changes_one_character_and_its_faces_and_moves_no_cursor() {
     let cursor = editor.window().selections.primary().cursor;
     let row = super::RowMark {
         line: 3,
-        marked: true,
+        state: super::RowState::Marked,
         face: None,
         name_len: "notes.md".len(),
     };
-    editor.set_listing_marks(id, &[row], 1);
+    editor.set_listing_marks(id, &[row], (1, 0));
     let buffer = editor.buffer(id).unwrap();
     let marked = TEXT.replacen("  -rw-  notes", "* -rw-  notes", 1);
     assert_eq!(buffer.text().to_string(), marked);
@@ -192,11 +193,11 @@ fn a_mark_changes_one_character_and_its_faces_and_moves_no_cursor() {
         &[
             header,
             super::RowMark {
-                marked: false,
+                state: super::RowState::Unmarked,
                 ..row
             },
         ],
-        0,
+        (0, 0),
     );
     let buffer = editor.buffer(id).unwrap();
     assert_eq!(buffer.text().to_string(), TEXT);
@@ -205,6 +206,28 @@ fn a_mark_changes_one_character_and_its_faces_and_moves_no_cursor() {
         None
     );
     assert_eq!(buffer.mode_note(), "by name");
+    // A flag is a `D`, the row's name in the flag's face too, and the modeline counts it.
+    editor.set_listing_marks(
+        id,
+        &[super::RowMark {
+            state: super::RowState::Flagged,
+            ..row
+        }],
+        (0, 1),
+    );
+    let buffer = editor.buffer(id).unwrap();
+    let flagged = TEXT.replacen("  -rw-  notes", "D -rw-  notes", 1);
+    assert_eq!(buffer.text().to_string(), flagged);
+    let highlights = buffer.highlights().unwrap();
+    assert_eq!(
+        highlights.at(flagged.find("D -rw").unwrap()),
+        Some(Highlight::DiredFlagged)
+    );
+    assert_eq!(
+        highlights.at(flagged.find("notes").unwrap()),
+        Some(Highlight::DiredFlagged)
+    );
+    assert_eq!(buffer.mode_note(), "by name  1 flagged");
 }
 
 #[test]

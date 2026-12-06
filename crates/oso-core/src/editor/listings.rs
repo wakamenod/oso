@@ -20,13 +20,17 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use super::Editor;
-use crate::buffer::{self, Buffer, BufferId, Mode, Replacement};
+use crate::buffer::{self, Buffer, BufferId, Mode};
 use crate::load::LoadSnapshot;
 use crate::rope::Rope;
 use crate::secret;
 use crate::selection::SelectionSet;
-use crate::syntax::{Highlight, Highlights};
+use crate::syntax::Highlights;
 use crate::window::WindowId;
+
+mod marks;
+
+pub use marks::{RowMark, RowState};
 
 /// How a listing orders its rows, directories first in each (ADR 0134).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -73,6 +77,8 @@ pub struct Listing {
     pub order: ListingOrder,
     /// How many rows are marked.
     pub marked: usize,
+    /// How many rows are flagged for deletion (`d`).
+    pub flagged: usize,
 }
 
 impl Listing {
@@ -83,23 +89,27 @@ impl Listing {
         text.line_start(line) + self.name_column.min(text.line_len(line))
     }
 
-    /// What the modeline says after the mode: the order, and how many rows are marked.
+    /// What the modeline says after the mode: the order, and how many rows are marked and
+    /// flagged.
     fn note(&self) -> String {
-        match self.marked {
-            0 => self.order.note().to_owned(),
-            marked => format!("{}  {marked} marked", self.order.note()),
+        let mut note = self.order.note().to_owned();
+        if self.marked > 0 {
+            note.push_str(&format!("  {} marked", self.marked));
         }
+        if self.flagged > 0 {
+            note.push_str(&format!("  {} flagged", self.flagged));
+        }
+        note
     }
 }
 
-/// A row whose mark changes (ADR 0134): its line, whether it is marked now, and the face of its
-/// name, of `name_len` bytes, which an unmarked row takes back.
+/// A kind of row that `* /` and `* @` mark (ADR 0134).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RowMark {
-    pub line: usize,
-    pub marked: bool,
-    pub face: Option<Highlight>,
-    pub name_len: usize,
+pub enum RowKind {
+    /// A directory, not a link to one, nor `.` or `..`.
+    Directory,
+    /// A link, whatever it leads to.
+    Link,
 }
 
 /// What a command asks of the host for a listing (ADR 0134).
@@ -120,6 +130,9 @@ pub enum ListingRequest {
     },
     /// List the directory above in place of the listing, with point on the one left.
     Up { buffer: BufferId },
+    /// Move the selected window's point to the name of the row that names `path`, an entry of
+    /// the directory listed (`j`); any other path leaves point where it is.
+    Goto { buffer: BufferId, path: PathBuf },
     /// List the directory again: `g`.
     Revert { buffer: BufferId },
     /// Copy the names of the rows at `lines` to the kill ring, or their absolute paths.
@@ -138,10 +151,36 @@ pub enum ListingRequest {
         lines: Vec<usize>,
         on: bool,
     },
-    /// Unmark every row (`U`).
-    UnmarkAll { buffer: BufferId },
+    /// Take the mark `mark` off every row, or every mark with none (`U`, `M-DEL`).
+    UnmarkAll {
+        buffer: BufferId,
+        mark: Option<char>,
+    },
+    /// Flag the rows at `lines` for deletion (`d`).
+    Flag { buffer: BufferId, lines: Vec<usize> },
+    /// Delete the rows flagged for deletion, once asked, as `D` deletes (`x`).
+    DeleteFlagged { buffer: BufferId },
+    /// Mark the rows whose names match the regexp `pattern`, or unmark them, among those at
+    /// `lines`, or every row with none (`% m`).
+    MarkRegexp {
+        buffer: BufferId,
+        pattern: String,
+        lines: Option<Vec<usize>>,
+        on: bool,
+    },
     /// Mark every row not marked and unmark those that are (`t`).
     ToggleMarks { buffer: BufferId },
+    /// Move the selected window's cursors `count` directory rows down, or up if it is
+    /// negative (`>`, `<`); a cursor with no such row stays.
+    Dirline { buffer: BufferId, count: isize },
+    /// Mark the rows of `kind`, or unmark them, among those at `lines`, or every row with none
+    /// (`* /`, `* @`).
+    MarkKind {
+        buffer: BufferId,
+        kind: RowKind,
+        lines: Option<Vec<usize>>,
+        on: bool,
+    },
     /// Copy the marked rows, or the rows at `lines` if none is, to `target` (`C`).
     Copy {
         buffer: BufferId,
@@ -373,70 +412,6 @@ impl Editor {
                 (window.id(), text.offset_to_point(cursor).row)
             })
             .collect()
-    }
-
-    /// Marks or unmarks `rows` of the listing `id` in place: each row's first character becomes
-    /// `*` or a space, in the mark's face, and its name takes the marked face or its own back.
-    /// `marked` is how many rows are marked now, which the modeline says. No cursor moves and no
-    /// undo; O(log n) a row. A line that is no row's, or out of the text, is left alone.
-    pub fn set_listing_marks(&mut self, id: BufferId, rows: &[RowMark], marked: usize) {
-        let Some(record) = self.listings.records.get(&id).cloned() else {
-            return;
-        };
-        let Some(buffer) = self.buffer(id).filter(|buffer| is_listing(buffer)) else {
-            return;
-        };
-        let text = buffer.text();
-        let first = record.header_lines;
-        let last = first + record.rows;
-        let rows: Vec<(usize, &RowMark)> = rows
-            .iter()
-            .filter(|row| (first..last).contains(&row.line) && text.line_len(row.line) > 0)
-            .map(|row| (text.line_start(row.line), row))
-            .collect();
-        let edits: Vec<Replacement<'_>> = rows
-            .iter()
-            .map(|(start, row)| Replacement {
-                range: *start..start + 1,
-                text: if row.marked { "*" } else { " " },
-            })
-            .collect();
-        let names: Vec<(usize, usize, &RowMark)> = rows
-            .iter()
-            .map(|(start, row)| (*start, record.name_start(text, row.line), *row))
-            .collect();
-        let staged = buffer.stage_internal(&edits);
-        // The highlights go around the edit, which keeps no generated ones: each mark is one
-        // byte for one, so they cover the text after it as before.
-        let highlights = self
-            .buffer_mut(id)
-            .and_then(Buffer::take_generated_highlights);
-        if let Some(staged) = staged {
-            let views = self.moved_views(id, &staged.display(), staged.steps(), staged.rewrap());
-            if let Some(buffer) = self.buffer_mut(id) {
-                buffer.commit_internal(staged);
-            }
-            self.commit_views(id, views);
-        }
-        let Some(buffer) = self.buffer_mut(id) else {
-            return;
-        };
-        if let Some(mut highlights) = highlights {
-            for (start, name, row) in names {
-                let mark = row.marked.then_some(Highlight::DiredMark);
-                highlights.replace(start..start + 1, [(1, mark)]);
-                let face = if row.marked {
-                    Some(Highlight::DiredMarked)
-                } else {
-                    row.face
-                };
-                highlights.replace(name..name + row.name_len, [(row.name_len, face)]);
-            }
-            let _ = buffer.set_generated_highlights(highlights);
-        }
-        let record = Listing { marked, ..record };
-        buffer.set_mode_note(record.note());
-        self.listings.records.insert(id, record);
     }
 
     /// Puts in the whole text of the listing `id`, built off the UI thread, with its record and

@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use oso_core::buffer::{Baseline, Buffer, BufferId, ContentId, DiskState};
+use oso_core::buffer::{Baseline, Buffer, BufferId, ChangedBy, ContentId, DiskState};
 use oso_core::editor::ReloadOutcome;
 
 use super::{App, UserEvent};
@@ -340,6 +340,10 @@ impl App {
             ReloadOutcome::Reloaded | ReloadOutcome::Same => {
                 if let Some(buffer) = self.editor.buffer_mut(id) {
                     found_at(buffer, baseline, spelling);
+                    // Text from outside oso: an Org file asks before it tangles (ADR 0228, Q11).
+                    if outcome == ReloadOutcome::Reloaded {
+                        buffer.note_changed_by(ChangedBy::Outside);
+                    }
                 }
                 // One asked for is said even if nothing changed.
                 if outcome == ReloadOutcome::Reloaded || asked {
