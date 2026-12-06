@@ -1,8 +1,8 @@
 //! Org's concealed markup through a running instance (ADR 0244): with `[org]
 //! hide-emphasis-markers`, a file's emphasis markers and links' brackets hide, the line that
 //! holds the cursor shows as typed, `C-n` lands on the next line as typed, the toggles change
-//! what hides, and the text the socket reads stays as typed. The dev socket reports each row as
-//! it shows as its `shown`.
+//! what hides, the text the socket reads stays as typed, and the echo area names the target of
+//! the link the cursor stays on. The dev socket reports each row as it shows as its `shown`.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. What each line
 //! hides is in oso-core's tests, against Emacs.
@@ -68,4 +68,12 @@ fn org_markup_hides_but_on_the_cursors_line_and_the_toggles_show_it() {
     assert_eq!(state["echo"], "Emphasis markers shown");
     assert_eq!(state["text"]["shown"], Value::Null);
     assert_eq!(state["text"]["rows"], lines);
+
+    // With the cursor on the link a moment, the echo area names its target.
+    app.run_command("previous-line", None).unwrap();
+    app.run_command("move-beginning-of-line", None).unwrap();
+    app.run_command("forward-char", Some(10)).unwrap();
+    app.wait_for("the link's target in the echo area", |state| {
+        state["echo"] == "LINK: https://example.com"
+    });
 }

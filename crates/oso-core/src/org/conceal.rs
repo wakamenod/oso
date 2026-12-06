@@ -19,6 +19,8 @@
 //!   that came from the line before ended.
 //! - With org-modern's keywords, a keyword line's `#+`.
 //! - A line longer than [`LINE_LIMIT`] hides nothing, and no span goes past it.
+//! - The link at a place, for the echo area to say its target ([`link_target_at`]): where its
+//!   line's links hide, whether they do or not.
 
 use std::ops::Range;
 
@@ -200,6 +202,26 @@ pub(crate) fn conceals(lines: &[Line<'_>], hiding: Hiding) -> Vec<Vec<Range<usiz
         line.dedup();
     }
     out
+}
+
+/// The target of the link at byte `at` of `line`, where Org reads the line's links: in what it
+/// reads as text, in a comment, or in the value of a keyword it shows as text; none in verbatim
+/// or code, as a link there is none. Its range in the line's text. O(the line).
+pub(crate) fn link_target_at(line: Line<'_>, at: usize) -> Option<Range<usize>> {
+    let from = match class(line) {
+        Class::None => return None,
+        Class::Links => 0,
+        Class::Keyword { value, .. } => value?,
+        Class::Text { from, .. } => from.min(line.text.len()),
+    };
+    inline(&line.text[from..])
+        .into_iter()
+        .find_map(|(range, kind)| match kind {
+            Inline::Link { target, .. } if range.start + from <= at && at < range.end + from => {
+                Some(target.start + from..target.end + from)
+            }
+            _ => None,
+        })
 }
 
 /// The ranges `text`, a line or what is left of one, hides; spans holding a bar left out in a

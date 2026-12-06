@@ -94,7 +94,12 @@ again.
 - isearch and query-replace find concealed text, as Emacs's isearch opens it: the match's line
   holds the cursor, so it shows. A lazy highlight draws only what shows of its match.
 - Copy, kill, words, and the agent channel's text are the buffer's text, always.
-- With point on a link, the echo area shows its target (ADR 0228's T3), in part 3.
+- With point on a link, the echo area shows its target (ADR 0228's T3), in part 3: once the
+  cursor has stayed 300 ms on it, as a diagnostic's message is said (ADR 0138, Q14), a
+  diagnostic first, `LINK: ` and the target, for every link Org reads, its target hidden or not.
+  The text is Org's help text for a link, but Emacs shows it only on a mouse hover: saying it at
+  point is oso's own, for T3, as point's line shows the target only while it fits the window.
+  oso draws no hover text.
 
 ### 5. Settings and commands
 
@@ -139,12 +144,17 @@ the cursor goes from one line to another. The dev socket's state gives each row 
 - Step 1 (#919): conceals in the fold layer. An edit drops a conceal only if it changes the
   conceal's own text; two that a deletion brings together are joined, keeping the map's
   conceals apart (found in step 2).
-- Step 2: Org's conceals as section 2 says, checked line by line against Emacs 30's Org on a
-  corpus of 101 lines, with and without the author's org-modern (`org-modern-block-name` nil).
-  Emacs, probed again, hides emphasis's markers inside verbatim and code too, but not links
+- Step 2: Org's conceals as section 2 says, checked line by line against Emacs 32.0.50's Org
+  (9.8.10; "Emacs 30" in step 2's notes was wrong) on a corpus of 101 lines, with and without
+  the author's org-modern (`org-modern-block-name` nil). Emacs, probed again, hides emphasis's markers inside verbatim and code too, but not links
   there; oso does the same. `[[x][]]` and `[[][y]]` show as typed in oso, where Emacs hides part
   of them. A buffer larger than 1 MiB hides nothing. The renderer reads a conceal revision apart
   from the fold revision. The dev socket's state gives concealed rows as `shown`.
+- Step 3: the link at point in the echo area, as section 4 says, read where the line's links
+  hide (none in src, example or export blocks, verbatim or code, or other keywords' values).
+  A click and isearch needed nothing new: a click lands through the display map on the character
+  under the pointer, the match's line holds the cursor, and a lazy highlight's cells are only
+  those its match shows; tests hold each.
 
 ## Changes to accepted ADRs
 

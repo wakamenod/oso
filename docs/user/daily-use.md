@@ -1600,7 +1600,9 @@ Every line that holds a cursor shows as typed, in every window on the buffer, so
 there; it hides again when the cursor leaves. `C-n` and `C-p` land on the line they reach as typed.
 Nothing changes in the text: copying, searching, saving and agents see it as typed. Src, example
 and export blocks, fixed-width lines and comments show as typed, a comment's links excepted. An
-Org file larger than 1 MiB hides nothing.
+Org file larger than 1 MiB hides nothing. When the cursor stays a moment on a link, the echo area
+names its target, as `LINK: https://example.com`, so that a description cannot hide where a link
+goes.
 
 `M-x org-toggle-link-display` shows the selected buffer's links as typed, or hides them again, and
 `M-x org-toggle-emphasis-markers` does the same for emphasis's markers. Your configuration sets

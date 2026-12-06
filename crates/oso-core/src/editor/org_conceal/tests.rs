@@ -9,13 +9,13 @@ use proptest::prelude::*;
 use super::*;
 use crate::buffer::Replacement;
 use crate::display_map::DisplayPoint;
-use crate::frame::Way;
+use crate::frame::{CellRect, Way};
 use crate::motion;
 use crate::selection::SelectionSet;
 use crate::window::ViewSize;
 
 const CORPUS: &str = include_str!("corpus.org");
-/// What Emacs 30's Org shows of each line of the corpus, `org-hide-emphasis-markers` on.
+/// What Emacs 32.0.50's Org (9.8.10) shows of each line of the corpus, `org-hide-emphasis-markers` on.
 const SHOWN: &str = include_str!("shown.txt");
 /// The same with the author's org-modern, its icons left out: they are not drawn in oso.
 const SHOWN_MODERN: &str = include_str!("shown-modern.txt");
@@ -217,6 +217,129 @@ fn a_line_motion_lands_by_the_line_it_reaches_as_typed() {
     // Column 8 of the second line as typed, not as concealed.
     assert_eq!(editor.window().selections.primary().cursor, 19);
     assert_eq!(shown(&editor, id), ["d x", "[[t][d]] y", ""]);
+}
+
+#[test]
+fn the_echo_names_the_link_under_point_hidden_or_not() {
+    let text = "A [[https://example.com][d]] and https://plain.example b\n# c [[*H]]\n\
+                #+begin_src\n[[t][d]]\n#+end_src\n";
+    let (mut editor, id) = opened(text, true);
+    let at = |editor: &mut Editor, offset: usize| {
+        move_to(editor, offset);
+        editor.org_link_at_point()
+    };
+    let link = Some("LINK: https://example.com".to_owned());
+    assert_eq!(at(&mut editor, 0), None);
+    assert_eq!(at(&mut editor, 2), link);
+    assert_eq!(at(&mut editor, 27), link, "its last byte");
+    assert_eq!(at(&mut editor, 28), None, "past it");
+    let plain = text.find("https://plain").unwrap() + 3;
+    let plain_link = Some("LINK: https://plain.example".to_owned());
+    assert_eq!(at(&mut editor, plain), plain_link);
+    let comment = text.find("[[*H]]").unwrap() + 2;
+    assert_eq!(at(&mut editor, comment), Some("LINK: *H".to_owned()));
+    let in_block = text.find("[[t][d]]").unwrap() + 2;
+    assert_eq!(
+        at(&mut editor, in_block),
+        None,
+        "a src block's text is no link"
+    );
+    // Shown literal, a link is still named.
+    assert_eq!(editor.org_toggle_link_display(), Ok(false));
+    assert_eq!(at(&mut editor, 2), link);
+    // Another mode names none.
+    assert!(editor.buffer_mut(id).unwrap().set_mode(Mode::Fundamental));
+    assert_eq!(at(&mut editor, 2), None);
+}
+
+#[test]
+fn a_buffer_past_the_limit_names_no_link() {
+    let large = format!("[[t][d]]\n{}", "x\n".repeat(ORG_OUTLINE_LIMIT / 2));
+    let (mut editor, _) = opened(&large, true);
+    move_to(&mut editor, 2);
+    assert_eq!(editor.org_link_at_point(), None);
+}
+
+#[test]
+fn a_click_on_a_concealed_line_lands_on_the_character_under_the_pointer() {
+    // Line 1 shows "A b d z" while the cursor is on line 0.
+    let text = "x\nA *b* [[t][d]] z\n";
+    let (mut editor, id) = opened(text, true);
+    editor.set_frame_size(crate::frame::FrameSize {
+        rows: 12,
+        columns: 40,
+    });
+    let window = editor.window().id();
+    for (column, landed) in [(0, "A"), (2, "b"), (3, " "), (4, "d"), (6, "z"), (9, "\n")] {
+        move_to(&mut editor, 0);
+        assert_eq!(shown(&editor, id)[1], "A b d z");
+        editor.begin_command();
+        assert!(editor.click_point(window, 1, column));
+        editor.end_command();
+        let at = editor.window().selections.primary().cursor;
+        assert_eq!(&text[at..=at], landed, "column {column}");
+        // Its line then shows as typed.
+        assert_eq!(shown(&editor, id)[1], "A *b* [[t][d]] z");
+    }
+}
+
+/// Runs isearch's worker in place, as the host's thread would, and takes in its reports.
+fn drain(editor: &mut Editor) {
+    while let Some(job) = editor.take_isearch_job() {
+        let mut reports = Vec::new();
+        job.run(|report| reports.push(report));
+        for report in reports {
+            editor.isearch_reported(report);
+        }
+    }
+}
+
+/// The cells of isearch's current match and of the others in view.
+fn match_cells(editor: &Editor) -> (Vec<CellRect>, Vec<CellRect>) {
+    let mut cells = crate::editor::MatchCells::default();
+    editor.isearch_cells(editor.tiled().0.id(), &editor.screen_now(), &mut cells);
+    (cells.current, cells.others)
+}
+
+#[test]
+fn isearch_shows_its_match_s_line_as_typed_and_lights_only_what_shows_of_others() {
+    let text = "x\nA [[https://ex.com][d]] *bo*\nB [[https://ex.com][d]] *bo*\n";
+    let (mut editor, id) = opened(text, true);
+    editor.set_view_size(ViewSize::new(10, 80));
+    move_to(&mut editor, 0);
+    let cell = |row, column, columns| CellRect {
+        row,
+        column,
+        rows: 1,
+        columns,
+    };
+    editor.begin_command();
+    editor.isearch_begin(false, false);
+    editor.end_command();
+    editor.begin_command();
+    editor.isearch_add("ex.com");
+    drain(&mut editor);
+    editor.end_command();
+    // The match's line shows as typed; the other's match is all hidden, and lights nothing.
+    assert_eq!(shown(&editor, id)[1], "A [[https://ex.com][d]] *bo*");
+    assert_eq!(shown(&editor, id)[2], "B d bo");
+    assert_eq!(match_cells(&editor), (vec![cell(1, 12, 6)], vec![]));
+    editor.begin_command();
+    editor.isearch_exit();
+    editor.end_command();
+    move_to(&mut editor, 0);
+    editor.begin_command();
+    editor.isearch_begin(false, false);
+    editor.end_command();
+    editor.begin_command();
+    editor.isearch_add("bo*");
+    drain(&mut editor);
+    editor.end_command();
+    // The other's match lights what shows of it: `bo`, not its hidden `*`.
+    assert_eq!(
+        match_cells(&editor),
+        (vec![cell(1, 25, 3)], vec![cell(2, 4, 2)])
+    );
 }
 
 /// A text of Org's markup in a few lines, and blocks and headings.

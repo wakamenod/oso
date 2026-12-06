@@ -4647,6 +4647,13 @@ pub fn oso_core::editor::Editor::org_indented(&self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::set_org_indented(&mut self, oso_core::buffer::BufferId, bool) -> core::result::Result<(), alloc::string::String>
 pub fn oso_core::editor::Editor::set_org_startup_indented(&mut self, bool)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::org_link_at_point(&self) -> core::option::Option<alloc::string::String>
+pub fn oso_core::editor::Editor::org_toggle_emphasis_markers(&mut self) -> core::result::Result<bool, alloc::string::String>
+pub fn oso_core::editor::Editor::org_toggle_link_display(&mut self) -> core::result::Result<bool, alloc::string::String>
+pub fn oso_core::editor::Editor::set_org_hide_emphasis_markers(&mut self, bool)
+pub fn oso_core::editor::Editor::set_org_link_descriptive(&mut self, bool)
+pub fn oso_core::editor::Editor::show_landing_lines_as_typed(&mut self, impl core::ops::function::FnMut(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection) -> core::result::Result<(), oso_core::motion::Edge>)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::org_modern(&self, oso_core::buffer::BufferId) -> bool
 pub fn oso_core::editor::Editor::set_org_modern(&mut self, oso_core::buffer::BufferId, bool) -> core::result::Result<(), alloc::string::String>
 pub fn oso_core::editor::Editor::set_org_startup_modern(&mut self, bool)
@@ -4656,12 +4663,6 @@ pub fn oso_core::editor::Editor::org_opened(&mut self, oso_core::buffer::BufferI
 pub fn oso_core::editor::Editor::org_outline_read(&mut self, oso_core::editor::OrgOutlineRequest, &oso_core::org::Outline) -> core::result::Result<oso_core::editor::OrgDone, alloc::string::String>
 pub fn oso_core::editor::Editor::org_visibility(&mut self, oso_core::editor::OrgCall) -> core::result::Result<oso_core::editor::OrgDone, alloc::string::String>
 pub fn oso_core::editor::Editor::take_org_outline_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::OrgOutlineRequest>
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::org_toggle_emphasis_markers(&mut self) -> core::result::Result<bool, alloc::string::String>
-pub fn oso_core::editor::Editor::org_toggle_link_display(&mut self) -> core::result::Result<bool, alloc::string::String>
-pub fn oso_core::editor::Editor::set_org_hide_emphasis_markers(&mut self, bool)
-pub fn oso_core::editor::Editor::set_org_link_descriptive(&mut self, bool)
-pub fn oso_core::editor::Editor::show_landing_lines_as_typed(&mut self, impl core::ops::function::FnMut(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection) -> core::result::Result<(), oso_core::motion::Edge>)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::other_or_split_below(&mut self, impl core::ops::function::Fn(&Self, &oso_core::window::Window) -> bool, bool) -> core::result::Result<oso_core::window::WindowId, oso_core::frame::TooSmall>
 pub fn oso_core::editor::Editor::window_beside(&self, impl core::ops::function::Fn(&Self, &oso_core::window::Window) -> bool) -> core::option::Option<oso_core::window::WindowId>

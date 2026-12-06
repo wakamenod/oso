@@ -12,6 +12,8 @@
 //!   edit reads on to at most [`CHAIN`] lines after it.
 //! - A buffer larger than [`ORG_OUTLINE_LIMIT`] hides nothing, as reading it all on the UI
 //!   thread would cost more than a frame.
+//! - The link under point is given for the echo area, `LINK: ` and its target, as Org's help
+//!   text on a mouse hover; the host says it at point, oso's own, for a hidden target (T3).
 
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
@@ -331,6 +333,27 @@ impl Editor {
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.add_shown(&starts);
         }
+    }
+
+    /// What the echo area says of the link under the selected window's primary cursor, as
+    /// Org's help text for it says: `LINK: ` and its target, hidden or not (ADR 0244, 4). None
+    /// off a link, or in a buffer that is no Org buffer of the person's or is past the limit.
+    /// O(the line).
+    pub fn org_link_at_point(&self) -> Option<String> {
+        let (window, buffer) = self.current();
+        if buffer.mode() != Mode::Org
+            || buffer.is_internal()
+            || buffer.text().len() > ORG_OUTLINE_LIMIT
+        {
+            return None;
+        }
+        let text = buffer.text();
+        let at = window.selections.primary().cursor.min(text.len());
+        let row = text.offset_to_point(at).row;
+        let mut owned = String::new();
+        let read = line(text, &buffer.display(), row, &mut owned);
+        let target = conceal::link_target_at(read, at - text.line_start(row))?;
+        Some(format!("LINK: {}", &read.text[target]))
     }
 }
 
