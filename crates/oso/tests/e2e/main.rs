@@ -820,15 +820,29 @@ fn the_quit_key_asks_with_unsaved_text_and_a_save_needs_no_answer() {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_failed_save_after_a_confirmed_exit_keeps_the_instance_and_the_text() {
+    use std::os::unix::fs::PermissionsExt;
+
+    /// Gives the directory its mode back however the test ends, so that the scratch
+    /// directory's cleanup can empty it.
+    struct Writable<'a>(&'a Path);
+    impl Drop for Writable<'_> {
+        fn drop(&mut self) {
+            let _ = fs::set_permissions(self.0, fs::Permissions::from_mode(0o700));
+        }
+    }
+
     let scratch = Scratch::new("exit-failed-save");
-    let file = scratch.write("notes.txt", b"on disk\n");
+    let file = scratch.write("docs/notes.txt", b"on disk\n");
+    let docs = file.parent().expect("the file's directory").to_owned();
     let mut app = App::start(Some(&file), scratch.path());
     app.wait_until_ready();
-    // Edited before the file changes, as an unmodified buffer would take the new text in from
-    // the watcher, and its save would then go through.
     app.send_keys(UNSAVED_KEYS);
     assert_eq!(app.call("get-state", None)["buffer"]["modified"], true);
-    std::fs::write(&file, b"another program\n").expect("the file changes on disk");
+    // The save fails where it makes its temporary file, beside the file. The file itself does
+    // not change: a change on disk would reach the watcher first now and then, and the save
+    // would ask before going over it, the `y` below answering that question instead.
+    fs::set_permissions(&docs, fs::Permissions::from_mode(0o500)).expect("the directory's mode");
+    let writable = Writable(&docs);
     // One batch on the UI thread, so the exit is confirmed before any report arrives.
     app.send_keys("C-x C-s C-x C-c y");
     let state = loop {
@@ -840,16 +854,13 @@ fn a_failed_save_after_a_confirmed_exit_keeps_the_instance_and_the_text() {
         assert!(process_exists(app.pid()), "the instance went with the text");
     };
     assert_eq!(state["buffer"]["modified"], true);
+    drop(writable);
     assert_eq!(
-        std::fs::read(&file).expect("the file is there"),
-        b"another program\n",
-        "the other program's text stays",
+        fs::read(&file).expect("the file is there"),
+        b"on disk\n",
+        "the file keeps its text",
     );
-    // The instance's own state, such as its recent files, is in `state` (ADR 0146, ADR 0148).
-    let names = std::fs::read_dir(scratch.path())
-        .expect("the directory")
-        .filter(|entry| !entry.as_ref().is_ok_and(|e| e.file_name() == "state"))
-        .count();
+    let names = fs::read_dir(&docs).expect("the directory").count();
     assert_eq!(names, 1, "nothing is left beside the file");
 
     // The exit was taken back, so nobody has agreed to lose this any more.
