@@ -1,6 +1,7 @@
-//! One window's view of one image-mode buffer (ADR 0231, steps 4a and 4b): how it shows its
+//! One window's view of one image-mode buffer (ADR 0231, steps 4a to 4c): how it shows its
 //! picture, what it asks of the view helper next, the picture or the line it shows, and the line
-//! that says why an answer gave no picture.
+//! that says why an answer gave no picture. Of an animation it shows the frame its buffer's
+//! animation shows, asked for at once when that changes.
 //!
 //! Must not depend on: the opener's thread, the viewer or the frame; a view only takes answers
 //! in and says what to ask.
@@ -47,6 +48,10 @@ pub(super) struct View {
     pub(super) waiting: bool,
     /// The box its picture was asked to fit, as `transform` decodes it.
     pub(super) asked: Option<(u32, u32)>,
+    /// The frame it asked for last.
+    asked_frame: u32,
+    /// The frame its picture is, and how long its file says the frame shows, in milliseconds.
+    pub(super) frame: Option<(u32, u32)>,
     /// How it shows its picture, as image-mode's keys changed it.
     pub(super) transform: Transform,
     /// A key changed `transform`: its picture is asked for again at once, not once the window's
@@ -71,6 +76,8 @@ impl View {
             info: None,
             waiting: false,
             asked: None,
+            asked_frame: 0,
+            frame: None,
             transform: Transform::default(),
             urgent: false,
             area: ((0, 0), Instant::now()),
@@ -144,9 +151,11 @@ impl View {
             Answer::Pixels {
                 width,
                 height,
+                frame,
+                delay_ms,
                 rgba,
-                ..
             } => {
+                self.frame = Some((frame, delay_ms));
                 let version = self
                     .picture
                     .as_ref()
@@ -163,8 +172,9 @@ impl View {
         }
     }
 
-    /// What to ask now for its window's text area of `area` device pixels, if anything.
-    pub(super) fn next_ask(&mut self, area: (u32, u32), now: Instant) -> Option<Ask> {
+    /// What to ask now for its window's text area of `area` device pixels, showing `frame`, if
+    /// anything.
+    pub(super) fn next_ask(&mut self, area: (u32, u32), frame: u32, now: Instant) -> Option<Ask> {
         if area != self.area.0 {
             self.area = (area, now);
         }
@@ -179,18 +189,20 @@ impl View {
         let settled = self.urgent || now.duration_since(self.area.1) >= REFIT_AFTER;
         let wanted = match self.asked {
             None => true,
-            Some(asked) => asked != fitted && settled,
+            // Another frame is asked for at once, at the size that fits now.
+            Some(asked) => frame != self.asked_frame || (asked != fitted && settled),
         };
         if !wanted {
             return None;
         }
         self.asked = Some(fitted);
+        self.asked_frame = frame;
         self.urgent = false;
         self.waiting = true;
         Some(Ask::Decode {
             max_width: fitted.0,
             max_height: fitted.1,
-            frame: 0,
+            frame,
         })
     }
 
@@ -268,9 +280,9 @@ mod tests {
     fn a_view_probes_then_decodes_to_fit_and_waits_between() {
         let mut view = view();
         let now = Instant::now();
-        assert_eq!(view.next_ask((400, 300), now), Some(Ask::Probe));
+        assert_eq!(view.next_ask((400, 300), 0, now), Some(Ask::Probe));
         assert_eq!(
-            view.next_ask((400, 300), now),
+            view.next_ask((400, 300), 0, now),
             None,
             "it waits for the answer"
         );
@@ -280,24 +292,24 @@ mod tests {
             max_height: 200,
             frame: 0,
         };
-        assert_eq!(view.next_ask((400, 300), now), Some(decode));
-        assert_eq!(view.next_ask((400, 300), now), None);
+        assert_eq!(view.next_ask((400, 300), 0, now), Some(decode));
+        assert_eq!(view.next_ask((400, 300), 0, now), None);
     }
 
     #[test]
     fn a_new_size_asks_again_only_once_it_has_settled() {
         let mut view = view();
         let start = Instant::now();
-        view.next_ask((400, 300), start);
+        view.next_ask((400, 300), 0, start);
         view.answered(info(800, 400));
-        view.next_ask((400, 300), start);
+        view.next_ask((400, 300), 0, start);
         view.waiting = false;
         let resized = start + Duration::from_millis(10);
-        assert_eq!(view.next_ask((200, 300), resized), None);
+        assert_eq!(view.next_ask((200, 300), 0, resized), None);
         assert_eq!(view.refit_at(), Some(resized + REFIT_AFTER));
         let later = resized + REFIT_AFTER;
         assert_eq!(
-            view.next_ask((200, 300), later),
+            view.next_ask((200, 300), 0, later),
             Some(Ask::Decode {
                 max_width: 200,
                 max_height: 100,
@@ -318,13 +330,13 @@ mod tests {
         };
         let mut view = view();
         let start = Instant::now();
-        view.next_ask(room.area, start);
+        view.next_ask(room.area, 0, start);
         view.answered(info(800, 400));
-        view.next_ask(room.area, start);
+        view.next_ask(room.area, 0, start);
         view.waiting = false;
         assert_eq!(view.change(ImageChange::Zoom(0.5), room), Ok(()));
         assert_eq!(
-            view.next_ask(room.area, start),
+            view.next_ask(room.area, 0, start),
             Some(Ask::Decode {
                 max_width: 200,
                 max_height: 100,
@@ -337,7 +349,7 @@ mod tests {
         view.change(ImageChange::Turn(1), room).unwrap();
         // Turned, it shows 150 × 300, decoded upright as 300 × 150.
         assert_eq!(
-            view.next_ask(room.area, start),
+            view.next_ask(room.area, 0, start),
             Some(Ask::Decode {
                 max_width: 300,
                 max_height: 150,
@@ -357,7 +369,7 @@ mod tests {
         };
         let mut view = view();
         let start = Instant::now();
-        view.next_ask(room.area, start);
+        view.next_ask(room.area, 0, start);
         let turned = |orientation| Answer::Info {
             format: Format::Jpeg,
             width: 800,
@@ -369,7 +381,7 @@ mod tests {
         assert_eq!((view.transform.turns, view.transform.flipped), (1, false));
         // Turned, 800 × 400 fits as 150 × 300, decoded as stored: 300 × 150.
         assert_eq!(
-            view.next_ask(room.area, start + REFIT_AFTER),
+            view.next_ask(room.area, 0, start + REFIT_AFTER),
             Some(Ask::Decode {
                 max_width: 300,
                 max_height: 150,
@@ -387,24 +399,24 @@ mod tests {
     fn a_small_picture_is_not_asked_again_for_a_larger_window() {
         let mut view = view();
         let start = Instant::now();
-        view.next_ask((400, 300), start);
+        view.next_ask((400, 300), 0, start);
         view.answered(info(40, 30));
-        view.next_ask((400, 300), start);
+        view.next_ask((400, 300), 0, start);
         view.waiting = false;
         let later = start + REFIT_AFTER * 2;
-        assert_eq!(view.next_ask((800, 600), later), None);
+        assert_eq!(view.next_ask((800, 600), 0, later), None);
         assert_eq!(view.refit_at(), None);
     }
 
     #[test]
     fn a_refusal_stops_the_view_with_its_line() {
         let mut view = view();
-        view.next_ask((400, 300), Instant::now());
+        view.next_ask((400, 300), 0, Instant::now());
         view.answered(Answer::Refused(Refusal::TooLarge {
             width: 70_000,
             height: 2,
         }));
-        assert_eq!(view.next_ask((400, 300), Instant::now()), None);
+        assert_eq!(view.next_ask((400, 300), 0, Instant::now()), None);
         assert_eq!(
             view.stopped.as_deref(),
             Some("The picture is too large to show: 70000 × 2 pixels.")
@@ -413,5 +425,35 @@ mod tests {
             why(&Answer::Unavailable(Unavailable::Mismatch)),
             "Restart oso: its image helper is from another build."
         );
+    }
+
+    #[test]
+    fn another_frame_is_asked_for_at_once_and_its_delay_kept() {
+        let mut view = view();
+        let start = Instant::now();
+        view.next_ask((400, 300), 0, start);
+        view.answered(info(40, 30));
+        view.next_ask((400, 300), 0, start);
+        let pixels = |frame, delay_ms| Answer::Pixels {
+            width: 40,
+            height: 30,
+            frame,
+            delay_ms,
+            rgba: vec![0; 40 * 30 * 4].into(),
+        };
+        view.answered(pixels(0, 70));
+        assert_eq!(view.frame, Some((0, 70)));
+        // In the middle of a resize too: the frame does not wait for the size to settle.
+        assert_eq!(
+            view.next_ask((200, 300), 1, start),
+            Some(Ask::Decode {
+                max_width: 40,
+                max_height: 30,
+                frame: 1
+            })
+        );
+        view.answered(pixels(1, 0));
+        assert_eq!(view.frame, Some((1, 0)));
+        assert_eq!(view.next_ask((200, 300), 1, start), None);
     }
 }

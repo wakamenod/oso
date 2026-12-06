@@ -11,6 +11,8 @@
 //! - It then answers one request at a time until oso closes the channel.
 
 #[cfg(unix)]
+mod animation;
+#[cfg(unix)]
 mod decode;
 #[cfg(unix)]
 mod file;

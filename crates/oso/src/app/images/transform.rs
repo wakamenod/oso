@@ -184,7 +184,13 @@ impl Transform {
             }
             ImageChange::Scroll(scroll) => self.scroll_by(scroll, size, room),
             // A visit changes no view: the host starts it before views are asked (`files`).
-            ImageChange::Visit(_) => {}
+            // The host makes these elsewhere: a visit reads a directory, and an animation is
+            // its buffer's, not a window's.
+            ImageChange::Visit(_)
+            | ImageChange::Animate
+            | ImageChange::Frame(_)
+            | ImageChange::FrameNumber(_)
+            | ImageChange::Speed(_) => {}
         }
         self.scroll = self.clamped(size, room.area);
         Ok(())

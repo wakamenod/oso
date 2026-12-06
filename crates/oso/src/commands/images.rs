@@ -1,8 +1,9 @@
 //! image-mode's commands (ADR 0231, step 4b): sizing, turning, flipping and scrolling the picture
 //! the selected window shows, as Emacs's image-mode does, copying its file's name, visiting the
-//! next picture in its directory, and showing its file as text and back (`C-c C-c`). Each change
-//! to a view or visit asks the host, which keeps each window's view of a picture and reads
-//! directories.
+//! next picture in its directory, and showing its file as text and back (`C-c C-c`); and playing
+//! an animation, showing its frames and changing its speed (step 4c). Each change to a view, a
+//! visit or an animation asks the host, which keeps each window's view of a picture, each
+//! buffer's animation, and reads directories.
 //!
 //! Must not depend on: the view helper or its client, or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -10,13 +11,16 @@
 use oso_core::buffer::BufferId;
 use oso_core::buffer::ImageFormat;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, CommandFn, Ctx, Prefix, Reach};
-use oso_core::editor::{ImageChange, ImageFit, ImageRequest, ImageScroll};
+use oso_core::editor::{ImageChange, ImageFit, ImageRequest, ImageScroll, ImageSpeed};
 
 /// The prompt history of `s s` and `s p`.
 const SCALE_HISTORY: &str = "image-scale";
 
 /// The prompt history of `s r`.
 const ROTATION_HISTORY: &str = "image-rotation";
+
+/// The prompt history of `F`.
+const FRAME_HISTORY: &str = "image-frame";
 
 /// A view command that takes nothing.
 const fn view(name: &'static str, doc: &'static str, run: CommandFn) -> Command {
@@ -210,6 +214,52 @@ pub const COMMANDS: &[Command] = &[
         "Show the picture's file as text, in Fundamental mode, or a picture's file shown so as the picture again.\n\nAn SVG's text may then be edited; once saved, it shows as a picture again.",
         toggle_display,
     ),
+    view(
+        "image-toggle-animation",
+        "Play the picture's animation once through, or stop it if it plays.\n\nIt plays from the frame shown, or from the first if the last shows. Every window that shows the picture shows the same frame.",
+        |ctx, _| ask(ctx, ImageChange::Animate),
+    ),
+    counted(
+        "image-next-frame",
+        "Show the animation's next frame.\n\nWith a numeric argument N, the Nth frame after it, or before it if N is negative. It stops at the last frame.",
+        |ctx, args| ask(ctx, ImageChange::Frame(signed(args))),
+    ),
+    counted(
+        "image-previous-frame",
+        "Show the animation's frame before this one.\n\nWith a numeric argument N, the Nth frame before it, or after it if N is negative. It stops at the first frame.",
+        |ctx, args| ask(ctx, ImageChange::Frame(signed(args).saturating_neg())),
+    ),
+    Command {
+        name: "image-goto-frame",
+        doc: "Show the animation's frame of a number read in a prompt, or given as a numeric argument, counted from 1.\n\nPast the first or the last, it shows that one.",
+        args: ArgSpec::Number {
+            prompt: "Show frame number: ",
+            history: FRAME_HISTORY,
+        },
+        reach: Reach::Look,
+        run: goto_frame,
+        state: None,
+    },
+    view(
+        "image-increase-speed",
+        "Play the picture's animation twice as fast.",
+        |ctx, _| ask(ctx, ImageChange::Speed(ImageSpeed::Faster)),
+    ),
+    view(
+        "image-decrease-speed",
+        "Play the picture's animation half as fast.",
+        |ctx, _| ask(ctx, ImageChange::Speed(ImageSpeed::Slower)),
+    ),
+    view(
+        "image-reverse-speed",
+        "Play the picture's animation the other way: backwards if it played forwards.",
+        |ctx, _| ask(ctx, ImageChange::Speed(ImageSpeed::Reverse)),
+    ),
+    view(
+        "image-reset-speed",
+        "Play the picture's animation at the speed its file says, the way it plays now.",
+        |ctx, _| ask(ctx, ImageChange::Speed(ImageSpeed::Reset)),
+    ),
 ];
 
 /// The image-mode buffer the selected window shows, or why there is none.
@@ -322,6 +372,13 @@ fn set_rotation(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     }
     let turns = u8::try_from(degrees / 90).unwrap_or_default();
     ask(ctx, ImageChange::Turned(turns))
+}
+
+fn goto_frame(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let frame = ctx
+        .number()
+        .ok_or_else(|| CommandError::new("No frame number given"))?;
+    ask(ctx, ImageChange::FrameNumber(frame))
 }
 
 fn copy_file_name(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

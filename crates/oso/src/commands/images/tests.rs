@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use oso_core::buffer::{Buffer, ImageFormat, Mode};
 use oso_core::command::{Args, Ctx, ExecuteError, Invocation, Prefix};
-use oso_core::editor::{Editor, ImageChange, ImageFit, ImageRequest, ImageScroll};
+use oso_core::editor::{Editor, ImageChange, ImageFit, ImageRequest, ImageScroll, ImageSpeed};
 
 use crate::commands::tests::{editor, run};
 
@@ -221,6 +221,42 @@ fn n_and_p_ask_for_the_picture_that_many_on_or_back() {
         visit("image-previous-file", prefix(Prefix::Negative)),
         [ImageChange::Visit(1)]
     );
+}
+
+#[test]
+fn animation_keys_ask_for_play_frames_and_speeds() {
+    assert_eq!(
+        asked("image-toggle-animation", Args::NONE),
+        [ImageChange::Animate]
+    );
+    assert_eq!(
+        asked("image-next-frame", Args::NONE),
+        [ImageChange::Frame(1)]
+    );
+    assert_eq!(
+        asked("image-previous-frame", prefix(Prefix::Number(3))),
+        [ImageChange::Frame(-3)]
+    );
+    assert_eq!(
+        asked("image-next-frame", prefix(Prefix::Negative)),
+        [ImageChange::Frame(-1)]
+    );
+    assert_eq!(
+        typed("image-goto-frame", "3"),
+        Ok(vec![ImageChange::FrameNumber(3)])
+    );
+    for (name, speed) in [
+        ("image-increase-speed", ImageSpeed::Faster),
+        ("image-decrease-speed", ImageSpeed::Slower),
+        ("image-reverse-speed", ImageSpeed::Reverse),
+        ("image-reset-speed", ImageSpeed::Reset),
+    ] {
+        assert_eq!(
+            asked(name, Args::NONE),
+            [ImageChange::Speed(speed)],
+            "{name}"
+        );
+    }
 }
 
 /// The last line `*Messages*` holds.

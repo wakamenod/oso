@@ -78,6 +78,12 @@ pub(super) fn push_state(
         return None;
     }
     out.push_str(buffer.mode().name());
+    // A picture's animation says which frame shows, as Emacs's `mode-line-process` does in
+    // image-mode, `[2/12]` (ADR 0231, step 4c).
+    if buffer.is_image() && !buffer.mode_note().is_empty() {
+        out.push(' ');
+        push_cut(out, buffer.mode_note(), NOTE_CELLS);
+    }
     // A listing has no encoding: its order instead, as dired's `Dired by name` (ADR 0134). A git
     // status has none either (ADR 0127), nor a native session, whose state follows (ADR 0165),
     // nor a review, text oso writes, whose hunk count follows, in a pane's narrow modeline too

@@ -4,7 +4,7 @@
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::os::fd::OwnedFd;
+use std::os::unix::fs::MetadataExt;
 
 use oso_view::limits::MAX_IMAGE_FILE;
 
@@ -17,10 +17,30 @@ pub(crate) enum Unread {
     Failed,
 }
 
-/// The whole file `fd` names, from its start, if it is at most [`MAX_IMAGE_FILE`] bytes. A file
-/// that grows while it is read is cut at one byte past the bound, and refused.
-pub(crate) fn read(fd: OwnedFd) -> Result<Vec<u8>, Unread> {
-    let mut file = File::from(fd);
+/// What a file is on disk: its device and inode, its length and when it was last modified, so
+/// that a file changed since is not taken for the one read before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Identity {
+    device: u64,
+    inode: u64,
+    len: u64,
+    modified: (i64, i64),
+}
+
+/// What `file` is on disk, if it can be looked at.
+pub(crate) fn identity(file: &File) -> Option<Identity> {
+    let meta = file.metadata().ok()?;
+    Some(Identity {
+        device: meta.dev(),
+        inode: meta.ino(),
+        len: meta.len(),
+        modified: (meta.mtime(), meta.mtime_nsec()),
+    })
+}
+
+/// The whole of `file`, from its start, if it is at most [`MAX_IMAGE_FILE`] bytes. A file that
+/// grows while it is read is cut at one byte past the bound, and refused.
+pub(crate) fn read(mut file: File) -> Result<Vec<u8>, Unread> {
     let len = file.metadata().map_err(|_| Unread::Failed)?.len();
     if len > MAX_IMAGE_FILE {
         return Err(Unread::TooLarge);
@@ -50,10 +70,13 @@ mod tests {
         let mut file = std::fs::File::open(&path).unwrap();
         // A descriptor whose offset moved still reads from the start.
         std::io::Read::read_exact(&mut file, &mut [0u8; 3]).unwrap();
-        assert_eq!(read(file.into()).unwrap(), b"picture");
+        assert_eq!(read(file).unwrap(), b"picture");
         std::fs::remove_file(&path).unwrap();
         let (reader, mut writer) = std::io::pipe().unwrap();
         writer.write_all(b"x").unwrap();
-        assert_eq!(read(reader.into()), Err(Unread::Failed));
+        assert_eq!(
+            read(std::fs::File::from(std::os::fd::OwnedFd::from(reader))),
+            Err(Unread::Failed)
+        );
     }
 }

@@ -1,9 +1,9 @@
-//! Pictures through a running instance (ADR 0231, steps 4a and 4b): a picture's file opens in
+//! Pictures through a running instance (ADR 0231, steps 4a to 4c): a picture's file opens in
 //! image-mode, read-only, and on macOS, the one OS with the view helper so far, the window draws
 //! it at one of its pixels to one of the screen's, from the text area's top left; image-mode's
 //! keys turn, flip and zoom it; `n` and `p` visit the directory's other pictures in place of its
-//! buffer, and `C-c C-c` shows its file as text and back; and a JPEG first shows as its EXIF
-//! orientation says.
+//! buffer, and `C-c C-c` shows its file as text and back; a JPEG first shows as its EXIF
+//! orientation says; and a GIF's frames show with `f`, `b` and `F`, and `RET` plays it once.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a picture is fitted, and the helper's decoding are in unit tests.
@@ -249,7 +249,7 @@ fn n_and_p_visit_the_directory_s_pictures_and_c_c_c_c_shows_the_text() {
 
 /// A 32 × 16 JPEG, red on the left and blue on the right, with no metadata: `image`'s encoder's
 /// output at quality 90, which the view helper's tests check it still is. Kept as bytes, as oso
-/// links no encoder; `OSO_HALVES_JPEG=<path>` on that test writes them again.
+/// links no encoder; `OSO_E2E_BYTES=<directory>` on that test writes them again.
 const HALVES_JPEG: &[u8] = &[
     255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 255, 192, 0, 17, 8, 0,
     16, 0, 32, 3, 1, 17, 0, 2, 17, 1, 3, 17, 1, 255, 219, 0, 67, 0, 3, 2, 2, 3, 2, 2, 3, 3, 3, 3,
@@ -385,6 +385,104 @@ fn a_jpeg_turns_as_its_exif_orientation_says() {
     });
     app.send_keys("0 RET");
     app.wait_for("s r 0", |state| turn(state) == Some((90, 16, 32)));
+}
+
+/// An 8 × 8 GIF of three frames, red, green and blue, 100 ms each, played once: `image`'s
+/// encoder's output, which the view helper's tests check it still is. Kept as bytes, as oso links
+/// no encoder; `OSO_E2E_BYTES=<directory>` on that test writes them again.
+const FRAMES_GIF: &[u8] = &[
+    71, 73, 70, 56, 57, 97, 8, 0, 8, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0, 33, 249, 4, 8, 10, 0, 0, 0,
+    44, 0, 0, 0, 0, 8, 0, 8, 0, 128, 255, 0, 0, 0, 0, 0, 2, 7, 132, 143, 169, 203, 237, 93, 0, 0,
+    33, 249, 4, 8, 10, 0, 0, 0, 44, 0, 0, 0, 0, 8, 0, 8, 0, 128, 0, 255, 0, 0, 0, 0, 2, 7, 132,
+    143, 169, 203, 237, 93, 0, 0, 33, 249, 4, 8, 10, 0, 0, 0, 44, 0, 0, 0, 0, 8, 0, 8, 0, 128, 0,
+    0, 255, 0, 0, 0, 2, 7, 132, 143, 169, 203, 237, 93, 0, 0, 59,
+];
+
+/// The GIF's second frame, sRGB.
+const GREEN: [u8; 3] = [0, 255, 0];
+
+/// The animation's frame, from 1, and whether it plays, as `state` gives them.
+fn frame(state: &Value) -> Option<(u64, bool)> {
+    let buffers = state["buffers"].as_array()?;
+    let picture = buffers.iter().find(|buffer| buffer["kind"] == "image")?;
+    let image = &picture["image"];
+    Some((image["frame"].as_u64()?, image["playing"].as_bool()?))
+}
+
+/// Waits until the window draws the GIF's frame in `colour`, at least its inside. Off macOS
+/// there is no picture to look at.
+fn wait_for_colour(app: &mut App, colour: [u8; 3]) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let started = Instant::now();
+    loop {
+        let drawn = count(&app.screenshot(), colour);
+        if drawn >= 36 {
+            return;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the frame in {colour:?}: {drawn} pixels"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_gif_s_frames_show_with_f_b_and_f_and_ret_plays_it_once() {
+    let scratch = Scratch::new("image-frames");
+    let file = scratch.write("frames.gif", FRAMES_GIF);
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    let state = app.wait_for("the first frame, still", |state| {
+        frame(state) == Some((1, false))
+    });
+    assert!(
+        state["modeline"]
+            .as_str()
+            .is_some_and(|line| line.contains("Image[gif] [1/3]")),
+        "{}",
+        state["modeline"]
+    );
+    wait_for_colour(&mut app, RED);
+
+    app.send_keys("f");
+    let state = app.wait_for("the second", |state| frame(state) == Some((2, false)));
+    assert!(
+        state["modeline"]
+            .as_str()
+            .is_some_and(|line| line.contains("[2/3]")),
+        "{}",
+        state["modeline"]
+    );
+    wait_for_colour(&mut app, GREEN);
+    app.send_keys("F");
+    app.wait_for("the frame's prompt", |state| {
+        state["prompts"]
+            .as_array()
+            .is_some_and(|prompts| !prompts.is_empty())
+    });
+    app.send_keys("3 RET");
+    app.wait_for("the third", |state| frame(state) == Some((3, false)));
+    wait_for_colour(&mut app, BLUE);
+    app.send_keys("b");
+    app.wait_for("the second again", |state| frame(state) == Some((2, false)));
+
+    // `RET` plays from the frame shown to the last, and stops there.
+    app.send_keys("RET");
+    app.wait_for("played once through", |state| {
+        frame(state) == Some((3, false))
+    });
+    wait_for_colour(&mut app, BLUE);
+
+    app.send_keys("a +");
+    app.wait_for("the new speed said", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.contains("Image speed is now 2"))
+    });
 }
 
 /// A photo-like picture, 1600 × 1000: a sky that lightens to the horizon, a sun, a dark
