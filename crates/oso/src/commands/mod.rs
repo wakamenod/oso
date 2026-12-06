@@ -153,6 +153,7 @@ const TABLES: &[&[Command]] = &[
     motion::COMMANDS,
     org::COMMANDS,
     org::fold::COMMANDS,
+    org::heading::COMMANDS,
     point::COMMANDS,
     prefix::COMMANDS,
     projects::COMMANDS,

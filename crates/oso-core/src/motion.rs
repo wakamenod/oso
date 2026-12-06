@@ -20,6 +20,7 @@ use crate::display_map::{
 use crate::selection::{Goal, Selection};
 use crate::sum_tree::Bias;
 
+mod heading;
 mod hidden;
 mod mwim;
 mod page;
@@ -27,6 +28,7 @@ mod paragraph;
 mod sentence;
 mod text;
 
+pub use heading::{HeadingError, HeadingMotion, move_by_headings};
 pub use mwim::{MwimLines, toggle_line_end, toggle_line_start};
 pub use page::forward_page;
 pub use paragraph::{forward_paragraph, paragraph_bounds};

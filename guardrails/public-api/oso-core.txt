@@ -6646,6 +6646,33 @@ impl core::hash::Hash for oso_core::motion::Edge
 pub fn oso_core::motion::Edge::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::motion::Edge
 impl core::marker::StructuralPartialEq for oso_core::motion::Edge
+pub enum oso_core::motion::HeadingError
+pub oso_core::motion::HeadingError::BeforeFirst
+pub oso_core::motion::HeadingError::TopLevel
+impl oso_core::motion::HeadingError
+pub fn oso_core::motion::HeadingError::message(self) -> &'static str
+impl core::clone::Clone for oso_core::motion::HeadingError
+pub fn oso_core::motion::HeadingError::clone(&self) -> oso_core::motion::HeadingError
+impl core::cmp::Eq for oso_core::motion::HeadingError
+impl core::cmp::PartialEq for oso_core::motion::HeadingError
+pub fn oso_core::motion::HeadingError::eq(&self, &oso_core::motion::HeadingError) -> bool
+impl core::fmt::Debug for oso_core::motion::HeadingError
+pub fn oso_core::motion::HeadingError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::motion::HeadingError
+impl core::marker::StructuralPartialEq for oso_core::motion::HeadingError
+pub enum oso_core::motion::HeadingMotion
+pub oso_core::motion::HeadingMotion::NextVisible
+pub oso_core::motion::HeadingMotion::SameLevel
+pub oso_core::motion::HeadingMotion::Up
+impl core::clone::Clone for oso_core::motion::HeadingMotion
+pub fn oso_core::motion::HeadingMotion::clone(&self) -> oso_core::motion::HeadingMotion
+impl core::cmp::Eq for oso_core::motion::HeadingMotion
+impl core::cmp::PartialEq for oso_core::motion::HeadingMotion
+pub fn oso_core::motion::HeadingMotion::eq(&self, &oso_core::motion::HeadingMotion) -> bool
+impl core::fmt::Debug for oso_core::motion::HeadingMotion
+pub fn oso_core::motion::HeadingMotion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::motion::HeadingMotion
+impl core::marker::StructuralPartialEq for oso_core::motion::HeadingMotion
 pub enum oso_core::motion::MwimLines
 pub oso_core::motion::MwimLines::Buffer
 pub oso_core::motion::MwimLines::Display
@@ -6686,6 +6713,7 @@ pub fn oso_core::motion::forward_sentence(&oso_core::display_map::DisplaySnapsho
 pub fn oso_core::motion::line_after_fraction(&oso_core::display_map::DisplaySnapshot, usize, usize) -> usize
 pub fn oso_core::motion::line_end(&oso_core::display_map::DisplaySnapshot, usize) -> usize
 pub fn oso_core::motion::line_start(&oso_core::display_map::DisplaySnapshot, usize) -> usize
+pub fn oso_core::motion::move_by_headings(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, oso_core::motion::HeadingMotion, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<(), oso_core::motion::HeadingError>
 pub fn oso_core::motion::move_clusters(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<(), oso_core::motion::Edge>
 pub fn oso_core::motion::move_line_end(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize)
 pub fn oso_core::motion::move_line_start(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize)

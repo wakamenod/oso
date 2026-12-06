@@ -929,6 +929,36 @@ on a plain list item.
 - **Public items** beyond the list above: `Editor::org_opened`, `OrgCommand::Startup`,
   `Headline::visibility` and `Outline::top_visibility`.
 
+#### Step 10d as built: motion by headings
+
+- **Keys, in an Org buffer,** as Org binds them: `C-c C-n` `org-next-visible-heading`, `C-c C-p`
+  `org-previous-visible-heading`, `C-c C-f` `org-forward-heading-same-level`, `C-c C-b`
+  `org-backward-heading-same-level` and `C-c C-u` `org-up-heading` (Emacs's
+  `outline-up-heading`), each with a count, `C-u` as 4, a negative one going the other way.
+  `Look`; none pushes the mark, and with several cursors each moves as Emacs's point would,
+  the first error said once. Emacs's `repeat-mode` keys after them are left out, as
+  `repeat-mode` is off by default.
+- **Where they go** is Org's, read from Org's own functions and checked case by case: a
+  heading is any line of stars and a space; the next and previous go past headings that do not
+  show, and past the last or the first to the end or the start; the same level stops at the
+  first and last under the parent; up skips hidden headings and, on a level-1 heading or before
+  the first, says `Already at top level of the outline` or `Before first heading` once it has
+  moved point to the heading's or the line's start, as Emacs does. Then point leaves hidden
+  text as Emacs's point adjustment takes it (ADR 0229).
+- **Matched against Emacs:** `motion/heading/corpus.el` prints where each key goes in Org
+  9.8.10 (`emacs -Q --batch`, a scratch HOME), through `execute-kbd-macro` so that point
+  adjustment runs, for 29 documents, five written and 24 from a fixed seed, in four or five
+  fold states each (all, overview, contents, the view at open, one `TAB`), from the start and
+  end of each line that shows, the middle of each heading's line and the end of the text, with
+  no count, 2, -1 and 0: 45,680 cases. The test rebuilds each state from the hidden text Emacs
+  printed, so it does not lean on `org::visibility`.
+- **Cost:** no outline and no thread: each motion reads lines from the cursor at the cost of
+  their bytes from the command's `WalkBudget` (ADR 0058), and a count step that runs out leaves
+  the cursor where the step before it left it, as paragraph motion does (ADR 0190); only a
+  buffer with more than 4 MiB between headings gets there.
+- **Public items** beyond the list above: `motion::{HeadingMotion, HeadingError,
+  move_by_headings}`.
+
 ### Steps
 
 Each step is its own pull request with its tests. Steps 5 to 7 need only step 2 and can run
