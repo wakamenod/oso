@@ -36,6 +36,13 @@ const PAGE_ACROSS: usize = 160;
 const PROBLEM_ACROSS: usize = 80;
 
 impl App {
+    /// The window a new page of the person's goes to, the selection staying: the other window,
+    /// for now. A file page goes there through this, so that a browser area can take new pages
+    /// later by changing it alone (the orchestrator, 2026-12-06).
+    pub(super) fn window_for_new_page(&mut self) -> Option<WindowId> {
+        self.other_window()
+    }
+
     /// The window after the selected one, or a new one below it when the frame has one; the
     /// selection stays.
     pub(super) fn other_window(&mut self) -> Option<WindowId> {
@@ -62,7 +69,7 @@ impl App {
         if !self.left_for_a_page(&address, Echo::Shown) {
             return false;
         }
-        let Some(other) = self.other_window() else {
+        let Some(other) = self.window_for_new_page() else {
             return false;
         };
         self.show_new_page(other, address, Echo::Shown, None);

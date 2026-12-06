@@ -18,6 +18,10 @@
 //! - [`RECORDS`] in `Default`, each with its `-journal`, are deleted where they are regular
 //!   files, by their own names in the directory, never through a link; a name that is anything
 //!   else is left, and keeps the browser off.
+//! - [`RECORD_TREES`] in `Default` are deleted whole where they are directories, a name at a time
+//!   from each directory's own descriptor, following no link and never into another file system;
+//!   a link or a file at that name is left, and a tree that cannot be deleted whole keeps the
+//!   browser off, as does one of [`RECORDS`].
 
 use std::ffi::OsStr;
 use std::io;
@@ -57,6 +61,11 @@ const RECORDS: [&str; 6] = [
     "Shortcuts",
     "Visited Links",
 ];
+
+/// Chromium's own directories of records in the profile's `Default` directory: its shared
+/// database (leveldb_proto's), whose download records keep each download's addresses, the page's
+/// among them, after it ended (ADR 0206, "Chromium's own records"). oso reads nothing of it.
+const RECORD_TREES: [&str; 1] = ["shared_proto_db"];
 
 /// Refuses a profile whose `Local State` turns on Chromium's experiments, or cannot be read.
 pub(super) fn no_experiments(profile: &Path) -> Result<(), String> {
@@ -144,8 +153,9 @@ fn set(mut preferences: Map<String, Value>) -> Option<Map<String, Value>> {
 }
 
 /// Deletes [`RECORDS`] and their `-journal`s from the profile's `Default` directory, each only
-/// if it is a regular file; one that is not is left, and refused once the rest are deleted. A
-/// profile with no `Default` yet has none.
+/// if it is a regular file, and [`RECORD_TREES`] whole, each only if it is a directory; one that
+/// is not is left, and refused once the rest are deleted. A profile with no `Default` yet has
+/// none.
 pub(super) fn forget_records(profile: &Path) -> Result<(), String> {
     let refused =
         |what: String| format!("the browser's profile keeps records oso does not delete: {what}");
@@ -166,6 +176,20 @@ pub(super) fn forget_records(profile: &Path) -> Result<(), String> {
         };
         match gone {
             Err(e) if e.kind() != io::ErrorKind::NotFound => left.push(format!("{name} ({e})")),
+            _ => {}
+        }
+    }
+    for name in RECORD_TREES {
+        let name = OsStr::new(name);
+        let gone = match directory.kind_of(name) {
+            Ok(EntryKind::Directory) => directory.remove_tree(name, &|| false, &mut || {}),
+            Ok(_) => Err(io::Error::other("not a directory")),
+            Err(e) => Err(e),
+        };
+        match gone {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => {
+                left.push(format!("{} ({e})", name.display()));
+            }
             _ => {}
         }
     }
@@ -275,6 +299,53 @@ mod tests {
         assert_eq!(fs::read_to_string(&outside).unwrap(), "kept");
         fs::remove_file(default.join("Favicons")).unwrap();
         fs::remove_dir(default.join("Top Sites")).unwrap();
+        assert_eq!(super::forget_records(&profile), Ok(()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_shared_database_goes_whole_and_never_through_a_link() {
+        use std::fs;
+        use std::os::unix::fs::symlink;
+
+        let dir = fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!("oso-profile-trees-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir(&dir).unwrap();
+        let profile = dir.join("profile");
+        assert_eq!(super::forget_records(&profile), Ok(()));
+        let default = oso_platform::privacy::PrivateDir::open(profile.join("Default")).unwrap();
+        let default = default.path().to_path_buf();
+        let tree = default.join("shared_proto_db");
+        let outside = dir.join("outside");
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("kept"), "kept").unwrap();
+        fs::create_dir_all(tree.join("metadata")).unwrap();
+        fs::write(tree.join("000003.log"), "download row").unwrap();
+        fs::write(tree.join("metadata/CURRENT"), "x").unwrap();
+        // A link inside goes as a link; what it leads to stays.
+        symlink(&outside, tree.join("elsewhere")).unwrap();
+        fs::create_dir(default.join("shared_proto_db 2")).unwrap();
+        assert_eq!(super::forget_records(&profile), Ok(()));
+        assert!(fs::symlink_metadata(&tree).is_err());
+        assert!(default.join("shared_proto_db 2").exists());
+        assert_eq!(fs::read_to_string(outside.join("kept")).unwrap(), "kept");
+        // A link or a file at its name is left, and refused.
+        symlink(&outside, &tree).unwrap();
+        let refused = super::forget_records(&profile).unwrap_err();
+        assert!(
+            refused.contains("shared_proto_db (not a directory)"),
+            "{refused}"
+        );
+        assert!(fs::symlink_metadata(&tree).is_ok());
+        assert_eq!(fs::read_to_string(outside.join("kept")).unwrap(), "kept");
+        fs::remove_file(&tree).unwrap();
+        fs::write(&tree, "x").unwrap();
+        assert!(super::forget_records(&profile).is_err());
+        assert!(tree.exists());
+        fs::remove_file(&tree).unwrap();
         assert_eq!(super::forget_records(&profile), Ok(()));
         let _ = fs::remove_dir_all(&dir);
     }

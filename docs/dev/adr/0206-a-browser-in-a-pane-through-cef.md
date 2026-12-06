@@ -7,7 +7,9 @@
   submit (the author, 2026-12-04, ADR 0227); the other window leaves docked windows out
   (2026-12-05, a fix: "Pop-ups"); a local network text, and more device APIs off (the author,
   2026-12-05, "Devices and the local network"); a listed file in a page added, with network
-  prediction off for the whole profile (the author, 2026-12-06, "A listed file in a page: `W`")
+  prediction off for the whole profile (the author, 2026-12-06, "A listed file in a page: `W`");
+  Chromium's shared database deleted with its records (the author, 2026-12-06, "Chromium's own
+  records")
 - Date: 2026-11-30
 
 ## Context
@@ -3245,6 +3247,36 @@ delete them (2026-12-05, through the orchestrator).
   the six files nor their journals was there, and nothing was refused.
 - **No new public items.**
 
+#### The shared database (2026-12-06)
+
+The W probe found a `data:` download's page in `Default/shared_proto_db`, which outlived the
+deletion above: every download any page made kept its addresses there across restarts. The
+author approved a follow-up after W (2026-12-06, through the orchestrator).
+
+- **What it is,** from Chromium's source read on `main`, not on the 158 tag CEF 158 is built
+  from: leveldb_proto's shared database, one LevelDB for nearly every client of
+  `ProtoDbType`, with `metadata/` holding each client's migration state and corruption count.
+  Its download records (`DOWNLOAD_DB`, `DownloadDBImpl`) keep each download's chain of
+  addresses, referrer, the page it came from, its paths, state and request headers, a finished
+  download's too until it is removed. Its other clients are features of Chrome's and Android's;
+  which of them CEF 158 makes was not checked.
+- **Deleting it** is a new profile to Chromium: with no directory, the shared database is made
+  empty with new metadata, each client is marked as moved to it, and nothing fails or comes back
+  from elsewhere. Chromium deletes the whole directory itself after five failed starts.
+- **The change** (`app/browser/profile.rs`): `shared_proto_db` is deleted whole with the six
+  files, before `CefInitialize` and after `CefShutdown`, only if it is a directory, by its name
+  in the opened `Default` directory, with `Directory::remove_tree`: a name at a time from each
+  directory's own descriptor, following no link, never into another file system. A link or a
+  file at that name is left, and a tree that cannot be deleted whole keeps the browser off with
+  a message, as for the files.
+- **What it costs:** a download interrupted by a quit cannot be resumed after a restart, as its
+  record is gone; oso has no resume, and says such a download failed. Its partial file stays in
+  the downloads directory. The other clients start again empty at each start; oso shows nothing
+  of them.
+- **No new public items.** Not checked in the app: the W probe's finding stands for what was
+  there, and unit tests delete a scratch tree, leave a link and a file, and keep what a link
+  inside leads to.
+
 ### Devices and the local network
 
 The device APIs Chromium 158 still gave pages after "Bluetooth", and the local network, which
@@ -3458,8 +3490,8 @@ the header it says `No file on this line`. oso does not copy its character set (
   first time and each time again: after `discard_hidden_pages` closed it, when it is shown
   again, and anywhere else a page's browser is made again. That way is: at `about:blank`, with
   `javascript = STATE_DISABLED` in its browser settings, its allowance registered with
-  `Pages` by its new `PageId`, and only then the address loaded. A test discards a file page and
-  shows it again. The page's history starts with that `about:blank`, which is not shown and goes
+  `Pages` by its new `PageId`, and only then the address loaded. The in-app check discarded a
+  file page and showed it again (below). The page's history starts with that `about:blank`, which is not shown and goes
   nowhere: back from the file reaches it, a blank page, and forward returns to the file, the one
   address it may load.
 
@@ -3502,6 +3534,11 @@ the header it says `No file on this line`. oso does not copy its character set (
   `<a download href="data:…">` needs no script.
 - **Leaving it:** with links, popups and redirects refused, its history holds only its own
   address and the first `about:blank`.
+- **A web link opened as an ordinary page, by the person only** (the author, 2026-12-06): `F`
+  and a label, or `RET` on a link of the page's text, open a file page's `http(s)` link as a new
+  ordinary page in the other window, as they do from any page; the file page itself loads
+  nothing. They are the person's keys, as typing the address would be; a file link stays
+  refused there too (`The link is not one a page opens`).
 
 #### Scripts (Q-W1 (a))
 
@@ -3531,7 +3568,9 @@ the header it says `No file on this line`. oso does not copy its character set (
 - **Chromium's own records** (probed): after visits, a reload, back and a quit, no file of
   the profile held a file page's address but `shared_proto_db`, Chromium's download records,
   where the `data:` download's page was written. With downloads from file pages refused, none
-  is written; nothing else needs turning off.
+  is written; nothing else needs turning off. *Amended:* that directory is now deleted at each
+  start and end for every page's downloads, see "Chromium's own records", "The shared
+  database".
 - **A restart** (Q-W5 (a)): a file page is not carried. `carry_pages` leaves file pages out by
   their mark, not by their address, and `page_handed_over` refuses a carried page whose address
   is `file:`, from any state, so no allowance is ever made from a state file. The window comes
@@ -3540,10 +3579,13 @@ the header it says `No file on this line`. oso does not copy its character set (
 #### The parts
 
 - `oso-core`: `ListingRequest::Browse { buffer, line }`.
-- `oso`: `browse-url-of-dired-file` on `W` in a listing, `Reach::Person`; the app's dired checks
-  the row and asks the browser for a file page, shown in the other window as a link's page is,
-  through one function that the coming browser area can send elsewhere (the orchestrator,
-  2026-12-06); `app::browser` keeps the file page's mark and
+- `oso`: `browse-url-of-dired-file` on `W` in a listing, `Reach::Person`; the address is
+  written and decoded in `dired/browse.rs`, which reads no disk; the app's dired checks the row
+  from its table, looks at the file on a thread of its own, `oso-file-page`
+  (`app/dired/browse.rs`), one look at a time, and asks the browser for a file page
+  (`app/browser/file_page.rs`), shown in the other window as a link's page is,
+  through one function, `window_for_new_page`, which a link's page in the other window uses too
+  and the coming browser area can send elsewhere (the orchestrator, 2026-12-06); `app::browser` keeps the file page's mark and
   allowed address on its `Page`, makes each of its browsers the file page's way, leaves it out
   of what a restart carries and refuses one carried; all behind the `browser` feature (macOS on
   Apple silicon), with `W needs the browser` elsewhere.
@@ -3576,19 +3618,47 @@ loopback address. Scripts were on, as for every page today.
 | `<a download href="data:…">` | `can_download` | saved, and recorded in `shared_proto_db` |
 | an address with `%20 %28 %C3%A9 %29 %27 %25 ~` | every callback | reported exactly as oso wrote it |
 
-What is left, to settle with the code, by tests where they can:
+What was left then is settled by the in-app check below: speculation rules and
+`rel=prefetch` reached nothing with scripts off and the rules in place; the prerender is
+covered by network prediction off (Chromium gates speculation rules' prefetch and prerender on
+it); DNS prefetch and preconnect make no request any callback sees, and network prediction off
+turns them off; `f` and the page as text work with scripts off.
 
-- Whether speculation rules and `rel=prefetch` still fire with `javascript = STATE_DISABLED`;
-  the rule in `on_before_resource_load` refuses them either way.
-- Whether the prerender's request carries the file page's browser: settled by the author's
-  fallback, prerendering off for the whole profile, which network prediction off does
-  (Chromium gates speculation rules' prefetch and prerender on it).
-- DNS prefetch and preconnect make no request any callback sees, so they were not measured;
-  network prediction is turned off, as above.
-- Whether `f` and the page as text work with scripts off. Only the person's convenience: what
-  they would follow is refused anyway.
+#### What the in-app check found (2026-12-06)
+
+W-2's build with the `browser` and `dev` features, a scratch state and configuration,
+synthetic pages and a listener on the loopback address, driven over the dev socket:
+
+| What was done | What happened |
+| --- | --- |
+| `W` on the header; `.`, `..`, a directory; a `.txt` | `No file on this line`; `W opens a file; RET lists a directory`; `W opens an HTML file` |
+| `W` on a link to `.ssh/keys.html` | `W opens no file that may hold secrets` |
+| `W` on a link to `pages/page.html` | the real place's page in the other window, named `*web*`, the listing still selected |
+| `W` on `a b#c.html` | `file:///…/a%20b%23c.html` |
+| the page's inline script | did not run |
+| a link to a site, to another file; `target=_blank`; `<a download>` | refused, each said: a site, another address, a new window, a download; nothing saved |
+| a fragment link, `<a ping>` | stayed on the page; no ping reached the listener |
+| `img`, `rel=prefetch`, speculation prefetch and prerender to the loopback | nothing reached the listener |
+| `<meta refresh>` to the loopback; `o` with a loopback address | refused as a site; nothing reached the listener |
+| `r`, `H`, `L` | the page stayed |
+| `&`; `a` | `This page cannot open in Brave`; `Only an http or https page with a plain host is lent` |
+| `f` hints; `t`, the page as text | both work with scripts off; the text buffer is `*Page: page*`, no file named |
+| `RET` on the text's file link | `The link is not one a page opens` |
+| `F`, and `RET` on the text's site link | the site opened as an ordinary page in the other window, the only requests the listener saw |
+| the page discarded (`hidden_pages = 0`) and shown again | made again the file page's way: no script, links still refused |
+| the browser's history | no `file:` address |
+
+What the screenshot does not show, CEF's view being apart from it: the `iframe`, stylesheet and
+`img` of other files; `may_request`'s tests cover them.
+
+**A note for every check with the browser.** The updater's first look comes five minutes
+after start in a state with no check yet; during this check it fetched CEF and uBlock Origin
+Lite over the network, into the scratch state, which was then deleted. A check's scratch
+configuration must set `[browser] update = "off"`.
 
 #### The author's answers
 
 - Q-W1 (a) no scripts; Q-W2 (a) withheld from agents; Q-W3 (a) no files from disk; Q-W4 (a)
   links to sites refused; Q-W5 (a) not carried; Q-W6 (a) HTML files only, by extension.
+- After the in-app check: (a) `F` and the page text's `RET` may open a file page's web link as
+  an ordinary page, the person's keys only.

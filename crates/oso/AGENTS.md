@@ -274,6 +274,9 @@ often, so it must rebuild within 2 s.
   listing's keys are listed in `commands::dired::KEYS` and bound by `bindings/dired.rs`. Its
   commands that open a file, show a buffer or write the clipboard are `Person`, as the host
   carries them out after the command, where the agent channel's guards no longer see it.
+  `W` writes a file page's address in `dired/browse.rs`, looks at the file on `oso-file-page`
+  (`app/dired/browse.rs`) and opens the page with `app/browser/file_page.rs` (ADR 0206, "A
+  listed file in a page: `W`").
 - `src/project/scan.rs` looks for projects to switch to on `oso-scan` (ADR 0197), by
   detection's rules in `src/project.rs`.
 - `src/walk.rs` walks a project's files on `oso-walk` (ADR 0114), and for `RET` on a path

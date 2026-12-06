@@ -180,6 +180,29 @@ Built on 2026-12-06.
   and the xref lists (`lsp.rs`). Each now presses `C-M-n` and checks `behind_kind`, as
   `recent_files.rs` does for `C-x C-r`. No new flow was needed.
 
+## Step 4 (PR F), as built
+
+Built on 2026-12-06.
+
+- `Editor::drawn_insertion` gives the host the text drawn: its display model, its highlights,
+  the buffer and revision its rows are shaped as, and where the primary cursor is in it. The
+  cursor is the one field beyond the plan, as the host has no other way to place it.
+  `Editor::insertion_cells` gives the cells of what was put in, which the host fills in the
+  region's face. These are the only new public items.
+- The text is a copy of the buffer's display model and highlights with the entry spliced in
+  (`Buffer::spliced_display`, crate-private): O(log n) a cursor plus the bytes put in, with
+  nothing parsed. The rows are shaped as the prompt's buffer's, at a revision of their own.
+- Where it goes is `RET`'s: in place of what the last yank inserted while the text and cursors
+  are as it left them, else at each cursor, or over each region while regions show. A piece
+  goes to each cursor when there are as many. A read-only buffer, or a yank past
+  `kill::MAX_YANK`, draws nothing.
+- The gutter numbers the lines drawn and shows no diagnostics' signs, whose places are the
+  buffer's. The other cursors' boxes are not drawn; the primary's is hollow.
+- The dev state's `behind_kind` says `insertion`, with no `behind_at`, for a list that shows
+  its completion; a `M-y` list's is still left out whole, and no screenshot is taken while one is
+  open (ADR 0091). So the e2e checks that the window's own text stays as it was, and the
+  text-grid snapshot stands in for the stills.
+
 ## Questions
 
 Put to the author through the coordinator, the recommended option first.

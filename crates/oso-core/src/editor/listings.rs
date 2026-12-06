@@ -145,6 +145,9 @@ pub enum ListingRequest {
     /// the frame if it has one, with the listing's window still selected (`C-o`): a file as
     /// `Visit` opens it, a directory, `.` and `..` among them, as a listing.
     Display { buffer: BufferId, line: usize },
+    /// Show the HTML file the row at `line` of the listing `buffer` names in oso's browser, as
+    /// a file page (`W`, ADR 0206, "A listed file in a page: `W`").
+    Browse { buffer: BufferId, line: usize },
     /// List the directory above in place of the listing, with point on the one left.
     Up { buffer: BufferId },
     /// Move the selected window's point to the name of the row that names `path`, an entry of

@@ -670,7 +670,8 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   above with point on the one left, `j` reads a file's path from the listing's directory and
   goes to its row's name, setting the mark where point was (a path not in the directory listed
   moves nothing, as in Emacs), `g` lists it again, `w` copies the names at the cursors (`0 w`
-  their absolute paths), `q` shows the buffer before. `C-x k` kills a listing, and `C-x b` goes
+  their absolute paths), `W` shows an HTML file in oso's browser in the other window, `q` shows
+  the buffer before. `C-x k` kills a listing, and `C-x b` goes
   back to one.
 - A shown listing is listed again within a second of its directory changing, each window's
   point on the name it was on.
@@ -688,6 +689,13 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   Emacs. Each file already at a new name is asked about (`File … already exists; rename to it
   anyway?`): `y` writes over it, `n` leaves the row, `C-g` renames nothing. Swaps and cycles
   work. A file with unsaved edits stops it. Then the listing is listed again; there is no undo.
+- `W` (`browse-url-of-dired-file`) shows the file at point in oso's browser, in the other
+  window, as a page with no script that loads nothing else from the disk or the network, opens
+  no window or download, is named `*web*` and is withheld from agents. Only a regular `.html`,
+  `.htm` or `.xhtml` file opens, a link where it leads; a directory, a file that may hold
+  secrets, or anything else says why not. A web link of it opens, as an ordinary page, only with
+  `F` or from its text (`t`). A restart does not carry the page. A build without the browser
+  says `W needs the browser`.
 - `m` marks the row at point and moves down, `u` unmarks and moves down, `DEL` moves up and
   unmarks, each with a count, or over the rows a shown region covers; `U` unmarks every row and
   `t` toggles every mark. A mark is a `*` before the row, in the warning's colour with the row's
@@ -1269,10 +1277,22 @@ As consult-yank-pop ([ADR 0091](adr/0091-multiple-cursor-keys-and-m-y.md)):
 
 - `M-y` reads the clipboard as `C-y` does, then lists the kill ring in the centred float,
   the newest first, each text once. A row is the first 1 KiB of a kill, a line break drawn
-  as `⤶` in the annotation's face, and says how many lines and pieces it has. The selected kill's lines show beside
-  the list.
-- A kill from a buffer that may hold secrets is listed with only its line count, no text and
-  no preview, and anything typed hides it. It is never compared with another kill.
+  as `⤶` in the annotation's face, and says how many lines and pieces it has. The list takes the
+  float's width.
+- As the selection moves, the window behind the float draws its buffer with the selected kill
+  put where `RET` would put it, as consult-yank-pop's preview does
+  ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)):
+  - at each cursor, a piece each when there are as many, or in place of what a yank just
+    inserted, in the region's face, with a hollow cursor after it;
+  - the text after it keeps its colours; the gutter numbers the lines drawn, with no
+    diagnostics' signs;
+  - from the window's own view while the cursor is in it, else with its line halfway down;
+  - at most the first 1 MiB of a kill.
+  Nothing is edited: the buffer, its undo, the window's cursors and view and all an agent reads
+  stay as they are, and `C-g` leaves them so. A read-only buffer draws nothing.
+- A kill from a buffer that may hold secrets is listed with only its line count, no text, and
+  nothing drawn behind; anything typed hides it. It is never compared with another kill. Nothing
+  is drawn behind a buffer that may hold secrets either.
 - `RET` yanks the kill picked as `C-y` would, in place of what a yank just inserted, and
   puts it first in the ring.
 - In a prompt and in isearch, `M-y` right after a yank puts the next older kill in its place,

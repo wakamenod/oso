@@ -201,6 +201,7 @@ impl Editor {
             under,
             excerpt: false,
             at: Some(at),
+            insertion: None,
         })
     }
 

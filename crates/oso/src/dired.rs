@@ -8,6 +8,15 @@
 //! Nothing listed is opened or read: an entry's face and columns come from what listing it
 //! said, never from its bytes. No process starts.
 
+// `W`'s address, used only where the browser is, and tested on every Unix.
+#[cfg(all(
+    unix,
+    any(
+        test,
+        all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+    )
+))]
+pub(crate) mod browse;
 mod build;
 pub(crate) mod ops;
 mod order;

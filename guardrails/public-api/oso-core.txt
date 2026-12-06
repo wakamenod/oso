@@ -2282,6 +2282,9 @@ impl core::marker::StructuralPartialEq for oso_core::editor::ListingOrder
 pub enum oso_core::editor::ListingRequest
 pub oso_core::editor::ListingRequest::AbortNames
 pub oso_core::editor::ListingRequest::AbortNames::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::Browse
+pub oso_core::editor::ListingRequest::Browse::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::Browse::line: usize
 pub oso_core::editor::ListingRequest::Copy
 pub oso_core::editor::ListingRequest::Copy::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Copy::lines: alloc::vec::Vec<usize>
@@ -4129,6 +4132,9 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_gutter_into(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::Gutter)
 pub fn oso_core::editor::Editor::fit_gutter(&mut self) -> bool
 pub fn oso_core::editor::Editor::gutter_into(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::Gutter)
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::drawn_insertion(&self, oso_core::window::WindowId) -> core::option::Option<(oso_core::display_map::DisplaySnapshot, core::option::Option<&oso_core::syntax::Highlights>, oso_core::buffer::BufferId, u64, oso_core::display_map::DisplayPoint)>
+pub fn oso_core::editor::Editor::insertion_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::preview_screen(&self, &mut oso_core::window::Screen)

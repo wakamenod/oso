@@ -131,6 +131,8 @@ impl App {
             UserEvent::CompletionFailed => self.completion_failed(),
             UserEvent::Listed => self.listed(),
             UserEvent::FileOps => self.file_ops_reported(),
+            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+            UserEvent::FilePageChecked(checked) => self.file_page_checked(checked),
             UserEvent::Projects => self.projects_found(),
             UserEvent::EditorConfig => self.editorconfigs_read(),
             UserEvent::Migemo(read) => self.migemo_dictionary_read(*read),

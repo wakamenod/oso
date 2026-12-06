@@ -404,6 +404,8 @@ impl Dispatcher {
             Err(PromptError::Invalid) => editor.message("Kill ring is empty"),
             Err(error) => editor.prompt_says(error.to_string()),
         }
+        // As a command's end: the window behind draws the selected kill put in (ADR 0233, PR F).
+        editor.follow_cursor();
         Effects {
             redraw: true,
             ..Effects::default()
