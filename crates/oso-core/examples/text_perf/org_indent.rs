@@ -2,7 +2,8 @@
 //! on a large Org buffer, a command that changes a heading's stars over a million lines, and
 //! building the rows a frame shows with every line after its prefix. Each is what the UI thread
 //! does; what a window leaves stale goes to its job. And of its glyphs (ADR 0240): turning
-//! `org-modern-mode` on, and reading a frame's rows as they are drawn, with glyphs and without.
+//! `org-modern-mode` on, and reading a frame's rows as they are drawn, with glyphs and without,
+//! tables' among them, and a crafted table row as long as a row's bars are read for, wrapped.
 //!
 //! Must not depend on: other workspace crates or crate internals; it uses only the public API.
 
@@ -54,6 +55,26 @@ fn document(bytes: usize) -> String {
         index += 1;
     }
     text
+}
+
+/// A table of `count` rows, a separator every tenth.
+fn table(count: usize) -> String {
+    let mut text = String::with_capacity(count * 48);
+    for index in 0..count {
+        match index % 10 {
+            0 => text.push_str("|-------+----------------+--------------------|\n"),
+            _ => text.push_str(&format!(
+                "| {index:>5} | a cell of text | -+- another one    |\n"
+            )),
+        }
+    }
+    text
+}
+
+/// One table row of about 16 KiB, the most a row's bars are read for, among others.
+fn long_row() -> String {
+    let row = format!("| {} |", "a - b | ".repeat(2040));
+    format!("| x |\n{row}\n| y |\n")
 }
 
 /// An editor 60 rows by 100 columns on Org text `text`, wrapped, its cursor at `cursor`.
@@ -197,6 +218,10 @@ pub(super) fn org_indent_costs() {
     let one = one_section(1_000_000);
     turning_on("one heading, 1M lines", &one);
     modern("one heading, 1M lines", &one);
+    drop(one);
+    modern("a table of 1M rows", &table(1_000_000));
+    modern("a 16 KiB table row", &long_row());
+    let one = one_section(1_000_000);
     stars("one heading, 1M lines", &one, false);
     stars("one heading, 1M lines", &one, true);
 }

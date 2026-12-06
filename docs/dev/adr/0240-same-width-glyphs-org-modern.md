@@ -178,7 +178,34 @@ settings are now kept with what their `#+STARTUP` said of indenting, and when th
 the look it would have opened with. Later settings are for the buffers that open after them, as
 Emacs's startup options are.
 
-### Left
+### Tables and rules, as built (2026-12-06)
 
-- Tables and rules (this step's second pull request).
+The author's answers: a separator that is a table's last line is a plain line (`─`, Q1); one
+that is its first line has `├`, `┼` and `┤` as any other (Q2); a rule's leading blanks stay
+blank (Q3).
+
+- **What org-modern does,** read from its code and probed in `emacs -Q --batch`: a bar is a `|`
+  with the line's start, a space or a dash before it and its end, a space or a dash after it,
+  or a `+` between dashes, found one after another from where the last match ended. So in
+  `| |` and `|-|` the second `|` is no bar, nor the first in `|a |`, while in `| -+- |` the
+  `+` is one. A separator's line covers its leading blanks too, from the line's start to its
+  last `|`. A rule needs a newline after its dashes, and no blank after them.
+- **Rules,** `display_map/glyphs/tables.rs`: a bar is `│`; in a separator row a line that starts
+  with a `|` past its blanks follows, `├` at the row's first `|`, `┤` at its last and `┼`
+  between; in one that is its table's last line, `─`, as Emacs draws no vertical line there.
+  Every other character of a separator row up to its last `|`, but a `|` or `+` that is no bar,
+  is `─`; a rule's dashes are `─`.
+- **Corpus:** `display_map/glyphs/tables.el` prints what org-modern draws on each character of
+  407 documents' table rows and rules: a bar, a bar of a last separator, a separator's line, a
+  rule's. oso's glyphs, read back to those, equal every record. Runs of 3,007 and 20,007
+  documents matched as well.
+- **Divergences:** a tab before a separator row, or in it, stays a tab, where Emacs draws a
+  narrower line in its place, and the corpus writes separators after spaces only. A line longer
+  than 16 KiB is drawn as typed, as its bars are found from the line's start for each row.
+- **Cost** (`text_perf -- org-indent`): reading a frame's rows of a million-row table as drawn
+  takes 67 µs, against 28 µs without glyphs. A crafted 16 KiB table row wrapped over the whole
+  window takes 0.94 ms (p99 1.06 ms) against 50 µs, as each row reads the line again, and only
+  for rows the renderer shapes again.
+
+### Left
 - A setting for the glyphs themselves, if anyone asks; they are the author's.

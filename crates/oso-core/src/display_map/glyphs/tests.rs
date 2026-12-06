@@ -1,7 +1,9 @@
 //! Tests that an Org buffer's stars and bullets are drawn as the glyphs org-modern draws: every
 //! record of `corpus.txt`, which `corpus.el` printed from `emacs -Q --batch` for generated
 //! documents, with `org-indent-mode` on and off; that a glyph never moves a cell; and that after
-//! edits the glyphs are a fresh pass's (ADR 0240).
+//! edits the glyphs are a fresh pass's (ADR 0240). And that a table's bars and separators and
+//! a rule's dashes are drawn where org-modern draws them, every record of `tables.txt`, which
+//! `tables.el` printed.
 //!
 //! Must not depend on: `buffer`, `editor` or anything that runs.
 
@@ -13,6 +15,7 @@ use super::*;
 use crate::display_map::{TabWidth, row_clusters};
 
 const CORPUS: &str = include_str!("corpus.txt");
+const TABLES: &str = include_str!("tables.txt");
 
 fn unescape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -75,6 +78,8 @@ fn glyphs(text: &str, display: &DisplaySnapshot) -> String {
         let found: Vec<String> = clusters
             .iter()
             .filter(|cluster| matches!(cluster.4, CellKind::Glyph { .. }))
+            // A table's and a rule's are `tables.txt`'s.
+            .filter(|cluster| !"│├┼┤─".contains(cluster.3.as_str()))
             .map(|(offset, _, _, glyph, _)| {
                 let at = text[start..*offset].chars().count();
                 format!("{at}={}", if glyph == " " { "_" } else { glyph })
@@ -159,6 +164,89 @@ fn a_hidden_star_draws_no_whitespace_mark() {
     );
 }
 
+/// What `glyph`, drawn over `typed` on a line that is a rule's if `rule`, stands for in a
+/// record of `tables.txt`; `None` for no table's or rule's glyph.
+fn kind(glyph: &str, typed: char, rule: bool) -> Option<&'static str> {
+    match glyph {
+        "│" | "├" | "┼" | "┤" => Some("B"),
+        "─" if matches!(typed, '|' | '+') => Some("1"),
+        "─" if rule => Some("_"),
+        "─" => Some("w"),
+        _ => None,
+    }
+}
+
+/// The table and rule glyphs of `text` as a record of `tables.txt` writes them.
+fn cells(text: &str, display: &DisplaySnapshot) -> String {
+    let mut lines = Vec::new();
+    for (line, clusters) in drawn(display).into_iter().enumerate() {
+        let start = display.display_point_to_offset(DisplayPoint::new(line, 0), Bias::Left);
+        let end = text[start..].find('\n').map_or(text.len(), |at| start + at);
+        let dashes = text[start..end].trim_start_matches([' ', '\t']);
+        let rule = !dashes.is_empty() && dashes.bytes().all(|byte| byte == b'-');
+        let found: Vec<String> = clusters
+            .iter()
+            .filter(|cluster| matches!(cluster.4, CellKind::Glyph { .. }))
+            .filter_map(|(offset, _, _, glyph, _)| {
+                let kind = kind(glyph, text[*offset..].chars().next()?, rule)?;
+                Some(format!("{}={kind}", text[start..*offset].chars().count()))
+            })
+            .collect();
+        if !found.is_empty() {
+            lines.push(format!("{line}:{}", found.join(",")));
+        }
+    }
+    lines.join(" ")
+}
+
+#[test]
+fn every_table_bar_and_rule_is_drawn_where_org_modern_draws_one() {
+    let mut records = TABLES.lines();
+    let mut documents = 0;
+    while let Some(doc) = records.next() {
+        let text = unescape(doc.strip_prefix("doc ").expect("a document"));
+        let wanted = records
+            .next()
+            .and_then(|record| record.strip_prefix("cells "))
+            .expect("cells");
+        let rope = Rope::from(text.as_str());
+        let display = map_of(&rope, false).snapshot();
+        assert_eq!(cells(&text, &display), wanted, "{text:?}");
+        documents += 1;
+    }
+    assert!(documents > 400, "{documents} documents");
+}
+
+#[test]
+fn a_table_is_drawn_in_box_drawing_and_its_last_separator_as_a_line() {
+    let text = "|---+---|\n| a | b |\n  |-+-|\n|--|\n-----\n";
+    let display = map_of(&Rope::from(text), false).snapshot();
+    let rows: Vec<String> = drawn(&display)
+        .iter()
+        .map(|line| line.iter().map(|cluster| cluster.3.as_str()).collect())
+        .collect();
+    assert_eq!(
+        rows,
+        ["├───┼───┤", "│ a │ b │", "──├─+─┤", "────", "─────", ""],
+        "a separator a row follows has its bars, the last one none; the `+` is no bar, as the \
+         dash before it went with the `|`"
+    );
+}
+
+#[test]
+fn a_row_past_the_longest_line_read_is_drawn_as_typed() {
+    let fits = format!("| {} |\n", "a".repeat(tables::MOST_LINE - 4));
+    let long = format!("| {} |\n", "a".repeat(tables::MOST_LINE));
+    for (text, bars) in [(fits, 2), (long, 0)] {
+        let display = map_of(&Rope::from(text.as_str()), false).snapshot();
+        let drawn = drawn(&display)[0]
+            .iter()
+            .filter(|cluster| cluster.3 == "│")
+            .count();
+        assert_eq!(drawn, bars, "{} bytes", text.len());
+    }
+}
+
 fn org_text() -> impl Strategy<Value = String> {
     let line = prop_oneof![
         Just("* A".to_owned()),
@@ -170,8 +258,11 @@ fn org_text() -> impl Strategy<Value = String> {
         Just("#+end_src".to_owned()),
         Just("#+begin_example".to_owned()),
         Just("#+end_example".to_owned()),
+        Just("| a | b |".to_owned()),
+        Just("|---+---|".to_owned()),
+        Just("-----".to_owned()),
         Just(String::new()),
-        "[ *a\t+#-]{0,6}",
+        "[ *a\t+#|-]{0,6}",
     ];
     proptest::collection::vec(line, 0..12).prop_map(|lines| lines.join("\n"))
 }
@@ -190,7 +281,8 @@ proptest! {
             for (typed, shown) in typed.iter().zip(shown) {
                 prop_assert_eq!((typed.0, typed.1, typed.2), (shown.0, shown.1, shown.2));
                 if typed.3 != shown.3 {
-                    prop_assert!(matches!(typed.3.as_str(), "*" | "-" | "+"));
+                    let separator = typed.3 != "\t";
+                    prop_assert!(separator, "a tab is never drawn as a glyph");
                     let glyph = matches!(shown.4, CellKind::Glyph { .. });
                     prop_assert!(glyph);
                 }
