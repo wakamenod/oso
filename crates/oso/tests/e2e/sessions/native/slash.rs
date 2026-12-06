@@ -73,10 +73,11 @@ fn a_slash_completes_over_the_sessions_commands_and_clear_is_refused() {
         app.send_keys("DEL");
     };
     assert_eq!(state["prompts"][0]["prompt"], "Command:");
-    // `/clear` and a terminal's own are not offered, even before the first turn.
+    // `/clear` and a terminal's own are not offered, even before the first turn; oso's own
+    // `/btw` comes first (ADR 0239).
     assert_eq!(
         state["prompts"][0]["completion"]["rows"],
-        serde_json::json!(["model"]),
+        serde_json::json!(["btw", "model"]),
         "{state}"
     );
     app.send_keys(&keys("mod"));

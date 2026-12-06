@@ -5,10 +5,12 @@
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
 //! - The mode's words are in a face of the mode's kind, dim for a quiet one; all else is dim. The
-//!   model is in a pane of its own.
+//!   model is in a pane of its own, after `btw ✓` while a side question's answer waits to be seen
+//!   (ADR 0239).
 
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
+use oso_core::minibuffer::cells_of;
 use oso_core::window::{DockSlot, WindowId};
 use oso_render::{Bands, Face, Layer, Pane, PaneContent, Rules, Span};
 
@@ -22,10 +24,13 @@ use crate::sessions::native::footer::Tone;
 const INDENT: &str = "  ";
 /// The blank column after the model.
 const MARGIN: usize = 1;
+/// What says a side question's answer waits to be seen, and what sets it apart from the model.
+const SIDE: &str = "btw ✓";
+const SIDE_GAP: &str = "  ";
 
 /// A window's footer: where it is, the spans at its left, and the model's at its right and the
 /// columns it has there.
-pub(in crate::app::draw) type Row<'a> = (WindowId, CellRect, [Span<'a>; 4], ([Span<'a>; 1], usize));
+pub(in crate::app::draw) type Row<'a> = (WindowId, CellRect, [Span<'a>; 4], ([Span<'a>; 3], usize));
 
 /// The lines of a footer: its left's and its right's.
 pub(in crate::app::draw) type Lines<'a> = [[&'a [Span<'a>]; 1]; 2];
@@ -78,8 +83,12 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
         (editor.dock_window(host, DockSlot::Composer)).is_some_and(|id| is_composer(editor, id));
     let key = natives.placeholder().filter(|_| composer);
     let key = key.map_or("", |says| says.cycles.as_str());
-    let columns = region.columns.saturating_sub(INDENT.len() + MARGIN);
-    let parts = footer.parts(columns, key);
+    let (side, gap) = match natives.side_unread(host) {
+        true => (SIDE, SIDE_GAP.len()),
+        false => ("", 0),
+    };
+    let taken = INDENT.len() + MARGIN + cells_of(side) + gap;
+    let parts = footer.parts(region.columns.saturating_sub(taken), key);
     let dim = |text| Span {
         text,
         face: Face::Prompt,
@@ -89,11 +98,25 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
         face: face(parts.tone),
     };
     let left = [dim(INDENT), mode, dim(parts.strayed), dim(parts.then)];
-    let right = match parts.model_cells {
+    let gap = if side.is_empty() || parts.model.is_empty() {
+        ""
+    } else {
+        SIDE_GAP
+    };
+    let right = match cells_of(side) + gap.len() + parts.model_cells {
         0 => 0,
         cells => (cells + MARGIN).min(region.columns),
     };
-    Some((id, region, left, ([dim(parts.model)], right)))
+    let side = Span {
+        text: side,
+        face: Face::DiagnosticInfo,
+    };
+    Some((
+        id,
+        region,
+        left,
+        ([side, dim(gap), dim(parts.model)], right),
+    ))
 }
 
 /// The lines of each of `rows`, in `room`'s allocation.

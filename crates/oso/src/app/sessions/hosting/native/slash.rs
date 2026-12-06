@@ -27,6 +27,7 @@ use crate::app::App;
 use crate::commands::agent_sessions::{EFFORT_LIST, MODEL_LIST, SLASH_LIST};
 use crate::sessions::native::choice::{EFFORTS, effort_source};
 use crate::sessions::native::rows::RowChange;
+use crate::sessions::native::side;
 use crate::sessions::native::wire::Event;
 use crate::sessions::native::wire::slash::SlashCommand;
 use crate::sessions::native::wire::status_line::Model;
@@ -94,9 +95,15 @@ fn slash_rows(native: &mut Native, version: u64) -> Arc<[Candidate]> {
         _ => {
             // Names alone say nothing of whose a command is.
             let marked = native.commands.says_whose();
-            let items: Arc<[Candidate]> = (native.commands.offered())
-                .map(|c| row(c, marked))
-                .collect();
+            // oso's own `/btw` first, in the CLI's place if it lists one (ADR 0239), once
+            // the CLI lists any: till then `/` stays a `/`.
+            let btw = side::COMMAND.trim_start_matches('/');
+            let listed = native.commands.offered().next().is_some();
+            let own = listed
+                .then(|| Candidate::new(btw, "", "side question: not sent to the conversation"));
+            let cli = (native.commands.offered()).filter(|c| c.name != btw);
+            let items: Arc<[Candidate]> =
+                own.into_iter().chain(cli.map(|c| row(c, marked))).collect();
             native.slash_rows = Some((version, Arc::clone(&items)));
             items
         }

@@ -38,7 +38,7 @@ const NAME: &str = "*usage*";
 /// How long a session has to answer.
 pub(super) const ANSWER_WAIT: Duration = Duration::from_secs(15);
 /// Where the float goes: centred, as jejeje's, at most 100 columns and 75%, 30 rows and 60%.
-const PLACE: FloatPlace = FloatPlace::Centred {
+pub(super) const PLACE: FloatPlace = FloatPlace::Centred {
     columns: Bound {
         max: 100,
         share: Percent::new(75),

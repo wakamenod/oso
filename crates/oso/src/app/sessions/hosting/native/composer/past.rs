@@ -37,7 +37,7 @@ impl std::fmt::Debug for Walk {
 impl App {
     /// The person sent `text` from native session `key`'s composer, now or queued: the
     /// composer is empty, `text` goes first in the history, and a walk there ends.
-    pub(super) fn sent_from_composer(&mut self, key: SessionKey, text: &str) {
+    pub(in super::super) fn sent_from_composer(&mut self, key: SessionKey, text: &str) {
         self.set_composer_text(key, "");
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.composing.walk = None;

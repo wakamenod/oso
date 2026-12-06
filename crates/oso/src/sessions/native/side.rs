@@ -14,14 +14,7 @@
 //!   answered go back in `history`: the last [`MAX_HISTORY`], within [`MAX_HISTORY_BYTES`].
 //! - Nothing here is written anywhere: an exchange lives as long as the session's state.
 
-// `/btw`, the float and its keys, which ask, cancel and read, are ADR 0239's second part.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the float and its keys come with ADR 0239's second part"
-    )
-)]
+pub mod drawn;
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -133,6 +126,17 @@ pub struct Side {
     waiting: Option<Waiting>,
     /// An exchange ended that the person has not seen.
     unread: bool,
+    /// What changed since the host last took it.
+    changed: Option<Changed>,
+}
+
+/// What changed of a session's side questions, for the host to draw.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Changed {
+    /// The question in flight, or the exchanges, but none ended.
+    Waiting,
+    /// An exchange ended: answered, failed, cancelled or given up.
+    Ended,
 }
 
 /// What `text`, the composer's, asks if it is a side question: `/btw` after any blanks, in any
@@ -181,6 +185,7 @@ impl Side {
             id,
             by: now + ANSWER_WAIT,
         });
+        self.note(Changed::Waiting);
         Ok(Line(line))
     }
 
@@ -195,10 +200,11 @@ impl Side {
     pub fn clear(&mut self) {
         self.exchanges.clear();
         self.unread = false;
+        self.note(Changed::Waiting);
     }
 
     /// The exchanges kept, oldest first.
-    pub fn exchanges(&self) -> impl ExactSizeIterator<Item = &Exchange> {
+    pub fn exchanges(&self) -> impl DoubleEndedIterator<Item = &Exchange> + ExactSizeIterator {
         self.exchanges.iter()
     }
 
@@ -215,6 +221,22 @@ impl Side {
     /// The person saw the exchanges.
     pub fn seen(&mut self) {
         self.unread = false;
+    }
+
+    /// Whether something changed since [`Side::take_changed`] was last called.
+    pub fn changed(&self) -> bool {
+        self.changed.is_some()
+    }
+
+    /// What changed since this was last called.
+    pub fn take_changed(&mut self) -> Option<Changed> {
+        self.changed.take()
+    }
+
+    fn note(&mut self, changed: Changed) {
+        if self.changed != Some(Changed::Ended) {
+            self.changed = Some(changed);
+        }
     }
 }
 
@@ -233,6 +255,7 @@ impl Side {
             Progress::Retry { attempt, max } => Some((attempt, max)),
             Progress::Started | Progress::Other => None,
         };
+        self.note(Changed::Waiting);
         true
     }
 
@@ -296,6 +319,7 @@ impl Side {
         }
         self.exchanges.push_back(Exchange { question, outcome });
         self.unread |= unread;
+        self.note(Changed::Ended);
     }
 
     /// The exchanges the model answered, to send back, oldest first.

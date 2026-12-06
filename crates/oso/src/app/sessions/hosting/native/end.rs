@@ -207,6 +207,7 @@ impl App {
         if let Some(strip) = native.todo.buffer {
             self.editor.remove_internal_buffer(strip);
         }
+        self.side_sweep();
         self.editor.kill_buffer(native.buffer);
     }
 

@@ -148,6 +148,7 @@ impl Offer {
             | Mode::GitLog
             | Mode::Jejeje
             | Mode::Usage
+            | Mode::SideQuestion
             | Mode::PageList
             | Mode::Tangle
             | Mode::Image(_)

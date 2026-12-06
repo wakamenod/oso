@@ -13,7 +13,7 @@
 
 use std::time::Instant;
 
-use super::{Native, mode, side, status, usage_view};
+use super::{Native, mode, status, usage_view};
 use crate::app::App;
 use crate::sessions::native::control::Answered;
 use crate::sessions::native::interrupt;
@@ -174,7 +174,7 @@ impl App {
             .chain(self.line_lit_deadline())
             .chain(self.usage_deadline())
             .chain(self.usage_view_deadline())
-            .chain(side::deadline(&self.hosting.natives))
+            .chain(self.side_deadline())
             .min()
     }
 
@@ -186,7 +186,7 @@ impl App {
         self.requests_due(now);
         self.usage_due(now);
         self.usage_view_due(now);
-        side::due(&mut self.hosting.natives, now);
+        self.side_due(now);
         let processes: Vec<_> = (self.hosting.natives.map.keys())
             .filter_map(|key| Some((*key, self.mode_process(*key)?)))
             .collect();

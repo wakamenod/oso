@@ -308,6 +308,7 @@ impl Buffer {
             | Mode::GitLog
             | Mode::Jejeje
             | Mode::Usage
+            | Mode::SideQuestion
             | Mode::PageList
             | Mode::Tangle
             | Mode::Image(_)
@@ -544,6 +545,7 @@ impl Buffer {
                     | Mode::GitIssue
                     | Mode::Jejeje
                     | Mode::Usage
+                    | Mode::SideQuestion
                     | Mode::PageList
                     | Mode::Tangle
                     | Mode::TerminalCopy

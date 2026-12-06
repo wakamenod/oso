@@ -54,6 +54,7 @@ mod scroll;
 mod session;
 mod session_help;
 mod sexp;
+mod side_question;
 mod terminal;
 mod text_motion;
 mod theme;
@@ -320,6 +321,12 @@ pub fn jejeje_keymap(registry: &Registry) -> Keymap {
 /// commands.
 pub fn usage_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, usage::KEYS).unwrap_or_default()
+}
+
+/// `*btw: NAME*`'s own keymap, above the float's (ADR 0239). Empty for a registry without its
+/// commands.
+pub fn side_question_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, side_question::KEYS).unwrap_or_default()
 }
 
 /// A graph's own keymap, above the global one in it, with `l` opening the log menu (ADR 0127,

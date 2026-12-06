@@ -214,6 +214,10 @@ pub enum SessionRequest {
     /// Turn the breakdown of what spends the limits on or off, and ask again
     /// (`usage-toggle-breakdown`).
     UsageBreakdown,
+    /// Open the selected native session's side questions in `*btw: NAME*`, or with none, read
+    /// one (`side-question`, ADR 0239); with a question, ask it of the session the host read it
+    /// for.
+    SideQuestion(Option<String>),
 }
 
 /// What a command asks of the host about issue spaces (ADR 0136). Each acts on the space in
@@ -432,6 +436,14 @@ pub enum NativeAction {
     RemoteConfirmed,
     /// Copy the session's address on claude.ai, once it has one.
     RemoteAddress,
+    /// From `*btw: NAME*` (ADR 0239): read another side question, and ask it.
+    SideQuestionAsk,
+    /// From `*btw: NAME*`: cancel the side question being answered.
+    SideQuestionCancel,
+    /// From `*btw: NAME*`: copy the last answer's Markdown, as the model wrote it.
+    SideQuestionCopy,
+    /// From `*btw: NAME*`: forget the session's side questions, so the next starts afresh.
+    SideQuestionClear,
 }
 
 /// What an approved plan leaves the session's permission mode at (ADR 0165, part 3d), as the

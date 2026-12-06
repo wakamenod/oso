@@ -245,10 +245,13 @@ No new `Highlight`: the float uses `SessionHeading`, `SessionQuiet` and the warn
    an interrupt (Q9). Unit tests and the fuzz target for the new lines. No UI: as nothing asks
    yet, the rules that only the UI calls are marked as expected dead code until PR 2.
 2. **The float and the keys.** The `/btw` match in `composer_send`, completion, `*btw: NAME*`,
-   `Mode::SideQuestion`, the centred float, `side-question` on `C-c a q`, the footer mark, the
-   time-out and the public items above. Also the `ui.md` section and e2e tests over the dev
-   socket with a fake `claude -p` in `crates/oso/tests` (protected): ask, answer while open, answer while closed, cancel, time-out, a
-   follow-up's `history`, and two sessions.
+   `Mode::SideQuestion`, the centred float, `side-question` on `C-c a q` from a native session's
+   own buffers, the footer mark, the echo line and the public items above. Also the `ui.md`
+   section and an e2e flow over the dev socket with a fake `claude -p` in `crates/oso/tests`
+   (protected): ask, answer while open, answer while closed, a bare `/btw`, cancel, and a
+   follow-up's `history`.
+3. **The session picker.** `side-question` from any other buffer reads which running native
+   session, with completion, the last selected first (split from part 2, 2026-12-06).
 
 ## Improvements over ECC
 

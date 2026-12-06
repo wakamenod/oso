@@ -402,6 +402,7 @@ it oso's own tools through `oso mcp`.
 | `x` | `session-fix-error` | Ask a session to fix the error at point: its message, the 10 lines either side, and "Fix this error.". |
 | `@` | `session-mention` | Insert a session's name as `@NAME`. |
 | `e` | `session-explain` | Explain why this session has the state it shows. |
+| `q` | `side-question` | Show the side questions asked of this native session and their answers in a float; with none yet, ask one. |
 | `j` | `space-switch` | Switch to another space. |
 | `z` | `space-zoom` | Show the selected window alone, and back. |
 | `O` | `space-new` | Make a space for what you describe, of the selected buffer's repository, and start its orchestrator. |
@@ -1230,7 +1231,15 @@ composer, `e` edits it where it is (`C-c C-c` puts it back, `C-c C-k` leaves it 
 drops it, and `M-<up>` and `M-<down>` move it; `C-c C-q` goes to the queue. `C-c C-k`, in the
 composer or the conversation, interrupts the turn under way; what is queued then waits until
 you send again (`C-c C-c` with an empty composer sends the next). `C-u C-c C-c` interrupts the
-turn and sends your message first, ahead of the queue. What oso sends a native session, with
+turn and sends your message first, ahead of the queue. `/btw QUESTION` is a side question:
+Claude answers it from the conversation so far, with no tool, and neither the question nor the
+answer joins the conversation. It goes at once, even while Claude works, and the answer shows in
+a float over the window (`C-c a q` opens it again): `a` asks another, `k` cancels, `w` copies
+the answer, `x` forgets them all, and `q` closes it. Each new one is sent with the last ten
+answered, so it can follow on from them. One is answered at a time, and one not answered in two
+minutes is given up. An answer that comes while the float is closed shows `btw ✓` in the row
+under the composer until you open it. oso keeps them in memory only, until the session closes
+or oso restarts. What oso sends a native session, with
 `session-send`, a review's `C-c C-c`, a commit's draft or an orchestrator's offer, goes into
 its composer where point is, for you to read and send; `C-c C-y` there puts the clipboard's
 image in as `@` and its path. A review's `Q` question goes at once, or waits behind the turn
