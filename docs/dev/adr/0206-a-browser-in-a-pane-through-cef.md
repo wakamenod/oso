@@ -7,7 +7,9 @@
   submit (the author, 2026-12-04, ADR 0227); the other window leaves docked windows out
   (2026-12-05, a fix: "Pop-ups"); a local network text, and more device APIs off (the author,
   2026-12-05, "Devices and the local network"); a listed file in a page added, with network
-  prediction off for the whole profile (the author, 2026-12-06, "A listed file in a page: `W`")
+  prediction off for the whole profile (the author, 2026-12-06, "A listed file in a page: `W`");
+  Chromium's shared database deleted with its records (the author, 2026-12-06, "Chromium's own
+  records")
 - Date: 2026-11-30
 
 ## Context
@@ -3245,6 +3247,36 @@ delete them (2026-12-05, through the orchestrator).
   the six files nor their journals was there, and nothing was refused.
 - **No new public items.**
 
+#### The shared database (2026-12-06)
+
+The W probe found a `data:` download's page in `Default/shared_proto_db`, which outlived the
+deletion above: every download any page made kept its addresses there across restarts. The
+author approved a follow-up after W (2026-12-06, through the orchestrator).
+
+- **What it is,** from Chromium's source read on `main`, not on the 158 tag CEF 158 is built
+  from: leveldb_proto's shared database, one LevelDB for nearly every client of
+  `ProtoDbType`, with `metadata/` holding each client's migration state and corruption count.
+  Its download records (`DOWNLOAD_DB`, `DownloadDBImpl`) keep each download's chain of
+  addresses, referrer, the page it came from, its paths, state and request headers, a finished
+  download's too until it is removed. Its other clients are features of Chrome's and Android's;
+  which of them CEF 158 makes was not checked.
+- **Deleting it** is a new profile to Chromium: with no directory, the shared database is made
+  empty with new metadata, each client is marked as moved to it, and nothing fails or comes back
+  from elsewhere. Chromium deletes the whole directory itself after five failed starts.
+- **The change** (`app/browser/profile.rs`): `shared_proto_db` is deleted whole with the six
+  files, before `CefInitialize` and after `CefShutdown`, only if it is a directory, by its name
+  in the opened `Default` directory, with `Directory::remove_tree`: a name at a time from each
+  directory's own descriptor, following no link, never into another file system. A link or a
+  file at that name is left, and a tree that cannot be deleted whole keeps the browser off with
+  a message, as for the files.
+- **What it costs:** a download interrupted by a quit cannot be resumed after a restart, as its
+  record is gone; oso has no resume, and says such a download failed. Its partial file stays in
+  the downloads directory. The other clients start again empty at each start; oso shows nothing
+  of them.
+- **No new public items.** Not checked in the app: the W probe's finding stands for what was
+  there, and unit tests delete a scratch tree, leave a link and a file, and keep what a link
+  inside leads to.
+
 ### Devices and the local network
 
 The device APIs Chromium 158 still gave pages after "Bluetooth", and the local network, which
@@ -3536,7 +3568,9 @@ the header it says `No file on this line`. oso does not copy its character set (
 - **Chromium's own records** (probed): after visits, a reload, back and a quit, no file of
   the profile held a file page's address but `shared_proto_db`, Chromium's download records,
   where the `data:` download's page was written. With downloads from file pages refused, none
-  is written; nothing else needs turning off.
+  is written; nothing else needs turning off. *Amended:* that directory is now deleted at each
+  start and end for every page's downloads, see "Chromium's own records", "The shared
+  database".
 - **A restart** (Q-W5 (a)): a file page is not carried. `carry_pages` leaves file pages out by
   their mark, not by their address, and `page_handed_over` refuses a carried page whose address
   is `file:`, from any state, so no allowance is ever made from a state file. The window comes
