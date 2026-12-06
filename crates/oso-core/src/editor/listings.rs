@@ -32,7 +32,7 @@ mod marks;
 mod names;
 
 pub use marks::{RowMark, RowState};
-pub use names::NameField;
+pub use names::{EditedName, NameField};
 
 /// How a listing orders its rows, as far as the core tells: by name or by date. The host may
 /// order by more, as its switches ask, and words the modeline for it (`Listing::note`).
@@ -172,6 +172,11 @@ pub enum ListingRequest {
     AbortNames { buffer: BufferId },
     /// End the editing of names none of which changed (`C-x C-q` again).
     LeaveNames { buffer: BufferId },
+    /// Rename the files whose names were edited, and point again the links whose targets were
+    /// (`C-c C-c`), then end the editing.
+    RenameNames { buffer: BufferId },
+    /// The person's answer to whether a rename may write over the file at its new name.
+    NameOverwrite { yes: bool },
     /// Mark the rows at `lines`, or unmark them (`m`, `u`, `DEL`).
     Mark {
         buffer: BufferId,

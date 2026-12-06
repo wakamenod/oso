@@ -1,10 +1,13 @@
 //! Where a question whose `n` runs a command may be asked (ADR 0191, E5): `n` runs nothing on
-//! any question but enghi's task list's, whose `n` answers "no end" or "no review date".
+//! any question but enghi's task list's, whose `n` answers "no end" or "no review date", and,
+//! as the author extended it on 2026-12-06, wdired's two, as Emacs's `y-or-n-p` (ADR 0134,
+//! "Editing names"): a file at a new name, whose `n` leaves that row, and `C-x C-q`'s save,
+//! whose `n` gives the names back.
 //!
 //! Must not depend on: the file system or the other checks; it sees only tokens.
 //!
-//! - `ask_with_no` is named only where it is defined and in `app/enghi/task_list.rs`, which asks
-//!   the list's questions with it, and there once.
+//! - `ask_with_no` is named only where it is defined and in its callers, each of which asks
+//!   with it once.
 //! - Nor is the question built by hand: a `Question { .. }` literal with `verbs`, the
 //!   minibuffer's, sets `no: None` anywhere else. A pattern, which holds `..`, is not a
 //!   literal: an enum variant takes no struct update.
@@ -21,15 +24,22 @@ pub const DEFINED: [&str; 2] = [
     "crates/oso-core/src/editor/prompt_tests.rs",
 ];
 
-/// The guarded way of asking and the one file that may call it, once. Adding one needs an ADR.
-pub const CALLER: (&str, &str) = ("ask_with_no", "crates/oso/src/app/enghi/task_list.rs");
+/// The guarded way of asking.
+pub const ASKER: &str = "ask_with_no";
 
-/// What is wrong with `files`, given as paths and sources: `ask_with_no` named outside its one
-/// caller, or named there other than once, which would also mean the walk missed it.
+/// The files that may call [`ASKER`], each once. Adding one needs the author's word and an ADR.
+pub const CALLERS: [&str; 3] = [
+    "crates/oso/src/app/enghi/task_list.rs",
+    "crates/oso/src/app/dired/names.rs",
+    "crates/oso/src/commands/dired/names.rs",
+];
+
+/// What is wrong with `files`, given as paths and sources: `ask_with_no` named outside its
+/// callers, or named in one other than once, which would also mean the walk missed it.
 pub fn problems(files: &[(String, String)]) -> Vec<String> {
-    let (asker, caller) = CALLER;
+    let asker = ASKER;
     let mut problems = Vec::new();
-    let mut calls = 0;
+    let mut calls = [0; CALLERS.len()];
     let found = parallel::map(files, |(at, src)| {
         if DEFINED.contains(&at.as_str()) {
             return None;
@@ -46,20 +56,23 @@ pub fn problems(files: &[(String, String)]) -> Vec<String> {
                 "{at}:{line}: a question's `no` is set only through {asker} (ADR 0191)"
             ));
         }
-        if at == caller {
-            calls += lines.len();
+        if let Some(which) = CALLERS.iter().position(|caller| at == caller) {
+            calls[which] += lines.len();
             continue;
         }
         for line in lines {
             problems.push(format!(
-                "{at}:{line}: only {caller} may call {asker}, whose `n` runs a command (ADR 0191)"
+                "{at}:{line}: only {} may call {asker}, whose `n` runs a command (ADR 0191)",
+                CALLERS.join(", ")
             ));
         }
     }
-    if calls != 1 {
-        problems.push(format!(
-            "{caller} must call {asker} once, not {calls} times"
-        ));
+    for (caller, calls) in CALLERS.iter().zip(calls) {
+        if calls != 1 {
+            problems.push(format!(
+                "{caller} must call {asker} once, not {calls} times"
+            ));
+        }
     }
     problems
 }
@@ -125,10 +138,22 @@ mod tests {
     const TASK_LIST: &str =
         "fn ask() { editor.ask_with_no(q, LIST_CONFIRMED, LIST_DECLINED).ok(); }";
 
-    #[test]
-    fn the_task_list_asks_with_a_no_and_nothing_else_does() {
-        let ok = files(&[
+    const CALL: &str = "fn ask() { editor.ask_with_no(q, YES, NO).ok(); }";
+
+    /// Each caller with its one call, and `more` besides.
+    fn callers_and(more: &[(&str, &str)]) -> Vec<(String, String)> {
+        let mut list = vec![
             ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
+            ("crates/oso/src/app/dired/names.rs", CALL),
+            ("crates/oso/src/commands/dired/names.rs", CALL),
+        ];
+        list.extend_from_slice(more);
+        files(&list)
+    }
+
+    #[test]
+    fn the_task_list_and_wdired_ask_with_a_no_and_nothing_else_does() {
+        let ok = callers_and(&[
             (
                 "crates/oso-core/src/editor/prompts/third.rs",
                 "pub fn ask_with_no() {}",
@@ -168,26 +193,21 @@ mod tests {
 
     #[test]
     fn another_caller_or_a_second_call_is_refused() {
-        let elsewhere = files(&[
-            ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
-            (
-                "crates/oso/src/commands/session.rs",
-                "fn quit() { ctx.editor.ask_with_no(q, \"exit\", \"exit-now\"); }",
-            ),
-        ]);
+        let elsewhere = callers_and(&[(
+            "crates/oso/src/commands/session.rs",
+            "fn quit() { ctx.editor.ask_with_no(q, \"exit\", \"exit-now\"); }",
+        )]);
         let found = problems(&elsewhere);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(
             found[0].starts_with("crates/oso/src/commands/session.rs:1:"),
             "{found:?}"
         );
-        let twice = files(&[(
-            "crates/oso/src/app/enghi/task_list.rs",
-            &format!("{TASK_LIST} {TASK_LIST}"),
-        )]);
+        let mut twice = callers_and(&[]);
+        twice[1].1 = format!("{CALL} {CALL}");
         assert_eq!(
             problems(&twice),
-            ["crates/oso/src/app/enghi/task_list.rs must call ask_with_no once, not 2 times"]
+            ["crates/oso/src/app/dired/names.rs must call ask_with_no once, not 2 times"]
         );
         // A question built by hand with a `no` other than `None`, in any form.
         for built in [
@@ -195,10 +215,7 @@ mod tests {
             "Kind::Question { yes, verbs, third, no }",
             "Kind::Question { no: cmd, yes, verbs, third }",
         ] {
-            let by_hand = files(&[
-                ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
-                ("crates/oso/src/app/ime.rs", built),
-            ]);
+            let by_hand = callers_and(&[("crates/oso/src/app/ime.rs", built)]);
             let found = problems(&by_hand);
             assert_eq!(found.len(), 1, "{built}: {found:?}");
             assert!(
@@ -208,7 +225,11 @@ mod tests {
         }
         assert_eq!(
             problems(&[]),
-            ["crates/oso/src/app/enghi/task_list.rs must call ask_with_no once, not 0 times"]
+            [
+                "crates/oso/src/app/enghi/task_list.rs must call ask_with_no once, not 0 times",
+                "crates/oso/src/app/dired/names.rs must call ask_with_no once, not 0 times",
+                "crates/oso/src/commands/dired/names.rs must call ask_with_no once, not 0 times",
+            ]
         );
     }
 }

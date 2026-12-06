@@ -159,8 +159,16 @@ fn c_x_c_q_edits_names_and_letters_type_into_them_only() {
     );
     // What the host does once asked: `a.md` and `b.md` may change.
     let fields = [
-        oso_core::editor::NameField { line: 3, len: 4 },
-        oso_core::editor::NameField { line: 4, len: 4 },
+        oso_core::editor::NameField {
+            line: 3,
+            len: 4,
+            target: None,
+        },
+        oso_core::editor::NameField {
+            line: 4,
+            len: 4,
+            target: None,
+        },
     ];
     assert!(editor.edit_listing_names(id, &fields));
     send(&mut d, &mut editor, "m");
@@ -179,13 +187,35 @@ fn c_x_c_q_edits_names_and_letters_type_into_them_only() {
     assert_eq!(cursor(&editor), TEXT.find("b.md").unwrap() + 1);
     assert_eq!(
         editor.listing_names_edited(id),
-        vec![(3, "ma.md".to_owned())]
+        vec![oso_core::editor::EditedName {
+            line: 3,
+            name: Some("ma.md".to_owned()),
+            target: None,
+        }]
     );
+    // A name changed: `C-x C-q` asks, as Emacs's `wdired-exit`; `y` renames, `n` gives back.
     send(&mut d, &mut editor, "C-x C-q");
-    assert!(editor.take_listing_requests().is_empty(), "a name changed");
-    send(&mut d, &mut editor, "C-c C-k");
+    assert!(editor.take_listing_requests().is_empty());
+    let prompt = editor.prompt().expect("C-x C-q asks");
+    assert!(prompt.label().starts_with("Buffer "), "{}", prompt.label());
+    assert!(prompt.label().contains("modified; save changes?"));
+    send(&mut d, &mut editor, "y");
+    assert_eq!(
+        editor.take_listing_requests(),
+        [ListingRequest::RenameNames { buffer: id }]
+    );
+    send(&mut d, &mut editor, "C-x C-q n");
     assert_eq!(
         editor.take_listing_requests(),
         [ListingRequest::AbortNames { buffer: id }]
+    );
+    send(&mut d, &mut editor, "C-c C-c C-x C-s C-c C-k");
+    assert_eq!(
+        editor.take_listing_requests(),
+        [
+            ListingRequest::RenameNames { buffer: id },
+            ListingRequest::RenameNames { buffer: id },
+            ListingRequest::AbortNames { buffer: id },
+        ]
     );
 }

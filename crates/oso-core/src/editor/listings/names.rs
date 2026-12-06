@@ -14,11 +14,21 @@ use super::{Editor, is_listing};
 use crate::buffer::{BufferId, Fields, Replacement};
 
 /// A row whose name may be edited: its line, and the bytes its name takes there, which end
-/// where the row's link target, if any, begins.
+/// where the row's link target, if any, begins; and the bytes of that target, after ` -> `, if
+/// it may be edited too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NameField {
     pub line: usize,
     pub len: usize,
+    pub target: Option<usize>,
+}
+
+/// A row whose name or link target was edited: its line, and what each is now, if it changed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EditedName {
+    pub line: usize,
+    pub name: Option<String>,
+    pub target: Option<String>,
 }
 
 impl Editor {
@@ -40,7 +50,7 @@ impl Editor {
         if !is_listing(buffer) || buffer.has_fields() {
             return false;
         }
-        let lines = fields.iter().map(|field| (field.line, field.len));
+        let lines = (fields.iter()).map(|field| (field.line, field.len, field.target));
         let fields = Fields::new(buffer.text(), column, lines);
         buffer.set_fields(Some(fields));
         true
@@ -52,13 +62,21 @@ impl Editor {
             .is_some_and(|buffer| is_listing(buffer) && buffer.has_fields())
     }
 
-    /// Each name of the listing `id` that is not what it was when its editing began, by its
-    /// line, with its text now; none for a listing not being edited.
-    pub fn listing_names_edited(&self, id: BufferId) -> Vec<(usize, String)> {
+    /// Each row of the listing `id` whose name or link target is not what it was when its
+    /// editing began, by its line, with their text now; none for a listing not being edited.
+    pub fn listing_names_edited(&self, id: BufferId) -> Vec<EditedName> {
         let Some(buffer) = self.buffer(id).filter(|buffer| is_listing(buffer)) else {
             return Vec::new();
         };
-        (buffer.fields()).map_or_else(Vec::new, |fields| fields.changed(buffer.text()))
+        let changed =
+            (buffer.fields()).map_or_else(Vec::new, |fields| fields.changed(buffer.text()));
+        (changed.into_iter())
+            .map(|changed| EditedName {
+                line: changed.line,
+                name: changed.name,
+                target: changed.target,
+            })
+            .collect()
     }
 
     /// Ends the editing of the listing `id`'s names, giving each changed one its text back first

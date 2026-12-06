@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use super::NameField;
+use super::{EditedName, NameField};
 use crate::buffer::{BufferId, EditError, ReadOnly, Replacement};
 use crate::editor::{Editor, Listing, ListingShown};
 use crate::load::decode_all;
@@ -36,7 +36,18 @@ fn editing() -> (Editor, BufferId) {
     };
     let text = decode_all(TEXT.as_bytes(), Default::default());
     assert!(editor.set_listing_text(id, text, shown).is_none());
-    let fields = [NameField { line: 2, len: 8 }, NameField { line: 3, len: 7 }];
+    let fields = [
+        NameField {
+            line: 2,
+            len: 8,
+            target: None,
+        },
+        NameField {
+            line: 3,
+            len: 7,
+            target: None,
+        },
+    ];
     assert!(editor.edit_listing_names(id, &fields));
     (editor, id)
 }
@@ -65,11 +76,22 @@ fn text(editor: &Editor, id: BufferId) -> String {
 fn only_the_names_take_typing_and_their_faces_stay() {
     let (mut editor, id) = editing();
     assert!(editor.listing_names_editing(id));
+    let mut status = crate::editor::Status::default();
+    editor.status_into(editor.tiled().0.id(), &mut status);
+    assert!(
+        status.modeline().contains("Editable Dired"),
+        "{}",
+        status.modeline()
+    );
     let notes = TEXT.find("notes").unwrap();
     edit(&mut editor, id, notes, 5, "todo").unwrap();
     assert_eq!(
         editor.listing_names_edited(id),
-        vec![(2, "todo.md".to_owned())]
+        vec![EditedName {
+            line: 2,
+            name: Some("todo.md".to_owned()),
+            target: None,
+        }]
     );
     let refused = edit(&mut editor, id, 2, 1, "x");
     assert_eq!(refused, Err(EditError::ReadOnly(ReadOnly::Field)));

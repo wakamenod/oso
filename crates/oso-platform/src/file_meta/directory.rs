@@ -330,6 +330,20 @@ impl Directory {
         backend::copy_link_to(&self.inner, name, &to.inner, to_name, replace)
     }
 
+    /// Makes `name` a link whose words are `target`, taken as they are, relative or absolute,
+    /// whether or not anything is there: over what is at `name` only if `replace`, which the new
+    /// link takes the place of in one rename. It touches the disk, so it belongs off the UI
+    /// thread.
+    ///
+    /// # Errors
+    ///
+    /// If `target` holds a NUL byte (`InvalidData`), something is at `name` and `replace` is
+    /// false (`AlreadyExists`), or it cannot be made; where links are not made yet (Windows),
+    /// `Unsupported`.
+    pub fn make_link(&self, name: &OsStr, target: &Path, replace: bool) -> io::Result<()> {
+        backend::make_link(&self.inner, name, target, replace)
+    }
+
     /// What the entry `name` is, not following it. It touches the disk, so it belongs off the
     /// UI thread.
     ///

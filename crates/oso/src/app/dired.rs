@@ -115,7 +115,9 @@ impl App {
         let confirming = requests.iter().any(|request| {
             matches!(
                 request,
-                ListingRequest::DeleteConfirmed | ListingRequest::OverwriteConfirmed
+                ListingRequest::DeleteConfirmed
+                    | ListingRequest::OverwriteConfirmed
+                    | ListingRequest::NameOverwrite { .. }
             )
         });
         self.forget_refused_question(confirming);
@@ -176,6 +178,8 @@ impl App {
                 ListingRequest::EditNames { buffer } => self.edit_listed_names(buffer),
                 ListingRequest::AbortNames { buffer } => self.end_listed_names(buffer, true),
                 ListingRequest::LeaveNames { buffer } => self.end_listed_names(buffer, false),
+                ListingRequest::RenameNames { buffer } => self.rename_listed_names(buffer),
+                ListingRequest::NameOverwrite { yes } => self.name_overwrite_answered(yes),
                 // Served above.
                 ListingRequest::Mark { .. }
                 | ListingRequest::UnmarkAll { .. }

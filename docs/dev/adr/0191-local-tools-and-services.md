@@ -580,7 +580,9 @@ Approved on 2026-11-29, through the orchestrator, with the public items
   other question of oso keeps `n` running nothing, which a guard keeps, the author's choice:
   `ask_with_no` is called only from `app/enghi/task_list.rs`, once, and no question is built
   by hand with a `no` other than `None` but in the builder and `oso-core`'s tests
-  (`crates/oso/tests/architecture/questions.rs`, as the openers' guard).
+  (`crates/oso/tests/architecture/questions.rs`, as the openers' guard). The author extended
+  it on 2026-12-06 to wdired's two questions, each asked once, as Emacs's `y-or-n-p`
+  ([ADR 0134](0134-a-directory-editor.md), "Editing names").
 - **A date answered** is taken only as `YYYY-MM-DD` in the years 0001 to 9999, which the prompt
   gives; anything else stops the action, "Not a date". A day enghi gave that is none, a year
   0000 among them, opens the calendar on today, and the date prompt gives no year past those

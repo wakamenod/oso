@@ -21,6 +21,7 @@
 //! - On Windows a directory is reached by its path, as other editors reach it; a link, a
 //!   junction among them, is removed and never gone into.
 
+pub(crate) mod names;
 pub(crate) mod worker;
 
 use std::ffi::{OsStr, OsString};
@@ -39,6 +40,8 @@ pub(crate) enum Kind {
     Delete,
     /// Make the directory `target`, with its parents.
     Mkdir,
+    /// Each name's change as its editing asked, `changes` (ADR 0134, "Editing names").
+    Names,
 }
 
 /// An operation as the UI asked for it.
@@ -55,8 +58,11 @@ pub(crate) struct Plan {
     /// Where they go, as typed: a directory, or for one name a new path. For `Mkdir`, the
     /// directory to make.
     pub(crate) target: PathBuf,
-    /// The targets the person agreed may be written over, which must be those found again.
+    /// The targets the person agreed may be written over, which must be those found again; for
+    /// `Names`, those of them that are found again.
     pub(crate) overwrite: Option<Vec<PathBuf>>,
+    /// For `Names`, what each of `names` is to become; empty otherwise.
+    pub(crate) changes: Vec<names::Change>,
 }
 
 /// A target that is there already.
@@ -118,6 +124,7 @@ pub(crate) fn run(plan: &Plan, progress: &mut Progress<'_>) -> Outcome {
         Kind::Mkdir => make_directories(&plan.target, &mut outcome),
         _ => listed(plan).and_then(|from| match plan.kind {
             Kind::Delete => delete(plan, &from, progress, &mut outcome),
+            Kind::Names => names::run(plan, &from, progress, &mut outcome),
             _ => copy_or_move(plan, &from, progress, &mut outcome),
         }),
     };

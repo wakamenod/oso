@@ -219,6 +219,7 @@ A mock at 80 columns, with details shown:
 | `o` | `dired-find-file-other-window` | |
 | `C-o` | `dired-display-file` | another window, the listing still selected; added after step 1b |
 | `C-x C-q` | `dired-toggle-read-only` | edits the names, as wdired; added after step 1b |
+| `C-c C-c` | `wdired-finish-edit` | while the names are edited: renames and points links again; added after step 1b |
 | `^` | `dired-up-directory` | point on the directory left |
 | `n` / `p` | `dired-next-line` / `dired-previous-line` | to the name's column |
 | `j` | `dired-goto-file` | to a row by its name, read from the listing's directory; added after step 1b |
@@ -677,8 +678,13 @@ undo and giving them back; (2) `C-c C-c`, the renames and links' targets.
   edited, gone when the editing ends, as Emacs's (Q3: no undo of renames). `C-c C-k` gives each
   changed name its text back, field by field (`Changes aborted`); `C-x C-q` ends the editing
   when no name changed (`(No changes need to be saved)`), as Emacs's `wdired-exit`; with one
-  changed, it asks to save (the second pull request; the first says `Names changed: C-c C-k
-  aborts them`).
+  changed, it asks `Buffer <name> modified; save changes?`, `y` running `C-c C-c` and `n`
+  `C-c C-k`. The modeline says `Editable Dired` meanwhile.
+- **`n` answers** both of wdired's questions, this one and a file at a new name's below, as
+  Emacs's `y-or-n-p`: here it gives the names back, there it leaves that row. Every other
+  question of oso keeps `n` running nothing (ADR 0191, E5); the author extended E5's exception
+  to these two on 2026-12-06, and the guard (`crates/oso/tests/architecture/questions.rs`)
+  lets `app/dired/names.rs` and `commands/dired/names.rs` call `ask_with_no` once each.
 - **The listing waits.** While the names are edited, the host lists it again for nothing: the
   watcher's change, an operation's end or a command only note that it should be, and an answer
   in flight waits. Once the editing ends, the newest listing is asked for (Q5).
@@ -692,7 +698,34 @@ undo and giving them back; (2) `C-c C-c`, the renames and links' targets.
   that exists; Q3 (a) no undo after the renames; Q4 (a) a file whose buffer has unsaved edits is
   not renamed, and the buffer is named, as `R`; Q5 (a) the listing waits while edited; Q6 as
   `wdired-exit`; Q7 (b) links' targets are editable as in Emacs, each its own field, `C-c C-c`
-  pointing the link again. The second pull request records how.
+  pointing the link again.
+- **Links' targets** (Q7). A link's row whose target shows exactly, as a name must, whole and
+  not cut at 1024 bytes, has two fields: its name, then its target after ` -> `, which is in
+  neither. The arrow is the only one in the two fields' stretch and stays so: an edit, or a
+  batch of several cursors' edits, that would make a second is refused, so the name always ends
+  where it begins. A link whose name or target holds ` -> ` has its name alone as a field.
+- **`C-c C-c`** (`wdired-finish-edit`, also `C-x C-s`, `Person`) checks every row before
+  anything runs and says what is wrong, the editing going on: a new name must be a path of plain
+  parts below the directory listed (Q1); two rows to one name say `Trying to rename 2 files to
+  the same name`, as Emacs. An emptied name leaves its row as it was, and an emptied target
+  points the link at `/dev/null`; a target is written as typed, relative or absolute, whether
+  it leads anywhere or not. All three as probed in `emacs -Q`. A file whose buffer has unsaved
+  edits stops it, naming the buffer, as `R` (Q4); a link pointed again moves no file.
+- **On the `oso-files` thread,** as `R`'s operations: from the directory as listed, each row
+  still the kind it was listed as and a row pointed again still a link. What is at a new name,
+  and is not a row that leaves it, is found first; a directory is never written over nor written
+  over anything. Then each link is pointed again, as Emacs does first, by a new link renamed
+  over the old one; then each row is renamed, one whose new name no row still holds first, so
+  that a chain goes in order, and a swap or a cycle through a temporary name, put back if a later
+  step fails. Directories missing on the way are made; a part that is a link or a file is
+  refused. Across file systems a rename copies and removes, as `R`'s. It stops at the first
+  error and says how far it got.
+- **Files already there** (Q2) are asked about one at a time, `File … already exists; rename
+  to it anyway?`: `y` writes over that one, `n` leaves its row as it was, `C-g` renames nothing
+  and the names stay as typed. A file found there since is asked about again.
+- **After** the thread ran, whatever it came to, the editing ends with no undo (Q3) and the
+  listing is listed again from the disk, as Emacs reverts it; the buffers of files renamed
+  follow them, as after `R`.
 
 ## Consequences
 

@@ -135,7 +135,8 @@ pub use jejeje::JejejeRequest;
 pub use jump::{Chose, JumpActionError, JumpCells, LabelCells};
 pub use kill::{ClipboardWrite, YankError};
 pub use listings::{
-    Listing, ListingOrder, ListingRequest, ListingShown, NameField, RowKind, RowMark, RowState,
+    EditedName, Listing, ListingOrder, ListingRequest, ListingShown, NameField, RowKind, RowMark,
+    RowState,
 };
 pub use macros::{MAX_MACRO_EVENTS, MAX_MACRO_TEXT, MacroError, MacroEvent};
 pub use messages::row_text;

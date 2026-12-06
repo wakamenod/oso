@@ -169,6 +169,7 @@ fn rows_are_found_by_what_they_are_ordered_by() {
         len: 0,
         face: None,
         name_len: name.len(),
+        target_len: None,
     };
     let rows = vec![
         row(".", true),

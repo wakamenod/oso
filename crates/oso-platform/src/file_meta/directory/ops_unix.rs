@@ -179,6 +179,15 @@ pub(in crate::file_meta::directory) fn copy_link_to(
     replace: bool,
 ) -> io::Result<()> {
     let target = super::read_link(inner, name)?;
+    make_link(to, to_name, &target, replace)
+}
+
+pub(in crate::file_meta::directory) fn make_link(
+    to: &Inner,
+    to_name: &OsStr,
+    target: &std::path::Path,
+    replace: bool,
+) -> io::Result<()> {
     let target = CString::new(target.as_os_str().as_bytes())
         .map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
     let to_fd = to.as_raw_fd();

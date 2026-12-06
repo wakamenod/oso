@@ -656,9 +656,17 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
 - `C-x C-q` edits the names in place, as wdired: only the names take typing, and a mark, a
   detail, a link's target or a line break says `Text is read-only`. `C-n`/`C-p` go to the next
   and previous name, undo takes back what was typed, and `C-c C-k` or `C-c ESC` gives every
-  name back (`Changes aborted`); `C-x C-q` again ends it when no name changed. `.`, `..` and a
-  name shown escaped stay as they are. Meanwhile the listing is not listed again, and is once
-  the editing ends. Renaming with `C-c C-c` comes in the next step.
+  name back (`Changes aborted`); `C-x C-q` again ends it when no name changed, and with one
+  asks `Buffer <name> modified; save changes?`. `.`, `..` and a name shown escaped stay as they
+  are. A link's target after ` -> ` is edited too. The modeline says `Editable Dired`.
+  Meanwhile the listing is not listed again, and is once the editing ends.
+- `C-c C-c` (or `C-x C-s`) renames each file whose name changed and points again each link
+  whose target changed. A new name may go into a directory below, made if missing; `..`, an
+  absolute path or an empty part is refused before anything runs, as are two rows to one name.
+  An emptied name leaves its row, and an emptied target points the link at `/dev/null`, as in
+  Emacs. Each file already at a new name is asked about (`File … already exists; rename to it
+  anyway?`): `y` writes over it, `n` leaves the row, `C-g` renames nothing. Swaps and cycles
+  work. A file with unsaved edits stops it. Then the listing is listed again; there is no undo.
 - `m` marks the row at point and moves down, `u` unmarks and moves down, `DEL` moves up and
   unmarks, each with a count, or over the rows a shown region covers; `U` unmarks every row and
   `t` toggles every mark. A mark is a `*` before the row, in the warning's colour with the row's

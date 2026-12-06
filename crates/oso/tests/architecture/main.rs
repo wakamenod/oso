@@ -158,7 +158,7 @@ fn only_the_dist_check_reads_the_person_s_keychain() {
 }
 
 #[test]
-fn only_enghi_s_task_list_asks_a_question_whose_n_runs_a_command() {
+fn only_enghi_s_task_list_and_wdired_ask_a_question_whose_n_runs_a_command() {
     let workspace = Workspace::current();
     let files = workspace.rust_sources();
     assert_none(&questions::problems(&files));

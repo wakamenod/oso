@@ -44,13 +44,22 @@ fn rows_until(app: &mut App, what: &str, done: impl Fn(&[String]) -> bool) -> Ve
 }
 
 fn go_to(app: &mut App, name: &str) {
+    go_to_with(app, name, ("n", "p"));
+}
+
+/// Goes to `name`'s row with `C-n` and `C-p`, as while names are edited, when letters type.
+fn go_to_editing(app: &mut App, name: &str) {
+    go_to_with(app, name, ("C-n", "C-p"));
+}
+
+fn go_to_with(app: &mut App, name: &str, (next, previous): (&str, &str)) {
     let shown = rows(app);
     let row = row_of(&shown, name).unwrap_or_else(|| panic!("no {name}: {shown:?}"));
     let at = app.state()["cursor"]["row"].as_u64().unwrap() as usize;
     let keys: Vec<&str> = if row > at {
-        vec!["n"; row - at]
+        vec![next; row - at]
     } else {
-        vec!["p"; at - row]
+        vec![previous; at - row]
     };
     if !keys.is_empty() {
         app.send_keys(&keys.join(" "));
@@ -212,4 +221,85 @@ fn plus_makes_a_directory_with_its_parents() {
         row_of(shown, "x").is_some()
     });
     assert!(made.is_dir());
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn c_x_c_q_edits_names_and_targets_and_c_c_c_c_renames_after_asking() {
+    let scratch = Scratch::new("dired-wdired");
+    let notes = scratch.write("notes.md", b"agenda\n");
+    scratch.write("a.txt", b"a\n");
+    scratch.write("b.txt", b"b\n");
+    scratch.write("c.txt", b"old\n");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("a.txt", scratch.path().join("lnk")).unwrap();
+    let mut app = App::start(Some(&notes), scratch.path());
+    app.wait_until_ready();
+    app.send_keys("C-x C-j");
+    rows_until(&mut app, "the listing", |shown| {
+        row_of(shown, "b.txt").is_some()
+    });
+    app.send_keys("C-x C-q");
+    app.wait_for("the editing", |state| {
+        state["modeline"]
+            .as_str()
+            .is_some_and(|modeline| modeline.contains("Editable Dired"))
+    });
+    // `b.txt` into a directory that is not there yet, `a.txt` onto `c.txt`.
+    go_to_editing(&mut app, "b.txt");
+    app.send_keys("C-k");
+    app.send_keys(&typing("sub/b2.txt"));
+    go_to_editing(&mut app, "a.txt");
+    app.send_keys("C-k");
+    app.send_keys(&typing("c.txt"));
+    // The link's target, after its name: emptied and typed again.
+    #[cfg(unix)]
+    {
+        let shown = rows(&mut app);
+        let row = (shown.iter())
+            .position(|row| row.ends_with("lnk -> a.txt"))
+            .unwrap_or_else(|| panic!("no link: {shown:?}"));
+        let at = app.state()["cursor"]["row"].as_u64().unwrap() as usize;
+        let moves = if row > at {
+            vec!["C-n"; row - at]
+        } else {
+            vec!["C-p"; at - row]
+        };
+        if !moves.is_empty() {
+            app.send_keys(&moves.join(" "));
+        }
+        app.send_keys("C-e DEL DEL DEL DEL DEL");
+        app.send_keys(&typing("notes.md"));
+    }
+    // A detail takes no typing.
+    app.send_keys("C-a x");
+    app.wait_for("the refusal", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.contains("Text is read-only"))
+    });
+    app.send_keys("C-c C-c");
+    let asked = question(&mut app);
+    assert!(
+        asked.contains("c.txt already exists; rename to it anyway?"),
+        "{asked}"
+    );
+    app.send_keys("y");
+    rows_until(&mut app, "the renames", |shown| {
+        row_of(shown, "sub").is_some() && row_of(shown, "b.txt").is_none()
+    });
+    assert_eq!(
+        std::fs::read(scratch.path().join("sub/b2.txt")).unwrap(),
+        b"b\n"
+    );
+    assert_eq!(std::fs::read(scratch.path().join("c.txt")).unwrap(), b"a\n");
+    assert!(!scratch.path().join("a.txt").exists());
+    #[cfg(unix)]
+    assert_eq!(
+        std::fs::read_link(scratch.path().join("lnk")).unwrap(),
+        std::path::PathBuf::from("notes.md")
+    );
+    let state = app.state();
+    let modeline = state["modeline"].as_str().unwrap_or_default();
+    assert!(!modeline.contains("Editable"), "{modeline}");
 }

@@ -2,15 +2,16 @@
 //!
 //! Must not depend on: `editor`, `window` or `command`; a field is text and lines.
 
-use super::Fields;
+use super::{Changed, Fields};
 use crate::rope::Rope;
 
-const TEXT: &str = "  /d:\n  -rw  notes.md\n  lrw  link -> there\n";
+const TEXT: &str = "  /d:\n  -rw  notes.md\n  lrw  link -> there\n  lrw  odd -> x\n";
 
 fn fields() -> (Rope, Fields) {
     let text = Rope::from(TEXT);
-    // `notes.md` on line 1 and `link` on line 2, from column 7.
-    let fields = Fields::new(&text, 7, [(1, 8), (2, 4)]);
+    // `notes.md` on line 1, `link` and its target on line 2, and on line 3 `odd`, whose target
+    // is no field, from column 7.
+    let fields = Fields::new(&text, 7, [(1, 8, None), (2, 4, Some(5)), (3, 3, None)]);
     (text, fields)
 }
 
@@ -32,13 +33,38 @@ fn an_edit_inside_one_name_is_held_and_one_outside_or_across_is_not() {
         !fields.holds(&text, &(notes..notes), "a\nb"),
         "a line break"
     );
-    let link = TEXT.find("link").unwrap();
-    assert!(fields.holds(&text, &(link..link + 4), "l"));
-    assert!(
-        !fields.holds(&text, &(link + 4..link + 5), ""),
-        "the link's target"
-    );
     assert!(!fields.holds(&text, &(0..1), ""), "the header");
+    let odd = TEXT.find("odd").unwrap();
+    assert!(fields.holds(&text, &(odd..odd + 3), "o"));
+    assert!(
+        !fields.holds(&text, &(odd + 7..odd + 8), "y"),
+        "a target that is no field"
+    );
+}
+
+#[test]
+fn a_links_name_and_target_are_two_fields_and_its_arrow_is_neither() {
+    let (text, fields) = fields();
+    let link = TEXT.find("link").unwrap();
+    let there = TEXT.find("there").unwrap();
+    assert!(fields.holds(&text, &(link..link + 4), "l"));
+    assert!(fields.holds(&text, &(there..there + 5), ""), "emptied");
+    assert!(fields.holds(&text, &(there + 5..there + 5), "/x"));
+    assert!(!fields.holds(&text, &(link + 4..link + 5), ""), "the arrow");
+    assert!(
+        !fields.holds(&text, &(link + 2..there + 1), ""),
+        "across the arrow"
+    );
+    // A second arrow, in the name or the target, would move where the name ends.
+    assert!(!fields.holds(&text, &(link + 4..link + 4), " -> y"));
+    assert!(!fields.holds(&text, &(there..there), "a -> "));
+    assert!(fields.holds(&text, &(there..there), "a ->b"));
+    // Nor may two edits together make one, though each alone does not.
+    let first = (there..there, "x -");
+    let second = (there..there + 1, "> t");
+    assert!(fields.hold(&text, std::slice::from_ref(&first)));
+    assert!(fields.hold(&text, std::slice::from_ref(&second)));
+    assert!(!fields.hold(&text, &[second, first]));
 }
 
 #[test]
@@ -46,15 +72,39 @@ fn what_changed_is_told_and_given_back_field_by_field() {
     let (mut text, fields) = fields();
     let notes = TEXT.find("notes").unwrap();
     text.replace(notes..notes + 5, "plans");
-    assert_eq!(fields.changed(&text), vec![(1, "plans.md".to_owned())]);
-    let restoring = fields.restoring(&text);
-    assert_eq!(restoring, vec![(notes..notes + 8, "notes.md".to_owned())]);
+    let there = TEXT.find("there").unwrap();
+    text.replace(there..there + 5, "/elsewhere");
+    let link = TEXT.find("link").unwrap();
+    text.replace(link..link + 4, "lnk");
+    assert_eq!(
+        fields.changed(&text),
+        vec![
+            Changed {
+                line: 1,
+                name: Some("plans.md".to_owned()),
+                target: None,
+            },
+            Changed {
+                line: 2,
+                name: Some("lnk".to_owned()),
+                target: Some("/elsewhere".to_owned()),
+            },
+        ]
+    );
+    let mut restoring = fields.restoring(&text);
+    for (range, with) in &mut restoring {
+        text.replace(range.clone(), with);
+    }
+    assert_eq!(text.to_string(), TEXT);
 }
 
 #[test]
 fn a_line_too_short_for_its_field_has_none() {
     let text = Rope::from(TEXT);
-    let fields = Fields::new(&text, 7, [(0, 3), (9, 1)]);
+    let fields = Fields::new(&text, 7, [(0, 3, None), (9, 1, None), (1, 8, Some(1))]);
     assert!(fields.changed(&text).is_empty());
     assert!(!fields.holds(&text, &(0..0), "x"));
+    // A target with no arrow before it is no field; the name alone is.
+    let notes = TEXT.find("notes").unwrap();
+    assert!(fields.holds(&text, &(notes..notes + 8), "x"));
 }

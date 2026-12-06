@@ -165,6 +165,7 @@ pub(super) fn build(
         let mut name = Vec::new();
         push_name(&mut name, entry.name.as_encoded_bytes());
         out.part(&name, name_face);
+        let mut target_len = None;
         if let (Some(target), true) = (&entry.target, details) {
             let mut arrow = b" -> ".to_vec();
             let words = target.as_os_str().as_encoded_bytes();
@@ -172,6 +173,7 @@ pub(super) fn build(
             if words.len() > MAX_TARGET {
                 arrow.extend_from_slice("…".as_bytes());
             }
+            target_len = shown_exactly(words).then_some(words.len());
             out.part(&arrow, None);
         }
         out.end_line();
@@ -182,6 +184,7 @@ pub(super) fn build(
             len: entry.len,
             face: entry.face(),
             name_len: decoded_len(&name),
+            target_len,
         });
     }
     let (text, highlights) = out.finish();
@@ -194,6 +197,13 @@ pub(super) fn build(
         marked: count,
         flagged: flags,
     }
+}
+
+/// Whether a link's target `words` shows in a row as they are: valid UTF-8 with nothing
+/// [`push_name`] writes otherwise, whole.
+fn shown_exactly(words: &[u8]) -> bool {
+    words.len() <= MAX_TARGET
+        && std::str::from_utf8(words).is_ok_and(|words| !words.contains(['\n', '\r', '\\']))
 }
 
 /// A marked row's mark and its face.
