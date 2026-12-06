@@ -71,7 +71,9 @@ pub(super) fn underline_preedit(
             continue;
         };
         // Each row underlines the part of the preedit it shows.
-        let row_layout = layout.with_left(screen.origin(row));
+        let row_layout = layout
+            .indented(screen.lead(row))
+            .with_left(screen.origin(row));
         let mut underline = |columns: Range<usize>, thickness: f32| {
             let (start, end) = (columns.start.max(shown.start), columns.end.min(shown.end));
             if start >= end {
@@ -162,10 +164,14 @@ pub(super) fn draw_text<G: GlyphSource>(
     }
     for (index, row) in shown.iter().enumerate() {
         let columns = columns_of(row);
-        let origin = screen.origin(row);
-        let mark = screen.mark(row).map(|column| origin + column);
-        // Where the row's text starts past its window's left edge, whose column is before it.
-        let indent = screen.drawn(row).start - origin;
+        let (origin, lead) = (screen.origin(row), screen.lead(row));
+        let mark = screen
+            .mark(row)
+            .map(|column| (origin + column).saturating_sub(lead));
+        // Where the row's text starts past its window's left edge: its lead, a line's prefix
+        // (ADR 0237), and the cells between its origin and its first column (ADR 0165).
+        let start = screen.drawn(row).start;
+        let indent = lead + start - origin;
         let spliced = preedit
             .filter(|(at, _)| at.0.row == row.line)
             .map(|((at, _), preedit)| (at.column, preedit));
@@ -178,9 +184,7 @@ pub(super) fn draw_text<G: GlyphSource>(
             system,
         );
         // Its columns count from its first cluster's.
-        let row_layout = layout
-            .indented(indent)
-            .with_left(origin + indent - shaped_row.base);
+        let row_layout = layout.indented(indent).with_left(start - shaped_row.base);
         let frame_row = row_layout.frame_cell(index, 0)[0];
         let faces = (view.highlights)
             .map(|highlights| RowFaces::new(highlights, &shaped_row.clusters, &plain, frame_row));

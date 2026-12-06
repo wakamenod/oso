@@ -307,7 +307,7 @@ impl Rows<'_> {
         subtract(warnings, errors, scratch);
         subtract(informations, errors, scratch);
         subtract(informations, warnings, scratch);
-        let origin = self.screen.origin(row);
+        let (origin, lead) = (self.screen.origin(row), self.screen.lead(row));
         let DiagnosticCells {
             error,
             warning,
@@ -322,7 +322,7 @@ impl Rows<'_> {
         for (columns, out) in found.iter().zip(lists) {
             out.extend(columns.iter().map(|columns| CellRect {
                 row: self.text.row + index,
-                column: self.text.column + (columns.start - origin),
+                column: self.text.column + lead + (columns.start - origin),
                 rows: 1,
                 columns: columns.len(),
             }));

@@ -36,7 +36,7 @@ pub fn rows(
             start: row.start - body.start,
             end: row.end.min(body.end) - body.start,
             at,
-            cells: end.saturating_sub(screen.origin(row)),
+            cells: end.saturating_sub(screen.origin(row)) + screen.lead(row),
         });
     }
 }

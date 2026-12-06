@@ -37,6 +37,20 @@ impl Buffer {
         self.display.refold(range, keep, folds, placeholder)
     }
 
+    /// Which of its lines are drawn after prefixes (ADR 0237).
+    pub(crate) fn prefix_rule(&self) -> crate::display_map::PrefixRule {
+        self.display.prefix_rule()
+    }
+
+    /// Draws its lines after the prefixes `rule` gives them (ADR 0237). The editor brings the
+    /// windows along ([`Editor::set_line_prefixes`]).
+    ///
+    /// [`Editor::set_line_prefixes`]: crate::editor::Editor::set_line_prefixes
+    pub(crate) fn set_prefix_rule(&mut self, rule: crate::display_map::PrefixRule) {
+        let text = self.text().clone();
+        self.display.set_prefix_rule(&text, rule);
+    }
+
     /// Shows the outermost folds that meet `range`; see [`DisplayMap::unfold`].
     ///
     /// [`DisplayMap::unfold`]: crate::display_map::DisplayMap::unfold

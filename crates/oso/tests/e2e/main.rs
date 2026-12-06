@@ -51,6 +51,7 @@ mod macros;
 mod mark;
 mod menus;
 mod org_cycle;
+mod org_indent;
 mod png;
 mod projects;
 mod prompts;

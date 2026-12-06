@@ -29,15 +29,16 @@ pub fn cursor_rect(
     cells: usize,
 ) -> Option<CellRect> {
     let index = screen.row_of(point).filter(|&index| index < text.rows)?;
-    let origin = screen.origin(&screen.rows()[index]);
+    let row = &screen.rows()[index];
+    let (origin, lead) = (screen.origin(row), screen.lead(row));
     let start = point.column.max(origin);
     let end = point
         .column
         .saturating_add(cells.max(1))
-        .min(origin.saturating_add(text.columns));
+        .min(screen.shown_end(row));
     (start < end).then(|| CellRect {
         row: text.row + index,
-        column: text.column + (start - origin),
+        column: text.column + lead + (start - origin),
         rows: 1,
         columns: end - start,
     })
@@ -76,7 +77,7 @@ pub fn other_cursor_cells(
     }
     let all = selections.as_slice();
     for row in screen.rows().iter().take(text.rows) {
-        let (low, high) = shown_offsets((text, screen, display), row);
+        let (low, high) = shown_offsets((screen, display), row);
         // The buffer's end is on its last line's last row, where a cursor can be.
         let last = !row.continues && row.line + 1 == display.row_count();
         let high = if last { high + 1 } else { high };
@@ -100,7 +101,7 @@ pub fn other_cursor_cells(
 /// continues; on a line's last row only those in its columns in view, as a long one that does
 /// not wrap may hold many out of view, and its line break, past its last column.
 fn shown_offsets(
-    (text, screen, display): (CellRect, &Screen, &DisplaySnapshot),
+    (screen, display): (&Screen, &DisplaySnapshot),
     row: &ScreenRow,
 ) -> (usize, usize) {
     if row.continues {
@@ -113,7 +114,7 @@ fn shown_offsets(
         display.display_point_to_offset(point, Bias::Left)
     };
     let low = offset(origin.saturating_sub(pushed)).max(row.start);
-    let high = offset(origin.saturating_add(text.columns)).saturating_add(1);
+    let high = offset(screen.shown_end(row)).saturating_add(1);
     (low, high.min(row.end))
 }
 
@@ -238,8 +239,8 @@ fn range_cells<T>(
     let mut ends: Option<(usize, DisplayPoint, DisplayPoint)> = None;
     let shown = screen.rows().iter().enumerate().take(text.rows);
     for (index, row) in shown.skip(rows.start).take(rows.len()) {
-        let origin = screen.origin(row);
-        let (low, high) = shown_offsets((text, screen, display), row);
+        let (origin, lead, edge) = (screen.origin(row), screen.lead(row), screen.shown_end(row));
+        let (low, high) = shown_offsets((screen, display), row);
         first += all[first..].partition_point(|item| range_of(item).end <= low);
         for (at, item) in all.iter().enumerate().skip(first) {
             let range = range_of(item);
@@ -260,11 +261,11 @@ fn range_cells<T>(
             };
             let columns = row_columns(screen, row, (start, end));
             let from = columns.start.max(origin);
-            let to = columns.end.min(origin.saturating_add(text.columns));
+            let to = columns.end.min(edge);
             if from < to {
                 out.push(CellRect {
                     row: text.row + index,
-                    column: text.column + (from - origin),
+                    column: text.column + lead + (from - origin),
                     rows: 1,
                     columns: to - from,
                 });
@@ -293,7 +294,7 @@ fn row_columns(
     if screen.mark(row).is_none() {
         return from..usize::MAX;
     }
-    let mark = screen.origin(row).saturating_add(screen.width());
+    let mark = (screen.origin(row).saturating_add(screen.width())).saturating_sub(screen.lead(row));
     // The next row starts past the mark's column when a space hangs in it.
     let hanging = row.end_column > mark && from <= mark;
     from..mark + usize::from(hanging)

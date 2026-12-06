@@ -450,16 +450,20 @@ fn mark_state(mark: Option<usize>, display: &DisplaySnapshot) -> Value {
 /// view row, each from its start to where the next starts, cut at the window's left and right
 /// edges, so that a space that hangs in the mark's column stays on its row. A wide character
 /// across either edge is included. Stops at [`MAX_VISIBLE_TEXT`] and says so. A preedit is no
-/// buffer's text: the rows are laid out without it, so they say nothing of one.
+/// buffer's text: the rows are laid out without it, so they say nothing of one. `leads`, only
+/// where a row has one, are the blank cells each row is drawn after (ADR 0237).
 fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Value {
     let mut screen = Screen::default();
     editor.text_screen(&mut screen);
     let mut budget = MAX_VISIBLE_TEXT;
     let mut rows = Vec::new();
+    // The blank cells before each row's text, a line's prefix (ADR 0237).
+    let mut leads = Vec::new();
     let mut truncated = false;
     for row in screen.rows() {
         let origin = screen.origin(row);
-        let right = row.end_column.min(origin.saturating_add(screen.columns()));
+        leads.push(screen.lead(row));
+        let right = row.end_column.min(screen.shown_end(row));
         let offset = |column, bias| {
             let offset = display.display_point_to_offset(DisplayPoint::new(row.line, column), bias);
             offset
@@ -490,12 +494,17 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
         budget -= end - start;
         rows.push(slice(text, start..end));
     }
-    json!({
+    let mut text = json!({
         "start_row": screen.top(),
         "start_column": screen.left(),
         "rows": rows,
         "truncated": truncated,
-    })
+    });
+    // Only where a row has one, as in an Org buffer with `org-indent-mode` on.
+    if leads.iter().any(|&lead| lead > 0) {
+        text["leads"] = json!(leads);
+    }
+    text
 }
 
 /// Refuses a screenshot while any window shows a buffer that may hold

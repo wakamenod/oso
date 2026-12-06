@@ -76,6 +76,7 @@ mod marks;
 mod messages;
 mod migemo;
 mod order;
+mod org_indent;
 mod org_visibility;
 mod pairs;
 mod past_prompts;

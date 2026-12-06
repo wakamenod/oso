@@ -193,6 +193,9 @@ pub struct InForce {
     pub electric_indent: bool,
     /// Whether typed brackets and quotes go in pairs (`electric-pair-mode`, ADR 0218).
     pub electric_pair: bool,
+    /// Whether an Org buffer opens with its lines after prefixes (`org-startup-indented`, ADR
+    /// 0237). It applies to the buffers opened after it.
+    pub org_startup_indented: bool,
     /// Each mode's indentation, in the order of `config::MODES`, with where each property
     /// came from: the file or the compiled-in default.
     pub mode_indents: [(indent::Settings, indent::Origins); super::MODE_COUNT],
@@ -265,6 +268,7 @@ impl InForce {
             },
             electric_indent: true,
             electric_pair: true,
+            org_startup_indented: false,
             // Each mode's own default (ADR 0164): two spaces in HTML or JavaScript, a tab in Go.
             mode_indents: std::array::from_fn(|index| {
                 (super::MODES[index].1.default_indent(), Default::default())
@@ -321,6 +325,7 @@ impl InForce {
             },
             electric_indent: or(settings.indent.electric, compiled.electric_indent),
             electric_pair: or(settings.editing.auto_pair, compiled.electric_pair),
+            org_startup_indented: or(settings.org.startup_indented, compiled.org_startup_indented),
             mode_indents: std::array::from_fn(|index| {
                 let mode = settings.modes[index];
                 (mode.over(compiled.mode_indents[index].0), mode.origins())
@@ -528,6 +533,7 @@ mod tests {
                 },
                 electric_indent: true,
                 electric_pair: true,
+                org_startup_indented: false,
                 // Each mode's own default: two spaces in HTML, a tab in Go (ADR 0164).
                 mode_indents: crate::config::MODES
                     .map(|(_, mode)| (mode.default_indent(), indent::Origins::default())),
@@ -578,6 +584,9 @@ mod tests {
                 keys: Some(Keys::new("hjkl").unwrap()),
                 timeout: Some(Duration::from_secs(1)),
             },
+            org: crate::config::org::Org {
+                startup_indented: Some(true),
+            },
             ..Settings::default()
         };
         assert_eq!(
@@ -603,6 +612,7 @@ mod tests {
                 },
                 electric_indent: true,
                 electric_pair: true,
+                org_startup_indented: true,
                 // Each mode's own default: two spaces in HTML, a tab in Go (ADR 0164).
                 mode_indents: crate::config::MODES
                     .map(|(_, mode)| (mode.default_indent(), indent::Origins::default())),

@@ -8,7 +8,7 @@
 use super::ahead::Ahead;
 use super::breaks;
 use super::{Builder, Bytes, Row, RowStream, Start, WrapItem, WrapSnapshot};
-use crate::display_map::{DisplayPoint, DisplaySnapshot, MAX_CLUSTER_BYTES};
+use crate::display_map::{DisplayPoint, DisplaySnapshot, MAX_CLUSTER_BYTES, PrefixRule};
 use crate::rope::RopeEdit;
 use crate::sum_tree::Bias;
 
@@ -262,11 +262,16 @@ impl WrapSnapshot {
     /// cluster that does not fit and one more: a break the edit makes there moves its end
     /// (ADR 0125).
     ///
-    /// Where rows are indented, an edit of what a line's indent is read from starts at the line's
-    /// start (`indent.rs`).
+    /// Where rows are indented, or lines have prefixes (ADR 0237), an edit of what a line's
+    /// indent or prefixes are read from starts at the line's start (`indent.rs`).
     pub(super) fn rewrap_start(&self, display: &DisplaySnapshot, at: usize) -> usize {
         let point = display.offset_to_display_point(at);
-        if self.fit.reach().is_some_and(|reach| point.column <= reach) {
+        // A line's prefixes are read from its start, its bullet's end within half a row.
+        let reach = match display.prefix_rule() {
+            PrefixRule::None => self.fit.reach(),
+            PrefixRule::Org => self.fit.wraps().then(|| self.fit.most()),
+        };
+        if reach.is_some_and(|reach| point.column <= reach) {
             let line = DisplayPoint::new(point.row, 0);
             return display.display_point_to_offset(line, Bias::Left);
         }
@@ -317,7 +322,8 @@ impl WrapSnapshot {
     /// Whether a row started at `old` in `before`, as one now starts at `at`, the same place
     /// in `display` after the edit with what precedes it unchanged, at `point`. Past a tab on
     /// the line, the columns must also agree modulo the tab width, for its cells to. Where rows
-    /// are indented, the line's indent must be as it was, or `at` start a line.
+    /// are indented, the line's indent must be as it was, or `at` start a line; where lines
+    /// have prefixes (ADR 0237), its prefixes must be as they were, at a line's start too.
     fn starts_row_at(
         &self,
         (before, display): (&DisplaySnapshot, &DisplaySnapshot),
@@ -325,13 +331,19 @@ impl WrapSnapshot {
         (point, rows_from_before): (DisplayPoint, bool),
         ahead: &mut Ahead,
     ) -> bool {
+        // Where lines have prefixes, a heading's level moves every line to the next heading.
+        let prefixed =
+            display.prefix_rule() != PrefixRule::None || before.prefix_rule() != PrefixRule::None;
         let mut cursor = self.tree.cursor::<(Bytes, Start)>();
         cursor.seek(&Bytes(old), Bias::Right);
         let start = cursor.start().1;
         match cursor.item() {
             None => false,
             Some(WrapItem::Lines { .. }) => {
-                old == start.bytes || display.offset_to_display_point(at).column == 0
+                (old == start.bytes || display.offset_to_display_point(at).column == 0)
+                    && (!prefixed
+                        || (rows_from_before
+                            && ahead.same_indent(self.fit, (before, display), (old, point.row))))
             }
             Some(WrapItem::Rows(rows)) => {
                 let mut row_start = start.bytes;
@@ -340,8 +352,7 @@ impl WrapSnapshot {
                         if rows[index].back > 0 {
                             return false;
                         }
-                        if point.column > 0
-                            && self.fit.reach().is_some()
+                        if (prefixed || (point.column > 0 && self.fit.reach().is_some()))
                             && !(rows_from_before
                                 && ahead.same_indent(self.fit, (before, display), (old, point.row)))
                         {

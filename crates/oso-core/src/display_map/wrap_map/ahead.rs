@@ -1,5 +1,5 @@
 //! What a rewrap finds of the line it may stop in (`edit.rs`): whether a tab follows, whose cells
-//! depend on its column, and whether the line's rows are indented as they were.
+//! depend on its column, and whether the line's rows have the prefixes they had.
 //!
 //! Must not depend on: windows or the renderer.
 
@@ -64,12 +64,13 @@ impl WrapSnapshot {
 #[derive(Default)]
 pub(super) struct Ahead {
     pub(super) tabs: Option<(usize, TabAhead)>,
-    /// The line, as `display` counts it, and whether its rows are indented as before.
+    /// The line, as `display` counts it, and whether its rows have the prefixes they had.
     indent: Option<(usize, bool)>,
 }
 
 impl Ahead {
-    /// Whether line `line` of `display` is indented as the one that held `old` in `before`.
+    /// Whether line `line` of `display` has the prefixes the one that held `old` in `before`
+    /// had (ADR 0165, ADR 0237).
     pub(super) fn same_indent(
         &mut self,
         fit: Fit,
@@ -81,8 +82,11 @@ impl Ahead {
         {
             return same;
         }
-        let was = fit.indent(before, before.offset_to_display_point(old).row);
-        let same = fit.indent(display, line) == was;
+        let old_line = before.offset_to_display_point(old).row;
+        // The first prefixes, cheaper, tell most apart: a heading's changed level, every line
+        // to the next heading.
+        let same = fit.first_prefix(before, old_line) == fit.first_prefix(display, line)
+            && fit.prefix(before, old_line) == fit.prefix(display, line);
         self.indent = Some((line, same));
         same
     }

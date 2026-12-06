@@ -1507,6 +1507,19 @@ whose name may hold secrets, such as `.env` or anything under `~/.ssh`, and it n
 file's text. A file you choose that is gone leaves the list. An agent cannot read the list.
 To empty it, delete `recent-files` in the state directory below.
 
+## Indenting Org files as you read them
+
+`M-x org-indent-mode` draws an Org buffer's lines indented under their heading, 2 cells for
+each level, as Emacs's `org-indent-mode` does, and lines up a list item's wrapped rows under its
+text. No text changes: the indentation is only drawn, and the cursor never goes into it. A file
+whose `#+STARTUP` says `indent` opens with it on, and one that says `noindent` with it off.
+Otherwise it starts off, unless your configuration turns it on for every Org file:
+
+```toml
+[org]
+startup-indented = true
+```
+
 ## Tangling Org files
 
 In an Org file, `C-c C-v t` (or `C-c C-v C-t`) writes its source blocks to the files their

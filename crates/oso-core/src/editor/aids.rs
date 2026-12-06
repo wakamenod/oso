@@ -216,9 +216,11 @@ impl Editor {
         let text = regions.text;
         let point = window.cursor_point(&buffer.display());
         let row = screen.row_of(point).filter(|&row| row < text.rows)?;
+        let shown = &screen.rows()[row];
         let column = point
             .column
-            .checked_sub(screen.origin(&screen.rows()[row]))
+            .checked_sub(screen.origin(shown))
+            .map(|column| column + screen.lead(shown))
             .filter(|&c| c < text.columns)?;
         Some(CellRect {
             row: text.row + row,

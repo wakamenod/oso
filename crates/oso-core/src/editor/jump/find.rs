@@ -61,7 +61,7 @@ pub(super) fn candidates_in(
         (Kind::LineStart, _) => {
             for (index, row) in shown.iter().enumerate().take(most) {
                 // A line's first row, with its first column in view.
-                if row.starts_line() && screen.origin(row) == 0 {
+                if row.starts_line() && screen.left() == 0 {
                     push(found, row.start..row.start, index);
                 }
             }

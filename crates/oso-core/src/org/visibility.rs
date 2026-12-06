@@ -101,6 +101,24 @@ impl Startup {
         startup
     }
 
+    /// Whether the `#+STARTUP` lines of `outline`, a document of `rope`, turn
+    /// `org-indent-mode` on, `indent`, or off, `noindent`, the later word over the earlier;
+    /// `None` when they say neither (ADR 0237).
+    pub(crate) fn indented(rope: &Rope, outline: &Outline) -> Option<bool> {
+        let mut indented = None;
+        for value in &outline.startup {
+            let text: String = rope.chunks_in_range(value.clone()).collect();
+            for word in text.split_whitespace() {
+                match word {
+                    "indent" => indented = Some(true),
+                    "noindent" => indented = Some(false),
+                    _ => {}
+                }
+            }
+        }
+        indented
+    }
+
     /// Every fold an Org buffer of `rope`, whose outline is `outline`, has when it opens, of
     /// every kind, as `org-cycle-set-startup-visibility` makes them.
     pub fn folds(&self, rope: &Rope, outline: &Outline) -> Vec<Range<usize>> {

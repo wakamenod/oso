@@ -254,6 +254,14 @@ impl Editor {
         }
     }
 
+    /// Brings the windows showing `id`, and the preview's rows of it, from its display as
+    /// `before` shows it to its display as it is now, over the whole buffer: a change of what
+    /// every line is drawn after (ADR 0237).
+    pub(super) fn whole_display_changed(&mut self, id: BufferId, before: DisplaySnapshot) {
+        let len = before.len();
+        self.folds_changed(id, before, 0..len);
+    }
+
     /// Brings the windows showing `id`, and the preview's rows of it, from its folds as
     /// `before` shows them to its folds as they are now, after a change asked for over
     /// `range`: a splice over `range` and every fold it met before or meets now.

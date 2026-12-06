@@ -63,7 +63,7 @@ impl<'a> RowStream<'a> {
         let line_end = line_end(self.display, point.row, self.end);
         if point.column == 0
             && self.plain
-            && let Some(tabs) = self.fits_plainly((self.at, line_end))
+            && let Some(tabs) = self.fits_plainly((self.at, line_end), point.row)
         {
             self.whole = Some((line_end, tabs));
             self.rows = None;
@@ -74,15 +74,17 @@ impl<'a> RowStream<'a> {
         self.rows = Some(Rows::new(clusters, indent, line_end));
     }
 
-    /// Whether the line from `start` to `end`, its line break included, fits in a row with no
+    /// Whether line `line`, from `start` to `end`, its line break included, fits in a row with no
     /// rule to read: always unwrapped, and otherwise when it is printable ASCII and tabs, each
     /// character a cluster of its own. Says too whether it holds a tab.
-    fn fits_plainly(&self, (start, end): (usize, usize)) -> Option<bool> {
+    fn fits_plainly(&self, (start, end): (usize, usize), line: usize) -> Option<bool> {
         if !self.fit.wraps() {
             return Some(true);
         }
+        // A prefix before the line's first row takes of its width (ADR 0237).
+        let width = self.fit.width - self.fit.first_prefix(self.display, line);
         let len = end - start;
-        if len > self.fit.width + 2 {
+        if len > width + 2 {
             return None;
         }
         // A fold's placeholder stands for bytes it does not count (ADR 0229).
@@ -109,7 +111,7 @@ impl<'a> RowStream<'a> {
                 _ => return None,
             }
         }
-        (column <= self.fit.width).then_some(tabs)
+        (column <= width).then_some(tabs)
     }
 
     /// Where the next row will start, and its cell column on its line.

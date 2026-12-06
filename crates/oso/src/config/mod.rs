@@ -34,6 +34,7 @@ mod launch_only;
 mod lsp;
 mod menus;
 mod modes;
+mod org;
 mod outcome;
 mod paths;
 mod problems;
@@ -247,6 +248,7 @@ fn apply(
             "search" => settings.search = settings::search(value, found),
             "jump" => settings.jump = settings::jump(value, found),
             "editing" => settings.editing = editing::editing(value, found),
+            "org" => settings.org = org::org(value, found),
             "indent" => settings.indent = indentation::indent(value, found),
             "modes" => settings.modes = indentation::modes(value, found),
             "sessions" => settings.sessions = settings::sessions(value, found),
@@ -379,6 +381,8 @@ mod keys_tests;
 mod lsp_tests;
 #[cfg(test)]
 mod menus_tests;
+#[cfg(test)]
+mod org_tests;
 #[cfg(test)]
 mod projects_tests;
 #[cfg(test)]
