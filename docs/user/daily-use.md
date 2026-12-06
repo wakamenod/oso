@@ -250,6 +250,22 @@ auto-pair = false
 
 `M-x electric-pair-mode` turns it off and on until oso quits.
 
+`windmove-swap-states-left`, `-right`, `-up` and `-down` swap the selected window with the one
+in that direction, as in Emacs: each takes the other's place with its buffer, cursor and scroll,
+and you stay on your buffer. They have no keys of their own, as `windmove-left` and the others
+have none; bind them in your configuration:
+
+```toml
+[keys.global]
+"S-s-h" = "windmove-swap-states-left"
+"S-s-j" = "windmove-swap-states-down"
+"S-s-k" = "windmove-swap-states-up"
+"S-s-l" = "windmove-swap-states-right"
+```
+
+The Spaces pane, a session's docked windows, the browser area's windows and a review's two panes
+are never swapped: oso says there is no window that way, as Emacs does at the frame's edge.
+
 ## Saving
 
 `C-x C-s` adds a final newline if the file lacks one. It can also delete trailing spaces and tabs,

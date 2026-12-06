@@ -133,6 +133,55 @@ fn windmove_says_when_no_window_is_there() {
 }
 
 #[test]
+fn windmove_swap_states_trade_places_and_keep_the_selected_window_selected() {
+    let mut editor = editor();
+    ok(&mut editor, "split-window-right", Args::NONE);
+    let order = ids(&editor);
+    let me = selected(&editor);
+    assert_eq!(me, order[1], "the new window at the right");
+    for (name, message) in [
+        (
+            "windmove-swap-states-right",
+            "No window right from selected window",
+        ),
+        (
+            "windmove-swap-states-up",
+            "No window up from selected window",
+        ),
+        (
+            "windmove-swap-states-down",
+            "No window down from selected window",
+        ),
+    ] {
+        let (result, effects) = run(&mut editor, name, Args::NONE);
+        assert_eq!(result, Err(message.to_owned()));
+        assert!(!effects.redraw);
+    }
+    let (result, effects) = run(&mut editor, "windmove-swap-states-left", Args::NONE);
+    assert_eq!((result, effects.redraw), (Ok(()), true));
+    assert_eq!(ids(&editor), [order[1], order[0]]);
+    assert_eq!(selected(&editor), me, "the selection went with its buffer");
+    editor
+        .open_prompt("Name: ", Kind::Text { history: None })
+        .unwrap();
+    for name in [
+        "windmove-swap-states-left",
+        "windmove-swap-states-right",
+        "windmove-swap-states-up",
+        "windmove-swap-states-down",
+    ] {
+        let (result, effects) = run(&mut editor, name, Args::NONE);
+        assert_eq!(
+            result,
+            Err("Can't swap window with the minibuffer".to_owned()),
+            "{name}: as Emacs says it"
+        );
+        assert!(!effects.redraw, "{name}");
+    }
+    assert_eq!(ids(&editor), [order[1], order[0]]);
+}
+
+#[test]
 fn resizing_moves_by_the_count_and_says_when_nothing_can() {
     let mut editor = editor();
     let rows = |editor: &Editor| editor.tiled_regions().text.rows;
