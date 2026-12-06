@@ -6,7 +6,8 @@
   page added (2026-12-03, "Find in a page"); a fixed script in a page's main world for jejeje's
   submit (the author, 2026-12-04, ADR 0227); the other window leaves docked windows out
   (2026-12-05, a fix: "Pop-ups"); a local network text, and more device APIs off (the author,
-  2026-12-05, "Devices and the local network")
+  2026-12-05, "Devices and the local network"); a listed file in a page added, with network
+  prediction off for the whole profile (the author, 2026-12-06, "A listed file in a page: `W`")
 - Date: 2026-11-30
 
 ## Context
@@ -3387,3 +3388,207 @@ scale.
   else changes.
 - **No new public items.**
 
+
+### A listed file in a page: `W`
+
+Status: Accepted (the author, 2026-12-06, through the orchestrator), with the probes' findings
+below. A security review read the first draft; the author chose to fix every finding and took
+(a) for each question (Q-W1 to Q-W6). It is built in two pull requests: W-1, `oso-browser`'s
+rules and network prediction off; W-2, dired's `W` and the app's file pages.
+
+The author chose (b) for dired's `W` (`browse-url-of-dired-file`, ADR 0134): it opens the file
+at point in oso's browser, not the system's. Until now no page loads `file:` at all:
+`navigation::may_load` lets a frame load only `http`, `https`, `data`, `blob` and two `about:`
+addresses, `may_fetch` cancels every `file:` request of any page, and `address::page_address`
+refuses `file:` before oso asks CEF anything. This section says what changes and what does not.
+
+What Emacs does (probed in `emacs -Q`, 32.0.50, with `browse-url` stubbed): `W` hands the
+browser `file://` and the absolute path, each name percent-encoded as UTF-8 (`a b.html` gives
+`a%20b.html`); a link goes by its own path; any file goes, a directory, `.` and `..` too; on
+the header it says `No file on this line`. oso does not copy its character set (below).
+
+#### What `W` opens (Q-W6 (a))
+
+- **A regular HTML file only:** `.html`, `.htm` or `.xhtml`, judged on the name of its real
+  place. Anything else says `W opens an HTML file`; `.`, `..` and a directory say `W opens a
+  file; RET lists a directory`; the header says `No file on this line`. For a `file:` address
+  Chromium takes the type from the extension and sniffs an unknown one, so a file with no
+  extension could be shown as HTML.
+- **A link** is followed to its real place (the loader's `resolve`), and the page loads the real
+  place's address, so that what is judged is what loads.
+- **Secrets.** A file that may hold secrets, judged as a visited file is (by the row's name and
+  by its real place, ADR 0058), or any row of a listing that may hold them, says `W opens no
+  file that may hold secrets`: a page buffer has no path, so oso's secret handling would not
+  cover what it shows.
+- **A file that is not regular at the moment of the check,** a FIFO or a device, is refused.
+  The check and the load are not one step: a link or the file can be replaced between them, or
+  before a reload. That is left, and said here; with no script, no network, no download and no
+  agent (below), what such a swap can do is show another local file's text to the person, who
+  asked to see a file.
+
+#### The address
+
+- **Its own encoding, not Emacs's.** oso writes `file://` and the real place's absolute path,
+  percent-encoding every byte but ASCII letters, digits, `-`, `.`, `_`, `~` and `/`, so that
+  `#`, `?`, `%`, `\`, a tab, a line break and control characters at either end cannot make the
+  address name another file, part of a fragment or a query. A path that is not UTF-8 is
+  encoded byte by byte the same way.
+- **It must map back.** Before anything loads, oso decodes the address again and checks that it
+  names exactly the real place it checked; one that does not, or longer than `ADDRESS_UNITS`
+  (4096), is refused.
+- **Compared exactly.** The allowed address is the one CEF reports for it, canonical, compared
+  whole: a file page's main-frame addresses are read up to `ADDRESS_UNITS` and must come whole,
+  in every check below, not only when sites go to Brave. CEF reports the address exactly as
+  oso writes it (probed: `%20`, `%28`, `%C3%A9`, `%27`, `%25` and a bare `~` came back the same
+  in `on_before_browse`, `on_before_resource_load` and the address change), so oso's own string
+  is the one compared. The fragment is left out of the comparison: everything from the first
+  `#`, which oso's encoding never writes in the path, is cut from the address before it is
+  compared, as back and forward reach `page.html#part` as a main-frame load (probed).
+- **Kept apart from `page.address`.** The allowance is the app-side `Page`'s own field, set once
+  by `W`; `page.address`, which CEF's address changes overwrite (`page_address`), is never read
+  to decide what may load.
+
+#### Only the person's `W` makes a file page
+
+- The command is `Reach::Person`: the agent channel never runs it. Nothing else makes an
+  allowance: a typed address (`page_address` and `resolve` still refuse `file:`), a link,
+  `M-x browser-open`, a popup, an agent's tool (`agent_may_load` still refuses it, as its tests
+  check), a carried state (below), or a dev socket call other than the person's keys.
+- **Every browser made for a file page is made the file page's way,** in `open_browser`, the
+  first time and each time again: after `discard_hidden_pages` closed it, when it is shown
+  again, and anywhere else a page's browser is made again. That way is: at `about:blank`, with
+  `javascript = STATE_DISABLED` in its browser settings, its allowance registered with
+  `Pages` by its new `PageId`, and only then the address loaded. A test discards a file page and
+  shows it again. The page's history starts with that `about:blank`, which is not shown and goes
+  nowhere: back from the file reaches it, a blank page, and forward returns to the file, the one
+  address it may load.
+
+#### What a file page is refused
+
+- **Every other address in its main frame,** as a link, a form, `<meta refresh>`, a redirect or
+  a fragment-less change of its own address: a file page's main frame loads only its allowed
+  address, not as a redirect (`on_before_browse`'s last argument, ignored today). This is
+  checked before the Brave rule, so a link from a file page never reaches Brave either. A
+  same-document fragment (`#part`) is not asked about, and changes the address CEF reports
+  with no `on_before_browse` (probed); a later main-frame load of the allowed address with a
+  fragment, as back and forward make, passes, the fragment cut as above. A link to a site says so in the echo area
+  and opens nothing (Q-W4 (a)).
+- **Every window:** `on_before_popup` refuses any a file page asks for, before the Brave rule.
+- **Its subframes:** an `iframe` keeps `may_load` as it is, so `file:` and any other scheme
+  outside `PAGE_SCHEMES` are refused there; one of `http(s)` is refused by the network rule.
+- **Files it uses** (Q-W3 (a)): no stylesheet, image, script or frame from disk. `may_fetch`
+  sees the main frame's own load (probed: resource type main frame, from the file page's
+  browser), so it lets through, for a file page only, exactly its allowed address, compared
+  whole, and nothing else of `file:`. Every other `file:` request was refused there, the
+  page's icon too; an `iframe` of a file was refused in `on_before_browse` first.
+- **The network:** every `http:` and `https:` request of a file page is cancelled in
+  `on_before_resource_load`, which has the page's browser, as is every request but its own
+  address's and an inline `data:` or `blob:` one's. Network prediction is turned off for the
+  whole profile, as CEF sets it only per request context: Chromium's
+  `net.network_prediction_options` is set to never on the global context once it is ready, and
+  on each agent's. No file page opens if that failed.
+- **What that costs every page.** With prediction off, Chromium no longer resolves a link's
+  host or opens a connection to it ahead of a click, nor prefetches or prerenders what a site's
+  speculation rules or `<link rel=prefetch>` ask: an ordinary site's next page loads a little
+  slower, by a DNS lookup and a connection's setup, and a site built on prerendering loads
+  its next page as any other. Nothing else of browsing changes. The author accepted that cost
+  (2026-12-06), as it also answers the prerender left below. Probed with scripts on (today's default) and a listener on the
+  loopback address: an `img`, `<link rel=prefetch>`, `<a ping>` (resource type ping) and
+  speculation rules' prefetch and prerender all reached the listener, each through
+  `on_before_resource_load`; so that is where the rule goes. The prerender's request came with
+  no `on_before_browse` at all, so no check of a file page may rest on `on_before_browse`
+  alone. What is left is in "What the probes found".
+- **Downloads:** every one from a file page is refused in `can_download`, which has the page:
+  `<a download href="data:…">` needs no script.
+- **Leaving it:** with links, popups and redirects refused, its history holds only its own
+  address and the first `about:blank`.
+
+#### Scripts (Q-W1 (a))
+
+- **None:** `javascript = STATE_DISABLED`, set when its browser is made and fixed for its life.
+  This keeps "opening a file never executes anything" true of `W`.
+- **Extensions.** No extension's content script runs there: `Manifest::confine_hosts` takes
+  `file:` out of every manifest's matches. This holds only while no extension oso loads can be
+  started on a file page: oso shows no extension's action button and runs no extension's
+  command there. One that could would reach the page through `activeTab` and `scripting`, as
+  Chromium gives an extension loaded unpacked file access. A later change that shows extension
+  buttons over pages has to refuse them on file pages first.
+
+#### Agents (Q-W2 (a))
+
+- A file page is withheld from agents as a page opened from a secret is (ADR 0198): its buffer
+  is named `*web*`, never after the row; its text, tree and screenshot are never given; its
+  page-as-text buffer is withheld too. It cannot be lent: `lent_site` gives `None` for anything
+  but `http(s)`.
+
+#### Reload, back and forward, history, restart
+
+- **Reload** loads the allowed address again; the file is read as it is then.
+- **Back and forward** go between the file and the first `about:blank` only.
+- **History** keeps none: `history.rs` records only `http(s)` addresses, and a test says
+  `file:` is never kept. The Go prompt's `M-n` offers the page's address, which `resolve`
+  refuses on `RET`, as it does now.
+- **Chromium's own records** (probed): after visits, a reload, back and a quit, no file of
+  the profile held a file page's address but `shared_proto_db`, Chromium's download records,
+  where the `data:` download's page was written. With downloads from file pages refused, none
+  is written; nothing else needs turning off.
+- **A restart** (Q-W5 (a)): a file page is not carried. `carry_pages` leaves file pages out by
+  their mark, not by their address, and `page_handed_over` refuses a carried page whose address
+  is `file:`, from any state, so no allowance is ever made from a state file. The window comes
+  back on what it showed before.
+
+#### The parts
+
+- `oso-core`: `ListingRequest::Browse { buffer, line }`.
+- `oso`: `browse-url-of-dired-file` on `W` in a listing, `Reach::Person`; the app's dired checks
+  the row and asks the browser for a file page, shown in the other window as a link's page is,
+  through one function that the coming browser area can send elsewhere (the orchestrator,
+  2026-12-06); `app::browser` keeps the file page's mark and
+  allowed address on its `Page`, makes each of its browsers the file page's way, leaves it out
+  of what a restart carries and refuses one carried; all behind the `browser` feature (macOS on
+  Apple silicon), with `W needs the browser` elsewhere.
+- `oso-browser`: the per-page allowance in `Pages`; the checks in `on_before_browse`,
+  `on_before_resource_load`, `on_before_popup` and `can_download` (`handlers/files.rs`); the
+  settings for a page with no script; network prediction off (`handlers/prediction.rs`, with
+  `cef_request_context_get_global_context` and `cef_value_create` found in the framework);
+  `Cef::open_file_page`, which makes the page at `about:blank` with no script, registers its
+  allowed address by its new id and only then loads it, refusing an address that is not
+  `file:///` and a path of plain bytes and `%` escapes; and `Refusal::FilePage`, what a file
+  page tried, which the echo area says. The public items were approved before the commit.
+
+#### What the probes found (2026-12-06)
+
+A dev build with a throwaway patch, never committed, logged what CEF asked and let only the
+probe's own pages load from disk, with a scratch state and configuration and a listener on the
+loopback address. Scripts were on, as for every page today.
+
+| What the page did | Where CEF asked | Today |
+| --- | --- | --- |
+| its own main-frame load | `on_before_browse` (main) and `on_before_resource_load` (main frame) | let through by the patch |
+| a stylesheet, `img`, icon of another file | `on_before_resource_load` | refused by `may_fetch` |
+| `iframe` of a file | `on_before_browse` (subframe) | refused by `may_load` |
+| a link and a form to a file | `on_before_browse` (main, gesture) | refused by `may_load` |
+| `<meta refresh>` to a file, to the loopback | `on_before_browse` (main, no gesture, not a redirect) | file refused; loopback loaded |
+| a link to the loopback | `on_before_browse` (main, gesture) | loaded |
+| reload; back to `page.html#pinged` | `on_before_browse` (main, no gesture) | reload loaded; back refused, the fragment not in the allowance |
+| `target=_blank` | `on_before_popup` first, then the new page's `on_before_browse` | a popup page made, its load refused |
+| `img`, `rel=prefetch`, `<a ping>`, speculation prefetch and prerender to the loopback | `on_before_resource_load` only | all reached the listener |
+| `<a download href="data:…">` | `can_download` | saved, and recorded in `shared_proto_db` |
+| an address with `%20 %28 %C3%A9 %29 %27 %25 ~` | every callback | reported exactly as oso wrote it |
+
+What is left, to settle with the code, by tests where they can:
+
+- Whether speculation rules and `rel=prefetch` still fire with `javascript = STATE_DISABLED`;
+  the rule in `on_before_resource_load` refuses them either way.
+- Whether the prerender's request carries the file page's browser: settled by the author's
+  fallback, prerendering off for the whole profile, which network prediction off does
+  (Chromium gates speculation rules' prefetch and prerender on it).
+- DNS prefetch and preconnect make no request any callback sees, so they were not measured;
+  network prediction is turned off, as above.
+- Whether `f` and the page as text work with scripts off. Only the person's convenience: what
+  they would follow is refused anyway.
+
+#### The author's answers
+
+- Q-W1 (a) no scripts; Q-W2 (a) withheld from agents; Q-W3 (a) no files from disk; Q-W4 (a)
+  links to sites refused; Q-W5 (a) not carried; Q-W6 (a) HTML files only, by extension.

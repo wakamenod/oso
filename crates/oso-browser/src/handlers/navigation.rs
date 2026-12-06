@@ -17,6 +17,9 @@
 //! - oso's own download of a page's icon, marked (`favicons::MARK`), reads only the HTTP cache,
 //!   and the end of Chromium's own request for a page's icon is told to the download that waits
 //!   for it (ADR 0206, "An icon fetched once"). Only an icon request's whole address is read.
+//! - A file page is the one exception to the rules above (`files`): its main frame loads its
+//!   own `file:` address and nothing else, and its requests fetch only that address, its whole
+//!   address read; its other frames keep the rules above.
 //! - And `chrome-extension:` only with the ID of an extension this start loaded (B5): their
 //!   own pages, and the frames they put in a page, as 1Password's menu in a field. Its ID is
 //!   within those units.
@@ -26,7 +29,7 @@ use std::time::Duration;
 
 use super::brave::{self, Rule};
 use super::display::ADDRESS_UNITS;
-use super::{Event, Hooks, Refusal, data, favicons, give_back, id_of, leak};
+use super::{Event, Hooks, Refusal, data, favicons, files, give_back, id_of, leak};
 use crate::capi::{
     _cef_browser_t, _cef_callback_t, _cef_frame_t, _cef_request_handler_t, _cef_request_t,
     _cef_resource_request_handler_t, _cef_response_t, _cef_select_client_certificate_callback_t,
@@ -109,8 +112,9 @@ pub(crate) fn may_fetch(start: &str) -> bool {
     !scheme.is_some_and(|scheme| scheme.eq_ignore_ascii_case("file"))
 }
 
-/// Cancels a request for a file, from any of oso's pages, an extension's own included; oso's
-/// own icon download reads only the cache.
+/// Cancels a request for a file, from any of oso's pages, an extension's own included, and every
+/// request of a file page's but its own address's (`files`); oso's own icon download reads only
+/// the cache.
 unsafe extern "C" fn on_before_resource_load(
     this: *mut _cef_resource_request_handler_t,
     browser: *mut _cef_browser_t,
@@ -120,8 +124,15 @@ unsafe extern "C" fn on_before_resource_load(
 ) -> cef_return_value_t {
     // SAFETY: CEF calls it on the handler `make_resource` made, with the hooks.
     let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    // SAFETY: CEF hands a valid browser or null, with a reference given back below.
+    let file = hooks.files.allowed(unsafe { id_of(browser) });
+    let most = if file.is_some() {
+        ADDRESS_UNITS
+    } else {
+        SCHEME_UNITS
+    };
     // SAFETY: a valid request of CEF's or null, for the call.
-    let (start, _) = unsafe { address_start(&hooks.table, request, SCHEME_UNITS) };
+    let (start, whole) = unsafe { address_start(&hooks.table, request, most) };
     // SAFETY: as above.
     if let Some((_, true)) = unsafe { icon_request(hooks, request) } {
         // SAFETY: as above, and a request CEF lets this handler change.
@@ -135,11 +146,11 @@ unsafe extern "C" fn on_before_resource_load(
     unsafe { give_back(frame) };
     // SAFETY: as above.
     unsafe { give_back(browser) };
-    if may_fetch(&start) {
-        RV_CONTINUE
-    } else {
-        RV_CANCEL
-    }
+    let may = match file {
+        Some(allowed) => files::may_request(&allowed, &start, whole),
+        None => may_fetch(&start),
+    };
+    if may { RV_CONTINUE } else { RV_CANCEL }
 }
 
 /// An icon request's address, and whether it is oso's own download, marked
@@ -247,14 +258,15 @@ pub(super) unsafe fn address_start(
 
 /// True cancels: an address of a scheme no frame may load, or, in the main frame, one whose host
 /// goes to Brave or that cannot be checked for it (B4f). A refusal in the main frame is told,
-/// and a site that goes to Brave.
+/// and a site that goes to Brave. A file page's main frame loads only its own address, decided
+/// first (`files`).
 pub(super) unsafe extern "C" fn on_before_browse(
     this: *mut _cef_request_handler_t,
     browser: *mut _cef_browser_t,
     frame: *mut _cef_frame_t,
     request: *mut _cef_request_t,
     gesture: c_int,
-    _: c_int,
+    redirect: c_int,
 ) -> c_int {
     // SAFETY: CEF calls it on the request handler `handlers::make` made, with its data.
     let hooks: &Hooks = unsafe { data::<_, RequestData>(this) }.0;
@@ -262,14 +274,36 @@ pub(super) unsafe extern "C" fn on_before_browse(
     let is_main = unsafe { frame.as_ref() }.and_then(|methods| methods.is_main);
     // SAFETY: a valid frame's own function, which takes the frame itself.
     let main = is_main.is_some_and(|is_main| unsafe { is_main(frame) } != 0);
-    // The whole address only where a site may go to Brave: a main frame's, with sites listed.
-    let most = if main && !hooks.pages().brave_sites.is_empty() {
+    // SAFETY: CEF hands a valid browser or null, with a reference given back below.
+    let page = unsafe { id_of(browser) };
+    let file = if main {
+        hooks.files.allowed(page)
+    } else {
+        None
+    };
+    // The whole address only where it is compared: a main frame's, with sites listed for
+    // Brave, or a file page's.
+    let most = if main && (file.is_some() || !hooks.pages().brave_sites.is_empty()) {
         ADDRESS_UNITS
     } else {
         SCHEME_UNITS
     };
     // SAFETY: a valid request of CEF's or null, on the UI thread.
     let (address, whole) = unsafe { address_start(&hooks.table, request, most) };
+    // SAFETY: each came with a reference, which nothing else uses.
+    unsafe { give_back(request) };
+    // SAFETY: as above.
+    unsafe { give_back(frame) };
+    // SAFETY: as above.
+    unsafe { give_back(browser) };
+    if let (Some(allowed), Some(page)) = (file, page) {
+        let refusal = files::main_frame_refusal(&allowed, &address, whole, redirect != 0);
+        if let Some(what) = refusal {
+            let refusal = Refusal::FilePage(what);
+            (hooks.events)(Event::Refused { page, refusal });
+        }
+        return c_int::from(refusal.is_some());
+    }
     let start: String = address.chars().take(SCHEME_UNITS).collect();
     let refused = !may_load(&start, &hooks.extension_ids);
     let rule = if main {
@@ -277,14 +311,6 @@ pub(super) unsafe extern "C" fn on_before_browse(
     } else {
         Rule::Oso
     };
-    // SAFETY: CEF hands a valid browser or null, with a reference given back below.
-    let page = unsafe { id_of(browser) };
-    // SAFETY: each came with a reference, which nothing else uses.
-    unsafe { give_back(request) };
-    // SAFETY: as above.
-    unsafe { give_back(frame) };
-    // SAFETY: as above.
-    unsafe { give_back(browser) };
     let stopped = refused || rule != Rule::Oso;
     match (refused, rule, main, page) {
         (true, _, true, Some(page)) => {
