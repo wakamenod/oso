@@ -1,0 +1,2 @@
+{"type":"control_request","request_id":"oso-0","request":{"subtype":"initialize"}}
+{"type":"control_request","request_id":"oso-1","request":{"subtype":"side_question","question":"What is 2+3? Answer with the number only."}}

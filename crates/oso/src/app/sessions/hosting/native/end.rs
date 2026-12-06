@@ -57,7 +57,7 @@ impl App {
         let hung_up = stopped || switching;
         // Interrupted with a signal, or stopped to resume in another mode (part 3b), it ended
         // as asked, and resumes (step 2c): unless the person stopped it, or a resume is held.
-        native.control = None;
+        native.control_gone();
         // Only its process's end clears Remote Control's mark (ADR 0181), and what it was stopped
         // for holds for this end alone.
         let marked = native.remote.marked();
@@ -291,7 +291,7 @@ impl App {
         for (key, native) in &mut self.hosting.natives.map {
             // Nothing resumes as oso exits. Told as far as it is still read (ADR 0181).
             remote::tell_off(native);
-            native.control = None;
+            native.control_gone();
             native.interrupt = Interrupt::new(SIGNALS);
             if let Some(stream) = native.stream.take() {
                 stream.kill();

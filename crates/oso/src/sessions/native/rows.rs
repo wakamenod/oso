@@ -298,6 +298,7 @@ impl Rows {
             | Event::RateLimit(_)
             | Event::Status { .. }
             | Event::Answer(_)
+            | Event::Progress { .. }
             | Event::Request(_)
             | Event::RequestUnread
             | Event::Cancel(_)

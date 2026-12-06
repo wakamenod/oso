@@ -129,7 +129,7 @@ the rest).
 | 14 | **A pinned to-do strip** between the transcript and the composer: one line (`▸ Tasks (2/5)  [/] Run the tests`) while a list exists, `C-c C-t` opens it to at most 6 rows. | H | M | 3 |
 | 15 | **Plan review** as ADR 0130 has it, in an editable buffer, with `y` approve, `n` keep planning with a note. | H | M | 3 |
 | 16 | **A recap** when the person comes back to a session they had not seen finish: the turn's last reply's first sentence in the echo area. | M | S | 3 |
-| 17 | **`/btw` in a top-edge float** (ADR 0075), streaming, out of the history; `C-g` closes it. | M | M | 5 |
+| 17 | **`/btw` in a top-edge float** (ADR 0075), streaming, out of the history; `C-g` closes it. Decided by ADR 0239: a centred buffer float, as `*usage*`'s, and not streamed, as the CLI sends the answer whole. | M | M | 5 |
 | 18 | **The turn's prompt pinned at the top** while the person reads inside a long turn. Needs a sticky row in the renderer. | M | M | 5 |
 | 19 | **Fork from a message** (`f` on a prompt): a new session from that point. Rewinding files needs `rewind_files`, a sixth control request (Q7). | M | M | 5 |
 | 20 | **Image thumbnails.** oso's GUI cannot draw images today: `oso-render` has quads and glyphs only, and the terminal's Kitty images wait for ADR 0120's step 12. Thumbnails need textures in the renderer and a decoder: a dependency and an ADR. | L | L | later |
@@ -218,7 +218,7 @@ they are sent as text. What the author likely needs is marked.
 
 | Command | In ECC | Likely needed | Proposed for oso |
 |---|---|---|---|
-| `/btw` | itself (`side_question`), in a float | yes | itself, tier 2 (step 5); see proposal 17 |
+| `/btw` | itself (`side_question`), in a float | yes | itself, tier 2 (step 5); see proposal 17 and ADR 0239 |
 | `/resume` | itself: a picker | no | none: `session-resume` and `session-search` (ADR 0145) do it |
 | `/login`, `/logout`, `/auth-status` | itself (`claude auth`, a terminal) | rarely | none; a failed turn that says the CLI is signed out says to run `claude auth login` in a terminal |
 | `/hooks` | itself | no | none |

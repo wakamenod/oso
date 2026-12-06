@@ -69,6 +69,7 @@ mod restarting;
 mod resume;
 mod resumed;
 mod sending;
+mod side;
 mod slash;
 mod status;
 mod stopped;
@@ -232,9 +233,18 @@ struct Native {
     stopped_past: stopped::StoppedPast,
     /// Rows of its earlier turns not drawn yet, drawn in slices, the newest first (ADR 0207).
     earlier: past::Earlier,
+    /// Its side questions (ADR 0239).
+    side: crate::sessions::native::side::Side,
 }
 
 impl Native {
+    /// Its process's control layer is gone: nothing it asked is answered any more, a side
+    /// question in flight included (ADR 0239).
+    fn control_gone(&mut self) {
+        self.control = None;
+        self.side.ended();
+    }
+
     /// Where `part` of what stands after its rows is in its buffer.
     fn part_place(&self, part: Part) -> Range<usize> {
         let (start, place) = (self.placed.end(), self.tail.place(part));
@@ -406,7 +416,7 @@ impl App {
         self.remote_not_started(key);
         // No process answers its control layer.
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
-            native.control = None;
+            native.control_gone();
         }
         // A resume keeps its buffer and rows, stopped again.
         let buffer = self

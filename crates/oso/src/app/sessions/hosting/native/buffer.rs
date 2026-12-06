@@ -225,6 +225,7 @@ impl App {
             may_have_gone_on: false,
             stopped_past: super::stopped::StoppedPast::None,
             earlier: Default::default(),
+            side: Default::default(),
         };
         self.hosting.natives.map.insert(key, native);
         // Its composer, docked under it (ADR 0170).

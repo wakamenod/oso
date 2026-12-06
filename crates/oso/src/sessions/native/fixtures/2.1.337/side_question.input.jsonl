@@ -1,0 +1,12 @@
+{"type":"control_request","request_id":"oso-0","request":{"subtype":"initialize"}}
+{"type":"user","message":{"role":"user","content":"Remember the number 4271. Reply only with OK."}}
+{"type":"control_request","request_id":"oso-1","request":{"subtype":"side_question","question":"What number did I ask you to remember? Answer with the number only."}}
+{"type":"control_request","request_id":"oso-2","request":{"subtype":"side_question","question":"Add 1 to it. Answer with the number only.","history":[{"question":"What number did I ask you to remember? Answer with the number only.","response":"4271"}]}}
+{"type":"user","message":{"role":"user","content":"Count from 1 to 150, one number per line, nothing else."}}
+{"type":"control_request","request_id":"oso-3","request":{"subtype":"side_question","question":"What number did I ask you to remember first? Number only."}}
+{"type":"control_request","request_id":"oso-4","request":{"subtype":"side_question","question":"Write a 300 word poem about rain."}}
+{"type":"control_cancel_request","request_id":"oso-4"}
+{"type":"user","message":{"role":"user","content":"Count from 1 to 300, one number per line, nothing else."}}
+{"type":"control_request","request_id":"oso-5","request":{"subtype":"side_question","question":"Write a 150 word story about a cat."}}
+{"type":"control_request","request_id":"oso-7","request":{"subtype":"interrupt"}}
+{"type":"control_request","request_id":"oso-6","request":{"subtype":"side_question","question":"Read the file notes.txt in the working directory and tell me its first line."}}

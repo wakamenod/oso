@@ -49,6 +49,8 @@
 //!   way than oso's standard input (ADR 0181).
 //! - `past`: which lines of a session's transcript its earlier turns show, and what is left
 //!   out (step 5).
+//! - `side`: the side questions asked beside the conversation, from `/btw` to their answer, and
+//!   the exchanges sent back with the next (ADR 0239).
 
 pub mod asks;
 pub mod card;
@@ -70,6 +72,7 @@ pub mod render;
 pub mod request;
 pub mod rows;
 pub mod shown;
+pub mod side;
 pub mod slash;
 pub mod stand_in;
 pub mod status;

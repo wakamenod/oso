@@ -1,0 +1,2 @@
+{"type":"system","subtype":"control_request_progress","request_id":"oso-1","status":"started","uuid":"00000000-0000-4000-8000-000000000001","session_id":"11111111-1111-4111-8111-111111111111","written_at":"2026-12-06T10:06:09.690Z"}
+{"type":"control_response","response":{"subtype":"success","request_id":"oso-1","response":{"response":"(API error: Not logged in · Please run /login)","synthetic":true}}}
