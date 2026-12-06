@@ -1405,8 +1405,8 @@ fn completion_at_point_script() -> Value {
                 "completionProvider": {},
             }}}]},
             {"method": "textDocument/completion", "nth": 2, "do": [{"reply": {"isIncomplete": false, "items": [
-                {"label": "println", "kind": 3},
-                {"label": "printf", "kind": 3},
+                {"label": "println", "kind": 3, "sortText": "1"},
+                {"label": "printf", "kind": 3, "sortText": "2"},
             ]}}]},
             {"method": "textDocument/completion", "nth": 3, "do": [{"reply": {"isIncomplete": false, "items": [
                 {"label": "println", "kind": 3},
