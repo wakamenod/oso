@@ -7,6 +7,7 @@
 //! Nothing here runs anything: the jobs ran `gh`, and the worker keeps the record.
 
 mod list;
+mod row;
 
 use std::path::Path;
 
@@ -95,7 +96,12 @@ impl App {
             ended: pull.merged_at,
         };
         if self.watch.pulls.seen(repo, &found, &held, now_ms()) {
+            // The tree's last read may still list it open: its row says merged at once.
+            if let Some(open) = self.watch.view.pane.pulls.get_mut(&held.root) {
+                open.retain(|open| open.number != pull.number);
+            }
             self.lay_out_pulls_lists();
+            self.watch.stale = true;
         }
     }
 

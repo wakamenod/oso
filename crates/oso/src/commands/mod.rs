@@ -723,6 +723,8 @@ mod tests {
         "space-pull-open",
         "space-pull-copy-link",
         "space-pull-view",
+        "sessions-pull-open",
+        "sessions-pull-copy-link",
         // Worktree sessions, which run git, gh and a session (ADR 0121).
         "brief-cancel",
         "brief-send",

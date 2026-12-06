@@ -354,3 +354,26 @@ Each PR updates `docs/user/daily-use.md` where it changes what the person sees, 
 
 - In a session's buffer, `C-c C-p` stays the pane (ADR 0143), so the Agents menu's `p` has no
   `C-c C-<letter>` twin there; `C-c a p` reaches it everywhere.
+
+### PR 3: the rows (2026-12-07)
+
+- A worktree's row keeps the tree's line for an open pull request. With none, it shows
+  `PR #12 merged` or `PR #12 closed` when its newest one in the record ended. A worktree whose
+  newest one is open, but which the tree's last read did not list, shows nothing until the next
+  read. `SpacePulls::ended_lines` makes these lines in one pass over the record when the tree
+  is built. The line goes in the row's tag, which is drawn dimmed and escaped as the open line
+  is.
+- When a merged test records a merge, the tree's cached open list drops that number and the
+  tree draws again. The row says merged at once, not after the next read up to a minute later.
+- `o` and `y` in `*Spaces*` are `sessions-pull-open` and `sessions-pull-copy-link` (`Person`).
+  They ask the host through `RowAction::Pull(PullAct)`.
+  `app/sessions/watch/pane/pulls/row.rs` finds the row's pull request in the record:
+  - a worktree's row: the pull requests found in that worktree;
+  - a session's row: those of the worktree row it hangs from;
+  - an orchestrator's row, as its space's record names it: the space's.
+  `sessions::spaces::pulls::first_of` picks the open one, else the newest, in the list's order.
+  The opening and the copy are the list's own (`act_on_pull`). With none, the echo says "No
+  pull request known for BRANCH: g reads them", or SPACE on an orchestrator's row.
+- Any other row (a space, a repository, a group) says what `o` and `y` act on. The space's
+  row is not taken as its orchestrator's: Q3 names the orchestrator's row only.
+- `?`'s legend and the user docs' key table name `o` and `y`.

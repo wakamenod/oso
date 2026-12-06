@@ -1,8 +1,9 @@
 //! A space's pull requests (ADR 0243), against a stand-in `gh` a dev build takes from
 //! `OSO_DEV_GH`: a remembered session's worktree makes a space that holds it; `C-c a p` reads
 //! the repository and lists the worktree's open pull request; the stand-in merges it, and the
-//! merged test of `worktree-list` turns it merged in the list; the worktree's removal leaves it
-//! listed, its session named with `(gone)`; and `w` copies the address oso builds.
+//! merged test of `worktree-list` turns it merged in the list and on the worktree's row of
+//! `*Spaces*`, where `y` copies its address; the worktree's removal leaves it listed, its
+//! session named with `(gone)`; and `w` copies the address oso builds.
 //!
 //! Must not depend on: the app's internals, a real `gh` or the network. The record, its file,
 //! the reads' bounds and the list's text have their own tests.
@@ -12,6 +13,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use super::harness::{App, emergency_dir};
+use super::sessions_tree::point_at;
 use super::worktrees::{Flow, asks, keys, text_until};
 
 /// The tip of the worktree's branch, which the merged pull request's head must be.
@@ -123,6 +125,35 @@ fn worktrees_until(app: &mut App, readme: &serde_json::Value, what: &str, part: 
     });
 }
 
+/// The worktree's row in `*Spaces*` says its pull request merged, and `y` on it copies the
+/// address; `q` goes back.
+fn row_copies(app: &mut App) {
+    let text = |state: &serde_json::Value| {
+        state["sessions"]["list"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    app.send_keys("C-c a s");
+    let state = app.wait_for("the row's merged line", |state| {
+        state["buffer"]["name"] == "*Spaces*" && text(state).contains("PR #7 merged")
+    });
+    let rows = text(&state);
+    let at = rows
+        .lines()
+        .position(|row| row.contains("PR #7 merged"))
+        .unwrap();
+    point_at(app, at);
+    app.send_keys("y");
+    app.wait_for("the row's copy", |state| {
+        state["echo"] == "Copied https://github.com/o/r/pull/7"
+    });
+    app.send_keys("q");
+    app.wait_for("back from *Spaces*", |state| {
+        state["buffer"]["name"] != "*Spaces*"
+    });
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_space_s_pull_request_is_listed_open_then_merged_and_past_its_worktree() {
@@ -150,6 +181,7 @@ fn a_space_s_pull_request_is_listed_open_then_merged_and_past_its_worktree() {
     fs::write(bin.join("merged"), "").unwrap();
     worktrees_until(&mut app, &readme, "the merge", "merged (pull request #7)");
     list_until(&mut app, "the merged pull request", "#7  merged ");
+    row_copies(&mut app);
 
     // Its worktree removed, it stays listed, its session's name saying so.
     let row = ".claude/worktrees/side  side";

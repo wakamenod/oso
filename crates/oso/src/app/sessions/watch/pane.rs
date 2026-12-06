@@ -155,14 +155,18 @@ impl App {
     }
 
     /// `root`'s worktrees: as listed, else its main checkout and `held`, the worktrees spaces
-    /// hold in it.
+    /// hold in it. A row's pull request is its branch's open one, else the merged or closed one
+    /// the spaces' record holds of it, if that is its newest (ADR 0243).
     fn worktrees_of(&self, root: &Path, held: &[PathBuf]) -> Vec<Worktree> {
         let pane = &self.watch.view.pane;
+        let ended = self.watch.pulls.ended_lines();
+        let ended_line = |path: &Path| ended.get(path).cloned();
         if let Some(listed) = pane.listed.get(root) {
             let pulls = pane.pulls.get(root).map_or(&[][..], Vec::as_slice);
             let mut listed = listed.clone();
             for worktree in &mut listed {
-                worktree.pull = pull_line(pulls, worktree.branch.as_deref());
+                worktree.pull = pull_line(pulls, worktree.branch.as_deref())
+                    .or_else(|| ended_line(&worktree.path));
             }
             return listed;
         }
@@ -173,6 +177,7 @@ impl App {
         };
         let linked = held.iter().map(|path| Worktree {
             path: path.clone(),
+            pull: ended_line(path),
             ..Worktree::default()
         });
         std::iter::once(main).chain(linked).collect()

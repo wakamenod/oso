@@ -566,7 +566,13 @@ In `*Spaces*`:
 | `k` | Stop the session. It asks first while the session works or needs input. |
 | `R` | Rename the session: the prompt holds its name, `M-p` empties it. |
 | `e` | Explain its state. |
+| `o` | Open this row's pull request in the browser area, the selection staying in the pane; with the system's browser where oso has none. On a worktree, or a session under one, the worktree's: the open one, else the newest. On an orchestrator, the space's newest open one, else its newest. |
+| `y` | Copy the address of the pull request `o` opens. |
 | `?` | Say what the marks mean, and these keys. |
+
+A worktree's row shows its branch's open pull request beside the branch, with its review and
+checks. Once its newest pull request is merged or closed, the row says `PR #12 merged` or
+`PR #12 closed`, from what oso kept of the space's pull requests (see `C-c a p` below).
 
 `C-c a c` and `C-c a w` in the list work as `c` and `w`. `C-x o` skips the list. `C-x k` in a
 session's buffer stops and archives the session.
