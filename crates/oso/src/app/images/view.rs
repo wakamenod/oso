@@ -52,6 +52,8 @@ pub(super) struct View {
     asked_frame: u32,
     /// The frame its picture is, and how long its file says the frame shows, in milliseconds.
     pub(super) frame: Option<(u32, u32)>,
+    /// The box and frame its picture was asked for, by which the cache keeps it.
+    pub(super) shown_key: Option<((u32, u32), u32)>,
     /// How it shows its picture, as image-mode's keys changed it.
     pub(super) transform: Transform,
     /// A key changed `transform`: its picture is asked for again at once, not once the window's
@@ -78,6 +80,7 @@ impl View {
             asked: None,
             asked_frame: 0,
             frame: None,
+            shown_key: None,
             transform: Transform::default(),
             urgent: false,
             area: ((0, 0), Instant::now()),
@@ -125,8 +128,9 @@ impl View {
         }
     }
 
-    /// Takes in its answer.
-    pub(super) fn answered(&mut self, answer: Answer) {
+    /// Takes in its answer; pixels become its picture at `version`, which the cache gave those
+    /// pixels and no others, so that the renderer never takes other pixels for one it holds.
+    pub(super) fn answered(&mut self, answer: Answer, version: u64) {
         self.waiting = false;
         match answer {
             Answer::Info {
@@ -156,10 +160,7 @@ impl View {
                 rgba,
             } => {
                 self.frame = Some((frame, delay_ms));
-                let version = self
-                    .picture
-                    .as_ref()
-                    .map_or(0, |picture| picture.version + 1);
+                self.shown_key = self.asked.map(|asked| (asked, frame));
                 self.picture = Some(PaneImage {
                     id: VIEW_IDS | self.slot,
                     version,
@@ -286,7 +287,7 @@ mod tests {
             None,
             "it waits for the answer"
         );
-        view.answered(info(800, 400));
+        view.answered(info(800, 400), 0);
         let decode = Ask::Decode {
             max_width: 400,
             max_height: 200,
@@ -301,7 +302,7 @@ mod tests {
         let mut view = view();
         let start = Instant::now();
         view.next_ask((400, 300), 0, start);
-        view.answered(info(800, 400));
+        view.answered(info(800, 400), 0);
         view.next_ask((400, 300), 0, start);
         view.waiting = false;
         let resized = start + Duration::from_millis(10);
@@ -331,7 +332,7 @@ mod tests {
         let mut view = view();
         let start = Instant::now();
         view.next_ask(room.area, 0, start);
-        view.answered(info(800, 400));
+        view.answered(info(800, 400), 0);
         view.next_ask(room.area, 0, start);
         view.waiting = false;
         assert_eq!(view.change(ImageChange::Zoom(0.5), room), Ok(()));
@@ -377,7 +378,7 @@ mod tests {
             frames: 1,
             orientation,
         };
-        view.answered(turned(6));
+        view.answered(turned(6), 0);
         assert_eq!((view.transform.turns, view.transform.flipped), (1, false));
         // Turned, 800 × 400 fits as 150 × 300, decoded as stored: 300 × 150.
         assert_eq!(
@@ -391,7 +392,7 @@ mod tests {
         view.waiting = false;
         view.change(ImageChange::Turn(1), room).unwrap();
         // The header again keeps what the keys did.
-        view.answered(turned(6));
+        view.answered(turned(6), 0);
         assert_eq!(view.transform.turns, 2);
     }
 
@@ -400,7 +401,7 @@ mod tests {
         let mut view = view();
         let start = Instant::now();
         view.next_ask((400, 300), 0, start);
-        view.answered(info(40, 30));
+        view.answered(info(40, 30), 0);
         view.next_ask((400, 300), 0, start);
         view.waiting = false;
         let later = start + REFIT_AFTER * 2;
@@ -412,10 +413,13 @@ mod tests {
     fn a_refusal_stops_the_view_with_its_line() {
         let mut view = view();
         view.next_ask((400, 300), 0, Instant::now());
-        view.answered(Answer::Refused(Refusal::TooLarge {
-            width: 70_000,
-            height: 2,
-        }));
+        view.answered(
+            Answer::Refused(Refusal::TooLarge {
+                width: 70_000,
+                height: 2,
+            }),
+            0,
+        );
         assert_eq!(view.next_ask((400, 300), 0, Instant::now()), None);
         assert_eq!(
             view.stopped.as_deref(),
@@ -432,7 +436,7 @@ mod tests {
         let mut view = view();
         let start = Instant::now();
         view.next_ask((400, 300), 0, start);
-        view.answered(info(40, 30));
+        view.answered(info(40, 30), 0);
         view.next_ask((400, 300), 0, start);
         let pixels = |frame, delay_ms| Answer::Pixels {
             width: 40,
@@ -441,7 +445,7 @@ mod tests {
             delay_ms,
             rgba: vec![0; 40 * 30 * 4].into(),
         };
-        view.answered(pixels(0, 70));
+        view.answered(pixels(0, 70), 0);
         assert_eq!(view.frame, Some((0, 70)));
         // In the middle of a resize too: the frame does not wait for the size to settle.
         assert_eq!(
@@ -452,8 +456,13 @@ mod tests {
                 frame: 1
             })
         );
-        view.answered(pixels(1, 0));
+        view.answered(pixels(1, 0), 7);
         assert_eq!(view.frame, Some((1, 0)));
+        assert_eq!(view.shown_key, Some(((40, 30), 1)), "the cache's key");
+        assert_eq!(
+            view.picture.as_ref().map(|picture| picture.version),
+            Some(7)
+        );
         assert_eq!(view.next_ask((200, 300), 1, start), None);
     }
 }
