@@ -21,7 +21,8 @@
 //!   the stdio route's requests and answers (ADR 0195), `slash` the slash commands
 //!   listed, `status_line` what the status line reads of the answers (part 3a), `todo` the
 //!   to-do tools' input and results (part 3e), `remote` what the stream says of Remote
-//!   Control (ADR 0181) and `peer` a message from another session (ADR 0200): with this file
+//!   Control (ADR 0181), `peer` a message from another session (ADR 0200) and `side` a side
+//!   question's lines (ADR 0239): with this file
 //!   and `transcript`, the only places
 //!   that touch JSON.
 
@@ -33,6 +34,7 @@ pub mod permission;
 pub mod questions;
 pub mod remote;
 pub mod request;
+pub mod side;
 pub mod slash;
 pub mod status_line;
 pub mod todo;
@@ -101,6 +103,9 @@ pub enum Event {
     RateLimit(RateLimit),
     /// `control_response`: the CLI's answer to a request oso wrote (step 2c).
     Answer(control::Answer),
+    /// `system/control_request_progress`: where oso's request `id`, a side question, is
+    /// (ADR 0239).
+    Progress { id: u64, progress: side::Progress },
     /// `control_request`: a request of the CLI's, a call that would ask among them (ADR 0195).
     Request(Box<permission::Request>),
     /// A `control_request` with no id oso can answer by.
@@ -399,6 +404,10 @@ fn system(object: &Map<String, Value>) -> Event {
         "bridge_state" => {
             remote::connection(object).map_or_else(|| other(object), Event::Connection)
         }
+        "control_request_progress" => side::progress(object).map_or_else(
+            || other(object),
+            |(id, progress)| Event::Progress { id, progress },
+        ),
         "permission_denied" => Event::Denied {
             tool_use_id: string(object, "tool_use_id"),
             message: text(object, "message", MAX_TEXT).0,

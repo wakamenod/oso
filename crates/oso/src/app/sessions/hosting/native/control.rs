@@ -1,5 +1,5 @@
 //! A native session's control layer in the app (ADR 0165, step 2c; parts 3a and 3b; ADR
-//! 0181): what its stream's answers and `system/init` say to the control layer, routed to the
+//! 0181; ADR 0239's side questions): what its stream's answers and `system/init` say to the control layer, routed to the
 //! request each answers, and what each request has due at the times they set. The rules are
 //! `sessions::native::control`'s and each request's own module's; `interrupting`, `status` and
 //! `mode` carry out what they come to, and this what Remote Control's comes to, whose rules are
@@ -13,7 +13,7 @@
 
 use std::time::Instant;
 
-use super::{Native, mode, status, usage_view};
+use super::{Native, mode, side, status, usage_view};
 use crate::app::App;
 use crate::sessions::native::control::Answered;
 use crate::sessions::native::interrupt;
@@ -107,6 +107,14 @@ pub(super) fn control_event(
                     .map(Follow::Interrupt),
             ),
             Answered::Request {
+                request: Request::SideQuestion,
+                id,
+                error,
+            } => {
+                let side = answer.side.as_deref();
+                native.side.answered(id, error.as_deref(), side);
+            }
+            Answered::Request {
                 request: Request::RemoteControl,
                 id,
                 error,
@@ -118,6 +126,9 @@ pub(super) fn control_event(
             Answered::Request { .. } | Answered::Other => {}
         },
         Event::Result(_) => native.interrupt.turn_ended(),
+        Event::Progress { id, progress } => {
+            native.side.progress(*id, *progress);
+        }
         _ => {}
     }
     false
@@ -163,6 +174,7 @@ impl App {
             .chain(self.line_lit_deadline())
             .chain(self.usage_deadline())
             .chain(self.usage_view_deadline())
+            .chain(side::deadline(&self.hosting.natives))
             .min()
     }
 
@@ -174,6 +186,7 @@ impl App {
         self.requests_due(now);
         self.usage_due(now);
         self.usage_view_due(now);
+        side::due(&mut self.hosting.natives, now);
         let processes: Vec<_> = (self.hosting.natives.map.keys())
             .filter_map(|key| Some((*key, self.mode_process(*key)?)))
             .collect();

@@ -1,7 +1,7 @@
 //! A native session's control layer, tier 2 of ADR 0165 ("The route"; step 2c): whether the
 //! CLI speaks it, for which requests, the ids of oso's requests and which one an answer is to.
-//! The requests themselves are their own modules' (`interrupt`, `usage`, `mode`), the lines
-//! `wire::control`'s.
+//! The requests themselves are their own modules' (`interrupt`, `usage`, `mode`, `side`), the
+//! lines `wire::control`'s.
 //!
 //! Must not depend on: threads, the stream or the UI; the clock is the caller's.
 //!
@@ -85,7 +85,8 @@ impl Control {
             Request::GetUsage
             | Request::UsageReport { .. }
             | Request::SetPermissionMode(_)
-            | Request::RemoteControl => initialized,
+            | Request::RemoteControl
+            | Request::SideQuestion => initialized,
         }
     }
 

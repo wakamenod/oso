@@ -1,6 +1,7 @@
 //! What a native session's stream comes to in the app for Remote Control (ADR 0181): the canary,
-//! the request's answer, and a message marked before the rows read it. The rules are
-//! `sessions::native::remote`'s, tested there.
+//! the request's answer, and a message marked before the rows read it; and for a side question
+//! (ADR 0239): its progress and its answer. The rules are `sessions::native::remote`'s and
+//! `sessions::native::side`'s, tested there.
 //!
 //! Must not depend on: a window or a process.
 
@@ -113,4 +114,55 @@ fn a_mode_from_elsewhere_is_not_carried_where_the_process_may_be_connected() {
     let answer = r#"{"type":"control_response","response":{"subtype":"success","request_id":"oso-0","response":{"current_permission_mode":"plan"}}}"#;
     read(&mut native, answer);
     assert_eq!(native.mode.carried(), Some(Asks));
+}
+
+#[test]
+fn a_side_question_s_progress_and_answer_reach_it_and_its_process_s_end_ends_it() {
+    use crate::sessions::native::side::{Failure, Outcome};
+
+    let progress = |id: u64| {
+        format!(
+            r#"{{"type":"system","subtype":"control_request_progress","request_id":"oso-{id}","status":"api_retry","attempt":1,"max_retries":10}}"#
+        )
+    };
+    let answer = |id: u64| {
+        format!(
+            r#"{{"type":"control_response","response":{{"subtype":"success","request_id":"oso-{id}","response":{{"response":"4271","synthetic":false}}}}}}"#
+        )
+    };
+    let mut native = session();
+    read(&mut native, &initialize(false));
+    let now = Instant::now();
+    let line = (native.side)
+        .ask(native.control.as_mut(), "which number?", now)
+        .unwrap();
+    let id: u64 =
+        serde_json::from_str::<serde_json::Value>(&line.into_text()).unwrap()["request_id"]
+            .as_str()
+            .and_then(|id| id.strip_prefix("oso-")?.parse().ok())
+            .unwrap();
+    assert_eq!(read(&mut native, &progress(id)).1, Vec::new());
+    assert_eq!(
+        native.side.waiting().unwrap().retry,
+        Some((Some(1), Some(10)))
+    );
+    assert_eq!(read(&mut native, &answer(id)).1, Vec::new());
+    assert_eq!(native.side.waiting(), None);
+    assert!(matches!(
+        &native.side.exchanges().next().unwrap().outcome,
+        Outcome::Answered { text, .. } if text == "4271"
+    ));
+    // Once only.
+    read(&mut native, &answer(id));
+    assert_eq!(native.side.exchanges().len(), 1);
+
+    // A question in flight when the process ends is answered no more.
+    let _ = (native.side)
+        .ask(native.control.as_mut(), "and?", now)
+        .unwrap();
+    native.side.ended();
+    assert_eq!(
+        native.side.exchanges().last().unwrap().outcome,
+        Outcome::Failed(Failure::Ended)
+    );
 }
