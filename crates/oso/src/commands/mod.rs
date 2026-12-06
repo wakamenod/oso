@@ -188,6 +188,7 @@ const TABLES: &[&[Command]] = &[
     agent_sessions::LIST_COMMANDS,
     agent_sessions::MODE_COMMANDS,
     agent_sessions::NATIVE_COMMANDS,
+    agent_sessions::PULL_COMMANDS,
     agent_sessions::COMPOSER_COMMANDS,
     agent_sessions::CARD_COMMANDS,
     agent_sessions::REQUEST_COMMANDS,
@@ -715,6 +716,13 @@ mod tests {
         "space-rename-to",
         "space-use-repo",
         "space-reopen",
+        // A space's pull requests, which run gh, open a page and write the clipboard (ADR
+        // 0243).
+        "space-pulls",
+        "space-pulls-refresh",
+        "space-pull-open",
+        "space-pull-copy-link",
+        "space-pull-view",
         // Worktree sessions, which run git, gh and a session (ADR 0121).
         "brief-cancel",
         "brief-send",

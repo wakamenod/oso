@@ -331,3 +331,26 @@ Each PR updates `docs/user/daily-use.md` where it changes what the person sees, 
   built with that in PR 4. (2) oso never forgets a space today, so nothing but the bounds
   removes a record. (3) `gh` exiting 4 is said as "gh is not logged in (gh auth login)" for the
   worktree jobs' `gh` reads only.
+
+### PR 2: the list (2026-12-06)
+
+- `commands/agent_sessions/pulls.rs` has `space-pulls`, `space-pulls-refresh` (the list's `g`,
+  named apart so that `M-x` offers `space-pulls` everywhere, as `worktree-list-refresh` is),
+  `space-pull-open`, `space-pull-copy-link`, `space-pull-view` and `space-pulls-keys` (`?`);
+  they ask the host through `SpaceRequest::Pulls`, `PullsRefresh` and `Pull(PullAct)`.
+  `space-pulls` is refused while spaces are off.
+- `sessions/spaces/pulls/view.rs` lays the list out, a plain function of the record, now and
+  the local offset; `app/sessions/watch/pane/pulls/list.rs` keeps each list's buffer, its scope
+  (a space, or every open one) and which pull request each line names, and lays every list out
+  again when a read comes, point staying on its pull request.
+- **Deviation:** the list's rows are kept by the app with the list, as `*Worktrees*` keeps its
+  rows, not in an editor record as `Mode::GitPrList` has: the list belongs to no project.
+- The header's time is the last answer of the space's repositories' reads; "reading…" shows
+  while one is under way, and why the last gave nothing (a listing that failed, `gh` missing or
+  not logged in) is said there.
+- `g` sooner than a minute says when it may read again; a repository with no trusted project
+  open is not read, and `g` says so.
+- `w` and `y` copy the address in the person's kill ring and clipboard as plain text.
+
+- In a session's buffer, `C-c C-p` stays the pane (ADR 0143), so the Agents menu's `p` has no
+  `C-c C-<letter>` twin there; `C-c a p` reaches it everywhere.

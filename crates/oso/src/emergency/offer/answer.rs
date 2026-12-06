@@ -127,6 +127,7 @@ impl Offer {
             | Mode::Brief
             | Mode::Composer
             | Mode::Worktrees
+            | Mode::SpacePulls
             | Mode::Review
             | Mode::ReviewFiles
             | Mode::ReviewCommits

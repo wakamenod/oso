@@ -303,6 +303,7 @@ const SPACE: BuiltInMenu = BuiltInMenu {
             &[
                 exit("i", "space-instructions", "instructions"),
                 exit("d", "space-directory", "directory"),
+                exit("p", "space-pulls", "pull requests"),
                 exit("n", "space-rename", "rename\u{2026}"),
             ],
         ),
@@ -367,6 +368,7 @@ const AGENTS: BuiltInMenu = BuiltInMenu {
             &[
                 exit("j", "space-switch", "switch\u{2026}"),
                 exit("z", "space-zoom", "zoom"),
+                exit("p", "space-pulls", "pull requests"),
                 exit("O", "space-new", "new\u{2026}"),
                 open("S", "space", "space menu"),
             ],

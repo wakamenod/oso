@@ -259,6 +259,25 @@ pub enum SpaceRequest {
     StartOrchestrator { remake_directory: bool },
     /// The person answered `y` to the space question the host asked last (`space-confirm`).
     Confirmed,
+    /// Show the space in front's pull requests in `*pulls: SPACE*`, or every open space's when
+    /// `all`, reading them again if that is due (`space-pulls`, ADR 0243).
+    Pulls { all: bool },
+    /// Read again the pull requests `*pulls: SPACE*` shows (`space-pulls-refresh`, its `g`).
+    PullsRefresh,
+    /// Act on the pull request at point in `*pulls: SPACE*` (ADR 0243).
+    Pull(PullAct),
+}
+
+/// What is done with the pull request at point in `*pulls: SPACE*` (ADR 0243).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PullAct {
+    /// Open its address in the browser area, else with the system's opener
+    /// (`space-pull-open`).
+    Open,
+    /// Copy its address (`space-pull-copy-link`).
+    CopyLink,
+    /// Show it in `*pr: #N*` in its repository's project (`space-pull-view`).
+    View,
 }
 
 /// Which session a send goes to (ADR 0121).

@@ -405,6 +405,7 @@ it oso's own tools through `oso mcp`.
 | `q` | `side-question` | Show the side questions asked of this native session and their answers in a float; with none yet, ask one. From any other buffer, pick the running native session first. |
 | `j` | `space-switch` | Switch to another space. |
 | `z` | `space-zoom` | Show the selected window alone, and back. |
+| `p` | `space-pulls` | List the pull requests the space in front's worktrees opened, removed worktrees' too; `C-u` lists every open space's. |
 | `O` | `space-new` | Make a space for what you describe, of the selected buffer's repository, and start its orchestrator. |
 | `S` | the space menu | Add or remove a repository, instructions, directory, rename, close, reopen. |
 | `K` | `session-stop` | Stop this session. It asks first while the session works or needs input. |
@@ -614,11 +615,30 @@ read a space:
 | `u` | `space-use-repo` | Choose the repository that `session-worktree`, `worktree-list` and `worktree-remove` use from the orchestrator's buffer, when the space has several trusted ones. |
 | `i` | `space-instructions` | Edit the goal the space's orchestrator is given. |
 | `d` | `space-directory` | List the space's directory. |
+| `p` | `space-pulls` | List the space's pull requests, as `C-c a p` does. |
 | `n` | `space-rename` | Give the space a new display name, unlike every other space's: the prompt holds its name now. Its slug, directory and orchestrator's name stay. |
 | `c` | `space-close` | Close a space, by completion, the one in front first: `RET` alone closes it. Its idle sessions are stopped; its worktrees, branches and directory stay. Refused while one of its sessions works or needs input. Closing another leaves the one in front as it is. |
 | `R` | `space-reopen` | Open a closed space again. |
 | `o` | `space-orchestrator-start` | Start the space's orchestrator again, the session you talk to about the work, in the space's directory, with each trusted repository as a working directory. `C-u` makes a space directory that is gone again at its place. |
 | `O` | `space-orchestrator-replace` | Replace the orchestrator by a new one that takes over from it, once it is idle: the old one is stopped and kept as `NAME-was-N`, and the new one is told to read `handoff.md` first. Asks first when there is no `handoff.md`. |
+
+`C-c a p` lists the pull requests the space's worktrees opened, in `*pulls: SPACE*`: open ones
+first, then merged and closed ones, newest first, each with its branch, the session that
+worked there and its title. oso keeps them after the worktree is removed, so the list still
+finds them; the session's name then says `(gone)`. A pull request counts as the space's when
+its head branch is the branch of a linked worktree the space holds; a fork's never does. The
+list shows what oso kept at once and reads the space's repositories again with `gh` if it did
+not in the last minute; its header says when they were read, and why `gh` gave nothing if it
+did. oso also reads them when you enter `*Spaces*` and when `worktree-list` or a removal finds a
+branch merged. In the list:
+
+| Key | What it does |
+|---|---|
+| `RET`, `o` | Open the pull request at point in the browser area, the selection staying in the list; with the system's browser where oso has none. |
+| `w`, `y` | Copy its address. |
+| `v` | Show it in `*pr: #N*`, with its checks and threads; it needs a trusted project of its repository. |
+| `g` | Read them again, at most once a minute. |
+| `n`, `p`, `q`, `?` | The next and previous line, quit, and the keys. |
 
 The orchestrator is told the space's repositories, its description and its instructions, and to
 keep a `handoff.md` in its directory for whoever takes over. Its row is right under its

@@ -6,6 +6,8 @@
 //!
 //! Nothing here runs anything: the jobs ran `gh`, and the worker keeps the record.
 
+mod list;
+
 use std::path::Path;
 
 use oso_core::project::same_place;
@@ -17,6 +19,8 @@ use crate::sessions::spaces::pulls::{Found, HeldWorktree, PullState, SpacePull, 
 use crate::sessions::spaces::stored::now_ms;
 use crate::sessions::worktree::git::MergedPr;
 use crate::sessions::worktree::jobs::TreeRead;
+
+pub(in crate::app) use list::PullsList;
 
 impl Watch {
     /// The spaces' pull requests.
@@ -90,7 +94,9 @@ impl App {
             created: pull.created,
             ended: pull.merged_at,
         };
-        self.watch.pulls.seen(repo, &found, &held, now_ms());
+        if self.watch.pulls.seen(repo, &found, &held, now_ms()) {
+            self.lay_out_pulls_lists();
+        }
     }
 
     /// The linked worktrees spaces hold among those git last listed of the repository at

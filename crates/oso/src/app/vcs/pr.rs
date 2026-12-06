@@ -176,7 +176,13 @@ impl App {
 
     /// Shows the buffer of `project`'s pull request `number`, or the branch's, or the list if
     /// `list`, and reads it again.
-    fn show_pr(&mut self, project: ProjectId, number: Option<u64>, list: bool, checks: bool) {
+    pub(in crate::app) fn show_pr(
+        &mut self,
+        project: ProjectId,
+        number: Option<u64>,
+        list: bool,
+        checks: bool,
+    ) {
         let shows = if list {
             Shows::Pulls
         } else {

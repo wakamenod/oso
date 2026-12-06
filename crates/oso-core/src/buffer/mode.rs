@@ -119,6 +119,9 @@ pub enum Mode {
     Composer,
     /// `*Worktrees*`, a repository's linked worktrees (ADR 0121).
     Worktrees,
+    /// `*pulls: SPACE*`, the pull requests a space's worktrees opened, which the host writes
+    /// (ADR 0243).
+    SpacePulls,
     /// A review's buffer (ADR 0122).
     Review,
     /// A review's files pane: one row a file (ADR 0122, step 6b).
@@ -336,6 +339,7 @@ impl Mode {
             Self::Brief => "Brief",
             Self::Composer => "Compose",
             Self::Worktrees => "Worktrees",
+            Self::SpacePulls => "Pulls",
             Self::Review => "Review",
             Self::ReviewFiles => "Review Files",
             Self::ReviewCommits => "Review Commits",
@@ -437,6 +441,7 @@ impl Mode {
             | Self::Brief
             | Self::Composer
             | Self::Worktrees
+            | Self::SpacePulls
             | Self::Review
             | Self::ReviewFiles
             | Self::ReviewCommits
@@ -527,6 +532,7 @@ impl Mode {
             Self::CopyList
             | Self::CopyView
             | Self::Worktrees
+            | Self::SpacePulls
             | Self::Review
             | Self::ReviewFiles
             | Self::ReviewCommits

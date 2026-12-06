@@ -143,6 +143,7 @@ pub oso_core::buffer::Mode::Rust
 pub oso_core::buffer::Mode::SessionMove
 pub oso_core::buffer::Mode::Sessions
 pub oso_core::buffer::Mode::SideQuestion
+pub oso_core::buffer::Mode::SpacePulls
 pub oso_core::buffer::Mode::Swift
 pub oso_core::buffer::Mode::Tangle
 pub oso_core::buffer::Mode::Terminal
@@ -2786,6 +2787,19 @@ impl core::fmt::Debug for oso_core::editor::PreviewAt
 pub fn oso_core::editor::PreviewAt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::PreviewAt
 impl core::marker::StructuralPartialEq for oso_core::editor::PreviewAt
+pub enum oso_core::editor::PullAct
+pub oso_core::editor::PullAct::CopyLink
+pub oso_core::editor::PullAct::Open
+pub oso_core::editor::PullAct::View
+impl core::clone::Clone for oso_core::editor::PullAct
+pub fn oso_core::editor::PullAct::clone(&self) -> oso_core::editor::PullAct
+impl core::cmp::Eq for oso_core::editor::PullAct
+impl core::cmp::PartialEq for oso_core::editor::PullAct
+pub fn oso_core::editor::PullAct::eq(&self, &oso_core::editor::PullAct) -> bool
+impl core::fmt::Debug for oso_core::editor::PullAct
+pub fn oso_core::editor::PullAct::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::PullAct
+impl core::marker::StructuralPartialEq for oso_core::editor::PullAct
 pub enum oso_core::editor::PullFrom
 pub oso_core::editor::PullFrom::Elsewhere
 pub oso_core::editor::PullFrom::Named(alloc::string::String)
@@ -3267,6 +3281,10 @@ pub oso_core::editor::SpaceRequest::Confirmed
 pub oso_core::editor::SpaceRequest::Directory
 pub oso_core::editor::SpaceRequest::Instructions
 pub oso_core::editor::SpaceRequest::New(alloc::string::String)
+pub oso_core::editor::SpaceRequest::Pull(oso_core::editor::PullAct)
+pub oso_core::editor::SpaceRequest::Pulls
+pub oso_core::editor::SpaceRequest::Pulls::all: bool
+pub oso_core::editor::SpaceRequest::PullsRefresh
 pub oso_core::editor::SpaceRequest::RemoveRepo(alloc::string::String)
 pub oso_core::editor::SpaceRequest::Rename(alloc::string::String)
 pub oso_core::editor::SpaceRequest::Reopen(alloc::string::String)
