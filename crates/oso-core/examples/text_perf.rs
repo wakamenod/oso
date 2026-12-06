@@ -28,6 +28,8 @@ mod editorconfig;
 mod highlights;
 #[path = "text_perf/indent.rs"]
 mod indent;
+#[path = "text_perf/org_indent.rs"]
+mod org_indent;
 #[path = "text_perf/replace.rs"]
 mod replace;
 #[path = "text_perf/trim.rs"]
@@ -296,7 +298,7 @@ fn old_map_slot(map: &mut DisplayMap) -> DisplayMap {
     reason = "a linear script of timed sections, one after another"
 )]
 fn main() {
-    let parts: [(&str, fn()); 13] = [
+    let parts: [(&str, fn()); 14] = [
         ("editorconfig", editorconfig::editorconfig_costs),
         ("words", words::word_motion_costs),
         ("trim", trim::trim_costs),
@@ -307,6 +309,7 @@ fn main() {
         ("screen", wrap::screen_costs),
         ("transcript", wrap::transcript_costs),
         ("indent", indent::indent_costs),
+        ("org-indent", org_indent::org_indent_costs),
         ("indent-save", indent::save_costs),
         ("indent-endwise", indent::endwise_costs),
         ("undo", undo::undo_costs),

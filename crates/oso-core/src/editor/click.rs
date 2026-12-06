@@ -31,9 +31,10 @@ impl Editor {
         let offset = match screen.rows().get(row) {
             None => display.len(),
             Some(shown) => {
+                // A click in a line's prefix goes to its first column there.
                 let mut at = screen
                     .origin(shown)
-                    .saturating_add(column)
+                    .saturating_add(column.saturating_sub(screen.lead(shown)))
                     .max(shown.column);
                 if shown.end_column != usize::MAX {
                     // A row its line goes on from ends before the next row's start.

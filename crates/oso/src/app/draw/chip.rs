@@ -15,8 +15,8 @@ pub(super) fn chip(
     (index, row): (usize, &ScreenRow),
     columns: Range<usize>,
 ) -> Option<CellRect> {
-    let origin = screen.origin(row);
-    let shown = |column: usize| column.saturating_sub(origin).min(text.columns);
+    let (origin, lead) = (screen.origin(row), screen.lead(row));
+    let shown = |column: usize| (lead + column.saturating_sub(origin)).min(text.columns);
     let (from, to) = (shown(columns.start), shown(columns.end));
     (from < to).then(|| CellRect {
         row: text.row + index,

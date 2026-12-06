@@ -17,6 +17,9 @@
 //! DisplayPoint
 //! ```
 //!
+//! Beside them, [`LinePrefixes`](line_prefixes) says how far in each line's rows are drawn:
+//! Org's virtual indentation (ADR 0237). It maps no coordinates.
+//!
 //! Each missing layer slots in where the diagram shows it, as its own
 //! [`SumTree`](crate::sum_tree::SumTree) that follows the edits of the layer below:
 //!
@@ -37,8 +40,10 @@ pub mod cell;
 mod checkpoints;
 mod fold_map;
 mod folded;
+mod line_prefixes;
 mod opened;
 mod preedit;
+mod prefixed;
 pub mod tab_map;
 pub mod wrap_map;
 
@@ -52,8 +57,11 @@ pub(crate) use checkpoints::tests::pieces;
 pub(crate) use fold_map::EditKind;
 use fold_map::FoldMap;
 pub use fold_map::{Fold, MAX_PLACEHOLDER_BYTES};
+use line_prefixes::LinePrefixes;
+pub(crate) use line_prefixes::PrefixRule;
 pub(crate) use opened::Opened;
 pub use preedit::{Preedit, row_clusters};
+pub(crate) use prefixed::LinePrefix;
 pub(crate) use tab_map::{Piece, PiecesAfter, PiecesBefore};
 pub use tab_map::{TabMap, TabPoint};
 
@@ -251,6 +259,8 @@ pub struct DisplayMap {
     fold_revision: u64,
     /// The folds a search shows for now (ADR 0229, 6), in no snapshot.
     opened: Vec<Opened>,
+    /// Where headings are, for the lines' prefixes (ADR 0237).
+    prefixes: LinePrefixes,
 }
 
 impl DisplayMap {
@@ -263,6 +273,7 @@ impl DisplayMap {
             folds: FoldMap::new(buffer.len()),
             fold_revision: 0,
             opened: Vec::new(),
+            prefixes: LinePrefixes::default(),
         }
     }
 
@@ -293,6 +304,7 @@ impl DisplayMap {
         kind: EditKind,
     ) {
         self.tab_map.sync(buffer, edit);
+        self.prefixes.sync(buffer, edit);
         self.follow_opened(&replaced, inserted, kind);
         self.folds.edit(replaced, inserted, kind, &self.tab_map);
     }
@@ -372,6 +384,7 @@ impl DisplayMap {
             folds: self.folds.clone(),
             fold_revision: self.fold_revision,
             revision: 0,
+            prefixes: self.prefixes.clone(),
         }
     }
 }
@@ -399,6 +412,7 @@ pub struct DisplaySnapshot {
     /// The revision of the buffer it was taken from, which a window's wrap is checked
     /// against; 0 for one taken from a map alone.
     revision: u64,
+    prefixes: LinePrefixes,
 }
 
 impl DisplaySnapshot {

@@ -151,5 +151,6 @@ fn visit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 pub(crate) mod fold;
 pub(crate) mod heading;
+pub(crate) mod indent_mode;
 #[cfg(test)]
 mod tests;

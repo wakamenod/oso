@@ -128,11 +128,13 @@ pub(super) struct OrgState {
     items: Vec<Option<ItemCycle>>,
 }
 
-/// The Org states of the buffers, and the outlines asked of the host.
+/// The Org states of the buffers, the outlines asked of the host, and how Org buffers open.
 #[derive(Default)]
 pub(super) struct OrgVisibilities {
     states: HashMap<BufferId, OrgState>,
     requests: Vec<OrgOutlineRequest>,
+    /// `[org] startup-indented`: Org buffers open indented unless `#+STARTUP` says (ADR 0237).
+    pub(super) startup_indented: bool,
 }
 
 impl Editor {
@@ -173,6 +175,8 @@ impl Editor {
     /// Org's error for a `:VISIBILITY:` before the first heading is said, as Emacs says it.
     pub fn org_opened(&mut self, id: BufferId) {
         let Some(buffer) = self.buffer(id).filter(|buffer| buffer.mode() == Mode::Org) else {
+            // Another mode has no line prefixes (ADR 0237).
+            self.set_line_prefixes(id, crate::display_map::PrefixRule::None);
             return;
         };
         let text = buffer.text().clone();
@@ -494,6 +498,11 @@ impl Editor {
     /// the global view and the blocks, as in Org.
     fn org_startup(&mut self, doc: &Doc<'_>, fresh: bool) -> Result<(), String> {
         let startup = Startup::read(doc.text, doc.outline, Visibility::Contents);
+        if fresh {
+            // As `org-mode` turns `org-indent-mode` on (ADR 0237).
+            let on = Startup::indented(doc.text, doc.outline);
+            self.org_indent_at_open(doc.id, on);
+        }
         let folds = startup.folds(doc.text, doc.outline);
         // The overview and the contents leave the drawers and blocks as they were before
         // folding them as `#+STARTUP` says; SHOW ALL shows them first.

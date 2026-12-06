@@ -2907,7 +2907,10 @@ indented, so that they read as part of their row:
   rule, read from the line's start, at most half a row of it, once a line that wraps is laid out
   and once a line in view a frame). A screen row has its indent, crate-private, and
   `Screen::origin` is its column less that; the renderer lays such a row out in a region that
-  starts past its indent.
+  starts past its indent. Amended 2026-12-06 ([ADR 0237](0237-line-prefixes-org-indent-mode.md)):
+  the indent is the rows' rest prefix, as an Org line's under `org-indent-mode` is, and `Fit::prefix`
+  gives it; its rule and numbers are as above, and nothing a transcript shows changed, as the
+  dispatcher's text-grid snapshot of a transcript, unchanged, shows.
 - **Tests:** the property tests of the WrapMap and of the cursor's place run with rows indented and
   not; the rule's table and that it never gives less than a row's prefix, whatever follows; lines of
   many shapes at widths from 10 to 100; rows not yet wrapped again; a text-grid snapshot of a

@@ -44,6 +44,26 @@ fn make_indented(
     (window, display)
 }
 
+/// As [`make`], of an Org buffer whose lines are drawn after their prefixes (ADR 0237).
+fn make_org(
+    text: &str,
+    (rows, columns): (usize, usize),
+    wraps: bool,
+    cursor: usize,
+) -> (Window, DisplaySnapshot) {
+    let rope = Rope::from(text);
+    let mut map = DisplayMap::new(&rope, TabWidth::default());
+    map.set_prefix_rule(&rope, crate::display_map::PrefixRule::Org);
+    let display = map.snapshot();
+    let mut window = Window::new(WindowId::new(0), BufferId(0));
+    window.set_size(ViewSize::new(rows, columns));
+    if wraps {
+        window.set_wrap(Some(WrapMap::new(&display, columns)), &display, 0);
+    }
+    window.selections = SelectionSet::new(cursor);
+    (window, display)
+}
+
 fn screen(window: &Window, display: &DisplaySnapshot, preedit: Option<&Preedit>) -> Screen {
     let mut out = Screen::default();
     window.screen_into(display, preedit, &mut out);
@@ -212,18 +232,20 @@ proptest! {
     /// screen shows it.
     #[test]
     fn prop_the_cursors_place_is_its_screen_rows(
-        text in "[a あ。\n-]{0,60}",
+        text in "[a あ。\n\\-*]{0,60}",
         composed in proptest::option::of("[b い」]{1,10}"),
         (at, top) in (0usize..64, 0usize..64),
         rows in 1usize..6,
         columns in 10usize..15,
         (wraps, indents) in proptest::bool::ANY.prop_flat_map(|w| (Just(w), proptest::bool::ANY)),
+        org in proptest::bool::ANY,
     ) {
         let cursor = text.floor_char_boundary(at.min(text.len()));
-        let (mut window, display) = match indents {
+        let (mut window, display) = match (indents, org) {
             // Wide enough to wrap; a row further left than it stands is drawn at its column.
-            true => make_indented(&text, (rows, columns + 6), cursor),
-            false => make(&text, (rows, columns), wraps, cursor),
+            (true, _) => make_indented(&text, (rows, columns + 6), cursor),
+            (false, true) => make_org(&text, (rows, columns), wraps, cursor),
+            (false, false) => make(&text, (rows, columns), wraps, cursor),
         };
         let start = text.floor_char_boundary(top.min(text.len()));
         window.set_scroll(Scroll { start, left: 0 });
@@ -232,7 +254,7 @@ proptest! {
         let point = display.offset_to_display_point(cursor);
         let expected = shown
             .row_of(point)
-            .map(|row| (row, shown.origin(&shown.rows()[row])));
+            .map(|row| (row, shown.origin(&shown.rows()[row]), shown.lead(&shown.rows()[row])));
         prop_assert_eq!(window.cursor_place(&display, preedit.as_ref()), expected);
     }
 }
@@ -302,7 +324,7 @@ fn an_indented_row_draws_past_its_indent_with_its_mark_in_the_last_column() {
     // The cursor on that row, and on its hanging space.
     for (offset, cell) in [(17, 4), (28, 15), (29, 16)] {
         window.selections = SelectionSet::new(offset);
-        let (row, origin) = window.cursor_place(&display, None).unwrap();
+        let (row, origin, _) = window.cursor_place(&display, None).unwrap();
         assert_eq!((row, offset - origin), (1, cell));
     }
 }

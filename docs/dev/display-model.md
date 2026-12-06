@@ -29,6 +29,14 @@ Display rows
 buffer offsets and lines, and the `DisplaySnapshot` joins its pieces of lines and the
 placeholders into display lines.
 
+Beside them, `LinePrefixes` says how far each line's rows are drawn in, Org's virtual
+indentation ([ADR 0237](adr/0237-line-prefixes-org-indent-mode.md)). It maps no coordinates:
+a line's first row is drawn after its first prefix and each row it goes on in after its rest
+prefix, blank cells no column counts. It is a `SumTree` of runs of lines, headings and block
+lines among them, following edits as the other layers do. The WrapMap gives each row the width
+left after its prefix, at most half a row, and the `window::Screen`'s rows carry it as a lead
+before their first cell, which drawing, the cursor, clicks and the input method read.
+
 - Each layer converts positions in both directions in O(log n), using
   summarized trees in the style of Zed's `SumTree`. oso implements its own
   `SumTree` in `oso-core`, and the buffer's rope is built on it too
@@ -188,7 +196,9 @@ or org) or toggled per buffer. `C-n` and `C-p` move by logical lines.
 A native session's transcript, its composer and its `*result: NAME*` wrap from when they are
 made ([ADR 0165](adr/0165-native-claude-sessions-the-route.md)). In the transcript alone, the
 rows a line goes on in are indented under the line's text, as `wrap_map/indent.rs` says: the
-indent takes of the wrap's width. It wraps from 15 columns.
+indent takes of the wrap's width. It wraps from 15 columns. That indent is the rows' rest
+prefix, as an Org line's under `org-indent-mode` is
+([ADR 0237](adr/0237-line-prefixes-org-indent-mode.md)).
 [ADR 0100](adr/0100-soft-wrap.md) designs it:
 
 - `toggle-truncate-lines` (`C-x x t`) turns it on for a buffer, with Emacs's argument. Each window wraps at its own width, less a column for the `↩` that

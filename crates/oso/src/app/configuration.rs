@@ -424,6 +424,8 @@ impl App {
         self.editor
             .set_indent_on_save(configuration.in_force.indent_on_save);
         self.editor.set_migemo(configuration.in_force.migemo);
+        // For the Org buffers opened from now on, as `org-startup-indented` (ADR 0237).
+        (self.editor).set_org_startup_indented(configuration.in_force.org_startup_indented);
         // On every look, as neither has a run-time switch (ADR 0116).
         let jump = &configuration.in_force.jump;
         self.editor.set_jump_keys(jump.keys.clone());

@@ -78,7 +78,7 @@ impl Screen {
         let width = self.width;
         for index in 0..self.rows.len() {
             let row = self.rows[index];
-            let cells = row.end_column.saturating_sub(row.column) + row.indent;
+            let cells = (row.end_column.saturating_sub(row.column)).saturating_add(row.indent);
             if !row.continues || cells != width.saturating_add(1) {
                 continue;
             }

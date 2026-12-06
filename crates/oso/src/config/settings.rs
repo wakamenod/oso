@@ -40,6 +40,8 @@ pub struct Settings {
     pub jump: Jump,
     /// `[editing]` (ADR 0218).
     pub editing: super::editing::Editing,
+    /// `[org]` (ADR 0237).
+    pub org: super::org::Org,
     /// `[indent]` (ADR 0115).
     pub indent: Indent,
     /// `[modes.<mode>]`'s indentation (ADR 0115).

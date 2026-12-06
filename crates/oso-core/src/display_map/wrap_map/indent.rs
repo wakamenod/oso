@@ -7,7 +7,7 @@
 use std::iter::Peekable;
 
 use super::fit::Fit;
-use crate::display_map::{DisplayCluster, DisplayPoint, DisplaySnapshot};
+use crate::display_map::{DisplayCluster, DisplayPoint, DisplaySnapshot, LinePrefix};
 
 /// The least indent of a row that goes on, whatever its line starts with.
 const LEAST: usize = 2;
@@ -31,7 +31,7 @@ impl Fit {
 
     /// The most cells a row is indented by: half the width, and what leaves room for the
     /// widest cluster.
-    fn most(self) -> usize {
+    pub(super) fn most(self) -> usize {
         (self.width / 2).min(self.width.saturating_sub(WIDEST))
     }
 
@@ -60,15 +60,16 @@ impl Fit {
     }
 }
 
-/// The indent of one line's rows, read once one is laid out past its first.
+/// The prefixes of one line's rows, read once a row of it is laid out (ADR 0237; in a native
+/// transcript, its indent, ADR 0165).
 pub(super) struct LineIndent<'a> {
     fit: Fit,
     of: Option<(&'a DisplaySnapshot, usize)>,
-    known: Option<usize>,
+    known: Option<LinePrefix>,
 }
 
 impl<'a> LineIndent<'a> {
-    /// The indent of logical line `line` of `display`.
+    /// The prefixes of logical line `line` of `display`.
     pub(super) fn of(fit: Fit, display: &'a DisplaySnapshot, line: usize) -> Self {
         Self {
             fit,
@@ -77,7 +78,7 @@ impl<'a> LineIndent<'a> {
         }
     }
 
-    /// No indent, at `width` cells a row.
+    /// No prefix, at `width` cells a row.
     #[cfg(test)]
     pub(super) fn none(width: usize) -> Self {
         Self {
@@ -90,16 +91,29 @@ impl<'a> LineIndent<'a> {
         }
     }
 
-    /// The cells a row holds, its indent among them.
+    /// The cells a row holds, its prefix among them.
     pub(super) fn width(&self) -> usize {
         self.fit.width.max(1)
     }
 
-    /// The cells of it, less than a row holds.
-    pub(super) fn get(&mut self) -> usize {
+    fn prefix(&mut self) -> LinePrefix {
         let (fit, of) = (self.fit, self.of);
-        let read = || of.map_or(0, |(display, line)| fit.indent(display, line));
+        let read = || {
+            of.map_or_else(LinePrefix::default, |(display, line)| {
+                fit.prefix(display, line)
+            })
+        };
         *self.known.get_or_insert_with(read)
+    }
+
+    /// The cells of the prefix of its first row, less than a row holds.
+    pub(super) fn first(&mut self) -> usize {
+        self.prefix().first
+    }
+
+    /// The cells of the prefix of each row it goes on in, less than a row holds.
+    pub(super) fn get(&mut self) -> usize {
+        self.prefix().rest
     }
 }
 

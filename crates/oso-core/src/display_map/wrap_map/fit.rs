@@ -4,6 +4,7 @@
 //! Must not depend on: the tree of rows, windows or the renderer.
 
 use super::MIN_COLUMNS;
+use crate::display_map::{DisplaySnapshot, LinePrefix};
 
 /// Below this many text columns, a window on a buffer whose rows are indented does not wrap: a
 /// row then holds an indent of six cells, as a call in a nested row takes, with the widest
@@ -42,5 +43,41 @@ impl Fit {
 
     pub(super) fn wraps(self) -> bool {
         self.width != usize::MAX
+    }
+}
+
+impl Fit {
+    /// The prefixes of logical line `line` of `display`: in a native transcript, its indent
+    /// as the prefix of the rows it goes on in (ADR 0165); elsewhere the line's own (ADR 0237),
+    /// each at most half a row where rows wrap, so that text keeps room.
+    pub(super) fn prefix(self, display: &DisplaySnapshot, line: usize) -> LinePrefix {
+        if self.indents {
+            return LinePrefix {
+                first: 0,
+                rest: self.indent(display, line),
+            };
+        }
+        let prefix = display.line_prefix(line);
+        if !self.wraps() || prefix == LinePrefix::default() {
+            return prefix;
+        }
+        let most = self.most();
+        LinePrefix {
+            first: prefix.first.min(most),
+            rest: prefix.rest.min(most),
+        }
+    }
+
+    /// The first of [`Fit::prefix`], read without the line's text: O(log n).
+    pub(super) fn first_prefix(self, display: &DisplaySnapshot, line: usize) -> usize {
+        if self.indents {
+            return 0;
+        }
+        let first = display.first_line_prefix(line);
+        if self.wraps() {
+            first.min(self.most())
+        } else {
+            first
+        }
     }
 }

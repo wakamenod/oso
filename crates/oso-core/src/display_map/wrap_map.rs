@@ -47,7 +47,7 @@ pub use self::job::{COMMAND_BUDGET, Splice, WrapJob, WrapReport};
 pub(crate) use self::map::WrapMap;
 pub(crate) use self::spliced::SplicedRow;
 use self::stream::RowStream;
-use super::{DisplayPoint, DisplaySnapshot};
+use super::{DisplayPoint, DisplaySnapshot, LinePrefix};
 use crate::sum_tree::{Bias, Dimension, Item, SumTree, Summary};
 
 /// Below this many text columns, a window does not wrap and shows no mark, nor does one on a
@@ -324,10 +324,11 @@ impl WrapSnapshot {
         self.fit.width
     }
 
-    /// The cells the rows that logical line `line` goes on in are indented by: 0 unless its
-    /// buffer's rows are (`indent.rs`).
-    pub(crate) fn indent(&self, display: &DisplaySnapshot, line: usize) -> usize {
-        self.fit.indent(display, line)
+    /// The cells logical line `line`'s first row is drawn after, and those of each row it goes
+    /// on in: a native transcript's indent (`indent.rs`, ADR 0165) or the line's prefixes
+    /// (ADR 0237); none otherwise.
+    pub(crate) fn prefix(&self, display: &DisplaySnapshot, line: usize) -> LinePrefix {
+        self.fit.prefix(display, line)
     }
 
     /// Whether rows wrap at all.
@@ -470,5 +471,7 @@ pub(crate) fn rows_at_most(display: &DisplaySnapshot, columns: usize, most: usiz
 
 #[cfg(test)]
 mod fold_tests;
+#[cfg(test)]
+mod prefix_tests;
 #[cfg(test)]
 mod tests;

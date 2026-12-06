@@ -117,7 +117,8 @@ the author through the orchestrator.
 4. **Concealment through InlayMap:** emphasis markers, link brackets and targets (a link shows
    its description) and `#+` are hidden, **except on a line that holds a cursor,** where the text
    shows as typed (the author); with several cursors, each cursor's line. Org-indent's virtual
-   indentation comes with it.
+   indentation came with it in the first plan; it is now step 12a, built before step 11 through
+   line prefixes ([ADR 0237](0237-line-prefixes-org-indent-mode.md)), as it needs no InlayMap.
 5. **Last** (the author): the src block background band, which needs a second decoration layer
    under the syntax runs, and taller level-1 rows once variable row heights are built.
 
@@ -1132,7 +1133,7 @@ which `org-cycle` does before anything else (`org-cycle-level-after-item/entry-c
   in src blocks; and all 5,896 region columns but src code lines. 108 of the documents again with
   `org-indent-mode` on, as the person has it (`org-startup-indented`), give the same columns
   everywhere: its indentation commands read `org-adapt-indentation` nil and nothing of the
-  virtual indentation, which is step 11's.
+  virtual indentation, which is step 12a's ([ADR 0237](0237-line-prefixes-org-indent-mode.md)).
 - **Several cursors:** `TAB` indents each cursor's line, `RET` each new line, and `C-M-\`
   each region, in one step, as for the other modes (ADR 0115).
 - **Cost:** a section is copied out of the rope and read once for the lines of a `TAB`, and
@@ -1141,7 +1142,7 @@ which `org-cycle` does before anything else (`org-cycle-level-after-item/entry-c
   changed a line, as Org reads it again, within `indent-region`'s budget (6 MiB), past which
   it refuses as too large.
 - **Left:** Org's own `RET` in a table (to the next row) and on a link; indentation by
-  `org-indent-mode`'s per-level virtual prefix (step 11); a src block's code by its language
+  `org-indent-mode`'s per-level virtual prefix (step 12a, ADR 0237); a src block's code by its language
   (Q1); inline tasks, LaTeX environments and property values' alignment (Q4).
 - **Public items:** `indent::org`, as the other modes' rules; the rest is crate-private.
 
@@ -1168,7 +1169,9 @@ beside steps 3 and 4.
 9. FoldMap in `oso_core::display_map`.
 10. Org folding and heading motion.
 11. Same-width replacements.
-12. InlayMap and concealment, with the cursor lines revealed and virtual indentation.
+12a. Virtual indentation through line prefixes ([ADR 0237](0237-line-prefixes-org-indent-mode.md)),
+    built before step 11, as the author sees it on every line.
+12. InlayMap and concealment, with the cursor lines revealed.
 13. The src block background band, strike drawing if not done in step 3, taller level-1 rows.
 
 ## Consequences

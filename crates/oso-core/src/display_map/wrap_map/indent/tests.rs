@@ -101,7 +101,7 @@ fn drawn(text: &str, columns: usize) -> Vec<String> {
             let row = wrap.row(&display, index);
             let indent = match row.column {
                 0 => 0,
-                _ => wrap.indent(&display, row.line),
+                _ => wrap.prefix(&display, row.line).rest,
             };
             let shown = text[row.start..row.end].trim_end_matches('\n');
             format!("{}{shown}", " ".repeat(indent))
@@ -139,7 +139,7 @@ fn every_row_that_goes_on_is_indented_at_every_width() {
                     let wrap = WrapSnapshot::indenting(&display, columns);
                     for index in 1..wrap.row_count() {
                         let row = wrap.row(&display, index);
-                        let indent = wrap.indent(&display, row.line);
+                        let indent = wrap.prefix(&display, row.line).rest;
                         assert!(indent >= least, "{line:?} at {columns}");
                         assert!(row.column >= indent, "{line:?} at {columns}");
                     }
@@ -196,7 +196,7 @@ proptest! {
             let row = wrap.row(&display, index);
             let indent = match row.column {
                 0 => 0,
-                _ => wrap.indent(&display, row.line),
+                _ => wrap.prefix(&display, row.line).rest,
             };
             prop_assert!(row.column >= indent);
             let end = match row.continues {

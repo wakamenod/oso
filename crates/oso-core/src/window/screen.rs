@@ -13,6 +13,9 @@
 //! - In a native session's transcript, a row past its line's first is indented (ADR 0165): its
 //!   indent takes of the wrap's width, and its origin, the column that would be at the window's
 //!   left edge, is before its first.
+//! - Where lines have prefixes (Org's virtual indentation, ADR 0237), a line's first row is
+//!   drawn after its first prefix, and each row it goes on in after its rest prefix. A first
+//!   row's prefix is a lead: blank cells at the window's left edge before its origin, column 0.
 //! - With an input method's preedit on a row in view, the preedit's logical line is laid out
 //!   again with it in, as if inserted (`wrap_map`'s `spliced`), and its rows' columns count the
 //!   preedit's cells, as `row_clusters` draws them. The rows after it in view move down. A
@@ -26,7 +29,7 @@ use std::ops::Range;
 
 use super::{Rows, Scroll, ViewSize, ViewTop, Window};
 use crate::display_map::wrap_map::{SplicedRow, WrapSnapshot};
-use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
+use crate::display_map::{DisplayPoint, DisplaySnapshot, LinePrefix, Preedit};
 use crate::motion;
 
 /// How many rows the preedit's line is laid out for past a screen: those an edit's rewrap
@@ -51,8 +54,9 @@ pub struct ScreenRow {
     /// preedit starts at the cursor.
     pub start: usize,
     pub end: usize,
-    /// The cells before its text at the window's left edge, where its line goes on indented
-    /// (ADR 0165): never more than its column.
+    /// The cells before its text at the window's left edge: on a row its line goes on in, its
+    /// indent (ADR 0165) or its line's rest prefix (ADR 0237), never more than its column; on a
+    /// line's first row, the line's first prefix.
     pub(crate) indent: usize,
 }
 
@@ -142,61 +146,12 @@ impl Screen {
         self.preedit
     }
 
-    /// The column of `row`'s line drawn at the text area's left edge; on an indented row, the
-    /// one that would be, before its first.
-    pub fn origin(&self, row: &ScreenRow) -> usize {
-        row.column.saturating_add(self.left) - row.indent
-    }
-
-    /// Whether `row` draws the mark: it continues, and it fits in the wrap's width and the
-    /// mark's column, which a space may hang in. A row wider than that, as one wrapped at a
-    /// width the window has since left, or the part of a line before where rows were wrapped
-    /// from, draws to the window's edge with no mark, as a row that does not wrap (ADR 0104).
-    fn marked(&self, row: &ScreenRow) -> bool {
-        let cells = row.end_column.saturating_sub(row.column) + row.indent;
-        row.continues
-            && self.width < self.columns
-            && (cells <= self.width
-                || (cells == self.width + 1
-                    && self.hanging.binary_search(&(row.line, row.column)).is_ok()))
-    }
-
-    /// The columns of its line `row` draws the clusters that start in: to the next row's
-    /// start, and no further than the wrap's width on a row with the mark, which takes the
-    /// column after, or than the window's edge on one without.
-    pub fn drawn(&self, row: &ScreenRow) -> Range<usize> {
-        let origin = self.origin(row);
-        let cells = if self.marked(row) {
-            self.width
-        } else {
-            self.columns
-        };
-        let start = origin + row.indent;
-        start..row.end_column.min(origin.saturating_add(cells)).max(start)
-    }
-
-    /// The column of `row`'s line where its clusters stop: the next row's start, and no further
-    /// than the wrap's width on a row with the mark, which takes the column after. Past the
-    /// window's edge on a row without, whose columns the caller cuts.
-    pub fn text_end(&self, row: &ScreenRow) -> usize {
-        if self.marked(row) {
-            self.drawn(row).end
-        } else {
-            row.end_column
-        }
-    }
-
     /// The columns of `row`'s line that the preedit takes on it, if it shows there.
     pub fn preedit_on(&self, row: &ScreenRow) -> Option<Range<usize>> {
         let (at, cells) = self.preedit.filter(|(at, _)| at.row == row.line)?;
         let start = at.column.max(row.column);
         let end = at.column.saturating_add(cells).min(row.end_column);
         (start < end).then_some(start..end)
-    }
-
-    /// The text area's column of `row`'s mark, if it draws one.
-    pub fn mark(&self, row: &ScreenRow) -> Option<usize> {
-        self.marked(row).then_some(self.width)
     }
 
     /// The index of the row that shows `point`, in the columns of [`ScreenRow::column`], if
@@ -297,14 +252,15 @@ impl Window {
     }
 
     /// Where a frame shows the primary cursor, with `preedit` laid out at it: the index of its
-    /// row among those [`Window::screen_into`] gives, and the column of its line at the
-    /// area's left edge there. As those rows have it, without building them: a seek, and the
+    /// row among those [`Window::screen_into`] gives, and the row's [origin](Screen::origin)
+    /// and [lead](Screen::lead), so that a column `c` of its line is the area's cell
+    /// `lead + c - origin`. As those rows have it, without building them: a seek, and the
     /// preedit's line laid out up to the cursor's row. `None` if its row is out of view.
     pub(crate) fn cursor_place(
         &self,
         display: &DisplaySnapshot,
         preedit: Option<&Preedit>,
-    ) -> Option<(usize, usize)> {
+    ) -> Option<(usize, usize, usize)> {
         let rows = self.rows(display);
         let cursor = self.selections.primary().cursor.min(display.len());
         let top = rows.row_of(self.scroll.start);
@@ -314,12 +270,14 @@ impl Window {
         }
         // A window too narrow to wrap scrolls sideways as one that does not wrap (ADR 0104).
         let Some(wrap) = rows.wrap().filter(|wrap| wrap.wraps()) else {
-            return Some((row - top, self.scroll.left));
+            let line = display.offset_to_display_point(cursor).row;
+            let (origin, lead) = origin_lead(0, self.scroll.left, display.first_line_prefix(line));
+            return Some((row - top, origin, lead));
         };
         let Some(preedit) = preedit else {
             let point = display.offset_to_display_point(rows.start(row));
-            let indent = indent_at(wrap, display, point);
-            return Some((row - top, point.column - indent));
+            let (origin, lead) = origin_lead(point.column, 0, indent_at(wrap, display, point));
+            return Some((row - top, origin, lead));
         };
         // Where a preview drawn over the word before it starts.
         let point = display.offset_to_display_point(cursor);
@@ -339,8 +297,8 @@ impl Window {
             at.checked_sub(spliced_from(&spliced, top, first, rows, display))?
         };
         let start = DisplayPoint::new(point.row, spliced[at].column);
-        let indent = indent_at(wrap, display, start);
-        (index < self.size.rows).then(|| (index, start.column - indent))
+        let (origin, lead) = origin_lead(start.column, 0, indent_at(wrap, display, start));
+        (index < self.size.rows).then_some((index, origin, lead))
     }
 }
 
@@ -408,7 +366,7 @@ fn fill(
                 continues: false,
                 start,
                 end: next,
-                indent: 0,
+                indent: display.line_prefix(line).first,
             });
             start = next;
         }
@@ -452,18 +410,25 @@ fn next_line_start(display: &DisplaySnapshot, line: usize) -> usize {
     }
 }
 
-/// The cells a row that starts at `start` is indented by, as [`indent_of`] has it.
-fn indent_at(wrap: &WrapSnapshot, display: &DisplaySnapshot, start: DisplayPoint) -> usize {
-    indent_of(start.column, || wrap.indent(display, start.row))
+/// The [origin](Screen::origin) and [lead](Screen::lead) of a row that starts at `column` of
+/// its line, indented by `indent`, in a window scrolled `left` columns sideways.
+fn origin_lead(column: usize, left: usize, indent: usize) -> (usize, usize) {
+    let at = column.saturating_add(left);
+    (at.saturating_sub(indent), indent.saturating_sub(at))
 }
 
-/// The cells a row that starts at `column` of a line whose rows are indented by `indent` is: none
-/// on its line's first, and never more than its column, which a row of an edit not yet wrapped
-/// again may start before.
-fn indent_of(column: usize, indent: impl FnOnce() -> usize) -> usize {
+/// The cells a row that starts at `start` is indented by, as [`indent_of`] has it.
+fn indent_at(wrap: &WrapSnapshot, display: &DisplaySnapshot, start: DisplayPoint) -> usize {
+    indent_of(start.column, || wrap.prefix(display, start.row))
+}
+
+/// The cells a row that starts at `column` of a line with prefixes `prefix` is indented by: the
+/// first on its line's first, and otherwise the rest, never more than its column, which a row
+/// of an edit not yet wrapped again may start before.
+fn indent_of(column: usize, prefix: impl FnOnce() -> LinePrefix) -> usize {
     match column {
-        0 => 0,
-        column => indent().min(column),
+        0 => prefix().first,
+        column => prefix().rest.min(column),
     }
 }
 
@@ -475,8 +440,8 @@ fn push_rows(
     wanted: usize,
 ) {
     let end = rows.end.min(wrap.row_count());
-    // A line's indent is read once for its rows in view.
-    let mut known = (usize::MAX, 0);
+    // A line's prefixes are read once for its rows in view.
+    let mut known = (usize::MAX, LinePrefix::default());
     for row in rows.start..end {
         if out.rows.len() >= wanted {
             return;
@@ -485,7 +450,7 @@ fn push_rows(
         let point = display.offset_to_display_point(start);
         let indent = indent_of(point.column, || {
             if known.0 != point.row {
-                known = (point.row, wrap.indent(display, point.row));
+                known = (point.row, wrap.prefix(display, point.row));
             }
             known.1
         });
@@ -529,7 +494,7 @@ fn push_spliced(
     (spliced, line): (&[SplicedRow], usize),
     wanted: usize,
 ) {
-    let indent = wrap.indent(display, line);
+    let prefix = wrap.prefix(display, line);
     for (index, row) in spliced.iter().enumerate() {
         if out.rows.len() >= wanted {
             return;
@@ -545,11 +510,12 @@ fn push_spliced(
             continues: row.continues,
             start: row.start,
             end: row.end,
-            indent: indent_of(row.column, || indent),
+            indent: indent_of(row.column, || prefix),
         });
     }
 }
 
+mod columns;
 mod splice;
 #[cfg(test)]
 mod tests;

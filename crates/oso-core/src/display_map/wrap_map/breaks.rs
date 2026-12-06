@@ -166,7 +166,7 @@ impl<'a, I: Iterator<Item = Cluster>> Rows<'a, I> {
     /// The cells the current row holds.
     fn room(&mut self) -> usize {
         match self.row_column() {
-            None | Some(0) => self.indent.width(),
+            None | Some(0) => self.indent.width().saturating_sub(self.indent.first()),
             Some(_) => self.indent.width().saturating_sub(self.indent.get()),
         }
     }
