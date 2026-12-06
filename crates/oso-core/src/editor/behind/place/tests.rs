@@ -75,14 +75,14 @@ fn drawn_line(editor: &Editor) -> (usize, bool) {
     (line, row >= top && row < top + window.size().rows)
 }
 
-/// Opens `C-.` over marks on lines 5 and 60, the newest first, and ends the command.
+/// Opens `C-.` over marks on lines 5 and 60, the newest first. The command has not ended: the
+/// first place shows as the float opens.
 fn marks(editor: &mut Editor) {
     for line in [60, 5] {
         let start = start_of(editor, line);
         editor.current_mut().0.selections.push_primary_mark(start);
     }
     editor.open_mark_list("Go to mark:").unwrap();
-    editor.follow_cursor();
 }
 
 #[test]

@@ -77,6 +77,8 @@ impl Editor {
             buffer: id,
             marks,
         });
+        // The window behind shows the first place as the float opens (ADR 0233).
+        self.fit_behind();
         Ok(prompt)
     }
 
