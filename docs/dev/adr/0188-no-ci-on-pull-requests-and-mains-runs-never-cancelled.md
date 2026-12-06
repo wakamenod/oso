@@ -1,6 +1,6 @@
 # 0188. No CI on pull requests, and main's runs never cancelled
 
-- Status: Accepted; "Perf queued, Wayland per push, as amended" (2026-11-29); Perf's queue amended by 0046 (2026-12-05)
+- Status: Accepted; "Perf queued, Wayland per push, as amended" (2026-11-29); Perf's queue amended by 0046 (2026-12-05); "Mac e2e on the newest push, as amended" (2026-12-06)
 - Date: 2026-11-28
 
 ## Context
@@ -216,3 +216,47 @@ Rejected:
   of merges.
 - **Groups of their own for coverage and CodeQL:** cheap, but they would add nothing but which
   merge caused a finding.
+
+## Mac e2e on the newest push, as amended
+
+Amended on 2026-12-06, with the author's choice through the orchestrator. The Mac has one runner
+for `just e2e (macos)`, and a job takes about 20 minutes. Merges on 2026-12-05 and 2026-12-06
+came every 10 to 15 minutes for hours, so the job's line grew to 30 waiting jobs, the newest
+about six hours behind. Every other job of those runs had ended, but each run showed as
+queued, and its `ci-ok` came only hours after its failures were known. The 28 oldest waiting
+runs were cancelled by hand, keeping the newest.
+
+- **On a push to `main`, the Mac's e2e runs in a workflow of its own, `e2e-macos.yml`
+  ("E2E on macOS")**, which calls `e2e.yml` for the Mac only. Its group is one for all of
+  `main`, with `cancel-in-progress: false`: one run goes on, the newest push waits, and a newer
+  push replaces the waiting run, as coverage and CodeQL do.
+- **`ci.yml` calls `e2e.yml` for Linux only on a push to `main`**, so its `ci-ok` covers
+  `just e2e (ubuntu-latest)` and no longer waits for the Mac. A run of `ci.yml` or `e2e.yml`
+  started by hand on a branch still runs both, as before.
+- The check keeps its name, `e2e / just e2e (macos)`, in "E2E on macOS".
+
+This takes the bound that "A bound on the Mac's e2e job only" offered, without its cost. That
+alternative put the bound on the job inside `ci.yml`, so a replaced commit's job ended
+cancelled and its `ci-ok` failed with no failure behind it. Here the replaced run is a run of
+"E2E on macOS", which `ci-ok` does not wait for, so `ci-ok` stays red only for a real failure.
+
+What this costs: the Mac's e2e no longer has a result per commit. A run reads the whole code
+at its head, so it covers the replaced commits' changes too, but a failure names a range of
+merges: those since its last passing run. A Mac-only e2e failure no longer turns `ci-ok` red;
+it shows in "E2E on macOS".
+
+What this changes above:
+
+- "Each push to `main` has a concurrency group of its own, so every commit runs every job and
+  ends with its own `ci-ok`. `e2e.yml`, which `ci.yml` calls, has a group of its own per push
+  run too." Now: every job of `ci.yml`, `just e2e (ubuntu-latest)` among them. The Mac's e2e
+  is in "E2E on macOS", newest push only.
+- "The Mac's jobs wait in line on its runners, one `just ci (macos)` and one
+  `just e2e (macos)` at a time." Now: `just ci (macos)` waits in line; `just e2e (macos)` waits
+  only for the newest push.
+- The names of `main`'s checks: `e2e / just e2e` ×2 are now one in `ci.yml` (ubuntu-latest)
+  and one in "E2E on macOS" (macos).
+- "How long the queue takes": the last commit's `just e2e (macos)` ends at most about two
+  jobs, 40 minutes, after its push, however many merges came before it.
+- The rejected alternative "A bound on the Mac's e2e job only" stays rejected as it was
+  written, on the job inside `ci.yml`.

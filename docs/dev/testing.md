@@ -600,10 +600,12 @@ hook, `just clippy-windows`, `just public-api-check`, the e2e flows it needs), a
 [ADR 0166](adr/0166-macos-ci-on-a-self-hosted-mac-and-fewer-jobs-per-pull-request.md).
 Its macOS jobs run on a self-hosted Mac, set up as in [ci-runner.md](ci-runner.md).
 
-No push to `main` cancels another's run: each commit runs every job and ends with a `ci-ok`
-of its own, which fails if a job of `ci.yml` failed or was cancelled and counts a skipped
-one as passed. The Mac's jobs wait in line on its two runners; after a burst of five merges
-the last one's `just e2e (macos)` ends about 90 minutes later.
+No push to `main` cancels another's run of `ci.yml`: each commit runs every job and ends with a
+`ci-ok` of its own, which fails if a job of `ci.yml` failed or was cancelled and counts a
+skipped one as passed. On a push to `main`, `ci.yml`'s e2e is Linux's only. The Mac's
+`just e2e (macos)` runs in "E2E on macOS" (`e2e-macos.yml`) for the newest push only, outside
+`ci-ok`, so its failure names the merges since its last passing run; `just ci (macos)` waits in
+line on its runner (ADR 0188, "Mac e2e on the newest push").
 
 On pull requests:
 

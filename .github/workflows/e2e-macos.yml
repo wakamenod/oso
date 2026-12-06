@@ -1,0 +1,25 @@
+# The Mac's end-to-end tests on pushes to main (ADR 0188, "Mac e2e on the newest push"). The
+# Mac has one runner for them (docs/dev/ci-runner.md), and a job takes about 20 minutes, longer
+# than merges come on a busy day. So a running run goes on, the newest push waits, and a newer
+# push replaces the waiting run, which ends cancelled in this workflow only: ci.yml's ci-ok does
+# not wait for it. The run reads the whole code at its head, so a failure here names a range of
+# merges, from the last run that passed. ci.yml runs Linux's on every push.
+name: E2E on macOS
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # One running and one waiting: GitHub replaces only a waiting run with a newer one.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    uses: ./.github/workflows/e2e.yml
+    with:
+      systems: '["macos"]'

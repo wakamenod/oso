@@ -1,13 +1,19 @@
 # End-to-end tests over the control socket (ADR 0037, ADR 0049): on Linux with Xvfb and
 # lavapipe, and on macOS, the one runner that draws text, on oso's own window layer
 # (ADR 0070). Nothing here reads a baseline or writes anything back, so the token stays
-# read-only (ADR 0021). ci.yml calls it on every push to main, so that ci-ok covers it there.
-# No pull request runs it (ADR 0188); on a branch, start it by hand:
-# gh workflow run e2e.yml --ref <branch>.
+# read-only (ADR 0021). On a push to main, ci.yml calls it for Linux, so that ci-ok covers it
+# there, and e2e-macos.yml for the Mac, on the newest push only (ADR 0188, "Mac e2e on the
+# newest push"). No pull request runs it (ADR 0188); on a branch, start it by hand, for both:
+# gh workflow run e2e.yml --ref <branch>, or ci.yml.
 name: E2E
 
 on:
   workflow_call:
+    inputs:
+      systems:
+        description: The matrix's systems, as a JSON list.
+        type: string
+        default: '["ubuntu-latest", "macos"]'
   workflow_dispatch:
 
 permissions:
@@ -29,8 +35,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Not Windows: the control socket does not support it yet (ADR 0032).
-        os: [ubuntu-latest, macos]
+        # Not Windows: the control socket does not support it yet (ADR 0032). A run started by
+        # hand has no inputs, and runs both.
+        os: ${{ fromJSON(inputs.systems || '["ubuntu-latest", "macos"]') }}
     # macOS runs on the author's self-hosted Mac (docs/dev/ci-runner.md, ADR 0166). The label
     # oso is the Mac's first runner's alone, so e2e runs never overlap there and windows do
     # not take the focus from each other; just ci runs on the second one. The repository
