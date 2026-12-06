@@ -1,0 +1,215 @@
+//! What image-mode's keys ask of the host (ADR 0231, step 4b): to change how a window shows the
+//! picture of its image-mode buffer, its size, its turn and flip, or where it is scrolled, or to
+//! visit the next picture in its directory; and `C-c C-c`, which shows a picture's file as text
+//! and back, as Emacs's `image-toggle-display` does.
+//!
+//! Must not depend on: `command` or `keymap`, or the host's threads, files or helper; the host
+//! keeps each window's view of a picture and decodes off the UI thread.
+
+use super::Editor;
+use crate::buffer::{Buffer, BufferId, Mode};
+use crate::window::WindowId;
+
+/// What an image-mode command asks of the host: `change` to the view `window` has of `buffer`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ImageRequest {
+    pub window: WindowId,
+    pub buffer: BufferId,
+    pub change: ImageChange,
+}
+
+/// A change to how a window shows a picture, as Emacs's image-mode makes it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ImageChange {
+    /// Its size as shown times this, which is more than 0 (`i +`, `i -`, `C-<wheel>`).
+    Zoom(f64),
+    /// Fit it to the window as this says (`s w`, `s h`, `s i`, `s b`).
+    Fit(ImageFit),
+    /// This many times its own size, more than 0 (`s s`, `s p`, `s o`).
+    Scale(f64),
+    /// As it first showed: fitted down only, upright and not flipped (`s 0`).
+    Initial,
+    /// Turn it this many quarters clockwise, or back when below 0 (`i r`).
+    Turn(i8),
+    /// Turned this many quarters clockwise from upright, 0 to 3 (`s r`).
+    Turned(u8),
+    /// Flip it left to right (`i h`).
+    Flip,
+    /// Flip it top to bottom: half a turn and a flip, as Emacs does (`i v`).
+    FlipVertically,
+    /// Scroll it.
+    Scroll(ImageScroll),
+    /// Visit the picture this many after its own in its directory, before it if negative, in
+    /// the order a listing of the directory shows (`n`, `p`), in place of its buffer. Not
+    /// cyclic.
+    Visit(i64),
+}
+
+/// How a picture larger than its window fits it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImageFit {
+    /// As large as fits both ways, up or down (`s w`, `fit-window`).
+    Window,
+    /// As wide as the window, scrolled down and up (`s i`, `fit-width`).
+    Width,
+    /// As tall as the window, scrolled across (`s h`, `fit-height`).
+    Height,
+    /// Down only to fit both ways (`s b`, `image-auto-resize` `t`), as it first shows.
+    Both,
+}
+
+/// Where a picture larger than its window is scrolled to, always within it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImageScroll {
+    /// Down by this many lines of text, up when below 0 (`C-n`, `C-p`; `SPC` with a number).
+    Lines(i64),
+    /// Right by this many columns of text, left when below 0 (`C-f`, `C-b`).
+    Columns(i64),
+    /// Down by this many windows less two lines, up when below 0 (`SPC`, `S-SPC`, `DEL`).
+    Screens(i64),
+    /// To its left edge (`C-a`).
+    Left,
+    /// To its right edge (`C-e`).
+    Right,
+    /// To its top left (`M-<`).
+    Top,
+    /// To its bottom right (`M->`).
+    Bottom,
+}
+
+impl Editor {
+    /// Asks the host for `request`.
+    pub fn request_image(&mut self, request: ImageRequest) {
+        self.image_requests.push(request);
+    }
+
+    /// What image-mode commands asked of the host, oldest first.
+    pub fn take_image_requests(&mut self) -> Vec<ImageRequest> {
+        std::mem::take(&mut self.image_requests)
+    }
+
+    /// Shows the picture of the image-mode buffer `id` as its file's text, in Fundamental mode
+    /// with the mode's indentation, marked so that [`Editor::show_as_picture`] shows it as a
+    /// picture again, as Emacs's `image-mode-as-text` does. Returns whether it did: not for a
+    /// buffer that shows no picture.
+    pub fn show_picture_as_text(&mut self, id: BufferId) -> bool {
+        let Some(Mode::Image(format)) = self.buffer(id).map(Buffer::mode) else {
+            return false;
+        };
+        if !self.set_buffer_mode(id, Mode::Fundamental) {
+            return false;
+        }
+        if let Some(buffer) = self.buffer_mut(id) {
+            buffer.mark_picture_as_text(format);
+        }
+        true
+    }
+
+    /// Shows the buffer `id`, whose picture [`Editor::show_picture_as_text`] showed as text, as
+    /// that picture again, in image-mode.
+    ///
+    /// # Errors
+    ///
+    /// If it shows no picture as text, or its text was changed: the picture is read from its
+    /// file, which would not show the change.
+    pub fn show_as_picture(&mut self, id: BufferId) -> Result<(), &'static str> {
+        let buffer = self.buffer(id).ok_or(NOT_AS_TEXT)?;
+        let format = buffer.picture_as_text().ok_or(NOT_AS_TEXT)?;
+        if buffer.is_modified() {
+            return Err("Save the picture's text first: it is shown from its file");
+        }
+        if self.set_buffer_mode(id, Mode::Image(format)) {
+            Ok(())
+        } else {
+            Err(NOT_AS_TEXT)
+        }
+    }
+}
+
+/// Why `C-c C-c` shows no picture.
+const NOT_AS_TEXT: &str = "Not a picture's file shown as text";
+
+#[cfg(test)]
+mod tests {
+    use super::{ImageChange, ImageRequest, ImageScroll};
+    use crate::buffer::{Buffer, ImageFormat, Mode, ReadOnly};
+    use crate::display_map::TabWidth;
+    use crate::editor::Editor;
+    use crate::editor::edit_tests::self_insert;
+    use crate::load::decode_all;
+
+    #[test]
+    fn requests_are_taken_in_order_once() {
+        let mut editor = Editor::default();
+        let (window, buffer) = (editor.window().id(), editor.window().buffer());
+        let request = |change| ImageRequest {
+            window,
+            buffer,
+            change,
+        };
+        editor.request_image(request(ImageChange::Turn(1)));
+        editor.request_image(request(ImageChange::Scroll(ImageScroll::Top)));
+        assert_eq!(
+            editor.take_image_requests(),
+            [
+                request(ImageChange::Turn(1)),
+                request(ImageChange::Scroll(ImageScroll::Top))
+            ]
+        );
+        assert!(editor.take_image_requests().is_empty());
+    }
+
+    /// An editor whose selected window shows `name`'s file loaded with `bytes`.
+    fn showing(name: &str, bytes: &[u8]) -> (Editor, crate::buffer::BufferId) {
+        let mut editor = Editor::default();
+        let mut buffer = Buffer::visiting(format!("/p/{name}").into());
+        buffer.apply_load(decode_all(bytes, TabWidth::default()));
+        let id = editor.add_buffer(buffer);
+        editor.show(id);
+        (editor, id)
+    }
+
+    #[test]
+    fn c_c_c_c_shows_a_picture_as_text_and_back() {
+        let (mut editor, id) = showing("a.svg", b"<svg/>");
+        let buffer = |editor: &Editor| -> (Mode, Option<ImageFormat>, Option<ReadOnly>) {
+            let buffer = editor.buffer(id).unwrap();
+            (buffer.mode(), buffer.picture_as_text(), buffer.read_only())
+        };
+        assert_eq!(buffer(&editor).0, Mode::Image(ImageFormat::Svg));
+        assert_eq!(buffer(&editor).1, None);
+        assert!(
+            editor.show_as_picture(id).is_err(),
+            "it shows the picture already"
+        );
+
+        assert!(editor.show_picture_as_text(id));
+        assert_eq!(buffer(&editor).0, Mode::Fundamental);
+        assert_eq!(buffer(&editor).1, Some(ImageFormat::Svg));
+        assert_eq!(buffer(&editor).2, None, "an SVG's text may be edited");
+        assert!(!editor.show_picture_as_text(id), "it shows no picture now");
+
+        assert_eq!(editor.show_as_picture(id), Ok(()));
+        assert_eq!(buffer(&editor).0, Mode::Image(ImageFormat::Svg));
+        assert_eq!(buffer(&editor).1, None);
+        assert_eq!(buffer(&editor).2, Some(ReadOnly::Image));
+    }
+
+    #[test]
+    fn another_mode_forgets_the_picture_and_changed_text_waits_for_a_save() {
+        let (mut editor, id) = showing("a.svg", b"<svg/>");
+        assert!(editor.show_picture_as_text(id));
+        assert!(editor.set_buffer_mode(id, Mode::Html));
+        assert_eq!(editor.buffer(id).unwrap().picture_as_text(), None);
+        assert!(editor.show_as_picture(id).is_err());
+
+        assert!(editor.set_buffer_mode(id, Mode::Image(ImageFormat::Svg)));
+        assert!(editor.show_picture_as_text(id));
+        self_insert(&mut editor, "x");
+        assert_eq!(
+            editor.show_as_picture(id),
+            Err("Save the picture's text first: it is shown from its file")
+        );
+        assert_eq!(editor.buffer(id).unwrap().mode(), Mode::Fundamental);
+    }
+}

@@ -35,6 +35,7 @@ pub(crate) mod enghi;
 mod files;
 mod format;
 pub(crate) mod help;
+mod images;
 pub(crate) mod indent;
 mod isearch;
 pub(crate) mod jejeje;
@@ -136,6 +137,7 @@ const TABLES: &[&[Command]] = &[
     buffer_float::COMMANDS,
     files::COMMANDS,
     help::COMMANDS,
+    images::COMMANDS,
     enghi::COMMANDS,
     indent::COMMANDS,
     isearch::COMMANDS,
@@ -874,6 +876,11 @@ mod tests {
         "buffer-float-close",
         // Whitespace's marks, which show lookalike spaces (ADR 0097).
         "global-whitespace-mode",
+        // It writes the clipboard (ADR 0231).
+        "image-mode-copy-file-name-as-kill",
+        // They open another file, as `C-x C-f` does (ADR 0231, step 4b-2).
+        "image-next-file",
+        "image-previous-file",
         "imenu",
         // The theme, which is the person's and is remembered on disk (ADR 0089).
         "load-theme",

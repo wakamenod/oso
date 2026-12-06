@@ -1,5 +1,7 @@
 // Pictures a pane shows (ADR 0206, B3c): one instanced quad each, sampled from its own
-// texture, sRGB, premultiplied, so the sample is linear. A dimmed one is drawn half way to the
+// texture, sRGB, premultiplied, so the sample is linear. Each corner of the quad names its own
+// point of the picture, so a quad shows a picture turned a quarter at a time or flipped
+// (ADR 0231). A dimmed one is drawn half way to the
 // colour given, as what shows only where it no longer is.
 
 struct Uniforms {
@@ -14,10 +16,12 @@ struct Uniforms {
 struct Instance {
     // Where it goes: x, y, width, height, in pixels.
     @location(0) rect: vec4<f32>,
-    // The part of the picture drawn there: u0, v0, u1, v1.
-    @location(1) uv: vec4<f32>,
+    // The points of the picture at the quad's top left and top right: u, v, u, v.
+    @location(1) uv_top: vec4<f32>,
+    // And at its bottom left and bottom right.
+    @location(2) uv_bottom: vec4<f32>,
     // The colour it is dimmed towards, linear, with how far in its alpha.
-    @location(2) dim: vec4<f32>,
+    @location(3) dim: vec4<f32>,
 }
 
 struct VertexOutput {
@@ -33,7 +37,9 @@ fn vs_main(@builtin(vertex_index) index: u32, instance: Instance) -> VertexOutpu
     let point = instance.rect.xy + corner * instance.rect.zw;
     var out: VertexOutput;
     out.clip_position = uniforms.ortho * vec4<f32>(point, 0.0, 1.0);
-    out.uv = mix(instance.uv.xy, instance.uv.zw, corner);
+    let top = mix(instance.uv_top.xy, instance.uv_top.zw, corner.x);
+    let bottom = mix(instance.uv_bottom.xy, instance.uv_bottom.zw, corner.x);
+    out.uv = mix(top, bottom, corner.y);
     out.dim = instance.dim;
     return out;
 }

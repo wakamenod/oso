@@ -27,16 +27,21 @@ pub(crate) const MAX_IMAGES: usize = 64;
 pub(crate) struct ImageInstance {
     /// x, y, width and height, in pixels.
     pub(crate) rect: [f32; 4],
-    /// The part of the picture drawn: u0, v0, u1, v1.
-    pub(crate) uv: [f32; 4],
+    /// The point of the picture at each corner, u and v: top left, top right, bottom left,
+    /// bottom right.
+    pub(crate) uv: [f32; 8],
     /// The colour it is dimmed towards, linear, with how far in its alpha.
     pub(crate) dim: [f32; 4],
 }
 
 impl ImageInstance {
+    /// The corners of the part of a picture from `u0`, `v0` to `u1`, `v1`, upright.
+    pub(crate) const fn upright([u0, v0, u1, v1]: [f32; 4]) -> [f32; 8] {
+        [u0, v0, u1, v0, u0, v1, u1, v1]
+    }
+
     fn desc() -> wgpu::VertexBufferLayout<'static> {
-        const ATTRIBUTES: [wgpu::VertexAttribute; 3] =
-            wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
+        const ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4];
         wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<ImageInstance>() as wgpu::BufferAddress,
             step_mode: wgpu::VertexStepMode::Instance,

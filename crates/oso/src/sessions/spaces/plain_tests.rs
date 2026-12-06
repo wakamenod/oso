@@ -256,3 +256,33 @@ fn a_restart_that_carries_spaces_on_takes_back_a_start_off() {
     spaces.turn_on(&mut editor, scratch).unwrap();
     assert_eq!(layout(&editor), frame);
 }
+
+/// Each side keeps its own browser area (ADR 0234): empty the first time a side comes in,
+/// and as it was left after.
+#[test]
+fn each_side_keeps_its_own_browser_area() {
+    let mut editor = editor();
+    editor.set_frame_size(oso_core::frame::FrameSize {
+        rows: 30,
+        columns: 120,
+    });
+    let scratch = scratch(&mut editor);
+    let mut spaces = Spaces::default();
+    let one = add(&mut spaces, "/src/one");
+    spaces.adopt(one);
+    let page = editor.add_page_buffer("*web: spaces*");
+    let on = editor.place_page(page).unwrap().window();
+
+    spaces.turn_off(&mut editor, scratch).unwrap();
+    assert!(!editor.area_shown(), "the plain side's area starts empty");
+    let page = editor.add_page_buffer("*web: plain*");
+    let off = editor.place_page(page).unwrap().window();
+    editor.set_area_shown(false);
+
+    spaces.turn_on(&mut editor, scratch).unwrap();
+    assert_eq!(editor.area_windows(), [on]);
+    spaces.turn_off(&mut editor, scratch).unwrap();
+    assert!(!editor.area_shown(), "hidden as it was left");
+    assert!(editor.set_area_shown(true));
+    assert_eq!(editor.area_windows(), [off]);
+}

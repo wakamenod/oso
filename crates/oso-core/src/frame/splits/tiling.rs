@@ -1,5 +1,6 @@
 //! The window tree as data (ADR 0112): what a restart hands over and takes back, with each
-//! child's weight, its windows in the tree's order.
+//! child's weight, its windows in the tree's order; and two windows trading their places in
+//! it, its shape kept (ADR 0235).
 //!
 //! Must not depend on: `editor`, `command`, or any GPU or window-system type; it turns a tree
 //! into data and back.
@@ -115,9 +116,29 @@ impl Splits {
         let root = build(tiling, 0, &mut name)?;
         Ok((Self { root, gutter: 0 }, ids))
     }
+
+    /// Puts window `a` where `b` is and `b` where `a` is, every run and weight kept, so the
+    /// places keep their cells, as Emacs's `window-swap-states` leaves the windows' sizes
+    /// (ADR 0235). Returns whether it did: both must be in the tree, and differ.
+    pub(crate) fn swap(&mut self, a: WindowId, b: WindowId) -> bool {
+        if a == b || !self.contains(a) || !self.contains(b) {
+            return false;
+        }
+        self.root.swap(a, b);
+        true
+    }
 }
 
 impl Node {
+    fn swap(&mut self, a: WindowId, b: WindowId) {
+        match self {
+            Self::Window(id) if *id == a => *id = b,
+            Self::Window(id) if *id == b => *id = a,
+            Self::Window(_) => {}
+            Self::Run(run) => run.children.iter_mut().for_each(|c| c.node.swap(a, b)),
+        }
+    }
+
     fn tiling(&self) -> Tiling {
         match self {
             Self::Window(_) => Tiling::Window,

@@ -48,6 +48,7 @@ use serde_json::{Value, json};
 use crate::channel::wire::MAX_LINE;
 
 mod allowed;
+pub mod area;
 mod base64;
 pub mod binary;
 mod changed;
@@ -220,6 +221,10 @@ pub fn export(
         "histories": histories,
     });
     add_switches(editor, &mut state);
+    // The front mode's browser area, which an instance from before ignores (ADR 0234).
+    if let Some(area) = area::state(editor) {
+        state["area"] = area;
+    }
     add_reviews(editor, &mut state, reviews);
     fits(&state)?;
     Ok((state, Exported::new(number, items)))
@@ -256,15 +261,15 @@ fn add_reviews(editor: &Editor, state: &mut Value, shown: &[reviews::Shown]) {
 }
 
 /// The tiled windows in the order the state lists them: the tree's, without the side window,
-/// which comes back by itself (ADR 0121), or a docked one, which its host docks again
-/// (ADR 0170).
+/// which comes back by itself (ADR 0121), a docked one, which its host docks again
+/// (ADR 0170), or one of the browser area's, which the tree's layout does not hold (ADR 0234).
 pub fn tiled_windows(editor: &Editor) -> Vec<&Window> {
     let side = editor.side_window();
     editor
         .frame()
         .windows()
         .iter()
-        .filter(|(id, _)| Some(*id) != side)
+        .filter(|(id, _)| Some(*id) != side && !editor.in_area(*id))
         .filter_map(|(id, _)| editor.window_by_id(*id))
         .filter(|window| window.docked().is_none())
         .collect()

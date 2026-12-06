@@ -57,6 +57,8 @@ impl App {
         self.sync_enghi();
         // What the tangle commands asked (ADR 0228).
         self.sync_tangle();
+        // What image-mode's keys asked of its views (ADR 0231).
+        self.sync_images();
         // The outlines Org's visibility commands asked for, of buffers too large to read
         // here (ADR 0228, step 10).
         self.sync_org_outlines();
@@ -126,6 +128,7 @@ impl App {
             UserEvent::Wrap(report) => self.wrap_reported(report),
             UserEvent::Viewed => self.viewed(),
             UserEvent::NotViewed(slot, not_asked) => self.not_viewed(slot, not_asked),
+            UserEvent::PictureFound(found) => self.picture_found(*found),
             UserEvent::Syntax(report) => self.syntax_reported(report),
             // `before_waiting` asks for the job again.
             UserEvent::WrapLost => {}

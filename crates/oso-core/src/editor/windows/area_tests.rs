@@ -359,3 +359,134 @@ fn the_side_window_and_the_area_share_the_frame() {
     assert_eq!(outer(a).columns, 80);
     assert_eq!(outer(first).column, 33);
 }
+
+/// The spaces modes' areas (ADR 0234): a switch takes the area out with what it held and puts
+/// the other mode's in, hidden or not, as it was.
+#[test]
+fn a_mode_switch_takes_the_area_out_and_puts_it_back_as_it_was() {
+    let mut editor = editor(40, 200);
+    let tree = selected(&editor);
+    let a = placed(&mut editor, "*web: a*");
+    let b = placed(&mut editor, "*web: b*");
+    editor.select_window(b);
+    let away = editor.swap_area(super::BrowserArea::default());
+    assert!(!editor.area_shown());
+    assert_eq!(editor.frame().windows().len(), 1, "only the tree's");
+    assert_eq!(selected(&editor), tree, "the selection leaves the area");
+    let c = placed(&mut editor, "*web: c*");
+    let other = editor.swap_area(away);
+    assert_eq!(editor.area_windows(), [a, b]);
+    assert_eq!(
+        (shows(&editor, a), shows(&editor, b)),
+        ("*web: a*", "*web: b*")
+    );
+    assert_eq!(selected(&editor), tree);
+    // The other mode's area was shown, and comes back so.
+    editor.set_area_shown(false);
+    let hidden = editor.swap_area(other);
+    assert_eq!(editor.area_windows(), [c]);
+    editor.swap_area(hidden);
+    assert!(!editor.area_shown(), "a hidden area stays hidden");
+    assert!(editor.set_area_shown(true));
+    assert_eq!(editor.area_windows(), [a, b]);
+}
+
+#[test]
+fn a_page_killed_while_its_mode_was_away_leaves_the_area() {
+    let mut editor = editor(40, 200);
+    let a = placed(&mut editor, "*web: a*");
+    let b = placed(&mut editor, "*web: b*");
+    let killed = editor.window_by_id(a).unwrap().buffer();
+    let away = editor.swap_area(super::BrowserArea::default());
+    editor.kill_buffer(killed);
+    editor.swap_area(away);
+    assert_eq!(editor.area_windows(), [b]);
+    let gone = editor.window_by_id(b).unwrap().buffer();
+    let away = editor.swap_area(super::BrowserArea::default());
+    editor.kill_buffer(gone);
+    editor.swap_area(away);
+    assert!(!editor.area_shown(), "an area left with no page is empty");
+    let c = page(&mut editor, "*web: c*");
+    assert!(matches!(editor.place_page(c), Some(Placed::New(_))));
+}
+
+/// A restart hands the area over as data (ADR 0234): its pages, rows, selection and whether it
+/// was hidden.
+#[test]
+fn the_area_s_layout_is_handed_over_and_taken_as_it_was() {
+    let mut editor = editor(40, 200);
+    let tree = selected(&editor);
+    let a = placed(&mut editor, "*web: a*");
+    let b = placed(&mut editor, "*web: b*");
+    editor.select_window(b);
+    editor.resize_window(Way::Down, 4).unwrap();
+    let layout = editor.area_layout().unwrap();
+    assert_eq!(layout.selected, Some(1));
+    assert!(!layout.hidden);
+    let mut new = self::editor(40, 200);
+    let pages: Vec<BufferId> = (["*web: a*", "*web: b*"].iter())
+        .map(|name| page(&mut new, name))
+        .collect();
+    let taken = new.set_area_layout(&super::AreaLayout {
+        pages,
+        ..layout.clone()
+    });
+    assert_eq!(taken.len(), 2);
+    assert_eq!(new.area_windows(), taken);
+    assert_eq!(selected(&new), taken[1]);
+    assert_eq!(rows(&new, taken[1]), rows(&editor, b));
+    assert_eq!(rows(&new, taken[0]), rows(&editor, a));
+    assert!(
+        new.set_area_layout(&layout).is_empty(),
+        "once, into no area"
+    );
+    // Hidden, it is handed over hidden, with no selection.
+    editor.select_window(tree);
+    editor.set_area_shown(false);
+    let hidden = editor.area_layout().unwrap();
+    assert!(hidden.hidden && hidden.selected.is_none());
+    assert_eq!(hidden.tiling, layout.tiling);
+}
+
+#[test]
+fn a_layout_with_a_buffer_that_is_no_page_s_shares_the_rows_of_the_pages_left() {
+    let mut editor = editor(40, 200);
+    let tree = selected(&editor);
+    let a = page(&mut editor, "*web: a*");
+    let notes = editor.add_buffer(Buffer::from_text("notes", ""));
+    let b = page(&mut editor, "*web: b*");
+    let crooked = crate::frame::Tiling::Run {
+        way: Way::Down,
+        children: vec![
+            (5, crate::frame::Tiling::Window),
+            (1, crate::frame::Tiling::Window),
+            (1, crate::frame::Tiling::Window),
+        ],
+    };
+    let taken = editor.set_area_layout(&super::AreaLayout {
+        pages: vec![a, notes, b],
+        tiling: crooked,
+        selected: Some(2),
+        hidden: false,
+    });
+    assert_eq!(taken.len(), 2);
+    assert!(
+        rows(&editor, taken[0]).abs_diff(rows(&editor, taken[1])) <= 1,
+        "even"
+    );
+    assert_eq!(
+        selected(&editor),
+        tree,
+        "a selection given for other windows is not taken"
+    );
+    let mut empty = self::editor(40, 200);
+    let notes = empty.add_buffer(Buffer::from_text("notes", ""));
+    let layout = super::AreaLayout {
+        pages: vec![notes],
+        tiling: crate::frame::Tiling::Window,
+        selected: None,
+        hidden: true,
+    };
+    assert!(empty.set_area_layout(&layout).is_empty());
+    assert!(empty.area_layout().is_none());
+}

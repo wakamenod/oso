@@ -25,6 +25,7 @@ mod edit;
 mod enghi;
 mod files;
 mod help;
+mod images;
 mod indent;
 mod isearch;
 mod jejeje;
@@ -379,6 +380,13 @@ pub fn markdown_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, markdown::MARKDOWN).unwrap_or_default()
 }
 
+/// image-mode's own keymap, above the global one in an image-mode buffer, and a picture's file's
+/// shown as text (ADR 0231). Empty for a registry without their commands.
+pub fn image_keymaps(registry: &Registry) -> [Keymap; 2] {
+    [images::IMAGE, images::AS_TEXT]
+        .map(|table| Keymap::from_table(registry, table).unwrap_or_default())
+}
+
 /// Org's own keymap, above the global one in an Org buffer (ADR 0228). Empty for a registry
 /// without its commands.
 pub fn org_keymap(registry: &Registry) -> Keymap {
@@ -589,11 +597,11 @@ pub fn recovery_keymaps(registry: &Registry) -> (Keymap, Keymap) {
 #[cfg(test)]
 mod tests {
     use super::{
-        TABLES, agent_sessions, calendar, complete, global_keymap, indent, isearch,
-        isearch_commands, isearch_keymap, jump, jump_keymap, markdown, markdown_keymap, minibuffer,
-        prefix, prefix_keymaps, prompt_keymaps, recovery, recovery_keymaps, review, review_keymap,
-        rigid_commands, rigid_keymap, session_keymap, terminal, terminal_keymap, worktree_keymaps,
-        worktrees,
+        TABLES, agent_sessions, calendar, complete, global_keymap, image_keymaps, images, indent,
+        isearch, isearch_commands, isearch_keymap, jump, jump_keymap, markdown, markdown_keymap,
+        minibuffer, prefix, prefix_keymaps, prompt_keymaps, recovery, recovery_keymaps, review,
+        review_keymap, rigid_commands, rigid_keymap, session_keymap, terminal, terminal_keymap,
+        worktree_keymaps, worktrees,
     };
     use crate::commands;
     use oso_core::command::Registry;
@@ -635,6 +643,21 @@ mod tests {
         assert_eq!(rigid_keymap(&registry).len(), indent::RIGID.len());
         assert_eq!(markdown_keymap(&registry).len(), markdown::MARKDOWN.len());
         assert_eq!(rigid_commands(&registry).len(), indent::RIGID.len());
+    }
+
+    #[test]
+    fn image_mode_s_keymap_binds_all_its_rows() {
+        let registry = commands::registry();
+        let keymaps = image_keymaps(&registry);
+        for (keymap, table) in keymaps.iter().zip([images::IMAGE, images::AS_TEXT]) {
+            for (keys, name) in table {
+                let keys: KeySequence = keys.parse().unwrap();
+                let Some(Binding::Command(id)) = keymap.lookup(&keys.0) else {
+                    panic!("{keys} is not bound to a command");
+                };
+                assert_eq!(registry.get(id).unwrap().name, *name);
+            }
+        }
     }
 
     #[test]

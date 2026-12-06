@@ -129,3 +129,44 @@ fn a_layout_of_mixed_shapes_is_refused() {
     let message = parse(&child_and_run).unwrap_err();
     assert!(message.contains("neither a window nor a run"), "{message}");
 }
+
+/// The browser area's windows are not the tree's (ADR 0234): a state exported while one is
+/// selected holds the tree's windows only, its layout holds them all, and the selected one is
+/// the tree's window selected last; the area goes in `area` of its own.
+#[test]
+fn the_browser_area_s_windows_are_not_carried_as_the_tree_s() {
+    use oso_core::buffer::Buffer;
+    use oso_core::frame::{FrameSize, Way};
+    let mut editor =
+        oso_core::editor::Editor::with_buffer(Buffer::from_text(oso_core::editor::SCRATCH, ""));
+    editor.set_frame_size(FrameSize {
+        rows: 30,
+        columns: 120,
+    });
+    editor.split_window(Way::Down, false).unwrap();
+    let below = editor.tiled().0.id();
+    let page = editor.add_page_buffer("*web: example.com*");
+    let area = editor.place_page(page).unwrap().window();
+    editor.select_window(area);
+    assert_eq!(crate::carry::tiled_windows(&editor).len(), 2);
+    let state = crate::carry::export_value(&editor, &[], None, None).unwrap();
+    assert_eq!(
+        state["windows"].as_array().map(Vec::len),
+        Some(2),
+        "{state}"
+    );
+    let parsed = parse(&state).unwrap();
+    assert_eq!(parsed.windows.layout.windows(), 2);
+    let tree = crate::carry::tiled_windows(&editor);
+    assert_eq!(tree[parsed.windows.selected].id(), below);
+    // The area itself goes in `area`, its window on the page's stand-in, selected.
+    assert_eq!(state["area"]["windows"], json!([page.get()]), "{state}");
+    let area = parsed.area.unwrap();
+    let stand_in = area.windows[0].unwrap();
+    assert_eq!(state["buffers"][stand_in]["id"], json!(page.get()));
+    assert_eq!((area.selected, area.hidden), (Some(0), false));
+    // With no area, none.
+    editor.kill_buffer(page);
+    let state = crate::carry::export_value(&editor, &[], None, None).unwrap();
+    assert!(state.get("area").is_none(), "{state}");
+}

@@ -245,9 +245,24 @@ pub enum Placement {
     /// As wide as the pane, its height to scale and cut at the bottom: a web page's snapshot
     /// (ADR 0206).
     Width,
-    /// One of the picture's pixels to one of the screen's, cut at the right and the bottom: a
-    /// picture decoded at the size it shows, as image-mode's (ADR 0231).
-    Pixels,
+    /// Turned, flipped, scaled to a size and scrolled, from the pane's top left and cut at its
+    /// edges: image-mode's view (ADR 0231).
+    Shown(Shown),
+}
+
+/// How [`Placement::Shown`] shows a picture. It is turned first, then flipped, as Emacs's
+/// `image-rotate` and `image-flip-horizontally` do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shown {
+    /// The size it shows at in pixels, after it is turned.
+    pub width: u32,
+    pub height: u32,
+    /// How far it is scrolled, in pixels: the point of it at the pane's top left.
+    pub scroll: (u32, u32),
+    /// Quarter turns clockwise, 0 to 3; more go round.
+    pub turns: u8,
+    /// Mirrored left to right.
+    pub flipped: bool,
 }
 
 /// A picture a pane shows: `width` x `height` pixels, RGBA, 8 bits each, sRGB, premultiplied,

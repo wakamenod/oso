@@ -370,3 +370,26 @@ fn shifted_keys_shadow_the_defaults_they_reach_without_shift() {
     assert_eq!(messages(&loaded), Vec::<String>::new());
     assert_eq!(f.bound(keys(&loaded), "C-A x"), Some("undo"));
 }
+
+#[test]
+fn the_manuals_window_swaps_bind_on_shift_super_as_s_and_an_upper_case_letter() {
+    let f = Fixture::new();
+    let loaded = f.parse(
+        r#"[keys.global]
+"S-s-h" = "windmove-swap-states-left"
+"S-s-j" = "windmove-swap-states-down"
+"S-s-k" = "windmove-swap-states-up"
+"S-s-l" = "windmove-swap-states-right"
+"#,
+    );
+    assert_eq!(messages(&loaded), Vec::<String>::new());
+    let user = keys(&loaded);
+    for (keys, command) in [
+        ("s-H", "windmove-swap-states-left"),
+        ("s-J", "windmove-swap-states-down"),
+        ("s-K", "windmove-swap-states-up"),
+        ("s-L", "windmove-swap-states-right"),
+    ] {
+        assert_eq!(f.bound(user, keys), Some(command), "{keys}");
+    }
+}

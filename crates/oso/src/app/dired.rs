@@ -97,6 +97,22 @@ impl Listing {
     }
 }
 
+impl Listings {
+    /// The rows of an open listing of `directory`, as it orders them, while they are of it:
+    /// what image-mode's `n` and `p` follow, as Emacs's walk a dired buffer's lines (ADR 0231,
+    /// step 4b-2). Of several, the one opened first.
+    pub(super) fn rows_of(&self, directory: &Path) -> Option<Arc<[Row]>> {
+        self.by_buffer
+            .iter()
+            .filter(|(_, listing)| listing.rows_of == listing.directory)
+            .filter(|(_, listing)| {
+                listing.directory == directory || listing.real.as_deref() == Some(directory)
+            })
+            .min_by_key(|(id, _)| **id)
+            .map(|(_, listing)| Arc::clone(&listing.rows))
+    }
+}
+
 impl App {
     /// A listing killed: its reading stops, and its rows are freed off this thread.
     fn forget_killed_listings(&mut self) {

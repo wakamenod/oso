@@ -1,6 +1,6 @@
-//! One window's view of one image-mode buffer (ADR 0231, step 4a): what it asks of the view
-//! helper next, the picture or the line it shows, and the line that says why an answer gave no
-//! picture.
+//! One window's view of one image-mode buffer (ADR 0231, steps 4a and 4b): how it shows its
+//! picture, what it asks of the view helper next, the picture or the line it shows, and the line
+//! that says why an answer gave no picture.
 //!
 //! Must not depend on: the opener's thread, the viewer or the frame; a view only takes answers
 //! in and says what to ask.
@@ -8,12 +8,14 @@
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
+use oso_core::editor::ImageChange;
 use oso_core::window::WindowId;
-use oso_render::PaneImage;
+use oso_render::{PaneImage, Shown};
 use oso_view::client::{Answer, Ask, Unavailable};
 use oso_view::message::{Format, Refusal};
 
 use super::super::draw::ImageShows;
+use super::transform::{Room, Transform};
 
 /// How long a window keeps a new size before its picture is decoded again to fit it.
 const REFIT_AFTER: Duration = Duration::from_secs(1);
@@ -41,8 +43,13 @@ pub(super) struct View {
     pub(super) info: Option<Info>,
     /// A request is out and not answered yet.
     pub(super) waiting: bool,
-    /// The size its picture was asked for at, fitted to the window's text area.
+    /// The box its picture was asked to fit, as `transform` decodes it.
     pub(super) asked: Option<(u32, u32)>,
+    /// How it shows its picture, as image-mode's keys changed it.
+    pub(super) transform: Transform,
+    /// A key changed `transform`: its picture is asked for again at once, not once the window's
+    /// size has settled.
+    urgent: bool,
     /// The window's text area in device pixels, as last seen, and since when.
     area: ((u32, u32), Instant),
     pub(super) picture: Option<PaneImage>,
@@ -62,6 +69,8 @@ impl View {
             info: None,
             waiting: false,
             asked: None,
+            transform: Transform::default(),
+            urgent: false,
             area: ((0, 0), Instant::now()),
             picture: None,
             stopped: None,
@@ -69,10 +78,37 @@ impl View {
         }
     }
 
+    /// How its picture shows in its window's text area as last seen, if it has one and there is
+    /// room.
+    pub(super) fn shown(&self) -> Option<Shown> {
+        let info = self.info?;
+        let area = self.area.0;
+        let (width, height) = self.transform.shown((info.width, info.height), area)?;
+        Some(Shown {
+            width,
+            height,
+            scroll: self.transform.clamped((info.width, info.height), area),
+            turns: self.transform.turns,
+            flipped: self.transform.flipped,
+        })
+    }
+
+    /// Makes `change` to how it shows its picture in `room`, or says why not. Nothing changes
+    /// before its file's header is read.
+    pub(super) fn change(&mut self, change: ImageChange, room: Room) -> Result<(), &'static str> {
+        let Some(info) = self.info else {
+            return Ok(());
+        };
+        self.transform
+            .change(change, (info.width, info.height), room)?;
+        self.urgent = true;
+        Ok(())
+    }
+
     /// What its window shows now.
     pub(super) fn shows(&self) -> ImageShows {
-        if let Some(picture) = &self.picture {
-            ImageShows::Picture(picture.clone())
+        if let (Some(picture), Some(shown)) = (&self.picture, self.shown()) {
+            ImageShows::Picture(picture.clone(), shown)
         } else if let Some(line) = &self.stopped {
             ImageShows::Line(line.clone())
         } else {
@@ -131,16 +167,17 @@ impl View {
             self.waiting = true;
             return Some(Ask::Probe);
         };
-        let fitted = fit((info.width, info.height), area);
-        let settled = now.duration_since(self.area.1) >= REFIT_AFTER;
+        let fitted = self.transform.decoded((info.width, info.height), area)?;
+        let settled = self.urgent || now.duration_since(self.area.1) >= REFIT_AFTER;
         let wanted = match self.asked {
             None => true,
             Some(asked) => asked != fitted && settled,
         };
-        if !wanted || fitted.0 == 0 || fitted.1 == 0 {
+        if !wanted {
             return None;
         }
         self.asked = Some(fitted);
+        self.urgent = false;
         self.waiting = true;
         Some(Ask::Decode {
             max_width: fitted.0,
@@ -152,29 +189,13 @@ impl View {
     /// When it asks again to fit its window's new size, if it waits for that.
     pub(super) fn refit_at(&self) -> Option<Instant> {
         let info = self.info?;
-        let refits = self.stopped.is_none()
-            && self
-                .asked
-                .is_some_and(|asked| asked != fit((info.width, info.height), self.area.0));
+        let fitted = self
+            .transform
+            .decoded((info.width, info.height), self.area.0);
+        let refits =
+            self.stopped.is_none() && self.asked.is_some_and(|asked| Some(asked) != fitted);
         refits.then_some(self.area.1 + REFIT_AFTER)
     }
-}
-
-/// A picture of `size` scaled down to fit `area`, keeping its proportions, never up.
-fn fit((width, height): (u32, u32), (most_width, most_height): (u32, u32)) -> (u32, u32) {
-    if width <= most_width && height <= most_height {
-        return (width, height);
-    }
-    let (width, height) = (u64::from(width), u64::from(height));
-    let (most_width, most_height) = (u64::from(most_width), u64::from(most_height));
-    // The side that limits it, as width × most_height against height × most_width.
-    let (fitted_width, fitted_height) = if width * most_height >= height * most_width {
-        (most_width, (height * most_width / width).max(1))
-    } else {
-        ((width * most_height / height).max(1), most_height)
-    };
-    let to_u32 = |side: u64| u32::try_from(side).unwrap_or(u32::MAX);
-    (to_u32(fitted_width), to_u32(fitted_height))
 }
 
 /// The one line that says why an answer gave no picture.
@@ -217,16 +238,7 @@ mod tests {
     use oso_view::client::{Answer, Ask, Unavailable};
     use oso_view::message::{Format, Refusal};
 
-    use super::{REFIT_AFTER, View, fit, why};
-
-    #[test]
-    fn a_picture_is_scaled_down_to_fit_and_never_up() {
-        assert_eq!(fit((100, 50), (400, 300)), (100, 50));
-        assert_eq!(fit((800, 400), (400, 300)), (400, 200));
-        assert_eq!(fit((400, 800), (400, 300)), (150, 300));
-        assert_eq!(fit((10_000, 1), (400, 300)), (400, 1));
-        assert_eq!(fit((5, 5), (0, 0)).0, 0);
-    }
+    use super::{REFIT_AFTER, View, why};
 
     fn view() -> View {
         let editor = Editor::with_buffer(Buffer::from_text("a.png", ""));
@@ -284,6 +296,45 @@ mod tests {
             })
         );
         assert_eq!(view.refit_at(), None);
+    }
+
+    #[test]
+    fn a_key_s_change_asks_at_once_and_a_turn_asks_for_it_upright() {
+        use oso_core::editor::ImageChange;
+
+        use super::super::transform::Room;
+        let room = Room {
+            area: (400, 300),
+            cell: (10, 20),
+        };
+        let mut view = view();
+        let start = Instant::now();
+        view.next_ask(room.area, start);
+        view.answered(info(800, 400));
+        view.next_ask(room.area, start);
+        view.waiting = false;
+        assert_eq!(view.change(ImageChange::Zoom(0.5), room), Ok(()));
+        assert_eq!(
+            view.next_ask(room.area, start),
+            Some(Ask::Decode {
+                max_width: 200,
+                max_height: 100,
+                frame: 0,
+            }),
+            "no wait for a settled size"
+        );
+        view.waiting = false;
+        view.change(ImageChange::Initial, room).unwrap();
+        view.change(ImageChange::Turn(1), room).unwrap();
+        // Turned, it shows 150 × 300, decoded upright as 300 × 150.
+        assert_eq!(
+            view.next_ask(room.area, start),
+            Some(Ask::Decode {
+                max_width: 300,
+                max_height: 150,
+                frame: 0,
+            })
+        );
     }
 
     #[test]

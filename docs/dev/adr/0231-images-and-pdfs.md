@@ -598,6 +598,81 @@ Step 4 is four PRs, in order: 4a the view, 4b the keys, 4c animation and 4d the 
   - Opening a picture runs nothing of the file's: only the sandboxed helper reads its bytes.
   - e2e: a 64 × 48 BMP made by the flow opens read-only and, on macOS, is drawn at its own
     size.
+- **4b, the keys,** is two PRs: 4b-1 the view's keys, and 4b-2 `n`, `p` and `C-c C-c`.
+- **4b-1, the view's keys:**
+  - image-mode has its own keymap, Emacs's `image-mode-map` as `emacs -Q` 32 has it, with the
+    global motion and scrolling keys it remaps: `i +`, `i -`, `s w`, `s h`, `s i`, `s b`,
+    `s o`, `s 0`, `s s`, `s p`, `i r`, `s r`, `i h`, `i v`; `SPC`, `DEL`, `C-v`, `M-v`,
+    `<next>`, `<prior>`, `C-n`, `C-p`, `C-f`, `C-b`, `C-a`, `C-e`, `M-<`, `M->`, `<`, `>`
+    and the arrows, `<home>` and `<end>`; `w`, `g` and `q`. `S-SPC` is not bound: oso reads a
+    shifted space as a space (ADR 0033), and `DEL` scrolls back.
+  - Each command asks the host through the editor, with an `ImageRequest`: a change to the
+    selected window's view of its picture. They are `Look`, as scrolling is, but `w`, which
+    writes the clipboard, is `Person`. `g` and `q` are `revert-buffer` and `quit-window`.
+  - What each does is Emacs's code in `image-mode.el` and `image.el`, the same in 31 and 32:
+    `i +` and `i -` multiply the size shown by 1 ± N/10, N 2 unless given, and keep that
+    scale; `s s` and `s p` give a scale of the picture's own size; `s w` fits the window both
+    ways, larger or smaller; `s i` and `s h` fit its width or its height and scroll the other
+    way; `s b` fits down only, as a picture first shows. `i r` turns a quarter clockwise, back
+    with a prefix argument; `i h` flips; `i v` turns half and flips. The turn is drawn before
+    the flip, as `image.el` says. `s 0` makes it as it first showed; `s o` shows its own size
+    and keeps its turn, as Emacs's code does. Scrolls go by a line or a column of text, or a
+    window less two lines, and stop at the picture's edges; the picture stays at the window's
+    top left.
+  - `C-<wheel>` zooms a step a turn, in for up and out for down; the wheel alone scrolls a
+    picture.
+  - Choices that differ from Emacs:
+    - `s r` takes only quarter turns, and says "Only quarter turns are shown here" otherwise.
+    - A flip stays through `s` keys other than `s 0`: Emacs loses it there only as a side
+      effect of making the image again.
+    - A picture's larger side shows at most 32768 pixels; a zoom past that says it is as large
+      as it can be.
+  - It is decoded at the size it shows, but never past its own size nor 8192 pixels a side; the
+    GPU scales it up from there, so a zoom in decodes nothing. A key's change asks at once; a
+    window's new size still waits 1 s.
+  - The renderer's `Placement::Pixels` is now `Placement::Shown(Shown)`: the size it shows at,
+    its scroll, its quarter turns and its flip. Each corner of the picture's quad names its own
+    point of the picture, so one quad draws any turn and flip.
+  - Agents: `state`'s `image.shown` gives the size shown, `rotation` in degrees, `flipped` and
+    `scroll`. The dev socket's `get-state` gives the same.
+  - e2e: a 64 × 32 BMP, red left and blue right, made by the flow, is turned by `i r` (red on
+    top), flipped by `s 0 i h` (blue on the left) and zoomed by `i +` (77 × 38).
+- **4b-2, `n`, `p` and `C-c C-c`:**
+  - `n` and `p` visit the picture N after or before the buffer's own in its directory, N 1
+    unless given, in place of its buffer, which is killed, as Emacs's `find-alternate-file`
+    does. They are `Person`, as `C-x C-f` is.
+  - The order differs from the Decision's "by name": it is the one Emacs's code follows, an
+    open dired listing's of that directory, as its rows show it, `s` and `C-u s` among them.
+    With none open, the order a new listing would show, dired's default. Of several listings,
+    the one opened first. The directory is read, and the picture chosen, on a short-lived
+    thread, oso-image-files; a listing's rows are shared with it, not copied.
+  - The pictures are the entries whose name gives image-mode, and the buffer's own file. A
+    directory is never one. The walk stops at either end with Emacs's words: "No next file in
+    this directory", "No prev file in this directory".
+  - `C-c C-c` shows the picture's file as text in Fundamental mode, and a buffer so shown has a
+    keymap of `C-c C-c` alone, above its mode's, which shows the picture again, as Emacs's
+    `image-minor-mode-map` without its hex view. A per-buffer mark, `picture_as_text`, holds the
+    picture's format; any mode set since forgets it, as `image-minor-mode` goes on a change of
+    major mode. Emacs's words are said: "Type C-c C-c to view the image as an image", and back,
+    for an SVG only, "… as text".
+  - A PNG's text is read-only as binary; an SVG's may be edited and saved, as in Emacs.
+  - Choices that differ from Emacs:
+    - Emacs opens a dired listing of the directory when none is open, and moves the point of
+      each one open. oso opens none and moves none.
+    - Emacs steps N lines of the listing at a time and stops at the first picture on such a
+      line, so `2 n` may skip pictures or stop early. oso visits the Nth picture, as the
+      docstring says.
+    - `C-c C-c` back refuses while the text is changed: "Save the picture's text first: it is
+      shown from its file". The helper reads the file, not the buffer.
+    - The text view is Fundamental mode: oso has no XML mode for an SVG's text, and its
+      modeline does not add Emacs's ` Image[svg]` minor-mode lighter.
+    - A restart's handoff keeps the buffer's mode but not the mark, so a restored text view has
+      no `C-c C-c`; `g` gives image-mode again from the file's name.
+  - e2e: three 8 × 8 BMPs and a text file made by the flow: `n` twice visits b.bmp then c.bmp,
+    the buffers before killed, `n` again says there is none, `p` goes back; `C-c C-c` shows
+    b.bmp's text, read-only as binary, and again the picture.
+- **Left to do next:** Emacs 32 turns a picture as its EXIF orientation says when it opens
+  (`exif-orientation`, a rotation only). oso does not read EXIF yet.
 
 ## Changes to accepted ADRs
 

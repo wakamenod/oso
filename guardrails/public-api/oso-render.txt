@@ -321,7 +321,7 @@ pub oso_render::PaneContent::Rule::ink: oso_render::Face
 pub oso_render::PaneContent::Signs(&'a [core::option::Option<oso_render::Face>])
 pub oso_render::PaneContent::Text(oso_render::TextView<'a>)
 pub enum oso_render::Placement
-pub oso_render::Placement::Pixels
+pub oso_render::Placement::Shown(oso_render::Shown)
 pub oso_render::Placement::Width
 impl core::clone::Clone for oso_render::Placement
 pub fn oso_render::Placement::clone(&self) -> oso_render::Placement
@@ -609,6 +609,21 @@ impl core::fmt::Debug for oso_render::Rules
 pub fn oso_render::Rules::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_render::Rules
 impl core::marker::StructuralPartialEq for oso_render::Rules
+pub struct oso_render::Shown
+pub oso_render::Shown::flipped: bool
+pub oso_render::Shown::height: u32
+pub oso_render::Shown::scroll: (u32, u32)
+pub oso_render::Shown::turns: u8
+pub oso_render::Shown::width: u32
+impl core::clone::Clone for oso_render::Shown
+pub fn oso_render::Shown::clone(&self) -> oso_render::Shown
+impl core::cmp::Eq for oso_render::Shown
+impl core::cmp::PartialEq for oso_render::Shown
+pub fn oso_render::Shown::eq(&self, &oso_render::Shown) -> bool
+impl core::fmt::Debug for oso_render::Shown
+pub fn oso_render::Shown::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::Shown
+impl core::marker::StructuralPartialEq for oso_render::Shown
 pub struct oso_render::Span<'a>
 pub oso_render::Span::face: oso_render::Face
 pub oso_render::Span::text: &'a str

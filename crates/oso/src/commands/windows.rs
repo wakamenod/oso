@@ -141,6 +141,38 @@ pub const COMMANDS: &[Command] = &[
         run: windmove_down,
         state: None,
     },
+    Command {
+        name: "windmove-swap-states-left",
+        doc: "Swap the selected window with the window to the left of it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-left. Refused for the Spaces side window, a docked window, the browser area's windows and a review's paired panes.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: windmove_swap_states_left,
+        state: None,
+    },
+    Command {
+        name: "windmove-swap-states-right",
+        doc: "Swap the selected window with the window to the right of it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-right. Refused for the Spaces side window, a docked window, the browser area's windows and a review's paired panes.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: windmove_swap_states_right,
+        state: None,
+    },
+    Command {
+        name: "windmove-swap-states-up",
+        doc: "Swap the selected window with the window above it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-up. Refused for the Spaces side window, a docked window, the browser area's windows and a review's paired panes.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: windmove_swap_states_up,
+        state: None,
+    },
+    Command {
+        name: "windmove-swap-states-down",
+        doc: "Swap the selected window with the window below it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-down. Refused for the Spaces side window, a docked window, the browser area's windows and a review's paired panes.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: windmove_swap_states_down,
+        state: None,
+    },
 ];
 
 /// What Emacs says of `C-x 2` and `C-x 3` in a side window, as the browser area's are
@@ -280,6 +312,36 @@ fn windmove_up(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn windmove_down(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     windmove(ctx, Side::Down)
+}
+
+/// What Emacs's `windmove-swap-states-*` say from the minibuffer (ADR 0235).
+const NO_SWAP_IN_PROMPT: &str = "Can't swap window with the minibuffer";
+
+fn windmove_swap_states(ctx: &mut Ctx<'_>, side: Side) -> Result<(), CommandError> {
+    if ctx.editor.prompt().is_some() {
+        return Err(CommandError::new(NO_SWAP_IN_PROMPT));
+    }
+    ctx.editor
+        .windmove_swap_states(side)
+        .map_err(|error| CommandError::new(error.to_string()))?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn windmove_swap_states_left(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    windmove_swap_states(ctx, Side::Left)
+}
+
+fn windmove_swap_states_right(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    windmove_swap_states(ctx, Side::Right)
+}
+
+fn windmove_swap_states_up(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    windmove_swap_states(ctx, Side::Up)
+}
+
+fn windmove_swap_states_down(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    windmove_swap_states(ctx, Side::Down)
 }
 
 #[cfg(test)]
