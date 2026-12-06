@@ -33,6 +33,7 @@ fn listed_text(text: &str, rows: usize) -> (Editor, oso_core::buffer::BufferId) 
             details: true,
             order: oso_core::editor::ListingOrder::Name,
             marked: 0,
+            flagged: 0,
         },
         highlights: Highlights::new(text.len()),
         resolved: Some(vec![PathBuf::from("/tmp/d")]),
@@ -209,7 +210,10 @@ fn u_and_t_ask_the_host() {
     assert_eq!(
         editor.take_listing_requests(),
         [
-            ListingRequest::UnmarkAll { buffer: id },
+            ListingRequest::UnmarkAll {
+                buffer: id,
+                mark: None
+            },
             ListingRequest::ToggleMarks { buffer: id }
         ]
     );

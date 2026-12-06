@@ -77,6 +77,7 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::DiredDetails
         | Highlight::DiredMark
         | Highlight::DiredMarked
+        | Highlight::DiredFlagged
         | Highlight::GitSectionHeading
         | Highlight::GitBranchLocal
         | Highlight::GitBranchRemote

@@ -160,6 +160,22 @@ pub(crate) fn compile(pattern: &str) -> Result<Regexp, String> {
     Ok(regexp)
 }
 
+/// Compiles `pattern` as [`compile`] does for query-replace, the crate's syntax with smart
+/// case, its limits and its errors, for matching short texts whole, such as a listing's names
+/// (ADR 0134): no regexps for a cut, which only a buffer's search needs.
+///
+/// # Errors
+///
+/// What is wrong with it, on one line: too long, or in the crate's words.
+pub fn compile_regex(pattern: &str) -> Result<Regex, String> {
+    if pattern.chars().count() > MAX_PATTERN_CHARS {
+        return Err(too_long());
+    }
+    builder(pattern, !smart_case(pattern))
+        .build()
+        .map_err(|error| why(&error))
+}
+
 /// Compiles `pattern` for isearch, case-insensitive if `insensitive`, `on` a key or the
 /// worker. The regexps for a cut wait until a search needs them, and a key builds them only
 /// for a regexp it compiled quickly.

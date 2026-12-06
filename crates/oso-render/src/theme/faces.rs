@@ -210,6 +210,8 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiredDetails => (FgPrompt, BgMain),
         // A mark and a marked name in the warning's colour, as dired's marks stand out.
         Face::DiredMark | Face::DiredMarked => (Warning, BgMain),
+        // A flag and a flagged name in a terminal's red, as dired's are in its error colour.
+        Face::DiredFlagged => (Terminal(9), BgMain),
         // A git status's headings as headings, its branches in a terminal's blue and green, as
         // magit's local and remote branches are, and its ids and counts quiet (ADR 0127).
         Face::GitSectionHeading => (SynHeading, BgMain),

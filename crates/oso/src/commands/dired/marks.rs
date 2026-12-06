@@ -1,7 +1,9 @@
 //! A listing's marks (ADR 0134, step 1b): `m` marks the row at point and moves down, `u`
 //! unmarks it and moves down, `DEL` moves up and unmarks, `U` unmarks every row and `t` toggles
 //! every mark. With a count, that many rows; with the region shown, the rows it covers. `* /`
-//! and `* @` mark the directories and the links, and `M-}` and `M-{` go to the marked rows.
+//! and `* @` mark the directories and the links, `% m` the names a regexp matches, and `M-}` and
+//! `M-{` go to the marked rows. `d` flags a row for deletion with a `D`, and `M-DEL` takes one
+//! kind of mark, or every mark, off every row.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command says which lines it means, and
 //! the host, which keeps the names marked, changes them. Marks open, show and write nothing, so
@@ -57,6 +59,35 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dired-flag-file-deletion",
+        doc: "In a listing, flag the row at point for deletion and move down, or the next rows with a count, or the rows the region covers.\n\nA flag is a `D` before the row, which `x` deletes. A marked row becomes flagged, and `m` marks a flagged one; `.` and `..` are never flagged.",
+        args: ArgSpec::Count,
+        reach: Reach::Look,
+        run: flag,
+        state: None,
+    },
+    Command {
+        name: "dired-unmark-all-files",
+        doc: "In a listing, take a mark off every row: the character read, `*` or `D`, or every mark on `RET`.\n\nIt says how many it took off. Unlike Emacs, a prefix argument does not ask about each file.",
+        args: ArgSpec::CountAndChar {
+            prompt: "Remove marks (RET means all):",
+        },
+        reach: Reach::Look,
+        run: unmark_all_files,
+        state: None,
+    },
+    Command {
+        name: "dired-mark-files-regexp",
+        doc: "In a listing, mark every row whose name a regexp read in the prompt matches, or those in the region shown; with a prefix argument, unmark them.\n\nThe regexp is the `regex` crate's, as query-replace-regexp reads it, not Emacs's: `\\.md$` where Emacs has `\\.md\\'`. It ignores case unless it holds an uppercase letter. A flagged row that matches becomes marked; `.` and `..` are never marked. It says how many rows changed.",
+        args: ArgSpec::Text {
+            prompt: "Mark files (regexp):",
+            history: "dired-regexp",
+        },
+        reach: Reach::Look,
+        run: mark_files_regexp,
+        state: None,
+    },
+    Command {
         name: "dired-mark-directories",
         doc: "In a listing, mark every directory's row, or those in the region shown; with a prefix argument, unmark them.\n\nA link to a directory is not one, and `.` and `..` are never marked. It says how many rows changed.",
         args: ArgSpec::Count,
@@ -97,7 +128,12 @@ pub const KEYS: &[(&str, &str)] = &[
     ("DEL", "dired-unmark-backward"),
     ("U", "dired-unmark-all-marks"),
     ("t", "dired-toggle-marks"),
+    ("d", "dired-flag-file-deletion"),
+    ("M-DEL", "dired-unmark-all-files"),
+    ("% m", "dired-mark-files-regexp"),
     // The `*` prefix, as dired has it.
+    ("* ?", "dired-unmark-all-files"),
+    ("* %", "dired-mark-files-regexp"),
     ("* m", "dired-mark"),
     ("* u", "dired-unmark"),
     ("* DEL", "dired-unmark-backward"),
@@ -192,7 +228,48 @@ fn unmark_backward(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 fn unmark_all(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let buffer = listing(ctx)?;
     ctx.editor
-        .request_listing(ListingRequest::UnmarkAll { buffer });
+        .request_listing(ListingRequest::UnmarkAll { buffer, mark: None });
+    Ok(())
+}
+
+/// Flags the lines meant for deletion, then moves past them unless the region gave them.
+fn flag(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let buffer = listing(ctx)?;
+    let count = args.count();
+    let (lines, region) = marked_lines(ctx, count);
+    ctx.editor
+        .request_listing(ListingRequest::Flag { buffer, lines });
+    if !region {
+        move_rows(ctx, count)?;
+    }
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// Takes the mark read off every row; `RET`, which ends the prompt with nothing, takes every
+/// mark, as dired's `M-DEL` does.
+fn unmark_all_files(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let buffer = listing(ctx)?;
+    let mark = ctx.char_answer().filter(|c| !matches!(c, '\r' | '\n'));
+    ctx.editor
+        .request_listing(ListingRequest::UnmarkAll { buffer, mark });
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// Asks the host to mark the rows whose names match the regexp read, or with a prefix argument
+/// to unmark them: those in the region shown, else every row. The host compiles it.
+fn mark_files_regexp(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let buffer = listing(ctx)?;
+    let pattern = ctx.answer().unwrap_or_default().to_owned();
+    let (lines, region) = marked_lines(ctx, 1);
+    ctx.editor.request_listing(ListingRequest::MarkRegexp {
+        buffer,
+        pattern,
+        lines: region.then_some(lines),
+        on: args.raw().is_none(),
+    });
+    ctx.request_redraw();
     Ok(())
 }
 

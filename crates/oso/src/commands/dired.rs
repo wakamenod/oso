@@ -347,8 +347,9 @@ fn prev_dirline(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     dirline(ctx, args.count().saturating_neg())
 }
 
-/// What `?` says: dired's summary, of the keys oso's listing has.
-pub(super) const SUMMARY: &str = "m-ark, u-nmark, f-ind, o-ther window, R-ename, C-opy, D-elete";
+/// What `?` says: dired's summary, but `h-elp`, as oso has no `describe-mode` yet.
+pub(super) const SUMMARY: &str =
+    "d-elete, u-ndelete, x-punge, f-ind, o-ther window, R-ename, C-opy";
 
 fn summary(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     listing(ctx)?;

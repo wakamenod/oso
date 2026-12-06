@@ -642,6 +642,16 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   every link's, in the shown region if there is one, `C-u` unmarking them, and each says how
   many changed. `* m`, `* u`, `* DEL`, `* !` and `* t` are `m`, `u`, `DEL`, `U` and `t`. `?`
   names the main keys.
+- `d` flags the row at point for deletion and moves down, as `m` marks: a `D` before the row, in
+  a terminal's red with its name, and the modeline counts them (`1 marked  2 flagged`). A row
+  is marked or flagged, not both: `m` on a flagged row marks it and `d` on a marked one flags it;
+  `t` leaves flagged rows. `x` deletes the flagged rows after the question `D` asks, or says
+  `(No deletions requested)`. `M-DEL` (also `* ?`) reads `*` or `D` and takes that mark off
+  every row, `RET` every mark.
+- `% m` (also `* %`) marks the rows whose names a regexp matches, in the shown region if there is
+  one, `C-u` unmarking them, and says how many changed. The regexp is the one
+  `query-replace-regexp` reads (`\.md$`, not Emacs's `\.md\'`), ignoring case unless it holds
+  an uppercase letter.
 - `C` copies and `R` moves the marked rows, or the row at point, to a path read from the
   directory of the next window's listing (`C-u`: this one's). `D` deletes them after a question
   that names them, and `+` makes a directory with its parents. Before writing over anything, a

@@ -14,7 +14,7 @@ use std::time::{Duration, Instant, SystemTime};
 use oso_platform::file_meta::{self, Directory, EntryKind, EntryMeta};
 
 use super::build::{Entry, Leads, Shape, build};
-use super::{Answer, Built, MAX_ENTRIES, Request, order};
+use super::{Answer, Built, MAX_ENTRIES, Remark, Remarked, Request, order};
 
 /// How long reading goes before the first partial listing, and between two of them.
 const FIRST_PARTIAL: Duration = Duration::from_millis(20);
@@ -174,8 +174,8 @@ struct Reading<'a> {
     backups: usize,
     /// More entries were there than a listing keeps.
     cut: bool,
-    /// The names marked in place of the request's, once inverted.
-    inverted: Option<Arc<HashSet<OsString>>>,
+    /// The marks in place of the request's, once its remarks are made.
+    remarked: Option<Remarked>,
     /// The directory's device and inode, from its descriptor.
     identity: Option<(u64, u64)>,
     names: Names,
@@ -195,7 +195,7 @@ impl<'a> Reading<'a> {
             unopened: None,
             backups: 0,
             cut: false,
-            inverted: None,
+            remarked: None,
             identity: None,
             names: Names::default(),
             offsets: Offsets::default(),
@@ -297,15 +297,10 @@ impl<'a> Reading<'a> {
         built
     }
 
-    /// The whole listing, ordered, its marks inverted if the request asked.
+    /// The whole listing, ordered, its marks changed as the request's remarks ask.
     fn built(&mut self, done: bool) -> Built {
-        if self.request.invert && self.inverted.is_none() {
-            let marked = &self.request.marked;
-            let inverted: HashSet<OsString> = (self.entries.iter())
-                .filter(|entry| !marked.contains(&entry.name))
-                .map(|entry| entry.name.clone())
-                .collect();
-            self.inverted = Some(Arc::new(inverted));
+        if !self.request.remarks.is_empty() && self.remarked.is_none() {
+            self.remarked = Some(remark(self.request, &self.entries));
         }
         order::sort(&mut self.entries, self.request.options.sort);
         let mut notes = Vec::new();
@@ -326,8 +321,8 @@ impl<'a> Reading<'a> {
         }
         let shown: Vec<&Entry> = self.dots.iter().chain(&self.entries).collect();
         let parts = (self.request, self.resolved.as_ref(), self.now);
-        let inverted = self.inverted.clone();
-        let mut built = listing(parts, &mut self.offsets, &notes, &shown, (done, inverted));
+        let remarked = self.remarked.clone();
+        let mut built = listing(parts, &mut self.offsets, &notes, &shown, (done, remarked));
         built.identity = self.identity;
         built
     }
@@ -343,14 +338,15 @@ fn listing(
     offsets: &mut Offsets,
     notes: &[String],
     shown: &[&Entry],
-    (done, inverted): (bool, Option<Arc<HashSet<OsString>>>),
+    (done, remarked): (bool, Option<Remarked>),
 ) -> Built {
     let header = header_of(&request.directory, request.home.as_deref());
     let shape = Shape {
         header: header.as_encoded_bytes(),
         notes,
         details: request.options.details,
-        marked: inverted.as_deref().unwrap_or(&request.marked),
+        marked: (remarked.as_ref()).map_or(&request.marked, |remarked| &remarked.marked),
+        flagged: (remarked.as_ref()).map_or(&request.flagged, |remarked| &remarked.flagged),
     };
     let shown = build(&shape, shown, now, &mut |time| offsets.at(time));
     Built {
@@ -362,7 +358,8 @@ fn listing(
         resolved: resolved.cloned(),
         done,
         marked: shown.marked,
-        marked_names: inverted,
+        flagged: shown.flagged,
+        remarked,
         identity: None,
         stamp: None,
     }
@@ -445,3 +442,52 @@ impl Offsets {
 
 #[cfg(test)]
 mod tests;
+
+/// The marks after `request`'s remarks, made in order over `entries`, which hold no `.` or
+/// `..`: `t` marks each entry neither marked nor flagged and unmarks the marked; `% m` marks
+/// each whose name its regexp matches, a flagged one too, or unmarks it, marked or flagged,
+/// and says how many changed, as dired does. A name that is not UTF-8 is matched as shown.
+fn remark(request: &Request, entries: &[Entry]) -> Remarked {
+    let mut marked = HashSet::clone(&request.marked);
+    let mut flagged = HashSet::clone(&request.flagged);
+    let mut said = None;
+    for remark in &request.remarks {
+        match remark {
+            Remark::Invert => {
+                marked = (entries.iter())
+                    .filter(|entry| !marked.contains(&entry.name) && !flagged.contains(&entry.name))
+                    .map(|entry| entry.name.clone())
+                    .collect();
+            }
+            Remark::Regexp { regex, within, on } => {
+                let mut changed = 0usize;
+                for entry in entries {
+                    if within
+                        .as_ref()
+                        .is_some_and(|within| !within.contains(&entry.name))
+                        || !regex.is_match(&entry.name.to_string_lossy())
+                    {
+                        continue;
+                    }
+                    let was = if *on {
+                        let new = marked.insert(entry.name.clone());
+                        flagged.remove(&entry.name);
+                        new
+                    } else {
+                        let was_marked = marked.remove(&entry.name);
+                        flagged.remove(&entry.name) || was_marked
+                    };
+                    changed += usize::from(was);
+                }
+                let plural = if changed == 1 { "" } else { "s" };
+                let un = if *on { "" } else { "un" };
+                said = Some(format!("{changed} matching file{plural} {un}marked"));
+            }
+        }
+    }
+    Remarked {
+        marked: Arc::new(marked),
+        flagged: Arc::new(flagged),
+        said,
+    }
+}
