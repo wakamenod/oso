@@ -553,6 +553,12 @@ gains `amended by 0115`.
     indentation of the line the `let` is on, until its `=`; what follows the pattern lays out as
     the `let` line does, so `&& ok` after `= x` is one level in. rust-ts-mode has no rule for
     these lines and leaves them where they are;
+  - a chain after a root that spans lines, as `(a\n    && b())` then `.then(f)`, at the line
+    the root opens on if the root ends as a block does, and one level past it if not, as
+    rustfmt's `is_block_expr` says: a call, macro, array, struct or block does; a group or index
+    does if what it holds does; a tuple, path, field, literal or cast does not. The rules tell a
+    call's `(` from a group's by the byte right before it, as rustfmt writes them. rust-ts-mode
+    puts each of these chains one level past the statement instead; rustfmt decides;
   - a `}` that closes a non-empty `{` opened on the same line, as `Foo { a }` or
     `unsafe { f() }`, ends no statement; an empty `{}` does.
 - **The shared pass:** every cursor carries the state on, and the pass starts afresh at each
@@ -614,7 +620,7 @@ gains `amended by 0115`.
   | `oso/src/dispatch/prompts.rs` | 3 | `\|` patterns inside parentheses sit with the first one |
   | `oso-render/src/lib.rs` | 1 | the same |
   | `oso-platform/src/text/coretext/direction.rs` | 1 | an operand of `&&` inside one of `\|\|` goes one level further |
-  | `oso-core/src/syntax/highlights/tests.rs` | 1 | a chain on a tuple goes one level past its closer |
+  | `oso-core/src/syntax/highlights/tests.rs` | 1 | a chain on a tuple goes one level past its closer (covered later by the chain-after-a-root rule above; the entry is gone) |
 
   A change that makes the rules indent another line of the repository otherwise fails the test,
   in `oso-core`, whichever crate the line is in; the fix is in the rules, or a new entry with its

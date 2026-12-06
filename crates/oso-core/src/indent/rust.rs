@@ -10,7 +10,9 @@
 //! code line before takes one level more, as rustfmt lays out an expression over lines: a
 //! chain's calls sit together, one level past the line their chain starts on; an operand
 //! after `&&`, `+` or `|` sits with the one before it; and what follows a line of closers,
-//! such as `})` then `.await`, sits with the closers. A `| Pat` line of a `let`'s pattern, as
+//! such as `})` then `.await`, sits with the closers. A chain after a root over lines, as
+//! `(a\n    && b())` then `.then(f)`, sits at the root's line if the root ends as a block does
+//! and one level past it if not, as rustfmt's `is_block_expr` says. A `| Pat` line of a `let`'s pattern, as
 //! in `if let A\n| B = x`, sits at the indentation of the line the `let` is on.
 
 mod lex;
@@ -50,6 +52,17 @@ enum Kind {
     Bracket,
 }
 
+/// How closing a bracket ends the expression it closes, for a chain after it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ends {
+    /// As a block does: a `{`, a call's or macro's `(` or `[`, an array's `[`.
+    Block,
+    /// As what it holds ends, if it holds no `,` at its level: a `(` of a group or tuple.
+    Group,
+    /// As what it holds ends: an index's `[`.
+    Index,
+}
+
 /// A bracket still open.
 #[derive(Clone, Copy, Debug)]
 struct Open {
@@ -67,6 +80,23 @@ struct Open {
     /// Where a line that starts with an operator goes after the line of closers that closes
     /// it: with the operands of the line that holds it.
     operand: usize,
+    ends: Ends,
+    /// Whether it holds a `,` at its level, as a tuple does.
+    comma: bool,
+}
+
+impl Open {
+    /// Whether closing it ends its expression as a block does, as rustfmt's
+    /// `is_block_expr` says: a call, macro, array, struct or block does; a group or index
+    /// does if what it holds does; a tuple, path, field or literal does not. `tail` says
+    /// whether what it holds ends with a closer that ends as a block.
+    fn block_like(&self, tail: bool) -> bool {
+        match self.ends {
+            Ends::Block => true,
+            Ends::Group => tail && !self.comma,
+            Ends::Index => tail,
+        }
+    }
 }
 
 /// A token of a line, as far as the rules care.
@@ -175,6 +205,9 @@ pub(super) struct Rust {
     /// The indentation of the line a `let` is on whose pattern is still open, until its `=`
     /// or `;`: where a line that starts with `| ` goes.
     pattern: Option<usize>,
+    /// Whether the token before is a closer of a bracket that ends as a block, or a `?`
+    /// after one: whether a bracket closed next ends with one.
+    closed: bool,
 }
 
 /// What lexing one line found.
@@ -190,6 +223,10 @@ struct Tokens {
     matched: bool,
     /// Where an operator line goes after the bracket closed last, from its opener's line.
     popped: Option<usize>,
+    /// The bracket opened on an earlier line that closed last, with only closers or `?`
+    /// after it: its opener's line's indentation, and whether it ends as a block, which says
+    /// where a chain after goes.
+    root: Option<(usize, bool)>,
     /// Where the last block comment opened on this line opens, outside any other.
     comment_at: Option<usize>,
 }
@@ -245,6 +282,7 @@ impl Lexer for Rust {
             lines: 0,
             operand: 0,
             pattern: None,
+            closed: false,
         }
     }
 
@@ -401,7 +439,28 @@ impl Rust {
         indent: usize,
         continued: Continued,
     ) -> (usize, usize, usize) {
-        let child = indent.saturating_add(self.settings.indent_size());
+        let size = self.settings.indent_size();
+        let child = indent.saturating_add(size);
+        let (operand, chain, child) = self.layout_by_start(tokens, indent, child, continued);
+        // A chain after a root that closed on this line, as `(a\n    && b())` then `.then(f)`,
+        // sits at the root's line if the root ends as a block does, and one level past it if
+        // not, as `(a,\n)` then `.into()`.
+        let chain = match tokens.and_then(|tokens| tokens.root) {
+            Some((root, true)) => root,
+            Some((root, false)) => root.saturating_add(size),
+            None => chain,
+        };
+        (operand, chain, child)
+    }
+
+    /// [`layout`](Self::layout) by what the line starts with, before a root closed on it.
+    fn layout_by_start(
+        &self,
+        tokens: Option<&Tokens>,
+        indent: usize,
+        child: usize,
+        continued: Continued,
+    ) -> (usize, usize, usize) {
         if let Some(tokens) = tokens.filter(|tokens| tokens.first.is_some_and(Token::closes)) {
             // A line of closers ends a call or block the statement goes on after, as `})`
             // then `.await`; a line that only starts with closers starts a statement.
