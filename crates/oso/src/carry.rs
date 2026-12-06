@@ -48,6 +48,7 @@ use serde_json::{Value, json};
 use crate::channel::wire::MAX_LINE;
 
 mod allowed;
+pub mod area;
 mod base64;
 pub mod binary;
 mod changed;
@@ -220,6 +221,10 @@ pub fn export(
         "histories": histories,
     });
     add_switches(editor, &mut state);
+    // The front mode's browser area, which an instance from before ignores (ADR 0234).
+    if let Some(area) = area::state(editor) {
+        state["area"] = area;
+    }
     add_reviews(editor, &mut state, reviews);
     fits(&state)?;
     Ok((state, Exported::new(number, items)))

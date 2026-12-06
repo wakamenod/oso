@@ -132,7 +132,7 @@ fn a_layout_of_mixed_shapes_is_refused() {
 
 /// The browser area's windows are not the tree's (ADR 0234): a state exported while one is
 /// selected holds the tree's windows only, its layout holds them all, and the selected one is
-/// the tree's window selected last.
+/// the tree's window selected last; the area goes in `area` of its own.
 #[test]
 fn the_browser_area_s_windows_are_not_carried_as_the_tree_s() {
     use oso_core::buffer::Buffer;
@@ -159,4 +159,14 @@ fn the_browser_area_s_windows_are_not_carried_as_the_tree_s() {
     assert_eq!(parsed.windows.layout.windows(), 2);
     let tree = crate::carry::tiled_windows(&editor);
     assert_eq!(tree[parsed.windows.selected].id(), below);
+    // The area itself goes in `area`, its window on the page's stand-in, selected.
+    assert_eq!(state["area"]["windows"], json!([page.get()]), "{state}");
+    let area = parsed.area.unwrap();
+    let stand_in = area.windows[0].unwrap();
+    assert_eq!(state["buffers"][stand_in]["id"], json!(page.get()));
+    assert_eq!((area.selected, area.hidden), (Some(0), false));
+    // With no area, none.
+    editor.kill_buffer(page);
+    let state = crate::carry::export_value(&editor, &[], None, None).unwrap();
+    assert!(state.get("area").is_none(), "{state}");
 }

@@ -15,6 +15,7 @@
 //! - **Hidden**, its windows are kept out of the frame, as they were, until it shows again.
 //!   `C-x 0` on its last window hides it, keeping that window.
 //! - **Its width** is a share of the frame's columns ([`AreaShare`]), which the host remembers.
+//! - **Each spaces mode** keeps its own, and a restart carries the front one's (`modes`).
 
 use super::super::Editor;
 use super::CannotResize;
@@ -431,6 +432,10 @@ impl Editor {
         self.leave_side_at()
     }
 }
+
+#[path = "area_modes.rs"]
+mod modes;
+pub use modes::{AreaLayout, BrowserArea};
 
 #[cfg(test)]
 #[path = "area_tests.rs"]

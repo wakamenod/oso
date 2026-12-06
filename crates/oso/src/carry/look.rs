@@ -1,6 +1,6 @@
-//! The look a state hands over (ADR 0089, ADR 0097, ADR 0111, ADR 0194): the theme's name, the
-//! visual aids, whether buffers are highlighted and whether spaces are off, written and read
-//! back checked. A state from before one of them says nothing of it, and the new instance keeps
+//! The look a state hands over (ADR 0089, ADR 0097, ADR 0111, ADR 0194, ADR 0202): the theme's
+//! name, the visual aids, whether buffers are highlighted, whether spaces are off and where the
+//! floating terminal showed, written and read back checked. A state from before one of them says nothing of it, and the new instance keeps
 //! its default.
 //!
 //! Must not depend on: `app`, `server` or the editor; these are pure functions of values.
@@ -85,4 +85,13 @@ pub(super) fn parse_theme(state: &Map<String, Value>) -> Result<Option<String>, 
             .map(|name| Some(name.to_owned()))
             .ok_or_else(|| "the theme is not a theme's name".into()),
     }
+}
+/// The longest name of the floating terminal's place a state is read with.
+const MAX_FLOAT_AT: usize = 16;
+
+/// Where the state says the floating terminal showed (ADR 0202): a short string, else none,
+/// as it never refuses a restart.
+pub(super) fn parse_float_at(state: &Map<String, Value>) -> Option<String> {
+    let at = state.get("float_at")?.as_str()?;
+    (at.len() <= MAX_FLOAT_AT).then(|| at.to_owned())
 }

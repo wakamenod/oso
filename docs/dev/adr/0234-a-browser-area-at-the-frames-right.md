@@ -232,6 +232,9 @@ What stays as it is:
 4. **Modes and restarts.** `BrowserArea` and `Editor::swap_area` in oso-core, one area per
    spaces mode, the area's layout as data and the `area` field carried over a restart and
    `oso dev`'s handoff; e2e of a restart with the area.
+   - Erratum (2026-12-06, as built in PR 4, the orchestrator's call): no e2e flow, as the e2e
+     builds have no browser to make a page again; a restart with the area is checked in the
+     app with the browser, and the carry tests write and read the field (see "As built").
 
 ## Changes to accepted ADRs
 
@@ -349,3 +352,22 @@ The toggle and the width (`commands/area.rs`, `app/browser/area_file.rs`):
   reads it at the browser's start and then writes the newest share the person set. The host
   takes the read after each event and before a page is placed, while the area has not shown; a
   read not done by the area's first showing is dropped, as decided.
+
+### PR 4 (2026-12-06)
+
+The spaces modes' areas and restarts (`editor/windows/area_modes.rs`, `carry/area.rs`):
+
+- `BrowserArea` is the area of the side out of the frame, kept in the spaces' switch beside its
+  tree, and swapped by `Editor::swap_area` once the tree's swap went through. A window whose page
+  was killed while its side was away leaves the area when it comes back.
+- The area's layout as data is `AreaLayout` (`Editor::area_layout`, `Editor::set_area_layout`):
+  its page buffers top to bottom, a `Tiling` of them, the selected one's place, and whether it
+  was hidden. A layout that is not one run down of exactly the pages left shares their rows
+  evenly, and its selection is not taken.
+- The state's `area` holds the windows as buffer ids of the state, as the tree's windows do,
+  not as names. It never refuses a restart: an area this build cannot read is left out and
+  logged, as the reviews and the native windows are.
+- No e2e flow carries the area: the e2e builds have no browser, so a page entry comes back as
+  `*scratch*` there and no area is laid out. The restart was checked in the app with the
+  browser instead (`oso-restart` with pages in the area), and the carry tests write and read the
+  field. #877 already left the area's windows out of the tree's in the state.

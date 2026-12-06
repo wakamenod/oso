@@ -94,6 +94,8 @@ pub struct State {
     pub follows: Vec<u32>,
     /// The reviews its windows showed, which open again (ADR 0122, step 6).
     pub reviews: Vec<super::reviews::ReviewEntry>,
+    /// The browser area, laid out again (ADR 0234).
+    pub area: Option<super::area::AreaEntry>,
     /// The native sessions it resumes once the instance before has gone (ADR 0165, part 4c).
     pub native_resumes: Vec<super::natives::NativeResume>,
     /// The conversations turned off for Remote Control, or all where it says so (ADR 0189).
@@ -291,22 +293,13 @@ pub fn parse(state: &Value) -> Result<State, String> {
         terminals,
         follows: super::terminals::parse_follows(state)?,
         reviews,
+        area: super::area::parse(state, entries),
         native_resumes: super::natives::parse(state),
         native_remote_off: super::natives::parse_turned_off(state),
-        float_at: parse_float_at(state),
+        float_at: super::look::parse_float_at(state),
         agent_restarts_ask,
         restarted_by,
     })
-}
-
-/// The longest name of the floating terminal's place a state is read with.
-const MAX_FLOAT_AT: usize = 16;
-
-/// Where the state says the floating terminal showed (ADR 0202): a short string, else none,
-/// as it never refuses a restart.
-fn parse_float_at(state: &Map<String, Value>) -> Option<String> {
-    let at = state.get("float_at")?.as_str()?;
-    (at.len() <= MAX_FLOAT_AT).then(|| at.to_owned())
 }
 
 /// The lengths of the items, and which have been claimed, each by one thing only.

@@ -128,7 +128,11 @@ fn parse_window(window: &Value, buffers: &[Value], version: u64) -> Result<Windo
 }
 
 /// Reads a layout: `{"window": 0}` for one window, or a run.
-fn parse_layout(layout: &Value, next: &mut usize, depth: usize) -> Result<Tiling, String> {
+pub(super) fn parse_layout(
+    layout: &Value,
+    next: &mut usize,
+    depth: usize,
+) -> Result<Tiling, String> {
     let layout = layout.as_object().ok_or("a layout is not an object")?;
     if layout.contains_key("window") {
         if layout.len() != 1 {

@@ -66,6 +66,10 @@ top rows take clicks as any other row does
   remembered as a share of the frame in `oso/browser-area` in the state directory, for both
   spaces modes and the next start; a resize of the frame keeps the share. The area keeps its 24
   columns and the tree its narrowest. Agents can neither toggle the area nor change its width.
+- Spaces on and off (`C-c t s`) each keep their own browser area, its pages, rows and whether
+  it is hidden; a mode's is empty the first time. `oso-restart` and `oso dev`'s handoff carry the
+  front mode's area as it was, but a file page's window (`W`), whose page is not carried; a
+  quit forgets it, but its width.
 - A frame splits into windows stacked (`C-x 2`) or side by side (`C-x 3`), and the new window
   below or at the right is selected; `C-x 0` deletes the selected one, `C-x 1` the others, and `C-x o` selects the next. `C-x +` balances them, and
   `C-x ^`, `C-x }` and `C-x {` resize ([ADR 0112](adr/0112-window-splits.md)).
