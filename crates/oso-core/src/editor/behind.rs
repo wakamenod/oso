@@ -1,0 +1,233 @@
+//! `C-x b`'s preview in the window behind its float, as consult-buffer's (ADR 0232): a stand-in
+//! for the tiled window `C-x b` shows a buffer in, which shows the selected buffer where that
+//! window would be in it after `RET`. Only drawing reads it, through
+//! [`Editor::drawn_window`]: the window itself, its places, the order of the buffers, the
+//! recent files and all an agent reads stay as they are until `RET`, so `C-g` has nothing
+//! to put back.
+//!
+//! Must not depend on: the host's window, threads or I/O.
+
+use super::Editor;
+use super::follow::clip_selections;
+use crate::buffer::{Buffer, BufferId};
+use crate::display_map::wrap_map::WrapMap;
+use crate::frame::{self, CellRect, FrameSize, WindowRegions};
+use crate::minibuffer::PromptId;
+use crate::selection::MarkActive;
+use crate::window::{Place, Window, WindowId};
+
+/// `C-x b`'s prompt, which previews behind its float, and its stand-in while it draws one.
+#[derive(Default)]
+pub(super) struct Behind {
+    /// The last prompt opened to preview behind its float; it does while it is the innermost.
+    pub(super) prompt: Option<PromptId>,
+    stand_in: Option<StandIn>,
+}
+
+/// The window `C-x b` previews in, as it would be showing the selected buffer.
+struct StandIn {
+    /// The `C-x b` it previews for.
+    prompt: PromptId,
+    /// Named as the window it stands for, showing the selected buffer.
+    window: Window,
+    /// The buffer's revision it was laid out at.
+    revision: u64,
+    /// Its own: the window's area, with the gutter the selected buffer takes.
+    regions: WindowRegions,
+    /// The window's own, as they were when it was laid out.
+    under: WindowRegions,
+}
+
+impl Editor {
+    /// The tiled window `C-x b` previews in and the buffer it draws there in place of its own,
+    /// while it does (ADR 0232): never a buffer that may hold secrets, or one not judged yet.
+    pub fn preview_behind(&self) -> Option<(WindowId, BufferId)> {
+        self.stand_in()
+            .map(|(window, _, _)| (window.id(), window.buffer()))
+    }
+
+    /// What the tiled window `id` draws: the window, the buffer it shows and its regions, or,
+    /// while `C-x b` previews behind it, a stand-in that shows the selected buffer where the
+    /// window would be in it, with that buffer's gutter in the same area (ADR 0232). Only
+    /// drawing reads this; all else reads the window as it is.
+    pub fn drawn_window(&self, id: WindowId) -> Option<(&Window, &Buffer, WindowRegions)> {
+        match self.stand_in() {
+            Some(found) if found.0.id() == id => Some(found),
+            _ => self.window_in_tree(id),
+        }
+    }
+
+    /// The stand-in, while it still stands for the window beneath the innermost prompt, a
+    /// `C-x b`, and its buffer has not changed nor been found to hold secrets since: checked
+    /// at each frame.
+    fn stand_in(&self) -> Option<(&Window, &Buffer, WindowRegions)> {
+        let stand_in = self.behind.stand_in.as_ref()?;
+        if !self.previews_behind() || self.prompt()?.id() != stand_in.prompt {
+            return None;
+        }
+        let id = stand_in.window.id();
+        if self.windows[self.tree_index()].id() != id || self.regions(id) != Some(&stand_in.under) {
+            return None;
+        }
+        let buffer = self
+            .buffer(stand_in.window.buffer())
+            .filter(|buffer| !buffer.verdict().is_withheld())?;
+        (buffer.revision() == stand_in.revision).then_some((
+            &stand_in.window,
+            buffer,
+            stand_in.regions,
+        ))
+    }
+
+    /// Whether the innermost prompt previews behind its float, as `C-x b`'s does.
+    pub(super) fn previews_behind(&self) -> bool {
+        let innermost = self.prompt().map(crate::minibuffer::Prompt::id);
+        innermost.is_some() && innermost == self.behind.prompt
+    }
+
+    /// The innermost prompt, if it is a `C-x b`, and the buffer its selected row names unless
+    /// that may hold secrets, is not judged yet, or is no buffer, as a recent file's row.
+    fn behind_wanted(&self) -> Option<(PromptId, Option<BufferId>)> {
+        if !self.previews_behind() {
+            return None;
+        }
+        let prompt = self.prompt()?;
+        let candidates = prompt.candidates()?;
+        let wanted = candidates
+            .selected_candidate()
+            .and_then(|row| self.buffer_named(row.text()))
+            .filter(|id| self.safe_behind(*id));
+        Some((prompt.id(), wanted))
+    }
+
+    /// Whether `id` may show behind the float: a buffer that may hold secrets never does, nor
+    /// one not judged yet (ADR 0232).
+    fn safe_behind(&self, id: BufferId) -> bool {
+        self.buffer(id)
+            .is_some_and(|buffer| !buffer.verdict().is_withheld())
+    }
+
+    /// Brings the stand-in in step with `C-x b`'s selected row, after each command and each
+    /// change of a buffer: the selected buffer, or on a row that shows nothing, the last one
+    /// still safe, or none for the window's own.
+    pub(super) fn fit_behind(&mut self) {
+        let Some((prompt, wanted)) = self.behind_wanted() else {
+            self.behind.stand_in = None;
+            return;
+        };
+        let kept = (self.behind.stand_in.as_ref())
+            .filter(|stand_in| stand_in.prompt == prompt)
+            .map(|stand_in| stand_in.window.buffer());
+        let index = self.tree_index();
+        let own = self.windows[index].buffer();
+        let target = wanted
+            .or(kept)
+            .filter(|id| *id != own && self.safe_behind(*id));
+        let Some(target) = target else {
+            self.behind.stand_in = None;
+            return;
+        };
+        if self
+            .stand_in()
+            .is_some_and(|(window, _, _)| window.buffer() == target)
+        {
+            return;
+        }
+        self.behind.stand_in = self.make_stand_in(prompt, index, target);
+    }
+
+    /// Lays the stand-in out again once its buffer changed, as a window that shows it follows
+    /// the change.
+    pub(super) fn behind_changed(&mut self, id: BufferId) {
+        let stand_in = self.behind.stand_in.as_ref();
+        if stand_in.is_some_and(|stand_in| stand_in.window.buffer() == id) {
+            self.behind.stand_in = None;
+            self.fit_behind();
+        }
+    }
+
+    /// A stand-in for the window at `index` showing `buffer`, laid out as
+    /// [`Editor::window_shows`] would show it there: at the window's place in it, or another
+    /// window's, or a transcript's end, or its start, with its wrap and view following.
+    fn make_stand_in(
+        &mut self,
+        prompt: PromptId,
+        index: usize,
+        buffer: BufferId,
+    ) -> Option<StandIn> {
+        let real = &self.windows[index];
+        let under = *self.regions(real.id())?;
+        let place = self.place_for(index, buffer);
+        let mut window = Window::new(real.id(), buffer);
+        let regions = self.regions_for(&window, under);
+        window.set_size(regions.text.view_size());
+        let shown = self.buffer(buffer)?;
+        let display = shown.display();
+        let revision = shown.revision();
+        let columns = window.size().columns;
+        if shown.wraps() && columns > 0 {
+            let mut wrap = WrapMap::provisional(&display, columns, shown.is_native_session());
+            wrap.refill();
+            window.set_wrap(Some(wrap), &display, revision);
+        }
+        if let Some(Place {
+            mut selections,
+            scroll,
+            tail: _,
+        }) = place
+        {
+            selections.set_mark_active(MarkActive::Inactive);
+            clip_selections(&mut selections, &display, &[], false, None);
+            window.restore_positions(selections, scroll, &display);
+        }
+        let cursor = window.selections.primary().cursor;
+        window.realize(&display, cursor, 0);
+        super::view::follow_in(&mut window, &display, None);
+        while window.realize_view(&display) {
+            super::view::follow_in(&mut window, &display, None);
+        }
+        Some(StandIn {
+            prompt,
+            window,
+            revision,
+            regions,
+            under,
+        })
+    }
+
+    /// Where the window at `index` would be in `buffer` were it to show it: its own place
+    /// there, as it left it, or what [`Editor::place_arriving`] gives.
+    fn place_for(&self, index: usize, buffer: BufferId) -> Option<Place> {
+        let own = self.windows[index]
+            .places()
+            .find(|(id, _)| *id == buffer)
+            .map(|(_, place)| self.native_place(buffer, place.clone()));
+        own.or_else(|| self.place_arriving(index, buffer))
+    }
+
+    /// `under`'s area, with the gutter `window` takes there at its left, as the layout gives
+    /// a window its own (ADR 0097, ADR 0112).
+    fn regions_for(&self, window: &Window, under: WindowRegions) -> WindowRegions {
+        let area = under.area();
+        let room = FrameSize {
+            rows: self.frame.size().rows,
+            columns: area.columns,
+        };
+        let gutter = frame::fitting_gutter(room, self.gutter_columns(window));
+        WindowRegions {
+            gutter: CellRect {
+                columns: gutter,
+                ..area
+            },
+            text: CellRect {
+                column: area.column + gutter,
+                columns: area.columns - gutter,
+                ..area
+            },
+            ..under
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

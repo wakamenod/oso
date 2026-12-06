@@ -277,7 +277,8 @@ fn date_state(prompt: &oso_core::minibuffer::Prompt) -> Option<Value> {
 /// shown, as the float shows them (ADR 0076), whether what is typed is selected, and which
 /// buffer the preview shows, by id and never its text, or `null` when it shows none or withholds
 /// it (ADR 0088), and what kind of thing it shows: `buffer`, `excerpt`, `withheld`, `kill`,
-/// `not-open` (ADR 0148) or `null` (ADR 0114).
+/// `not-open` (ADR 0148) or `null` (ADR 0114); and `behind`, the buffer `C-x b` shows in the
+/// window behind its float, by id, or `null` while that window shows its own (ADR 0232).
 fn completion_state(editor: &Editor, candidates: &Candidates) -> Value {
     let rows = candidates
         .shown(editor.candidate_rows())
@@ -307,6 +308,7 @@ fn completion_state(editor: &Editor, candidates: &Candidates) -> Value {
         "rows": rows,
         "preview": preview,
         "preview_kind": preview_kind,
+        "behind": editor.preview_behind().map(|(_, id)| id.get()),
         // A prompt that reads a path: the directory it starts from, and whether a listing is
         // on its way (ADR 0087).
         "directory": editor

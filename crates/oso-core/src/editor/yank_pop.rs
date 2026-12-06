@@ -95,6 +95,7 @@ impl Editor {
             given_order: true,
             takes_input: false,
             preview: true,
+            behind: false,
         };
         let items: Arc<[Candidate]> = items.into();
         // No history: the rows are the kills' text.

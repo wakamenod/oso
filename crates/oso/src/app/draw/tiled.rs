@@ -82,6 +82,20 @@ pub(super) struct WindowCells {
 impl WindowCells {
     /// Fills in what the window `id` draws now; `bands` are `*Spaces*`' (ADR 0140).
     fn fill(&mut self, editor: &Editor, bands: &SpaceBands, id: WindowId) {
+        // `C-x b` previews behind its float in this window (ADR 0232): its stand-in's rows and
+        // gutter alone, with none of the window's own region, matches, bands or diagnostics.
+        if previews_behind(editor, id) {
+            let mut screen = std::mem::take(&mut self.screen);
+            let mut gutter = std::mem::take(&mut self.gutter);
+            editor.drawn_screen_of(id, &mut screen);
+            editor.drawn_gutter_into(id, &screen, &mut gutter);
+            *self = Self {
+                screen,
+                gutter,
+                ..Self::default()
+            };
+            return;
+        }
         editor.screen_of(id, &mut self.screen);
         let screen = &self.screen;
         editor.region_cells(id, screen, &mut self.region);
@@ -107,6 +121,28 @@ impl WindowCells {
         self.transcript.fill(editor, (id, screen));
         self.card.fill(editor, (id, screen), &mut self.band);
     }
+}
+
+/// Whether `C-x b` previews behind its float in the tiled window `id`, which then draws the
+/// selected buffer in place of its own (ADR 0232).
+pub(super) fn previews_behind(editor: &Editor, id: WindowId) -> bool {
+    editor
+        .preview_behind()
+        .is_some_and(|(behind, _)| behind == id)
+}
+
+/// Whether the tiled window `id` is docked in the window `C-x b` previews behind, whose host's
+/// buffer that window no longer draws while it does (ADR 0232).
+fn docked_behind(editor: &Editor, id: WindowId) -> bool {
+    let Some((behind, _)) = editor.preview_behind() else {
+        return false;
+    };
+    let host = editor
+        .window_by_id(behind)
+        .map(oso_core::window::Window::buffer);
+    (editor.window_by_id(id))
+        .and_then(oso_core::window::Window::docked)
+        .is_some_and(|(docked, _)| Some(docked) == host)
 }
 
 /// Fills in what every tiled window draws, in the tree's order, into `cells`, which keeps a
@@ -322,7 +358,9 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
         for (index, ((id, regions), cells)) in shown() {
             let labels = (runs..runs + label_runs(cells), index);
             runs = labels.0.end;
-            if (*id == tiled) == last {
+            // A dock of the window `C-x b` previews behind draws nothing (ADR 0232).
+            if (*id == tiled) == last && !docked_behind(editor, *id) {
+                let regions = &drawn_regions(editor, *id, regions);
                 let content = text(editor, (*id, *id == selected), cells, drawn, labels);
                 let background = docked_face(*id);
                 let its = (pane_id(*id, Part::Text), rules(*id));
@@ -333,32 +371,18 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
     let (rows, lines) = drawn.placeholders;
     // An empty composer is one row, its placeholder's.
     let hints = rows.iter().zip(lines);
+    let hints = hints.filter(|(row, _)| !docked_behind(editor, row.0));
     list.extend(hints.map(|(row, line)| placeholder::pane(row, line, rules(row.0))));
-    let mut at = 0;
-    for ((id, regions), cells) in windows.iter().zip(drawn.cells) {
-        let rows = cells.gutter.rows().count();
-        let gutter = drawn.gutters.get(at..at + rows).unwrap_or_default();
-        at += rows;
-        // The sign column at the gutter's left, while a server follows the buffer (ADR 0138).
-        let (signs, numbers) = split_gutter(regions.gutter, !cells.signs.is_empty());
-        if let Some(signs) = signs {
-            let content = PaneContent::Signs(&cells.signs);
-            list.push(pane(pane_id(*id, Part::Signs), signs, None, content));
-        }
-        // No band: the current line's number marks the line there. A composer's is on its text's
-        // background.
-        let content = PaneContent::Lines(gutter);
-        let its = (pane_id(*id, Part::Gutter), rules(*id));
-        let composer = docked.contains(id) && composer::is_composer(editor, *id);
-        let background = docked_face(*id).filter(|_| composer);
-        list.push(ruled(its, numbers, background, content));
-    }
-    // What is around the docks (ADR 0170).
-    docked.iter().for_each(|id| rule_panes(editor, *id, list));
+    gutter_panes(editor, drawn, &docked, list);
+    // What is around the docks (ADR 0170), but those of the window `C-x b` previews behind.
+    (docked.iter())
+        .filter(|id| !docked_behind(editor, **id))
+        .for_each(|id| rule_panes(editor, *id, list));
     let (rows, lines) = drawn.footers;
     footer::panes(rows, lines, list);
     // A docked window has no modeline: its host's is under it (ADR 0170).
     for (index, ((id, regions), _)) in shown().filter(|(_, ((id, _), _))| !docked.contains(id)) {
+        let regions = &drawn_regions(editor, *id, regions);
         let modeline = drawn.modelines.get(index).map_or(&[][..], |row| &row[..]);
         let face = modeline_face(status_of(drawn.statuses, (index, *id), &empty));
         let content = PaneContent::Lines(modeline);
@@ -371,6 +395,63 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
     }
     for (id, regions) in windows {
         divider(*id, regions, list);
+    }
+}
+
+/// Pushes every tiled window's sign column and gutter onto `list`, but those of the docks of the
+/// window `C-x b` previews behind (ADR 0232).
+fn gutter_panes<'a>(
+    editor: &'a Editor,
+    drawn: &Drawn<'a>,
+    docked: &[WindowId],
+    list: &mut Vec<Pane<'a>>,
+) {
+    let pane = |(id, rules), region, background, content| Pane {
+        id,
+        region,
+        layer: Layer::TILED,
+        background,
+        panel: None,
+        bands: Bands::NONE,
+        rules,
+        content,
+    };
+    let rules = |id: WindowId| match docked.contains(&id) {
+        true => rules_of(editor, id),
+        false => Rules::NONE,
+    };
+    let mut at = 0;
+    for ((id, regions), cells) in editor.frame().windows().iter().zip(drawn.cells) {
+        let rows = cells.gutter.rows().count();
+        let gutter = drawn.gutters.get(at..at + rows).unwrap_or_default();
+        at += rows;
+        if docked_behind(editor, *id) {
+            continue;
+        }
+        let regions = &drawn_regions(editor, *id, regions);
+        // The sign column at the gutter's left, while a server follows the buffer (ADR 0138).
+        let (signs, numbers) = split_gutter(regions.gutter, !cells.signs.is_empty());
+        if let Some(signs) = signs {
+            let content = PaneContent::Signs(&cells.signs);
+            let its = (pane_id(*id, Part::Signs), Rules::NONE);
+            list.push(pane(its, signs, None, content));
+        }
+        // No band: the current line's number marks the line there. A composer's is on its text's
+        // background.
+        let content = PaneContent::Lines(gutter);
+        let its = (pane_id(*id, Part::Gutter), rules(*id));
+        let composer = docked.contains(id) && composer::is_composer(editor, *id);
+        let background = super::card::dock_face(editor, *id).filter(|_| composer);
+        list.push(pane(its, numbers, background, content));
+    }
+}
+
+/// The regions the tiled window `id`, laid out at `regions`, draws in: while `C-x b` previews
+/// behind it, the same area with the gutter the selected buffer takes (ADR 0232).
+fn drawn_regions(editor: &Editor, id: WindowId, regions: &WindowRegions) -> WindowRegions {
+    match editor.drawn_window(id) {
+        Some((_, _, drawn)) if previews_behind(editor, id) => drawn,
+        _ => *regions,
     }
 }
 
@@ -417,17 +498,19 @@ fn text<'a>(
     drawn: &Drawn<'a>,
     (labels, index): (std::ops::Range<usize>, usize),
 ) -> PaneContent<'a> {
-    let Some(window) = editor.window_by_id(id) else {
+    // While `C-x b` previews behind it, the stand-in that shows the selected buffer, its
+    // cursor hollow as every window's beneath a prompt (ADR 0232).
+    let Some((window, buffer, _)) = editor.drawn_window(id) else {
         return PaneContent::Lines(&[]);
     };
-    let buffer = editor.shown(window);
     if buffer.is_terminal() {
         return grid(editor, (window, selected), &drawn.terminals);
     }
     let display = buffer.display();
     let cursor = window.cursor_point(&display);
     let screen = &cells.screen;
-    let flash = drawn.flash.and_then(|strength| {
+    // The flash is the window's own, not the stand-in's (ADR 0232).
+    let flash = (drawn.flash.filter(|_| !previews_behind(editor, id))).and_then(|strength| {
         let cells = editor.flash_cells(id, screen)?;
         Some(FlashFill { cells, strength })
     });

@@ -8,6 +8,7 @@
 //! it reads. The rest move the selection, which the editor keeps with the prompt.
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
+use oso_core::editor::Preview;
 use oso_core::minibuffer::PromptError;
 
 /// The commands of completion.
@@ -80,6 +81,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "preview-completion",
+        doc: "Preview the selected candidate where it stands, without moving, as consult's `C-M-n` and `C-M-p`.\n\nThe previews that follow the selection already show it. In `C-x b`, a recent file's row says it is not open: its file is read only on `RET` (ADR 0232).",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: preview_completion,
+        state: None,
+    },
+    Command {
         name: "insert-completion",
         doc: "Put the selected candidate in the prompt's answer, to edit it before giving it.",
         args: ArgSpec::None,
@@ -126,6 +135,21 @@ fn scroll_completions_up(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandErr
 
 fn scroll_completions_down(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     in_list(ctx, |editor| editor.page_completion(-args.count()))
+}
+
+fn preview_completion(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let candidates = ctx.editor.prompt().and_then(|prompt| prompt.candidates());
+    let Some(candidates) = candidates else {
+        return Err(CommandError::new("No completion here"));
+    };
+    if candidates.is_empty() {
+        return Err(CommandError::new("No match"));
+    }
+    // A recent file's row of `C-x b`: no reader draws its lines behind yet (ADR 0232).
+    if ctx.editor.preview() == Some(Preview::NotOpen) {
+        return Err(CommandError::new("not open"));
+    }
+    Ok(())
 }
 
 fn insert_completion(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

@@ -280,6 +280,9 @@ impl Editor {
                 }
                 candidates.apply(matched, true);
                 self.relayout_prompt();
+                // The row selected may have changed with no command: what `C-x b` shows behind
+                // its float follows (ADR 0232).
+                self.fit_behind();
             }
             Report::Merged { merged, .. } => {
                 let Some((candidates, seen)) = self.completion_mut() else {

@@ -50,7 +50,7 @@ pub(super) fn tiled_panes<'a>(
     list: &mut Vec<Pane<'a>>,
 ) {
     tiled::panes(editor, drawn, list);
-    show_shots(pages, list);
+    show_shots(editor, pages, list);
 }
 
 /// Draws the frame's `list` with `draw`, after noting into `covered` the page windows of
@@ -67,8 +67,10 @@ pub(super) fn then_draw<R>(
 
 /// Puts each hidden page's snapshot, or nothing, in place of its window's text, and each page's
 /// dimmed snapshot, under its line, where another window has its view.
-pub(super) fn show_shots<'a>(pages: &'a [PageDrawn], list: &mut Vec<Pane<'a>>) {
-    for page in pages {
+pub(super) fn show_shots<'a>(editor: &Editor, pages: &'a [PageDrawn], list: &mut Vec<Pane<'a>>) {
+    // Not where `C-x b` previews another buffer behind its float (ADR 0232).
+    let behind = editor.preview_behind().map(|(window, _)| window);
+    for page in pages.iter().filter(|page| Some(page.window) != behind) {
         let (content, line) = match &page.shows {
             PageShows::Live | PageShows::Elsewhere(None) => continue,
             PageShows::Shot(Some(image)) => {
@@ -109,8 +111,15 @@ pub(super) fn covered(
     covered: &mut Vec<WindowId>,
 ) {
     covered.clear();
+    // Where `C-x b` previews another buffer behind its float, the page's view hides, as for a
+    // float over it, wherever the float is (ADR 0232).
+    let behind = editor.preview_behind().map(|(window, _)| window);
+    if let Some(window) = behind.filter(|window| pages.iter().any(|page| page.window == *window)) {
+        covered.push(window);
+    }
     for page in pages
         .iter()
+        .filter(|page| Some(page.window) != behind)
         .filter(|page| !matches!(page.shows, PageShows::Elsewhere(_)))
     {
         let Some(text) = editor
@@ -184,7 +193,7 @@ mod tests {
         }];
         let text_id = pane_id(window, Part::Text);
         let mut list = vec![pane(text_id, text, Layer::TILED)];
-        show_shots(&pages, &mut list);
+        show_shots(&editor, &pages, &mut list);
         assert!(matches!(list[0].content, PaneContent::Image(_)));
         let mut found = Vec::new();
         covered(&editor, &pages, &list, &mut found);
@@ -231,14 +240,14 @@ mod tests {
             window,
             shows: PageShows::Elsewhere(None),
         }];
-        show_shots(&waiting, &mut list);
+        show_shots(&editor, &waiting, &mut list);
         assert!(matches!(list[0].content, PaneContent::Lines(_)));
         assert_eq!(list.len(), 1);
         let pages = [PageDrawn {
             window,
             shows: PageShows::Elsewhere(Some(image)),
         }];
-        show_shots(&pages, &mut list);
+        show_shots(&editor, &pages, &mut list);
         assert!(matches!(list[0].content, PaneContent::Image(ref view) if view.dim));
         let line = &list[1];
         assert_eq!(line.id, pane_id(window, Part::PageLine));

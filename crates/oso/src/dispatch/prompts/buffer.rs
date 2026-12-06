@@ -36,12 +36,14 @@ impl Dispatcher {
             return (effects, Ok(()));
         }
         let (style, items) = match read.purpose {
-            // The buffers, most recent first; showing takes any name.
+            // The buffers, most recent first; showing takes any name, and shows the selected
+            // one in the window behind the float, as consult-buffer does (ADR 0232).
             Some(purpose) => (
                 CompletionStyle {
                     given_order: true,
                     takes_input: purpose == BufferPurpose::Switch,
-                    preview: purpose == BufferPurpose::Switch,
+                    behind: purpose == BufferPurpose::Switch,
+                    ..CompletionStyle::default()
                 },
                 buffers::candidates(editor, purpose),
             ),

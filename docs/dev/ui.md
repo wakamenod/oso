@@ -194,10 +194,12 @@ are rounded.
   answer. `RET` gives `YYYY-MM-DD`; there is no history.
 - Beside a buffer that may hold secrets, a prompt neither reads nor records history, so its
   order says nothing of earlier answers.
-- **Preview inside the popup.** For commands with a preview, such as buffer
-  switching, ripgrep search and line search, the popup splits: candidates on
-  the left, a preview of the selected candidate on the right. Commands
-  without a preview, such as `M-x`, use a single-column popup.
+- **Preview inside the popup.** For commands with a preview, such as ripgrep
+  search and line search, the popup splits: candidates on the left, a preview
+  of the selected candidate on the right. Commands without a preview, such as
+  `M-x`, use a single-column popup. Buffer switching previews in the window
+  behind the popup instead, as consult-buffer does
+  ([ADR 0232](adr/0232-c-x-b-previews-in-the-window-behind.md)).
 - The preview is read-only, and it only renders already-open buffers or,
   for a project search, files read from disk that may not hold secrets
   ([ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)).
@@ -409,9 +411,11 @@ are rounded.
   window is selected, but not for a step of `M-,` or `M-/`, and `q` sends the buffer it leaves to
   the end. A restart keeps the order. A row is the name, `*` when modified, the size, the mode and
   the path. A name that matches nothing creates a buffer.
-- The float keeps its size: the list takes the left 2/5, the preview the rest, showing the selected
-  buffer from where the window last was in it. A buffer that may hold secrets is never previewed: the
-  preview says `may hold secrets`. A narrow frame drops the preview.
+- The list takes the float's width, and the window behind the float shows the selected buffer
+  where `RET` would leave it, as consult-buffer does, until `RET` or `C-g`; nothing of that window
+  changes before `RET` ([ADR 0232](adr/0232-c-x-b-previews-in-the-window-behind.md)). A buffer
+  that may hold secrets is never shown there: the window keeps the last one shown, and the row
+  says `may hold secrets`.
 - A window comes back to a buffer where it left it: cursors, marks and scroll.
 - Two files with one name show as `notes.md<work>` and `notes.md<home>`.
 - `C-x k` reads a buffer, the current first, then those the window showed before, and asks before
@@ -421,7 +425,8 @@ are rounded.
   and then through the others, the least recently used first for `M-,`.
 - `C-.` lists the mark ring, with the buffer around the selected mark in the preview.
 - After the buffers, `C-x b` lists the recent files no buffer visits, each its path from `~/`
-  marked `file`; their preview says `not open`, and `RET` opens one
+  marked `file`; on their rows the window behind keeps the last buffer shown, `C-M-n` and `C-M-p`
+  say `not open` beside the answer, and `RET` opens one
   ([ADR 0148](adr/0148-recent-files.md)).
 
 ### Recent files (`C-x C-r`)
