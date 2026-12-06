@@ -133,10 +133,8 @@ pub(super) struct OrgState {
 pub(super) struct OrgVisibilities {
     states: HashMap<BufferId, OrgState>,
     requests: Vec<OrgOutlineRequest>,
-    /// `[org] startup-indented`: Org buffers open indented unless `#+STARTUP` says (ADR 0237).
-    pub(super) startup_indented: bool,
-    /// `[org] modern`: Org buffers open with glyphs (ADR 0240).
-    pub(super) startup_modern: bool,
+    /// How Org buffers open, as `[org]` says (ADR 0237, ADR 0240).
+    pub(super) looks: super::org_modern::OrgLooks,
 }
 
 impl Editor {
@@ -254,6 +252,7 @@ impl Editor {
     /// Drops buffer `id`'s Org state, as the buffer goes.
     pub(super) fn forget_org_state(&mut self, id: BufferId) {
         self.org_visibilities.states.remove(&id);
+        self.org_visibilities.looks.early.remove(&id);
         self.org_visibilities
             .requests
             .retain(|request| request.buffer != id);

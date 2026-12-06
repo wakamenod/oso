@@ -4598,6 +4598,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::org_modern(&self, oso_core::buffer::BufferId) -> bool
 pub fn oso_core::editor::Editor::set_org_modern(&mut self, oso_core::buffer::BufferId, bool) -> core::result::Result<(), alloc::string::String>
 pub fn oso_core::editor::Editor::set_org_startup_modern(&mut self, bool)
+pub fn oso_core::editor::Editor::settle_org_startup(&mut self)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::org_opened(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::org_outline_read(&mut self, oso_core::editor::OrgOutlineRequest, &oso_core::org::Outline) -> core::result::Result<oso_core::editor::OrgDone, alloc::string::String>

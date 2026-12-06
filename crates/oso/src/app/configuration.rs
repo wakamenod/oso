@@ -428,6 +428,9 @@ impl App {
         (self.editor).set_org_startup_indented(configuration.in_force.org_startup_indented);
         // And with their stars and bullets as glyphs, as `global-org-modern-mode` (ADR 0240).
         (self.editor).set_org_startup_modern(configuration.in_force.org_modern);
+        // The first look's, for the Org buffers that opened before it, as the file named at
+        // launch or those a restart carried (ADR 0240).
+        self.editor.settle_org_startup();
         // On every look, as neither has a run-time switch (ADR 0116).
         let jump = &configuration.in_force.jump;
         self.editor.set_jump_keys(jump.keys.clone());

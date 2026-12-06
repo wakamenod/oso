@@ -168,6 +168,16 @@ table keeps its width. This differs from Emacs's thin lines, and the author acce
   section, oso reads no block to the buffer's end, as the batch does; on the screen, a later
   block in another stretch may be read.
 
+#### Settings that come after a file opened (2026-12-06)
+
+The configuration is read off the UI thread, so the file named at launch, or one a restart
+carries, may open before `[org]`'s settings are applied, and opened without them, for
+`startup-indented` (ADR 0237) as for `modern`. The Org buffers that open before the first
+settings are now kept with what their `#+STARTUP` said of indenting, and when the settings come
+(`Editor::settle_org_startup`), each that is still in Org mode and was not toggled since takes
+the look it would have opened with. Later settings are for the buffers that open after them, as
+Emacs's startup options are.
+
 ### Left
 
 - Tables and rules (this step's second pull request).
