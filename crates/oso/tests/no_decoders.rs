@@ -33,8 +33,10 @@ fn tree(package: &str, features: &str) -> Vec<String> {
     let mut args: Vec<std::ffi::OsString> = [
         "tree",
         "--quiet",
+        // Not --offline: `--target all` needs every target's manifests, and a machine that
+        // builds for one target lacks the others' crates until cargo fetches them, each
+        // checked against Cargo.lock's checksum.
         "--locked",
-        "--offline",
         "--package",
         package,
         "--target",
