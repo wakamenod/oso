@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: the editor or the display map.
 
-use super::{Hiding, LINE_LIMIT, Line, conceals, joins};
+use super::{Hiding, LINE_LIMIT, Line, conceals, joins, link_target_at};
 
 const ALL: Hiding = Hiding {
     emphasis: true,
@@ -212,4 +212,68 @@ fn what_joins_is_text_and_items_with_something_on_them() {
         text: "text",
         protected: true
     }));
+}
+
+/// The target of the link at each place of `text` read as a line, none protected: the target's
+/// text where there is a link, `-` where there is none.
+fn targets(text: &str, protected: bool) -> Vec<String> {
+    (0..=text.len())
+        .map(|at| {
+            let line = Line { text, protected };
+            link_target_at(line, at).map_or("-".to_owned(), |range| text[range].to_owned())
+        })
+        .collect()
+}
+
+#[test]
+fn the_link_at_a_place_is_any_link_org_reads_there_from_its_first_byte_to_its_last() {
+    let text = "a [[t][d]] [[u]] b";
+    let found = targets(text, false);
+    assert_eq!(found[1], "-");
+    assert!(found[2..10].iter().all(|target| target == "t"), "{found:?}");
+    assert_eq!(found[10], "-", "past its last byte");
+    assert!(
+        found[11..16].iter().all(|target| target == "u"),
+        "{found:?}"
+    );
+    assert_eq!(found[16], "-");
+    // A plain address, a link in emphasis, a comment's and a title's.
+    for (line, at, target) in [
+        ("see https://example.com/a now", 6, "https://example.com/a"),
+        ("*bold [[file:x.org][x]]*", 8, "file:x.org"),
+        ("# a comment [[*Heading]]", 14, "*Heading"),
+        ("#+title: [[t][d]]", 11, "t"),
+        ("** H [[t][d]]", 7, "t"),
+        ("| [[t][d]] |", 3, "t"),
+    ] {
+        let line_of = Line {
+            text: line,
+            protected: false,
+        };
+        let found = link_target_at(line_of, at).map(|range| &line[range]);
+        assert_eq!(found, Some(target), "{line:?}");
+    }
+}
+
+#[test]
+fn no_link_is_read_in_code_a_protected_block_another_keyword_or_a_long_line() {
+    for (line, at) in [
+        ("~[[t][d]]~", 3),
+        ("=[[t][d]]=", 3),
+        ("#+link: [[t][d]]", 10),
+        (": [[t][d]]", 4),
+    ] {
+        let line_of = Line {
+            text: line,
+            protected: false,
+        };
+        assert_eq!(link_target_at(line_of, at), None, "{line:?}");
+    }
+    assert!(targets("[[t][d]]", true).iter().all(|target| target == "-"));
+    let long = format!("[[t][d]]{}", "x".repeat(LINE_LIMIT));
+    let line = Line {
+        text: &long,
+        protected: false,
+    };
+    assert_eq!(link_target_at(line, 2), None);
 }

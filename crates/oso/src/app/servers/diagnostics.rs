@@ -2,7 +2,8 @@
 //! Diagnostics, step 6), on the UI thread: a set the server's thread placed and mapped to a
 //! revision is mapped through the edits since by the buffer, O(entries), and swapped in. A
 //! document kept from its server loses its set, which no longer follows what the server has.
-//! Once the cursor stays 300 ms on a diagnostic, the echo area says it (Q14). The reports of
+//! Once the cursor stays 300 ms on a diagnostic, the echo area says it (Q14), and on a link in
+//! an Org buffer, its target (ADR 0244, 4), a diagnostic first. The reports of
 //! files no buffer holds are kept by path, shared with the server's thread, for `M-g d`, whose
 //! rows are built on a thread of their own from a snapshot (step 6b, `rows`), and for the agent
 //! channel's `diagnostics`, which `app/agent/reads.rs` answers with them and the servers'
@@ -18,7 +19,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{BufferId, Mode};
 use oso_core::diagnostic::Diagnostics;
 use oso_core::editor::{DiagnosticRows, Editor};
 use oso_core::window::WindowId;
@@ -250,22 +251,23 @@ impl AtPoint {
     }
 }
 
-/// Where the cursor of `editor` is, if a diagnostic covers it.
+/// Where the cursor of `editor` is, if a diagnostic covers it or the buffer is an Org buffer,
+/// whose link there, if any, is read once the time is up: a line read then, not at each wake.
 fn place(editor: &Editor) -> Option<Place> {
     let (window, buffer) = editor.current();
     let offset = window.selections.primary().cursor;
-    let id = window.buffer();
-    buffer
-        .diagnostics()?
-        .at(offset)
-        .next()
-        .map(|_| (window.id(), id, buffer.revision(), offset))
+    let on_diagnostic = buffer
+        .diagnostics()
+        .is_some_and(|diagnostics| diagnostics.at(offset).next().is_some());
+    (on_diagnostic || buffer.mode() == Mode::Org)
+        .then(|| (window.id(), window.buffer(), buffer.revision(), offset))
 }
 
 impl App {
     /// Before the loop waits: once the cursor has stayed 300 ms on a diagnostic, the echo area
-    /// says it, unless it says something else (Q14). Never logged, as ElDoc's are not (step 6's
-    /// Q7).
+    /// says it, unless it says something else (Q14); on a link in an Org buffer, `LINK: ` and its
+    /// target, as Org's help text on a hover says, which oso says at point too, for a target its
+    /// description hides (ADR 0244, 4). Never logged, as ElDoc's are not (step 6's Q7).
     pub(in crate::app) fn diagnostic_at_point_if_due(&mut self) {
         let now = Instant::now();
         let at_point = &mut self.servers.at_point;
@@ -273,7 +275,8 @@ impl App {
         if !at_point.take_due(now) || self.editor.macro_replaying() {
             return;
         }
-        let Some(text) = self.editor.diagnostic_at_point() else {
+        let said = self.editor.diagnostic_at_point();
+        let Some(text) = said.or_else(|| self.editor.org_link_at_point()) else {
             return;
         };
         let before = std::mem::replace(&mut at_point.said, text.clone());
@@ -315,5 +318,15 @@ mod tests {
         let later = start + AT_POINT_DELAY * 4;
         at_point.seen(Some((window, buffer, revision, 5)), later);
         assert_eq!(at_point.next_wake(), Some(later + AT_POINT_DELAY));
+    }
+
+    #[test]
+    fn the_cursor_in_an_org_buffer_is_a_place_for_its_link_and_elsewhere_none() {
+        let mut buffer = oso_core::buffer::Buffer::from_text("notes.org", "[[t][d]]\n");
+        assert!(buffer.set_mode(Mode::Org));
+        let editor = Editor::with_buffer(buffer);
+        assert!(place(&editor).is_some());
+        let plain = Editor::with_buffer(oso_core::buffer::Buffer::from_text("notes.txt", "x"));
+        assert_eq!(place(&plain), None);
     }
 }
