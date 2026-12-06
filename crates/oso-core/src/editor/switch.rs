@@ -558,7 +558,8 @@ impl Editor {
 /// directory's listing (ADR 0134), a git status, log, graph or pull request (ADR 0127) or an
 /// annotation (ADR 0209), as Emacs's dired, magit and `vc-annotate` buffers are, a rename's
 /// preview (ADR 0138), what a session's move waits for, whose kill cancels it (ADR 0151), a
-/// native session's (ADR 0165), a web page's text (ADR 0206, B4c), or `*Tangle*` (ADR 0228).
+/// native session's (ADR 0165), a web page's text (ADR 0206, B4c), `*Tangle*` (ADR 0228), or
+/// a PDF's outline (ADR 0231, step 5d), as pdf-tools' is.
 pub(super) fn kept_as_users(buffer: &Buffer) -> bool {
     let kept = [
         Mode::GitDiscarded,
@@ -566,6 +567,7 @@ pub(super) fn kept_as_users(buffer: &Buffer) -> bool {
         Mode::SessionMove,
         Mode::PageText,
         Mode::Tangle,
+        Mode::PdfOutline,
     ];
     super::listings::is_listing(buffer)
         || super::git::is_git_status(buffer)

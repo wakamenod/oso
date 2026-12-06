@@ -5,7 +5,7 @@
 
 use proptest::prelude::*;
 
-use super::{OutlineEntry, read_labels, read_outline, write_labels, write_outline};
+use super::{OutlineEntry, cut, read_labels, read_outline, write_labels, write_outline};
 use crate::limits::{MAX_LABEL, MAX_OUTLINE, MAX_OUTLINE_DEPTH, MAX_PAGES, MAX_TITLE};
 use crate::message::Error;
 
@@ -116,7 +116,9 @@ proptest! {
         let mut out = vec![0; 1 << 16];
         let (len, count) = write_outline(&entries, &mut out);
         prop_assert_eq!(read_outline(&out[..len as usize], count).unwrap(), entries);
+        // Twenty characters may pass a label's bytes: it reads back cut at a character's edge.
+        let cut_labels: Vec<&str> = labels.iter().map(|label| cut(label, MAX_LABEL)).collect();
         let (len, count) = write_labels(&labels, &mut out);
-        prop_assert_eq!(read_labels(&out[..len as usize], count).unwrap(), labels);
+        prop_assert_eq!(read_labels(&out[..len as usize], count).unwrap(), cut_labels);
     }
 }

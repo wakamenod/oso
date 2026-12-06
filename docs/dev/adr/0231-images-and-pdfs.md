@@ -1025,6 +1025,57 @@ viewer. Search stays step 6.
     kept, and the writer's quiet and flush. e2e: `M-g g 3`, `B` back to page 1, `N` to page 3
     and again saying "Beginning of history"; `m a`, `M-<`, `' a` back on page 3; `W`, an exit,
     and the file opened again on page 3 fitted to the width.
+- **5d-1, the outline buffer and `M-g l`:** 5d is two PRs: 5d-1 the outline buffer and its
+  keys, and `M-g l`; 5d-2 the outline's folding (`TAB`, `d`, `s`, `a`, `Q`, `u`, `f`, `b`, and
+  only the top level of a long outline). pdf-tools' `pdf-outline.el` was read for what it does,
+  nothing copied. The author's init changes none of its keys.
+  - **Asked through a view:** the helper's `Outline` and `Labels` (5a) are asked through a PDF
+    view's own slot once its page needs nothing more, and kept by buffer and revision. The
+    labels are asked once a view counted the pages; the outline when `o` wants it. An answer
+    that is not the list, such as a timeout, says the list could not be read and leaves the
+    page as it is. A list a view asked for whose window went is asked for through another.
+  - **`o`** (`pdf-outline`) shows `*Outline NAME*` in the window that shows it, else in
+    another window, split off below if there is none, as `display-buffer`, and selects it;
+    with a prefix argument it stays in the PDF's window. Until the outline is read it says
+    "Reading the PDF's outline…". A PDF with none says "PDF has no outline"; one that could
+    not be read says so. A new outline buffer says "Try SPC, o, . or M-RET".
+  - **The buffer** is internal, in `Mode::PdfOutline` ("PDF Outline"), read-only, with lines
+    truncated, and listed and killed as a person's buffer, as pdf-tools' is. One line an entry:
+    two spaces for each level below the top, the title, then ` (N)`, its page from 1, or
+    ` (invalid)` for an entry that goes to no page (pdf-tools writes it with no space). The
+    text has no newline at its end. A title is the PDF's: each control character and run of
+    white space is one blank, none at either end, and each invisible character, a bidi
+    control among them, is dropped.
+  - **Deviation (the coordinator's choice):** after a revert, `o` builds the outline again in
+    the same buffer from the new revision's; pdf-tools shows the old one.
+  - **Its keys:** `RET` (`pdf-outline-follow-link`) shows the entry's page in the PDF's window
+    and selects it; `M-RET` does so and quits the outline's window first; `SPC` and `C-o`
+    (`pdf-outline-display-link`) show it and stay; `o` selects the PDF's window; `.` goes to
+    the first entry of the page shown or one after it, after its indent; `q` is `quit-window`;
+    `C-c C-q` quits and kills the buffer; `n`, `p`, `<`, `>`, the digits and `-` as
+    pdf-tools binds them. "Nothing to follow here" on an entry with no page, and "PDF buffer
+    was killed" once the PDF's is gone. The PDF's window is the one `o` was typed in while it
+    shows the PDF, else any that does, else one beside the outline's that it is shown in. A
+    page goes through that window's view as `M-g g` does, so its history keeps it; a view
+    just made opens on it. `C-c C-f` (the follow mode) and `mouse-1` come with links.
+  - **Quitting keeps the window:** `q`, `M-RET` and `C-c C-q` quit the outline's window as
+    oso's `quit-window` does (ADR 0171): it shows the buffer it showed before, here the PDF,
+    and stays. Emacs deletes a window `display-buffer` split off; oso's `quit-window` deletes
+    none, for every buffer, so the outline follows it.
+  - **`M-g l`** (`pdf-view-goto-label`) reads "Goto label: ", completing the selected PDF's
+    labels from a host list kept to that PDF, empty for any other buffer. Each label is listed
+    once, at its first page, with that page from 1 beside it, where pdf-tools shows none. It
+    shows that page, or says "No such label: X". A label is what the PDF names a page, or its
+    number from 1.
+  - `PdfChange` gains `Outline(OutlineAct)`, and `OutlineAct` is `Show { select }`, `Follow`,
+    `FollowAndQuit`, `Display`, `SelectPdf`, `ToCurrentPage` and `QuitAndKill`.
+  - Tests: the lines of entries, their indent, pages and invalid ones, titles cleaned, and the
+    current page's entry; the labels asked for once a page is drawn and listed once each, the
+    outline asked for first when wanted and shown once read, a failed one asked for again, and
+    a gone view's list asked for through another; `o` with and without a prefix, the outline's
+    commands only in an outline, and a label's page. e2e: `o` lists a three-entry outline,
+    `n RET` shows page 2 in the PDF's window, `M-g l 1` page 3, labelled `1`, and `o` on a PDF
+    with no outline says so.
 
 ## Changes to accepted ADRs
 

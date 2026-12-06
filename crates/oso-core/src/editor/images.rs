@@ -108,6 +108,29 @@ pub enum PdfChange {
     ToRegister(char),
     /// Show the page, the fit and the scroll kept in the buffer's register of this name (`'`).
     JumpToRegister(char),
+    /// Show the PDF's outline, or act on it from its own buffer (`o`, step 5d).
+    Outline(OutlineAct),
+}
+
+/// What a key of pdf-tools' outline asks, from the PDF's window or the outline's own (step 5d).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutlineAct {
+    /// Show the PDF's outline in a buffer of its own in another window, selected unless not
+    /// `select` (`o`, `C-u o`).
+    Show { select: bool },
+    /// Show the page of the entry at point in the PDF's window, and select that window (`RET`).
+    Follow,
+    /// As [`OutlineAct::Follow`], then quit the outline's window (`M-RET`).
+    FollowAndQuit,
+    /// Show the page of the entry at point in the PDF's window, staying in the outline (`SPC`,
+    /// `C-o`).
+    Display,
+    /// Select the PDF's window (`o`).
+    SelectPdf,
+    /// Move to the entry of the page the PDF's window shows (`.`).
+    ToCurrentPage,
+    /// Quit the outline's window and kill its buffer (`C-c C-q`).
+    QuitAndKill,
 }
 
 /// A change to how fast an animation plays, as Emacs's image-mode makes it.

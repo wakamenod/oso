@@ -27,6 +27,9 @@ pub(crate) mod dired;
 mod edit;
 pub use edit::MAX_CROSSINGS;
 pub use modes::FONT_LOCK;
+// Only the images host, on Unix, lists the labels.
+#[cfg(unix)]
+pub use pdfs::PDF_LABELS;
 pub use projects::PROJECTS_LIST;
 pub use view::TRUNCATE_LINES;
 pub use windows::COMMANDS as WINDOW_COMMANDS;

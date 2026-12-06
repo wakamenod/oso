@@ -411,6 +411,11 @@ features beyond the browser (T11).
   name may hold secrets, or that the recent files would not keep, is never written, and the
   file read back is judged by its names again. The agent channel neither reads it nor opens a
   file from it.
+- A PDF's outline titles and page labels (ADR 0231, step 5d) are the file's text, read by the
+  view helper in its sandbox and checked again as they come back, within its limits. An
+  outline buffer shows each title with its control characters as blanks and its invisible
+  ones, bidi controls among them, dropped, so a line shows what it holds. Nothing of either is
+  written to disk.
 - The browser's history (ADR 0206, B4a), `browser/history` in oso's state directory, is private
   (`0600`) and holds the `http:` and `https:` addresses the person's pages loaded, their titles
   and times, for 90 days: never an address with a user or a password, nor its fragment. A

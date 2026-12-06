@@ -19,6 +19,8 @@
 //!   the box its fit gives turned, and the renderer turns it.
 //! - It keeps its window's history of pages (`history`), and gives and takes what a register
 //!   and its file's saved place keep (`marks`, step 5c-2).
+//! - It asks for its PDF's outline or page labels when the host wants them, once nothing of its
+//!   page is to ask, and hands the answer back as is (step 5d): the host keeps them by buffer.
 
 use std::time::Instant;
 
@@ -47,6 +49,15 @@ use history::History;
 
 /// The most page sizes a view keeps; past it they are read again.
 const MAX_SIZES: usize = 256;
+
+/// A list the helper reads of a PDF (step 5d).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum List {
+    /// Its outline, as `o` lists it.
+    Outline,
+    /// Its pages' labels, as `M-g l` completes them.
+    Labels,
+}
 
 /// One window's view of one PDF buffer.
 pub(super) struct PdfView {
@@ -90,6 +101,10 @@ pub(super) struct PdfView {
     history: History,
     /// It took its file's saved place, or gave up waiting for it.
     placed: bool,
+    /// The list the host wants it to ask for next (step 5d).
+    pub(super) wants: Option<List>,
+    /// The list its request out asks for, whose answer goes to the host.
+    pub(super) listing: Option<List>,
 }
 
 impl PdfView {
@@ -117,6 +132,8 @@ impl PdfView {
             drawn: None,
             history: History::default(),
             placed: false,
+            wants: None,
+            listing: None,
         }
     }
 
@@ -241,8 +258,11 @@ impl PdfView {
                 Some(page) => return Err(format!("No such page: {}", u64::from(page) + 1)),
                 None => {}
             },
-            // The host keeps the registers.
-            PdfChange::Rotate(_) | PdfChange::ToRegister(_) | PdfChange::JumpToRegister(_) => {}
+            // The host keeps the registers and the outline.
+            PdfChange::Rotate(_)
+            | PdfChange::ToRegister(_)
+            | PdfChange::JumpToRegister(_)
+            | PdfChange::Outline(_) => {}
         }
         if self.page != before {
             self.history.push(self.page);
@@ -331,7 +351,7 @@ impl PdfView {
             Some((asked, page)) => page != self.page || (asked != boxed && settled),
         };
         if !wanted {
-            return None;
+            return self.ask_list();
         }
         self.asked = Some((boxed, self.page));
         self.urgent = false;
@@ -340,6 +360,17 @@ impl PdfView {
             max_width: boxed.0,
             max_height: boxed.1,
             frame: self.page,
+        })
+    }
+
+    /// The list the host wants of it, asked once its page needs nothing.
+    fn ask_list(&mut self) -> Option<Ask> {
+        let list = self.wants.take()?;
+        self.listing = Some(list);
+        self.waiting = true;
+        Some(match list {
+            List::Outline => Ask::Outline,
+            List::Labels => Ask::Labels,
         })
     }
 

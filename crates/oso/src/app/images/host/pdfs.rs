@@ -2,7 +2,8 @@
 //! buffer beside the pictures' views, its pages kept in the same cache by page, those before
 //! and after drawn ahead into it, its requests sent through the same opener to the helper in
 //! its PDF role, what pdf-view-mode's keys change, its window's modeline's `P3/12`, and what
-//! agents learn of it.
+//! agents learn of it; and what the helper read of the PDF beside its pages, its outline and
+//! page labels (`lists`), which `o` and `M-g l` use (`outline`, step 5d).
 //!
 //! Must not depend on: a decoder, or anything that blocks the UI thread; what a view asks and
 //! shows is `pages`'.
@@ -21,6 +22,11 @@ use super::super::super::draw::ImageShows;
 use super::super::cache::{Key, Pixels};
 use super::super::pages::PdfView;
 use super::{Images, NotAsked, whole};
+
+mod lists;
+mod outline;
+
+pub(super) use lists::Lists;
 
 /// The line a PDF's view shows where no helper runs.
 #[cfg(not(target_os = "macos"))]
@@ -128,6 +134,7 @@ impl Images {
         {
             view.take_place(place);
         }
+        kept.lists.give(view);
         let mut ask = view.next_ask(area, now);
         if let Some(Ask::Decode {
             max_width,
@@ -203,6 +210,12 @@ impl Images {
         let Some(view) = self.pdfs.iter_mut().find(|view| view.slot == slot) else {
             return;
         };
+        // An outline or labels go to the host, whatever came: the page stays as it is.
+        if let Some(list) = view.listing.take() {
+            view.waiting = false;
+            let read = (view.buffer, view.revision);
+            return self.kept.lists.answered(read, list, answer);
+        }
         let version = match (&answer, view.asked) {
             (
                 Answer::Pixels {
@@ -242,6 +255,16 @@ impl Images {
         });
         self.kept
             .forget_registers(|buffer| editor.buffer(buffer).is_some());
+        let current = |buffer, revision| {
+            (editor.buffer(buffer)).is_some_and(|buffer| buffer.revision() == revision)
+        };
+        let asking = |slot| {
+            self.pdfs
+                .iter()
+                .any(|view| view.slot == slot && view.listing.is_some())
+        };
+        let alive = |buffer| editor.buffer(buffer).is_some();
+        self.kept.lists.forget(current, alive, asking);
         for view in self.pdfs.iter_mut().filter(|view| !view.seen) {
             if view.picture.take().is_some() {
                 view.asked = None;
@@ -265,7 +288,8 @@ impl Images {
 
     /// Adds to the agent channel's `entry` for the PDF `buffer` what its views say: its page
     /// count, the page a window shows, from 1, how it fits, its size there as turned, how far
-    /// it is scrolled and how far turned clockwise, in degrees.
+    /// it is scrolled and how far turned clockwise, in degrees, and how many labels `M-g l`
+    /// lists once they are read (step 5d).
     pub(super) fn add_pdf(&self, buffer: BufferId, entry: &mut serde_json::Value) {
         entry["kind"] = serde_json::json!("pdf");
         let Some(view) = self
@@ -287,6 +311,7 @@ impl Images {
             "shown": shown,
             "scroll": { "x": x, "y": y },
             "rotation": u32::from(view.turns) * 90,
+            "labels": self.kept.lists.labels(buffer, view.revision).map(|labels| labels.len()),
         });
     }
 }
@@ -301,6 +326,9 @@ impl App {
         buffer: BufferId,
         change: PdfChange,
     ) {
+        if let PdfChange::Outline(act) = change {
+            return self.outline_act(window, buffer, act);
+        }
         let cell = self.view.as_ref().map_or((0, 0), |view| {
             let grid = view.render_state.pixel_grid();
             let (origin, cell) = (grid.cell(0, 0), grid.cell(1, 1));
@@ -313,12 +341,13 @@ impl App {
             let path = path.to_path_buf();
             self.images.note_place((window, buffer), &path);
         }
-        self.note_pages();
+        self.note_pdfs();
         self.request_redraw();
     }
 
-    /// Says in each window's modeline which page of its PDF shows, where that changed.
-    pub(super) fn note_pages(&mut self) {
+    /// Says in each window's modeline which page of its PDF shows, where that changed; shows
+    /// the outlines read since `o` asked; and keeps `M-g l`'s list the selected PDF's labels.
+    pub(super) fn note_pdfs(&mut self) {
         let notes: Vec<(WindowId, String)> = self
             .editor
             .windows()
@@ -330,6 +359,26 @@ impl App {
             .collect();
         for (window, note) in notes {
             self.editor.set_view_note(window, note);
+        }
+        self.show_read_outlines();
+        self.list_pdf_labels();
+    }
+
+    /// Keeps `M-g l`'s list the labels of the PDF the selected window shows, once read, and
+    /// empty until then, so that its prompt never lists another PDF's. While another buffer is
+    /// selected, such as the prompt's own, the list stays as it is.
+    fn list_pdf_labels(&mut self) {
+        let (_, buffer) = self.editor.current();
+        if !buffer.is_pdf() {
+            return;
+        }
+        let (id, revision) = (self.editor.window().buffer(), buffer.revision());
+        let labels =
+            (self.images.kept.lists.labels(id, revision)).map_or_else(|| Arc::from([]), Arc::clone);
+        let listed = self.editor.listed_candidates(crate::commands::PDF_LABELS);
+        let same = Arc::ptr_eq(&listed, &labels) || (listed.is_empty() && labels.is_empty());
+        if !same {
+            self.editor.set_listed(crate::commands::PDF_LABELS, labels);
         }
     }
 }

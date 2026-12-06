@@ -6,7 +6,8 @@
 //! (step 5c) scroll a page fitted to the width on to the next page at its bottom and back to the
 //! previous one's bottom at its top, and turn it; and (step 5c-2) walk the window's history of
 //! pages, keep a place in a register and show it again, and open the file again, after an exit,
-//! on the page and fit it showed last.
+//! on the page and fit it showed last; and (step 5d-1) show the outline in a buffer of its own,
+//! go to an entry's page from it, go to a page by its label, and say when a PDF has no outline.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a page is fitted, and the helper's drawing are in unit tests.
@@ -34,7 +35,29 @@ fn two_pages() -> Vec<u8> {
 }
 
 /// A PDF of a page of `size` points for each of `fills`, each page all that colour.
-fn pdf((width, height): (u32, u32), fills: &[&str]) -> Vec<u8> {
+fn pdf(size: (u32, u32), fills: &[&str]) -> Vec<u8> {
+    pdf_with(size, fills, "", &[])
+}
+
+/// A PDF of three pages of 100 × 200 points, red, blue and green, labelled `i`, `ii` and `1`,
+/// whose outline is `Preface` on the first page, `Chapter` on the second and, below it,
+/// `Section` on the third.
+fn outlined() -> Vec<u8> {
+    // The pages are objects 3, 5 and 7; the outline's start at 9.
+    let catalog = "/Outlines 9 0 R /PageLabels << /Nums [0 << /S /r >> 2 << /S /D >>] >>";
+    let outline = [
+        "<< /Type /Outlines /First 10 0 R /Last 11 0 R /Count 3 >>",
+        "<< /Title (Preface) /Parent 9 0 R /Next 11 0 R /Dest [3 0 R /Fit] >>",
+        "<< /Title (Chapter) /Parent 9 0 R /Prev 10 0 R /First 12 0 R /Last 12 0 R /Count 1 \
+         /Dest [5 0 R /Fit] >>",
+        "<< /Title (Section) /Parent 11 0 R /Dest [7 0 R /Fit] >>",
+    ];
+    pdf_with((100, 200), &["1 0 0", "0 0 1", "0 1 0"], catalog, &outline)
+}
+
+/// As [`pdf`], with `catalog` added to the catalog's entries and `extra` objects after the
+/// pages', numbered from 3 + 2 × the pages.
+fn pdf_with((width, height): (u32, u32), fills: &[&str], catalog: &str, extra: &[&str]) -> Vec<u8> {
     let page = |contents: usize| {
         format!(
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << >> \
@@ -49,7 +72,7 @@ fn pdf((width, height): (u32, u32), fills: &[&str]) -> Vec<u8> {
         .map(|at| format!("{} 0 R", 3 + 2 * at))
         .collect();
     let mut objects = vec![
-        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+        format!("<< /Type /Catalog /Pages 2 0 R {catalog}>>"),
         format!(
             "<< /Type /Pages /Kids [{}] /Count {} >>",
             kids.join(" "),
@@ -60,6 +83,7 @@ fn pdf((width, height): (u32, u32), fills: &[&str]) -> Vec<u8> {
         objects.push(page(4 + 2 * at));
         objects.push(stream(fill));
     }
+    objects.extend(extra.iter().map(|object| (*object).to_owned()));
     let mut out = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::new();
     for (at, object) in objects.iter().enumerate() {
@@ -401,4 +425,53 @@ fn pdf_view_mode_s_history_and_registers_go_back_and_the_page_is_kept_over_an_ex
     let state = wait_for_page(&mut again, "P3/3");
     assert_eq!(shown_width(&state).1, "width", "the fit is kept too");
     wait_for_colour(&mut again, BLUE, &[RED, GREEN]);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn pdf_outline_lists_the_entries_goes_to_their_pages_and_m_g_l_goes_to_a_label() {
+    let scratch = Scratch::new("pdf-outline");
+    let file = scratch.write("outlined.pdf", &outlined());
+    let plain = scratch.write("plain.pdf", &two_pages());
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("pdf-view-mode", |state| {
+        state["buffer"]["read_only"] == "pdf"
+    });
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    wait_for_page(&mut app, "P1/3");
+
+    app.send_keys("o");
+    let state = app.wait_for("the outline", |state| {
+        state["buffer"]["name"] == "*Outline outlined.pdf*"
+    });
+    assert_eq!(state["text"]["rows"][0], "Preface (1)");
+    assert_eq!(state["text"]["rows"][1], "Chapter (2)");
+    assert_eq!(state["text"]["rows"][2], "  Section (3)");
+    assert_eq!(state["echo"], "Try SPC, o, . or M-RET");
+
+    // RET on `Chapter` shows its page in the PDF's window and selects it.
+    app.send_keys("n RET");
+    wait_for_page(&mut app, "P2/3");
+    wait_for_colour(&mut app, BLUE, &[RED, GREEN]);
+
+    // The labels are the PDF's: `1` is the third page's. They are read after the page.
+    app.wait_for("the labels", |state| {
+        shown_pdf(state).is_some_and(|pdf| pdf["labels"] == 3)
+    });
+    app.send_keys("M-g l");
+    wait_for_prompt(&mut app, "Goto label: ");
+    app.send_keys("1 RET");
+    wait_for_page(&mut app, "P3/3");
+    wait_for_colour(&mut app, GREEN, &[RED, BLUE]);
+
+    app.open_file(&plain);
+    app.wait_for("the plain PDF", |state| {
+        state["buffer"]["name"] == "plain.pdf"
+    });
+    wait_for_page(&mut app, "P1/2");
+    app.send_keys("o");
+    app.wait_for("no outline", |state| state["echo"] == "PDF has no outline");
 }
