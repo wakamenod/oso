@@ -7,6 +7,7 @@
 //! Must not depend on: a decoder, or anything that blocks the UI thread; what a view asks and
 //! shows is `pages`'.
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -87,9 +88,16 @@ impl Images {
         change: PdfChange,
         cell: (u32, u32),
     ) -> Result<(), String> {
-        if let PdfChange::Rotate(_) = change {
-            let mut views = self.pdfs.iter_mut().filter(|view| view.buffer == buffer);
-            return views.try_for_each(|view| view.change(change, cell));
+        match change {
+            PdfChange::Rotate(_) => {
+                let mut views = self.pdfs.iter_mut().filter(|view| view.buffer == buffer);
+                return views.try_for_each(|view| view.change(change, cell));
+            }
+            PdfChange::ToRegister(name) => return self.register_pdf((window, buffer), name, false),
+            PdfChange::JumpToRegister(name) => {
+                return self.register_pdf((window, buffer), name, true);
+            }
+            _ => {}
         }
         let view = self
             .pdfs
@@ -98,19 +106,28 @@ impl Images {
         view.map_or(Ok(()), |view| view.change(change, cell))
     }
 
-    /// The view of `pair`, a window and a PDF buffer at its revision, in the frame being made,
-    /// whose text area is `area`: what it shows, its page taken from the cache if the cache
-    /// holds the one it would ask for, and else what to ask, with its slot.
+    /// The view of `pair`, a window and a PDF buffer at its revision, of the file at `path`, in
+    /// the frame being made, whose text area is `area`: what it shows, its page taken from the
+    /// cache if the cache holds the one it would ask for, and else what to ask, with its slot. A
+    /// new view takes its file's saved place first, once the places are read.
     pub(super) fn draw_pdf(
         &mut self,
         (window, buffer, revision): (WindowId, BufferId, u64),
+        path: &Path,
         area: (u32, u32),
         now: Instant,
     ) -> (ImageShows, Option<(u64, Ask)>) {
         let at = self.pdf_at(window, buffer, revision);
-        let Self { pdfs, cache, .. } = self;
+        let Self {
+            pdfs, cache, kept, ..
+        } = self;
         let view = &mut pdfs[at];
         view.seen = true;
+        if view.unplaced()
+            && let Ok(place) = kept.place_of(path)
+        {
+            view.take_place(place);
+        }
         let mut ask = view.next_ask(area, now);
         if let Some(Ask::Decode {
             max_width,
@@ -223,6 +240,8 @@ impl Images {
             editor.buffer(view.buffer).is_some()
                 && editor.windows().any(|window| window.id() == view.window)
         });
+        self.kept
+            .forget_registers(|buffer| editor.buffer(buffer).is_some());
         for view in self.pdfs.iter_mut().filter(|view| !view.seen) {
             if view.picture.take().is_some() {
                 view.asked = None;
@@ -289,6 +308,10 @@ impl App {
         });
         if let Err(why) = self.images.change_pdf((window, buffer), change, cell) {
             self.editor.message(why);
+        }
+        if let Some(path) = self.editor.buffer(buffer).and_then(|buffer| buffer.path()) {
+            let path = path.to_path_buf();
+            self.images.note_place((window, buffer), &path);
         }
         self.note_pages();
         self.request_redraw();

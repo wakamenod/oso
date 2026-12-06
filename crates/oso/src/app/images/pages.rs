@@ -17,6 +17,8 @@
 //!   the next or the previous page (`scroll`, step 5c). `R` turns the pages of its buffer in
 //!   every window, as pdf-tools' rotation is the buffer's; the helper draws a page upright, in
 //!   the box its fit gives turned, and the renderer turns it.
+//! - It keeps its window's history of pages (`history`), and gives and takes what a register
+//!   and its file's saved place keep (`marks`, step 5c-2).
 
 use std::time::Instant;
 
@@ -33,10 +35,15 @@ use super::view::{REFIT_AFTER, VIEW_IDS};
 
 mod ahead;
 mod fit;
+mod history;
+mod marks;
 mod scroll;
 
 pub(super) use ahead::Ahead;
 pub(super) use fit::Fit;
+pub(super) use marks::{Mark, Place};
+
+use history::History;
 
 /// The most page sizes a view keeps; past it they are read again.
 const MAX_SIZES: usize = 256;
@@ -79,6 +86,10 @@ pub(super) struct PdfView {
     pub(super) turns: u8,
     /// The box and page its picture was drawn for.
     drawn: Option<((u32, u32), u32)>,
+    /// The pages it showed.
+    history: History,
+    /// It took its file's saved place, or gave up waiting for it.
+    placed: bool,
 }
 
 impl PdfView {
@@ -104,6 +115,8 @@ impl PdfView {
             scroll: (0, 0),
             turns: 0,
             drawn: None,
+            history: History::default(),
+            placed: false,
         }
     }
 
@@ -115,6 +128,7 @@ impl PdfView {
         self.fit = old.fit;
         self.turns = old.turns;
         self.scroll = old.scroll;
+        self.placed = true;
         self
     }
 
@@ -182,6 +196,7 @@ impl PdfView {
             return Ok(());
         };
         let last = pages.saturating_sub(1);
+        let before = self.page;
         match change {
             PdfChange::Next(steps) => {
                 let to = i64::from(self.page).saturating_add(steps);
@@ -221,7 +236,16 @@ impl PdfView {
             PdfChange::LineOrPage(lines) => {
                 self.scroll_or_page(ImageScroll::Lines(lines), cell, false)?;
             }
-            PdfChange::Rotate(_) => {}
+            PdfChange::Back(steps) => match self.history.back(steps)? {
+                Some(page) if page < pages => self.show_page(page),
+                Some(page) => return Err(format!("No such page: {}", u64::from(page) + 1)),
+                None => {}
+            },
+            // The host keeps the registers.
+            PdfChange::Rotate(_) | PdfChange::ToRegister(_) | PdfChange::JumpToRegister(_) => {}
+        }
+        if self.page != before {
+            self.history.push(self.page);
         }
         self.urgent = true;
         Ok(())
@@ -247,6 +271,7 @@ impl PdfView {
                 self.pages = Some(frames);
                 self.keep_size(0, (width, height));
                 self.page = self.page.min(frames.saturating_sub(1));
+                self.history.start(self.page);
             }
             Answer::Page {
                 page,

@@ -2692,11 +2692,13 @@ pub fn oso_core::editor::PageScroll::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::Copy for oso_core::editor::PageScroll
 impl core::marker::StructuralPartialEq for oso_core::editor::PageScroll
 pub enum oso_core::editor::PdfChange
+pub oso_core::editor::PdfChange::Back(i64)
 pub oso_core::editor::PdfChange::First
 pub oso_core::editor::PdfChange::FitHeight
 pub oso_core::editor::PdfChange::FitPage
 pub oso_core::editor::PdfChange::FitWidth
 pub oso_core::editor::PdfChange::Goto(i64)
+pub oso_core::editor::PdfChange::JumpToRegister(char)
 pub oso_core::editor::PdfChange::Last
 pub oso_core::editor::PdfChange::LineOrPage(i64)
 pub oso_core::editor::PdfChange::Next(i64)
@@ -2704,6 +2706,7 @@ pub oso_core::editor::PdfChange::Reset
 pub oso_core::editor::PdfChange::Rotate(i8)
 pub oso_core::editor::PdfChange::Scroll(oso_core::editor::ImageScroll)
 pub oso_core::editor::PdfChange::ScrollOrPage(oso_core::editor::ImageScroll)
+pub oso_core::editor::PdfChange::ToRegister(char)
 pub oso_core::editor::PdfChange::Zoom(f64)
 impl core::clone::Clone for oso_core::editor::PdfChange
 pub fn oso_core::editor::PdfChange::clone(&self) -> oso_core::editor::PdfChange

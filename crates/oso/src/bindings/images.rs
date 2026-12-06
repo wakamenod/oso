@@ -7,8 +7,9 @@
 //! `C-x ]` and `C-x [` for its remaps of `forward-page` and `backward-page`; and for scrolling
 //! on to the next or the previous page and turning (step 5c), with `C-v` and `M-v` for its remaps
 //! of the scroll commands, `<` and `>` for those of `beginning-of-buffer` and `end-of-buffer`,
-//! image-mode's keys that scroll across, and the author's `j` and `k`. The history, registers,
-//! the outline and search come with later steps.
+//! image-mode's keys that scroll across, and the author's `j` and `k`; and for the history of
+//! pages, as `pdf-history-minor-mode`'s map, and registers (step 5c-2). The outline and search
+//! come with later steps.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -103,6 +104,12 @@ pub const PDF: &[(&str, &str)] = &[
     ("C-e", "image-eol"),
     ("<end>", "image-eol"),
     ("R", "pdf-view-rotate"),
+    ("B", "pdf-history-backward"),
+    ("l", "pdf-history-backward"),
+    ("N", "pdf-history-forward"),
+    ("r", "pdf-history-forward"),
+    ("m", "pdf-view-position-to-register"),
+    ("'", "pdf-view-jump-to-register"),
     ("+", "pdf-view-enlarge"),
     ("=", "pdf-view-enlarge"),
     ("-", "pdf-view-shrink"),

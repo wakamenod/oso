@@ -101,6 +101,13 @@ pub enum PdfChange {
     /// Turn the PDF's pages this many quarters clockwise, anticlockwise if negative, in each
     /// window that shows it (`R`).
     Rotate(i8),
+    /// Show the page this many back in the window's history of pages, forward if negative;
+    /// past its ends, stay and say so (`B`, `N`).
+    Back(i64),
+    /// Keep the page shown, its fit and its scroll in the buffer's register of this name (`m`).
+    ToRegister(char),
+    /// Show the page, the fit and the scroll kept in the buffer's register of this name (`'`).
+    JumpToRegister(char),
 }
 
 /// A change to how fast an animation plays, as Emacs's image-mode makes it.

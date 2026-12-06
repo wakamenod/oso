@@ -339,7 +339,7 @@ impl App {
             theme_read: Some(theme_read),
             hosting: sessions::Hosting::new(theme_directory.clone()),
             watch: sessions::Watch::default(),
-            theme_writer: theme_file::Writer::start(theme_directory),
+            theme_writer: theme_file::Writer::start(theme_directory.clone()),
             themes,
             remembered_theme,
             lister,
@@ -370,7 +370,7 @@ impl App {
             remote_questions: Vec::new(),
             handover: handover::Handover::default(),
             restart: restart::Restart::default(),
-            images: images::Images::default(),
+            images: images::Images::new(theme_directory),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             browser: browser::Browser::new(browser_updates),
         }

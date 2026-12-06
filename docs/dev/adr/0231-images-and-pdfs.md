@@ -989,6 +989,42 @@ viewer. Search stays step 6.
     tall pages fitted to the width: `SPC` scrolls within the page, then goes on to page 2 from
     its top; `DEL` goes back to page 1's bottom; `C-n` there goes on; `P R` shows the page
     turned, wider than tall.
+- **5c-2, the history of pages, registers and the saved page:** pdf-tools' `pdf-history.el`
+  was read for what it does, nothing copied.
+  - **The history** is the window's, as `pdf-history-minor-mode` keeps it: the page a view
+    counted its pages on, then every page shown after a change, newest first, with no page
+    twice in a row; a page shown after a walk back drops the pages ahead of it. It keeps 100
+    pages, where pdf-tools keeps all. `B` and `l` (`pdf-history-backward`) and `N` and `r`
+    (`pdf-history-forward`) walk it, with a numeric argument. Past the oldest page `B` says
+    "End of history", and past the newest `N` says "Beginning of history", as pdf-tools does.
+    A revert starts it again on the page kept.
+  - **Registers** are each buffer's, as pdf-tools' default `pdf-view-use-dedicated-register`
+    keeps them, in memory until oso exits, at most 256 in all; a killed buffer's go. `m`
+    (`pdf-view-position-to-register`, "Position to register: ") keeps the page, the fit and the
+    scroll under one character read as zap-to-char reads it; `'` (`pdf-view-jump-to-register`,
+    "Jump to register: ") shows them again, as a page change the history keeps. An empty one
+    says "Register a holds no place in this PDF".
+  - **The saved page** is each file's, as saveplace-pdf-view keeps it: the page, the fit, with
+    its scale, and the turn a key left it at, in `oso/pdf-places` in the per-user state
+    directory, beside `recent-files`, read and written as it is (ADR 0148): read once at start
+    on `oso-pdf-places-read`, written on `oso-pdf-places` a quiet second after the last change
+    and at an exit or a restart's start with the other records, through a `.part` of mode
+    `0600` in the private directory, merging another instance's places, the newest of each
+    file, at most 400 files (Emacs's `save-place-limit`) and 256 KiB. A file whose name may
+    hold secrets is never kept, nor a path the recent files would not keep; no text of a file
+    is. A view takes its file's place before it counts the pages, which bring the page within
+    them; one that counts them before the places are read starts on page 1. A restart's new
+    instance reads what the old one wrote at its start, so a PDF comes back on its page.
+  - `PdfChange` gains `Back(i64)`, `ToRegister(char)` and `JumpToRegister(char)`.
+  - Tests: the history's walk, its ends, its drop of the pages ahead and its hundred; each new
+    command's request and a register's name typed; a view's history walked through `B` and
+    `N`, a mark shown again with its fit and scroll as a page the history keeps, and a place
+    taken before the count, brought within it and not taken after; the file read back with a
+    scale and a turn, another instance's places merged by the newest, paths not kept, lines
+    with no whole entry, a link or an oversized file neither read nor replaced, the newest 400
+    kept, and the writer's quiet and flush. e2e: `M-g g 3`, `B` back to page 1, `N` to page 3
+    and again saying "Beginning of history"; `m a`, `M-<`, `' a` back on page 3; `W`, an exit,
+    and the file opened again on page 3 fitted to the width.
 
 ## Changes to accepted ADRs
 

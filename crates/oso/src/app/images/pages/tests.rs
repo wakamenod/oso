@@ -2,7 +2,8 @@
 //! its refit once a new size settles, its page brought within the count, and its lines; the
 //! page keys and their edges, zoom and the fits, the page kept across a revert, the page
 //! centred across, and the pages drawn ahead; scrolling on to the next or the previous page at
-//! an edge, and turning (step 5c).
+//! an edge, and turning (step 5c); the history of pages, a register's mark and a saved place
+//! (step 5c-2).
 //!
 //! Must not depend on: the host or the viewer; answers are made here.
 
@@ -15,7 +16,7 @@ use oso_view::message::{Format, Refusal};
 
 use super::super::super::draw::ImageShows;
 use super::super::view::REFIT_AFTER;
-use super::{Fit, PdfView, why};
+use super::{Fit, PdfView, Place, why};
 
 /// A cell of text in device pixels.
 const CELL: (u32, u32) = (10, 20);
@@ -520,4 +521,70 @@ fn a_scroll_right_after_a_fit_scrolls_the_page_as_that_fit_will_draw_it() {
     view.change(PdfChange::ScrollOrPage(ImageScroll::Screens(1)), CELL)
         .unwrap();
     assert_eq!((view.note().as_str(), view.scrolled()), ("P1/3", (0, 435)));
+}
+
+#[test]
+fn the_history_walks_back_and_forward_over_the_pages_shown() {
+    let (mut view, _) = shown(5);
+    view.change(PdfChange::Goto(4), CELL).unwrap();
+    view.change(PdfChange::Last, CELL).unwrap();
+    view.change(PdfChange::Back(1), CELL).unwrap();
+    assert_eq!(view.note(), "P4/5");
+    view.change(PdfChange::Back(1), CELL).unwrap();
+    assert_eq!(view.note(), "P1/5");
+    assert_eq!(
+        view.change(PdfChange::Back(1), CELL),
+        Err("End of history".into())
+    );
+    view.change(PdfChange::Back(-2), CELL).unwrap();
+    assert_eq!(view.note(), "P5/5");
+    assert_eq!(
+        view.change(PdfChange::Back(-1), CELL),
+        Err("Beginning of history".into())
+    );
+}
+
+#[test]
+fn a_mark_shows_its_page_fit_and_scroll_again() {
+    let mut view = tall();
+    view.change(PdfChange::Scroll(ImageScroll::Lines(2)), CELL)
+        .unwrap();
+    let mark = view.mark();
+    view.change(PdfChange::Last, CELL).unwrap();
+    view.change(PdfChange::FitWidth, CELL).unwrap();
+    view.jump(mark).unwrap();
+    assert_eq!((view.note().as_str(), view.fit), ("P1/3", Fit::Page));
+    assert_eq!(view.scrolled(), (0, 40));
+    view.change(PdfChange::Back(1), CELL).unwrap();
+    assert_eq!(view.note(), "P3/3", "a jump goes in the history");
+}
+
+#[test]
+fn a_saved_place_is_taken_before_the_count_and_brought_within_it() {
+    let mut view = view();
+    assert!(view.unplaced());
+    let place = Place {
+        page: 9,
+        fit: Fit::Width,
+        turns: 1,
+    };
+    view.take_place(Some(place));
+    assert!(!view.unplaced(), "one place only");
+    assert_eq!(view.place(), None, "none to keep before the count");
+    view.next_ask((800, 600), Instant::now());
+    view.answered(info(4), 1);
+    assert_eq!(view.note(), "P4/4");
+    assert_eq!(
+        view.place(),
+        Some(Place {
+            page: 3,
+            fit: Fit::Width,
+            turns: 1
+        })
+    );
+    // A view that counted its pages takes no place.
+    let (mut counted, _) = shown(3);
+    assert!(!counted.unplaced());
+    counted.take_place(Some(place));
+    assert_eq!(counted.note(), "P1/3");
 }
