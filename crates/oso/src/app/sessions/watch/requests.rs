@@ -144,6 +144,7 @@ impl App {
             self.editor.other_window(1);
         } else {
             self.editor.select_window(side);
+            self.pane_entered();
         }
     }
 

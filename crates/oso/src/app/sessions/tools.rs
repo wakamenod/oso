@@ -476,6 +476,7 @@ impl App {
             | Report::Clear { .. }
             | Report::Tree { .. }
             | Report::TreePulls { .. }
+            | Report::MergedPull { .. }
             | Report::Pulls { .. }
             | Report::WorkMerged { .. } => {
                 return Some(report);

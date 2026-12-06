@@ -364,8 +364,8 @@ impl Jobs {
                         repo,
                         gh_host.as_deref(),
                         registry.as_deref(),
-                        &path,
-                        &snapshot,
+                        (&path, &snapshot),
+                        send,
                     )
                     .map_err(|check| check.why())?;
                     match (checked, &asked) {

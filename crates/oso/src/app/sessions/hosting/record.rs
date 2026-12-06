@@ -107,5 +107,18 @@ impl App {
                 known,
             }));
         }
+        // The spaces' pull requests (ADR 0243), keeping those of spaces this oso does not know.
+        if let Some(pulls) = self.watch.pulls_mut().take_unsaved() {
+            let known = (self.watch.spaces().iter())
+                .map(|space| space.id().clone())
+                .collect();
+            worker.send(Job::Space(
+                crate::sessions::worker::SpaceJob::RememberPulls {
+                    directory: directory.clone(),
+                    pulls,
+                    known,
+                },
+            ));
+        }
     }
 }

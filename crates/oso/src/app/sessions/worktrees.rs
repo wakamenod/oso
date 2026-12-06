@@ -260,7 +260,13 @@ impl App {
                 ..
             } => self.worktree_merged(token, &path, merged),
             Report::Pulls { token, pulls } => self.worktree_pulls(token, &pulls),
-            Report::TreePulls { root, pulls } => self.tree_pulls(root, pulls),
+            Report::TreePulls { root, read } => self.tree_pulls(root, read),
+            Report::MergedPull {
+                path,
+                repo,
+                branch,
+                pull,
+            } => self.merged_pull(&path, &repo, &branch, &pull),
             Report::Checked {
                 token,
                 path,

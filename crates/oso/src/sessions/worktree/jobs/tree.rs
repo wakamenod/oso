@@ -2,23 +2,25 @@
 //! of a trusted repository on the pool, each worktree's path resolved, and when it was made
 //! and last changed, read from the repository's own files without running anything more;
 //! then, when the person asked, the repository's open pull requests through `gh` (ADR 0127,
-//! step 5b-2).
+//! step 5b-2), and the state of those a space's record calls open that the list left out
+//! (ADR 0243).
 //!
 //! Must not depend on: `app` or `dispatch`; the report goes back as the other jobs' do.
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::{Jobs, Report, Trust};
+use super::{Jobs, Report, TreeRead, Trust};
 use crate::git::ListedWorktree;
 use crate::sessions::list::Worktree;
 use crate::sessions::worktree::git;
 
 impl Jobs {
     /// Lists the worktrees of the repository at `root`, under `trust`, for the tree; then, if
-    /// `with_pulls`, its open pull requests (ADR 0127, step 5b-2), so that `gh` never holds the
-    /// rows back.
-    pub fn tree_worktrees(&self, trust: Trust, root: PathBuf, with_pulls: bool) {
+    /// `pulls` are asked for, its open pull requests (ADR 0127, step 5b-2), so that `gh` never
+    /// holds the rows back, and the state of each of `pulls`, the numbers a space's record calls
+    /// open, that the list left out (ADR 0243).
+    pub fn tree_worktrees(&self, trust: Trust, root: PathBuf, pulls: Option<Vec<u64>>) {
         let failed = root.clone();
         let gh_host = self.gh_host.clone();
         self.on_repo(
@@ -38,11 +40,9 @@ impl Jobs {
                     root: root.clone(),
                     result,
                 });
-                if with_pulls
-                    && listed
-                    && let Some(pulls) = open_pulls(repo, gh_host.as_deref())
-                {
-                    send(Report::TreePulls { root, pulls });
+                if let Some(open) = pulls.filter(|_| listed) {
+                    let read = read_pulls(repo, gh_host.as_deref(), &open);
+                    send(Report::TreePulls { root, read });
                 }
             },
             move |why| Report::Tree {
@@ -53,11 +53,21 @@ impl Jobs {
     }
 }
 
-/// The open pull requests of `repo`'s GitHub repository, if `gh` is found and answers.
-fn open_pulls(repo: &git::Repo, gh_host: Option<&str>) -> Option<Vec<git::OpenPull>> {
-    let gh = crate::git::Gh::find(repo.main())?;
-    let (_, github) = git::github_of(repo, &repo.remotes(), gh_host)?;
-    git::open_pulls(&gh, &github, repo.hooks()).ok()
+/// The open pull requests of `repo`'s GitHub repository, then the state of each of `open`
+/// the list left out, at most [`MAX_FOLLOWED`](crate::sessions::spaces::pulls::MAX_FOLLOWED);
+/// or why `gh` gave none.
+fn read_pulls(repo: &git::Repo, gh_host: Option<&str>, open: &[u64]) -> Result<TreeRead, String> {
+    let gh = crate::git::Gh::find(repo.main()).ok_or("gh is not found")?;
+    let (_, github) =
+        git::github_of(repo, &repo.remotes(), gh_host).ok_or("no remote on GitHub")?;
+    let listed = git::open_pulls(&gh, &github, repo.hooks())?;
+    let numbers: Vec<u64> = listed.iter().map(|pull| pull.number).collect();
+    let follow = crate::sessions::spaces::pulls::to_follow(open, &numbers);
+    Ok(TreeRead {
+        repo: github.as_str().to_owned(),
+        statuses: git::pull_statuses(&gh, &github, &follow, repo.hooks()),
+        open: listed,
+    })
 }
 
 /// One listed worktree of the repository at `main`, the main checkout if `primary`: its path

@@ -24,7 +24,7 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use super::facts::{MAIN_BRANCHES, RepoFacts, main_lines};
-use super::git::{MAX_LISTING, MAX_NAMES, Repo, merged_pulls, run};
+use super::git::{MAX_LISTING, MAX_NAMES, MergedPr, Repo, merged_pulls, run};
 use super::porcelain;
 use crate::git::Gh;
 use crate::git::MAX_SHORT;
@@ -39,7 +39,7 @@ pub enum Merged {
     /// Its tip is in this remote branch, such as `origin/main`.
     Ancestor(String),
     /// This merged pull request merged its tip.
-    PullRequest(u64),
+    PullRequest(Box<MergedPr>),
     /// Not merged, or not known to be, and why.
     No(String),
 }
@@ -53,7 +53,7 @@ impl Merged {
     pub fn how(&self) -> String {
         match self {
             Self::Ancestor(remote) => format!("merged (in {remote})"),
-            Self::PullRequest(number) => format!("merged (pull request #{number})"),
+            Self::PullRequest(pull) => format!("merged (pull request #{})", pull.number),
             Self::No(why) => why.clone(),
         }
     }
@@ -293,7 +293,7 @@ pub fn by_pull_request(repo: &Repo, gh: &Gh, facts: &RepoFacts, branch: &str, ti
         .find(|pull| pull.head == tip || leads_to(repo, tip, &pull.head))
         .map_or_else(
             || Merged::No("not merged: no merged pull request holds its tip".to_owned()),
-            |pull| Merged::PullRequest(pull.number),
+            |pull| Merged::PullRequest(Box::new(pull.clone())),
         )
 }
 

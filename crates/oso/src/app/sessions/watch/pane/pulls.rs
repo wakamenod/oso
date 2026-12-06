@@ -1,0 +1,154 @@
+//! A space's pull requests in the app (ADR 0243): what the tree's reads and the merged tests
+//! find goes into the spaces' record, tied to the linked worktrees spaces hold, as git last
+//! listed them, and to the sessions that run there.
+//!
+//! Must not depend on: key presses or how a frame is drawn.
+//!
+//! Nothing here runs anything: the jobs ran `gh`, and the worker keeps the record.
+
+use std::path::Path;
+
+use oso_core::project::same_place;
+
+use crate::app::App;
+use crate::app::sessions::watch::Watch;
+use crate::sessions::identity::SessionId;
+use crate::sessions::spaces::pulls::{Found, HeldWorktree, PullState, SpacePull, SpacePulls};
+use crate::sessions::spaces::stored::now_ms;
+use crate::sessions::worktree::git::MergedPr;
+use crate::sessions::worktree::jobs::TreeRead;
+
+impl Watch {
+    /// The spaces' pull requests.
+    pub(in crate::app) fn pulls(&self) -> &SpacePulls {
+        &self.pulls
+    }
+
+    /// The spaces' pull requests, to take what changed to keep.
+    pub(in crate::app) fn pulls_mut(&mut self) -> &mut SpacePulls {
+        &mut self.pulls
+    }
+}
+
+impl App {
+    /// The spaces' pull requests an earlier oso kept.
+    pub(in crate::app) fn recall_pulls(&mut self, items: Vec<SpacePull>) {
+        self.watch.pulls = SpacePulls::recalled(items);
+    }
+
+    /// What a tree's read of the repository at `root` found: each open pull request of a
+    /// worktree a space holds goes into the record, each followed up takes its state, and the
+    /// sessions' names there are brought up to date.
+    pub(super) fn record_tree_read(&mut self, root: &Path, read: &TreeRead) {
+        let now = now_ms();
+        let held = self.held_in_spaces(root);
+        for open in &read.open {
+            let found = Found {
+                number: open.number,
+                branch: open.branch.clone(),
+                title: open.title.clone(),
+                state: if open.draft {
+                    PullState::Draft
+                } else {
+                    PullState::Open
+                },
+                created: None,
+                ended: None,
+            };
+            for worktree in held.iter().filter(|w| w.branch == open.branch) {
+                self.watch.pulls.seen(&read.repo, &found, worktree, now);
+            }
+        }
+        for (number, status) in &read.statuses {
+            match status {
+                Ok(status) => self.watch.pulls.status(&read.repo, status, now),
+                Err(why) => log::info!("pull request #{number} was not read again: {why}"),
+            }
+        }
+        for worktree in &held {
+            (self.watch.pulls).name_sessions(&worktree.path, &worktree.sessions);
+        }
+    }
+
+    /// A listing's or a removal's merged test found that `pull`, of `repo`, merged `branch`, the
+    /// branch of the worktree at `path`: it goes into the record of the space that holds it.
+    pub(in crate::app) fn merged_pull(
+        &mut self,
+        path: &Path,
+        repo: &str,
+        branch: &str,
+        pull: &MergedPr,
+    ) {
+        let Some(held) = self.held_worktree_at(path, branch) else {
+            return;
+        };
+        let found = Found {
+            number: pull.number,
+            branch: held.branch.clone(),
+            title: pull.title.clone(),
+            state: PullState::Merged,
+            created: pull.created,
+            ended: pull.merged_at,
+        };
+        self.watch.pulls.seen(repo, &found, &held, now_ms());
+    }
+
+    /// The linked worktrees spaces hold among those git last listed of the repository at
+    /// `root`, each on a branch.
+    fn held_in_spaces(&self, root: &Path) -> Vec<HeldWorktree> {
+        let Some(listed) = self.watch.view.pane.listed.get(root) else {
+            return Vec::new();
+        };
+        (listed.iter().filter(|worktree| !worktree.primary))
+            .filter_map(|worktree| {
+                let branch = branch_name(worktree.branch.as_deref()?)?;
+                let space = (self.watch.spaces.iter())
+                    .find(|space| space.stored.holds_worktree(&worktree.path))?;
+                Some(HeldWorktree {
+                    space: space.id().clone(),
+                    root: root.to_owned(),
+                    path: worktree.path.clone(),
+                    branch,
+                    made: worktree.made,
+                    sessions: self.sessions_named_in(&worktree.path),
+                })
+            })
+            .collect()
+    }
+
+    /// The worktree at `path` on `branch`, if a space holds it: its repository's root as git
+    /// listed it, else the space's repository it is under.
+    fn held_worktree_at(&self, path: &Path, branch: &str) -> Option<HeldWorktree> {
+        let space = (self.watch.spaces.iter()).find(|space| space.stored.holds_worktree(path))?;
+        let root = self.listed_repository_of(path).or_else(|| {
+            (space.stored.members.iter())
+                .find(|member| path.starts_with(&member.root))
+                .map(|member| member.root.clone())
+        })?;
+        let made = (self.watch.view.pane.listed.get(&root))
+            .and_then(|listed| listed.iter().find(|w| same_place(&w.path, path)))
+            .and_then(|worktree| worktree.made);
+        Some(HeldWorktree {
+            space: space.id().clone(),
+            root,
+            path: path.to_owned(),
+            branch: branch_name(branch)?,
+            made,
+            sessions: self.sessions_named_in(path),
+        })
+    }
+
+    /// The hosted sessions whose directory is `path`, by id with their name.
+    fn sessions_named_in(&self, path: &Path) -> Vec<(SessionId, String)> {
+        (self.hosting.table().iter())
+            .filter(|session| same_place(&session.directory, path))
+            .map(|session| (session.id.clone(), session.name.clone()))
+            .collect()
+    }
+}
+
+/// A branch as git lists a worktree's, without `refs/heads/`; none for an empty one.
+fn branch_name(branch: &str) -> Option<String> {
+    let branch = branch.strip_prefix("refs/heads/").unwrap_or(branch);
+    (!branch.is_empty()).then(|| branch.to_owned())
+}

@@ -60,10 +60,10 @@ fn a_squash_merge_is_found_by_its_pull_request() {
         format!(r#"[{{"number":7,"headRefOid":"{head}","baseRefName":"{base}"}}]"#)
     };
     let gh = s.fake_gh(&answer(&tip, "main"), 0);
-    assert_eq!(
-        merged::merged(&repo, Some(&gh), &facts, "sq", &tip),
-        Merged::PullRequest(7)
-    );
+    match merged::merged(&repo, Some(&gh), &facts, "sq", &tip) {
+        Merged::PullRequest(pull) => assert_eq!((pull.number, pull.head.as_str()), (7, &*tip)),
+        other => panic!("not merged by its pull request: {other:?}"),
+    }
     assert_eq!(s.refusal(&made.path, &Held::default(), Some(&gh)), None);
     for (gh, why) in [
         (

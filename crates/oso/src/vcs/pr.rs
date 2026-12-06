@@ -15,6 +15,7 @@
 pub(crate) mod create;
 pub(crate) mod issue;
 pub(crate) mod send;
+pub(crate) mod status;
 pub(crate) mod work;
 pub(crate) mod write;
 
@@ -515,7 +516,7 @@ pub(crate) fn trusted(comment: &Comment, person: &str) -> bool {
         )
 }
 
-fn text(value: &Value) -> Option<String> {
+pub(crate) fn text(value: &Value) -> Option<String> {
     let text = value.as_str()?;
     let mut end = text.len().min(MAX_TEXT);
     while !text.is_char_boundary(end) {
@@ -526,7 +527,7 @@ fn text(value: &Value) -> Option<String> {
 
 /// The seconds since 1970 of an RFC 3339 time in UTC, `YYYY-MM-DDTHH:MM:SSZ`, as GitHub writes
 /// them; `None` for any other.
-fn seconds(at: &str) -> Option<u64> {
+pub(crate) fn seconds(at: &str) -> Option<u64> {
     let b = at.as_bytes();
     if b.len() != 20 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[19] != b'Z' {
         return None;
