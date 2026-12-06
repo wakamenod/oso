@@ -121,9 +121,13 @@ jobs:
         if: runner.os == 'Linux'
         run: just test-time 60
 
-  # End-to-end tests (e2e.yml), on every run (ADR 0174, ADR 0188).
+  # End-to-end tests (e2e.yml), on every run (ADR 0174, ADR 0188). On a push to main, Linux
+  # only: e2e-macos.yml runs the Mac's, for the newest push, outside ci-ok (ADR 0188, "Mac e2e
+  # on the newest push"). A run started by hand runs both.
   e2e:
     uses: ./.github/workflows/e2e.yml
+    with:
+      systems: ${{ github.event_name == 'push' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos"]' }}
 
   # The one check that says whether a commit's CI passed (ADR 0166, ADR 0188): it fails when
   # a job above failed or was cancelled, and passes when each succeeded or was skipped. It
