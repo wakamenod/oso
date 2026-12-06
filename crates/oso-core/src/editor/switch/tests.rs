@@ -299,6 +299,7 @@ fn a_preview_shows_the_selected_buffer_where_the_window_was_and_never_a_secret()
         given_order: true,
         takes_input: true,
         preview: true,
+        behind: false,
     };
     editor
         .open_completion_as("Switch to buffer:", "buffer", names.into(), style)

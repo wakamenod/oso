@@ -352,6 +352,23 @@ impl Editor {
     /// the selected tiled window, also beneath a prompt (ADR 0112). A window that is not tiled
     /// gets the echo area alone.
     pub fn status_into(&self, id: WindowId, status: &mut Status) {
+        self.status_of(id, self.window_in_tree(id), status);
+    }
+
+    /// As [`Editor::status_into`], for what the tiled window `id` draws: while `C-x b` previews
+    /// behind it, the modeline of the selected buffer there (ADR 0232). Only drawing reads it.
+    pub fn drawn_status_into(&self, id: WindowId, status: &mut Status) {
+        self.status_of(id, self.drawn_window(id), status);
+    }
+
+    /// The status of the window `id`, as `found`, it with the buffer it shows and its regions,
+    /// says.
+    fn status_of(
+        &self,
+        id: WindowId,
+        found: Option<(&crate::window::Window, &Buffer, crate::frame::WindowRegions)>,
+        status: &mut Status,
+    ) {
         // A prompt has no modeline: it speaks of the window beneath (ADR 0072). Nor has a
         // docked window: its host's speaks for it while it is selected (ADR 0170).
         let tiled = if self.dock_selected() {
@@ -359,7 +376,7 @@ impl Editor {
         } else {
             self.tiled_id()
         };
-        let Some((window, buffer, regions)) = self.window_in_tree(id) else {
+        let Some((window, buffer, regions)) = found else {
             let mut echo = std::mem::take(&mut status.echo);
             echo.clear();
             let composed = self.write_echo_line(self.frame.echo.columns, &mut echo);

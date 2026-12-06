@@ -247,9 +247,19 @@ Built before steps 3 and 4, with stand-in names, as neither feature has a comman
   the narrow case): when the frame has one window, the problem's is split off at its right, as
   `C-x 3` splits, if that window is at least 80 columns wide, two halves of 40; a narrower one,
   or one too small to split at the right, is split below as before. An other window already
-  there is taken as it is. Docked windows do not count (2026-12-05, a fix: ADR 0206): a
-  transcript with its composer is a lone window. A link `F` follows still splits a lone window
-  below (`App::open_problem_page`, `other_or_split` in `app/browser/other.rs`).
+  there is taken as it is, unless a judge's page shows in a window (below). Docked windows do
+  not count (2026-12-05, a fix: ADR 0206): a transcript with its composer is a lone window. A
+  link `F` follows still splits a lone window below (`App::open_problem_page`, `other_or_split`
+  in `app/browser/other.rs`).
+- **The judge's window again** (2026-12-06, the author's ask): when a window other than the
+  selected one already shows a page on one of the four judges' hosts, a new problem's page goes
+  to that window, the first in `C-x o`'s order. No window is split, the other windows keep what
+  they show, and the selection stays. The page it covers stays in the buffer list, as a second
+  `w` in a frame of two windows already left it. Docked windows and an agent's own page (ADR
+  0206, B6a) do not count. With no such window, the rules above apply. The host is that of the
+  address the page shows now, not a list of the pages `w` opened, so a page carried over by
+  `oso-restart` still counts. `jejeje-submit`'s submit page (ADR 0227) opens the same way
+  (`App::open_judge_page`, `judge_window` in `app/browser/other.rs`).
 
 ## jejeje-test and jejeje-info (step 3, J2), as built
 

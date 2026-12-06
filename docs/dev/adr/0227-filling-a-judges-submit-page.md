@@ -42,8 +42,8 @@ only, from the person's submit command only, never from an agent, and only the b
   and `T` of letters, digits, `_` and `-`, at most 64 each. Another judge's task, or no task,
   is said and nothing opens. A build with no browser says it has none.
 - **The page:** `https://atcoder.jp/contests/C/submit?taskScreenName=T`, opened as `C-c j w`
-  opens a problem's page, in a new page buffer in the other window, the solution staying
-  selected; or, if a page of the person's already shows that path, loaded and in a window,
+  opens a problem's page, in a new page buffer in the window that shows a judge's page, else
+  the other window (ADR 0191), the solution staying selected; or, if a page of the person's already shows that path, loaded and in a window,
   that page. A site on `[browser] brave_sites` opens in Brave, and nothing is filled.
 - **Where it may act:** only a page of the person's own: not an agent's (B6a), not one lent to an
   agent (B6c), not one opened from withheld text (ADR 0198). Only once its load has ended, and

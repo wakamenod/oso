@@ -47,6 +47,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dired-do-flagged-delete",
+        doc: "In a listing, delete the rows flagged for deletion with `d`, after the question `D` asks, which names them.\n\nIt deletes as `D` does, and refuses what `D` refuses. With none flagged, it says so.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: delete_flagged,
+        state: None,
+    },
+    Command {
         name: "dired-create-directory",
         doc: "Make a directory, read in the prompt from this listing's directory, with the directories above it that are missing.",
         args: ArgSpec::File {
@@ -81,6 +89,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("R", "dired-do-rename"),
     ("D", "dired-do-delete"),
     ("+", "dired-create-directory"),
+    ("x", "dired-do-flagged-delete"),
 ];
 
 /// The path the prompt read.
@@ -119,6 +128,14 @@ fn delete(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let (lines, _) = marked_lines(ctx, args.count());
     ctx.editor
         .request_listing(ListingRequest::Delete { buffer, lines });
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn delete_flagged(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let buffer = listing(ctx)?;
+    ctx.editor
+        .request_listing(ListingRequest::DeleteFlagged { buffer });
     ctx.request_redraw();
     Ok(())
 }

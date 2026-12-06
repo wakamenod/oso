@@ -21,6 +21,7 @@ use oso_core::editor::ListingRequest;
 use super::App;
 use crate::dired::ops::Kind;
 use crate::dired::{self, Answer, Options, Row};
+use ops::Chosen;
 
 /// The listings the app keeps, by buffer.
 #[derive(Default)]
@@ -67,8 +68,10 @@ struct Listing {
     /// The names marked, kept over a new listing of the same directory, each one the listing
     /// shows marked (ADR 0134).
     marked: Arc<HashSet<OsString>>,
-    /// Whether the next whole listing inverts the marks, as `t` asked.
-    invert: bool,
+    /// The names flagged for deletion, none of them marked, kept as the marked are.
+    flagged: Arc<HashSet<OsString>>,
+    /// What the next whole listing does to the marks, in order, as `t` and `% m` asked.
+    remarks: Vec<dired::Remark>,
 }
 
 impl Listing {
@@ -89,9 +92,8 @@ impl Listing {
 }
 
 impl App {
-    /// Does what the directory editor's commands asked.
-    pub(super) fn serve_listings(&mut self) {
-        // A listing killed: its reading stops, and its rows are freed off this thread.
+    /// A listing killed: its reading stops, and its rows are freed off this thread.
+    fn forget_killed_listings(&mut self) {
         let gone: Vec<BufferId> = (self.dired.by_buffer.keys())
             .filter(|id| self.editor.listing(**id).is_none())
             .copied()
@@ -103,6 +105,11 @@ impl App {
             self.freer
                 .free((listing.map(|listing| listing.rows), waiting));
         }
+    }
+
+    /// Does what the directory editor's commands asked.
+    pub(super) fn serve_listings(&mut self) {
+        self.forget_killed_listings();
         let requests = self.editor.take_listing_requests();
         let confirming = requests.iter().any(|request| {
             matches!(
@@ -112,6 +119,9 @@ impl App {
         });
         self.forget_refused_question(confirming);
         for request in requests {
+            let Some(request) = self.serve_mark_request(request) else {
+                continue;
+            };
             match request {
                 ListingRequest::Open { directory, point } => {
                     self.open_listing_of(&directory, point)
@@ -121,6 +131,7 @@ impl App {
                     line,
                     other_window,
                 } => self.visit_listed_row(buffer, line, other_window),
+                ListingRequest::Display { buffer, line } => self.display_listed_row(buffer, line),
                 ListingRequest::Up { buffer } => self.list_dir_above(buffer),
                 ListingRequest::Goto { buffer, path } => self.goto_listed_file(buffer, &path),
                 ListingRequest::Revert { buffer } => self.list_again(buffer),
@@ -134,32 +145,41 @@ impl App {
                         options.details = !options.details
                     });
                 }
-                ListingRequest::Mark { buffer, lines, on } => {
-                    self.mark_listed_rows(buffer, &lines, on);
-                }
-                ListingRequest::UnmarkAll { buffer } => self.unmark_all(buffer),
                 ListingRequest::Copy {
                     buffer,
                     lines,
                     target,
-                } => self.ask_for_operation(buffer, Kind::Copy, &lines, target),
+                } => self.ask_for_operation(buffer, Kind::Copy, Chosen::MarkedOr(&lines), target),
                 ListingRequest::Rename {
                     buffer,
                     lines,
                     target,
-                } => self.ask_for_operation(buffer, Kind::Rename, &lines, target),
+                } => {
+                    self.ask_for_operation(buffer, Kind::Rename, Chosen::MarkedOr(&lines), target);
+                }
                 ListingRequest::Delete { buffer, lines } => {
-                    self.ask_for_operation(buffer, Kind::Delete, &lines, PathBuf::new());
+                    let chosen = Chosen::MarkedOr(&lines);
+                    self.ask_for_operation(buffer, Kind::Delete, chosen, PathBuf::new());
+                }
+                ListingRequest::DeleteFlagged { buffer } => {
+                    self.ask_for_operation(buffer, Kind::Delete, Chosen::Flagged, PathBuf::new());
                 }
                 ListingRequest::Mkdir { buffer, path } => self.make_listed_directory(buffer, path),
                 ListingRequest::DeleteConfirmed => self.operation_confirmed(false),
                 ListingRequest::OverwriteConfirmed => self.operation_confirmed(true),
-                ListingRequest::ToggleMarks { buffer } => self.toggle_marks(buffer),
+                ListingRequest::Dirline { buffer, count } => self.move_by_dirlines(buffer, count),
                 ListingRequest::ToggleSort { buffer } => {
                     self.change_listing_options(buffer, |options| {
                         options.sort = options.sort.toggled()
                     });
                 }
+                // Served above.
+                ListingRequest::Mark { .. }
+                | ListingRequest::UnmarkAll { .. }
+                | ListingRequest::Flag { .. }
+                | ListingRequest::MarkRegexp { .. }
+                | ListingRequest::ToggleMarks { .. }
+                | ListingRequest::MarkKind { .. } => {}
             }
         }
         self.show_waiting_listings();
@@ -198,7 +218,8 @@ impl App {
             real: None,
             whole: false,
             marked: Arc::default(),
-            invert: false,
+            flagged: Arc::default(),
+            remarks: Vec::new(),
         };
         self.dired.by_buffer.insert(id, listing);
         self.list_again(id);
@@ -237,84 +258,13 @@ impl App {
             real: None,
             whole: false,
             marked: Arc::default(),
-            invert: false,
+            flagged: Arc::default(),
+            remarks: Vec::new(),
         };
         self.dired.by_buffer.insert(id, listing);
         self.list_again(id);
         added.push(id);
         id
-    }
-
-    /// Opens what the row at `line` of `buffer` names.
-    fn visit_listed_row(&mut self, buffer: BufferId, line: usize, other_window: bool) {
-        let Some(listing) = self.dired.by_buffer.get(&buffer) else {
-            return;
-        };
-        if listing.rows_of != listing.directory {
-            return self.editor.message("Still listing the directory");
-        }
-        let Some(row) = listing.row_at(line).cloned() else {
-            return self.editor.message("No file on this line");
-        };
-        let path = listing.directory.join(&row.name);
-        if row.name == "." {
-            return self.list_again(buffer);
-        }
-        if row.name == ".." {
-            return self.list_dir_above(buffer);
-        }
-        if other_window {
-            self.select_window_for_row();
-        }
-        if row.enters {
-            if other_window {
-                return self.open_listing_of(&path, None);
-            }
-            return self.move_listing_to(buffer, path, None);
-        }
-        self.editor.request_visit(path, oso_core::load::UNASKED);
-        self.serve_files();
-    }
-
-    /// Moves the selected window's cursors to the name of the row that names `path`, as dired's
-    /// `j` does: an entry of the directory listed, spelled as its row's name is, relative to the
-    /// directory or absolute. Any other path, as one in a directory below or `.`, moves nothing
-    /// and says nothing, as in Emacs.
-    fn goto_listed_file(&mut self, buffer: BufferId, path: &Path) {
-        let Some(listing) = self.dired.by_buffer.get(&buffer) else {
-            return;
-        };
-        if listing.rows_of != listing.directory {
-            return self.editor.message("Still listing the directory");
-        }
-        let Some(index) = entry_named(&listing.directory, &listing.rows, path) else {
-            return;
-        };
-        let line = listing.header_lines + index;
-        let (Some(record), Some(shown)) = (self.editor.listing(buffer), self.editor.buffer(buffer))
-        else {
-            return;
-        };
-        let offset = record.name_start(shown.text(), line);
-        let (window, _) = self.editor.current_mut();
-        if window.buffer() != buffer {
-            return;
-        }
-        let _ = window.selections.update(|selection| {
-            selection.cursor = offset;
-            selection.goal = None;
-            Ok::<(), ()>(())
-        });
-    }
-
-    /// Selects the next tiled window, splitting the frame when it has one.
-    fn select_window_for_row(&mut self) {
-        if let Err(error) = self
-            .editor
-            .other_or_split_below(|_, window| window.docked().is_none(), true)
-        {
-            self.editor.message(error.to_string());
-        }
     }
 
     /// Lists the directory above `buffer`'s in its place, with point on the one left.
@@ -348,7 +298,8 @@ impl App {
             listing.seen = None;
             listing.whole = false;
             listing.marked = Arc::default();
-            listing.invert = false;
+            listing.flagged = Arc::default();
+            listing.remarks.clear();
         }
         self.list_again(buffer);
     }
@@ -369,7 +320,8 @@ impl App {
             home: self.editor.home().map(Path::to_path_buf),
             partials: !listing.whole,
             marked: Arc::clone(&listing.marked),
-            invert: listing.invert,
+            flagged: Arc::clone(&listing.flagged),
+            remarks: listing.remarks.clone(),
         });
     }
 
@@ -430,18 +382,6 @@ impl App {
     }
 }
 
-/// The index of the row of `rows`, a listing of `directory`, that names `path`, made absolute
-/// from `directory` and cleaned by its words, as Emacs's `expand-file-name` does: an entry of
-/// `directory` whose name is spelled as the row's, case and all. `.`, `..` and a path in a
-/// directory below name none.
-fn entry_named(directory: &Path, rows: &[Row], path: &Path) -> Option<usize> {
-    let path = lexically_clean(path, directory);
-    if path.parent()? != directory {
-        return None;
-    }
-    dired::position_of_name(rows, path.file_name()?)
-}
-
 /// `directory` made absolute from `start` and cleaned by its words: `.` dropped and `..` taking
 /// the name before it, as Emacs's `expand-file-name` does, with no look at the disk.
 pub(in crate::app) fn lexically_clean(directory: &Path, start: &Path) -> PathBuf {
@@ -468,3 +408,4 @@ mod ops;
 mod show;
 #[cfg(test)]
 mod tests;
+mod visit;

@@ -538,7 +538,11 @@ proptest! {
             prop_assert_eq!(folds.line_count(tab), starts.len());
             for (line, start) in starts.iter().enumerate() {
                 prop_assert_eq!(folds.line_start(line, tab), *start, "line {}", line);
+                prop_assert_eq!(folds.line_start_by_search(line, tab), *start, "line {}", line);
             }
+            // Past the last display line: its start.
+            let last = starts.last().copied().unwrap_or(0);
+            prop_assert_eq!(folds.line_start(starts.len() + 3, tab), last);
             for offset in 0..=doc.text.len() {
                 prop_assert_eq!(snapshot.is_folded(offset), model.hides(offset));
                 prop_assert_eq!(

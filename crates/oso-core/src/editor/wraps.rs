@@ -72,8 +72,9 @@ impl Editor {
         // A search's row asked to go to its line once it has come (ADR 0114).
         self.go_to_visit_place(id);
         self.refill_wraps();
-        // A previewed buffer's part too.
+        // A previewed buffer's part too, and `C-x b`'s stand-in (ADR 0232).
         self.fit_preview();
+        self.behind_changed(id);
         for index in 0..self.tiled_count() {
             if self.windows[index].buffer() == id {
                 self.sync_wrap(index);
@@ -253,6 +254,8 @@ impl Editor {
         // (ADR 0170).
         self.draft_edited(id);
         self.dock_edited(id);
+        // `C-x b`'s stand-in follows as a window that shows it does (ADR 0232).
+        self.behind_changed(id);
     }
 
     /// The jobs the windows' wraps want run off the UI thread, each superseding its window's

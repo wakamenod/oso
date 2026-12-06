@@ -3,9 +3,8 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: budget\\nhiring\\n"
 ---
 keys: C-x b
-│budget                                                                                              │
+│                                                                                                    │
 :o                                                                                                   :
-│hiring                                                                                              │
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
@@ -26,29 +25,30 @@ keys: C-x b
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
+│                                                                                                    │
+-%% *Messages*  1:0  Fundamental  UTF-8 LF                                                           -
 "                                                                                                    "
 float at row 1, column 19: 19 x 62
 │ 1/4 Switch to buffer:                                        │
 :                       ^                                      :
-│>*Messages*          0  …│o                                   │
-│ plan.md            14  …│                                    │
-│ ~/notes/todo.md  file   │                                    │
-│ ~/src/main.rs  file     │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
+│>*Messages*               0  Fundamental                      │
+│ plan.md                 14  Fundamental                      │
+│ ~/notes/todo.md  file                                        │
+│ ~/src/main.rs    file                                        │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
 
 keys: C-n C-n
 │budget                                                                                              │
@@ -79,24 +79,24 @@ keys: C-n C-n
 float at row 1, column 19: 19 x 62
 │ 3/4 Switch to buffer:                                        │
 :                       ^                                      :
-│ *Messages*          0  …│not open                            │
-│ plan.md            14  …│                                    │
-│>~/notes/todo.md  file   │                                    │
-│ ~/src/main.rs  file     │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
+│ *Messages*               0  Fundamental                      │
+│ plan.md                 14  Fundamental                      │
+│>~/notes/todo.md  file                                        │
+│ ~/src/main.rs    file                                        │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
 
 keys: C-g
 │budget                                                                                              │

@@ -656,6 +656,7 @@ mod tests {
                 details: true,
                 order: ListingOrder::Name,
                 marked: 0,
+                flagged: 0,
             },
             highlights: crate::syntax::Highlights::new(0),
             resolved: None,

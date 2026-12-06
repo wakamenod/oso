@@ -1,5 +1,6 @@
-//! Buffers in the running app (ADR 0088): `C-x b` with its preview following the selection, a
-//! modified buffer killed after its question, and `M-,` and `M-/`.
+//! Buffers in the running app (ADR 0088): `C-x b` with its preview in the window behind its float
+//! following the selection (ADR 0232), a modified buffer killed after its question, and `M-,`
+//! and `M-/`.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The order, the
 //! names and the rules of a kill have their own tests.
@@ -40,6 +41,15 @@ fn c_x_b_previews_the_selected_buffer_and_switches_to_it() {
         "the one shown before first"
     );
     assert_eq!(completion["preview"], id_of(&state, "plan.md"));
+    assert_eq!(
+        completion["behind"],
+        id_of(&state, "plan.md"),
+        "the window behind the float shows it"
+    );
+    assert_eq!(
+        state["buffer"]["name"], "notes.md",
+        "but still shows its own"
+    );
     let shown = app.screenshot().foreground().expect("the float is drawn");
     assert_ne!(shown.pixels, before.pixels);
 
@@ -47,13 +57,19 @@ fn c_x_b_previews_the_selected_buffer_and_switches_to_it() {
     let state = app.state();
     let completion = &state["prompts"][0]["completion"];
     assert_eq!(completion["selected"], 1);
-    assert_ne!(
-        completion["preview"],
-        id_of(&state, "plan.md"),
-        "it follows"
-    );
+    assert_ne!(completion["behind"], id_of(&state, "plan.md"), "it follows");
+    assert_eq!(state["buffer"]["name"], "notes.md");
 
-    app.send_keys("C-p RET");
+    // C-g leaves the window as it was, as nothing of it moved.
+    let (cursor, scroll) = (state["cursor"].clone(), state["scroll"].clone());
+    app.send_keys("C-g");
+    let state = app.state();
+    assert_eq!(state["prompts"], serde_json::json!([]));
+    assert_eq!(state["buffer"]["name"], "notes.md");
+    assert_eq!(state["cursor"], cursor);
+    assert_eq!(state["scroll"], scroll);
+
+    app.send_keys("C-x b RET");
     let state = app.state();
     assert_eq!(state["prompts"], serde_json::json!([]));
     assert_eq!(state["buffer"]["name"], "plan.md");

@@ -11,6 +11,10 @@
 //!   so a task's submit page that `jejeje-submit` fills (ADR 0227). A docked window (ADR 0170)
 //!   is never the other window, and one selected stands for its host, so a page never goes
 //!   over a transcript under its composer.
+//! - **The judge's window:** a judge's page goes first to a window that already shows a page
+//!   on a judge's site, as Emacs's `display-buffer-reuse-window` does, the first in `C-x o`'s
+//!   order, the selected one never: no window is split, and the others keep what they show
+//!   (ADR 0191). Docked windows and an agent's own page (B6a) do not count.
 //! - **A split:** an address in a native session's reply opens in a window split off the
 //!   transcript's: at the right if that window is at least [`PAGE_ACROSS`] columns wide, else
 //!   below; the selection stays where it was, in the side window or a docked one too (ADR
@@ -19,7 +23,7 @@
 use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
 use oso_core::frame::{TooSmall, Way};
-use oso_core::window::WindowId;
+use oso_core::window::{Window, WindowId};
 
 use super::super::App;
 use super::Echo;
@@ -35,13 +39,14 @@ impl App {
     /// The window after the selected one, or a new one below it when the frame has one; the
     /// selection stays.
     pub(super) fn other_window(&mut self) -> Option<WindowId> {
-        self.other_window_split(None)
+        let other = other_or_split(&mut self.editor, None);
+        self.room_said(other)
     }
 
-    /// The window after the selected one, or a new one [`other_or_split`] splits off it, `across`
-    /// as there; the selection stays. A frame with no room says so.
-    fn other_window_split(&mut self, across: Option<usize>) -> Option<WindowId> {
-        match other_or_split(&mut self.editor, across) {
+    /// The window picked, or none when the frame had no room to split one off, which the
+    /// echo area says.
+    fn room_said(&mut self, picked: Result<WindowId, TooSmall>) -> Option<WindowId> {
+        match picked {
             Ok(other) => Some(other),
             Err(error) => {
                 self.editor.message(error.to_string());
@@ -54,39 +59,51 @@ impl App {
     /// staying, if it is an `http:` or `https:` address of at most 2 KiB that a page may open;
     /// the echo area names its host. A site for Brave opens there. Whether a page buffer opened.
     pub(in crate::app) fn open_page_in_other_window(&mut self, address: String) -> bool {
-        self.open_page_beside(address, None)
-    }
-
-    /// Opens `address`, a judge's problem page, as [`App::open_page_in_other_window`] does, but
-    /// in a frame with one window, at the right of it if it is at least [`PROBLEM_ACROSS`]
-    /// columns wide, as `C-x 3` splits, else below (ADR 0191).
-    pub(in crate::app) fn open_problem_page(&mut self, address: String) -> bool {
-        self.open_page_beside(address, Some(PROBLEM_ACROSS))
-    }
-
-    /// Opens `address`, a judge's submit page, as [`App::open_problem_page`] does, for
-    /// `jejeje-submit` to fill (ADR 0227): its page buffer, unless it opened nothing, which
-    /// the echo area says, or opened in Brave.
-    pub(super) fn open_submit_page(&mut self, address: String) -> Option<BufferId> {
-        if !self.left_for_a_page(&address, Echo::Shown) {
-            return None;
-        }
-        let other = self.other_window_split(Some(PROBLEM_ACROSS))?;
-        let said = "Opening the task's submit page…".to_owned();
-        Some(self.show_new_page(other, address, Echo::Shown, Some(said)))
-    }
-
-    /// Opens `address` in a new page buffer in the other window, split off `across` as
-    /// [`other_or_split`] says when there is none.
-    fn open_page_beside(&mut self, address: String, across: Option<usize>) -> bool {
         if !self.left_for_a_page(&address, Echo::Shown) {
             return false;
         }
-        let Some(other) = self.other_window_split(across) else {
+        let Some(other) = self.other_window() else {
             return false;
         };
         self.show_new_page(other, address, Echo::Shown, None);
         true
+    }
+
+    /// Opens `address`, a judge's problem page, as [`App::open_judge_page`] says (ADR 0191).
+    pub(in crate::app) fn open_problem_page(&mut self, address: String) -> bool {
+        self.open_judge_page(address, None).is_some()
+    }
+
+    /// Opens `address`, a judge's submit page, as [`App::open_judge_page`] says, for
+    /// `jejeje-submit` to fill (ADR 0227): its page buffer, unless it opened nothing, which
+    /// the echo area says, or opened in Brave.
+    pub(super) fn open_submit_page(&mut self, address: String) -> Option<BufferId> {
+        let said = "Opening the task's submit page…".to_owned();
+        self.open_judge_page(address, Some(said))
+    }
+
+    /// Opens `address`, a judge's page, as [`App::open_page_in_other_window`] does, but in the
+    /// window [`judge_or_other`] picks (ADR 0191). The echo area says `said`, else the host. Its
+    /// page buffer, unless it opened nothing or in Brave.
+    fn open_judge_page(&mut self, address: String, said: Option<String>) -> Option<BufferId> {
+        if !self.left_for_a_page(&address, Echo::Shown) {
+            return None;
+        }
+        let judged = self.judge_pages();
+        let picked = judge_or_other(&mut self.editor, &judged);
+        let window = self.room_said(picked)?;
+        Some(self.show_new_page(window, address, Echo::Shown, said))
+    }
+
+    /// The page buffers whose page shows a judge's site now, an agent's own pages (B6a) and
+    /// those whose buffer was killed apart.
+    fn judge_pages(&self) -> Vec<BufferId> {
+        let engine = self.browser.engine.borrow();
+        (engine.pages.iter())
+            .filter(|page| !page.gone && page.agent.is_none())
+            .filter(|page| super::super::jejeje::judge_site(page.address()))
+            .map(|page| page.buffer)
+            .collect()
     }
 
     /// Opens `address` in a new page buffer shown in a new window split off the selected one,
@@ -141,6 +158,33 @@ impl App {
         }
         self.request_redraw();
         buffer
+    }
+}
+
+/// The first window after the selected one in `C-x o`'s order that shows one of `judged`, the
+/// page buffers on a judge's site, the selected one never, nor a docked one (ADR 0170), nor the
+/// host of a docked one selected: where a judge's next page goes (ADR 0191).
+fn judge_window(editor: &Editor, judged: &[BufferId]) -> Option<WindowId> {
+    if judged.is_empty() {
+        return None;
+    }
+    let shows = |_: &Editor, window: &Window| {
+        window.docked().is_none() && judged.contains(&window.buffer())
+    };
+    editor.window_beside(shows)
+}
+
+/// Where a judge's page goes: the window [`judge_window`] finds, else the other window, else a
+/// new one [`other_or_split`] splits off at the right of a lone window at least
+/// [`PROBLEM_ACROSS`] columns wide, else below; the selection stays.
+///
+/// # Errors
+///
+/// No window shows a judge's page, no other window, and none to split off below.
+fn judge_or_other(editor: &mut Editor, judged: &[BufferId]) -> Result<WindowId, TooSmall> {
+    match judge_window(editor, judged) {
+        Some(window) => Ok(window),
+        None => other_or_split(editor, Some(PROBLEM_ACROSS)),
     }
 }
 

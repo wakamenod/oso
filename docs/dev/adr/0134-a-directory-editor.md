@@ -217,6 +217,7 @@ A mock at 80 columns, with details shown:
 |---|---|---|
 | `RET`, `f` | `dired-find-file` | a file opens, a directory replaces the listing |
 | `o` | `dired-find-file-other-window` | |
+| `C-o` | `dired-display-file` | another window, the listing still selected; added after step 1b |
 | `^` | `dired-up-directory` | point on the directory left |
 | `n` / `p` | `dired-next-line` / `dired-previous-line` | to the name's column |
 | `j` | `dired-goto-file` | to a row by its name, read from the listing's directory; added after step 1b |
@@ -224,6 +225,15 @@ A mock at 80 columns, with details shown:
 | `q` | `quit-window` | |
 | `m` / `u` / `DEL` | `dired-mark` / `dired-unmark` / `dired-unmark-backward` | |
 | `U` / `t` | `dired-unmark-all-marks` / `dired-toggle-marks` | |
+| `* m`, `* u`, `* DEL`, `* !`, `* t` | as `m`, `u`, `DEL`, `U`, `t` | added after step 1b |
+| `* /` / `* @` | `dired-mark-directories` / `dired-mark-symlinks` | `C-u`: unmark; added after step 1b |
+| `M-}` / `M-{`, `* C-n` / `* C-p` | `dired-next-marked-file` / `dired-prev-marked-file` | wraps around; added after step 1b |
+| `>` / `<` | `dired-next-dirline` / `dired-prev-dirline` | no link counts; added after step 1b |
+| `e`, `C-n` / `C-p`, `<down>` / `<up>` | `dired-find-file`, `dired-next-line` / `dired-previous-line` | added after step 1b |
+| `?` | `dired-summary` | added after step 1b |
+| `d` / `x` | `dired-flag-file-deletion` / `dired-do-flagged-delete` | a `D` flag; `x` deletes as `D` does; added after step 1b |
+| `M-DEL`, `* ?` | `dired-unmark-all-files` | reads `*` or `D`, `RET` for every mark; added after step 1b |
+| `% m`, `* %` | `dired-mark-files-regexp` | the `regex` crate's syntax, smart case; `C-u`: unmark; added after step 1b |
 | `C` / `R` | `dired-do-copy` / `dired-do-rename` | |
 | `D` | `dired-do-delete` | permanently, after one question |
 | `+` | `dired-create-directory` | |
@@ -542,6 +552,27 @@ an operation after the file in hand and says how far it got.
   - `Listing::name_start` is where a row's name starts, which the editor, the commands and the
     host share.
   - The stamp of the directory opened, by its descriptor, goes with step 1b-2's identity check.
+
+- **Deletion flags (added after step 1b):** `d` flags a row for deletion, a `D` in the first
+  column in a terminal's red, as a broken link's name, which its name takes too (the face
+  `DiredFlagged`), and moves down as `m` does. A row is either marked or flagged: `m` on a flagged row marks it, `d` on a marked
+  one flags it, `u` takes either off. `t` leaves flagged rows as they are. `x` deletes the
+  flagged rows through `D`'s path, with its question (`Delete 2 files (a, b)?`) and refusals, or
+  says `(No deletions requested)`; it is `Person`, as `D` is. `C`, `R` and `D` take the `*` rows
+  only. The modeline counts both: `Dired by name  1 marked  2 flagged`. Unlike Emacs, `.` and
+  `..` are never flagged. `M-DEL` (and `* ?`) reads one character, `*` or `D`, and takes that
+  mark off every row, or every mark on `RET`; `U` takes every mark. They say how many they
+  removed. Emacs's prefix argument, which asks about each file, is not taken.
+- **Marking by regexp (added after step 1b):** `% m` (and `* %`) marks the rows whose names a
+  regexp matches, in the shown region if there is one, `C-u` unmarking them, `.` and `..` never;
+  a flagged row that matches becomes marked, and unmarking takes a flag too. It says
+  `3 matching files marked`. The regexp compiles as query-replace-regexp's does
+  (`editor::compile_regex`): the `regex` crate's syntax (ADR 0113's choice, so `\.md$` where
+  Emacs has `\.md\'`), smart case where Emacs folds case by `case-fold-search`, and the same
+  length and size limits and `Invalid regexp: …` errors. The prompt says `Mark files (regexp):`
+  with `C-u` too, where Emacs says `Unmark files (regexp):`, and `M-n` offers no default yet.
+  The match runs on the lister's thread as it lists the directory again, as `t` does, so no pass
+  over the rows runs on the UI thread; a name that is not UTF-8 is matched as shown.
 
 ### Step 1b-2: the operations
 

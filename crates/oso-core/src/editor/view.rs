@@ -268,6 +268,8 @@ impl Editor {
         // So does the preview's wrap, which a command may have moved (ADR 0100), and a
         // description's (ADR 0138).
         self.fit_preview();
+        // And `C-x b`'s stand-in behind its float (ADR 0232).
+        self.fit_behind();
         self.fit_hover();
         // A buffer float follows its end, and is selected again once nothing hides it (ADR 0193).
         self.fit_buffer_float();
@@ -572,7 +574,7 @@ impl Editor {
 /// Scrolls `window` by the fewest rows and columns that show its primary cursor, its box
 /// pushed by `preedit` (ADR 0069). While wrapped, rows are view rows and the left column 0; a
 /// window too narrow to wrap scrolls sideways as one that does not wrap (ADR 0104).
-fn follow_in(window: &mut Window, display: &DisplaySnapshot, preedit: Option<&Preedit>) {
+pub(super) fn follow_in(window: &mut Window, display: &DisplaySnapshot, preedit: Option<&Preedit>) {
     let point = window.cursor_point(display);
     let (cursor, cells) = motion::cursor_box(display, point, preedit);
     let span = cursor.column - point.column + cells;

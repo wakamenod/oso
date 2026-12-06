@@ -37,6 +37,7 @@ fn previewing(text: &str, wraps: bool) -> (Editor, BufferId) {
         given_order: true,
         takes_input: true,
         preview: true,
+        behind: false,
     };
     editor
         .open_completion_as("Switch to buffer:", "buffer", names.into(), style)
@@ -146,6 +147,7 @@ fn a_buffer_that_may_hold_secrets_is_previewed_with_no_rows_and_no_wrap() {
         given_order: true,
         takes_input: true,
         preview: true,
+        behind: false,
     };
     editor
         .open_completion_as("Switch to buffer:", "buffer", names.into(), style)

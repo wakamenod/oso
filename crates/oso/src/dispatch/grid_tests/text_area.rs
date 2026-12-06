@@ -30,7 +30,7 @@ fn gutter_rows(
         return (vec![String::new(); rows], String::new());
     }
     let mut gutter = Gutter::default();
-    editor.gutter_into(id, screen, &mut gutter);
+    editor.drawn_gutter_into(id, screen, &mut gutter);
     let signs = gutter.signs();
     let numbers = columns - usize::from(!signs.is_empty());
     let mut shown: Vec<String> = gutter
@@ -64,10 +64,13 @@ pub(super) fn draw_text_area(
     let area = regions.text;
     let (gutter, pad) = gutter_rows(editor, (id, regions.gutter.columns), screen, area.rows);
     let divider = if regions.divider.is_some() { "┃" } else { "" };
-    let Some(window) = editor.window_by_id(id) else {
+    let Some((window, buffer, _)) = editor.drawn_window(id) else {
         return;
     };
-    let buffer = editor.shown(window);
+    // The stand-in `C-x b` previews behind its float draws its rows alone (ADR 0232).
+    let behind = editor
+        .preview_behind()
+        .is_some_and(|(behind, _)| behind == id);
     let mark = if id == editor.window().id() { '^' } else { 'o' };
     let display = buffer.display();
     let point = window.cursor_point(&display);
@@ -76,10 +79,14 @@ pub(super) fn draw_text_area(
     let (place, cells) = motion::cursor_box(&display, point, preedit);
     let cursor = frame::cursor_rect(area, screen, place, cells);
     let mut others = Vec::new();
-    editor.other_cursor_cells(id, screen, &mut others);
-    let (fills, jump) = fills_of(editor, (id, screen), flash);
     let mut diagnostics = DiagnosticCells::default();
-    editor.diagnostic_cells(id, screen, &mut diagnostics);
+    let (fills, jump) = if behind {
+        (Vec::new(), JumpCells::default())
+    } else {
+        editor.other_cursor_cells(id, screen, &mut others);
+        editor.diagnostic_cells(id, screen, &mut diagnostics);
+        fills_of(editor, (id, screen), flash)
+    };
     let whitespace = editor.visual_aids().whitespace;
     for (index, gutter) in gutter.iter().enumerate() {
         let row = screen_row(screen, index, area.columns);

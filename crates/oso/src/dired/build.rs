@@ -97,22 +97,26 @@ pub(super) struct Shown {
     pub(super) name_column: usize,
     /// How many rows are marked.
     pub(super) marked: usize,
+    /// How many rows are flagged for deletion.
+    pub(super) flagged: usize,
 }
 
 /// The time zone's offset at a moment, in seconds east of UTC.
 pub(super) type Offsets<'a> = &'a mut dyn FnMut(SystemTime) -> i32;
 
 /// What a listing shows beside its entries: the directory as the header line writes it, the
-/// lines under it, whether rows show their details, and the names marked.
+/// lines under it, whether rows show their details, and the names marked and flagged.
 pub(super) struct Shape<'a> {
     pub(super) header: &'a [u8],
     pub(super) notes: &'a [String],
     pub(super) details: bool,
     pub(super) marked: &'a HashSet<OsString>,
+    pub(super) flagged: &'a HashSet<OsString>,
 }
 
 /// Builds a listing: the header, a line for each note, then a row for each of `entries`, in
-/// order, `.` and `..` among them, a marked one with `*` in its first column.
+/// order, `.` and `..` among them, a marked one with `*` in its first column and a flagged one
+/// with `D`.
 pub(super) fn build(
     shape: &Shape<'_>,
     entries: &[&Entry],
@@ -124,6 +128,7 @@ pub(super) fn build(
         notes,
         details,
         marked,
+        flagged,
     } = *shape;
     let mut out = Out::default();
     out.line(b"  ", None);
@@ -140,16 +145,17 @@ pub(super) fn build(
     let columns = details.then(|| Columns::of(entries, now, offsets));
     let mut rows = Vec::with_capacity(entries.len());
     let mut name_column = 2;
-    let mut count = 0;
+    let (mut count, mut flags) = (0, 0);
     for (index, entry) in entries.iter().enumerate() {
-        let dot = entry.name == "." || entry.name == "..";
-        let is_marked = !dot && marked.contains(&entry.name);
-        if is_marked {
-            count += 1;
-            out.part(b"*", Some(Highlight::DiredMark));
-            out.part(b" ", None);
-        } else {
-            out.line(b"  ", None);
+        let (mark, name_face) = row_mark(entry, marked, flagged);
+        count += usize::from(mark == Some(MARKED));
+        flags += usize::from(mark == Some(FLAGGED));
+        match mark {
+            Some((mark, face)) => {
+                out.part(mark, Some(face));
+                out.part(b" ", None);
+            }
+            None => out.line(b"  ", None),
         }
         if let Some(columns) = &columns {
             let detail = columns.row(index, entry);
@@ -158,12 +164,7 @@ pub(super) fn build(
         }
         let mut name = Vec::new();
         push_name(&mut name, entry.name.as_encoded_bytes());
-        let face = if is_marked {
-            Some(Highlight::DiredMarked)
-        } else {
-            entry.face()
-        };
-        out.part(&name, face);
+        out.part(&name, name_face);
         if let (Some(target), true) = (&entry.target, details) {
             let mut arrow = b" -> ".to_vec();
             let words = target.as_os_str().as_encoded_bytes();
@@ -190,6 +191,30 @@ pub(super) fn build(
         header_lines: 1 + notes.len(),
         name_column,
         marked: count,
+        flagged: flags,
+    }
+}
+
+/// A marked row's mark and its face.
+const MARKED: (&[u8], Highlight) = (b"*", Highlight::DiredMark);
+/// A flagged row's mark and its face.
+const FLAGGED: (&[u8], Highlight) = (b"D", Highlight::DiredFlagged);
+
+/// The mark before `entry`'s row, if any, and the face of its name: `.` and `..` are never
+/// marked, and a name both marked and flagged shows marked.
+fn row_mark(
+    entry: &Entry,
+    marked: &HashSet<OsString>,
+    flagged: &HashSet<OsString>,
+) -> (Option<(&'static [u8], Highlight)>, Option<Highlight>) {
+    if entry.name == "." || entry.name == ".." {
+        (None, entry.face())
+    } else if marked.contains(&entry.name) {
+        (Some(MARKED), Some(Highlight::DiredMarked))
+    } else if flagged.contains(&entry.name) {
+        (Some(FLAGGED), Some(Highlight::DiredFlagged))
+    } else {
+        (None, entry.face())
     }
 }
 

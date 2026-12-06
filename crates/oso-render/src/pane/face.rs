@@ -260,6 +260,8 @@ pub enum Face {
     DiredMark,
     /// The name of a marked row.
     DiredMarked,
+    /// A row's deletion flag, `D`, and its name.
+    DiredFlagged,
     /// A git status section's heading (ADR 0127), as a heading.
     GitSectionHeading,
     /// A local branch's name in a git status.

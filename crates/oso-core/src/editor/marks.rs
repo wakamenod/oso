@@ -67,6 +67,7 @@ impl Editor {
             given_order: true,
             takes_input: false,
             preview: true,
+            behind: false,
         };
         // No history: the rows are this buffer's text.
         let prompt = self.open_completion_as(label, "", items, style)?;

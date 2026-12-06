@@ -69,6 +69,7 @@ impl Editor {
             given_order: true,
             takes_input: false,
             preview: true,
+            behind: false,
         };
         let prompt = self.open_completion_as(label, "", items, style)?;
         self.past_prompts.list = Some(PastList {

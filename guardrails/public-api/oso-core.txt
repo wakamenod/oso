@@ -2285,6 +2285,17 @@ pub oso_core::editor::ListingRequest::Delete
 pub oso_core::editor::ListingRequest::Delete::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Delete::lines: alloc::vec::Vec<usize>
 pub oso_core::editor::ListingRequest::DeleteConfirmed
+pub oso_core::editor::ListingRequest::DeleteFlagged
+pub oso_core::editor::ListingRequest::DeleteFlagged::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::Dirline
+pub oso_core::editor::ListingRequest::Dirline::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::Dirline::count: isize
+pub oso_core::editor::ListingRequest::Display
+pub oso_core::editor::ListingRequest::Display::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::Display::line: usize
+pub oso_core::editor::ListingRequest::Flag
+pub oso_core::editor::ListingRequest::Flag::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::Flag::lines: alloc::vec::Vec<usize>
 pub oso_core::editor::ListingRequest::Goto
 pub oso_core::editor::ListingRequest::Goto::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Goto::path: std::path::PathBuf
@@ -2292,6 +2303,16 @@ pub oso_core::editor::ListingRequest::Mark
 pub oso_core::editor::ListingRequest::Mark::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Mark::lines: alloc::vec::Vec<usize>
 pub oso_core::editor::ListingRequest::Mark::on: bool
+pub oso_core::editor::ListingRequest::MarkKind
+pub oso_core::editor::ListingRequest::MarkKind::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::MarkKind::kind: oso_core::editor::RowKind
+pub oso_core::editor::ListingRequest::MarkKind::lines: core::option::Option<alloc::vec::Vec<usize>>
+pub oso_core::editor::ListingRequest::MarkKind::on: bool
+pub oso_core::editor::ListingRequest::MarkRegexp
+pub oso_core::editor::ListingRequest::MarkRegexp::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::MarkRegexp::lines: core::option::Option<alloc::vec::Vec<usize>>
+pub oso_core::editor::ListingRequest::MarkRegexp::on: bool
+pub oso_core::editor::ListingRequest::MarkRegexp::pattern: alloc::string::String
 pub oso_core::editor::ListingRequest::Mkdir
 pub oso_core::editor::ListingRequest::Mkdir::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Mkdir::path: std::path::PathBuf
@@ -2313,6 +2334,7 @@ pub oso_core::editor::ListingRequest::ToggleSort
 pub oso_core::editor::ListingRequest::ToggleSort::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::UnmarkAll
 pub oso_core::editor::ListingRequest::UnmarkAll::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::UnmarkAll::mark: core::option::Option<char>
 pub oso_core::editor::ListingRequest::Up
 pub oso_core::editor::ListingRequest::Up::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Visit
@@ -2789,6 +2811,35 @@ impl core::fmt::Debug for oso_core::editor::RowAction
 pub fn oso_core::editor::RowAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::RowAction
 impl core::marker::StructuralPartialEq for oso_core::editor::RowAction
+pub enum oso_core::editor::RowKind
+pub oso_core::editor::RowKind::Directory
+pub oso_core::editor::RowKind::Link
+impl core::clone::Clone for oso_core::editor::RowKind
+pub fn oso_core::editor::RowKind::clone(&self) -> oso_core::editor::RowKind
+impl core::cmp::Eq for oso_core::editor::RowKind
+impl core::cmp::PartialEq for oso_core::editor::RowKind
+pub fn oso_core::editor::RowKind::eq(&self, &oso_core::editor::RowKind) -> bool
+impl core::fmt::Debug for oso_core::editor::RowKind
+pub fn oso_core::editor::RowKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::RowKind
+impl core::marker::StructuralPartialEq for oso_core::editor::RowKind
+pub enum oso_core::editor::RowState
+pub oso_core::editor::RowState::Flagged
+pub oso_core::editor::RowState::Marked
+pub oso_core::editor::RowState::Unmarked
+impl oso_core::editor::RowState
+pub fn oso_core::editor::RowState::mark(self) -> char
+impl core::clone::Clone for oso_core::editor::RowState
+pub fn oso_core::editor::RowState::clone(&self) -> oso_core::editor::RowState
+impl core::cmp::Eq for oso_core::editor::RowState
+impl core::cmp::PartialEq for oso_core::editor::RowState
+pub fn oso_core::editor::RowState::eq(&self, &oso_core::editor::RowState) -> bool
+impl core::default::Default for oso_core::editor::RowState
+pub fn oso_core::editor::RowState::default() -> oso_core::editor::RowState
+impl core::fmt::Debug for oso_core::editor::RowState
+pub fn oso_core::editor::RowState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::RowState
+impl core::marker::StructuralPartialEq for oso_core::editor::RowState
 pub enum oso_core::editor::SaveRefused
 pub oso_core::editor::SaveRefused::AlreadySaving
 pub oso_core::editor::SaveRefused::ChangedOnDisk
@@ -3361,6 +3412,7 @@ pub oso_core::editor::CompletionPopupItem::text: alloc::boxed::Box<str>
 impl core::fmt::Debug for oso_core::editor::CompletionPopupItem
 pub fn oso_core::editor::CompletionPopupItem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::CompletionStyle
+pub oso_core::editor::CompletionStyle::behind: bool
 pub oso_core::editor::CompletionStyle::given_order: bool
 pub oso_core::editor::CompletionStyle::preview: bool
 pub oso_core::editor::CompletionStyle::takes_input: bool
@@ -3597,7 +3649,6 @@ pub fn oso_core::editor::Editor::listing_points(&self, oso_core::buffer::BufferI
 pub fn oso_core::editor::Editor::listing_target(&self, bool) -> core::option::Option<std::path::PathBuf>
 pub fn oso_core::editor::Editor::listings(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::buffer::BufferId, &oso_core::editor::Listing)>
 pub fn oso_core::editor::Editor::request_listing(&mut self, oso_core::editor::ListingRequest)
-pub fn oso_core::editor::Editor::set_listing_marks(&mut self, oso_core::buffer::BufferId, &[oso_core::editor::RowMark], usize)
 pub fn oso_core::editor::Editor::set_listing_text(&mut self, oso_core::buffer::BufferId, oso_core::load::LoadSnapshot, oso_core::editor::ListingShown) -> core::option::Option<oso_core::syntax::Highlights>
 pub fn oso_core::editor::Editor::set_operation_running(&mut self, bool)
 pub fn oso_core::editor::Editor::take_listing_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ListingRequest>
@@ -3989,6 +4040,24 @@ pub fn oso_core::editor::Editor::draft(&self) -> core::option::Option<(oso_core:
 pub fn oso_core::editor::Editor::kill_review_comment(&mut self, oso_core::editor::ReviewId, oso_core::review::CommentId) -> core::result::Result<usize, oso_core::review::CommentError>
 pub fn oso_core::editor::Editor::open_draft(&mut self, oso_core::editor::ReviewId, oso_core::editor::DraftFor, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::drawn_gutter_into(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::Gutter)
+pub fn oso_core::editor::Editor::fit_gutter(&mut self) -> bool
+pub fn oso_core::editor::Editor::gutter_into(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::Gutter)
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::drawn_screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
+pub fn oso_core::editor::Editor::preview_screen(&self, &mut oso_core::window::Screen)
+pub fn oso_core::editor::Editor::prompt_screen(&self, &mut oso_core::window::Screen)
+pub fn oso_core::editor::Editor::screen(&self, &mut oso_core::window::Screen)
+pub fn oso_core::editor::Editor::screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
+pub fn oso_core::editor::Editor::shown_ranges(&self, &mut alloc::vec::Vec<(oso_core::buffer::BufferId, core::ops::range::Range<usize>)>)
+pub fn oso_core::editor::Editor::text_screen(&self, &mut oso_core::window::Screen)
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::drawn_status_into(&self, oso_core::window::WindowId, &mut oso_core::editor::Status)
+pub fn oso_core::editor::Editor::status_into(&self, oso_core::window::WindowId, &mut oso_core::editor::Status)
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::drawn_window(&self, oso_core::window::WindowId) -> core::option::Option<(&oso_core::window::Window, &oso_core::buffer::Buffer, oso_core::frame::WindowRegions)>
+pub fn oso_core::editor::Editor::preview_behind(&self) -> core::option::Option<(oso_core::window::WindowId, oso_core::buffer::BufferId)>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::edit_lines(&mut self) -> core::result::Result<(), oso_core::editor::CursorError>
 pub fn oso_core::editor::Editor::isearch_mark(&mut self, core::option::Option<oso_core::editor::Toward>) -> core::result::Result<(), oso_core::editor::CursorError>
 pub fn oso_core::editor::Editor::mark_all_like_this(&mut self) -> core::result::Result<(), oso_core::editor::CursorError>
@@ -4041,9 +4110,6 @@ pub fn oso_core::editor::Editor::listable_root(&self, &std::path::Path) -> core:
 pub fn oso_core::editor::Editor::open_project_files(&mut self, std::path::PathBuf, &str, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::project_files_root(&self) -> core::result::Result<(std::path::PathBuf, alloc::string::String), oso_core::editor::NotInProject>
 pub fn oso_core::editor::Editor::take_walk_request(&mut self) -> core::option::Option<oso_core::editor::WalkRequest>
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::fit_gutter(&mut self) -> bool
-pub fn oso_core::editor::Editor::gutter_into(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::Gutter)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::flash_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen) -> core::option::Option<oso_core::frame::CellRect>
 pub fn oso_core::editor::Editor::flashes(&self, &oso_core::editor::ViewSample, &oso_core::editor::ViewSample) -> bool
@@ -4243,6 +4309,7 @@ pub fn oso_core::editor::Editor::take_xref_hit(&mut self) -> core::option::Optio
 pub fn oso_core::editor::Editor::xref_listed(&mut self, oso_core::editor::XrefRows)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::other_or_split_below(&mut self, impl core::ops::function::Fn(&Self, &oso_core::window::Window) -> bool, bool) -> core::result::Result<oso_core::window::WindowId, oso_core::frame::TooSmall>
+pub fn oso_core::editor::Editor::window_beside(&self, impl core::ops::function::Fn(&Self, &oso_core::window::Window) -> bool) -> core::option::Option<oso_core::window::WindowId>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::page_find(&mut self, &str) -> core::option::Option<oso_core::editor::PageFind>
 pub fn oso_core::editor::Editor::set_migemo(&mut self, bool)
@@ -4260,13 +4327,6 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::preview_excerpt_display(&self) -> core::option::Option<oso_core::display_map::DisplaySnapshot>
 pub fn oso_core::editor::Editor::preview_read(&mut self, u64, oso_core::editor::FilePreviewRead)
 pub fn oso_core::editor::Editor::take_preview_request(&mut self) -> core::option::Option<oso_core::editor::FilePreviewRequest>
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::preview_screen(&self, &mut oso_core::window::Screen)
-pub fn oso_core::editor::Editor::prompt_screen(&self, &mut oso_core::window::Screen)
-pub fn oso_core::editor::Editor::screen(&self, &mut oso_core::window::Screen)
-pub fn oso_core::editor::Editor::screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
-pub fn oso_core::editor::Editor::shown_ranges(&self, &mut alloc::vec::Vec<(oso_core::buffer::BufferId, core::ops::range::Range<usize>)>)
-pub fn oso_core::editor::Editor::text_screen(&self, &mut oso_core::window::Screen)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::quit_window(&mut self)
 pub fn oso_core::editor::Editor::walk_buffers(&mut self, isize) -> core::result::Result<(), &'static str>
@@ -4302,7 +4362,7 @@ pub fn oso_core::editor::Editor::start_scope_counts(&mut self, oso_core::project
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_indent_on_save(&mut self, oso_core::editor::IndentOnSave)
 impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::status_into(&self, oso_core::window::WindowId, &mut oso_core::editor::Status)
+pub fn oso_core::editor::Editor::set_listing_marks(&mut self, oso_core::buffer::BufferId, &[oso_core::editor::RowMark], (usize, usize))
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::tab_to_tab_stop(&mut self) -> core::result::Result<(), oso_core::buffer::EditError>
 impl oso_core::editor::Editor
@@ -4487,6 +4547,7 @@ pub fn oso_core::editor::ListedView<'a>::fmt(&self, &mut core::fmt::Formatter<'_
 pub struct oso_core::editor::Listing
 pub oso_core::editor::Listing::details: bool
 pub oso_core::editor::Listing::directory: std::path::PathBuf
+pub oso_core::editor::Listing::flagged: usize
 pub oso_core::editor::Listing::header_lines: usize
 pub oso_core::editor::Listing::marked: usize
 pub oso_core::editor::Listing::name_column: usize
@@ -4743,8 +4804,8 @@ pub fn oso_core::editor::ReviewLeftover::fmt(&self, &mut core::fmt::Formatter<'_
 pub struct oso_core::editor::RowMark
 pub oso_core::editor::RowMark::face: core::option::Option<oso_core::syntax::Highlight>
 pub oso_core::editor::RowMark::line: usize
-pub oso_core::editor::RowMark::marked: bool
 pub oso_core::editor::RowMark::name_len: usize
+pub oso_core::editor::RowMark::state: oso_core::editor::RowState
 impl core::clone::Clone for oso_core::editor::RowMark
 pub fn oso_core::editor::RowMark::clone(&self) -> oso_core::editor::RowMark
 impl core::cmp::Eq for oso_core::editor::RowMark
@@ -5006,6 +5067,7 @@ pub const oso_core::editor::MAX_MACRO_TEXT: usize
 pub const oso_core::editor::MAX_RECENT_FILES: usize
 pub const oso_core::editor::MAX_RECENT_PATH: usize
 pub const oso_core::editor::SCRATCH: &str
+pub fn oso_core::editor::compile_regex(&str) -> core::result::Result<regex::regex::string::Regex, alloc::string::String>
 pub fn oso_core::editor::row_text(&str) -> alloc::string::String
 pub type oso_core::editor::LineMoves<'a> = &'a dyn core::ops::function::Fn(&[u8], oso_core::review::Side, u32) -> core::option::Option<u32>
 pub mod oso_core::editorconfig
@@ -7714,6 +7776,7 @@ pub oso_core::syntax::Highlight::DiredBrokenSymlink
 pub oso_core::syntax::Highlight::DiredDetails
 pub oso_core::syntax::Highlight::DiredDirectory
 pub oso_core::syntax::Highlight::DiredExecutable
+pub oso_core::syntax::Highlight::DiredFlagged
 pub oso_core::syntax::Highlight::DiredHeader
 pub oso_core::syntax::Highlight::DiredMark
 pub oso_core::syntax::Highlight::DiredMarked

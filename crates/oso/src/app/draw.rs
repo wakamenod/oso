@@ -284,7 +284,9 @@ fn shown_grids<'a>(
             .window_by_id(*id)
             .map(oso_core::window::Window::buffer)
     });
-    for buffer in tiled.chain(float) {
+    // A terminal `C-x b` previews behind its float, as its program last drew it (ADR 0232).
+    let behind = editor.preview_behind().map(|(_, buffer)| buffer);
+    for buffer in tiled.chain(float).chain(behind) {
         if grids.iter().any(|(shown, _)| *shown == buffer) {
             continue;
         }
