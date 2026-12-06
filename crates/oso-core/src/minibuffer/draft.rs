@@ -1,9 +1,9 @@
-//! A review comment's draft in the top float (ADR 0122, step 3): the answer's rows grow with
+//! A review comment's draft in the prompt float (ADR 0122, step 3, ADR 0241): the answer's rows grow with
 //! its text, wrapped as its window wraps it, up to [`MAX_DRAFT_ROWS`], and scroll past them.
 //!
 //! Must not depend on: `editor`, `command` or `keymap`, or the host's window.
 
-use super::{Kind, PromptLayout, layout};
+use super::{Kind, PromptLayout, layout_for};
 use crate::display_map::DisplaySnapshot;
 use crate::display_map::wrap_map;
 use crate::frame::{CellRect, FrameLayout};
@@ -12,14 +12,16 @@ use crate::frame::{CellRect, FrameLayout};
 pub(crate) const MAX_DRAFT_ROWS: usize = 10;
 
 /// Where a draft's parts go: as a prompt that reads text, its answer `rows` rows tall where
-/// the frame has room below, the field and its room with it.
+/// the frame has room below, the field and its room with it. The float goes up as far as that
+/// height needs before the answer gives up rows (ADR 0241).
 pub(crate) fn draft_layout(
     frame: &FrameLayout,
     label: &str,
     message: Option<&str>,
     rows: usize,
 ) -> PromptLayout {
-    let mut placed = layout(frame, label, Kind::Draft, message);
+    let wanted = rows.clamp(1, MAX_DRAFT_ROWS).saturating_sub(1);
+    let mut placed = layout_for(frame, label, Kind::Draft, message, wanted);
     let tiled = frame.tiled();
     let outer = placed.regions.outer;
     // A float of one row keeps the label and the answer on it.
@@ -27,7 +29,7 @@ pub(crate) fn draft_layout(
         return placed;
     }
     let room = (tiled.row + tiled.rows).saturating_sub(outer.row + outer.rows);
-    let extra = rows.clamp(1, MAX_DRAFT_ROWS).saturating_sub(1).min(room);
+    let extra = wanted.min(room);
     let grow = |rect: &mut CellRect| {
         if rect.rows > 0 {
             rect.rows += extra;

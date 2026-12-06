@@ -49,6 +49,20 @@ impl FloatRegions {
         self.candidates.rows > 0
             && self.outer.row + self.outer.rows > self.candidates.row + self.candidates.rows
     }
+
+    /// The cells a field on the last row of the inner cells may reach into: the padding at
+    /// its sides, and the rows of padding above and below it where they are (ADR 0075).
+    pub(crate) fn field_room(&self) -> CellRect {
+        let (outer, inner) = (self.outer, self.inner);
+        let row = inner.row + inner.rows.saturating_sub(1);
+        let above = usize::from(self.gap);
+        CellRect {
+            row: row - above,
+            column: outer.column,
+            rows: above + 1 + usize::from(self.padded_below()),
+            columns: outer.columns,
+        }
+    }
 }
 
 /// The share of the frame's columns a float takes, in tenths, before its bounds.
@@ -63,16 +77,25 @@ const FLOAT_EDGE: usize = 2;
 /// The columns of padding on each side of what a float shows, while it is wide enough.
 const FLOAT_SIDE: usize = 2;
 
-/// Where a float with `rows` rows of label goes, attached to the top edge of the tiled area in
-/// `frame` and centered on it, as the minibuffer does, whatever the windows' layout
-/// (ADR 0026, ADR 0075, ADR 0097, ADR 0112). It takes 60% of those columns, at least 40, and never
-/// comes closer than 2 to an edge. Below the
-/// label come a row of padding, the answer's row and a row of padding, with 2 columns of
-/// padding on each side. A small frame gives up the padding below first, then the gap, then
-/// the label's rows; with one row of text left, the label and the answer share it. It is
-/// never taller than the tiled area, so the bottom modelines and the echo area stay in view.
+/// Where a float with `rows` rows of label goes over the tiled area in `frame`, centered across
+/// it whatever the windows' layout, with its top on the row a completion's float starts on
+/// (ADR 0026, ADR 0075, ADR 0097, ADR 0112, ADR 0241). It takes 60% of those columns, at least
+/// 40, and never comes closer than 2 to an edge. A row of padding comes above the label, and
+/// below it a row of padding, the answer's row and a row of padding, with 2 columns of padding
+/// on each side. A float that does not fit below that row moves up as far as it must; on the
+/// tiled area's top row it hangs from the top edge, where the margin above pads it instead.
+/// There a small frame gives up the padding below first, then the gap, then the label's rows;
+/// with one row of text left, the label and the answer share it. It is never taller than the
+/// tiled area, so the bottom modelines and the echo area stay in view.
 pub fn float_regions(frame: &FrameLayout, rows: usize) -> FloatRegions {
-    answer_regions(frame, rows)
+    answer_regions(frame, rows, 0)
+}
+
+/// [`float_regions`] for a float whose answer will take `extra` rows more than one, as a review
+/// draft's does (ADR 0122): placed as high as that height needs, which the caller then grows
+/// into.
+pub(crate) fn float_regions_for(frame: &FrameLayout, rows: usize, extra: usize) -> FloatRegions {
+    answer_regions(frame, rows, extra)
 }
 
 /// The share of the frame's columns a completion's float takes, in hundredths.
@@ -91,10 +114,10 @@ pub(crate) fn completion_regions(
     let text = frame.tiled();
     let columns = float_columns(text.columns, COMPLETION_HUNDREDTHS, 100);
     let side = usize::from(columns >= 5);
-    let shown = candidates.min(text.rows.saturating_sub(1));
-    let rows = (1 + shown).min(text.rows);
+    let (row, rows) = completion_rows(text, candidates);
+    let shown = rows.saturating_sub(1);
     let outer = CellRect {
-        row: text.row + (text.rows - rows) / 2,
+        row,
         column: text.column + (text.columns - columns) / 2,
         rows,
         columns,
@@ -132,6 +155,14 @@ pub(crate) fn completion_regions(
         candidates,
         preview,
     }
+}
+
+/// The row a completion's float with `candidates` rows below its answer starts on in the tiled
+/// area `text`, and its rows: centered, the candidates given up first where the area is short.
+fn completion_rows(text: CellRect, candidates: usize) -> (usize, usize) {
+    let shown = candidates.min(text.rows.saturating_sub(1));
+    let rows = (1 + shown).min(text.rows);
+    (text.row + (text.rows - rows) / 2, rows)
 }
 
 /// A share of the tiled area, in hundredths: at most 100 (ADR 0193).
@@ -323,8 +354,9 @@ fn float_side(columns: usize) -> usize {
     }
 }
 
-/// [`float_regions`]: the label's rows, the gap, the answer and its padding.
-fn answer_regions(frame: &FrameLayout, rows: usize) -> FloatRegions {
+/// [`float_regions`]: the label's rows, the gap, the answer and its padding, for an answer of
+/// `extra` rows more than one.
+fn answer_regions(frame: &FrameLayout, rows: usize, extra: usize) -> FloatRegions {
     let text = frame.tiled();
     let columns = float_columns(text.columns, FLOAT_TENTHS, 10);
     let side = float_side(columns);
@@ -337,17 +369,29 @@ fn answer_regions(frame: &FrameLayout, rows: usize) -> FloatRegions {
     } else {
         (rows + usize::from(gap) + 1).min(text.rows)
     };
+    let height = content + usize::from(below);
+    // Its top on a completion's float's, with a row of padding above the label, or higher
+    // where the rows below would not hold it, its answer grown included (ADR 0241). On the top
+    // row it hangs from the edge, and the margin above pads it (ADR 0075).
+    let (wanted, _) = completion_rows(text, crate::complete::ROWS);
+    let bottom = text.row + text.rows;
+    let padded = wanted.min(bottom.saturating_sub(height + extra + 1));
+    let (top, first) = if padded > text.row {
+        (padded, padded + 1)
+    } else {
+        (text.row, text.row)
+    };
     let outer = CellRect {
-        row: text.row,
+        row: top,
         column: text.column + (text.columns - columns) / 2,
-        rows: content + usize::from(below),
+        rows: height + (first - top),
         columns,
     };
     let inner = CellRect {
+        row: first,
         column: outer.column + side,
         rows: content,
         columns: columns - 2 * side,
-        ..outer
     };
     FloatRegions {
         outer,

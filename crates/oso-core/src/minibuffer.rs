@@ -26,7 +26,7 @@ pub use cut::{cells_of, cut_to, fit_message};
 use crate::buffer::BufferId;
 use crate::complete::Candidates;
 use crate::date::Date;
-use crate::frame::{CellRect, FloatRegions, FrameLayout, float_regions};
+use crate::frame::{CellRect, FloatRegions, FrameLayout, float_regions, float_regions_for};
 use crate::rope::Rope;
 use crate::window::WindowId;
 
@@ -396,20 +396,6 @@ fn keys_cells(verbs: Option<[&str; 3]>, third: bool) -> usize {
         .unwrap_or(0)
 }
 
-/// The cells a field on the last row of `regions`' inner cells may reach into: the padding
-/// at its sides, and the rows of padding above and below it where they are.
-fn field_room(regions: &FloatRegions) -> CellRect {
-    let (outer, inner) = (regions.outer, regions.inner);
-    let row = inner.row + inner.rows.saturating_sub(1);
-    let above = usize::from(regions.gap);
-    CellRect {
-        row: row - above,
-        column: outer.column,
-        rows: above + 1 + usize::from(regions.padded_below()),
-        columns: outer.columns,
-    }
-}
-
 /// The columns and widths of a question's keys from column `at`, and of `verbs` after them,
 /// or none: `y` and `n`, and `w` if it has a `third` answer, else a third of no cells.
 fn keys_at(at: usize, verbs: Option<[&str; 3]>, third: bool) -> [[(usize, usize); 3]; 2] {
@@ -441,7 +427,7 @@ struct Label {
 
 /// Cuts `body` into the rows a float in `frame` shows of it, and places them: on rows of
 /// their own, or first on a float of one row.
-fn place_label(frame: &FrameLayout, body: &str, kind: Kind) -> Label {
+fn place_label(frame: &FrameLayout, body: &str, kind: Kind, extra: usize) -> Label {
     // The width does not depend on the rows, nor whether there is one.
     let probe = float_regions(frame, 1);
     let one_row = probe.inner.rows <= 1;
@@ -458,7 +444,7 @@ fn place_label(frame: &FrameLayout, body: &str, kind: Kind) -> Label {
     } else {
         rows_of(body, width, most)
     };
-    let regions = float_regions(frame, rows.len());
+    let regions = float_regions_for(frame, rows.len(), extra);
     let inner = regions.inner;
     let shown = if one_row {
         inner.rows
@@ -499,6 +485,18 @@ fn place_label(frame: &FrameLayout, body: &str, kind: Kind) -> Label {
 /// has its keys there instead. A float of one row puts the label first on it, as ADR 0072
 /// did.
 pub fn layout(frame: &FrameLayout, label: &str, kind: Kind, message: Option<&str>) -> PromptLayout {
+    layout_for(frame, label, kind, message, 0)
+}
+
+/// [`layout`] for an answer that will take `extra` rows more than one, as a review draft's does
+/// (ADR 0122): the float is placed as high as that height needs (ADR 0241).
+pub(crate) fn layout_for(
+    frame: &FrameLayout,
+    label: &str,
+    kind: Kind,
+    message: Option<&str>,
+    extra: usize,
+) -> PromptLayout {
     let body = match kind {
         Kind::Question { third, .. } => label
             .strip_suffix(question_end(third.is_some()))
@@ -511,7 +509,7 @@ pub fn layout(frame: &FrameLayout, label: &str, kind: Kind, message: Option<&str
         cut: label_cut,
         cells: label_cells,
         one_row,
-    } = place_label(frame, body, kind);
+    } = place_label(frame, body, kind, extra);
     let inner = regions.inner;
     let row = inner.row + inner.rows.saturating_sub(1);
     let label_columns = label_cells.columns;
@@ -575,7 +573,7 @@ pub fn layout(frame: &FrameLayout, label: &str, kind: Kind, message: Option<&str
         field_room: if one_row {
             rect(0, 0)
         } else {
-            field_room(&regions)
+            regions.field_room()
         },
         message: rect(inner.columns - message_columns, message_columns),
         keys: [rect(0, 0); 3],
