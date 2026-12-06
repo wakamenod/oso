@@ -282,6 +282,16 @@ impl SpacePulls {
     }
 }
 
+/// Whether shell command `command` runs `gh pr create`: a part of it, split at `&&`, `||`, `;`,
+/// `|` and line breaks (and a lone `&`), whose first three words are `gh pr create`. The command
+/// is an agent's words: it only starts a read, which the once-a-minute limit bounds (ADR 0243).
+pub fn runs_pr_create(command: &str) -> bool {
+    command.split(['\n', '\r', ';', '|', '&']).any(|part| {
+        let mut words = part.split_whitespace();
+        [words.next(), words.next(), words.next()] == [Some("gh"), Some("pr"), Some("create")]
+    })
+}
+
 /// When `pull` was last heard of, in seconds since 1970: merged or closed, else made, else read.
 fn when(pull: &SpacePull) -> u64 {
     pull.ended.or(pull.created).unwrap_or(pull.read / 1000)

@@ -63,6 +63,7 @@ mod note;
 mod past;
 mod permissions;
 mod prompt_history;
+mod pull_create;
 mod recap;
 mod remote;
 mod restarting;
@@ -440,6 +441,7 @@ impl App {
         match out {
             Out::Events(events) => {
                 self.native_background(key, &events);
+                self.native_pull_created(key, &events);
                 // The CLI's requests oso answers unasked, and its cancels, before the rows they
                 // may close: nothing else reads them.
                 let (events, requests) = permissions::split(events);

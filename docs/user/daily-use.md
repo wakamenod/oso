@@ -635,8 +635,15 @@ finds them; the session's name then says `(gone)`. A pull request counts as the 
 its head branch is the branch of a linked worktree the space holds; a fork's never does. The
 list shows what oso kept at once and reads the space's repositories again with `gh` if it did
 not in the last minute; its header says when they were read, and why `gh` gave nothing if it
-did. oso also reads them when you enter `*Spaces*` and when `worktree-list` or a removal finds a
-branch merged. In the list:
+did. oso also reads them:
+
+- when you enter `*Spaces*`;
+- when `worktree-list` or a removal finds a branch merged;
+- after `N c` makes a pull request in one of the space's worktrees;
+- once a native session's `gh pr create` has its result, in the worktree it runs in.
+
+These reads too happen at most once a minute per repository. A terminal session's
+`gh pr create` is not seen: the next read finds its pull request. In the list:
 
 | Key | What it does |
 |---|---|

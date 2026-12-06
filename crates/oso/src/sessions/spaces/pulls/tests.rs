@@ -10,7 +10,7 @@ use proptest::prelude::*;
 
 use super::{
     Found, HeldWorktree, MAX_ALL, MAX_FOLLOWED, MAX_PER_SPACE, MAX_TITLE, PullState, SpacePull,
-    SpacePulls, first_of, made_after, to_follow,
+    SpacePulls, first_of, made_after, runs_pr_create, to_follow,
 };
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
@@ -208,6 +208,32 @@ fn a_row_acts_on_the_open_one_else_the_newest() {
 }
 
 #[test]
+fn a_command_runs_gh_pr_create_only_as_a_part_s_first_words() {
+    for runs in [
+        "gh pr create --fill",
+        "cd x && gh pr create",
+        "git push -u origin HEAD; gh pr create --title t",
+        "false || gh  pr  create",
+        "git push\ngh pr create --draft",
+        "gh pr create | cat",
+        "\tgh\tpr\tcreate",
+    ] {
+        assert!(runs_pr_create(runs), "{runs:?}");
+    }
+    for runs_not in [
+        "echo \"gh pr create\"",
+        "gh pr list",
+        "ghx pr create",
+        "gh pr",
+        "gh pr view 3; echo create",
+        "git commit -m 'gh pr create'",
+        "",
+    ] {
+        assert!(!runs_pr_create(runs_not), "{runs_not:?}");
+    }
+}
+
+#[test]
 fn a_fork_s_head_is_dropped() {
     let mut pulls = SpacePulls::default();
     pulls.seen(
@@ -315,6 +341,22 @@ fn the_whole_record_is_bounded() {
 }
 
 proptest! {
+    #[test]
+    fn gh_pr_create_after_any_separator_runs(
+        before in "[^\n\r;|&]{0,40}",
+        separator in prop::sample::select(vec!["&&", "||", ";", "|", "\n"]),
+        after in "[^\n\r;|&]{0,40}",
+    ) {
+        let command = format!("{before} {separator} gh pr create {after}");
+        prop_assert!(runs_pr_create(&command), "{command:?}");
+    }
+
+    #[test]
+    fn a_command_without_create_never_runs_it(command in "\\PC{0,200}") {
+        prop_assume!(!command.contains("create"));
+        prop_assert!(!runs_pr_create(&command));
+    }
+
     #[test]
     fn a_title_is_kept_cut(title in "\\PC{0,400}") {
         let mut pulls = SpacePulls::default();
