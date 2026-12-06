@@ -1959,8 +1959,10 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   reaches on its own" and "Chromium's own records"): AI Mode's eligibility check, the search
   engine preconnect, the network time query and Safe Browsing's list updates are off. Chromium
   saves no history, and its `History`, `Favicons`, `Top Sites`, predictor, shortcuts and visited
-  links are deleted, each only if it is a regular file, before CEF starts and after it ends, so
-  a page withheld from agents leaves no address or title there. The HTTP cache, cookies and
+  links are deleted, each only if it is a regular file, and its shared database
+  (`shared_proto_db`, where downloads kept their addresses) whole, only if it is a directory and
+  following no link, before CEF starts and after it ends, so a page withheld from agents leaves
+  no address or title there. The HTTP cache, cookies and
   sites' storage stay, as a profile's.
 - **Accepted:** a page may write the clipboard through `navigator.clipboard` after a gesture,
   as in Chromium, a click of oso's link hints included (the author's choice, B4d).
