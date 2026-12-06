@@ -10,7 +10,7 @@ use std::ffi::c_int;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use super::{Event, Hooks, data, give_back, leak};
+use super::{Event, Hooks, data, give_back, leak, prediction};
 use crate::capi::{
     _cef_app_t, _cef_browser_process_handler_t, _cef_client_t, cef_app_t,
     cef_browser_process_handler_t, cef_client_t, cef_command_line_t, cef_string_t,
@@ -266,10 +266,19 @@ unsafe fn keep_only_oso_s(hooks: &Hooks, line: *mut cef_command_line_t) {
     }
 }
 
-/// CEF's context is ready, so pages may be made: oso is told.
+/// CEF's context is ready, so pages may be made: network prediction is turned off for the
+/// person's profile (`prediction`), and oso is told.
 unsafe extern "C" fn on_context_initialized(this: *mut _cef_browser_process_handler_t) {
     // SAFETY: CEF calls it on the handler `make` made, with the hooks.
     let hooks: &Hooks = unsafe { data::<_, ProcessData>(this) }.0;
+    // SAFETY: CEF's function, on its UI thread: the global context, with a reference.
+    let context = unsafe { (hooks.table.request_context_get_global_context)() };
+    // SAFETY: as above; null or a valid context.
+    let off = unsafe { prediction::turn_off(&hooks.table, context) };
+    // SAFETY: the reference it came with, used no more.
+    unsafe { give_back(context) };
+    let off = off.is_ok();
+    (hooks.prediction_off).store(off, std::sync::atomic::Ordering::Release);
     (hooks.events)(Event::ContextReady);
 }
 

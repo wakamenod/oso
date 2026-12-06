@@ -65,10 +65,10 @@ pub(super) fn draw_text_area(
     let (gutter, pad) = gutter_rows(editor, (id, regions.gutter.columns), screen, area.rows);
     let divider = if regions.divider.is_some() { "┃" } else { "" };
     // The stand-in `C-x b` previews behind its float draws its rows alone, a buffer's or a
-    // recent file's lines from their start (ADR 0232).
+    // file's lines read for `C-M-n` (ADR 0232, ADR 0233).
     let behind = editor.window_behind() == Some(id);
-    let (display, point) = if let Some((display, _, _)) = editor.drawn_excerpt(id) {
-        let point = display.offset_to_display_point(0);
+    let (display, point) = if let Some((display, _, _, cursor)) = editor.drawn_excerpt(id) {
+        let point = display.offset_to_display_point(cursor);
         (display, point)
     } else {
         let Some((window, buffer, _)) = editor.drawn_window(id) else {

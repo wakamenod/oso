@@ -218,9 +218,9 @@ pub(super) struct ProjectSearch {
 
 impl Editor {
     /// Opens a prompt that searches the files of the project at `root`, named `name`, whose
-    /// input is kept in the history `history`. It opens empty; each input that changes asks the
-    /// host for a search ([`Editor::take_search_request`]), whose rows come to
-    /// [`Editor::rows_found`].
+    /// input is kept in the history `history`. It opens empty; each changed input asks for a
+    /// search ([`Editor::take_search_request`]), whose rows come to [`Editor::rows_found`]. A
+    /// row's place shows behind the float on `C-M-n` and `C-M-p` (ADR 0233, PR E).
     ///
     /// # Errors
     ///
@@ -238,7 +238,8 @@ impl Editor {
         }
         let style = CompletionStyle {
             given_order: true,
-            preview: true,
+            behind: true,
+            behind_on_key: true,
             ..CompletionStyle::default()
         };
         let id =

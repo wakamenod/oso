@@ -67,7 +67,8 @@ pub(super) fn make(hooks: &'static Hooks) -> *mut cef_download_handler_t {
 }
 
 /// True: a person's page may download; oso then says where. False for a page lent to an
-/// agent just after the agent's act on it (B6c).
+/// agent just after the agent's act on it (B6c), and for a file page (ADR 0206, "A listed file
+/// in a page: `W`"), which is told.
 unsafe extern "C" fn can_download(
     this: *mut _cef_download_handler_t,
     browser: *mut _cef_browser_t,
@@ -80,6 +81,13 @@ unsafe extern "C" fn can_download(
     let page = unsafe { id_of(browser) };
     // SAFETY: it came with a reference, which nothing else uses.
     unsafe { give_back(browser) };
+    if let Some(page) = page
+        && hooks.files.allowed(Some(page)).is_some()
+    {
+        let refusal = super::Refusal::FilePage("a download");
+        (hooks.events)(super::Event::Refused { page, refusal });
+        return 0;
+    }
     let guarded = page.is_some_and(|page| super::agent::guarded(hooks, page, "a download"));
     c_int::from(!guarded)
 }

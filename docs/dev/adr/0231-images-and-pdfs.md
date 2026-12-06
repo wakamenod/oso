@@ -503,6 +503,35 @@ Step 3 is three PRs: 3a the platform pieces and the protocol, 3b the helper and 
     measurements go to the coordinator before use, in step 5. Rejected: a profile for PDF
     requests in the one helper, which would widen it for images too, and drawing only embedded
     fonts, which leaves text blank where every reader shows it.
+- **3c-1, the client:**
+  - `oso_view::client` is oso's side (oso-2's choice, 2026-12-06). It is in `oso-view`, beside
+    the protocol, so it is tested without the app. A `Viewer` owns one thread, `oso-view`, which
+    starts the helper at the first request and sends one request at a time with its file. A
+    new request for a slot replaces one still waiting there, and the replaced file is closed at
+    once. The thread copies a reply's pixels out of the mapping before the next request.
+  - A second thread for each helper, `oso-view-replies`, reads its replies. So the wait for one
+    is cut into 50 ms slices, and no read is ever cut off halfway through a message.
+  - **Kills.** In each slice the client looks at the request's time, 5 s, and at the helper's
+    memory, 1.5 GiB, through `Child::footprint`: on macOS `proc_pid_rusage`'s physical
+    footprint, and on Linux the resident pages of `/proc/<pid>/statm`. Past either, the helper
+    is killed and reaped. The next request starts another. **The memory is read each 50 ms, so a
+    spike shorter than one slice can pass unseen** (oso-2, 2026-12-06). The helper's own 1 GiB
+    `image::Limits` and the 5 s still bound it.
+  - **Restarts.** A helper that ends with exit 3 has no sandbox, so none is started again for
+    the viewer's life. Three that end before they are ready, in a row, leave the viewer
+    unavailable for 60 s. A helper that dies after it was ready is started again for the next
+    request.
+  - **Replies are checked again.** A reply must name its request, be of the kind the request
+    allows, and claim no more pixels than were asked. Otherwise the helper is killed, and the
+    request failed.
+  - **Off macOS nothing is shipped or started** (oso-2's choice, 2026-12-06). oso says images
+    are not yet on that system without starting a helper. The client itself is Unix-only, as
+    the channel is.
+  - Nothing in oso uses the client yet. Step 4's image-mode starts a `Viewer` when first needed,
+    with the helper beside oso's own program.
+  - **For step 4 (oso-2, 2026-12-06):** oso calls `Viewer::start` with no arguments and
+    `Bounds::default()`, and a test pins that down. The arguments and other bounds are there
+    only for the client's own tests.
 
 ## Changes to accepted ADRs
 

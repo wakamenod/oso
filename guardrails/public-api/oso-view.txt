@@ -10,6 +10,90 @@ pub fn oso_view::channel::Channel::send_request(&self, &oso_view::message::Reque
 pub fn oso_view::channel::Channel::stream(&self) -> &oso_platform::control::unix::ControlStream
 impl core::fmt::Debug for oso_view::channel::Channel
 pub fn oso_view::channel::Channel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub mod oso_view::client
+pub enum oso_view::client::Answer
+pub oso_view::client::Answer::Failed
+pub oso_view::client::Answer::Info
+pub oso_view::client::Answer::Info::format: oso_view::message::Format
+pub oso_view::client::Answer::Info::frames: u32
+pub oso_view::client::Answer::Info::height: u32
+pub oso_view::client::Answer::Info::width: u32
+pub oso_view::client::Answer::Pixels
+pub oso_view::client::Answer::Pixels::delay_ms: u32
+pub oso_view::client::Answer::Pixels::frame: u32
+pub oso_view::client::Answer::Pixels::height: u32
+pub oso_view::client::Answer::Pixels::rgba: alloc::vec::Vec<u8>
+pub oso_view::client::Answer::Pixels::width: u32
+pub oso_view::client::Answer::Refused(oso_view::message::Refusal)
+pub oso_view::client::Answer::TimedOut
+pub oso_view::client::Answer::TooMuchMemory
+pub oso_view::client::Answer::Unavailable(oso_view::client::Unavailable)
+impl core::clone::Clone for oso_view::client::Answer
+pub fn oso_view::client::Answer::clone(&self) -> oso_view::client::Answer
+impl core::cmp::Eq for oso_view::client::Answer
+impl core::cmp::PartialEq for oso_view::client::Answer
+pub fn oso_view::client::Answer::eq(&self, &oso_view::client::Answer) -> bool
+impl core::fmt::Debug for oso_view::client::Answer
+pub fn oso_view::client::Answer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_view::client::Answer
+pub enum oso_view::client::Ask
+pub oso_view::client::Ask::Decode
+pub oso_view::client::Ask::Decode::frame: u32
+pub oso_view::client::Ask::Decode::max_height: u32
+pub oso_view::client::Ask::Decode::max_width: u32
+pub oso_view::client::Ask::Probe
+impl core::clone::Clone for oso_view::client::Ask
+pub fn oso_view::client::Ask::clone(&self) -> oso_view::client::Ask
+impl core::cmp::Eq for oso_view::client::Ask
+impl core::cmp::PartialEq for oso_view::client::Ask
+pub fn oso_view::client::Ask::eq(&self, &oso_view::client::Ask) -> bool
+impl core::fmt::Debug for oso_view::client::Ask
+pub fn oso_view::client::Ask::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_view::client::Ask
+impl core::marker::StructuralPartialEq for oso_view::client::Ask
+pub enum oso_view::client::Unavailable
+pub oso_view::client::Unavailable::Broken
+pub oso_view::client::Unavailable::NoSandbox
+pub oso_view::client::Unavailable::NotStarted
+impl core::clone::Clone for oso_view::client::Unavailable
+pub fn oso_view::client::Unavailable::clone(&self) -> oso_view::client::Unavailable
+impl core::cmp::Eq for oso_view::client::Unavailable
+impl core::cmp::PartialEq for oso_view::client::Unavailable
+pub fn oso_view::client::Unavailable::eq(&self, &oso_view::client::Unavailable) -> bool
+impl core::fmt::Debug for oso_view::client::Unavailable
+pub fn oso_view::client::Unavailable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_view::client::Unavailable
+impl core::marker::StructuralPartialEq for oso_view::client::Unavailable
+pub struct oso_view::client::Bounds
+pub oso_view::client::Bounds::memory: u64
+pub oso_view::client::Bounds::time: core::time::Duration
+impl core::clone::Clone for oso_view::client::Bounds
+pub fn oso_view::client::Bounds::clone(&self) -> oso_view::client::Bounds
+impl core::cmp::Eq for oso_view::client::Bounds
+impl core::cmp::PartialEq for oso_view::client::Bounds
+pub fn oso_view::client::Bounds::eq(&self, &oso_view::client::Bounds) -> bool
+impl core::default::Default for oso_view::client::Bounds
+pub fn oso_view::client::Bounds::default() -> Self
+impl core::fmt::Debug for oso_view::client::Bounds
+pub fn oso_view::client::Bounds::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_view::client::Bounds
+impl core::marker::StructuralPartialEq for oso_view::client::Bounds
+pub struct oso_view::client::Job
+pub oso_view::client::Job::ask: oso_view::client::Ask
+pub oso_view::client::Job::file: std::os::fd::owned::OwnedFd
+pub oso_view::client::Job::slot: u64
+impl core::fmt::Debug for oso_view::client::Job
+pub fn oso_view::client::Job::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_view::client::Viewer
+impl oso_view::client::Viewer
+pub fn oso_view::client::Viewer::ask(&self, oso_view::client::Job)
+pub fn oso_view::client::Viewer::start(oso_platform::process::Executable, alloc::vec::Vec<std::ffi::os_str::OsString>, oso_view::client::Bounds, oso_view::client::Wake) -> std::io::error::Result<Self>
+pub fn oso_view::client::Viewer::take(&self) -> alloc::vec::Vec<(u64, oso_view::client::Answer)>
+impl core::fmt::Debug for oso_view::client::Viewer
+pub fn oso_view::client::Viewer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for oso_view::client::Viewer
+pub fn oso_view::client::Viewer::drop(&mut self)
+pub type oso_view::client::Wake = alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send)>
 pub mod oso_view::limits
 pub const oso_view::limits::BYTES_PER_PIXEL: u64
 pub const oso_view::limits::DECODER_MEMORY: u64

@@ -153,6 +153,64 @@ mod in_its_sandbox {
         assert_eq!(child.wait().unwrap().code(), Some(0));
     }
 
+    /// As oso drives it: through the client's thread, which starts the helper at the first
+    /// request and copies the pixels out.
+    #[test]
+    fn the_client_gets_a_picture_s_size_and_pixels() {
+        use oso_platform::process::Executable;
+        use oso_view::client::{Answer, Ask, Bounds, Job, Viewer};
+
+        let helper = Executable::absolute(env!("CARGO_BIN_EXE_oso-view-helper")).unwrap();
+        let (sender, woken) = std::sync::mpsc::channel();
+        let wake = Box::new(move || {
+            let _ = sender.send(());
+        });
+        let viewer = Viewer::start(helper, Vec::new(), Bounds::default(), wake).unwrap();
+        let image = RgbaImage::from_pixel(3, 2, Rgba([10, 20, 30, 255]));
+        let mut png = Vec::new();
+        image
+            .write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
+            .unwrap();
+        let next = || {
+            woken.recv_timeout(Duration::from_secs(10)).unwrap();
+            viewer.take().pop().unwrap()
+        };
+        viewer.ask(Job {
+            slot: 7,
+            file: file(&png),
+            ask: Ask::Probe,
+        });
+        let info = Answer::Info {
+            format: Format::Png,
+            width: 3,
+            height: 2,
+            frames: 1,
+        };
+        assert_eq!(next(), (7, info));
+        viewer.ask(Job {
+            slot: 7,
+            file: file(&png),
+            ask: Ask::Decode {
+                max_width: 100,
+                max_height: 100,
+                frame: 0,
+            },
+        });
+        let (slot, answer) = next();
+        assert_eq!(slot, 7);
+        let Answer::Pixels {
+            width: 3,
+            height: 2,
+            frame: 0,
+            rgba,
+            ..
+        } = answer
+        else {
+            panic!("{answer:?}");
+        };
+        assert!(rgba.chunks(4).all(|pixel| pixel == [10, 20, 30, 255]));
+    }
+
     #[test]
     fn a_second_mapping_stops_it() {
         let (mut child, channel, map) = ready();

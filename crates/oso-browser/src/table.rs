@@ -12,7 +12,7 @@ use crate::capi::{
     cef_app_t, cef_browser_settings_t, cef_browser_t, cef_client_t, cef_dictionary_value_t,
     cef_main_args_t, cef_request_context_handler_t, cef_request_context_settings_t,
     cef_request_context_t, cef_settings_t, cef_string_list_t, cef_string_map_t, cef_string_t,
-    cef_string_userfree_t, cef_task_t, cef_thread_id_t, cef_window_info_t,
+    cef_string_userfree_t, cef_task_t, cef_thread_id_t, cef_value_t, cef_window_info_t,
 };
 
 /// The functions, each with the signature its header gives for the pinned API version.
@@ -79,6 +79,12 @@ pub(crate) struct Table {
         *mut cef_request_context_handler_t,
     )
         -> *mut cef_request_context_t,
+    /// `cef_request_context_t* cef_request_context_get_global_context(void)`: with a reference
+    /// (ADR 0206, "A listed file in a page: `W`").
+    pub(crate) request_context_get_global_context:
+        unsafe extern "C" fn() -> *mut cef_request_context_t,
+    /// `cef_value_t* cef_value_create(void)`: a new value, with a reference.
+    pub(crate) value_create: unsafe extern "C" fn() -> *mut cef_value_t,
 }
 
 impl Table {
@@ -117,6 +123,8 @@ impl Table {
             string_list_size: find!(c"cef_string_list_size"),
             string_list_value: find!(c"cef_string_list_value"),
             request_context_create_context: find!(c"cef_request_context_create_context"),
+            request_context_get_global_context: find!(c"cef_request_context_get_global_context"),
+            value_create: find!(c"cef_value_create"),
         })
     }
 }

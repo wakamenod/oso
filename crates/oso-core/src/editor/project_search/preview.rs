@@ -8,6 +8,8 @@
 use std::ops::Range;
 use std::path::Path;
 
+use std::sync::Arc;
+
 use crate::buffer::BufferId;
 use crate::display_map::{DisplayPoint, DisplaySnapshot};
 use crate::editor::file_preview::{Lister, PreviewAt, Wanted};
@@ -32,6 +34,11 @@ impl Editor {
         }
         let item = self.prompts.last()?.candidates()?.selected_item()?;
         Some((self.project_search.generation, item))
+    }
+
+    /// The query of the innermost prompt's search, as it searched last.
+    pub(in crate::editor) fn search_query(&self) -> Option<Arc<LineQuery>> {
+        self.project_search.query.clone()
     }
 
     /// The selected row of a project's search, as its preview wants it.
@@ -133,7 +140,7 @@ impl Editor {
     /// The cells of the matches of `query` in view in `region`, as `screen` shows `shown`'s text
     /// at its revision, into `cells`: the one at its cursor as the current one. They are worked
     /// out again only once what is shown, its rows or the search change.
-    fn match_cells_in(
+    pub(in crate::editor) fn match_cells_in(
         &self,
         (region, screen): (CellRect, &Screen),
         preview: Preview,

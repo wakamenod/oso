@@ -1,5 +1,6 @@
-//! Tests of a prompt's `list` in the agent's `state` (ADR 0138, step 15): a list of references
-//! and of diagnostics as the person sees it, and what is withheld: everything while a buffer
+//! Tests of a prompt's `list` in the agent's `state` (ADR 0138, step 15): a list of references,
+//! with no preview as it shows its rows' places behind the float (ADR 0233), and of diagnostics
+//! as the person sees it, and what is withheld: everything while a buffer
 //! that may hold secrets is shown, the text and preview of a row of a file that may hold
 //! secrets or of a buffer withheld from agents, and a server's controls.
 //!
@@ -88,7 +89,7 @@ fn list(editor: &Editor) -> Value {
 }
 
 #[test]
-fn a_list_of_references_shows_its_rows_the_selected_one_and_its_preview_s_lines() {
+fn a_list_of_references_shows_its_rows_and_the_selected_one_with_no_preview() {
     let text = go_text();
     let mut editor = editor_on(&text);
     let rows = vec![open_row(&editor, &text, 10), open_row(&editor, &text, 40)];
@@ -112,14 +113,8 @@ fn a_list_of_references_shows_its_rows_the_selected_one_and_its_preview_s_lines(
             { "path": "a.go", "line": 40, "text": "x40 := f40()" },
         ])
     );
-    let preview = &list["preview"];
-    assert_eq!(preview["kind"], "buffer");
-    let at = preview["at"].as_u64().unwrap() as usize;
-    assert_eq!(
-        preview["rows"][at],
-        json!({ "line": 40, "text": "\t\tx40 := f40()" }),
-        "the selected row's line, where the person sees it"
-    );
+    // The person sees a row's place behind the float on `C-M-n` only (ADR 0233, PR E).
+    assert_eq!(list["preview"], Value::Null);
     assert_eq!(STATE_VERSION, 4);
 }
 
@@ -202,6 +197,21 @@ fn a_list_of_diagnostics_names_no_server_and_writes_a_message_s_controls_out() {
     assert_eq!(list["rows"][0]["text"], "error: undefined: x\\u{202e}y");
 }
 
+/// A diagnostic of `/w/b.go`, which no list opened, at line `line`.
+fn file_diagnostic(line: usize) -> DiagnosticRow {
+    DiagnosticRow {
+        path: "b.go".into(),
+        line,
+        at: ListedAt::File {
+            column: VisitColumn::Utf16(1),
+        },
+        severity: Severity::Error,
+        message: format!("y{line}").into(),
+        source: "".into(),
+        code: "".into(),
+    }
+}
+
 /// A row of `/w/b.go`, which no list opened, at line `line`.
 fn file_row(line: usize) -> XrefRow {
     XrefRow {
@@ -218,7 +228,16 @@ fn file_row(line: usize) -> XrefRow {
 #[test]
 fn a_file_s_row_shows_the_rows_read_for_it_numbered_as_in_its_file() {
     let mut editor = editor_on(&go_text());
-    references(&mut editor, vec![file_row(30)], 0);
+    // `M-g d`'s list, which previews in a split of its float.
+    editor.open_diagnostics_list("Diagnostics").unwrap();
+    let request = editor.take_diagnostics_request().unwrap();
+    let rows = vec![file_diagnostic(30)];
+    editor.diagnostics_listed(DiagnosticRows::new(
+        request.generation,
+        rows,
+        Some(0),
+        false,
+    ));
     let read = editor.take_preview_request().expect("a read of b.go");
     let bytes: String = (25..=35).map(|n| format!("\ty{n}\n")).collect();
     let excerpt = Excerpt::new(bytes.as_bytes(), 25, (30, VisitColumn::Utf16(1)), None);
@@ -226,7 +245,7 @@ fn a_file_s_row_shows_the_rows_read_for_it_numbered_as_in_its_file() {
     let list = list(&editor);
     assert_eq!(
         list["rows"][0],
-        json!({ "path": "b.go", "line": 30, "text": "y30" })
+        json!({ "path": "b.go", "line": 30, "text": "error: y30" })
     );
     let preview = &list["preview"];
     assert_eq!(preview["kind"], "file");

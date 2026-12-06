@@ -1162,7 +1162,8 @@ fn a_definition_is_gone_to_and_back_and_a_file_outside_the_project_joins() {
     app.wait_for("forward", |state| state["cursor"]["column"] == 3);
 
     // Two answers: listed, in the server's order, the file outside the project read for its
-    // row and its preview; `RET` on it goes there, and it joins the server.
+    // row, and for `C-M-n`, which draws it behind the float (ADR 0233); `RET` on it goes there,
+    // and it joins the server.
     app.send_keys("M-.");
     let state = app.wait_for("the list of definitions", |state| {
         state["prompts"][0]["completion"]["count"] == 2
@@ -1173,8 +1174,13 @@ fn a_definition_is_gone_to_and_back_and_a_file_outside_the_project_joins() {
     let first = rows[0].as_str().unwrap_or_default();
     assert!(first.ends_with("std.rs:2: pub fn main() {}"), "{rows}");
     assert_eq!(rows[1], "src/main.rs:1: fn main() {}", "{rows}");
-    app.wait_for("the file's excerpt", |state| {
-        state["prompts"][0]["completion"]["preview_kind"] == "excerpt"
+    assert!(
+        prompt["completion"]["behind_kind"].is_null(),
+        "nothing until C-M-n"
+    );
+    app.send_keys("C-M-n");
+    app.wait_for("the file's lines behind", |state| {
+        state["prompts"][0]["completion"]["behind_kind"] == "excerpt"
     });
     app.send_keys("RET");
     app.wait_for("the file outside", |state| {
@@ -1225,8 +1231,19 @@ fn references_are_listed_by_file_and_one_is_gone_to_at_once() {
     assert_eq!(rows[1], "src/main.rs:1: fn main() {}", "{rows}");
     let last = rows[2].as_str().unwrap_or_default();
     assert!(last.ends_with("std.rs:2: pub fn main() {}"), "{rows}");
-    assert_eq!(prompt["completion"]["preview_kind"], "buffer");
-    app.send_keys("C-n C-n RET");
+    // `C-M-n` draws the open buffer's place behind the float, and moving keeps it (ADR 0233).
+    app.send_keys("C-M-n");
+    app.wait_for("main.rs's place behind", |state| {
+        state["prompts"][0]["completion"]["behind_kind"] == "place"
+    });
+    app.send_keys("C-n C-n");
+    let state = app.state();
+    assert_eq!(state["prompts"][0]["completion"]["behind_kind"], "place");
+    assert_eq!(
+        state["cursor"]["column"], 12,
+        "the window itself never moved"
+    );
+    app.send_keys("RET");
     app.wait_for("the reference outside", |state| {
         state["buffer"]["name"] == "std.rs"
             && state["cursor"]["row"] == 1
@@ -1244,9 +1261,9 @@ fn references_are_listed_by_file_and_one_is_gone_to_at_once() {
     });
 }
 
-/// The agent reads the list of references the person has open as the person sees it: its rows,
-/// the one selected and the preview's lines; its own `M-?` is still refused, and says where to
-/// look (ADR 0138, step 15).
+/// The agent reads the list of references the person has open as the person sees it: its rows
+/// and the one selected, with no preview, as the person's shows behind the float on `C-M-n`
+/// only (ADR 0233); its own `M-?` is still refused, and says where to look (ADR 0138, step 15).
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn an_agent_reads_the_list_of_references_the_person_has_open() {
@@ -1268,7 +1285,7 @@ fn an_agent_reads_the_list_of_references_the_person_has_open() {
     let list = loop {
         let state = agent.call("state", None).unwrap();
         let list = state["prompts"][0]["list"].clone();
-        if list["selected"] == 1 && list["preview"]["kind"] == "buffer" {
+        if list["selected"] == 1 {
             break list;
         }
         assert!(started.elapsed().as_secs() < 10, "no list: {state}");
@@ -1289,13 +1306,7 @@ fn an_agent_reads_the_list_of_references_the_person_has_open() {
         (&rows[2]["line"], &rows[2]["text"]),
         (&json!(2), &json!("pub fn main() {}"))
     );
-    let preview = &list["preview"];
-    let at = preview["at"].as_u64().unwrap_or(u64::MAX) as usize;
-    assert_eq!(
-        preview["rows"][at],
-        json!({ "line": 1, "text": "fn main() {}" }),
-        "{list}"
-    );
+    assert_eq!(list["preview"], Value::Null, "{list}");
 
     app.send_keys("C-g");
     app.wait_for("the list closed", |state| state["prompts"] == json!([]));

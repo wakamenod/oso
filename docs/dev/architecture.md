@@ -58,8 +58,9 @@ crates/
 │                   in oso.app; only `main`, which runs oso-browser's
 │                   helper, built only with its `browser` feature
 ├── oso-view/       the view helper's protocol: requests, replies, the
-│                   limits both sides check, and the channel over a control
-│                   stream's pair; used by the tip crate and the helper
+│                   limits both sides check, the channel over a control
+│                   stream's pair, and oso's client thread that drives and
+│                   kills the helper; used by the tip crate and the helper
 │                   (ADR 0231)
 ├── oso-view-helper/
 │                   bin: the view helper, which decodes pictures in the
@@ -869,7 +870,10 @@ The UI thread never blocks on I/O or parsing:
   around the row with their display model, which comes back as `UserEvent::Previewed`. The
   editor shows it as `Preview::Excerpt`, drawn as a text pane of its own whose revision is the
   excerpt's, or an open buffer of the same file by device and inode in its place
-  (`editor/file_preview.rs`, one for each list that previews files).
+  (`editor/file_preview.rs`, one for each list that previews files). A list that previews only
+  on `C-M-n` and `C-M-p`, a project's search, a server's places or `C-x C-r`, draws the read in
+  the window behind its float instead (`editor/behind/keyed.rs`,
+  [ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)).
 - The rows of `M-g d`'s list are built on `oso-diagnostics`, and those of a list of a language
   server's places, `M-.`'s several and `M-?`'s, on `oso-xrefs`, one thread per list, each from a
   snapshot the UI thread takes; `oso-xrefs` reads each file's lines as `oso-preview` reaches the

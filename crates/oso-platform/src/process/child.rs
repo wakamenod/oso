@@ -49,6 +49,14 @@ impl Child {
         self.process.exited()
     }
 
+    /// The memory the process holds now, in bytes: on macOS its physical footprint, which
+    /// Activity Monitor shows as its memory, and on Linux its resident set. Unsupported on
+    /// other systems, and an error once the process has been waited for, as its ID may be
+    /// another process's by then. A look costs a system call, or on Linux one read of `/proc`.
+    pub fn footprint(&self) -> io::Result<u64> {
+        self.process.footprint()
+    }
+
     /// Ends the process at once (`SIGKILL` on Unix). Does nothing once it has been waited
     /// for, as its ID may be another process's by then.
     pub fn kill(&mut self) -> io::Result<()> {

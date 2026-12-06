@@ -57,6 +57,7 @@ fn refused_line(refusal: &Refusal) -> String {
         Refusal::Guarded(what) => {
             format!("The lent page tried to open {what} just after the agent's act: refused")
         }
+        Refusal::FilePage(what) => format!("The file page tried to open {what}: refused"),
     }
 }
 
@@ -99,6 +100,10 @@ mod tests {
         assert_eq!(
             refused_line(&Refusal::Guarded("a download")),
             "The lent page tried to open a download just after the agent's act: refused"
+        );
+        assert_eq!(
+            refused_line(&Refusal::FilePage("a site")),
+            "The file page tried to open a site: refused"
         );
     }
 }

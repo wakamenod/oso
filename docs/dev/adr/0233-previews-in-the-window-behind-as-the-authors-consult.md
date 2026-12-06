@@ -155,6 +155,31 @@ Built on 2026-12-06.
 - Not done: a line inside a fold previews with the fold closed, where consult opens it for the
   preview. `RET` opens it, as `goto-line` does.
 
+## Step 3 (PR E), as built
+
+Built on 2026-12-06.
+
+- `CompletionStyle` gains a public field, `behind_on_key`: with `behind`, the window beneath draws
+  the selected row only on `C-M-n` and `C-M-p`. `project-search`, the xref lists and `C-x C-r` set
+  it. `Editor::drawn_excerpt` also gives the stand-in's cursor, where the hollow cursor sits in
+  the lines read. These are the only changes to `oso-core`'s public items.
+- A press is kept in `editor/behind/keyed.rs`, beside `C-x b`'s from ADR 0232. The lines read
+  for any of these lists come back through the one reader ADR 0232 added (`Lister::Keyed`, which
+  was `Lister::Recent`). Once read, an open buffer of the same file, by device and inode, is drawn
+  in their place, as the split did.
+- The matches drawn are the query's as it was at the press. An open buffer's place follows edits
+  made behind the float, through the log a language server's buffer keeps; with no log it is only
+  kept within the text.
+- A press on a row that may hold secrets says so beside the answer and keeps what was drawn, as
+  `C-x b` keeps the last safe buffer.
+- In `C-x C-r`, a file a buffer visits draws that buffer where the window would be in it, and
+  nothing if it is the window's own.
+- In the agent channel's `state`, a list of a server's places gives no `preview` now, as the
+  person sees none until a press. `M-g d`'s list still gives its preview's rows.
+- Erratum (2026-12-06, "Tests and measures"): flows already drove `project-search` (`projects.rs`)
+  and the xref lists (`lsp.rs`). Each now presses `C-M-n` and checks `behind_kind`, as
+  `recent_files.rs` does for `C-x C-r`. No new flow was needed.
+
 ## Questions
 
 Put to the author through the coordinator, the recommended option first.

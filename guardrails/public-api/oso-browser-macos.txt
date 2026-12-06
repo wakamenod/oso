@@ -539,6 +539,7 @@ impl core::marker::StructuralPartialEq for oso_browser::PopupRefused
 pub enum oso_browser::Refusal
 pub oso_browser::Refusal::Certificate
 pub oso_browser::Refusal::FileChooser
+pub oso_browser::Refusal::FilePage(&'static str)
 pub oso_browser::Refusal::Guarded(&'static str)
 pub oso_browser::Refusal::NewTab
 pub oso_browser::Refusal::Permission(&'static str)
@@ -592,6 +593,8 @@ pub fn oso_browser::Cef::go_forward(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::load(&self, oso_browser::PageId, &str)
 pub fn oso_browser::Cef::reload(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::stop(&self, oso_browser::PageId)
+impl oso_browser::Cef
+pub fn oso_browser::Cef::open_file_page(&self, core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32, &str) -> core::option::Option<oso_browser::PageId>
 pub struct oso_browser::Favicon
 pub oso_browser::Favicon::height: u32
 pub oso_browser::Favicon::pixels: alloc::vec::Vec<u8>

@@ -442,7 +442,7 @@ impl Editor {
             }
             // A look that found 2 GiB or more makes the command ask at once (ADR 0087).
             let bytes = looked.map_or(0, |looked| looked.bytes);
-            let path = found.path.clone();
+            let path = path::expanded(&found.path);
             if bytes >= crate::load::LARGE {
                 self.remember_large(path.clone(), bytes);
             }
@@ -455,6 +455,7 @@ impl Editor {
             self.prompt_says(refused);
             return Some(Err(PromptError::Invalid));
         }
+        let path = path::answered(path, wants_directory);
         let mut answer = path.display().to_string();
         if slash && !answer.ends_with('/') {
             answer.push('/');

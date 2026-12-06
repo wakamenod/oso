@@ -233,6 +233,10 @@ unsafe extern "C" fn on_request_context_initialized(
         .filter(|(_, held)| !held.ready)
         .map(|(owner, held)| (*owner, held.context))
         .collect();
+    // Each agent's profile predicts nothing either; its pages are no file page's, so this is
+    // only the person's profile's rule kept the same.
+    // SAFETY: CEF's context or null, on its UI thread.
+    let _ = unsafe { super::prediction::turn_off(&hooks.table, context) };
     // SAFETY: a valid context or null, and ones oso holds, on the main thread.
     let found =
         (held.into_iter()).find(|(_, held)| unsafe { same_context(context, held.as_ptr()) });

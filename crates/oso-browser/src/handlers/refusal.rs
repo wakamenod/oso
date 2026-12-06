@@ -1,5 +1,6 @@
 //! What oso refused a page, as it tells oso (B4d): a scheme, a certificate, a permission, a new
-//! tab or window, a chooser, an unchecked address, or what a lent page tried (B6c).
+//! tab or window, a chooser, an unchecked address, or what a lent page (B6c) or a file page
+//! tried.
 //!
 //! Must not depend on: `runtime`; this only names.
 
@@ -27,4 +28,7 @@ pub enum Refusal {
     /// What a page lent to an agent tried, in words, such as "a new window", within a second
     /// of the agent's act on it ([`crate::Cef::guard_page`], B6c).
     Guarded(&'static str),
+    /// What a file page tried, which it may not, in words: "a site", "another address", "a new
+    /// window" or "a download" (ADR 0206, "A listed file in a page: `W`").
+    FilePage(&'static str),
 }

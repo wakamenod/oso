@@ -173,9 +173,10 @@ framing json position uri
 limits
 
 [oso-view]
-# The view helper's protocol (ADR 0231): the channel moves the messages, which claim no more
-# than the limits allow.
+# The view helper's protocol (ADR 0231): the client drives the helper over the channel, which
+# moves the messages, which claim no more than the limits allow.
 crate
+client
 channel
 message
 limits
