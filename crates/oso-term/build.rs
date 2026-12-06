@@ -349,7 +349,7 @@ fn check_packages(deps: &Path, listed: &[String]) {
 const KEY_FILES: [&str; 3] = ["ghostty-vt.lock", "build.rs", "build/zig_git.rs"];
 
 /// The sha256 of what the archive is built from: `KEY_FILES`, the optimize mode, the target
-/// and the host, and Zig's version.
+/// and the host, the CPU level and Zig's version.
 fn cache_key(manifest: &Path, out: &Path, zig_version: &str) -> String {
     let mut text = Vec::new();
     for name in KEY_FILES {
@@ -358,7 +358,8 @@ fn cache_key(manifest: &Path, out: &Path, zig_version: &str) -> String {
     for name in ["TARGET", "HOST"] {
         text.extend(format!("\n{name} {}", env::var(name).unwrap_or_default()).bytes());
     }
-    text.extend(format!("\noptimize {}\nzig {zig_version}\n", optimize()).bytes());
+    let cpu = zig_cpu().unwrap_or("macos floor");
+    text.extend(format!("\noptimize {}\ncpu {cpu}\nzig {zig_version}\n", optimize()).bytes());
     let file = out.join("archive-key");
     fs::write(&file, text).expect("write the archive's key");
     sha256(&file)
@@ -407,6 +408,9 @@ fn zig_build(zig: &std::ffi::OsStr, src: &Path, deps: &Path, out: &Path) -> Path
     if let Some(target) = zig_target() {
         command.arg(format!("-Dtarget={target}"));
     }
+    if let Some(cpu) = zig_cpu() {
+        command.arg(format!("-Dcpu={cpu}"));
+    }
     run(command
         .current_dir(src)
         .env("ZIG_GLOBAL_CACHE_DIR", &global_cache)
@@ -426,6 +430,17 @@ fn zig_build(zig: &std::ffi::OsStr, src: &Path, deps: &Path, out: &Path) -> Path
         panic!("zig build did not produce {}", archive.display());
     }
     archive
+}
+
+/// The CPU Zig builds for: the oldest the system runs on, never the building machine's own,
+/// which Zig takes when none is given (ADR 0120, "The archive's CPU, as amended"). An archive
+/// built for a newer CPU than the one it runs on dies on an illegal instruction: CI's cached
+/// archive did on hosted runners, and a dist would on an older machine. ghostty's SIMD kernels
+/// still pick the CPU's best instructions at run time (Highway). On macOS ghostty's build reads
+/// no `-Dcpu`: it sets Zig's floor for the Mac itself, `apple_m1` on Apple silicon.
+fn zig_cpu() -> Option<&'static str> {
+    let os = env::var("CARGO_CFG_TARGET_OS").expect("CARGO_CFG_TARGET_OS");
+    (os != "macos").then_some("baseline")
 }
 
 /// Zig's name for cargo's target, when it is not the host: Zig builds for the host otherwise.

@@ -1,7 +1,8 @@
 # 0120. The terminal
 
 - Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173, 0183, 0202 and 0203;
-  0121's "A scrolled-back terminal's state, as amended" (2026-11-29)
+  0121's "A scrolled-back terminal's state, as amended" (2026-11-29); "The archive's CPU, as
+  amended" (2026-12-06)
 - Date: 2026-11-12
 
 ## Context
@@ -1561,3 +1562,34 @@ Changes to accepted ADRs, each staying as written:
 - [ADR 0085](0085-agent-channel-and-oso-mcp.md), "so does the bridge's after an oso restart": a
   hosted session's bridge is let in without asking after `oso dev`'s restart too, by ADR 0121's
   proof.
+
+## The archive's CPU, as amended
+
+Amended on 2026-12-06, with the author's choice through the orchestrator.
+
+`build.rs` gave Zig no CPU on a build for the host, so Zig built libghostty-vt for the building
+machine's own CPU. CI keeps the archive in its cache and restores it on whichever GitHub runner
+comes next. From 2026-12-05, 12 of 21 failed `just e2e (ubuntu-latest)` jobs on `main` had
+every instance exit about 60 ms after its start with an empty log; once the e2e harness gave
+the status, each was "signal: 4 (SIGILL)": the runner's CPU lacked an instruction the archive,
+built on another runner, used. A dist built on a newer machine than one it runs on would die the
+same way.
+
+- **Every build of the archive is for the oldest CPU its system runs on:** host, CI and dist.
+  `build.rs` passes `-Dcpu=baseline`, x86-64's baseline on Linux. On macOS ghostty's build reads
+  no `-Dcpu`: it sets Zig's floor for the Mac itself (`genericMacOSTarget`), `apple_m1` on
+  Apple silicon, so the Mac's archives were never built for the building Mac's own CPU.
+- **The CPU level is in the archive's key**, in `build.rs` and, through `build.rs`'s hash, in
+  CI's cache key, so no archive built for a runner's own CPU is restored again.
+- **The cost was not measured.** On macOS nothing changes, and a Linux build serves only CI and
+  whoever builds oso on Linux, so its throughput decides nothing here; oso has no terminal
+  throughput benchmark, and a Mac cannot measure an x86-64 build. It should be small:
+  ghostty's SIMD kernels (UTF-8 decoding, searches, widths, base64) use Highway's run-time
+  dispatch, which picks the CPU's best instructions whatever Zig was told, and only the code
+  outside them loses what the compiler would have vectorised for one CPU.
+
+Changes to accepted ADRs, each staying as written:
+
+- This ADR's "As built", "The library's archive is built once per key … keyed by the sha256 of
+  the lock, `build.rs`, the optimize mode, the target, the host and Zig's version": and the CPU
+  level.
