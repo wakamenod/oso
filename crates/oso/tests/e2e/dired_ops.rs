@@ -44,13 +44,22 @@ fn rows_until(app: &mut App, what: &str, done: impl Fn(&[String]) -> bool) -> Ve
 }
 
 fn go_to(app: &mut App, name: &str) {
+    go_to_with(app, name, ("n", "p"));
+}
+
+/// Goes to `name`'s row with `C-n` and `C-p`, as while names are edited, when letters type.
+fn go_to_editing(app: &mut App, name: &str) {
+    go_to_with(app, name, ("C-n", "C-p"));
+}
+
+fn go_to_with(app: &mut App, name: &str, (next, previous): (&str, &str)) {
     let shown = rows(app);
     let row = row_of(&shown, name).unwrap_or_else(|| panic!("no {name}: {shown:?}"));
     let at = app.state()["cursor"]["row"].as_u64().unwrap() as usize;
     let keys: Vec<&str> = if row > at {
-        vec!["n"; row - at]
+        vec![next; row - at]
     } else {
-        vec!["p"; at - row]
+        vec![previous; at - row]
     };
     if !keys.is_empty() {
         app.send_keys(&keys.join(" "));
@@ -237,10 +246,10 @@ fn c_x_c_q_edits_names_and_targets_and_c_c_c_c_renames_after_asking() {
             .is_some_and(|modeline| modeline.contains("Editable Dired"))
     });
     // `b.txt` into a directory that is not there yet, `a.txt` onto `c.txt`.
-    go_to(&mut app, "b.txt");
+    go_to_editing(&mut app, "b.txt");
     app.send_keys("C-k");
     app.send_keys(&typing("sub/b2.txt"));
-    go_to(&mut app, "a.txt");
+    go_to_editing(&mut app, "a.txt");
     app.send_keys("C-k");
     app.send_keys(&typing("c.txt"));
     // The link's target, after its name: emptied and typed again.
