@@ -58,8 +58,9 @@ crates/
 │                   in oso.app; only `main`, which runs oso-browser's
 │                   helper, built only with its `browser` feature
 ├── oso-view/       the view helper's protocol: requests, replies, the
-│                   limits both sides check, and the channel over a control
-│                   stream's pair; used by the tip crate and the helper
+│                   limits both sides check, the channel over a control
+│                   stream's pair, and oso's client thread that drives and
+│                   kills the helper; used by the tip crate and the helper
 │                   (ADR 0231)
 ├── oso-view-helper/
 │                   bin: the view helper, which decodes pictures in the
