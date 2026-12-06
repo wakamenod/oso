@@ -1137,6 +1137,9 @@ which `org-cycle` does before anything else (`org-cycle-level-after-item/entry-c
   virtual indentation, which is step 12a's ([ADR 0237](0237-line-prefixes-org-indent-mode.md)).
 - **Several cursors:** `TAB` indents each cursor's line, `RET` each new line, and `C-M-\`
   each region, in one step, as for the other modes (ADR 0115).
+- **Lines outside the region** that Org's pass moves, a plain list or an example block moved as a
+  whole, move too, as in Emacs; until ADR 0242's follow-up they kept their indentation. A line
+  outside every region takes the first region's column that moves it.
 - **Cost:** a section is copied out of the rope and read once for the lines of a `TAB`, and
   once more for each new line of a `RET`, within the command's read budget (1 MiB), past which
   a line keeps its indentation. The region reads the section again after each element that
@@ -1144,7 +1147,7 @@ which `org-cycle` does before anything else (`org-cycle-level-after-item/entry-c
   it refuses as too large.
 - **Left:** Org's own `RET` in a table (to the next row) and on a link; indentation by
   `org-indent-mode`'s per-level virtual prefix (step 12a, ADR 0237); a src block's code by its language
-  (Q1; `TAB` and `RET` done by ADR 0242); inline tasks, LaTeX environments and property values' alignment (Q4).
+  (Q1; `TAB`, `RET` and `C-M-\` done by ADR 0242); inline tasks, LaTeX environments and property values' alignment (Q4).
 - **Public items:** `indent::org`, as the other modes' rules; the rest is crate-private.
 
 ### Steps

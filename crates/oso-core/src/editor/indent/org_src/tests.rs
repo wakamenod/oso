@@ -195,3 +195,24 @@ fn indent_region_in_another_mode_knows_no_src_blocks() {
     indent_region(&mut editor, 0, before.len());
     assert!(!text(&editor, id).contains("\n  if"));
 }
+
+#[test]
+fn indent_region_moves_the_lines_org_moves_outside_it_too() {
+    // From the corpus: Org shifts the list as a whole, its first line above the region too.
+    // `probe` names no mode here, so its code takes Fundamental mode's rule.
+    let before = "- item\n #+begin_src probe\n(a b)\n\t(\n      (a\n #+end_src\n\n";
+    let (mut editor, id) = org(&format!("|{before}"), 0);
+    let from = before.find(" #+begin").unwrap();
+    indent_region(&mut editor, from, before.len());
+    assert_eq!(
+        text(&editor, id),
+        "  - item\n    #+begin_src probe\n    (a b)\n    (\n    (a\n    #+end_src\n\n"
+    );
+    command(&mut editor, Editor::undo).unwrap();
+    assert_eq!(text(&editor, id), before);
+    // An example block moves as a whole, past the region's end too.
+    let before = "  #+begin_example\n    x\n  #+end_example\n";
+    let (mut editor, id) = org(&format!("|{before}"), 0);
+    indent_region(&mut editor, 0, before.find('\n').unwrap());
+    assert_eq!(text(&editor, id), "#+begin_example\n  x\n#+end_example\n");
+}
