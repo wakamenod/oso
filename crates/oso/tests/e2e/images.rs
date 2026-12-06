@@ -1,9 +1,10 @@
-//! Pictures through a running instance (ADR 0231, steps 4a to 4c): a picture's file opens in
+//! Pictures through a running instance (ADR 0231, steps 4a to 4d): a picture's file opens in
 //! image-mode, read-only, and on macOS, the one OS with the view helper so far, the window draws
 //! it at one of its pixels to one of the screen's, from the text area's top left; image-mode's
 //! keys turn, flip and zoom it; `n` and `p` visit the directory's other pictures in place of its
 //! buffer, and `C-c C-c` shows its file as text and back; a JPEG first shows as its EXIF
-//! orientation says; and a GIF's frames show with `f`, `b` and `F`, and `RET` plays it once.
+//! orientation says; and a GIF's frames show with `f`, `b` and `F`, `RET` plays it once, and
+//! its frames are kept decoded to play again.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a picture is fitted, and the helper's decoding are in unit tests.
@@ -409,6 +410,13 @@ fn frame(state: &Value) -> Option<(u64, bool)> {
     Some((image["frame"].as_u64()?, image["playing"].as_bool()?))
 }
 
+/// How many of the picture's frames oso keeps decoded, as `state` gives it.
+fn cached(state: &Value) -> Option<u64> {
+    let buffers = state["buffers"].as_array()?;
+    let picture = buffers.iter().find(|buffer| buffer["kind"] == "image")?;
+    picture["image"]["cached"].as_u64()
+}
+
 /// Waits until the window draws the GIF's frame in `colour`, at least its inside. Off macOS
 /// there is no picture to look at.
 fn wait_for_colour(app: &mut App, colour: [u8; 3]) {
@@ -472,7 +480,19 @@ fn a_gif_s_frames_show_with_f_b_and_f_and_ret_plays_it_once() {
 
     // `RET` plays from the frame shown to the last, and stops there.
     app.send_keys("RET");
-    app.wait_for("played once through", |state| {
+    let state = app.wait_for("played once through", |state| {
+        frame(state) == Some((3, false))
+    });
+    wait_for_colour(&mut app, BLUE);
+    // Its three frames are kept decoded, at the size the window shows them (step 4d).
+    assert_eq!(cached(&state), Some(3), "{state}");
+
+    // Played again, from the kept frames.
+    app.send_keys("b");
+    app.wait_for("back a frame", |state| frame(state) == Some((2, false)));
+    wait_for_colour(&mut app, GREEN);
+    app.send_keys("RET");
+    app.wait_for("played through again", |state| {
         frame(state) == Some((3, false))
     });
     wait_for_colour(&mut app, BLUE);

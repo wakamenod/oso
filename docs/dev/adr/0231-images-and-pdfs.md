@@ -741,7 +741,46 @@ Step 4 is four PRs, in order: 4a the view, 4b the keys, 4c animation and 4d the 
   - **Left to do next:** `image-animate-loop` (play forever), which Emacs sets only from its
     menu; a key or a setting may come later. Decoding every frame once into oso, so that
     backwards play and two animations at once cost no more than one played forwards, is 4d's
-    budget question.
+    budget question. (Done in 4d-1, below.)
+- **4d, the budgets,** is two PRs: 4d-1 oso's decoded pixels, and 4d-2 the renderer's kept
+  textures.
+- **4d-1, decoded pixels:**
+  - Already built before 4d, as the Decision's Limits set them: the header's 16384 px and
+    100 megapixels, the 256 MiB file, the helper's 1 GiB of allocations and the kill past
+    1.5 GiB, 5 s a request, 64 MiB a reply, and an animation past 1000 frames or 512 MiB shown
+    still. Each says why in the view's line.
+  - oso keeps decoded pixels (`app/images/cache.rs`), keyed by the buffer, its revision, the box
+    a decode was asked to fit and the frame, since the helper's answer is the same for them.
+    One budget of 256 MiB counts every entry, those windows show now among them: a view's
+    picture and its entry share one `Arc`. Past it, entries no window drew in the last frame
+    leave first, least recently used first, then drawn ones; pixels past the budget alone are
+    not kept. A buffer gone, or loaded again, lets go of its entries.
+  - A view whose next request the cache can answer takes the pixels from it and asks the helper
+    nothing: a window shown again, a second window at the same size, and an animation played
+    again decode nothing.
+  - When `RET` plays an animation whose frames, at the size a seen window shows them, come to at
+    most 128 MiB (half the cache), each frame the cache lacks is asked for first to last, one at
+    a time, into the cache (`app/images/prefetch.rs`). One animation is decoded ahead at a time,
+    the others waiting their turn, so the helper's kept animation only goes forwards; backwards
+    play and two animations at once then read the cache. An answer with no pixels, or its buffer
+    gone or loaded again, stops it. Past 128 MiB an animation plays as in 4c.
+  - The pictures windows draw in one frame come to at most 256 MiB, counted in window order. A
+    window whose picture would pass it shows "Too many pictures are shown at once: this one waits
+    for room." until room frees. Browser snapshots keep ADR 0206's bounds; transcript images
+    join this budget in step 8.
+  - An animation stops when every seen window of its buffer has stopped, as after a frame that
+    timed out, rather than wait for a frame that will not come.
+  - Each put into the cache gives the pixels a version from one counter, and a view that shows
+    them gives that version to the renderer: the same pixels shown again keep it, so 4d-2's kept
+    textures are used again, and a picture's id never comes back with other pixels at a version
+    the renderer has seen.
+  - `state`'s `image` gains `cached`, how many of the buffer's pictures oso keeps decoded.
+  - Choices that differ from Emacs: Emacs's image cache lets an image go 300 s after it was
+    last shown (`image-cache-eviction-delay`); oso's keeps by bytes, with no timer. Emacs refuses
+    an image past 10 times the frame (`max-image-size` 10.0); oso's fixed header limits stand in
+    for it.
+  - e2e: the GIF flow checks that its three frames are kept after the first play, then plays
+    them again with `b RET`.
 
 ## Changes to accepted ADRs
 

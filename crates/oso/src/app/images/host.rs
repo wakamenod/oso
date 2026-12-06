@@ -1,4 +1,4 @@
-//! Pictures in image-mode on Unix (ADR 0231, steps 4a to 4c): each tiled window that shows an
+//! Pictures in image-mode on Unix (ADR 0231, steps 4a to 4d): each tiled window that shows an
 //! image-mode buffer draws the picture the view helper decodes, as large, turned, flipped and
 //! scrolled as image-mode's keys asked, or one line that says why it does not; of an animation,
 //! the frame its buffer's animation shows, which its modeline counts, `[2/12]`.
@@ -16,41 +16,58 @@
 //! - A view not shown in a frame lets go of its pixels; one whose window or buffer is gone is
 //!   dropped. An animation no window shows stops.
 //! - An animation's next frame is due on a deadline of the event loop; each view of its buffer
-//!   then asks for it, and the animation goes on once one has shown it (`animation`).
+//!   then asks for it, and the animation goes on once one has shown it (`animation`). An
+//!   animation all of whose seen views stopped, as on a failed frame, stops.
+//! - Decoded pixels are kept within one budget (`cache`): a view takes its picture from there
+//!   when it holds it, and asks the helper nothing. A played animation whose frames fit is
+//!   decoded ahead into it (`prefetch`).
+//! - The pictures windows draw in one frame come to at most [`SHOWN_BUDGET`], in window order;
+//!   one past it shows [`TOO_MANY`] until room frees.
+//! - Each picture a view is given has the version the cache gave its pixels, from one counter:
+//!   the same pixels shown again keep it, so the renderer may use a texture it kept, and it
+//!   never takes other pixels for one.
 //! - Opening a picture's file runs nothing of the file's: the helper reads its bytes in its
 //!   sandbox. Off macOS no helper starts, and a view says that pictures are not shown there yet.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 #[cfg(target_os = "macos")]
-use std::sync::mpsc;
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::{ImageChange, ImageRequest};
 use oso_core::frame::PixelGrid;
 use oso_core::window::WindowId;
-use oso_view::client::{Ask, Viewer};
-#[cfg(target_os = "macos")]
-use oso_view::client::{Bounds, Job};
-use oso_view::message::Format;
+use oso_view::client::{Answer, Ask};
 
 use super::super::App;
 use super::super::draw::{ImageDrawn, ImageShows};
 use super::animation::{Animations, TOO_BIG};
+use super::cache::{Cache, Key, Pixels};
+use super::prefetch::{Prefetch, Prefetches, fits};
 use super::transform::Room;
-use super::view::{Info, View};
+use super::view::View;
+
+mod agents;
+mod opener;
 
 #[cfg(target_os = "macos")]
-use super::super::{UserEvent, Waker};
+use opener::Open;
+use opener::{SharedViewer, lock};
 
-/// The view helper's executable, beside oso's.
-#[cfg(target_os = "macos")]
-const HELPER: &str = "oso-view-helper";
+/// The bytes of the pictures windows draw in one frame.
+const SHOWN_BUDGET: u64 = 256 << 20;
+
+/// What a window shows whose picture would pass [`SHOWN_BUDGET`].
+const TOO_MANY: &str = "Too many pictures are shown at once: this one waits for room.";
 
 /// Why a request never reached the helper.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(dead_code, reason = "no helper starts off macOS")
+)]
 pub enum NotAsked {
     /// No helper beside oso's executable.
     NoHelper,
@@ -58,21 +75,11 @@ pub enum NotAsked {
     Unreadable,
 }
 
-/// A request for the opener's thread: open `path` and ask the viewer `ask` of it.
-#[cfg_attr(
-    not(target_os = "macos"),
-    expect(dead_code, reason = "no helper off macOS")
-)]
-struct Open {
-    slot: u64,
-    path: PathBuf,
-    ask: Ask,
-}
-
 /// The pictures' views and the thread that opens their files.
 #[derive(Default)]
 pub(in crate::app) struct Images {
     /// The opener's queue, once its thread has started.
+    #[cfg(target_os = "macos")]
     opener: Option<Sender<Open>>,
     /// The viewer, once the opener found the helper and started it.
     viewer: SharedViewer,
@@ -80,34 +87,16 @@ pub(in crate::app) struct Images {
     next_slot: u64,
     /// Each buffer's animation, of those views showed with more than one frame.
     animations: Animations,
-}
-
-/// The viewer as the opener's thread started it, shared with the UI thread, which takes its
-/// answers.
-type SharedViewer = Arc<Mutex<Option<Arc<Viewer>>>>;
-
-fn lock(viewer: &SharedViewer) -> MutexGuard<'_, Option<Arc<Viewer>>> {
-    viewer.lock().unwrap_or_else(PoisonError::into_inner)
+    /// The decoded pixels kept.
+    cache: Cache,
+    /// The animations decoded ahead.
+    prefetches: Prefetches,
 }
 
 fn not_asked_line(not_asked: NotAsked) -> &'static str {
     match not_asked {
         NotAsked::NoHelper => "Pictures are not shown: there is no view helper beside oso.",
         NotAsked::Unreadable => "The picture's file could not be opened.",
-    }
-}
-
-/// A format's name as the modeline gives it, `png`.
-fn format_name(format: Format) -> &'static str {
-    match format {
-        Format::Png => "png",
-        Format::Jpeg => "jpeg",
-        Format::Gif => "gif",
-        Format::Webp => "webp",
-        Format::Bmp => "bmp",
-        Format::Svg => "svg",
-        Format::Heic => "heic",
-        Format::Tiff => "tiff",
     }
 }
 
@@ -119,90 +108,7 @@ const NOT_HERE: &str = if cfg!(target_os = "linux") {
     "Images are not yet shown on this system."
 };
 
-/// The arguments and bounds the helper starts with: none, and the default bounds (ADR 0231,
-/// step 4). A test holds them there.
-#[cfg(target_os = "macos")]
-fn launch() -> (Vec<std::ffi::OsString>, Bounds) {
-    (Vec::new(), Bounds::default())
-}
-
-/// The helper beside oso's executable, where links lead.
-#[cfg(target_os = "macos")]
-fn helper() -> Option<oso_platform::process::Executable> {
-    let oso = std::env::current_exe().ok()?.canonicalize().ok()?;
-    let path = oso.with_file_name(HELPER);
-    std::fs::metadata(&path)
-        .ok()
-        .filter(std::fs::Metadata::is_file)?;
-    oso_platform::process::Executable::absolute(path).ok()
-}
-
-/// The opener's thread: finds and starts the helper at the first request, then opens each
-/// request's file as oso opens any file, and hands it to the viewer.
-#[cfg(target_os = "macos")]
-fn open_files(queue: &mpsc::Receiver<Open>, shared: &SharedViewer, waker: &Waker) {
-    let mut viewer: Option<Arc<Viewer>> = None;
-    let mut no_helper = false;
-    while let Ok(open) = queue.recv() {
-        if viewer.is_none() && !no_helper {
-            viewer = start_viewer(waker).map(Arc::new);
-            no_helper = viewer.is_none();
-            *lock(shared) = viewer.clone();
-        }
-        let Some(viewer) = &viewer else {
-            let _ = waker.send(UserEvent::NotViewed(open.slot, NotAsked::NoHelper));
-            continue;
-        };
-        match oso_platform::file_meta::open_for_reading(&open.path) {
-            Ok(Some((file, _))) => viewer.ask(Job {
-                slot: open.slot,
-                file: file.into(),
-                ask: open.ask,
-            }),
-            Ok(None) | Err(_) => {
-                let _ = waker.send(UserEvent::NotViewed(open.slot, NotAsked::Unreadable));
-            }
-        }
-    }
-}
-
-/// The viewer of the helper beside oso, which wakes the UI thread with each answer; none if
-/// there is no helper there or its thread could not start.
-#[cfg(target_os = "macos")]
-fn start_viewer(waker: &Waker) -> Option<Viewer> {
-    let program = helper()?;
-    let waker = waker.clone();
-    let wake = Box::new(move || {
-        // It fails only once the event loop is gone.
-        let _ = waker.send(UserEvent::Viewed);
-    });
-    let (args, bounds) = launch();
-    Viewer::start(program, args, bounds, wake)
-        .inspect_err(|error| log::warn!("the viewer's thread did not start: {error}"))
-        .ok()
-}
-
 impl Images {
-    /// Sends `open` to the opener, starting its thread the first time. False if it cannot.
-    #[cfg(target_os = "macos")]
-    fn send(&mut self, open: Open, waker: &Waker) -> bool {
-        if self.opener.is_none() {
-            let (opener, queue) = mpsc::channel::<Open>();
-            let viewer = Arc::clone(&self.viewer);
-            let waker = waker.clone();
-            let spawned = std::thread::Builder::new()
-                .name("oso-view-open".into())
-                .spawn(move || open_files(&queue, &viewer, &waker));
-            if spawned.is_err() {
-                return false;
-            }
-            self.opener = Some(opener);
-        }
-        self.opener
-            .as_ref()
-            .is_some_and(|opener| opener.send(open).is_ok())
-    }
-
     fn view_mut(&mut self, slot: u64) -> Option<&mut View> {
         self.views.iter_mut().find(|view| view.slot == slot)
     }
@@ -210,62 +116,6 @@ impl Images {
     /// When a view asks again to fit its window's new size, the earliest.
     fn refit_at(&self) -> Option<Instant> {
         self.views.iter().filter_map(View::refit_at).min()
-    }
-
-    /// A view of `buffer` that read its picture's header, for agents.
-    fn info(&self, buffer: BufferId) -> Option<(Info, &View)> {
-        let mut views = self.views.iter().filter(|view| view.buffer == buffer);
-        let view = views.find(|view| view.info.is_some())?;
-        Some((view.info?, view))
-    }
-
-    /// Adds to each buffer of the agent channel's `state` that shows a picture, unless it may
-    /// hold secrets or is withheld from agents, `kind` and what its header says: its mode, its
-    /// format, its size, its frames, and how a window shows it: its size there, its turn in
-    /// degrees, its flip and its scroll; and its animation's frame, from 1, whether it plays and
-    /// its speed.
-    pub(in crate::app) fn add_to_state(
-        &self,
-        editor: &oso_core::editor::Editor,
-        state: &mut serde_json::Value,
-    ) {
-        let Some(buffers) = state["buffers"].as_array_mut() else {
-            return;
-        };
-        for entry in buffers {
-            let Some(id) = entry["id"].as_u64() else {
-                continue;
-            };
-            let Some((id, buffer)) = editor.buffers().find(|(each, _)| each.get() == id) else {
-                continue;
-            };
-            if !buffer.is_image() || buffer.is_secret() || buffer.withheld_from_agents() {
-                continue;
-            }
-            entry["kind"] = serde_json::json!("image");
-            entry["mode"] = serde_json::json!(buffer.mode().name());
-            if let Some((info, view)) = self.info(id) {
-                let shown = view.picture.as_ref().and(view.shown());
-                let animation = self.animations.of(id);
-                entry["image"] = serde_json::json!({
-                    "format": format_name(info.format),
-                    "width": info.width,
-                    "height": info.height,
-                    "frames": info.frames,
-                    "orientation": info.orientation,
-                    "frame": animation.map_or(1, |animation| animation.frame + 1),
-                    "playing": animation.is_some_and(super::animation::Animation::playing),
-                    "speed": animation.map_or(1.0, |animation| animation.speed.factor()),
-                    "shown": shown.map(|shown| serde_json::json!({
-                        "width": shown.width,
-                        "height": shown.height,
-                        "rotation": u32::from(shown.turns) * 90,
-                        "flipped": shown.flipped,
-                        "scroll": { "x": shown.scroll.0, "y": shown.scroll.1 },
-                    })),
-                });
-            }
-        }
     }
 }
 
@@ -296,6 +146,9 @@ impl App {
                     if let Some(said) = self.images.animations.change(key, change, now) {
                         self.editor.message(said);
                     }
+                    let path = self.editor.buffer(buffer).and_then(|buffer| buffer.path());
+                    let path = path.map(std::path::Path::to_path_buf);
+                    self.images.decode_ahead(buffer, path);
                 }
                 continue;
             }
@@ -347,6 +200,7 @@ impl App {
         for view in &mut self.images.views {
             view.seen = false;
         }
+        self.images.cache.next_frame();
         for (window, regions) in self.editor.frame().windows() {
             let Some(own) = self.editor.windows().find(|shown| shown.id() == *window) else {
                 continue;
@@ -365,13 +219,14 @@ impl App {
                 (Some(path), None) => {
                     let rect = grid.rect(regions.text);
                     let area = (whole(rect.width), whole(rect.height));
-                    let frame = self.images.animations.frame(buffer_id, buffer.revision());
-                    let view = self.images.view_for(*window, buffer_id, buffer.revision());
-                    view.seen = true;
-                    if let Some(ask) = view.next_ask(area, frame, now) {
-                        asks.push((view.slot, path.to_path_buf(), ask));
+                    let revision = buffer.revision();
+                    let frame = self.images.animations.frame(buffer_id, revision);
+                    let pair = (*window, buffer_id, revision);
+                    let (shows, ask) = self.images.draw_view(pair, area, frame, now);
+                    if let Some((slot, ask)) = ask {
+                        asks.push((slot, path.to_path_buf(), ask));
                     }
-                    view.shows()
+                    shows
                 }
                 _ => ImageShows::Line(String::new()),
             };
@@ -380,7 +235,15 @@ impl App {
                 shows,
             });
         }
+        within_budget(out, SHOWN_BUDGET);
         self.images.forget_unseen(&self.editor);
+        // A frame taken from the cache shows now, with no answer to come: an animation that
+        // awaits it goes on.
+        self.frames_shown(now);
+        let Images {
+            prefetches, cache, ..
+        } = &mut self.images;
+        asks.extend(prefetches.next_ask(cache));
         for (slot, path, ask) in asks {
             self.ask_image(slot, path, ask);
         }
@@ -407,9 +270,7 @@ impl App {
         let viewer = lock(&self.images.viewer).clone();
         let answers = viewer.map(|viewer| viewer.take()).unwrap_or_default();
         for (slot, answer) in answers {
-            if let Some(view) = self.images.view_mut(slot) {
-                view.answered(answer);
-            }
+            self.images.answered(slot, answer);
         }
         self.frames_shown(Instant::now());
         self.request_redraw();
@@ -497,24 +358,145 @@ impl Images {
 
     /// `window`'s view of `buffer`, made, or started again if the buffer loaded since.
     fn view_for(&mut self, window: WindowId, buffer: BufferId, revision: u64) -> &mut View {
+        let at = self.view_at(window, buffer, revision);
+        &mut self.views[at]
+    }
+
+    /// Where `window`'s view of `buffer` is, made, or started again if the buffer loaded since.
+    fn view_at(&mut self, window: WindowId, buffer: BufferId, revision: u64) -> usize {
         let at = self
             .views
             .iter()
             .position(|view| view.window == window && view.buffer == buffer);
         let slot = self.next_slot;
         match at {
-            Some(at) if self.views[at].revision == revision => &mut self.views[at],
+            Some(at) if self.views[at].revision == revision => at,
             Some(at) => {
                 self.next_slot += 1;
                 self.views[at] = View::new(window, buffer, slot, revision);
-                &mut self.views[at]
+                at
             }
             None => {
                 self.next_slot += 1;
                 self.views.push(View::new(window, buffer, slot, revision));
-                let last = self.views.len() - 1;
-                &mut self.views[last]
+                self.views.len() - 1
             }
+        }
+    }
+
+    /// The view of `pair`, a window and a buffer at its revision, in the frame being made,
+    /// whose text area is `area` and whose buffer's animation shows `frame`: what it shows, its
+    /// picture taken from the cache if the cache holds the one it would ask for, and else what
+    /// to ask, with its slot.
+    fn draw_view(
+        &mut self,
+        (window, buffer, revision): (WindowId, BufferId, u64),
+        area: (u32, u32),
+        frame: u32,
+        now: Instant,
+    ) -> (ImageShows, Option<(u64, Ask)>) {
+        let at = self.view_at(window, buffer, revision);
+        let Self { views, cache, .. } = self;
+        let view = &mut views[at];
+        view.seen = true;
+        let mut ask = view.next_ask(area, frame, now);
+        if let Some(Ask::Decode {
+            max_width,
+            max_height,
+            frame,
+        }) = ask
+        {
+            let key = Key {
+                buffer,
+                revision,
+                asked: (max_width, max_height),
+                frame,
+            };
+            if let Some((pixels, version)) = cache.get(key) {
+                let answer = Answer::Pixels {
+                    width: pixels.width,
+                    height: pixels.height,
+                    frame,
+                    delay_ms: pixels.delay_ms,
+                    rgba: pixels.rgba,
+                };
+                view.answered(answer, version);
+                ask = None;
+            }
+        }
+        if let (Some((asked, frame)), Some(_)) = (view.shown_key, &view.picture) {
+            cache.drawn(Key {
+                buffer,
+                revision,
+                asked,
+                frame,
+            });
+        }
+        (view.shows(), ask.map(|ask| (view.slot, ask)))
+    }
+
+    /// Takes in the answer to the request of `slot`: a view's, whose pixels the cache keeps,
+    /// or an animation's decoded ahead.
+    fn answered(&mut self, slot: u64, answer: Answer) {
+        if self.prefetches.owns(slot) {
+            self.prefetches.answered(answer, &mut self.cache);
+            return;
+        }
+        let Some(view) = self.views.iter_mut().find(|view| view.slot == slot) else {
+            return;
+        };
+        let version = if let (
+            Answer::Pixels {
+                width,
+                height,
+                frame,
+                delay_ms,
+                rgba,
+            },
+            Some(asked),
+        ) = (&answer, view.asked)
+        {
+            let key = Key {
+                buffer: view.buffer,
+                revision: view.revision,
+                asked,
+                frame: *frame,
+            };
+            let pixels = Pixels {
+                width: *width,
+                height: *height,
+                rgba: Arc::clone(rgba),
+                delay_ms: *delay_ms,
+            };
+            self.cache.put(key, pixels)
+        } else {
+            self.cache.new_version()
+        };
+        view.answered(answer, version);
+    }
+
+    /// Decodes ahead the frames of `buffer`'s animation, whose file is at `path`, if it plays
+    /// and they fit, at the size a seen window shows it.
+    fn decode_ahead(&mut self, buffer: BufferId, path: Option<PathBuf>) {
+        let Some(animation) = self.animations.of(buffer).filter(|each| each.playing()) else {
+            return;
+        };
+        let frames = animation.frames;
+        let shown = self.views.iter().find_map(|view| {
+            let picture = view
+                .picture
+                .as_ref()
+                .filter(|_| view.buffer == buffer && view.seen)?;
+            Some((view.revision, view.asked?, (picture.width, picture.height)))
+        });
+        let (Some((revision, asked, size)), Some(path)) = (shown, path) else {
+            return;
+        };
+        if fits(frames, size) {
+            let slot = self.next_slot;
+            self.next_slot += 1;
+            let prefetch = Prefetch::new(slot, (buffer, revision), path, asked, frames);
+            self.prefetches.start(prefetch);
         }
     }
 
@@ -533,8 +515,36 @@ impl Images {
         let views = &self.views;
         self.animations.keep(
             |buffer| editor.buffer(buffer).is_some(),
-            |buffer| views.iter().any(|view| view.buffer == buffer && view.seen),
+            |buffer| {
+                let shows = |view: &&View| view.buffer == buffer && view.seen;
+                views
+                    .iter()
+                    .filter(shows)
+                    .any(|view| view.stopped.is_none())
+            },
         );
+        let current = |buffer| {
+            editor
+                .buffer(buffer)
+                .map(oso_core::buffer::Buffer::revision)
+        };
+        self.cache.keep(current);
+        self.prefetches.keep(current);
+    }
+}
+
+/// Makes each picture in `out` past `budget` bytes, counted in window order, show [`TOO_MANY`].
+fn within_budget(out: &mut [ImageDrawn], budget: u64) {
+    let mut total: u64 = 0;
+    for drawn in out {
+        if let ImageShows::Picture(picture, _) = &drawn.shows {
+            let bytes = picture.pixels.len() as u64;
+            if total + bytes > budget {
+                drawn.shows = ImageShows::Line(TOO_MANY.into());
+            } else {
+                total += bytes;
+            }
+        }
     }
 }
 
@@ -560,8 +570,71 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn the_helper_starts_with_no_arguments_and_the_default_bounds() {
-        let (args, bounds) = super::launch();
+        let (args, bounds) = super::opener::launch();
         assert!(args.is_empty());
         assert_eq!(bounds, oso_view::client::Bounds::default());
+    }
+
+    #[test]
+    fn pictures_past_the_shown_budget_say_they_wait_for_room() {
+        use oso_core::buffer::Buffer;
+        use oso_core::editor::Editor;
+        use oso_render::{PaneImage, Shown};
+
+        use super::super::super::draw::{ImageDrawn, ImageShows};
+        use super::{TOO_MANY, within_budget};
+
+        let window = Editor::with_buffer(Buffer::from_text("a.png", ""))
+            .window()
+            .id();
+        let shown = Shown {
+            width: 1,
+            height: 1,
+            scroll: (0, 0),
+            turns: 0,
+            flipped: false,
+        };
+        let picture = |id, bytes| ImageDrawn {
+            window,
+            shows: ImageShows::Picture(
+                PaneImage {
+                    id,
+                    version: 1,
+                    width: 1,
+                    height: 1,
+                    pixels: vec![0; bytes].into(),
+                },
+                shown,
+            ),
+        };
+        let mut out = vec![
+            picture(1, 40),
+            ImageDrawn {
+                window,
+                shows: ImageShows::Line("Decoding the picture…".into()),
+            },
+            picture(2, 50),
+            picture(3, 20),
+            picture(4, 1),
+        ];
+        within_budget(&mut out, 100);
+        let lines: Vec<Option<&str>> = out
+            .iter()
+            .map(|drawn| match &drawn.shows {
+                ImageShows::Line(line) => Some(line.as_str()),
+                ImageShows::Picture(..) => None,
+            })
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                None,
+                Some("Decoding the picture…"),
+                None,
+                Some(TOO_MANY),
+                None
+            ],
+            "in window order; a smaller one after it still fits"
+        );
     }
 }
