@@ -52,6 +52,7 @@ mod mark;
 mod menus;
 mod org_cycle;
 mod org_indent;
+mod org_modern;
 mod png;
 mod projects;
 mod prompts;

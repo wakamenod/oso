@@ -1097,6 +1097,8 @@ pub mod oso_core::display_map
 pub mod oso_core::display_map::cell
 pub enum oso_core::display_map::cell::CellKind
 pub oso_core::display_map::cell::CellKind::Control(char)
+pub oso_core::display_map::cell::CellKind::Glyph
+pub oso_core::display_map::cell::CellKind::Glyph::faced_at: usize
 pub oso_core::display_map::cell::CellKind::InvalidByte(u8)
 pub oso_core::display_map::cell::CellKind::Invisible(char)
 pub oso_core::display_map::cell::CellKind::LineBreak
@@ -1295,6 +1297,8 @@ pub const oso_core::display_map::wrap_map::COMMAND_BUDGET: usize
 pub const oso_core::display_map::wrap_map::MIN_COLUMNS: usize
 pub enum oso_core::display_map::CellKind
 pub oso_core::display_map::CellKind::Control(char)
+pub oso_core::display_map::CellKind::Glyph
+pub oso_core::display_map::CellKind::Glyph::faced_at: usize
 pub oso_core::display_map::CellKind::InvalidByte(u8)
 pub oso_core::display_map::CellKind::Invisible(char)
 pub oso_core::display_map::CellKind::LineBreak
@@ -4583,6 +4587,10 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::org_indented(&self, oso_core::buffer::BufferId) -> bool
 pub fn oso_core::editor::Editor::set_org_indented(&mut self, oso_core::buffer::BufferId, bool) -> core::result::Result<(), alloc::string::String>
 pub fn oso_core::editor::Editor::set_org_startup_indented(&mut self, bool)
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::org_modern(&self, oso_core::buffer::BufferId) -> bool
+pub fn oso_core::editor::Editor::set_org_modern(&mut self, oso_core::buffer::BufferId, bool) -> core::result::Result<(), alloc::string::String>
+pub fn oso_core::editor::Editor::set_org_startup_modern(&mut self, bool)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::org_opened(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::org_outline_read(&mut self, oso_core::editor::OrgOutlineRequest, &oso_core::org::Outline) -> core::result::Result<oso_core::editor::OrgDone, alloc::string::String>

@@ -135,6 +135,8 @@ pub(super) struct OrgVisibilities {
     requests: Vec<OrgOutlineRequest>,
     /// `[org] startup-indented`: Org buffers open indented unless `#+STARTUP` says (ADR 0237).
     pub(super) startup_indented: bool,
+    /// `[org] modern`: Org buffers open with glyphs (ADR 0240).
+    pub(super) startup_modern: bool,
 }
 
 impl Editor {
@@ -175,8 +177,7 @@ impl Editor {
     /// Org's error for a `:VISIBILITY:` before the first heading is said, as Emacs says it.
     pub fn org_opened(&mut self, id: BufferId) {
         let Some(buffer) = self.buffer(id).filter(|buffer| buffer.mode() == Mode::Org) else {
-            // Another mode has no line prefixes (ADR 0237).
-            self.set_line_prefixes(id, crate::display_map::PrefixRule::None);
+            self.org_look_off(id);
             return;
         };
         let text = buffer.text().clone();
@@ -501,7 +502,7 @@ impl Editor {
         if fresh {
             // As `org-mode` turns `org-indent-mode` on (ADR 0237).
             let on = Startup::indented(doc.text, doc.outline);
-            self.org_indent_at_open(doc.id, on);
+            self.org_look_at_open(doc.id, on);
         }
         let folds = startup.folds(doc.text, doc.outline);
         // The overview and the contents leave the drawers and blocks as they were before

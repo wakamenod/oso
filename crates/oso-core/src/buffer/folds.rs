@@ -51,6 +51,18 @@ impl Buffer {
         self.display.set_prefix_rule(&text, rule);
     }
 
+    /// Whether its stars and bullets are drawn as glyphs (ADR 0240).
+    pub(crate) fn glyphs(&self) -> bool {
+        self.display.glyphs()
+    }
+
+    /// Draws its stars and bullets as glyphs, or as typed (ADR 0240). No row moves, so the
+    /// windows need nothing.
+    pub(crate) fn set_glyphs(&mut self, on: bool) {
+        let text = self.text().clone();
+        self.display.set_glyphs(&text, on);
+    }
+
     /// Shows the outermost folds that meet `range`; see [`DisplayMap::unfold`].
     ///
     /// [`DisplayMap::unfold`]: crate::display_map::DisplayMap::unfold

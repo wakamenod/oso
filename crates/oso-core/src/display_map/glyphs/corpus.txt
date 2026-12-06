@@ -1,0 +1,1218 @@
+doc * One\n** Two\n*** Three\n**** Four\n***** Five\n****** Six\n
+indented 0:0=◉ 1:1=○ 2:2=◈ 3:3=◇ 4:4=✳ 5:5=✳
+plain 0:0=◉ 1:0=_,1=○ 2:0=_,1=_,2=◈ 3:0=_,1=_,2=_,3=◇ 4:0=_,1=_,2=_,3=_,4=✳ 5:0=_,1=_,2=_,3=_,4=_,5=✳
+doc - dash\n  + plus\n    * star\n      - deep\n+ top\n1. one\n   - under\n-\n- \n-\tx\n* heading\n
+indented 0:0=◦ 1:2=◦ 2:4=• 3:6=◦ 4:0=◦ 6:3=◦ 8:0=◦ 9:0=◦ 10:0=◉
+plain 0:0=◦ 1:2=◦ 2:4=• 3:6=◦ 4:0=◦ 6:3=◦ 8:0=◦ 9:0=◦ 10:0=◉
+doc * H\n#+begin_src sh\n- src\n* star\n#+end_src\n#+begin_example\n- ex\n#+end_example\n#+begin_export html\n- export\n#+end_export\n#+begin_comment\n- comment\n#+end_comment\n#+begin_verse\n- verse\n#+end_verse\n#+begin_quote\n- quote\n#+end_quote\n#+begin_center\n- center\n#+end_center\n:LOGBOOK:\n- drawer\n:END:\n
+indented 0:0=◉ 12:0=◦ 15:0=◦ 18:0=◦ 21:0=◦ 24:0=◦
+plain 0:0=◉ 12:0=◦ 15:0=◦ 18:0=◦ 21:0=◦ 24:0=◦
+doc #+begin_src sh\n- unclosed\n* Next\n- after\n
+indented 3:0=◦
+plain 3:0=◦
+doc *\n**\n* \n*x\n** x\n
+indented 2:0=◉ 4:1=○
+plain 2:0=◉ 4:0=_,1=○
+doc 
+indented 
+plain 
+doc \t+x+ plus\n \t\n beta\n #+begin_center\n  + nested inside\n \t+\talpha\n#+TITLE: t\n\t  \n\t  #+begin_verse\n- item inside\n --* star\n\t  #+end_verse\n
+indented 4:2=◦ 5:2=◦ 9:0=◦
+plain 4:2=◦ 5:2=◦ 9:0=◦
+doc \n******* TODO * star\n    1. * star\n#+BEGIN_src sh\n  +more words\n#+end_src\n*end.\n  -alpha\n  #+BEGIN_note\n  * star inside\n+\tx\n    more words\n  +beta\n**** beta\n# - comment\n \t+xalpha\n****** TODO alpha\n***** TODO + plus\n    x\n****\talpha\n+\tmore words\n    + plus\n\t  - dash\n-x\n2) - dash\n: - fixed\n
+indented 1:6=✳ 9:2=• 10:0=◦ 13:3=◇ 16:5=✳ 17:4=✳ 20:0=◦ 21:4=◦ 22:3=◦
+plain 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 9:2=• 10:0=◦ 13:0=_,1=_,2=_,3=◇ 16:0=_,1=_,2=_,3=_,4=_,5=✳ 17:0=_,1=_,2=_,3=_,4=✳ 20:0=◦ 21:4=◦ 22:3=◦
+doc   --beta\n  #+begin_src\n  + nested inside\n-x* star\n  #+end_src\n \t+x\n\t  alpha\n\t  \n-x- dash\n    1. more words\n  * star\n \t*  beta\n**\tTODO end.\n  more words\n:PROPERTIES:\n:ID: x\n:END:\n \t+\talpha\n \n\t  - [ ] \n  #+begin_verse\n* heading inside\n*\t\n  #+end_verse\n * star\n- [ ] alpha\n   \n #+begin_example\n  * star inside\n\t+ \n #+end_example\n***TODO * star\n\t  beta\n: - fixed\n-  beta\n:LOGBOOK:\n- note\n:END:\n**\tTODO beta\n  \n
+indented 10:2=• 11:2=• 17:2=◦ 19:3=◦ 21:0=◉ 24:1=• 25:0=◦ 34:0=◦ 36:0=◦
+plain 10:2=• 11:2=• 17:2=◦ 19:3=◦ 21:0=◉ 24:1=• 25:0=◦ 34:0=◦ 36:0=◦
+doc :PROPERTIES:\n:ID: x\n:END:\n    #+BEGIN_center\n  + nested inside\n   -\tend.\n    #+end_center\n****** TODO x\n   + plus\n: - fixed\nx\n\n*x- dash\n  \n+ plus
+indented 4:2=◦ 5:3=◦ 7:5=✳ 8:3=◦ 14:0=◦
+plain 4:2=◦ 5:3=◦ 7:0=_,1=_,2=_,3=_,4=_,5=✳ 8:3=◦ 14:0=◦
+doc ********TODO + plus\n**** x\n\t*\tx\n*****\tbeta\n
+indented 1:3=◇ 2:1=•
+plain 1:0=_,1=_,2=_,3=◇ 2:1=•
+doc #+TITLE: t\n\t  #+BEGIN_center\n* heading inside\n\t+\tmore words\n\t  #+end_center\n#+BEGIN_example\n- item inside\n --- dash\n#+end_example\n
+indented 2:0=◉ 3:1=◦
+plain 2:0=◉ 3:1=◦
+doc - [ ] alpha\n*TODO more words\n \tend.\n    * star\n\t#+begin_center\n- item inside\n \t- [ ] * star\n*TODO * star\n   1. more words\n\t+ plus\n********\tmore words\n-  \n#+begin_verse\n* heading inside\n \t*term :: desc\n#+end_verse\n| - | + |\n \t\n#+TITLE: t\n \t+ plus\n    * star\n alpha\n#+BEGIN_export html\n** deeper inside\n *  - dash\n#+end_export\n| - | + |\n\t+xterm :: desc\n\t  *\tx\n\t  #+BEGIN_export html\n* heading inside\n   - [ ] x\n\t  #+end_export\n*  beta\n   - dash\n**\t- dash\n    * term :: desc\n\t  +\tbeta
+indented 0:0=◦ 3:4=• 5:0=◦ 6:2=◦ 9:1=◦ 11:0=◦ 13:0=◉ 19:2=◦ 20:4=• 24:1=• 28:3=• 31:3=◦ 33:0=◉ 34:3=◦ 36:4=• 37:3=◦
+plain 0:0=◦ 3:4=• 5:0=◦ 6:2=◦ 9:1=◦ 11:0=◦ 13:0=◉ 19:2=◦ 20:4=• 24:1=• 28:3=• 31:3=◦ 33:0=◉ 34:3=◦ 36:4=• 37:3=◦
+doc     \n  + plus\n** TODO alpha\n \t*  \n    * star\n** TODO more words\n******* beta\n  more words\n   beta\n*\tbeta\n#+begin_note\n* heading inside\n- [ ] - dash\n#+end_note\n 1. alpha\n  -\t\n    +x- dash\n*\tmore words\n#+BEGIN_quote\n  + nested inside\n \t- [X] + plus\n#+end_quote\n#+begin_quote\n  + nested inside\n  - [X] \n#+end_quote\n\t  --+ plus\n- [X] \n    -  alpha\n\t  +xmore words\n #+begin_center\n  + nested inside\n  +\t* star\n #+end_center\n| - | + |
+indented 1:2=◦ 2:1=○ 3:2=• 4:4=• 5:1=○ 6:6=✳ 11:0=◉ 12:0=◦ 15:2=◦ 19:2=◦ 20:2=◦ 23:2=◦ 24:2=◦ 27:0=◦ 28:4=◦ 31:2=◦ 32:2=◦
+plain 1:2=◦ 2:0=_,1=○ 3:2=• 4:4=• 5:0=_,1=○ 6:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 11:0=◉ 12:0=◦ 15:2=◦ 19:2=◦ 20:2=◦ 23:2=◦ 24:2=◦ 27:0=◦ 28:4=◦ 31:2=◦ 32:2=◦
+doc #+BEGIN_center\n* heading inside\n   2) beta\n#+end_center\n \t\n*** TODO alpha\n- [ ] alpha\n\t  #+begin_verse\n  + nested inside\n* * star\n\t  #+end_verse\n***\tTODO + plus\nalpha\n\n\t\nbeta\n******* end.\n- dash\n\t#+BEGIN_verse\n- item inside\n+\tbeta\n\t#+end_verse\n #+begin_export html\n* heading inside\n-xx\n #+end_export\n****** TODO x\n-  + plus\n1. \n#+BEGIN_note\n    *\talpha\n#+end_note\n  \n
+indented 1:0=◉ 5:2=◈ 6:0=◦ 8:2=◦ 9:0=◉ 16:6=✳ 17:0=◦ 19:0=◦ 20:0=◦ 26:5=✳ 27:0=◦ 30:4=•
+plain 1:0=◉ 5:0=_,1=_,2=◈ 6:0=◦ 8:2=◦ 9:0=◉ 16:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 17:0=◦ 19:0=◦ 20:0=◦ 26:0=_,1=_,2=_,3=_,4=_,5=✳ 27:0=◦ 30:4=•
+doc *- dash\n\t+x+ plus\n2) more words
+indented 
+plain 
+doc     -x\n#+BEGIN_quote\n  + nested inside\n\t  + + plus\n+ - dash\n#+begin_export html\n* heading inside\n- [X] alpha\n#+end_export\n+\tbeta\n  +x\n\t  \n x\n******x\n\t  #+BEGIN_center\n \t*x- dash\n*** + plus\n- [ ] + plus\n  #+begin_src\n* heading inside\n    *\tend.\n  #+end_src\n  alpha\n \t+xend.\n********TODO alpha\n   *xend.\n \t- [ ] x\n
+indented 2:2=◦ 3:3=◦ 4:0=◦ 6:0=◉ 7:0=◦ 9:0=◦ 16:2=◈ 17:0=◦ 20:4=• 26:2=◦
+plain 2:2=◦ 3:3=◦ 4:0=◦ 6:0=◉ 7:0=◦ 9:0=◦ 16:0=_,1=_,2=◈ 17:0=◦ 20:4=• 26:2=◦
+doc *x\n******* beta\n:PROPERTIES:\n:ID: x\n:END:\n\n*** end.\n#+BEGIN_src sh\n** deeper inside\n  2) beta\n#+end_src\n    \n   - [X] \n*\tend.\n\n   2) term :: desc\n\t  * star\n \t#+begin_quote\n  + nested inside\n   ** star\n \t#+end_quote\n#+BEGIN_quote\n - beta\n#+end_quote\n********\tTODO alpha\n\t  #+BEGIN_src\n-  alpha\n\t  #+end_src\n    -beta\n #+BEGIN_comment\n  * star inside\n    -\n #+end_comment\n***** - dash\n    \n #+BEGIN_export html\n** deeper inside\n    - x\n #+end_export\n*****\t* star\n**\tmore words\n
+indented 1:6=✳ 6:2=◈ 12:3=◦ 16:3=• 18:2=◦ 22:1=◦ 30:2=• 33:4=✳ 37:4=◦
+plain 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 6:0=_,1=_,2=◈ 12:3=◦ 16:3=• 18:2=◦ 22:1=◦ 30:2=• 33:0=_,1=_,2=_,3=_,4=✳ 37:4=◦
+doc * TODO + plus\n****- dash\n*** beta\n \t*beta\n    +xbeta\n******\talpha\n******* TODO * star\n2) * star\n   *xterm :: desc\n \t\n  #+BEGIN_export html\n  + x\n -  alpha\n   - dash\n*******- dash\n*** TODO end.\n   +x* star\n\t+\tmore words\n \t\n******* TODO beta\n\t\n\n- [X] term :: desc\n
+indented 0:0=◉ 2:2=◈ 6:6=✳ 17:1=◦ 19:6=✳ 22:0=◦
+plain 0:0=◉ 2:0=_,1=_,2=◈ 6:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 17:1=◦ 19:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 22:0=◦
+doc    +\tmore words\n- [ ] alpha\n    -xx\n\t  - more words\n \t#+begin_comment\n- item inside\n  * * star\n \t#+end_comment\n *x- dash\n\t  #+begin_src\n** deeper inside\n2) - dash\n\t  #+end_src\n \t-xx\n \t-xend.\n+ plus\n    #+begin_verse\n  + nested inside\n*\t\n    #+end_verse\n    #+BEGIN_center\n** deeper inside\n   - [X] x\n    #+end_center\n    * star\n- end.\n******** end.\n:PROPERTIES:\n:ID: x\n:END:\n******* TODO end.\n
+indented 0:3=◦ 1:0=◦ 3:3=◦ 5:0=◦ 6:2=• 15:0=◦ 17:2=◦ 21:1=○ 22:3=◦ 24:4=• 25:0=◦ 26:7=✳ 30:6=✳
+plain 0:3=◦ 1:0=◦ 3:3=◦ 5:0=◦ 6:2=• 15:0=◦ 17:2=◦ 21:0=_,1=○ 22:3=◦ 24:4=• 25:0=◦ 26:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 30:0=_,1=_,2=_,3=_,4=_,5=_,6=✳
+doc \t  #+BEGIN_src\n  +xterm :: desc\n\t  #+end_src\n#+begin_export html\n* heading inside\n    *xalpha\n#+end_export\n\t  \n \t-  term :: desc\n** beta\n   x\n**** TODO more words\n# - comment\n  beta\n*****\tTODO end.\n    - dash\n  - [ ] term :: desc\n** end.\n***** - dash\n    #+begin_quote\n  * star inside\n \t- [ ] \n    #+end_quote\n   -beta\n******* TODO - dash\n| - | + |\n   \n# - comment\n    -\t\n\t-  end.\n\n    * alpha\n  \n
+indented 8:2=◦ 9:1=○ 11:3=◇ 15:4=◦ 16:2=◦ 17:1=○ 18:4=✳ 20:2=• 21:2=◦ 24:6=✳ 28:4=◦ 29:1=◦ 31:4=•
+plain 8:2=◦ 9:0=_,1=○ 11:0=_,1=_,2=_,3=◇ 15:4=◦ 16:2=◦ 17:0=_,1=○ 18:0=_,1=_,2=_,3=_,4=✳ 20:2=• 21:2=◦ 24:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 28:4=◦ 29:1=◦ 31:4=•
+doc  \t- [ ] end.\n \n\n******** alpha\n \t+\t* star\n \n:PROPERTIES:\n:ID: x\n:END:\n******** x\n   #+begin_example\n  + nested inside\n *xmore words\n   #+end_example\n\t\n** TODO end.\n  alpha\n1. more words\n  beta\n| - | + |\n-x+ plus\n    #+begin_export html\n   * end.\n    #+end_export\n *\t\n  +\t\n**alpha\n
+indented 0:2=◦ 3:7=✳ 4:2=◦ 9:7=✳ 15:1=○ 24:1=• 25:2=◦
+plain 0:2=◦ 3:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 4:2=◦ 9:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 15:0=_,1=○ 24:1=• 25:2=◦
+doc   *  * star\n--end.\n**\tTODO x\n#+begin_export html\n* heading inside\n1. term :: desc\n#+end_export\n
+indented 0:2=•
+plain 0:2=•
+doc \t  1. x\n  more words\n+\tx\n
+indented 2:0=◦
+plain 2:0=◦
+doc  -x* star\n   - [ ] - dash\n#+BEGIN_example\n- item inside\n\t+xalpha\n#+begin_center\n* heading inside\n--- dash\n#+end_center\n - x\n   #+begin_verse\n* heading inside\n*xx\n   #+end_verse\n\t  +- dash\n    *\tx\n   #+BEGIN_center\n-\tmore words\n   #+end_center\n\t*more words\n******\tTODO x\n: - fixed\n**** x\n#+BEGIN_comment\n  * star inside\n    - [ ] alpha\n#+end_comment\n    * * star\n\t  +beta\nend.\n\n**** TODO x\n** TODO end.\n\t-+ plus\n\t  2) x\n   #+begin_center\n* heading inside\n\t-  beta\n\t* star
+indented 1:3=◦ 9:1=◦ 11:0=◉ 15:4=• 17:0=◦ 22:3=◇ 24:2=• 25:4=◦ 27:4=• 31:3=◇ 32:1=○ 36:0=◉ 37:1=◦ 38:1=•
+plain 1:3=◦ 9:1=◦ 11:0=◉ 15:4=• 17:0=◦ 22:0=_,1=_,2=_,3=◇ 24:2=• 25:4=◦ 27:4=• 31:0=_,1=_,2=_,3=◇ 32:0=_,1=○ 36:0=◉ 37:1=◦ 38:1=•
+doc \tend.\n   - more words\n \t+xmore words\n    \n - dash\n*******TODO more words\n#+TITLE: t\n #+BEGIN_comment\n* heading inside\n - [X] \n\t  #+BEGIN_center\n* heading inside\n\t  -term :: desc\n\t  #+end_center\n\tbeta\n  2) beta\n* TODO end.\n\tmore words\nalpha\n- [ ] \n\t  beta\n:PROPERTIES:\n:ID: x\n:END:\n #+BEGIN_export html\n- item inside\n*xmore words\n #+end_export\n \n******* + plus\n
+indented 1:3=◦ 4:1=◦ 8:0=◉ 9:1=◦ 11:0=◉ 16:0=◉ 19:0=◦ 29:6=✳
+plain 1:3=◦ 4:1=◦ 8:0=◉ 9:1=◦ 11:0=◉ 16:0=◉ 19:0=◦ 29:0=_,1=_,2=_,3=_,4=_,5=_,6=✳
+doc # - comment\n\t  * star\n+ plus\n  -xbeta\n\t  - [ ] beta\n\t  #+BEGIN_src sh\n  + nested inside\n  -xx\n\t  #+end_src\n \t- [ ] x\n#+BEGIN_src\n- item inside\n  - [ ] * star\n#+end_src\n*TODO x\n   *  x\nx\n + \n\n********\tmore words\n****** TODO alpha\n******** more words\n \t+ - dash\n#+begin_note\n  + nested inside\n  *  + plus\n#+end_note\n
+indented 1:3=• 2:0=◦ 4:3=◦ 9:2=◦ 15:3=• 17:1=◦ 20:5=✳ 21:7=✳ 22:2=◦ 24:2=◦ 25:2=•
+plain 1:3=• 2:0=◦ 4:3=◦ 9:2=◦ 15:3=• 17:1=◦ 20:0=_,1=_,2=_,3=_,4=_,5=✳ 21:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 22:2=◦ 24:2=◦ 25:2=•
+doc :PROPERTIES:\n:ID: x\n:END:\n+ plus\n    - [ ] alpha\n**** alpha\n#+BEGIN_note\n  * star inside\n -x\n  \n\tmore words\n#+begin_quote\n- item inside\n--\n#+end_quote\n    more words\n* \n    #+BEGIN_src\n* heading inside\n   --* star\n    #+end_src\n\tbeta\n \t-\tmore words\n end.\n#+BEGIN_verse\n  * star inside\n   --* star\n#+end_verse\n
+indented 3:0=◦ 4:4=◦ 5:3=◇ 7:2=• 12:0=◦ 16:0=◉ 22:2=◦ 25:2=•
+plain 3:0=◦ 4:4=◦ 5:0=_,1=_,2=_,3=◇ 7:2=• 12:0=◦ 16:0=◉ 22:2=◦ 25:2=•
+doc ******alpha\n    \n: - fixed\n***TODO more words\n \t\n******** TODO + plus\n****+ plus\n| - | + |\n   + term :: desc\n# - comment\n  #+begin_quote\n- item inside\n    - * star\n  #+end_quote\n
+indented 5:7=✳ 8:3=◦ 11:0=◦ 12:4=◦
+plain 5:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 8:3=◦ 11:0=◦ 12:4=◦
+doc * + plus\n\t-  - dash\n \t--x\n \t+xmore words\n# - comment\n * star\n*** TODO + plus\n# - comment\n \t#+BEGIN_verse\n** deeper inside\n   *xmore words\n \t#+end_verse\n    \n #+begin_quote\n- item inside\n  *  + plus\n #+end_quote\n    + plus\n:LOGBOOK:\n- note\n:END:\n#+BEGIN_export html\n- item inside\n \t*end.\n#+end_export\n\n- [X] + plus\n#+begin_verse\n** deeper inside\n\t- beta\n#+end_verse\n #+BEGIN_src\n- item inside\n2) more words\n\t1. end.\n
+indented 0:0=◉ 1:1=◦ 5:1=• 6:2=◈ 9:1=○ 14:0=◦ 15:2=• 17:4=◦ 19:0=◦ 26:0=◦ 28:1=○ 29:1=◦ 32:0=◦
+plain 0:0=◉ 1:1=◦ 5:1=• 6:0=_,1=_,2=◈ 9:0=_,1=○ 14:0=◦ 15:2=• 17:4=◦ 19:0=◦ 26:0=◦ 28:0=_,1=○ 29:1=◦ 32:0=◦
+doc **** TODO alpha\n--* star\n   end.\n
+indented 0:3=◇
+plain 0:0=_,1=_,2=_,3=◇
+doc more words\n\t  #+BEGIN_src sh\n* heading inside\n--* star\n\t  #+end_src\n******* TODO - dash\n\tend.\n| - | + |\n\t  #+begin_quote\n- item inside\n\t+\tterm :: desc\n\t  #+end_quote\n\n********* star\n- dash\n\tmore words\n   #+BEGIN_note\n- item inside\n    -x- dash\n   #+end_note\n \tbeta\n\n  *  + plus\n****** TODO x\n- [X] beta\n   - [ ] term :: desc\n******* TODO - dash\n# - comment\n- [ ] beta\n* TODO alpha\n\t#+BEGIN_src sh\n  * star inside\n   - [X] end.\n\t#+end_src\n
+indented 5:6=✳ 9:0=◦ 10:1=◦ 13:8=✳ 14:0=◦ 17:0=◦ 22:2=• 23:5=✳ 24:0=◦ 25:3=◦ 26:6=✳ 28:0=◦ 29:0=◉
+plain 5:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 9:0=◦ 10:1=◦ 13:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=_,8=✳ 14:0=◦ 17:0=◦ 22:2=• 23:0=_,1=_,2=_,3=_,4=_,5=✳ 24:0=◦ 25:3=◦ 26:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 28:0=◦ 29:0=◉
+doc #+begin_src sh\n* heading inside\n\t  1. + plus\n#+end_src\n\t#+begin_comment\n** deeper inside\n \t-  \n\t#+end_comment\n******** TODO end.\n| - | + |\n* - dash\n  -xmore words\n    \n \t1. beta\n: - fixed\n\tx\n
+indented 5:1=○ 6:2=◦ 8:7=✳ 10:0=◉
+plain 5:0=_,1=○ 6:2=◦ 8:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 10:0=◉
+doc \t  x\n** TODO beta\n    end.\n *  end.\n \t* star\n*alpha\n
+indented 1:1=○ 3:1=• 4:2=•
+plain 1:0=_,1=○ 3:1=• 4:2=•
+doc    x\n\t#+begin_export html\n- item inside\n \t-\t- dash\n\t#+end_export\n more words\n    - + plus\n* x\n   beta\n#+TITLE: t\n - [ ] more words\n* * star\n + x\n:PROPERTIES:\n:ID: x\n:END:\n\t1. alpha\n-end.\n
+indented 6:4=◦ 7:0=◉ 10:1=◦ 11:0=◉ 12:1=◦
+plain 6:4=◦ 7:0=◉ 10:1=◦ 11:0=◉ 12:1=◦
+doc  * star\n    beta\nmore words\n  #+BEGIN_center\n   2) x\n  #+end_center\n   +end.\n*\t* star\n    \n 1. + plus\n\t+x\n*  end.\n#+BEGIN_verse\n** deeper inside\n \t*  more words\n#+end_verse\n    - [X] end.\n* x\n\t*alpha\n - alpha\n   #+begin_export html\n1. more words\n   #+end_export\n - + plus\n \t\n*****\t- dash\n \tx\n\t  *\n#+begin_quote\n** deeper inside\n\t  -x* star\n#+end_quote\n+ plus
+indented 0:1=• 11:0=◉ 13:1=○ 14:2=• 16:4=◦ 17:0=◉ 19:1=◦ 23:1=◦ 29:1=○ 32:0=◦
+plain 0:1=• 11:0=◉ 13:0=_,1=○ 14:2=• 16:4=◦ 17:0=◉ 19:1=◦ 23:1=◦ 29:0=_,1=○ 32:0=◦
+doc ********\tTODO + plus\n\t  #+begin_note\n** deeper inside\n\t-alpha\n\t  #+end_note\n+xbeta\n   -xalpha\n   \n    #+begin_example\n  * star inside\n* beta\n    #+end_example\nmore words\n: - fixed\n   *xmore words\n+xend.\n\t  *  - dash\n\n*****TODO x\n \t#+begin_src sh\n* heading inside\n-xalpha\n \t#+end_src\n****\tx\n    #+begin_note\n- item inside\n  *\tx\n    #+end_note\n********\t- dash\n
+indented 2:1=○ 16:3=• 25:0=◦ 26:2=•
+plain 2:0=_,1=○ 16:3=• 25:0=◦ 26:2=•
+doc - [X] * star\n+x- dash\n \t- - dash\n   +more words\n \t- dash\n******* end.\n\t1. x\n   -xend.\n*****+ plus\n\t  *xterm :: desc\n\t  -* star\n***\tTODO beta\n\t  *beta\n  *\t- dash\n\t  alpha\n\tbeta\n#+begin_src\n  + nested inside\n- [ ] more words\n****** more words\n \t-xbeta\n  -xmore words\n**x\n*  \n    alpha\n
+indented 0:0=◦ 2:2=◦ 4:2=◦ 5:6=✳ 13:2=• 23:0=◉
+plain 0:0=◦ 2:2=◦ 4:2=◦ 5:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:2=• 23:0=◉
+doc     * star\n #+begin_quote\n** deeper inside\n    - [ ] x\n*** TODO + plus\n******* * star\n  \n:LOGBOOK:\n- note\n:END:\n- dash\n  #+BEGIN_src sh\n  + nested inside\n   *\talpha\n  #+end_src\n \t2) * star\n \t\n* TODO end.\n*****TODO * star\n\t2) + plus\n    - dash\n-  \n*******alpha\n#+begin_src sh\n  * star inside\n\t  *x* star\n#+end_src\n#+begin_export html\n  * star inside\n \t- [X] \n#+end_export\n#+begin_example\n** deeper inside\n \t*x\n#+end_example\n#+TITLE: t\n-\tmore words\n********\t+ plus\n********TODO x\n  - more words\n
+indented 0:4=• 2:1=○ 3:4=◦ 4:2=◈ 5:6=✳ 8:0=◦ 10:0=◦ 17:0=◉ 20:4=◦ 21:0=◦ 36:0=◦ 39:2=◦
+plain 0:4=• 2:0=_,1=○ 3:4=◦ 4:0=_,1=_,2=◈ 5:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 8:0=◦ 10:0=◦ 17:0=◉ 20:4=◦ 21:0=◦ 36:0=◦ 39:2=◦
+doc : - fixed\n #+begin_src sh\n  * star inside\n- [ ] end.\n #+end_src\n\t+x\n1. more words\n:LOGBOOK:\n- note\n:END:\n   #+BEGIN_note\n- item inside\n 2) x\n   #+end_note\n#+BEGIN_quote\n  + nested inside\n   -\tend.\n#+end_quote\n****** TODO * star\n - [ ] term :: desc\n***** TODO beta\n \tbeta\n-xalpha\n: - fixed\n
+indented 8:0=◦ 11:0=◦ 15:2=◦ 16:3=◦ 18:5=✳ 19:1=◦ 20:4=✳
+plain 8:0=◦ 11:0=◦ 15:2=◦ 16:3=◦ 18:0=_,1=_,2=_,3=_,4=_,5=✳ 19:1=◦ 20:0=_,1=_,2=_,3=_,4=✳
+doc + plus\n******* TODO more words\n* beta\n****end.\n \t\n-  * star\n#+begin_example\n* heading inside\n+end.\n#+end_example\n \t#+begin_comment\n* heading inside\n *\tbeta\n \t#+end_comment\n-x\n \t*x+ plus\n+beta\n** TODO + plus\n*****+ plus\n****TODO x\n    #+BEGIN_comment\n* heading inside\n*\tx\n    #+end_comment\n*\tTODO alpha\n#+TITLE: t\n  --* star\n*\t+ plus\n    \n****more words\n:LOGBOOK:\n- note\n:END:\n    -  beta\n\t-term :: desc\n******* TODO more words\n\t- dash\n
+indented 0:0=◦ 1:6=✳ 2:0=◉ 5:0=◦ 11:0=◉ 12:1=• 17:1=○ 21:0=◉ 31:0=◦ 33:4=◦ 35:6=✳ 36:1=◦
+plain 0:0=◦ 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 2:0=◉ 5:0=◦ 11:0=◉ 12:1=• 17:0=_,1=○ 21:0=◉ 31:0=◦ 33:4=◦ 35:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 36:1=◦
+doc   #+begin_src sh\n  + nested inside\n+\n  #+end_src\n** end.\n\t  beta\n-x* star\n* end.\n \t\n******* TODO + plus\n-x+ plus\n# - comment\n****\tTODO * star\n  * star\n \n-x\n\t  1. + plus\n  #+begin_verse\n  + nested inside\n\t  *xend.\n  #+end_verse\n \n\t  - x\n
+indented 4:1=○ 7:0=◉ 9:6=✳ 13:2=• 18:2=◦ 22:3=◦
+plain 4:0=_,1=○ 7:0=◉ 9:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:2=• 18:2=◦ 22:3=◦
+doc  \t#+BEGIN_src sh\n- item inside\n    *\talpha\n \t#+end_src\n    - dash\n*TODO alpha\n*x\n -  x\n2) more words\n \t2) term :: desc\n\t  - more words
+indented 4:4=◦ 7:1=◦ 10:3=◦
+plain 4:4=◦ 7:1=◦ 10:3=◦
+doc \talpha\n#+BEGIN_center\n- item inside\n--x\n#+end_center\n*******- dash\n-\t\n**beta\n
+indented 2:0=◦ 6:0=◦
+plain 2:0=◦ 6:0=◦
+doc  \t#+begin_note\n+\tend.\n \t#+end_note\n#+begin_src sh\n- item inside\n \t-  alpha\n#+end_src\n:PROPERTIES:\n:ID: x\n:END:\n\t  - [X] term :: desc\n****** TODO x\n#+TITLE: t\n    #+begin_export html\n** deeper inside\n+x\n    #+end_export\n\t  \n:LOGBOOK:\n- note\n:END:\n***\tx\n
+indented 1:0=◦ 10:3=◦ 11:5=✳ 19:0=◦
+plain 1:0=◦ 10:3=◦ 11:0=_,1=_,2=_,3=_,4=_,5=✳ 19:0=◦
+doc -alpha\n2) - dash\n   *  beta\n\tend.\n\t+xterm :: desc\n- beta\n- [X] end.\n    + plus\n\tx\n* star\n:PROPERTIES:\n:ID: x\n:END:\n:LOGBOOK:\n- note\n:END:\n#+TITLE: t\n- [X] beta\n*** TODO * star\n*******\tx\n+ end.\n    + plus\n******* beta\n#+TITLE: t\n   #+begin_note\n  * star inside\n\t+\talpha\n   #+end_note\n  -  beta\n - alpha
+indented 2:3=• 5:0=◦ 6:0=◦ 7:4=◦ 9:0=◉ 14:0=◦ 17:0=◦ 18:2=◈ 20:0=◦ 21:4=◦ 22:6=✳ 25:2=• 26:1=◦ 28:2=◦ 29:1=◦
+plain 2:3=• 5:0=◦ 6:0=◦ 7:4=◦ 9:0=◉ 14:0=◦ 17:0=◦ 18:0=_,1=_,2=◈ 20:0=◦ 21:4=◦ 22:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 25:2=• 26:1=◦ 28:2=◦ 29:1=◦
+doc --term :: desc\n******* TODO * star\n:LOGBOOK:\n- note\n:END:\n \tx\n+\tterm :: desc\n*alpha\n********TODO end.\n    * - dash\n******* TODO - dash\n - [ ] more words
+indented 1:6=✳ 3:0=◦ 6:0=◦ 9:4=• 10:6=✳ 11:1=◦
+plain 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 3:0=◦ 6:0=◦ 9:4=• 10:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 11:1=◦
+doc ******* end.\n    #+begin_src sh\n- item inside\n-\tbeta\n    #+end_src\n \t#+BEGIN_note\n  + nested inside\n\t+ * star\n \t#+end_note\n  +* star\n \talpha\n   *x\n\t2) beta\n-  + plus\n\n  #+begin_example\n\t-  alpha\n #+BEGIN_center\n  * star inside\n\t- [ ] + plus\n #+end_center\n******\tTODO - dash\n--beta\n  +x\n| - | + |\n
+indented 0:6=✳ 6:2=◦ 7:1=◦ 13:0=◦
+plain 0:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 6:2=◦ 7:1=◦ 13:0=◦
+doc   -xx\n:LOGBOOK:\n- note\n:END:\n*TODO * star\n******* TODO end.\n
+indented 2:0=◦ 5:6=✳
+plain 2:0=◦ 5:0=_,1=_,2=_,3=_,4=_,5=_,6=✳
+doc -x- dash\n  #+begin_quote\n  + nested inside\n   +xx\n  #+end_quote\n    + \n******** - dash\n\t\n***** + plus\n# - comment\n\n**\tbeta\n*****alpha\n** alpha\n#+BEGIN_note\n* heading inside\n\t*\tend.\n    #+begin_src\n** deeper inside\n-xalpha\n    #+end_src\n  +\t* star\n- [ ] end.\n  #+BEGIN_center\n \t--x\n  #+end_center\n \t#+begin_src\n    +x+ plus\n \t#+end_src\n   +xbeta\n********TODO beta\n \t-x\n \t\n\t  -xalpha\n* star\n\n*  \n  beta\n more words\n
+indented 2:2=◦ 5:4=◦ 6:7=✳ 8:4=✳ 13:1=○ 15:0=◉ 16:1=• 21:2=◦ 22:0=◦ 34:0=◉ 36:0=◉
+plain 2:2=◦ 5:4=◦ 6:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 8:0=_,1=_,2=_,3=_,4=✳ 13:0=_,1=○ 15:0=◉ 16:1=• 21:2=◦ 22:0=◦ 34:0=◉ 36:0=◉
+doc    +xbeta\n   + plus\n x\n** x\n
+indented 1:3=◦ 3:1=○
+plain 1:3=◦ 3:0=_,1=○
+doc **** star\n******* TODO - dash\n******TODO alpha\n \t#+begin_center\n  + nested inside\n \t-x* star\n \t#+end_center\n** - dash\n   \n
+indented 0:3=◇ 1:6=✳ 4:2=◦ 7:1=○
+plain 0:0=_,1=_,2=_,3=◇ 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 4:2=◦ 7:0=_,1=○
+doc    beta\n**** end.\n\t  beta\n***** x\n  - x\n
+indented 1:3=◇ 3:4=✳ 4:2=◦
+plain 1:0=_,1=_,2=_,3=◇ 3:0=_,1=_,2=_,3=_,4=✳ 4:2=◦
+doc * star\n   -  more words\n#+TITLE: t\n:PROPERTIES:\n:ID: x\n:END:\n#+BEGIN_center\n\t  *\tx\n#+end_center\n#+BEGIN_example\n\t  -  + plus\n#+end_example\n \t*term :: desc\n  *\tend.\n\t- [X] beta\n*xterm :: desc\n+more words\n    #+BEGIN_export html\n** deeper inside\n\t  *  x\n    #+end_export\n*******\t* star\n#+begin_note\n** deeper inside\n\t  +\tbeta\n#+end_note\n- [X] \n\t  - dash\n   --x\n   +beta\n \t*+ plus\n -xx\n\t  * - dash\n
+indented 0:0=◉ 1:3=◦ 7:3=• 13:2=• 14:1=◦ 19:3=• 23:1=○ 24:3=◦ 26:0=◦ 27:3=◦ 32:3=•
+plain 0:0=◉ 1:3=◦ 7:3=• 13:2=• 14:1=◦ 19:3=• 23:0=_,1=○ 24:3=◦ 26:0=◦ 27:3=◦ 32:3=•
+doc 1. more words\n#+BEGIN_export html\n  * star inside\n\t  +more words\n#+end_export\n-\t+ plus\n  + more words\n* star\n#+BEGIN_verse\n* heading inside\n    -x\n#+end_verse\n** - dash\n\t  beta\n    -end.\n   #+begin_verse\n- item inside\n    *alpha\n   #+end_verse\n
+indented 5:0=◦ 6:2=◦ 7:0=◉ 9:0=◉ 12:1=○ 16:0=◦
+plain 5:0=◦ 6:2=◦ 7:0=◉ 9:0=◉ 12:0=_,1=○ 16:0=◦
+doc :LOGBOOK:\n- note\n:END:\n*******\tmore words\nx\n*******\tbeta\n\t  - dash\n*** star\n* more words\n\tbeta\n******* TODO end.\n#+BEGIN_example\n\t* alpha\n****** + plus\n\t-  + plus\n
+indented 1:0=◦ 6:3=◦ 7:2=◈ 8:0=◉ 10:6=✳ 14:1=◦
+plain 1:0=◦ 6:3=◦ 7:0=_,1=_,2=◈ 8:0=◉ 10:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 14:1=◦
+doc --+ plus\n   #+BEGIN_quote\n  * star inside\n *  + plus\n   #+end_quote\n 2) end.\n***** TODO - dash\n\t  2) * star\n\n*******beta\n    * star\n** TODO beta\nalpha\n\t  #+begin_verse\n** deeper inside\n1. + plus\n\t  #+end_verse\n beta\n**\tend.\n:PROPERTIES:\n:ID: x\n:END:\n\t  x\n*x* star\n#+TITLE: t\n| - | + |\n***** TODO + plus\n -\talpha\n \t1. term :: desc\n******* TODO - dash\n   #+begin_comment\n- item inside\n \t*  * star\n   #+end_comment\n-\t\n1. more words\n  +\tend.
+indented 2:2=• 3:1=• 6:4=✳ 10:4=• 11:1=○ 14:1=○ 26:4=✳ 27:1=◦ 29:6=✳ 31:0=◦ 32:2=• 34:0=◦ 36:2=◦
+plain 2:2=• 3:1=• 6:0=_,1=_,2=_,3=_,4=✳ 10:4=• 11:0=_,1=○ 14:0=_,1=○ 26:0=_,1=_,2=_,3=_,4=✳ 27:1=◦ 29:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 31:0=◦ 32:2=• 34:0=◦ 36:2=◦
+doc \tend.\n\t-\tmore words\n\t  more words\n****** more words\n**** * star\n   alpha\n
+indented 1:1=◦ 3:5=✳ 4:3=◇
+plain 1:1=◦ 3:0=_,1=_,2=_,3=_,4=_,5=✳ 4:0=_,1=_,2=_,3=◇
+doc  #+begin_src sh\n  * star inside\n1. + plus\n #+end_src\n \t-- dash\n**** + plus\n    +* star\n\t  #+begin_verse\n  + nested inside\n   * * star\n\t  #+end_verse\n
+indented 5:3=◇ 8:2=◦ 9:3=•
+plain 5:0=_,1=_,2=_,3=◇ 8:2=◦ 9:3=•
+doc more words\n1. beta\nx\n   +xx\n    alpha\n2) beta\n***\t- dash\n  #+begin_src sh\n  + nested inside\n   *\t+ plus\n  #+end_src\n| - | + |\n\n\tend.\n:PROPERTIES:\n:ID: x\n:END:\n \t* more words\nalpha\n******** alpha\n\t  #+begin_verse\n ++ plus\n\t  #+end_verse\n- dash\n
+indented 17:2=• 19:7=✳ 23:0=◦
+plain 17:2=• 19:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 23:0=◦
+doc \t  more words\n   1. x\n\t  more words\n-xend.\n    *x\n #+BEGIN_comment\n\t  +\talpha\n #+end_comment\n: - fixed\n \t*  more words\n: - fixed\n+xend.\n***more words\n+ plus\n+more words\n
+indented 6:3=◦ 9:2=• 13:0=◦
+plain 6:3=◦ 9:2=• 13:0=◦
+doc     +beta\n****\tTODO end.\n* TODO end.\n*** TODO x\n\n \t\n** TODO beta\n\n
+indented 2:0=◉ 3:2=◈ 6:1=○
+plain 2:0=◉ 3:0=_,1=_,2=◈ 6:0=_,1=○
+doc **** TODO x\n\t  *- dash\n #+begin_comment\n\t+\t+ plus\n #+end_comment\n    #+begin_quote\n  * star inside\n- [X] more words\n    #+end_quote\n\t  + + plus\n\t\n   - [ ] term :: desc\n 1. alpha\n-  alpha\n    #+BEGIN_verse\n- item inside\n* \n- [ ] * star\n\t  #+begin_src\n** deeper inside\n - [X] beta\n\t  #+end_src\n#+TITLE: t\nend.\n* alpha\n    *term :: desc\n:LOGBOOK:\n- note\n:END:\n   #+begin_src\n  -more words\n   #+end_src\n**\tbeta\n
+indented 0:3=◇ 3:1=◦ 6:2=• 7:0=◦ 9:3=◦ 11:3=◦ 13:0=◦ 15:0=◦ 16:0=◉ 17:0=◦ 20:1=◦ 24:0=◉ 27:0=◦
+plain 0:0=_,1=_,2=_,3=◇ 3:1=◦ 6:2=• 7:0=◦ 9:3=◦ 11:3=◦ 13:0=◦ 15:0=◦ 16:0=◉ 17:0=◦ 20:1=◦ 24:0=◉ 27:0=◦
+doc \tbeta\n\t  1. * star\n- [X] term :: desc\n -  end.\n   -\t\n\t2) + plus\n  - [ ] - dash\n    + plus\n  #+begin_comment\n  + nested inside\n   --more words\n  #+end_comment\n******\tTODO more words\n#+begin_center\n* heading inside\n +\t* star\n#+end_center\n #+begin_verse\n** deeper inside\n   +x\n #+end_verse\n\tend.\n   - [X] more words\n
+indented 2:0=◦ 3:1=◦ 4:3=◦ 6:2=◦ 7:4=◦ 9:2=◦ 14:0=◉ 15:1=◦ 18:1=○ 22:3=◦
+plain 2:0=◦ 3:1=◦ 4:3=◦ 6:2=◦ 7:4=◦ 9:2=◦ 14:0=◉ 15:1=◦ 18:0=_,1=○ 22:3=◦
+doc     *xx\n \t*end.\n\t  #+begin_note\n* heading inside\n\t*x- dash\n \t- [X] \n**\t+ plus\n    - dash\n \t- dash\n+ plus\n#+BEGIN_quote\n- item inside\n*\t* star\n#+end_quote\n\t  + plus\n \n1. - dash\n\tend.\n********+ plus\n\t#+BEGIN_verse\n  + nested inside\n \t--* star\n\t#+end_verse
+indented 3:0=◉ 5:2=◦ 7:4=◦ 8:2=◦ 9:0=◦ 11:0=◦ 14:3=◦ 20:2=◦
+plain 3:0=◉ 5:2=◦ 7:4=◦ 8:2=◦ 9:0=◦ 11:0=◦ 14:3=◦ 20:2=◦
+doc #+begin_src\n  * star inside\n   --end.\n#+end_src\n******** more words\n\t  #+BEGIN_center\n** deeper inside\n\t- [ ] alpha\n:LOGBOOK:\n- note\n:END:\n#+TITLE: t\n   #+BEGIN_verse\n** deeper inside\n  *xbeta\n   #+end_verse\n\t-  beta\n***\t+ plus\n\t1. - dash\n: - fixed\nbeta\n    #+BEGIN_src\n** deeper inside\n-* star\n    #+end_src\n*** TODO end.\n*** beta\n*  end.\n******** beta\n   -xend.\n\t#+begin_export html\n- alpha\n\t#+end_export\n***** + plus\n   - [X] alpha\n
+indented 4:7=✳ 6:1=○ 7:1=◦ 9:0=◦ 13:1=○ 16:1=◦ 25:2=◈ 26:2=◈ 27:0=◉ 28:7=✳ 33:4=✳ 34:3=◦
+plain 4:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 6:0=_,1=○ 7:1=◦ 9:0=◦ 13:0=_,1=○ 16:1=◦ 25:0=_,1=_,2=◈ 26:0=_,1=_,2=◈ 27:0=◉ 28:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 33:0=_,1=_,2=_,3=_,4=✳ 34:3=◦
+doc     - * star\n********beta\n*TODO * star\n \t*  x\n* alpha\n\t  end.\n  - \n# - comment\n*****TODO - dash\n\t  -xend.\n*TODO * star\nbeta\n* alpha\n   -xterm :: desc\n\t  -+ plus\n    #+BEGIN_example\n- item inside\n\t*xx\n    #+end_example\n  \n -  - dash\n\t  \n    #+BEGIN_example\n* heading inside\n\t  * end.\n    #+end_example\n*xx\n\t* star\n    + * star\n-x- dash\n******\tTODO x\n
+indented 0:4=◦ 3:2=• 4:0=◉ 6:2=◦ 12:0=◉ 20:1=◦ 24:3=• 27:1=• 28:4=◦
+plain 0:4=◦ 3:2=• 4:0=◉ 6:2=◦ 12:0=◉ 20:1=◦ 24:3=• 27:1=• 28:4=◦
+doc  \t#+BEGIN_note\n-  * star\n:LOGBOOK:\n- note\n:END:\n****\tTODO - dash\n***** end.\n- dash\n*******\tTODO more words\nbeta\n#+BEGIN_verse\n - beta\n#+end_verse\n#+TITLE: t\n more words\n******** TODO alpha\n    end.\n***end.\n****\tTODO end.\n\t  - dash\n
+indented 1:0=◦ 3:0=◦ 6:4=✳ 7:0=◦ 11:1=◦ 15:7=✳ 19:3=◦
+plain 1:0=◦ 3:0=◦ 6:0=_,1=_,2=_,3=_,4=✳ 7:0=◦ 11:1=◦ 15:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 19:3=◦
+doc  \n\t#+begin_comment\n  * star inside\n+x- dash\n\t#+end_comment\n   beta\n \t#+begin_quote\n** deeper inside\n+ - dash\n \t#+end_quote\n*\tTODO alpha\n    + * star\n    #+begin_src\n** deeper inside\n+\t* star\n    #+end_src\n
+indented 2:2=• 7:1=○ 8:0=◦ 11:4=◦ 14:0=◦
+plain 2:2=• 7:0=_,1=○ 8:0=◦ 11:4=◦ 14:0=◦
+doc :PROPERTIES:\n:ID: x\n:END:\n**TODO x\n******** alpha\nbeta\n***** TODO alpha\n\t  *  end.\n \t- end.\n\n  - dash\n\t-xbeta\n \t* star\n   #+BEGIN_quote\n* heading inside\n   - [ ] alpha\n   #+end_quote\n:PROPERTIES:\n:ID: x\n:END:\n#+begin_comment\n** deeper inside\n+end.\n#+end_comment\n \t+ term :: desc\n#+TITLE: t\n#+BEGIN_src sh\n** deeper inside\n* alpha\n#+end_src\n    *\talpha\n******** more words\n\t  #+BEGIN_verse\n  * star inside\n *\tbeta\n\t  #+end_verse\n** TODO beta\n - dash\n\t-more words\n   end.\n\t  end.\n
+indented 4:7=✳ 6:4=✳ 7:3=• 8:2=◦ 10:2=◦ 12:2=• 14:0=◉ 15:3=◦ 21:1=○ 24:2=◦ 28:0=◉ 30:4=• 31:7=✳ 33:2=• 34:1=• 36:1=○ 37:1=◦
+plain 4:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 6:0=_,1=_,2=_,3=_,4=✳ 7:3=• 8:2=◦ 10:2=◦ 12:2=• 14:0=◉ 15:3=◦ 21:0=_,1=○ 24:2=◦ 28:0=◉ 30:4=• 31:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 33:2=• 34:1=• 36:0=_,1=○ 37:1=◦
+doc \tx\n*\tmore words\n**** more words\n
+indented 2:3=◇
+plain 2:0=_,1=_,2=_,3=◇
+doc --term :: desc\n  - dash\n \n******** - dash\n    *\tx\n\t  - [X] \n\t  -+ plus\n*** x\n \t*xend.\n    x\n \t#+BEGIN_export html\n** deeper inside\n+ term :: desc\n \t#+end_export\n* end.\n********\tTODO x\n**** TODO more words\n#+begin_src\n- item inside\n\t- [ ] alpha\n#+end_src\n# - comment\n: - fixed\n**\tTODO alpha\n* * star\n   * end.\n****alpha\n  2) term :: desc\n    1. beta\n   #+begin_src\n  + nested inside\n  *\t- dash\n   #+end_src\n***** + plus\n
+indented 1:2=◦ 3:7=✳ 4:4=• 5:3=◦ 7:2=◈ 12:0=◦ 14:0=◉ 16:3=◇ 24:0=◉ 25:3=• 33:4=✳
+plain 1:2=◦ 3:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 4:4=• 5:3=◦ 7:0=_,1=_,2=◈ 12:0=◦ 14:0=◉ 16:0=_,1=_,2=_,3=◇ 24:0=◉ 25:3=• 33:0=_,1=_,2=_,3=_,4=✳
+doc #+BEGIN_verse\n* heading inside\n  -  - dash\n#+end_verse\n:LOGBOOK:\n- note\n:END:\n\n
+indented 1:0=◉ 2:2=◦ 5:0=◦
+plain 1:0=◉ 2:2=◦ 5:0=◦
+doc  more words\n+\tbeta\n\t  \n\t  +more words\n    #+BEGIN_src\n- item inside\n - [ ] term :: desc\n    #+end_src\n   #+BEGIN_export html\n- item inside\n   - [X] end.\n   #+end_export\n\t*+ plus\n  + plus\n****** x\n#+TITLE: t\n**** TODO + plus\n| - | + |\n #+begin_note\n** deeper inside\n\t  -\t+ plus\n #+end_note\n* * star\n
+indented 1:0=◦ 13:2=◦ 14:5=✳ 16:3=◇ 19:1=○ 20:3=◦ 22:0=◉
+plain 1:0=◦ 13:2=◦ 14:0=_,1=_,2=_,3=_,4=_,5=✳ 16:0=_,1=_,2=_,3=◇ 19:0=_,1=○ 20:3=◦ 22:0=◉
+doc **** + plus\n****** TODO - dash\n#+BEGIN_note\n- [ ] alpha\n#+end_note\n* TODO beta\n\t* - dash\n   \n #+begin_comment\n* heading inside\n \t+more words\n #+end_comment\n -  \n    #+BEGIN_quote\n** deeper inside\n   -  term :: desc\n    #+end_quote\n
+indented 0:3=◇ 1:5=✳ 3:0=◦ 5:0=◉ 6:1=• 9:0=◉ 12:1=◦ 14:1=○ 15:3=◦
+plain 0:0=_,1=_,2=_,3=◇ 1:0=_,1=_,2=_,3=_,4=_,5=✳ 3:0=◦ 5:0=◉ 6:1=• 9:0=◉ 12:1=◦ 14:0=_,1=○ 15:3=◦
+doc  \n***** star\n-\n  +\t* star\n
+indented 1:4=✳ 3:2=◦
+plain 1:0=_,1=_,2=_,3=_,4=✳ 3:2=◦
+doc *\talpha\n\t*x+ plus\n    - [X] - dash\n******* TODO more words\n   *  - dash\n\talpha\n   #+BEGIN_comment\n- item inside\n-more words\n\t  - dash\n*****beta\n** TODO beta\n* TODO more words\n****** beta\n
+indented 2:4=◦ 3:6=✳ 4:3=• 7:0=◦ 9:3=◦ 11:1=○ 12:0=◉ 13:5=✳
+plain 2:4=◦ 3:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 4:3=• 7:0=◦ 9:3=◦ 11:0=_,1=○ 12:0=◉ 13:0=_,1=_,2=_,3=_,4=_,5=✳
+doc **+ plus\n    \n\t+xalpha\n******** TODO * star\n:PROPERTIES:\n:ID: x\n:END:\n    - dash\n   - \n  --\n   * \n    * beta\n \n #+BEGIN_comment\n** deeper inside\n* alpha\n #+end_comment\n alpha\n
+indented 3:7=✳ 7:4=◦ 8:3=◦ 10:3=• 11:4=• 14:1=○ 15:0=◉
+plain 3:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 7:4=◦ 8:3=◦ 10:3=• 11:4=• 14:0=_,1=○ 15:0=◉
+doc : - fixed\n\t-* star\n| - | + |\nend.\n   #+BEGIN_example\n    *xterm :: desc\n   #+end_example\n-\talpha\n *xend.\n2) - dash\n
+indented 7:0=◦
+plain 7:0=◦
+doc  \tx\n  * star\n** - dash\n** TODO alpha\n
+indented 1:2=• 2:1=○ 3:1=○
+plain 1:2=• 2:0=_,1=○ 3:0=_,1=○
+doc #+begin_center\n--end.\n#+end_center\nmore words\n#+BEGIN_export html\n  * star inside\n* \n#+end_export\n -- dash\n  - dash\n
+indented 9:2=◦
+plain 9:2=◦
+doc   2) + plus\n**** + plus\n****- dash\n:PROPERTIES:\n:ID: x\n:END:\nalpha\n\t*  end.\n  x\n \t-xx\n+xmore words\n*** TODO beta\n** TODO more words\n
+indented 1:3=◇ 7:1=• 11:2=◈ 12:1=○
+plain 1:0=_,1=_,2=_,3=◇ 7:1=• 11:0=_,1=_,2=◈ 12:0=_,1=○
+doc **\t- dash\n  beta\n   -* star\n   #+begin_example\n  * star inside\n\t  - more words\n   #+end_example\n \t#+begin_src\n  + nested inside\n 1. + plus\n \t-xterm :: desc\n\t  #+begin_example\n* heading inside\n- term :: desc\n\t  #+end_example\n- dash\n  #+begin_example\n** deeper inside\n1. more words\n  #+end_example\n\t#+BEGIN_verse\n \t1. x\n\t#+end_verse\n\t  #+begin_export html\n  + nested inside\n- more words\n\t  #+end_export\n * term :: desc\n\t-xmore words\n\t  alpha\n:PROPERTIES:\n:ID: x\n:END:\n******\tTODO - dash\n\t-\tx\n + * star\n
+indented 13:0=◦ 15:0=◦ 27:1=• 34:1=◦ 35:1=◦
+plain 13:0=◦ 15:0=◦ 27:1=• 34:1=◦ 35:1=◦
+doc *\tx\n2) alpha\n| - | + |\n\t\nmore words\n\t  --end.\n+\tx\n# - comment\n#+begin_verse\n-\tmore words\n#+end_verse\n+alpha\n\t#+begin_src sh\n- item inside\n    +x\n\t#+end_src\n 2) alpha\n\t\n- [X] alpha\n- [ ] term :: desc\n\t  * more words\n#+BEGIN_export html\n  + nested inside\n\t  - [X] * star\n#+end_export\n*\tend.\n#+BEGIN_src sh\n  * star inside\n    ** star\n#+end_src\n
+indented 6:0=◦ 9:0=◦ 18:0=◦ 19:0=◦ 20:3=•
+plain 6:0=◦ 9:0=◦ 18:0=◦ 19:0=◦ 20:3=•
+doc  \t+x- dash\n\t  #+BEGIN_note\n  * star inside\n  +xterm :: desc\n\t  #+end_note\n    +x+ plus\n\t  *end.\n \t+- dash\n\tmore words\n2) \n++ plus\n
+indented 2:2=•
+plain 2:2=•
+doc \t  - dash\n  alpha\n   *  + plus\n#+BEGIN_comment\n+ * star\n#+end_comment\n-xmore words\n* star\n   end.\n** star\n*** + plus\n #+BEGIN_comment\n- item inside\n- term :: desc\n #+end_comment\n\t#+BEGIN_note\n\t  * end.\n\t#+end_note\n \t#+BEGIN_src sh\n  * star inside\n\t  * more words\n \t#+end_src\n +\t- dash\n   beta\n******* alpha\n
+indented 0:3=◦ 2:3=• 4:0=◦ 7:0=◉ 9:1=○ 10:2=◈ 12:0=◦ 13:0=◦ 16:3=• 22:1=◦ 24:6=✳
+plain 0:3=◦ 2:3=• 4:0=◦ 7:0=◉ 9:0=_,1=○ 10:0=_,1=_,2=◈ 12:0=◦ 13:0=◦ 16:3=• 22:1=◦ 24:0=_,1=_,2=_,3=_,4=_,5=_,6=✳
+doc *** TODO + plus\n: - fixed\n******** TODO x\n# - comment\n \t-  term :: desc\n   * star\n  \n#+begin_example\n -\tmore words\n#+end_example\n\t  +xx\n  more words\n| - | + |\n
+indented 0:2=◈ 2:7=✳ 4:2=◦ 5:3=•
+plain 0:0=_,1=_,2=◈ 2:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 4:2=◦ 5:3=•
+doc  \t#+BEGIN_export html\n- item inside\n\t  *\tmore words\n \t#+end_export\n    * star\n*** TODO alpha\n
+indented 4:4=• 5:2=◈
+plain 4:4=• 5:0=_,1=_,2=◈
+doc  \t-* star\n\t#+BEGIN_example\n- item inside\n+x+ plus\n\t#+end_example\n-more words\n********\tTODO beta\n    #+BEGIN_note\n  * star inside\n-\n    #+end_note\nend.\n#+begin_note\n* heading inside\n   -\t\n#+end_note\n    \n    \n \t\n\t  #+BEGIN_comment\n*x\n\t  #+end_comment\n*x\n\t  #+begin_src sh\n* heading inside\n+more words\n\t  #+end_src\n\t*  + plus\n* TODO * star\n    -x* star\n
+indented 8:2=• 13:0=◉ 14:3=◦ 27:1=• 28:0=◉
+plain 8:2=• 13:0=◉ 14:3=◦ 27:1=• 28:0=◉
+doc  \t* x\n \tx\n# - comment\n \n****** more words\n***** TODO beta\n#+BEGIN_export html\n  * star inside\n\t  - [ ] - dash\n#+end_export\n****** TODO x\n #+BEGIN_src\n- item inside\n    1. more words\n #+end_src\n*** * star\n\t-x+ plus\n*****\tTODO - dash\n*** TODO more words\n\t  + plus\n# - comment\n\t-\t+ plus\n* TODO + plus\n  #+begin_src\n  * star inside\n \t+* star\n#+begin_src\n    - end.\n#+end_src\n*******beta\n   - dash\n  +xx\n
+indented 0:2=• 4:5=✳ 5:4=✳ 10:5=✳ 15:2=◈ 18:2=◈ 19:3=◦ 21:1=◦ 22:0=◉ 30:3=◦
+plain 0:2=• 4:0=_,1=_,2=_,3=_,4=_,5=✳ 5:0=_,1=_,2=_,3=_,4=✳ 10:0=_,1=_,2=_,3=_,4=_,5=✳ 15:0=_,1=_,2=◈ 18:0=_,1=_,2=◈ 19:3=◦ 21:1=◦ 22:0=◉ 30:3=◦
+doc *** end.\n* more words\n *+ plus\n\t*xbeta\n \n\t-\tend.\n\tmore words\n: - fixed\n 1. term :: desc\n  - dash\n#+begin_quote\n* heading inside\n  - [X] beta\n    *xx\n * x\n\t  \n\tmore words\n\t+
+indented 0:2=◈ 1:0=◉ 5:1=◦ 9:2=◦ 11:0=◉ 12:2=◦ 14:1=•
+plain 0:0=_,1=_,2=◈ 1:0=◉ 5:1=◦ 9:2=◦ 11:0=◉ 12:2=◦ 14:1=•
+doc     \n***TODO end.\n-  alpha\n\t  *  x\n+alpha\n  \n\t1. * star\n*** TODO * star\n\n ** star\n**** star\n    #+BEGIN_src\n  * star inside\n  - - dash\n    #+end_src\n****\t- dash\n** TODO * star\n:LOGBOOK:\n- note\n:END:\n********+ plus\n\t* - dash\n   x\n****** more words\n*\tterm :: desc\n   - dash\n  beta\n
+indented 2:0=◦ 3:3=• 7:2=◈ 10:3=◇ 16:1=○ 18:0=◦ 21:1=• 23:5=✳ 25:3=◦
+plain 2:0=◦ 3:3=• 7:0=_,1=_,2=◈ 10:0=_,1=_,2=_,3=◇ 16:0=_,1=○ 18:0=◦ 21:1=• 23:0=_,1=_,2=_,3=_,4=_,5=✳ 25:3=◦
+doc   * * star\n- [X] beta\n more words\n    1. alpha\n* TODO end.\n  + plus\n****TODO x\n    +x- dash\n*** star\n    *xbeta\n \t* beta\n #+BEGIN_example\n   - * star\n #+end_example\n:PROPERTIES:\n:ID: x\n:END:\n*\tTODO x\n\t#+BEGIN_verse\n* heading inside\n    -xterm :: desc\n\t#+end_verse\n\n  alpha\n** TODO + plus\n\t  -\tend.\n** end.\n:PROPERTIES:\n:ID: x\n:END:\n:LOGBOOK:\n- note\n:END:\n*** TODO * star\n# - comment\n\t-\talpha\n******- dash
+indented 0:2=• 1:0=◦ 4:0=◉ 5:2=◦ 8:2=◈ 10:2=• 19:0=◉ 24:1=○ 25:3=◦ 26:1=○ 31:0=◦ 33:2=◈ 35:1=◦
+plain 0:2=• 1:0=◦ 4:0=◉ 5:2=◦ 8:0=_,1=_,2=◈ 10:2=• 19:0=◉ 24:0=_,1=○ 25:3=◦ 26:0=_,1=○ 31:0=◦ 33:0=_,1=_,2=◈ 35:1=◦
+doc -beta\n   #+BEGIN_src sh\n** deeper inside\n* beta\n   #+end_src\n:LOGBOOK:\n- note\n:END:\n***\tTODO alpha\n# - comment\n2) * star\n: - fixed\n \tbeta\n* beta\n+ plus\nx\n \n+- dash\n   \n\n* star\n    2) * star\n- dash\n:PROPERTIES:\n:ID: x\n:END:\n1. alpha\n****** more words\n
+indented 3:0=◉ 6:0=◦ 13:0=◉ 14:0=◦ 20:0=◉ 22:0=◦ 27:5=✳
+plain 3:0=◉ 6:0=◦ 13:0=◉ 14:0=◦ 20:0=◉ 22:0=◦ 27:0=_,1=_,2=_,3=_,4=_,5=✳
+doc # - comment\n\t  x\n**** TODO - dash\n#+begin_note\n** deeper inside\n\t  +xx\n#+end_note\n*******\tTODO beta\n   x\n  - [X] * star\n2) - dash\n
+indented 2:3=◇ 4:1=○ 9:2=◦
+plain 2:0=_,1=_,2=_,3=◇ 4:0=_,1=○ 9:2=◦
+doc **** TODO more words\n******* alpha\n*** * star\n#+begin_src\n* heading inside\n  1. alpha\n#+end_src\n #+begin_quote\n* heading inside\n    -  more words\n #+end_quote\n+\t- dash\n    -  * star\n******** alpha\n*xx\n\n: - fixed\n    -beta\n* star\n  \n  -xbeta\n \t2) term :: desc\n#+begin_export html\n   *\tx\n#+end_export\n**\tTODO x\n******** TODO more words\n    + end.\n#+BEGIN_comment\n** deeper inside\n    -  x\n --beta\n*\tTODO beta\n***** TODO + plus\n   end.\n
+indented 0:3=◇ 1:6=✳ 2:2=◈ 8:0=◉ 9:4=◦ 11:0=◦ 12:4=◦ 13:7=✳ 18:0=◉ 26:7=✳ 27:4=◦ 29:1=○ 30:4=◦ 33:4=✳
+plain 0:0=_,1=_,2=_,3=◇ 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 2:0=_,1=_,2=◈ 8:0=◉ 9:4=◦ 11:0=◦ 12:4=◦ 13:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 18:0=◉ 26:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 27:4=◦ 29:0=_,1=○ 30:4=◦ 33:0=_,1=_,2=_,3=_,4=✳
+doc ** TODO alpha\n - [ ] end.\n+term :: desc\n
+indented 0:1=○ 1:1=◦
+plain 0:0=_,1=○ 1:1=◦
+doc  \t+x- dash\n  \n\t- - dash\n******* beta\n#+BEGIN_comment\n* heading inside\n *  end.\n#+end_comment\n- [ ] end.\n2) more words\n \t-  \n2) beta\n*\t+ plus\n** end.\n-\talpha\nmore words\n1. end.\n   x\n * term :: desc\n****** TODO * star\n*** TODO + plus\n\n  \n\t+xend.\n#+begin_comment\n  * star inside\n \t1. - dash\n#+end_comment\n#+BEGIN_note\n  + nested inside\n--- dash\n \t1. more words\n\t  +
+indented 2:1=◦ 3:6=✳ 5:0=◉ 6:1=• 8:0=◦ 10:2=◦ 13:1=○ 14:0=◦ 18:1=• 19:5=✳ 20:2=◈ 25:2=• 29:2=◦
+plain 2:1=◦ 3:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 5:0=◉ 6:1=• 8:0=◦ 10:2=◦ 13:0=_,1=○ 14:0=◦ 18:1=• 19:0=_,1=_,2=_,3=_,4=_,5=✳ 20:0=_,1=_,2=◈ 25:2=• 29:2=◦
+doc #+begin_comment\n  + nested inside\n    +\t+ plus\n#+end_comment\n  #+begin_comment\n* heading inside\n \t-xx\n  #+end_comment\n\t  - + plus\n  - * star\n    *\tmore words\n    - term :: desc\n\n +- dash\n  *\t* star
+indented 1:2=◦ 2:4=◦ 5:0=◉ 8:3=◦ 9:2=◦ 10:4=• 11:4=◦ 14:2=•
+plain 1:2=◦ 2:4=◦ 5:0=◉ 8:3=◦ 9:2=◦ 10:4=• 11:4=◦ 14:2=•
+doc - [ ] more words\n    beta\n    --x\n* x\n    +xbeta\n: - fixed\n    #+BEGIN_quote\n\t+\tend.\n    #+end_quote\n  -\talpha\n end.\n
+indented 0:0=◦ 3:0=◉ 7:1=◦ 9:2=◦
+plain 0:0=◦ 3:0=◉ 7:1=◦ 9:2=◦
+doc \n*****alpha\n  +term :: desc\n*****\talpha\n*  more words\n    #+begin_export html\n** deeper inside\n  -\t* star\n- dash\n***- dash\n- [X] alpha\n   #+BEGIN_center\n** deeper inside\n*xalpha\n   #+end_center\n\n    \n 2) alpha\n*xalpha\n\t+\tx\n****** beta\n* star\n \t\n******** more words\n 1. more words\n\n\t  \n#+BEGIN_comment\n** deeper inside\n   -xbeta\n#+end_comment\n********TODO + plus\n \t#+BEGIN_src\n** deeper inside\n    +\talpha\n*beta\n
+indented 4:0=◉ 7:2=◦ 8:0=◦ 10:0=◦ 12:1=○ 19:1=◦ 20:5=✳ 21:0=◉ 23:7=✳ 28:1=○ 34:4=◦
+plain 4:0=◉ 7:2=◦ 8:0=◦ 10:0=◦ 12:0=_,1=○ 19:1=◦ 20:0=_,1=_,2=_,3=_,4=_,5=✳ 21:0=◉ 23:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 28:0=_,1=○ 34:4=◦
+doc  \t\n******* TODO alpha\n*\t- dash\n #+BEGIN_quote\n* heading inside\n   -x\n    + beta\n- [X] - dash\n\talpha\n** TODO alpha\nx\n:PROPERTIES:\n:ID: x\n:END:\n#+TITLE: t\n***+ plus\n**TODO + plus\n \tmore words\n    x\n#+begin_quote\n- item inside\n\t  *more words\n#+end_quote\n \t+x\n \n alpha\n \t#+BEGIN_quote\n  + nested inside\n   +\t\n \t#+end_quote\n   #+begin_center\n* heading inside\n- [X] * star\n   #+end_center\n-xmore words\n--more words\n#+begin_src sh\n- item inside\n*xbeta\n#+end_src\n***** TODO - dash\n   +beta\n
+indented 1:6=✳ 4:0=◉ 6:4=◦ 7:0=◦ 9:1=○ 20:0=◦ 27:2=◦ 28:3=◦ 31:0=◉ 32:0=◦ 40:4=✳
+plain 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 4:0=◉ 6:4=◦ 7:0=◦ 9:0=_,1=○ 20:0=◦ 27:2=◦ 28:3=◦ 31:0=◉ 32:0=◦ 40:0=_,1=_,2=_,3=_,4=✳
+doc   - [X] * star\n    --+ plus\n#+BEGIN_quote\n  * star inside\n    -  end.\n#+end_quote\n *  beta\n   --beta\n  \n******** TODO + plus\n  *\t- dash\nbeta\n*beta\n****** TODO more words\n   #+begin_example\n  + nested inside\n\t  -x\n   #+end_example\n******* alpha\n\t  * x\n   *\n*xbeta\n\t\n\n****TODO - dash\n*****\tTODO x\n***** TODO end.\n   - [ ] x\n\t  #+BEGIN_export html\n* heading inside\n -* star\n\t  #+end_export\n:PROPERTIES:\n:ID: x\n:END:\n
+indented 0:2=◦ 3:2=• 4:4=◦ 6:1=• 9:7=✳ 10:2=• 13:5=✳ 18:6=✳ 19:3=• 26:4=✳ 27:3=◦
+plain 0:2=◦ 3:2=• 4:4=◦ 6:1=• 9:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 10:2=• 13:0=_,1=_,2=_,3=_,4=_,5=✳ 18:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 19:3=• 26:0=_,1=_,2=_,3=_,4=✳ 27:3=◦
+doc \t\n\t+xterm :: desc\n****\tTODO beta\n   -  \n:PROPERTIES:\n:ID: x\n:END:\n \t1. alpha\n alpha\n| - | + |\n**** alpha\n******* beta\n    #+BEGIN_quote\n  * star inside\n    -xterm :: desc\n    #+end_quote\n - term :: desc\n #+begin_src\n+xx\n #+end_src\n\t#+begin_src sh\n  * star inside\n  - [X] \n\t#+end_src\n*** TODO beta\n\t  #+begin_src\n  + nested inside\n  *\tterm :: desc\n\t  #+end_src\n 1. end.\n- dash\n\n*xalpha\n   1. beta\n**** TODO alpha\n
+indented 3:3=◦ 10:3=◇ 11:6=✳ 13:2=• 16:1=◦ 24:2=◈ 30:0=◦ 34:3=◇
+plain 3:3=◦ 10:0=_,1=_,2=_,3=◇ 11:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:2=• 16:1=◦ 24:0=_,1=_,2=◈ 30:0=◦ 34:0=_,1=_,2=_,3=◇
+doc - [ ] * star\n2) more words\n*end.\n#+BEGIN_export html\n* heading inside\n+ beta\n+x- dash\n - [X] - dash\n\t  -x* star\n  *\tend.\n****TODO alpha\n- [ ] * star\n#+begin_note\n    *term :: desc\n**\tTODO + plus\n *  more words\n*******TODO + plus\n \tx\n#+TITLE: t\n #+begin_src sh\n  + nested inside\n \t- [ ] x\n #+end_src\n\tx\n1. * star\n******* TODO more words\n\t-\t- dash\n2) x\n \tend.\n  #+BEGIN_example\n* heading inside\n  -alpha\n  #+end_example\n \talpha\n**TODO - dash\n
+indented 0:0=◦ 5:0=◦ 7:1=◦ 9:2=• 11:0=◦ 15:1=• 25:6=✳ 26:1=◦
+plain 0:0=◦ 5:0=◦ 7:1=◦ 9:2=• 11:0=◦ 15:1=• 25:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 26:1=◦
+doc ** TODO beta\n    more words\n#+TITLE: t\n:PROPERTIES:\n:ID: x\n:END:\n \t#+begin_src sh\n+ beta\n \t#+end_src\n*\t- dash\n**x\n\n \t-xx\n\t  ++ plus\n
+indented 0:1=○
+plain 0:0=_,1=○
+doc \t\n\t  -xbeta\n***TODO alpha\n    - dash\n   \n*TODO - dash\n+ plus\n\t#+BEGIN_center\n  * star inside\n ** star\n   end.\n***** TODO + plus\n\t  #+BEGIN_center\n- item inside\n  - [X] more words\n\t  #+end_center\n \t\n \t#+BEGIN_note\n** deeper inside\n*more words\n \t#+end_note\n
+indented 3:4=◦ 6:0=◦ 8:2=• 11:4=✳ 13:0=◦ 14:2=◦ 18:1=○
+plain 3:4=◦ 6:0=◦ 8:2=• 11:0=_,1=_,2=_,3=_,4=✳ 13:0=◦ 14:2=◦ 18:0=_,1=○
+doc  \t\n\t- [ ] more words\n:LOGBOOK:\n- note\n:END:\n\tbeta\n \t#+BEGIN_center\n** deeper inside\n\t- end.\n \t#+end_center\n-\tmore words\n\t+ plus\n\t-\t\n    --beta\n:PROPERTIES:\n:ID: x\n:END:\n\t- [X] term :: desc\n\t  + plus\n********\tTODO x\n \t*x\n    1. beta\n  \n** x\n\n\t  - [ ] * star\n
+indented 1:1=◦ 3:0=◦ 7:1=○ 8:1=◦ 10:0=◦ 11:1=◦ 12:1=◦ 17:1=◦ 18:3=◦ 23:1=○ 25:3=◦
+plain 1:1=◦ 3:0=◦ 7:0=_,1=○ 8:1=◦ 10:0=◦ 11:1=◦ 12:1=◦ 17:1=◦ 18:3=◦ 23:0=_,1=○ 25:3=◦
+doc     #+BEGIN_src\n 2) * star\n    #+end_src\n   -\tterm :: desc\n #+begin_note\n- item inside\n \t+\tbeta\n #+end_note\n\n\n-\t+ plus\n: - fixed\n #+BEGIN_example\n--more words\n \t*\t\n\t#+BEGIN_src\n* heading inside\n\t*  \n\t#+end_src\n- [X] more words\nmore words\n
+indented 3:3=◦ 5:0=◦ 6:2=◦ 10:0=◦ 17:1=• 19:0=◦
+plain 3:3=◦ 5:0=◦ 6:2=◦ 10:0=◦ 17:1=• 19:0=◦
+doc ****\tend.\n***** - dash\n*******TODO - dash\n********TODO end.\n+x\n#+BEGIN_center\n* heading inside\n\t-\tmore words\n#+end_center\n    x\n\t- dash\n:LOGBOOK:\n- note\n:END:\n* alpha\n******** * star\n   #+begin_note\n  * star inside\n\t  2) more words\n   #+end_note\n    #+begin_src sh\n* heading inside\n  1. \n    #+end_src\n    1. * star\n\t+ plus\n+alpha\n  #+begin_verse\n-\tmore words\n  #+end_verse\n**** end.\n****** TODO alpha\n- [ ] end.\n: - fixed\n#+BEGIN_src sh\n* heading inside\n  *\tmore words\n#+end_src\n  #+begin_src\n  + nested inside\n+\tx\n\t#+BEGIN_quote\n- item inside\n\t  +x+ plus\n********\tTODO - dash\n* TODO - dash\n# - comment
+indented 1:4=✳ 6:0=◉ 7:1=◦ 10:1=◦ 12:0=◦ 14:0=◉ 15:7=✳ 17:2=• 25:1=◦ 28:0=◦ 30:3=◇ 31:5=✳ 32:0=◦ 36:2=• 45:0=◉
+plain 1:0=_,1=_,2=_,3=_,4=✳ 6:0=◉ 7:1=◦ 10:1=◦ 12:0=◦ 14:0=◉ 15:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 17:2=• 25:1=◦ 28:0=◦ 30:0=_,1=_,2=_,3=◇ 31:0=_,1=_,2=_,3=_,4=_,5=✳ 32:0=◦ 36:2=• 45:0=◉
+doc \t  alpha\n#+BEGIN_src sh\n** deeper inside\n    +\t- dash\n#+end_src\n  + plus\n
+indented 3:4=◦ 5:2=◦
+plain 3:4=◦ 5:2=◦
+doc   - [ ] + plus\n| - | + |\n******* TODO - dash\n| - | + |\n + more words\n:LOGBOOK:\n- note\n:END:\n* TODO - dash\n   *xx\n\t- dash\n* TODO - dash\n#+begin_center\n +\t+ plus\n#+end_center\n#+BEGIN_center\n\t-\t\n#+end_center\n*  more words\n******* alpha\n\t*  term :: desc
+indented 0:2=◦ 2:6=✳ 4:1=◦ 6:0=◦ 8:0=◉ 10:1=◦ 11:0=◉ 13:1=◦ 16:1=◦ 18:0=◉ 19:6=✳ 20:1=•
+plain 0:2=◦ 2:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 4:1=◦ 6:0=◦ 8:0=◉ 10:1=◦ 11:0=◉ 13:1=◦ 16:1=◦ 18:0=◉ 19:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 20:1=•
+doc *****TODO x\n   +\n#+TITLE: t\n   - dash\n+ plus\n*x\n   end.\n\t  - [X] \n
+indented 3:3=◦ 4:0=◦ 7:3=◦
+plain 3:3=◦ 4:0=◦ 7:3=◦
+doc    +xalpha\n**\tTODO more words\n   +xx\n\tx\n- alpha\n\t  -xbeta\n\t  +* star\n \t#+begin_center\n- item inside\n\t  -beta\n \t#+end_center\n\t  x\n*******\t+ plus\n * - dash\n\t#+BEGIN_verse\n* heading inside\n\t  +xalpha\n\t#+end_verse\n #+BEGIN_src sh\n  * star inside\n ++ plus\n #+end_src\n\t#+begin_export html\n- item inside\n+ term :: desc\n\t#+end_export\n -x+ plus\n \tmore words\n\n\n  *end.\n   *\tmore words\n end.\n#+TITLE: t\n
+indented 4:0=◦ 8:0=◦ 13:1=• 15:0=◉ 31:3=•
+plain 4:0=◦ 8:0=◦ 13:1=• 15:0=◉ 31:3=•
+doc  \n*****\tTODO end.\n** more words\n   #+BEGIN_src sh\n* heading inside\n  - [X] term :: desc\n   #+end_src\n\t* star\n  #+begin_src\n  * star inside\n  - x\n  #+end_src\n\t  more words\n
+indented 2:1=○ 5:2=◦ 7:1=•
+plain 2:0=_,1=○ 5:2=◦ 7:1=•
+doc \t*\tbeta\n*x+ plus\n\t  + alpha\n*****TODO end.\n
+indented 0:1=• 2:3=◦
+plain 0:1=• 2:3=◦
+doc #+BEGIN_export html\n* heading inside\n 1. more words\n#+end_export\n****** star\n2) x\n: - fixed\n  -\t* star\n*****\tTODO end.\n\t- dash\n \tmore words\n  *\tend.\n* alpha\n#+BEGIN_src\n  + nested inside\n\t+x\n#+end_src\n:PROPERTIES:\n:ID: x\n:END:\n*alpha\n** TODO beta\n
+indented 4:5=✳ 7:2=◦ 9:1=◦ 11:2=• 12:0=◉ 21:1=○
+plain 4:0=_,1=_,2=_,3=_,4=_,5=✳ 7:2=◦ 9:1=◦ 11:2=• 12:0=◉ 21:0=_,1=○
+doc ** TODO beta\n  +alpha\n \t+ alpha\n   ++ plus\n   alpha\n
+indented 0:1=○ 2:2=◦
+plain 0:0=_,1=○ 2:2=◦
+doc :PROPERTIES:\n:ID: x\n:END:\n**** TODO - dash\n| - | + |\n \t-xx\n**TODO - dash\n********\tTODO end.\n****** alpha\n
+indented 3:3=◇ 8:5=✳
+plain 3:0=_,1=_,2=_,3=◇ 8:0=_,1=_,2=_,3=_,4=_,5=✳
+doc *  term :: desc\n******** TODO alpha\n\n\n   -alpha\n#+BEGIN_src\n  + nested inside\n--end.\n#+end_src\n**** more words\n#+begin_center\n** deeper inside\n+ alpha\n#+end_center\n #+begin_export html\n  * star inside\n1. end.\n* alpha\n  #+begin_center\n- [X] \n  #+end_center\n   #+BEGIN_comment\n  + nested inside\n\t  --term :: desc\n   #+end_comment\n - end.\n\t- beta\n \t+* star\n 2) alpha\n    - dash\n  ++ plus\n \t+\tx\n***\tbeta\n x\n - - dash\n  --end.\n
+indented 0:0=◉ 1:7=✳ 9:3=◇ 11:1=○ 12:0=◦ 19:0=◦ 22:2=◦ 25:1=◦ 26:1=◦ 29:4=◦ 31:2=◦ 34:1=◦
+plain 0:0=◉ 1:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 9:0=_,1=_,2=_,3=◇ 11:0=_,1=○ 12:0=◦ 19:0=◦ 22:2=◦ 25:1=◦ 26:1=◦ 29:4=◦ 31:2=◦ 34:1=◦
+doc \t-\tterm :: desc\n******\t+ plus\n\t  *  + plus\n****** end.\n#+TITLE: t\n\tx\n| - | + |\n*****\tend.\n\t-\tend.\n   *x\n| - | + |\n --term :: desc\n:PROPERTIES:\n:ID: x\n:END:\n\t  +\tmore words\n \t\n    - [X] beta\n:PROPERTIES:\n:ID: x\n:END:\n+ x\n  + more words\nalpha\n  - [ ] alpha\n--end.\n
+indented 0:1=◦ 2:3=• 3:5=✳ 8:1=◦ 15:3=◦ 17:4=◦ 21:0=◦ 22:2=◦ 24:2=◦
+plain 0:1=◦ 2:3=• 3:0=_,1=_,2=_,3=_,4=_,5=✳ 8:1=◦ 15:3=◦ 17:4=◦ 21:0=◦ 22:2=◦ 24:2=◦
+doc **\tTODO alpha\n\t  - [ ] - dash\n****\t+ plus\n**** TODO end.\n\t1. alpha\n   x\n\t#+BEGIN_src\n** deeper inside\n\t- [ ] end.\n\t#+end_src\n****** more words\n\t\n -\tmore words\n +alpha\n*****\tbeta\n \t- \n*******TODO more words\n--+ plus\n: - fixed\n *  + plus
+indented 1:3=◦ 3:3=◇ 8:1=◦ 10:5=✳ 12:1=◦ 15:2=◦ 19:1=•
+plain 1:3=◦ 3:0=_,1=_,2=_,3=◇ 8:1=◦ 10:0=_,1=_,2=_,3=_,4=_,5=✳ 12:1=◦ 15:2=◦ 19:1=•
+doc # - comment\n** star\n#+begin_note\n- item inside\n \t1. term :: desc\n#+end_note\n
+indented 1:1=○ 3:0=◦
+plain 1:0=_,1=○ 3:0=◦
+doc   \n*****\tbeta\n \t#+BEGIN_comment\n  * star inside\n    - [X] term :: desc\n \t#+end_comment\n    - dash\n\n   \n******** TODO - dash\n* TODO - dash\n \t*  more words\n  beta\n
+indented 3:2=• 4:4=◦ 6:4=◦ 9:7=✳ 10:0=◉ 11:2=•
+plain 3:2=• 4:4=◦ 6:4=◦ 9:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 10:0=◉ 11:2=•
+doc ********\t* star\n\n*****\tTODO x\n    ++ plus\n  #+BEGIN_src\n* heading inside\n \t+x\n  #+end_src\n*******\tTODO - dash\n  #+BEGIN_export html\n-x\n  #+end_export\n\t#+BEGIN_example\n- item inside\n-  alpha\n\t#+end_example\n--x\n +\tterm :: desc\n    *xalpha\n\t#+begin_export html\n- item inside\n  +more words\n\t#+end_export\n2) beta\n  + + plus\n *\n   +end.\n# - comment\n +\t- dash\n\t  #+begin_note\n  + nested inside\n   +\t+ plus\n***** * star\n   beta\n  *x
+indented 17:1=◦ 24:2=◦ 28:1=◦ 30:2=◦ 31:3=◦ 32:4=✳
+plain 17:1=◦ 24:2=◦ 28:1=◦ 30:2=◦ 31:3=◦ 32:0=_,1=_,2=_,3=_,4=✳
+doc ******** TODO + plus\n  \n   #+BEGIN_center\n** deeper inside\n \t--- dash\n   #+end_center\n\t#+begin_example\n* heading inside\n  *+ plus\n\t#+end_example\n  \n \t*\n******TODO * star\n
+indented 0:7=✳ 3:1=○
+plain 0:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 3:0=_,1=○
+doc * TODO + plus\n   --end.\n \t-* star\n**** TODO + plus\n 1. x\n  - [X] * star\n:LOGBOOK:\n- note\n:END:\n
+indented 0:0=◉ 3:3=◇ 5:2=◦ 7:0=◦
+plain 0:0=◉ 3:0=_,1=_,2=_,3=◇ 5:2=◦ 7:0=◦
+doc * + plus\n# - comment\n\n** * star\n\t* x\n*- dash\n \t- + plus\n******** more words\n \t#+BEGIN_comment\n- item inside\n\t  -x\n**** more words\n   - end.\n   *xbeta\n* end.\n:LOGBOOK:\n- note\n:END:\n 1. beta\n  - dash\nalpha\n# - comment\n \t\n\n-\talpha\n\t  - [ ] \n******* TODO - dash\n   #+begin_center\n\t  -beta\n   #+end_center\n#+TITLE: t\n******** more words
+indented 0:0=◉ 3:1=○ 4:1=• 6:2=◦ 7:7=✳ 9:0=◦ 11:3=◇ 12:3=◦ 14:0=◉ 16:0=◦ 19:2=◦ 24:0=◦ 25:3=◦ 26:6=✳ 31:7=✳
+plain 0:0=◉ 3:0=_,1=○ 4:1=• 6:2=◦ 7:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 9:0=◦ 11:0=_,1=_,2=_,3=◇ 12:3=◦ 14:0=◉ 16:0=◦ 19:2=◦ 24:0=◦ 25:3=◦ 26:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 31:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳
+doc  #+BEGIN_src\n   -alpha\n #+end_src\n   -  beta\n| - | + |\n \t#+begin_center\n    - beta\n \t#+end_center\n    \n- [ ] term :: desc\n \t- [X] + plus\n***\tTODO * star\n \tend.\n
+indented 3:3=◦ 6:4=◦ 9:0=◦ 10:2=◦
+plain 3:3=◦ 6:4=◦ 9:0=◦ 10:2=◦
+doc ****\tTODO beta\n    *term :: desc\n more words\n 1. + plus\n\t  - dash\n    #+begin_src sh\n** deeper inside\n-  more words\n    #+end_src\n\t2) \n \t#+BEGIN_verse\n- item inside\n\t- term :: desc\n \t#+end_verse\n  \n  - dash\n\t\n\t  #+begin_quote\n* heading inside\n1. beta\n\t  #+end_quote\n#+TITLE: t\n    \n \tbeta\n*alpha\n*******- dash\n********- dash
+indented 4:3=◦ 7:0=◦ 11:0=◦ 12:1=◦ 15:2=◦ 18:0=◉
+plain 4:3=◦ 7:0=◦ 11:0=◦ 12:1=◦ 15:2=◦ 18:0=◉
+doc ******end.\n: - fixed\n\t  - dash\n\t*alpha\n*****alpha\n******** - dash\n**** TODO - dash\n    #+BEGIN_export html\n  * star inside\n- [X] + plus\n    #+end_export\n* TODO alpha\n****** more words\n\n   #+BEGIN_export html\n* heading inside\n  *+ plus\n   #+end_export\n*****TODO beta\n+ alpha\n#+BEGIN_verse\n- item inside\n-  + plus\n#+end_verse\n2) x\n******* TODO more words\n******* x\n***\t* star\n*TODO alpha\n\t*  * star
+indented 2:3=◦ 5:7=✳ 6:3=◇ 11:0=◉ 12:5=✳ 19:0=◦ 21:0=◦ 22:0=◦ 25:6=✳ 26:6=✳ 29:1=•
+plain 2:3=◦ 5:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 6:0=_,1=_,2=_,3=◇ 11:0=◉ 12:0=_,1=_,2=_,3=_,4=_,5=✳ 19:0=◦ 21:0=◦ 22:0=◦ 25:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 26:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 29:1=•
+doc -- dash\n \tend.\n   -  x\n   2) + plus\n\tend.\n| - | + |\n    \n--* star\n:LOGBOOK:\n- note\n:END:\n******** + plus\n
+indented 2:3=◦ 9:0=◦ 11:7=✳
+plain 2:3=◦ 9:0=◦ 11:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳
+doc | - | + |\n   #+BEGIN_src\n  + nested inside\n\t  *xx\n   #+end_src\n \t\n\t#+begin_comment\n - [ ] beta\n\t#+end_comment\n \t-more words\n**** - dash\n
+indented 7:1=◦ 10:3=◇
+plain 7:1=◦ 10:0=_,1=_,2=_,3=◇
+doc     + plus\n********\tTODO more words\n\t  * \n  +- dash\n \t#+BEGIN_export html\n-  x\n \t#+end_export\n\t  -\tx\n#+begin_quote\n* heading inside\n*xx\n#+end_quote\n\t#+begin_verse\n- item inside\n \t-+ plus\n\t#+end_verse\n#+begin_example\n  + nested inside\n \t+ x\n#+end_example\n   #+begin_comment\n- item inside\n -more words\n   #+end_comment\n\t  -x\n*** TODO end.\n  #+begin_quote\n  + nested inside\n  -xterm :: desc\n  #+end_quote\n\t  1. \n****** end.\n\t#+BEGIN_src\n** deeper inside\n\t  -\tx\n\t#+end_src\n   - [ ] - dash\n# - comment\n   * star\n******* + plus\n  #+BEGIN_src sh\n** deeper inside\n *alpha\n  #+end_src\n \t+beta\n**\t+ plus\n# - comment\n \t-end.
+indented 0:4=◦ 2:3=• 7:3=◦ 9:0=◉ 13:0=◦ 21:0=◦ 25:2=◈ 27:2=◦ 31:5=✳ 34:3=◦ 36:3=◦ 38:3=• 39:6=✳
+plain 0:4=◦ 2:3=• 7:3=◦ 9:0=◉ 13:0=◦ 21:0=◦ 25:0=_,1=_,2=◈ 27:2=◦ 31:0=_,1=_,2=_,3=_,4=_,5=✳ 34:3=◦ 36:3=◦ 38:3=• 39:0=_,1=_,2=_,3=_,4=_,5=_,6=✳
+doc \t  1. * star\n \t#+BEGIN_src sh\n  * star inside\n    --* star\n \t#+end_src\n  alpha\n+more words\n x\n* term :: desc\n \t
+indented 8:0=◉
+plain 8:0=◉
+doc #+begin_src\n\t+xend.\n#+end_src\n#+BEGIN_note\n* heading inside\n--alpha\n   --+ plus\n******** TODO + plus\n  *more words\n\tx\n   x\n****** x\n   + plus\n******** TODO beta\n#+BEGIN_verse\n- item inside\n \t-beta\n#+end_verse\n *\t+ plus\n    #+BEGIN_src\n** deeper inside\n  2) + plus\n    #+end_src\n  -  beta\n#+begin_verse\n    +xend.\n#+end_verse\n  + plus\n# - comment\n
+indented 4:0=◉ 7:7=✳ 11:5=✳ 12:3=◦ 13:7=✳ 15:0=◦ 18:1=• 23:2=◦ 27:2=◦
+plain 4:0=◉ 7:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 11:0=_,1=_,2=_,3=_,4=_,5=✳ 12:3=◦ 13:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 15:0=◦ 18:1=• 23:2=◦ 27:2=◦
+doc *\tmore words\n    *\t\n\t  --\n\n:PROPERTIES:\n:ID: x\n:END:\n-\tterm :: desc\n    1. more words\n****** TODO - dash\n  * star\n# - comment\n
+indented 1:4=• 7:0=◦ 9:5=✳ 10:2=•
+plain 1:4=• 7:0=◦ 9:0=_,1=_,2=_,3=_,4=_,5=✳ 10:2=•
+doc     +\t* star\n    -xalpha\n #+BEGIN_src\n  + nested inside\n\t  -\t\n #+end_src\n+\talpha\n\t  #+BEGIN_quote\n  * x\n\t  #+end_quote\n2) \n**** x\n*****\t* star\n** more words\n
+indented 0:4=◦ 6:0=◦ 8:2=• 11:3=◇ 13:1=○
+plain 0:4=◦ 6:0=◦ 8:2=• 11:0=_,1=_,2=_,3=◇ 13:0=_,1=○
+doc ** TODO + plus\n  *- dash\n#+BEGIN_verse\n* heading inside\n   *\tx\n*** + plus\n    +\tbeta\n:LOGBOOK:\n- note\n:END:\n******\tTODO end.\n
+indented 0:1=○ 3:0=◉ 4:3=• 5:2=◈ 6:4=◦ 8:0=◦
+plain 0:0=_,1=○ 3:0=◉ 4:3=• 5:0=_,1=_,2=◈ 6:4=◦ 8:0=◦
+doc  x\n******** + plus\n# - comment\n   2) end.\n#+begin_note\n   --more words\n#+end_note\n    +x+ plus\n    * star\n \t\n \t#+BEGIN_src sh\n* heading inside\n\t+xmore words\n\tend.\n \t- [ ] - dash\n\t+xx\nx\n  +xx\n\t  - dash\n  -\tterm :: desc\n 2) alpha\n***** end.\n#+BEGIN_center\n- item inside\n\t*beta\n#+end_center\n***\tend.\n +xalpha\n
+indented 1:7=✳ 8:4=• 14:2=◦ 18:3=◦ 19:2=◦ 21:4=✳ 23:0=◦
+plain 1:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 8:4=• 14:2=◦ 18:3=◦ 19:2=◦ 21:0=_,1=_,2=_,3=_,4=✳ 23:0=◦
+doc     *  x\n\t#+begin_center\n  + nested inside\n\t+xterm :: desc\n\t#+end_center\n\t--x\n*x\n**\t* star\n*term :: desc\n\t  - dash\n\t  #+begin_src\n- item inside\n*- dash\n\t  #+end_src\n    + \n**** TODO x\n    1. + plus\n\n #+begin_center\n  * star inside\n+\t\n #+end_center\n* star\n
+indented 0:4=• 2:2=◦ 9:3=◦ 14:4=◦ 15:3=◇ 19:2=• 20:0=◦ 22:0=◉
+plain 0:4=• 2:2=◦ 9:3=◦ 14:4=◦ 15:0=_,1=_,2=_,3=◇ 19:2=• 20:0=◦ 22:0=◉
+doc  \t+xx\n*******TODO + plus\n\t  more words\n   #+begin_quote\n  + nested inside\n\t- - dash\n   #+end_quote\n\n**** TODO - dash\n #+BEGIN_src sh\n  + nested inside\n+ - dash\n #+end_src\n \t#+BEGIN_verse\n* heading inside\n\t- [ ] term :: desc\n \t#+end_verse\n   1. * star\n  - dash\n+xmore words\n
+indented 4:2=◦ 5:1=◦ 8:3=◇ 14:0=◉ 15:1=◦ 18:2=◦
+plain 4:2=◦ 5:1=◦ 8:0=_,1=_,2=_,3=◇ 14:0=◉ 15:1=◦ 18:2=◦
+doc     *  more words\n 2) end.\n*\t\n   beta\n***** TODO alpha\n- [X] x\n \t- [ ] x\n  -\tterm :: desc\n- [ ] \n*\talpha\n    #+begin_quote\n  + nested inside\n  -\t+ plus\n    #+end_quote\n#+TITLE: t\n*xbeta\n****** * star\nbeta\n*alpha\n\n+ plus\n***** end.\n \tmore words\n   + term :: desc\n***** TODO - dash\nx\n-\tend.\n*\t- dash\n-alpha\n- - dash\n
+indented 0:4=• 4:4=✳ 5:0=◦ 6:2=◦ 7:2=◦ 8:0=◦ 11:2=◦ 12:2=◦ 16:5=✳ 20:0=◦ 21:4=✳ 23:3=◦ 24:4=✳ 26:0=◦ 29:0=◦
+plain 0:4=• 4:0=_,1=_,2=_,3=_,4=✳ 5:0=◦ 6:2=◦ 7:2=◦ 8:0=◦ 11:2=◦ 12:2=◦ 16:0=_,1=_,2=_,3=_,4=_,5=✳ 20:0=◦ 21:0=_,1=_,2=_,3=_,4=✳ 23:3=◦ 24:0=_,1=_,2=_,3=_,4=✳ 26:0=◦ 29:0=◦
+doc * beta\n+\tmore words\n\t- + plus\nmore words\n#+TITLE: t\n** - dash\n   #+begin_quote\n** deeper inside\n   +alpha\n   #+end_quote\n\t  -  more words\n# - comment\n  *  alpha\n**** - dash\n*****\tx\n*******beta\n    alpha\n:PROPERTIES:\n:ID: x\n:END:\n    *\tmore words\n******* more words\n
+indented 0:0=◉ 1:0=◦ 2:1=◦ 5:1=○ 7:1=○ 10:3=◦ 12:2=• 13:3=◇ 20:4=• 21:6=✳
+plain 0:0=◉ 1:0=◦ 2:1=◦ 5:0=_,1=○ 7:0=_,1=○ 10:3=◦ 12:2=• 13:0=_,1=_,2=_,3=◇ 20:4=• 21:0=_,1=_,2=_,3=_,4=_,5=_,6=✳
+doc ***** alpha\n** TODO * star\n \t#+BEGIN_export html\n  * star inside\n\t-x* star\n \t#+end_export\n more words\n\tx\n#+TITLE: t\n****\tx\n  #+begin_center\n  * star inside\n\t-\tx\n  #+end_center\n\t  -x\n******* x\n\t#+BEGIN_comment\n  + nested inside\n\t  *\tterm :: desc\n\t#+end_comment\n   + beta\n#+begin_center\n\t+xend.\n* TODO more words\n    - dash\n***** x\n\t-  \n**** star\n: - fixed\n-xbeta\n*****TODO end.\n******** alpha\n
+indented 0:4=✳ 1:1=○ 11:2=• 12:1=◦ 15:6=✳ 17:2=◦ 18:3=• 20:3=◦ 23:0=◉ 24:4=◦ 25:4=✳ 26:1=◦ 27:3=◇ 31:7=✳
+plain 0:0=_,1=_,2=_,3=_,4=✳ 1:0=_,1=○ 11:2=• 12:1=◦ 15:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 17:2=◦ 18:3=• 20:3=◦ 23:0=◉ 24:4=◦ 25:0=_,1=_,2=_,3=_,4=✳ 26:1=◦ 27:0=_,1=_,2=_,3=◇ 31:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳
+doc   more words\n\t\n  - x\n #+BEGIN_comment\n  + nested inside\n\t- x\n #+end_comment\n#+TITLE: t\n   \n-beta\n\t#+BEGIN_comment\n- item inside\n*  alpha\n\t#+end_comment\n    #+BEGIN_src sh\n  + nested inside\n \t+more words\n    #+end_src
+indented 2:2=◦ 4:2=◦ 5:1=◦ 11:0=◦ 12:0=◉
+plain 2:2=◦ 4:2=◦ 5:1=◦ 11:0=◦ 12:0=◉
+doc ***** TODO beta\n**** more words\n#+BEGIN_export html\n* heading inside\n * * star\n#+end_export\nbeta\n\t*alpha\n+ plus\n*xterm :: desc\n\t* star\n\t  #+begin_quote\n  + nested inside\n \t-xend.\n\t  #+end_quote\n\t- [ ] - dash\n   \n   more words\n
+indented 0:4=✳ 1:3=◇ 4:1=• 8:0=◦ 10:1=• 12:2=◦ 15:1=◦
+plain 0:0=_,1=_,2=_,3=_,4=✳ 1:0=_,1=_,2=_,3=◇ 4:1=• 8:0=◦ 10:1=• 12:2=◦ 15:1=◦
+doc :PROPERTIES:\n:ID: x\n:END:\n   * x\n#+BEGIN_note\n* heading inside\n*\t\n#+end_note\n* star\n\t#+BEGIN_center\n* heading inside\n1. - dash\n\t#+end_center\nbeta\n**** x\n***\tTODO beta\n *  * star\n-\talpha\n- more words\n   2) alpha\n  end.\n******** end.\n# - comment\n******** - dash\n    #+BEGIN_note\n** deeper inside\n  + - dash\n    #+end_note\n    - dash\n\t*xbeta\n- [X] beta\n   \n
+indented 3:3=• 5:0=◉ 8:0=◉ 10:0=◉ 14:3=◇ 16:1=• 17:0=◦ 18:0=◦ 21:7=✳ 23:7=✳ 25:1=○ 26:2=◦ 28:4=◦ 30:0=◦
+plain 3:3=• 5:0=◉ 8:0=◉ 10:0=◉ 14:0=_,1=_,2=_,3=◇ 16:1=• 17:0=◦ 18:0=◦ 21:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 23:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 25:0=_,1=○ 26:2=◦ 28:4=◦ 30:0=◦
+doc  \t- [X] \n\t- beta\n  \n alpha\n\t++ plus\n*****TODO more words\n    
+indented 0:2=◦ 1:1=◦
+plain 0:2=◦ 1:1=◦
+doc  alpha\n  #+BEGIN_src sh\n* heading inside\n  -\tend.\n  #+end_src\n\t- [ ] alpha\n \tbeta\n** beta\n****more words\n* alpha\nend.\n   2) x\n\t#+begin_verse\n** deeper inside\n  * x\n*****TODO + plus\n  #+BEGIN_src sh\n- more words\n  #+end_src\n  #+BEGIN_export html\n    *term :: desc\n  #+end_export\n  more words\n \t
+indented 3:2=◦ 5:1=◦ 7:1=○ 9:0=◉ 13:1=○ 14:2=•
+plain 3:2=◦ 5:1=◦ 7:0=_,1=○ 9:0=◉ 13:0=_,1=○ 14:2=•
+doc :PROPERTIES:\n:ID: x\n:END:\n #+BEGIN_example\n\t+xbeta\n #+end_example\n\t  end.\n* TODO x\n\tmore words\n* star\n** alpha\n-xmore words\n\t  #+begin_src sh\n** deeper inside\n \t--- dash\n\t  #+end_src\n  1. term :: desc\n\t*- dash\n #+begin_comment\n  * star inside\n   1. \n #+end_comment\nend.\n\t#+begin_comment\n* heading inside\n+alpha\n -  more words\n * star\n** * star\n
+indented 7:0=◉ 9:0=◉ 10:1=○ 19:2=• 24:0=◉ 26:1=◦ 27:1=• 28:1=○
+plain 7:0=◉ 9:0=◉ 10:0=_,1=○ 19:2=• 24:0=◉ 26:1=◦ 27:1=• 28:0=_,1=○
+doc *******\tmore words\n   \n #+BEGIN_note\n- item inside\n--- dash\n #+end_note\n \t*\n   #+begin_src\n* heading inside\n* \n   #+end_src\n
+indented 3:0=◦ 9:0=◉
+plain 3:0=◦ 9:0=◉
+doc \t\n* star\n\n+\talpha\n\n: - fixed\n#+TITLE: t\n* TODO end.\n******* TODO - dash\n
+indented 1:0=◉ 3:0=◦ 7:0=◉ 8:6=✳
+plain 1:0=◉ 3:0=◦ 7:0=◉ 8:0=_,1=_,2=_,3=_,4=_,5=_,6=✳
+doc ***** TODO - dash\n-\t- dash\n \t- \n*x\n
+indented 0:4=✳ 1:0=◦ 2:2=◦
+plain 0:0=_,1=_,2=_,3=_,4=✳ 1:0=◦ 2:2=◦
+doc *  x\n   \n***** TODO x\n   #+begin_example\n  + nested inside\n \t2) \n   #+end_example\n********TODO x\n******\tbeta\n\t  + x\n\t  \n# - comment\n-* star\n\talpha\n- [X] term :: desc\n\t* star\n*** * star\n  #+BEGIN_center\n  * star inside\n\t*  x\n  #+end_center\n+ - dash\n \t#+begin_example\n* heading inside\n- [X] beta\n******* * star\n-  + plus\nend.\n#+begin_export html\n  * star inside\n-* star\n*******\tTODO alpha\n\t  #+begin_src sh\n  * star inside\n- term :: desc\n\t  #+end_src\n\t--term :: desc
+indented 0:0=◉ 2:4=✳ 9:3=◦ 14:0=◦ 15:1=• 16:2=◈ 18:2=• 19:1=• 21:0=◦ 24:0=◦ 25:6=✳ 26:0=◦
+plain 0:0=◉ 2:0=_,1=_,2=_,3=_,4=✳ 9:3=◦ 14:0=◦ 15:1=• 16:0=_,1=_,2=◈ 18:2=• 19:1=• 21:0=◦ 24:0=◦ 25:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 26:0=◦
+doc ******** + plus\n\t  #+begin_example\n  + nested inside\n*  - dash\n\t  #+end_example\n\t-alpha\n    #+BEGIN_verse\n\t  +xmore words\n    #+end_verse\n\t#+BEGIN_src sh\n* heading inside\n\t  * term :: desc\n\t#+end_src\n  #+begin_comment\n  * star inside\n- beta\n  #+end_comment\n** - dash\nend.\n#+begin_export html\n  + nested inside\n * \n#+end_export\n* more words\n********end.\n    #+begin_example\n* heading inside\n-xend.\n    #+end_example\n******* * star\n    *x\n#+begin_center\n  * star inside\n \t2) alpha\n:PROPERTIES:\n:ID: x\n:END:\n**TODO alpha\n  #+BEGIN_verse\n* heading inside\n   2) alpha\n  #+end_verse\n    *xmore words\n***TODO end.\n
+indented 0:7=✳ 11:3=• 14:2=• 15:0=◦ 17:1=○ 23:0=◉ 29:6=✳ 32:2=• 39:0=◉
+plain 0:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 11:3=• 14:2=• 15:0=◦ 17:0=_,1=○ 23:0=◉ 29:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 32:2=• 39:0=◉
+doc \n\t1. beta\n\tbeta\n***** TODO more words\n\t  #+begin_note\n** deeper inside\n* term :: desc\n\t  #+end_note
+indented 3:4=✳ 5:1=○ 6:0=◉
+plain 3:0=_,1=_,2=_,3=_,4=✳ 5:0=_,1=○ 6:0=◉
+doc #+begin_src\n  + nested inside\n\t  1. alpha\n#+end_src\n*****\tTODO alpha\n**** x\n: - fixed\n   - [X] alpha\n#+BEGIN_src sh\n- item inside\n *xbeta\nmore words\n\t*  \n   more words\n    +x\n  + plus\n   * \n+ plus\n \t\n*  + plus\n******* TODO alpha\n more words\n    * star\n    #+begin_export html\n  - [ ] alpha\n    #+end_export\nx\n*x* star\n\t  #+BEGIN_src\n  * star inside\n \t+xx\n\t  #+end_src\n  end.\n** + plus\n
+indented 5:3=◇ 7:3=◦ 20:6=✳ 22:4=• 33:1=○
+plain 5:0=_,1=_,2=_,3=◇ 7:3=◦ 20:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 22:4=• 33:0=_,1=○
+doc : - fixed\n#+BEGIN_comment\n  + nested inside\n\t  - [X] * star\n#+end_comment\n    *  more words\n#+BEGIN_center\n** deeper inside\n   -\n#+end_center\n\t  +\tmore words\n\t  \n- [ ] beta\n+ plus\n| - | + |\n****TODO end.\n#+TITLE: t\n - - dash\n    beta\n   -\tmore words\n:PROPERTIES:\n:ID: x\n:END:\n\t  more words\n    +\t\n| - | + |
+indented 2:2=◦ 3:3=◦ 5:4=• 7:1=○ 10:3=◦ 12:0=◦ 13:0=◦ 17:1=◦ 19:3=◦ 24:4=◦
+plain 2:2=◦ 3:3=◦ 5:4=• 7:0=_,1=○ 10:3=◦ 12:0=◦ 13:0=◦ 17:1=◦ 19:3=◦ 24:4=◦
+doc -beta\n- dash\n +beta\n******** TODO alpha\n********* star\n-+ plus\n    -  beta\n\t  *- dash\n \talpha\n #+begin_quote\n** deeper inside\n\t  *  term :: desc\n- more words\n\t#+BEGIN_example\n*xalpha\n\t#+end_example\n**\tTODO alpha\n* more words\n******* - dash\n*  
+indented 1:0=◦ 3:7=✳ 4:8=✳ 6:4=◦ 10:1=○ 11:3=• 12:0=◦ 17:0=◉ 18:6=✳ 19:0=◉
+plain 1:0=◦ 3:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 4:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=_,8=✳ 6:4=◦ 10:0=_,1=○ 11:3=• 12:0=◦ 17:0=◉ 18:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 19:0=◉
+doc \n  - [ ] more words\n\t- dash\n*  + plus\n*******\tend.\n******* end.\n+ plus\n +more words\n******* + plus\n   #+BEGIN_src\n* heading inside\n*\tend.\n   #+end_src\n******** TODO - dash\n* * star\n  + beta\n*TODO end.\n\n
+indented 1:2=◦ 2:1=◦ 3:0=◉ 5:6=✳ 6:0=◦ 8:6=✳ 13:7=✳ 14:0=◉ 15:2=◦
+plain 1:2=◦ 2:1=◦ 3:0=◉ 5:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 6:0=◦ 8:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 14:0=◉ 15:2=◦
+doc #+BEGIN_verse\n- item inside\n 2) - dash\n#+end_verse\n - dash\n******** alpha\n\t  more words\n #+begin_src\n** deeper inside\n*+ plus\n #+end_src\n\n********TODO - dash\n#+begin_src\n  * star inside\n--+ plus\n#+end_src\nmore words\n-xbeta\n#+begin_note\n  * star inside\n    --more words\n#+end_note\n\t*  * star\n-x+ plus\n   *\t* star\n\n - [ ] x\n  -end.\n*\talpha\n| - | + |\n******\tTODO alpha\n: - fixed\n# - comment\n
+indented 1:0=◦ 4:1=◦ 5:7=✳ 20:2=• 23:1=• 25:3=• 27:1=◦
+plain 1:0=◦ 4:1=◦ 5:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 20:2=• 23:1=• 25:3=• 27:1=◦
+doc \t  #+BEGIN_export html\n  + nested inside\n+\tbeta\n\t  #+end_export\n    +\tx\n beta\n   #+BEGIN_verse\n  + nested inside\n\t  + + plus\n   #+end_verse\n#+TITLE: t\n***** TODO alpha\n******\tx\n**\tx\n \t-xmore words\n\t  #+BEGIN_quote\n   - end.\n\t  #+end_quote\n   +\tmore words\n\t  -x\n *  beta\n    \n2) end.\n end.\n
+indented 4:4=◦ 7:2=◦ 8:3=◦ 11:4=✳ 16:3=◦ 18:3=◦ 20:1=•
+plain 4:4=◦ 7:2=◦ 8:3=◦ 11:0=_,1=_,2=_,3=_,4=✳ 16:3=◦ 18:3=◦ 20:1=•
+doc ** star\n   alpha\n#+TITLE: t\n * star\n#+BEGIN_verse\n1. * star\n#+end_verse\n \t- beta\n\t-\tend.\nbeta\n***** more words\nmore words\nend.\n \t#+begin_verse\n \t- [X] beta\n \t#+end_verse\n    more words\n* TODO + plus\n- term :: desc\n******** TODO * star\n- [X] \n*** TODO beta\n
+indented 0:1=○ 3:1=• 7:2=◦ 8:1=◦ 10:4=✳ 14:2=◦ 17:0=◉ 18:0=◦ 19:7=✳ 20:0=◦ 21:2=◈
+plain 0:0=_,1=○ 3:1=• 7:2=◦ 8:1=◦ 10:0=_,1=_,2=_,3=_,4=✳ 14:2=◦ 17:0=◉ 18:0=◦ 19:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 20:0=◦ 21:0=_,1=_,2=◈
+doc \t\n    - [X] beta\n\t*\n    x\n#+begin_center\n  + nested inside\n\t  1. * star\n#+end_center\n   + alpha\n: - fixed\n** star\n\t  #+begin_center\n  + nested inside\n  -  alpha\n\t  #+end_center\n:LOGBOOK:\n- note\n:END:\n \t#+BEGIN_center\n  * star inside\n- [ ] beta\n \t#+end_center\nx\n\t* star\n \t-  \n#+begin_src sh\n- item inside\n \t-xmore words\n#+end_src\n - dash\n\t  - + plus\n\t  \n******TODO end.\n
+indented 1:4=◦ 5:2=◦ 8:3=◦ 10:1=○ 12:2=◦ 13:2=◦ 16:0=◦ 19:2=• 20:0=◦ 23:1=• 24:2=◦ 29:1=◦ 30:3=◦
+plain 1:4=◦ 5:2=◦ 8:3=◦ 10:0=_,1=○ 12:2=◦ 13:2=◦ 16:0=◦ 19:2=• 20:0=◦ 23:1=• 24:2=◦ 29:1=◦ 30:3=◦
+doc | - | + |\n  *more words\n   - end.\n+beta\nend.\n  +x\n***\tTODO alpha\n  -end.\n\tend.\n    +xx\n \t- [ ] x\n
+indented 2:3=◦ 10:2=◦
+plain 2:3=◦ 10:2=◦
+doc 2) \n******more words\n  #+BEGIN_center\n** deeper inside\n- - dash\n  #+end_center\n#+BEGIN_src sh\n  + nested inside\n    - [X] * star\n#+end_src\n \talpha\n\t  -xbeta\n******* TODO x\n  * star\n****** TODO + plus\n*** TODO end.\n\t-\talpha\n
+indented 3:1=○ 4:0=◦ 12:6=✳ 13:2=• 14:5=✳ 15:2=◈ 16:1=◦
+plain 3:0=_,1=○ 4:0=◦ 12:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:2=• 14:0=_,1=_,2=_,3=_,4=_,5=✳ 15:0=_,1=_,2=◈ 16:1=◦
+doc \t*xalpha\n******* star\n\t  \n \t#+BEGIN_note\n  * star inside\n\t  -  end.\n \t#+end_note\n*\tx\n\t  --- dash\n-xalpha\n\t  #+BEGIN_comment\n  * star inside\n    -beta\n\t  #+end_comment\n \t#+begin_src\n* heading inside\n   ** star\n \t#+end_src\n\t  2) x\n*- dash\n+\t- dash\n  more words\n* TODO end.\n    #+begin_src\n** deeper inside\n2) \n    #+end_src\n  *- dash\n \t\n**** star\n end.\n#+BEGIN_example\n* heading inside\n+term :: desc\n#+end_example\n -xx\n
+indented 1:6=✳ 4:2=• 5:3=◦ 11:2=• 20:0=◦ 22:0=◉ 29:3=◇
+plain 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 4:2=• 5:3=◦ 11:2=• 20:0=◦ 22:0=◉ 29:0=_,1=_,2=_,3=◇
+doc 2) term :: desc\n*****\tmore words\n   end.\n    --\n**TODO beta\n#+begin_comment\n- item inside\n-  more words\n#+end_comment\n+ plus\n- + plus\n+ more words\n******* end.\n1. beta\n*** + plus\n:PROPERTIES:\n:ID: x\n:END:\n\t#+BEGIN_center\n  * star inside\n* term :: desc\n\t#+end_center\n\t  +\tx\n    #+begin_center\n- item inside\n-\t\n    #+end_center\n| - | + |\n*** TODO more words\n****** TODO more words\n*****more words\n**\tmore words\n
+indented 6:0=◦ 7:0=◦ 9:0=◦ 10:0=◦ 11:0=◦ 12:6=✳ 14:2=◈ 19:2=• 20:0=◉ 22:3=◦ 24:0=◦ 25:0=◦ 28:2=◈ 29:5=✳
+plain 6:0=◦ 7:0=◦ 9:0=◦ 10:0=◦ 11:0=◦ 12:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 14:0=_,1=_,2=◈ 19:2=• 20:0=◉ 22:3=◦ 24:0=◦ 25:0=◦ 28:0=_,1=_,2=◈ 29:0=_,1=_,2=_,3=_,4=_,5=✳
+doc * star\n********TODO more words\nend.\n: - fixed\n   #+BEGIN_example\n  + nested inside\n    * \n   #+end_example\n    \n*** TODO x\n*****\tmore words\n  #+begin_src sh\n  * star inside\n\t-xmore words\n  #+end_src\n********\tTODO x\n  alpha\n\t\n #+BEGIN_note\n** deeper inside\n   - beta\n #+end_note\n    #+BEGIN_note\n** deeper inside\n \t+\talpha\n    #+end_note\n\t  #+BEGIN_center\n- item inside\n    +x- dash\n\t  #+end_center\n\n--x\n +x* star\n******** alpha\n\n: - fixed\n#+TITLE: t
+indented 0:0=◉ 9:2=◈ 19:1=○ 20:3=◦ 23:1=○ 24:2=◦ 27:0=◦ 33:7=✳
+plain 0:0=◉ 9:0=_,1=_,2=◈ 19:0=_,1=○ 20:3=◦ 23:0=_,1=○ 24:2=◦ 27:0=◦ 33:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳
+doc    beta\n \tend.\n*** TODO + plus\n********TODO more words\n   #+begin_export html\n+xalpha\n   #+end_export\n****TODO + plus\n    * star\n\t  -\tterm :: desc\n
+indented 2:2=◈ 8:4=• 9:3=◦
+plain 2:0=_,1=_,2=◈ 8:4=• 9:3=◦
+doc  \t2) end.\n:PROPERTIES:\n:ID: x\n:END:\n  +alpha\n*****\tTODO beta\n* * star\n**** TODO * star\n#+TITLE: t\nmore words\n \t- [X] end.\n    \n\t- [X] beta\n   2) alpha\n** more words\n*** * star\n#+TITLE: t\n*\tx\n# - comment\n#+begin_src\n** deeper inside\n- [X] end.\n#+end_src\nend.\n
+indented 6:0=◉ 7:3=◇ 10:2=◦ 12:1=◦ 14:1=○ 15:2=◈ 21:0=◦
+plain 6:0=◉ 7:0=_,1=_,2=_,3=◇ 10:2=◦ 12:1=◦ 14:0=_,1=○ 15:0=_,1=_,2=◈ 21:0=◦
+doc #+begin_example\n* heading inside\n    - [ ] end.\n#+end_example\n\tend.\n    #+BEGIN_comment\n* heading inside\n\t*  alpha\n    #+end_comment\n-x\n
+indented 2:4=◦ 6:0=◉ 7:1=•
+plain 2:4=◦ 6:0=◉ 7:1=•
+doc *** TODO + plus\n \t\n# - comment\n*** more words\n - end.\n   + - dash\nalpha\n  #+BEGIN_note\n  + nested inside\n \t+ term :: desc\n  #+end_note\n**\t* star\n  + plus\n#+BEGIN_example\n** deeper inside\n   -xbeta\n#+end_example\n** TODO * star\n \t- [ ] more words\n \t\n\t--\n**** TODO alpha\n    *  - dash\n  +\t- dash\n  \n******\tbeta\n
+indented 0:2=◈ 3:2=◈ 4:1=◦ 5:3=◦ 8:2=◦ 9:2=◦ 12:2=◦ 17:1=○ 18:2=◦ 21:3=◇ 22:4=• 23:2=◦
+plain 0:0=_,1=_,2=◈ 3:0=_,1=_,2=◈ 4:1=◦ 5:3=◦ 8:2=◦ 9:2=◦ 12:2=◦ 17:0=_,1=○ 18:2=◦ 21:0=_,1=_,2=_,3=◇ 22:4=• 23:2=◦
+doc ****** x\nalpha\n# - comment\n#+TITLE: t\n*** more words\n:PROPERTIES:\n:ID: x\n:END:\n\t  +alpha\n| - | + |\n***alpha\n    2) + plus\n\t  more words\n**** alpha\n    alpha\n \t+ alpha\n \n1. + plus\n    -  - dash\n \t#+begin_src sh\n  * star inside\n   *xalpha\n\t  \n \n****** TODO * star\n\t  -xmore words\nalpha\n    #+BEGIN_export html\n** deeper inside\n  -\talpha\n
+indented 0:5=✳ 4:2=◈ 13:3=◇ 15:2=◦ 18:4=◦ 29:2=◦
+plain 0:0=_,1=_,2=_,3=_,4=_,5=✳ 4:0=_,1=_,2=◈ 13:0=_,1=_,2=_,3=◇ 15:2=◦ 18:4=◦ 29:2=◦
+doc \t#+BEGIN_src\n** deeper inside\n \t-\t+ plus\n\t#+end_src\n   end.\n| - | + |\n   -xalpha\n  +x- dash\n:LOGBOOK:\n- note\n:END:\n#+begin_verse\n--more words\n#+end_verse\n******+ plus\n1. term :: desc\n
+indented 2:2=◦ 9:0=◦
+plain 2:2=◦ 9:0=◦
+doc | - | + |\n*\n-  more words\n#+TITLE: t\n#+TITLE: t\n
+indented 2:0=◦
+plain 2:0=◦
+doc | - | + |\n  \n  *term :: desc\n  *  x\n    #+BEGIN_quote\n  * star inside\n  +beta\n    #+end_quote\n  #+begin_verse\n--beta\n\n*** TODO + plus\n: - fixed\n**** star\n: - fixed\n  #+BEGIN_center\n- item inside\n    * x\n  #+end_center\n******** - dash\n\t#+begin_note\n\t  * term :: desc\n\t#+end_note\n\n#+BEGIN_verse\n** deeper inside\n+\talpha\n#+end_verse\n\t  \n*xterm :: desc\n
+indented 3:2=• 5:2=• 11:2=◈ 13:3=◇ 16:0=◦ 17:4=• 19:7=✳ 21:3=• 25:1=○ 26:0=◦
+plain 3:2=• 5:2=• 11:0=_,1=_,2=◈ 13:0=_,1=_,2=_,3=◇ 16:0=◦ 17:4=• 19:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 21:3=• 25:0=_,1=○ 26:0=◦
+doc ***\tTODO - dash\n \t#+BEGIN_export html\n  + nested inside\n\t++ plus\n \t#+end_export\n \t\n
+indented 
+plain 
+doc **** TODO + plus\n*** TODO alpha\n: - fixed\n| - | + |\n    - [X] beta\n:PROPERTIES:\n:ID: x\n:END:\n   *alpha\n***** TODO more words\n#+BEGIN_verse\n** deeper inside\n-  term :: desc\n#+end_verse\n*****\tTODO more words\n\t#+BEGIN_note\n  * star inside\n    -\t* star\n\t#+end_note\n****** TODO + plus\n
+indented 0:3=◇ 1:2=◈ 4:4=◦ 9:4=✳ 11:1=○ 12:0=◦ 16:2=• 17:4=◦ 19:5=✳
+plain 0:0=_,1=_,2=_,3=◇ 1:0=_,1=_,2=◈ 4:4=◦ 9:0=_,1=_,2=_,3=_,4=✳ 11:0=_,1=○ 12:0=◦ 16:2=• 17:4=◦ 19:0=_,1=_,2=_,3=_,4=_,5=✳
+doc * more words\n    #+BEGIN_src\n* heading inside\n\t  +xx\n    #+end_src\n*TODO end.\n****** beta\n:LOGBOOK:\n- note\n:END:\n\t#+begin_src\n* heading inside\n* more words\n\t#+end_src\n- dash\n    #+begin_src sh\n  * star inside\n\t  - [ ] * star\n    #+end_src\n   *\t* star\n********end.\n   beta\nend.\n******beta\n****\tx\n\t  + plus\n    \n*\t* star\n   - dash\n*\tbeta\n*** TODO - dash\n\t-  end.\n   *  beta\n******* TODO + plus\n*
+indented 0:0=◉ 6:5=✳ 8:0=◦ 12:0=◉ 14:0=◦ 19:3=• 25:3=◦ 28:3=◦ 30:2=◈ 31:1=◦ 32:3=• 33:6=✳
+plain 0:0=◉ 6:0=_,1=_,2=_,3=_,4=_,5=✳ 8:0=◦ 12:0=◉ 14:0=◦ 19:3=• 25:3=◦ 28:3=◦ 30:0=_,1=_,2=◈ 31:1=◦ 32:3=• 33:0=_,1=_,2=_,3=_,4=_,5=_,6=✳
+doc \t*  more words\n****end.\n+ plus\n* more words\n-  * star\n   *xalpha\n:PROPERTIES:\n:ID: x\n:END:\n\t- dash\n+ x\n   -  + plus\n- [X] alpha\n********\tTODO beta\n*******\tTODO * star\n#+begin_comment\n  + nested inside\n  -  x\n#+end_comment\n\t  #+begin_verse\n  + nested inside\n2) + plus\n\t  #+end_verse\n- [ ] more words\n    #+begin_src\n  * star inside\n1. * star\n    #+end_src\n* TODO alpha\n   #+begin_export html\n * more words\n   #+end_export\n+x+ plus\n    \n \t*\talpha\n   --term :: desc\n#+begin_center\n  + nested inside\n\t  -+ plus\n#+end_center\n** TODO alpha\n* - dash\n  - dash\n
+indented 0:1=• 2:0=◦ 3:0=◉ 4:0=◦ 9:1=◦ 10:0=◦ 11:3=◦ 12:0=◦ 16:2=◦ 17:2=◦ 20:2=◦ 23:0=◦ 28:0=◉ 34:2=• 37:2=◦ 40:1=○ 41:0=◉ 42:2=◦
+plain 0:1=• 2:0=◦ 3:0=◉ 4:0=◦ 9:1=◦ 10:0=◦ 11:3=◦ 12:0=◦ 16:2=◦ 17:2=◦ 20:2=◦ 23:0=◦ 28:0=◉ 34:2=• 37:2=◦ 40:0=_,1=○ 41:0=◉ 42:2=◦
+doc    2) + plus\n-\n: - fixed\n2) - dash\n  more words\n\t+ plus\n* - dash
+indented 5:1=◦ 6:0=◉
+plain 5:1=◦ 6:0=◉
+doc #+BEGIN_note\n- item inside\n  -x* star\n#+end_note\n  +\tmore words\n** TODO more words\n  \n********\t- dash\n:LOGBOOK:\n- note\n:END:\n:LOGBOOK:\n- note\n:END:\n*\tTODO + plus\n# - comment\nmore words\n***** TODO alpha\n \t#+begin_src\n*x* star\n \t#+end_src\n \t* beta\n end.\n
+indented 1:0=◦ 4:2=◦ 5:1=○ 9:0=◦ 12:0=◦ 17:4=✳ 21:2=•
+plain 1:0=◦ 4:2=◦ 5:0=_,1=○ 9:0=◦ 12:0=◦ 17:0=_,1=_,2=_,3=_,4=✳ 21:2=•
+doc   * + plus\n* TODO * star\n\t  end.\n    -x* star\n#+BEGIN_export html\n  * star inside\n\t  +end.\n#+end_export\n* TODO beta\n\t#+BEGIN_src sh\n  + nested inside\n\t  +x- dash\n\t  - dash\n   -  \n*******\tTODO alpha\n   --beta\n\t* - dash\n\t  \n   * end.\n: - fixed\n\t- [ ] beta\n  -x- dash\n*******\tTODO + plus\n\t#+BEGIN_center\n* heading inside\n \t+ * star\n\t#+end_center\n#+BEGIN_center\n** deeper inside\n\t-\talpha\n#+end_center\n*\tbeta\n    #+begin_src sh\n  * star inside\n-  \n    #+end_src\n   +x\n \t\n*  end.\n
+indented 0:2=• 1:0=◉ 8:0=◉ 16:1=• 18:3=• 20:1=◦ 24:0=◉ 25:2=◦ 28:1=○ 29:1=◦ 38:0=◉
+plain 0:2=• 1:0=◉ 8:0=◉ 16:1=• 18:3=• 20:1=◦ 24:0=◉ 25:2=◦ 28:0=_,1=○ 29:1=◦ 38:0=◉
+doc : - fixed\n\t1. - dash\n*** TODO more words\nend.\n \t-  beta\n******TODO beta\n2) * star\n\n:LOGBOOK:\n- note\n:END:\n \t*\tmore words\nend.\n
+indented 2:2=◈ 4:2=◦ 9:0=◦ 11:2=•
+plain 2:0=_,1=_,2=◈ 4:2=◦ 9:0=◦ 11:2=•
+doc ** TODO end.\n| - | + |\n-x\n******** TODO more words\n* TODO - dash\n+- dash\n****** beta\n- [ ] more words\n#+begin_export html\n  + nested inside\n \t-end.\n#+end_export\n#+begin_center\n** deeper inside\n*\tx\n#+end_center\n*- dash\n - dash\n \t--beta\n \n  + plus\n******** TODO x\n\t  --\n  #+BEGIN_comment\n  * star inside\n+ alpha\n  #+end_comment\n\t  2) * star\n\t#+begin_comment\n- item inside\n \t*xbeta\n\t#+end_comment\n- * star\n\t-  more words\n********\tTODO * star\n  #+begin_export html\n    - [ ] - dash\n  #+end_export\n
+indented 0:1=○ 3:7=✳ 4:0=◉ 6:5=✳ 7:0=◦ 13:1=○ 17:1=◦ 20:2=◦ 21:7=✳ 24:2=• 25:0=◦ 29:0=◦ 32:0=◦ 33:1=◦
+plain 0:0=_,1=○ 3:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 4:0=◉ 6:0=_,1=_,2=_,3=_,4=_,5=✳ 7:0=◦ 13:0=_,1=○ 17:1=◦ 20:2=◦ 21:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 24:2=• 25:0=◦ 29:0=◦ 32:0=◦ 33:1=◦
+doc #+begin_quote\n  + nested inside\n\t  *x* star\n#+end_quote\n*** TODO more words\n** more words\n\t  + \n\t  end.\n-xmore words\n** TODO beta\n+ + plus\n+ plus\n    beta\n**** + plus\n \t#+begin_quote\n \t*alpha\n \t#+end_quote\n****alpha\n
+indented 1:2=◦ 4:2=◈ 5:1=○ 6:3=◦ 9:1=○ 10:0=◦ 11:0=◦ 13:3=◇
+plain 1:2=◦ 4:0=_,1=_,2=◈ 5:0=_,1=○ 6:3=◦ 9:0=_,1=○ 10:0=◦ 11:0=◦ 13:0=_,1=_,2=_,3=◇
+doc    \n:LOGBOOK:\n- note\n:END:\n\t  #+BEGIN_center\n  + nested inside\n \t* more words\n\t  #+end_center\n\t+ * star\n***** x\nmore words\n  #+BEGIN_example\n- item inside\n-\tbeta\n  #+end_example\n    #+BEGIN_quote\n** deeper inside\n   -  end.\n    #+end_quote\n\t  - more words\n #+BEGIN_export html\n--* star\n #+end_export\n    #+BEGIN_comment\n- item inside\n   -\t\n    #+end_comment\n-  - dash\n# - comment\n*****\t+ plus\n  1. more words\n+ * star\n \t#+begin_center\n- item inside\n \t--beta\n \t#+end_center\n#+TITLE: t\n**- dash\n- x\n   *  beta\n* + plus\n\t  +\t\n# - comment\n- dash\nmore words\n** end.\n
+indented 2:0=◦ 5:2=◦ 6:2=• 8:1=◦ 9:4=✳ 16:1=○ 17:3=◦ 19:3=◦ 24:0=◦ 25:3=◦ 27:0=◦ 31:0=◦ 33:0=◦ 38:0=◦ 39:3=• 40:0=◉ 41:3=◦ 43:0=◦ 45:1=○
+plain 2:0=◦ 5:2=◦ 6:2=• 8:1=◦ 9:0=_,1=_,2=_,3=_,4=✳ 16:0=_,1=○ 17:3=◦ 19:3=◦ 24:0=◦ 25:3=◦ 27:0=◦ 31:0=◦ 33:0=◦ 38:0=◦ 39:3=• 40:0=◉ 41:3=◦ 43:0=◦ 45:0=_,1=○
+doc  \t\n    #+BEGIN_center\n- item inside\n-  + plus\n    #+end_center\n+ end.\n    alpha\n#+TITLE: t\n
+indented 2:0=◦ 3:0=◦ 5:0=◦
+plain 2:0=◦ 3:0=◦ 5:0=◦
+doc  \n    #+begin_export html\n* heading inside\n\t- [ ] more words\n:PROPERTIES:\n:ID: x\n:END:\n*xmore words\n** star\n- - dash\n+ plus\n# - comment\n\n\t  end.\n
+indented 3:1=◦ 8:1=○ 9:0=◦ 10:0=◦
+plain 3:1=◦ 8:0=_,1=○ 9:0=◦ 10:0=◦
+doc   -- dash\n\n***** TODO beta\n    -\t+ plus\n\t#+BEGIN_src sh\n  + nested inside\n*xx\n\t#+end_src\n    \n\n #+begin_quote\n** deeper inside\n\t-xend.\n #+end_quote\n  *more words\n - [X] x\n    #+begin_src\n- item inside\n +more words\n    #+end_src\n******\tend.\n+end.\n \t\n 1. beta\n:LOGBOOK:\n- note\n:END:\n    #+begin_src sh\n  * star inside\n-  - dash\n    #+end_src\n\t  \n\t-x\n\n
+indented 2:4=✳ 3:4=◦ 11:1=○ 15:1=◦ 25:0=◦
+plain 2:0=_,1=_,2=_,3=_,4=✳ 3:4=◦ 11:0=_,1=○ 15:1=◦ 25:0=◦
+doc x\n  + + plus\n  *+ plus\n \t*x- dash\n******\tbeta\n \t+\t\n- dash\n:PROPERTIES:\n:ID: x\n:END:\nmore words\n1. more words\n    \n \t\n:LOGBOOK:\n- note\n:END:\n #+BEGIN_example\n* heading inside\n+xalpha\n #+end_example\n******TODO * star\n\t\n   +more words\n*  + plus\n\n+\tmore words\n\t#+begin_center\n *\tmore words\n\t#+end_center\nalpha\n***** TODO - dash\n\t#+begin_export html\n* heading inside\n  +\tx\n\t#+end_export\n
+indented 1:2=◦ 5:2=◦ 6:0=◦ 15:0=◦ 24:0=◉ 26:0=◦ 28:1=• 31:4=✳ 34:2=◦
+plain 1:2=◦ 5:2=◦ 6:0=◦ 15:0=◦ 24:0=◉ 26:0=◦ 28:1=• 31:0=_,1=_,2=_,3=_,4=✳ 34:2=◦
+doc  #+begin_quote\n  * star inside\n    - * star\n    #+BEGIN_src\n- item inside\n    +x* star\n    #+end_src\n\t  more words\n  #+begin_quote\n*\tx\n  #+end_quote\n: - fixed\n\t  #+BEGIN_comment\n  + nested inside\n*end.\n\t  #+end_comment\n #+begin_comment\n* heading inside\n-\n #+end_comment\n   #+begin_note\n\t+\n   #+end_note\n\t  #+begin_center\n  *  end.\n\t  #+end_center\n:PROPERTIES:\n:ID: x\n:END:\n********\tx\n**** TODO x\n******** - dash\n \t-\t\n  - more words\n  #+begin_comment\n* heading inside\n--more words\n  #+end_comment\n\t  \n
+indented 1:2=• 2:4=◦ 4:0=◦ 13:2=◦ 17:0=◉ 24:2=• 30:3=◇ 31:7=✳ 32:2=◦ 33:2=◦ 35:0=◉
+plain 1:2=• 2:4=◦ 4:0=◦ 13:2=◦ 17:0=◉ 24:2=• 30:0=_,1=_,2=_,3=◇ 31:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 32:2=◦ 33:2=◦ 35:0=◉
+doc  *beta\n\n\t  #+BEGIN_src sh\n  + nested inside\n\t  * \n\t  #+end_src\n   2) end.\n \t*  \n   end.\n***TODO + plus\n*****- dash\n**** alpha\n******* TODO x\n******* TODO x\n-x+ plus\n  *alpha\n** end.\nmore words\n***TODO x\n+ end.\n\n\t  #+begin_export html\n  + nested inside\n+end.\n\t  #+end_export\n    #+begin_note\n  + nested inside\n  -\t- dash\n    #+end_note\n\n*****TODO beta\n  *\t\n \t+more words\n*** end.\n**\tTODO end.\n
+indented 7:2=• 11:3=◇ 12:6=✳ 13:6=✳ 16:1=○ 19:0=◦ 26:2=◦ 27:2=◦ 31:2=• 33:2=◈
+plain 7:2=• 11:0=_,1=_,2=_,3=◇ 12:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 16:0=_,1=○ 19:0=◦ 26:2=◦ 27:2=◦ 31:2=• 33:0=_,1=_,2=◈
+doc \n\t  #+begin_src sh\n* heading inside\n\t*- dash\n\t  #+end_src\n- [ ] * star\n  * term :: desc\n   * star\n   \n*** TODO more words\n\t+ plus\n+\tend.\n2) more words\nx\n\t#+begin_verse\n- item inside\n \t+ end.\n\t#+end_verse\n******** TODO * star\n\t  +\talpha\n*** TODO more words\n******** TODO + plus\n******* TODO + plus\n****** * star\n   #+begin_example\n** deeper inside\n   -  - dash\n   #+end_example\n\n \t#+begin_center\n* heading inside\n   *\tend.\n \t#+end_center\n*******TODO end.\n \t#+BEGIN_src sh\n** deeper inside\n \t+xterm :: desc\n #+begin_export html\n* heading inside\n \t*  \n #+end_export\n \t- [X] + plus\n****** TODO + plus\n-\t* star\n
+indented 5:0=◦ 6:2=• 7:3=• 9:2=◈ 10:1=◦ 11:0=◦ 15:0=◦ 16:2=◦ 18:7=✳ 19:3=◦ 20:2=◈ 21:7=✳ 22:6=✳ 23:5=✳ 26:3=◦ 30:0=◉ 31:3=• 39:2=• 41:2=◦ 42:5=✳ 43:0=◦
+plain 5:0=◦ 6:2=• 7:3=• 9:0=_,1=_,2=◈ 10:1=◦ 11:0=◦ 15:0=◦ 16:2=◦ 18:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 19:3=◦ 20:0=_,1=_,2=◈ 21:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 22:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 23:0=_,1=_,2=_,3=_,4=_,5=✳ 26:3=◦ 30:0=◉ 31:3=• 39:2=• 41:2=◦ 42:0=_,1=_,2=_,3=_,4=_,5=✳ 43:0=◦
+doc ******\tTODO beta\n- * star\n*****beta\n*****\tTODO alpha\n  -\tterm :: desc\n\t  +\tterm :: desc\n   #+begin_note\n-\t+ plus\n   #+end_note\n\t  -\n2) term :: desc\n| - | + |\n****\tTODO end.\n***** TODO end.\n    alpha\n****TODO end.\n   * more words\n\tend.\n --+ plus\n****** TODO * star\n  +xx\n| - | + |\n\t  -xalpha\n: - fixed\n*\tTODO * star\n# - comment\nalpha
+indented 1:0=◦ 4:2=◦ 5:3=◦ 7:0=◦ 13:4=✳ 16:3=• 19:5=✳
+plain 1:0=◦ 4:2=◦ 5:3=◦ 7:0=◦ 13:0=_,1=_,2=_,3=_,4=✳ 16:3=• 19:0=_,1=_,2=_,3=_,4=_,5=✳
+doc    *more words\n\t\n    -xend.\n  more words\n\t-xalpha\n* end.\n \t+xalpha\n   #+begin_center\n  * star inside\n-xalpha\n   #+end_center\n\t*x* star\n** - dash\n*******alpha\n** + plus\n+xend.\n** TODO more words\n * * star\n\t--- dash\n| - | + |\n**** star\n********\tmore words\n#+TITLE: t\n+end.\n \t#+BEGIN_src sh\n  + nested inside\n 1. end.\n \t#+end_src\n:PROPERTIES:\n:ID: x\n:END:\n#+begin_export html\n* heading inside\n\t  + beta\n
+indented 5:0=◉ 8:2=• 12:1=○ 14:1=○ 16:1=○ 17:1=• 20:3=◇ 33:3=◦
+plain 5:0=◉ 8:2=• 12:0=_,1=○ 14:0=_,1=○ 16:0=_,1=○ 17:1=• 20:0=_,1=_,2=_,3=◇ 33:3=◦
+doc ***\t* star\n******** TODO beta\n+x\n\t  #+begin_src\n- item inside\n-xterm :: desc\n\t  #+end_src\n
+indented 1:7=✳
+plain 1:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳
+doc     +beta\n \tbeta\n \talpha\n  --beta\n- dash\n \t#+BEGIN_example\n** deeper inside\n \t+xend.\n \t#+end_example\n**** TODO x\n****** alpha\n**** TODO beta\n\t- dash\n#+begin_center\n* heading inside\n -\tx\n#+end_center\n    *term :: desc\n   more words\n- dash\n#+BEGIN_quote\n\t--x\n#+end_quote\n- [ ] - dash\n*******\tTODO + plus\n** TODO - dash\n \t+ plus\n*x* star\n   -\tend.\n** TODO beta\n
+indented 4:0=◦ 9:3=◇ 10:5=✳ 11:3=◇ 12:1=◦ 14:0=◉ 15:1=◦ 19:0=◦ 23:0=◦ 25:1=○ 26:2=◦ 28:3=◦ 29:1=○
+plain 4:0=◦ 9:0=_,1=_,2=_,3=◇ 10:0=_,1=_,2=_,3=_,4=_,5=✳ 11:0=_,1=_,2=_,3=◇ 12:1=◦ 14:0=◉ 15:1=◦ 19:0=◦ 23:0=◦ 25:0=_,1=○ 26:2=◦ 28:3=◦ 29:0=_,1=○
+doc \t  +\tbeta\n \tbeta\n    *\tend.\n#+BEGIN_comment\n\t  *xx\n#+end_comment\n**** end.\n   - x\n***\tx\n*** end.\n  x\n* star\n** + plus\n #+begin_export html\n* heading inside\n    -\tterm :: desc\n #+end_export\n#+begin_src\n  + nested inside\n  -  \n#+end_src\n****** TODO beta\n\t  #+begin_src\n* heading inside\n* alpha\n\t  #+end_src\n#+begin_center\n- item inside\n  *xbeta\n#+end_center\n   #+BEGIN_src\n  * star inside\n\t-  term :: desc\n   #+end_src\n- dash\n*******TODO alpha\n
+indented 0:3=◦ 2:4=• 6:3=◇ 7:3=◦ 9:2=◈ 11:0=◉ 12:1=○ 15:4=◦ 21:5=✳ 24:0=◉ 27:0=◦ 34:0=◦
+plain 0:3=◦ 2:4=• 6:0=_,1=_,2=_,3=◇ 7:3=◦ 9:0=_,1=_,2=◈ 11:0=◉ 12:0=_,1=○ 15:4=◦ 21:0=_,1=_,2=_,3=_,4=_,5=✳ 24:0=◉ 27:0=◦ 34:0=◦
+doc \t- - dash\n******\tTODO * star\n   end.\n\t-\t+ plus\n
+indented 0:1=◦ 3:1=◦
+plain 0:1=◦ 3:1=◦
+doc x\n\t* more words\n#+BEGIN_export html\n* heading inside\n    2) term :: desc\n#+end_export\n+more words\n**** alpha\n    #+BEGIN_comment\n  + nested inside\n   - [ ] \n\n******* TODO + plus\n**** end.\n - dash\n** end.\n******beta\n    \n** TODO more words\n***\tbeta\n***** - dash\n#+begin_note\n- item inside\n   +x+ plus\n#+end_note\n* alpha\n\n**\tbeta\n   -  + plus\n********\tTODO * star\n    -x+ plus\n* more words\n\t  - [ ] \n\t- [X] + plus\n
+indented 1:1=• 7:3=◇ 9:2=◦ 10:3=◦ 12:6=✳ 13:3=◇ 14:1=◦ 15:1=○ 18:1=○ 20:4=✳ 22:0=◦ 25:0=◉ 28:3=◦ 31:0=◉ 32:3=◦ 33:1=◦
+plain 1:1=• 7:0=_,1=_,2=_,3=◇ 9:2=◦ 10:3=◦ 12:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:0=_,1=_,2=_,3=◇ 14:1=◦ 15:0=_,1=○ 18:0=_,1=○ 20:0=_,1=_,2=_,3=_,4=✳ 22:0=◦ 25:0=◉ 28:3=◦ 31:0=◉ 32:3=◦ 33:1=◦
+doc * TODO + plus\n--alpha\n\t#+BEGIN_comment\n  * star inside\n \t*\tx\n\t#+end_comment\n
+indented 0:0=◉ 3:2=• 4:2=•
+plain 0:0=◉ 3:2=• 4:2=•
+doc *******\tTODO x\n   *+ plus\n\t\n* star\n   #+begin_example\n  * star inside\n\t+ - dash\n   #+end_example\n\t+\tx\n   * star\n*****\tbeta\n*\tterm :: desc\n* star\n**** beta\n\n#+TITLE: t\n    - dash\n#+TITLE: t\n#+begin_src\n- item inside\n  -\t- dash\n#+end_src\n\n\t  +alpha\n\t+\t+ plus\n# - comment\n\t*\tx\n\t  *end.\n\t- dash\n* * star\n   -  term :: desc
+indented 3:0=◉ 8:1=◦ 9:3=• 12:0=◉ 13:3=◇ 16:4=◦ 24:1=◦ 26:1=• 28:1=◦ 29:0=◉ 30:3=◦
+plain 3:0=◉ 8:1=◦ 9:3=• 12:0=◉ 13:0=_,1=_,2=_,3=◇ 16:4=◦ 24:1=◦ 26:1=• 28:1=◦ 29:0=◉ 30:3=◦
+doc     - dash\n****** TODO beta\n -  x\n--- dash\n1. beta\n\t  #+begin_example\n* heading inside\n1. alpha\n\t  #+end_example\n  + x\n  \n***\tTODO beta\n******** TODO alpha\n
+indented 0:4=◦ 1:5=✳ 2:1=◦ 9:2=◦ 12:7=✳
+plain 0:4=◦ 1:0=_,1=_,2=_,3=_,4=_,5=✳ 2:1=◦ 9:2=◦ 12:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳
+doc \t  2) - dash\n  +beta\n#+BEGIN_quote\n* heading inside\n+\t\n#+end_quote\n******TODO end.\n* beta\n**end.\n****** x\n1. alpha\n2) term :: desc\n*** - dash\n**** TODO + plus\n:PROPERTIES:\n:ID: x\n:END:\n \n   *term :: desc\n: - fixed\n #+begin_comment\n  + nested inside\n    + x\n #+end_comment\n-x- dash\n\t  beta\n** more words\n  more words\n:LOGBOOK:\n- note\n:END:\n#+BEGIN_src sh\n  * star inside\n\t-  end.\n#+end_src\n
+indented 3:0=◉ 4:0=◦ 7:0=◉ 9:5=✳ 12:2=◈ 13:3=◇ 21:2=◦ 22:4=◦ 26:1=○ 29:0=◦
+plain 3:0=◉ 4:0=◦ 7:0=◉ 9:0=_,1=_,2=_,3=_,4=_,5=✳ 12:0=_,1=_,2=◈ 13:0=_,1=_,2=_,3=◇ 21:2=◦ 22:4=◦ 26:0=_,1=○ 29:0=◦
+doc #+TITLE: t\n****TODO end.\n:LOGBOOK:\n- note\n:END:\n\t-  end.\n+ x\n   -\t* star\n
+indented 3:0=◦ 5:1=◦ 6:0=◦ 7:3=◦
+plain 3:0=◦ 5:1=◦ 6:0=◦ 7:3=◦
+doc --more words\n# - comment\n\t  \n*** end.\n \n * * star\n*alpha\n \n:PROPERTIES:\n:ID: x\n:END:\n    end.\n| - | + |\n \t-xend.\n--more words\n******* TODO alpha\n** - dash\n*** TODO more words\n****** alpha\n\t  - term :: desc\n+\t+ plus
+indented 3:2=◈ 5:1=• 15:6=✳ 16:1=○ 17:2=◈ 18:5=✳ 19:3=◦ 20:0=◦
+plain 3:0=_,1=_,2=◈ 5:1=• 15:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 16:0=_,1=○ 17:0=_,1=_,2=◈ 18:0=_,1=_,2=_,3=_,4=_,5=✳ 19:3=◦ 20:0=◦
+doc  x\n**\tx\n  - dash\n- dash\n \t-- dash\n  *  x\nbeta\n** * star\n\t#+BEGIN_example\n** deeper inside\n\t  *x+ plus\n*****\tbeta\n| - | + |\n   more words\n\n  * star\n*****\t* star\n * star\n - dash\n*** TODO alpha\n#+TITLE: t\n******\t+ plus\n#+BEGIN_src\n  * star inside\n   -  x\n#+end_src\n  #+begin_export html\n *  x\n  #+end_export\n*\t- dash\n| - | + |\n
+indented 2:2=◦ 3:0=◦ 5:2=• 7:1=○ 15:2=• 17:1=• 18:1=◦ 19:2=◈
+plain 2:2=◦ 3:0=◦ 5:2=• 7:0=_,1=○ 15:2=• 17:1=• 18:1=◦ 19:0=_,1=_,2=◈
+doc \t2) beta\n*****TODO more words\n*** beta\n| - | + |\n#+begin_center\n- item inside\n    * more words\n#+end_center\n**** end.\n \t-x\n\t*\tmore words\n- dash\n#+begin_src\n    *\t\n#+end_src\n   \n \t-  beta\n +xend.\n\t  *\t+ plus\n   - [X] * star\n   beta\n**** TODO * star\n:PROPERTIES:\n:ID: x\n:END:\n* + plus\n\n* TODO * star\n - [ ] term :: desc\n  alpha\n    - [X] - dash
+indented 2:2=◈ 5:0=◦ 6:4=• 8:3=◇ 10:1=• 11:0=◦ 16:2=◦ 18:3=• 19:3=◦ 21:3=◇ 25:0=◉ 27:0=◉ 28:1=◦ 30:4=◦
+plain 2:0=_,1=_,2=◈ 5:0=◦ 6:4=• 8:0=_,1=_,2=_,3=◇ 10:1=• 11:0=◦ 16:2=◦ 18:3=• 19:3=◦ 21:0=_,1=_,2=_,3=◇ 25:0=◉ 27:0=◉ 28:1=◦ 30:4=◦
+doc ******** TODO - dash\n \t\n#+begin_src\n  - [X] + plus\n#+end_src\n    + plus\n beta\n    more words\n\t  #+begin_export html\n** deeper inside\n    *  alpha\n\t  #+end_export\nx\n****\tTODO alpha\n*term :: desc\n#+begin_center\n  * star inside\n\t* + plus\n#+end_center\n\tbeta\n| - | + |\n:LOGBOOK:\n- note\n:END:\n: - fixed\n
+indented 0:7=✳ 5:4=◦ 10:4=• 16:2=• 17:1=• 22:0=◦
+plain 0:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 5:4=◦ 10:4=• 16:2=• 17:1=• 22:0=◦
+doc ***** more words\n \t* star\n  #+begin_quote\n* heading inside\n  *beta\n\t  #+BEGIN_comment\n  + nested inside\n- [X] alpha\n\t  #+end_comment\n***** TODO * star\n****alpha\n******* TODO beta\n- [X] \n--end.\nbeta\n#+BEGIN_src\n-\n#+end_src\n #+begin_example\n* heading inside\n2) alpha\n #+end_example\n*\talpha\n    - dash\n
+indented 0:4=✳ 1:2=• 3:0=◉ 6:2=◦ 7:0=◦ 9:4=✳ 11:6=✳ 12:0=◦ 23:4=◦
+plain 0:0=_,1=_,2=_,3=_,4=✳ 1:2=• 3:0=◉ 6:2=◦ 7:0=◦ 9:0=_,1=_,2=_,3=_,4=✳ 11:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 12:0=◦ 23:4=◦
+doc     *term :: desc\n\t#+begin_comment\n** deeper inside\n  * - dash\n***\t* star\n    #+begin_verse\n  * star inside\n    - [X] term :: desc\n    #+end_verse\n** TODO - dash\n\t  x\n x\n**** TODO more words\n# - comment\n \t\n* x\n#+begin_quote\n  + nested inside\n   2) alpha\n#+end_quote\n   beta\n******TODO beta\n2) more words\n \t-x\n    *end.\n
+indented 2:1=○ 3:2=• 6:2=• 7:4=◦ 9:1=○ 12:3=◇ 15:0=◉ 17:2=◦
+plain 2:0=_,1=○ 3:2=• 6:2=• 7:4=◦ 9:0=_,1=○ 12:0=_,1=_,2=_,3=◇ 15:0=◉ 17:2=◦
+doc #+TITLE: t\n*\t* star\n#+begin_note\n** deeper inside\n+xx\n#+end_note\n***** alpha\n    \n* more words\n    #+begin_example\n* heading inside\n   -  x\n    #+end_example\n   - dash\n\t  #+BEGIN_example\n  *- dash\n\t  #+end_example\n- [ ] term :: desc\n * - dash\n *\talpha\n* star\n+\t- dash\n******** + plus\n- dash\n   + plus\n
+indented 3:1=○ 6:4=✳ 8:0=◉ 11:3=◦ 13:3=◦ 17:0=◦ 18:1=• 19:1=• 20:0=◉ 21:0=◦ 22:7=✳ 23:0=◦ 24:3=◦
+plain 3:0=_,1=○ 6:0=_,1=_,2=_,3=_,4=✳ 8:0=◉ 11:3=◦ 13:3=◦ 17:0=◦ 18:1=• 19:1=• 20:0=◉ 21:0=◦ 22:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 23:0=◦ 24:3=◦
+doc ** more words\n \t*\tterm :: desc\n+x* star\n***** beta\n \t#+BEGIN_src\n- item inside\n +alpha\n \t#+end_src\n \t#+begin_note\n  * star inside\n 1. * star\n \t#+end_note\n   - [ ] more words\n-x- dash\n#+begin_export html\n* heading inside\n\t2) \n#+end_export\n+x* star\n- dash\nmore words\n*******TODO alpha\n
+indented 0:1=○ 1:2=• 3:4=✳ 9:2=• 12:3=◦ 19:0=◦
+plain 0:0=_,1=○ 1:2=• 3:0=_,1=_,2=_,3=_,4=✳ 9:2=• 12:3=◦ 19:0=◦
+doc x\n    more words\n \t#+begin_verse\n  + nested inside\n-term :: desc\n \t#+end_verse\nx\n #+begin_example\n* heading inside\n- [X] + plus\n #+end_example\n\t  - dash\n****- dash\n:LOGBOOK:\n- note\n:END:\n* beta\n end.\n
+indented 3:2=◦ 9:0=◦ 11:3=◦ 14:0=◦ 16:0=◉
+plain 3:2=◦ 9:0=◦ 11:3=◦ 14:0=◦ 16:0=◉
+doc   +\tbeta\nx\n*\tTODO + plus\n\t  - [ ] more words\n* TODO x\n****end.\n1. end.\n #+BEGIN_center\n** deeper inside\n\t  1. x\n #+end_center\n  #+begin_src\n* heading inside\n -\talpha\n  #+end_src\n******** TODO alpha\n   - [X] + plus\n - dash\n   x\n+\t- dash\n\t-x+ plus\n  -x\n**** TODO * star\n \t- [X] + plus\n+\talpha\n* more words\n*******\tTODO beta\n   * star\n\t- more words\n\t  * x\n #+begin_note\n  + nested inside\n+\tmore words\n #+end_note\n \t-xx\n#+begin_src\n  * star inside\n\t2) \n#+end_src
+indented 0:2=◦ 3:3=◦ 4:0=◉ 8:1=○ 13:1=◦ 15:7=✳ 16:3=◦ 17:1=◦ 19:0=◦ 22:3=◇ 23:2=◦ 24:0=◦ 25:0=◉ 27:3=• 28:1=◦ 29:3=• 31:2=◦ 32:0=◦
+plain 0:2=◦ 3:3=◦ 4:0=◉ 8:0=_,1=○ 13:1=◦ 15:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 16:3=◦ 17:1=◦ 19:0=◦ 22:0=_,1=_,2=_,3=◇ 23:2=◦ 24:0=◦ 25:0=◉ 27:3=• 28:1=◦ 29:3=• 31:2=◦ 32:0=◦
+doc \t*  alpha\n#+BEGIN_example\n* heading inside\n \t* end.\n#+end_example\n \t-\talpha\n* + plus\n\t- dash\n\n   * alpha\n***TODO + plus\n  +* star\n    more words\nend.\n
+indented 0:1=• 3:2=• 5:2=◦ 6:0=◉ 7:1=◦ 9:3=•
+plain 0:1=• 3:2=• 5:2=◦ 6:0=◉ 7:1=◦ 9:3=•
+doc   *  term :: desc\n\t2) end.\n  \n\t  1. alpha\n***** + plus\nbeta\n* TODO end.\nend.\n* star\n* TODO alpha\n   - dash\nalpha
+indented 0:2=• 4:4=✳ 6:0=◉ 8:0=◉ 9:0=◉ 10:3=◦
+plain 0:2=• 4:0=_,1=_,2=_,3=_,4=✳ 6:0=◉ 8:0=◉ 9:0=◉ 10:3=◦
+doc  +\t+ plus\n*** TODO end.\n - [ ] \n******* TODO alpha\n******** alpha\n*** TODO end.\n****more words\n  -term :: desc\n \t* star\n\t- alpha\n| - | + |\n# - comment\n\t  -  + plus\n    #+begin_center\n\t  1. - dash\n    #+end_center\n:PROPERTIES:\n:ID: x\n:END:\n   \n#+TITLE: t\n****\tTODO x\n\t- \n
+indented 0:1=◦ 1:2=◈ 2:1=◦ 3:6=✳ 4:7=✳ 5:2=◈ 8:2=• 9:1=◦ 12:3=◦ 22:1=◦
+plain 0:1=◦ 1:0=_,1=_,2=◈ 2:1=◦ 3:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 4:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 5:0=_,1=_,2=◈ 8:2=• 9:1=◦ 12:3=◦ 22:1=◦
+doc \t#+begin_src\n** deeper inside\n  +x\n\t#+end_src\n- term :: desc\n\talpha\n****** alpha\nend.\n#+begin_quote\n\t- [ ] end.\n#+end_quote\n
+indented 4:0=◦ 6:5=✳ 9:1=◦
+plain 4:0=◦ 6:0=_,1=_,2=_,3=_,4=_,5=✳ 9:1=◦
+doc ******* beta\n******** TODO more words\n\t  *\talpha\n#+begin_src sh\n  + nested inside\n\t1. + plus\n#+end_src\n\t\n  #+BEGIN_src\n* heading inside\n-end.\n  #+end_src
+indented 0:6=✳ 1:7=✳ 2:3=•
+plain 0:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 1:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 2:3=•
+doc   #+BEGIN_export html\n* heading inside\n*\tbeta\n  #+end_export\n   -  * star\nbeta\n******* TODO + plus\n #+BEGIN_src sh\n** deeper inside\n   ** star\n #+end_src\n*******\tTODO + plus\n   x\n- [X] end.\n* end.\n****** * star\n- [ ] - dash\n   \n*\tbeta\n   - [ ] term :: desc\n:LOGBOOK:\n- note\n:END:\nalpha\n  - [ ] alpha\n    *alpha\n  2) end.\n- dash\n\n******\t+ plus\n end.\n****\tx\n:PROPERTIES:\n:ID: x\n:END:\n    end.\n
+indented 4:3=◦ 6:6=✳ 13:0=◦ 14:0=◉ 15:5=✳ 16:0=◦ 19:3=◦ 21:0=◦ 24:2=◦ 27:0=◦
+plain 4:3=◦ 6:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:0=◦ 14:0=◉ 15:0=_,1=_,2=_,3=_,4=_,5=✳ 16:0=◦ 19:3=◦ 21:0=◦ 24:2=◦ 27:0=◦
+doc    - dash\nalpha\n******x\n \t- * star\n******* TODO x\n******** TODO x\n** more words\n \t- dash\n    - * star\n   - alpha\n \t#+BEGIN_comment\n   ++ plus\n \t#+end_comment\nalpha\n# - comment\n
+indented 0:3=◦ 3:2=◦ 4:6=✳ 5:7=✳ 6:1=○ 7:2=◦ 8:4=◦ 9:3=◦
+plain 0:3=◦ 3:2=◦ 4:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 5:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 6:0=_,1=○ 7:2=◦ 8:4=◦ 9:3=◦
+doc   -x\n*beta\n   *\t- dash\n\t*\tmore words\n  #+BEGIN_verse\n  * star inside\n*  beta\n  #+end_verse\n#+BEGIN_verse\n- item inside\n*\tterm :: desc\n#+end_verse\n \t*\n
+indented 2:3=• 3:1=• 5:2=• 6:0=◉ 9:0=◦
+plain 2:3=• 3:1=• 5:2=• 6:0=◉ 9:0=◦
+doc \t\n *  alpha\n\tx\n \t#+BEGIN_center\n** deeper inside\n\t--alpha\n \t#+end_center\n- dash\n \t\n****\tTODO beta\n\t  \n\t  + \n*\tTODO alpha\n  2) beta\n***** TODO more words\n\t-more words\n:PROPERTIES:\n:ID: x\n:END:\n#+TITLE: t\n
+indented 1:1=• 4:1=○ 7:0=◦ 11:3=◦ 14:4=✳
+plain 1:1=• 4:0=_,1=○ 7:0=◦ 11:3=◦ 14:0=_,1=_,2=_,3=_,4=✳
+doc - alpha\n********+ plus\n**TODO end.\n  \n** TODO + plus\n***** beta\n   more words\n* * star\n \t* star\n- [X] * star\n *x* star\n\tbeta\n*******more words\n-x\n  -\t\n   --x\n \t+ * star\n    \n***alpha\n
+indented 0:0=◦ 4:1=○ 5:4=✳ 7:0=◉ 8:2=• 9:0=◦ 14:2=◦ 16:2=◦
+plain 0:0=◦ 4:0=_,1=○ 5:0=_,1=_,2=_,3=_,4=✳ 7:0=◉ 8:2=• 9:0=◦ 14:2=◦ 16:2=◦
+doc \t+ term :: desc\n    end.\n - beta\n   * star\n******TODO + plus\n +x\n*TODO alpha\n- [ ] * star\n\n*x- dash\n \t\n   \n** beta\n#+BEGIN_src sh\n* heading inside\n -xalpha\n#+end_src\n****+ plus\n
+indented 0:1=◦ 2:1=◦ 3:3=• 7:0=◦ 12:1=○
+plain 0:1=◦ 2:1=◦ 3:3=• 7:0=◦ 12:0=_,1=○
+doc :LOGBOOK:\n- note\n:END:\n \t* more words\n*xterm :: desc\n\t+x* star\n    alpha\n**** TODO x\n\t* * star\n   \nx\n\t  \n#+BEGIN_src sh\n** deeper inside\n--end.\n#+end_src\n   x\nend.\n+\tmore words\n*****\tTODO beta\n***\tTODO x\n#+BEGIN_verse\n* heading inside\n\t-term :: desc\n#+end_verse\n  \n-x- dash\n+\tbeta\n +end.\n
+indented 1:0=◦ 3:2=• 7:3=◇ 8:1=• 18:0=◦ 22:0=◉ 27:0=◦
+plain 1:0=◦ 3:2=• 7:0=_,1=_,2=_,3=◇ 8:1=• 18:0=◦ 22:0=◉ 27:0=◦
+doc +xterm :: desc\n# - comment\n\t+ plus\n * - dash\n--end.\n   alpha\n \t1. alpha\n******* - dash\n****TODO - dash\n2) alpha\n#+begin_center\n- item inside\n- [ ] \n+term :: desc\n   -x+ plus\n -\t* star\n******* TODO end.\n:LOGBOOK:\n- note\n:END:\n#+begin_note\n- item inside\n   *xend.\n#+end_note\n \n \tx\n-  alpha\n
+indented 2:1=◦ 3:1=• 7:6=✳ 11:0=◦ 12:0=◦ 15:1=◦ 16:6=✳ 18:0=◦ 21:0=◦ 26:0=◦
+plain 2:1=◦ 3:1=• 7:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 11:0=◦ 12:0=◦ 15:1=◦ 16:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 18:0=◦ 21:0=◦ 26:0=◦
+doc **** end.\n1. x\n*** TODO + plus\n**\tmore words\n - [X] x\n    #+begin_note\n* heading inside\n    - [X] end.\n    #+end_note\n\t  \n  * more words\n#+begin_src sh\n - [ ] term :: desc\n#+end_src\n*******\tx\n*** TODO * star\n**x\n #+begin_quote\n* heading inside\n\t  2) - dash\n #+end_quote\n  \n \t-  x\n   - dash\n* TODO + plus\n #+BEGIN_comment\n  + nested inside\n  +beta\n #+end_comment\n
+indented 0:3=◇ 2:2=◈ 4:1=◦ 6:0=◉ 7:4=◦ 10:2=• 15:2=◈ 18:0=◉ 22:2=◦ 23:3=◦ 24:0=◉ 26:2=◦
+plain 0:0=_,1=_,2=_,3=◇ 2:0=_,1=_,2=◈ 4:1=◦ 6:0=◉ 7:4=◦ 10:2=• 15:0=_,1=_,2=◈ 18:0=◉ 22:2=◦ 23:3=◦ 24:0=◉ 26:2=◦
+doc *******\talpha\n******** TODO end.\n\t\n    + plus\n--- dash\n    alpha\n- + plus\n
+indented 1:7=✳ 3:4=◦ 6:0=◦
+plain 1:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 3:4=◦ 6:0=◦
+doc ******** TODO x\n\t- - dash\n- dash\n**** TODO beta\n
+indented 0:7=✳ 1:1=◦ 2:0=◦ 3:3=◇
+plain 0:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 1:1=◦ 2:0=◦ 3:0=_,1=_,2=_,3=◇
+doc *** star\n    #+BEGIN_quote\n \t2) alpha\n    #+end_quote\n   alpha\n  * star\n    +x\n** TODO more words\n| - | + |
+indented 0:2=◈ 5:2=• 7:1=○
+plain 0:0=_,1=_,2=◈ 5:2=• 7:0=_,1=○
+doc + - dash\n*x- dash\n\t\n* TODO x\n + plus\n* star\n\t\n- [ ] x\n+xterm :: desc\n\t  end.\n  - [X] alpha\n#+begin_src sh\n  + nested inside\n    2) end.\n#+end_src\n   beta\n*  + plus\n| - | + |\n   + plus\n\t  #+begin_export html\n-\tend.\n\t  #+end_export\n#+BEGIN_comment\n  * star inside\n    -xterm :: desc\n#+end_comment\n  #+BEGIN_quote\n** deeper inside\n\t  -x+ plus\n  #+end_quote\n\tmore words\n\t  *\t- dash\n*\t- dash\n**** - dash\n    #+begin_example\n- item inside\n-\talpha\n    #+end_example\n  #+begin_src sh\n- item inside\n-xbeta\n  #+end_src\n
+indented 0:0=◦ 3:0=◉ 4:1=◦ 5:0=◉ 7:0=◦ 10:2=◦ 16:0=◉ 18:3=◦ 23:2=• 27:1=○ 31:3=• 33:3=◇
+plain 0:0=◦ 3:0=◉ 4:1=◦ 5:0=◉ 7:0=◦ 10:2=◦ 16:0=◉ 18:3=◦ 23:2=• 27:0=_,1=○ 31:3=• 33:0=_,1=_,2=_,3=◇
+doc \t  *  - dash\n \tmore words\n-  * star\n\n \t-  term :: desc\n   #+BEGIN_example\n   1. beta\n   #+end_example\n* star\n    #+begin_quote\n\t- [ ] end.\n    #+end_quote\nx\n******* end.\n*** beta\n******** alpha\n\t  more words\n******* - dash\n - beta\n**** more words\n*******\tTODO + plus\n\t  more words\n
+indented 0:3=• 2:0=◦ 4:2=◦ 8:0=◉ 10:1=◦ 13:6=✳ 14:2=◈ 15:7=✳ 17:6=✳ 18:1=◦ 19:3=◇
+plain 0:3=• 2:0=◦ 4:2=◦ 8:0=◉ 10:1=◦ 13:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 14:0=_,1=_,2=◈ 15:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 17:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 18:1=◦ 19:0=_,1=_,2=_,3=◇
+doc \t  2) + plus\nx\n   * \n    -\talpha\n
+indented 2:3=• 3:4=◦
+plain 2:3=• 3:4=◦
+doc + x\n    1. - dash\nalpha\n\t#+BEGIN_center\n** deeper inside\n   *\tbeta\n\t#+end_center\n:PROPERTIES:\n:ID: x\n:END:\n    alpha\n    * star\n    #+BEGIN_example\n  * star inside\n+x- dash\n    #+end_example\n*\t+ plus\nbeta\n#+TITLE: t\n#+begin_src\n* heading inside\n   +xalpha\n#+end_src\n   #+begin_export html\n  * star inside\n-xend.\n   #+end_export\n *  \n#+begin_verse\n  * star inside\n +\n#+end_verse
+indented 0:0=◦ 4:1=○ 5:3=• 11:4=• 27:1=• 29:2=•
+plain 0:0=◦ 4:0=_,1=○ 5:3=• 11:4=• 27:1=• 29:2=•
+doc *** + plus\n\t  \n   \n#+TITLE: t\n   #+begin_center\n  * star inside\n  -xx\n   #+end_center\n  more words\n  +xterm :: desc\n\t\n\t* - dash\n*\tTODO more words\n   \n**\tTODO * star\n\t  - term :: desc\n * more words\n   - term :: desc\n    \n   -  x\n\t+end.\n\t\n- dash\n#+begin_example\n** deeper inside\n\t  *\tx\n#+end_example\n******** TODO end.\n*** beta\n**** TODO alpha\n*alpha\n   more words\n \t- [ ] alpha
+indented 0:2=◈ 5:2=• 11:1=• 15:3=◦ 16:1=• 17:3=◦ 19:3=◦ 22:0=◦ 25:3=• 27:7=✳ 28:2=◈ 29:3=◇ 32:2=◦
+plain 0:0=_,1=_,2=◈ 5:2=• 11:1=• 15:3=◦ 16:1=• 17:3=◦ 19:3=◦ 22:0=◦ 25:3=• 27:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 28:0=_,1=_,2=◈ 29:0=_,1=_,2=_,3=◇ 32:2=◦
+doc ** TODO x\n\t  -  end.\n  - dash\n\t  - [ ] * star\n** beta\n   #+begin_quote\n* heading inside\n    -  end.\n   #+end_quote\n:LOGBOOK:\n- note\n:END:\n+more words\n\t2) more words\n  #+BEGIN_quote\n  + nested inside\n\t- [X] end.\n
+indented 0:1=○ 1:3=◦ 2:2=◦ 3:3=◦ 4:1=○ 6:0=◉ 7:4=◦ 10:0=◦ 15:2=◦ 16:1=◦
+plain 0:0=_,1=○ 1:3=◦ 2:2=◦ 3:3=◦ 4:0=_,1=○ 6:0=◉ 7:4=◦ 10:0=◦ 15:2=◦ 16:1=◦
+doc  \t#+BEGIN_quote\n* heading inside\n* alpha\n \t#+end_quote\n-\tterm :: desc\n| - | + |\n   more words\n   #+begin_src sh\n- item inside\n\t+xx\n   #+end_src\n-\tmore words\n\t  \n#+TITLE: t\n    * star\n\t  1. \n***TODO + plus\n| - | + |\n
+indented 1:0=◉ 2:0=◉ 4:0=◦ 11:0=◦ 14:4=•
+plain 1:0=◉ 2:0=◉ 4:0=◦ 11:0=◦ 14:4=•
+doc \t-xend.\n \t+end.\n   alpha\n\t  #+begin_note\n  * star inside\n-  end.\n\t  #+end_note\n********- dash\n***more words\n \t
+indented 4:2=• 5:0=◦
+plain 4:2=• 5:0=◦
+doc     end.\n*******\tTODO end.\n\t-xx\n*** more words\nx\n\t  1. more words\n\t  \n - end.\n  \n  beta\n   #+BEGIN_src sh\n- item inside\n\t  + term :: desc\n  --beta\n    +\tend.\n*****TODO x\n\t  #+BEGIN_comment\n\t  - [X] x\n\t  #+end_comment\n:LOGBOOK:\n- note\n:END:\n: - fixed\n+xx\n
+indented 3:2=◈ 7:1=◦ 11:0=◦ 12:3=◦ 14:4=◦ 17:3=◦ 20:0=◦
+plain 3:0=_,1=_,2=◈ 7:1=◦ 11:0=◦ 12:3=◦ 14:4=◦ 17:3=◦ 20:0=◦
+doc :LOGBOOK:\n- note\n:END:\n    \n  *\tterm :: desc\n*** TODO - dash\n****** TODO more words\n \t1. end.\n #+begin_note\n** deeper inside\n- [X] alpha\n #+end_note\n| - | + |\n#+begin_export html\n    1. term :: desc\n#+end_export\n** TODO alpha\n#+BEGIN_src sh\n** deeper inside\n  +\t\n:PROPERTIES:\n:ID: x\n:END:\n   *x+ plus\n********TODO + plus\n x\n    -xalpha\n  #+begin_note\n** deeper inside\n \t-\n  #+end_note\n| - | + |\n\t  #+BEGIN_src\n  * star inside\n-\tmore words\n\t  #+end_src\n***** end.\n\t\n*- dash\n: - fixed\n**** TODO - dash
+indented 1:0=◦ 4:2=• 5:2=◈ 6:5=✳ 9:1=○ 10:0=◦ 16:1=○ 19:2=◦ 28:1=○ 36:4=✳ 40:3=◇
+plain 1:0=◦ 4:2=• 5:0=_,1=_,2=◈ 6:0=_,1=_,2=_,3=_,4=_,5=✳ 9:0=_,1=○ 10:0=◦ 16:0=_,1=○ 19:2=◦ 28:0=_,1=○ 36:0=_,1=_,2=_,3=_,4=✳ 40:0=_,1=_,2=_,3=◇
+doc     \n***** TODO alpha\n*******TODO x\n\t  * star\n #+BEGIN_src sh\n-  \n #+end_src\n    * star\n#+TITLE: t\n*******\tTODO - dash\n****alpha\n \t\n*\tTODO * star\n\n: - fixed\n \tmore words\n  -end.\n\t--+ plus\n  \n**** more words\n#+TITLE: t\n
+indented 1:4=✳ 3:3=• 7:4=• 19:3=◇
+plain 1:0=_,1=_,2=_,3=_,4=✳ 3:3=• 7:4=• 19:0=_,1=_,2=_,3=◇
+doc  -\t* star\n\t#+BEGIN_src sh\n** deeper inside\n   ** star\n\t#+end_src\n * + plus\n***** - dash\n\t-beta\n - dash\n-xx\n  \n\n-beta\n| - | + |\n- [X] term :: desc\n*\tbeta\n   \n- dash\n  \n*** + plus\n*****\t* star\n* TODO alpha\n\t  #+BEGIN_example\n- item inside\n+\tmore words\n\t  #+end_example
+indented 0:1=◦ 5:1=• 6:4=✳ 8:1=◦ 14:0=◦ 17:0=◦ 19:2=◈ 21:0=◉
+plain 0:1=◦ 5:1=• 6:0=_,1=_,2=_,3=_,4=✳ 8:1=◦ 14:0=◦ 17:0=◦ 19:0=_,1=_,2=◈ 21:0=◉
+doc ** TODO alpha\n#+BEGIN_src\n  * star inside\n * - dash\n#+end_src\n********\tTODO more words\n**** star\n-xmore words\nalpha\n \tbeta\n\t#+begin_verse\n* heading inside\n+- dash\n\t#+end_verse\n******* TODO more words\n \t#+begin_export html\n  * star inside\n\t-  end.\n \t#+end_export\n\t#+begin_verse\n  * star inside\n+end.\n\t#+end_verse\n***** more words\n\t+ more words\n \t\n \t\n
+indented 0:1=○ 6:3=◇ 11:0=◉ 14:6=✳ 20:2=• 23:4=✳ 24:1=◦
+plain 0:0=_,1=○ 6:0=_,1=_,2=_,3=◇ 11:0=◉ 14:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 20:2=• 23:0=_,1=_,2=_,3=_,4=✳ 24:1=◦
+doc  #+begin_example\n  * star inside\n-\tend.\n #+end_example\n \t\n \t#+BEGIN_center\n  * star inside\n+term :: desc\n \t#+end_center\n \t\n\t1. beta\n* more words\n+\tbeta\n******\tmore words\n+xmore words\n\t* star\n *term :: desc\n*  * star\n#+begin_example\n* heading inside\n\t  *  end.\n#+end_example\n*** TODO more words\n| - | + |\n   +xterm :: desc\n- [ ] * star\n******TODO beta\n \t+ * star\n******TODO + plus\n
+indented 6:2=• 11:0=◉ 12:0=◦ 15:1=• 17:0=◉ 20:3=• 22:2=◈ 25:0=◦ 27:2=◦
+plain 6:2=• 11:0=◉ 12:0=◦ 15:1=• 17:0=◉ 20:3=• 22:0=_,1=_,2=◈ 25:0=◦ 27:2=◦
+doc   x\n    +x\n  -x+ plus\n+\t+ plus\n \t+xbeta\n
+indented 3:0=◦
+plain 3:0=◦
+doc  \t#+begin_src\n** deeper inside\n \t- more words\n \t#+end_src\n:LOGBOOK:\n- note\n:END:\n\t\n**+ plus\n***** TODO * star\n   + plus\n*** more words\n** * star\n| - | + |\n x\n  \n1. \n- dash\n****TODO alpha\n
+indented 2:2=◦ 5:0=◦ 9:4=✳ 10:3=◦ 11:2=◈ 12:1=○ 17:0=◦
+plain 2:2=◦ 5:0=◦ 9:0=_,1=_,2=_,3=_,4=✳ 10:3=◦ 11:0=_,1=_,2=◈ 12:0=_,1=○ 17:0=◦
+doc    -term :: desc\n\t* term :: desc\n#+BEGIN_quote\n  --+ plus\n#+end_quote\n \t#+BEGIN_center\n  * star inside\n  -\tx\n \t#+end_center\n\t#+begin_quote\n  + nested inside\n\t+- dash\n\t#+end_quote\n\n--- dash\n +\n******** TODO end.\n\t  *\tmore words\n****TODO + plus\n*x* star\n*** TODO x\n#+begin_verse\n\t*\t+ plus\n#+end_verse\n    *  x\n  * end.\n  - [X] \n   + plus\n:PROPERTIES:\n:ID: x\n:END:\n+- dash\n\t  #+BEGIN_example\n* heading inside\n*xend.\n\t  #+end_example\n
+indented 1:1=• 6:2=• 7:2=◦ 10:2=◦ 16:7=✳ 17:3=• 20:2=◈ 22:1=• 24:4=• 25:2=• 26:2=◦ 27:3=◦
+plain 1:1=• 6:2=• 7:2=◦ 10:2=◦ 16:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 17:3=• 20:0=_,1=_,2=◈ 22:1=• 24:4=• 25:2=• 26:2=◦ 27:3=◦
+doc -  \n*****\tbeta\n:LOGBOOK:\n- note\n:END:\n    #+BEGIN_src\n** deeper inside\n    --\n    #+end_src\n:LOGBOOK:\n- note\n:END:\n   #+BEGIN_verse\n- item inside\n\t  --term :: desc\n   #+end_verse\n\t  - dash\n \t+\t- dash\n2) more words\n
+indented 0:0=◦ 3:0=◦ 10:0=◦ 13:0=◦ 16:3=◦ 17:2=◦
+plain 0:0=◦ 3:0=◦ 10:0=◦ 13:0=◦ 16:3=◦ 17:2=◦
+doc  \n**** TODO x\n# - comment\n**alpha\nx
+indented 1:3=◇
+plain 1:0=_,1=_,2=_,3=◇
+doc #+BEGIN_src\n- item inside\n+\talpha\n#+end_src\n#+BEGIN_export html\n** deeper inside\n  *x\n#+end_export\n *\t\n \t-\talpha\n\t\n\t  #+BEGIN_note\n- item inside\n- [X] alpha\n\t  #+end_note\n \tmore words\n**** TODO alpha\n\t  + beta\n\t  #+BEGIN_comment\n** deeper inside\n   *x- dash\n\t  #+end_comment\n+\t+ plus\nmore words\n   \n\t  - * star\n  * alpha\n****x\n#+BEGIN_center\n  * star inside\n\t1. more words\n end.\n***alpha\n*****\tx\n * star\n \tmore words\n***** TODO alpha\n   -* star\n: - fixed\n
+indented 8:1=• 9:2=◦ 12:0=◦ 13:0=◦ 16:3=◇ 17:3=◦ 19:1=○ 22:0=◦ 25:3=◦ 26:2=• 29:2=• 34:1=• 36:4=✳
+plain 8:1=• 9:2=◦ 12:0=◦ 13:0=◦ 16:0=_,1=_,2=_,3=◇ 17:3=◦ 19:0=_,1=○ 22:0=◦ 25:3=◦ 26:2=• 29:2=• 34:1=• 36:0=_,1=_,2=_,3=_,4=✳
+doc \t\n******TODO * star\n\n   * star\n   *\talpha\n
+indented 3:3=• 4:3=•
+plain 3:3=• 4:3=•
+doc #+BEGIN_comment\n- item inside\n    1. beta\n#+end_comment\n********TODO x\nmore words\n****** + plus\n\t* star\n-\tmore words\n  more words\n- [ ] end.\n  \n*******TODO end.\n* star\n  -x* star\n
+indented 1:0=◦ 6:5=✳ 7:1=• 8:0=◦ 10:0=◦ 13:0=◉
+plain 1:0=◦ 6:0=_,1=_,2=_,3=_,4=_,5=✳ 7:1=• 8:0=◦ 10:0=◦ 13:0=◉
+doc \t\nbeta\n**** TODO more words\n   --+ plus\n***** TODO end.\n- dash\n\talpha\n\talpha\n****** star\n******** TODO * star\n*x\n***** TODO - dash\n+ plus\n******** star\n\t*  end.\n*****TODO end.\n**\t* star\n\t  #+BEGIN_note\n- item inside\n1. \n\t  #+end_note\n\t  \n#+BEGIN_example\n  + nested inside\n\t  +\t- dash\n#+end_example\n
+indented 2:3=◇ 4:4=✳ 5:0=◦ 8:5=✳ 9:7=✳ 11:4=✳ 12:0=◦ 13:7=✳ 14:1=• 18:0=◦
+plain 2:0=_,1=_,2=_,3=◇ 4:0=_,1=_,2=_,3=_,4=✳ 5:0=◦ 8:0=_,1=_,2=_,3=_,4=_,5=✳ 9:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 11:0=_,1=_,2=_,3=_,4=✳ 12:0=◦ 13:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 14:1=• 18:0=◦
+doc    #+BEGIN_note\n  + nested inside\n\t  -xend.\n   #+end_note\n****** TODO beta\n- [ ] - dash\n  \n\t#+begin_note\n    *xx\n1. beta\n*** TODO * star\n********\tTODO more words\n \t\n - end.\n - [ ] \n   \n   - [ ] alpha\n \tx\n-* star\n******beta\n**** beta\n
+indented 1:2=◦ 4:5=✳ 5:0=◦ 10:2=◈ 13:1=◦ 14:1=◦ 16:3=◦ 20:3=◇
+plain 1:2=◦ 4:0=_,1=_,2=_,3=_,4=_,5=✳ 5:0=◦ 10:0=_,1=_,2=◈ 13:1=◦ 14:1=◦ 16:3=◦ 20:0=_,1=_,2=_,3=◇
+doc :PROPERTIES:\n:ID: x\n:END:\n*xmore words\nend.\n-\t+ plus\n    1. * star\n    -  \n* star\n  #+begin_export html\n* heading inside\n  -xterm :: desc\n  #+end_export
+indented 5:0=◦ 7:4=◦ 8:0=◉
+plain 5:0=◦ 7:4=◦ 8:0=◉
+doc \t  2) \n\t*  * star\n \tbeta\n#+BEGIN_note\n  * star inside\n\t* more words\n****** TODO alpha\n#+begin_verse\n** deeper inside\n+xalpha\n#+end_verse\n- dash\n \t\n    + plus\n*\t\n:PROPERTIES:\n:ID: x\n:END:\n#+TITLE: t\n* * star\n #+begin_src\n +x- dash\n #+end_src\n#+BEGIN_src\n  * star inside\n \t*\talpha\n#+end_src\n2) alpha\n   -  + plus\n+ plus\n \t+beta\n  -  x\n
+indented 1:1=• 4:2=• 5:1=• 6:5=✳ 8:1=○ 11:0=◦ 13:4=◦ 19:0=◉ 28:3=◦ 29:0=◦ 31:2=◦
+plain 1:1=• 4:2=• 5:1=• 6:0=_,1=_,2=_,3=_,4=_,5=✳ 8:0=_,1=○ 11:0=◦ 13:4=◦ 19:0=◉ 28:3=◦ 29:0=◦ 31:2=◦
+doc | - | + |\n  #+begin_center\n** deeper inside\n  *\t- dash\n  #+end_center\n \tbeta\n*\tTODO x\n******** x\n****** - dash\n - dash\n   - [X] beta\n\n#+BEGIN_quote\n  * star inside\n\t  2) end.\n#+end_quote\n-  beta\n1. - dash\n*\tTODO x\n    *\tmore words\n    \n
+indented 2:1=○ 3:2=• 7:7=✳ 8:5=✳ 9:1=◦ 10:3=◦ 13:2=• 16:0=◦ 19:4=•
+plain 2:0=_,1=○ 3:2=• 7:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 8:0=_,1=_,2=_,3=_,4=_,5=✳ 9:1=◦ 10:3=◦ 13:2=• 16:0=◦ 19:4=•
+doc    - [ ] more words\nalpha\n*x+ plus\n    * star\n    #+begin_example\n  + nested inside\n\t*xalpha\n    #+end_example\n   \n\t\n| - | + |\n    \n\t  \n#+begin_center\n  + nested inside\n-x+ plus\n#+end_center\n* star\n*TODO beta\n   \n**beta\n +\t+ plus\n\t  - [ ] end.\n\t  #+begin_comment\n  + nested inside\n   *xterm :: desc\n\t  #+end_comment\n*** TODO beta\n-x\n\t+xalpha\n
+indented 0:3=◦ 3:4=• 14:2=◦ 17:0=◉ 21:1=◦ 22:3=◦ 24:2=◦ 27:2=◈
+plain 0:3=◦ 3:4=• 14:2=◦ 17:0=◉ 21:1=◦ 22:3=◦ 24:2=◦ 27:0=_,1=_,2=◈
+doc * TODO x\n  --more words\n***** TODO x\n** more words\n*\t* star\n**+ plus\n\t  end.\n \t#+BEGIN_export html\n -x- dash\n \t#+end_export\nbeta\n****** x\n   x\n* more words\nbeta\n-  beta\n  alpha\n#+begin_note\n  + nested inside\n\t  *  * star\n#+end_note\n\t* \n: - fixed\n-\t+ plus\n #+begin_src\n  * star inside\n    -+ plus\n #+end_src\n+\t\n \tx\n\t#+BEGIN_src sh\n- item inside\n - [ ] + plus\n\t#+end_src\n\t  more words\n\t  *+ plus\n*****TODO more words\n \t#+BEGIN_src sh\n  + nested inside\n\t  *  \n \t#+end_src
+indented 0:0=◉ 2:4=✳ 3:1=○ 11:5=✳ 13:0=◉ 15:0=◦ 18:2=◦ 19:3=• 21:1=• 23:0=◦ 28:0=◦
+plain 0:0=◉ 2:0=_,1=_,2=_,3=_,4=✳ 3:0=_,1=○ 11:0=_,1=_,2=_,3=_,4=_,5=✳ 13:0=◉ 15:0=◦ 18:2=◦ 19:3=• 21:1=• 23:0=◦ 28:0=◦
+doc \t  *x* star\n #+begin_comment\n  2) end.\n #+end_comment\n- * star\n- [ ] beta\n    #+BEGIN_comment\n* heading inside\n   -  beta\n    #+end_comment\n#+TITLE: t\n beta\n   - dash\n    *  alpha\n \tmore words\n# - comment\n  \n  -* star
+indented 4:0=◦ 5:0=◦ 7:0=◉ 8:3=◦ 12:3=◦ 13:4=•
+plain 4:0=◦ 5:0=◦ 7:0=◉ 8:3=◦ 12:3=◦ 13:4=•
+doc    +\tterm :: desc\n\t  + + plus\n***** TODO beta\n
+indented 0:3=◦ 1:3=◦ 2:4=✳
+plain 0:3=◦ 1:3=◦ 2:0=_,1=_,2=_,3=_,4=✳
+doc   \n* TODO x\n    --term :: desc\n******** TODO - dash\n   +alpha\n** beta\n  #+BEGIN_note\n- item inside\n \t-\t* star\n  #+end_note\n+alpha\n\n   #+begin_export html\n  * star inside\n\t- [ ] alpha\n   #+end_export\n: - fixed\n
+indented 1:0=◉ 3:7=✳ 5:1=○ 7:0=◦ 8:2=◦
+plain 1:0=◉ 3:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 5:0=_,1=○ 7:0=◦ 8:2=◦
+doc \t  -  * star\n\t\n\t- dash\n-  alpha\n********\tmore words\n    - x\n
+indented 0:3=◦ 2:1=◦ 3:0=◦ 5:4=◦
+plain 0:3=◦ 2:1=◦ 3:0=◦ 5:4=◦
+doc \t  - x\n#+BEGIN_quote\n  + nested inside\n\t1. beta\n#+end_quote\n* TODO + plus\n  #+begin_src sh\n*x* star\n** TODO * star\n #+BEGIN_center\n  + nested inside\n+- dash\n #+end_center\n  ** star\n******* - dash\n #+BEGIN_quote\n  + nested inside\n\t  *\t+ plus\n #+end_quote\n* * star\n\n  #+BEGIN_center\n \t- * star\n  #+end_center\n
+indented 0:3=◦ 2:2=◦ 5:0=◉ 10:2=◦ 14:6=✳ 16:2=◦ 17:3=• 19:0=◉ 22:2=◦
+plain 0:3=◦ 2:2=◦ 5:0=◉ 10:2=◦ 14:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 16:2=◦ 17:3=• 19:0=◉ 22:2=◦
+doc     #+BEGIN_quote\n  + nested inside\n-\tterm :: desc\n    #+end_quote\n   1. end.\nalpha\n\t  +xbeta\n********\tTODO end.\n******* + plus\n \t* star\n \t#+BEGIN_verse\n  +x+ plus\n \t#+end_verse\n\t- [ ] term :: desc\n #+begin_center\n* heading inside\n1. more words\n #+end_center\n+\tbeta\n\tbeta\n   #+BEGIN_src\n- item inside\n\t  +x- dash\n   #+end_src\n    2) alpha\n #+begin_src\n +xx\n** * star\n x\n- beta\n-  + plus\n:LOGBOOK:\n- note\n:END:\n*\tTODO + plus\n+x\n\t  end.\n    alpha\n
+indented 1:2=◦ 2:0=◦ 8:6=✳ 9:2=• 13:1=◦ 15:0=◉ 18:0=◦ 29:0=◦ 30:0=◦ 32:0=◦
+plain 1:2=◦ 2:0=◦ 8:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 9:2=• 13:1=◦ 15:0=◉ 18:0=◦ 29:0=◦ 30:0=◦ 32:0=◦
+doc +alpha\n#+begin_quote\n- item inside\n\t  *term :: desc\n#+end_quote\n** x\n
+indented 2:0=◦ 5:1=○
+plain 2:0=◦ 5:0=_,1=○
+doc    #+begin_src sh\n** deeper inside\n*beta\n   #+end_src\n \t*\t+ plus\n* * star\n 
+indented 4:2=• 5:0=◉
+plain 4:2=• 5:0=◉
+doc  #+BEGIN_src sh\n  * star inside\n\t--- dash\n #+end_src\nmore words\n   more words\n#+begin_src sh\n* heading inside\n-\tmore words\n#+end_src\n   \n   * star\n --more words\n --more words\n\t  #+BEGIN_example\n- item inside\n-  beta\n\t  #+end_example\n end.\n#+BEGIN_example\n** deeper inside\n \t+x\n#+end_example\nalpha\n\t- [ ] term :: desc\n ++ plus\n+ plus\n******* TODO * star\n: - fixed\n #+BEGIN_note\n  + nested inside\n 2) + plus\n #+end_note\n***** TODO more words\n# - comment\n*****\tbeta\n  #+BEGIN_src sh\n** deeper inside\n\t+beta\n  #+end_src\n\t+ plus\n***\tx\n    + plus\n-xterm :: desc\n
+indented 8:0=◦ 11:3=• 24:1=◦ 26:0=◦ 27:6=✳ 30:2=◦ 33:4=✳ 40:1=◦ 42:4=◦
+plain 8:0=◦ 11:3=• 24:1=◦ 26:0=◦ 27:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 30:2=◦ 33:0=_,1=_,2=_,3=_,4=✳ 40:1=◦ 42:4=◦
+doc  *xend.\n** TODO + plus\n*******alpha\n#+TITLE: t\n| - | + |\n   --- dash\n    #+begin_quote\n  + nested inside\n \t+ x\n    #+end_quote\n******TODO * star\n* TODO more words\n******** TODO * star\n   #+BEGIN_comment\n** deeper inside\n --term :: desc\n   #+end_comment\n****** + plus\n    #+BEGIN_example\n** deeper inside\n   +\tbeta\n    #+end_example\n- [ ] \n\t2) * star\n-xmore words\n***\talpha\n \t+ plus\n - [ ] more words\n\t#+BEGIN_example\n** deeper inside\n   * more words\n\t#+end_example\n#+begin_verse\n** deeper inside\n --end.\n#+end_verse\n
+indented 1:1=○ 7:2=◦ 8:2=◦ 11:0=◉ 12:7=✳ 14:1=○ 17:5=✳ 20:3=◦ 22:0=◦ 26:2=◦ 27:1=◦ 30:3=• 33:1=○
+plain 1:0=_,1=○ 7:2=◦ 8:2=◦ 11:0=◉ 12:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 14:0=_,1=○ 17:0=_,1=_,2=_,3=_,4=_,5=✳ 20:3=◦ 22:0=◦ 26:2=◦ 27:1=◦ 30:3=• 33:0=_,1=○
+doc #+BEGIN_example\n  * star inside\n -  alpha\n#+end_example\n    + x\n-x\n\t#+begin_export html\n -\tbeta\n\t#+end_export\n\t  \n****** beta\n***** - dash\n* TODO - dash\n * more words\n:PROPERTIES:\n:ID: x\n:END:\n*******+ plus\n:PROPERTIES:\n:ID: x\n:END:\n    -\tterm :: desc
+indented 4:4=◦ 10:5=✳ 11:4=✳ 12:0=◉ 13:1=• 21:4=◦
+plain 4:4=◦ 10:0=_,1=_,2=_,3=_,4=_,5=✳ 11:0=_,1=_,2=_,3=_,4=✳ 12:0=◉ 13:1=• 21:4=◦
+doc \t  -- dash\n    \n********\t- dash\n
+indented 
+plain 
+doc \t#+begin_verse\n* heading inside\n\t+xend.\n\t#+end_verse\n #+BEGIN_example\n* heading inside\n*xmore words\n #+end_example\n*******\tmore words\n 2) end.\n\t-term :: desc\n******* * star\n#+begin_comment\n- item inside\n  +alpha\n#+end_comment\n   --end.\n    -x- dash\n*\tTODO beta\n
+indented 1:0=◉ 11:6=✳ 13:0=◦
+plain 1:0=◉ 11:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:0=◦
+doc x\n1. \n\t-x+ plus\n- [X] * star\n*****\tbeta\n beta\nbeta\n  * more words\n
+indented 3:0=◦ 7:2=•
+plain 3:0=◦ 7:2=•
+doc   --end.\n******\tTODO - dash\n\t- [ ] - dash\n** TODO + plus\n*beta\n \talpha\nalpha\n   * end.\n    *more words\n   #+BEGIN_note\n- item inside\n    1. more words\n   #+end_note\n   #+BEGIN_verse\n  +\n   #+end_verse\n*TODO * star\n   + plus\n \t#+begin_verse\n* heading inside\n\t  -xterm :: desc\n: - fixed\n\t  \n   x\n\t+xend.\n\t* star\n    - dash\n* star\n    #+begin_quote\n-xx\n    #+end_quote\n\t*\t+ plus\n******* TODO + plus\n\t  - dash\n| - | + |
+indented 2:1=◦ 3:1=○ 7:3=• 10:0=◦ 17:3=◦ 19:0=◉ 25:1=• 26:4=◦ 27:0=◉ 31:1=• 32:6=✳ 33:3=◦
+plain 2:1=◦ 3:0=_,1=○ 7:3=• 10:0=◦ 17:3=◦ 19:0=◉ 25:1=• 26:4=◦ 27:0=◉ 31:1=• 32:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 33:3=◦
+doc  x\n\t  x\n:LOGBOOK:\n- note\n:END:\n -\t- dash\n\t* beta\n**** + plus\n+* star\n    +\t* star\n***** TODO + plus\n #+BEGIN_note\n  + nested inside\n  1. end.\n #+end_note\n** TODO + plus\n:PROPERTIES:\n:ID: x\n:END:\n\t\n+x* star\n \t- [X] \n********* star\n\t  \n*\t+ plus\n\t  end.\n** TODO alpha\n***** TODO + plus\n******** TODO alpha\n#+begin_src sh\n- item inside\n  1. more words\n#+end_src\n
+indented 3:0=◦ 5:1=◦ 6:1=• 7:3=◇ 9:4=◦ 10:4=✳ 12:2=◦ 15:1=○ 21:2=◦ 22:8=✳ 26:1=○ 27:4=✳ 28:7=✳
+plain 3:0=◦ 5:1=◦ 6:1=• 7:0=_,1=_,2=_,3=◇ 9:4=◦ 10:0=_,1=_,2=_,3=_,4=✳ 12:2=◦ 15:0=_,1=○ 21:2=◦ 22:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=_,8=✳ 26:0=_,1=○ 27:0=_,1=_,2=_,3=_,4=✳ 28:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳
+doc #+begin_verse\n  * star inside\n \t*  beta\n#+end_verse\n  - term :: desc\n #+begin_src\n   -xx\n #+end_src\n 1. term :: desc\n    x\n   *\tterm :: desc\n\t#+BEGIN_note\n  * star inside\n-\tterm :: desc\n\t#+end_note\n \t* more words\n    #+BEGIN_src sh\n* heading inside\n +* star\n    #+end_src\nmore words\n********\tx\n: - fixed\n***** TODO end.\n beta\n
+indented 1:2=• 2:2=• 4:2=◦ 10:3=• 12:2=• 13:0=◦ 15:2=• 23:4=✳
+plain 1:2=• 2:2=• 4:2=◦ 10:3=• 12:2=• 13:0=◦ 15:2=• 23:0=_,1=_,2=_,3=_,4=✳
+doc #+BEGIN_note\n- item inside\n+x- dash\n\t  #+BEGIN_comment\n* heading inside\n  --beta\n -  + plus\n:LOGBOOK:\n- note\n:END:\n**** TODO alpha\n    \n  #+BEGIN_center\n  + nested inside\n   +\tmore words\n  #+end_center\n    beta\nmore words\n*******\tTODO * star\n******* TODO more words\n:PROPERTIES:\n:ID: x\n:END:\n  *\t+ plus\n\t-  x\n#+TITLE: t\n\t\n \t+\t- dash\n  #+begin_comment\n** deeper inside\n    + more words\n\t-\t- dash\n\t  #+BEGIN_src sh\n+\tx\n\t  #+end_src\n   *more words\n *xx\n: - fixed\n+term :: desc\n#+TITLE: t\n***** TODO alpha\n* more words\n
+indented 1:0=◦ 4:0=◉ 6:1=◦ 8:0=◦ 10:3=◇ 13:2=◦ 14:3=◦ 19:6=✳ 23:2=• 24:1=◦ 27:2=◦ 29:1=○ 30:4=◦ 31:1=◦ 40:4=✳ 41:0=◉
+plain 1:0=◦ 4:0=◉ 6:1=◦ 8:0=◦ 10:0=_,1=_,2=_,3=◇ 13:2=◦ 14:3=◦ 19:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 23:2=• 24:1=◦ 27:2=◦ 29:0=_,1=○ 30:4=◦ 31:1=◦ 40:0=_,1=_,2=_,3=_,4=✳ 41:0=◉
+doc \t  #+begin_center\n* heading inside\n \t-beta\n\t  #+end_center\n****** - dash\n\n\t*\tend.\n***** end.\n   #+begin_verse\n** deeper inside\n\t--\n   #+end_verse\nbeta\n-* star\n: - fixed\n\t#+begin_verse\n    + * star\n\t#+end_verse\n    - [X] \n  \n   1. * star\n
+indented 1:0=◉ 4:5=✳ 6:1=• 7:4=✳ 9:1=○ 16:4=◦ 18:4=◦
+plain 1:0=◉ 4:0=_,1=_,2=_,3=_,4=_,5=✳ 6:1=• 7:0=_,1=_,2=_,3=_,4=✳ 9:0=_,1=○ 16:4=◦ 18:4=◦
+doc  #+BEGIN_comment\n- item inside\n-\t+ plus\n #+end_comment\n   +term :: desc\n****TODO end.\n  +end.\n* x\n++ plus\n \t+\tterm :: desc\n
+indented 1:0=◦ 2:0=◦ 7:0=◉ 9:2=◦
+plain 1:0=◦ 2:0=◦ 7:0=◉ 9:2=◦
+doc \t  *  - dash\n    \n***\t- dash\n    \n******* more words\n* alpha\n#+BEGIN_note\n* heading inside\n    *end.\n#+end_note\n\n\t-\t- dash\n   * star\n
+indented 0:3=• 4:6=✳ 5:0=◉ 7:0=◉ 11:1=◦ 12:3=•
+plain 0:3=• 4:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 5:0=◉ 7:0=◉ 11:1=◦ 12:3=•
+doc *****\tend.\n******TODO + plus\n********\t+ plus\n******* TODO beta\n\t  #+begin_example\n  * star inside\n  - [X] more words\n\t  #+end_example\n*** TODO + plus\n****** TODO - dash\n
+indented 3:6=✳ 8:2=◈ 9:5=✳
+plain 3:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 8:0=_,1=_,2=◈ 9:0=_,1=_,2=_,3=_,4=_,5=✳
+doc  #+begin_center\n  * star inside\n-\t* star\n******end.\n**\t+ plus\n #+begin_src\n- item inside\n  *x\n #+end_src\n:LOGBOOK:\n- note\n:END:\n #+begin_center\n- item inside\n*\t+ plus\n #+end_center\n    \n\t  +xend.\n  #+BEGIN_example\n* heading inside\n  -  - dash\n  #+end_example\n
+indented 1:2=• 2:0=◦ 10:0=◦ 13:0=◦ 20:2=◦
+plain 1:2=• 2:0=◦ 10:0=◦ 13:0=◦ 20:2=◦
+doc   *- dash\n *\t* star\n \t\n*\tTODO beta\n \t#+BEGIN_export html\n \t*\n \t#+end_export\n-  alpha\n\n\t-\tend.\n\t  #+BEGIN_src\n  * star inside\n\t+ \n\t  #+end_src\n*****\tend.\n   alpha\n\t- [X] more words\nalpha\n******\t* star\n\t#+BEGIN_src\n  * star inside\n    1. - dash\n\t#+end_src\n--\n\t*xx\nend.\nx\n\t+x- dash\n*xalpha\n**\t* star\n
+indented 1:1=• 7:0=◦ 9:1=◦ 16:1=◦
+plain 1:1=• 7:0=◦ 9:1=◦ 16:1=◦
+doc    beta\n -* star\n\t  +xmore words\nalpha\n**\tTODO beta\n   *x\n
+indented 
+plain 
+doc *  + plus\n  - [X] more words\n \t*x* star\n******** TODO - dash\n   \n end.\nalpha\n\t  +\t- dash\n - [X] x\n + plus\n\t+xx\n* beta\n** TODO * star\nbeta\n#+begin_verse\n  + nested inside\n +\tx\n** beta\nbeta\n\t#+BEGIN_verse\n  + nested inside\n \t- [ ] end.\n\t#+end_verse\n \t+* star\n*\t\n   #+BEGIN_comment\n** deeper inside\n   -  term :: desc\n   #+end_comment
+indented 0:0=◉ 1:2=◦ 3:7=✳ 7:3=◦ 8:1=◦ 9:1=◦ 11:0=◉ 12:1=○ 15:2=◦ 16:1=◦ 17:1=○ 20:2=◦ 21:2=◦ 26:1=○ 27:3=◦
+plain 0:0=◉ 1:2=◦ 3:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 7:3=◦ 8:1=◦ 9:1=◦ 11:0=◉ 12:0=_,1=○ 15:2=◦ 16:1=◦ 17:0=_,1=○ 20:2=◦ 21:2=◦ 26:0=_,1=○ 27:3=◦
+doc    *xend.\n2) - dash\n++ plus\n    #+begin_example\n** deeper inside\n* x\n    #+end_example\n********\tTODO alpha\n1. alpha\n    2) x\n\t  2) \n#+BEGIN_example\n  * star inside\n*  term :: desc\n#+end_example\n +x* star\n
+indented 5:0=◉
+plain 5:0=◉
+doc  \t+- dash\n****** TODO - dash\n    - \n2) \n  +xalpha\n \t#+begin_note\n   -\t\n*\t- dash\n  #+begin_src\n  + nested inside\n-xalpha\n  #+end_src\n\t  \n**** alpha\n#+BEGIN_center\n* heading inside\n + - dash\n#+end_center\n #+BEGIN_export html\n  + nested inside\n2) * star\n #+end_export\n#+TITLE: t\n +\t* star\n# - comment\n \t*  more words\n \t* star\n\t-\tbeta\n
+indented 1:5=✳ 2:4=◦ 6:3=◦ 13:3=◇ 15:0=◉ 16:1=◦ 23:1=◦ 25:2=• 26:2=• 27:1=◦
+plain 1:0=_,1=_,2=_,3=_,4=_,5=✳ 2:4=◦ 6:3=◦ 13:0=_,1=_,2=_,3=◇ 15:0=◉ 16:1=◦ 23:1=◦ 25:2=• 26:2=• 27:1=◦
+doc \t  + plus\n #+BEGIN_src sh\n- item inside\n \t2) end.\n*** TODO + plus\n| - | + |\n   +\t- dash\n    #+begin_example\n- item inside\n    ++ plus\n    #+end_example\n| - | + |\n  end.\n*******\tTODO + plus\n#+begin_src\n  + nested inside\n 2) term :: desc\n:LOGBOOK:\n- note\n:END:\n    \n  +\t\n   beta\n    * star\nmore words\n
+indented 0:3=◦ 6:3=◦ 15:2=◦ 18:0=◦ 21:2=◦ 23:4=•
+plain 0:3=◦ 6:3=◦ 15:2=◦ 18:0=◦ 21:2=◦ 23:4=•
+doc * TODO * star\n\t  #+begin_src\n** deeper inside\n- [ ] - dash\n\t  #+end_src\n****** TODO + plus\n  end.\n\t* star\n   + plus\n: - fixed\n\t#+BEGIN_comment\n- item inside\n    *x* star\n\t#+end_comment\n*** end.
+indented 0:0=◉ 3:0=◦ 5:5=✳ 7:1=• 8:3=◦ 11:0=◦ 14:2=◈
+plain 0:0=◉ 3:0=◦ 5:0=_,1=_,2=_,3=_,4=_,5=✳ 7:1=• 8:3=◦ 11:0=◦ 14:0=_,1=_,2=◈
+doc *****\tmore words\n \tbeta\n    2) \n#+begin_export html\n** deeper inside\n    -\tterm :: desc\n#+end_export\n- alpha\n\t  beta\n+xend.\n*****\tmore words\n******** TODO + plus\n   -x+ plus\n:LOGBOOK:\n- note\n:END:\n******\t- dash\n*** TODO x\n* beta\n**\t- dash\n\t*\t- dash\n\t  - dash\n\t#+BEGIN_comment\n  * star inside\n \t+\tterm :: desc\n\t#+end_comment\nbeta\n* + plus\n    #+BEGIN_example\n* heading inside\n +x* star\n    #+end_example\n:PROPERTIES:\n:ID: x\n:END:\n   + plus\n
+indented 5:4=◦ 7:0=◦ 11:7=✳ 14:0=◦ 17:2=◈ 18:0=◉ 20:1=• 21:3=◦ 23:2=• 24:2=◦ 27:0=◉ 35:3=◦
+plain 5:4=◦ 7:0=◦ 11:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 14:0=◦ 17:0=_,1=_,2=◈ 18:0=◉ 20:1=• 21:3=◦ 23:2=• 24:2=◦ 27:0=◉ 35:3=◦
+doc | - | + |\n***** - dash\n #+BEGIN_quote\n+- dash\n #+end_quote\n#+BEGIN_src sh\n** deeper inside\n*  x\n#+end_src\n#+begin_verse\n* heading inside\n   * + plus\n#+end_verse\n    - * star\n\n\t#+begin_note\n - * star\n\t#+end_note\n+ plus\n\t*\tend.\n    #+BEGIN_note\n* heading inside\n \t-xmore words\n    #+end_note\n:LOGBOOK:\n- note\n:END:\n****+ plus\n****** TODO - dash\n\t  - [X] x\n \t+ plus\n*TODO * star\n\n** + plus\n    - [X] beta\n
+indented 1:4=✳ 7:0=◉ 10:0=◉ 11:3=• 13:4=◦ 16:1=◦ 18:0=◦ 19:1=• 21:0=◉ 25:0=◦ 28:5=✳ 29:3=◦ 30:2=◦ 33:1=○ 34:4=◦
+plain 1:0=_,1=_,2=_,3=_,4=✳ 7:0=◉ 10:0=◉ 11:3=• 13:4=◦ 16:1=◦ 18:0=◦ 19:1=• 21:0=◉ 25:0=◦ 28:0=_,1=_,2=_,3=_,4=_,5=✳ 29:3=◦ 30:2=◦ 33:0=_,1=○ 34:4=◦
+doc | - | + |\n    * star\n******* more words\n| - | + |\n    2) alpha\n\t  *\tbeta\n** * star\n\t  alpha\n\tend.\n- + plus\n*******\tTODO x\n*x+ plus\n \tend.\n  #+BEGIN_quote\n\t+ end.\n  #+end_quote\n
+indented 1:4=• 2:6=✳ 5:3=• 6:1=○ 9:0=◦ 14:1=◦
+plain 1:4=• 2:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 5:3=• 6:0=_,1=○ 9:0=◦ 14:1=◦
+doc **** TODO end.\n\t  *  x\n   *more words\n #+BEGIN_center\n  * star inside\n  +\t\n #+end_center\n#+begin_src\n  * star inside\n  *  * star\n#+end_src\n *term :: desc\n\t+- dash\n    end.\n: - fixed\n
+indented 0:3=◇ 1:3=• 4:2=• 5:2=◦
+plain 0:0=_,1=_,2=_,3=◇ 1:3=• 4:2=• 5:2=◦
+doc -\t* star\n\t  \n* + plus\n \t-\t\n   \n \t#+BEGIN_src sh\n- [X] - dash\n \t#+end_src\n \t-end.\n*\tTODO * star\n  #+BEGIN_verse\n* heading inside\n   - [ ] + plus\n  #+end_verse\n** TODO beta\n
+indented 0:0=◦ 2:0=◉ 3:2=◦ 11:0=◉ 12:3=◦ 14:1=○
+plain 0:0=◦ 2:0=◉ 3:2=◦ 11:0=◉ 12:3=◦ 14:0=_,1=○
+doc :LOGBOOK:\n- note\n:END:\nend.\n    --* star\n\tmore words\n  - [ ] \n******* alpha\n: - fixed\n******TODO alpha\n******TODO + plus\n\tx\n\n*TODO more words\n    \n+\tbeta\n  x\n-  term :: desc\n\t#+BEGIN_quote\n  + nested inside\n   *x+ plus\n\t#+end_quote\n#+begin_comment\n  + nested inside\n    *\tx\n#+end_comment\n| - | + |\n:LOGBOOK:\n- note\n:END:\n    #+BEGIN_export html\n** deeper inside\n\t  + alpha\n    #+end_export\n\tmore words\n#+TITLE: t\n   end.\n  *xbeta\n--beta\n
+indented 1:0=◦ 6:2=◦ 7:6=✳ 15:0=◦ 17:0=◦ 19:2=◦ 23:2=◦ 24:4=• 28:0=◦ 32:3=◦
+plain 1:0=◦ 6:2=◦ 7:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 15:0=◦ 17:0=◦ 19:2=◦ 23:2=◦ 24:4=• 28:0=◦ 32:3=◦
+doc * star\n#+BEGIN_center\n  * star inside\n \t*  end.\n#+end_center\n x\n  -xalpha\n\t\n***\tTODO beta\n**** TODO end.\n
+indented 0:0=◉ 2:2=• 3:2=• 9:3=◇
+plain 0:0=◉ 2:2=• 3:2=• 9:0=_,1=_,2=_,3=◇
+doc -  end.\n  1. \n***** TODO end.\n****\tmore words\n:PROPERTIES:\n:ID: x\n:END:\n
+indented 0:0=◦ 2:4=✳
+plain 0:0=◦ 2:0=_,1=_,2=_,3=_,4=✳
+doc | - | + |\n \t\n| - | + |\n#+TITLE: t\n \t-end.\n#+begin_comment\n- item inside\n  + more words\n#+end_comment\n   - [ ] \n\tbeta\n#+begin_example\n- item inside\n*beta\n#+end_example\n   #+begin_src sh\n* heading inside\n\t- [X] beta\n   #+end_src\n**** TODO beta\n2) x\nbeta\n\t- dash\n   end.\n \t#+BEGIN_src\n* heading inside\n +beta\n \t*\tterm :: desc\n\t*  \n** star\n
+indented 6:0=◦ 7:2=◦ 9:3=◦ 17:1=◦ 19:3=◇ 22:1=◦ 27:2=• 28:1=• 29:1=○
+plain 6:0=◦ 7:2=◦ 9:3=◦ 17:1=◦ 19:0=_,1=_,2=_,3=◇ 22:1=◦ 27:2=• 28:1=• 29:0=_,1=○
+doc    -\tmore words\n   #+begin_src\n* heading inside\n  - - dash\n   #+end_src\n******** TODO alpha\n****** TODO x\n****TODO - dash\n\n   - x\n  #+begin_example\n** deeper inside\n *x\n  #+end_example\n| - | + |\n*\tterm :: desc\n  #+begin_comment\n** deeper inside\n    +xbeta\n  #+end_comment\n    #+BEGIN_export html\n- item inside\n \t+ + plus\n    #+end_export\n\t  alpha\n   \n    + x\n******** - dash\n\t  \n-+ plus\n***** TODO more words\n #+begin_quote\n* heading inside\n   +term :: desc\n #+end_quote
+indented 0:3=◦ 3:2=◦ 5:7=✳ 6:5=✳ 9:3=◦ 17:1=○ 26:4=◦ 27:7=✳ 30:4=✳ 32:0=◉
+plain 0:3=◦ 3:2=◦ 5:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 6:0=_,1=_,2=_,3=_,4=_,5=✳ 9:3=◦ 17:0=_,1=○ 26:4=◦ 27:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 30:0=_,1=_,2=_,3=_,4=✳ 32:0=◉
+doc     - * star\n   +end.\n \t--\n\t  +x* star\n -\tmore words\n \talpha\n+xend.\n*** + plus\n #+BEGIN_export html\n** deeper inside\n   ++ plus\n #+end_export\n\t  *\tend.\n****** TODO + plus\n
+indented 0:4=◦ 4:1=◦ 7:2=◈ 12:3=• 13:5=✳
+plain 0:4=◦ 4:1=◦ 7:0=_,1=_,2=◈ 12:3=• 13:0=_,1=_,2=_,3=_,4=_,5=✳
+doc  \n \n  \n# - comment\n**TODO - dash\n***\tTODO * star\n
+indented 
+plain 
+doc \tbeta\n   - - dash\n**** more words\n  2) * star\n    #+begin_export html\n* heading inside\n-  + plus\n    #+end_export\n: - fixed\n*******\tTODO beta\n-  end.\n\t* star\n*******alpha\n******* - dash\n #+begin_src\n** deeper inside\n   *  more words\n #+end_src\n    - dash\n*******TODO end.\n    alpha\n*******beta\n****** end.\n\t  #+begin_src\n  + nested inside\n-\t- dash\n
+indented 1:3=◦ 2:3=◇ 6:0=◦ 10:0=◦ 11:1=• 13:6=✳ 16:3=• 18:4=◦ 22:5=✳ 24:2=◦ 25:0=◦
+plain 1:3=◦ 2:0=_,1=_,2=_,3=◇ 6:0=◦ 10:0=◦ 11:1=• 13:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 16:3=• 18:4=◦ 22:0=_,1=_,2=_,3=_,4=_,5=✳ 24:2=◦ 25:0=◦
+doc   end.\n:LOGBOOK:\n- note\n:END:\n + plus\n******** end.\n*******beta\n more words\n
+indented 2:0=◦ 4:1=◦ 5:7=✳
+plain 2:0=◦ 4:1=◦ 5:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳
+doc **** beta\n    2) x\n    \n   +xalpha\n   - [ ] + plus\n  \n**** - dash\n\t  +xx\n  -\tend.\nx\n    x\n--x\n:LOGBOOK:\n- note\n:END:\n*******\t* star\n \t* star\n   -  + plus\n    - dash\n   *x\n\tbeta\n#+BEGIN_src\n* heading inside\n   -\talpha\n#+end_src\n#+begin_export html\n- item inside\n   - \n#+end_export\n***** star\n\t#+BEGIN_src\n  * star inside\n+\tend.\n\t#+end_src\n***** TODO x\n****** TODO + plus\n
+indented 0:3=◇ 4:3=◦ 6:3=◇ 8:2=◦ 13:0=◦ 16:2=• 17:3=◦ 18:4=◦ 23:3=◦ 29:4=✳ 34:4=✳ 35:5=✳
+plain 0:0=_,1=_,2=_,3=◇ 4:3=◦ 6:0=_,1=_,2=_,3=◇ 8:2=◦ 13:0=◦ 16:2=• 17:3=◦ 18:4=◦ 23:3=◦ 29:0=_,1=_,2=_,3=_,4=✳ 34:0=_,1=_,2=_,3=_,4=✳ 35:0=_,1=_,2=_,3=_,4=_,5=✳
+doc  *  + plus\n*** TODO beta\n****** TODO end.\n\t#+begin_src sh\n\t*x* star\n\t#+end_src\n  alpha\n \t- [X] - dash\n    *xmore words\n\t#+BEGIN_src\n* heading inside\n*  + plus\n\t#+end_src\n\t-  beta\n| - | + |\n\t  \n****- dash\n****\tTODO alpha\n*******\talpha\n \t- [X] x\n \n: - fixed\n#+begin_verse\n* heading inside\n    - [ ] beta\n#+end_verse\n + end.\n-\tx\n****** TODO more words\n\t  + + plus\n
+indented 0:1=• 1:2=◈ 2:5=✳ 7:2=◦ 11:0=◉ 13:1=◦ 19:2=◦ 23:0=◉ 24:4=◦ 26:1=◦ 27:0=◦ 28:5=✳ 29:3=◦
+plain 0:1=• 1:0=_,1=_,2=◈ 2:0=_,1=_,2=_,3=_,4=_,5=✳ 7:2=◦ 11:0=◉ 13:1=◦ 19:2=◦ 23:0=◉ 24:4=◦ 26:1=◦ 27:0=◦ 28:0=_,1=_,2=_,3=_,4=_,5=✳ 29:3=◦
+doc    \n****beta\n\t  *  - dash\n  \n * more words\n\t- dash\n******** more words\n \t*  + plus\n*** TODO + plus\n  2) * star\n
+indented 2:3=• 4:1=• 5:1=◦ 6:7=✳ 7:2=• 8:2=◈
+plain 2:3=• 4:1=• 5:1=◦ 6:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 7:2=• 8:0=_,1=_,2=◈
+doc +xterm :: desc\n--x\n\t#+BEGIN_quote\n- item inside\n*  * star\n\t#+end_quote\n  - [ ] - dash\n    \n-xterm :: desc\n2) term :: desc\n    #+BEGIN_export html\n** deeper inside\n \t-\t* star\n    #+end_export\n1. - dash\n+xx\n   +xbeta\n**** - dash\n:LOGBOOK:\n- note\n:END:\n****** TODO - dash\n********TODO alpha\n*xx\n \t1. + plus\n1. more words\n: - fixed\n- dash\n    \n
+indented 3:0=◦ 4:0=◉ 6:2=◦ 12:2=◦ 17:3=◇ 19:0=◦ 21:5=✳ 27:0=◦
+plain 3:0=◦ 4:0=◉ 6:2=◦ 12:2=◦ 17:0=_,1=_,2=_,3=◇ 19:0=◦ 21:0=_,1=_,2=_,3=_,4=_,5=✳ 27:0=◦
+doc     alpha\n\t  +x\n#+BEGIN_note\n- item inside\n*x\n#+end_note\n \tx\n   +xx\n   - + plus\n
+indented 3:0=◦ 8:3=◦
+plain 3:0=◦ 8:3=◦
+doc -xend.\n- [ ] end.\n+\tterm :: desc\n:LOGBOOK:\n- note\n:END:\n
+indented 1:0=◦ 2:0=◦ 4:0=◦
+plain 1:0=◦ 2:0=◦ 4:0=◦
+doc   \n   *xx\n*end.\n x\n
+indented 
+plain 
+doc   beta\n-\tbeta\n:LOGBOOK:\n- note\n:END:\n#+begin_export html\n** deeper inside\n1. more words\n#+end_export\n    #+BEGIN_example\n* heading inside\n +alpha\n    #+end_example\n***beta\n\n   - [ ] x\nmore words\n   -\tx\n\t* term :: desc\n\t+ plus\n  #+BEGIN_verse\n  * star inside\n*xmore words\n  #+end_verse\n* x\n****\tbeta\n********\tmore words\n: - fixed\n\t#+begin_quote\n  * star inside\n--more words\n\t#+end_quote\n#+BEGIN_export html\n  -\tx\n#+end_export\n#+BEGIN_src\n  + nested inside\n\t  2) - dash\n#+end_src\n *beta\n\t  -xmore words\n
+indented 1:0=◦ 3:0=◦ 15:3=◦ 17:3=◦ 18:1=• 19:1=◦ 21:2=• 24:0=◉ 29:2=•
+plain 1:0=◦ 3:0=◦ 15:3=◦ 17:3=◦ 18:1=• 19:1=◦ 21:2=• 24:0=◉ 29:2=•
+doc \t  #+BEGIN_example\n  + nested inside\n+\t\n\t  #+end_example\n:PROPERTIES:\n:ID: x\n:END:\n \t\n******\tTODO more words\n  x\n****\tTODO end.\n-\t+ plus\n   +\t- dash\n\t  --x\n** TODO * star\n\t\n \t+\t\n#+BEGIN_verse\n  * star inside\n-\n#+end_verse\n*xend.\n
+indented 11:0=◦ 12:3=◦ 14:1=○ 16:2=◦ 18:2=•
+plain 11:0=◦ 12:3=◦ 14:0=_,1=○ 16:2=◦ 18:2=•
+doc #+begin_center\n* heading inside\n-alpha\n**** alpha\n\n+alpha\n1. x\n
+indented 1:0=◉ 3:3=◇
+plain 1:0=◉ 3:0=_,1=_,2=_,3=◇
+doc    #+BEGIN_comment\n* heading inside\n\t+xalpha\n   #+end_comment\n    1. term :: desc\n   - dash\n  \n    #+begin_src sh\n** deeper inside\n\t  1. x\n    #+end_src\n#+BEGIN_src sh\n  * star inside\n  *\tterm :: desc\n#+end_src\n#+begin_note\n* heading inside\n\t  1. + plus\n#+end_note\n
+indented 1:0=◉ 5:3=◦ 16:0=◉
+plain 1:0=◉ 5:3=◦ 16:0=◉
+doc ***** TODO - dash\n+x- dash\n***** * star\n\t#+begin_verse\n *xmore words\n\t#+end_verse\n    #+BEGIN_src\n  + nested inside\n -xterm :: desc\nalpha\n \t#+BEGIN_quote\n--+ plus\n \t#+end_quote\n| - | + |\n - term :: desc\n    -xalpha\n\t  alpha\n****** * star\n  \n\t  \n   #+begin_src sh\n  + nested inside\n   + more words\n   #+end_src\n** TODO + plus\n******* more words\n\t  *\tbeta\n\t  #+BEGIN_src sh\n** deeper inside\n2) \n\t  #+end_src\n\t- more words\n \n\t  -x- dash\n* TODO end.\n******** + plus\n- dash\n- [ ] * star\n \t
+indented 0:4=✳ 2:4=✳ 24:1=○ 25:6=✳ 26:3=• 31:1=◦ 34:0=◉ 35:7=✳ 36:0=◦ 37:0=◦
+plain 0:0=_,1=_,2=_,3=_,4=✳ 2:0=_,1=_,2=_,3=_,4=✳ 24:0=_,1=○ 25:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 26:3=• 31:1=◦ 34:0=◉ 35:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 36:0=◦ 37:0=◦
+doc \t  --* star\n#+begin_src\n* heading inside\n\t  - [X] + plus\n#+end_src\n more words\nx\n\tx\n****\t+ plus\n   * star\n   alpha\n   + - dash\n#+BEGIN_note\n* heading inside\n \t+xterm :: desc\n***** TODO + plus\n    #+BEGIN_verse\n* heading inside\n- [X] + plus\n    #+end_verse\n
+indented 3:3=◦ 9:3=• 11:3=◦ 13:0=◉ 15:4=✳ 17:0=◉ 18:0=◦
+plain 3:3=◦ 9:3=• 11:3=◦ 13:0=◉ 15:0=_,1=_,2=_,3=_,4=✳ 17:0=◉ 18:0=◦
+doc #+BEGIN_comment\n  * star inside\n1. end.\n#+end_comment\n \t* star\n\t- [X] more words\n: - fixed\n    * star\n  #+begin_center\n \t*more words\n  #+end_center\n    - dash\n:PROPERTIES:\n:ID: x\n:END:\n\t* star\n****\tbeta\n********end.\n:LOGBOOK:\n- note\n:END:\n***** TODO - dash\n\t  #+BEGIN_export html\n** deeper inside\n-  term :: desc\n\t  #+end_export\n   more words\n\t  + - dash\n
+indented 1:2=• 4:2=• 5:1=◦ 7:4=• 11:4=◦ 15:1=• 19:0=◦ 21:4=✳ 24:0=◦ 27:3=◦
+plain 1:2=• 4:2=• 5:1=◦ 7:4=• 11:4=◦ 15:1=• 19:0=◦ 21:0=_,1=_,2=_,3=_,4=✳ 24:0=◦ 27:3=◦
+doc : - fixed\n \t#+BEGIN_example\n** deeper inside\n  2) - dash\n*** - dash\nbeta\n \t* end.\n--alpha\n-\t* star\n| - | + |\n******** TODO x\n  #+begin_example\n* heading inside\n-  - dash\n  #+end_example\n****\tend.\n   *\t* star\n\n+x* star\n    -  + plus\n******** x\n** x\n\talpha\n 1. - dash\n   + - dash\n- dash\n    * beta\n +more words\n: - fixed\n   #+begin_src sh\n** deeper inside\n- \n
+indented 4:2=◈ 6:2=• 8:0=◦ 10:7=✳ 13:0=◦ 16:3=• 19:4=◦ 20:7=✳ 21:1=○ 24:3=◦ 25:0=◦ 26:4=• 31:0=◦
+plain 4:0=_,1=_,2=◈ 6:2=• 8:0=◦ 10:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 13:0=◦ 16:3=• 19:4=◦ 20:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 21:0=_,1=○ 24:3=◦ 25:0=◦ 26:4=• 31:0=◦
+doc # - comment\n*****TODO end.\n# - comment\n#+TITLE: t\n*******\tend.\n \t#+BEGIN_quote\n** deeper inside\n+x* star\n\t  \n*end.\n* + plus\n \t+\n+ * star\n\t  \n   more words\n   -xx\n +end.\nmore words\n*alpha\n #+BEGIN_export html\n  + nested inside\n  +x* star\n #+end_export\n  2) beta\n   #+begin_note\n  + nested inside\n*  alpha\n   #+end_note
+indented 6:1=○ 10:0=◉ 12:0=◦ 25:2=◦ 26:0=◉
+plain 6:0=_,1=○ 10:0=◉ 12:0=◦ 25:2=◦ 26:0=◉
+doc *** TODO + plus\n #+BEGIN_quote\n** deeper inside\n - [X] alpha\n #+end_quote\n1. x\n******* more words\n   beta\n#+BEGIN_src sh\n** deeper inside\n   *\t* star\n#+end_src\n \t-term :: desc\n* * star\n:LOGBOOK:\n- note\n:END:\n# - comment\n******** beta\n: - fixed\n#+BEGIN_note\n** deeper inside\n\t+alpha\n#+end_note\n   2) - dash\nalpha\n- - dash\n 1. end.\nend.\n    + plus\n*******TODO + plus\n\t  \n   -x\n#+begin_comment\n+beta\n#+end_comment\n*****end.\n** TODO x\n
+indented 0:2=◈ 2:1=○ 3:1=◦ 6:6=✳ 10:3=• 13:0=◉ 15:0=◦ 18:7=✳ 21:1=○ 26:0=◦ 29:4=◦ 37:1=○
+plain 0:0=_,1=_,2=◈ 2:0=_,1=○ 3:1=◦ 6:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 10:3=• 13:0=◉ 15:0=◦ 18:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 21:0=_,1=○ 26:0=◦ 29:4=◦ 37:0=_,1=○
+doc ****** end.\n# - comment\n   #+BEGIN_center\n* heading inside\n  +term :: desc\n   #+end_center\n--\n* TODO more words\n***** * star\n\t- [ ] \n*\tbeta\n    #+begin_verse\n 2) x\n    #+end_verse\n\t  \n    -- dash\n******** beta\n*******TODO beta\n    -end.\n+beta\n*******\tTODO end.\n*** TODO + plus\n***** star\n#+BEGIN_example\n  * star inside\n*xend.\n#+end_example\n****\tmore words\n\t  beta\n******** alpha\n  #+begin_verse\n  1. alpha\n  #+end_verse\n
+indented 0:5=✳ 3:0=◉ 7:0=◉ 8:4=✳ 9:1=◦ 16:7=✳ 21:2=◈ 22:4=✳ 29:7=✳
+plain 0:0=_,1=_,2=_,3=_,4=_,5=✳ 3:0=◉ 7:0=◉ 8:0=_,1=_,2=_,3=_,4=✳ 9:1=◦ 16:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 21:0=_,1=_,2=◈ 22:0=_,1=_,2=_,3=_,4=✳ 29:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳
+doc +x\n******* TODO end.\n** TODO * star\n \n* + plus\n-alpha\n***** alpha\n***** end.\n******** end.\n \n \tmore words\nmore words\n- [ ] x\n    *\tmore words\n \t#+BEGIN_note\n- item inside\n -  alpha\n \t#+end_note\n   \n:PROPERTIES:\n:ID: x\n:END:\n   #+begin_src sh\n* heading inside\n  +\n   #+end_src\n2) beta\n#+begin_quote\n \t+ - dash\n#+end_quote\n** TODO * star\n1. end.\n beta\n***** * star\n- dash\n***\t* star\n\t#+BEGIN_export html\n* heading inside\n -term :: desc\n\t#+end_export\n
+indented 1:6=✳ 2:1=○ 4:0=◉ 6:4=✳ 7:4=✳ 8:7=✳ 12:0=◦ 13:4=• 15:0=◦ 16:1=◦ 28:2=◦ 30:1=○ 33:4=✳ 34:0=◦
+plain 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 2:0=_,1=○ 4:0=◉ 6:0=_,1=_,2=_,3=_,4=✳ 7:0=_,1=_,2=_,3=_,4=✳ 8:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 12:0=◦ 13:4=• 15:0=◦ 16:1=◦ 28:2=◦ 30:0=_,1=○ 33:0=_,1=_,2=_,3=_,4=✳ 34:0=◦
+doc *** + plus\n #+begin_export html\n- [ ] - dash\n******** TODO x\n#+TITLE: t\n******** beta\n  #+begin_note\n  + nested inside\n  *  term :: desc\n  #+end_note\n:PROPERTIES:\n:ID: x\n:END:\n* alpha\n \t#+BEGIN_note\n  + nested inside\n   +\tterm :: desc\n \t#+end_note\n \t1. x\n    + plus\n-xterm :: desc\n* TODO + plus\n    more words
+indented 0:2=◈ 5:7=✳ 7:2=◦ 8:2=• 13:0=◉ 15:2=◦ 16:3=◦ 19:4=◦ 21:0=◉
+plain 0:0=_,1=_,2=◈ 5:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 7:2=◦ 8:2=• 13:0=◉ 15:2=◦ 16:3=◦ 19:4=◦ 21:0=◉
+doc    #+BEGIN_note\n1. beta\n*******\tTODO - dash\n   \n    *xalpha\n\n\t2) x\n--end.\n    #+BEGIN_note\n* heading inside\n    * beta\n# - comment\n   *term :: desc\n - - dash\n#+BEGIN_src\n- item inside\n    + term :: desc\n#+end_src\n--- dash\n   \n  \n*****TODO - dash\n#+BEGIN_src\n** deeper inside\n  - beta\n#+end_src\n \n
+indented 9:0=◉ 10:4=• 13:1=◦ 24:2=◦
+plain 9:0=◉ 10:4=• 13:1=◦ 24:2=◦
+doc  - [X] + plus\n\n******** TODO + plus\n  \n    #+begin_note\n** deeper inside\n *xbeta\n#+BEGIN_src\n  + nested inside\n  * + plus\n#+end_src\n-  beta\n2) \n    #+begin_example\n- item inside\n \t-\t\n    #+end_example\n**x\n\t  end.\n \t\n#+BEGIN_export html\n  + nested inside\n\t-  \n#+end_export\n********\tTODO more words\n#+BEGIN_comment\n  * star inside\n   *  beta\n#+end_comment\n  -xalpha\n* star\n  more words\n#+begin_center\n  * star inside\n   1. beta\n#+end_center\n  *+ plus\n*****\tTODO alpha\n \t#+BEGIN_export html\n* heading inside\n    +x\n \t#+end_export\n  #+BEGIN_note\n  + nested inside\n\t*  - dash\n  #+end_note\n   -  end.\n #+begin_export html\n+ x\n #+end_export\n***** TODO more words\n  *  alpha\n
+indented 0:1=◦ 2:7=✳ 5:1=○ 11:0=◦ 26:2=• 27:3=• 30:0=◉ 33:2=• 43:2=◦ 44:1=• 46:3=◦ 50:4=✳ 51:2=•
+plain 0:1=◦ 2:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 5:0=_,1=○ 11:0=◦ 26:2=• 27:3=• 30:0=◉ 33:2=• 43:2=◦ 44:1=• 46:3=◦ 50:0=_,1=_,2=_,3=_,4=✳ 51:2=•
+doc \t#+begin_center\n** deeper inside\n-  alpha\n:PROPERTIES:\n:ID: x\n:END:\n#+BEGIN_src sh\n  + nested inside\n  +end.\n#+end_src\n| - | + |\n\t  -end.\n\n:PROPERTIES:\n:ID: x\n:END:\n  -\t\n\t  +xterm :: desc\n********\tTODO end.\nend.\n\tmore words\n \n
+indented 1:1=○ 2:0=◦ 16:2=◦
+plain 1:0=_,1=○ 2:0=◦ 16:2=◦
+doc \t  #+begin_src sh\n *  - dash\n\t  #+end_src\n- [ ] \n *end.\n \t#+BEGIN_src sh\n* heading inside\n* - dash\n \t#+end_src\n    +x- dash\n   more words\n    * end.\n********TODO more words\n- term :: desc\n******\t+ plus\n#+BEGIN_note\n- item inside\n    *+ plus\n#+end_note\n* x\n* beta\n:PROPERTIES:\n:ID: x\n:END:\n\t  #+begin_quote\n- item inside\n\t+ x\n\t  #+end_quote\n   +x+ plus\n   #+BEGIN_center\n \t+x\n   #+end_center\n\t+xx\n*****\tmore words\n  - term :: desc\n
+indented 3:0=◦ 7:0=◉ 11:4=• 13:0=◦ 16:0=◦ 19:0=◉ 20:0=◉ 25:0=◦ 26:1=◦ 34:2=◦
+plain 3:0=◦ 7:0=◉ 11:4=• 13:0=◦ 16:0=◦ 19:0=◉ 20:0=◉ 25:0=◦ 26:1=◦ 34:2=◦
+doc *** TODO end.\n#+begin_example\n  *end.\n#+end_example\n\t- dash\n   end.\n******\tTODO more words\n# - comment\n-xx\n  1. \n*** beta\n    2) \n***** star\n +x- dash\n \t\n    #+BEGIN_src sh\n  + - dash\n    #+end_src\n\t  - [ ] beta\n    *\tend.\n******** TODO end.\n*******TODO - dash\n   #+begin_verse\n \t* end.\n   #+end_verse\n**TODO alpha\n
+indented 0:2=◈ 4:1=◦ 10:2=◈ 12:4=✳ 18:3=◦ 19:4=• 20:7=✳ 23:2=•
+plain 0:0=_,1=_,2=◈ 4:1=◦ 10:0=_,1=_,2=◈ 12:0=_,1=_,2=_,3=_,4=✳ 18:3=◦ 19:4=• 20:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 23:2=•
+doc ***** TODO beta\n  beta\n******** TODO end.\n******* end.\n:PROPERTIES:\n:ID: x\n:END:\n* x\n    \n \t-alpha\n\t  * star\n- [ ] end.\n- [ ] alpha\n:PROPERTIES:\n:ID: x\n:END:\n    #+BEGIN_center\n  * star inside\n  +- dash\n    #+end_center\n #+BEGIN_verse\n* heading inside\n-x* star\n #+end_verse\n********TODO - dash\n\n
+indented 0:4=✳ 2:7=✳ 3:6=✳ 7:0=◉ 10:3=• 11:0=◦ 12:0=◦ 17:2=• 21:0=◉
+plain 0:0=_,1=_,2=_,3=_,4=✳ 2:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 3:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 7:0=◉ 10:3=• 11:0=◦ 12:0=◦ 17:2=• 21:0=◉
+doc 1. term :: desc\n\t#+BEGIN_quote\n\t  *xend.\n\t#+end_quote\n******** alpha\n#+begin_verse\n  + nested inside\n*  end.\n#+end_verse\n    ++ plus\n#+BEGIN_example\n  * star inside\n-xalpha\n#+BEGIN_verse\n  + nested inside\n \t-+ plus\n#+end_verse\n:LOGBOOK:\n- note\n:END:\n: - fixed\n#+begin_center\n* heading inside\n +x+ plus\n#+end_center\n# - comment\n+ plus\n  1. alpha\n******** x\n   \n*beta\n  * star\n *- dash\n: - fixed\n #+begin_src sh\n  * star inside\n    - [X] x\n #+end_src\n**** + plus\n  1. term :: desc\n  *  - dash\n  *xx\n
+indented 4:7=✳ 6:2=◦ 7:0=◉ 26:0=◦ 28:7=✳ 31:2=• 38:3=◇ 40:2=•
+plain 4:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 6:2=◦ 7:0=◉ 26:0=◦ 28:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 31:2=• 38:0=_,1=_,2=_,3=◇ 40:2=•
+doc \t\n    +\t\n\t* star\n****more words\n\t  end.\n #+begin_src\n* heading inside\n-+ plus\n #+end_src\n
+indented 1:4=◦ 2:1=•
+plain 1:4=◦ 2:1=•
+doc    2) beta\n    \n+x* star\n******* TODO beta\n\n\t- dash\n******* TODO more words\n********more words\n:LOGBOOK:\n- note\n:END:\n+more words\n*******TODO - dash\n    1. beta\nx\n* TODO alpha\nend.\n
+indented 3:6=✳ 5:1=◦ 6:6=✳ 9:0=◦ 15:0=◉
+plain 3:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 5:1=◦ 6:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 9:0=◦ 15:0=◉
+doc     +xend.\n   -+ plus\n\t  \n****** more words\n- [X] - dash\n \t#+begin_src\n  + nested inside\n1. - dash\n \t#+end_src\n- dash\n    alpha\n *x+ plus\nalpha\nalpha\n: - fixed\n******** more words\n 2) x\n   --+ plus\n*\tTODO x\n| - | + |\n    \n- [X] - dash\n
+indented 3:5=✳ 4:0=◦ 9:0=◦ 15:7=✳ 21:0=◦
+plain 3:0=_,1=_,2=_,3=_,4=_,5=✳ 4:0=◦ 9:0=◦ 15:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 21:0=◦
+doc     end.\n*******\tmore words\n2) + plus\n x\n******** TODO end.\n    end.\nx\n
+indented 4:7=✳
+plain 4:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳
+doc #+begin_quote\n  + nested inside\n+term :: desc\n#+end_quote\n\t*x\n****** x\n\t* star\n****TODO alpha\n\t  more words\n   \nx\n-  more words\n\t- * star\n   - end.\n: - fixed\n
+indented 1:2=◦ 5:5=✳ 6:1=• 11:0=◦ 12:1=◦ 13:3=◦
+plain 1:2=◦ 5:0=_,1=_,2=_,3=_,4=_,5=✳ 6:1=• 11:0=◦ 12:1=◦ 13:3=◦
+doc   #+begin_quote\n  * star inside\n\t  * alpha\n  #+end_quote\n- dash\n** TODO end.\n    - \n\tx\n\n \t#+begin_note\n** deeper inside\n*\n\t*x* star\n
+indented 1:2=• 2:3=• 4:0=◦ 5:1=○ 6:4=◦ 10:1=○
+plain 1:2=• 2:3=• 4:0=◦ 5:0=_,1=○ 6:4=◦ 10:0=_,1=○
+doc *x\n:LOGBOOK:\n- note\n:END:\n*beta\nend.\n -xx\n \t#+BEGIN_center\n- item inside\n \t+ end.\n+ plus\n*** star\n #+begin_note\n  + nested inside\n-  beta\n #+end_note\n    +xalpha\n#+BEGIN_quote\n  + nested inside\n \t+ beta\n#+end_quote\n   2) term :: desc\n*** TODO * star\nx\n  x\n
+indented 2:0=◦ 8:0=◦ 9:2=◦ 10:0=◦ 11:2=◈ 13:2=◦ 14:0=◦ 18:2=◦ 19:2=◦ 22:2=◈
+plain 2:0=◦ 8:0=◦ 9:2=◦ 10:0=◦ 11:0=_,1=_,2=◈ 13:2=◦ 14:0=◦ 18:2=◦ 19:2=◦ 22:0=_,1=_,2=◈
+doc ****** TODO alpha\n -\t* star\n: - fixed\n*  more words\n\n- dash\n:PROPERTIES:\n:ID: x\n:END:\n   1. \n#+TITLE: t\n***TODO beta\n****** alpha\n*\t- dash\n+xalpha\n#+begin_verse\n  * star inside\n\t-alpha\n#+end_verse\n#+begin_verse\n  + nested inside\n-  * star\n#+end_verse\n\t  * star\n  #+begin_src\n  * star inside\n-  alpha\n  #+end_src\n*\t* star\n *xx\n******** + plus\n*\tmore words\n \t*\tterm :: desc\n   \n - alpha\n******* * star\n  #+begin_quote\n  * star inside\n \t-  alpha\n   #+begin_src sh\n +x+ plus\n   #+end_src\n
+indented 0:5=✳ 1:1=◦ 3:0=◉ 5:0=◦ 12:5=✳ 16:2=• 20:2=◦ 21:0=◦ 23:3=• 30:7=✳ 32:2=• 34:1=◦ 35:6=✳ 37:2=• 38:2=◦
+plain 0:0=_,1=_,2=_,3=_,4=_,5=✳ 1:1=◦ 3:0=◉ 5:0=◦ 12:0=_,1=_,2=_,3=_,4=_,5=✳ 16:2=• 20:2=◦ 21:0=◦ 23:3=• 30:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 32:2=• 34:1=◦ 35:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 37:2=• 38:2=◦
+doc \n\t  +more words\n******* * star\n--\n**** TODO + plus\n**\tTODO * star\n \t--term :: desc\n****more words\n   - beta\n\t#+BEGIN_note\n* heading inside\n  +\n\t#+end_note\n \n| - | + |
+indented 2:6=✳ 4:3=◇ 8:3=◦ 10:0=◉
+plain 2:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 4:0=_,1=_,2=_,3=◇ 8:3=◦ 10:0=◉
+doc ********+ plus\n \t* star\n*** TODO end.\n
+indented 1:2=• 2:2=◈
+plain 1:2=• 2:0=_,1=_,2=◈
+doc *****TODO - dash\n+ end.\n  *\t- dash\n:PROPERTIES:\n:ID: x\n:END:\n# - comment\n  x\n******\tend.\n \t- x\n******TODO end.\n \t*x+ plus\n   #+BEGIN_src sh\n* heading inside\n    * * star\n   #+end_src\n2) term :: desc\n--\n* TODO more words\n #+BEGIN_src sh\n  * star inside\n\t  *\talpha\n #+end_src\n#+TITLE: t\n***** end.\n
+indented 1:0=◦ 2:2=• 9:2=◦ 14:4=• 18:0=◉ 24:4=✳
+plain 1:0=◦ 2:2=• 9:2=◦ 14:4=• 18:0=◉ 24:0=_,1=_,2=_,3=_,4=✳
+doc +\t- dash\n# - comment\n \n    \n    2) * star\n   +beta\n******* TODO + plus\n******** TODO + plus\n\tbeta\n**\t- dash\n#+begin_center\n- item inside\n+ \n#+end_center\n\t  * x\n**alpha\n \t1. alpha\n \t-  - dash\n+xalpha\n****** TODO beta
+indented 0:0=◦ 6:6=✳ 7:7=✳ 11:0=◦ 12:0=◦ 14:3=• 17:2=◦ 19:5=✳
+plain 0:0=◦ 6:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 7:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 11:0=◦ 12:0=◦ 14:3=• 17:2=◦ 19:0=_,1=_,2=_,3=_,4=_,5=✳
+doc - [ ] beta\n #+begin_example\n* heading inside\n\t  -\talpha\n #+end_example\n:LOGBOOK:\n- note\n:END:\n:LOGBOOK:\n- note\n:END:\n  #+BEGIN_quote\n  * star inside\n +\t+ plus\n  #+end_quote\n********\tTODO alpha\n \t#+BEGIN_src\n** deeper inside\n - [X] * star\n \t#+end_src\n\n******alpha\n \talpha\n  2) + plus\n:LOGBOOK:\n- note\n:END:\n  \n* + plus\n* end.\n******* more words\n* + plus\n\t  --term :: desc\n \tx\n-\tterm :: desc\n \t#+BEGIN_verse\n1. \n \t#+end_verse\n* star\n\t+ + plus\n\t  #+begin_src\n\t  1. - dash\n\t  #+end_src\n***** + plus\n #+begin_comment\n- item inside\n\t  * end.\n #+end_comment\n  \n
+indented 0:0=◦ 3:3=◦ 6:0=◦ 9:0=◦ 12:2=• 13:1=◦ 18:1=◦ 25:0=◦ 28:0=◉ 29:0=◉ 30:6=✳ 31:0=◉ 34:0=◦ 38:0=◉ 39:1=◦ 43:4=✳ 45:0=◦ 46:3=•
+plain 0:0=◦ 3:3=◦ 6:0=◦ 9:0=◦ 12:2=• 13:1=◦ 18:1=◦ 25:0=◦ 28:0=◉ 29:0=◉ 30:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 31:0=◉ 34:0=◦ 38:0=◉ 39:1=◦ 43:0=_,1=_,2=_,3=_,4=✳ 45:0=◦ 46:3=•
+doc +xterm :: desc\n    end.\n  -xalpha\n
+indented 
+plain 
+doc ** TODO - dash\nalpha\n \n \t#+BEGIN_quote\n* heading inside\n \t++ plus\n+\tterm :: desc\n********\tTODO beta\n
+indented 0:1=○ 4:0=◉ 6:0=◦
+plain 0:0=_,1=○ 4:0=◉ 6:0=◦
+doc +xterm :: desc\n #+begin_center\n* heading inside\n \t2) + plus\n #+end_center\n****TODO * star\n * star\n + plus\n    #+BEGIN_center\n- item inside\n\t  - [X] more words\n    #+end_center\nbeta\n  more words\n \t#+begin_comment\n* heading inside\n  1. end.\n \t#+end_comment\n******* TODO alpha\n  + more words\n*\talpha\nx\n-xx\n   -\t\n\t*  \n    #+begin_verse\n** deeper inside\n   +x- dash\n    #+end_verse\n****\t- dash\n#+BEGIN_comment\n  + nested inside\n\t  *\n#+end_comment\n\t#+begin_example\n   -+ plus\n\t#+end_example\n \tmore words\n \n - end.\n- [X] term :: desc\nalpha\n# - comment\n****\tTODO more words\n
+indented 2:0=◉ 6:1=• 7:1=◦ 9:0=◦ 10:3=◦ 15:0=◉ 18:6=✳ 19:2=◦ 23:3=◦ 24:1=• 26:1=○ 31:2=◦ 39:1=◦ 40:0=◦
+plain 2:0=◉ 6:1=• 7:1=◦ 9:0=◦ 10:3=◦ 15:0=◉ 18:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 19:2=◦ 23:3=◦ 24:1=• 26:0=_,1=○ 31:2=◦ 39:1=◦ 40:0=◦
+doc # - comment\n\t  * - dash\n  \n - beta\n\t  #+begin_quote\n  + nested inside\n - end.\n\t  #+end_quote\n- [ ] x\n******** + plus\n******* TODO end.\n**end.\n*\t\n******\tTODO beta\n    2) alpha\n********\tTODO - dash\n \talpha\n*****\t* star\n#+begin_center\n* heading inside\n1. term :: desc\n#+end_center\n \tx\n******** + plus\n\t  *xend.\n**** + plus\n \t#+BEGIN_src\n*x\n \t#+end_src\n** TODO alpha\n:LOGBOOK:\n- note\n:END:\n*\tterm :: desc\n
+indented 1:3=• 3:1=◦ 5:2=◦ 6:1=◦ 8:0=◦ 9:7=✳ 10:6=✳ 19:0=◉ 23:7=✳ 25:3=◇ 29:1=○ 31:0=◦
+plain 1:3=• 3:1=◦ 5:2=◦ 6:1=◦ 8:0=◦ 9:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 10:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 19:0=◉ 23:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 25:0=_,1=_,2=_,3=◇ 29:0=_,1=○ 31:0=◦
+doc **\tTODO - dash\n#+begin_comment\n  * star inside\n*x* star\n#+end_comment\n  * star\n- alpha\n \t#+BEGIN_comment\n** deeper inside\n-end.\n \t#+end_comment\n\t  * beta
+indented 2:2=• 5:2=• 6:0=◦ 8:1=○ 11:3=•
+plain 2:2=• 5:2=• 6:0=◦ 8:0=_,1=○ 11:3=•
+doc ** TODO * star\n   +end.\n\t\n -\tend.\n*\t* star\n:PROPERTIES:\n:ID: x\n:END:\n \tend.\n\t1. - dash\n******* TODO + plus\n  2) \n    #+begin_quote\n  * star inside\n   -\talpha\n    #+end_quote\n    * star\n-x\n
+indented 0:1=○ 3:1=◦ 10:6=✳ 13:2=• 14:3=◦ 16:4=•
+plain 0:0=_,1=○ 3:1=◦ 10:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:2=• 14:3=◦ 16:4=•
+doc **TODO + plus\n\t- more words\n\t  - [ ] alpha\n* TODO end.\n******* more words\n* term :: desc\n#+begin_example\n- item inside\n   *end.\n#+end_example\n    \nmore words\n -xterm :: desc\n\t--+ plus\n: - fixed\n- dash\n #+BEGIN_export html\n** deeper inside\n \t*xalpha\n\t  *xx\n* star
+indented 1:1=◦ 2:3=◦ 3:0=◉ 4:6=✳ 5:0=◉ 15:0=◦ 20:0=◉
+plain 1:1=◦ 2:3=◦ 3:0=◉ 4:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 5:0=◉ 15:0=◦ 20:0=◉
+doc  \t-\t* star\n \t+* star\n    ** star\n\t  *  * star\n
+indented 0:2=◦ 3:3=•
+plain 0:2=◦ 3:3=•
+doc \tx\n******* beta\n  \n| - | + |\n***** - dash\nalpha\n2) \n   -xterm :: desc\n   \n*\tbeta\n + end.\n***** TODO beta\n
+indented 1:6=✳ 4:4=✳ 10:1=◦ 11:4=✳
+plain 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 4:0=_,1=_,2=_,3=_,4=✳ 10:1=◦ 11:0=_,1=_,2=_,3=_,4=✳
+doc     \n \t#+begin_quote\n  * star inside\n   2) more words\n \t#+end_quote\n\tbeta\n--+ plus\n*x\nalpha\n\t  #+BEGIN_quote\n    1. - dash\n\t  #+end_quote\n- dash\n#+BEGIN_center\n* heading inside\n*  term :: desc\n#+end_center\n#+BEGIN_src sh\n2) x\n#+end_src\n#+BEGIN_export html\n** deeper inside\n1. beta\n#+end_export\n- [ ] beta\n    #+BEGIN_export html\n- item inside\n+x- dash\n******** TODO * star\n#+begin_quote\n- item inside\n +end.\n#+end_quote\n\t1. x\n\t  - [ ] * star\n***\tbeta\n *\talpha\n+ plus\n** - dash\n#+begin_example\n  + nested inside\n+ - dash\n#+end_example\n******* TODO + plus\n**x\n  *xbeta\n**** TODO + plus\n
+indented 2:2=• 12:0=◦ 14:0=◉ 15:0=◉ 24:0=◦ 30:0=◦ 34:3=◦ 36:1=• 37:0=◦ 38:1=○ 43:6=✳ 46:3=◇
+plain 2:2=• 12:0=◦ 14:0=◉ 15:0=◉ 24:0=◦ 30:0=◦ 34:3=◦ 36:1=• 37:0=◦ 38:0=_,1=○ 43:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 46:0=_,1=_,2=_,3=◇
+doc ******* TODO end.\n*******\talpha\n\t  \n\n*******more words\n:LOGBOOK:\n- note\n:END:\n+- dash\n\t* alpha\n \t#+begin_src\n    - [ ] + plus\n \t#+end_src\n\t  #+begin_export html\n- item inside\n- beta\n \tbeta\n:LOGBOOK:\n- note\n:END:\nbeta\n    #+begin_note\n  * star inside\n    *x\n    #+end_note\n    x\n+end.\n**** TODO end.\n \tend.\n:LOGBOOK:\n- note\n:END:\n* star\n:PROPERTIES:\n:ID: x\n:END:\n\t  beta\n***** TODO end.\n
+indented 0:6=✳ 6:0=◦ 9:1=• 30:0=◦ 32:0=◉ 37:4=✳
+plain 0:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 6:0=◦ 9:1=• 30:0=◦ 32:0=◉ 37:0=_,1=_,2=_,3=_,4=✳
+doc  \t*- dash\n****** TODO more words\nalpha\n** end.\n*** * star\n   #+BEGIN_comment\n\t  *\t\n   #+end_comment\n******\tbeta\n #+begin_example\n** deeper inside\n+x* star\n #+end_example\n  \n******* x\n#+BEGIN_center\n  * star inside\n   -xmore words\n:LOGBOOK:\n- note\n:END:\n:LOGBOOK:\n- note\n:END:\n  alpha\n   * * star\n*\tend.\n    #+BEGIN_export html\n  + nested inside\n\t+ alpha\n    #+end_export\n* term :: desc\n********\t+ plus\n\t*x\n
+indented 1:5=✳ 3:1=○ 4:2=◈ 6:3=• 14:6=✳ 16:2=• 19:0=◦ 22:0=◦ 25:3=• 31:0=◉
+plain 1:0=_,1=_,2=_,3=_,4=_,5=✳ 3:0=_,1=○ 4:0=_,1=_,2=◈ 6:3=• 14:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 16:2=• 19:0=◦ 22:0=◦ 25:3=• 31:0=◉
+doc  - [X] beta\n \t#+BEGIN_center\n* heading inside\n   *term :: desc\n \t#+end_center\n#+BEGIN_src sh\n* heading inside\n    1. term :: desc\n#+end_src\n***** TODO beta\n
+indented 0:1=◦ 2:0=◉ 9:4=✳
+plain 0:1=◦ 2:0=◉ 9:0=_,1=_,2=_,3=_,4=✳
+doc     - [ ] term :: desc\n***- dash\n   + alpha\n**TODO beta\n \t*\t* star\n  #+BEGIN_export html\n- item inside\n\t  1. beta\n- [X] end.\n -xterm :: desc\n:LOGBOOK:\n- note\n:END:\n
+indented 0:4=◦ 2:3=◦ 4:2=• 6:0=◦ 8:0=◦ 11:0=◦
+plain 0:4=◦ 2:3=◦ 4:2=• 6:0=◦ 8:0=◦ 11:0=◦
+doc \t  #+begin_export html\n  + nested inside\n  *  end.\n\t  #+end_export\n \t-end.\n\t* - dash\n\t2) - dash\n**** TODO beta\n--more words\n  - dash\n
+indented 5:1=• 7:3=◇ 9:2=◦
+plain 5:1=• 7:0=_,1=_,2=_,3=◇ 9:2=◦
+doc #+TITLE: t\n   2) beta\n *x\n \tbeta\n\t  beta\n\t+- dash\n**** TODO * star\n\t-  * star\n -alpha\n- * star\n**** TODO alpha\n* alpha\n
+indented 6:3=◇ 7:1=◦ 9:0=◦ 10:3=◇ 11:0=◉
+plain 6:0=_,1=_,2=_,3=◇ 7:1=◦ 9:0=◦ 10:0=_,1=_,2=_,3=◇ 11:0=◉
+doc - [X] beta\n******* beta\nx\n2) * star\n****\tTODO end.\n \t1. beta\n  1. + plus\n\t- more words\n**** more words\n#+begin_center\n- item inside\n\t  +more words\n#+end_center\n   \n:PROPERTIES:\n:ID: x\n:END:\n:LOGBOOK:\n- note\n:END:\n \tx\n - [ ] more words\n\t+- dash\n\t  #+begin_example\n  + nested inside\n\t+\tx\n\t  #+end_example\n    +x+ plus\n\t\n \t*  beta\n#+begin_note\n** deeper inside\n- [X] + plus\n#+end_note\n****** end.\n****\tTODO x\n \tend.\n
+indented 0:0=◦ 1:6=✳ 7:1=◦ 8:3=◇ 10:0=◦ 18:0=◦ 21:1=◦ 29:2=• 31:1=○ 32:0=◦ 34:5=✳
+plain 0:0=◦ 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 7:1=◦ 8:0=_,1=_,2=_,3=◇ 10:0=◦ 18:0=◦ 21:1=◦ 29:2=• 31:0=_,1=○ 32:0=◦ 34:0=_,1=_,2=_,3=_,4=_,5=✳
+doc #+begin_quote\n* heading inside\n+ more words\n#+end_quote\n* TODO alpha\n*\t+ plus\n:LOGBOOK:\n- note\n:END:\n#+BEGIN_verse\n- item inside\n --x\n\t  + * star\n- \n\t  - [ ] beta\n\t#+BEGIN_src\n** deeper inside\n\t  2) - dash\n\t#+end_src\n***** star\n*** TODO x\n***** TODO + plus\n*****\tTODO alpha\n   - [ ] alpha\n: - fixed\n****** TODO x\n\n- dash\n   \n  +* star\n:PROPERTIES:\n:ID: x\n:END:\n   --- dash\n  -alpha\n end.\n \t#+BEGIN_comment\n  ** star\n \t#+end_comment\n \tend.\n
+indented 1:0=◉ 2:0=◦ 4:0=◉ 7:0=◦ 10:0=◦ 12:3=◦ 13:0=◦ 14:3=◦ 16:1=○ 19:4=✳ 20:2=◈ 21:4=✳ 23:3=◦ 25:5=✳ 27:0=◦
+plain 1:0=◉ 2:0=◦ 4:0=◉ 7:0=◦ 10:0=◦ 12:3=◦ 13:0=◦ 14:3=◦ 16:0=_,1=○ 19:0=_,1=_,2=_,3=_,4=✳ 20:0=_,1=_,2=◈ 21:0=_,1=_,2=_,3=_,4=✳ 23:3=◦ 25:0=_,1=_,2=_,3=_,4=_,5=✳ 27:0=◦
+doc \t- beta\n****beta\nx\n  +\tbeta\n beta\n**** TODO more words\n \t-xend.\n \n  *xmore words\n******** x\n-xend.\n \t#+begin_note\n  * star inside\n2) end.\n    - [ ] beta\n \t#+BEGIN_center\n- item inside\n \t- \n \t#+end_center\n* x\n+beta\n****\tmore words\n***TODO alpha\n#+TITLE: t\n   -  - dash\n** TODO x\n\tend.
+indented 0:1=◦ 3:2=◦ 5:3=◇ 9:7=✳ 12:2=• 14:4=◦ 16:0=◦ 17:2=◦ 19:0=◉ 24:3=◦ 25:1=○
+plain 0:1=◦ 3:2=◦ 5:0=_,1=_,2=_,3=◇ 9:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 12:2=• 14:4=◦ 16:0=◦ 17:2=◦ 19:0=◉ 24:3=◦ 25:0=_,1=○
+doc     * star\n\t-x* star\n\tend.\n\t  \n  #+BEGIN_verse\n- item inside\n\t  + alpha\n  #+end_verse\n  #+BEGIN_verse\n** deeper inside\n+ end.\n******\tTODO end.\n**** alpha\n:PROPERTIES:\n:ID: x\n:END:\n*xbeta\n \t1. end.\n*\tend.\n \t#+BEGIN_src\n* heading inside\n\t  * alpha\n \t#+end_src\n***\tTODO alpha\n  #+BEGIN_example\n- item inside\n-- dash\n  #+end_example\n******* TODO beta\n2) term :: desc\n   + plus\n\t1. beta\n******* TODO alpha\n***\t- dash\n****** beta\n*x\n***** beta\n
+indented 0:4=• 5:0=◦ 6:3=◦ 9:1=○ 10:0=◦ 12:3=◇ 21:3=• 28:6=✳ 30:3=◦ 32:6=✳ 34:5=✳ 36:4=✳
+plain 0:4=• 5:0=◦ 6:3=◦ 9:0=_,1=○ 10:0=◦ 12:0=_,1=_,2=_,3=◇ 21:3=• 28:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 30:3=◦ 32:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 34:0=_,1=_,2=_,3=_,4=_,5=✳ 36:0=_,1=_,2=_,3=_,4=✳
+doc #+TITLE: t\n  -x- dash\n:PROPERTIES:\n:ID: x\n:END:\n  \n********* star\n#+TITLE: t\n#+BEGIN_verse\n** deeper inside\n 1. * star\n#+end_verse\n* TODO + plus\n******* alpha\n**TODO more words\n****** x\n****** TODO beta\n *\t* star\n*  x\n   -\tmore words\n\t+x+ plus\n******* TODO - dash\n\t* star\n*  more words
+indented 6:8=✳ 9:1=○ 12:0=◉ 13:6=✳ 15:5=✳ 16:5=✳ 17:1=• 18:0=◉ 19:3=◦ 21:6=✳ 22:1=• 23:0=◉
+plain 6:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=_,8=✳ 9:0=_,1=○ 12:0=◉ 13:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 15:0=_,1=_,2=_,3=_,4=_,5=✳ 16:0=_,1=_,2=_,3=_,4=_,5=✳ 17:1=• 18:0=◉ 19:3=◦ 21:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 22:1=• 23:0=◉
+doc \t  +xbeta\n**TODO end.\nend.\n****** TODO * star
+indented 3:5=✳
+plain 3:0=_,1=_,2=_,3=_,4=_,5=✳
+doc #+BEGIN_quote\n  + nested inside\n\t- \n#+end_quote\n  +\t- dash\n  \n\t  end.\n****beta\n- alpha\nbeta\n\t#+begin_export html\n\t  +\n\t#+end_export\n--end.\n #+begin_verse\n  + nested inside\n\t- - dash\n \n*** beta\n*******\t- dash\n
+indented 1:2=◦ 2:1=◦ 4:2=◦ 8:0=◦ 15:2=◦ 16:1=◦ 18:2=◈
+plain 1:2=◦ 2:1=◦ 4:2=◦ 8:0=◦ 15:2=◦ 16:1=◦ 18:0=_,1=_,2=◈
+doc \t  + plus\n \t#+BEGIN_center\n* heading inside\n +beta\n \t#+end_center\n+ plus\n\t-  term :: desc\n\t#+begin_example\n  + nested inside\n\t** star\n\t#+end_example\n \tx\n+\t\n-  alpha\n****+ plus\n    + end.\n    more words\n#+BEGIN_export html\n* heading inside\n\t--beta\n#+end_export\n  * alpha\n\t  1. \n
+indented 0:3=◦ 2:0=◉ 5:0=◦ 6:1=◦ 12:0=◦ 13:0=◦ 15:4=◦ 21:2=•
+plain 0:3=◦ 2:0=◉ 5:0=◦ 6:1=◦ 12:0=◦ 13:0=◦ 15:4=◦ 21:2=•
+doc * more words\n#+begin_quote\n* heading inside\n  1. term :: desc\n#+end_quote\n+ end.\n*** TODO x\n\t  *\t+ plus\n  + end.\n\t  -\t* star\n******* TODO - dash\n   +- dash\n\n*** * star\n #+BEGIN_src sh\n  * star inside\n\t-x+ plus\n\t- alpha\n* + plus\n\talpha\n
+indented 0:0=◉ 2:0=◉ 5:0=◦ 6:2=◈ 7:3=• 8:2=◦ 9:3=◦ 10:6=✳ 13:2=◈
+plain 0:0=◉ 2:0=◉ 5:0=◦ 6:0=_,1=_,2=◈ 7:3=• 8:2=◦ 9:3=◦ 10:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:0=_,1=_,2=◈
+doc    x\n+x* star\n    -x\n   - dash\n--- dash\n \t#+BEGIN_export html\n\t  - [ ] beta\n \t#+end_export\n  #+BEGIN_note\n  * star inside\n\t++ plus\n  #+end_note\n  + plus\n** TODO + plus\n- beta\n
+indented 3:3=◦ 9:2=• 12:2=◦ 13:1=○ 14:0=◦
+plain 3:3=◦ 9:2=• 12:2=◦ 13:0=_,1=○ 14:0=◦
+doc \t  * + plus\n*******TODO end.\n******* - dash\n1. term :: desc\n \t-  \n\talpha\n \tx\n****\tx\n*  - dash\n\t#+begin_comment\n  * star inside\n-\n\t#+end_comment\n #+BEGIN_src\n  + nested inside\n- [ ] * star\n #+end_src\n**TODO alpha\n:PROPERTIES:\n:ID: x\n:END:\n****** TODO beta\n********+ plus\n#+TITLE: t\n--beta\n    * star\n\t  * \n\n:PROPERTIES:\n:ID: x\n:END:\n ** star\n:LOGBOOK:\n- note\n:END:\n end.\n + plus\n
+indented 0:3=• 2:6=✳ 4:2=◦ 8:0=◉ 10:2=• 21:5=✳ 25:4=• 26:3=• 33:0=◦ 36:1=◦
+plain 0:3=• 2:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 4:2=◦ 8:0=◉ 10:2=• 21:0=_,1=_,2=_,3=_,4=_,5=✳ 25:4=• 26:3=• 33:0=◦ 36:1=◦
+doc  \t- [ ] * star\nx\n \t#+begin_example\n** deeper inside\n \t--x\n \t#+end_example\n*******\tbeta\n\t  -\t* star\n*x* star\n*** - dash\n** TODO + plus\n*******\t* star\n\tend.\n\t-  more words\n**** x\n*  beta\n
+indented 0:2=◦ 7:3=◦ 9:2=◈ 10:1=○ 13:1=◦ 14:3=◇ 15:0=◉
+plain 0:2=◦ 7:3=◦ 9:0=_,1=_,2=◈ 10:0=_,1=○ 13:1=◦ 14:0=_,1=_,2=_,3=◇ 15:0=◉
+doc     #+begin_center\n  * star inside\n    -  term :: desc\n    #+end_center\n****** end.\n\t*\t+ plus\n| - | + |\n  - dash\n--- dash\nbeta\n   \n   + more words\n**** alpha\n
+indented 1:2=• 2:4=◦ 4:5=✳ 5:1=• 7:2=◦ 11:3=◦ 12:3=◇
+plain 1:2=• 2:4=◦ 4:0=_,1=_,2=_,3=_,4=_,5=✳ 5:1=• 7:2=◦ 11:3=◦ 12:0=_,1=_,2=_,3=◇
+doc  \t#+begin_src sh\n  + term :: desc\n \t#+end_src\n****** TODO + plus\n   #+BEGIN_src\n** deeper inside\n-end.\n   #+end_src\n* - dash\n    alpha\n \t#+BEGIN_example\n  + nested inside\n  *  * star\n \t#+end_example\n\n \t*xend.
+indented 3:5=✳ 8:0=◉
+plain 3:0=_,1=_,2=_,3=_,4=_,5=✳ 8:0=◉
+doc - x\n #+begin_note\n- [X] more words\n #+end_note\n  #+begin_example\n  * star inside\n   1. x\n  #+end_example\n+ plus\n*******end.\n*** TODO alpha\n \t- x\n\t#+BEGIN_src\n- item inside\n** star\n\t#+end_src
+indented 0:0=◦ 2:0=◦ 8:0=◦ 10:2=◈ 11:2=◦
+plain 0:0=◦ 2:0=◦ 8:0=◦ 10:0=_,1=_,2=◈ 11:2=◦
+doc * - dash\n  * star\n\t- [X] alpha\n #+BEGIN_note\n** deeper inside\n\t-more words\n #+end_note\n#+TITLE: t\n: - fixed\n# - comment\n    -x\n
+indented 0:0=◉ 1:2=• 2:1=◦ 4:1=○
+plain 0:0=◉ 1:2=• 2:1=◦ 4:0=_,1=○
+doc **** TODO - dash\n\t  +\tend.\n \t* term :: desc\n\t+\t+ plus\n***\talpha\n+\t- dash\n*** TODO beta\n  #+begin_src\n- item inside\n- [X] + plus\n  #+end_src\n#+begin_src\n+xend.\n#+end_src\n******* TODO alpha\n\t  alpha\n# - comment\n+xx\n#+begin_note\n* heading inside\n  *xterm :: desc\n#+end_note\n+\t- dash\n    -end.\n \t\n# - comment\n*  - dash\n - [X] * star\n - dash\n**TODO alpha
+indented 0:3=◇ 1:3=◦ 2:2=• 3:1=◦ 5:0=◦ 6:2=◈ 14:6=✳ 19:0=◉ 22:0=◦ 26:0=◉ 27:1=◦ 28:1=◦
+plain 0:0=_,1=_,2=_,3=◇ 1:3=◦ 2:2=• 3:1=◦ 5:0=◦ 6:0=_,1=_,2=◈ 14:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 19:0=◉ 22:0=◦ 26:0=◉ 27:1=◦ 28:1=◦
+doc | - | + |\n  2) \n* x\n \t+ plus\n \t-x- dash\n\t\n \t#+begin_src sh\n  -\t- dash\n*TODO more words\n******\tend.\n+ plus\n    #+BEGIN_verse\n  * star inside\n*  x\n    #+end_verse\n   -xalpha\n:LOGBOOK:\n- note\n:END:\n\t  #+BEGIN_src sh\n** deeper inside\n+xterm :: desc\n\t  #+end_src\n   x\n\t  alpha\n* alpha\n   -xmore words\n    *xx\n \t+ end.\n**** end.\n    \n*** TODO end.\nbeta\n \t*  * star\n\t  \n
+indented 2:0=◉ 3:2=◦ 10:0=◦ 12:2=• 13:0=◉ 17:0=◦ 25:0=◉ 28:2=◦ 29:3=◇ 31:2=◈ 33:2=•
+plain 2:0=◉ 3:2=◦ 10:0=◦ 12:2=• 13:0=◉ 17:0=◦ 25:0=◉ 28:2=◦ 29:0=_,1=_,2=_,3=◇ 31:0=_,1=_,2=◈ 33:2=•
+doc *** TODO alpha\n beta\n\t\n    #+begin_note\n* heading inside\n 2) * star\n    #+end_note\n\t- end.\n******* x\n#+BEGIN_example\n  + nested inside\n  -  x\n#+end_example\n***** TODO alpha\n    ++ plus\n \t*beta\n******* more words\n +alpha\n*\tterm :: desc\n* star\n
+indented 0:2=◈ 4:0=◉ 7:1=◦ 8:6=✳ 13:4=✳ 16:6=✳ 19:0=◉
+plain 0:0=_,1=_,2=◈ 4:0=◉ 7:1=◦ 8:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 13:0=_,1=_,2=_,3=_,4=✳ 16:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 19:0=◉
+doc | - | + |\n+\tmore words\n***TODO more words\n    more words\n + plus\n*******TODO alpha\n-xend.\n \t- dash\n******** * star\n\t  #+begin_src sh\n- item inside\n\t  +end.\n\t  #+end_src\n********end.\n#+begin_note\n  + nested inside\n -\tmore words\n#+end_note\n#+BEGIN_center\n* heading inside\n*x- dash\n#+end_center\n#+BEGIN_src sh\n  + nested inside\n   + - dash\n#+end_src\n\t#+BEGIN_src\n- term :: desc\n\t#+end_src\n
+indented 1:0=◦ 4:1=◦ 7:2=◦ 8:7=✳ 15:2=◦ 16:1=◦ 19:0=◉
+plain 1:0=◦ 4:1=◦ 7:2=◦ 8:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 15:2=◦ 16:1=◦ 19:0=◉
+doc  \t1. alpha\n:LOGBOOK:\n- note\n:END:\n*\talpha\n\t  +\t- dash\n*beta\n\n#+begin_comment\n  * star inside\n \t- [ ] term :: desc\n#+end_comment\n   \n:PROPERTIES:\n:ID: x\n:END:\n  *xalpha\n  --beta\n
+indented 2:0=◦ 5:3=◦ 9:2=• 10:2=◦
+plain 2:0=◦ 5:3=◦ 9:2=• 10:2=◦
+doc *** + plus\n    -\t+ plus\n******\tTODO * star\n end.\n*** - dash\n    #+BEGIN_src sh\n* heading inside\n    -- dash\n    #+end_src\n    + plus\n******** TODO alpha\n***** end.\n   beta\n
+indented 0:2=◈ 1:4=◦ 4:2=◈ 9:4=◦ 10:7=✳ 11:4=✳
+plain 0:0=_,1=_,2=◈ 1:4=◦ 4:0=_,1=_,2=◈ 9:4=◦ 10:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 11:0=_,1=_,2=_,3=_,4=✳
+doc **\t- dash\n \tmore words\n#+BEGIN_note\n  + nested inside\n   1. \n#+end_note\n:PROPERTIES:\n:ID: x\n:END:\n****alpha\n    --\n \t#+BEGIN_export html\n*\tterm :: desc\n more words\n***- dash\n****** more words\n -  \n - [X] * star\n    #+begin_note\n- item inside\n\t- [X] more words\n    #+end_note\n- [ ] - dash\n#+BEGIN_verse\n** deeper inside\n   -- dash\n** TODO x\n***** end.\n   \n****** TODO end.\n*****x\n******* TODO alpha\n    #+BEGIN_note\n* heading inside\n  + + plus\n    #+end_note\n***** TODO - dash\n\t  * beta\n\t  1. more words\n + plus\n
+indented 3:2=◦ 15:5=✳ 16:1=◦ 17:1=◦ 19:0=◦ 20:1=◦ 22:0=◦ 24:1=○ 26:1=○ 27:4=✳ 29:5=✳ 31:6=✳ 33:0=◉ 34:2=◦ 36:4=✳ 37:3=• 39:1=◦
+plain 3:2=◦ 15:0=_,1=_,2=_,3=_,4=_,5=✳ 16:1=◦ 17:1=◦ 19:0=◦ 20:1=◦ 22:0=◦ 24:0=_,1=○ 26:0=_,1=○ 27:0=_,1=_,2=_,3=_,4=✳ 29:0=_,1=_,2=_,3=_,4=_,5=✳ 31:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 33:0=◉ 34:2=◦ 36:0=_,1=_,2=_,3=_,4=✳ 37:3=• 39:1=◦
+doc #+BEGIN_note\n  + nested inside\n\t-  beta\n#+end_note\n   more words\n\t#+begin_export html\n  + nested inside\n\t  *\tend.\n\t#+end_export\n*****alpha\n\t\n***** TODO beta\n   - [X] more words\n:PROPERTIES:\n:ID: x\n:END:\n***\tTODO * star\n\t  #+BEGIN_center\n- item inside\n- [X] x\n\t  #+end_center\n    #+BEGIN_center\n* heading inside\n2) alpha\n    #+end_center\n   --+ plus\n\n#+begin_verse\n- item inside\n1. + plus\n \t- [ ] beta\n   -x\n  + more words\n\t#+begin_example\n- item inside\n  *alpha\n\t#+end_example\n\t  \n******* end.\n   *end.\n**** end.\n\t*+ plus\n   #+BEGIN_quote\n- item inside\n \t2) beta\n***** * star\n+ \n**\t+ plus
+indented 1:2=◦ 2:1=◦ 11:4=✳ 12:3=◦ 18:0=◦ 19:0=◦ 22:0=◉ 28:0=◦ 30:2=◦ 32:2=◦ 34:0=◦ 38:6=✳ 40:3=◇ 43:0=◦ 45:4=✳ 46:0=◦
+plain 1:2=◦ 2:1=◦ 11:0=_,1=_,2=_,3=_,4=✳ 12:3=◦ 18:0=◦ 19:0=◦ 22:0=◉ 28:0=◦ 30:2=◦ 32:2=◦ 34:0=◦ 38:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 40:0=_,1=_,2=_,3=◇ 43:0=◦ 45:0=_,1=_,2=_,3=_,4=✳ 46:0=◦
+doc \t  #+BEGIN_export html\n- item inside\n   + * star\n\t  #+end_export\n#+BEGIN_comment\n* heading inside\n    -xmore words\n#+end_comment\n - dash\n*** more words\n \t+xx\n****** TODO more words\n\t  beta\n\t  #+BEGIN_src\n  * star inside\n    --more words\n\t  #+end_src\n* TODO end.\n\t  *end.\n    -  more words\nend.\n1. - dash\n+ plus\n \t-\t* star\n   #+begin_verse\n- item inside\n + + plus\n   #+end_verse\n#+BEGIN_verse\n** deeper inside\n1. term :: desc\n#+end_verse\n \t\n**** TODO * star\n \t** star\n   #+BEGIN_quote\n- item inside\n   +xx\n   #+end_quote\n| - | + |\n
+indented 5:0=◉ 8:1=◦ 9:2=◈ 11:5=✳ 17:0=◉ 19:4=◦ 22:0=◦ 23:2=◦ 25:0=◦ 26:1=◦ 29:1=○ 33:3=◇ 36:0=◦
+plain 5:0=◉ 8:1=◦ 9:0=_,1=_,2=◈ 11:0=_,1=_,2=_,3=_,4=_,5=✳ 17:0=◉ 19:4=◦ 22:0=◦ 23:2=◦ 25:0=◦ 26:1=◦ 29:0=_,1=○ 33:0=_,1=_,2=_,3=◇ 36:0=◦
+doc    1. \n******* TODO - dash\n******** TODO end.\n \t+* star\n+x+ plus\n#+BEGIN_verse\n** deeper inside\n-\n#+BEGIN_example\n* heading inside\n \t*end.\n#+end_example\n #+BEGIN_note\n- item inside\n-term :: desc\n\t* star\nx\n* TODO * star\n    x\n******** TODO end.\n******** TODO more words\n    + \n   \n   + plus\n\t-  beta\n**** TODO - dash\n    - dash\n\t1. * star\n\t  \n******* TODO more words\n
+indented 1:6=✳ 2:7=✳ 6:1=○ 13:0=◦ 15:1=• 17:0=◉ 19:7=✳ 20:7=✳ 21:4=◦ 23:3=◦ 24:1=◦ 25:3=◇ 26:4=◦ 29:6=✳
+plain 1:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 2:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 6:0=_,1=○ 13:0=◦ 15:1=• 17:0=◉ 19:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 20:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 21:4=◦ 23:3=◦ 24:1=◦ 25:0=_,1=_,2=_,3=◇ 26:4=◦ 29:0=_,1=_,2=_,3=_,4=_,5=_,6=✳
+doc *** TODO x\n********TODO end.\n x\n    -x- dash\n** TODO beta\n** beta\n**** TODO more words\n* beta\n****\tbeta\n\t- dash\n** x\n\t  \n# - comment\n2) x\n *\tterm :: desc\n\t  x\n \t#+BEGIN_export html\n- item inside\n*  x\n \t#+end_export\n \t-\tend.\n    #+begin_note\n** deeper inside\n \t-  \n    #+end_note\n  end.\n
+indented 0:2=◈ 4:1=○ 5:1=○ 6:3=◇ 7:0=◉ 9:1=◦ 10:1=○ 14:1=• 20:2=◦ 22:1=○ 23:2=◦
+plain 0:0=_,1=_,2=◈ 4:0=_,1=○ 5:0=_,1=○ 6:0=_,1=_,2=_,3=◇ 7:0=◉ 9:1=◦ 10:0=_,1=○ 14:1=• 20:2=◦ 22:0=_,1=○ 23:2=◦
+doc     #+BEGIN_comment\n* heading inside\n\t+more words\n#+begin_quote\n2) + plus\n#+end_quote\n: - fixed\n   - dash\n
+indented 1:0=◉ 7:3=◦
+plain 1:0=◉ 7:3=◦
+doc    *term :: desc\n\t+xbeta\n- \n\t-  x\n\t  - alpha\n** more words\n beta\n \tbeta\n**\tmore words\n \t-\tend.\n***** beta\n \t* * star\n\t  *\tend.\n#+begin_export html\n** deeper inside\n - [ ] - dash\n#+end_export\n******** TODO more words\n*** x\n***\tTODO + plus\n    - [X] \n    #+begin_comment\n* heading inside\n\t+- dash\n  1. term :: desc\n\t  - [X] alpha\n \t+x\n*****\t- dash\n   \n#+TITLE: t\n
+indented 2:0=◦ 3:1=◦ 4:3=◦ 5:1=○ 9:2=◦ 10:4=✳ 11:2=• 12:3=• 15:1=◦ 17:7=✳ 18:2=◈ 20:4=◦ 22:0=◉ 25:3=◦
+plain 2:0=◦ 3:1=◦ 4:3=◦ 5:0=_,1=○ 9:2=◦ 10:0=_,1=_,2=_,3=_,4=✳ 11:2=• 12:3=• 15:1=◦ 17:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 18:0=_,1=_,2=◈ 20:4=◦ 22:0=◉ 25:3=◦
+doc \t  -xx\n:PROPERTIES:\n:ID: x\n:END:\n\n\t  - + plus\n\t  #+BEGIN_src\n* heading inside\n\t2) * star\n\t  #+end_src\n\t  \n \t- dash\n    -\tend.\n +term :: desc\n alpha\n2) alpha\nx\n \t#+begin_center\n\t+x\n \t#+end_center\n  \n \t#+BEGIN_export html\n* heading inside\n\t  +\t- dash\n \t#+end_export\n#+BEGIN_note\n  + nested inside\n   * + plus\n#+end_note\n****** TODO beta\n-\talpha\n   ++ plus\n\t  - [ ] term :: desc\n   \n#+TITLE: t\n    +\tbeta\n*** TODO beta\n\n
+indented 5:3=◦ 11:2=◦ 12:4=◦ 23:3=◦ 26:2=◦ 27:3=• 29:5=✳ 30:0=◦ 32:3=◦ 35:4=◦ 36:2=◈
+plain 5:3=◦ 11:2=◦ 12:4=◦ 23:3=◦ 26:2=◦ 27:3=• 29:0=_,1=_,2=_,3=_,4=_,5=✳ 30:0=◦ 32:3=◦ 35:4=◦ 36:0=_,1=_,2=◈
+doc ****\tbeta\n \t#+begin_export html\n -\tbeta\n \t#+end_export\n \tend.\n #+begin_export html\n  + nested inside\n*xterm :: desc\n #+end_export\n\t  -  more words\n****** - dash\n#+begin_note\n- item inside\n1. alpha\n#+end_note\n-term :: desc\n \t#+begin_verse\n** deeper inside\n+ + plus\n \t#+end_verse\n  - [X] * star\n    \n- * star\n**** + plus\n******* TODO * star\n
+indented 9:3=◦ 10:5=✳ 12:0=◦ 17:1=○ 18:0=◦ 20:2=◦ 22:0=◦ 23:3=◇ 24:6=✳
+plain 9:3=◦ 10:0=_,1=_,2=_,3=_,4=_,5=✳ 12:0=◦ 17:0=_,1=○ 18:0=◦ 20:2=◦ 22:0=◦ 23:0=_,1=_,2=_,3=◇ 24:0=_,1=_,2=_,3=_,4=_,5=_,6=✳
+doc  end.\n*** TODO + plus\n#+BEGIN_comment\n+\tx\n#+end_comment\n***x\n beta\n    *xend.\n -\t\n-\tterm :: desc\n
+indented 1:2=◈ 3:0=◦ 8:1=◦ 9:0=◦
+plain 1:0=_,1=_,2=◈ 3:0=◦ 8:1=◦ 9:0=◦
+doc \t+xterm :: desc\n*\tTODO more words\n** - dash\n****TODO end.\n \talpha\n*  x\n#+BEGIN_note\n  * star inside\n    -\tterm :: desc\n#+end_note\n+\tend.\n**** TODO - dash\n   \n  *\t\nalpha\n \t*x\n
+indented 2:1=○ 5:0=◉ 7:2=• 8:4=◦ 10:0=◦ 11:3=◇ 13:2=•
+plain 2:0=_,1=○ 5:0=◉ 7:2=• 8:4=◦ 10:0=◦ 11:0=_,1=_,2=_,3=◇ 13:2=•
+doc   more words\n#+TITLE: t\n| - | + |\n \t* + plus\n\t+ alpha\n * star\n****\tTODO more words\n******\tTODO more words\n*alpha\n** TODO * star\n#+TITLE: t\n - [ ] * star\n**TODO x\n \t*xx\n  * star\n******* TODO more words\n   * star\n\tend.\n   end.\n*  term :: desc\n--more words\n\t  more words\n**\tTODO beta\n1. + plus\n\t  \n\t  +beta\n  -\tterm :: desc\n
+indented 3:2=• 4:1=◦ 5:1=• 9:1=○ 11:1=◦ 14:2=• 15:6=✳ 16:3=• 19:0=◉ 26:2=◦
+plain 3:2=• 4:1=◦ 5:1=• 9:0=_,1=○ 11:1=◦ 14:2=• 15:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 16:3=• 19:0=◉ 26:2=◦
+doc *******\tend.\n*\tmore words\n| - | + |\n*** end.\n    -\t- dash\n*\tend.\n    -xalpha\n  + alpha\n  * - dash\n* + plus\n *+ plus\n**** - dash\n******** - dash\n\n\t*\t+ plus\n\t  -  end.\n******** TODO end.\n- alpha\n\t  #+begin_center\n  + nested inside\n\t- [X] beta\n\t  #+end_center\n#+begin_center\n- item inside\n*x+ plus\n#+end_center\n#+BEGIN_src sh\n  * star inside\n    +\t- dash\n   x\n
+indented 3:2=◈ 4:4=◦ 7:2=◦ 8:2=• 9:0=◉ 11:3=◇ 12:7=✳ 14:1=• 15:3=◦ 16:7=✳ 17:0=◦ 19:2=◦ 20:1=◦ 23:0=◦ 27:2=• 28:4=◦
+plain 3:0=_,1=_,2=◈ 4:4=◦ 7:2=◦ 8:2=• 9:0=◉ 11:0=_,1=_,2=_,3=◇ 12:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 14:1=• 15:3=◦ 16:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 17:0=◦ 19:2=◦ 20:1=◦ 23:0=◦ 27:2=• 28:4=◦
+doc - [X] end.\n \t#+BEGIN_note\n- item inside\n    +beta\n \t#+end_note\n   *\t+ plus\n    x\n\t-\tterm :: desc\n\n *\t\n:LOGBOOK:\n- note\n:END:\n**** TODO beta\n  +beta\n| - | + |\n: - fixed\n\n*** + plus\n*TODO beta\n \t#+BEGIN_example\n\t*  * star\n \t#+end_example\n\t  #+begin_quote\n  * star inside\n-x\n\t  #+end_quote\n#+TITLE: t\n    *\t- dash\n 2) term :: desc\n*\t\n*** more words\n** TODO alpha\n******* TODO - dash\n
+indented 0:0=◦ 2:0=◦ 5:3=• 7:1=◦ 9:1=• 11:0=◦ 13:3=◇ 18:2=◈ 24:2=• 28:4=• 31:2=◈ 32:1=○ 33:6=✳
+plain 0:0=◦ 2:0=◦ 5:3=• 7:1=◦ 9:1=• 11:0=◦ 13:0=_,1=_,2=_,3=◇ 18:0=_,1=_,2=◈ 24:2=• 28:4=• 31:0=_,1=_,2=◈ 32:0=_,1=○ 33:0=_,1=_,2=_,3=_,4=_,5=_,6=✳
+doc \t  -term :: desc\n**** end.\n- dash\n| - | + |
+indented 1:3=◇ 2:0=◦
+plain 1:0=_,1=_,2=_,3=◇ 2:0=◦
+doc --alpha\n+\t* star\n\t#+begin_example\n** deeper inside\n   *more words\n\t#+end_example\n\t  #+BEGIN_export html\n** deeper inside\n+x* star\n\t  #+end_export\n\t+ plus\n \t* more words\n******** TODO more words\n*****alpha\n| - | + |\n\tmore words\n \t-x\n#+BEGIN_verse\n- item inside\n \t- [ ] * star\n#+end_verse\n   #+BEGIN_quote\n* heading inside\n+x\n   #+end_quote\n**** TODO * star\n \t
+indented 1:0=◦ 10:1=◦ 11:2=• 12:7=✳ 18:0=◦ 19:2=◦ 22:0=◉ 25:3=◇
+plain 1:0=◦ 10:1=◦ 11:2=• 12:0=_,1=_,2=_,3=_,4=_,5=_,6=_,7=✳ 18:0=◦ 19:2=◦ 22:0=◉ 25:0=_,1=_,2=_,3=◇
+doc -\n #+BEGIN_export html\n  * star inside\n-  - dash\n #+end_export\n    \n\n****** * star\n
+indented 7:5=✳
+plain 7:0=_,1=_,2=_,3=_,4=_,5=✳
+doc :LOGBOOK:\n- note\n:END:\n\t  +more words\n \t#+begin_comment\n  * star inside\n    *term :: desc\n    \n+ * star\n--more words\n1. term :: desc\n\t  + plus\n* TODO end.\n\t  x\n-  * star\n\t#+BEGIN_center\n* heading inside\n \t2) end.\n\t#+end_center\nbeta\n\tend.\n   *xterm :: desc\n\t*\tend.\n******* end.\n\t  - more words\n:PROPERTIES:\n:ID: x\n:END:\n#+BEGIN_verse\n** deeper inside\n \t*x+ plus\n#+end_verse\n*x+ plus\nmore words\n# - comment\n* beta\n
+indented 1:0=◦ 5:2=• 8:0=◦ 11:3=◦ 12:0=◉ 14:0=◦ 16:0=◉ 22:1=• 23:6=✳ 24:3=◦ 29:1=○ 35:0=◉
+plain 1:0=◦ 5:2=• 8:0=◦ 11:3=◦ 12:0=◉ 14:0=◦ 16:0=◉ 22:1=• 23:0=_,1=_,2=_,3=_,4=_,5=_,6=✳ 24:3=◦ 29:0=_,1=○ 35:0=◉
+doc     more words\n**\tTODO + plus\n-xx\n    #+BEGIN_comment\n  * star inside\n    -\tbeta\n    #+end_comment\n***end.\n: - fixed\n -x- dash\n  #+begin_export html\n -\tend.\n  #+end_export\n\t  1. * star\n
+indented 4:2=• 5:4=◦
+plain 4:2=• 5:4=◦
+doc : - fixed\n: - fixed\n    #+begin_verse\n  * star inside\n   *alpha\n    #+end_verse\n*\t* star\n| - | + |\n
+indented 3:2=•
+plain 3:2=•

@@ -18,7 +18,7 @@
 //! `\xNN` escapes on screen, and tabs are tabs.
 
 use oso_core::buffer::{Buffer, BufferId, Mode, ReadOnly};
-use oso_core::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
+use oso_core::display_map::{CellKind, DisplayPoint, DisplaySnapshot, Preedit, row_clusters};
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::{CellRect, PixelRect};
 use oso_core::jump::Stage;
@@ -451,7 +451,8 @@ fn mark_state(mark: Option<usize>, display: &DisplaySnapshot) -> Value {
 /// edges, so that a space that hangs in the mark's column stays on its row. A wide character
 /// across either edge is included. Stops at [`MAX_VISIBLE_TEXT`] and says so. A preedit is no
 /// buffer's text: the rows are laid out without it, so they say nothing of one. `leads`, only
-/// where a row has one, are the blank cells each row is drawn after (ADR 0237).
+/// where a row has one, are the blank cells each row is drawn after (ADR 0237); `glyphs`, only
+/// where a row has one, each row as drawn with its glyphs, or null (ADR 0240).
 fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Value {
     let mut screen = Screen::default();
     editor.text_screen(&mut screen);
@@ -459,11 +460,17 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
     let mut rows = Vec::new();
     // The blank cells before each row's text, a line's prefix (ADR 0237).
     let mut leads = Vec::new();
+    let mut glyphs = Vec::new();
     let mut truncated = false;
     for row in screen.rows() {
         let origin = screen.origin(row);
         leads.push(screen.lead(row));
         let right = row.end_column.min(screen.shown_end(row));
+        glyphs.push(glyph_row(
+            display,
+            DisplayPoint::new(row.line, origin),
+            right,
+        ));
         let offset = |column, bias| {
             let offset = display.display_point_to_offset(DisplayPoint::new(row.line, column), bias);
             offset
@@ -504,7 +511,25 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
     if leads.iter().any(|&lead| lead > 0) {
         text["leads"] = json!(leads);
     }
+    // Only where a row has one, as in an Org buffer with `org-modern-mode` on.
+    if glyphs.iter().any(Option::is_some) {
+        text["glyphs"] = json!(glyphs);
+    }
     text
+}
+
+/// The row from `from` to column `right` as a frame draws it, if a glyph is on it (ADR 0240).
+fn glyph_row(display: &DisplaySnapshot, from: DisplayPoint, right: usize) -> Option<String> {
+    let (mut out, mut any) = (String::new(), false);
+    row_clusters(display, from, None, false, |cluster, _| {
+        if cluster.column >= right || cluster.kind == CellKind::LineBreak {
+            return std::ops::ControlFlow::Break(());
+        }
+        any |= matches!(cluster.kind, CellKind::Glyph { .. });
+        out.push_str(cluster.text);
+        std::ops::ControlFlow::Continue(())
+    });
+    any.then_some(out)
 }
 
 /// Refuses a screenshot while any window shows a buffer that may hold

@@ -71,6 +71,14 @@ pub enum CellKind {
     /// `fold-placeholder` face. Its text is the placeholder's, not the buffer's: the
     /// placeholder stands for the hidden text from its offset to the next cluster's.
     Placeholder,
+    /// A character drawn as text in place of the buffer's in the same cells, as Org's stars and
+    /// bullets are (ADR 0240). Its text is the glyph's; it takes the face of the text at
+    /// `faced_at`, its own offset or, for a heading's level bullet, its title's. Only
+    /// [`row_clusters`](super::row_clusters) gives one, for drawing.
+    Glyph {
+        /// The buffer offset whose face it is drawn in.
+        faced_at: usize,
+    },
 }
 
 /// How the cells of a cluster are drawn.
@@ -194,63 +202,8 @@ pub(crate) fn is_mark(c: char) -> bool {
     GraphemeCursor::new(1, len, true).is_boundary(text, 0) == Ok(false)
 }
 
-/// The first display cluster in a grapheme cluster.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct FirstCluster {
-    /// Its length: the whole grapheme cluster, or the part before an invisible
-    /// character it would hide or before its limits, or the invisible character
-    /// itself.
-    pub(crate) len: usize,
-    /// Whether it stopped at its limits, so that the rest of the grapheme
-    /// cluster is past them.
-    pub(crate) at_limit: bool,
-}
-
-/// Where `piece`, with no hidden characters in it, reaches a display cluster's
-/// limits, if it does. Telling a mark costs more than scanning, and real clusters
-/// are too short to reach the limit on marks, so the marks are only looked at in
-/// a piece long enough to hold too many.
-fn limit_in(piece: &str) -> Option<usize> {
-    piece.chars().nth(MAX_CLUSTER_MARKS + 1)?;
-    let mut marks = 0;
-    for (held, (index, c)) in (0..).zip(piece.char_indices()).skip(1) {
-        marks += usize::from(is_mark(c));
-        if marks > MAX_CLUSTER_MARKS || held == MAX_CLUSTER_CHARS {
-            return Some(index);
-        }
-    }
-    None
-}
-
-/// Finds the first display cluster in a grapheme cluster.
-pub(crate) fn first_display_cluster(cluster: &str) -> FirstCluster {
-    let mut chars = cluster.char_indices();
-    let Some((_, base)) = chars.next() else {
-        return FirstCluster {
-            len: 0,
-            at_limit: false,
-        };
-    };
-    if is_invisible(base) {
-        return FirstCluster {
-            len: base.len_utf8(),
-            at_limit: false,
-        };
-    }
-    let end = chars
-        .find(|&(_, c)| is_hidden_extend(c, base))
-        .map_or(cluster.len(), |(index, _)| index);
-    match limit_in(&cluster[..end]) {
-        Some(len) => FirstCluster {
-            len,
-            at_limit: true,
-        },
-        None => FirstCluster {
-            len: end,
-            at_limit: false,
-        },
-    }
-}
+mod first;
+pub(crate) use first::first_display_cluster;
 
 /// What a character past a display cluster's limits is on the cell grid. ASCII
 /// stays text: it can only follow a prepended character, and it reads the same.
@@ -286,7 +239,9 @@ impl CellKind {
             Self::Control(c) | Self::Invisible(c) => escape(c),
             Self::PastLimit(c) => Some(Escape::code_point(c)),
             Self::InvalidByte(byte) => Some(Escape::byte(byte)),
-            Self::Text | Self::Tab | Self::LineBreak | Self::Placeholder => None,
+            Self::Text | Self::Tab | Self::LineBreak | Self::Placeholder | Self::Glyph { .. } => {
+                None
+            }
         }
     }
 }
