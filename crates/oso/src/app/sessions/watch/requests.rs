@@ -120,6 +120,7 @@ impl App {
             SessionRequest::Usage => self.usage_show(),
             SessionRequest::UsageRefresh => self.usage_refresh(),
             SessionRequest::UsageBreakdown => self.usage_toggle_breakdown(),
+            SessionRequest::SideQuestion(question) => self.side_question(question),
             other => return Some(other),
         }
         self.watch.stale = true;

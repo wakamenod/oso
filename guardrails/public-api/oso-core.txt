@@ -141,6 +141,7 @@ pub oso_core::buffer::Mode::Ruby
 pub oso_core::buffer::Mode::Rust
 pub oso_core::buffer::Mode::SessionMove
 pub oso_core::buffer::Mode::Sessions
+pub oso_core::buffer::Mode::SideQuestion
 pub oso_core::buffer::Mode::Swift
 pub oso_core::buffer::Mode::Tangle
 pub oso_core::buffer::Mode::Terminal
@@ -2546,6 +2547,10 @@ pub oso_core::editor::NativeAction::RemoteControl
 pub oso_core::editor::NativeAction::Request
 pub oso_core::editor::NativeAction::Send
 pub oso_core::editor::NativeAction::SendNow
+pub oso_core::editor::NativeAction::SideQuestionAsk
+pub oso_core::editor::NativeAction::SideQuestionCancel
+pub oso_core::editor::NativeAction::SideQuestionClear
+pub oso_core::editor::NativeAction::SideQuestionCopy
 pub oso_core::editor::NativeAction::Suggestion
 pub oso_core::editor::NativeAction::Take
 pub oso_core::editor::NativeAction::Todo
@@ -3182,6 +3187,7 @@ pub oso_core::editor::SessionRequest::Send::parts: alloc::vec::Vec<oso_core::edi
 pub oso_core::editor::SessionRequest::Send::to: oso_core::editor::SendTo
 pub oso_core::editor::SessionRequest::SendBrief(oso_core::buffer::BufferId)
 pub oso_core::editor::SessionRequest::ShowList
+pub oso_core::editor::SessionRequest::SideQuestion(core::option::Option<alloc::string::String>)
 pub oso_core::editor::SessionRequest::Space(alloc::string::String)
 pub oso_core::editor::SessionRequest::Spaces(oso_core::editor::SpaceRequest)
 pub oso_core::editor::SessionRequest::SpacesMode(core::option::Option<bool>)

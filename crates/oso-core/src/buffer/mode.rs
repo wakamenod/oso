@@ -206,6 +206,9 @@ pub enum Mode {
     /// `*usage*`, Claude Code's plan usage as a CLI's `get_usage` answers it, which oso writes
     /// and a buffer float shows (ADR 0208): `g` asks again, `b` turns the breakdown on or off.
     Usage,
+    /// `*btw: NAME*`, a native session's side questions and their answers, which oso writes and
+    /// a buffer float shows (ADR 0239): `a` asks another, `k` cancels, `w` copies, `x` forgets.
+    SideQuestion,
     /// `*Pages*`, the list of the open web pages (ADR 0206), which oso writes and a buffer
     /// float shows: a row a page, with its title and its address; `RET` goes to one.
     PageList,
@@ -360,6 +363,7 @@ impl Mode {
             Self::Plan => "Plan",
             Self::Jejeje => "je",
             Self::Usage => "Usage",
+            Self::SideQuestion => "Side question",
             Self::PageList => "Pages",
             Self::Tangle => "Tangle",
             // As Emacs's image-mode names itself, with its `image-type`.
@@ -447,6 +451,7 @@ impl Mode {
             | Self::GitLog
             | Self::Jejeje
             | Self::Usage
+            | Self::SideQuestion
             | Self::PageList
             | Self::Tangle
             | Self::Image(_)
@@ -532,6 +537,7 @@ impl Mode {
             | Self::GitLog
             | Self::Jejeje
             | Self::Usage
+            | Self::SideQuestion
             | Self::PageList
             | Self::Tangle
             | Self::Image(_)

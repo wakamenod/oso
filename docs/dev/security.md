@@ -673,6 +673,14 @@ features beyond the browser (T11).
   claude.ai and this machine's transcripts, is held to ASCII words, labels and ids as the
   status line's are, and the breakdown's recommendations, which name the person's paths and are
   instructions for a session, are not read. `*usage*` is a buffer float's, withheld from agents.
+- A native session's side question (ADR 0239) goes on its running CLI's control layer as
+  `side_question`, with the last ten answered exchanges as `history`: no new process, and the
+  CLI gives the model no tool. Its commands and the float's keys are `Person`, the question read
+  in the minibuffer is refused if a secret was yanked into it, and `/btw` in the composer passes
+  the composer's secret and size checks first. The exchanges live in memory only: nothing is
+  written to disk, to the session's state or to the prompt history beyond the `/btw` line a send
+  keeps. `*btw: NAME*` is withheld from agents and the dev socket, and the model's answer is
+  drawn through the transcript's reply rules.
 - enghi's capture (ADR 0191, step 4, E2) sends the typed line, at most 1000 characters, to
   enghi at once, and then to Anthropic through the person's `claude -p` for its tidy, unless
   `[enghi] tidy = false`: the line alone, as one JSON object on its standard input that the

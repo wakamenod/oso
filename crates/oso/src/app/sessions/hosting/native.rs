@@ -152,6 +152,8 @@ pub(in crate::app) struct NativeSessions {
     visits: visit::Visits,
     /// `*usage*`, the plan's usage, and the question that waits for it (ADR 0208).
     usage: usage_view::UsageView,
+    /// Each session's `*btw: NAME*`, and the session a side question is read for (ADR 0239).
+    side: side::Floats,
 }
 
 /// A native session's buffer, rows and process.

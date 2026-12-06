@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::{
-    ANSWER_WAIT, Exchange, Failure, Line, MAX_HISTORY, MAX_HISTORY_BYTES, MAX_KEPT, Outcome,
-    Refusal, Side, Typed, typed,
+    ANSWER_WAIT, Changed, Exchange, Failure, Line, MAX_HISTORY, MAX_HISTORY_BYTES, MAX_KEPT,
+    Outcome, Refusal, Side, Typed, typed,
 };
 use crate::sessions::native::control::Control;
 use crate::sessions::native::control::tests::on;
@@ -313,4 +313,26 @@ fn at_most_max_kept_exchanges_are_kept() {
     assert_eq!(side.exchanges().next().unwrap().question, "q5");
     // The control layer waits for none of them.
     assert_eq!(control.deadline(), None);
+}
+
+#[test]
+fn what_changed_is_taken_once_and_an_end_outweighs_a_wait() {
+    let now = Instant::now();
+    let mut control = on(now);
+    let mut side = Side::default();
+    assert_eq!(side.take_changed(), None);
+    let asked = id(value(side.ask(Some(&mut control), "q", now).unwrap()));
+    assert!(side.changed());
+    assert_eq!(side.take_changed(), Some(Changed::Waiting));
+    assert_eq!(side.take_changed(), None);
+    assert!(!side.progress(asked + 1, Progress::Started), "not its");
+    assert_eq!(side.take_changed(), None);
+    side.answered(asked, None, Some(&said("a")));
+    side.progress(asked, Progress::Started);
+    assert_eq!(side.take_changed(), Some(Changed::Ended));
+    // A process's end with nothing in flight changes nothing.
+    side.ended();
+    assert_eq!(side.take_changed(), None);
+    side.clear();
+    assert_eq!(side.take_changed(), Some(Changed::Waiting));
 }

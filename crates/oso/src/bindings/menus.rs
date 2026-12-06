@@ -359,6 +359,7 @@ const AGENTS: BuiltInMenu = BuiltInMenu {
                 exit("x", "session-fix-error", "fix error\u{2026}"),
                 exit("@", "session-mention", "mention\u{2026}"),
                 exit("e", "session-explain", "explain"),
+                exit("q", "side-question", "side question\u{2026}"),
             ],
         ),
         (

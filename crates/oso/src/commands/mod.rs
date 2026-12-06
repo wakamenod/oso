@@ -64,6 +64,7 @@ mod save;
 mod scroll;
 pub(crate) mod session;
 mod sexp;
+pub mod side_question;
 mod terminal;
 mod text_motion;
 mod theme;
@@ -197,6 +198,7 @@ const TABLES: &[&[Command]] = &[
     text_motion::COMMANDS,
     theme::COMMANDS,
     transpose::COMMANDS,
+    side_question::COMMANDS,
     usage::COMMANDS,
     vcs::COMMANDS,
     vcs::commit::COMMANDS,
@@ -423,6 +425,13 @@ mod tests {
         "claude-usage",
         "usage-refresh",
         "usage-toggle-breakdown",
+        // A side question spends the plan on a model call, and is the person's (ADR 0239).
+        "side-question",
+        "side-question-ask",
+        "side-question-cancel",
+        "side-question-clear",
+        "side-question-copy",
+        "side-question-text",
         // curl, through which enghi is called, and the system's opener (ADR 0191).
         "enghi-browse-gtd",
         "enghi-capture",

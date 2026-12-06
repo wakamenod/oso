@@ -1887,7 +1887,16 @@ a switch made with its command stands until that setting changes in the file
   resume, a mode switch's and a fork start with both; a session resumed after oso restarted
   does not. `C-u C-c C-c` interrupts and sends
   the composer's text first, ahead of the queue,
-  which then goes on; with no turn under way it is `C-c C-c`. Nothing queued goes while a
+  which then goes on; with no turn under way it is `C-c C-c`. `/btw QUESTION`, in any case
+  after leading blanks, is a side question (ADR 0239), taken before the queue and never sent as
+  a message: its `side_question` goes on the control layer at once, and `*btw: NAME*` opens in
+  the centred buffer float, as `*usage*`'s, each exchange as `/btw QUESTION` and the answer
+  drawn as a reply, the one in flight last with `waiting · N s` or `Retrying (2/10)`. `a` asks
+  another in the minibuffer, `k` cancels, `w` copies the last answer's Markdown, `x` forgets
+  them. An answer while the float is closed says `Side question answered in NAME: C-c a q` and
+  shows `btw ✓` before the footer's model until the float shows it; a bare `/btw` or `C-c a q`
+  (`side-question`) opens it, or with none asked reads one. On tier 1, with no process, or
+  while one waits, the echo area says why and the composer keeps its text. Nothing queued goes while a
   restart is under way; while oso only waits to quit or restart when idle, it goes as at any
   time, and its turn holds that wait. A message holding secret text a yank brought is not sent. A restart
   is refused while a composer holds text or a queue holds messages. Otherwise `oso-restart`

@@ -49,6 +49,8 @@ pub(super) struct Modes {
     jejeje: Keymap,
     /// `*usage*`'s own keys, above the float's (ADR 0208).
     usage: Keymap,
+    /// `*btw: NAME*`'s own keys, above the float's (ADR 0239).
+    side_question: Keymap,
     /// `session-search`'s prompt's, then `*conversation: NAME*`'s (ADR 0145). The prompt's is
     /// no mode's: [`Modes::searching`] gives it to the prompt's layer.
     conversations: [Keymap; 2],
@@ -112,6 +114,7 @@ impl Modes {
             git_log: bindings::git_log_keymap(registry),
             jejeje: bindings::jejeje_keymap(registry),
             usage: bindings::usage_keymap(registry),
+            side_question: bindings::side_question_keymap(registry),
             conversations: bindings::conversation_keymaps(registry),
             git_discarded: bindings::git_discarded_keymap(registry),
             git_graph: bindings::git_graph_keymap(registry),
@@ -144,7 +147,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 43] {
+    pub(super) fn all(&self) -> [&Keymap; 44] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -160,6 +163,7 @@ impl Modes {
             git_log,
             jejeje,
             usage,
+            side_question,
             conversations: [searching, conversation],
             git_discarded,
             git_graph,
@@ -204,6 +208,7 @@ impl Modes {
             git_log,
             jejeje,
             usage,
+            side_question,
             searching,
             conversation,
             git_discarded,
@@ -276,6 +281,7 @@ impl Modes {
             Mode::GitLog => Some(&self.git_log),
             Mode::Jejeje => Some(&self.jejeje),
             Mode::Usage => Some(&self.usage),
+            Mode::SideQuestion => Some(&self.side_question),
             Mode::Conversation => Some(&self.conversations[1]),
             Mode::GitDiscarded => Some(&self.git_discarded),
             Mode::GitGraph => Some(&self.git_graph),

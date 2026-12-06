@@ -216,7 +216,11 @@ impl App {
             | NativeAction::Confirmed
             | NativeAction::RemoteControl
             | NativeAction::RemoteConfirmed
-            | NativeAction::RemoteAddress => return false,
+            | NativeAction::RemoteAddress
+            | NativeAction::SideQuestionAsk
+            | NativeAction::SideQuestionCancel
+            | NativeAction::SideQuestionCopy
+            | NativeAction::SideQuestionClear => return false,
         }
         self.request_redraw();
         true
@@ -256,24 +260,24 @@ impl App {
         // A yank of a secret entry turns the message secret: it stays here, as a review
         // message's does (ADR 0122).
         if buffer.is_secret() {
-            return self
-                .editor
-                .message("The message holds secret text, which is not sent: C-x k drops it");
+            return self.editor.message(SECRET);
         }
         // Measured before it is copied.
         if buffer.text().len() > MAX_MESSAGE {
             return self.editor.message("The message is over 64 KiB");
         }
         let text = buffer.text().to_string();
+        // A side question is asked beside the queue, never sent (ADR 0239).
+        if self.side_from_composer(key, &text) {
+            return;
+        }
         // `/clear` would leave the conversation oso follows (step 2d, Q2 (a)).
         let refused = (self.hosting.natives.map.get(&key)).and_then(|n| n.commands.refused(&text));
         if let Some(why) = refused {
             return self.editor.message(why);
         }
-        let Some(turn) = self.turn(key) else {
-            return;
-        };
-        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
+        let (Some(turn), Some(native)) = (self.turn(key), self.hosting.natives.map.get_mut(&key))
+        else {
             return;
         };
         let taken = text.clone();
@@ -578,6 +582,9 @@ impl App {
 }
 
 /// What `C-c C-c` says as the queue refuses a message.
+/// Why a message that holds secret text stays in the composer.
+const SECRET: &str = "The message holds secret text, which is not sent: C-x k drops it";
+
 fn not_queued(why: Refusal) -> &'static str {
     match why {
         Refusal::Empty => "The message is empty",
