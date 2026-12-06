@@ -1,6 +1,7 @@
 //! Tests of a list's view (ADR 0138, step 15): the rows shown split into path, line and text,
-//! the one selected, an open buffer's row named, the preview's lines of a buffer and of a file
-//! read for it, a long line cut, and none for any other prompt.
+//! the one selected, an open buffer's row named, `M-g d`'s preview's lines of a buffer and of a
+//! file read for it, a long line cut, none for a server's places, which show behind the float on
+//! `C-M-n` (ADR 0233, PR E), and no view for any other prompt.
 //!
 //! Must not depend on: threads or the file system.
 
@@ -55,6 +56,27 @@ fn go_text() -> String {
     text
 }
 
+/// A diagnostic of `path` on its line `line`, at `at`.
+fn diagnostic(path: &str, line: usize, at: ListedAt) -> DiagnosticRow {
+    DiagnosticRow {
+        path: path.into(),
+        line,
+        at,
+        severity: Severity::Error,
+        message: "m".into(),
+        source: "".into(),
+        code: "".into(),
+    }
+}
+
+/// Opens `M-g d`'s list, which previews in a split of its float, over `rows`, the first selected.
+fn diagnosing(editor: &mut Editor, rows: Vec<DiagnosticRow>) {
+    editor.open_diagnostics_list("Diagnostics").unwrap();
+    let request = editor.take_diagnostics_request().unwrap();
+    let rows = DiagnosticRows::new(request.generation, rows, Some(0), false);
+    editor.diagnostics_listed(rows);
+}
+
 /// The offset of the line `line`, from 1, of `text`.
 fn line_start(text: &str, line: usize) -> usize {
     text.split_inclusive('\n')
@@ -64,7 +86,7 @@ fn line_start(text: &str, line: usize) -> usize {
 }
 
 #[test]
-fn a_list_of_references_gives_its_rows_split_and_the_selected_one_s_lines() {
+fn a_list_of_references_gives_its_rows_split_and_no_preview() {
     let text = go_text();
     let mut editor = editor_on(&text);
     let id = editor.tiled().0.buffer();
@@ -116,43 +138,26 @@ fn a_list_of_references_gives_its_rows_split_and_the_selected_one_s_lines() {
         ]
     );
     assert_eq!(view.rows[2].path, Path::new("/h/b.go"));
-    let ListedPreview::Rows { buffer, at, rows } = view.preview else {
-        panic!("rows");
-    };
-    assert_eq!(buffer, Some(id));
-    let at = at.expect("the row's line shows");
-    assert_eq!(
-        rows[at],
-        (40, "\t\tx40 := f40()".to_owned()),
-        "the selected row's line"
+    assert!(
+        matches!(view.preview, ListedPreview::Nothing),
+        "the place shows behind the float on C-M-n"
     );
-    let (first, _) = rows[0];
-    assert_eq!(rows[0].1, format!("\t\tx{first} := f{first}()"));
 }
 
 #[test]
 fn a_file_s_row_gives_the_lines_read_for_it_numbered_as_in_its_file() {
     let mut editor = editor_on("x\n");
-    editor
-        .open_xref_list(XrefKind::Definitions, 4, PathBuf::from("/w/oso"))
-        .unwrap();
-    let row = XrefRow {
-        shown: "b.go".into(),
-        path: PathBuf::from("/w/oso/b.go"),
-        line: 30,
-        at: ListedAt::File {
-            column: VisitColumn::Utf16(2),
-        },
-        text: "y30".into(),
+    let at = ListedAt::File {
+        column: VisitColumn::Utf16(2),
     };
-    editor.xref_listed(XrefRows::new(4, vec![row], false));
+    diagnosing(&mut editor, vec![diagnostic("b.go", 30, at)]);
     let read = editor.take_preview_request().expect("a read of b.go");
     // What the reader reads: lines 25 to 35, the row's the sixth.
     let bytes: String = (25..=35).map(|n| format!("\ty{n}\n")).collect();
     let excerpt = Excerpt::new(bytes.as_bytes(), 25, (30, VisitColumn::Utf16(2)), None);
     editor.preview_read(read.generation, FilePreviewRead::Text(excerpt));
     let view = editor.listed_view().unwrap();
-    assert_eq!(view.of, ListedOf::Definitions);
+    assert_eq!(view.of, ListedOf::Diagnostics);
     assert_eq!(view.rows[0].buffer, None);
     let ListedPreview::Rows { buffer, at, rows } = view.preview else {
         panic!("rows");
@@ -197,28 +202,19 @@ fn a_list_of_diagnostics_gives_each_row_s_severity_and_message_as_its_text() {
     assert_eq!(row.path, Path::new("/w/oso/src/c.go"));
 }
 
-/// An editor on `text` in a frame `columns` wide, with a list of references to the place at
+/// An editor on `text` in a frame `columns` wide, with `M-g d`'s list of a diagnostic at
 /// `offset` on its line `line` open.
 fn listing_at(text: &str, columns: usize, (line, offset): (usize, usize)) -> (Editor, BufferId) {
     let mut editor = editor_on(text);
     editor.set_frame_size(FrameSize { rows: 40, columns });
     let id = editor.tiled().0.buffer();
     let revision = editor.buffer(id).unwrap().revision();
-    editor
-        .open_xref_list(XrefKind::References, 5, PathBuf::from("/w/oso"))
-        .unwrap();
-    let row = XrefRow {
-        shown: "a.go".into(),
-        path: PathBuf::from("/w/oso/a.go"),
-        line,
-        at: ListedAt::Open {
-            buffer: id,
-            offset,
-            revision,
-        },
-        text: "".into(),
+    let at = ListedAt::Open {
+        buffer: id,
+        offset,
+        revision,
     };
-    editor.xref_listed(XrefRows::new(5, vec![row], false));
+    diagnosing(&mut editor, vec![diagnostic("a.go", line, at)]);
     (editor, id)
 }
 
@@ -307,21 +303,15 @@ fn a_row_of_a_buffer_edited_since_still_names_it_without_mapping_its_place() {
     let mut editor = editor_on(&text);
     let id = editor.tiled().0.buffer();
     let revision = editor.buffer(id).unwrap().revision();
-    editor
-        .open_xref_list(XrefKind::References, 6, PathBuf::from("/w/oso"))
-        .unwrap();
-    let row = |line: usize| XrefRow {
-        shown: "a.go".into(),
-        path: PathBuf::from("/w/oso/a.go"),
-        line,
-        at: ListedAt::Open {
+    let row = |line: usize| {
+        let at = ListedAt::Open {
             buffer: id,
             offset: line_start(&text, line),
             revision,
-        },
-        text: "".into(),
+        };
+        diagnostic("a.go", line, at)
     };
-    editor.xref_listed(XrefRows::new(6, vec![row(10), row(20)], false));
+    diagnosing(&mut editor, vec![row(10), row(20)]);
     let replacement = crate::buffer::Replacement {
         range: 0..0,
         text: "// new\n",

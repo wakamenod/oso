@@ -1,8 +1,9 @@
 //! Projects in the running app (ADR 0114): `C-x p f` over a real directory on the walking
-//! thread, `M-s r` over it on the searching threads, the preview of each row, `RET` visiting
-//! the file or the line found, `C-u`'s directory prompt, and `trust-project` and
-//! `untrust-project` with the record they write beside the configuration file; and `C-c p p`
-//! over `[projects] search-path` on the scanning thread, opening dired (ADR 0197).
+//! thread, `M-s r` over it on the searching threads, each row drawn behind the float on `C-M-n`
+//! (ADR 0233), `RET` visiting the file or the line found, `C-u`'s directory prompt, and
+//! `trust-project` and `untrust-project` with the record they write beside the configuration
+//! file; and `C-c p p` over `[projects] search-path` on the scanning thread, opening dired
+//! (ADR 0197).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The query, the
 //! walk, the reading of files and the record's lines have their own tests.
@@ -164,16 +165,16 @@ fn c_u_asks_for_a_directory_refuses_a_file_and_searches_the_one_typed() {
     assert_eq!(searched(&mut app), ["notes.md:3: A needle here."]);
 }
 
-/// The kind of thing the preview shows once it has settled on `kind`.
-fn previewed(app: &mut App, kind: &str) -> Value {
+/// The state once the window behind the float draws `kind` (ADR 0233).
+fn behind(app: &mut App, kind: &str) -> Value {
     app.wait_for(kind, |state| {
-        state["prompts"][0]["completion"]["preview_kind"] == kind
+        state["prompts"][0]["completion"]["behind_kind"] == kind
     })
 }
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn m_s_r_previews_each_row_but_never_a_file_that_may_hold_secrets() {
+fn m_s_r_draws_a_row_behind_on_c_m_n_but_never_a_file_that_may_hold_secrets() {
     let scratch = Scratch::new("projects-preview");
     let main = project(&scratch);
     let mut app = App::start(Some(&main), scratch.path());
@@ -186,24 +187,34 @@ fn m_s_r_previews_each_row_but_never_a_file_that_may_hold_secrets() {
     app.send_keys("M-s r");
     app.send_keys(&typing("needle"));
     let found = searched(&mut app);
-    // Each row, from the first down: the open buffer of `main.rs` from memory, `notes.md` read
-    // from disk, and `.env` never.
+    // The float does not split, and nothing shows behind it as the selection moves.
+    let state = app.state();
+    let completion = &state["prompts"][0]["completion"];
+    assert!(completion["preview_kind"].is_null(), "{completion}");
+    assert!(completion["behind_kind"].is_null(), "{completion}");
+    // Each row on `C-M-n`, from the first down: the open buffer of `main.rs` from memory at
+    // its place, `notes.md` read from disk, and `.env` never.
     for (place, row) in found.iter().enumerate() {
-        let kind = if row.starts_with("src/") {
-            "buffer"
+        app.send_keys("C-M-n");
+        let state = if row.starts_with("src/") {
+            let state = behind(&mut app, "place");
+            assert!(state["prompts"][0]["completion"]["behind_at"].is_u64());
+            state
         } else if row.starts_with("docs/") {
-            "excerpt"
+            behind(&mut app, "excerpt")
         } else {
-            "withheld"
+            app.wait_for("may hold secrets", |state| {
+                state["prompts"][0]["message"] == "may hold secrets"
+            })
         };
-        let state = previewed(&mut app, kind);
         assert_eq!(state["prompts"][0]["completion"]["selected"], place);
-        if kind != "buffer" {
-            assert!(state["prompts"][0]["completion"]["preview"].is_null());
-        }
+        assert_eq!(cursor(&state), (0, 0), "the window itself never moves");
         app.send_keys("C-n");
     }
     app.send_keys("C-g");
+    let state = app.state();
+    assert_eq!(state["buffer"]["name"], "main.rs");
+    assert_eq!(cursor(&state), (0, 0));
     let log = app.stop_and_read_log();
     assert!(
         !log.contains("needle") && !log.contains("TOKEN"),

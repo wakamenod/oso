@@ -346,7 +346,7 @@ fn c_m_n_on_a_recent_files_row_reads_its_start_and_draws_it_behind_opening_nothi
     read(&mut editor, &request, "first\nsecond\n");
     assert_eq!(editor.preview_behind(), None);
     assert_eq!(editor.window_behind(), Some(id));
-    let (display, _, regions) = editor.drawn_excerpt(id).expect("its lines are drawn");
+    let (display, _, regions, _) = editor.drawn_excerpt(id).expect("its lines are drawn");
     assert_eq!(display.len(), "first\nsecond".len());
     assert_eq!(regions.gutter.columns, 0);
     assert_eq!(regions.area(), editor.regions(id).unwrap().area());
@@ -410,7 +410,7 @@ fn a_read_for_an_older_press_is_dropped() {
     read(&mut editor, &first, "todo\n");
     assert!(editor.drawn_excerpt(id).is_none());
     read(&mut editor, &second, "main\n");
-    let (display, _, _) = editor.drawn_excerpt(id).unwrap();
+    let (display, _, _, _) = editor.drawn_excerpt(id).unwrap();
     assert_eq!(display.len(), "main".len());
 }
 

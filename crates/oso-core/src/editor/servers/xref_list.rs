@@ -21,7 +21,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::buffer::Buffer;
+use crate::buffer::{Buffer, BufferId};
 use crate::complete::{Candidate, WORKER_PAST};
 use crate::editor::file_preview::{Lister, PreviewAt, Wanted};
 use crate::editor::{CompletionStyle, Editor, Preview};
@@ -145,9 +145,11 @@ impl Editor {
         if self.servers.xrefs.prompt.is_some() {
             return Err(PromptError::Invalid);
         }
+        // A row's place shows behind the float on `C-M-n` and `C-M-p` (ADR 0233, PR E).
         let style = CompletionStyle {
             given_order: true,
-            preview: true,
+            behind: true,
+            behind_on_key: true,
             ..CompletionStyle::default()
         };
         let id = self.open_completion_as(kind.label(), "lsp-xrefs", Arc::from([]), style)?;
@@ -194,6 +196,12 @@ impl Editor {
         }
         let item = self.prompts.last()?.candidates()?.selected_item()?;
         Some((item, self.servers.xrefs.places.get(item)?))
+    }
+
+    /// The open buffer the selected row's place is in, and the place, if one holds its file.
+    pub(in crate::editor) fn xref_open_place(&self) -> Option<(BufferId, usize)> {
+        let (item, place) = self.selected_xref()?;
+        self.servers.xrefs.open_now(self, item, place.at)
     }
 
     /// The selected row, as the preview of a file wants it: none for a row of an open buffer,

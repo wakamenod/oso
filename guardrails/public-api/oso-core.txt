@@ -3471,6 +3471,7 @@ impl core::fmt::Debug for oso_core::editor::CompletionPopupItem
 pub fn oso_core::editor::CompletionPopupItem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::CompletionStyle
 pub oso_core::editor::CompletionStyle::behind: bool
+pub oso_core::editor::CompletionStyle::behind_on_key: bool
 pub oso_core::editor::CompletionStyle::given_order: bool
 pub oso_core::editor::CompletionStyle::preview: bool
 pub oso_core::editor::CompletionStyle::takes_input: bool
@@ -4110,8 +4111,7 @@ pub fn oso_core::editor::Editor::draft(&self) -> core::option::Option<(oso_core:
 pub fn oso_core::editor::Editor::kill_review_comment(&mut self, oso_core::editor::ReviewId, oso_core::review::CommentId) -> core::result::Result<usize, oso_core::review::CommentError>
 pub fn oso_core::editor::Editor::open_draft(&mut self, oso_core::editor::ReviewId, oso_core::editor::DraftFor, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::drawn_excerpt(&self, oso_core::window::WindowId) -> core::option::Option<(oso_core::display_map::DisplaySnapshot, u64, oso_core::frame::WindowRegions)>
-pub fn oso_core::editor::Editor::preview_selected_file(&mut self) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::drawn_excerpt(&self, oso_core::window::WindowId) -> core::option::Option<(oso_core::display_map::DisplaySnapshot, u64, oso_core::frame::WindowRegions, usize)>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_gutter_into(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::Gutter)
 pub fn oso_core::editor::Editor::fit_gutter(&mut self) -> bool
@@ -4417,6 +4417,8 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::preview_excerpt_display(&self) -> core::option::Option<oso_core::display_map::DisplaySnapshot>
 pub fn oso_core::editor::Editor::preview_read(&mut self, u64, oso_core::editor::FilePreviewRead)
 pub fn oso_core::editor::Editor::take_preview_request(&mut self) -> core::option::Option<oso_core::editor::FilePreviewRequest>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::preview_selected_file(&mut self) -> core::result::Result<(), &'static str>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::quit_window(&mut self)
 pub fn oso_core::editor::Editor::walk_buffers(&mut self, isize) -> core::result::Result<(), &'static str>

@@ -258,7 +258,11 @@ impl Editor {
             return;
         };
         let mut listed = Candidates::in_given_order(items);
-        listed.show_preview();
+        // As the list opened: split for `M-g d`'s preview, or not for a server's places, which
+        // show behind the float on `C-M-n` (ADR 0233, PR E).
+        if candidates.previews() {
+            listed.show_preview();
+        }
         if let Some(selected) = selected.filter(|_| !typed) {
             listed.select(selected);
         }

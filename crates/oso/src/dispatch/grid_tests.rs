@@ -105,7 +105,7 @@ fn flashing_grid(editor: &Editor, flashing: bool) -> String {
     for (id, window) in regions.windows() {
         // What the frame draws there: while `C-x b` previews behind it, the stand-in's regions,
         // rows, gutter and modeline (ADR 0232).
-        let drawn = (editor.drawn_excerpt(*id).map(|(_, _, regions)| regions))
+        let drawn = (editor.drawn_excerpt(*id).map(|(_, _, regions, _)| regions))
             .or_else(|| editor.drawn_window(*id).map(|(_, _, regions)| regions));
         let window = drawn.as_ref().unwrap_or(window);
         let (text, divider) = (window.text, window.divider.map_or(0, |d| d.columns));
@@ -1460,7 +1460,7 @@ mod scenarios {
     }
 
     #[test]
-    fn m_s_r_previews_the_selected_rows_file_but_never_one_that_may_hold_secrets() {
+    fn m_s_r_draws_the_row_pressed_behind_the_float_but_never_a_file_that_may_hold_secrets() {
         use oso_core::editor::{Excerpt, FilePreviewRead, ProjectSearchRow, VisitColumn};
         let mut editor = on_main_rs_in_oso(b"// main\nfn main() {\n    run();\n}\n");
         let mut dispatcher = Dispatcher::new();
@@ -1493,38 +1493,44 @@ mod scenarios {
             ],
             Some(oso_core::editor::WalkEnd { cut: false }),
         );
+        frame(
+            &editor,
+            "the list takes the float's width, and nothing shows behind it",
+        );
+        keys(&mut dispatcher, &mut editor, "C-M-n");
         assert!(
             editor.take_preview_request().is_none(),
-            "an open buffer is read from memory"
+            "an open buffer is drawn from memory"
         );
-        frame(&editor, "an open buffer of the file, from memory");
+        frame(&editor, "C-M-n: the open buffer at the row's place");
         keys(&mut dispatcher, &mut editor, "C-n");
+        frame(&editor, "C-n: what C-M-n drew stays");
+        keys(&mut dispatcher, &mut editor, "C-M-n");
         let read = editor.take_preview_request().expect("a read of src/lib.rs");
-        frame(&editor, "C-n: nothing until the read comes");
+        frame(&editor, "C-M-n: the window's own until the read comes");
         let lib = b"use std::fmt;\n\npub fn run() {\n\tprintln!(\"fn\");\n}\n";
         let excerpt = Excerpt::new(lib, 1, (3, VisitColumn::Chars(4)), None);
         editor.preview_read(read.generation, FilePreviewRead::Text(excerpt));
-        frame(&editor, "the read came: its matches, the row's first");
-        keys(&mut dispatcher, &mut editor, "C-n");
+        editor.follow_cursor();
+        frame(&editor, "the read came: its lines, the row's match first");
+        keys(&mut dispatcher, &mut editor, "C-n C-M-n");
         assert!(
             editor.take_preview_request().is_none(),
             "a secret file is never read"
         );
-        frame(&editor, "C-n: a file that may hold secrets");
-        keys(&mut dispatcher, &mut editor, "C-n");
+        frame(&editor, "C-n C-M-n: a file that may hold secrets");
+        keys(&mut dispatcher, &mut editor, "C-n C-M-n");
         let read = editor.take_preview_request().unwrap();
         let excerpt = Excerpt::new(long.as_bytes(), 1, (1, VisitColumn::Chars(150)), None);
         editor.preview_read(read.generation, FilePreviewRead::Text(excerpt));
+        editor.follow_cursor();
         frame(
             &editor,
-            "C-n: a match past the preview's width scrolls into view",
+            "C-n C-M-n: a match past the window's width scrolls into view",
         );
-        editor.set_frame_size(FrameSize {
-            rows: 14,
-            columns: 60,
-        });
-        frame(&editor, "a narrow frame gives up the preview");
-        assert_frames("project_search_preview", b"", &frames);
+        keys(&mut dispatcher, &mut editor, "C-g");
+        frame(&editor, "C-g: the window as it was");
+        assert_frames("project_search_behind", b"", &frames);
     }
 
     #[test]

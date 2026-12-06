@@ -16,10 +16,10 @@
 //!   `line:column`, with line numbers in the gutter while it reads. Until a line is typed the
 //!   window shows its own place with them; other text says [`ENTER_NUMBER`].
 
-use super::{StandIn, regions_with, wrap_as};
+use super::{StandIn, Target, regions_with, wrap_as};
 use crate::buffer::BufferId;
 use crate::editor::aids::line_band;
-use crate::editor::{Editor, MatchCells};
+use crate::editor::{Editor, MatchCells, Preview};
 use crate::frame::{self, CellRect, FrameSize};
 use crate::minibuffer::{self, Kind, PromptError, PromptId};
 use crate::rope::Rope;
@@ -140,7 +140,7 @@ impl Editor {
     }
 
     /// The buffer and the place the stand-in shows, while it shows a place and still stands.
-    fn place_stand_in(&self) -> Option<(BufferId, usize)> {
+    pub(super) fn place_stand_in(&self) -> Option<(BufferId, usize)> {
         let at = self.standing()?.at?;
         let (window, _, _) = self.stand_in()?;
         Some((window.buffer(), at))
@@ -148,7 +148,7 @@ impl Editor {
 
     /// A stand-in for the window at `index` that shows `id` at `at`: from the window's own view
     /// while it shows the place, else with the place's line halfway down.
-    fn make_place_stand_in(
+    pub(super) fn make_place_stand_in(
         &self,
         prompt: PromptId,
         index: usize,
@@ -214,8 +214,10 @@ impl Editor {
 
     /// What the tiled window `id` draws behind its text while it shows a list's place behind
     /// the float, as `screen` shows it ([`Editor::drawn_screen_of`]): into `band`, the place's
-    /// line, every row of it in view, in hl-line's face; into `matches`, `M-s l`'s matches in
-    /// view, the place's as the current one (ADR 0233). Both are left empty otherwise.
+    /// line, every row of it in view, in hl-line's face; into `matches`, the search's matches in
+    /// view, the place's as the current one: `M-s l`'s, or a project search's as it was when
+    /// `C-M-n` asked for the row, also in a file's lines read around it (ADR 0233). Both are
+    /// left empty otherwise.
     pub fn place_cells(
         &self,
         id: WindowId,
@@ -224,20 +226,79 @@ impl Editor {
         matches: &mut MatchCells,
     ) {
         band.clear();
+        if self.read_place_cells(id, screen, band, matches) {
+            return;
+        }
         let shown = self
             .place_behind()
             .filter(|(window, _, _)| *window == id)
             .and_then(|(_, buffer, at)| Some((self.stand_in()?, buffer, at)));
         let Some(((window, buffer, regions), id, at)) = shown else {
-            matches.preview_key = None;
-            matches.current.clear();
-            matches.others.clear();
+            no_matches(matches);
             return;
         };
-        let line = window.cursor_point(&buffer.display()).row;
+        let display = buffer.display();
+        let line = window.cursor_point(&display).row;
         band.extend(line_band(line, regions.text, screen));
-        self.line_matches_behind((regions.text, screen), (id, at), matches);
+        match self.keyed_query() {
+            Some(query) => {
+                let preview = Preview::Buffer {
+                    id,
+                    start: 0,
+                    cursor: at,
+                };
+                let shown = (buffer.text(), display, at, buffer.revision());
+                self.match_cells_in((regions.text, screen), preview, shown, query, matches);
+            }
+            None => self.line_matches_behind((regions.text, screen), (id, at), matches),
+        }
     }
+
+    /// As [`Editor::place_cells`], while the tiled window `id` draws a file's lines read around
+    /// a row's place (ADR 0233, PR E): gives whether it does. A recent file's first lines have
+    /// no place to mark.
+    fn read_place_cells(
+        &self,
+        id: WindowId,
+        screen: &Screen,
+        band: &mut Vec<CellRect>,
+        matches: &mut MatchCells,
+    ) -> bool {
+        let around = matches!(self.keyed_target(), Some(Target::Around { .. }));
+        let Some((stand_in, excerpt)) =
+            (self.excerpt_stand_in()).filter(|(stand_in, _)| around && stand_in.window.id() == id)
+        else {
+            return false;
+        };
+        let (display, (text, cursor)) = (excerpt.display(), excerpt.text());
+        let region = stand_in.regions.text;
+        band.extend(line_band(
+            display.offset_to_display_point(cursor).row,
+            region,
+            screen,
+        ));
+        let Some(query) = self.keyed_query() else {
+            no_matches(matches);
+            return true;
+        };
+        let (revision, preview) = (
+            stand_in.revision,
+            Preview::Excerpt {
+                revision: stand_in.revision,
+                cursor,
+            },
+        );
+        let shown = (text, display, cursor, revision);
+        self.match_cells_in((region, screen), preview, shown, query, matches);
+        true
+    }
+}
+
+/// Clears `matches`: none are drawn.
+fn no_matches(matches: &mut MatchCells) {
+    matches.preview_key = None;
+    matches.current.clear();
+    matches.others.clear();
 }
 
 /// The line and the column `typed` names, as consult reads them: `12`, `12:` or `12:3`.

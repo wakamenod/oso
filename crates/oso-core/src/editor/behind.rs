@@ -5,7 +5,9 @@
 //! recent files and all an agent reads stay as they are until `RET`, so `C-g` has nothing
 //! to put back. A recent file asked for with `C-M-n` or `C-M-p` draws its first lines there,
 //! as the host read them, in place of a buffer (`recent.rs`, PR B). `C-.`, `M-g i` and
-//! `M-s l` show the window's buffer at the selected row's place there (`place.rs`, ADR 0233).
+//! `M-s l` show the window's buffer at the selected row's place there (`place.rs`, ADR 0233),
+//! and a project's search, a server's places and `C-x C-r` show the row asked for with `C-M-n`
+//! or `C-M-p` (`keyed.rs`, ADR 0233, PR E).
 //!
 //! Must not depend on: the host's window, threads or I/O.
 
@@ -27,8 +29,10 @@ pub(super) struct Behind {
     stand_in: Option<StandIn>,
     /// The last prompt opened as `consult-goto-line`'s, which reads a line (ADR 0233).
     line: Option<PromptId>,
-    /// The recent file asked for with `C-M-n` or `C-M-p`, and what the host read of it.
-    keyed: Option<recent::Keyed>,
+    /// The last prompt opened to preview behind only on `C-M-n` and `C-M-p` (ADR 0233, PR E).
+    pub(super) on_key: Option<PromptId>,
+    /// What `C-M-n` or `C-M-p` asked for, and what the host read of it.
+    keyed: Option<keyed::Keyed>,
     pub(super) file: FilePreview,
 }
 
@@ -121,8 +125,9 @@ impl Editor {
         }
         let prompt = self.prompt()?;
         let candidates = prompt.candidates()?;
-        let wanted = candidates
-            .selected_candidate()
+        // A list that previews only on `C-M-n` and `C-M-p` shows nothing as it moves.
+        let wanted = (candidates.selected_candidate())
+            .filter(|_| self.behind.on_key != Some(prompt.id()))
             .and_then(|row| self.buffer_named(row.text()))
             .filter(|id| self.safe_behind(*id));
         Some((prompt.id(), wanted))
@@ -145,15 +150,15 @@ impl Editor {
         }
         let Some((prompt, wanted)) = self.behind_wanted() else {
             self.behind.stand_in = None;
-            self.forget_recent();
+            self.forget_keyed();
             return;
         };
         let index = self.tree_index();
         // A buffer's row puts the buffer in place of a recent file's lines; any other row keeps
         // them, as it keeps the last buffer.
         if wanted.is_some() {
-            self.forget_recent();
-        } else if self.fit_recent(prompt, index) {
+            self.forget_keyed();
+        } else if self.fit_keyed(prompt, index) {
             return;
         }
         let kept = (self.behind.stand_in.as_ref())
@@ -284,9 +289,12 @@ fn regions_with(under: WindowRegions, gutter: usize) -> WindowRegions {
     }
 }
 
+mod keyed;
 mod place;
 mod recent;
 
+pub(super) use keyed::Target;
 pub(super) use recent::NOT_OPEN;
+use recent::{NOT_READ, WITHHELD};
 #[cfg(test)]
 mod tests;

@@ -194,12 +194,13 @@ are rounded.
   answer. `RET` gives `YYYY-MM-DD`; there is no history.
 - Beside a buffer that may hold secrets, a prompt neither reads nor records history, so its
   order says nothing of earlier answers.
-- **Preview inside the popup.** For commands with a preview, such as ripgrep
-  search, the popup splits: candidates on the left, a preview
-  of the selected candidate on the right. `C-.`, `M-g i` and `M-s l` show the selected place
-  in the window behind instead, and `M-g M-g` the line typed
-  ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). Commands without a preview, such as
-  `M-x`, use a single-column popup. Buffer switching previews in the window
+- **Preview inside the popup.** For commands with a preview, such as `M-g d`, the popup
+  splits: candidates on the left, a preview of the selected candidate on the right. `C-.`,
+  `M-g i` and `M-s l` show the selected place in the window behind instead, and `M-g M-g` the
+  line typed. A project's search, `M-.`'s and `M-?`'s lists of places and `C-x C-r` show the
+  selected row there only on `C-M-n` and `C-M-p`
+  ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). Commands
+  without a preview, such as `M-x`, use a single-column popup. Buffer switching previews in the window
   behind the popup instead, as consult-buffer does
   ([ADR 0232](adr/0232-c-x-b-previews-in-the-window-behind.md)).
 - The preview is read-only, and it only renders already-open buffers or,
@@ -310,10 +311,10 @@ are rounded.
 ```
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ …/… Search oso: fn !test█                                  ┃
-┃ src/main.rs:1: fn main()│use std::fmt;                       ┃
-┃▌src/lib.rs:3: fn run() ▐│                                    ┃
-┃ .env:2      may hold se…│pub ▯n run() {                      ┃
-┃ src/lib.rs:40:     xxxx…│    println!("fn");                 ┃
+┃ src/main.rs:1: fn main()                                   ┃
+┃▌src/lib.rs:3: fn run()                                    ▐┃
+┃ .env:2                                    may hold secrets ┃
+┃ src/lib.rs:40:     xxxx fn                                 ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ```
 
@@ -346,14 +347,22 @@ are rounded.
 - `RET` visits the file as `C-x C-f` does and goes to the line and the match's column once it
   shows, with the place before on the mark ring. `TAB` does nothing, as a row's text would
   replace what is looked for. `C-g` stops the search.
-- The float splits as `C-x b`'s does, and the preview shows the selected row's file around its
-  line, that line about halfway down, with a hollow cursor at the match, the match in isearch's
-  face and the other matches in view in its other face. An open buffer of the file is shown from
-  memory, unsaved edits and all; any other file is read from where the search found the line, at
-  once, and a row selected before the read comes stops it. The preview never wraps here: it
-  scrolls left as far as the match needs to show. A row of a file that may hold secrets says
-  `may hold secrets` in its place and nothing of the file is read; a file gone, swapped for a link
-  or no longer a regular file shows nothing. The preview opens no buffer and takes no key.
+- The list takes the float's width, and moving the selection previews nothing. `C-M-n` or `C-M-p`
+  draws the selected row's place in the window behind the float, as consult's `preview-key` does
+  ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)):
+  - An open buffer of the file is drawn from memory, unsaved edits and all, from the window's view
+    if it shows the place, else with its line about halfway down.
+  - Any other file is read from where the search found the line, around it, and drawn unwrapped
+    and uncoloured with that line about halfway down. The modeline says `not open`. Once read, an
+    open buffer of the very same file is drawn instead.
+  - Either way, a hollow cursor sits at the match, its line is in hl-line's face, the match is in
+    isearch's face and the other matches in view are in its other face. Those are the query's as
+    it was at the press.
+  - What is drawn stays as the selection moves and the answer is edited, until the next press or
+    the prompt's end. Nothing opens, and the window itself, its cursors and its view do not move.
+  - A row of a file that may hold secrets says `may hold secrets` beside the answer, and nothing
+    of the file is read. A file gone, swapped for a link or no longer a regular file says
+    `not read`.
 - `C-u`'s `Search in directory:` and `Find file in directory:` list only directories and links,
   as Emacs's `read-directory-name` does. `RET` on a row goes into it. What is typed is given only
   once a listing says it is a directory, or a look says a link leads to one: otherwise the prompt
@@ -444,10 +453,20 @@ are rounded.
 
 ### Recent files (`C-x C-r`)
 
-[ADR 0148](adr/0148-recent-files.md): `Open recent file:` in the centred float, with no preview.
+[ADR 0148](adr/0148-recent-files.md): `Open recent file:` in the centred float, taking its width.
 A row is the file's path from `~/`, marked `open` when a buffer visits it, the most recent first
 and the current buffer's file last, so `RET` opens the one before. Only a listed file is taken. A
 file that is gone says `~/notes/a.md no longer exists` and leaves the list.
+
+Moving the selection previews nothing. `C-M-n` or `C-M-p` draws the selected row in the window
+behind the float ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)):
+- A file a buffer visits is that buffer where the window would be in it, as `C-x b`'s row shows
+  it.
+- Any other file's first lines are read and drawn, as `C-x b`'s file rows on the same keys, with
+  nothing opened.
+- A name that may hold secrets is never read, and says `may hold secrets`. A file gone says
+  `not read`.
+- What is drawn stays as the selection moves, until the next press or the prompt's end.
 
 ## Menus
 

@@ -393,6 +393,7 @@ fn the_preview_of_a_transcript_shows_the_end_it_will_show() {
         takes_input: true,
         preview: true,
         behind: false,
+        behind_on_key: false,
     };
     let names = vec![Candidate::new("*claude: oso*", "", "")];
     editor

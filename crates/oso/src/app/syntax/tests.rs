@@ -542,6 +542,7 @@ fn a_report_for_a_buffer_only_previewed_asks_for_a_frame() {
         takes_input: true,
         preview: true,
         behind: false,
+        behind_on_key: false,
     };
     let names = [Candidate::new("main.rs", "", "")];
     let switch = editor.open_completion_as("Switch to buffer:", "buffer", names.into(), style);
