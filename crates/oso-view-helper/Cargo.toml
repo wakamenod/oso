@@ -7,18 +7,41 @@ license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 
+# Every dependency is optional, under `helper` below: a build of the whole workspace neither
+# makes the helper nor unifies its decoders' features into oso (ADR 0231, as ADR 0206 does for
+# the browser's helper).
 [dependencies]
-oso-view.workspace = true
-# The channel's stream, the sandbox and the shared mapping (ADR 0231, step 3a).
-oso-platform.workspace = true
+oso-view = { workspace = true, optional = true }
+# The channel's stream, the sandbox and the shared mapping (ADR 0231, step 3a), and on macOS
+# ImageIO's bindings for HEIC, HEIF and TIFF, with `view-decoders` (ADR 0039).
+oso-platform = { workspace = true, optional = true }
 # PNG, JPEG, GIF, WebP and BMP, in Rust, only here: oso links no decoder (ADR 0231).
-image.workspace = true
+image = { workspace = true, optional = true }
 # SVG, with no text, fonts or raster images (ADR 0231, step 3b).
-resvg.workspace = true
+resvg = { workspace = true, optional = true }
 
-# HEIC, HEIF and TIFF through ImageIO, whose bindings live in oso-platform (ADR 0039).
-[target.'cfg(target_os = "macos")'.dependencies]
-oso-platform = { workspace = true, features = ["view-decoders"] }
+[features]
+# Builds the helper (ADR 0231). Off by default, and `required-features` below, so that only a
+# build that asks for it, in a cargo invocation of its own, turns on oso-platform's
+# `view-decoders` and tiny-skia's `png-format`, which `resvg` brings. `just release-safety`
+# checks that the release build does neither.
+helper = [
+    "dep:oso-view",
+    "dep:oso-platform",
+    "oso-platform/view-decoders",
+    "dep:image",
+    "dep:resvg",
+]
+
+[[bin]]
+name = "oso-view-helper"
+path = "src/main.rs"
+required-features = ["helper"]
+
+[[test]]
+name = "helper"
+path = "tests/helper.rs"
+required-features = ["helper"]
 
 [lints]
 workspace = true
