@@ -155,7 +155,7 @@ fn style(value: &Spanned<DeValue<'_>>, table: &str, found: &mut Found) -> Option
 }
 
 /// A value for a message: a string quoted, anything else by its kind.
-fn shown(value: &DeValue<'_>) -> String {
+pub(super) fn shown(value: &DeValue<'_>) -> String {
     match value {
         DeValue::String(text) => quoted(text).to_string(),
         DeValue::Integer(integer) => integer.as_str().to_owned(),

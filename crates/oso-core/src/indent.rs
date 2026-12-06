@@ -19,6 +19,7 @@ mod fundamental;
 mod markdown;
 mod nesting;
 mod org;
+mod org_src;
 mod origin;
 mod pass;
 mod ruby;
@@ -386,6 +387,7 @@ mod ruby_tests;
 mod rust_tests;
 pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;
 pub(crate) use nesting::{is_void, tag_name_of};
+pub(crate) use org_src::{CodeLine, Native, code_line};
 pub(crate) use pass::MAX_COLUMN;
 #[cfg(test)]
 pub(crate) use ruby::ENDS_SCAN_READ as ruby_ends_scan_read;

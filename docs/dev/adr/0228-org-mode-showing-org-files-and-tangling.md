@@ -1104,7 +1104,8 @@ which `org-cycle` does before anything else (`org-cycle-level-after-item/entry-c
   `RET` copied the line before's indentation.
 - **The rule,** with `org-adapt-indentation` nil, as `org-indent-mode` sets it: headings and
   items' first lines keep their indentation, and Org never indents them; a src block's code
-  lines keep theirs (Org indents them by the block's language: a later step of their own).
+  lines keep theirs (Org indents them by the block's language, which
+  [ADR 0242](0242-org-src-native-indentation.md) does).
   Elsewhere a line goes where its element's context puts it: an element's first line as the
   element before it in its container, or at its container's contents' column when it is the
   first (an item's text column, one past its bullet; a drawer's or a block's first line's;
@@ -1143,7 +1144,7 @@ which `org-cycle` does before anything else (`org-cycle-level-after-item/entry-c
   it refuses as too large.
 - **Left:** Org's own `RET` in a table (to the next row) and on a link; indentation by
   `org-indent-mode`'s per-level virtual prefix (step 12a, ADR 0237); a src block's code by its language
-  (Q1); inline tasks, LaTeX environments and property values' alignment (Q4).
+  (Q1; `TAB` and `RET` done by ADR 0242); inline tasks, LaTeX environments and property values' alignment (Q4).
 - **Public items:** `indent::org`, as the other modes' rules; the rest is crate-private.
 
 ### Steps

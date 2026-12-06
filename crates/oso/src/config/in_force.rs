@@ -199,6 +199,9 @@ pub struct InForce {
     /// Whether an Org buffer opens with its stars and bullets as glyphs
     /// (`global-org-modern-mode`, ADR 0240). It applies to the buffers opened after it.
     pub org_modern: bool,
+    /// The columns an Org src block's code is indented past the block
+    /// (`org-src-content-indentation`, ADR 0242).
+    pub org_src_content_indentation: usize,
     /// Each mode's indentation, in the order of `config::MODES`, with where each property
     /// came from: the file or the compiled-in default.
     pub mode_indents: [(indent::Settings, indent::Origins); super::MODE_COUNT],
@@ -273,6 +276,7 @@ impl InForce {
             electric_pair: true,
             org_startup_indented: false,
             org_modern: false,
+            org_src_content_indentation: 2,
             // Each mode's own default (ADR 0164): two spaces in HTML or JavaScript, a tab in Go.
             mode_indents: std::array::from_fn(|index| {
                 (super::MODES[index].1.default_indent(), Default::default())
@@ -331,6 +335,8 @@ impl InForce {
             electric_pair: or(settings.editing.auto_pair, compiled.electric_pair),
             org_startup_indented: or(settings.org.startup_indented, compiled.org_startup_indented),
             org_modern: or(settings.org.modern, compiled.org_modern),
+            org_src_content_indentation: (settings.org.src_content_indentation)
+                .unwrap_or(compiled.org_src_content_indentation),
             mode_indents: std::array::from_fn(|index| {
                 let mode = settings.modes[index];
                 (mode.over(compiled.mode_indents[index].0), mode.origins())
@@ -540,6 +546,7 @@ mod tests {
                 electric_pair: true,
                 org_startup_indented: false,
                 org_modern: false,
+                org_src_content_indentation: 2,
                 // Each mode's own default: two spaces in HTML, a tab in Go (ADR 0164).
                 mode_indents: crate::config::MODES
                     .map(|(_, mode)| (mode.default_indent(), indent::Origins::default())),
@@ -593,6 +600,7 @@ mod tests {
             org: crate::config::org::Org {
                 startup_indented: Some(true),
                 modern: Some(true),
+                src_content_indentation: Some(0),
             },
             ..Settings::default()
         };
@@ -621,6 +629,7 @@ mod tests {
                 electric_pair: true,
                 org_startup_indented: true,
                 org_modern: true,
+                org_src_content_indentation: 0,
                 // Each mode's own default: two spaces in HTML, a tab in Go (ADR 0164).
                 mode_indents: crate::config::MODES
                     .map(|(_, mode)| (mode.default_indent(), indent::Origins::default())),

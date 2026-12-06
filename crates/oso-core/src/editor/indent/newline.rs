@@ -121,6 +121,10 @@ impl Editor {
                 Ok::<(), ()>(())
             });
         }
+        // In Org, a new src code line by its language's rules (ADR 0242).
+        if indent {
+            self.indent_new_src_lines(&mut budget)?;
+        }
         Ok(true)
     }
 
