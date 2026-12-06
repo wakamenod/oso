@@ -25,6 +25,10 @@ mod scan;
 pub mod tangle;
 mod visibility;
 
+pub(crate) use list::cycle::{ItemCycle, cycle_item_indentation};
+pub(crate) use list::write::line_edits;
+pub(crate) use outline::level::cycle_level;
+
 pub use markup::{Inline, inline};
 pub use outline::{Container, Headline, Outline, SrcBlock};
 #[cfg(test)]

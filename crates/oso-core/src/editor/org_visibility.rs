@@ -23,7 +23,9 @@ use std::ops::Range;
 
 use super::Editor;
 use crate::buffer::{BufferId, Mode};
-use crate::org::{Cycle, Hidden, Outline, Startup, Visibility, cycle, cycle_item, global_folds};
+use crate::org::{
+    Cycle, Hidden, ItemCycle, Outline, Startup, Visibility, cycle, cycle_item, global_folds,
+};
 use crate::rope::Rope;
 use doc::{Doc, key};
 
@@ -115,12 +117,15 @@ enum Global {
 }
 
 /// What Org keeps buffer-local between its visibility commands.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct OrgState {
     /// `org-cycle-subtree-status`.
     subtree: Option<Cycle>,
     /// `org-cycle-global-status`.
     global: Option<Global>,
+    /// Where each cursor's cycle of an empty item started, Org's `org-tab-ind-state`, when
+    /// the last `TAB` moved empty items; empty otherwise.
+    items: Vec<Option<ItemCycle>>,
 }
 
 /// The Org states of the buffers, and the outlines asked of the host.
@@ -271,6 +276,14 @@ impl Editor {
             text,
             outline,
         };
+        if matches!(call.command, OrgCommand::Cycle | OrgCommand::ForceArchived) {
+            // An empty heading or item changes level first, as in Org's `org-cycle`, before
+            // any prefix is read; any other `TAB` ends a cycle of empty items.
+            let items = std::mem::take(&mut self.org_state(id).items);
+            if let Some(done) = self.org_tab_level(&doc, call.repeated, items) {
+                return done;
+            }
+        }
         match (call.command, call.prefix) {
             (OrgCommand::Startup, _) => {
                 self.org_startup(&doc, true)?;
@@ -571,6 +584,7 @@ impl Editor {
 
 mod doc;
 mod reveal;
+mod tab_level;
 
 pub use reveal::OrgEdit;
 

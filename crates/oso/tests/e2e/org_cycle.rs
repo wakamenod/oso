@@ -4,7 +4,8 @@
 //! and it stays folded as `S-TAB` cycles the buffer from the overview; `C-c C-n`, `C-c C-p`,
 //! `C-c C-f` and `C-c C-u` go by the headings that show; typing at a folded heading's end
 //! shows its entry first, and a search that ends in a fold shows Org's context around it.
-//! `TAB` on a plain list item folds it, shows its children, then all of it.
+//! `TAB` on a plain list item folds it, shows its children, then all of it; on an empty item
+//! it moves the item under the one before it.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which text each
 //! state hides is in oso-core's tests, against Emacs, and each key's state and echo in the
@@ -97,6 +98,7 @@ fn tab_and_s_tab_fold_an_org_file_as_org_does() {
     goes_by_headings(&mut app);
     shows_context_at_folds(&mut app);
     cycles_a_list_item(&mut app, &scratch);
+    moves_an_empty_item(&mut app, &scratch);
 }
 
 /// `C-c C-n`, `C-c C-p`, `C-c C-u` and `C-c C-f` in the content view, from the start; they end
@@ -160,4 +162,19 @@ fn cycles_a_list_item(app: &mut App, scratch: &Scratch) {
         rows(&state),
         json!(["* L", "- a", "  body", "  - a1", "    x", "- b", ""])
     );
+}
+
+/// In a third Org file, `TAB` at an empty item's end moves it under the item before it, and
+/// the next `TAB` puts it back.
+fn moves_an_empty_item(app: &mut App, scratch: &Scratch) {
+    let empty = scratch.write("empty.org", b"* H\n- a\n- \n");
+    app.open_file(&empty);
+    // The space after the bullet ends the text, and Org shows the white space there.
+    app.wait_for("the empty item's content view", |state| {
+        rows(state) == json!(["* H ▼ ", ""])
+    });
+    app.send_keys("C-u C-u C-u TAB M-< C-n C-n C-e TAB");
+    assert_eq!(rows(&app.state()), json!(["* H", "- a", "  - ", ""]));
+    app.send_keys("TAB");
+    assert_eq!(rows(&app.state()), json!(["* H", "- a", "- ", ""]));
 }
