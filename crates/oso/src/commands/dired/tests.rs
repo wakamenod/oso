@@ -83,6 +83,19 @@ fn ret_asks_for_the_row_at_point() {
 }
 
 #[test]
+fn c_o_asks_to_show_the_row_at_point_in_another_window() {
+    let (mut editor, id) = listed();
+    let _ = run(&mut editor, "dired-display-file", Args::NONE);
+    assert_eq!(
+        editor.take_listing_requests(),
+        [ListingRequest::Display {
+            buffer: id,
+            line: 3
+        }]
+    );
+}
+
+#[test]
 fn the_listing_commands_ask_the_host() {
     let (mut editor, id) = listed();
     for name in [

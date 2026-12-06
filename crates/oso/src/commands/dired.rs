@@ -54,6 +54,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dired-display-file",
+        doc: "In a listing, show what the row at point names in another window, splitting the frame if it has one window, and stay in the listing.\n\nA file opens as `o` opens it, and a directory, `.` and `..` among them, as a listing.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: display_file,
+        state: None,
+    },
+    Command {
         name: "dired-up-directory",
         doc: "In a listing, list the directory above in its place, with point on the one left.",
         args: ArgSpec::None,
@@ -152,6 +160,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("f", "dired-find-file"),
     ("e", "dired-find-file"),
     ("o", "dired-find-file-other-window"),
+    ("C-o", "dired-display-file"),
     ("^", "dired-up-directory"),
     ("j", "dired-goto-file"),
     ("n", "dired-next-line"),
@@ -246,19 +255,34 @@ fn dired_jump(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// The line of the primary cursor.
+fn primary_line(ctx: &Ctx<'_>) -> usize {
+    let (window, shown) = ctx.editor.current();
+    shown
+        .text()
+        .offset_to_point(window.selections.primary().cursor)
+        .row
+}
+
 /// Asks the host to open the row at the primary cursor.
 fn visit(ctx: &mut Ctx<'_>, other_window: bool) -> Result<(), CommandError> {
     let buffer = listing(ctx)?;
-    let (window, shown) = ctx.editor.current();
-    let line = shown
-        .text()
-        .offset_to_point(window.selections.primary().cursor)
-        .row;
+    let line = primary_line(ctx);
     ctx.editor.request_listing(ListingRequest::Visit {
         buffer,
         line,
         other_window,
     });
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// Asks the host to show the row at the primary cursor in another window, as dired's `C-o`.
+fn display_file(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let buffer = listing(ctx)?;
+    let line = primary_line(ctx);
+    ctx.editor
+        .request_listing(ListingRequest::Display { buffer, line });
     ctx.request_redraw();
     Ok(())
 }

@@ -4,7 +4,8 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{entry_named, lexically_clean, nth_dirline};
+use super::lexically_clean;
+use super::visit::{Displayed, displayed, entry_named, nth_dirline};
 use crate::dired::Row;
 
 #[test]
@@ -101,4 +102,36 @@ fn angle_brackets_count_directory_rows_and_no_links() {
     assert_eq!(nth_dirline(&rows, 1, 1, 0), None, "0 on the header: none");
     assert_eq!(nth_dirline(&rows, 1, 1, isize::MIN), None);
     assert_eq!(nth_dirline(&rows, 1, usize::MAX, 1), None);
+}
+
+#[test]
+fn c_o_shows_a_file_or_a_listing_and_dot_dot_the_one_above() {
+    let row = |name: &str, enters: bool| Row {
+        name: name.into(),
+        enters,
+        modified: None,
+        face: None,
+        name_len: name.len(),
+    };
+    let directory = Path::new("/home/me/src");
+    assert_eq!(
+        displayed(directory, &row("a.rs", false)),
+        Some(Displayed::File(PathBuf::from("/home/me/src/a.rs")))
+    );
+    assert_eq!(
+        displayed(directory, &row("sub", true)),
+        Some(Displayed::Listing(PathBuf::from("/home/me/src/sub"), None))
+    );
+    assert_eq!(
+        displayed(directory, &row(".", true)),
+        Some(Displayed::Listing(PathBuf::from("/home/me/src"), None))
+    );
+    assert_eq!(
+        displayed(directory, &row("..", true)),
+        Some(Displayed::Listing(
+            PathBuf::from("/home/me"),
+            Some("src".into())
+        ))
+    );
+    assert_eq!(displayed(Path::new("/"), &row("..", true)), None);
 }
