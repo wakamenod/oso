@@ -8,11 +8,12 @@
 //! `Look`. Showing a session puts its terminal
 //! in front of the person's keys, pinning and archiving change which sessions ask for them,
 //! resuming and stopping run or end a process, and renaming changes a name the person reads
-//! the list by (ADR 0155): those are `Person`.
+//! the list by (ADR 0155): those are `Person`. So are opening a row's pull request, which
+//! shows a page, and copying its address, which writes the clipboard (ADR 0243).
 
 use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::{RowAction, SessionRequest};
+use oso_core::editor::{PullAct, RowAction, SessionRequest};
 use oso_core::selection::SelectionSet;
 
 /// The marks a row of `*Spaces*` begins with, after its indent and guides: a fold, which every
@@ -25,7 +26,7 @@ pub const ROW_MARKS: &str = "▾▸⚠✗▶◆●○■⠋⠙⠹⠸⠼⠴⠦⠧
 pub const GUIDES: &str = "│├└";
 
 /// What `?` says in `*Spaces*` (ADR 0131, ADR 0140): the marks, then the keys.
-pub const LEGEND: &str = "⚠ needs input  ✗ failed  ▶ working  ◆ ready for review  ● done  ○ idle  ■ stopped · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  </> width  k stop  A archive  R rename  e explain";
+pub const LEGEND: &str = "⚠ needs input  ✗ failed  ▶ working  ◆ ready for review  ● done  ○ idle  ■ stopped · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  </> width  k stop  A archive  R rename  e explain  o open PR  y copy PR link";
 
 /// How many columns `<` and `>` take from or give to the pane, once each (ADR 0131).
 pub const PANE_STEP: isize = 4;
@@ -194,6 +195,22 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     row(
+        "sessions-pull-open",
+        "Open the pull request of the worktree on this row of `*Spaces*` in the browser area (`o`).
+
+On a session's row, its worktree's; on an orchestrator's, the space's newest open one, else its newest. With several, the open one, else the newest. The selection stays in the pane; in a build without oso's browser, the system's browser opens it. The address is oso's own, built from the repository and the number (ADR 0243).",
+        Reach::Person,
+        pull_open,
+    ),
+    row(
+        "sessions-pull-copy-link",
+        "Copy the address of the pull request of the worktree on this row of `*Spaces*` (`y`).
+
+It is the pull request `o` opens (ADR 0243).",
+        Reach::Person,
+        pull_copy_link,
+    ),
+    row(
         "sessions-explain",
         "Explain the last look at the screen of the session on this row, as `session-explain` does.",
         Reach::Look,
@@ -253,6 +270,14 @@ fn pin(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn archive(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     on_row(ctx, RowAction::Archive)
+}
+
+fn pull_open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    on_row(ctx, RowAction::Pull(PullAct::Open))
+}
+
+fn pull_copy_link(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    on_row(ctx, RowAction::Pull(PullAct::CopyLink))
 }
 
 fn resume(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

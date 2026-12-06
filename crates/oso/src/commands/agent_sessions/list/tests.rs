@@ -5,7 +5,7 @@
 
 use oso_core::buffer::Mode;
 use oso_core::command::Args;
-use oso_core::editor::{Editor, RowAction, SessionRequest};
+use oso_core::editor::{Editor, PullAct, RowAction, SessionRequest};
 use oso_core::selection::SelectionSet;
 
 use crate::commands::tests::{editor, run};
@@ -30,6 +30,11 @@ fn each_row_command_names_the_line_and_its_action() {
         ("session-stop", RowAction::Stop),
         ("sessions-explain", RowAction::Explain),
         ("session-rename", RowAction::Rename),
+        ("sessions-pull-open", RowAction::Pull(PullAct::Open)),
+        (
+            "sessions-pull-copy-link",
+            RowAction::Pull(PullAct::CopyLink),
+        ),
     ];
     for (name, action) in cases {
         assert_eq!(run(&mut editor, name, Args::NONE).0, Ok(()), "{name}");
@@ -66,6 +71,8 @@ fn outside_the_list_they_refuse_and_ask_nothing() {
         "sessions-refresh",
         "sessions-regroup",
         "sessions-next",
+        "sessions-pull-open",
+        "sessions-pull-copy-link",
     ] {
         let (result, effects) = run(&mut editor, name, Args::NONE);
         assert_eq!(result, Err("Not in *Spaces*".to_owned()), "{name}");

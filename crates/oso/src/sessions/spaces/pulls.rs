@@ -19,6 +19,8 @@
 pub mod record;
 pub mod view;
 
+use std::cmp::Reverse;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -122,6 +124,23 @@ impl SpacePulls {
     /// Space `space`'s pull requests.
     pub fn of_space<'a>(&'a self, space: &'a SpaceId) -> impl Iterator<Item = &'a SpacePull> {
         self.items.iter().filter(move |pull| &pull.space == space)
+    }
+
+    /// The line of each worktree's row whose newest pull request is merged or closed, by the
+    /// worktree's path: `PR #12 merged`. An open one's line is the tree's own, with its checks;
+    /// a worktree whose newest is open has none here.
+    pub fn ended_lines(&self) -> HashMap<&Path, String> {
+        let mut newest: HashMap<&Path, &SpacePull> = HashMap::new();
+        for pull in &self.items {
+            let kept = newest.entry(pull.worktree.as_path()).or_insert(pull);
+            if (when(pull), pull.number) > (when(kept), kept.number) {
+                *kept = pull;
+            }
+        }
+        (newest.into_iter())
+            .filter(|(_, pull)| !pull.state.is_open())
+            .map(|(path, pull)| (path, format!("PR #{} {}", pull.number, pull.state.word())))
+            .collect()
     }
 
     /// The numbers of the pull requests found in the repository at `root` that the record calls
@@ -261,6 +280,27 @@ impl SpacePulls {
         }
         self.unsaved = true;
     }
+}
+
+/// When `pull` was last heard of, in seconds since 1970: merged or closed, else made, else read.
+fn when(pull: &SpacePull) -> u64 {
+    pull.ended.or(pull.created).unwrap_or(pull.read / 1000)
+}
+
+/// The order pull requests are shown and chosen in: open ones first, then the newest, then the
+/// highest number.
+pub fn shown_order(pull: &SpacePull) -> (bool, Reverse<u64>, Reverse<u64>) {
+    (
+        !pull.state.is_open(),
+        Reverse(when(pull)),
+        Reverse(pull.number),
+    )
+}
+
+/// The pull request of `pulls` a key of a row acts on: the open one, else the newest
+/// (ADR 0243, Q3).
+pub fn first_of<'a>(pulls: impl Iterator<Item = &'a SpacePull>) -> Option<&'a SpacePull> {
+    pulls.min_by_key(|pull| shown_order(pull))
 }
 
 /// Which of `open`, the numbers the record calls open, a read whose open list holds `listed`

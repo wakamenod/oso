@@ -268,7 +268,8 @@ pub enum SpaceRequest {
     Pull(PullAct),
 }
 
-/// What is done with the pull request at point in `*pulls: SPACE*` (ADR 0243).
+/// What is done with the pull request at point in `*pulls: SPACE*`, or with the one a row of
+/// `*Spaces*` stands for (ADR 0243).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PullAct {
     /// Open its address in the browser area, else with the system's opener
@@ -358,6 +359,10 @@ pub enum RowAction {
     /// Read a new name for the session, its current one in the prompt (`session-rename`,
     /// ADR 0155).
     Rename,
+    /// Open or copy the address of the pull request of the worktree on the row, or of the one
+    /// above the session's; on an orchestrator's row, of the space's newest open one, else its
+    /// newest (ADR 0243).
+    Pull(PullAct),
 }
 
 /// What a key of a native session's transcript does at the row it is on (ADR 0165, step 1),

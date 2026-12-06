@@ -340,6 +340,9 @@ impl App {
 
     /// A key of `*Spaces*` on line `line`.
     fn on_row(&mut self, line: usize, action: RowAction) {
+        if let RowAction::Pull(act) = action {
+            return self.row_pull(line, act);
+        }
         let Some(row) = self.sessions_line(line).cloned() else {
             return;
         };
@@ -444,6 +447,8 @@ impl App {
             RowAction::Stop => self.stop_session(key),
             RowAction::Explain => self.explain_session(key),
             RowAction::Rename => self.ask_session_rename(key),
+            // A row's pull request is its worktree's, which a row of `*Spaces*` names.
+            RowAction::Pull(_) => self.editor.message("o and y act on a row of *Spaces*"),
         }
     }
 

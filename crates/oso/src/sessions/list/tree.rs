@@ -68,7 +68,8 @@ pub struct Worktree {
     pub made: Option<SystemTime>,
     /// When git last changed in it, for the quiet row.
     pub active: Option<SystemTime>,
-    /// Its branch's open pull request, as its row shows it (ADR 0127, step 5b-2).
+    /// Its branch's open pull request, as its row shows it (ADR 0127, step 5b-2), else the
+    /// merged or closed one a space's record holds of it (ADR 0243).
     pub pull: Option<String>,
 }
 

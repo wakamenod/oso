@@ -8,13 +8,12 @@
 //! Every word from GitHub or a session (a title, a branch, a name) is escaped as
 //! [`printable`](crate::git::printable) does, and cut.
 
-use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
 
 use oso_core::date::Date;
 use oso_core::minibuffer::cells_of;
 
-use super::SpacePull;
+use super::{SpacePull, shown_order};
 use crate::git::printable;
 
 /// The most characters a branch or a session's column shows.
@@ -93,10 +92,7 @@ pub fn lay_out(sections: &[Section<'_>], seen: &Seen<'_>) -> Laid {
         laid.text.push_str("\n\n");
         line += 2;
         let mut pulls = section.pulls.clone();
-        pulls.sort_by_key(|pull| {
-            let when = pull.ended.or(pull.created).unwrap_or(pull.read / 1000);
-            (!pull.state.is_open(), Reverse(when), Reverse(pull.number))
-        });
+        pulls.sort_by_key(|pull| shown_order(pull));
         if pulls.is_empty() {
             laid.text.push_str("  No pull request known yet\n");
             line += 1;
@@ -122,8 +118,8 @@ pub fn lay_out(sections: &[Section<'_>], seen: &Seen<'_>) -> Laid {
     laid
 }
 
-/// What a line names of `pull`.
-fn target(pull: &SpacePull) -> Target {
+/// What a line, or a row of `*Spaces*`, names of `pull`.
+pub fn target(pull: &SpacePull) -> Target {
     Target {
         repo: pull.repo.clone(),
         number: pull.number,

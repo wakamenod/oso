@@ -10,7 +10,7 @@ use proptest::prelude::*;
 
 use super::{
     Found, HeldWorktree, MAX_ALL, MAX_FOLLOWED, MAX_PER_SPACE, MAX_TITLE, PullState, SpacePull,
-    SpacePulls, made_after, to_follow,
+    SpacePulls, first_of, made_after, to_follow,
 };
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
@@ -134,6 +134,77 @@ fn a_later_read_changes_what_is_kept() {
     // Its head now names another branch, or a fork's: no longer the space's.
     pulls.status(REPO, &status(7, "other", PullState::Open), 11);
     assert!(pulls.all().is_empty());
+}
+
+#[test]
+fn a_worktree_s_row_says_its_newest_pull_request_once_it_ended() {
+    let mut pulls = SpacePulls::default();
+    // An open one, then a merged one made after it: the merged one is the newest.
+    let fix = held(1, "fix", None);
+    pulls.seen(REPO, &found(4, "fix", PullState::Open, Some(100)), &fix, 5);
+    pulls.seen(
+        REPO,
+        &found(5, "fix", PullState::Merged, Some(200)),
+        &fix,
+        5,
+    );
+    // Only an open one: the tree's own line says it.
+    let open = held(1, "open", None);
+    pulls.seen(
+        REPO,
+        &found(6, "open", PullState::Open, Some(100)),
+        &open,
+        5,
+    );
+    // A closed one, then an open one: the open one is the newest, so no line here.
+    let again = held(1, "again", None);
+    pulls.seen(
+        REPO,
+        &found(7, "again", PullState::Closed, Some(100)),
+        &again,
+        5,
+    );
+    pulls.seen(
+        REPO,
+        &found(8, "again", PullState::Open, Some(300)),
+        &again,
+        5,
+    );
+    let shut = held(2, "shut", None);
+    pulls.seen(
+        REPO,
+        &found(9, "shut", PullState::Closed, Some(100)),
+        &shut,
+        5,
+    );
+    let lines = pulls.ended_lines();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines[fix.path.as_path()], "PR #5 merged");
+    assert_eq!(lines[shut.path.as_path()], "PR #9 closed");
+}
+
+#[test]
+fn a_row_acts_on_the_open_one_else_the_newest() {
+    let mut pulls = SpacePulls::default();
+    let fix = held(1, "fix", None);
+    pulls.seen(
+        REPO,
+        &found(3, "fix", PullState::Merged, Some(500)),
+        &fix,
+        5,
+    );
+    pulls.seen(REPO, &found(2, "fix", PullState::Open, Some(100)), &fix, 5);
+    pulls.seen(
+        REPO,
+        &found(1, "fix", PullState::Closed, Some(900)),
+        &fix,
+        5,
+    );
+    let first = space(1);
+    assert_eq!(first_of(pulls.of_space(&first)).map(|p| p.number), Some(2));
+    let ended = pulls.of_space(&first).filter(|p| !p.state.is_open());
+    assert_eq!(first_of(ended).map(|p| p.number), Some(1));
+    assert_eq!(first_of(pulls.of_space(&space(2))), None);
 }
 
 #[test]

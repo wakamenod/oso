@@ -2,7 +2,7 @@
 //! space in front, every open space's with `C-u`, at once, and asks for the reads that are due;
 //! each answer lays the lists out again, point staying on its pull request. The list's keys act
 //! on the pull request at point: open it in the browser area, copy its address, show it in
-//! `*pr: #N*`.
+//! `*pr: #N*`; `o` and `y` on a row of `*Spaces*` do the first two, through `row`.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 //!
@@ -94,8 +94,14 @@ impl App {
         let Some(target) = self.watch.pulls_lists[at].laid.at(line).cloned() else {
             return self.editor.message("No pull request on this line");
         };
+        self.act_on_pull(&target, act);
+    }
+
+    /// Does `act` to the pull request `target` names: from a list's line, or a row of
+    /// `*Spaces*`.
+    pub(in crate::app) fn act_on_pull(&mut self, target: &Target, act: PullAct) {
         match act {
-            PullAct::Open => self.open_space_pull(&target),
+            PullAct::Open => self.open_space_pull(target),
             PullAct::CopyLink => {
                 let address = target.address();
                 self.editor.kill_new(&address, false);
