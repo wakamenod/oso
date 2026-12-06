@@ -96,13 +96,16 @@ impl Rust {
             b'=' if !matches!(next, Some(b'=' | b'>'))
                 && !index
                     .checked_sub(1)
-                    .is_some_and(|before| b"=<>!+-*/%^&|".contains(&bytes[before])) =>
+                    .is_some_and(|before| b"=<>!+-*/%^&|.".contains(&bytes[before])) =>
             {
+                // The `=` of a `let` ends its pattern; that of a range `..=` does not.
+                self.pattern = None;
                 tokens.push(Token::Assign);
                 index + 1
             }
             b';' => {
                 self.end_clause();
+                self.pattern = None;
                 tokens.push(Token::Semicolon);
                 index + 1
             }
@@ -119,7 +122,7 @@ impl Rust {
                 tokens.hash = 2;
                 index + 1
             }
-            _ if is_word_byte(byte) => self.word(bytes, index, tokens),
+            _ if is_word_byte(byte) => self.word(bytes, index, indent, tokens),
             _ => {
                 tokens.push(Token::Other);
                 index + 1
@@ -142,8 +145,9 @@ impl Rust {
         });
     }
 
-    /// Lexes a word at `index`, or the string or char literal it prefixes.
-    fn word(&mut self, bytes: &[u8], index: usize, tokens: &mut Tokens) -> usize {
+    /// Lexes a word at `index`, or the string or char literal it prefixes. `indent` is the
+    /// line's, where the patterns after `|` of a `let` on it go.
+    fn word(&mut self, bytes: &[u8], index: usize, indent: usize, tokens: &mut Tokens) -> usize {
         let mut quote_at = index;
         if matches!(bytes[index], b'b' | b'c') {
             quote_at += 1;
@@ -181,6 +185,9 @@ impl Rust {
         } else if &bytes[index..end] == b"match" {
             tokens.push(Token::Other);
             tokens.matched = true;
+        } else if &bytes[index..end] == b"let" {
+            tokens.push(Token::Other);
+            self.pattern = Some(indent);
         } else {
             tokens.push(Token::Other);
         }

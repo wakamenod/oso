@@ -549,6 +549,10 @@ gains `amended by 0115`.
     that end no statement, stay one level in;
   - a `match` guard's operands one level past the `if` line, `| Pat` lines in a `match`'s arms
     with the first pattern, and `else` with no continuation, for `let ... else {`;
+  - `| Pat` lines of a `let`'s pattern, in `if let`, `while let` and `let ... else`, at the
+    indentation of the line the `let` is on, until its `=`; what follows the pattern lays out as
+    the `let` line does, so `&& ok` after `= x` is one level in. rust-ts-mode has no rule for
+    these lines and leaves them where they are;
   - a `}` that closes a non-empty `{` opened on the same line, as `Foo { a }` or
     `unsafe { f() }`, ends no statement; an empty `{}` does.
 - **The shared pass:** every cursor carries the state on, and the pass starts afresh at each

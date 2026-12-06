@@ -118,9 +118,52 @@ fn block_comments_nest_and_their_lines_follow_the_opener() {
 }
 
 #[test]
+fn or_patterns_of_a_let_sit_at_the_let_line() {
+    fixed(concat!(
+        "fn f(changes: Vec<Change>) {\n    for change in changes {\n",
+        "        if let Change::Animate\n        | Change::Frame(_)\n",
+        "        | Change::Other = change\n        {\n            continue;\n        }\n",
+        "    }\n}\n",
+    ));
+    fixed(concat!(
+        "fn f(mut it: I) {\n    while let Some(Change::Animate)\n",
+        "    | Some(Change::Frame(_))\n    | Some(Change::Other) = it.next()\n",
+        "    {\n        step();\n    }\n}\n",
+    ));
+    // In a `match` arm, as in any block.
+    fixed(concat!(
+        "fn f(c: Change, y: Change) {\n    match c {\n        Change::Other => {\n",
+        "            if let Change::Animate\n            | Change::Speed(_) = y\n",
+        "            {\n                go();\n            }\n        }\n        _ => {}\n    }\n}\n",
+    ));
+    // In a let chain: an operand after the pattern is one level past the `let` line, and
+    // the patterns of `&& let` sit at its line.
+    fixed(concat!(
+        "fn f(change: Change, ok: bool) {\n    if let Change::Animate\n",
+        "    | Change::Speed(_) = change\n        && ok\n    {\n        go();\n    }\n",
+        "    if ok\n        && let Change::Animate\n        | Change::Speed(_) = change\n",
+        "    {\n        go();\n    }\n}\n",
+    ));
+    // Inside the parentheses of a `let ... else`, and after a range's `..=`.
+    fixed(concat!(
+        "fn f(change: Change) {\n    let (Change::Animate\n    | Change::Speed(_)) = change\n",
+        "    else {\n        return;\n    };\n    if let 1..=5\n    | 7..=9 = n\n    {\n",
+        "        go();\n    }\n}\n",
+    ));
+    // A match arm's patterns still sit with the first.
+    fixed(concat!(
+        "fn f(change: Change) {\n    match change {\n        Change::Animate\n",
+        "        | Change::Speed(_) => go(),\n        _ => {}\n    }\n}\n",
+    ));
+}
+
+#[test]
 fn a_new_line_follows_the_line_it_leaves() {
-    let cases: [(&str, &[usize], &[usize]); 5] = [
+    let cases: [(&str, &[usize], &[usize]); 7] = [
         ("fn f() {", &[8], &[4]),
+        // A line the `let`'s pattern goes on to is one level in, until it starts with `|`.
+        ("fn f() {\n    if let A", &[21], &[8]),
+        ("fn f() {\n    if let A | B = x {", &[22], &[4]),
         ("fn f() {}", &[8], &[0]),
         ("fn f() {\n    let x =", &[20], &[8]),
         ("    foo(a, b)", &[8, 11], &[8, 8]),
