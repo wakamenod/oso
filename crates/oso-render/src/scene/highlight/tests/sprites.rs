@@ -1,9 +1,11 @@
 //! Tests of a mark drawn as an image (ADR 0231) in a view's highlights: it takes its
-//! character's colour, and the lit beat's.
+//! character's colour, and the lit beat's, and spills into a plain space after it only where
+//! nothing is lost.
 //!
 //! Must not depend on: `capture`, `paint` or a font backend; a fake text system shapes.
 
 use oso_core::buffer::Buffer;
+use oso_core::display_map::DisplayPoint;
 use oso_core::frame::CellRect;
 use oso_core::syntax::Highlight;
 
@@ -54,10 +56,11 @@ fn a_mark_drawn_as_an_image_takes_its_characters_colour() {
         &[pane(0, region, 0, view(&buffer, 1, look, sprites))],
         &mut atlas,
     );
+    // The space after it shares its background: it spills there (ADR 0231).
     assert!(
         atlas
             .looked_up
-            .contains(&GlyphRef::Sprite(Sprite::Alert, 1))
+            .contains(&GlyphRef::Sprite(Sprite::Alert, 2))
     );
     let (a, t) = (Face::SessionAlert, Face::Text);
     assert_eq!(faces(&scene), [t, a, t, t, t, t]);
@@ -73,4 +76,82 @@ fn a_mark_drawn_as_an_image_takes_its_characters_colour() {
     );
     let l = theme().foreground(Face::SessionAlertLit);
     assert_eq!(scene.quads()[1].color(), l);
+}
+
+/// A quad's position and size.
+type Quad = ([f32; 2], [f32; 2]);
+
+/// What drawing ` ⚠ ask` shows with its mark at the alert's colour, and `space` the space's
+/// highlight, the cursor at `cursor`: the atlas's look-ups and the quads, each a wide bitmap
+/// cut to where it may paint.
+fn spill(
+    space: Option<Highlight>,
+    cursor: Option<DisplayPoint>,
+    marks: &[usize],
+) -> (Vec<GlyphRef>, Vec<Quad>) {
+    let text = " ⚠ ask";
+    let buffer = Buffer::from_text("t", text);
+    let mark = 1..1 + '⚠'.len_utf8();
+    let mut lit: Vec<_> = vec![(mark.clone(), Highlight::SessionAlert)];
+    if let Some(space) = space {
+        lit.push((mark.end..mark.end + 1, space));
+    }
+    let runs = highlights(text, &lit);
+    let sprites = Sprites {
+        placeholders: true,
+        marks,
+    };
+    let mut scene = Scene::new(LIMITS, theme());
+    let mut atlas = FakeAtlas::default();
+    atlas.bitmap = Some(([60, 12], 0, 12));
+    let look = Look {
+        highlights: Some(&runs),
+        cursor,
+        ..Look::default()
+    };
+    build(
+        &mut scene,
+        &[pane(
+            0,
+            rect(0, 0, 1, 20),
+            0,
+            view(&buffer, 1, look, sprites),
+        )],
+        &mut atlas,
+    );
+    let quads = scene
+        .quads()
+        .iter()
+        .map(|q| (q.position(), q.size()))
+        .collect();
+    (atlas.looked_up, quads)
+}
+
+/// A mark spills over the plain space after it, no further: the next character's cell and
+/// glyph are as they are with no mark drawn as an image (ADR 0231).
+#[test]
+fn a_mark_spills_over_the_space_after_it_and_no_further() {
+    let (looked_up, quads) = spill(None, None, &[1]);
+    assert!(looked_up.contains(&GlyphRef::Sprite(Sprite::Alert, 2)));
+    let (_, plain) = spill(None, None, &[]);
+    let ([x, _], [width, _]) = quads[1];
+    let cell = plain[1].1[0];
+    // Two cells wide, from its own cell's left, ending where `a`'s cell starts.
+    assert_eq!((x, width), (plain[1].0[0], 2.0 * cell));
+    assert!(x + width <= plain[3].0[0]);
+    assert_eq!(quads[3..], plain[3..]);
+}
+
+/// A mark keeps its own cell where its space has another background, which would hide what
+/// spills, and where the cursor box is on that space, which stays whole in sight (ADR 0231).
+#[test]
+fn a_mark_keeps_its_cell_on_another_background_and_under_the_cursor() {
+    let (looked_up, quads) = spill(Some(Highlight::SessionAlertLit), None, &[1]);
+    assert!(looked_up.contains(&GlyphRef::Sprite(Sprite::Alert, 1)));
+    assert!(!looked_up.contains(&GlyphRef::Sprite(Sprite::Alert, 2)));
+    let cell = quads[1].1[0];
+    let (looked_up, cursor) = spill(None, Some(DisplayPoint::new(0, 2)), &[1]);
+    assert!(looked_up.contains(&GlyphRef::Sprite(Sprite::Alert, 1)));
+    assert!(!looked_up.contains(&GlyphRef::Sprite(Sprite::Alert, 2)));
+    assert_eq!(cursor[1].1[0], cell);
 }

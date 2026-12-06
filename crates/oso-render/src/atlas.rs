@@ -277,7 +277,7 @@ fn runs(pending: &[Pending]) -> impl Iterator<Item = &[Pending]> {
 }
 
 /// `sprite`'s bitmap, drawn by `painter`: as large a square as fits `cells` cells and the row's
-/// height, centred there, placed from the pen at the cells' left and from the baseline up to
+/// height, centred there, the cells being its own and any space it spills into (ADR 0231), placed from the pen at the cells' left and from the baseline up to
 /// its top. `None` for cells too small to draw in.
 fn sprite_bitmap(
     painter: &mut Painter,
@@ -551,6 +551,8 @@ mod tests {
         // Two cells: as tall as the row, centred across.
         let two = sprite_bitmap(&mut painter, metrics, Sprite::Done, 2).unwrap();
         assert_eq!((two.width, two.left, two.top), (16, 0, 13));
+        // A mark with room for a space after it: none of it past that space (ADR 0231).
+        assert!(two.left >= 0 && (two.left as f32 + two.width as f32) <= 2.0 * metrics.width);
         // No room: nothing.
         let none = CellMetrics {
             width: 0.5,

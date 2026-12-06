@@ -202,20 +202,28 @@ impl Draws {
             if !self.room_for_quad() {
                 return false;
             }
-            let [_, column] = layout.frame_cell(row, glyph.column);
+            let [frame_row, column] = layout.frame_cell(row, glyph.column);
             let cells = column..column + i64::from(glyph.cells);
             // Hidden whole, and never looked up, under a label.
             if covered.any(&cells) {
                 continue;
             }
-            let Some(entry) = glyphs.get(system, glyph.key) else {
-                continue;
-            };
             let mut glyph = *glyph;
             let text = glyph.face == Face::Text;
             if let Some(faces) = faces.as_mut().filter(|_| text) {
                 glyph.face = faces.face(glyph.column, cells.clone());
             }
+            if text {
+                self.spill(
+                    &mut glyph,
+                    (frame_row, &cells),
+                    &columns,
+                    (&mut faces, &mut covered),
+                );
+            }
+            let Some(entry) = glyphs.get(system, glyph.key) else {
+                continue;
+            };
             if let Some(mut quad) = layout.quad(row, &glyph, &entry, &self.theme) {
                 // Only text, and not under the cursor box, which keeps its colours.
                 if text && fade.as_mut().is_some_and(|fade| fade.covers(&cells)) {
