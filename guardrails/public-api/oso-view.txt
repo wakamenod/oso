@@ -19,6 +19,13 @@ pub oso_view::client::Answer::Info::frames: u32
 pub oso_view::client::Answer::Info::height: u32
 pub oso_view::client::Answer::Info::orientation: u8
 pub oso_view::client::Answer::Info::width: u32
+pub oso_view::client::Answer::Labels(alloc::vec::Vec<alloc::string::String>)
+pub oso_view::client::Answer::Outline(alloc::vec::Vec<oso_view::message::OutlineEntry>)
+pub oso_view::client::Answer::Page
+pub oso_view::client::Answer::Page::height: u32
+pub oso_view::client::Answer::Page::page: u32
+pub oso_view::client::Answer::Page::turns: u8
+pub oso_view::client::Answer::Page::width: u32
 pub oso_view::client::Answer::Pixels
 pub oso_view::client::Answer::Pixels::delay_ms: u32
 pub oso_view::client::Answer::Pixels::frame: u32
@@ -42,6 +49,10 @@ pub oso_view::client::Ask::Decode
 pub oso_view::client::Ask::Decode::frame: u32
 pub oso_view::client::Ask::Decode::max_height: u32
 pub oso_view::client::Ask::Decode::max_width: u32
+pub oso_view::client::Ask::Labels
+pub oso_view::client::Ask::Outline
+pub oso_view::client::Ask::Page
+pub oso_view::client::Ask::Page::page: u32
 pub oso_view::client::Ask::Probe
 impl core::clone::Clone for oso_view::client::Ask
 pub fn oso_view::client::Ask::clone(&self) -> oso_view::client::Ask
@@ -104,11 +115,18 @@ pub const oso_view::limits::MAP_LEN: usize
 pub const oso_view::limits::MAX_ANIMATION_BYTES: u64
 pub const oso_view::limits::MAX_FRAMES: u32
 pub const oso_view::limits::MAX_IMAGE_FILE: u64
+pub const oso_view::limits::MAX_LABEL: usize
+pub const oso_view::limits::MAX_OUTLINE: u32
+pub const oso_view::limits::MAX_OUTLINE_DEPTH: u8
+pub const oso_view::limits::MAX_PAGES: u32
+pub const oso_view::limits::MAX_PDF_FILE: u64
 pub const oso_view::limits::MAX_PIXELS: u64
 pub const oso_view::limits::MAX_SIDE: u32
+pub const oso_view::limits::MAX_TITLE: usize
 pub const oso_view::limits::REQUEST_TIME: core::time::Duration
 pub fn oso_view::limits::allowed(u32, u32) -> bool
 pub fn oso_view::limits::fit(u32, u32, u32, u32) -> (u32, u32)
+pub fn oso_view::limits::fit_page(u32, u32, u32, u32) -> (u32, u32)
 pub fn oso_view::limits::rgba_len(u32, u32) -> core::option::Option<usize>
 pub mod oso_view::message
 pub enum oso_view::message::Error
@@ -130,6 +148,7 @@ pub oso_view::message::Format::Bmp
 pub oso_view::message::Format::Gif
 pub oso_view::message::Format::Heic
 pub oso_view::message::Format::Jpeg
+pub oso_view::message::Format::Pdf
 pub oso_view::message::Format::Png
 pub oso_view::message::Format::Svg
 pub oso_view::message::Format::Tiff
@@ -145,11 +164,13 @@ impl core::marker::Copy for oso_view::message::Format
 impl core::marker::StructuralPartialEq for oso_view::message::Format
 pub enum oso_view::message::Refusal
 pub oso_view::message::Refusal::FileTooLarge
+pub oso_view::message::Refusal::Locked
 pub oso_view::message::Refusal::Memory
 pub oso_view::message::Refusal::NoFrame
 pub oso_view::message::Refusal::TooLarge
 pub oso_view::message::Refusal::TooLarge::height: u32
 pub oso_view::message::Refusal::TooLarge::width: u32
+pub oso_view::message::Refusal::TooManyPages
 pub oso_view::message::Refusal::Unknown
 impl core::clone::Clone for oso_view::message::Refusal
 pub fn oso_view::message::Refusal::clone(&self) -> oso_view::message::Refusal
@@ -170,6 +191,16 @@ pub oso_view::message::Reply::Info::height: u32
 pub oso_view::message::Reply::Info::id: u64
 pub oso_view::message::Reply::Info::orientation: u8
 pub oso_view::message::Reply::Info::width: u32
+pub oso_view::message::Reply::Listed
+pub oso_view::message::Reply::Listed::count: u32
+pub oso_view::message::Reply::Listed::id: u64
+pub oso_view::message::Reply::Listed::len: u32
+pub oso_view::message::Reply::Page
+pub oso_view::message::Reply::Page::height: u32
+pub oso_view::message::Reply::Page::id: u64
+pub oso_view::message::Reply::Page::page: u32
+pub oso_view::message::Reply::Page::turns: u8
+pub oso_view::message::Reply::Page::width: u32
 pub oso_view::message::Reply::Pixels
 pub oso_view::message::Reply::Pixels::delay_ms: u32
 pub oso_view::message::Reply::Pixels::frame: u32
@@ -202,6 +233,13 @@ pub oso_view::message::Request::Decode::max_width: u32
 pub oso_view::message::Request::Hello
 pub oso_view::message::Request::Hello::map_len: u32
 pub oso_view::message::Request::Hello::version: u32
+pub oso_view::message::Request::Labels
+pub oso_view::message::Request::Labels::id: u64
+pub oso_view::message::Request::Outline
+pub oso_view::message::Request::Outline::id: u64
+pub oso_view::message::Request::Page
+pub oso_view::message::Request::Page::id: u64
+pub oso_view::message::Request::Page::page: u32
 pub oso_view::message::Request::Probe
 pub oso_view::message::Request::Probe::id: u64
 impl oso_view::message::Request
@@ -217,6 +255,22 @@ impl core::fmt::Debug for oso_view::message::Request
 pub fn oso_view::message::Request::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_view::message::Request
 impl core::marker::StructuralPartialEq for oso_view::message::Request
+pub struct oso_view::message::OutlineEntry
+pub oso_view::message::OutlineEntry::depth: u8
+pub oso_view::message::OutlineEntry::page: core::option::Option<u32>
+pub oso_view::message::OutlineEntry::title: alloc::string::String
+impl core::clone::Clone for oso_view::message::OutlineEntry
+pub fn oso_view::message::OutlineEntry::clone(&self) -> oso_view::message::OutlineEntry
+impl core::cmp::Eq for oso_view::message::OutlineEntry
+impl core::cmp::PartialEq for oso_view::message::OutlineEntry
+pub fn oso_view::message::OutlineEntry::eq(&self, &oso_view::message::OutlineEntry) -> bool
+impl core::fmt::Debug for oso_view::message::OutlineEntry
+pub fn oso_view::message::OutlineEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_view::message::OutlineEntry
 pub const oso_view::message::MAX_MESSAGE: usize
 pub const oso_view::message::PROTOCOL_VERSION: u32
 pub fn oso_view::message::body_len([u8; 4]) -> core::result::Result<usize, oso_view::message::Error>
+pub fn oso_view::message::read_labels(&[u8], u32) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, oso_view::message::Error>
+pub fn oso_view::message::read_outline(&[u8], u32) -> core::result::Result<alloc::vec::Vec<oso_view::message::OutlineEntry>, oso_view::message::Error>
+pub fn oso_view::message::write_labels(&[alloc::string::String], &mut [u8]) -> (u32, u32)
+pub fn oso_view::message::write_outline(&[oso_view::message::OutlineEntry], &mut [u8]) -> (u32, u32)

@@ -16,7 +16,9 @@
 //!   decoded for the rest of the viewer's life, and no helper is started again. Three that end
 //!   before they are ready, in a row, leave the viewer unavailable for a minute.
 //! - A reply that names another request, is of the wrong kind, or claims more than was asked
-//!   is the helper's fault: it is killed, and the request failed.
+//!   is the helper's fault: it is killed, and the request failed. A PDF's outline and labels
+//!   are copied out of the mapping and read again, each entry within the limits (step 5).
+//! - The helper's role is in its arguments: a viewer started with `pdf` asks for PDFs.
 //! - Dropping the [`Viewer`] ends its thread and the helper within a slice, without waiting.
 
 use std::ffi::OsString;
@@ -32,7 +34,11 @@ use oso_platform::shared_map::SharedMap;
 
 use crate::channel::Channel;
 use crate::limits;
-use crate::message::{Format, PROTOCOL_VERSION, Refusal, Reply, Request};
+use crate::message::{Format, OutlineEntry, PROTOCOL_VERSION, Refusal, Reply, Request};
+
+use check::checked;
+#[cfg(test)]
+use check::premultiply;
 
 /// Called on the viewer's thread each time an answer is ready to [`Viewer::take`].
 pub type Wake = Box<dyn Fn() + Send>;
@@ -79,12 +85,18 @@ impl Default for Bounds {
 pub enum Ask {
     /// Its format, size and frames, from its header.
     Probe,
-    /// One frame, scaled down to fit.
+    /// One frame, scaled down to fit; for a PDF, page `frame`, scaled up or down to fit.
     Decode {
         max_width: u32,
         max_height: u32,
         frame: u32,
     },
+    /// A PDF's page's size and turn.
+    Page { page: u32 },
+    /// A PDF's outline.
+    Outline,
+    /// Each of a PDF's pages' labels.
+    Labels,
 }
 
 /// A request for one picture: its slot, which a later request for the same picture reuses, the
@@ -117,6 +129,17 @@ pub enum Answer {
         delay_ms: u32,
         rgba: Arc<[u8]>,
     },
+    /// As [`Reply::Page`].
+    Page {
+        page: u32,
+        width: u32,
+        height: u32,
+        turns: u8,
+    },
+    /// A PDF's outline, depth first.
+    Outline(Vec<OutlineEntry>),
+    /// A PDF's pages' labels, from its first page.
+    Labels(Vec<String>),
     Refused(Refusal),
     /// The file could not be read, or the helper broke the protocol or ended.
     Failed,
@@ -425,6 +448,9 @@ impl Worker {
                 max_height,
                 frame,
             },
+            Ask::Page { page } => Request::Page { id, page },
+            Ask::Outline => Request::Outline { id },
+            Ask::Labels => Request::Labels { id },
         };
         if helper
             .channel
@@ -490,80 +516,6 @@ fn ending(helper: &mut Helper) -> Ended {
     Ended::Died
 }
 
-/// The answer `reply` gives to `request`, or [`Ended::Wrong`] if the protocol does not allow
-/// it. Pixels are copied out of the mapping here, before the next request.
-fn checked(helper: &Helper, request: &Request, reply: Reply) -> Result<Answer, Ended> {
-    if reply.id() != request.id() {
-        return Err(Ended::Wrong);
-    }
-    match (*request, reply) {
-        (_, Reply::Refused { refusal, .. }) => Ok(Answer::Refused(refusal)),
-        (_, Reply::Failed { .. }) => Ok(Answer::Failed),
-        (
-            Request::Probe { .. },
-            Reply::Info {
-                format,
-                width,
-                height,
-                frames,
-                orientation,
-                ..
-            },
-        ) if limits::allowed(width, height) && (1..=limits::MAX_FRAMES).contains(&frames) => {
-            Ok(Answer::Info {
-                format,
-                width,
-                height,
-                frames,
-                orientation,
-            })
-        }
-        (
-            Request::Decode {
-                max_width,
-                max_height,
-                frame,
-                ..
-            },
-            Reply::Pixels {
-                width,
-                height,
-                frame: got,
-                delay_ms,
-                ..
-            },
-        ) if got == frame && width <= max_width.max(1) && height <= max_height.max(1) => {
-            let len = limits::rgba_len(width, height).ok_or(Ended::Wrong)?;
-            let mut rgba = Vec::new();
-            helper.map.copy_out(0, len, &mut rgba).ok_or(Ended::Wrong)?;
-            premultiply(&mut rgba);
-            Ok(Answer::Pixels {
-                width,
-                height,
-                frame,
-                delay_ms,
-                rgba: rgba.into(),
-            })
-        }
-        _ => Err(Ended::Wrong),
-    }
-}
-
-/// Multiplies each pixel's colour by its alpha, rounding to the nearest.
-fn premultiply(rgba: &mut [u8]) {
-    for pixel in rgba.chunks_exact_mut(4) {
-        let alpha = u16::from(pixel[3]);
-        if alpha == 255 {
-            continue;
-        }
-        for channel in &mut pixel[..3] {
-            let product = u16::from(*channel) * alpha + 127;
-            // At most 255 × 255 + 127, whose quotient by 255 fits a byte.
-            *channel = u8::try_from(product / 255).unwrap_or(u8::MAX);
-        }
-    }
-}
-
 /// The answer for a turn that ended early, after the helper was ready.
 fn answer_for(ended: Ended) -> Answer {
     match ended {
@@ -576,5 +528,6 @@ fn answer_for(ended: Ended) -> Answer {
     }
 }
 
+mod check;
 #[cfg(test)]
 mod tests;

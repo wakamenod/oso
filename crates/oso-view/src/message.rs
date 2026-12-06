@@ -8,8 +8,14 @@
 //!   mapping with [`Request::Hello`], the file with the others. A reply brings none.
 //! - Reading takes any bytes: what is not a whole, known message is an error, never a panic.
 //! - A pixels reply may claim no more than the mapping holds, by the limits.
+//! - A PDF's outline and page labels come back in the mapping too, as a list whose bytes
+//!   `lists` writes and reads, each entry within the limits (ADR 0231, step 5).
 
 use crate::limits;
+
+mod lists;
+
+pub use lists::{OutlineEntry, read_labels, read_outline, write_labels, write_outline};
 
 /// The most bytes of a message after its length.
 pub const MAX_MESSAGE: usize = 64;
@@ -17,7 +23,7 @@ pub const MAX_MESSAGE: usize = 64;
 /// The version of these messages, which [`Request::Hello`] carries. Raise it with any change to
 /// a message's bytes or meaning: an oso and a helper of different builds then fail plainly, as
 /// after an install that replaced the helper beside a running oso.
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 
 /// What oso asks the helper. Each brings one descriptor with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,6 +40,12 @@ pub enum Request {
         max_height: u32,
         frame: u32,
     },
+    /// A PDF's page `page`, from 0: the size it shows at and its turn.
+    Page { id: u64, page: u32 },
+    /// A PDF's outline, into the mapping.
+    Outline { id: u64 },
+    /// Each of a PDF's pages' labels, into the mapping.
+    Labels { id: u64 },
 }
 
 /// What a file holds, by its bytes, not its name.
@@ -47,6 +59,7 @@ pub enum Format {
     Svg,
     Heic,
     Tiff,
+    Pdf,
 }
 
 /// Why a picture was not decoded.
@@ -56,12 +69,17 @@ pub enum Refusal {
     Unknown,
     /// Its header gives a size past the limits; the buffer says that size.
     TooLarge { width: u32, height: u32 },
-    /// The file is longer than [`limits::MAX_IMAGE_FILE`].
+    /// The file is longer than [`limits::MAX_IMAGE_FILE`], or a PDF than
+    /// [`limits::MAX_PDF_FILE`].
     FileTooLarge,
-    /// No such frame.
+    /// No such frame, or no such page of a PDF.
     NoFrame,
     /// Decoding it would take more memory than the helper may.
     Memory,
+    /// A PDF of more pages than [`limits::MAX_PAGES`].
+    TooManyPages,
+    /// A PDF encrypted with a password needed to read it.
+    Locked,
 }
 
 /// What the helper answers a request with, naming its id. [`Request::Hello`] gets
@@ -97,6 +115,22 @@ pub enum Reply {
     Failed {
         id: u64,
     },
+    /// A PDF's page `page`: `width` × `height` points as it shows, after its own turn, which is
+    /// `turns` quarter turns clockwise, 0 to 3.
+    Page {
+        id: u64,
+        page: u32,
+        width: u32,
+        height: u32,
+        turns: u8,
+    },
+    /// A list of `count` entries is at the start of the mapping, `len` bytes: the outline or the
+    /// labels asked for, read with [`read_outline`] or [`read_labels`].
+    Listed {
+        id: u64,
+        len: u32,
+        count: u32,
+    },
 }
 
 /// Why bytes are not a message.
@@ -125,6 +159,9 @@ impl Request {
                 max_height,
                 frame,
             } => out.u8(3).u64(id).u32(max_width).u32(max_height).u32(frame),
+            Self::Page { id, page } => out.u8(4).u64(id).u32(page),
+            Self::Outline { id } => out.u8(5).u64(id),
+            Self::Labels { id } => out.u8(6).u64(id),
         };
         out.finish()
     }
@@ -144,6 +181,12 @@ impl Request {
                 max_height: read.u32()?,
                 frame: read.u32()?,
             },
+            4 => Self::Page {
+                id: read.u64()?,
+                page: read.u32()?,
+            },
+            5 => Self::Outline { id: read.u64()? },
+            6 => Self::Labels { id: read.u64()? },
             _ => return Err(Error::Unknown),
         };
         read.end()?;
@@ -154,7 +197,11 @@ impl Request {
     pub fn id(&self) -> Option<u64> {
         match *self {
             Self::Hello { .. } => None,
-            Self::Probe { id } | Self::Decode { id, .. } => Some(id),
+            Self::Probe { id }
+            | Self::Decode { id, .. }
+            | Self::Page { id, .. }
+            | Self::Outline { id }
+            | Self::Labels { id } => Some(id),
         }
     }
 }
@@ -170,6 +217,7 @@ impl Format {
             Self::Svg => 6,
             Self::Heic => 7,
             Self::Tiff => 8,
+            Self::Pdf => 9,
         }
     }
 
@@ -183,6 +231,7 @@ impl Format {
             6 => Self::Svg,
             7 => Self::Heic,
             8 => Self::Tiff,
+            9 => Self::Pdf,
             _ => return Err(Error::Unknown),
         })
     }
@@ -223,9 +272,21 @@ impl Reply {
                     Refusal::FileTooLarge => out.u8(3),
                     Refusal::NoFrame => out.u8(4),
                     Refusal::Memory => out.u8(5),
+                    Refusal::TooManyPages => out.u8(6),
+                    Refusal::Locked => out.u8(7),
                 }
             }
             Self::Failed { id } => out.u8(5).u64(id),
+            Self::Page {
+                id,
+                page,
+                width,
+                height,
+                turns,
+            } => (out.u8(6).u64(id).u32(page).u32(width))
+                .u32(height)
+                .u8(turns),
+            Self::Listed { id, len, count } => out.u8(7).u64(id).u32(len).u32(count),
         };
         out.finish()
     }
@@ -271,11 +332,38 @@ impl Reply {
                     3 => Refusal::FileTooLarge,
                     4 => Refusal::NoFrame,
                     5 => Refusal::Memory,
+                    6 => Refusal::TooManyPages,
+                    7 => Refusal::Locked,
                     _ => return Err(Error::Unknown),
                 };
                 Self::Refused { id, refusal }
             }
             5 => Self::Failed { id: read.u64()? },
+            6 => {
+                let (id, page, width, height) =
+                    (read.u64()?, read.u32()?, read.u32()?, read.u32()?);
+                if width == 0 || height == 0 {
+                    return Err(Error::Bounds);
+                }
+                let turns = match read.u8()? {
+                    turns @ 0..=3 => turns,
+                    _ => return Err(Error::Unknown),
+                };
+                Self::Page {
+                    id,
+                    page,
+                    width,
+                    height,
+                    turns,
+                }
+            }
+            7 => {
+                let (id, len, count) = (read.u64()?, read.u32()?, read.u32()?);
+                if usize::try_from(len).map_or(true, |len| len > limits::MAP_LEN) {
+                    return Err(Error::Bounds);
+                }
+                Self::Listed { id, len, count }
+            }
             _ => return Err(Error::Unknown),
         };
         read.end()?;
@@ -289,7 +377,9 @@ impl Reply {
             Self::Info { id, .. }
             | Self::Pixels { id, .. }
             | Self::Refused { id, .. }
-            | Self::Failed { id } => Some(id),
+            | Self::Failed { id }
+            | Self::Page { id, .. }
+            | Self::Listed { id, .. } => Some(id),
         }
     }
 }

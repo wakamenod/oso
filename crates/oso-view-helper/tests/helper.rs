@@ -1,6 +1,7 @@
 //! The helper as oso starts it (ADR 0231): a child with one end of a control stream's pair at
 //! its descriptor 3. Without that channel, or without its sandbox, it stops before reading any
-//! request; on macOS it answers requests inside the sandbox until oso closes the channel.
+//! request; on macOS it answers requests inside the sandbox until oso closes the channel. The
+//! PDF role's are in `pdf` (step 5).
 //!
 //! Must not depend on: anything but the crates' public items.
 
@@ -13,12 +14,22 @@ use oso_platform::process::{Child, Executable, PassedFd, Sink, Source, Spawn, sp
 /// Exit codes `serve` gives.
 const NO_CHANNEL: i32 = 2;
 
+// Under `helper/`, not beside this file, where Cargo would take it for a test of its own.
+#[cfg(target_os = "macos")]
+#[path = "helper/pdf.rs"]
+mod pdf;
+
 /// Starts the helper, with `channel` as its descriptor 3 if given.
 fn start(channel: Option<BorrowedFd<'_>>) -> Child {
+    start_as(&[], channel)
+}
+
+/// Starts the helper with `args`, with `channel` as its descriptor 3 if given.
+fn start_as(args: &[std::ffi::OsString], channel: Option<BorrowedFd<'_>>) -> Child {
     let helper = Executable::absolute(env!("CARGO_BIN_EXE_oso-view-helper")).unwrap();
     spawn(&Spawn {
         executable: &helper,
-        args: &[],
+        args,
         cwd: None,
         project: None,
         inherit: &[],
@@ -60,7 +71,7 @@ fn without_a_sandbox_it_stops_before_any_request() {
 }
 
 #[cfg(target_os = "macos")]
-mod in_its_sandbox {
+pub(crate) mod in_its_sandbox {
     use std::io::Cursor;
     use std::os::fd::{AsFd, OwnedFd};
     use std::time::Duration;
@@ -76,9 +87,14 @@ mod in_its_sandbox {
     use super::start;
 
     /// The helper started and greeted with a mapping, which it answered.
-    fn ready() -> (Child, Channel, SharedMap) {
+    pub(super) fn ready() -> (Child, Channel, SharedMap) {
+        ready_as(&[])
+    }
+
+    /// The helper started with `args` and greeted with a mapping, which it answered.
+    pub(super) fn ready_as(args: &[std::ffi::OsString]) -> (Child, Channel, SharedMap) {
         let (ours, theirs) = ControlStream::pair().unwrap();
-        let child = start(Some(theirs.as_fd()));
+        let child = super::start_as(args, Some(theirs.as_fd()));
         drop(theirs);
         ours.set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
@@ -93,8 +109,8 @@ mod in_its_sandbox {
         (child, channel, map)
     }
 
-    /// A descriptor of an unlinked file holding `bytes`.
-    fn file(bytes: &[u8]) -> OwnedFd {
+    /// A read-only descriptor of an unlinked file holding `bytes`.
+    pub(super) fn file(bytes: &[u8]) -> OwnedFd {
         let mut name = [0u8; 8];
         oso_platform::random::fill(&mut name).unwrap();
         let name: String = name.iter().map(|byte| format!("{byte:02x}")).collect();

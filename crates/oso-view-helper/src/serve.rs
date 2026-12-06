@@ -2,15 +2,21 @@
 //! then answer requests one at a time until oso closes the channel (ADR 0231).
 //!
 //! Must not depend on: nothing in this crate is above it; it is the helper's top.
+//!
+//! - Its one argument says its role: none for pictures, in the `pure-computation` sandbox, and
+//!   `pdf` for PDFs, in the fonts sandbox (step 5). Each refuses the other's requests and
+//!   formats. Any other argument is another build's: it stops as for another protocol.
+//! - Only what the role needs is loaded before the sandbox, on data made in the helper: no byte
+//!   of a file oso passes is read before the sandbox is entered, and none at all if it cannot be.
 
 use std::process::ExitCode;
 
 use oso_platform::control::ControlStream;
-use oso_platform::sandbox;
+use oso_platform::sandbox::{self, Profile};
 use oso_platform::shared_map::SharedMapWriter;
 use oso_view::channel::Channel;
 use oso_view::limits::MAP_LEN;
-use oso_view::message::{PROTOCOL_VERSION, Reply, Request};
+use oso_view::message::{PROTOCOL_VERSION, Refusal, Reply, Request};
 
 use crate::decode;
 
@@ -20,9 +26,27 @@ pub(crate) const NO_CHANNEL: u8 = 2;
 pub(crate) const NO_SANDBOX: u8 = 3;
 /// Exit code: the first message was not a mapping that could be opened.
 pub(crate) const NO_MAPPING: u8 = 4;
-/// Exit code: the first message speaks another version of the protocol: oso and this helper
-/// are of different builds.
+/// Exit code: the first message speaks another version of the protocol, or the helper was given
+/// an argument it does not know: oso and this helper are of different builds.
 pub(crate) const WRONG_VERSION: u8 = 5;
+
+/// What this helper answers for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Role {
+    Pictures,
+    Pdfs,
+}
+
+/// The role its arguments give, if they give one it knows.
+fn role() -> Option<Role> {
+    let mut args = std::env::args_os().skip(1);
+    let role = match args.next() {
+        None => Role::Pictures,
+        Some(arg) if arg == "pdf" => Role::Pdfs,
+        Some(_) => return None,
+    };
+    args.next().is_none().then_some(role)
+}
 
 /// Runs the helper. Its exit code says why it stopped; 0 when oso closed the channel.
 pub(crate) fn run() -> ExitCode {
@@ -30,8 +54,20 @@ pub(crate) fn run() -> ExitCode {
     let Ok(stream) = ControlStream::inherited() else {
         return ExitCode::from(NO_CHANNEL);
     };
-    decode::warm_up();
-    if sandbox::enter().is_err() {
+    let Some(role) = role() else {
+        return ExitCode::from(WRONG_VERSION);
+    };
+    let profile = match role {
+        Role::Pictures => {
+            decode::warm_up();
+            Profile::PureComputation
+        }
+        Role::Pdfs => {
+            pdf_warm_up();
+            Profile::Fonts
+        }
+    };
+    if sandbox::enter(profile).is_err() {
         return ExitCode::from(NO_SANDBOX);
     }
     let channel = Channel::new(stream);
@@ -39,31 +75,77 @@ pub(crate) fn run() -> ExitCode {
         Ok(map) => map,
         Err(code) => return ExitCode::from(code),
     };
-    // The animation kept between requests: this process's alone, so a new helper starts clean.
+    // What is kept between requests, the animation or the PDF: this process's alone, so a new
+    // helper starts clean.
     let mut kept = None;
+    let mut open = None;
     while let Ok((request, fd)) = channel.receive_request() {
-        let reply = match request {
+        let reply = match (role, request) {
             // A second mapping is a peer that does not follow the protocol.
-            Request::Hello { .. } => return ExitCode::from(NO_MAPPING),
-            Request::Probe { id } => decode::probe(id, fd, &mut kept),
-            Request::Decode {
-                id,
-                max_width,
-                max_height,
-                frame,
-            } => decode::decode(
+            (_, Request::Hello { .. }) => return ExitCode::from(NO_MAPPING),
+            (Role::Pictures, Request::Probe { id }) => decode::probe(id, fd, &mut kept),
+            (
+                Role::Pictures,
+                Request::Decode {
+                    id,
+                    max_width,
+                    max_height,
+                    frame,
+                },
+            ) => decode::decode(
                 id,
                 fd,
                 (max_width, max_height, frame),
                 map.bytes_mut(),
                 &mut kept,
             ),
+            // A PDF's requests are not the picture role's.
+            (
+                Role::Pictures,
+                Request::Page { id, .. } | Request::Outline { id } | Request::Labels { id },
+            ) => Reply::Refused {
+                id,
+                refusal: Refusal::Unknown,
+            },
+            (Role::Pdfs, request) => pdf_answer(request, fd, map.bytes_mut(), &mut open),
         };
         if channel.send_reply(&reply).is_err() {
             break;
         }
     }
     ExitCode::SUCCESS
+}
+
+#[cfg(target_os = "macos")]
+fn pdf_warm_up() {
+    crate::pdf::warm_up();
+}
+
+/// No system but macOS reads PDFs here; nor has it a sandbox, so no request follows.
+#[cfg(not(target_os = "macos"))]
+const fn pdf_warm_up() {}
+
+#[cfg(target_os = "macos")]
+fn pdf_answer(
+    request: Request,
+    fd: std::os::fd::OwnedFd,
+    out: &mut [u8],
+    open: &mut Option<crate::pdf::Open>,
+) -> Reply {
+    crate::pdf::answer(request, fd, out, open)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn pdf_answer(
+    request: Request,
+    _fd: std::os::fd::OwnedFd,
+    _out: &mut [u8],
+    _open: &mut Option<()>,
+) -> Reply {
+    Reply::Refused {
+        id: request.id().unwrap_or(0),
+        refusal: Refusal::Unknown,
+    }
 }
 
 /// The mapping the first message brings, opened, once [`Reply::Ready`] is sent for it; else

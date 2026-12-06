@@ -236,7 +236,14 @@ fn why(answer: &Answer) -> String {
         }
         Answer::TimedOut => "Decoding the picture took too long.".into(),
         Answer::Unavailable(unavailable) => unavailable_line(*unavailable).into(),
-        Answer::Failed | Answer::Info { .. } | Answer::Pixels { .. } => {
+        // A PDF's answers and refusals: the picture helper gives none.
+        Answer::Failed
+        | Answer::Info { .. }
+        | Answer::Pixels { .. }
+        | Answer::Page { .. }
+        | Answer::Outline(_)
+        | Answer::Labels(_)
+        | Answer::Refused(Refusal::TooManyPages | Refusal::Locked) => {
             "The picture could not be read: the file is damaged or cut short.".into()
         }
     }

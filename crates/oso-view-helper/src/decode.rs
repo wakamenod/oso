@@ -98,6 +98,8 @@ pub(crate) fn decode(
         }
         Format::Svg => vector::decode(&bytes, size, out).map(|()| 0),
         Format::Heic | Format::Tiff => system_decode(&bytes, size, out).map(|()| 0),
+        // The PDF role's: `sniff::format` never gives it here.
+        Format::Pdf => Err(Problem::Unknown),
     })
 }
 
@@ -163,6 +165,7 @@ fn header(bytes: &[u8], format: Format) -> Result<Header, Problem> {
         }
         Format::Svg => vector::header(bytes),
         Format::Heic | Format::Tiff => system_header(bytes),
+        Format::Pdf => Err(Problem::Unknown),
     }
 }
 

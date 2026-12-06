@@ -28,6 +28,12 @@ pub(crate) fn format(bytes: &[u8]) -> Option<Format> {
     }
 }
 
+/// A PDF: `%PDF-` within its first KiB, where readers look for it.
+pub(crate) fn is_pdf(bytes: &[u8]) -> bool {
+    let head = &bytes[..bytes.len().min(1024)];
+    head.windows(5).any(|window| window == b"%PDF-")
+}
+
 /// An ISO media file whose major brand is one of HEIF's.
 fn is_heif(bytes: &[u8]) -> bool {
     const BRANDS: [&[u8; 4]; 6] = [b"heic", b"heix", b"hevc", b"heif", b"mif1", b"msf1"];
@@ -84,6 +90,7 @@ mod tests {
         assert_eq!(format(b"II*\0...."), Some(Format::Tiff));
         assert_eq!(format(b"\0\0\0\x18ftypheic\0\0"), Some(Format::Heic));
         assert_eq!(format(b"\0\0\0\x18ftypmp42\0\0"), None, "a video");
+        assert_eq!(format(b"%PDF-1.7\n"), None, "a PDF is no picture");
         assert_eq!(
             format(b"\xef\xbb\xbf<?xml version=\"1.0\"?>\n<!-- made by hand -->\n<!DOCTYPE svg>\n<svg/>"),
             Some(Format::Svg)
@@ -91,5 +98,18 @@ mod tests {
         assert_eq!(format(b"<html><svg/></html>"), None, "an SVG inside a page");
         assert_eq!(format(b"hello"), None);
         assert_eq!(format(b""), None);
+    }
+
+    #[test]
+    fn a_pdf_is_known_by_its_mark_within_its_first_kib() {
+        use super::is_pdf;
+        assert!(is_pdf(b"%PDF-1.7\n"));
+        let mut late = vec![b' '; 1000];
+        late.extend_from_slice(b"%PDF-1.4");
+        assert!(is_pdf(&late), "after other bytes, as readers allow");
+        let mut too_late = vec![b' '; 1024];
+        too_late.extend_from_slice(b"%PDF-1.4");
+        assert!(!is_pdf(&too_late));
+        assert!(!is_pdf(b"\x89PNG\r\n\x1a\n"));
     }
 }

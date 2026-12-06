@@ -32,6 +32,24 @@ pub const REQUEST_TIME: Duration = Duration::from_secs(5);
 /// The largest image file decoded; a larger one shows its bytes.
 pub const MAX_IMAGE_FILE: u64 = 256 << 20;
 
+/// The largest PDF file drawn; a larger one shows its bytes (ADR 0231, step 5).
+pub const MAX_PDF_FILE: u64 = 1 << 30;
+
+/// The most pages of a PDF read; a PDF that says more shows only these.
+pub const MAX_PAGES: u32 = 100_000;
+
+/// The most entries of a PDF's outline read; the rest are left out.
+pub const MAX_OUTLINE: u32 = 10_000;
+
+/// The deepest an outline entry may be; deeper ones are left out.
+pub const MAX_OUTLINE_DEPTH: u8 = 64;
+
+/// The most bytes of an outline entry's title, cut at a character's edge.
+pub const MAX_TITLE: usize = 512;
+
+/// The most bytes of a page's label, cut at a character's edge.
+pub const MAX_LABEL: usize = 64;
+
 /// Bytes per pixel of a reply: 8-bit RGBA.
 pub const BYTES_PER_PIXEL: u64 = 4;
 
@@ -49,21 +67,41 @@ pub fn allowed(width: u32, height: u32) -> bool {
 /// `max_width` × `max_height` and [`MAP_LEN`] bytes of RGBA, keeping its shape as nearly as
 /// whole pixels can, and at least 1 × 1. A max of 0 counts as 1.
 pub fn fit(width: u32, height: u32, max_width: u32, max_height: u32) -> (u32, u32) {
+    scaled_to_fit(width, height, (max_width, max_height), false)
+}
+
+/// The size a PDF page of `width` × `height` points is drawn at: scaled up or down, as it is
+/// drawn from its paths, to fit `max_width` × `max_height`, at most [`MAX_SIDE`] a side and
+/// [`MAP_LEN`] bytes of RGBA, keeping its shape as nearly as whole pixels can, and at least
+/// 1 × 1. A max of 0 counts as 1.
+pub fn fit_page(width: u32, height: u32, max_width: u32, max_height: u32) -> (u32, u32) {
+    let box_ = (max_width.min(MAX_SIDE), max_height.min(MAX_SIDE));
+    scaled_to_fit(width, height, box_, true)
+}
+
+/// `width` × `height` scaled to fit `max_width` × `max_height` and the mapping, up as well if
+/// `up`.
+fn scaled_to_fit(
+    width: u32,
+    height: u32,
+    (max_width, max_height): (u32, u32),
+    up: bool,
+) -> (u32, u32) {
     let (width, height) = (width.max(1), height.max(1));
     let (max_width, max_height) = (max_width.max(1), max_height.max(1));
     let pixels = u64::from(width) * u64::from(height);
     let most = MAP_LEN as u64 / BYTES_PER_PIXEL;
     let scale = (f64::from(max_width) / f64::from(width))
         .min(f64::from(max_height) / f64::from(height))
-        .min((most as f64 / pixels as f64).sqrt())
-        .min(1.0);
-    if scale >= 1.0 {
+        .min((most as f64 / pixels as f64).sqrt());
+    let scale = if up { scale } else { scale.min(1.0) };
+    if scale == 1.0 {
         return (width, height);
     }
     let side = |length: u32, most: u32| {
         // Floored, so that the result stays inside every bound.
         let scaled = (f64::from(length) * scale).floor();
-        (scaled as u32).clamp(1, most)
+        (scaled.min(f64::from(u32::MAX)) as u32).clamp(1, most)
     };
     let (mut fitted_width, mut fitted_height) = (side(width, max_width), side(height, max_height));
     // Rounding can leave the bytes a pixel over: take rows off until they fit.
@@ -88,7 +126,7 @@ pub fn rgba_len(width: u32, height: u32) -> Option<usize> {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{MAP_LEN, MAX_SIDE, allowed, fit, rgba_len};
+    use super::{MAP_LEN, MAX_SIDE, allowed, fit, fit_page, rgba_len};
 
     #[test]
     fn a_header_past_a_bound_is_not_decoded() {
@@ -116,6 +154,20 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_scaled_up_or_down_to_fit_within_the_mapping() {
+        // A4 in points, fit to a 2x window's page box: drawn larger than its points.
+        assert_eq!(fit_page(595, 842, 1200, 1600), (1130, 1600));
+        assert_eq!(fit_page(595, 842, 300, 300), (211, 300));
+        // Zoomed past the mapping: the most that fits, its shape kept.
+        let (width, height) = fit_page(595, 842, 20_000, 20_000);
+        assert!(rgba_len(width, height).is_some() && height <= MAX_SIDE);
+        assert_eq!((width, height), (3443, 4872));
+        // A 1e9-point MediaBox, as a crafted file may say.
+        let (width, height) = fit_page(1_000_000_000, 1, 1000, 1000);
+        assert_eq!((width, height), (1000, 1));
+    }
+
+    #[test]
     fn any_size_a_peer_claims_gives_a_length_or_none() {
         assert_eq!(rgba_len(u32::MAX, u32::MAX), None);
         assert_eq!(rgba_len(1, 1), Some(4));
@@ -132,6 +184,20 @@ mod tests {
             let (fitted_width, fitted_height) = fit(width, height, max_width, max_height);
             prop_assert!(fitted_width >= 1 && fitted_height >= 1);
             prop_assert!(fitted_width <= width && fitted_height <= height);
+            prop_assert!(fitted_width <= max_width.max(1) && fitted_height <= max_height.max(1));
+            prop_assert!(rgba_len(fitted_width, fitted_height).is_some());
+        }
+
+        #[test]
+        fn what_fit_page_gives_stays_inside_every_bound(
+            width in 1u32..=u32::MAX,
+            height in 1u32..=u32::MAX,
+            max_width in 0u32..=u32::MAX,
+            max_height in 0u32..=u32::MAX,
+        ) {
+            let (fitted_width, fitted_height) = fit_page(width, height, max_width, max_height);
+            prop_assert!(fitted_width >= 1 && fitted_height >= 1);
+            prop_assert!(fitted_width <= MAX_SIDE && fitted_height <= MAX_SIDE);
             prop_assert!(fitted_width <= max_width.max(1) && fitted_height <= max_height.max(1));
             prop_assert!(rgba_len(fitted_width, fitted_height).is_some());
         }

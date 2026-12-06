@@ -19,8 +19,10 @@ libc.workspace = true
 objc2-core-foundation.workspace = true
 objc2-core-graphics.workspace = true
 objc2-core-text.workspace = true
-# HEIC, HEIF and TIFF for the view helper (ADR 0231): only with `view-decoders`.
+# HEIC, HEIF and TIFF, and PDFs (step 5), for the view helper (ADR 0231): only with
+# `view-decoders`.
 objc2-image-io = { workspace = true, optional = true }
+objc2-pdf-kit = { workspace = true, optional = true }
 unicode-segmentation.workspace = true
 # The clipboard (ADR 0074) and oso's own window layer, the default on macOS (ADR 0070,
 # stage 3).
@@ -41,9 +43,15 @@ dev = []
 # Enabled only by `oso/browser`, through `oso-browser/browser`.
 browser = []
 # On macOS only, the system's decoders the view helper reads HEIC, HEIF and TIFF with
-# (`image_io`, ADR 0231). Enabled only by `oso-view-helper`: oso's own tree never turns it on,
-# as nothing in oso's process decodes a file's picture.
-view-decoders = ["dep:objc2-image-io"]
+# (`image_io`, ADR 0231), and draws PDF pages and reads their outline and labels with (`pdf`,
+# step 5). Enabled only by `oso-view-helper`: oso's own tree never turns it on, as nothing in
+# oso's process decodes a file's picture or a PDF.
+view-decoders = [
+    "dep:objc2-image-io",
+    "dep:objc2-pdf-kit",
+    "objc2-core-graphics/CGPDFDocument",
+    "objc2-core-graphics/CGPDFPage",
+]
 
 [lints]
 workspace = true

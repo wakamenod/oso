@@ -1,10 +1,12 @@
 //! Shutting the calling process into the system's sandbox, for good: the view helper does so
-//! before it reads a byte of a picture (ADR 0231).
+//! before it reads a byte of a picture or a PDF (ADR 0231).
 //!
 //! Must not depend on: any other module; it only asks the system.
 //!
-//! - On macOS, [`enter`] calls `sandbox_init` with the named profile `pure-computation`. After
-//!   it the process cannot open files, reach the network or start processes; it can still use
+//! - On macOS, [`enter`] calls `sandbox_init` with one of two profiles. Pictures get the named
+//!   profile `pure-computation`. PDFs get [`FONTS_PROFILE`], which also reads the system's fonts,
+//!   as a PDF's text in a font it does not embed is drawn with them (step 5). After either, the
+//!   process cannot open other files, reach the network or start processes; it can still use
 //!   the descriptors it holds. It cannot be undone.
 //! - Elsewhere there is no sandbox yet (ADR 0231, step 9), and [`enter`] fails. A caller fails
 //!   closed: what needed the sandbox does not run.
@@ -14,24 +16,54 @@ use std::io;
 /// Whether [`enter`] can shut this process in on this system.
 pub const SUPPORTED: bool = cfg!(target_os = "macos");
 
-/// Shuts this process into the sandbox. Load what it needs from files first: after this,
-/// opening a file fails.
+/// Which sandbox a process enters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Profile {
+    /// The system's `pure-computation`: no file, no network, no process.
+    PureComputation,
+    /// [`FONTS_PROFILE`]: as `pure-computation`, but the system's fonts may be read.
+    Fonts,
+}
+
+/// The PDF helper's profile (ADR 0231, step 5): everything is denied but reading the fonts
+/// macOS and its administrator installed, and what CoreGraphics looks at to find a PDF's
+/// standard fonts: the directory of ATS's resources, whose files are not read, and the metadata
+/// of ApplicationServices' files. No path in the person's home, no fonts macOS downloads on
+/// demand, no service by name, no network, no process and no write. Measured by drawing PDFs
+/// whose text is in fonts they do not embed: drawn as without a sandbox.
+pub const FONTS_PROFILE: &str = r#"(version 1)
+(deny default)
+(allow file-read*
+       (subpath "/System/Library/Fonts")
+       (subpath "/Library/Fonts")
+       (literal "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/ATS.framework/Versions/A/Resources"))
+(allow file-read-metadata
+       (subpath "/System/Library/Frameworks/ApplicationServices.framework"))
+"#;
+
+/// Shuts this process into `profile`. Load what it needs from files first: after this,
+/// opening a file outside what the profile allows fails.
 ///
 /// # Errors
 ///
 /// If the system has no sandbox oso uses ([`SUPPORTED`] is false), or it refused; the process
 /// must then not go on with what needed the sandbox.
-pub fn enter() -> io::Result<()> {
-    imp::enter()
+pub fn enter(profile: Profile) -> io::Result<()> {
+    imp::enter(profile)
 }
 
 #[cfg(target_os = "macos")]
 mod imp {
-    use std::ffi::{CStr, c_char, c_int};
+    use std::ffi::{CStr, CString, c_char, c_int};
     use std::io;
+
+    use super::{FONTS_PROFILE, Profile};
 
     /// `SANDBOX_NAMED` from `<sandbox.h>`: the profile is a built-in one, by name.
     const SANDBOX_NAMED: u64 = 0x0001;
+
+    /// No flag: the profile is the text of one.
+    const SANDBOX_TEXT: u64 = 0;
 
     // In libSystem (`libsystem_sandbox`), which every program links.
     unsafe extern "C" {
@@ -39,12 +71,18 @@ mod imp {
         fn sandbox_free_error(errorbuf: *mut c_char);
     }
 
-    pub(super) fn enter() -> io::Result<()> {
+    pub(super) fn enter(profile: Profile) -> io::Result<()> {
+        let (text, flags) = match profile {
+            Profile::PureComputation => (CString::from(c"pure-computation"), SANDBOX_NAMED),
+            Profile::Fonts => (
+                CString::new(FONTS_PROFILE).map_err(|_| io::ErrorKind::InvalidInput)?,
+                SANDBOX_TEXT,
+            ),
+        };
         let mut error: *mut c_char = std::ptr::null_mut();
-        // SAFETY: the profile is a NUL-terminated name that outlives the call, and `error` is a
-        // local the call may set to a string it allocated, freed below.
-        let done =
-            unsafe { sandbox_init(c"pure-computation".as_ptr(), SANDBOX_NAMED, &raw mut error) };
+        // SAFETY: the profile is a NUL-terminated string that outlives the call, and `error` is
+        // a local the call may set to a string it allocated, freed below.
+        let done = unsafe { sandbox_init(text.as_ptr(), flags, &raw mut error) };
         if done == 0 {
             return Ok(());
         }
@@ -68,7 +106,9 @@ mod imp {
 mod imp {
     use std::io;
 
-    pub(super) fn enter() -> io::Result<()> {
+    use super::Profile;
+
+    pub(super) fn enter(_profile: Profile) -> io::Result<()> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
             "oso has no sandbox on this system yet",
@@ -84,6 +124,7 @@ mod tests {
     #[test]
     fn there_is_no_sandbox_here_and_entering_fails() {
         const { assert!(!super::SUPPORTED) };
-        assert!(super::enter().is_err());
+        assert!(super::enter(super::Profile::PureComputation).is_err());
+        assert!(super::enter(super::Profile::Fonts).is_err());
     }
 }
