@@ -298,6 +298,10 @@ fn window_state(
     if let Some(docked) = docked_state(window) {
         state["docked"] = docked;
     }
+    // One of the browser area's, at the frame's right outside the tree (ADR 0234).
+    if editor.in_area(window.id()) {
+        state["browser_area"] = json!(true);
+    }
     if !unreadable(shown) {
         let display = shown.display();
         // Buffer lines and columns, as the `text` tool's rows, folded or not (ADR 0229, 6).
@@ -521,6 +525,26 @@ mod tests {
             .unwrap();
         let now = state(&editor, None, 0);
         assert_eq!(now["float"]["shown"], false);
+    }
+
+    /// A window of the browser area says so; its page is withheld, so only its cells are read.
+    #[test]
+    fn a_window_of_the_browser_area_is_marked() {
+        let mut editor = editor("one");
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 24,
+            columns: 120,
+        });
+        let page = editor.add_page_buffer("example.com");
+        let area = editor.place_page(page).unwrap().window();
+        let now = state(&editor, None, 0);
+        let windows = now["windows"].as_array().unwrap();
+        let marked: Vec<_> = (windows.iter())
+            .filter(|window| window["browser_area"] == json!(true))
+            .map(|window| window["id"].clone())
+            .collect();
+        assert_eq!(marked, [json!(area.get())]);
+        assert_eq!(windows.len(), 2);
     }
 
     #[test]

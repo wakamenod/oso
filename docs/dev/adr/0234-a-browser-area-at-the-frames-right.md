@@ -80,6 +80,9 @@ What the author's Emacs does, probed with `emacs -Q --batch` (32.0.50) on a 200Ã
 person's:
 
 1. **The area hidden or empty:** it shows, with one window for the page.
+   - Erratum (2026-12-06, as built in PR 2, the orchestrator's reading): this holds for an
+     empty area. A hidden area shows its kept windows first, as "A hidden area shows again"
+     says, and the new page is placed below them by the rules here.
 2. **Else a new window at the bottom:** the new page goes below the area's windows, and the
    area's rows are shared evenly among them, as Emacs's side window slots share theirs (Q2).
 3. **No room for another window** (each would have fewer rows than a split leaves): the area's least recently used window shows the page
@@ -291,3 +294,37 @@ What stays as it is:
 - **Q5.** `C-x 1`, `C-x 2` and `C-x 3` in an area window are refused with Emacs's words.
 - The `C-x 1` rule matches Emacs only with `no-delete-other-windows` on the side windows, and the
   redirect of a buffer that is not a page differs from Emacs's `switch-to-buffer`, as noted above.
+
+## As built
+
+### PR 1 (2026-12-06, #872)
+
+The area in oso-core (`editor/windows/area.rs`, `frame/splits/stack.rs`), as decided, with these
+points:
+
+- The area is at least `AREA_LEAST` (24) columns whatever its share, and at most 9/10 of the
+  frame (`AreaShare::MOST`). The tree's windows at the right take the divider beside it.
+- A window's use, for the window used least recently, is its last selection or its last new
+  page, counted in the area.
+- While an area window is selected, the tree's commands called from the host (a split, `C-x 1`)
+  act on the tree's window selected last, as for the side window; only the person's `C-x 1`,
+  `C-x 2` and `C-x 3` are refused there.
+- The mode swap and the area's layout as data for a restart moved to PR 4, where they are used.
+
+### PR 2 (2026-12-06)
+
+New pages go to the area (`App::place_in_area`, `app/browser/other.rs`):
+
+- `open_page_in_other_window` (`F`, a page's text), `open_page_in_area` (in place of
+  `open_page_in_split`: `browser_show`, an address in a native session's reply), a page's new
+  window, an extension's page, `W`'s file page and `browser-open`. A judge's pages keep their
+  rules in the tree: the judge's window and the other window leave the area's windows out.
+- **`browser-open` selects its page's window,** the orchestrator's call (2026-12-06), as the
+  person asked for that page directly, as `C-x C-f` selects what it opens. The author may switch
+  it to the selection staying.
+- The echo area adds ` in place of NAME: no room for another page` when a page took another's
+  window, withheld when that page was, and `; the frame is too narrow for the browser area`
+  when the area has no cells.
+- `state` marks an area window `"browser_area": true`. An agent's `delete-window` in the area is
+  refused: "closing a page in the browser area is the person's".
+- `browser_show`'s refusal when the page did not open no longer speaks of a window to split.

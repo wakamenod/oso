@@ -132,7 +132,8 @@ impl App {
 
     /// A browser oso did not make, as an extension's new tab or window, would have loaded
     /// `address`; CEF closes it (B5b). A page of a loaded extension, or an `http:` or `https:`
-    /// page, opens in a new page buffer in the other window, and the echo area says an
+    /// page, opens in a new page buffer in the browser area (ADR 0234), the selection staying,
+    /// and the echo area says an
     /// extension opened it (the author's choice D1); any other address is refused and its
     /// scheme said. The address is an extension's text: the echo area names only an
     /// extension's title or a host.
@@ -144,12 +145,11 @@ impl App {
                 self.request_redraw();
             }
             Ok(said) => {
-                let Some(other) = self.other_window() else {
-                    return;
-                };
                 let buffer = self.open_page_buffer(address, false);
-                self.editor.show_in(other, buffer);
-                self.editor.echo(said);
+                let mut echo = super::Echo::Shown;
+                let placed = self.place_in_area(buffer, &mut echo);
+                let note = placed.map_or_else(String::new, |(_, note)| note);
+                self.echo_as(echo, format!("{said}{note}"));
                 self.request_redraw();
             }
         }
