@@ -2,7 +2,8 @@
 //! an Org buffer's heading stars and list bullets are drawn as glyphs, as it opens and when
 //! toggled. The display map holds the switch; no row moves, so the windows need nothing.
 //! And how Org buffers open, `[org]`'s settings, for those that opened before they came too,
-//! with how far a src block's code is indented (ADR 0242).
+//! with how far a src block's code is indented (ADR 0242). What they hide of their markup is
+//! [`super::org_conceal`]'s.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads.
 
@@ -27,6 +28,8 @@ pub(super) struct OrgLooks {
     /// `[org] src-content-indentation`, if set: the columns a src block's code is indented
     /// past its first line, `org-src-content-indentation` (ADR 0242).
     pub(super) src_content: Option<usize>,
+    /// What Org buffers hide of their markup (ADR 0244).
+    pub(super) conceals: super::org_conceal::OrgConceals,
 }
 
 impl Editor {
@@ -68,6 +71,8 @@ impl Editor {
         }
         self.org_visibilities.looks.early.remove(&id);
         self.set_glyphs(id, on);
+        // The `#+` of keywords hides with the glyphs (ADR 0244).
+        self.conceal_whole(id);
         Ok(())
     }
 
@@ -81,6 +86,7 @@ impl Editor {
         }
         self.org_indent_at_open(id, indented);
         self.set_glyphs(id, self.org_visibilities.looks.modern);
+        self.org_conceal_at_open(id);
     }
 
     /// Takes buffer `id`'s line prefixes and glyphs away, as another mode has neither.
@@ -88,6 +94,7 @@ impl Editor {
         self.org_visibilities.looks.early.remove(&id);
         self.set_line_prefixes(id, PrefixRule::None);
         self.set_glyphs(id, false);
+        self.org_conceal_off(id);
     }
 
     /// Draws buffer `id`'s stars and bullets as glyphs, or as typed.

@@ -58,7 +58,7 @@ use crate::sum_tree::Bias;
 pub use cell::{CellKind, CellStyle, Clusters, Escape, MAX_CLUSTER_BYTES, TabWidth, escape};
 #[cfg(test)]
 pub(crate) use checkpoints::tests::pieces;
-use conceal_map::ConcealMap;
+use conceal_map::{ConcealMap, ConcealWatch};
 pub(crate) use fold_map::EditKind;
 use fold_map::FoldMap;
 pub use fold_map::{Fold, MAX_PLACEHOLDER_BYTES};
@@ -268,6 +268,10 @@ pub struct DisplayMap {
     prefixes: LinePrefixes,
     /// What shows nothing inside lines (ADR 0244).
     conceals: ConcealMap,
+    /// How many times the conceals changed (ADR 0244).
+    conceal_revision: u64,
+    /// What changed since the conceals were found, in no snapshot.
+    conceal_watch: ConcealWatch,
 }
 
 impl DisplayMap {
@@ -282,6 +286,8 @@ impl DisplayMap {
             opened: Vec::new(),
             prefixes: LinePrefixes::default(),
             conceals: ConcealMap::new(buffer.len()),
+            conceal_revision: 0,
+            conceal_watch: ConcealWatch::default(),
         }
     }
 
@@ -312,10 +318,14 @@ impl DisplayMap {
         kind: EditKind,
     ) {
         self.tab_map.sync(buffer, edit);
-        self.prefixes.sync(buffer, edit);
+        let section = self.prefixes.sync(buffer, edit);
         self.follow_opened(&replaced, inserted, kind);
         self.conceals
             .edit(replaced.clone(), inserted, self.tab_map.summary().bytes);
+        self.conceal_watch.edit(&replaced, inserted);
+        if let Some(section) = section {
+            self.conceal_watch.dirty(section);
+        }
         self.folds.edit(replaced, inserted, kind, &self.tab_map);
     }
 
@@ -354,6 +364,7 @@ impl DisplayMap {
             revision: 0,
             prefixes: self.prefixes.clone(),
             conceals: self.conceals.clone(),
+            conceal_revision: self.conceal_revision,
         }
     }
 }
@@ -383,6 +394,7 @@ pub struct DisplaySnapshot {
     revision: u64,
     prefixes: LinePrefixes,
     conceals: ConcealMap,
+    conceal_revision: u64,
 }
 
 impl DisplaySnapshot {

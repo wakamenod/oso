@@ -46,7 +46,7 @@ fn model_edit(
     inserted: usize,
 ) -> Vec<Range<usize>> {
     let (a, b) = (replaced.start, replaced.end);
-    conceals
+    let moved = conceals
         .iter()
         .filter(|conceal| conceal.end <= a || conceal.start >= b)
         .map(|conceal| {
@@ -56,7 +56,8 @@ fn model_edit(
                 conceal.clone()
             }
         })
-        .collect()
+        .collect();
+    super::join(moved)
 }
 
 #[test]

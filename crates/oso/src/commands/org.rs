@@ -149,6 +149,7 @@ fn visit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
+pub(crate) mod conceal;
 pub(crate) mod fold;
 pub(crate) mod heading;
 pub(crate) mod indent_mode;

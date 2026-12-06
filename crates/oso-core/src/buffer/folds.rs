@@ -70,6 +70,34 @@ impl Buffer {
         self.display.conceal(lines, hidden)
     }
 
+    /// Watches its edits for a mode that conceals its markup, or no longer (ADR 0244); see
+    /// `DisplayMap::watch_conceals`.
+    pub(crate) fn watch_conceals(&mut self, on: bool) {
+        let text = self.text().clone();
+        self.display.watch_conceals(&text, on);
+    }
+
+    /// Whether a mode conceals its markup.
+    pub(crate) fn conceals_watched(&self) -> bool {
+        self.display.conceals_watched()
+    }
+
+    /// What to read again for the conceals, and where the lines shown as typed are; see
+    /// `DisplayMap::take_conceal_work`.
+    pub(crate) fn take_conceal_work(&mut self) -> (Vec<Range<usize>>, Vec<usize>) {
+        self.display.take_conceal_work()
+    }
+
+    /// Adds lines shown as typed, an offset on each, to those noted.
+    pub(crate) fn add_shown(&mut self, starts: &[usize]) {
+        self.display.add_shown(starts);
+    }
+
+    /// Notes the lines shown as typed for the cursors, an offset on each.
+    pub(crate) fn set_shown(&mut self, shown: Vec<usize>) {
+        self.display.set_shown(shown);
+    }
+
     /// Shows the outermost folds that meet `range`; see [`DisplayMap::unfold`].
     ///
     /// [`DisplayMap::unfold`]: crate::display_map::DisplayMap::unfold

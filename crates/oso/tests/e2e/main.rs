@@ -50,6 +50,7 @@ mod lsp;
 mod macros;
 mod mark;
 mod menus;
+mod org_conceal;
 mod org_cycle;
 mod org_indent;
 mod org_modern;

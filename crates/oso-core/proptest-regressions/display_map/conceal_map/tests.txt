@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc afaaf630e664db03330e52cbda42021ff3a27f6a827daaf0dcdfb628595d94d8 # shrinks to text = "\t\t\t\t\ta\t\t\t\ta\t\taa\t", ops = [(true, 10582898867717366714, 646489706751525613, [], "a\n\n"), (false, 341549044333162117, 8258968688340743218, [(10394270910211718350, 1), (15193214272453812005, 1)], ""), (true, 9796903721761582330, 963058463710483647, [], ""), (false, 7276399378838954, 247068872772358780, [], "")]

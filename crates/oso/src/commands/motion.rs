@@ -228,15 +228,19 @@ fn previous_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 }
 
 /// Moves every cursor `n` lines, to the buffer's goal column while `set-goal-column` has set
-/// one (ADR 0190), and to each cursor's own goal otherwise.
+/// one (ADR 0190), and to each cursor's own goal otherwise. In an Org buffer whose markup
+/// hides, the lines they reach show as typed once there, so they land by those lines as typed
+/// (ADR 0244, 4).
 fn move_lines(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
     let goal_column = ctx.editor.current().1.goal_column();
-    move_cursors(ctx, |display, s| {
+    let step = move |display: &DisplaySnapshot, s: &mut Selection| {
         if let Some(column) = goal_column {
             s.goal = Some(Goal::Column(column));
         }
         motion::move_lines(display, s, n)
-    })
+    };
+    ctx.editor.show_landing_lines_as_typed(step);
+    move_cursors(ctx, step)
 }
 
 fn move_beginning_of_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {

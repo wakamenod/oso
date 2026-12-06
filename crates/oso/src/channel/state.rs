@@ -796,6 +796,29 @@ mod tests {
         assert_eq!(state["text"]["first_row"], 0);
     }
 
+    /// An Org buffer's concealed markup is no agent's concern: the rows are the lines as typed,
+    /// a link's target and emphasis's markers in them (ADR 0244).
+    #[test]
+    fn rows_of_concealed_org_markup_are_the_text_as_typed() {
+        let mut buffer = Buffer::from_text("notes.org", "x\nA *b* [[t][d]]\n");
+        assert!(buffer.set_mode(oso_core::buffer::Mode::Org));
+        let mut editor = Editor::with_buffer(buffer);
+        editor.set_view_size(ViewSize::new(10, 40));
+        editor.set_org_hide_emphasis_markers(true);
+        let id = editor.window().buffer();
+        editor.org_opened(id);
+        // The cursor on the first line: the second conceals.
+        let display = editor.buffer(id).unwrap().display();
+        let row = crate::channel::state::drawn_row(
+            &display,
+            oso_core::display_map::DisplayPoint::new(1, 0),
+            40,
+        );
+        assert!(row.starts_with("A b d"), "{row:?}");
+        let state = state(&editor, None, 0);
+        assert_eq!(state["text"]["rows"], json!(["x", "A *b* [[t][d]]", ""]));
+    }
+
     /// A fold's row shows as drawn, its placeholder for what it hides, while rows and columns
     /// are the buffer's, as the `text` tool reads them (ADR 0229, 6).
     #[test]

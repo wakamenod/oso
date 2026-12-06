@@ -4,7 +4,9 @@
 //! stars and bullets drawn as glyphs (`global-org-modern-mode`, ADR 0240), off unless set, as
 //! in Emacs without org-modern; and `src-content-indentation`, the columns a src block's code
 //! is indented past the block (`org-src-content-indentation`, ADR 0242), 2 unless set, as in
-//! Org.
+//! Org; and what an Org buffer hides of its markup (ADR 0244): `hide-emphasis-markers`
+//! (`org-hide-emphasis-markers`), off unless set, and `link-descriptive`
+//! (`org-link-descriptive`), on unless set, as in Org.
 //!
 //! Must not depend on: `app` or `dispatch`; applying a setting, and when, is the caller's.
 
@@ -26,6 +28,10 @@ pub struct Org {
     pub modern: Option<bool>,
     /// `src-content-indentation`: the columns a src block's code is indented past the block.
     pub src_content_indentation: Option<usize>,
+    /// `hide-emphasis-markers`: whether emphasis's markers are hidden.
+    pub hide_emphasis_markers: Option<bool>,
+    /// `link-descriptive`: whether a link shows its description, or its target, in its place.
+    pub link_descriptive: Option<bool>,
 }
 
 /// The most columns `src-content-indentation` takes.
@@ -45,6 +51,12 @@ pub(super) fn org(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Org {
             "modern" => org.modern = switch(value, "[org]", "modern", found),
             "src-content-indentation" => {
                 org.src_content_indentation = content_indentation(value, found);
+            }
+            "hide-emphasis-markers" => {
+                org.hide_emphasis_markers = switch(value, "[org]", "hide-emphasis-markers", found);
+            }
+            "link-descriptive" => {
+                org.link_descriptive = switch(value, "[org]", "link-descriptive", found);
             }
             other => unknown(found, name.span().start, other, "[org]"),
         }

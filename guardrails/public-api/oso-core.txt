@@ -1432,6 +1432,7 @@ pub fn oso_core::display_map::DisplaySnapshot::offset_to_display_point(&self, us
 pub fn oso_core::display_map::DisplaySnapshot::row_cells(&self, usize) -> usize
 pub fn oso_core::display_map::DisplaySnapshot::row_count(&self) -> usize
 impl oso_core::display_map::DisplaySnapshot
+pub fn oso_core::display_map::DisplaySnapshot::conceal_revision(&self) -> u64
 pub fn oso_core::display_map::DisplaySnapshot::folds_in(&self, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::display_map::Fold<'_>> + '_
 pub fn oso_core::display_map::DisplaySnapshot::is_folded(&self, usize) -> bool
 impl core::clone::Clone for oso_core::display_map::DisplaySnapshot
@@ -4655,6 +4656,12 @@ pub fn oso_core::editor::Editor::org_opened(&mut self, oso_core::buffer::BufferI
 pub fn oso_core::editor::Editor::org_outline_read(&mut self, oso_core::editor::OrgOutlineRequest, &oso_core::org::Outline) -> core::result::Result<oso_core::editor::OrgDone, alloc::string::String>
 pub fn oso_core::editor::Editor::org_visibility(&mut self, oso_core::editor::OrgCall) -> core::result::Result<oso_core::editor::OrgDone, alloc::string::String>
 pub fn oso_core::editor::Editor::take_org_outline_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::OrgOutlineRequest>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::org_toggle_emphasis_markers(&mut self) -> core::result::Result<bool, alloc::string::String>
+pub fn oso_core::editor::Editor::org_toggle_link_display(&mut self) -> core::result::Result<bool, alloc::string::String>
+pub fn oso_core::editor::Editor::set_org_hide_emphasis_markers(&mut self, bool)
+pub fn oso_core::editor::Editor::set_org_link_descriptive(&mut self, bool)
+pub fn oso_core::editor::Editor::show_landing_lines_as_typed(&mut self, impl core::ops::function::FnMut(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection) -> core::result::Result<(), oso_core::motion::Edge>)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::other_or_split_below(&mut self, impl core::ops::function::Fn(&Self, &oso_core::window::Window) -> bool, bool) -> core::result::Result<oso_core::window::WindowId, oso_core::frame::TooSmall>
 pub fn oso_core::editor::Editor::window_beside(&self, impl core::ops::function::Fn(&Self, &oso_core::window::Window) -> bool) -> core::option::Option<oso_core::window::WindowId>

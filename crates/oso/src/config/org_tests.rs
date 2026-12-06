@@ -1,6 +1,6 @@
-//! The tests of `[org]` in [`parse`](super::parse): `startup-indented`, `modern` and
-//! `src-content-indentation`, and what is reported of a bad value or another name (ADR 0237,
-//! ADR 0240, ADR 0242).
+//! The tests of `[org]` in [`parse`](super::parse): `startup-indented`, `modern`,
+//! `src-content-indentation`, `hide-emphasis-markers` and `link-descriptive`, and what is
+//! reported of a bad value or another name (ADR 0237, ADR 0240, ADR 0242, ADR 0244).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
@@ -48,4 +48,20 @@ fn src_content_indentation_is_read_from_org_and_bad_values_are_reported() {
             messages(&loaded)
         );
     }
+}
+
+#[test]
+fn what_org_hides_is_read_from_org_and_bad_values_are_reported() {
+    let f = Fixture::new();
+    let loaded = f.parse("");
+    assert_eq!(loaded.settings.org.hide_emphasis_markers, None);
+    assert_eq!(loaded.settings.org.link_descriptive, None);
+    let loaded = f.parse("[org]\nhide-emphasis-markers = true\nlink-descriptive = false\n");
+    assert!(messages(&loaded).is_empty());
+    assert_eq!(loaded.settings.org.hide_emphasis_markers, Some(true));
+    assert_eq!(loaded.settings.org.link_descriptive, Some(false));
+    let loaded = f.parse("[org]\nhide-emphasis-markers = \"t\"\nlink-descriptive = 0\n");
+    assert_eq!(loaded.settings.org.hide_emphasis_markers, None);
+    assert_eq!(loaded.settings.org.link_descriptive, None);
+    assert_eq!(messages(&loaded).len(), 2, "{:?}", messages(&loaded));
 }

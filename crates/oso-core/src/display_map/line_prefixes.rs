@@ -16,6 +16,7 @@
 //! No `Debug` here prints an offset, as where headings are tells how a buffer is laid out.
 
 use std::fmt;
+use std::ops::Range;
 
 use super::DisplayCluster;
 use crate::rope::{Rope, RopeEdit};
@@ -46,6 +47,8 @@ pub(crate) struct LinePrefixes {
     rule: PrefixRule,
     /// Whether its stars and bullets are drawn as glyphs (ADR 0240).
     glyphs: bool,
+    /// Whether a mode conceals its lines' markup, which reads the blocks (ADR 0244).
+    watched: bool,
     tree: SumTree<Run>,
 }
 
@@ -55,6 +58,7 @@ impl fmt::Debug for LinePrefixes {
         f.debug_struct("LinePrefixes")
             .field("rule", &self.rule)
             .field("glyphs", &self.glyphs)
+            .field("watched", &self.watched)
             .finish_non_exhaustive()
     }
 }
@@ -170,9 +174,10 @@ impl LinePrefixes {
         self.glyphs
     }
 
-    /// Whether it holds the headings and blocks: while its lines have prefixes or glyphs.
+    /// Whether it holds the headings and blocks: while its lines have prefixes or glyphs, or a
+    /// mode conceals markup.
     fn indexed(&self) -> bool {
-        self.rule == PrefixRule::Org || self.glyphs
+        self.rule == PrefixRule::Org || self.glyphs || self.watched
     }
 
     /// Gives `rope`'s lines prefixes as `rule` says, and glyphs if `glyphs`. O(n) where it
@@ -187,11 +192,25 @@ impl LinePrefixes {
         }
     }
 
+    /// Holds the headings and blocks for a mode that conceals markup (ADR 0244), or no longer.
+    /// O(n) where it starts to hold them; else O(1).
+    pub(crate) fn watch(&mut self, rope: &Rope, on: bool) {
+        let was = self.indexed();
+        self.watched = on;
+        match (was, self.indexed()) {
+            (false, true) => self.tree = runs(rope, 0, rope.len()).into_iter().collect(),
+            (true, false) => self.tree = SumTree::new(),
+            _ => {}
+        }
+    }
+
     /// Follows one edit of the buffer; `rope` is the text right after it. It reads again the
-    /// lines the edit's new text is on.
-    pub(crate) fn sync(&mut self, rope: &Rope, edit: &RopeEdit) {
+    /// lines the edit's new text is on. While it is watched, returns the sections around those
+    /// lines if a heading, a block's line or a stop came or went there, so that what is in a
+    /// block may have changed: from the heading before them to the one after.
+    pub(crate) fn sync(&mut self, rope: &Rope, edit: &RopeEdit) -> Option<Range<usize>> {
         if !self.indexed() {
-            return;
+            return None;
         }
         // The lines the new text is on, in the new text; the same lines end, in the old,
         // `grown` bytes earlier.
@@ -205,10 +224,11 @@ impl LinePrefixes {
         let old_last = last + edit.old.len() - edit.new.len();
         let old_len = self.tree.extent::<Bytes>().0;
         if self.tree.is_empty() || old_len != rope.len() + edit.old.len() - edit.new.len() {
-            let (rule, glyphs) = (self.rule, self.glyphs);
+            let (rule, glyphs, watched) = (self.rule, self.glyphs, self.watched);
             *self = Self::default();
             self.set(rope, rule, glyphs);
-            return;
+            self.watch(rope, watched);
+            return watched.then_some(0..rope.len());
         }
         // The runs the old lines meet, widened to whole runs, and to the gaps beside them so
         // that two gaps never follow each other.
@@ -237,7 +257,10 @@ impl LinePrefixes {
             push(&mut items, run);
         }
         push(&mut items, Run::Gap(end.saturating_sub(old_last)));
+        let old = self.watched.then(|| self.marks_in(start..end));
+        let new = old.is_some().then(|| marks(&items));
         self.tree.replace_items(Bytes(start)..Bytes(end), items);
+        (old != new).then(|| self.section(first..last))
     }
 
     /// The level of the heading in force at the line that starts at `start`, and whether that
@@ -557,5 +580,8 @@ impl Lines {
 }
 
 mod blocks;
+mod marks;
+
+use marks::marks;
 #[cfg(test)]
 mod tests;

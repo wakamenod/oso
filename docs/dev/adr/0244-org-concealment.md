@@ -24,10 +24,16 @@ each line shows printed with what is invisible left out; nothing of either is co
 
 - **Emphasis,** with `org-hide-emphasis-markers`: the markers of `*bold*`, `/italic/`,
   `_underline_`, `=verbatim=`, `~code~` and `+strike+` are hidden, in headings, paragraphs,
-  items, table cells and quote blocks; not in src, example or export blocks, fixed-width
-  (`: `) lines or comment (`# `) lines. Only the outer markers of nested emphasis hide
-  (`*/bi/*` shows `/bi/`); nothing inside verbatim or code does. A span may cross one line
-  break: `*one` and `two*` show `one` and `two`.
+  items, table cells, property lines, planning lines and the blocks Org reads as Org (quote,
+  center, verse, comment); not in src, example or export blocks, fixed-width (`: `) lines,
+  comment (`# `) lines or table rules, nor in a table span holding a cell's bar. A span inside
+  another hides its markers too (`*bold =verb= bold*` shows `bold verb bold`), but `/` right
+  after `*` opens none (`*/bi/*` shows `/bi/`). Inside verbatim and code, emphasis hides as
+  well (`=a *b* c=` shows `a b c`), but links there show as typed. A span may
+  cross one line break between lines of text or items (`*one` and `two*` show `one` and `two`),
+  not into or out of a heading or a table row.
+- **Keywords:** the values of `#+title`, `#+subtitle`, `#+author`, `#+date` and `#+email` hide
+  their markup; other keywords', such as `#+caption`'s, show as typed.
 - **Links,** with `org-link-descriptive`: `[[target][description]]` shows its description,
   `[[target]]` its target. Plain `https://…` and `<https://…>` links show as typed, and so
   does emphasis inside a description. Links in comment lines hide as well.
@@ -64,7 +70,11 @@ the settings above:
 - with `[org] modern`, a keyword line's `#+`.
 
 A line is read for conceals up to 16 KiB, as glyphs are (ADR 0240); past that it shows as
-typed. org-modern's footnotes, targets, radio targets and checkbox icons are not drawn.
+typed. An Org buffer larger than 1 MiB, the most of an outline a command reads on the UI thread
+(ADR 0228), hides nothing: finding its conceals as it opens would cost more than a frame.
+org-modern's footnotes, targets, radio targets and checkbox icons are not drawn. A link with an
+empty description or target, `[[x][]]` or `[[][y]]`, is no link to oso and shows as typed,
+where Emacs hides part of it.
 
 ### 3. A line that holds a cursor shows as typed
 
@@ -99,8 +109,19 @@ again.
 
 A conceal costs O(log c) to find, c the buffer's conceals, and a display line with conceals is
 read in pieces, as one with folds is (ADR 0229, 8). The conceals of an Org buffer are found when
-its look turns on, line by line within the 16 KiB a line; after each command only the lines it
-edited or whose cursor state changed are read again.
+its look turns on, line by line within the 16 KiB a line. The display map then follows the
+edits: the ranges they made, and the section from heading to heading around a block's line or a
+heading that came or went, which may change what is in a block. After each command only those
+lines, and the lines whose cursor state changed, are read again, each with up to 32 lines before
+it for a span that comes into it and, after an edit, up to 32 after for one that went on. On an
+Org file of nearly 1 MiB dense with markup (a release build), finding all its conceals took
+about 65 ms, as it opens or a toggle changes them, and a cursor going from one line to another
+about 20 µs, 1.5 ms at most.
+
+A change of the conceals changes the display's conceal revision, not its fold revision: a
+renderer reads its rows again and shapes only those whose text to show changed, two rows when
+the cursor goes from one line to another. The dev socket's state gives each row as it shows,
+`shown`, where a row conceals.
 
 ### Steps
 
@@ -112,6 +133,18 @@ edited or whose cursor state changed are read again.
    commands; the cursor lines shown as typed; `C-n` as typed; an e2e flow.
 3. The link target in the echo area, and the details of the mouse and isearch if step 2 leaves
    them.
+
+## As built
+
+- Step 1 (#919): conceals in the fold layer. An edit drops a conceal only if it changes the
+  conceal's own text; two that a deletion brings together are joined, keeping the map's
+  conceals apart (found in step 2).
+- Step 2: Org's conceals as section 2 says, checked line by line against Emacs 30's Org on a
+  corpus of 101 lines, with and without the author's org-modern (`org-modern-block-name` nil).
+  Emacs, probed again, hides emphasis's markers inside verbatim and code too, but not links
+  there; oso does the same. `[[x][]]` and `[[][y]]` show as typed in oso, where Emacs hides part
+  of them. A buffer larger than 1 MiB hides nothing. The renderer reads a conceal revision apart
+  from the fold revision. The dev socket's state gives concealed rows as `shown`.
 
 ## Changes to accepted ADRs
 

@@ -1589,6 +1589,29 @@ every Org file:
 modern = true
 ```
 
+## Hiding Org markup
+
+As in Org, a link in brackets shows its description, or its target if it has none:
+`[[https://example.com][the site]]` shows `the site`. Emphasis's markers can hide too, so that
+`*bold*` shows `bold` in bold, as Org's `org-hide-emphasis-markers` does. With `org-modern-mode`,
+a keyword line's `#+` hides as well: `#+title: Notes` shows `title: Notes`.
+
+Every line that holds a cursor shows as typed, in every window on the buffer, so you edit what is
+there; it hides again when the cursor leaves. `C-n` and `C-p` land on the line they reach as typed.
+Nothing changes in the text: copying, searching, saving and agents see it as typed. Src, example
+and export blocks, fixed-width lines and comments show as typed, a comment's links excepted. An
+Org file larger than 1 MiB hides nothing.
+
+`M-x org-toggle-link-display` shows the selected buffer's links as typed, or hides them again, and
+`M-x org-toggle-emphasis-markers` does the same for emphasis's markers. Your configuration sets
+how Org files open; these are the defaults, Org's:
+
+```toml
+[org]
+hide-emphasis-markers = false
+link-descriptive = true
+```
+
 ## Indenting code in Org src blocks
 
 `TAB` on a line of a src block's code indents it by the block's language, as Org does with its

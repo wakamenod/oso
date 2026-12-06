@@ -130,7 +130,11 @@ M1-4 built only what the viewer needs (`oso_core::display_map`):
   copy, search and every reader of the text see it as typed. A mode derives them from the
   text: `Editor::conceal` sets a span of lines' conceals anew and takes the windows along as a
   fold does; an edit drops those whose text it changes, text inserted at a conceal's edge
-  showing.
+  showing. While a mode conceals, the map also notes what to read again after each command:
+  the ranges edits made, the section around a block's line or a heading that came or went, and
+  the lines shown as typed for the cursors. A change counts in the snapshot's
+  `conceal_revision`, for which a renderer reads its rows again and shapes only those whose
+  text to show changed.
 - An InlayMap, for text that is no buffer's such as inlay hints, will go below the TabMap; its
   items then mirror InlayMap chunks, and a display point then differs from a TabMap point. The
   WrapMap goes above the FoldMap, in the window, since its rows depend on the window's width

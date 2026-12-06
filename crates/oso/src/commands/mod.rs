@@ -162,6 +162,7 @@ const TABLES: &[&[Command]] = &[
     org::fold::COMMANDS,
     org::heading::COMMANDS,
     org::indent_mode::COMMANDS,
+    org::conceal::COMMANDS,
     org::modern_mode::COMMANDS,
     point::COMMANDS,
     prefix::COMMANDS,
