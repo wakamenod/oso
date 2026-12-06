@@ -286,13 +286,9 @@ impl Editor {
         if let Some(at) = self.selected_past() {
             return Some(Preview::Text { entry: at as u64 });
         }
+        // `M-y` draws its entry put in behind its float instead (ADR 0233, PR F).
         if self.kill_list_open() {
-            let entry = self.selected_kill()?;
-            return Some(if entry.is_secret() {
-                Preview::Withheld
-            } else {
-                Preview::Text { entry: entry.id() }
-            });
+            return None;
         }
         // `C-.` previews the buffer it lists the marks of, and `imenu` the one it lists the
         // defuns of, unless it may hold secrets, as any preview.

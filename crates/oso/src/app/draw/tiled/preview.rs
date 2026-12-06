@@ -1,6 +1,6 @@
 //! The tiled window `C-x b` previews behind its float (ADR 0232): whether it does, the windows
 //! docked in it that are not drawn meanwhile, the regions it draws in, and a recent file's lines
-//! as its text pane (PR B).
+//! (PR B) or its buffer with `M-y`'s entry put in (ADR 0233, PR F) as its text pane.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
@@ -78,6 +78,37 @@ pub(super) fn excerpt<'a>(
         whitespace: false,
         flash: None,
         highlights: None,
+        styled: false,
+        marks: TextMarks::default(),
+        sprites: Default::default(),
+    }))
+}
+
+/// The text pane's content of the tiled window `id` while it draws, behind `M-y`'s float, its
+/// buffer with the selected entry put in (ADR 0233, PR F): coloured as the buffer is, the
+/// entry in `fills`' region face, with a hollow cursor after it, and shaped as the prompt's
+/// buffer at a revision of its own, so that no row of the buffer's text is reused for it.
+pub(super) fn insertion<'a>(
+    editor: &'a Editor,
+    id: WindowId,
+    cells: &'a WindowCells,
+    fills: &'a [(Face, &'a [CellRect])],
+) -> Option<PaneContent<'a>> {
+    let (display, highlights, buffer, revision, cursor) = editor.drawn_insertion(id)?;
+    Some(PaneContent::Text(TextView {
+        display,
+        buffer,
+        revision,
+        screen: &cells.screen,
+        cursor,
+        cursor_style: CursorStyle::Hollow,
+        others: &[],
+        preedit: None,
+        fills,
+        labels: &[],
+        whitespace: false,
+        flash: None,
+        highlights,
         styled: false,
         marks: TextMarks::default(),
         sprites: Default::default(),

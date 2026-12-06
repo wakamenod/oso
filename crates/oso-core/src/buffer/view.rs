@@ -1,9 +1,14 @@
 //! How the windows that show a buffer lay it out and move through it: whether its long lines
-//! wrap (ADR 0100), and its goal column (ADR 0190).
+//! wrap (ADR 0100), its goal column (ADR 0190), and how it would show with an edit not made,
+//! which `M-y` draws behind its float (ADR 0233, PR F).
 //!
 //! Must not depend on: `window` or `editor`; a buffer does not know its windows.
 
+use std::ops::Range;
+
 use super::Buffer;
+use crate::display_map::DisplaySnapshot;
+use crate::syntax::{Highlights, Splice};
 
 impl Buffer {
     /// Whether its long lines wrap in the windows that show it, each at its own width, rather
@@ -27,6 +32,36 @@ impl Buffer {
     /// Sets the goal column, in cells, or clears it with `None`.
     pub fn set_goal_column(&mut self, cells: Option<usize>) {
         self.goal_column = cells;
+    }
+
+    /// Its display model and highlights as they would be with each range of `edits` replaced
+    /// by its text, the buffer left as it is: copies of its own, which share all they do not
+    /// change, so O(log n) an edit plus the bytes it puts in. The ranges are in order and do
+    /// not overlap. New text takes the highlight of the byte before it, as an edit's does until
+    /// the worker reports, and nothing is parsed.
+    pub(crate) fn spliced_display(
+        &self,
+        edits: &[(Range<usize>, &str)],
+    ) -> (DisplaySnapshot, Option<Highlights>) {
+        let mut text = self.text.clone();
+        let mut display = self.display.clone();
+        // From the last, so that each range is still where it was.
+        for (range, inserted) in edits.iter().rev() {
+            let edit = text.replace(range.clone(), inserted);
+            display.sync(&text, &edit);
+        }
+        let highlights = self.highlights().cloned().map(|mut highlights| {
+            let splices: Vec<Splice> = (edits.iter())
+                .map(|(range, inserted)| Splice {
+                    start: range.start,
+                    old_len: range.len(),
+                    new_len: inserted.len(),
+                })
+                .collect();
+            highlights.splice(&splices);
+            highlights
+        });
+        (display.snapshot(), highlights)
     }
 }
 

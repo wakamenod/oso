@@ -70,6 +70,9 @@ pub(super) fn draw_text_area(
     let (display, point) = if let Some((display, _, _, cursor)) = editor.drawn_excerpt(id) {
         let point = display.offset_to_display_point(cursor);
         (display, point)
+    } else if let Some((display, _, _, _, point)) = editor.drawn_insertion(id) {
+        // `M-y`'s entry put in the window's buffer (ADR 0233, PR F).
+        (display, point)
     } else {
         let Some((window, buffer, _)) = editor.drawn_window(id) else {
             return;
@@ -86,7 +89,10 @@ pub(super) fn draw_text_area(
     let mut others = Vec::new();
     let mut diagnostics = DiagnosticCells::default();
     let (fills, jump) = if behind {
-        (Vec::new(), JumpCells::default())
+        // `M-y`'s entry put in, in the region's face (ADR 0233, PR F).
+        let mut inserted = Vec::new();
+        editor.insertion_cells(id, screen, &mut inserted);
+        (vec![(inserted, '*')], JumpCells::default())
     } else {
         editor.other_cursor_cells(id, screen, &mut others);
         editor.diagnostic_cells(id, screen, &mut diagnostics);

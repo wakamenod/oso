@@ -92,6 +92,7 @@ impl Editor {
             under,
             excerpt: true,
             at: None,
+            insertion: None,
         })
     }
 

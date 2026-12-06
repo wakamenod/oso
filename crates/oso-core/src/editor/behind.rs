@@ -7,7 +7,8 @@
 //! as the host read them, in place of a buffer (`recent.rs`, PR B). `C-.`, `M-g i` and
 //! `M-s l` show the window's buffer at the selected row's place there (`place.rs`, ADR 0233),
 //! and a project's search, a server's places and `C-x C-r` show the row asked for with `C-M-n`
-//! or `C-M-p` (`keyed.rs`, ADR 0233, PR E).
+//! or `C-M-p` (`keyed.rs`, ADR 0233, PR E). `M-y` draws the window's buffer with the selected
+//! entry put where `RET` would put it (`insertion.rs`, ADR 0233, PR F).
 //!
 //! Must not depend on: the host's window, threads or I/O.
 
@@ -15,6 +16,7 @@ use super::Editor;
 use super::file_preview::FilePreview;
 use super::follow::clip_selections;
 use crate::buffer::{Buffer, BufferId};
+use crate::display_map::DisplaySnapshot;
 use crate::display_map::wrap_map::WrapMap;
 use crate::frame::{self, CellRect, FrameSize, WindowRegions};
 use crate::minibuffer::PromptId;
@@ -34,6 +36,8 @@ pub(super) struct Behind {
     /// What `C-M-n` or `C-M-p` asked for, and what the host read of it.
     keyed: Option<keyed::Keyed>,
     pub(super) file: FilePreview,
+    /// How many times `M-y`'s entry was put in, which its rows are shaped at.
+    insertions: u64,
 }
 
 /// The window `C-x b` previews in, as it would be showing the selected buffer.
@@ -53,6 +57,8 @@ struct StandIn {
     excerpt: bool,
     /// The place a list's selected row names, which it shows its buffer at (ADR 0233).
     at: Option<usize>,
+    /// `M-y`'s entry put in its buffer's text, which it draws in place of that text (PR F).
+    insertion: Option<Box<insertion::Spliced>>,
 }
 
 impl Editor {
@@ -67,10 +73,15 @@ impl Editor {
     /// in place of its own (ADR 0232).
     pub fn window_behind(&self) -> Option<WindowId> {
         let buffer = self.stand_in().map(|(window, _, _)| window.id());
-        buffer.or_else(|| {
+        let excerpt = || {
             self.excerpt_stand_in()
                 .map(|(stand_in, _)| stand_in.window.id())
-        })
+        };
+        let insertion = || {
+            self.insertion_stand_in()
+                .map(|(stand_in, _)| stand_in.window.id())
+        };
+        buffer.or_else(excerpt).or_else(insertion)
     }
 
     /// What the tiled window `id` draws: the window, the buffer it shows and its regions, or,
@@ -88,7 +99,8 @@ impl Editor {
     /// `C-x b`, and its buffer has not changed nor been found to hold secrets since: checked
     /// at each frame.
     fn stand_in(&self) -> Option<(&Window, &Buffer, WindowRegions)> {
-        let stand_in = self.standing().filter(|stand_in| !stand_in.excerpt)?;
+        let stand_in = (self.standing())
+            .filter(|stand_in| !stand_in.excerpt && stand_in.insertion.is_none())?;
         let buffer = self
             .buffer(stand_in.window.buffer())
             .filter(|buffer| !buffer.verdict().is_withheld())?;
@@ -146,6 +158,10 @@ impl Editor {
     pub(super) fn fit_behind(&mut self) {
         // `C-.`, `M-g i` and `M-s l` show a place of the window's buffer (ADR 0233).
         if self.fit_place() {
+            return;
+        }
+        // `M-y` shows the window's buffer with its entry put in (PR F).
+        if self.fit_insertion() {
             return;
         }
         let Some((prompt, wanted)) = self.behind_wanted() else {
@@ -235,6 +251,7 @@ impl Editor {
             under,
             excerpt: false,
             at: None,
+            insertion: None,
         })
     }
 
@@ -263,12 +280,17 @@ impl Editor {
 
 /// Wraps `window`'s rows of `shown` as a window that shows it would, at its width.
 fn wrap_as(window: &mut Window, shown: &Buffer) {
+    wrap_as_display(window, shown, &shown.display());
+}
+
+/// Wraps `window`'s rows of `display`, `shown`'s text or one made from it, as a window that
+/// shows `shown` would, at its width.
+fn wrap_as_display(window: &mut Window, shown: &Buffer, display: &DisplaySnapshot) {
     let columns = window.size().columns;
     if shown.wraps() && columns > 0 {
-        let display = shown.display();
-        let mut wrap = WrapMap::provisional(&display, columns, shown.is_native_session());
+        let mut wrap = WrapMap::provisional(display, columns, shown.is_native_session());
         wrap.refill();
-        window.set_wrap(Some(wrap), &display, shown.revision());
+        window.set_wrap(Some(wrap), display, display.revision());
     }
 }
 
@@ -289,6 +311,7 @@ fn regions_with(under: WindowRegions, gutter: usize) -> WindowRegions {
     }
 }
 
+mod insertion;
 mod keyed;
 mod place;
 mod recent;
