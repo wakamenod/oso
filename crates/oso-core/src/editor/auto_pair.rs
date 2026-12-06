@@ -129,7 +129,8 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::SideQuestion
         | Mode::PageList
         | Mode::Tangle
-        | Mode::Image(_) => None,
+        | Mode::Image(_)
+        | Mode::Pdf => None,
     }
 }
 

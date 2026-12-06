@@ -867,6 +867,41 @@ viewer. Search stays step 6.
       outline, with a UTF-16 title and an entry that goes to no page, and the labels; refused
       descriptors; the mapping goes when the document does.
     - Proptests of the messages and the lists, and the messages' fuzz run by hand.
+- **5b-1, the mode and its first view:**
+  - **Which files:** `Mode::Pdf`, named `PDFView` as pdf-tools' mode names itself, for `*.pdf` in
+    any case on every system, and for a file whose name gives Fundamental and whose first bytes
+    are `%PDF-`, read as a picture's are (4a): once the text is all in, and only for a file
+    judged ordinary. `Buffer::is_viewed` says a buffer is an image's or a PDF's.
+  - The buffer's text stays the file's bytes, read-only as `ReadOnly::Pdf` (`"pdf"`); a save
+    says "Cannot save a PDF shown as pages". Its window has no line numbers. There is no
+    `C-c C-c` (Q3), and the question before a large file stays (Q4).
+  - **Its views (Q2):** in the images host, beside the pictures' views: one per window and
+    buffer, sharing the cache, where a page is kept as its frame, the budget of what one frame
+    shows, and the opener. The opener starts a second viewer, its helper started with `pdf`, at
+    the first PDF's request, so at most two helpers run.
+  - **The first view (Q5):** a view probes its file for the page count, then asks for page 1
+    fitted up or down to the window's text area in device pixels, and draws it from the text
+    area's top left. A window whose size changed asks again once it has kept its new size for a
+    second, as a picture's does.
+  - **The modeline** says `PDFView P1/12`. The page is the window's, not the buffer's, so the
+    host notes it per window: `Editor::set_view_note` and `Editor::view_note`; a closed
+    window's note goes when another is set.
+  - **Lines in place of the page:** "Drawing the page…" while it is drawn; one line for each
+    refusal, such as "The PDF needs a password: it is not shown."; and off macOS, "PDFs are
+    shown on macOS only.", on Linux and Windows alike. The key that opens the file in the
+    system's viewer comes with 5e.
+  - **Agents:** `state` gives a PDF buffer `kind` `"pdf"`, its `mode`, and a `pdf` object with
+    `pages`, the `page` shown from 1, `fit` (`"page"`), `cached` and `shown`, its size in pixels.
+    `text` refuses it in one line that says it shows a PDF and that `state` gives its pages and
+    the page shown, as a picture's does (4a), in place of the description line "Agents" planned.
+  - No keys yet: 5b-2 brings pdf-view-mode's map.
+  - Tests: the mode by name and by leading bytes, unjudged or named for another mode; the
+    read-only reason; the window's modeline note; a view's probe, its first ask, its refit
+    once settled, nothing asked for an empty text area, a page past the last brought back, and
+    a refusal's line; each refusal's line speaks of a PDF; the PDF helper's launch argument.
+    e2e: a two-page PDF the flow makes opens read-only in pdf-view-mode; on macOS its first
+    page draws at the size `state` gives, twice as wide as high, no pixel of the second page
+    shows, and the modeline says `PDFView P1/2`.
 
 ## Changes to accepted ADRs
 

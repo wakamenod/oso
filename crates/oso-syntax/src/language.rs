@@ -131,6 +131,7 @@ impl Language {
             | Mode::PageList
             | Mode::Tangle
             | Mode::Image(_)
+            | Mode::Pdf
             | Mode::Conversation
             | Mode::RenamePreview
             | Mode::SessionMove

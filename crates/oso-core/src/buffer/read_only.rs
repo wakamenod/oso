@@ -23,11 +23,24 @@ pub enum ReadOnly {
     /// A picture's file shown in image-mode, whose window draws the picture (ADR 0231): its
     /// text is the file's own, which an SVG's would be, and is not edited under the picture.
     Image,
+    /// A PDF's file shown in pdf-view-mode, whose window draws its page (ADR 0231, step 5).
+    Pdf,
+}
+
+impl super::Buffer {
+    /// Why a buffer whose window draws its file cannot be edited: a picture's or a PDF's.
+    pub(super) fn viewed_read_only(&self) -> ReadOnly {
+        if self.is_pdf() {
+            ReadOnly::Pdf
+        } else {
+            ReadOnly::Image
+        }
+    }
 }
 
 impl ReadOnly {
     /// `"loading"`, `"invalid-utf8"`, `"binary"`, `"internal"`, `"terminal"`, `"page"`,
-    /// `"field"` or `"image"`.
+    /// `"field"`, `"image"` or `"pdf"`.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Loading => "loading",
@@ -38,6 +51,7 @@ impl ReadOnly {
             Self::Page => "page",
             Self::Field => "field",
             Self::Image => "image",
+            Self::Pdf => "pdf",
         }
     }
 }

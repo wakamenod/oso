@@ -152,10 +152,15 @@ pub fn start(editor: &Editor, screen_of: ScreenOf<'_>, of: TextOf) -> Result<Tex
     snapshot(editor, id, what)
 }
 
-/// Refuses the text of a buffer that shows a picture (ADR 0231) with one line that says so: its
-/// text is its file's bytes, and `state` says what the picture is.
+/// Refuses the text of a buffer that shows a picture or a PDF's page (ADR 0231) with one line
+/// that says so: its text is its file's bytes, and `state` says what it shows.
 fn picture(editor: &Editor, id: BufferId) -> Result<(), String> {
-    match editor.buffer(id).filter(|buffer| buffer.is_image()) {
+    match editor.buffer(id).filter(|buffer| buffer.is_viewed()) {
+        Some(buffer) if buffer.is_pdf() => Err(
+            "the buffer shows a PDF (PDFView): its text is the file's bytes; state gives its \
+             pages and the page shown"
+                .into(),
+        ),
         Some(buffer) => Err(format!(
             "the buffer shows a picture ({}): its text is the file's bytes; state gives its \
              format and size",

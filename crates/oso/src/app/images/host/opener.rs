@@ -1,6 +1,7 @@
 //! The opener's thread, oso-view-open (ADR 0231, step 4a): it finds the view helper beside oso's
 //! executable at the first request and starts the viewer, then opens each request's file as oso
-//! opens any file, off the UI thread, and hands it to the viewer.
+//! opens any file, off the UI thread, and hands it to the viewer. A PDF's request goes to a
+//! viewer of its own, whose helper starts with `pdf` in its fonts sandbox (step 5).
 //!
 //! Must not depend on: the views, the cache or the editor; it takes requests and wakes the UI
 //! thread.
@@ -24,27 +25,30 @@ use super::{Images, NotAsked};
 #[cfg(target_os = "macos")]
 const HELPER: &str = "oso-view-helper";
 
-/// A request for the opener's thread: open `path` and ask the viewer `ask` of it.
+/// A request for the opener's thread: open `path` and ask the viewer `ask` of it, the PDF
+/// viewer's if `pdf`.
 #[cfg(target_os = "macos")]
 pub(super) struct Open {
     pub(super) slot: u64,
     pub(super) path: PathBuf,
     pub(super) ask: Ask,
+    pub(super) pdf: bool,
 }
 
-/// The viewer as the opener's thread started it, shared with the UI thread, which takes its
-/// answers.
-pub(super) type SharedViewer = Arc<Mutex<Option<Arc<Viewer>>>>;
+/// The viewers as the opener's thread started them, the pictures' and the PDFs', shared with
+/// the UI thread, which takes their answers.
+pub(super) type SharedViewer = Arc<Mutex<[Option<Arc<Viewer>>; 2]>>;
 
-pub(super) fn lock(viewer: &SharedViewer) -> MutexGuard<'_, Option<Arc<Viewer>>> {
+pub(super) fn lock(viewer: &SharedViewer) -> MutexGuard<'_, [Option<Arc<Viewer>>; 2]> {
     viewer.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The arguments and bounds the helper starts with: none, and the default bounds (ADR 0231,
-/// step 4). A test holds them there.
+/// The arguments and bounds the helper starts with: none for pictures, `pdf` for PDFs, and the
+/// default bounds (ADR 0231, steps 4 and 5). A test holds them there.
 #[cfg(target_os = "macos")]
-pub(super) fn launch() -> (Vec<std::ffi::OsString>, Bounds) {
-    (Vec::new(), Bounds::default())
+pub(super) fn launch(pdf: bool) -> (Vec<std::ffi::OsString>, Bounds) {
+    let args = if pdf { vec!["pdf".into()] } else { Vec::new() };
+    (args, Bounds::default())
 }
 
 /// The helper beside oso's executable, where links lead.
@@ -58,19 +62,20 @@ fn helper() -> Option<oso_platform::process::Executable> {
     oso_platform::process::Executable::absolute(path).ok()
 }
 
-/// The opener's thread: finds and starts the helper at the first request, then opens each
-/// request's file as oso opens any file, and hands it to the viewer.
+/// The opener's thread: finds and starts the helper of each role at its first request, then
+/// opens each request's file as oso opens any file, read-only, and hands it to the viewer.
 #[cfg(target_os = "macos")]
 fn open_files(queue: &mpsc::Receiver<Open>, shared: &SharedViewer, waker: &Waker) {
-    let mut viewer: Option<Arc<Viewer>> = None;
-    let mut no_helper = false;
+    let mut viewers: [Option<Arc<Viewer>>; 2] = [None, None];
+    let mut no_helper = [false; 2];
     while let Ok(open) = queue.recv() {
-        if viewer.is_none() && !no_helper {
-            viewer = start_viewer(waker).map(Arc::new);
-            no_helper = viewer.is_none();
-            *lock(shared) = viewer.clone();
+        let role = usize::from(open.pdf);
+        if viewers[role].is_none() && !no_helper[role] {
+            viewers[role] = start_viewer(waker, open.pdf).map(Arc::new);
+            no_helper[role] = viewers[role].is_none();
+            lock(shared)[role].clone_from(&viewers[role]);
         }
-        let Some(viewer) = &viewer else {
+        let Some(viewer) = &viewers[role] else {
             let _ = waker.send(UserEvent::NotViewed(open.slot, NotAsked::NoHelper));
             continue;
         };
@@ -87,17 +92,17 @@ fn open_files(queue: &mpsc::Receiver<Open>, shared: &SharedViewer, waker: &Waker
     }
 }
 
-/// The viewer of the helper beside oso, which wakes the UI thread with each answer; none if
-/// there is no helper there or its thread could not start.
+/// The viewer of the helper beside oso, in the PDF role if `pdf`, which wakes the UI thread
+/// with each answer; none if there is no helper there or its thread could not start.
 #[cfg(target_os = "macos")]
-fn start_viewer(waker: &Waker) -> Option<Viewer> {
+fn start_viewer(waker: &Waker, pdf: bool) -> Option<Viewer> {
     let program = helper()?;
     let waker = waker.clone();
     let wake = Box::new(move || {
         // It fails only once the event loop is gone.
         let _ = waker.send(UserEvent::Viewed);
     });
-    let (args, bounds) = launch();
+    let (args, bounds) = launch(pdf);
     Viewer::start(program, args, bounds, wake)
         .inspect_err(|error| log::warn!("the viewer's thread did not start: {error}"))
         .ok()
