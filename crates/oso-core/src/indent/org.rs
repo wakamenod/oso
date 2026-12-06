@@ -7,9 +7,9 @@
 //!
 //! - Written from Org's behaviour and checked against what `emacs -Q --batch` did on generated
 //!   documents (`org/corpus.txt`, made by `org/corpus.el`); no Org Lisp is copied.
-//! - Headings, an item's first line and a src block's code lines keep their indentation: Org
-//!   never indents the first two, and indents the code by the block's language, which oso does
-//!   not do yet.
+//! - Headings, an item's first line and a src block's code lines keep their indentation here:
+//!   Org never indents the first two, and indents the code by the block's language, which
+//!   `org_src` does (ADR 0242).
 //! - Elsewhere a line goes where its element's context puts it: the first line of an element
 //!   as the element before it in its container, or at the column its container's contents
 //!   start (an item's text, a drawer's or block's first line, column 0 in a section); a line
@@ -95,7 +95,7 @@ pub(crate) fn column(section: &Section, start: usize) -> Option<usize> {
 }
 
 /// The start of a block's closing line: its last line with text.
-fn closing_line(section: &Section, element: &Element) -> usize {
+pub(super) fn closing_line(section: &Section, element: &Element) -> usize {
     let mut line = section.line_start(element.end.saturating_sub(1).max(element.begin));
     while line > element.post_affiliated && is_blank(section.line(line)) {
         line = section.previous_line(line);

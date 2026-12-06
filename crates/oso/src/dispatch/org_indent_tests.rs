@@ -1,7 +1,8 @@
 //! Org's indentation through the [`Dispatcher`] (ADR 0228, Org's `TAB` indentation): `TAB`
 //! where Org neither cycles nor moves anything indents the line as `org-indent-line`, `RET`
 //! indents the line it opens so, and `C-M-\` and `TAB` with a region shown indent it as
-//! `org-indent-region`. The columns are oso-core's, matched against Emacs (Org 9.8.10).
+//! `org-indent-region`; a src block's code goes by its language (ADR 0242). The columns are
+//! oso-core's, matched against Emacs (Org 9.8.10).
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU.
 
@@ -42,11 +43,19 @@ fn tab_in_a_sections_text_goes_to_the_margin_and_keeps_the_cursor_in_the_text() 
 }
 
 #[test]
-fn a_src_blocks_code_keeps_its_indentation() {
-    let code = "* H\n#+begin_src sh\n    x\n#+end_src\n";
-    let (mut d, mut editor) = on(code, 19);
+fn a_src_blocks_code_is_indented_by_its_language() {
+    // Content indentation 2, as in Org (ADR 0242).
+    let (mut d, mut editor) = on("* H\n#+begin_src sh\n    x\n#+end_src\n", 19);
     send(&mut d, &mut editor, "TAB");
-    assert_eq!(text(&editor), code);
+    assert_eq!(text(&editor), "* H\n#+begin_src sh\n  x\n#+end_src\n");
+    assert_eq!(cursors(&editor), [21], "past the indentation");
+    let (mut d, mut editor) = on("* H\n#+begin_src sh\nif a; then\n#+end_src\n", 29);
+    send(&mut d, &mut editor, "RET");
+    assert_eq!(
+        text(&editor),
+        "* H\n#+begin_src sh\n  if a; then\n    \n#+end_src\n"
+    );
+    assert_eq!(cursors(&editor), [36]);
 }
 
 #[test]

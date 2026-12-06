@@ -4668,6 +4668,8 @@ pub fn oso_core::editor::Editor::set_indent_on_save(&mut self, oso_core::editor:
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_listing_marks(&mut self, oso_core::buffer::BufferId, &[oso_core::editor::RowMark], (usize, usize))
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::set_org_src_content_indentation(&mut self, usize)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::shown(&self, &oso_core::window::Window) -> &oso_core::buffer::Buffer
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::tab_to_tab_stop(&mut self) -> core::result::Result<(), oso_core::buffer::EditError>

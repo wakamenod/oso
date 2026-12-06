@@ -1,7 +1,8 @@
 //! Org's same-width glyphs, as the author's `org-modern-mode` draws them (ADR 0240): whether
 //! an Org buffer's heading stars and list bullets are drawn as glyphs, as it opens and when
 //! toggled. The display map holds the switch; no row moves, so the windows need nothing.
-//! And how Org buffers open, `[org]`'s settings, for those that opened before they came too.
+//! And how Org buffers open, `[org]`'s settings, for those that opened before they came too,
+//! with how far a src block's code is indented (ADR 0242).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads.
 
@@ -23,6 +24,9 @@ pub(super) struct OrgLooks {
     /// The Org buffers that opened before they came, and whose look no toggle changed since,
     /// with what their `#+STARTUP` said of indenting.
     pub(super) early: HashMap<BufferId, Option<bool>>,
+    /// `[org] src-content-indentation`, if set: the columns a src block's code is indented
+    /// past its first line, `org-src-content-indentation` (ADR 0242).
+    pub(super) src_content: Option<usize>,
 }
 
 impl Editor {

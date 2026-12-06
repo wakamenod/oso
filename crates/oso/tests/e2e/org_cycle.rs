@@ -5,7 +5,8 @@
 //! `C-c C-f` and `C-c C-u` go by the headings that show; typing at a folded heading's end
 //! shows its entry first, and a search that ends in a fold shows Org's context around it.
 //! `TAB` on a plain list item folds it, shows its children, then all of it; on an empty item
-//! it moves the item under the one before it.
+//! it moves the item under the one before it. `TAB` and `RET` in a src block indent its code by
+//! its language (ADR 0242).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which text each
 //! state hides is in oso-core's tests, against Emacs, and each key's state and echo in the
@@ -99,6 +100,7 @@ fn tab_and_s_tab_fold_an_org_file_as_org_does() {
     shows_context_at_folds(&mut app);
     cycles_a_list_item(&mut app, &scratch);
     moves_an_empty_item(&mut app, &scratch);
+    indents_src_code(&mut app, &scratch);
 }
 
 /// `C-c C-n`, `C-c C-p`, `C-c C-u` and `C-c C-f` in the content view, from the start; they end
@@ -177,4 +179,38 @@ fn moves_an_empty_item(app: &mut App, scratch: &Scratch) {
     assert_eq!(rows(&app.state()), json!(["* H", "- a", "  - ", ""]));
     app.send_keys("TAB");
     assert_eq!(rows(&app.state()), json!(["* H", "- a", "- ", ""]));
+}
+
+/// In a fourth Org file, `TAB` on a shell block's code line puts the block at its base, 2
+/// columns past it, and the line where the shell puts it; `RET` after it starts a line there.
+fn indents_src_code(app: &mut App, scratch: &Scratch) {
+    let src = scratch.write(
+        "src.org",
+        b"#+begin_src sh\nif a; then\necho\nfi\n#+end_src\n",
+    );
+    app.open_file(&src);
+    app.wait_for("the src file", |state| rows(state)[2] == "echo");
+    app.send_keys("M-< C-n C-n TAB");
+    let block = json!([
+        "#+begin_src sh",
+        "  if a; then",
+        "    echo",
+        "  fi",
+        "#+end_src",
+        ""
+    ]);
+    assert_eq!(rows(&app.state()), block);
+    app.send_keys("C-e RET x");
+    assert_eq!(
+        rows(&app.state()),
+        json!([
+            "#+begin_src sh",
+            "  if a; then",
+            "    echo",
+            "    x",
+            "  fi",
+            "#+end_src",
+            ""
+        ])
+    );
 }

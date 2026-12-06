@@ -1,5 +1,6 @@
-//! The tests of `[org]` in [`parse`](super::parse): `startup-indented` and `modern`, and what is
-//! reported of a bad value or another name (ADR 0237, ADR 0240).
+//! The tests of `[org]` in [`parse`](super::parse): `startup-indented`, `modern` and
+//! `src-content-indentation`, and what is reported of a bad value or another name (ADR 0237,
+//! ADR 0240, ADR 0242).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
@@ -28,4 +29,23 @@ fn modern_is_read_from_org_and_a_bad_value_is_reported() {
     let loaded = f.parse("[org]\nmodern = \"yes\"\n");
     assert_eq!(loaded.settings.org.modern, None);
     assert_eq!(messages(&loaded).len(), 1, "{:?}", messages(&loaded));
+}
+
+#[test]
+fn src_content_indentation_is_read_from_org_and_bad_values_are_reported() {
+    let f = Fixture::new();
+    assert_eq!(f.parse("").settings.org.src_content_indentation, None);
+    let loaded = f.parse("[org]\nsrc-content-indentation = 0\n");
+    assert!(messages(&loaded).is_empty());
+    assert_eq!(loaded.settings.org.src_content_indentation, Some(0));
+    for bad in ["9", "-1", "\"2\"", "2.0"] {
+        let loaded = f.parse(&format!("[org]\nsrc-content-indentation = {bad}\n"));
+        assert_eq!(loaded.settings.org.src_content_indentation, None, "{bad}");
+        assert_eq!(messages(&loaded).len(), 1, "{bad}: {:?}", messages(&loaded));
+        assert!(
+            messages(&loaded)[0].contains("from 0 to 8"),
+            "{:?}",
+            messages(&loaded)
+        );
+    }
 }

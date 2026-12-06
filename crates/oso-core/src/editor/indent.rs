@@ -35,6 +35,7 @@ mod line;
 mod markdown;
 mod newline;
 mod on_save;
+mod org_src;
 mod region;
 mod settings;
 mod yaml;
@@ -179,7 +180,15 @@ impl Editor {
             .map(|selection| rope.offset_to_point(selection.cursor).row)
             .collect();
         rows.dedup();
-        let answered = self.reindent_rows(rules, &rows, &mut Budget::new())?;
+        // In Org, src code lines are indented by their language's rules, after the others
+        // (ADR 0242).
+        let mut budget = Budget::new();
+        let src = self.src_code_rows(&rows, &mut budget);
+        rows.retain(|row| src.binary_search(row).is_err());
+        let mut answered = self.reindent_rows(rules, &rows, &mut budget)?;
+        self.tab_src_rows(&src, &mut budget)?;
+        answered.extend(src);
+        answered.sort_unstable();
         // A cursor inside the indentation of a line answered goes to the end of it; one in a
         // string the rules keep stays where it is.
         self.cursors_past_indentation(&answered);

@@ -1556,6 +1556,23 @@ every Org file:
 modern = true
 ```
 
+## Indenting code in Org src blocks
+
+`TAB` on a line of a src block's code indents it by the block's language, as Org does with its
+default `org-src-tab-acts-natively`: a `#+begin_src sh` block's code as a shell script in oso, a
+`#+begin_src go` block's as Go, with tabs. `RET` in a block indents the new line the same way.
+The languages are those whose code oso highlights in src blocks; any other, such as Python, takes
+the indentation of the line before.
+
+As in Org, the code sits a few columns past the block's first line, 2 unless your configuration
+says otherwise, and one `TAB` may move the whole block there. A block whose `#+begin_src` line
+has `-i` keeps its code where it is. To put the code at the block's own column:
+
+```toml
+[org]
+src-content-indentation = 0
+```
+
 ## Tangling Org files
 
 In an Org file, `C-c C-v t` (or `C-c C-v C-t`) writes its source blocks to the files their
