@@ -21,6 +21,7 @@ use oso_core::editor::ListingRequest;
 use super::App;
 use crate::dired::ops::Kind;
 use crate::dired::{self, Answer, Options, Row};
+use ops::Chosen;
 
 /// The listings the app keeps, by buffer.
 #[derive(Default)]
@@ -67,8 +68,10 @@ struct Listing {
     /// The names marked, kept over a new listing of the same directory, each one the listing
     /// shows marked (ADR 0134).
     marked: Arc<HashSet<OsString>>,
-    /// Whether the next whole listing inverts the marks, as `t` asked.
-    invert: bool,
+    /// The names flagged for deletion, none of them marked, kept as the marked are.
+    flagged: Arc<HashSet<OsString>>,
+    /// What the next whole listing does to the marks, in order, as `t` and `% m` asked.
+    remarks: Vec<dired::Remark>,
 }
 
 impl Listing {
@@ -89,9 +92,8 @@ impl Listing {
 }
 
 impl App {
-    /// Does what the directory editor's commands asked.
-    pub(super) fn serve_listings(&mut self) {
-        // A listing killed: its reading stops, and its rows are freed off this thread.
+    /// A listing killed: its reading stops, and its rows are freed off this thread.
+    fn forget_killed_listings(&mut self) {
         let gone: Vec<BufferId> = (self.dired.by_buffer.keys())
             .filter(|id| self.editor.listing(**id).is_none())
             .copied()
@@ -103,6 +105,11 @@ impl App {
             self.freer
                 .free((listing.map(|listing| listing.rows), waiting));
         }
+    }
+
+    /// Does what the directory editor's commands asked.
+    pub(super) fn serve_listings(&mut self) {
+        self.forget_killed_listings();
         let requests = self.editor.take_listing_requests();
         let confirming = requests.iter().any(|request| {
             matches!(
@@ -112,6 +119,9 @@ impl App {
         });
         self.forget_refused_question(confirming);
         for request in requests {
+            let Some(request) = self.serve_mark_request(request) else {
+                continue;
+            };
             match request {
                 ListingRequest::Open { directory, point } => {
                     self.open_listing_of(&directory, point)
@@ -134,39 +144,41 @@ impl App {
                         options.details = !options.details
                     });
                 }
-                ListingRequest::Mark { buffer, lines, on } => {
-                    self.mark_listed_rows(buffer, &lines, on);
-                }
-                ListingRequest::UnmarkAll { buffer } => self.unmark_all(buffer),
                 ListingRequest::Copy {
                     buffer,
                     lines,
                     target,
-                } => self.ask_for_operation(buffer, Kind::Copy, &lines, target),
+                } => self.ask_for_operation(buffer, Kind::Copy, Chosen::MarkedOr(&lines), target),
                 ListingRequest::Rename {
                     buffer,
                     lines,
                     target,
-                } => self.ask_for_operation(buffer, Kind::Rename, &lines, target),
+                } => {
+                    self.ask_for_operation(buffer, Kind::Rename, Chosen::MarkedOr(&lines), target);
+                }
                 ListingRequest::Delete { buffer, lines } => {
-                    self.ask_for_operation(buffer, Kind::Delete, &lines, PathBuf::new());
+                    let chosen = Chosen::MarkedOr(&lines);
+                    self.ask_for_operation(buffer, Kind::Delete, chosen, PathBuf::new());
+                }
+                ListingRequest::DeleteFlagged { buffer } => {
+                    self.ask_for_operation(buffer, Kind::Delete, Chosen::Flagged, PathBuf::new());
                 }
                 ListingRequest::Mkdir { buffer, path } => self.make_listed_directory(buffer, path),
                 ListingRequest::DeleteConfirmed => self.operation_confirmed(false),
                 ListingRequest::OverwriteConfirmed => self.operation_confirmed(true),
-                ListingRequest::ToggleMarks { buffer } => self.toggle_marks(buffer),
                 ListingRequest::Dirline { buffer, count } => self.move_by_dirlines(buffer, count),
-                ListingRequest::MarkKind {
-                    buffer,
-                    kind,
-                    lines,
-                    on,
-                } => self.mark_listed_kind(buffer, kind, lines.as_deref(), on),
                 ListingRequest::ToggleSort { buffer } => {
                     self.change_listing_options(buffer, |options| {
                         options.sort = options.sort.toggled()
                     });
                 }
+                // Served above.
+                ListingRequest::Mark { .. }
+                | ListingRequest::UnmarkAll { .. }
+                | ListingRequest::Flag { .. }
+                | ListingRequest::MarkRegexp { .. }
+                | ListingRequest::ToggleMarks { .. }
+                | ListingRequest::MarkKind { .. } => {}
             }
         }
         self.show_waiting_listings();
@@ -205,7 +217,8 @@ impl App {
             real: None,
             whole: false,
             marked: Arc::default(),
-            invert: false,
+            flagged: Arc::default(),
+            remarks: Vec::new(),
         };
         self.dired.by_buffer.insert(id, listing);
         self.list_again(id);
@@ -244,7 +257,8 @@ impl App {
             real: None,
             whole: false,
             marked: Arc::default(),
-            invert: false,
+            flagged: Arc::default(),
+            remarks: Vec::new(),
         };
         self.dired.by_buffer.insert(id, listing);
         self.list_again(id);
@@ -395,7 +409,8 @@ impl App {
             listing.seen = None;
             listing.whole = false;
             listing.marked = Arc::default();
-            listing.invert = false;
+            listing.flagged = Arc::default();
+            listing.remarks.clear();
         }
         self.list_again(buffer);
     }
@@ -416,7 +431,8 @@ impl App {
             home: self.editor.home().map(Path::to_path_buf),
             partials: !listing.whole,
             marked: Arc::clone(&listing.marked),
-            invert: listing.invert,
+            flagged: Arc::clone(&listing.flagged),
+            remarks: listing.remarks.clone(),
         });
     }
 

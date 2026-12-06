@@ -917,7 +917,8 @@ pub(crate) mod tests {
             | Face::DiredExecutable
             | Face::DiredDetails
             | Face::DiredMark
-            | Face::DiredMarked => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
+            | Face::DiredMarked
+            | Face::DiredFlagged => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
             // A git status's as a listing's (ADR 0127).
             Face::GitSectionHeading => &SYNTAX_PAIRS,
             Face::GitBranchLocal

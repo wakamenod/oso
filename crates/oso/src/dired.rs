@@ -63,10 +63,47 @@ pub(crate) struct Request {
     pub(crate) partials: bool,
     /// The names marked, which the rows show marked.
     pub(crate) marked: Arc<HashSet<OsString>>,
-    /// Whether to mark every other row in their place, as `t` does, once the whole listing is
-    /// read: the names marked then come back with it.
-    pub(crate) invert: bool,
+    /// The names flagged for deletion, none of them marked, which the rows show flagged.
+    pub(crate) flagged: Arc<HashSet<OsString>>,
+    /// What to do to the marks once the whole listing is read, in order, as `t` and `% m` ask:
+    /// the names marked and flagged then come back with it.
+    pub(crate) remarks: Vec<Remark>,
 }
+
+/// A change to a listing's marks that looks at every entry, which the lister's thread makes as
+/// it lists the directory again, so that no pass over the rows runs on the UI thread.
+#[derive(Clone, Debug)]
+pub(crate) enum Remark {
+    /// Mark every entry that is neither marked nor flagged, and unmark the marked (`t`).
+    Invert,
+    /// Mark the entries whose names `regex` matches, among `within` if given, or unmark them
+    /// (`% m`), and say how many changed.
+    Regexp {
+        regex: Arc<regex::Regex>,
+        within: Option<Arc<HashSet<OsString>>>,
+        on: bool,
+    },
+}
+
+impl PartialEq for Remark {
+    /// The same regexp is the same one compiled, which a request clones.
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Invert, Self::Invert) => true,
+            (
+                Self::Regexp { regex, within, on },
+                Self::Regexp {
+                    regex: other_regex,
+                    within: other_within,
+                    on: other_on,
+                },
+            ) => Arc::ptr_eq(regex, other_regex) && within == other_within && on == other_on,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for Remark {}
 
 /// A row of a listing: what its line names.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,6 +147,15 @@ pub(crate) fn position_of_name(rows: &[Row], name: &std::ffi::OsStr) -> Option<u
     rows.iter().position(|shown| shown.name == name)
 }
 
+/// The marks after a request's remarks.
+#[derive(Clone, Debug)]
+pub(crate) struct Remarked {
+    pub(crate) marked: Arc<HashSet<OsString>>,
+    pub(crate) flagged: Arc<HashSet<OsString>>,
+    /// What the last remark that says something says, as `% m`'s count.
+    pub(crate) said: Option<String>,
+}
+
 /// A listing built on a lister's thread.
 pub(crate) struct Built {
     pub(crate) text: LoadSnapshot,
@@ -126,11 +172,14 @@ pub(crate) struct Built {
     pub(crate) done: bool,
     /// How many of its rows are marked.
     pub(crate) marked: usize,
+    /// How many of its rows are flagged for deletion.
+    pub(crate) flagged: usize,
     /// The directory's device and inode, read from the descriptor it was listed from, which an
     /// operation checks the directory it acts in against.
     pub(crate) identity: Option<(u64, u64)>,
-    /// The names marked in place of the request's, when it asked to invert them.
-    pub(crate) marked_names: Option<Arc<HashSet<OsString>>>,
+    /// The names marked and flagged in place of the request's, and what the last remark says,
+    /// when it asked for remarks.
+    pub(crate) remarked: Option<Remarked>,
     /// What the directory's metadata said just before it was read, which the lister sets, so
     /// that a change the watcher sees later is one since the listing.
     pub(crate) stamp: Option<oso_core::buffer::FileStamp>,

@@ -180,6 +180,8 @@ pub enum Highlight {
     DiredMark,
     /// The name of a marked row.
     DiredMarked,
+    /// A row's deletion flag, `D`, and the row's name (`d`).
+    DiredFlagged,
     /// A git status section's heading, such as `Unstaged changes (2)` (ADR 0127). Only the
     /// host's status buffers give these five; no parser does.
     GitSectionHeading,

@@ -37,7 +37,8 @@ fn request(directory: PathBuf, sort: Sort) -> Request {
         home: None,
         partials: true,
         marked: std::sync::Arc::default(),
-        invert: false,
+        flagged: std::sync::Arc::default(),
+        remarks: Vec::new(),
     }
 }
 
@@ -193,12 +194,83 @@ fn an_inverted_listing_marks_every_other_row_and_says_which() {
     }
     let mut asked = request(scratch.0.clone(), Sort::Name);
     asked.marked = std::sync::Arc::new(["b".into()].into_iter().collect());
-    asked.invert = true;
+    asked.remarks = vec![super::Remark::Invert];
     let answers = answers(&asked);
     let built = answers.last().unwrap().built.as_ref().unwrap();
-    let names = built.marked_names.as_ref().unwrap();
-    let mut names: Vec<_> = names.iter().map(|name| name.to_str().unwrap()).collect();
-    names.sort_unstable();
-    assert_eq!(names, ["a", "c"]);
+    assert_eq!(sorted(&built.remarked.as_ref().unwrap().marked), ["a", "c"]);
     assert_eq!(built.marked, 2);
+}
+
+/// The names of `set`, in order.
+fn sorted(set: &std::collections::HashSet<std::ffi::OsString>) -> Vec<&str> {
+    let mut names: Vec<_> = set.iter().map(|name| name.to_str().unwrap()).collect();
+    names.sort_unstable();
+    names
+}
+
+#[test]
+fn a_flagged_row_shows_d_and_t_leaves_it_as_dired_does() {
+    let scratch = Scratch::new("flag");
+    for name in ["a", "b", "c"] {
+        fs::write(scratch.0.join(name), b"").unwrap();
+    }
+    let mut asked = request(scratch.0.clone(), Sort::Name);
+    asked.flagged = std::sync::Arc::new(["b".into()].into_iter().collect());
+    let answered = answers(&asked);
+    let built = answered.last().unwrap().built.as_ref().unwrap();
+    let text = built.text.text().to_string();
+    assert!(text.contains("\nD "), "{text}");
+    assert_eq!((built.marked, built.flagged), (0, 1));
+    asked.remarks = vec![super::Remark::Invert];
+    let answered = answers(&asked);
+    let built = answered.last().unwrap().built.as_ref().unwrap();
+    let remarked = built.remarked.as_ref().unwrap();
+    assert_eq!(sorted(&remarked.marked), ["a", "c"]);
+    assert_eq!(sorted(&remarked.flagged), ["b"]);
+    assert_eq!((built.marked, built.flagged), (2, 1));
+}
+
+#[test]
+fn a_regexp_marks_the_names_it_matches_and_says_how_many_changed() {
+    let scratch = Scratch::new("regexp");
+    for name in ["a.md", "b.md", "c.txt", "README.md"] {
+        fs::write(scratch.0.join(name), b"").unwrap();
+    }
+    let regexp = |pattern: &str, within: Option<&[&str]>, on| super::Remark::Regexp {
+        regex: std::sync::Arc::new(oso_core::editor::compile_regex(pattern).unwrap()),
+        within: within
+            .map(|names| std::sync::Arc::new(names.iter().map(std::ffi::OsString::from).collect())),
+        on,
+    };
+    let mut asked = request(scratch.0.clone(), Sort::Name);
+    asked.marked = std::sync::Arc::new(["a.md".into()].into_iter().collect());
+    asked.flagged = std::sync::Arc::new(["b.md".into()].into_iter().collect());
+    // Smart case: `\.md$` matches README.md too; a.md was marked already; b.md's flag goes.
+    asked.remarks = vec![regexp(r"\.md$", None, true)];
+    let answers_now = answers(&asked);
+    let built = answers_now.last().unwrap().built.as_ref().unwrap();
+    let remarked = built.remarked.as_ref().unwrap();
+    assert_eq!(sorted(&remarked.marked), ["README.md", "a.md", "b.md"]);
+    assert!(remarked.flagged.is_empty());
+    assert_eq!(remarked.said.as_deref(), Some("2 matching files marked"));
+    // An uppercase letter makes it case-sensitive; unmarking takes a flag too; in a region,
+    // only its rows.
+    asked.remarks = vec![regexp("^[A-Z]", None, false)];
+    let answers_now = answers(&asked);
+    let built = answers_now.last().unwrap().built.as_ref().unwrap();
+    let remarked = built.remarked.as_ref().unwrap();
+    assert_eq!(remarked.said.as_deref(), Some("0 matching files unmarked"));
+    asked.remarks = vec![regexp("", Some(&["b.md", "c.txt"]), false)];
+    let answers_now = answers(&asked);
+    let built = answers_now.last().unwrap().built.as_ref().unwrap();
+    let remarked = built.remarked.as_ref().unwrap();
+    assert!(remarked.flagged.is_empty());
+    assert_eq!(remarked.said.as_deref(), Some("1 matching file unmarked"));
+    // `.` and `..` match an empty regexp but are never marked.
+    asked.remarks = vec![regexp("", None, true)];
+    let answers_now = answers(&asked);
+    let built = answers_now.last().unwrap().built.as_ref().unwrap();
+    let remarked = built.remarked.as_ref().unwrap();
+    assert_eq!(remarked.marked.len(), 4);
+    assert_eq!(built.marked, 4);
 }

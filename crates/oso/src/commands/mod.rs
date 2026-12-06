@@ -525,6 +525,7 @@ mod tests {
         "dired-do-copy",
         "dired-do-delete",
         "dired-do-delete-confirmed",
+        "dired-do-flagged-delete",
         "dired-do-overwrite-confirmed",
         "dired-do-rename",
         "dired-find-file",
