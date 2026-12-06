@@ -49,6 +49,8 @@ pub(super) struct Kept {
     jobs: Option<Sender<Job>>,
     /// The newest stamp given, so that two changes in one millisecond keep their order.
     last: u64,
+    /// What the helper read of each PDF beside its pages, and the outline buffers (step 5d).
+    pub(super) lists: super::pdfs::Lists,
 }
 
 impl Kept {

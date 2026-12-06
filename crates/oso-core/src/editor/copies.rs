@@ -255,6 +255,7 @@ impl Editor {
             | Mode::Composer
             | Mode::Worktrees
             | Mode::SpacePulls
+            | Mode::PdfOutline
             | Mode::Review
             | Mode::ReviewFiles
             | Mode::ReviewCommits

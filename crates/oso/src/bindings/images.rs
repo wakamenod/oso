@@ -8,10 +8,16 @@
 //! on to the next or the previous page and turning (step 5c), with `C-v` and `M-v` for its remaps
 //! of the scroll commands, `<` and `>` for those of `beginning-of-buffer` and `end-of-buffer`,
 //! image-mode's keys that scroll across, and the author's `j` and `k`; and for the history of
-//! pages, as `pdf-history-minor-mode`'s map, and registers (step 5c-2). The outline and search
-//! come with later steps.
+//! pages, as `pdf-history-minor-mode`'s map, and registers (step 5c-2); and `o` for the
+//! outline, `M-g l` for a page's label, and the outline buffer's own keys, as
+//! `pdf-outline-buffer-mode-map` has them, but its folding, which comes with step 5d-2, and its
+//! follow mode and mouse, which come with links (step 5d-1). Search comes with step 6.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
+
+/// The tables of an image-mode buffer, a picture's file shown as text, a PDF's buffer and a
+/// PDF's outline, in that order.
+pub const TABLES: [&[(&str, &str)]; 4] = [IMAGE, AS_TEXT, PDF, PDF_OUTLINE];
 
 /// Key sequences and the commands they run, in an image-mode buffer only.
 pub const IMAGE: &[(&str, &str)] = &[
@@ -82,6 +88,8 @@ pub const PDF: &[(&str, &str)] = &[
     ("M->", "pdf-view-last-page"),
     ("M-g g", "pdf-view-goto-page"),
     ("M-g M-g", "pdf-view-goto-page"),
+    ("M-g l", "pdf-view-goto-label"),
+    ("o", "pdf-outline"),
     ("<", "pdf-view-first-page"),
     (">", "pdf-view-last-page"),
     ("SPC", "pdf-view-scroll-up-or-next-page"),
@@ -119,4 +127,31 @@ pub const PDF: &[(&str, &str)] = &[
     ("P", "pdf-view-fit-page-to-window"),
     ("g", "revert-buffer"),
     ("q", "quit-window"),
+];
+
+/// Key sequences and the commands they run, in a PDF's outline buffer only.
+pub const PDF_OUTLINE: &[(&str, &str)] = &[
+    ("0", "digit-argument"),
+    ("1", "digit-argument"),
+    ("2", "digit-argument"),
+    ("3", "digit-argument"),
+    ("4", "digit-argument"),
+    ("5", "digit-argument"),
+    ("6", "digit-argument"),
+    ("7", "digit-argument"),
+    ("8", "digit-argument"),
+    ("9", "digit-argument"),
+    ("-", "negative-argument"),
+    ("n", "next-line"),
+    ("p", "previous-line"),
+    ("<", "beginning-of-buffer"),
+    (">", "end-of-buffer"),
+    ("RET", "pdf-outline-follow-link"),
+    ("M-RET", "pdf-outline-follow-link-and-quit"),
+    ("SPC", "pdf-outline-display-link"),
+    ("C-o", "pdf-outline-display-link"),
+    ("o", "pdf-outline-select-pdf-window"),
+    (".", "pdf-outline-move-to-current-page"),
+    ("q", "quit-window"),
+    ("C-c C-q", "pdf-outline-quit-and-kill"),
 ];

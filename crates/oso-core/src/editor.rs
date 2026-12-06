@@ -133,7 +133,7 @@ pub use files::Looked;
 pub use git::*;
 pub use global_marks::GlobalMarks;
 pub use gutter::Gutter;
-pub use images::{ImageChange, ImageFit, ImageRequest, ImageScroll, ImageSpeed, PdfChange};
+pub use images::*;
 pub use indent::{CommentAct, CommentError, IndentError, Shift};
 pub use isearch::{Isearch, MatchCells};
 pub use jejeje::JejejeRequest;

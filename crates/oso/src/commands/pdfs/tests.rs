@@ -1,13 +1,15 @@
-//! Tests of pdf-view-mode's commands (ADR 0231, steps 5b-2 and 5c): what each asks of the host
-//! for the selected window's PDF, image-mode's scrolling among them, and what each refuses.
+//! Tests of pdf-view-mode's commands (ADR 0231, steps 5b-2, 5c and 5d): what each asks of the
+//! host for the selected window's PDF, image-mode's scrolling among them, the page a label
+//! goes to, the outline's own commands, and what each refuses.
 //!
 //! Must not depend on: the host or the view helper; they read only what was asked.
 
 use std::path::PathBuf;
 
-use oso_core::buffer::Buffer;
+use oso_core::buffer::{Buffer, Mode};
 use oso_core::command::{Args, Ctx, ExecuteError, Invocation, Prefix};
-use oso_core::editor::{Editor, ImageChange, ImageScroll, PdfChange};
+use oso_core::complete::Candidate;
+use oso_core::editor::{Editor, ImageChange, ImageScroll, OutlineAct, PdfChange};
 
 use crate::commands::tests::{editor, run};
 
@@ -42,21 +44,25 @@ fn asked(name: &str, args: Args) -> Vec<ImageChange> {
 
 /// What running `name` with the answer `typed` asked, or its error.
 fn typed(name: &str, typed: &str) -> Result<Vec<ImageChange>, String> {
-    let mut editor = pdf();
+    typed_in(&mut pdf(), name, typed)
+}
+
+/// What running `name` in `editor` with the answer `typed` asked, or its error.
+fn typed_in(editor: &mut Editor, name: &str, typed: &str) -> Result<Vec<ImageChange>, String> {
     let registry = crate::commands::registry();
     let id = registry.lookup(name).unwrap();
     let invocation = Invocation {
         answer: Some(typed),
         ..Invocation::default()
     };
-    let mut ctx = Ctx::invoked(&mut editor, invocation);
+    let mut ctx = Ctx::invoked(editor, invocation);
     registry
         .execute(id, &mut ctx, Args::NONE)
         .map_err(|e| match e {
             ExecuteError::Failed { error, .. } => error.message().to_owned(),
             other => panic!("{other}"),
         })?;
-    Ok(taken(&mut editor))
+    Ok(taken(editor))
 }
 
 fn prefix(prefix: Prefix) -> Args {
@@ -212,4 +218,66 @@ fn a_register_s_name_is_the_character_typed() {
         typed("pdf-view-jump-to-register", ""),
         Err("No register given".to_owned())
     );
+}
+
+#[test]
+fn a_label_goes_to_the_page_the_host_listed_it_at() {
+    let mut editor = pdf();
+    assert_eq!(
+        typed_in(&mut editor, "pdf-view-goto-label", "1"),
+        Err("The PDF's page labels are not read yet: try again".to_owned())
+    );
+    let labels =
+        [("i", "1"), ("ii", "2"), ("1", "3")].map(|(label, page)| Candidate::new(label, "", page));
+    editor.set_listed(super::PDF_LABELS, labels.into());
+    assert_eq!(
+        typed_in(&mut editor, "pdf-view-goto-label", "ii"),
+        Ok(pdf_change(PdfChange::Goto(2)).to_vec())
+    );
+    assert_eq!(
+        typed_in(&mut editor, "pdf-view-goto-label", "iv"),
+        Err("No such label: iv".to_owned())
+    );
+}
+
+#[test]
+fn o_shows_the_outline_selected_but_with_a_prefix_not() {
+    assert_eq!(
+        asked("pdf-outline", Args::NONE),
+        pdf_change(PdfChange::Outline(OutlineAct::Show { select: true }))
+    );
+    assert_eq!(
+        asked("pdf-outline", prefix(Prefix::Universal(4))),
+        pdf_change(PdfChange::Outline(OutlineAct::Show { select: false }))
+    );
+}
+
+#[test]
+fn the_outline_s_commands_ask_from_the_outline_only() {
+    let commands = [
+        ("pdf-outline-follow-link", OutlineAct::Follow),
+        (
+            "pdf-outline-follow-link-and-quit",
+            OutlineAct::FollowAndQuit,
+        ),
+        ("pdf-outline-display-link", OutlineAct::Display),
+        ("pdf-outline-select-pdf-window", OutlineAct::SelectPdf),
+        (
+            "pdf-outline-move-to-current-page",
+            OutlineAct::ToCurrentPage,
+        ),
+        ("pdf-outline-quit-and-kill", OutlineAct::QuitAndKill),
+    ];
+    let mut editor = pdf();
+    let outline = editor.add_internal_buffer("*Outline a.pdf*", Mode::PdfOutline);
+    editor.show(outline);
+    for (name, act) in commands {
+        let (result, _) = run(&mut editor, name, Args::NONE);
+        assert_eq!(result, Ok(()), "{name}");
+        assert_eq!(taken(&mut editor), pdf_change(PdfChange::Outline(act)));
+    }
+    let mut in_pdf = pdf();
+    let (result, _) = run(&mut in_pdf, "pdf-outline-follow-link", Args::NONE);
+    assert!(result.is_err());
+    assert!(in_pdf.take_image_requests().is_empty());
 }

@@ -224,6 +224,10 @@ pub enum Mode {
     /// A PDF's file, as pdf-tools' pdf-view-mode shows it (ADR 0231, step 5): its window draws
     /// the page the view helper draws, and its text stays the file's bytes, read-only.
     Pdf,
+    /// A PDF's outline, as pdf-tools' `pdf-outline-buffer-mode` lists it (ADR 0231, step 5d): one
+    /// entry a line, indented by its depth, with its page; its keys go to the page in the PDF's
+    /// window.
+    PdfOutline,
 }
 
 /// Which folds show when a command leaves a cursor inside one: [`Mode::reveal`].
@@ -388,6 +392,7 @@ impl Mode {
             },
             // As pdf-tools' pdf-view-mode names itself.
             Self::Pdf => "PDFView",
+            Self::PdfOutline => "PDF Outline",
         }
     }
 
@@ -442,6 +447,7 @@ impl Mode {
             | Self::Composer
             | Self::Worktrees
             | Self::SpacePulls
+            | Self::PdfOutline
             | Self::Review
             | Self::ReviewFiles
             | Self::ReviewCommits
@@ -533,6 +539,7 @@ impl Mode {
             | Self::CopyView
             | Self::Worktrees
             | Self::SpacePulls
+            | Self::PdfOutline
             | Self::Review
             | Self::ReviewFiles
             | Self::ReviewCommits

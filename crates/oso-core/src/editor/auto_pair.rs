@@ -100,6 +100,7 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::Sessions
         | Mode::Worktrees
         | Mode::SpacePulls
+        | Mode::PdfOutline
         | Mode::Review
         | Mode::ReviewFiles
         | Mode::ReviewCommits

@@ -261,7 +261,7 @@ impl App {
         for (slot, path, ask) in asks {
             self.ask_image(slot, path, ask);
         }
-        self.note_pages();
+        self.note_pdfs();
     }
 
     /// Sends one view's request to the opener, or stops the view where none can be sent.
@@ -296,7 +296,7 @@ impl App {
             self.images.answered(slot, answer);
         }
         self.frames_shown(Instant::now());
-        self.note_pages();
+        self.note_pdfs();
         self.request_redraw();
     }
 
