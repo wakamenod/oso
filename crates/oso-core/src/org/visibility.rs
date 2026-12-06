@@ -28,9 +28,13 @@ use std::ops::Range;
 use super::outline::{Container, Outline};
 use crate::rope::Rope;
 
+mod context;
 mod cycle;
 mod spans;
 
+#[cfg(test)]
+pub(crate) use context::tests::state_folds;
+pub use context::{Detail, Shown, show_context};
 pub use cycle::{Cycle, Cycled, Hidden, cycle};
 use spans::Spans;
 

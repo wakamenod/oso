@@ -959,6 +959,52 @@ on a plain list item.
 - **Public items** beyond the list above: `motion::{HeadingMotion, HeadingError,
   move_by_headings}`.
 
+#### Step 10e as built: Org's context, and edits at a fold
+
+- **Org's context** (`org-fold-show-set-visibility`), as `org::show_context` gives it for the
+  details Org's defaults use: on a heading's line, but for `local`, the line shows; elsewhere
+  the entry shows, the text above the first heading for a place there, and a drawer or block
+  folded over the place opens whole; `local` and `lineage` show the next heading's line, or the
+  last heading's; `lineage` shows the heading's siblings' lines, and `ancestors` and `lineage`
+  the lines of the headings above. Only outline folds change, split where a line shows; the
+  others stay.
+- **Where it shows** in an Org buffer (`Reveal::Context`), Org's defaults (the author's
+  configuration sets neither): a cursor a command leaves inside a fold, a jump such as
+  `goto-line`, xref or `M-g n`, shows `ancestors`, where other modes show every fold over it
+  (ADR 0229, 5); a search or query-replace that ends with point in a fold it opened folds them
+  all again and shows `lineage` around point, as Org's `org-fold--isearch-reveal`, the cursors
+  staying where the search left them. While it searches, the match's folds show for now as in
+  any mode.
+- **Edits at a fold,** as `org-fold-catch-invisible-edits` at its default `smart`: typing,
+  `RET`, `DEL` and `C-d` (Org's `org-self-insert-command`, `org-return`,
+  `org-delete-backward-char`, `org-delete-char`; oso has no `M-RET` yet) first check each
+  cursor. Where the character at it or before it is folded, the `local` context shows there,
+  and at the character before it too if that one is. Typing, `RET` and `DEL` with only the
+  character at the cursor folded, at a folded heading's end, then go on and say `Unfolding
+  invisible region around point before editing`; any other is refused with `Edit in invisible
+  region aborted, repeat to confirm with text visible`, and the repeat edits, as nothing hides
+  there any more. With several cursors each is checked from the folds before the command and
+  each context shows; one refusal refuses the command. Other commands, yank and `C-k` among
+  them, are not checked, as in Org. `Editor::org_check_edit` is called by the four commands;
+  other modes return at once.
+- **Matched against Emacs:** `org/visibility/context/corpus.el` prints what Org 9.8.10 hides
+  after each detail at the start, middle and end of every line, hidden ones included, for 22
+  documents, two written and 20 from a fixed seed, in three fold states (the view at open,
+  `S-TAB`'s overview with every drawer folded, then one `TAB`), and where real `C-s ... RET`
+  runs end: 6,971 cases. `editor/org_visibility/reveal/corpus.el` prints what the check
+  does, whether the edit goes on and what hides after it, at every place a fold is at or before
+  point, for the three kinds, in 14 documents and the same states: 9,114 cases.
+- **Cost:** the check reads the folds at each cursor, O(c log f), and nothing more where none
+  is; the outline is read only where a fold is at a cursor, on the UI thread up to
+  `ORG_OUTLINE_LIMIT`. A larger buffer shows every fold over the cursor and the character
+  before it, as other modes do.
+- **Left:** a match that starts on text that shows and ends in a fold (`C-s b C-q C-j` from a
+  heading into its folded body) opens that fold in oso, as its search opens every fold a
+  match meets (ADR 0229, 6), where Emacs's isearch opens none; it ends with `lineage` around
+  point in oso.
+- **Public items** beyond the list above: `org::{Detail, Shown, show_context}`,
+  `editor::OrgEdit` and `Editor::org_check_edit`.
+
 ### Steps
 
 Each step is its own pull request with its tests. Steps 5 to 7 need only step 2 and can run

@@ -174,8 +174,8 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
   `goto-line`, xref, `M-g n` or a diagnostic, shows that fold for good, as Org's
   `org-fold-show-context` does, and every fold over it. A mark inside a fold shows nothing.
   Which folds show is the mode's (`Mode`): every mode shows every fold over the cursor, as
-  Emacs's `isearch-open-invisible` on plain overlays does; Org's `lineage` detail, which folds
-  the siblings' text again, is step 10's.
+  Emacs's `isearch-open-invisible` on plain overlays does, but Org, which shows its own
+  context, as Org's defaults do (ADR 0228, step 10e; below).
 - A fold made over a cursor takes it to the fold's end, as Emacs's point adjustment
   (`adjust_point_for_property`, Emacs 32) takes point that was already in the range, so the
   next command does not show it.
@@ -375,3 +375,17 @@ one take and one put: every fold inside `range` at any depth goes unless `keep` 
 property test holds it to that). `Editor::refold` brings the windows along in one splice. The
 `keep` is how Org keeps its drawers' and blocks' folds while it changes its outline's (ADR
 0228, step 10a); FoldMap still has no kinds of folds.
+
+### Org's context, step 10e
+
+The choice section 5 left to step 10: in an Org buffer, a cursor a command leaves inside a
+fold shows Org's `ancestors` context, the entry around it and the lines of the headings above,
+not every fold over it; and a search or query-replace that ends with point in a fold it opened
+folds them all again and shows Org's `lineage` context around point, as Org's
+`org-fold--isearch-reveal` does. Emacs itself reveals nothing after a plain `goto-line` into a
+fold; oso keeps its rule that no cursor stays hidden, and takes the detail Org's
+`org-fold-show-context` uses for any other jump. Typing, `RET`, `DEL` and `C-d` at a fold check
+first, as section 4 says, with Org's `smart`. What each shows, and its corpora, are ADR 0228's
+"Step 10e as built". `Mode::reveal` gives `Reveal::Context` for Org; an Org buffer larger than
+`ORG_OUTLINE_LIMIT`, whose outline is not read on the UI thread, shows every fold over the
+cursor as other modes do.

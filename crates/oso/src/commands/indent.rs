@@ -12,7 +12,7 @@
 //! cursor as one edit (`oso_core::editor`).
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::{Editor, IndentError, Shift};
+use oso_core::editor::{Editor, IndentError, OrgEdit, Shift};
 
 use super::MAX_INSERT;
 
@@ -22,7 +22,7 @@ mod describe;
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "newline",
-        doc: "Insert a line break at every cursor, N times, and with `electric-indent-mode` on, indent the new line.\n\nThe line break is the one the file uses, so `\\r\\n` in a CRLF file. While indenting, the spaces and tabs around each cursor go, the last new line takes the indentation its mode's rules give, and between an opener and its closer in Rust, TOML, CSS, JSON, JavaScript, TypeScript and Go, or a start tag and its end tag in HTML and JSX, the closer goes to a line of its own. Each is an undo step of its own. A negative N signals an error.",
+        doc: "Insert a line break at every cursor, N times, and with `electric-indent-mode` on, indent the new line.\n\nThe line break is the one the file uses, so `\\r\\n` in a CRLF file. While indenting, the spaces and tabs around each cursor go, the last new line takes the indentation its mode's rules give, and between an opener and its closer in Rust, TOML, CSS, JSON, JavaScript, TypeScript and Go, or a start tag and its end tag in HTML and JSX, the closer goes to a line of its own. Each is an undo step of its own. A negative N signals an error.\n\nIn an Org buffer, at a fold, Org's check comes first (`org-fold-catch-invisible-edits`): the entry there shows, and the edit goes on or is refused until repeated.",
         args: ArgSpec::Count,
         reach: Reach::Change,
         run: newline,
@@ -291,6 +291,7 @@ fn line_breaks(ctx: &mut Ctx<'_>, count: isize, indent: bool) -> Result<(), Comm
 }
 
 fn newline(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    super::edit::org_check_edit(ctx, OrgEdit::Insert)?;
     let indent = ctx.editor.electric_indent();
     line_breaks(ctx, args.count(), indent)
 }

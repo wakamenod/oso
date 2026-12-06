@@ -26,7 +26,11 @@ mod visibility;
 
 pub use markup::{Inline, inline};
 pub use outline::{Container, Headline, Outline, SrcBlock};
-pub use visibility::{Cycle, Cycled, Hidden, Startup, Visibility, cycle, global_folds};
+#[cfg(test)]
+pub(crate) use visibility::state_folds;
+pub use visibility::{
+    Cycle, Cycled, Detail, Hidden, Shown, Startup, Visibility, cycle, global_folds, show_context,
+};
 
 /// The most bytes of an Org src block that is highlighted as its language, its `#+begin_src`
 /// and `#+end_src` lines included (ADR 0228): a larger one stays plain. A block at 64 KiB took
