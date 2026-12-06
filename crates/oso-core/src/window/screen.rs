@@ -249,14 +249,15 @@ impl Window {
     }
 
     /// Where a frame shows the primary cursor, with `preedit` laid out at it: the index of its
-    /// row among those [`Window::screen_into`] gives, and the column of its line at the
-    /// area's left edge there. As those rows have it, without building them: a seek, and the
+    /// row among those [`Window::screen_into`] gives, and the row's [origin](Screen::origin)
+    /// and [lead](Screen::lead), so that a column `c` of its line is the area's cell
+    /// `lead + c - origin`. As those rows have it, without building them: a seek, and the
     /// preedit's line laid out up to the cursor's row. `None` if its row is out of view.
     pub(crate) fn cursor_place(
         &self,
         display: &DisplaySnapshot,
         preedit: Option<&Preedit>,
-    ) -> Option<(usize, usize)> {
+    ) -> Option<(usize, usize, usize)> {
         let rows = self.rows(display);
         let cursor = self.selections.primary().cursor.min(display.len());
         let top = rows.row_of(self.scroll.start);
@@ -266,12 +267,14 @@ impl Window {
         }
         // A window too narrow to wrap scrolls sideways as one that does not wrap (ADR 0104).
         let Some(wrap) = rows.wrap().filter(|wrap| wrap.wraps()) else {
-            return Some((row - top, self.scroll.left));
+            let line = display.offset_to_display_point(cursor).row;
+            let (origin, lead) = origin_lead(0, self.scroll.left, display.first_line_prefix(line));
+            return Some((row - top, origin, lead));
         };
         let Some(preedit) = preedit else {
             let point = display.offset_to_display_point(rows.start(row));
-            let indent = indent_at(wrap, display, point);
-            return Some((row - top, point.column - indent));
+            let (origin, lead) = origin_lead(point.column, 0, indent_at(wrap, display, point));
+            return Some((row - top, origin, lead));
         };
         let point = display.offset_to_display_point(cursor);
         let mut spliced = Vec::new();
@@ -289,8 +292,8 @@ impl Window {
             at.checked_sub(spliced_from(&spliced, top, first, rows, display))?
         };
         let start = DisplayPoint::new(point.row, spliced[at].column);
-        let indent = indent_at(wrap, display, start);
-        (index < self.size.rows).then(|| (index, start.column - indent))
+        let (origin, lead) = origin_lead(start.column, 0, indent_at(wrap, display, start));
+        (index < self.size.rows).then_some((index, origin, lead))
     }
 }
 
@@ -417,7 +420,7 @@ fn find_hanging(
     out.hanging.clear();
     let width = out.width;
     for row in &out.rows {
-        let cells = row.end_column.saturating_sub(row.column) + row.indent;
+        let cells = (row.end_column.saturating_sub(row.column)).saturating_add(row.indent);
         if !row.continues || cells != width.saturating_add(1) {
             continue;
         }
@@ -451,6 +454,13 @@ fn next_line_start(display: &DisplaySnapshot, line: usize) -> usize {
     } else {
         display.len()
     }
+}
+
+/// The [origin](Screen::origin) and [lead](Screen::lead) of a row that starts at `column` of
+/// its line, indented by `indent`, in a window scrolled `left` columns sideways.
+fn origin_lead(column: usize, left: usize, indent: usize) -> (usize, usize) {
+    let at = column.saturating_add(left);
+    (at.saturating_sub(indent), indent.saturating_sub(at))
 }
 
 /// The cells a row that starts at `start` is indented by, as [`indent_of`] has it.

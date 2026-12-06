@@ -332,9 +332,9 @@ impl Editor {
         let (window, buffer) = self.current();
         let display = buffer.display();
         let point = window.cursor_point(&display);
-        let (row, origin) = window.cursor_place(&display, None)?;
+        let (row, origin, lead) = window.cursor_place(&display, None)?;
         let region = self.selected_region();
-        let column = point.column.checked_sub(origin)?;
+        let column = lead + point.column.checked_sub(origin)?;
         (row < region.rows && column < region.columns).then(|| CellRect {
             row: region.row + row,
             column: region.column + column,

@@ -21,15 +21,15 @@ impl Editor {
         let point = window.cursor_point(&display);
         let cells = motion::cursor_cells(&display, point);
         // With a preedit, its start: the cursor's cell with the preedit laid out (ADR 0104).
-        let (row, origin) = window.cursor_place(&display, self.preedit.as_ref())?;
+        let (row, origin, lead) = window.cursor_place(&display, self.preedit.as_ref())?;
         let region = self.selected_region();
         let start = point.column.max(origin);
-        let end =
-            (point.column.saturating_add(cells.max(1))).min(origin.saturating_add(region.columns));
+        let shown_end = origin.saturating_add(region.columns).saturating_sub(lead);
+        let end = (point.column.saturating_add(cells.max(1))).min(shown_end);
         (row < region.rows && start < end).then(|| {
             grid.rect(CellRect {
                 row: region.row + row,
-                column: region.column + (start - origin),
+                column: region.column + lead + (start - origin),
                 rows: 1,
                 columns: end - start,
             })
@@ -60,11 +60,11 @@ impl Editor {
         // Where it starts as its line is laid out with it in (ADR 0104). A preedit that wraps
         // keeps one rectangle, its start's, for now.
         let region = self.selected_region();
-        let (row, origin) = window
+        let (row, origin, lead) = window
             .cursor_place(&display, Some(preedit))
-            .filter(|&(row, _)| row < region.rows)?;
-        // Left of the text area when its start is scrolled off.
-        let column = region.column as i64 + point.column as i64 - origin as i64;
+            .filter(|&(row, _, _)| row < region.rows)?;
+        // Left of the text area when its start is scrolled off; past a line's prefix.
+        let column = (region.column + lead) as i64 + point.column as i64 - origin as i64;
         let [x, y] = grid.cell((region.row + row) as i64, column);
         preedit.char_positions(grid.cell_width(), out);
         if out.is_empty() {

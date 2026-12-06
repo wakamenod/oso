@@ -470,7 +470,9 @@ impl Editor {
         // The cursor's cell, or the text area's first while it is out of view.
         let (row, column) = window
             .cursor_place(&display, None)
-            .map_or((0, 0), |(row, origin)| (row, column.saturating_sub(origin)));
+            .map_or((0, 0), |(row, origin, lead)| {
+                (row, lead + column.saturating_sub(origin))
+            });
         let cell = match side {
             Side::Left | Side::Right => text.row + row.min(text.rows.saturating_sub(1)),
             Side::Up | Side::Down => text.column + column.min(text.columns.saturating_sub(1)),

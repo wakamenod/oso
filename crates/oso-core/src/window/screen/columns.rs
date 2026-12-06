@@ -38,7 +38,7 @@ impl Screen {
     /// width the window has since left, or the part of a line before where rows were wrapped
     /// from, draws to the window's edge with no mark, as a row that does not wrap (ADR 0104).
     fn marked(&self, row: &ScreenRow) -> bool {
-        let cells = row.end_column.saturating_sub(row.column) + row.indent;
+        let cells = (row.end_column.saturating_sub(row.column)).saturating_add(row.indent);
         row.continues
             && self.width < self.columns
             && (cells <= self.width

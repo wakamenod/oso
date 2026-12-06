@@ -29,10 +29,16 @@ fn opened(text: &str, indented: bool) -> (Dispatcher, Editor) {
     (Dispatcher::new(), editor)
 }
 
-/// The blank cells each row of the window is drawn after.
+/// The blank cells each row of the window is drawn after. Each row's columns are read as a
+/// frame reads them, which a line's last row, open to its end, once overflowed after a lead.
 fn leads(editor: &Editor) -> Vec<usize> {
     let mut screen = Screen::default();
     editor.screen(&mut screen);
+    for row in screen.rows() {
+        let drawn = screen.drawn(row);
+        assert!(drawn.start <= drawn.end, "{row:?}");
+        assert_eq!(screen.mark(row), None, "no row here wraps");
+    }
     screen.rows().iter().map(|row| screen.lead(row)).collect()
 }
 

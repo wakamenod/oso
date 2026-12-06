@@ -167,9 +167,13 @@ changes no column. InlayMap, which would insert text below the TabMap, is not bu
   some, so other buffers' state is as it was.
 - **Tests:** the corpus (17,365 rows, and after 500 random edits a fresh pass's runs); a
   property test of edits against a fresh index; the WrapMap's rows after their prefixes, at most
-  half a row, and after random edits equal to a fresh wrap; the dispatcher's `#+STARTUP`, the
-  setting, the toggle, the cursor's cell and a click in a prefix; an e2e flow over the dev
-  socket. The dispatcher's text-grid snapshot of a transcript is unchanged.
+  half a row, and after random edits equal to a fresh wrap; the cursor's place against its
+  screen row in Org windows, wrapped and not; the dispatcher's `#+STARTUP`, the setting, the
+  toggle, the cursor's cell, a click in a prefix and every row's columns; an e2e flow over the
+  dev socket. The dispatcher's text-grid snapshot of a transcript is unchanged. The e2e flow and
+  the app check found two overflows a first row's lead brought, in a row's cell count and in the
+  cursor's place for the input method, windmove and hover; `Window::cursor_place` now gives the
+  row's lead with its origin.
 - **Measured** (`text_perf -- org-indent`, release, on the UI thread): turning the mode on takes
   10.6 ms in one heading over a million lines, 18.9 ms in a 100 MB document and 47.5 ms in a
   crafted file of a million headings, then one wrap job; a frame's rows take 27 to 76 µs at
