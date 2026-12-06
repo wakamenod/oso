@@ -111,6 +111,7 @@ impl Dispatcher {
         let (id, command) = self.by_reach(editor, name, reach)?;
         let refusal = docked_refusal(editor, reach)
             .or_else(|| place_refusal(editor, name))
+            .or_else(|| area_refusal(editor, name))
             .or_else(|| change_refusal(editor, reach));
         if let Some(why) = refusal {
             return refused(why.into());
@@ -176,10 +177,6 @@ impl Dispatcher {
             if editor.side_window() == Some(editor.tiled().0.id()) {
                 return refused(SIDE_REFUSED.into());
             }
-            // The person's pages there are theirs to close (ADR 0234).
-            if editor.area_selected() {
-                return refused(AREA_REFUSED.into());
-            }
             if another_takes_keys(editor) {
                 return refused(KEYS_REFUSED.into());
             }
@@ -235,6 +232,19 @@ fn place_refusal(editor: &Editor, name: &str) -> Option<&'static str> {
     let (buffer, _) = editor.global_marks().iter().next()?;
     (name == "pop-global-mark" && editor.buffer(buffer).and_then(unshowable).is_some())
         .then_some("the newest global mark is in a buffer the agent is not shown; ask the person")
+}
+
+/// Why the agent may not run `name` in the browser area (ADR 0234): its pages are the person's
+/// to close, and its width the person's, remembered on disk.
+fn area_refusal(editor: &Editor, name: &str) -> Option<&'static str> {
+    if !editor.area_selected() {
+        return None;
+    }
+    match name {
+        "delete-window" => Some(AREA_REFUSED),
+        "enlarge-window-horizontally" | "shrink-window-horizontally" => Some(AREA_WIDTH_REFUSED),
+        _ => None,
+    }
 }
 
 /// Why the agent may not select a terminal or a list with keys of its own, such as
@@ -303,6 +313,9 @@ const SIDE_REFUSED: &str = "hiding the list of sessions is the person's";
 
 /// Why the agent may not delete a window of the browser area.
 const AREA_REFUSED: &str = "closing a page in the browser area is the person's";
+
+/// Why the agent may not change the browser area's width.
+const AREA_WIDTH_REFUSED: &str = "the browser area's width is the person's";
 
 /// Whether the person's next keys go to the side window, a docked window (ADR 0170), or a
 /// buffer with keys of its own.
@@ -982,6 +995,12 @@ mod tests {
         let ran = look(&mut dispatcher, &mut editor, "delete-window");
         assert_eq!(ran, Err(super::AREA_REFUSED.into()));
         assert_eq!(editor.area_windows(), [area]);
+        let share = editor.area_share();
+        for name in ["enlarge-window-horizontally", "shrink-window-horizontally"] {
+            let ran = look(&mut dispatcher, &mut editor, name);
+            assert_eq!(ran, Err(super::AREA_WIDTH_REFUSED.into()), "{name}");
+        }
+        assert_eq!(editor.area_share(), share);
     }
 
     #[test]

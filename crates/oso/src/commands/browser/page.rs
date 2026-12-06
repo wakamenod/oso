@@ -75,6 +75,9 @@ pub const KEYS: &[(&str, &str)] = &[
     ("M-a", "browser-select-all"),
     ("M-z", "browser-undo"),
     ("M-Z", "browser-redo"),
+    // The browser area's border, as the author's window hydra moves it (ADR 0234).
+    ("C-H", "browser-area-wider"),
+    ("C-L", "browser-area-narrower"),
 ];
 
 /// A page buffer's commands.

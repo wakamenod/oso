@@ -80,7 +80,8 @@ impl Dispatcher {
 }
 
 /// The keys oso keeps in a page, in a field or not: `C-x`, `M-x`, `C-c`, `C-g`, `C-u`, `C-h`,
-/// `C-q`, which sends the next key to the page as it is, the floating terminal's `` C-` ``,
+/// `C-q`, which sends the next key to the page as it is, `C-S-h` and `C-S-l`, which move the
+/// browser area's border (ADR 0234), the floating terminal's `` C-` ``,
 /// `C-~` and ``C-M-` `` (ADR 0202), and any key with Super, which pages rarely read, so that the
 /// person's Super and Hyper keys, the window keys among them, work over a page (ADR 0143).
 pub(crate) fn oso_keeps(key: KeyPress) -> bool {
@@ -98,7 +99,9 @@ pub(crate) fn oso_keeps(key: KeyPress) -> bool {
     let float = control('`')
         || control('~')
         || (key.key == Key::Char('`') && key.modifiers == Modifiers::CONTROL | Modifiers::META);
-    let kept = ['x', 'c', 'g', 'u', 'h', 'q'].into_iter().any(control);
+    let kept = ['x', 'c', 'g', 'u', 'h', 'q', 'H', 'L']
+        .into_iter()
+        .any(control);
     kept || meta_x || float || key.modifiers.contains(Modifiers::SUPER)
 }
 
@@ -135,7 +138,7 @@ mod tests {
     fn oso_keeps_its_prefixes_cancel_help_quote_and_super_and_leaves_the_rest() {
         for name in [
             "C-x", "M-x", "C-c", "C-g", "C-u", "C-h", "C-q", "C-`", "C-~", "C-M-`", "s-a",
-            "C-M-s-A", "s-<up>",
+            "C-M-s-A", "s-<up>", "C-S-h", "C-S-l",
         ] {
             assert!(oso_keeps(key(name)), "{name}");
         }
@@ -220,6 +223,32 @@ mod tests {
         for name in ["c", "v", "C-c", "C-v", "M-C-c", "s-c", "M-w", "C-y", "M-b"] {
             assert!(!edit_key(key(name)), "{name}");
         }
+    }
+
+    #[test]
+    fn the_browser_area_s_border_keys_are_oso_s_in_a_field_or_not() {
+        let mut d = Dispatcher::new();
+        let mut editor = Editor::default();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        for (name, command) in [
+            ("C-S-h", "browser-area-wider"),
+            ("C-S-l", "browser-area-narrower"),
+        ] {
+            assert!(d.page_takes(&editor, key(name), true), "{name} in a field");
+            let bound = match d.keymaps.page().lookup(&[key(name)]) {
+                Some(oso_core::keymap::Binding::Command(id)) => d.registry.get(id).map(|c| c.name),
+                _ => None,
+            };
+            assert_eq!(bound, Some(command), "{name}");
+        }
+        // A page in the tree is not in the area.
+        let _ = d.handle_key(&mut editor, key("C-S-h"));
+        let said = crate::commands::kept_messages(&editor);
+        assert_eq!(
+            said.last().map(String::as_str),
+            Some("Not in the browser area")
+        );
     }
 
     #[test]

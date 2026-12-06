@@ -328,3 +328,24 @@ New pages go to the area (`App::place_in_area`, `app/browser/other.rs`):
 - `state` marks an area window `"browser_area": true`. An agent's `delete-window` in the area is
   refused: "closing a page in the browser area is the person's".
 - `browser_show`'s refusal when the page did not open no longer speaks of a window to split.
+
+### PR 3 (2026-12-06)
+
+The toggle and the width (`commands/area.rs`, `app/browser/area_file.rs`):
+
+- `window-toggle-side-windows` on `C-c t w`, "browser area" first in the toggles menu's Basic
+  group, `global-whitespace-mode` on `W` and `delete-trailing-whitespace` on `C`. Showing the
+  area again keeps the selection where it is.
+- `browser-area-wider` and `browser-area-narrower` move the border by 3 columns times the count,
+  on `C-S-h` and `C-S-l` (`C-H` and `C-L` in oso's notation) in the page keymap, and oso keeps
+  both from a page in a field or not, as it keeps `C-x`.
+- **Both are `Person`, not `Look`.** "Have `enlarge-window-horizontally`'s reach" and "No agent
+  can toggle or resize the area" could not both hold, since the channel runs `Look` commands; the
+  second rule is kept, as the width is the person's and written to disk. For the same reason the
+  agent channel refuses `enlarge-window-horizontally` and `shrink-window-horizontally` while an
+  area window is selected ("the browser area's width is the person's"); `C-x ^` and `C-x -`
+  there change only the area's rows and stay `Look`.
+- `oso/browser-area` holds the share in ten-thousandths, one number on one line. One thread
+  reads it at the browser's start and then writes the newest share the person set. The host
+  takes the read after each event and before a page is placed, while the area has not shown; a
+  read not done by the area's first showing is dropped, as decided.
