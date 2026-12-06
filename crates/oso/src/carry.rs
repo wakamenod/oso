@@ -256,15 +256,15 @@ fn add_reviews(editor: &Editor, state: &mut Value, shown: &[reviews::Shown]) {
 }
 
 /// The tiled windows in the order the state lists them: the tree's, without the side window,
-/// which comes back by itself (ADR 0121), or a docked one, which its host docks again
-/// (ADR 0170).
+/// which comes back by itself (ADR 0121), a docked one, which its host docks again
+/// (ADR 0170), or one of the browser area's, which the tree's layout does not hold (ADR 0234).
 pub fn tiled_windows(editor: &Editor) -> Vec<&Window> {
     let side = editor.side_window();
     editor
         .frame()
         .windows()
         .iter()
-        .filter(|(id, _)| Some(*id) != side)
+        .filter(|(id, _)| Some(*id) != side && !editor.in_area(*id))
         .filter_map(|(id, _)| editor.window_by_id(*id))
         .filter(|window| window.docked().is_none())
         .collect()
