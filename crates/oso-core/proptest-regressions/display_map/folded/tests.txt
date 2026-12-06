@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc aba2ad5a2bd31f1d06c12e6c6cc7b3ed184b28ba8ad53caaed073394a051b99b # shrinks to text = "aa\ta日\ta\t日日a日日日日\t\ta\t\ta\t\t", folds = [(246373844023, 13417408252078376, 1, false)]
+cc c17ee40a762250935ef94aa5238e22d58c3bb570a6bdbdf83a507cab9248dfd9 # shrinks to text = "a日\naa日a日aaa日\ta日aaa\t\ta", ops = [(2, 7582831907789053201, 0, 0, [(761117171359329884, 3080345748622819701)]), (0, 3723318861302106092, 815362363795703157, 0, [])]

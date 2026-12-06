@@ -470,6 +470,8 @@ pub(crate) fn rows_at_most(display: &DisplaySnapshot, columns: usize, most: usiz
 }
 
 #[cfg(test)]
+mod conceal_tests;
+#[cfg(test)]
 mod fold_tests;
 #[cfg(test)]
 mod prefix_tests;

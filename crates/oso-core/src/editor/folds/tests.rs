@@ -111,3 +111,34 @@ fn folds_past_the_budget_settle_to_the_rows_of_a_fresh_wrap() {
     assert_eq!(rows(&editor), fresh(&editor));
     assert_eq!(rows(&editor).len(), fresh(&editor).len());
 }
+
+#[test]
+fn a_conceal_reaches_every_window_and_a_wrapped_one_takes_its_rows_again() {
+    // `[[x][word]]`: 11 cells as typed, 4 shown.
+    let text = format!("{}\n* B\n", "[[x][word]] ".repeat(12));
+    let (mut editor, id) = editor_with(&text);
+    editor.set_view_size(ViewSize::new(10, 30));
+    assert!(editor.set_wraps(id, true));
+    settle(&mut editor);
+    let typed = rows(&editor).len();
+    let revision = editor.buffer(id).unwrap().revision();
+    let hidden: Vec<std::ops::Range<usize>> = (0..12)
+        .flat_map(|link| {
+            let at = link * 12;
+            [at..at + 5, at + 9..at + 11]
+        })
+        .collect();
+    assert!(editor.conceal(id, 0..1, &hidden));
+    settle(&mut editor);
+    assert_eq!(rows(&editor), fresh(&editor));
+    assert!(rows(&editor).len() < typed);
+    // Nothing of the text changed, and copy sees it as typed.
+    assert_eq!(editor.buffer(id).unwrap().revision(), revision);
+    assert_eq!(editor.buffer(id).unwrap().text().to_string(), text);
+    // The same again changes nothing; none shows the line as typed again.
+    assert!(!editor.conceal(id, 0..1, &hidden));
+    assert!(editor.conceal(id, 0..1, &[]));
+    settle(&mut editor);
+    assert_eq!(rows(&editor), fresh(&editor));
+    assert_eq!(rows(&editor).len(), typed);
+}

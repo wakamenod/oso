@@ -1,13 +1,16 @@
-//! Display lines over folds (ADR 0229, 1): what the [`DisplaySnapshot`]'s points, columns and
-//! clusters are once folds hide text. A display line is a buffer line with each run of hidden
-//! text that starts on it, and the rest of the line the run ends on, joined to it; the run
-//! shows as its placeholder's cells. The pieces of buffer lines between runs are read from
-//! the [`TabMap`](super::TabMap), each from the column the pieces before it give, so that a
-//! tab after a placeholder goes to the next stop of the display column, as in Emacs.
+//! Display lines over folds (ADR 0229, 1) and conceals (ADR 0244): what the
+//! [`DisplaySnapshot`]'s points, columns and clusters are once folds hide text. A display line
+//! is a buffer line with each run of hidden text that starts on it, and the rest of the line
+//! the run ends on, joined to it; the run shows as its placeholder's cells. A conceal is a run
+//! inside a line with no placeholder: it shows nothing and joins no line. The pieces of buffer
+//! lines between runs are read from the [`TabMap`](super::TabMap), each from the column the
+//! pieces before it give, so that a tab after a placeholder or a conceal goes to the next stop
+//! of the display column, as in Emacs.
 //!
 //! Must not depend on: `selection`, `buffer`, `window` or other editor state.
 //!
-//! Without folds, none of this runs: the snapshot reads the TabMap as before.
+//! Without folds and conceals, none of this runs: the snapshot reads the TabMap as before.
+//! Conceals are not folds to the rest: `hidden_run`, `folds_in` and `is_folded` see none.
 
 use std::ops::Range;
 
@@ -46,24 +49,64 @@ fn cells_of(placeholder: &str) -> usize {
 }
 
 impl DisplaySnapshot {
-    /// Whether any fold hides text, so that display lines are not buffer lines.
-    pub(super) fn has_folds(&self) -> bool {
-        self.folds.count() > 0
+    /// Whether any fold or conceal hides text, so that display lines are not read from the
+    /// TabMap alone.
+    pub(super) fn has_hidden(&self) -> bool {
+        self.folds.count() > 0 || self.conceals.count() > 0
     }
 
-    /// The display line `offset` is on, with folds.
+    /// The display line `offset` is on, with folds. Conceals join no lines.
     pub(super) fn folded_line_of(&self, offset: usize) -> usize {
+        if self.folds.count() == 0 {
+            return self.tab_map.to_tab_point(offset).row;
+        }
         self.folds.line_of(offset, &self.tab_map)
     }
 
     /// The number of display lines, with folds.
     pub(super) fn folded_line_count(&self) -> usize {
+        if self.folds.count() == 0 {
+            return self.tab_map.summary().lines + 1;
+        }
         self.folds.line_count(&self.tab_map)
     }
 
+    /// Where display line `line` starts, with folds.
+    fn folded_line_start(&self, line: usize) -> usize {
+        if self.folds.count() == 0 {
+            let line = line.min(self.tab_map.summary().lines);
+            return self.tab_map.to_offset(TabPoint::new(line, 0), Bias::Left);
+        }
+        self.folds.line_start(line, &self.tab_map)
+    }
+
     /// The first run of hidden text at or after `at`, a cluster's start that shows, that
-    /// starts on `at`'s buffer line `line`.
+    /// starts on `at`'s buffer line `line`: a fold's, or a conceal's, which ends where a fold
+    /// starts. A conceal that holds `at`, after a fold that ended inside it, runs from `at`.
     fn run_after(&self, at: usize, line: usize) -> Option<Run<'_>> {
+        let fold = self.fold_run_after(at, line);
+        let conceal = self
+            .conceals
+            .from(at)
+            .next()
+            .map(|conceal| conceal.start.max(at)..conceal.end)
+            .filter(|conceal| self.tab_map.to_tab_point(conceal.start).row == line);
+        let concealed = |range: Range<usize>| Run {
+            range,
+            placeholder: "",
+            cells: 0,
+        };
+        match (fold, conceal) {
+            (Some(fold), Some(conceal)) if conceal.start < fold.range.start => {
+                Some(concealed(conceal.start..conceal.end.min(fold.range.start)))
+            }
+            (Some(fold), _) => Some(fold),
+            (None, conceal) => conceal.map(concealed),
+        }
+    }
+
+    /// The first run of folds at or after `at` that starts on buffer line `line`.
+    fn fold_run_after(&self, at: usize, line: usize) -> Option<Run<'_>> {
         let fold = self.folds.folds_in(at..self.len()).next()?;
         if fold.range.start < at || self.tab_map.to_tab_point(fold.range.start).row != line {
             return None;
@@ -118,7 +161,7 @@ impl DisplaySnapshot {
 
     /// The first segment of display line `line`, which must be one.
     fn first_segment(&self, line: usize) -> Segment<'_> {
-        self.segment(self.folds.line_start(line, &self.tab_map), 0)
+        self.segment(self.folded_line_start(line), 0)
     }
 
     /// The segment after `segment`'s run, if it has one.

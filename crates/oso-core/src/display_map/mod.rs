@@ -11,7 +11,8 @@
 //! Buffer (Rope)
 //!   → InlayMap             (not yet: input coordinates are buffer offsets)
 //!   → TabMap               tabs and cluster widths on the cell grid
-//!   → FoldMap              hidden ranges, shown as a placeholder (ADR 0229)
+//!   → FoldMap              hidden ranges, shown as a placeholder (ADR 0229), and conceals,
+//!                          shown as nothing (ADR 0244)
 //!   → WrapMap              a window's view rows (ADR 0100)
 //!   → BlockMap             (not yet)
 //! DisplayPoint
@@ -38,9 +39,11 @@
 
 pub mod cell;
 mod checkpoints;
+mod conceal_map;
 mod fold_map;
 mod folded;
 mod glyphs;
+mod hiding;
 mod line_prefixes;
 mod opened;
 mod preedit;
@@ -55,6 +58,7 @@ use crate::sum_tree::Bias;
 pub use cell::{CellKind, CellStyle, Clusters, Escape, MAX_CLUSTER_BYTES, TabWidth, escape};
 #[cfg(test)]
 pub(crate) use checkpoints::tests::pieces;
+use conceal_map::ConcealMap;
 pub(crate) use fold_map::EditKind;
 use fold_map::FoldMap;
 pub use fold_map::{Fold, MAX_PLACEHOLDER_BYTES};
@@ -262,6 +266,8 @@ pub struct DisplayMap {
     opened: Vec<Opened>,
     /// Where headings are, for the lines' prefixes (ADR 0237).
     prefixes: LinePrefixes,
+    /// What shows nothing inside lines (ADR 0244).
+    conceals: ConcealMap,
 }
 
 impl DisplayMap {
@@ -275,6 +281,7 @@ impl DisplayMap {
             fold_revision: 0,
             opened: Vec::new(),
             prefixes: LinePrefixes::default(),
+            conceals: ConcealMap::new(buffer.len()),
         }
     }
 
@@ -307,49 +314,9 @@ impl DisplayMap {
         self.tab_map.sync(buffer, edit);
         self.prefixes.sync(buffer, edit);
         self.follow_opened(&replaced, inserted, kind);
+        self.conceals
+            .edit(replaced.clone(), inserted, self.tab_map.summary().bytes);
         self.folds.edit(replaced, inserted, kind, &self.tab_map);
-    }
-
-    /// Hides `range`, showing `placeholder` in its place, as Emacs adds an overlay
-    /// (ADR 0229): the folds inside it stay folded inside it, inside a fold it goes inside
-    /// that one, and the range of a fold gets the new placeholder; a fold it crosses it
-    /// takes in. Its ends go to the starts of the display clusters they are in. False,
-    /// changing nothing, for a range that hides nothing or a placeholder longer than
-    /// [`MAX_PLACEHOLDER_BYTES`] or holding a control or an invisible character. O(log f)
-    /// plus the folds it takes in, f the folds.
-    pub fn fold(&mut self, range: std::ops::Range<usize>, placeholder: &str) -> bool {
-        let folded = self.folds.fold(range, placeholder, &self.tab_map);
-        self.fold_revision += u64::from(folded);
-        folded
-    }
-
-    /// Folds `range` again in one batch (ADR 0229; ADR 0228, step 10): every fold inside it
-    /// goes unless `keep` keeps it, and `folds`, clipped to `range`, come in behind
-    /// `placeholder`, nested with those that stay; a fold that reaches past `range` stays.
-    /// Whether a fold went or came. False, changing nothing, for a placeholder
-    /// [`DisplayMap::fold`] refuses while `folds` hide something. O(f log f) in the folds
-    /// `range` meets and those that come.
-    pub fn refold(
-        &mut self,
-        range: std::ops::Range<usize>,
-        keep: &dyn Fn(&std::ops::Range<usize>) -> bool,
-        folds: &[std::ops::Range<usize>],
-        placeholder: &str,
-    ) -> bool {
-        let changed = self
-            .folds
-            .refold(range, keep, folds, placeholder, &self.tab_map);
-        self.fold_revision += u64::from(changed);
-        changed
-    }
-
-    /// Shows the outermost folds that meet `range`; the folds inside them stay folded. An
-    /// empty range meets the fold that holds its offset or starts there. Whether it showed
-    /// one.
-    pub fn unfold(&mut self, range: std::ops::Range<usize>) -> bool {
-        let shown = self.folds.unfold(range, &self.tab_map);
-        self.fold_revision += u64::from(shown);
-        shown
     }
 
     /// Adds invalid bytes, each shown as `\xNN`, at `base` plus each
@@ -386,6 +353,7 @@ impl DisplayMap {
             fold_revision: self.fold_revision,
             revision: 0,
             prefixes: self.prefixes.clone(),
+            conceals: self.conceals.clone(),
         }
     }
 }
@@ -414,6 +382,7 @@ pub struct DisplaySnapshot {
     /// against; 0 for one taken from a map alone.
     revision: u64,
     prefixes: LinePrefixes,
+    conceals: ConcealMap,
 }
 
 impl DisplaySnapshot {
@@ -435,12 +404,6 @@ impl DisplaySnapshot {
     /// The revision of the buffer it was taken from ([`DisplaySnapshot::at_revision`]).
     pub(crate) fn revision(&self) -> u64 {
         self.revision
-    }
-
-    /// Every fold's range, nested ones too, an outer one before those inside it (ADR 0229).
-    /// O(f).
-    pub(crate) fn every_fold(&self) -> Vec<std::ops::Range<usize>> {
-        self.folds.every()
     }
 
     /// The buffer's invalid bytes.
@@ -471,7 +434,7 @@ impl DisplaySnapshot {
 
     /// The number of display rows.
     pub fn row_count(&self) -> usize {
-        if self.has_folds() {
+        if self.has_hidden() {
             return self.folded_line_count();
         }
         self.tab_map.summary().lines + 1
@@ -484,7 +447,7 @@ impl DisplaySnapshot {
 
     /// The point at the end of the buffer.
     pub fn max_point(&self) -> DisplayPoint {
-        if self.has_folds() {
+        if self.has_hidden() {
             return self.folded_point(self.len());
         }
         self.tab_map.max_point().into()
@@ -496,7 +459,7 @@ impl DisplaySnapshot {
     /// end. With folds (ADR 0229), an offset a fold hides gives the point of the
     /// placeholder's first cell, and the fold's end the point after the placeholder.
     pub fn offset_to_display_point(&self, offset: usize) -> DisplayPoint {
-        if self.has_folds() {
+        if self.has_hidden() {
             return self.folded_point(offset);
         }
         self.tab_map.to_tab_point(offset).into()
@@ -546,7 +509,7 @@ impl DisplaySnapshot {
     /// the cluster's start with `Bias::Left` and its end with `Bias::Right`; a fold's
     /// placeholder is one such cluster, from the fold's start to its end (ADR 0229).
     pub fn display_point_to_offset(&self, point: DisplayPoint, bias: Bias) -> usize {
-        if self.has_folds() {
+        if self.has_hidden() {
             return self.folded_offset(point, bias);
         }
         self.tab_map.to_offset(point.into(), bias)
@@ -572,24 +535,13 @@ impl DisplaySnapshot {
     /// full, so the cost depends on the visible columns, not the line length. A fold
     /// shows as its placeholder's [`CellKind::Placeholder`] clusters (ADR 0229).
     pub fn clusters(&self, start: DisplayPoint) -> LineClusters<'_> {
-        if self.has_folds() {
+        if self.has_hidden() {
             return LineClusters(self.folded_clusters(start));
         }
         LineClusters(folded::FoldedClusters::plain(
             self,
             self.tab_map.clusters(start.into()),
         ))
-    }
-
-    /// The outermost folds that meet `range`, in order; an empty range meets the fold
-    /// whose text holds its offset (ADR 0229). O(log f) plus the folds it gives.
-    pub fn folds_in(&self, range: std::ops::Range<usize>) -> impl Iterator<Item = Fold<'_>> + '_ {
-        self.folds.folds_in(range)
-    }
-
-    /// Whether the character at `offset` is hidden by a fold.
-    pub fn is_folded(&self, offset: usize) -> bool {
-        self.folds.is_folded(offset)
     }
 }
 

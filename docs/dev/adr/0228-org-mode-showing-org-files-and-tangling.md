@@ -1175,7 +1175,8 @@ beside steps 3 and 4.
 11. Same-width replacements.
 12a. Virtual indentation through line prefixes ([ADR 0237](0237-line-prefixes-org-indent-mode.md)),
     built before step 11, as the author sees it on every line.
-12. InlayMap and concealment, with the cursor lines revealed.
+12. InlayMap and concealment, with the cursor lines revealed: concealment in the fold layer,
+    no InlayMap ([ADR 0244](0244-org-concealment.md)).
 13. The src block background band, strike drawing if not done in step 3, taller level-1 rows.
 
 ## Consequences

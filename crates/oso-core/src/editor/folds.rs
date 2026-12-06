@@ -95,6 +95,44 @@ impl Editor {
         shown
     }
 
+    /// Conceals `hidden` on buffer lines `lines` of buffer `id` instead of what they concealed
+    /// (ADR 0244), as Org hides its markup: each range inside one line, shown as nothing. The
+    /// windows on the buffer follow in one splice over the lines, as for a fold. Whether what
+    /// is concealed changed; false for a buffer that is gone.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "Org's conceals call it from ADR 0244's step 2")
+    )]
+    pub(crate) fn conceal(
+        &mut self,
+        id: BufferId,
+        lines: Range<usize>,
+        hidden: &[Range<usize>],
+    ) -> bool {
+        let Some(before) = self.buffer(id).map(Buffer::display) else {
+            return false;
+        };
+        let changed = self
+            .buffer_mut(id)
+            .is_some_and(|buffer| buffer.conceal(lines.clone(), hidden));
+        if changed {
+            let rope = self.buffer(id).map(Buffer::text);
+            let range = rope.map_or(0..0, |rope| {
+                let last = rope.line_count();
+                let at = |line: usize| {
+                    if line < last {
+                        rope.line_start(line)
+                    } else {
+                        rope.len()
+                    }
+                };
+                at(lines.start)..at(lines.end)
+            });
+            self.folds_changed(id, before, range);
+        }
+        changed
+    }
+
     /// Takes every cursor of a window on `id` that is inside a fold to the end of the
     /// outermost fold over it, as Emacs's point adjustment takes point that did not move
     /// (`adjust_point_for_property`, Emacs 32). Its mark stays.
