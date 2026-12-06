@@ -1438,16 +1438,15 @@ fn typing_opens_the_completion_popup_and_a_resolved_use_line_goes_in_with_it() {
     });
     assert_eq!(state["popup"]["rows"], json!(["abcdef"]), "{state}");
     assert_eq!(state["popup"]["selected"], 0, "{state}");
-    // `RET` inserts the first row at once, and breaks no line.
+    // `RET` inserts the first row at once, and breaks no line: the cursor ends the row, which
+    // the `RET` before indented.
     app.send_keys("RET");
     let state = app.wait_for("inserted by RET", |state| state["popup"].is_null());
-    assert_eq!(
-        (&state["cursor"]["row"], &state["cursor"]["column"]),
-        (&json!(3), &json!(6)),
-        "{state}"
-    );
     let text = app.call("get-text", Some(json!({ "start_row": 0, "rows": 4 })));
-    assert_eq!(text["rows"][3], "abcdef", "{text}");
+    let row = text["rows"][3].as_str().unwrap_or_default();
+    assert_eq!(row.trim_start(), "abcdef", "{text}");
+    assert_eq!(state["cursor"]["row"], 3, "{state}");
+    assert_eq!(state["cursor"]["column"], row.len(), "{state}");
 
     // The word typed whole, the server's only match for it: no popup, and `RET` breaks the line.
     app.send_keys("RET a b c d e f");
@@ -1458,9 +1457,13 @@ fn typing_opens_the_completion_popup_and_a_resolved_use_line_goes_in_with_it() {
         "a sole exact match opens nothing"
     );
     app.send_keys("RET");
-    app.wait_for("the line broken", |state| {
-        state["cursor"]["row"] == 5 && state["cursor"]["column"] == 0
-    });
+    app.wait_for("the line broken", |state| state["cursor"]["row"] == 5);
+    let text = app.call("get-text", Some(json!({ "start_row": 4, "rows": 1 })));
+    assert_eq!(
+        text["rows"][0].as_str().map(str::trim_start),
+        Some("abcdef"),
+        "{text}"
+    );
     lsp_log_with(&mut app, "main.rs", "resolved with 1 more edits", 1);
 }
 
