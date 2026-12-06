@@ -175,7 +175,7 @@ fn image_format(format: Format) -> ImageFormat {
         Format::Gif => ImageFormat::Gif,
         Format::Webp => ImageFormat::WebP,
         // Only the formats above reach here; BMP stands for any other.
-        Format::Bmp | Format::Svg | Format::Heic | Format::Tiff => ImageFormat::Bmp,
+        Format::Bmp | Format::Svg | Format::Heic | Format::Tiff | Format::Pdf => ImageFormat::Bmp,
     }
 }
 

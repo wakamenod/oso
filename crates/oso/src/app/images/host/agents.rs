@@ -22,6 +22,7 @@ fn format_name(format: Format) -> &'static str {
         Format::Svg => "svg",
         Format::Heic => "heic",
         Format::Tiff => "tiff",
+        Format::Pdf => "pdf",
     }
 }
 

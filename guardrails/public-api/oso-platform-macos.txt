@@ -400,6 +400,56 @@ pub fn oso_platform::notify::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::marker::Copy for oso_platform::notify::Kind
 impl core::marker::StructuralPartialEq for oso_platform::notify::Kind
 pub fn oso_platform::notify::attention(oso_platform::notify::Kind, &str, &str)
+pub mod oso_platform::pdf
+pub enum oso_platform::pdf::Unopened
+pub oso_platform::pdf::Unopened::Failed
+pub oso_platform::pdf::Unopened::Locked
+pub oso_platform::pdf::Unopened::NotReadOnly
+pub oso_platform::pdf::Unopened::TooLarge
+impl core::clone::Clone for oso_platform::pdf::Unopened
+pub fn oso_platform::pdf::Unopened::clone(&self) -> oso_platform::pdf::Unopened
+impl core::cmp::Eq for oso_platform::pdf::Unopened
+impl core::cmp::PartialEq for oso_platform::pdf::Unopened
+pub fn oso_platform::pdf::Unopened::eq(&self, &oso_platform::pdf::Unopened) -> bool
+impl core::fmt::Debug for oso_platform::pdf::Unopened
+pub fn oso_platform::pdf::Unopened::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::pdf::Unopened
+impl core::marker::StructuralPartialEq for oso_platform::pdf::Unopened
+pub struct oso_platform::pdf::Document
+impl oso_platform::pdf::Document
+pub fn oso_platform::pdf::Document::draw_into(&self, usize, u32, u32, &mut [u8]) -> core::option::Option<()>
+pub fn oso_platform::pdf::Document::labels(&mut self, usize) -> alloc::vec::Vec<alloc::string::String>
+pub fn oso_platform::pdf::Document::open(std::os::fd::owned::OwnedFd, u64) -> core::result::Result<Self, oso_platform::pdf::Unopened>
+pub fn oso_platform::pdf::Document::outline(&mut self, usize, u8) -> alloc::vec::Vec<oso_platform::pdf::OutlineItem>
+pub fn oso_platform::pdf::Document::page_count(&self) -> usize
+pub fn oso_platform::pdf::Document::page_size(&self, usize) -> core::option::Option<oso_platform::pdf::PageSize>
+impl core::fmt::Debug for oso_platform::pdf::Document
+pub fn oso_platform::pdf::Document::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_platform::pdf::OutlineItem
+pub oso_platform::pdf::OutlineItem::depth: u8
+pub oso_platform::pdf::OutlineItem::page: core::option::Option<u32>
+pub oso_platform::pdf::OutlineItem::title: alloc::string::String
+impl core::clone::Clone for oso_platform::pdf::OutlineItem
+pub fn oso_platform::pdf::OutlineItem::clone(&self) -> oso_platform::pdf::OutlineItem
+impl core::cmp::Eq for oso_platform::pdf::OutlineItem
+impl core::cmp::PartialEq for oso_platform::pdf::OutlineItem
+pub fn oso_platform::pdf::OutlineItem::eq(&self, &oso_platform::pdf::OutlineItem) -> bool
+impl core::fmt::Debug for oso_platform::pdf::OutlineItem
+pub fn oso_platform::pdf::OutlineItem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_platform::pdf::OutlineItem
+pub struct oso_platform::pdf::PageSize
+pub oso_platform::pdf::PageSize::height: f64
+pub oso_platform::pdf::PageSize::turns: u8
+pub oso_platform::pdf::PageSize::width: f64
+impl core::clone::Clone for oso_platform::pdf::PageSize
+pub fn oso_platform::pdf::PageSize::clone(&self) -> oso_platform::pdf::PageSize
+impl core::cmp::PartialEq for oso_platform::pdf::PageSize
+pub fn oso_platform::pdf::PageSize::eq(&self, &oso_platform::pdf::PageSize) -> bool
+impl core::fmt::Debug for oso_platform::pdf::PageSize
+pub fn oso_platform::pdf::PageSize::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::pdf::PageSize
+impl core::marker::StructuralPartialEq for oso_platform::pdf::PageSize
+pub fn oso_platform::pdf::warm_up()
 pub mod oso_platform::privacy
 pub enum oso_platform::privacy::Writers
 pub oso_platform::privacy::Writers::Anyone
@@ -617,8 +667,21 @@ pub fn oso_platform::process::terminate_parent(u32) -> std::io::error::Result<()
 pub mod oso_platform::random
 pub fn oso_platform::random::fill(&mut [u8]) -> std::io::error::Result<()>
 pub mod oso_platform::sandbox
+pub enum oso_platform::sandbox::Profile
+pub oso_platform::sandbox::Profile::Fonts
+pub oso_platform::sandbox::Profile::PureComputation
+impl core::clone::Clone for oso_platform::sandbox::Profile
+pub fn oso_platform::sandbox::Profile::clone(&self) -> oso_platform::sandbox::Profile
+impl core::cmp::Eq for oso_platform::sandbox::Profile
+impl core::cmp::PartialEq for oso_platform::sandbox::Profile
+pub fn oso_platform::sandbox::Profile::eq(&self, &oso_platform::sandbox::Profile) -> bool
+impl core::fmt::Debug for oso_platform::sandbox::Profile
+pub fn oso_platform::sandbox::Profile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::sandbox::Profile
+impl core::marker::StructuralPartialEq for oso_platform::sandbox::Profile
+pub const oso_platform::sandbox::FONTS_PROFILE: &str
 pub const oso_platform::sandbox::SUPPORTED: bool
-pub fn oso_platform::sandbox::enter() -> std::io::error::Result<()>
+pub fn oso_platform::sandbox::enter(oso_platform::sandbox::Profile) -> std::io::error::Result<()>
 pub mod oso_platform::shared_map
 pub struct oso_platform::shared_map::SharedMap(_)
 impl oso_platform::shared_map::SharedMap

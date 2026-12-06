@@ -36,7 +36,9 @@ fn pixels(frame: u32) -> Answer {
 fn asks(prefetches: &mut Prefetches, cache: &Cache) -> Option<(u64, u32)> {
     match prefetches.next_ask(cache)? {
         (slot, _, Ask::Decode { frame, .. }) => Some((slot, frame)),
-        (_, _, Ask::Probe) => panic!("only decodes"),
+        (_, _, Ask::Probe | Ask::Page { .. } | Ask::Outline | Ask::Labels) => {
+            panic!("only decodes")
+        }
     }
 }
 

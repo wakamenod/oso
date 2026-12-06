@@ -21,6 +21,9 @@ fn request() -> impl Strategy<Value = Request> {
                 frame,
             }
         ),
+        (any::<u64>(), any::<u32>()).prop_map(|(id, page)| Request::Page { id, page }),
+        any::<u64>().prop_map(|id| Request::Outline { id }),
+        any::<u64>().prop_map(|id| Request::Labels { id }),
     ]
 }
 
@@ -34,6 +37,7 @@ fn format() -> impl Strategy<Value = Format> {
         Just(Format::Svg),
         Just(Format::Heic),
         Just(Format::Tiff),
+        Just(Format::Pdf),
     ]
 }
 
@@ -45,6 +49,8 @@ fn refusal() -> impl Strategy<Value = Refusal> {
         Just(Refusal::FileTooLarge),
         Just(Refusal::NoFrame),
         Just(Refusal::Memory),
+        Just(Refusal::TooManyPages),
+        Just(Refusal::Locked),
     ]
 }
 
@@ -97,6 +103,17 @@ fn reply() -> impl Strategy<Value = Reply> {
         fitting.prop_map(pixels),
         refused.prop_map(|(id, refusal)| Reply::Refused { id, refusal }),
         any::<u64>().prop_map(|id| Reply::Failed { id }),
+        (any::<u64>(), any::<u32>(), 1u32.., 1u32.., 0u8..=3).prop_map(
+            |(id, page, width, height, turns)| Reply::Page {
+                id,
+                page,
+                width,
+                height,
+                turns,
+            }
+        ),
+        (any::<u64>(), 0..=MAP_LEN as u32, any::<u32>())
+            .prop_map(|(id, len, count)| Reply::Listed { id, len, count }),
     ]
 }
 
@@ -179,6 +196,29 @@ fn pixels_past_the_mapping_or_of_no_size_are_refused() {
         Err(Error::Bounds)
     );
     assert_eq!(Reply::decode(&pixels(0, 10)[4..]), Err(Error::Bounds));
+}
+
+#[test]
+fn a_page_of_no_size_a_turn_past_three_or_a_list_past_the_mapping_is_refused() {
+    let page = |width, height, turns| {
+        Reply::Page {
+            id: 1,
+            page: 0,
+            width,
+            height,
+            turns,
+        }
+        .encode()
+    };
+    assert_eq!(Reply::decode(body(&page(0, 5, 0))), Err(Error::Bounds));
+    assert_eq!(Reply::decode(body(&page(5, 5, 4))), Err(Error::Unknown));
+    let listed = Reply::Listed {
+        id: 1,
+        len: MAP_LEN as u32 + 1,
+        count: 1,
+    }
+    .encode();
+    assert_eq!(Reply::decode(body(&listed)), Err(Error::Bounds));
 }
 
 #[test]

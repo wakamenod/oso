@@ -58,8 +58,9 @@ file_meta random host thread_time
 # is, for CEF's framework, and hashes a CEF download (ADR 0206). `image` decodes a web page's
 # snapshot (ADR 0206, B3c). `keychain` reads a generic password, a dist's token (ADR 0212).
 # `sandbox` shuts the view helper into the system's sandbox, and `image_io` holds its ImageIO
-# decoders, with the `view-decoders` feature (ADR 0231).
-library signature image keychain sandbox image_io
+# decoders and `pdf` its PDF drawing, outline and labels, with the `view-decoders` feature
+# (ADR 0231).
+library signature image keychain sandbox image_io pdf
 
 [oso-render]
 capture
@@ -156,10 +157,11 @@ crate
 [oso-view-helper]
 # The view helper (ADR 0231): `serve` runs its life, `decode` answers one request through the
 # decoders, which read what `file` and `sniff` give and give `picture`'s plain data. `animation`
-# keeps the last animation decoded between requests (step 4c).
+# keeps the last animation decoded between requests (step 4c). `pdf` answers the PDF role's
+# requests through `oso_platform::pdf` (step 5).
 crate
 serve
-decode
+decode pdf
 animation
 raster vector system
 file sniff picture

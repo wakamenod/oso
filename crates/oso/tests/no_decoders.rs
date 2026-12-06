@@ -11,8 +11,8 @@ use std::path::Path;
 
 use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 
-/// The crates that decode a file's picture, which only the helper may link.
-const DECODERS: [&str; 7] = [
+/// The crates that decode a file's picture or read a PDF, which only the helper may link.
+const DECODERS: [&str; 8] = [
     "image",
     "png",
     "zune-jpeg",
@@ -20,6 +20,7 @@ const DECODERS: [&str; 7] = [
     "image-webp",
     "resvg",
     "objc2-image-io",
+    "objc2-pdf-kit",
 ];
 
 /// oso's feature sets that change what it links.

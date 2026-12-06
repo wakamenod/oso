@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06)
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built, in part (2026-12-06)
 - Date: 2026-12-06
 
 ## Context
@@ -795,6 +795,78 @@ Step 4 is four PRs, in order: 4a the view, 4b the keys, 4c animation and 4d the 
   - Tests: a unit test, with no GPU, of which textures stay: drawn ones, then the newest kept
     ones within the bytes and the count; and one of a picture not to be kept, which goes after
     the first frame that does not draw it.
+
+## Step 5, as built
+
+Step 5 is five PRs: 5a the helper's PDF role and the protocol, with no UI; 5b the mode, its
+first view and its page keys; 5c scrolling, `R`, the history, registers and the saved page; 5d
+the outline, `o`, and `M-g l`; 5e midnight and themed modes, and opening a PDF in the system's
+viewer. Search stays step 6.
+
+- **5a, the helper's PDF role:**
+  - **Two roles, one executable (Q2).** `oso-view-helper` with no argument is the picture role,
+    in `pure-computation`, as in step 3. With the one argument `pdf` it is the PDF role, in a
+    profile of its own. Each role refuses the other's requests and formats as `Unknown`. Any
+    other argument is another build's: the helper stops with exit 5, as for another protocol.
+    oso starts one viewer per role, so at most two helpers run, each as "Decoding" says.
+  - **The fonts profile.** The check "Decoding" asked for: inside `pure-computation`,
+    CoreGraphics draws a PDF's text in a font it does not embed as nothing at all, 0 dark pixels
+    where Helvetica draws 6316 and HeiseiMin-W3 4207. The PDF role's profile,
+    `oso_platform::sandbox::FONTS_PROFILE`, reviewed by the author's coordinator, denies
+    everything but reading `/System/Library/Fonts` and `/Library/Fonts`, the directory of ATS's
+    resources itself, and the metadata of ApplicationServices' files, which CoreGraphics looks at
+    to find a PDF's standard fonts. Under it both PDFs draw as without a sandbox. No path in the
+    person's home is in it (the author's choice): fonts the person installed, or macOS downloads
+    on demand, are not read, and the system's substitutes draw instead. Under it, opening another
+    file, `/etc/hosts`, a process and a connection are all refused.
+  - `oso_platform::sandbox::enter` takes a `Profile`: `PureComputation` or `Fonts`.
+  - **What runs before the sandbox, and what never does (the author's coordinator's
+    condition):**
+    - Before `sandbox_init`, the PDF role warms CoreGraphics and PDFKit up on a blank PDF made in
+      code, `oso_platform::pdf::warm_up`: it draws its page and reads its outline, labels and
+      text. PDFKit fails inside a sandbox without it. No byte of a file oso passes is read before
+      the sandbox is entered: files come only with requests, after the mapping, which comes after
+      `sandbox_init` succeeded.
+    - The PDF reaches the helper as a read-only descriptor oso opened, passed over the channel,
+      never by path. `oso_platform::pdf::Document::open` refuses a descriptor that could write,
+      and the helper answers `Failed`.
+    - If `sandbox_init` fails, the helper exits with 3 before it reads any request, and decodes
+      nothing.
+  - **Reading a PDF:** `oso_platform::pdf` maps the file read-only and gives the same bytes to
+    CoreGraphics, which draws the pages, and to PDFKit, which reads the outline and labels on the
+    first ask. CoreFoundation unmaps them when the last of the system's references goes, so
+    neither framework outlives them. A file cut short while it is mapped ends the helper at the
+    next read past its end, which oso already answers as a helper that died. The PDF read for a
+    request is kept for the next while the file's device, inode, length and time are the same,
+    as an animation is (4c).
+  - Only a file whose first KiB holds `%PDF-` is given to the system to read. A PDF needing a
+    password is refused as `Locked`, one of more than 100000 pages as `TooManyPages`, and one
+    longer than 1 GiB as `FileTooLarge`.
+  - **Protocol version 3:** `Format::Pdf`; the requests `Page`, a page's size in points as it
+    shows and its quarter turns, `Outline` and `Labels`; the replies `Page` and `Listed`, a list
+    of `count` entries in `len` bytes at the start of the mapping. An outline entry is at most 64
+    deep with a title of at most 512 bytes, at most 10000 entries; a label at most 64 bytes. The
+    helper cuts titles and labels at a character's edge; oso copies the list out and reads it
+    again, and a list past a limit is the helper's fault. A probe of a PDF gives its first page's
+    size in points and its page count as its frames. `Decode` of a PDF draws page `frame` on
+    white, at the size that fits the box asked, up or down (`limits::fit_page`), within the
+    mapping.
+  - `no_decoders` counts `objc2-pdf-kit` among the crates oso must not link.
+  - Tests:
+    - In the helper, in its sandboxes: a code-made PDF's probe, a turned page's size, its
+      pixels drawn up to fit, a page past the last, the outline and the labels, and the same
+      through the client; text in Helvetica, not embedded, draws, and the same test fails with
+      the PDF role in `pure-computation`; a descriptor that could write gets `Failed`; the
+      picture role refuses a PDF and the PDF requests; an argument it does not know stops it
+      with exit 5; a helper started by `sandbox-exec` inside a sandbox that allows everything,
+      whose own `sandbox_init` is then refused, stops with exit 3 and answers nothing, though a
+      PDF was sent to it.
+    - The sandbox from the inside, in a child for each profile: only the fonts profile reads a
+      system font, and neither reads a file the child made before entering.
+    - `oso_platform::pdf`: sizes, turns and crop boxes; pixels at any size and turned; the
+      outline, with a UTF-16 title and an entry that goes to no page, and the labels; refused
+      descriptors; the mapping goes when the document does.
+    - Proptests of the messages and the lists, and the messages' fuzz run by hand.
 
 ## Changes to accepted ADRs
 
