@@ -1642,13 +1642,14 @@ mod scenarios {
     }
 
     #[test]
-    fn m_y_lists_the_kills_with_the_selected_ones_text_beside() {
-        // Two kills: the first line with its break, then a word.
+    fn m_y_draws_the_selected_kill_put_in_behind_the_float_and_c_g_leaves_the_window() {
+        // Two kills: the first line with its break, then a word. The window behind draws the
+        // selected one where `RET` would put it (ADR 0233, PR F).
         let text = "first\nsecond line\nthird\n";
         let mut editor = open(text.as_bytes(), (22, 100));
         let mut dispatcher = Dispatcher::new();
         let mut frames = Vec::new();
-        for keys in ["C-k C-f M-d", "M-y", "C-n"] {
+        for keys in ["C-k C-f M-d", "M-y", "C-n", "C-g"] {
             let sequence: KeySequence = keys.parse().unwrap();
             dispatcher.handle_keys(&mut editor, sequence.0);
             // The clipboard holds what oso wrote, as the host would answer.

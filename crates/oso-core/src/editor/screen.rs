@@ -44,6 +44,10 @@ impl Editor {
         if self.excerpt_screen(id, out) {
             return;
         }
+        // `M-y`'s entry put in the window's buffer (ADR 0233, PR F).
+        if self.insertion_screen(id, out) {
+            return;
+        }
         match self.preview_behind() {
             Some((behind, _)) if behind == id => match self.drawn_window(id) {
                 Some((window, buffer, _)) => window.screen_into(&buffer.display(), None, out),

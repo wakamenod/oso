@@ -16,6 +16,7 @@ use super::diagnostics::{line_sign, starts_in_view};
 use super::reviews::Numbering;
 use crate::buffer::Buffer;
 use crate::diagnostic::Severity;
+use crate::display_map::DisplaySnapshot;
 use crate::frame;
 use crate::frame::WindowRegions;
 use crate::review::{Rows, Side};
@@ -214,24 +215,37 @@ impl Editor {
     /// number and sign are on its first view row, and the rows it continues on stay blank
     /// (ADR 0100).
     pub fn gutter_into(&self, id: WindowId, screen: &Screen, gutter: &mut Gutter) {
-        self.gutter_of(self.window_in_tree(id), screen, gutter);
+        self.gutter_of(self.window_in_tree(id), None, screen, gutter);
     }
 
     /// As [`Editor::gutter_into`], for what the tiled window `id` draws: while `C-x b` previews
     /// behind it, the selected buffer's numbers in the stand-in's gutter, as
     /// [`Editor::drawn_screen_of`] shows its rows (ADR 0232).
     pub fn drawn_gutter_into(&self, id: WindowId, screen: &Screen, gutter: &mut Gutter) {
+        // `M-y`'s entry put in: numbered as the text drawn (ADR 0233, PR F).
+        if let Some((window, buffer, regions, display)) = self.insertion_window(id) {
+            self.gutter_of(
+                Some((window, buffer, regions)),
+                Some(display),
+                screen,
+                gutter,
+            );
+            return;
+        }
         // A recent file's lines behind `C-x b`'s float have none (ADR 0232, PR B).
         let found = self
             .drawn_window(id)
             .filter(|_| self.excerpt_name(id).is_none());
-        self.gutter_of(found, screen, gutter);
+        self.gutter_of(found, None, screen, gutter);
     }
 
-    /// The gutter of `found`, a window with the buffer it shows and its regions.
+    /// The gutter of `found`, a window with the buffer it shows and its regions, of `drawn` in
+    /// place of the buffer's text if given, which then shows no diagnostics' signs, as their
+    /// places are the buffer's.
     fn gutter_of(
         &self,
         found: Option<(&Window, &Buffer, WindowRegions)>,
+        drawn: Option<&DisplaySnapshot>,
         screen: &Screen,
         gutter: &mut Gutter,
     ) {
@@ -265,10 +279,13 @@ impl Editor {
             Numbering::Both => (numbers / 2).saturating_sub(1),
             Numbering::Side(_) => numbers.saturating_sub(BAR_CELLS + 1),
         });
-        let display = buffer.display();
+        let display = drawn.cloned().unwrap_or_else(|| buffer.display());
         let current = window.cursor_point(&display).row;
         gutter.starts.clear();
-        if let Some(diagnostics) = buffer.diagnostics().filter(|_| signs > 0) {
+        let diagnostics = buffer
+            .diagnostics()
+            .filter(|_| signs > 0 && drawn.is_none());
+        if let Some(diagnostics) = diagnostics {
             let view = (screen, regions.text.rows);
             starts_in_view(diagnostics, &display, view, &mut gutter.starts);
         }

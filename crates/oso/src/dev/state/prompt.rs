@@ -32,11 +32,13 @@ pub(super) fn date_state(prompt: &oso_core::minibuffer::Prompt) -> Option<Value>
 /// it (ADR 0088), and what kind of thing it shows: `buffer`, `excerpt`, `withheld`, `kill`,
 /// `not-open` (ADR 0148) or `null` (ADR 0114); and `behind`, the buffer `C-x b` shows in the
 /// window behind its float, by id, or `null` while that window shows its own (ADR 0232), and
-/// `behind_kind`: `buffer`, `excerpt` (PR B), `place` at `behind_at` (ADR 0233), or `null`.
+/// `behind_kind`: `buffer`, `excerpt` (PR B), `place` at `behind_at` (ADR 0233), `insertion`,
+/// `M-y`'s entry put in (PR F), or `null`.
 pub(super) fn completion_state(editor: &Editor, candidates: &Candidates) -> Value {
     let behind_kind = match (editor.preview_behind(), editor.window_behind()) {
         (Some(_), _) if editor.place_behind().is_some() => Some("place"),
         (Some(_), _) => Some("buffer"),
+        (None, Some(id)) if editor.drawn_insertion(id).is_some() => Some("insertion"),
         (None, Some(_)) => Some("excerpt"),
         (None, None) => None,
     };

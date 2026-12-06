@@ -351,7 +351,7 @@ impl Editor {
 
 /// What a selection's yank replaces: its region if regions show, or nothing at its
 /// cursor.
-fn yank_range(selection: &Selection, replaces: bool) -> Range<usize> {
+pub(super) fn yank_range(selection: &Selection, replaces: bool) -> Range<usize> {
     if replaces {
         selection.range()
     } else {

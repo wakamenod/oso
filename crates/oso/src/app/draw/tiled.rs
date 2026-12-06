@@ -55,7 +55,7 @@ pub(super) use ids::{Part, pane_id};
 use labels::{label_runs, labels_of};
 use modeline::{MODELINE_SPANS, modeline_face, modeline_spans};
 pub(super) use preview::previews_behind;
-use preview::{docked_behind, drawn_regions, excerpt};
+use preview::{docked_behind, drawn_regions, excerpt, insertion};
 
 /// What a window's text fills and draws besides its rows, kept from frame to frame so that
 /// none of it is allocated again: the regions' (ADR 0071), isearch's matches' (ADR 0082), the
@@ -102,11 +102,15 @@ impl WindowCells {
             // A list's place: its line's band and `M-s l`'s matches (ADR 0233).
             let (mut band, mut matches) = (Vec::new(), std::mem::take(&mut self.matches));
             editor.place_cells(id, &screen, &mut band, &mut matches);
+            // `M-y`'s entry put in, in the region's face, as consult-preview-insertion (PR F).
+            let mut region = std::mem::take(&mut self.region);
+            editor.insertion_cells(id, &screen, &mut region);
             *self = Self {
                 screen,
                 gutter,
                 band,
                 matches,
+                region,
                 ..Self::default()
             };
             return;
@@ -490,6 +494,9 @@ fn text<'a>(
     // The band and matches of a row's place (ADR 0233, PR E), from the window's cells.
     let fills = (drawn.behind.get(index)).map_or(&[][..], |behind| &behind.fills[..]);
     if let Some(view) = excerpt(editor, id, cells, fills) {
+        return view;
+    }
+    if let Some(view) = insertion(editor, id, cells, fills) {
         return view;
     }
     // While `C-x b` previews behind it, the stand-in that shows the selected buffer, its

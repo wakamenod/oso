@@ -94,8 +94,9 @@ impl Editor {
         let style = CompletionStyle {
             given_order: true,
             takes_input: false,
-            preview: true,
-            behind: false,
+            // The window behind draws the entry put in, as consult-yank-pop (ADR 0233, PR F).
+            preview: false,
+            behind: true,
             behind_on_key: false,
         };
         let items: Arc<[Candidate]> = items.into();
@@ -116,7 +117,7 @@ impl Editor {
     }
 
     /// Whether a `M-y` list is the innermost prompt.
-    fn lists_kills(&self) -> bool {
+    pub(super) fn lists_kills(&self) -> bool {
         let list = self.kill_list.as_ref();
         self.prompt()
             .is_some_and(|prompt| list.is_some_and(|list| list.prompt == prompt.id()))
@@ -220,6 +221,48 @@ impl Editor {
             .find(|&n| ring.get(n).is_some_and(&takes))
     }
 
+    /// What `RET` on `entry` would put in the window at `index`, for the window behind `M-y`'s
+    /// float to draw (ADR 0233, PR F): each range it would replace, in the cursors' order, with
+    /// the text it would put there, cut at a character so that all of them hold at most `most`
+    /// bytes. `None` where the yank would refuse: a read-only buffer, or too much.
+    pub(super) fn yank_preview(
+        &self,
+        entry: &KillEntry,
+        index: usize,
+        most: usize,
+    ) -> Option<Vec<(Range<usize>, String)>> {
+        let window = &self.windows[index];
+        if self.buffer(window.buffer())?.read_only().is_some() {
+            return None;
+        }
+        let set = &window.selections;
+        // In place of what the last yank inserted, as `yank_picked` selects it.
+        let last = self.last_yank_in(index);
+        let replaces = set.mark_active().is_active();
+        let ranges: Vec<Range<usize>> = match last {
+            Some(last) => last.ranges.clone(),
+            None => (set.iter())
+                .map(|selection| super::kill::yank_range(selection, replaces))
+                .collect(),
+        };
+        let pieces = entry.pieces();
+        if !super::kill::yank_fits(pieces, ranges.len()) {
+            return None;
+        }
+        let each = most / ranges.len().max(1);
+        let per_cursor = pieces.len() == ranges.len();
+        let joined = (!per_cursor).then(|| cut_text(entry_texts(entry), each));
+        let texts = ranges.into_iter().enumerate().map(|(at, range)| {
+            let text = match (&joined, pieces.get(at)) {
+                (Some(joined), _) => joined.clone(),
+                (None, Some(piece)) => cut_text(piece.chunks(), each),
+                (None, None) => String::new(),
+            };
+            (range, text)
+        });
+        Some(texts.collect())
+    }
+
     /// Remembers what the yank of the entry `entry` just inserted in the selected window.
     pub(super) fn note_yank(&mut self, entry: u64) {
         let (window, buffer) = self.current();
@@ -236,8 +279,15 @@ impl Editor {
     /// What the last yank inserted, if the selected window's text and cursors are as it left
     /// them.
     fn last_yank(&self) -> Option<&LastYank> {
+        self.last_yank_in(self.selected)
+    }
+
+    /// What the last yank inserted, if the window at `index` is the one it went in and its
+    /// text and cursors are as it left them.
+    fn last_yank_in(&self, index: usize) -> Option<&LastYank> {
         let last = self.kills.last_yank.as_ref()?;
-        let (window, buffer) = self.current();
+        let window = &self.windows[index];
+        let buffer = self.buffer(window.buffer())?;
         let same = last.window == window.id()
             && last.buffer == window.buffer()
             && last.revision == buffer.revision()
@@ -295,6 +345,25 @@ impl std::fmt::Display for YankPopError {
 }
 
 impl std::error::Error for YankPopError {}
+
+/// `texts` joined, cut at a character to at most `most` bytes.
+fn cut_text<'a>(texts: impl Iterator<Item = &'a str>, most: usize) -> String {
+    let mut out = String::new();
+    for text in texts {
+        let room = most - out.len();
+        if text.len() <= room {
+            out.push_str(text);
+            continue;
+        }
+        let mut end = room;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        out.push_str(&text[..end]);
+        break;
+    }
+    out
+}
 
 /// The first `rows` lines of `texts`, joined, each cut to `columns` characters and escaped.
 fn preview_lines<'a>(
@@ -404,7 +473,6 @@ fn candidate(entry: &KillEntry) -> Candidate {
 mod tests {
     use super::*;
     use crate::buffer::{Buffer, Replacement};
-    use crate::editor::Preview;
     use crate::kill::Piece;
     use crate::rope::Rope;
 
@@ -554,14 +622,14 @@ mod tests {
     }
 
     #[test]
-    fn the_preview_shows_a_kill_cut_to_its_cells_and_withholds_a_secret() {
+    fn the_list_has_no_preview_of_its_own_and_a_kills_lines_are_cut_to_their_cells() {
         let mut editor = editor("", &[(&["abcd\nefgh\nijkl"], false), (&["key"], true)]);
         editor.open_kill_list("Yank from kill ring:").unwrap();
-        assert_eq!(editor.preview(), Some(Preview::Withheld));
+        // The window behind draws the entry put in instead (ADR 0233, PR F).
+        assert_eq!(editor.preview(), None);
         editor.move_completion(1).unwrap();
-        let Some(Preview::Text { entry }) = editor.preview() else {
-            panic!("a kill's text");
-        };
+        assert_eq!(editor.preview(), None);
+        let entry = editor.kill_ring().get(1).unwrap().id();
         assert_eq!(editor.kill_preview(entry, 2, 3), ["abc", "efg"]);
     }
 
