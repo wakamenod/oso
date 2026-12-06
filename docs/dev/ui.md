@@ -223,7 +223,9 @@ are rounded.
   ([ADR 0096](adr/0096-completion-on-a-worker-past-5000-candidates.md)).
 - Segments before the last are prefixes, and the last one matches as in `M-x`: `~/P/S/o` reaches
   `~/Projects/SideProjects/oso`. `~/` or `/` typed after a `/` starts over, the text before drawn dim.
-  Names starting with `.` show only when the last segment starts with `.`.
+  Names starting with `.` show only when the last segment starts with `.`. `..` goes up by the
+  name alone and `.` stays, as `expand-file-name` reads them, so `src/../docs/a.md` opens, and
+  joins the recent files, as `docs/a.md`.
 - A row is the name, `/` after a directory, then its mode, size and age, and `→ target` for a link.
 - While what is typed names a directory (nothing after its last `/`), it is selected, as vertico's
   default does: `RET` lists that directory, as dired does, so `C-x C-f RET` lists the buffer's.

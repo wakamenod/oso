@@ -10,7 +10,7 @@
 //! last segment is matched by the orderless matcher over the names in the directories reached.
 //! `~/` or `/` typed right after a `/` starts the path over, as Emacs's shadowed file names do.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use super::job::STOP_EVERY;
 
@@ -380,6 +380,37 @@ pub fn as_typed(plan: &Plan) -> PathBuf {
         path.push(&plan.last);
     }
     path
+}
+
+/// `path` with `.` and `..` taken out by their names alone, as Emacs's `expand-file-name` reads
+/// them before `find-file` visits the file and `recentf` keeps it: a link is not followed, so
+/// `a/link/../b` is `a/b`, and the root is its own parent. Only a file prompt's answer is read
+/// so; a directory named with `..` is refused instead (ADR 0114).
+pub(crate) fn expanded(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => match out.components().next_back() {
+                Some(Component::Normal(_)) => {
+                    out.pop();
+                }
+                Some(Component::RootDir | Component::Prefix(_)) => {}
+                _ => out.push(component),
+            },
+            _ => out.push(component),
+        }
+    }
+    out
+}
+
+/// A path prompt's answer `path`, [`expanded`] unless the prompt wants a directory.
+pub(crate) fn answered(path: PathBuf, wants_directory: bool) -> PathBuf {
+    if wants_directory {
+        path
+    } else {
+        expanded(&path)
+    }
 }
 
 #[cfg(test)]

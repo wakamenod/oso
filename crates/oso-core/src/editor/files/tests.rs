@@ -450,3 +450,32 @@ fn a_row_moved_to_stays_selected_when_the_listing_comes_again() {
     let candidates = editor.prompt().unwrap().candidates().unwrap();
     assert_eq!(candidates.selected_candidate().map(|c| c.text()), Some("a"));
 }
+
+#[test]
+fn a_file_named_with_dot_dot_is_given_with_none_as_find_file_expands_it() {
+    // `C-x C-f` from a file's directory: `notes/../todo` names `~/todo.md`, which is visited
+    // and kept in the recent files by that name (ADR 0148).
+    use NameKind::File as F;
+    let mut editor = prompt();
+    typing(&mut editor, "notes/../to");
+    serve(
+        &mut editor,
+        &[("/home/me/notes/..", &[("todo.md", F)])],
+        false,
+    );
+    assert_eq!(rows(&editor).len(), 1);
+    editor.submit_prompt().unwrap();
+    assert_eq!(
+        PathBuf::from(answered(&mut editor)),
+        Path::new("/home/me/todo.md")
+    );
+    // A new file the same.
+    let mut editor = prompt();
+    typing(&mut editor, "./notes/../new.md");
+    serve(&mut editor, &[("/home/me/notes/..", &[])], false);
+    editor.submit_prompt().unwrap();
+    assert_eq!(
+        PathBuf::from(answered(&mut editor)),
+        Path::new("/home/me/new.md")
+    );
+}
