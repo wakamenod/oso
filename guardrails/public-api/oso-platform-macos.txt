@@ -339,6 +339,10 @@ pub oso_platform::image::Rgba::height: u32
 pub oso_platform::image::Rgba::pixels: alloc::vec::Vec<u8>
 pub oso_platform::image::Rgba::width: u32
 pub fn oso_platform::image::decode(&[u8], u32, u32) -> core::option::Option<oso_platform::image::Rgba>
+pub mod oso_platform::image_io
+pub fn oso_platform::image_io::decode_into(&[u8], u32, u32, &mut [u8]) -> core::option::Option<()>
+pub fn oso_platform::image_io::size(&[u8]) -> core::option::Option<(u32, u32)>
+pub fn oso_platform::image_io::warm_up()
 pub mod oso_platform::keychain
 pub enum oso_platform::keychain::KeychainError
 pub oso_platform::keychain::KeychainError::Failed(i32)

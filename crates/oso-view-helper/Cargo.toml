@@ -1,0 +1,24 @@
+[package]
+name = "oso-view-helper"
+description = "The view helper (ADR 0231): decodes pictures out of oso's process, in the system's sandbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+oso-view.workspace = true
+# The channel's stream, the sandbox and the shared mapping (ADR 0231, step 3a).
+oso-platform.workspace = true
+# PNG, JPEG, GIF, WebP and BMP, in Rust, only here: oso links no decoder (ADR 0231).
+image.workspace = true
+# SVG, with no text, fonts or raster images (ADR 0231, step 3b).
+resvg.workspace = true
+
+# HEIC, HEIF and TIFF through ImageIO, whose bindings live in oso-platform (ADR 0039).
+[target.'cfg(target_os = "macos")'.dependencies]
+oso-platform = { workspace = true, features = ["view-decoders"] }
+
+[lints]
+workspace = true

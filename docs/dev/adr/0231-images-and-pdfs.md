@@ -452,6 +452,50 @@ Step 3 is three PRs: 3a the platform pieces and the protocol, 3b the helper and 
     request brings exactly one descriptor, a reply none). Its fuzz target is a long proptest
     run, `#[ignore]`d, with no recipe of its own.
 
+- **3b:**
+  - The executable `oso-view-helper`, the only crate with image decoders:
+    - `image` 0.25 (PNG, JPEG through zune-jpeg, GIF, WebP and BMP; no rayon and no other
+      format);
+    - `resvg` 0.50 with no default features: SVG with no text, no system fonts and no raster
+      images, and an image resolver that resolves nothing, so an SVG reads no file and no
+      other format;
+    - ImageIO for HEIC, HEIF and TIFF on macOS.
+  - **ImageIO's bindings are `oso_platform::image_io` (oso-2's choice, 2026-12-06).** Only
+    `oso-platform` may use OS bindings (ADR 0039), so they sit there, behind the feature
+    `view-decoders`, which only `oso-view-helper` turns on. `cargo tree -p oso -e features`,
+    with no feature, `browser` or `dev`, shows no `view-decoders`. `cargo tree -p oso`, with
+    each of them, shows none of `image`, `png`, `zune-jpeg`, `gif`, `image-webp`, `resvg` or
+    `objc2-image-io`.
+  - The helper's life:
+    - exit 2 if its descriptor 3 is not a socket of its user;
+    - exit 3 if it cannot enter the sandbox, which is every system but macOS for now;
+    - exit 4 if its first message is not a mapping it can open;
+    - otherwise it answers one request at a time until oso closes the channel.
+  - A file's format comes from its bytes, its size from its header before any pixel is
+    decoded, and a frame is drawn at the size that fits. Every check is in the helper, and
+    oso checks each reply again.
+  - **The PDF font check failed (2026-12-06).** A scratch Swift program outside the repository
+    drew page 1 of a PDF whose text is in a font the PDF does not embed. It drew at 2x into a
+    600 × 200 gray bitmap and counted pixels darker than 128. Each run was a fresh process,
+    and the sandboxed one read the file before `sandbox_init`.
+
+    | Font, not embedded | No sandbox | `pure-computation` | Drawn once before entering, then after | Another font drawn before entering |
+    |---|---|---|---|---|
+    | Helvetica (Type 1, base 14) | 5107 | 0 | 5107 | 0 |
+    | HeiseiMin-W3 (CID, Adobe-Japan1) | 6252 | 0 | 6252 | 0 |
+
+    Under `pure-computation`, CoreGraphics draws no text in a font it must load from the
+    system. Drawing before the sandbox keeps only the fonts drawn, so no warm-up can serve a
+    PDF's fonts, which are not known beforehand. Images are not affected: no SVG text is drawn
+    yet. **PDFs get a helper of their own (the author's choice, 2026-12-06).** Step 5 draws PDF pages
+    in a second helper process, under a custom SBPL profile: `pure-computation`'s rules, plus
+    read-only access to the system's font directories, plus whatever font-server lookup
+    CoreText needs, found by trial with the same ink check. The image helper keeps
+    `pure-computation`, so a PDF never shares a process with image decoding. The profile and its
+    measurements go to the coordinator before use, in step 5. Rejected: a profile for PDF
+    requests in the one helper, which would widen it for images too, and drawing only embedded
+    fonts, which leaves text blank where every reader shows it.
+
 ## Changes to accepted ADRs
 
 - **[ADR 0131](0131-an-orca-style-sessions-pane.md), "The spinner" (Q12):** the ten Braille

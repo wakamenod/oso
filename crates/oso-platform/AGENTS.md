@@ -21,7 +21,10 @@ as descriptor 3 (`ControlStream::inherited`, `process::PassedFd`, ADR 0133; its 
 (ADR 0231). `shared_map` makes memory shared with it whose size cannot change: a POSIX shared
 memory object on macOS, a sealed `memfd` on Linux. oso's side maps it read-only and only copies
 out of it; the helper's alone writes. `sandbox` shuts the calling process into the system's
-sandbox, on macOS only; elsewhere it fails, and nothing that needed it runs (ADR 0231). Process spawning lives in `process`, and pseudo-terminals in
+sandbox, on macOS only; elsewhere it fails, and nothing that needed it runs (ADR 0231). With the
+`view-decoders` feature, which only `oso-view-helper` turns on, on macOS, `image_io` reads a
+picture's size from its header and draws it through ImageIO, for HEIC, HEIF and TIFF; it runs in
+the helper's sandbox, never in oso's process. Process spawning lives in `process`, and pseudo-terminals in
 `process::pty`, in every build (ADR 0120); a child started in a process group of its own can be
 sent `SIGTERM` or `SIGKILL` with what it started (`Child::signal_group`, ADR 0127), and one
 started in a session of its own (`Spawn::own_session`, Unix only) has no controlling terminal

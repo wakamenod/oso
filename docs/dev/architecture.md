@@ -61,6 +61,10 @@ crates/
 │                   limits both sides check, and the channel over a control
 │                   stream's pair; used by the tip crate and the helper
 │                   (ADR 0231)
+├── oso-view-helper/
+│                   bin: the view helper, which decodes pictures in the
+│                   system's sandbox, out of oso's process; the only crate
+│                   with image decoders (ADR 0231)
 └── oso-platform/   OS abstractions: the text-system trait and its
                     shaping/rasterizing backends, the window layer,
                     clipboard, filesystem and paths (the home
@@ -111,8 +115,9 @@ executable of the helper apps CEF starts, and `OSO_BROWSER=1 just install` and `
 put it into `oso.app` with CEF's framework (`packaging/macos/browser-bundle.sh`). `oso-browser`
 calls CEF through function pointers that `oso_platform::library` finds with `dlsym`, after
 `oso_platform::signature` has checked the framework; it has no `extern` block and links
-nothing. `oso-view` depends on `oso-platform` only; the tip crate and `oso-view-helper` will use it
-([ADR 0231](adr/0231-images-and-pdfs.md)). These rules, and the allowed layers of
+nothing. `oso-view` depends on `oso-platform` only; the tip crate and `oso-view-helper` use it
+([ADR 0231](adr/0231-images-and-pdfs.md)). `oso-view-helper` holds every image decoder (`image`,
+`resvg`, and ImageIO through `oso-platform`'s `view-decoders` feature, which only it turns on). These rules, and the allowed layers of
 modules inside each crate, are listed in
 [`guardrails/layers.txt`](../../guardrails/layers.txt) and enforced by
 `crates/oso/tests/architecture`
