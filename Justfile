@@ -558,6 +558,9 @@ fmt-check:
 # binaries for them: they run once (ADR 0032, ADR 0050). On macOS, `git` on PATH is often
 # /usr/bin/git, xcrun's shim, which more than doubles each git the tests start; they get the
 # git it would run instead, the same binary, and the shim where xcrun finds none (ADR 0050).
+# Apple's git finds its templates and its own programs beside the bin folder it was started
+# from, or else in /Applications/Xcode.app, which a Mac may lack: there a repository gets no
+# hooks folder. So the link sits in a bin folder whose libexec and share link to the real ones.
 # Run tests, with and without dev features (the control socket)
 test: snapshots-pending
     set -e; \
@@ -565,7 +568,10 @@ test: snapshots-pending
         && xcode-select -p >/dev/null 2>&1 && real=$(xcrun --find git 2>/dev/null) \
         && [ -x "$real" ] && [ "$real" != /usr/bin/git ]; then \
         git_dir=$(mktemp -d); trap 'rm -rf "$git_dir"' EXIT; \
-        ln -s "$real" "$git_dir/git"; PATH="$git_dir:$PATH"; export PATH; \
+        prefix=$(dirname "$(dirname "$real")"); mkdir "$git_dir/bin"; \
+        ln -s "$real" "$git_dir/bin/git"; \
+        ln -s "$prefix/libexec" "$git_dir/libexec"; ln -s "$prefix/share" "$git_dir/share"; \
+        PATH="$git_dir/bin:$PATH"; export PATH; \
     fi; \
     export INSTA_UPDATE=no INSTA_FORCE_PASS=0; \
     cargo test --locked --workspace; \

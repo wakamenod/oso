@@ -89,24 +89,49 @@ fn new_folds_are_clipped_joined_where_they_cross_and_refused_with_a_bad_placehol
 }
 
 /// 100,000 headings folded in one refold, as `S-TAB` folds an Org buffer, then all of them
-/// shown in another: each is one take and one put of the tree, so both take well under a
-/// second even in a debug build, and the display lines are right after.
+/// shown in another, and the display lines are right after: each is one take and one put of the
+/// tree. A bound in seconds fails on a loaded runner, so the time is held against folding a fifth
+/// as many one at a time in the same run, which the load slows as much. In a debug build the
+/// batch takes about as long as that, and 100,000 folded one at a time about seven times as long;
+/// the batch counts its faster run of two, the load being in neither as often as in one. A loose
+/// bound in seconds is left only for a batch that would hang.
 #[test]
 fn a_hundred_thousand_folds_come_and_go_in_one_batch_each() {
+    use std::time::{Duration, Instant};
+
     let count = 100_000;
     let text = "* h\nbody\n".repeat(count);
-    let mut doc = Doc::new(&text);
     let folds: Vec<Range<usize>> = (0..count).map(|i| i * 9 + 3..i * 9 + 8).collect();
-    let started = std::time::Instant::now();
-    assert!(doc.map.refold(0..text.len(), &|_| false, &folds, " ▼"));
-    let snapshot = doc.map.snapshot();
-    assert_eq!(snapshot.folds.line_count(&snapshot.tab_map), count + 1);
-    assert_eq!(
-        snapshot.folds.line_start(50_000, &snapshot.tab_map),
-        50_000 * 9
+    let mut doc = Doc::new(&text);
+    let mut batch = || {
+        let started = Instant::now();
+        assert!(doc.map.refold(0..text.len(), &|_| false, &folds, " ▼"));
+        let snapshot = doc.map.snapshot();
+        assert_eq!(snapshot.folds.line_count(&snapshot.tab_map), count + 1);
+        assert_eq!(
+            snapshot.folds.line_start(50_000, &snapshot.tab_map),
+            50_000 * 9
+        );
+        assert!(doc.map.refold(0..text.len(), &|_| false, &[], " ▼"));
+        let snapshot = doc.map.snapshot();
+        assert_eq!(snapshot.folds.line_count(&snapshot.tab_map), 2 * count + 1);
+        started.elapsed()
+    };
+    let first = batch();
+    let fifth = count / 5;
+    let mut one_by_one = Doc::new(&text[..fifth * 9]);
+    let started = Instant::now();
+    for fold in &folds[..fifth] {
+        assert!(one_by_one.map.fold(fold.clone(), " ▼"));
+    }
+    let baseline = started.elapsed();
+    let fastest = first.min(batch());
+    assert!(
+        fastest < baseline * 3,
+        "the batch took {fastest:?}, folding {fifth} one at a time {baseline:?}"
     );
-    assert!(doc.map.refold(0..text.len(), &|_| false, &[], " ▼"));
-    let snapshot = doc.map.snapshot();
-    assert_eq!(snapshot.folds.line_count(&snapshot.tab_map), 2 * count + 1);
-    assert!(started.elapsed() < std::time::Duration::from_secs(2));
+    assert!(
+        fastest < Duration::from_secs(10),
+        "the batch took {fastest:?}"
+    );
 }

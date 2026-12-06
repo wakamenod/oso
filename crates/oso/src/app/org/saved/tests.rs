@@ -4,7 +4,7 @@
 //!
 //! Must not depend on: a window, the person's state directory or home.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
 use oso_core::buffer::{ChangedBy, FileStamp};
@@ -13,6 +13,16 @@ use super::super::remembered::Remembered;
 use super::super::{Next, Tangle};
 use super::{not_tangled, read_from_outside};
 use crate::saver::FINISH_TIMEOUT;
+
+/// `path`, absolute on this system: the record keeps only absolute paths, and `/a` is not one
+/// on Windows.
+fn absolute(path: &str) -> PathBuf {
+    if cfg!(windows) {
+        PathBuf::from(format!("C:{path}"))
+    } else {
+        PathBuf::from(path)
+    }
+}
 
 fn stamp(seconds: u64, len: u64, inode: u64) -> FileStamp {
     FileStamp {
@@ -52,12 +62,13 @@ fn a_save_tangles_only_an_approved_set_no_one_else_changed_and_says_why_not() {
 #[test]
 fn an_opened_file_the_record_keeps_holds_text_from_outside_unless_its_stamp_is_the_one_kept() {
     let mut remembered = Remembered::default();
-    let (org, other) = (Path::new("/a/init.org"), Path::new("/a/notes.org"));
+    let (org, other) = (absolute("/a/init.org"), absolute("/a/notes.org"));
+    let (org, other) = (org.as_path(), other.as_path());
     let read = stamp(100, 42, 7);
     // A file the record does not keep asks anyway: nothing to mark.
     assert!(!read_from_outside(&remembered, other, Some(read)));
     // Kept with no stamp, as step 6 kept it: asked once.
-    assert!(remembered.remember(org, &[PathBuf::from("/a/.zshrc")], None));
+    assert!(remembered.remember(org, &[absolute("/a/.zshrc")], None));
     assert!(read_from_outside(&remembered, org, Some(read)));
     remembered.restamp(org, read);
     assert!(!read_from_outside(&remembered, org, Some(read)));

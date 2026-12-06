@@ -67,7 +67,9 @@ fn the_first_tangle_asks_and_lists_the_whole_set() {
     // The first time, nothing is new: nothing is marked.
     let listing = question::listing(&planned, None);
     assert!(
-        listing.lines().all(|line| line.starts_with("  /")),
+        listing.lines().all(|line| line
+            .strip_prefix("  ")
+            .is_some_and(|path| Path::new(path).is_absolute())),
         "{listing}"
     );
     let _ = fs::remove_dir_all(&dir);
