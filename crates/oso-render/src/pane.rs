@@ -412,12 +412,13 @@ pub struct Masked<'a> {
     pub cursor: usize,
 }
 
-/// A float's panel (ADR 0075), drawn in pixels around cells, with its bottom corners rounded,
-/// a hairline in [`Face::FloatBorder`] and a soft shadow, all cut to its pane's region. On the
+/// A float's panel (ADR 0075), drawn in pixels around cells, with its corners rounded, a
+/// hairline in [`Face::FloatBorder`] and a soft shadow, all cut to its pane's region. On the
 /// frame's top row it also covers the margin above, up to the surface's edge, where its
-/// corners stay square.
+/// corners stay square and it has no hairline.
 pub struct Panel<'a> {
-    /// The cells it covers, in [`Face::Float`].
+    /// The cells it covers, in the theme's fill for a prompt's panel (ADR 0241), or in the
+    /// text's background for one with a `border`.
     pub cells: CellRect,
     /// Cells drawn as an input field, a little larger than they are, in [`Face::Field`]: its
     /// fill in the background and its outline in the foreground.

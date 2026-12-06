@@ -1042,6 +1042,35 @@ mod tests {
         assert_eq!(field.fill, theme().background(Face::Field));
         assert_eq!(field.outline, theme().foreground(Face::Field));
         assert_eq!(rounded[2].fill, theme().background(Face::Key));
+        // A prompt's panel has a fill of its own, apart from the text's (ADR 0241).
+        assert_eq!(panel.fill, theme().panel().fill);
+        assert_ne!(panel.fill, theme().background(Face::Text));
+    }
+
+    #[test]
+    fn a_panel_off_the_top_edge_has_all_four_corners_rounded_and_keeps_to_its_cells() {
+        // Where a completion's float starts, below the top row (ADR 0241).
+        let panes = [Pane {
+            panel: Some(Panel {
+                cells: rect(3, 2, 4, 10),
+                field: Some(rect(5, 4, 1, 6)),
+                field_room: rect(4, 3, 3, 8),
+                keys: &[],
+                marked: None,
+                selected: None,
+                border: false,
+            }),
+            ..pane(0, rect(0, 0, 12, 12), 16, PaneContent::Lines(&[]))
+        }];
+        let mut scene = Scene::new(LIMITS, theme());
+        build(&mut scene, &panes, &mut FakeAtlas::default());
+        let panel = scene.rounded()[0];
+        // Cells are 10 x 20 px from (8, 8): row 3 starts at y 68, and 8 points are 10 px.
+        assert_eq!(panel.rect, [28.0, 68.0, 100.0, 80.0]);
+        assert_eq!(panel.radii, [10.0; 4]);
+        assert_eq!(panel.fill, theme().panel().fill);
+        assert!(panel.params[0] > 0.0, "a hairline all round");
+        assert!(panel.shadow[3] > 0.0 && panel.params[2] > 0.0);
     }
 
     #[test]

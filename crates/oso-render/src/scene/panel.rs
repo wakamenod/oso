@@ -46,11 +46,8 @@ pub(super) fn boxes(
         (style.border, width, theme.background(Face::Text))
     } else {
         let width = whole(style.hairline, pt);
-        (
-            theme.background(Face::FloatBorder),
-            width,
-            theme.background(Face::Float),
-        )
+        // A prompt's panel, in a fill of its own (ADR 0241).
+        (theme.background(Face::FloatBorder), width, style.fill)
     };
     let (shadow, down, sigma) = if panel.border {
         ([0.0; 4], 0.0, 0.0)
