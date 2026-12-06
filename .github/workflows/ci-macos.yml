@@ -1,0 +1,25 @@
+# The Mac's `just ci` on pushes to main (ADR 0188, "Mac just ci on the newest push"), as
+# e2e-macos.yml runs its e2e. The Mac has one runner for it (docs/dev/ci-runner.md), and merges
+# on a busy day come faster than it ends a job. So a running run goes on, the newest push waits,
+# and a newer push replaces the waiting run, which ends cancelled in this workflow only: ci.yml's
+# ci-ok does not wait for it. The run reads the whole code at its head, so a failure here names a
+# range of merges, from the last run that passed. ci.yml runs Linux's and Windows' on every push.
+name: CI on macOS
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # One running and one waiting: GitHub replaces only a waiting run with a newer one.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/just-ci.yml
+    with:
+      systems: '["macos"]'

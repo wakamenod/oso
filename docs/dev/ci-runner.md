@@ -13,11 +13,11 @@ as amended):
 Both jobs run on pushes to `main`, and on a branch when its workflow is started by hand;
 a pull request runs neither
 ([ADR 0188](adr/0188-no-ci-on-pull-requests-and-mains-runs-never-cancelled.md)). On `main`,
-`just ci (macos)` runs in `ci.yml` for every push, and waits in line with several merges in a
-row. `just e2e (macos)` runs in its own workflow, `e2e-macos.yml` ("E2E on macOS"), for the
-newest push only: one runs, about 20 minutes, the newest push waits, and a newer push replaces
-the waiting one. `ci-ok` does not wait for it, so a Mac e2e failure shows in that workflow and
-names the merges since its last passing run. The two jobs run at once, and only `oso-mac`
+each runs in a workflow of its own for the newest push only: `just ci (macos)` in
+`ci-macos.yml` ("CI on macOS") and `just e2e (macos)` in `e2e-macos.yml` ("E2E on macOS").
+One runs, the newest push waits, and a newer push replaces the waiting one. `ci-ok` waits for
+neither, so a Mac failure shows in its workflow and names the merges since its last passing
+run. The two jobs run at once, and only `oso-mac`
 opens windows. Both runners run as the same
 macOS user and use the same hooks. The first runner keeps `oso`, the label every macOS job
 asked for before, so a branch that has not merged `main` since still runs both jobs there,
@@ -332,8 +332,8 @@ and `-`.
 
 - Settings → Actions → Runners shows `oso-mac` as Idle with the labels `self-hosted`,
   `macOS`, `ARM64` and `oso`, and `oso-mac-2` with `oso-ci` in place of `oso`.
-- Re-run the latest push to `main`'s CI run and its "E2E on macOS" run.
-  `e2e / just e2e (macos)` runs on `oso-mac` and `just ci (macos)` on `oso-mac-2`, at the same
+- Re-run the latest push to `main`'s "CI on macOS" run and its "E2E on macOS" run.
+  `e2e / just e2e (macos)` runs on `oso-mac` and `ci / just ci (macos)` on `oso-mac-2`, at the same
   time. In each job's
   log, "Set up runner" shows `oso-ci: cleaned for runner …` with that job's runner. Then
   `ls ~/ci-target/oso-mac/main ~/ci-target/oso-mac-2/main` lists `e2e` and `ci`.
@@ -366,8 +366,8 @@ and `-`.
 
 A macOS job stays "Queued" until its runner is back, and GitHub fails a job that waits more
 than 24 hours. No check is required yet, so nothing blocks a merge mechanically. On `main`,
-`ci-ok` waits for `just ci (macos)`, and "E2E on macOS" for `just e2e (macos)`; pull requests
-run neither.
+"CI on macOS" waits for `just ci (macos)`, and "E2E on macOS" for `just e2e (macos)`; `ci-ok`
+waits for neither, and pull requests run neither.
 
 To run both jobs on GitHub's runners instead:
 

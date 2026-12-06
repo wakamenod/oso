@@ -1,0 +1,120 @@
+# `just ci` on each system the caller names (ADR 0018, ADR 0021): ci.yml calls it for Linux and
+# Windows on a push to main, so that ci-ok covers them, and for all three when started by hand;
+# ci-macos.yml calls it for the Mac, on the newest push only (ADR 0188, "Mac just ci on the
+# newest push"). Actions are pinned by commit SHA; update the SHA and the version comment
+# together.
+name: just ci
+
+on:
+  workflow_call:
+    inputs:
+      systems:
+        description: The matrix's systems, as a JSON list.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  ci:
+    name: just ci (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # A run started by hand on a branch runs all three, through ci.yml.
+        os: ${{ fromJSON(inputs.systems) }}
+    # macOS runs on the author's self-hosted Mac (docs/dev/ci-runner.md, ADR 0166). The Mac
+    # has two runners: this job asks for oso-ci, the second one's label, and e2e asks for oso,
+    # the first one's, so that the two run at once and only one opens windows. The repository
+    # variable OSO_MACOS_RUNNER, a runner label such as macos-latest, overrides the Mac while
+    # it is offline. No pull request runs this workflow (ADR 0188); the runner's own
+    # job-started hook refuses a fork's job all the same.
+    runs-on: ${{ matrix.os != 'macos' && matrix.os || vars.OSO_MACOS_RUNNER || fromJSON('["self-hosted", "macOS", "ARM64", "oso-ci"]') }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # Installs the toolchain pinned in rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2.9.3
+        if: runner.environment == 'github-hosted'
+        with:
+          # Only main writes the cache, so a branch cannot poison it.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The self-hosted Mac keeps its build between jobs instead, outside the workspace, which
+      # checkout cleans: branches (the pr folder) and main each have their own, so main never
+      # builds on what a branch left (ADR 0166). Each runner has its own folder, named as the
+      # runner, and its hooks clean only that one. git clean removes only the link.
+      - name: Keep the build on the runner
+        if: runner.environment == 'self-hosted'
+        env:
+          KIND: ${{ github.ref == 'refs/heads/main' && 'main' || 'pr' }}
+          JOB: ${{ github.job }}
+          # So that A-Z below means ASCII letters only.
+          LC_ALL: C
+        run: |
+          # The hooks refuse the same names; pr and main were the folders of a single runner.
+          case "$RUNNER_NAME" in
+            '' | . | .. | pr | main | *[!A-Za-z0-9._-]*)
+              echo "error: the runner's name cannot name a build folder: '$RUNNER_NAME'"
+              exit 1 ;;
+          esac
+          dir="$HOME/ci-target/$RUNNER_NAME/$KIND/$JOB"
+          mkdir -p "$dir"
+          rm -rf target
+          ln -s "$dir" target
+      # just from the cache or its release through the API, checked (.github/actions).
+      - uses: $/.github/actions/install-just
+      # Zig and libghostty-vt's tarballs for oso-term's build script (ADR 0120); Windows
+      # builds no terminal yet.
+      - if: runner.os != 'Windows'
+        uses: $/.github/actions/install-zig
+      - if: runner.os != 'Windows'
+        uses: $/.github/actions/fetch-ghostty-vt
+      # The archive Zig last built, which rust-cache drops: Zig takes 2.5 to 4 minutes of a
+      # cold `just ci` (.github/actions, ADR 0021). The self-hosted Mac keeps it in its build.
+      - id: ghostty-vt-archive
+        if: runner.environment == 'github-hosted' && runner.os != 'Windows'
+        uses: $/.github/actions/restore-ghostty-vt-archive
+        with:
+          name: debug
+          path: target/debug/ghostty-vt-cache
+      # On Windows, just runs recipes with Git Bash's sh. Fail early if missing.
+      - run: sh -c 'command -v sh'
+      - run: just ci
+      # Only main writes the cache, as with the build cache (ADR 0021).
+      - name: Save libghostty-vt's archive
+        if: steps.ghostty-vt-archive.outputs.key != '' && steps.ghostty-vt-archive.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ steps.ghostty-vt-archive.outputs.path }}
+          key: ${{ steps.ghostty-vt-archive.outputs.key }}
+      # oso-platform's macOS API, with oso's own window layer, has a snapshot of its own,
+      # taken on macOS (ADR 0070). It runs here rather than in a job of its own, so that a
+      # push starts one macOS job fewer. Nightly is installed only for it, for rustdoc JSON;
+      # versions come from the Justfile.
+      - name: Install nightly and cargo-public-api
+        if: runner.os == 'macOS'
+        run: |
+          rustup toolchain install "$(just --evaluate nightly)" --profile minimal
+          rustup target add --toolchain "$(just --evaluate nightly)" "$(just --evaluate api_macos_target)"
+          cargo install --locked "cargo-public-api@$(just --evaluate cargo_public_api)"
+      - name: Public API on macOS
+        if: runner.os == 'macOS'
+        run: just public-api-macos-check
+      # The macOS release binary has oso's own window layer, with dev-only code of its own, so
+      # it is searched here too, as the release-safety job searches Linux's (ADR 0016,
+      # ADR 0070).
+      - name: Release safety on macOS
+        if: runner.os == 'macOS'
+        run: just release-safety
+      # Warns, and does not fail. The budget is 30 s on the author's Mac, and
+      # this runner takes twice as long: 7.6 to 9.4 s against 4.6 s (ADR 0050).
+      - name: Test time budget
+        if: runner.os == 'Linux'
+        run: just test-time 60
