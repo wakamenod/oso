@@ -242,15 +242,39 @@ fn a_child_is_waited_for_and_killed_as_the_standard_librarys_is() {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn a_running_child_s_memory_is_read_and_a_waited_one_s_is_not() {
+    /// Ends the child however the test ends, a panic included, so that no `sh` is left.
+    struct Ended(Child);
+    impl Drop for Ended {
+        fn drop(&mut self) {
+            drop(self.0.stdin.take());
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
     let sh = sh();
-    let args = ["-c".into(), "exec sleep 60".into()];
-    let mut child = spawn(&request(&sh, &args)).unwrap();
-    let bytes = child.footprint().unwrap();
+    // Read only once `sh` has run: a child just made has only the page it starts on resident
+    // until it runs, which a loaded system can show. It then waits on its input, as itself.
+    let args = ["-c".into(), "echo ready; read line".into()];
+    let mut child = Ended(
+        spawn(&Spawn {
+            stdin: Source::Piped,
+            stdout: Sink::Piped,
+            ..request(&sh, &args)
+        })
+        .unwrap(),
+    );
+    let mut ready = [0u8; 6];
+    let stdout = child.0.stdout.as_mut().unwrap();
+    stdout.read_exact(&mut ready).unwrap();
+    assert_eq!(&ready, b"ready\n");
+    let bytes = child.0.footprint().unwrap();
     assert!(bytes > 4096 && bytes < 1 << 30, "{bytes}");
-    child.kill().unwrap();
-    child.wait().unwrap();
+    drop(child.0.stdin.take());
+    child.0.kill().unwrap();
+    child.0.wait().unwrap();
     assert_eq!(
-        child.footprint().unwrap_err().kind(),
+        child.0.footprint().unwrap_err().kind(),
         io::ErrorKind::NotFound
     );
 }
