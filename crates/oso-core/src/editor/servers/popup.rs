@@ -198,6 +198,7 @@ impl Editor {
         let text = buffer.text();
         let word = text_of(text, popup.followed[popup.ident]..cursor);
         popup.matched.set_input_with(&word, None);
+        popup.matched.prefix_first();
         if popup.matched.is_empty() {
             self.free_on_the_worker(Box::new(popup));
             return Err(Some("No completions"));
@@ -334,6 +335,7 @@ impl Editor {
             return;
         };
         popup.matched.set_input_with(&word, None);
+        popup.matched.prefix_first();
         if popup.matched.is_empty() {
             self.close_completion_popup();
         }
