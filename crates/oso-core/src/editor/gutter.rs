@@ -140,6 +140,18 @@ impl Editor {
         self.sign_columns(window) + self.number_columns(window)
     }
 
+    /// The columns of `window`'s gutter with line numbers on, whatever the visual aids say, as
+    /// `consult-goto-line` shows them while it reads (ADR 0233); a terminal and a web page have
+    /// none.
+    pub(super) fn numbered_gutter_columns(&self, window: &Window) -> usize {
+        let shown = self.shown(window);
+        if shown.is_terminal() || shown.is_page() {
+            return self.gutter_columns(window);
+        }
+        let numbers = columns_for(shown.text().line_count());
+        self.sign_columns(window) + self.number_columns(window).max(numbers)
+    }
+
     /// The sign column's cell while a language server follows `window`'s buffer (ADR 0138), or
     /// none.
     fn sign_columns(&self, window: &Window) -> usize {

@@ -119,7 +119,10 @@ impl Dispatcher {
             return refused("a yank is waiting for the clipboard".into());
         }
         // A count repeats the command's work; a number, such as a line, is only a value.
-        let repeats = !matches!(command.args, oso_core::command::ArgSpec::Number { .. });
+        let repeats = !matches!(
+            command.args,
+            oso_core::command::ArgSpec::Number { .. } | oso_core::command::ArgSpec::Line { .. }
+        );
         if let Given::Count(n) = given
             && repeats
             && n.unsigned_abs() > MAX_REMOTE_COUNT.unsigned_abs()

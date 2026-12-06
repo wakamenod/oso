@@ -1,0 +1,123 @@
+---
+source: crates/oso/src/dispatch/grid_tests.rs
+description: "text: line 1\\nline 2\\nline 3\\nline 4\\nline 5\\nline 6\\nline 7\\nline 8\\nline 9\\nline 10\\nline 11\\nline 12\\nline 13\\nline 14\\nline 15\\nline 16\\nline 17\\nline 18\\nline 19\\nline 20\\nline 21\\nline 22\\nline 23\\nline 24\\nline 25\\nline 26\\nline 27\\nline 28\\nline 29\\nline 30\\nline 31\\nline 32\\nline 33\\nline 34\\nline 35\\nline 36\\nline 37\\nline 38\\nline 39\\nline 40\\n"
+---
+keys: M-g M-g
+│  1 ┆line 1                                                  │
+:     o                                                       :
+│  2 ┆line 2                                                  │
+│  3 ┆line 3                                                  │
+│  4 ┆line 4                                                  │
+│  5 ┆line 5                                                  │
+│  6 ┆line 6                                                  │
+│  7 ┆line 7                                                  │
+│  8 ┆line 8                                                  │
+│  9 ┆line 9                                                  │
+│ 10 ┆line 10                                                 │
+--- test  1:0  Fundamental  UTF-8 LF                         -
+"                                                            "
+float at row 0, column 10: 4 x 40
+│  Go to line:                           │
+│                                        │
+│ [                                    ] │
+:  ^                                     :
+└────────────────────────────────────────┘
+
+keys: 3
+│  1 ┆line 1                                                  │
+│  2 ┆line 2                                                  │
+│  3 ┆line 3                                                  │
+:     o                                                       :
+│  4 ┆line 4                                                  │
+│  5 ┆line 5                                                  │
+│  6 ┆line 6                                                  │
+│  7 ┆line 7                                                  │
+│  8 ┆line 8                                                  │
+│  9 ┆line 9                                                  │
+│ 10 ┆line 10                                                 │
+--- test  3:0  Fundamental  UTF-8 LF                         -
+"                                                            "
+float at row 0, column 10: 4 x 40
+│  Go to line:                           │
+│                                        │
+│ [3                                   ] │
+:   ^                                    :
+└────────────────────────────────────────┘
+
+keys: 0
+│ 25 ┆line 25                                                 │
+│ 26 ┆line 26                                                 │
+│ 27 ┆line 27                                                 │
+│ 28 ┆line 28                                                 │
+│ 29 ┆line 29                                                 │
+│ 30 ┆line 30                                                 │
+:     o                                                       :
+│ 31 ┆line 31                                                 │
+│ 32 ┆line 32                                                 │
+│ 33 ┆line 33                                                 │
+│ 34 ┆line 34                                                 │
+--- test  30:0  Fundamental  UTF-8 LF                        -
+"                                                            "
+float at row 0, column 10: 4 x 40
+│  Go to line:                           │
+│                                        │
+│ [30                                  ] │
+:    ^                                   :
+└────────────────────────────────────────┘
+
+keys: : 4
+│ 25 ┆line 25                                                 │
+│ 26 ┆line 26                                                 │
+│ 27 ┆line 27                                                 │
+│ 28 ┆line 28                                                 │
+│ 29 ┆line 29                                                 │
+│ 30 ┆line 30                                                 │
+:         o                                                   :
+│ 31 ┆line 31                                                 │
+│ 32 ┆line 32                                                 │
+│ 33 ┆line 33                                                 │
+│ 34 ┆line 34                                                 │
+--- test  30:4  Fundamental  UTF-8 LF                        -
+"                                                            "
+float at row 0, column 10: 4 x 40
+│  Go to line:                           │
+│                                        │
+│ [30:4                                ] │
+:      ^                                 :
+└────────────────────────────────────────┘
+
+keys: x
+│  1 ┆line 1                                                  │
+:     o                                                       :
+│  2 ┆line 2                                                  │
+│  3 ┆line 3                                                  │
+│  4 ┆line 4                                                  │
+│  5 ┆line 5                                                  │
+│  6 ┆line 6                                                  │
+│  7 ┆line 7                                                  │
+│  8 ┆line 8                                                  │
+│  9 ┆line 9                                                  │
+│ 10 ┆line 10                                                 │
+--- test  1:0  Fundamental  UTF-8 LF                         -
+"                                                            "
+float at row 0, column 10: 4 x 40
+│  Go to line:                           │
+│                                        │
+│ [30:4x              [Enter a number.]] │
+:       ^                                :
+└────────────────────────────────────────┘
+
+keys: C-g
+│line 1                                                      │
+:^                                                           :
+│line 2                                                      │
+│line 3                                                      │
+│line 4                                                      │
+│line 5                                                      │
+│line 6                                                      │
+│line 7                                                      │
+│line 8                                                      │
+│line 9                                                      │
+│line 10                                                     │
+=-- test  1:0  Fundamental  UTF-8 LF                         =
+"Quit                                                        "

@@ -506,6 +506,9 @@ pub oso_core::command::ArgSpec::File::prompt: &'static str
 pub oso_core::command::ArgSpec::Key
 pub oso_core::command::ArgSpec::KillEntry
 pub oso_core::command::ArgSpec::KillEntry::prompt: &'static str
+pub oso_core::command::ArgSpec::Line
+pub oso_core::command::ArgSpec::Line::history: &'static str
+pub oso_core::command::ArgSpec::Line::prompt: &'static str
 pub oso_core::command::ArgSpec::Listed
 pub oso_core::command::ArgSpec::Listed::history: &'static str
 pub oso_core::command::ArgSpec::Listed::list: &'static str
@@ -4336,6 +4339,11 @@ pub fn oso_core::editor::Editor::take_released_starts(&mut self) -> alloc::vec::
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::offer_prompt_default(&mut self, oso_core::minibuffer::PromptId, impl core::convert::Into<alloc::string::String>)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::open_line_prompt(&mut self, &str, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::place_behind(&self) -> core::option::Option<(oso_core::window::WindowId, oso_core::buffer::BufferId, usize)>
+pub fn oso_core::editor::Editor::place_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>, &mut oso_core::editor::MatchCells)
+pub fn oso_core::editor::Editor::typed_line_offset(&self, &str) -> core::option::Option<usize>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::open_past_prompts(&mut self, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::set_past_prompts(&mut self, alloc::sync::Arc<[alloc::sync::Arc<str>]>)
 pub fn oso_core::editor::Editor::take_past_prompt(&mut self) -> core::option::Option<alloc::sync::Arc<str>>
@@ -4371,9 +4379,6 @@ pub fn oso_core::editor::Editor::pair_window(&mut self, oso_core::frame::Way, os
 pub fn oso_core::editor::Editor::set_row_map(&mut self, oso_core::window::WindowId, oso_core::window::RowMap) -> bool
 pub fn oso_core::editor::Editor::turn_pair(&mut self, oso_core::window::WindowId, oso_core::frame::Way) -> core::result::Result<bool, oso_core::frame::TooSmall>
 pub fn oso_core::editor::Editor::unpair(&mut self, oso_core::window::WindowId) -> bool
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::place_behind(&self) -> core::option::Option<(oso_core::window::WindowId, oso_core::buffer::BufferId, usize)>
-pub fn oso_core::editor::Editor::place_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>, &mut oso_core::editor::MatchCells)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::preview_cells(&self, &oso_core::window::Screen, &mut oso_core::editor::MatchCells)
 impl oso_core::editor::Editor

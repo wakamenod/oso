@@ -61,6 +61,32 @@ fn a_line_past_the_ends_goes_to_the_nearest() {
 }
 
 #[test]
+fn m_g_m_g_reads_a_line_and_a_column_and_m_g_g_stays_plain() {
+    let (mut d, mut editor) = on(LINES);
+    send(&mut d, &mut editor, "M-g M-g 2 : 1");
+    let tiled = editor.tiled().0.selections.primary().cursor;
+    assert_eq!(tiled, 0, "nothing moves while it reads");
+    send(&mut d, &mut editor, "RET");
+    assert!(editor.prompt().is_none());
+    assert_eq!(cursors(&editor), ["one\nt".len()]);
+    send(&mut d, &mut editor, "M-g M-g x RET");
+    let said = editor.prompt().and_then(|prompt| prompt.message());
+    assert_eq!(said, Some("Enter a number."), "RET leaves it open");
+    send(&mut d, &mut editor, "C-g M-g g 2 : 1 RET");
+    let said = editor.prompt().and_then(|prompt| prompt.message());
+    assert_eq!(said, Some("Not a number"), "M-g g is goto-line");
+    let (mut d, mut editor) = on("ab\ne\u{301}x\n");
+    send(&mut d, &mut editor, "M-g M-g 2 : 1 RET");
+    assert_eq!(cursors(&editor), ["ab\n".len()], "a cluster's start");
+    for (keys, at) in [("C-u 3 M-g M-g", "one\ntwo\n".len()), ("M-- M-g M-g", 0)] {
+        let (mut d, mut editor) = on(LINES);
+        send(&mut d, &mut editor, keys);
+        assert!(editor.prompt().is_none(), "{keys}");
+        assert_eq!(cursors(&editor), [at], "{keys}");
+    }
+}
+
+#[test]
 fn a_number_typed_as_a_prefix_stands_for_the_answer_and_c_u_alone_does_not() {
     for keys in ["C-u 3 M-g g", "M-3 M-g g"] {
         let (mut d, mut editor) = on(LINES);

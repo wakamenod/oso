@@ -12,24 +12,101 @@
 //!   own, where it is.
 //! - While a search's first rows are on their way, the last place stays, so that each key does
 //!   not show the window's own place for a moment.
+//! - `consult-goto-line`'s prompt (`M-g M-g`, PR D) shows the line typed, at its start or at
+//!   `line:column`, with line numbers in the gutter while it reads. Until a line is typed the
+//!   window shows its own place with them; other text says [`ENTER_NUMBER`].
 
-use super::{StandIn, wrap_as};
+use super::{StandIn, regions_with, wrap_as};
 use crate::buffer::BufferId;
 use crate::editor::aids::line_band;
 use crate::editor::{Editor, MatchCells};
-use crate::frame::CellRect;
-use crate::minibuffer::PromptId;
+use crate::frame::{self, CellRect, FrameSize};
+use crate::minibuffer::{self, Kind, PromptError, PromptId};
+use crate::rope::Rope;
 use crate::selection::SelectionSet;
 use crate::window::{self, Recenter, Screen, Scroll, Window, WindowId};
 
+/// What `consult-goto-line`'s prompt says of text that names no line, as consult does.
+const ENTER_NUMBER: &str = "Enter a number.";
+
 impl Editor {
+    /// Opens `consult-goto-line`'s prompt, which says `label` and keeps its answers in the
+    /// history `history`: the window behind it shows the line typed (ADR 0233).
+    ///
+    /// # Errors
+    ///
+    /// [`PromptError::TooDeep`] with as many prompts open as may be. Nothing changes.
+    pub fn open_line_prompt(
+        &mut self,
+        label: &str,
+        history: &'static str,
+    ) -> Result<PromptId, PromptError> {
+        let id = self.open_prompt(
+            label,
+            Kind::Text {
+                history: Some(history),
+            },
+        )?;
+        self.behind.prompt = Some(id);
+        self.behind.line = Some(id);
+        self.fit_behind();
+        Ok(id)
+    }
+
+    /// Where the answer `typed` of `consult-goto-line` goes in the selected window's buffer:
+    /// the start of its line, from 1, or `line:column` characters into it, as consult reads
+    /// them. A line past the last goes to the last, and a column past the line's end to its end.
+    /// `None` for text that names no line.
+    pub fn typed_line_offset(&self, typed: &str) -> Option<usize> {
+        line_offset(self.current().1.text(), typed)
+    }
+
+    /// Whether the innermost prompt is `consult-goto-line`'s.
+    fn reads_line(&self) -> bool {
+        let innermost = self.prompt().map(crate::minibuffer::Prompt::id);
+        innermost.is_some() && innermost == self.behind.line
+    }
+
+    /// What the prompt `id`, which reads `kind`, says of `typed` if it refuses it as its answer
+    /// and stays open: text that is no number in a number's prompt, or that names no line in
+    /// `consult-goto-line`'s (ADR 0233).
+    pub(in crate::editor) fn answer_refused(
+        &self,
+        id: PromptId,
+        kind: Kind,
+        typed: &str,
+    ) -> Option<&'static str> {
+        if matches!(kind, Kind::Number { .. }) && minibuffer::parse_number(typed).is_none() {
+            return Some("Not a number");
+        }
+        (self.behind.line == Some(id) && parse_line(typed).is_none()).then_some(ENTER_NUMBER)
+    }
+
     /// Whether the innermost prompt lists places it shows behind its float: `C-.`'s marks,
-    /// `M-g i`'s definitions or `M-s l`'s lines.
+    /// `M-g i`'s definitions or `M-s l`'s lines, or reads a line, as `consult-goto-line`.
     fn lists_places(&self) -> bool {
         let innermost = self.prompt().map(crate::minibuffer::Prompt::id);
         let listed = self.place_list.as_ref().map(|list| list.prompt);
         self.previews_behind()
-            && ((innermost.is_some() && listed == innermost) || self.searches_lines())
+            && ((innermost.is_some() && listed == innermost)
+                || self.searches_lines()
+                || self.reads_line())
+    }
+
+    /// The place `consult-goto-line`'s answer names in the tiled window's buffer, or the
+    /// window's own cursor until it names one, which then says [`ENTER_NUMBER`] if anything is
+    /// typed.
+    fn typed_line_place(&mut self) -> Option<(BufferId, usize)> {
+        let prompt = self.prompt()?;
+        let typed = self.buffer(prompt.buffer())?.text().to_string();
+        let said = prompt.message().is_some();
+        let window = self.tiled().0;
+        let (id, cursor) = (window.buffer(), window.selections.primary().cursor);
+        let at = line_offset(self.buffer(id)?.text(), &typed);
+        if at.is_none() && !typed.is_empty() && !said {
+            self.say_in_prompt(ENTER_NUMBER.into(), false);
+        }
+        Some((id, at.unwrap_or(cursor)))
     }
 
     /// Brings the stand-in in step with the selected row's place, and gives whether the
@@ -41,9 +118,12 @@ impl Editor {
         let Some(prompt) = self.prompt().map(crate::minibuffer::Prompt::id) else {
             return false;
         };
-        let wanted = (self.selected_place())
-            .or_else(|| self.selected_line_place())
-            .filter(|(id, _)| self.safe_behind(*id));
+        let wanted = if self.reads_line() {
+            self.typed_line_place()
+        } else {
+            (self.selected_place()).or_else(|| self.selected_line_place())
+        };
+        let wanted = wanted.filter(|(id, _)| self.safe_behind(*id));
         let Some((id, at)) = wanted else {
             let kept = self.search_pending() && self.place_stand_in().is_some();
             if !kept {
@@ -77,9 +157,19 @@ impl Editor {
         let real = &self.windows[index];
         let under = *self.regions(real.id())?;
         let mut window = Window::new(real.id(), id);
-        let regions = self.regions_for(&window, under);
-        window.set_size(regions.text.view_size());
         let shown = self.buffer(id)?;
+        let regions = if self.reads_line() {
+            // Line numbers while it reads, as `consult-goto-line-numbers` turns them on.
+            let room = FrameSize {
+                rows: self.frame.size().rows,
+                columns: under.area().columns,
+            };
+            let gutter = frame::fitting_gutter(room, self.numbered_gutter_columns(&window));
+            regions_with(under, gutter)
+        } else {
+            self.regions_for(&window, under)
+        };
+        window.set_size(regions.text.view_size());
         let display = shown.display();
         let revision = shown.revision();
         wrap_as(&mut window, shown);
@@ -148,6 +238,46 @@ impl Editor {
         band.extend(line_band(line, regions.text, screen));
         self.line_matches_behind((regions.text, screen), (id, at), matches);
     }
+}
+
+/// The line and the column `typed` names, as consult reads them: `12`, `12:` or `12:3`.
+fn parse_line(typed: &str) -> Option<(usize, usize)> {
+    let (line, column) = typed.split_once(':').unwrap_or((typed, ""));
+    let number = |digits: &str| {
+        (digits.bytes().all(|byte| byte.is_ascii_digit()))
+            .then(|| digits.parse().unwrap_or(usize::MAX))
+    };
+    if line.is_empty() {
+        return None;
+    }
+    Some((
+        number(line)?,
+        if column.is_empty() {
+            0
+        } else {
+            number(column)?
+        },
+    ))
+}
+
+/// Where `typed` goes in `text`, as [`Editor::typed_line_offset`] says.
+fn line_offset(text: &Rope, typed: &str) -> Option<usize> {
+    let (line, column) = parse_line(typed)?;
+    let row = line.saturating_sub(1).min(text.line_count() - 1);
+    let (start, end) = (text.line_start(row), text.line_end(row));
+    // At most `column` characters: a line as long as the text costs no more than they.
+    let mut at = start;
+    let mut left = column;
+    'line: for chunk in text.chunks_in_range(start..end) {
+        for character in chunk.chars() {
+            if left == 0 {
+                break 'line;
+            }
+            left -= 1;
+            at += character.len_utf8();
+        }
+    }
+    Some(at)
 }
 
 #[cfg(test)]

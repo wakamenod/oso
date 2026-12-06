@@ -25,6 +25,8 @@ pub(super) struct Behind {
     /// The last prompt opened to preview behind its float; it does while it is the innermost.
     pub(super) prompt: Option<PromptId>,
     stand_in: Option<StandIn>,
+    /// The last prompt opened as `consult-goto-line`'s, which reads a line (ADR 0233).
+    line: Option<PromptId>,
     /// The recent file asked for with `C-M-n` or `C-M-p`, and what the host read of it.
     keyed: Option<recent::Keyed>,
     pub(super) file: FilePreview,

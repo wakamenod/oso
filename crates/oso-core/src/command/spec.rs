@@ -21,6 +21,14 @@ pub enum ArgSpec {
         prompt: &'static str,
         history: &'static str,
     },
+    /// A line, and a column after `:`, as `consult-goto-line` reads them (`12`, `12:3`), read
+    /// in a prompt that says `prompt` and kept in the history named `history`, while the window
+    /// behind it shows the place typed (ADR 0233). A numeric prefix argument stands for the
+    /// line, with no prompt. The command reads it with [`Ctx::answer`](super::Ctx::answer).
+    Line {
+        prompt: &'static str,
+        history: &'static str,
+    },
     /// Text, read in a prompt that says `prompt` and kept in the history named `history`
     /// (ADR 0085). The agent channel gives it with the command, with no prompt. The command
     /// reads it with [`Ctx::answer`](super::Ctx::answer).

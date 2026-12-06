@@ -18,9 +18,8 @@
 //! `\xNN` escapes on screen, and tabs are tabs.
 
 use oso_core::buffer::{Buffer, BufferId, Mode, ReadOnly};
-use oso_core::complete::Candidates;
 use oso_core::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
-use oso_core::editor::{Editor, Preview, Status};
+use oso_core::editor::{Editor, Status};
 use oso_core::frame::{CellRect, PixelRect};
 use oso_core::jump::Stage;
 use oso_core::key::KeyPress;
@@ -38,6 +37,7 @@ pub use folds::{fold, unfold};
 
 mod folds;
 mod popup;
+mod prompt;
 mod rings;
 mod syntax;
 mod text;
@@ -242,6 +242,7 @@ fn prompts_state(editor: &Editor) -> Value {
             let region = layout
                 .filter(|_| shown && index + 1 == count)
                 .map(|layout| region_state(layout.regions.outer));
+            let line = prompt::line_place(editor).filter(|_| shown && index + 1 == count);
             json!({
                 "depth": index + 1,
                 "kind": kind,
@@ -256,80 +257,15 @@ fn prompts_state(editor: &Editor) -> Value {
                 "completion": prompt
                     .candidates()
                     .filter(|_| shown && index + 1 == count && !editor.kill_list_open())
-                    .map(|candidates| completion_state(editor, candidates)),
+                    .map(|candidates| prompt::completion_state(editor, candidates)),
                 // A date prompt's calendar: the day it selects, today and the default (ADR 0193).
-                "date": date_state(prompt).filter(|_| shown),
+                "date": prompt::date_state(prompt).filter(|_| shown),
+                // `consult-goto-line`'s place behind it, as a completion's (ADR 0233).
+                "behind_kind": line.map(|_| "place"),
+                "behind_at": line,
             })
         })
         .collect()
-}
-
-/// A date prompt's selected day, today and default, as `YYYY-MM-DD`; `None` for another prompt.
-fn date_state(prompt: &oso_core::minibuffer::Prompt) -> Option<Value> {
-    let oso_core::minibuffer::Kind::Date { default, today } = prompt.kind() else {
-        return None;
-    };
-    Some(json!({
-        "selected": prompt.date().map(|date| date.to_string()),
-        "today": today.to_string(),
-        "default": default.to_string(),
-    }))
-}
-
-/// How many candidates match of how many, which is selected, the names of those in the rows
-/// shown, as the float shows them (ADR 0076), whether what is typed is selected, and which
-/// buffer the preview shows, by id and never its text, or `null` when it shows none or withholds
-/// it (ADR 0088), and what kind of thing it shows: `buffer`, `excerpt`, `withheld`, `kill`,
-/// `not-open` (ADR 0148) or `null` (ADR 0114); and `behind`, the buffer `C-x b` shows in the
-/// window behind its float, by id, or `null` while that window shows its own (ADR 0232), and
-/// `behind_kind`: `buffer`, `excerpt` (PR B), `place` at `behind_at` (ADR 0233), or `null`.
-fn completion_state(editor: &Editor, candidates: &Candidates) -> Value {
-    let behind_kind = match (editor.preview_behind(), editor.window_behind()) {
-        (Some(_), _) if editor.place_behind().is_some() => Some("place"),
-        (Some(_), _) => Some("buffer"),
-        (None, Some(_)) => Some("excerpt"),
-        (None, None) => None,
-    };
-    let rows = candidates
-        .shown(editor.candidate_rows())
-        .map(|(_, candidate)| candidate.text())
-        .collect::<Vec<_>>();
-    let shown = editor.preview();
-    let preview = match shown {
-        Some(Preview::Buffer { id, .. }) => Some(id.get()),
-        Some(
-            Preview::Withheld | Preview::NotOpen | Preview::Text { .. } | Preview::Excerpt { .. },
-        )
-        | None => None,
-    };
-    // What kind of thing it shows, for a flow to wait on; never what it shows (ADR 0114).
-    let preview_kind = shown.map(|shown| match shown {
-        Preview::Buffer { .. } => "buffer",
-        Preview::Withheld => "withheld",
-        Preview::NotOpen => "not-open",
-        Preview::Text { .. } => "kill",
-        Preview::Excerpt { .. } => "excerpt",
-    });
-    json!({
-        "count": candidates.len(),
-        "total": candidates.total(),
-        "selected": candidates.selected(),
-        "typed": candidates.on_input(),
-        "rows": rows,
-        "preview": preview,
-        "preview_kind": preview_kind,
-        "behind": editor.preview_behind().map(|(_, id)| id.get()),
-        "behind_kind": behind_kind,
-        "behind_at": editor.place_behind().map(|(_, _, at)| at),
-        // A prompt that reads a path: the directory it starts from, and whether a listing is
-        // on its way (ADR 0087).
-        "directory": editor
-            .file_directory()
-            .map(|directory| oso_core::complete::typed_form(directory, true, editor.home())),
-        "pending": editor.files_pending()
-            || editor.completion_pending()
-            || editor.directory_answer_waits(),
-    })
 }
 
 /// What a prompt holds, cut on a character boundary to the longest answer a history keeps,

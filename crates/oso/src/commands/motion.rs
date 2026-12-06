@@ -35,6 +35,17 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "consult-goto-line",
+        doc: "Move point to line N, or to `N:COLUMN`, showing it behind the prompt as it is typed.\n\nAs consult's `consult-goto-line`: the window behind the prompt shows the line typed, with line numbers, and moves nothing until `RET` (ADR 0233). A numeric prefix argument gives the line with no prompt. A line past the last goes to the last, and a column past the line's end to its end. Other text says \"Enter a number.\" and leaves the prompt open. Every cursor goes there, and they become one.",
+        args: ArgSpec::Line {
+            prompt: "Go to line: ",
+            history: "consult-goto-line",
+        },
+        reach: Reach::Look,
+        run: consult_goto_line,
+        state: None,
+    },
+    Command {
         name: "forward-char",
         doc: "Move point N characters forward (backward if N is negative).\n\nA character is what the screen shows as one: a grapheme cluster such as `が` or an emoji sequence, a tab, a line break or an escape. At the end of the buffer, signal \"End of buffer\". A count that would read too much goes as far as it may and signals \"Count too large\".",
         args: ArgSpec::Count,
@@ -294,6 +305,20 @@ fn goto_line(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let offset = text.line_start(row);
     // As `M-<` does: the mark where the cursors were, so that `C-u C-SPC` comes back.
     jump(ctx, Args::NONE, |_, _| offset)
+}
+
+fn consult_goto_line(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    // A numeric prefix argument comes as the answer too: one before the first line goes there.
+    let typed = ctx.answer().unwrap_or_default();
+    let offset = (ctx.editor.typed_line_offset(typed)).or_else(|| ctx.number().map(|_| 0));
+    let Some(offset) = offset else {
+        return Err(CommandError::new("Enter a number."));
+    };
+    // As `goto-line`: the mark where the cursors were. A column inside a cluster, as after `e`
+    // in `é` typed as two characters, goes to its start.
+    jump(ctx, Args::NONE, |display, _| {
+        motion::cluster_start(display, offset)
+    })
 }
 
 /// Moves every cursor to the offset `target` gives, from the buffer's length, as

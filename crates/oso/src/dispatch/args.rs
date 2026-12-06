@@ -158,6 +158,10 @@ pub fn map(
         }
         (ArgSpec::Number { .. }, Given::Count(n)) => answered(n.to_string()),
         (ArgSpec::Number { .. }, _) => Err(format!("{name} needs a number")),
+        // A line, or `line:column` as text, which the command reads (ADR 0233).
+        (ArgSpec::Line { .. }, Given::Count(n)) => answered(n.to_string()),
+        (ArgSpec::Line { .. }, Given::Text(text)) => answered(text.to_owned()),
+        (ArgSpec::Line { .. }, _) => Err(format!("{name} needs a line")),
         (ArgSpec::Text { .. }, Given::Text(text)) => answered(text.to_owned()),
         (ArgSpec::Text { .. }, _) => Err(format!("{name} needs text")),
         // Given text stands for what `C-u` would ask; none runs it at once.

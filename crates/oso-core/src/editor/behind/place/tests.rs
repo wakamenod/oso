@@ -246,3 +246,111 @@ fn c_dot_draws_its_places_line_and_no_matches() {
     assert!(matches.current.is_empty(), "C-. searches nothing");
     assert!(matches.others.is_empty());
 }
+
+/// Opens `consult-goto-line`'s prompt if none is open, and types `typed` in it.
+fn goto_line(editor: &mut Editor, typed: &str) {
+    if editor.prompt().is_none() {
+        editor
+            .open_line_prompt("Go to line: ", "consult-goto-line")
+            .unwrap();
+    }
+    let id = editor.prompt().unwrap().buffer();
+    let end = editor.buffer(id).unwrap().text().len();
+    editor.apply_edits(id, &[edit(end..end, typed)]).unwrap();
+    editor.follow_cursor();
+}
+
+/// The gutter's columns of the window drawn for the tiled window.
+fn drawn_gutter(editor: &Editor) -> usize {
+    let id = editor.tiled().0.id();
+    editor.drawn_window(id).unwrap().2.gutter.columns
+}
+
+#[test]
+fn m_g_m_g_draws_the_line_typed_with_line_numbers_and_moves_nothing() {
+    let mut editor = editor();
+    let before = visible(&editor);
+    let (id, buffer) = (editor.tiled().0.id(), editor.tiled().0.buffer());
+    goto_line(&mut editor, "");
+    let two = start_of(&editor, 2);
+    assert_eq!(
+        editor.place_behind(),
+        Some((id, buffer, two)),
+        "nothing typed: the window's own place"
+    );
+    assert!(drawn_gutter(&editor) > 0, "line numbers while it reads");
+    assert_eq!(drawn_line(&editor), (2, true));
+    goto_line(&mut editor, "6");
+    assert_eq!(drawn_line(&editor), (6, true), "previewed as typed");
+    goto_line(&mut editor, "0");
+    assert_eq!(drawn_line(&editor), (60, true), "out of view: recentred");
+    assert_eq!(visible(&editor), before, "the window itself never moved");
+    editor.quit();
+    editor.follow_cursor();
+    assert_eq!(editor.place_behind(), None);
+    assert_eq!(visible(&editor), before);
+    let id = editor.tiled().0.id();
+    let own = editor.frame().regions(id).unwrap().gutter.columns;
+    assert_eq!(own, 0, "line numbers stay off in the window itself");
+}
+
+#[test]
+fn m_g_m_g_keeps_the_line_numbers_on_as_they_are() {
+    let mut editor = editor();
+    let mut aids = editor.visual_aids();
+    aids.line_numbers = true;
+    editor.set_visual_aids(aids);
+    editor.follow_cursor();
+    let id = editor.tiled().0.id();
+    let own = editor.frame().regions(id).unwrap().gutter.columns;
+    goto_line(&mut editor, "50");
+    assert_eq!(drawn_gutter(&editor), own);
+}
+
+#[test]
+fn m_g_m_g_reads_a_column_and_puts_a_line_past_the_end_on_the_last() {
+    let editor = editor();
+    let three = start_of(&editor, 3);
+    // The text ends in a newline: its last line is the empty one after, as in Emacs.
+    let last = shown(&editor).text().len();
+    let at = |typed| editor.typed_line_offset(typed);
+    assert_eq!(at("3"), Some(three));
+    assert_eq!(at("3:"), Some(three));
+    assert_eq!(at("3:2"), Some(three + 2));
+    assert_eq!(at("3:99"), Some(three + "line 3".len()), "the line's end");
+    assert_eq!(at("999"), Some(last));
+    assert_eq!(at("99999999999999999999999"), Some(last));
+    assert_eq!(at("0"), Some(0));
+    for refused in ["", "x", ":3", "3:x", "-1", " 3", "3:2:1"] {
+        assert_eq!(at(refused), None, "{refused:?}");
+    }
+}
+
+#[test]
+fn m_g_m_g_says_enter_a_number_for_other_text_and_stays_open() {
+    let mut editor = editor();
+    goto_line(&mut editor, "6");
+    goto_line(&mut editor, "x");
+    let prompt = editor.prompt().unwrap();
+    assert_eq!(prompt.message(), Some("Enter a number."));
+    assert_eq!(
+        drawn_line(&editor),
+        (2, true),
+        "no preview: the window's own"
+    );
+    assert!(editor.submit_prompt().is_err());
+    assert!(editor.prompt().is_some(), "RET leaves it open");
+    assert_eq!(editor.prompt().unwrap().message(), Some("Enter a number."));
+}
+
+#[test]
+fn m_g_m_g_never_draws_a_buffer_that_may_hold_secrets() {
+    let mut editor = Editor::with_buffer(secret_buffer());
+    editor.set_frame_size(FrameSize {
+        rows: 20,
+        columns: 80,
+    });
+    goto_line(&mut editor, "1");
+    assert_eq!(editor.place_behind(), None);
+    assert_eq!(editor.window_behind(), None, "the window draws its own");
+}

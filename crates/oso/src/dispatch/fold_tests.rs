@@ -25,9 +25,10 @@ fn fold(editor: &mut Editor, range: std::ops::Range<usize>) {
     assert!(editor.fold(id, range, " ▼"));
 }
 
-/// The outermost folds of the current buffer, as `(start, end)`.
+/// The outermost folds of the buffer in the tiled window, under any prompt's float, as
+/// `(start, end)`.
 fn folds(editor: &Editor) -> Vec<(usize, usize)> {
-    let buffer = editor.buffer(editor.window().buffer()).unwrap();
+    let buffer = editor.buffer(editor.tiled().0.buffer()).unwrap();
     let len = buffer.text().len();
     buffer
         .display()
@@ -111,6 +112,22 @@ fn goto_line_into_a_fold_shows_it_for_good() {
     assert_eq!(folds(&editor), NONE);
     send(&mut d, &mut editor, "C-f");
     assert_eq!(folds(&editor), NONE, "for good");
+}
+
+#[test]
+fn consult_goto_line_into_a_fold_shows_it_on_ret_and_not_while_it_reads() {
+    let (mut d, mut editor) = on("* A\nbody1\nbody2\n* B\nb\n");
+    fold(&mut editor, 3..15);
+    let folded = folds(&editor);
+    send(&mut d, &mut editor, "M-g M-g 2");
+    assert_eq!(
+        folds(&editor),
+        folded,
+        "the preview changes nothing (ADR 0233)"
+    );
+    send(&mut d, &mut editor, "RET");
+    assert_eq!(cursors(&editor), [4]);
+    assert_eq!(folds(&editor), NONE);
 }
 
 #[test]

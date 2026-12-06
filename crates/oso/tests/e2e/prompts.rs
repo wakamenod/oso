@@ -1,6 +1,6 @@
-//! Prompts in the running app (ADR 0072, ADR 0075): a line read and gone to, `C-g`, the input
-//! method off while one is open, a passphrase withheld from the socket and the log, and a
-//! restart held while a prompt waits.
+//! Prompts in the running app (ADR 0072, ADR 0075): a line read and gone to, previewed behind
+//! the float on `M-g M-g` (ADR 0233), `C-g`, the input method off while one is open, a
+//! passphrase withheld from the socket and the log, and a restart held while a prompt waits.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. What a prompt
 //! reads and runs, and how its float is laid out, have their own tests.
@@ -12,7 +12,7 @@ use super::{assert_no_secret, cursor, numbered_lines, typing};
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn m_g_g_reads_a_line_in_a_float_and_goes_there() {
+fn m_g_g_and_m_g_m_g_read_a_line_in_a_float_and_go_there() {
     let scratch = Scratch::new("prompt-goto-line");
     let file = scratch.write("lines.txt", &numbered_lines(60));
     let mut app = App::start(Some(&file), scratch.path());
@@ -43,6 +43,22 @@ fn m_g_g_reads_a_line_in_a_float_and_goes_there() {
     assert_eq!(state["prompts"], json!([]));
     assert_eq!(cursor(&state), (41, 0), "C-g runs nothing");
     assert_eq!(state["echo"], "Quit");
+
+    // `M-g M-g` is `consult-goto-line`: the line typed shows behind the float, at a column after
+    // `:`, and nothing moves until `RET` (ADR 0233).
+    app.send_keys("M-g M-g 9 : 3");
+    let state = app.state();
+    let prompt = &state["prompts"][0];
+    assert_eq!(prompt["prompt"], "Go to line: ");
+    assert_eq!(prompt["behind_kind"], "place", "{prompt}");
+    assert!(prompt["behind_at"].is_u64(), "{prompt}");
+    assert_eq!(cursor(&state), (41, 0), "the window's own cursor stays");
+    app.send_keys("x");
+    assert_eq!(app.state()["prompts"][0]["message"], "Enter a number.");
+    app.send_keys("DEL RET");
+    let state = app.state();
+    assert_eq!(state["prompts"], json!([]));
+    assert_eq!(cursor(&state), (8, 3));
 }
 
 #[test]
