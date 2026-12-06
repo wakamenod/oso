@@ -8,8 +8,12 @@
 //! - `message`: the requests and replies, and their bytes.
 //! - `channel`: the messages over a control stream's pair, with their descriptors. Unix only
 //!   for now, as the stream is; elsewhere nothing is decoded (ADR 0231, step 9).
+//! - `client`: oso's side, a thread that starts the helper, sends it requests, and kills it past
+//!   its time or memory. Unix only, as the channel is.
 
 #[cfg(unix)]
 pub mod channel;
+#[cfg(unix)]
+pub mod client;
 pub mod limits;
 pub mod message;

@@ -501,6 +501,7 @@ pub oso_platform::process::Child::stdin: core::option::Option<std::process::Chil
 pub oso_platform::process::Child::stdout: core::option::Option<std::process::ChildStdout>
 impl oso_platform::process::Child
 pub fn oso_platform::process::Child::exited(&mut self) -> std::io::error::Result<bool>
+pub fn oso_platform::process::Child::footprint(&self) -> std::io::error::Result<u64>
 pub fn oso_platform::process::Child::id(&self) -> u32
 pub fn oso_platform::process::Child::interrupt(&mut self) -> std::io::error::Result<()>
 pub fn oso_platform::process::Child::kill(&mut self) -> std::io::error::Result<()>

@@ -237,6 +237,24 @@ fn a_child_is_waited_for_and_killed_as_the_standard_librarys_is() {
     child.kill().unwrap();
 }
 
+/// The view helper's memory is watched this way (ADR 0231): a running child has some, and
+/// once it has been waited for its ID is not looked at.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[test]
+fn a_running_child_s_memory_is_read_and_a_waited_one_s_is_not() {
+    let sh = sh();
+    let args = ["-c".into(), "exec sleep 60".into()];
+    let mut child = spawn(&request(&sh, &args)).unwrap();
+    let bytes = child.footprint().unwrap();
+    assert!(bytes > 4096 && bytes < 1 << 30, "{bytes}");
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!(
+        child.footprint().unwrap_err().kind(),
+        io::ErrorKind::NotFound
+    );
+}
+
 #[test]
 fn waiting_closes_the_standard_input_first() {
     let cat = Executable::absolute("/bin/cat").unwrap();

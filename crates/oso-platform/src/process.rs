@@ -580,6 +580,12 @@ mod other {
             Ok(self.0.try_wait()?.is_some())
         }
 
+        /// No system but macOS and Linux is asked yet: oso watches a child's memory only
+        /// where the view helper runs (ADR 0231).
+        pub(super) fn footprint(&self) -> io::Result<u64> {
+            Err(io::ErrorKind::Unsupported.into())
+        }
+
         pub(super) fn kill(&mut self) -> io::Result<()> {
             self.0.kill()
         }

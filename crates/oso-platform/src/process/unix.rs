@@ -479,6 +479,17 @@ impl Process {
         }
     }
 
+    /// See [`Child::footprint`].
+    pub(super) fn footprint(&self) -> io::Result<u64> {
+        if self.status.is_some() || self.gone {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "the process was waited for: its ID may be another's",
+            ));
+        }
+        footprint_of(self.pid)
+    }
+
     pub(super) fn kill(&mut self) -> io::Result<()> {
         self.signal(Signal::Kill, false)
     }
@@ -538,4 +549,45 @@ impl Process {
             }
         }
     }
+}
+
+/// The physical footprint of the process `pid`, as the kernel counts it for Activity Monitor.
+#[cfg(target_os = "macos")]
+fn footprint_of(pid: libc::pid_t) -> io::Result<u64> {
+    // SAFETY: `rusage_info_v2` is plain data, for which all zero is a valid value.
+    let mut info: libc::rusage_info_v2 = unsafe { std::mem::zeroed() };
+    // SAFETY: with `RUSAGE_INFO_V2`, `proc_pid_rusage` writes one `rusage_info_v2` to the buffer,
+    // which `info` is and which lives across the call; it keeps no pointer to it. Its buffer
+    // parameter is typed as a pointer to `rusage_info_t` for history's sake, and is the buffer.
+    let result = unsafe {
+        libc::proc_pid_rusage(
+            pid,
+            libc::RUSAGE_INFO_V2,
+            (&raw mut info).cast::<libc::rusage_info_t>(),
+        )
+    };
+    if result != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(info.ri_phys_footprint)
+}
+
+/// The resident set of the process `pid`: the second number of `/proc/<pid>/statm`, in pages.
+#[cfg(target_os = "linux")]
+fn footprint_of(pid: libc::pid_t) -> io::Result<u64> {
+    let statm = std::fs::read_to_string(format!("/proc/{pid}/statm"))?;
+    let pages: u64 = statm
+        .split_ascii_whitespace()
+        .nth(1)
+        .and_then(|pages| pages.parse().ok())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "an unread statm"))?;
+    // SAFETY: `sysconf` reads a configuration value and touches no memory of ours.
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+    let page = u64::try_from(page).map_err(|_| io::Error::last_os_error())?;
+    Ok(pages.saturating_mul(page))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn footprint_of(_pid: libc::pid_t) -> io::Result<u64> {
+    Err(io::ErrorKind::Unsupported.into())
 }
