@@ -16,11 +16,21 @@ use oso_core::editor::{NativeAction, SessionRequest};
 /// The command whose prompt reads a side question for the session the host chose.
 pub const SIDE_QUESTION_TEXT: &str = "side-question-text";
 
+/// The command whose prompt reads which running native session `side-question` is for, from a
+/// buffer of none.
+pub const SIDE_QUESTION_SESSION: &str = "side-question-session";
+
+/// The list [`SIDE_QUESTION_SESSION`] completes over: the running native sessions, the one
+/// shown last first, which the host gives before it opens the prompt.
+pub const SIDE_SESSIONS_LIST: &str = "side-sessions";
+
 /// The side questions' commands.
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "side-question",
         doc: "Show the side questions asked of the selected native session, and their answers, in a float; with none asked yet, read one and ask it.
+
+From a buffer that is no native session's, it first reads which running native session, the one shown last first.
 
 A side question goes to the session's Claude beside the conversation: the model sees the conversation so far but runs no tool, and neither the question nor the answer joins the conversation or its transcript. `/btw QUESTION` in the composer asks one too, even while a turn runs. Answers come whole, not streamed; one question is answered at a time, and one not answered in 120 s is given up. Each new question is sent with the last ten answered, so it can follow on from them.
 
@@ -39,6 +49,18 @@ In the float, `a` asks another, `k` cancels the one being answered, `w` copies t
         },
         reach: Reach::Person,
         run: text,
+        state: None,
+    },
+    Command {
+        name: SIDE_QUESTION_SESSION,
+        doc: "Show the side questions of the running native session read in its prompt, or with none asked yet, read one.\n\n`side-question` opens this prompt from a buffer that is no native session's, its sessions the one shown last first.",
+        args: ArgSpec::Listed {
+            list: SIDE_SESSIONS_LIST,
+            prompt: "Side question in session:",
+            history: "side-question-session",
+        },
+        reach: Reach::Person,
+        run: session,
         state: None,
     },
     Command {
@@ -102,6 +124,19 @@ fn text(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// The answer of [`SIDE_QUESTION_SESSION`]'s prompt.
+fn session(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let name = match ctx.answer() {
+        Some(name) if !name.is_empty() => name.to_owned(),
+        _ => return Err(CommandError::new("No session")),
+    };
+    ctx.editor
+        .request_session(SessionRequest::SideQuestionSession(name));
+    ctx.request_redraw();
+    Ok(())
+}
+
 fn ask(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     in_float(ctx, NativeAction::SideQuestionAsk)
 }
@@ -138,7 +173,7 @@ fn in_float(ctx: &mut Ctx<'_>, action: NativeAction) -> Result<(), CommandError>
 #[cfg(test)]
 mod tests {
     use oso_core::buffer::Mode;
-    use oso_core::command::Args;
+    use oso_core::command::{Args, Ctx, Invocation};
     use oso_core::editor::{NativeAction, SessionRequest};
 
     use crate::commands::tests::{editor, run};
@@ -160,6 +195,19 @@ mod tests {
             assert!(run(&mut editor, name, Args::NONE).0.is_err(), "{name}");
         }
         assert_eq!(editor.take_session_requests(), []);
+        // The picker's answer names the session, as the host listed it.
+        let registry = crate::commands::registry();
+        let id = registry.lookup("side-question-session").unwrap();
+        let invocation = Invocation {
+            answer: Some("proj"),
+            ..Invocation::default()
+        };
+        let mut ctx = Ctx::invoked(&mut editor, invocation);
+        registry.execute(id, &mut ctx, Args::NONE).unwrap();
+        assert_eq!(
+            editor.take_session_requests(),
+            [SessionRequest::SideQuestionSession("proj".to_owned())]
+        );
 
         let id = editor.add_internal_buffer("*btw: a*", Mode::SideQuestion);
         editor.show(id);

@@ -251,7 +251,9 @@ No new `Highlight`: the float uses `SessionHeading`, `SessionQuiet` and the warn
    (protected): ask, answer while open, answer while closed, a bare `/btw`, cancel, and a
    follow-up's `history`.
 3. **The session picker.** `side-question` from any other buffer reads which running native
-   session, with completion, the last selected first (split from part 2, 2026-12-06).
+   session, with completion, the last selected first (split from part 2, 2026-12-06). It adds
+   `SessionRequest::SideQuestionSession(String)`, the picker's answer, to the public items
+   above.
 
 ## Improvements over ECC
 

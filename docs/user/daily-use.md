@@ -402,7 +402,7 @@ it oso's own tools through `oso mcp`.
 | `x` | `session-fix-error` | Ask a session to fix the error at point: its message, the 10 lines either side, and "Fix this error.". |
 | `@` | `session-mention` | Insert a session's name as `@NAME`. |
 | `e` | `session-explain` | Explain why this session has the state it shows. |
-| `q` | `side-question` | Show the side questions asked of this native session and their answers in a float; with none yet, ask one. |
+| `q` | `side-question` | Show the side questions asked of this native session and their answers in a float; with none yet, ask one. From any other buffer, pick the running native session first. |
 | `j` | `space-switch` | Switch to another space. |
 | `z` | `space-zoom` | Show the selected window alone, and back. |
 | `O` | `space-new` | Make a space for what you describe, of the selected buffer's repository, and start its orchestrator. |

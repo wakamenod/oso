@@ -218,6 +218,9 @@ pub enum SessionRequest {
     /// one (`side-question`, ADR 0239); with a question, ask it of the session the host read it
     /// for.
     SideQuestion(Option<String>),
+    /// Open the side questions of the running native session the host listed as this, picked
+    /// by `side-question` from another buffer (ADR 0239).
+    SideQuestionSession(String),
 }
 
 /// What a command asks of the host about issue spaces (ADR 0136). Each acts on the space in

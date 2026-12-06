@@ -121,6 +121,7 @@ impl App {
             SessionRequest::UsageRefresh => self.usage_refresh(),
             SessionRequest::UsageBreakdown => self.usage_toggle_breakdown(),
             SessionRequest::SideQuestion(question) => self.side_question(question),
+            SessionRequest::SideQuestionSession(name) => self.side_picked(&name),
             other => return Some(other),
         }
         self.watch.stale = true;
