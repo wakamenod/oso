@@ -1,9 +1,10 @@
 //! Pictures in image-mode (ADR 0231): what each tiled window that shows an image-mode buffer
 //! draws. On Unix, `host` drives the view helper through its client, `view` is one window's
 //! view, `transform` how it shows its picture, `animation` each buffer's animation, `cache` the
-//! decoded pixels kept and `prefetch` an animation's frames decoded ahead; Windows has no client
-//! yet, so `none` says that pictures are not shown there. On every system, `files` finds the
-//! picture `n` and `p` visit.
+//! decoded pixels kept and `prefetch` an animation's frames decoded ahead, and `pages` one
+//! window's view of a PDF in pdf-view-mode (step 5); Windows has no client yet, so `none` says
+//! that pictures and PDFs are not shown there. On every system, `files` finds the picture `n`
+//! and `p` visit.
 //!
 //! Must not depend on: a decoder, or anything that blocks the UI thread.
 
@@ -16,6 +17,8 @@ mod files;
 mod host;
 #[cfg(not(unix))]
 mod none;
+#[cfg(unix)]
+mod pages;
 #[cfg(unix)]
 mod prefetch;
 #[cfg(unix)]

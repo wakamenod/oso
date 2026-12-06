@@ -130,6 +130,7 @@ pub oso_core::buffer::Mode::Org
 pub oso_core::buffer::Mode::Page
 pub oso_core::buffer::Mode::PageList
 pub oso_core::buffer::Mode::PageText
+pub oso_core::buffer::Mode::Pdf
 pub oso_core::buffer::Mode::Plan
 pub oso_core::buffer::Mode::RenamePreview
 pub oso_core::buffer::Mode::Request
@@ -182,6 +183,7 @@ pub oso_core::buffer::ReadOnly::Internal
 pub oso_core::buffer::ReadOnly::InvalidUtf8
 pub oso_core::buffer::ReadOnly::Loading
 pub oso_core::buffer::ReadOnly::Page
+pub oso_core::buffer::ReadOnly::Pdf
 pub oso_core::buffer::ReadOnly::Terminal
 impl oso_core::buffer::ReadOnly
 pub fn oso_core::buffer::ReadOnly::as_str(self) -> &'static str
@@ -373,6 +375,8 @@ pub fn oso_core::buffer::Buffer::directory(&self) -> core::option::Option<&std::
 pub fn oso_core::buffer::Buffer::file_mode(&self) -> oso_core::buffer::Mode
 pub fn oso_core::buffer::Buffer::interpreter(&self) -> core::option::Option<&'static str>
 pub fn oso_core::buffer::Buffer::is_image(&self) -> bool
+pub fn oso_core::buffer::Buffer::is_pdf(&self) -> bool
+pub fn oso_core::buffer::Buffer::is_viewed(&self) -> bool
 pub fn oso_core::buffer::Buffer::naming(&self) -> u32
 pub fn oso_core::buffer::Buffer::picture_as_text(&self) -> core::option::Option<oso_core::buffer::ImageFormat>
 pub fn oso_core::buffer::Buffer::project(&self) -> core::option::Option<oso_core::project::ProjectId>
@@ -4639,9 +4643,11 @@ pub fn oso_core::editor::Editor::request_enghi(&mut self, oso_core::editor::Engh
 pub fn oso_core::editor::Editor::take_enghi_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::EnghiRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_image(&mut self, oso_core::editor::ImageRequest)
+pub fn oso_core::editor::Editor::set_view_note(&mut self, oso_core::window::WindowId, alloc::string::String)
 pub fn oso_core::editor::Editor::show_as_picture(&mut self, oso_core::buffer::BufferId) -> core::result::Result<(), &'static str>
 pub fn oso_core::editor::Editor::show_picture_as_text(&mut self, oso_core::buffer::BufferId) -> bool
 pub fn oso_core::editor::Editor::take_image_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ImageRequest>
+pub fn oso_core::editor::Editor::view_note(&self, oso_core::window::WindowId) -> &str
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_jejeje(&mut self, oso_core::editor::JejejeRequest)
 pub fn oso_core::editor::Editor::take_jejeje_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::JejejeRequest>

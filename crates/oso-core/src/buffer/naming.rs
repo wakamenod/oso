@@ -65,8 +65,8 @@ impl Buffer {
         let mode = self
             .interpreter()
             .map_or_else(|| Mode::for_path(path), super::mode::mode_of_interpreter);
-        match self.picture {
-            Some(format) if mode == Mode::Fundamental && self.is_ordinary() => Mode::Image(format),
+        match self.leading {
+            Some(leading) if mode == Mode::Fundamental && self.is_ordinary() => leading,
             _ => mode,
         }
     }
@@ -83,6 +83,18 @@ impl Buffer {
     /// Whether it shows as a picture, in image-mode (ADR 0231): read-only, with no line numbers.
     pub fn is_image(&self) -> bool {
         matches!(self.mode, Mode::Image(_))
+    }
+
+    /// Whether it shows a PDF's pages, in pdf-view-mode (ADR 0231, step 5): read-only, with no
+    /// line numbers.
+    pub fn is_pdf(&self) -> bool {
+        self.mode == Mode::Pdf
+    }
+
+    /// Whether its windows draw what the view helper makes of its file, a picture or a PDF's
+    /// page, in place of its text (ADR 0231).
+    pub fn is_viewed(&self) -> bool {
+        self.is_image() || self.is_pdf()
     }
 
     /// The picture whose file it shows as text after `C-c C-c` in image-mode, as Emacs's
@@ -106,9 +118,16 @@ impl Buffer {
             .then(|| super::mode::first_line(&self.text, &mut line))
             .flatten()
             .and_then(super::mode::interpreter);
-        self.picture = (self.loading.is_none() && self.path.is_some() && self.is_ordinary())
-            .then(|| ImageFormat::of_leading_bytes(&self.leading_bytes()))
-            .flatten();
+        let judged = self.loading.is_none() && self.path.is_some() && self.is_ordinary();
+        let leading = if judged {
+            self.leading_bytes()
+        } else {
+            Vec::new()
+        };
+        self.leading = match ImageFormat::of_leading_bytes(&leading) {
+            Some(format) => Some(Mode::Image(format)),
+            None => leading.starts_with(b"%PDF-").then_some(Mode::Pdf),
+        };
     }
 
     fn is_ordinary(&self) -> bool {
@@ -238,6 +257,32 @@ mod tests {
             "the name decides first"
         );
         assert_eq!(mode("/p/shot", b"plain text\n", true), Mode::Fundamental);
+    }
+
+    /// ADR 0231, step 5: so does a PDF's, in pdf-view-mode, read-only.
+    #[test]
+    fn a_file_named_for_no_mode_whose_bytes_say_a_pdf_takes_pdf_view_mode() {
+        let pdf = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n";
+        let mode =
+            |path: &str, bytes: &[u8], judged: bool| loaded_bytes(path, bytes, judged).file_mode();
+        assert_eq!(mode("/p/download", pdf, true), Mode::Pdf);
+        assert_eq!(
+            mode("/p/download", pdf, false),
+            Mode::Fundamental,
+            "unjudged"
+        );
+        assert_eq!(
+            mode("/p/a.rs", pdf, true),
+            Mode::Rust,
+            "the name decides first"
+        );
+        assert_eq!(
+            mode("/p/notes", b"%PDF is a format\n", true),
+            Mode::Fundamental
+        );
+        let buffer = loaded_bytes("/p/a.pdf", pdf, true);
+        assert!(buffer.is_pdf() && buffer.is_viewed());
+        assert_eq!(buffer.read_only(), Some(crate::buffer::ReadOnly::Pdf));
     }
 
     /// ADR 0231: a picture's file, binary as nearly every one is, is read-only for image-mode,

@@ -28,6 +28,8 @@
 //!   never takes other pixels for one.
 //! - Opening a picture's file runs nothing of the file's: the helper reads its bytes in its
 //!   sandbox. Off macOS no helper starts, and a view says that pictures are not shown there yet.
+//! - A PDF buffer's windows have views of their own (`pdfs`, step 5b), which share the cache,
+//!   the budget and the opener; the opener hands their files to a helper in its PDF role.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -45,12 +47,14 @@ use super::super::App;
 use super::super::draw::{ImageDrawn, ImageShows};
 use super::animation::{Animations, TOO_BIG};
 use super::cache::{Cache, Key, Pixels};
+use super::pages::PdfView;
 use super::prefetch::{Prefetch, Prefetches, fits};
 use super::transform::Room;
 use super::view::View;
 
 mod agents;
 mod opener;
+mod pdfs;
 
 #[cfg(target_os = "macos")]
 use opener::Open;
@@ -84,6 +88,8 @@ pub(in crate::app) struct Images {
     /// The viewer, once the opener found the helper and started it.
     viewer: SharedViewer,
     views: Vec<View>,
+    /// The PDFs' views (step 5b).
+    pdfs: Vec<PdfView>,
     next_slot: u64,
     /// Each buffer's animation, of those views showed with more than one frame.
     animations: Animations,
@@ -115,7 +121,8 @@ impl Images {
 
     /// When a view asks again to fit its window's new size, the earliest.
     fn refit_at(&self) -> Option<Instant> {
-        self.views.iter().filter_map(View::refit_at).min()
+        let pictures = self.views.iter().filter_map(View::refit_at).min();
+        pictures.into_iter().chain(self.pdf_refit_at()).min()
     }
 }
 
@@ -212,7 +219,8 @@ impl App {
             let Some(buffer) = self.editor.buffer(buffer_id) else {
                 continue;
             };
-            if !buffer.is_image() {
+            let pdf = buffer.is_pdf();
+            if !buffer.is_image() && !pdf {
                 continue;
             }
             let shows = match (buffer.path(), buffer.loading()) {
@@ -220,9 +228,13 @@ impl App {
                     let rect = grid.rect(regions.text);
                     let area = (whole(rect.width), whole(rect.height));
                     let revision = buffer.revision();
-                    let frame = self.images.animations.frame(buffer_id, revision);
                     let pair = (*window, buffer_id, revision);
-                    let (shows, ask) = self.images.draw_view(pair, area, frame, now);
+                    let (shows, ask) = if pdf {
+                        self.images.draw_pdf(pair, area, now)
+                    } else {
+                        let frame = self.images.animations.frame(buffer_id, revision);
+                        self.images.draw_view(pair, area, frame, now)
+                    };
                     if let Some((slot, ask)) = ask {
                         asks.push((slot, path.to_path_buf(), ask));
                     }
@@ -247,32 +259,42 @@ impl App {
         for (slot, path, ask) in asks {
             self.ask_image(slot, path, ask);
         }
+        self.note_pages();
     }
 
     /// Sends one view's request to the opener, or stops the view where none can be sent.
     fn ask_image(&mut self, slot: u64, path: PathBuf, ask: Ask) {
+        let pdf = self.images.is_pdf_slot(slot);
         #[cfg(target_os = "macos")]
-        let line = (!self.images.send(Open { slot, path, ask }, &self.waker))
-            .then_some("Pictures are not shown: no thread could open the file.");
+        let line = (!self.images.send(
+            Open {
+                slot,
+                path,
+                ask,
+                pdf,
+            },
+            &self.waker,
+        ))
+        .then_some("Pictures are not shown: no thread could open the file.");
         #[cfg(not(target_os = "macos"))]
         let line = {
             let _ = (path, ask);
-            Some(NOT_HERE)
+            Some(if pdf { pdfs::PDF_NOT_HERE } else { NOT_HERE })
         };
-        if let (Some(line), Some(view)) = (line, self.images.view_mut(slot)) {
-            view.waiting = false;
-            view.stopped = Some(line.into());
+        if let Some(line) = line {
+            self.images.stop(slot, line);
         }
     }
 
     /// Takes in the viewer's answers, and draws a frame for them.
     pub(in crate::app) fn viewed(&mut self) {
-        let viewer = lock(&self.images.viewer).clone();
-        let answers = viewer.map(|viewer| viewer.take()).unwrap_or_default();
-        for (slot, answer) in answers {
+        let viewers = lock(&self.images.viewer).clone();
+        let answers = viewers.iter().flatten().flat_map(|viewer| viewer.take());
+        for (slot, answer) in answers.collect::<Vec<_>>() {
             self.images.answered(slot, answer);
         }
         self.frames_shown(Instant::now());
+        self.note_pages();
         self.request_redraw();
     }
 
@@ -307,10 +329,12 @@ impl App {
 
     /// A request that never reached the helper.
     pub(in crate::app) fn not_viewed(&mut self, slot: u64, not_asked: NotAsked) {
-        if let Some(view) = self.images.view_mut(slot) {
-            view.waiting = false;
-            view.stopped = Some(not_asked_line(not_asked).into());
-        }
+        let line = if self.images.is_pdf_slot(slot) {
+            pdfs::pdf_not_asked_line(not_asked)
+        } else {
+            not_asked_line(not_asked)
+        };
+        self.images.stop(slot, line);
         self.request_redraw();
     }
 
@@ -442,6 +466,10 @@ impl Images {
             self.prefetches.answered(answer, &mut self.cache);
             return;
         }
+        if self.is_pdf_slot(slot) {
+            self.pdf_answered(slot, answer);
+            return;
+        }
         let Some(view) = self.views.iter_mut().find(|view| view.slot == slot) else {
             return;
         };
@@ -503,6 +531,7 @@ impl Images {
     /// Lets go of the pixels of views not shown, and drops those whose window or buffer is
     /// gone.
     fn forget_unseen(&mut self, editor: &oso_core::editor::Editor) {
+        self.forget_unseen_pdfs(editor);
         self.views.retain(|view| {
             editor.buffer(view.buffer).is_some()
                 && editor.windows().any(|window| window.id() == view.window)
@@ -570,8 +599,16 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn the_helper_starts_with_no_arguments_and_the_default_bounds() {
-        let (args, bounds) = super::opener::launch();
+        let (args, bounds) = super::opener::launch(false);
         assert!(args.is_empty());
+        assert_eq!(bounds, oso_view::client::Bounds::default());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_pdf_helper_starts_with_pdf_and_the_default_bounds() {
+        let (args, bounds) = super::opener::launch(true);
+        assert_eq!(args, [std::ffi::OsString::from("pdf")]);
         assert_eq!(bounds, oso_view::client::Bounds::default());
     }
 

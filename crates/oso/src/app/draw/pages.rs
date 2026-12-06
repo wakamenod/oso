@@ -2,7 +2,8 @@
 //! float over it, its window's text shows the page's snapshot, or its background until one
 //! comes; a window that shows the page while another has its view shows the snapshot dimmed,
 //! with "Shown in another window." on its top line; and which page windows a float covers,
-//! which the host learns after the frame.
+//! which the host learns after the frame: a float's panel covers what its cells and its
+//! shadow reach, not the whole of its pane.
 //!
 //! Must not depend on: the browser or CEF; a frame only reads what the host gives it.
 
@@ -142,9 +143,41 @@ pub(super) fn covered(
             continue;
         };
         let floats = list.iter().filter(|pane| pane.layer >= Layer::FLOAT);
-        if floats.into_iter().any(|pane| overlap(pane.region, text)) {
+        if floats
+            .into_iter()
+            .any(|pane| overlap(drawn_over(pane), text))
+        {
             covered.push(page.window);
         }
+    }
+}
+
+/// The rows a panel's shadow reaches below its cells, and above them, and the columns it
+/// reaches beside them: oso-render draws it 10 points down with a sigma of 14, which fades
+/// out 3 sigmas away, and a point is a sixteenth of a cell's height (ADR 0075). The columns
+/// hold for a cell at least half as wide as it is tall.
+const SHADOW_BELOW: usize = 4;
+const SHADOW_ABOVE: usize = 2;
+const SHADOW_BESIDE: usize = 6;
+
+/// The cells a float's pane draws over: a panel's cells and its shadow's reach, not its
+/// pane's region, which is the whole tiled area for every float's panel; other panes their
+/// region.
+fn drawn_over(pane: &Pane<'_>) -> CellRect {
+    let Some(panel) = &pane.panel else {
+        return pane.region;
+    };
+    let cells = panel.cells;
+    if cells.rows == 0 || cells.columns == 0 {
+        return cells;
+    }
+    let row = cells.row.saturating_sub(SHADOW_ABOVE);
+    let column = cells.column.saturating_sub(SHADOW_BESIDE);
+    CellRect {
+        row,
+        column,
+        rows: cells.row - row + cells.rows + SHADOW_BELOW,
+        columns: cells.column - column + cells.columns + SHADOW_BESIDE,
     }
 }
 
@@ -167,7 +200,10 @@ mod tests {
     use oso_core::frame::CellRect;
     use oso_render::{Bands, Layer, Pane, PaneContent, PaneId, PaneImage, Rules};
 
-    use super::{PageDrawn, PageShows, covered, show_shots};
+    use oso_core::frame::Way;
+    use oso_render::Panel;
+
+    use super::{PageDrawn, PageShows, SHADOW_BESIDE, covered, show_shots};
     use crate::app::draw::tiled::{Part, pane_id};
 
     fn pane(id: PaneId, region: CellRect, layer: Layer) -> Pane<'static> {
@@ -229,6 +265,65 @@ mod tests {
         list.push(pane(PaneId(1), below, Layer::FLOAT));
         covered(&editor, &pages, &list, &mut found);
         assert!(found.is_empty());
+    }
+
+    #[test]
+    fn a_floats_panel_covers_a_page_only_where_its_cells_and_shadow_reach() {
+        let mut editor = Editor::default();
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 40,
+            columns: 160,
+        });
+        let left = editor.window().id();
+        let right = editor.split_window(Way::Across, false).unwrap();
+        let frame = editor.frame();
+        let page = frame.regions(right).unwrap().text;
+        let pages = [PageDrawn {
+            window: right,
+            shows: PageShows::Shot(None),
+        }];
+        // Every float's panel has the whole tiled area as its pane's region.
+        let panel = |cells: CellRect| Pane {
+            panel: Some(Panel {
+                cells,
+                field: None,
+                field_room: CellRect {
+                    row: 0,
+                    column: 0,
+                    rows: 0,
+                    columns: 0,
+                },
+                keys: &[],
+                marked: None,
+                selected: None,
+                border: false,
+            }),
+            ..pane(PaneId(1), frame.tiled(), Layer::FLOAT)
+        };
+        let mut found = Vec::new();
+        // Over the left window only, with its shadow's reach short of the page.
+        let cells = CellRect {
+            row: 8,
+            column: 4,
+            rows: 5,
+            columns: page.column - 4 - 2 * SHADOW_BESIDE,
+        };
+        covered(&editor, &pages, &[panel(cells)], &mut found);
+        assert!(found.is_empty(), "{left:?} only: {found:?}");
+        // Its cells short of the page, but its shadow reaching onto it.
+        let near = CellRect {
+            columns: page.column - 4 - SHADOW_BESIDE / 2,
+            ..cells
+        };
+        covered(&editor, &pages, &[panel(near)], &mut found);
+        assert_eq!(found, [right], "the shadow reaches the page");
+        // Across both windows, as a prompt's float centred on the frame is.
+        let across = CellRect {
+            columns: page.column + 10 - 4,
+            ..cells
+        };
+        covered(&editor, &pages, &[panel(across)], &mut found);
+        assert_eq!(found, [right]);
     }
 
     #[test]

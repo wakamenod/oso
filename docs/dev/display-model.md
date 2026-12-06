@@ -294,10 +294,11 @@ one layer:
   placement is decided per feature, a float at point's by `frame::at_point`.
 - `oso_core::frame` lays out a frame in whole cells: each window's text area and
   modeline, and the echo area. `frame::float_regions` places a float over the tiled area, outside the
-  layout: a prompt's, attached to the top edge at the center, whose window goes after the tiled
-  ones and is the selected one while it is open
+  layout: a prompt's, centred across it with its top on the completion float's top row, whose
+  window goes after the tiled ones and is the selected one while it is open
   ([ADR 0072](adr/0072-floating-windows-the-minibuffer-and-questions.md),
-  [ADR 0075](adr/0075-a-float-as-a-panel-attached-to-the-top-edge.md)); `frame::at_point` places
+  [ADR 0075](adr/0075-a-float-as-a-panel-attached-to-the-top-edge.md),
+  [ADR 0241](adr/0241-the-prompt-float-opens-where-completion-does.md)); `frame::at_point` places
   one at a cell of a window's text area, below its row or above it, as a server's description
   is ([ADR 0138](adr/0138-language-servers.md)). Its panel, field and key
   chips are rounded boxes the renderer draws in pixels around those cells. `Editor` holds the layout,

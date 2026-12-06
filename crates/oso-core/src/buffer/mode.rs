@@ -218,6 +218,9 @@ pub enum Mode {
     /// A picture's file, as Emacs's image-mode shows it (ADR 0231): its window draws the picture
     /// the view helper decodes, and its text stays the file's bytes, read-only.
     Image(ImageFormat),
+    /// A PDF's file, as pdf-tools' pdf-view-mode shows it (ADR 0231, step 5): its window draws
+    /// the page the view helper draws, and its text stays the file's bytes, read-only.
+    Pdf,
 }
 
 /// Which folds show when a command leaves a cursor inside one: [`Mode::reveal`].
@@ -296,6 +299,8 @@ impl Mode {
             Self::Lua
         } else if let Some(format) = ImageFormat::of_extension(extension) {
             Self::Image(format)
+        } else if is("pdf") {
+            Self::Pdf
         } else {
             Self::Fundamental
         }
@@ -377,6 +382,8 @@ impl Mode {
                 ImageFormat::Heic => "Image[heic]",
                 ImageFormat::Tiff => "Image[tiff]",
             },
+            // As pdf-tools' pdf-view-mode names itself.
+            Self::Pdf => "PDFView",
         }
     }
 
@@ -455,6 +462,7 @@ impl Mode {
             | Self::PageList
             | Self::Tangle
             | Self::Image(_)
+            | Self::Pdf
             | Self::GitDiscarded
             | Self::Conversation
             | Self::RenamePreview
@@ -541,6 +549,7 @@ impl Mode {
             | Self::PageList
             | Self::Tangle
             | Self::Image(_)
+            | Self::Pdf
             | Self::Conversation
             | Self::RenamePreview
             | Self::SessionMove
@@ -776,6 +785,15 @@ mod tests {
         );
         assert_eq!(mode("scan.tif") == Mode::Image(ImageFormat::Tiff), system);
         assert_eq!(mode("a.png.orig"), Mode::Fundamental);
+    }
+
+    #[test]
+    fn a_pdf_s_name_gives_pdf_view_mode_on_every_system() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        assert_eq!(mode("paper.pdf"), Mode::Pdf);
+        assert_eq!(mode("SCAN.PDF"), Mode::Pdf);
+        assert_eq!(mode("paper.pdf.orig"), Mode::Fundamental);
+        assert_eq!(Mode::Pdf.name(), "PDFView");
     }
 
     #[test]

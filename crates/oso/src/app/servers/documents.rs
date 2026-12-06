@@ -91,6 +91,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         | Mode::PageList
         | Mode::Tangle
         | Mode::Image(_)
+        | Mode::Pdf
         | Mode::Conversation
         | Mode::RenamePreview
         | Mode::SessionMove

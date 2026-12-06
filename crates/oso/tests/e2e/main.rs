@@ -53,6 +53,7 @@ mod menus;
 mod org_cycle;
 mod org_indent;
 mod org_modern;
+mod pdfs;
 mod png;
 mod projects;
 mod prompts;

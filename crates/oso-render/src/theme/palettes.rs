@@ -14,6 +14,9 @@ use org::{DARK_ORG_LEVELS, DUSK_ORG_LEVELS, LIGHT_ORG_LEVELS, org_level};
 pub(super) enum Name {
     BgMain,
     BgFloat,
+    /// A prompt's panel, lit apart from the text so that it is seen at once (ADR 0241).
+    BgPrompt,
+    /// A question's key chips, a step off the prompt's panel (ADR 0241).
     BgKey,
     BgMode,
     BgRegion,
@@ -246,7 +249,8 @@ pub(super) fn dark(name: Name) -> Color {
     match name {
         BgMain => rgb(0x0d0e12),
         BgFloat => rgb(0x181a22),
-        BgKey => rgb(0x2b2e3b),
+        BgPrompt => rgb(0x343a52),
+        BgKey => rgb(0x4a5170),
         // The selected window's modeline in blue, far apart from the others' (ADR 0112).
         BgMode => rgb(0x2c3f6e),
         BgRegion => rgb(0x26365c),
@@ -366,7 +370,8 @@ pub(super) fn light(name: Name) -> Color {
     match name {
         BgMain => rgb(0xfbfbf8),
         BgFloat => rgb(0xeff0f5),
-        BgKey => rgb(0xdadeea),
+        BgPrompt => rgb(0xd8deec),
+        BgKey => rgb(0xbfc8de),
         BgMode => rgb(0xb8cdf2),
         BgRegion => rgb(0xc8d6f5),
         BgEscape => rgb(0xf7e2cf),
@@ -482,7 +487,10 @@ pub(super) fn dusk(name: Name) -> Color {
     match name {
         BgMain => rgb(0x3f3f4b),
         BgFloat => rgb(0x474959),
-        BgKey => rgb(0x555769),
+        // Darker than the text, as a lighter fill would bring the prompt's words under 4.5:1.
+        BgPrompt => rgb(0x4f5265),
+        // Darker than the panel, as a lighter chip would bring its key under 4.5:1.
+        BgKey => rgb(0x3a3c4b),
         BgMode => rgb(0x44507a),
         BgRegion => rgb(0x3f5375),
         BgEscape => rgb(0x6b452b),

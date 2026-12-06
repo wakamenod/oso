@@ -1,0 +1,230 @@
+//! PDFs in pdf-view-mode in the images host (ADR 0231, step 5b): each window's view of a PDF
+//! buffer beside the pictures' views, its pages kept in the same cache by page, its requests
+//! sent through the same opener to the helper in its PDF role, its window's modeline's `P3/12`,
+//! and what agents learn of it.
+//!
+//! Must not depend on: a decoder, or anything that blocks the UI thread; what a view asks and
+//! shows is `pages`'.
+
+use std::sync::Arc;
+use std::time::Instant;
+
+use oso_core::buffer::BufferId;
+use oso_core::editor::Editor;
+use oso_core::window::WindowId;
+use oso_view::client::{Answer, Ask};
+
+use super::super::super::App;
+use super::super::super::draw::ImageShows;
+use super::super::cache::{Key, Pixels};
+use super::super::pages::PdfView;
+use super::{Images, NotAsked};
+
+/// The line a PDF's view shows where no helper runs.
+#[cfg(not(target_os = "macos"))]
+pub(super) const PDF_NOT_HERE: &str = "PDFs are shown on macOS only.";
+
+/// Why a PDF's request never reached the helper.
+pub(super) fn pdf_not_asked_line(not_asked: NotAsked) -> &'static str {
+    match not_asked {
+        NotAsked::NoHelper => "PDFs are not shown: there is no view helper beside oso.",
+        NotAsked::Unreadable => "The PDF's file could not be opened.",
+    }
+}
+
+impl Images {
+    /// Whether the request of `slot` is a PDF view's.
+    pub(super) fn is_pdf_slot(&self, slot: u64) -> bool {
+        self.pdfs.iter().any(|view| view.slot == slot)
+    }
+
+    /// Stops the view, a picture's or a PDF's, whose request of `slot` could not be made, with
+    /// `line` saying why.
+    pub(super) fn stop(&mut self, slot: u64, line: &str) {
+        if let Some(view) = self.view_mut(slot) {
+            view.waiting = false;
+            view.stopped = Some(line.into());
+        } else if let Some(view) = self.pdfs.iter_mut().find(|view| view.slot == slot) {
+            view.waiting = false;
+            view.stopped = Some(line.into());
+        }
+    }
+
+    /// Where `window`'s view of the PDF `buffer` is, made, or started again if the buffer
+    /// loaded since.
+    fn pdf_at(&mut self, window: WindowId, buffer: BufferId, revision: u64) -> usize {
+        let at = self
+            .pdfs
+            .iter()
+            .position(|view| view.window == window && view.buffer == buffer);
+        let slot = self.next_slot;
+        match at {
+            Some(at) if self.pdfs[at].revision == revision => at,
+            Some(at) => {
+                self.next_slot += 1;
+                self.pdfs[at] = PdfView::new(window, buffer, slot, revision);
+                at
+            }
+            None => {
+                self.next_slot += 1;
+                self.pdfs.push(PdfView::new(window, buffer, slot, revision));
+                self.pdfs.len() - 1
+            }
+        }
+    }
+
+    /// The view of `pair`, a window and a PDF buffer at its revision, in the frame being made,
+    /// whose text area is `area`: what it shows, its page taken from the cache if the cache
+    /// holds the one it would ask for, and else what to ask, with its slot.
+    pub(super) fn draw_pdf(
+        &mut self,
+        (window, buffer, revision): (WindowId, BufferId, u64),
+        area: (u32, u32),
+        now: Instant,
+    ) -> (ImageShows, Option<(u64, Ask)>) {
+        let at = self.pdf_at(window, buffer, revision);
+        let Self { pdfs, cache, .. } = self;
+        let view = &mut pdfs[at];
+        view.seen = true;
+        let mut ask = view.next_ask(area, now);
+        if let Some(Ask::Decode {
+            max_width,
+            max_height,
+            frame,
+        }) = ask
+        {
+            let key = Key {
+                buffer,
+                revision,
+                asked: (max_width, max_height),
+                frame,
+            };
+            if let Some((pixels, version)) = cache.get(key) {
+                let answer = Answer::Pixels {
+                    width: pixels.width,
+                    height: pixels.height,
+                    frame,
+                    delay_ms: 0,
+                    rgba: pixels.rgba,
+                };
+                view.answered(answer, version);
+                ask = None;
+            }
+        }
+        if let (Some((asked, page)), Some(_)) = (view.asked, &view.picture) {
+            cache.drawn(Key {
+                buffer,
+                revision,
+                asked,
+                frame: page,
+            });
+        }
+        (view.shows(), ask.map(|ask| (view.slot, ask)))
+    }
+
+    /// Takes in the answer to the request of `slot`, a PDF view's, its page's pixels kept in
+    /// the cache.
+    pub(super) fn pdf_answered(&mut self, slot: u64, answer: Answer) {
+        let Some(view) = self.pdfs.iter_mut().find(|view| view.slot == slot) else {
+            return;
+        };
+        let version = match (&answer, view.asked) {
+            (
+                Answer::Pixels {
+                    width,
+                    height,
+                    frame,
+                    rgba,
+                    ..
+                },
+                Some((asked, _)),
+            ) => {
+                let key = Key {
+                    buffer: view.buffer,
+                    revision: view.revision,
+                    asked,
+                    frame: *frame,
+                };
+                let pixels = Pixels {
+                    width: *width,
+                    height: *height,
+                    rgba: Arc::clone(rgba),
+                    delay_ms: 0,
+                };
+                self.cache.put(key, pixels)
+            }
+            _ => self.cache.new_version(),
+        };
+        view.answered(answer, version);
+    }
+
+    /// Drops the PDF views whose window or buffer is gone, and lets go of the pages of those
+    /// not shown.
+    pub(super) fn forget_unseen_pdfs(&mut self, editor: &Editor) {
+        self.pdfs.retain(|view| {
+            editor.buffer(view.buffer).is_some()
+                && editor.windows().any(|window| window.id() == view.window)
+        });
+        for view in self.pdfs.iter_mut().filter(|view| !view.seen) {
+            if view.picture.take().is_some() {
+                view.asked = None;
+            }
+        }
+    }
+
+    /// When a PDF view asks again to fit its window's new size, the earliest.
+    pub(super) fn pdf_refit_at(&self) -> Option<Instant> {
+        self.pdfs.iter().filter_map(PdfView::refit_at).min()
+    }
+
+    /// What `window`'s modeline notes for the PDF `buffer` it shows: `P3/12` once counted.
+    fn page_note(&self, window: WindowId, buffer: BufferId) -> String {
+        self.pdfs
+            .iter()
+            .find(|view| view.window == window && view.buffer == buffer)
+            .map(PdfView::note)
+            .unwrap_or_default()
+    }
+
+    /// Adds to the agent channel's `entry` for the PDF `buffer` what its views say: its page
+    /// count, the page a window shows, from 1, how it fits, and its size there.
+    pub(super) fn add_pdf(&self, buffer: BufferId, entry: &mut serde_json::Value) {
+        entry["kind"] = serde_json::json!("pdf");
+        let Some(view) = self
+            .pdfs
+            .iter()
+            .find(|view| view.buffer == buffer && view.pages.is_some())
+        else {
+            return;
+        };
+        let shown = view
+            .picture
+            .as_ref()
+            .map(|picture| serde_json::json!({ "width": picture.width, "height": picture.height }));
+        entry["pdf"] = serde_json::json!({
+            "pages": view.pages,
+            "page": view.page + 1,
+            "fit": "page",
+            "cached": self.cache.count(buffer, view.revision),
+            "shown": shown,
+        });
+    }
+}
+
+impl App {
+    /// Says in each window's modeline which page of its PDF shows, where that changed.
+    pub(super) fn note_pages(&mut self) {
+        let notes: Vec<(WindowId, String)> = self
+            .editor
+            .windows()
+            .map(|window| {
+                let id = window.id();
+                (id, self.images.page_note(id, window.buffer()))
+            })
+            .filter(|(id, note)| self.editor.view_note(*id) != note)
+            .collect();
+        for (window, note) in notes {
+            self.editor.set_view_note(window, note);
+        }
+    }
+}

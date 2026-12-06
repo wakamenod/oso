@@ -576,7 +576,7 @@ mod tests {
     #[ignore = "needs a GPU"]
     fn a_panel_hangs_from_the_top_with_its_bottom_corners_rounded() {
         let pixels = panel(6);
-        let fill = theme().background(Face::Float);
+        let fill = theme().panel().fill;
         assert_is(&pixels, (28, 0), fill, "the square top corner");
         assert_is(&pixels, (29, 38), fill, "the panel's left edge");
         assert_is(&pixels, (58, 66), fill, "the panel's bottom edge");
@@ -640,12 +640,7 @@ mod tests {
             theme().foreground(Face::Field),
             "its top outline",
         );
-        assert_is(
-            &pixels,
-            (58, 22),
-            theme().background(Face::Float),
-            "above it",
-        );
+        assert_is(&pixels, (58, 22), theme().panel().fill, "above it");
         assert_is(
             &pixels,
             (30, 38),
@@ -689,18 +684,8 @@ mod tests {
         let selected = theme().background(Face::CompletionSelected);
         assert_is(&pixels, (60, 78), selected, "on the row");
         assert_is(&pixels, (24, 78), selected, "past the row's left cell");
-        assert_is(
-            &pixels,
-            (60, 66),
-            theme().background(Face::Float),
-            "the row above",
-        );
-        assert_is(
-            &pixels,
-            (60, 90),
-            theme().background(Face::Float),
-            "the row below",
-        );
+        assert_is(&pixels, (60, 66), theme().panel().fill, "the row above");
+        assert_is(&pixels, (60, 90), theme().panel().fill, "the row below");
     }
 
     #[test]
@@ -709,18 +694,8 @@ mod tests {
         // Its cells are x 58..88 and y 48..68, inset 1 and 3 px: below the field's reach.
         let pixels = panel(6);
         assert_is(&pixels, (73, 60), theme().background(Face::Key), "the chip");
-        assert_is(
-            &pixels,
-            (73, 66),
-            theme().background(Face::Float),
-            "below the chip",
-        );
-        assert_is(
-            &pixels,
-            (58, 60),
-            theme().background(Face::Float),
-            "left of the chip",
-        );
+        assert_is(&pixels, (73, 66), theme().panel().fill, "below the chip");
+        assert_is(&pixels, (58, 60), theme().panel().fill, "left of the chip");
     }
 
     #[test]
@@ -786,12 +761,7 @@ mod tests {
             let got = i32::from(red(&pixels, x, y));
             assert!(got <= paper, "({x}, {y}): {got}, lighter than {paper}");
         }
-        assert_is(
-            &pixels,
-            (33, 30),
-            theme().background(Face::Float),
-            "the panel itself",
-        );
+        assert_is(&pixels, (33, 30), theme().panel().fill, "the panel itself");
         let below = i32::from(red(&pixels, 33, 72));
         assert!(below < paper, "its shadow still shows below it: {below}");
     }

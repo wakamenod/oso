@@ -493,6 +493,7 @@ fn has_own_keys(mode: Mode) -> bool {
         Mode::Fundamental
         | Mode::SessionMove
         | Mode::Image(_)
+        | Mode::Pdf
         | Mode::Todo
         | Mode::Rust
         | Mode::Markdown

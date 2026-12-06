@@ -396,8 +396,8 @@ pub struct Editor {
     browser_requests: Vec<BrowserRequest>,
     /// What `org-babel-tangle` and `org-tangle-forget` asked of the host (ADR 0228), in order.
     tangle_requests: Vec<TangleRequest>,
-    /// What image-mode's keys asked of the host (ADR 0231), in order.
-    image_requests: Vec<ImageRequest>,
+    /// What image-mode's keys asked of the host, and what it notes of PDFs (ADR 0231).
+    views: images::Views,
     /// What Org's visibility commands keep for each buffer, and asked of the host (ADR 0228).
     org_visibilities: org_visibility::OrgVisibilities,
 }
@@ -518,7 +518,7 @@ impl Editor {
             enghi_requests: Vec::new(),
             browser_requests: Vec::new(),
             tangle_requests: Vec::new(),
-            image_requests: Vec::new(),
+            views: images::Views::default(),
             org_visibilities: org_visibility::OrgVisibilities::default(),
         };
         let id = editor.add_buffer(buffer);
