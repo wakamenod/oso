@@ -716,6 +716,25 @@ release-safety:
     if grep '/oso-browser-helper$' <<<"$release_executables"; then
         echo "error: the release build makes oso-browser-helper (above)"; fail=1
     fi
+    # The view helper is made only with its own `helper` feature (ADR 0231): a build with it makes
+    # the helper and turns on its decoders' features, and the release build makes no helper, nor
+    # turns oso-platform's `view-decoders` or tiny-skia's `png-format` on for oso through Cargo's
+    # unification. Only tiny-skia 0.12, oso-render's: winit's window frames bring 0.11 on Linux.
+    view_executables=$(executables -p oso-view-helper --features oso-view-helper/helper)
+    grep -q '/oso-view-helper$' <<<"$view_executables" \
+        || { echo "error: the helper build made no oso-view-helper; fix this check"; exit 1; }
+    if grep '/oso-view-helper$' <<<"$release_executables"; then
+        echo "error: the release build makes oso-view-helper (above)"; fail=1
+    fi
+    decoders='^(oso-platform v.*\[([^]]*,)?view-decoders(,[^]]*)?\]|tiny-skia v0\.12\..*\[([^]]*,)?png-format(,[^]]*)?\])$'
+    view_tree=$(tree --features oso-view-helper/helper)
+    for wanted in view-decoders png-format; do
+        grep -E "$decoders" <<<"$view_tree" | grep -q "$wanted" \
+            || { echo "error: the helper tree shows no $wanted; fix this check"; exit 1; }
+    done
+    if grep -E "$decoders" <<<"$release_tree"; then
+        echo "error: the release build turns on the view helper's decoders (above)"; fail=1
+    fi
 
     if [ "$fail" -eq 0 ]; then echo "release safety: ok ($release_bin)"; fi
     exit "$fail"

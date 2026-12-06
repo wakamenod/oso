@@ -466,6 +466,14 @@ Step 3 is three PRs: 3a the platform pieces and the protocol, 3b the helper and 
     with no feature, `browser` or `dev`, shows no `view-decoders`. `cargo tree -p oso`, with
     each of them, shows none of `image`, `png`, `zune-jpeg`, `gif`, `image-webp`, `resvg` or
     `objc2-image-io`.
+  - **A build of the whole workspace does not build the helper (after #856, 2026-12-06).** As
+    built in 3b, `cargo build --workspace`, which `just install` without the browser and
+    `just release` run, built the helper too, and Cargo's unification turned `view-decoders`
+    and tiny-skia's `png-format` on for oso in that build. Now, as for the browser's helper
+    (ADR 0206), every dependency of `oso-view-helper` is optional under its own feature
+    `helper`, which its binary and its process tests require. `just release-safety` checks that
+    the release build makes no helper and turns neither feature on, and that a build with
+    `helper` does both.
   - The helper's life:
     - exit 2 if its descriptor 3 is not a socket of its user;
     - exit 3 if it cannot enter the sandbox, which is every system but macOS for now;
