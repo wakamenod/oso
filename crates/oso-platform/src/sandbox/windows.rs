@@ -5,7 +5,11 @@
 //!
 //! Must not depend on: any other module; it only asks the system.
 //!
-//! - **The token:** an AppContainer's, less privileged (LPAC), with no capability.
+//! - **The token:** an AppContainer's, less privileged (LPAC), with no capability. LPAC is
+//!   read from the token's security attribute [`NO_ALL_APP_PACKAGES`], which is what Windows
+//!   marks it with: `TokenIsLessPrivilegedAppContainer` failed with `ERROR_INVALID_PARAMETER`
+//!   on CI's Windows. The attributes' buffer holds pointers into itself, and each is checked
+//!   to lie inside it before it is read; a buffer that does not read so fails.
 //! - **The job:** this process is in one, which has one active process, ends it when oso's
 //!   handle closes or on an unhandled exception, limits its memory, and has every UI
 //!   restriction.
@@ -20,8 +24,9 @@ use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 
 use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::Security::{
-    GetTokenInformation, TOKEN_INFORMATION_CLASS, TOKEN_QUERY, TokenCapabilities,
-    TokenIsAppContainer, TokenIsLessPrivilegedAppContainer,
+    CLAIM_SECURITY_ATTRIBUTE_V1, CLAIM_SECURITY_ATTRIBUTES_INFORMATION, GetTokenInformation,
+    TOKEN_INFORMATION_CLASS, TOKEN_QUERY, TokenCapabilities, TokenIsAppContainer,
+    TokenSecurityAttributes,
 };
 use windows_sys::Win32::System::JobObjects::{
     IsProcessInJob, JOB_OBJECT_LIMIT_ACTIVE_PROCESS, JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION,
@@ -42,6 +47,17 @@ use windows_sys::Win32::System::Threading::{
     ProcessChildProcessPolicy, ProcessDynamicCodePolicy, ProcessExtensionPointDisablePolicy,
     ProcessImageLoadPolicy, ProcessStrictHandleCheckPolicy, ProcessSystemCallDisablePolicy,
 };
+
+/// The security attribute Windows gives a less privileged AppContainer's token: ALL
+/// APPLICATION PACKAGES does not reach it.
+const NO_ALL_APP_PACKAGES: &str = "WIN://NOALLAPPPKG";
+
+/// `CLAIM_SECURITY_ATTRIBUTES_INFORMATION_VERSION_V1`: the attributes are
+/// `CLAIM_SECURITY_ATTRIBUTE_V1`s.
+const ATTRIBUTES_V1: u16 = 1;
+
+/// The longest attribute name read, in UTF-16 units; a longer one is not the one looked for.
+const LONGEST_NAME: usize = 256;
 
 /// Every UI restriction the helper's job must have.
 const UI_LIMITS: u32 = JOB_OBJECT_UILIMIT_HANDLES
@@ -129,7 +145,7 @@ pub(super) fn checks() -> Vec<(&'static str, bool)> {
         ("an AppContainer", flag(TokenIsAppContainer)),
         (
             "less privileged (LPAC)",
-            flag(TokenIsLessPrivilegedAppContainer),
+            token.as_ref().is_some_and(less_privileged),
         ),
         (
             "no capability",
@@ -188,20 +204,20 @@ fn token_flag(token: &OwnedHandle, class: TOKEN_INFORMATION_CLASS) -> bool {
     done != 0 && flag != 0
 }
 
-/// How many capabilities the token has, if it says.
-fn capabilities(token: &OwnedHandle) -> Option<u32> {
+/// What the token says of `class`, a structure of its own size: the words it wrote, so that
+/// what is in them is aligned, and how many bytes of them it wrote.
+fn token_info(token: &OwnedHandle, class: TOKEN_INFORMATION_CLASS) -> Option<(Vec<u64>, usize)> {
     let mut size = 0u32;
     // SAFETY: with no buffer the call only writes the size it needs into `size`, a local.
     unsafe {
         GetTokenInformation(
             token.as_raw_handle(),
-            TokenCapabilities,
+            class,
             std::ptr::null_mut(),
             0,
             &raw mut size,
         )
     };
-    // Words, so the groups' pointers are aligned; at least the count.
     let words = usize::try_from(size).ok()?.div_ceil(8).max(1);
     let mut buffer = vec![0u64; words];
     let len = u32::try_from(words * 8).ok()?;
@@ -209,18 +225,85 @@ fn capabilities(token: &OwnedHandle) -> Option<u32> {
     let done = unsafe {
         GetTokenInformation(
             token.as_raw_handle(),
-            TokenCapabilities,
+            class,
             buffer.as_mut_ptr().cast(),
             len,
             &raw mut size,
         )
     };
-    if done == 0 {
+    let written = usize::try_from(size).ok()?.min(words * 8);
+    (done != 0).then_some((buffer, written))
+}
+
+/// How many capabilities the token has, if it says.
+fn capabilities(token: &OwnedHandle) -> Option<u32> {
+    let (buffer, written) = token_info(token, TokenCapabilities)?;
+    if written < 4 {
         return None;
     }
     // `TOKEN_GROUPS` starts with its count, four bytes, at the start of the first word.
     let [a, b, c, d, ..] = buffer[0].to_ne_bytes();
     Some(u32::from_ne_bytes([a, b, c, d]))
+}
+
+/// Whether the token carries [`NO_ALL_APP_PACKAGES`], named as Windows names it, in any case.
+/// A buffer that cannot be read fails.
+pub(super) fn less_privileged(token: &OwnedHandle) -> bool {
+    attribute_names(token).is_some_and(|names| {
+        names
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(NO_ALL_APP_PACKAGES))
+    })
+}
+
+/// The names of the token's security attributes, if every one of them lies inside the buffer
+/// the system wrote.
+fn attribute_names(token: &OwnedHandle) -> Option<Vec<String>> {
+    let (buffer, written) = token_info(token, TokenSecurityAttributes)?;
+    // SAFETY: `buffer` holds at least `written` bytes, which the slice borrows for no longer
+    // than `buffer` lives; any byte is a valid `u8`.
+    let bytes = unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), written) };
+    let info: CLAIM_SECURITY_ATTRIBUTES_INFORMATION = read_in(bytes, bytes.as_ptr() as usize)?;
+    if info.Version != ATTRIBUTES_V1 {
+        return None;
+    }
+    // SAFETY: a version 1 structure's union is its `pAttributeV1`; reading the pointer's value
+    // reads nothing it points to.
+    let first = unsafe { info.Attribute.pAttributeV1 } as usize;
+    let step = size_of::<CLAIM_SECURITY_ATTRIBUTE_V1>();
+    (0..usize::try_from(info.AttributeCount).ok()?)
+        .map(|index| {
+            let at = first.checked_add(index.checked_mul(step)?)?;
+            let attribute: CLAIM_SECURITY_ATTRIBUTE_V1 = read_in(bytes, at)?;
+            name_in(bytes, attribute.Name as usize)
+        })
+        .collect()
+}
+
+/// The NUL-terminated UTF-16 name at `address`, if it ends within [`LONGEST_NAME`] units and
+/// inside `bytes`.
+fn name_in(bytes: &[u8], address: usize) -> Option<String> {
+    let mut units = Vec::new();
+    for index in 0..=LONGEST_NAME {
+        let unit: u16 = read_in(bytes, address.checked_add(index * 2)?)?;
+        if unit == 0 {
+            return Some(String::from_utf16_lossy(&units));
+        }
+        units.push(unit);
+    }
+    None
+}
+
+/// The `T` at `address`, if it lies wholly inside `bytes` and is aligned for it.
+fn read_in<T: Copy>(bytes: &[u8], address: usize) -> Option<T> {
+    let offset = address.checked_sub(bytes.as_ptr() as usize)?;
+    let end = offset.checked_add(size_of::<T>())?;
+    if end > bytes.len() || !address.is_multiple_of(align_of::<T>()) {
+        return None;
+    }
+    // SAFETY: the `T`'s bytes lie inside `bytes` and are aligned for it, and every `T` read here
+    // is plain data, integers and pointers, for which any bytes are a value.
+    Some(unsafe { bytes.as_ptr().add(offset).cast::<T>().read() })
 }
 
 /// Whether this process is in a job.
@@ -288,7 +371,7 @@ pub(super) fn enter() -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{MITIGATIONS, checks, is_on};
+    use super::{MITIGATIONS, checks, is_on, less_privileged, name_in, read_in, token};
 
     /// Outside the sandbox, as this test runs, each mitigation and the AppContainer read as
     /// off, so their checks do not pass by reading nothing. Inside, the stand-in in
@@ -301,6 +384,38 @@ mod tests {
         let all = checks();
         assert!(all.contains(&("an AppContainer", false)), "{all:?}");
         assert!(super::enter().is_err());
+    }
+
+    /// This test's process is no AppContainer, so its token has no [`super::NO_ALL_APP_PACKAGES`]:
+    /// the attribute reads as absent, and the check fails.
+    #[test]
+    fn outside_the_sandbox_no_all_app_packages_reads_as_absent() {
+        assert!(!less_privileged(&token().unwrap()));
+        let all = checks();
+        assert!(all.contains(&("less privileged (LPAC)", false)), "{all:?}");
+    }
+
+    /// A name or a value that does not lie wholly inside the buffer, or is not aligned for its
+    /// type, is not read.
+    #[test]
+    fn nothing_outside_the_buffer_is_read() {
+        let words = [0x0041_u64 | (0x0042 << 16), 0];
+        // SAFETY: `words` is 16 bytes, which the slice borrows while `words` lives.
+        let bytes = unsafe { std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), 16) };
+        let base = bytes.as_ptr() as usize;
+        assert_eq!(name_in(bytes, base).as_deref(), Some("AB"));
+        assert_eq!(read_in::<u16>(bytes, base + 1), None, "unaligned");
+        assert_eq!(read_in::<u64>(bytes, base + 16), None, "past the end");
+        assert_eq!(
+            read_in::<u16>(bytes, base.wrapping_sub(2)),
+            None,
+            "before the start"
+        );
+        // A name with no NUL inside the buffer.
+        let full = [0x0041_0041_0041_0041_u64; 2];
+        // SAFETY: as above, for `full`.
+        let bytes = unsafe { std::slice::from_raw_parts(full.as_ptr().cast::<u8>(), 16) };
+        assert_eq!(name_in(bytes, bytes.as_ptr() as usize), None);
     }
 
     /// Each policy's structure is one four-byte union of flags, as `is_on` reads it, and each

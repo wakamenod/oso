@@ -413,6 +413,13 @@ Each is one PR. Images turn on for a system only in that system's last PR.
   - the token is an AppContainer's, less privileged (LPAC), with no capability. LPAC and the
     capabilities go beyond the decision's list (the coordinator, 2026-12-08), as CI showed the
     helper runs so;
+  - LPAC is read from the token's security attribute `WIN://NOALLAPPPKG`
+    (`TokenSecurityAttributes`), which is what Windows marks it with, compared without case.
+    On CI's Windows, `TokenIsLessPrivilegedAppContainer` failed with `ERROR_INVALID_PARAMETER`
+    (87) and wrote nothing, so `enter` refused an LPAC helper (CI, 2026-12-08). The
+    attributes' buffer holds pointers into itself; each pointer and length is checked to lie
+    inside it, aligned, before it is read, and a missing attribute or a buffer that does not
+    read so fails;
   - the process is in a job, whose own limits have one active process, kill on close, death on
     an unhandled exception, a process memory limit and every UI restriction;
   - each mitigation is on, read back with `GetProcessMitigationPolicy`.
@@ -424,6 +431,11 @@ Each is one PR. Images turn on for a system only in that system's last PR.
     sandbox each mitigation reads as off, so no check passes by reading nothing;
   - the stand-in: a child, started as the helper is, reads each check back and reports one row
     for each, so a wrong bit is a failing row in CI.
+
+  The stand-in also proves LPAC by what it does: a file readable through ALL APPLICATION
+  PACKAGES (`S-1-15-2-1`) alone is refused to it, and one readable through ALL RESTRICTED
+  APPLICATION PACKAGES (`S-1-15-2-2`) alone, the control, reads. Each has one ACE, set with
+  `SetEntriesInAclW` and `SetNamedSecurityInfoW`, protected from its directory's.
 
   `sandbox::checks` gives each check by name, for the stand-in. `Profile::Fonts` fails on
   Windows: no PDFs there.
