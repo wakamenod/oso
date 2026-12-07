@@ -520,6 +520,10 @@ fn an_idle_session_carried_over_a_restart_is_judged_and_its_worktree_removed() {
 const WORKING: &str = include_str!("../../src/sessions/screens/working.txt");
 pub(super) const DONE: &str = include_str!("../../src/sessions/screens/done.txt");
 pub(super) const IDLE: &str = include_str!("../../src/sessions/screens/idle-start.txt");
+/// `done.txt` once its turn ended, its input box empty but for the prompt Claude Code suggests,
+/// drawn as Claude Code 2.1.337 draws a placeholder: its first character inverse under the
+/// cursor, the rest faint.
+pub(super) const SUGGESTED: &str = include_str!("../../src/sessions/screens/suggested.ansi");
 
 /// Has `run` of the fake, session `name`, print `screen`, without the blank rows that pad it to
 /// a tall terminal's height: in a short window they would scroll what it says out of sight. Its
@@ -597,6 +601,19 @@ pub(super) fn turn_ends_empty(app: &mut App, flow: &Flow, run: &Run, name: &str)
                 || empty && state_of(state, name).as_deref() != Some("working")
         })
     });
+}
+
+/// As [`turn`], and then the TUI shows the prompt Claude Code suggests, faint in its empty
+/// input box, as it does once a turn ends: no draft, so a removal asks no one about it (ADR
+/// 0248). The screen's state is `done.txt`'s, which it returns.
+fn turn_ends_suggesting(app: &mut App, flow: &Flow, run: &Run, name: &str) -> String {
+    let ended = turn(app, flow, run, name);
+    print(app, flow, run, name, SUGGESTED);
+    let buffer = format!("*claude: {name}*");
+    app.wait_for("the suggestion in its empty box", |state| {
+        terminal(state, &buffer).is_some_and(|t| t["rows"].to_string().contains("un the tests"))
+    });
+    ended
 }
 
 /// Starts a worktree session on `branch` from the session at the repository's root, idle in
@@ -693,7 +710,7 @@ fn merged_work_is_not_ready_for_review() {
     fs::write(place.join("more.txt"), "more\n").unwrap();
     flow.git(&place, &["add", "more.txt"]);
     flow.git(&place, &["commit", "-q", "--no-gpg-sign", "-m", "more"]);
-    turn(&mut app, &flow, &run, name);
+    turn_ends_suggesting(&mut app, &flow, &run, name);
     app.wait_for("ready for review again", |state| {
         state_of(state, name).as_deref() == Some("ready for review")
     });
@@ -721,7 +738,7 @@ fn a_removal_takes_a_worktree_whose_reviewable_work_was_merged() {
     let (mut app, mut bridge) = hosted(&flow);
     let (place, run) = worktree_with_work(&mut app, &mut bridge, &flow, "e2e-reviewable");
     let name = "e2e-reviewable";
-    turn(&mut app, &flow, &run, name);
+    turn_ends_suggesting(&mut app, &flow, &run, name);
     app.wait_for("ready for review", |state| {
         state_of(state, name).as_deref() == Some("ready for review")
     });
@@ -866,7 +883,7 @@ fn an_idle_registry_entry_with_no_start_time_keeps_its_worktree() {
     let (mut app, mut bridge) = hosted(&flow);
     let (place, run) = worktree_with_work(&mut app, &mut bridge, &flow, "e2e-unknown");
     let name = "e2e-unknown";
-    turn(&mut app, &flow, &run, name);
+    turn_ends_suggesting(&mut app, &flow, &run, name);
     app.wait_for("ready for review", |state| {
         state_of(state, name).as_deref() == Some("ready for review")
     });
@@ -931,7 +948,7 @@ fn an_idle_session_with_no_bridge_of_its_own_is_known_and_its_worktree_removed()
     flow.git(&place, &["commit", "-q", "--no-gpg-sign", "-m", "work"]);
     merge(&flow, name);
     // A turn that ends on merged work leaves it done, settled as a session at its prompt is.
-    let ended = turn(&mut app, &flow, &run, name);
+    let ended = turn_ends_suggesting(&mut app, &flow, &run, name);
     assert!(
         matches!(ended.as_str(), "done" | "ready for review"),
         "{ended}"

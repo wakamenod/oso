@@ -50,16 +50,12 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::session_tools::{
-    Bridge, DONE, FAKE, IDLE, Run, answer, print, registered, run_in, runs, turn, turn_ends_empty,
+    Bridge, DONE, FAKE, IDLE, Run, SUGGESTED, answer, print, registered, run_in, runs, turn,
+    turn_ends_empty,
 };
 use super::sessions::live_elsewhere;
 use super::spaces::{PrivateRoot, answer as reply_with, echo, space, trust_restricted};
 use super::worktrees::{DEADLINE, Flow, asks, keys, terminal};
-
-/// `done.txt` once its turn ended, its input box empty but for the prompt Claude Code suggests,
-/// drawn as Claude Code 2.1.337 draws a placeholder: its first character inverse under the
-/// cursor, the rest faint.
-const SUGGESTED: &str = include_str!("../../src/sessions/screens/suggested.ansi");
 
 /// A space of the flow's repository and an untrusted `other` one, made with `C-c a O`, which
 /// starts its orchestrator: the instance, the orchestrator's bridge and `other`.
