@@ -145,7 +145,7 @@ fn a_hosts_docks_go_with_it() {
 }
 
 #[test]
-fn the_browser_areas_windows_never_trade_places() {
+fn the_browser_areas_windows_never_trade_places_with_the_trees() {
     let mut editor = editor(&lines(30), (40, 160));
     let tree = selected(&editor);
     let page = editor.add_buffer(Buffer::page("page"));
@@ -164,6 +164,26 @@ fn the_browser_areas_windows_never_trade_places() {
     );
     assert!(editor.in_area(area));
     assert_eq!(ids(&editor), [tree]);
+}
+
+#[test]
+fn two_of_the_browser_areas_windows_trade_places_in_it() {
+    let mut editor = editor(&lines(30), (40, 160));
+    let tree = selected(&editor);
+    let one = editor.add_buffer(Buffer::page("one"));
+    let two = editor.add_buffer(Buffer::page("two"));
+    let a = editor.place_page(one).expect("a page").window();
+    let b = editor.place_page(two).expect("a page").window();
+    editor.select_window(a);
+    let (top, bottom) = (outer(&editor, a), outer(&editor, b));
+    assert_eq!(editor.window_toward(Side::Down), Ok(b));
+    assert_eq!(editor.windmove_swap_states(Side::Down), Ok(()));
+    assert_eq!(selected(&editor), a, "the selection goes along");
+    assert_eq!(outer(&editor, a), bottom);
+    assert_eq!(outer(&editor, b), top);
+    assert_eq!(shows(&editor, a), one);
+    assert_eq!(editor.area_windows(), [b, a]);
+    assert_eq!(ids(&editor), [tree], "the tree is untouched");
 }
 
 #[test]

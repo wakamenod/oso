@@ -254,24 +254,28 @@ fn no_window_command_runs_inside_a_prompt() {
 }
 
 #[test]
-fn in_the_browser_area_c_x_1_2_and_3_are_refused_as_in_emacss_side_windows() {
+fn in_the_browser_area_c_x_1_2_and_3_act_inside_the_area() {
     let mut editor = editor();
     let first = selected(&editor);
     let page = editor.add_page_buffer("example.com");
     let area = editor.place_page(page).unwrap().window();
     editor.select_window(area);
-    for name in ["split-window-below", "split-window-right"] {
-        let (result, effects) = run(&mut editor, name, Args::NONE);
-        let said = "Cannot split side window or parent of side window";
-        assert_eq!(result, Err(said.to_owned()), "{name}");
-        assert!(!effects.redraw, "{name}");
-    }
-    let (result, _) = run(&mut editor, "delete-other-windows", Args::NONE);
-    let said = "Cannot make side window the only window";
-    assert_eq!(result, Err(said.to_owned()));
-    assert_eq!(ids(&editor), [first, area]);
-    assert_eq!(selected(&editor), area);
-    // `C-x 0` there hides the area.
+    let (result, effects) = run(&mut editor, "split-window-below", Args::NONE);
+    assert_eq!(result, Ok(()));
+    assert!(effects.redraw);
+    let below = selected(&editor);
+    let (result, _) = run(&mut editor, "split-window-right", Args::NONE);
+    assert_eq!(result, Ok(()));
+    let right = selected(&editor);
+    assert_eq!(editor.area_windows(), [area, below, right]);
+    assert_eq!(ids(&editor), [first, area, below, right]);
+    let (result, effects) = run(&mut editor, "delete-other-windows", Args::NONE);
+    assert_eq!(result, Ok(()));
+    assert!(effects.redraw);
+    assert_eq!(editor.area_windows(), [right]);
+    assert_eq!(ids(&editor), [first, right], "the tree's window stays");
+    assert_eq!(selected(&editor), right);
+    // `C-x 0` on its last window hides the area.
     ok(&mut editor, "delete-window", Args::NONE);
     assert_eq!(ids(&editor), [first]);
 }

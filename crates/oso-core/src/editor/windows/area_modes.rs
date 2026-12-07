@@ -6,9 +6,9 @@
 //! - **A mode switch** takes the area out of the frame with the tree, hidden or not, and puts
 //!   the other mode's in ([`Editor::swap_area`]); the share is the frame's, common to both.
 //!   A page killed while its mode was away leaves its windows when the area comes back.
-//! - **A restart** carries the front mode's area as an [`AreaLayout`]: its pages top to bottom,
-//!   their rows as one stacked run, the selected one, and whether it was hidden. A layout that
-//!   is not one stacked run of its pages shares their rows evenly.
+//! - **A restart** carries the front mode's area as an [`AreaLayout`]: its pages in its
+//!   windows' order, their tiling, the selected one, and whether it was hidden. A layout whose
+//!   tiling does not hold exactly its pages stacks them, their rows shared evenly.
 
 use super::Stack;
 use crate::buffer::{Buffer, BufferId};
@@ -37,9 +37,10 @@ impl std::fmt::Debug for BrowserArea {
 /// The browser area as a restart hands it over.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AreaLayout {
-    /// The page buffers its windows show, top to bottom.
+    /// The page buffers its windows show, in their order: left to right, top to bottom.
     pub pages: Vec<BufferId>,
-    /// Their rows: [`Tiling::Window`] for one, else one run [`Way::Down`] of windows.
+    /// Their tiling: [`Tiling::Window`] for one, else the runs the person split them into,
+    /// below one another as new pages went (ADR 0234, 2026-12-07).
     pub tiling: Tiling,
     /// The selected window's place among them, if one of them was selected.
     pub selected: Option<usize>,
@@ -127,10 +128,10 @@ impl Editor {
     }
 
     /// Lays the browser area out as `layout` says, as a restart takes it over, if the area has
-    /// no window yet: a window for each of its pages that is a page buffer, top to bottom, their
-    /// rows as its tiling gives them, or shared evenly when it does not give them for exactly
-    /// these windows; the one selected selected, and hidden if it was. Returns the windows, top
-    /// to bottom: none when the area had one already or no page is left.
+    /// no window yet: a window for each of its pages that is a page buffer, in order, as its
+    /// tiling lays them out, or stacked, their rows shared evenly, when it does not hold
+    /// exactly these windows; the one selected selected, and hidden if it was. Returns the
+    /// windows in order: none when the area had one already or no page is left.
     pub fn set_area_layout(&mut self, layout: &AreaLayout) -> Vec<WindowId> {
         let pages: Vec<BufferId> = (layout.pages.iter().copied())
             .filter(|&page| self.buffer(page).is_some_and(Buffer::is_page))
@@ -138,18 +139,23 @@ impl Editor {
         if self.area.stack.is_some() || pages.is_empty() {
             return Vec::new();
         }
-        let given = pages.len() == layout.pages.len() && stacked(&layout.tiling, pages.len());
-        let even = || match pages.len() {
+        let even = match pages.len() {
             1 => Tiling::Window,
             n => Tiling::Run {
                 way: Way::Down,
                 children: vec![(1, Tiling::Window); n],
             },
         };
-        let tiling = if given { layout.tiling.clone() } else { even() };
         let first = WindowId::new(self.next_window);
-        let mut next = self.next_window + 1;
-        let Ok((splits, ids)) = Splits::from_tiling(&tiling, first, &mut next) else {
+        let from = |tiling: &Tiling| {
+            let mut next = self.next_window + 1;
+            Splits::from_tiling(tiling, first, &mut next).map(|made| (made, next))
+        };
+        let given = (pages.len() == layout.pages.len() && layout.tiling.windows() == pages.len())
+            .then(|| from(&layout.tiling).ok())
+            .flatten();
+        let given_ok = given.is_some();
+        let Some(((splits, ids), next)) = given.or_else(|| from(&even).ok()) else {
             return Vec::new();
         };
         self.isearch_exit();
@@ -166,7 +172,7 @@ impl Editor {
         // Laid out first, as a window with no cells is never selected.
         self.lay_out(self.frame.size());
         let selected = (layout.selected)
-            .filter(|_| given && !layout.hidden)
+            .filter(|_| given_ok && !layout.hidden)
             .and_then(|at| ids.get(at).copied());
         if let Some(window) = selected {
             self.select_window(window);
@@ -175,17 +181,5 @@ impl Editor {
             self.set_area_shown(false);
         }
         ids
-    }
-}
-
-/// Whether `tiling` is `count` windows stacked: one window, or one run down of them.
-fn stacked(tiling: &Tiling, count: usize) -> bool {
-    match tiling {
-        Tiling::Window => count == 1,
-        Tiling::Run { way, children } => {
-            *way == Way::Down
-                && children.len() == count
-                && (children.iter()).all(|(weight, child)| *weight > 0 && *child == Tiling::Window)
-        }
     }
 }

@@ -117,8 +117,9 @@ impl Editor {
         self.windows.iter().position(|window| window.id() == id)
     }
 
-    /// Tells the tree the gutter its smallest window counts: the narrowest while line numbers
-    /// are on, whatever any buffer's line count (ADR 0112).
+    /// Tells the tree, and the browser area's windows, the gutter their smallest window
+    /// counts: the narrowest while line numbers are on, whatever any buffer's line count
+    /// (ADR 0112).
     pub(super) fn set_split_gutter(&mut self) {
         let gutter = if self.aids.line_numbers {
             super::gutter::NARROWEST
@@ -126,6 +127,7 @@ impl Editor {
             0
         };
         self.splits.set_gutter(gutter);
+        self.area.set_gutter(gutter);
     }
 
     /// The index of the selected tiled window, or of the one beneath a buffer float and the

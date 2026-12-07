@@ -15,7 +15,7 @@ use super::not_in_prompt;
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "split-window-below",
-        doc: "Split the selected window into two windows, one above the other, and select the new one below.\n\nThe new window shows the same buffer from the same place, with the primary cursor and its mark. Unlike Emacs's default, the new window is selected.",
+        doc: "Split the selected window into two windows, one above the other, and select the new one below.\n\nThe new window shows the same buffer from the same place, with the primary cursor and its mark. Unlike Emacs's default, the new window is selected. In the browser area, the new window is the area's too, and shows only pages.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: split_window_below,
@@ -23,7 +23,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "split-window-right",
-        doc: "Split the selected window into two side-by-side windows, and select the new one at the right.\n\nThe new window shows the same buffer from the same place, with the primary cursor and its mark. Unlike Emacs's default, the new window is selected.",
+        doc: "Split the selected window into two side-by-side windows, and select the new one at the right.\n\nThe new window shows the same buffer from the same place, with the primary cursor and its mark. Unlike Emacs's default, the new window is selected. In the browser area, the new window is the area's too, and shows only pages.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: split_window_right,
@@ -55,7 +55,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "delete-other-windows",
-        doc: "Make the selected window fill the frame, deleting every other window.",
+        doc: "Make the selected window fill the frame, deleting every other window.\n\nThe browser area stays. In the browser area, it makes the window the area's only one, and leaves the other windows alone.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: delete_other_windows,
@@ -95,7 +95,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "enlarge-window-horizontally",
-        doc: "Make the selected window N columns wider.\n\nThe columns come from the windows at its right, or at its left. A negative N makes it narrower.",
+        doc: "Make the selected window N columns wider.\n\nThe columns come from the windows at its right, or at its left. A negative N makes it narrower. In the browser area, a window beside another of the area's widens among them, and one across the area's width widens the area.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: enlarge_window_horizontally,
@@ -103,7 +103,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "shrink-window-horizontally",
-        doc: "Make the selected window N columns narrower.\n\nThe columns go to the window at its right, or at its left. A negative N makes it wider.",
+        doc: "Make the selected window N columns narrower.\n\nThe columns go to the window at its right, or at its left. A negative N makes it wider. In the browser area, a window beside another of the area's narrows among them, and one across the area's width narrows the area.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: shrink_window_horizontally,
@@ -143,7 +143,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "windmove-swap-states-left",
-        doc: "Swap the selected window with the window to the left of it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-left. Refused for the Spaces side window, a docked window, the browser area's windows and a review's paired panes.",
+        doc: "Swap the selected window with the window to the left of it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-left. Refused for the Spaces side window, a docked window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: windmove_swap_states_left,
@@ -151,7 +151,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "windmove-swap-states-right",
-        doc: "Swap the selected window with the window to the right of it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-right. Refused for the Spaces side window, a docked window, the browser area's windows and a review's paired panes.",
+        doc: "Swap the selected window with the window to the right of it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-right. Refused for the Spaces side window, a docked window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: windmove_swap_states_right,
@@ -159,7 +159,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "windmove-swap-states-up",
-        doc: "Swap the selected window with the window above it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-up. Refused for the Spaces side window, a docked window, the browser area's windows and a review's paired panes.",
+        doc: "Swap the selected window with the window above it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-up. Refused for the Spaces side window, a docked window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: windmove_swap_states_up,
@@ -167,7 +167,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "windmove-swap-states-down",
-        doc: "Swap the selected window with the window below it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-down. Refused for the Spaces side window, a docked window, the browser area's windows and a review's paired panes.",
+        doc: "Swap the selected window with the window below it, and keep the selection on the selected window's buffer.\n\nEach window takes the other's place with its buffer, cursors, view and history; the places keep their sizes. As Emacs's windmove-swap-states-down. Refused for the Spaces side window, a docked window, a review's paired panes, and between the browser area and the other windows; two of the area's trade places in it.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: windmove_swap_states_down,
@@ -175,21 +175,16 @@ pub const COMMANDS: &[Command] = &[
     },
 ];
 
-/// What Emacs says of `C-x 2` and `C-x 3` in a side window, as the browser area's are
-/// (ADR 0234).
-const NO_SPLIT_IN_AREA: &str = "Cannot split side window or parent of side window";
-
-/// What Emacs says of `C-x 1` in a side window (ADR 0234).
-const NO_ONLY_IN_AREA: &str = "Cannot make side window the only window";
-
+/// Splits the selected window, inside the browser area while one of its windows is selected
+/// (ADR 0234, 2026-12-07).
 fn split(ctx: &mut Ctx<'_>, way: Way, select: bool) -> Result<(), CommandError> {
     not_in_prompt(ctx)?;
-    if ctx.editor.area_selected() {
-        return Err(CommandError::new(NO_SPLIT_IN_AREA));
-    }
-    ctx.editor
-        .split_window(way, select)
-        .map_err(|error| CommandError::new(error.to_string()))?;
+    let split = if ctx.editor.area_selected() {
+        ctx.editor.split_area_window(way, select)
+    } else {
+        ctx.editor.split_window(way, select)
+    };
+    split.map_err(|error| CommandError::new(error.to_string()))?;
     ctx.request_redraw();
     Ok(())
 }
@@ -223,10 +218,13 @@ fn delete_window(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn delete_other_windows(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     not_in_prompt(ctx)?;
-    if ctx.editor.area_selected() {
-        return Err(CommandError::new(NO_ONLY_IN_AREA));
-    }
-    if ctx.editor.delete_other_windows() {
+    // In the browser area, the area's only window; the tree is left alone (ADR 0234).
+    let deleted = if ctx.editor.area_selected() {
+        ctx.editor.delete_other_area_windows()
+    } else {
+        ctx.editor.delete_other_windows()
+    };
+    if deleted {
         ctx.request_redraw();
     }
     Ok(())

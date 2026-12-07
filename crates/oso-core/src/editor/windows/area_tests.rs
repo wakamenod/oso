@@ -490,3 +490,6 @@ fn a_layout_with_a_buffer_that_is_no_page_s_shares_the_rows_of_the_pages_left() 
     assert!(empty.set_area_layout(&layout).is_empty());
     assert!(empty.area_layout().is_none());
 }
+
+#[path = "area_split_tests.rs"]
+mod split;
