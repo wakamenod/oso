@@ -71,6 +71,11 @@ pub(super) fn checked(helper: &Helper, request: &Request, reply: Reply) -> Resul
             let labels = message::read_labels(&bytes, count).map_err(|_| Ended::Wrong)?;
             Ok(Answer::Labels(labels))
         }
+        (Request::Text { .. }, Reply::Listed { len, count, .. }) => {
+            let bytes = listed(helper, len)?;
+            let text = message::read_text(&bytes, count).map_err(|_| Ended::Wrong)?;
+            Ok(Answer::Text(text))
+        }
         _ => Err(Ended::Wrong),
     }
 }

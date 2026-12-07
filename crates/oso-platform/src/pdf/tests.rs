@@ -1,5 +1,6 @@
 //! Tests of PDFs through CoreGraphics and PDFKit (ADR 0231, step 5), on PDFs made here: a page's
-//! size and turn, its pixels, the outline and labels, and the descriptors refused.
+//! size and turn, its pixels, the outline and labels, a page's text and its boxes, and the
+//! descriptors refused.
 //!
 //! Must not depend on: the view helper; plain calls in this process, with no sandbox.
 
@@ -178,6 +179,54 @@ fn the_outline_and_labels_read_as_the_pdf_gives_them() {
     assert_eq!(document.outline(1, 8).len(), 1, "no more than asked");
     assert_eq!(document.labels(100), ["i", "ii", "1"]);
     assert_eq!(document.labels(2), ["i", "ii"]);
+}
+
+#[test]
+fn a_page_s_text_reads_with_each_character_s_box_on_the_page_as_it_shows() {
+    // Objects: 4 and 5 the pages, the second turned a quarter, 6 their text, 7 its font.
+    let text_page = |rotate| {
+        format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Rotate {rotate} \
+             /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>"
+        )
+    };
+    let stream = "BT /F1 20 Tf 10 30 Td (Hi) Tj ET";
+    let extra = [
+        format!(
+            "<< /Length {} >>\nstream\n{stream}\nendstream",
+            stream.len()
+        ),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
+    ];
+    let bytes = pdf(&[text_page(0), text_page(90)], "", &extra);
+    let mut document = Document::open(file(&bytes), 1 << 20).unwrap();
+    let text = document.text(0, 100).unwrap();
+    assert_eq!(text.text, "Hi");
+    assert!(!text.cut);
+    let [left, top, right, bottom] = text.boxes[0];
+    // H starts 10 points in, of 200, on a baseline 30 up, of 100.
+    assert!((0.04..0.07).contains(&left), "{left}");
+    assert!(left < right && right <= text.boxes[1][0] + 0.01);
+    assert!(
+        top < bottom && (0.6..0.8).contains(&bottom),
+        "{top} {bottom}"
+    );
+    // Turned a quarter clockwise, the page shows 100 wide and 200 high, and the line runs down.
+    let turned = document.text(1, 100).unwrap();
+    let [left, top, right, bottom] = turned.boxes[0];
+    assert!((0.04..0.07).contains(&top), "{top}");
+    assert!(
+        left < right && top < bottom && (0.2..0.4).contains(&left),
+        "{left}"
+    );
+    assert!(turned.boxes[1][1] > top, "the next character is below");
+    let cut = document.text(0, 1).unwrap();
+    assert_eq!(
+        (cut.text.as_str(), cut.boxes.len(), cut.cut),
+        ("H", 1, true)
+    );
+    assert_eq!(document.text(2, 100), None, "no page 3");
+    assert!(!format!("{text:?}").contains("Hi"), "Debug prints no text");
 }
 
 #[test]

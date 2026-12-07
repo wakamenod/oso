@@ -99,12 +99,10 @@ pub(crate) fn run() -> ExitCode {
                 map.bytes_mut(),
                 &mut kept,
             ),
-            // A PDF's requests are not the picture role's.
-            (
-                Role::Pictures,
-                Request::Page { id, .. } | Request::Outline { id } | Request::Labels { id },
-            ) => Reply::Refused {
-                id,
+            // A PDF's requests are not the picture role's; each has an id, as only the hello,
+            // matched above, has none.
+            (Role::Pictures, request) => Reply::Refused {
+                id: request.id().unwrap_or(0),
                 refusal: Refusal::Unknown,
             },
             (Role::Pdfs, request) => pdf_answer(request, fd, map.bytes_mut(), &mut open),

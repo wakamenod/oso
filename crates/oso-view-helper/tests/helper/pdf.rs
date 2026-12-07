@@ -1,7 +1,7 @@
-//! The helper's PDF role (ADR 0231, step 5), started with `pdf` as oso starts it: it answers a
-//! PDF's probe, pages, outline and labels inside its fonts sandbox, through the client too; it
-//! reads only a read-only descriptor oso passed; each role refuses the other's requests; and a
-//! helper that cannot enter its sandbox stops before it answers anything.
+//! The helper's PDF role (ADR 0231, steps 5 and 6), started with `pdf` as oso starts it: it
+//! answers a PDF's probe, pages, outline, labels and text inside its fonts sandbox, through the
+//! client too; it reads only a read-only descriptor oso passed; each role refuses the other's
+//! requests; and a helper that cannot enter its sandbox stops before it answers anything.
 //!
 //! Must not depend on: anything but the crates' public items. The PDFs are made here.
 
@@ -156,9 +156,10 @@ fn it_answers_a_pdf_s_probe_pages_outline_and_labels() {
 }
 
 /// Text in a font the PDF does not embed is drawn with the system's, which only the fonts
-/// sandbox reads: with none, the page would come out blank.
+/// sandbox reads: with none, the page would come out blank. Its characters read back, each with
+/// its box, inside the sandbox too (step 6).
 #[test]
-fn text_in_a_font_the_pdf_does_not_embed_is_drawn() {
+fn text_in_a_font_the_pdf_does_not_embed_is_drawn_and_read() {
     let stream = "BT /F1 48 Tf 10 30 Td (Hello) Tj ET";
     let objects = [
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
@@ -196,6 +197,28 @@ fn text_in_a_font_the_pdf_does_not_embed_is_drawn() {
     map.copy_out(0, 200 * 100 * 4, &mut pixels).unwrap();
     let ink = pixels.chunks(4).filter(|pixel| pixel[0] < 128).count();
     assert!(ink > 300, "{ink} dark pixels");
+    let Reply::Listed { id: 2, len, count } = ask(&channel, Request::Text { id: 2, page: 0 }, &pdf)
+    else {
+        panic!("no text");
+    };
+    let mut bytes = Vec::new();
+    map.copy_out(0, len as usize, &mut bytes).unwrap();
+    let text = message::read_text(&bytes, count).unwrap();
+    assert_eq!(text.text, "Hello");
+    assert!(text.boxes.iter().all(|char_box| !char_box.is_empty()));
+    assert!(
+        text.boxes
+            .windows(2)
+            .all(|pair| pair[0].left < pair[1].left)
+    );
+    let no_page = Reply::Refused {
+        id: 3,
+        refusal: Refusal::NoFrame,
+    };
+    assert_eq!(
+        ask(&channel, Request::Text { id: 3, page: 1 }, &pdf),
+        no_page
+    );
 }
 
 /// oso opens files read-only; a descriptor that could write is not read. Nor is a picture,
@@ -239,6 +262,10 @@ fn the_picture_role_refuses_a_pdf_and_its_requests() {
     );
     assert_eq!(ask(&channel, Request::Outline { id: 3 }, &pdf), unknown(3));
     assert_eq!(ask(&channel, Request::Labels { id: 4 }, &pdf), unknown(4));
+    assert_eq!(
+        ask(&channel, Request::Text { id: 5, page: 0 }, &pdf),
+        unknown(5)
+    );
 }
 
 /// As oso drives it: the client starts the helper with `pdf` and reads the lists back.
@@ -285,6 +312,11 @@ fn the_client_gets_a_pdf_s_outline_and_labels() {
         turns: 1,
     };
     assert_eq!(next(Ask::Page { page: 1 }), page);
+    // Its pages hold no text: none comes back, and nothing is wrong.
+    assert_eq!(
+        next(Ask::Text { page: 0 }),
+        Answer::Text(message::PageText::default())
+    );
 }
 
 #[test]

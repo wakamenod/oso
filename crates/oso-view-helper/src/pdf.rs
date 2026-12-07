@@ -1,5 +1,5 @@
-//! The PDF role's answers (ADR 0231, step 5): a PDF's pages, their sizes, its outline and its
-//! labels, through `oso_platform::pdf`, inside the fonts sandbox. The PDF read for a request is
+//! The PDF role's answers (ADR 0231, steps 5 and 6): a PDF's pages, their sizes, its outline,
+//! its labels and its pages' text, through `oso_platform::pdf`, inside the fonts sandbox. The PDF read for a request is
 //! kept for the next while its file is the same, so that turning pages reads it once; a request
 //! for any other file lets go of it first.
 //!
@@ -15,9 +15,11 @@ use std::fs::File;
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::FileExt;
 
-use oso_platform::pdf::{Document, OutlineItem, Unopened};
-use oso_view::limits::{self, MAX_OUTLINE, MAX_OUTLINE_DEPTH, MAX_PAGES, MAX_PDF_FILE};
-use oso_view::message::{self, Format, OutlineEntry, Refusal, Reply, Request};
+use oso_platform::pdf::{self as platform, Document, OutlineItem, Unopened};
+use oso_view::limits::{
+    self, MAX_OUTLINE, MAX_OUTLINE_DEPTH, MAX_PAGE_TEXT, MAX_PAGES, MAX_PDF_FILE,
+};
+use oso_view::message::{self, CharBox, Format, OutlineEntry, PageText, Refusal, Reply, Request};
 
 use crate::file::{self, Identity};
 use crate::sniff;
@@ -90,6 +92,17 @@ pub(crate) fn answer(
             let (len, count) = message::write_labels(&labels, out);
             Reply::Listed { id, len, count }
         }
+        Request::Text { page, .. } => match document.text(page as usize, MAX_PAGE_TEXT as usize) {
+            Some(text) => match message::write_text(&page_text(text), out) {
+                Some((len, characters)) => Reply::Listed {
+                    id,
+                    len,
+                    count: characters,
+                },
+                None => Reply::Failed { id },
+            },
+            None => no_page(id, page, count),
+        },
     }
 }
 
@@ -179,6 +192,18 @@ fn entry(item: OutlineItem) -> OutlineEntry {
         depth: item.depth,
         page: item.page,
         title: item.title,
+    }
+}
+
+fn page_text(text: platform::PageText) -> PageText {
+    let boxes = text
+        .boxes
+        .into_iter()
+        .map(|[left, top, right, bottom]| CharBox::from_fractions(left, top, right, bottom));
+    PageText {
+        text: text.text,
+        boxes: boxes.collect(),
+        cut: text.cut,
     }
 }
 

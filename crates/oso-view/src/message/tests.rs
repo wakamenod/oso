@@ -24,6 +24,7 @@ fn request() -> impl Strategy<Value = Request> {
         (any::<u64>(), any::<u32>()).prop_map(|(id, page)| Request::Page { id, page }),
         any::<u64>().prop_map(|id| Request::Outline { id }),
         any::<u64>().prop_map(|id| Request::Labels { id }),
+        (any::<u64>(), any::<u32>()).prop_map(|(id, page)| Request::Text { id, page }),
     ]
 }
 

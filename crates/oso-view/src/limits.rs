@@ -50,6 +50,10 @@ pub const MAX_TITLE: usize = 512;
 /// The most bytes of a page's label, cut at a character's edge.
 pub const MAX_LABEL: usize = 64;
 
+/// The most characters of a page's text read, each with its box; the rest are cut (ADR 0231,
+/// step 6).
+pub const MAX_PAGE_TEXT: u32 = 65_536;
+
 /// Bytes per pixel of a reply: 8-bit RGBA.
 pub const BYTES_PER_PIXEL: u64 = 4;
 

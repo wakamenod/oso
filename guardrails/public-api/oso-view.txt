@@ -33,6 +33,7 @@ pub oso_view::client::Answer::Pixels::height: u32
 pub oso_view::client::Answer::Pixels::rgba: alloc::sync::Arc<[u8]>
 pub oso_view::client::Answer::Pixels::width: u32
 pub oso_view::client::Answer::Refused(oso_view::message::Refusal)
+pub oso_view::client::Answer::Text(oso_view::message::PageText)
 pub oso_view::client::Answer::TimedOut
 pub oso_view::client::Answer::TooMuchMemory
 pub oso_view::client::Answer::Unavailable(oso_view::client::Unavailable)
@@ -54,6 +55,8 @@ pub oso_view::client::Ask::Outline
 pub oso_view::client::Ask::Page
 pub oso_view::client::Ask::Page::page: u32
 pub oso_view::client::Ask::Probe
+pub oso_view::client::Ask::Text
+pub oso_view::client::Ask::Text::page: u32
 impl core::clone::Clone for oso_view::client::Ask
 pub fn oso_view::client::Ask::clone(&self) -> oso_view::client::Ask
 impl core::cmp::Eq for oso_view::client::Ask
@@ -119,6 +122,7 @@ pub const oso_view::limits::MAX_LABEL: usize
 pub const oso_view::limits::MAX_OUTLINE: u32
 pub const oso_view::limits::MAX_OUTLINE_DEPTH: u8
 pub const oso_view::limits::MAX_PAGES: u32
+pub const oso_view::limits::MAX_PAGE_TEXT: u32
 pub const oso_view::limits::MAX_PDF_FILE: u64
 pub const oso_view::limits::MAX_PIXELS: u64
 pub const oso_view::limits::MAX_SIDE: u32
@@ -242,6 +246,9 @@ pub oso_view::message::Request::Page::id: u64
 pub oso_view::message::Request::Page::page: u32
 pub oso_view::message::Request::Probe
 pub oso_view::message::Request::Probe::id: u64
+pub oso_view::message::Request::Text
+pub oso_view::message::Request::Text::id: u64
+pub oso_view::message::Request::Text::page: u32
 impl oso_view::message::Request
 pub fn oso_view::message::Request::decode(&[u8]) -> core::result::Result<Self, oso_view::message::Error>
 pub fn oso_view::message::Request::encode(&self) -> alloc::vec::Vec<u8>
@@ -255,6 +262,26 @@ impl core::fmt::Debug for oso_view::message::Request
 pub fn oso_view::message::Request::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_view::message::Request
 impl core::marker::StructuralPartialEq for oso_view::message::Request
+pub struct oso_view::message::CharBox
+pub oso_view::message::CharBox::bottom: u16
+pub oso_view::message::CharBox::left: u16
+pub oso_view::message::CharBox::right: u16
+pub oso_view::message::CharBox::top: u16
+impl oso_view::message::CharBox
+pub const oso_view::message::CharBox::UNIT: u16
+pub fn oso_view::message::CharBox::from_fractions(f64, f64, f64, f64) -> Self
+pub fn oso_view::message::CharBox::is_empty(&self) -> bool
+impl core::clone::Clone for oso_view::message::CharBox
+pub fn oso_view::message::CharBox::clone(&self) -> oso_view::message::CharBox
+impl core::cmp::Eq for oso_view::message::CharBox
+impl core::cmp::PartialEq for oso_view::message::CharBox
+pub fn oso_view::message::CharBox::eq(&self, &oso_view::message::CharBox) -> bool
+impl core::default::Default for oso_view::message::CharBox
+pub fn oso_view::message::CharBox::default() -> oso_view::message::CharBox
+impl core::fmt::Debug for oso_view::message::CharBox
+pub fn oso_view::message::CharBox::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_view::message::CharBox
+impl core::marker::StructuralPartialEq for oso_view::message::CharBox
 pub struct oso_view::message::OutlineEntry
 pub oso_view::message::OutlineEntry::depth: u8
 pub oso_view::message::OutlineEntry::page: core::option::Option<u32>
@@ -267,10 +294,26 @@ pub fn oso_view::message::OutlineEntry::eq(&self, &oso_view::message::OutlineEnt
 impl core::fmt::Debug for oso_view::message::OutlineEntry
 pub fn oso_view::message::OutlineEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_view::message::OutlineEntry
+pub struct oso_view::message::PageText
+pub oso_view::message::PageText::boxes: alloc::vec::Vec<oso_view::message::CharBox>
+pub oso_view::message::PageText::cut: bool
+pub oso_view::message::PageText::text: alloc::string::String
+impl core::clone::Clone for oso_view::message::PageText
+pub fn oso_view::message::PageText::clone(&self) -> oso_view::message::PageText
+impl core::cmp::Eq for oso_view::message::PageText
+impl core::cmp::PartialEq for oso_view::message::PageText
+pub fn oso_view::message::PageText::eq(&self, &oso_view::message::PageText) -> bool
+impl core::default::Default for oso_view::message::PageText
+pub fn oso_view::message::PageText::default() -> oso_view::message::PageText
+impl core::fmt::Debug for oso_view::message::PageText
+pub fn oso_view::message::PageText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_view::message::PageText
 pub const oso_view::message::MAX_MESSAGE: usize
 pub const oso_view::message::PROTOCOL_VERSION: u32
 pub fn oso_view::message::body_len([u8; 4]) -> core::result::Result<usize, oso_view::message::Error>
 pub fn oso_view::message::read_labels(&[u8], u32) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, oso_view::message::Error>
 pub fn oso_view::message::read_outline(&[u8], u32) -> core::result::Result<alloc::vec::Vec<oso_view::message::OutlineEntry>, oso_view::message::Error>
+pub fn oso_view::message::read_text(&[u8], u32) -> core::result::Result<oso_view::message::PageText, oso_view::message::Error>
 pub fn oso_view::message::write_labels(&[alloc::string::String], &mut [u8]) -> (u32, u32)
 pub fn oso_view::message::write_outline(&[oso_view::message::OutlineEntry], &mut [u8]) -> (u32, u32)
+pub fn oso_view::message::write_text(&oso_view::message::PageText, &mut [u8]) -> core::option::Option<(u32, u32)>
