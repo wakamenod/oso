@@ -1164,8 +1164,31 @@ which `org-cycle` does before anything else (`org-cycle-level-after-item/entry-c
 - Limit, left for a follow-up: a byte has one highlight, its innermost span's, so markup
   nested in a span takes none of the outer span's look. In `+struck with /it/ inside+` the
   `it` is italic and not struck, and the line breaks there; in `*a /b/ c*` the `b` is italic
-  and not bold. Emacs combines nested faces, and so is the target: the syntax layer gives the
-  outer spans' looks beside the highlights, and a cell's look takes them all in.
+  and not bold. Emacs combines nested faces, and so is the target. Fixed by the follow-up
+  below.
+
+#### Step 13 as built, follow-up: nested markup's looks
+
+- Emacs, probed (`emacs -Q --batch`, Org 9.8.10) on `x +a /b/ c+ y *s /i/ t* z _u +k+ v_`:
+  `b` and the `/` around it are `(italic (:strike-through t))`, `i` is `(italic bold)`, `k`
+  is `((:strike-through t) underline)`, and a span's own markers carry its face.
+- oso: `Highlight::OrgNested { class, around }` is markup inside one or more spans of
+  emphasis: `class` (`OrgClass`) is what the innermost is, verbatim, code, a link, a date or a
+  marker among them, and `around` (`OrgLooks`) the looks of the spans that hold it. The run
+  type and the highlight store are as they were; `Highlight` grows from 2 bytes to 6, a run
+  stays 16.
+- The Org line painter keeps a stack of the open spans of emphasis, each with the looks of it
+  and those under it, so a span's looks around are the top's: a line costs its length, 2,000
+  spans deep too (a test). Text right in a span keeps that span's highlight.
+- The renderer draws `OrgNested` in its class's face, and its look adds `around`'s: a line
+  under or through it, bold, italic, or the new `FontStyle::BoldItalic`, which CoreText shapes
+  in the family's bold italic font (`Menlo-BoldItalic`). A family with no bold italic font is
+  shaped in its regular one, as one with no bold is; Japanese, which has no italic, comes out
+  in its bold font (a test).
+- A span's own markers keep their look of step 3, dim and with none of the span's, unlike
+  Emacs (Q1); markers inside a span take its look, so its line does not break at them.
+- Residual: a heading's title markup takes the markup's colour, not the heading level's, where
+  Emacs combines them with `org-level-N` (Q3).
 
 #### Step 13 as built, part B: the block band
 

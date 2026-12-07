@@ -8431,6 +8431,9 @@ pub oso_core::syntax::Highlight::Macro
 pub oso_core::syntax::Highlight::Markup
 pub oso_core::syntax::Highlight::OrgHeading(u8)
 pub oso_core::syntax::Highlight::OrgMeta
+pub oso_core::syntax::Highlight::OrgNested
+pub oso_core::syntax::Highlight::OrgNested::around: oso_core::syntax::OrgLooks
+pub oso_core::syntax::Highlight::OrgNested::class: oso_core::syntax::OrgClass
 pub oso_core::syntax::Highlight::OrgProperty
 pub oso_core::syntax::Highlight::OrgTitle
 pub oso_core::syntax::Highlight::Outdated
@@ -8492,6 +8495,29 @@ impl core::hash::Hash for oso_core::syntax::Highlight
 pub fn oso_core::syntax::Highlight::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::syntax::Highlight
 impl core::marker::StructuralPartialEq for oso_core::syntax::Highlight
+pub enum oso_core::syntax::OrgClass
+pub oso_core::syntax::OrgClass::Code
+pub oso_core::syntax::OrgClass::Date
+pub oso_core::syntax::OrgClass::Emphasis
+pub oso_core::syntax::OrgClass::Link
+pub oso_core::syntax::OrgClass::Meta
+pub oso_core::syntax::OrgClass::Strike
+pub oso_core::syntax::OrgClass::Strong
+pub oso_core::syntax::OrgClass::Underline
+pub oso_core::syntax::OrgClass::Verbatim
+impl oso_core::syntax::OrgClass
+pub fn oso_core::syntax::OrgClass::alone(self) -> oso_core::syntax::Highlight
+impl core::clone::Clone for oso_core::syntax::OrgClass
+pub fn oso_core::syntax::OrgClass::clone(&self) -> oso_core::syntax::OrgClass
+impl core::cmp::Eq for oso_core::syntax::OrgClass
+impl core::cmp::PartialEq for oso_core::syntax::OrgClass
+pub fn oso_core::syntax::OrgClass::eq(&self, &oso_core::syntax::OrgClass) -> bool
+impl core::fmt::Debug for oso_core::syntax::OrgClass
+pub fn oso_core::syntax::OrgClass::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::syntax::OrgClass
+pub fn oso_core::syntax::OrgClass::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::syntax::OrgClass
+impl core::marker::StructuralPartialEq for oso_core::syntax::OrgClass
 pub struct oso_core::syntax::Defun
 pub oso_core::syntax::Defun::kind: oso_core::syntax::DefunKind
 pub oso_core::syntax::Defun::name: core::ops::range::Range<usize>
@@ -8541,6 +8567,24 @@ impl core::default::Default for oso_core::syntax::Highlights
 pub fn oso_core::syntax::Highlights::default() -> oso_core::syntax::Highlights
 impl core::fmt::Debug for oso_core::syntax::Highlights
 pub fn oso_core::syntax::Highlights::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::syntax::OrgLooks
+pub oso_core::syntax::OrgLooks::emphasis: bool
+pub oso_core::syntax::OrgLooks::strike: bool
+pub oso_core::syntax::OrgLooks::strong: bool
+pub oso_core::syntax::OrgLooks::underline: bool
+impl core::clone::Clone for oso_core::syntax::OrgLooks
+pub fn oso_core::syntax::OrgLooks::clone(&self) -> oso_core::syntax::OrgLooks
+impl core::cmp::Eq for oso_core::syntax::OrgLooks
+impl core::cmp::PartialEq for oso_core::syntax::OrgLooks
+pub fn oso_core::syntax::OrgLooks::eq(&self, &oso_core::syntax::OrgLooks) -> bool
+impl core::default::Default for oso_core::syntax::OrgLooks
+pub fn oso_core::syntax::OrgLooks::default() -> oso_core::syntax::OrgLooks
+impl core::fmt::Debug for oso_core::syntax::OrgLooks
+pub fn oso_core::syntax::OrgLooks::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::syntax::OrgLooks
+pub fn oso_core::syntax::OrgLooks::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::syntax::OrgLooks
+impl core::marker::StructuralPartialEq for oso_core::syntax::OrgLooks
 pub struct oso_core::syntax::Runs<'a>
 impl core::iter::traits::iterator::Iterator for oso_core::syntax::Runs<'_>
 pub type oso_core::syntax::Runs<'_>::Item = (core::ops::range::Range<usize>, core::option::Option<oso_core::syntax::Highlight>)

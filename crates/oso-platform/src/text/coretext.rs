@@ -76,11 +76,12 @@ pub(super) struct CoreTextSystem {
     fonts: Vec<LoadedFont>,
     metrics: CellMetrics,
     /// What text is shaped with, kept since `shape` runs per piece: the
-    /// primary font, its bold and italic ones once they are asked for, and the
+    /// primary font, its bold, italic and bold italic ones once they are asked for, and the
     /// options of embedding level 0 and 1.
     attributes: CFRetained<CFDictionary<CFString, CFType>>,
     bold: Option<CFRetained<CFDictionary<CFString, CFType>>>,
     italic: Option<CFRetained<CFDictionary<CFString, CFType>>>,
+    bold_italic: Option<CFRetained<CFDictionary<CFString, CFType>>>,
     level_0: CFRetained<CFDictionary<CFString, CFType>>,
     level_1: CFRetained<CFDictionary<CFString, CFType>>,
     /// Scratch buffers reused across calls to `shape`. `bytes` maps UTF-16
@@ -121,6 +122,7 @@ impl CoreTextSystem {
             attributes: font_attributes(&font),
             bold: None,
             italic: None,
+            bold_italic: None,
             fonts: vec![LoadedFont::new(font)],
             metrics,
             level_0: typesetter_options(0),
@@ -291,6 +293,12 @@ impl CoreTextSystem {
             }
             FontStyle::Italic => (self.italic)
                 .get_or_insert_with(|| styled(primary, CTFontSymbolicTraits::TraitItalic)),
+            FontStyle::BoldItalic => (self.bold_italic).get_or_insert_with(|| {
+                styled(
+                    primary,
+                    CTFontSymbolicTraits::TraitBold | CTFontSymbolicTraits::TraitItalic,
+                )
+            }),
         };
         // SAFETY: the default allocator, a valid string, and attributes that
         // map the font attribute name to a font, as CoreText expects.
@@ -591,7 +599,12 @@ mod tests {
         size_pt: 13.0,
     };
 
-    const STYLES: [FontStyle; 3] = [FontStyle::Regular, FontStyle::Bold, FontStyle::Italic];
+    const STYLES: [FontStyle; 4] = [
+        FontStyle::Regular,
+        FontStyle::Bold,
+        FontStyle::Italic,
+        FontStyle::BoldItalic,
+    ];
 
     fn menlo(scale: f64) -> CoreTextSystem {
         CoreTextSystem::load(&REQUEST, scale).expect("Menlo ships with macOS")
@@ -1002,10 +1015,12 @@ mod tests {
     #[test]
     fn a_style_shapes_with_the_familys_own_font() {
         let mut system = menlo(2.0);
-        let [regular, bold, italic] = STYLES.map(|style| names(&mut system, "a", style));
+        let [regular, bold, italic, bold_italic] =
+            STYLES.map(|style| names(&mut system, "a", style));
         assert_eq!(regular, ["Menlo-Regular"]);
         assert_eq!(bold, ["Menlo-Bold"]);
         assert_eq!(italic, ["Menlo-Italic"]);
+        assert_eq!(bold_italic, ["Menlo-BoldItalic"]);
         assert_eq!(
             names(&mut system, "a", FontStyle::Regular),
             regular,
@@ -1034,9 +1049,11 @@ mod tests {
     #[test]
     fn bold_japanese_is_in_a_bold_font_and_italic_japanese_upright() {
         let mut system = menlo(2.0);
-        let [regular, bold, italic] = STYLES.map(|style| names(&mut system, "検証", style));
+        let [regular, bold, italic, bold_italic] =
+            STYLES.map(|style| names(&mut system, "検証", style));
         assert_ne!(bold, regular);
         assert_eq!(italic, regular, "no style is synthesized");
+        assert_eq!(bold_italic, bold, "bold, upright");
         // The same font, not a copy of it, so its glyphs are rasterized once.
         let (mut upright, mut slanted) = (Vec::new(), Vec::new());
         system.shape("検証", FontStyle::Regular, &mut upright);

@@ -781,6 +781,7 @@ pub fn oso_platform::signature::verify_digest(oso_platform::signature::KeyKind, 
 pub mod oso_platform::text
 pub enum oso_platform::text::FontStyle
 pub oso_platform::text::FontStyle::Bold
+pub oso_platform::text::FontStyle::BoldItalic
 pub oso_platform::text::FontStyle::Italic
 pub oso_platform::text::FontStyle::Regular
 impl core::clone::Clone for oso_platform::text::FontStyle

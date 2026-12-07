@@ -382,6 +382,8 @@ mod line;
 mod src_block;
 
 #[cfg(test)]
+mod nested_tests;
+#[cfg(test)]
 mod src_block_cost;
 #[cfg(test)]
 mod src_block_tests;

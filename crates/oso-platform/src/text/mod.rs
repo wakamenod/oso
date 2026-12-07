@@ -169,14 +169,17 @@ impl fmt::Display for TextError {
 
 impl std::error::Error for TextError {}
 
-/// The style text is shaped in: the regular, bold or italic font of the primary font's family.
-/// A style's glyphs may have other advances; the cells of the grid are the regular font's.
+/// The style text is shaped in: the regular, bold, italic or bold italic font of the primary
+/// font's family. A style's glyphs may have other advances; the cells of the grid are the
+/// regular font's.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum FontStyle {
     #[default]
     Regular,
     Bold,
     Italic,
+    /// Bold and italic, as Org's emphasis inside strong text (ADR 0228).
+    BoldItalic,
 }
 
 /// Shapes and rasterizes text in one primary font, with OS font fallback.
@@ -309,7 +312,12 @@ mod tests {
             y: 0.0,
             advance: 8.0,
         }];
-        for style in [FontStyle::Regular, FontStyle::Bold, FontStyle::Italic] {
+        for style in [
+            FontStyle::Regular,
+            FontStyle::Bold,
+            FontStyle::Italic,
+            FontStyle::BoldItalic,
+        ] {
             system.shape("abc", style, &mut out);
             assert!(out.is_empty());
         }

@@ -8,8 +8,8 @@ use std::ops::Range;
 
 use oso_core::buffer::Buffer;
 use oso_core::display_map::Preedit;
-use oso_core::syntax::{Highlight, Highlights};
-use oso_platform::text::FontStyle::{self, Bold, Italic, Regular};
+use oso_core::syntax::{Highlight, Highlights, OrgClass, OrgLooks};
+use oso_platform::text::FontStyle::{self, Bold, BoldItalic, Italic, Regular};
 
 use super::MAX_STRETCHES;
 use crate::pane::Face;
@@ -546,4 +546,48 @@ mod fonts {
             check(&parts.concat(), &stretches);
         }
     }
+}
+
+/// Org markup inside a span of emphasis.
+fn nested(class: OrgClass, strong: bool, strike: bool) -> Highlight {
+    Highlight::OrgNested {
+        class,
+        around: OrgLooks {
+            strong,
+            strike,
+            ..OrgLooks::default()
+        },
+    }
+}
+
+#[test]
+fn orgs_markup_inside_a_span_adds_its_look_so_a_strike_runs_on_and_italic_in_bold_is_both() {
+    let text = "+a /b/ c+ *s /i/ t*";
+    let struck = |class| nested(class, false, true);
+    let bold = |class| nested(class, true, false);
+    let styles = highlights(
+        text,
+        &[
+            (0..1, Highlight::OrgMeta),
+            (1..3, Highlight::Strike),
+            (3..4, struck(OrgClass::Meta)),
+            (4..5, struck(OrgClass::Emphasis)),
+            (5..6, struck(OrgClass::Meta)),
+            (6..8, Highlight::Strike),
+            (8..9, Highlight::OrgMeta),
+            (10..11, Highlight::OrgMeta),
+            (11..13, Highlight::Strong),
+            (13..14, bold(OrgClass::Meta)),
+            (14..15, bold(OrgClass::Emphasis)),
+            (15..16, bold(OrgClass::Meta)),
+            (16..18, Highlight::Strong),
+            (18..19, Highlight::OrgMeta),
+        ],
+    );
+    let mut setup = Setup::new(text);
+    // One line from `a` to `c`, the italic `b` and its markers in it; the span's own `+` none.
+    assert_eq!(setup.row(Some(&styles)).strikes(), [(1, 7)]);
+    let shaped = setup.shaped(Some(&styles));
+    assert!(shaped.contains(&("b".to_owned(), Italic)), "{shaped:?}");
+    assert!(shaped.contains(&("i".to_owned(), BoldItalic)), "{shaped:?}");
 }

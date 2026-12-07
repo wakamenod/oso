@@ -603,6 +603,7 @@ pub const oso_platform::shared_map::MAX_LEN: usize
 pub mod oso_platform::text
 pub enum oso_platform::text::FontStyle
 pub oso_platform::text::FontStyle::Bold
+pub oso_platform::text::FontStyle::BoldItalic
 pub oso_platform::text::FontStyle::Italic
 pub oso_platform::text::FontStyle::Regular
 impl core::clone::Clone for oso_platform::text::FontStyle
