@@ -10,9 +10,11 @@ use std::time::{Duration, Instant};
 use oso_core::buffer::{Buffer, BufferId};
 use oso_core::editor::TerminalRequest;
 use oso_platform::process::pty::Size;
+use oso_render::GridStyle;
 
 use super::App;
 use crate::dispatch::TerminalSend;
+use crate::sessions::send::Ink;
 use crate::terminal::colors;
 use crate::terminal::hosted::{self, Terminals};
 
@@ -335,6 +337,30 @@ impl App {
             history: grid.history(),
             scrolled: grid.scrolled(),
         })
+    }
+
+    /// Whether the terminal `buffer`'s view is scrolled back: its rows show its history, not
+    /// what its program draws at the bottom, as Claude Code's input box (ADR 0248).
+    pub(in crate::app) fn scrolled_back(&self, buffer: BufferId) -> bool {
+        (self.terminals.map.get(buffer)).is_some_and(|hosted| hosted.grid.scrolled() > 0)
+    }
+
+    /// The rows of the terminal `buffer` as the UI has them, each with each character's ink,
+    /// for reading Claude Code's input box (ADR 0248).
+    pub(in crate::app) fn drawn_of(
+        &self,
+        buffer: BufferId,
+    ) -> Option<(Vec<String>, Vec<Vec<Ink>>)> {
+        let hosted = self.terminals.map.get(buffer)?;
+        let ink = |style: &GridStyle| Ink {
+            dim: style.contains(GridStyle::DIM),
+            inverse: style.contains(GridStyle::INVERSE),
+        };
+        Some(
+            (hosted.grid.row_texts_styled().into_iter())
+                .map(|(text, styles)| (text, styles.iter().map(ink).collect()))
+                .unzip(),
+        )
     }
 
     /// Puts each terminal's mode, end and title in its modeline, when one of them changed.

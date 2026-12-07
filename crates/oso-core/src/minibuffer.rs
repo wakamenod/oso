@@ -35,6 +35,7 @@ mod completion;
 mod cut;
 mod draft;
 mod history;
+mod redacted;
 
 pub(crate) use draft::{MAX_DRAFT_ROWS, draft_layout, draft_rows};
 pub(crate) use history::Histories;
@@ -216,6 +217,9 @@ pub struct Prompt {
     pub(crate) default: Option<(Box<str>, bool)>,
     /// The agent channel caused it, and its label says so (ADR 0085).
     pub(crate) from_agent: bool,
+    /// Its label quotes what no agent may read, so the agent channel's state leaves it out
+    /// (ADR 0248).
+    pub(crate) label_withheld: bool,
     /// Its candidates, for a prompt that completes, and the revision of its buffer they
     /// were last matched against.
     pub(crate) completion: Option<(Candidates, u64)>,
@@ -295,20 +299,17 @@ impl Prompt {
         self.date.map(|read| read.selected)
     }
 
+    /// Whether its label is withheld from agents: it quotes what no agent may read, such as
+    /// the person's text in a terminal, so the agent channel's state says only that it is
+    /// withheld (ADR 0248).
+    pub fn label_withheld_from_agents(&self) -> bool {
+        self.label_withheld
+    }
+
     /// Whether the agent channel caused it: its label starts with `Agent: `, after its
     /// depth, and only the person answers it (ADR 0085).
     pub fn from_agent(&self) -> bool {
         self.from_agent
-    }
-}
-
-impl fmt::Debug for Prompt {
-    /// The kind and the buffer, and never the text, which may be a passphrase's.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Prompt")
-            .field("kind", &self.kind)
-            .field("buffer", &self.buffer)
-            .finish_non_exhaustive()
     }
 }
 
@@ -326,16 +327,6 @@ pub enum Outcome {
     },
     /// A question was answered: run the command named.
     Run(&'static str),
-}
-
-impl fmt::Debug for Outcome {
-    /// Never the text, which may be a passphrase.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Answered { prompt, .. } => write!(f, "Answered {{ prompt: {prompt:?}, .. }}"),
-            Self::Run(command) => write!(f, "Run({command:?})"),
-        }
-    }
 }
 
 /// Where the parts of a prompt go inside its float (ADR 0075).

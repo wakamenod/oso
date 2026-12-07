@@ -1,6 +1,6 @@
 # 0221. Removing a worktree that holds another space's session asks the person
 
-- Status: Accepted, amended by 0222; "Every caller's own space, as amended" (2026-12-03)
+- Status: Accepted, amended by 0222 and 0248; "Every caller's own space, as amended" (2026-12-03)
 - Date: 2026-12-03
 
 ## Context

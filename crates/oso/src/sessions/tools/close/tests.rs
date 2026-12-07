@@ -15,6 +15,10 @@ fn only_a_settled_session_with_a_known_process_lets_a_space_close() {
     for (standing, says) in [
         (Standing::Busy, "is working or needs input"),
         (Standing::Drafting, "has text in its input box"),
+        (
+            Standing::ScrolledBack,
+            "is scrolled back, so oso cannot read its input box",
+        ),
         (Standing::Starting, "is starting"),
         (Standing::Stopping, "is being stopped"),
         (Standing::NoProcess, "does not know the process"),

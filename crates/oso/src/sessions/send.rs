@@ -222,7 +222,8 @@ pub fn refusal(name: &str, standing: Standing) -> Option<String> {
 /// (`review-ask`, ADR 0163).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputBox {
-    /// Nothing typed: the prompt sign alone, or its `Try "…"` hint, whole or cut.
+    /// Nothing typed: the prompt sign alone, or its `Try "…"` hint, whole or cut; or, read
+    /// with each character's ink ([`input_box_drawn`]), a faint placeholder (ADR 0248).
     Empty,
     /// Text at the prompt sign, on one row or several: the person's draft, or an earlier paste.
     Held,
@@ -294,6 +295,97 @@ pub fn input_box(rows: &[String]) -> InputBox {
         return InputBox::Empty;
     }
     InputBox::Held
+}
+
+/// How a character on the screen is drawn, as far as reading the input box cares.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ink {
+    /// Faint (SGR 2), as Claude Code draws a placeholder.
+    pub dim: bool,
+    /// Inverse (SGR 7), as Claude Code draws its cursor.
+    pub inverse: bool,
+}
+
+/// What Claude Code's input box holds, as [`input_box`] reads it from the text of `rows`, but
+/// with each character's ink in `inks` (row by row, character by character; a character with
+/// none is plain): a box whose only text is its placeholder reads as empty (ADR 0248). Claude
+/// Code draws the placeholder, its `Try "…"` hint or the prompt it suggests once a turn ends,
+/// while the box holds nothing, faint, its first character inverse where the cursor stands on
+/// it. Anything else, a single plain character among it, reads as [`InputBox::Held`], as a
+/// draft lost is worse than a refusal.
+pub fn input_box_drawn(rows: &[String], inks: &[Vec<Ink>]) -> InputBox {
+    match input_box(rows) {
+        InputBox::Held if placeholder_only(rows, inks) => InputBox::Empty,
+        boxed => boxed,
+    }
+}
+
+/// The text in Claude Code's input box, as [`input_box_drawn`] reads it, if it holds any: its
+/// rows, the prompt sign and the one space after it taken off the first, the box's two-space
+/// indent off the others, each without its trailing blanks, and no blank rows at the end.
+pub fn box_draft(rows: &[String], inks: &[Vec<Ink>]) -> Option<Vec<String>> {
+    if input_box_drawn(rows, inks) != InputBox::Held {
+        return None;
+    }
+    let (above, below) = box_rules(rows)?;
+    let inside = &rows[above + 1..below];
+    let first = inside.first()?.strip_prefix('❯')?;
+    let first = first.strip_prefix(['\u{a0}', ' ']).unwrap_or(first);
+    let mut draft: Vec<String> = std::iter::once(first)
+        .chain(
+            inside[1..]
+                .iter()
+                .map(|row| row.strip_prefix("  ").unwrap_or(row)),
+        )
+        .map(|row| row.trim_end().to_owned())
+        .collect();
+    while draft.last().is_some_and(String::is_empty) {
+        draft.pop();
+    }
+    Some(draft)
+}
+
+/// Whether the input box `rows` show, its rules found as [`input_box`] finds them, holds only a
+/// placeholder by `inks`: after the prompt sign and its space, every character that is not
+/// blank faint, but the first, which may be the cursor, inverse and not faint, with a faint one
+/// right after it; and at least one faint.
+fn placeholder_only(rows: &[String], inks: &[Vec<Ink>]) -> bool {
+    let Some((above, below)) = box_rules(rows) else {
+        return false;
+    };
+    let mut faint = false;
+    for (at, row) in rows.iter().enumerate().take(below).skip(above + 1) {
+        let row_inks = inks.get(at).map_or(&[][..], Vec::as_slice);
+        let ink = |index: usize| row_inks.get(index).copied().unwrap_or_default();
+        let chars: Vec<char> = row.chars().collect();
+        let first = at == above + 1;
+        // The sign and the space after it.
+        let start = if first {
+            if chars.first() != Some(&'❯') || !matches!(chars.get(1), Some(' ' | '\u{a0}')) {
+                return false;
+            }
+            2
+        } else {
+            0
+        };
+        for (index, &ch) in chars.iter().enumerate().skip(start) {
+            let drawn = ink(index);
+            if drawn.dim && !drawn.inverse {
+                faint = true;
+                continue;
+            }
+            if ch.is_whitespace() && !drawn.inverse && !drawn.dim {
+                continue;
+            }
+            // The cursor on the placeholder's first character.
+            let cursor = first && index == start && drawn.inverse && !drawn.dim;
+            let next = ink(index + 1);
+            if !(cursor && next.dim && !next.inverse && chars.get(index + 1).is_some()) {
+                return false;
+            }
+        }
+    }
+    faint
 }
 
 /// The rows of the input box's two rules, as [`input_box`] holds them: the last two, at the
@@ -388,5 +480,7 @@ mod escape;
 
 pub use escape::{Command, after_draft, for_claude, opens_mention, reference, starts_command};
 
+#[cfg(test)]
+mod drawn_tests;
 #[cfg(test)]
 mod tests;

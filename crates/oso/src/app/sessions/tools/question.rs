@@ -35,6 +35,9 @@ pub(in crate::app) struct Question {
     pub(super) short: Option<String>,
     /// What `?` shows.
     pub(super) details: String,
+    /// Its label quotes what no agent may read, the person's draft: the agent channel's state
+    /// says only that it is withheld (ADR 0248).
+    pub(super) withheld: bool,
     pub(super) plan: Plan,
     pub(super) asked: Option<PromptId>,
 }
@@ -49,19 +52,25 @@ impl App {
         (label, details): (String, String),
         plan: Plan,
     ) {
-        self.queue_asked(pending, ids, (label, None, details), plan);
+        self.queue_asked(pending, ids, (label, None, details), (plan, false));
     }
 
     /// As [`App::queue_question`], asking `short` instead of `label` if the frame would cut
-    /// `label` when the question opens.
+    /// `label` when the question opens, and with the label withheld from agents if `withheld`
+    /// says so (ADR 0248).
     pub(super) fn queue_question_or_short(
         &mut self,
         pending: Pending,
         ids: (SessionId, String),
         (label, short, details): (String, String, String),
-        plan: Plan,
+        (plan, withheld): (Plan, bool),
     ) {
-        self.queue_asked(pending, ids, (label, Some(short), details), plan);
+        self.queue_asked(
+            pending,
+            ids,
+            (label, Some(short), details),
+            (plan, withheld),
+        );
     }
 
     fn queue_asked(
@@ -69,7 +78,7 @@ impl App {
         pending: Pending,
         (caller, target): (SessionId, String),
         (label, short, details): (String, Option<String>, String),
-        plan: Plan,
+        (plan, withheld): (Plan, bool),
     ) {
         self.hosting.tools.question = Some(Question {
             pending,
@@ -78,6 +87,7 @@ impl App {
             label,
             short,
             details,
+            withheld,
             plan,
             asked: None,
         });
@@ -114,6 +124,10 @@ impl App {
                     Ok(id) => {
                         if let Some(question) = &mut self.hosting.tools.question {
                             question.asked = Some(id);
+                            // Before anything reads the state.
+                            if question.withheld {
+                                self.editor.withhold_prompt_label_from_agents(id);
+                            }
                         }
                         self.note_agent_question_opened();
                         self.request_redraw();

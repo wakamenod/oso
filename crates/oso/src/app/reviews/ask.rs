@@ -46,7 +46,7 @@ use super::super::sessions::{Orchestrator, Outgoing, Shown};
 use crate::commands::agent_sessions::MAX_SEND_BYTES;
 use crate::review::ask::{About, Where, compose, region_rows, row_text};
 use crate::sessions::hosted::Run;
-use crate::sessions::send::{InputBox, NoBox, input_box};
+use crate::sessions::send::{InputBox, NoBox, input_box_drawn};
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::worker::SessionKey;
 
@@ -236,9 +236,10 @@ impl App {
     /// What Claude Code's input box in the terminal `buffer` holds, as the screen the UI has
     /// shows it.
     pub(in crate::app) fn input_box_of(&self, buffer: BufferId) -> InputBox {
-        (self.terminals.map.get(buffer)).map_or(InputBox::Other(NoBox::NoRules), |hosted| {
-            input_box(&hosted.grid.row_texts())
-        })
+        self.drawn_of(buffer)
+            .map_or(InputBox::Other(NoBox::NoRules), |(rows, inks)| {
+                input_box_drawn(&rows, &inks)
+            })
     }
 
     /// The id of the space in front.

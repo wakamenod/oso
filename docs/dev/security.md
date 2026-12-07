@@ -1517,8 +1517,13 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - An agent's `worktree_remove` of a worktree that holds a session of a space other than the
     caller's own (of any space, for a caller in no space) asks the person the same way, merged or not, naming each such session, its space and
     what `y` does to it (stopped and archived, archived, or only its directory gone); one that
-    starts, works, needs input, holds a draft, is being stopped or runs a process oso does not
-    know refuses, naming it. A label the frame would cut is asked in a short form that counts
+    starts, works, needs input, is being stopped, runs a process oso does not know or whose
+    terminal is scrolled back refuses, naming it. Text in the input box of any settled terminal
+    session in the worktree, of the caller's space or another, asks the same way, the question
+    quoting it as text only; that label is withheld from the agent channel's `state`, `?`'s
+    buffer is withheld from agents, and the reply only counts the drafts. A faint placeholder,
+    as Claude Code's suggested prompt, is no draft; a box changed since the question calls the
+    removal off ([ADR 0248](adr/0248-a-draft-in-a-terminal-sessions-input-box-asks-on-removal.md)). A label the frame would cut is asked in a short form that counts
     the consequences, `?` showing it whole. Its `y` is judged again before the job and as the
     app clears the worktree, by the caller's space kept with the removal, not its connection: a
     session of another space the question did not name, or one that runs now though it was
