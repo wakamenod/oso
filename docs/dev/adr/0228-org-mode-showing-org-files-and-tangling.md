@@ -1,6 +1,6 @@
 # 0228. Org mode: showing .org files and tangling
 
-- Status: Accepted, amended by 0240
+- Status: Accepted, amended by 0240 and 0246
 - Date: 2026-12-05
 
 ## Context
@@ -99,7 +99,8 @@ the author through the orchestrator.
   underlines or hides is matched; no hex value comes from the author's theme or another
   ([ADR 0027](0027-theme.md), [ADR 0089](0089-built-in-themes-switched-at-run-time.md)).
   Heading levels take distinct hues, normal weight, and **level 1 is bold** in place of a taller
-  row (the author). Stars are dim.
+  row (the author). Stars are dim. (Amended by ADR 0246, PR 6: level 1 is now drawn 1.2 times
+  larger, at normal weight, as the author's face is.)
 - **oso-render gains a strike-through attribute** for `Strike`. Until it drew (step 13), struck
   text was dim; it is now in the text's colour with a line through it, as Emacs's
   `:strike-through t`.
@@ -388,7 +389,8 @@ Approved through the orchestrator (2026-12-05).
 - Markers are dim: stars, emphasis markers, link brackets and targets of described links,
   keyword names, drawers and block delimiters are `OrgMeta`. Dates are `<YYYY-MM-DD ...>` and
   `[YYYY-MM-DD ...]` outside verbatim, code and links.
-- Faces: level 1 is the main text colour, bold; `Strong` and `Todo` are bold, `Emphasis` italic,
+- Faces: level 1 is the main text colour, bold (since ADR 0246's PR 6, at normal weight and 1.2
+  times larger); `Strong` and `Todo` are bold, `Emphasis` italic,
   `Underline` underlined. Fonts' styles show in a "styled" view, which until now only a
   session's transcript was; an Org buffer is one now. `OrgMeta`, `Done` and `Tag` are dim
   (`Strike` was too, until step 13 drew it struck), in the prompt's colour, and are held to 4.5:1 on

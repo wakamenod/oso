@@ -406,7 +406,16 @@ mode turning a scale on, so nothing changes on screen; and 6b, Org's level-1 hea
 - **The renderer and the host:** the host loads the font a second time at `HEADING_SCALE`
   (1.2) times the scale factor, and gives the renderer both; the renderer shapes and
   rasterizes a scaled row with the second, and the grid it gives carries the scaled cell's
-  size. The dev socket's `grid` gives it as `scaled`.
+  size. A scaled row's link underline, struck text and preedit underline are as thick as the
+  scaled font's lines and on the row's own pixels (6b). The dev socket's `grid` gives it as `scaled`.
+- **Org (6b):** an Org buffer turns its level-1 headings' scale on as it opens and off when it
+  leaves Org, with no setting; `OrgHeading1` is no longer bold, as the author's face is not
+  (an amendment of ADR 0228's bold level 1). The e2e flow `scaled_lines.rs` reads a heading's
+  row height, a click on it, a goal across it and the cursor's place through the dev socket.
+  A buffer hands its edits' splices to its windows' rows while it wraps or has blocks or
+  scaled lines, as those keep rows that do not wrap: an Org buffer's with wrap off, or one
+  given blocks by the dev socket's `set-blocks`. Before, such rows missed an edit and the
+  next fold's splice read past their end.
 - **The uniform path:** a buffer with no scaled line costs the tests that it has none, as with
   blocks. No benchmark changed.
 - **Tests:** scaled rows wrap at their width and weigh a scaled row's pixels, kept through

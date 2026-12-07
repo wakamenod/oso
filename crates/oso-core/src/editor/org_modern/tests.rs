@@ -86,3 +86,18 @@ fn later_settings_are_for_the_buffers_that_open_after_them() {
         "none waits now"
     );
 }
+
+#[test]
+fn an_org_buffers_level_one_headings_are_drawn_at_the_scale_until_it_leaves_org() {
+    let (mut editor, id) = opened_early("* One\n** Two\nbody\n");
+    let scaled = |editor: &Editor| {
+        let display = editor.buffer(id).unwrap().display();
+        (0..display.row_count())
+            .map(|line| display.line_scaled(line))
+            .collect::<Vec<_>>()
+    };
+    // The body folds away as Org opens it: `content`.
+    assert_eq!(scaled(&editor), [true, false, false], "before any settings");
+    assert!(editor.set_buffer_mode(id, Mode::Fundamental));
+    assert!(!scaled(&editor).contains(&true));
+}

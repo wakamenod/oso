@@ -77,7 +77,8 @@ impl Editor {
     }
 
     /// Gives Org buffer `id`, as it opens, `org-indent-mode` as its `#+STARTUP` says,
-    /// `indented`, or else as set (ADR 0237), and glyphs as `[org] modern` says.
+    /// `indented`, or else as set (ADR 0237), glyphs as `[org] modern` says, and its level-1
+    /// headings drawn at the scale (ADR 0246).
     /// Until the host's settings come, the buffer waits for them as well.
     pub(super) fn org_look_at_open(&mut self, id: BufferId, indented: Option<bool>) {
         let looks = &mut self.org_visibilities.looks;
@@ -87,14 +88,17 @@ impl Editor {
         self.org_indent_at_open(id, indented);
         self.set_glyphs(id, self.org_visibilities.looks.modern);
         self.org_conceal_at_open(id);
+        self.set_scaled_lines(id, true);
     }
 
-    /// Takes buffer `id`'s line prefixes and glyphs away, as another mode has neither.
+    /// Takes buffer `id`'s line prefixes, glyphs and scaled headings away, as another mode has
+    /// none of them.
     pub(super) fn org_look_off(&mut self, id: BufferId) {
         self.org_visibilities.looks.early.remove(&id);
         self.set_line_prefixes(id, PrefixRule::None);
         self.set_glyphs(id, false);
         self.org_conceal_off(id);
+        self.set_scaled_lines(id, false);
     }
 
     /// Draws buffer `id`'s stars and bullets as glyphs, or as typed.

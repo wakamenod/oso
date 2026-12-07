@@ -394,3 +394,24 @@ proptest! {
         }
     }
 }
+
+/// An edit under a fold, in a buffer that does not wrap but whose level-1 headings are scaled,
+/// reaches the window's rows that do not wrap, which then follow the fold's next change: their
+/// rows once missed it, and the next splice read past their end (ADR 0246).
+#[test]
+fn an_edit_under_a_fold_reaches_scaled_rows_that_do_not_wrap() {
+    let text = "\n* H \n#+end_src\n\n* H  \n#+end_src\n[[u]]\n* H [[u]]* \n#+title: \n| \n\
+                #+begin_src\n\n#+end_src\n";
+    let (mut editor, id) = opened(text, true);
+    assert!(!editor.buffer(id).unwrap().wraps());
+    move_to(&mut editor, 51);
+    move_to(&mut editor, 16);
+    edit(&mut editor, id, 6..7, "\n#+begin_src\n\n* H *\n- ");
+    edit(&mut editor, id, 6..11, "[[t][d]]\n#+begin_src\n");
+    let len = editor.buffer(id).unwrap().text().len();
+    let rows = editor.current().0.wrap_map().expect("rows of scaled lines");
+    assert_eq!(rows.snapshot().len(), len);
+    let incremental = shown(&editor, id);
+    editor.conceal_whole(id);
+    assert_eq!(incremental, shown(&editor, id));
+}

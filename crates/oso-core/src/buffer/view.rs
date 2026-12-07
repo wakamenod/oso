@@ -17,6 +17,16 @@ impl Buffer {
         self.wraps
     }
 
+    /// Whether its windows keep rows that follow its edits' splices: while it wraps, or while
+    /// it has rows of their own height, blocks (ADR 0250) or scaled lines (ADR 0246), which
+    /// its windows keep in rows that do not wrap.
+    pub(crate) fn keeps_rows(&self) -> bool {
+        self.wraps || {
+            let display = self.display.snapshot();
+            display.has_blocks() || display.has_scaled_lines()
+        }
+    }
+
     /// Wraps its long lines or not. The editor brings its windows along.
     pub(crate) fn set_wraps(&mut self, wraps: bool) {
         self.wraps = wraps;

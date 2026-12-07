@@ -70,13 +70,6 @@ impl Editor {
 
     /// Draws buffer `id`'s level-1 headings at the scale, or no longer (ADR 0246), and brings
     /// its windows along: the lines whose scale changed wrap again at their width.
-    #[cfg_attr(
-        not(test),
-        allow(
-            dead_code,
-            reason = "Org's level-1 headings scale with it in ADR 0246's PR 6b"
-        )
-    )]
     pub(crate) fn set_scaled_lines(&mut self, id: BufferId, on: bool) {
         let Some(before) = self.buffer(id).map(Buffer::display) else {
             return;
