@@ -1,6 +1,7 @@
 //! Rows placed in pixels through a running instance (ADR 0246, PR 2): `get-state` gives each
-//! row's top and height in the grid's cells, a block's rows as one entry, and a click in pixels
-//! finds its row by them, on a block's row too, and on a wrapped line's next row.
+//! row's top and height in the grid's cells, a block's row as tall as the block, set in pixels
+//! (PR 5), and a click in pixels finds its row by them, on a block's row too, and on a wrapped
+//! line's next row.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. How a screen places
 //! its rows and how a click reads them are in oso-core's tests, and how the renderer draws them
@@ -30,6 +31,12 @@ pub(super) fn grid(state: &Value) -> ([f64; 2], [f64; 2]) {
     (pair("origin"), pair("cell"))
 }
 
+/// A cell's height in whole physical pixels, as a row of text's: what a flow sets a block in.
+pub(super) fn cell_px(state: &Value) -> u64 {
+    let (_, [_, height]) = grid(state);
+    height.round() as u64
+}
+
 /// A left click on the selected window's text, at pixel `y` from its text area's top and in the
 /// middle of cell `column` from its left.
 pub(super) fn click(app: &mut App, y: u64, column: u64) {
@@ -57,17 +64,16 @@ fn rows_have_tops_and_heights_and_a_click_finds_its_row_by_them() {
     let mut app = App::start(Some(&file), scratch.path());
     app.visual_aids_off();
     app.wait_until_ready();
-    let set = json!({ "start": 0, "end": 40, "blocks": [[1, 3]] });
+    let h = cell_px(&app.state());
+    assert!(h > 0, "a cell has a height");
+    let set = json!({ "start": 0, "end": 40, "blocks": [[1, 3 * h]] });
     assert_eq!(
         app.call("set-blocks", Some(set)),
         json!({ "changed": true })
     );
 
-    // Rows of the cell's height, the block's three as one entry, each top below the last.
+    // Rows of the cell's height, the block three rows' worth, each top below the last.
     let state = app.state();
-    let (_, [_, cell]) = grid(&state);
-    let h = cell as u64;
-    assert!(h > 0, "a cell has a height");
     let (tops, heights) = (numbers(&state, "tops"), numbers(&state, "heights"));
     assert_eq!(tops[..4], [0, h, 2 * h, 5 * h]);
     assert_eq!(heights[..4], [h, h, 3 * h, h]);
@@ -115,7 +121,8 @@ fn a_click_on_a_wrapped_lines_next_row_lands_on_that_row() {
     app.visual_aids_off();
     app.wait_until_ready();
     app.send_keys("C-x x t");
-    let set = json!({ "start": 0, "end": 2, "blocks": [[0, 2]] });
+    let h = cell_px(&app.state());
+    let set = json!({ "start": 0, "end": 2, "blocks": [[0, 2 * h]] });
     assert_eq!(
         app.call("set-blocks", Some(set)),
         json!({ "changed": true })
@@ -124,9 +131,9 @@ fn a_click_on_a_wrapped_lines_next_row_lands_on_that_row() {
     let state = app.state();
     let rows = state["text"]["rows"].as_array().expect("rows").clone();
     let (tops, heights) = (numbers(&state, "tops"), numbers(&state, "heights"));
-    let h = heights[0];
+    assert_eq!(heights[0], h);
     let block = (rows.iter())
-        .position(|row| row == &json!({ "block": 2 }))
+        .position(|row| row == &json!({ "block": 2 * h }))
         .expect("the block below the long line");
     assert!(block >= 2, "the long line wraps over rows before its block");
     assert_eq!((tops[block], heights[block]), (block as u64 * h, 2 * h));

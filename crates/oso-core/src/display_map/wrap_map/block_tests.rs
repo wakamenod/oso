@@ -1,7 +1,7 @@
-//! Tests of the rows of blocks (ADR 0250): a block's rows come after its line's last row, a fold
-//! that hides its line break hides them, and rows kept through sets, folds and edits are the
+//! Tests of the rows of blocks (ADR 0250): a block's row comes after its line's last row, a
+//! fold that hides its line break hides it, and rows kept through sets, folds and edits are the
 //! rows a wrap from scratch gives, as a reference built line by line says, and so are their
-//! pixels (ADR 0246).
+//! pixels, a block's row as tall as the block (ADR 0246).
 //!
 //! Must not depend on: windows or the renderer.
 
@@ -15,11 +15,11 @@ use crate::rope::{Rope, RopeEdit};
 use std::ops::Range;
 
 /// What is at each `y`: a row of text by its start, line, column and whether it goes on, or a
-/// row of a block by which row of how many.
+/// block's row by the block's height.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Shown {
     Text(usize, usize, usize, bool),
-    Block(usize, usize),
+    Block(u16),
 }
 
 fn shown(wrap: &WrapSnapshot, display: &DisplaySnapshot) -> Vec<Shown> {
@@ -29,17 +29,25 @@ fn shown(wrap: &WrapSnapshot, display: &DisplaySnapshot) -> Vec<Shown> {
                 let row = wrap.row(display, index);
                 Shown::Text(row.start, row.line, row.column, row.continues)
             }
-            AtY::Block { index, rows, .. } => Shown::Block(index, rows),
+            AtY::Block { row } => {
+                let row = wrap.row(display, row);
+                Shown::Block(
+                    display
+                        .block_below(row.line, row.end)
+                        .map_or(0, |b| b.height),
+                )
+            }
         })
         .collect()
 }
 
-/// The rows `plain`, of the same text and folds with no blocks, give, with the rows of each block
-/// of `blocks`, by anchor, after the last row of the line it ends, unless a fold hides it.
+/// The rows `plain`, of the same text and folds with no blocks, give, with the row of each block
+/// of `blocks`, by anchor and height, after the last row of the line it ends, unless a fold
+/// hides it.
 fn reference(
     plain: &WrapSnapshot,
     display: &DisplaySnapshot,
-    blocks: &[(usize, u8)],
+    blocks: &[(usize, u16)],
 ) -> Vec<Shown> {
     let mut out = Vec::new();
     let last_line = display.row_count() - 1;
@@ -55,8 +63,8 @@ fn reference(
         } else {
             row.end - 1
         };
-        if let Some(&(_, rows)) = blocks.iter().find(|(at, _)| *at == anchor) {
-            out.extend((0..usize::from(rows)).map(|index| Shown::Block(index, usize::from(rows))));
+        if let Some(&(_, height)) = blocks.iter().find(|(at, _)| *at == anchor) {
+            out.push(Shown::Block(height));
         }
     }
     out
@@ -93,16 +101,16 @@ fn anchors(text: &str) -> Vec<usize> {
         .collect()
 }
 
-fn block(line: usize, rows: u32) -> Block {
+fn block(line: usize, height: u32) -> Block {
     Block {
         line,
-        rows,
+        height,
         key: line as u64,
     }
 }
 
 #[test]
-fn a_blocks_rows_come_after_its_lines_last_row() {
+fn a_blocks_row_comes_after_its_lines_last_row() {
     let rope = Rope::from("aaaa bbbb cccc\nx\ny");
     let mut map = DisplayMap::new(&rope, TabWidth::new(4));
     assert!(map.set_blocks(0..3, &[block(0, 2), block(2, 1)]).is_some());
@@ -113,23 +121,15 @@ fn a_blocks_rows_come_after_its_lines_last_row() {
         [
             Shown::Text(0, 0, 0, true),
             Shown::Text(10, 0, 10, false),
-            Shown::Block(0, 2),
-            Shown::Block(1, 2),
+            Shown::Block(2),
             Shown::Text(15, 1, 0, false),
             Shown::Text(17, 2, 0, false),
-            Shown::Block(0, 1),
+            Shown::Block(1),
         ]
     );
-    assert_eq!((wrap.row_count(), wrap.y_count()), (4, 7));
-    assert_eq!(wrap.y_of(2), 4, "the row after the block");
-    assert_eq!(
-        wrap.at_y(3),
-        AtY::Block {
-            row: 1,
-            index: 1,
-            rows: 2
-        }
-    );
+    assert_eq!((wrap.row_count(), wrap.y_count()), (4, 6));
+    assert_eq!(wrap.y_of(2), 3, "the row after the block");
+    assert_eq!(wrap.at_y(2), AtY::Block { row: 1 });
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn a_fold_over_a_blocks_line_break_hides_it_and_one_after_shows_it() {
     assert!(map.fold(4..9, " ▼"));
     let display = map.snapshot();
     let wrap = WrapSnapshot::unwrapped(&display);
-    assert_eq!(wrap.block_rows(), 4);
+    assert_eq!(wrap.block_rows(), 2);
     // `\nbody\nnext` folded: body's line break is hidden, next's shows.
     assert!(map.unfold(4..9));
     assert!(map.fold(4..14, " ▼"));
@@ -153,21 +153,21 @@ fn a_fold_over_a_blocks_line_break_hides_it_and_one_after_shows_it() {
         shown(&wrap, &display),
         [
             Shown::Text(0, 0, 0, false),
-            Shown::Block(0, 1),
+            Shown::Block(1),
             Shown::Text(15, 1, 0, false)
         ]
     );
 }
 
 #[test]
-fn provisional_rows_count_the_blocks_rows() {
+fn provisional_rows_count_the_blocks_row() {
     let text = "a\nb\nc\nd\ne\nf\n";
     let rope = Rope::from(text);
     let mut map = DisplayMap::new(&rope, TabWidth::new(4));
     map.set_blocks(0..7, &[block(2, 2), block(6, 1)]);
     let display = map.snapshot();
     let provisional = WrapSnapshot::provisional(&display, Fit::new(20, false));
-    assert_eq!(provisional.y_count(), 7 + 3);
+    assert_eq!(provisional.y_count(), 7 + 2);
     assert_eq!(
         shown(
             &WrapSnapshot::provisional(&display, Fit::UNWRAPPED),
@@ -192,7 +192,7 @@ fn change() -> impl Strategy<Value = Change> {
         (
             0usize..12,
             0usize..12,
-            prop::collection::vec((0usize..12, 0u32..4), 0..4)
+            prop::collection::vec((0usize..12, 0u32..50), 0..4)
         )
             .prop_map(|(a, b, blocks)| Change::Blocks(a, b, blocks)),
         (any::<usize>(), any::<usize>()).prop_map(|(a, b)| Change::Fold(a, b)),
@@ -211,16 +211,16 @@ proptest! {
         changes in prop::collection::vec(change(), 1..8),
         columns in prop_oneof![Just(None), (10usize..24).prop_map(Some)],
         budget in 0usize..40,
-        (row, block_row) in (1usize..40, 1usize..40),
+        row in 1usize..40,
     ) {
-        // Pixels a row of text and a block's row: weighed apart, as the index allows.
-        let weights = Weights { row, block_row };
+        // Pixels a row of text; a block's row is as tall as the block.
+        let weights = Weights { row };
         let mut text = text;
         let mut rope = Rope::from(text.as_str());
         let mut map = DisplayMap::new(&rope, TabWidth::new(4));
         let mut plain = DisplayMap::new(&rope, TabWidth::new(4));
-        // The blocks as the model has them: anchor and rows.
-        let mut model: Vec<(usize, u8)> = Vec::new();
+        // The blocks as the model has them: anchor and height.
+        let mut model: Vec<(usize, u16)> = Vec::new();
         let mut wrap = wrap_of(&map.snapshot(), columns);
         // The same rows, each change read within `budget` bytes: past it, provisional.
         let mut budgeted = wrap.clone();
@@ -233,7 +233,7 @@ proptest! {
                 Change::Blocks(a, b, blocks) => {
                     let lines = a.min(b)..a.max(b);
                     let blocks: Vec<Block> =
-                        blocks.iter().map(|&(line, rows)| block(line, rows)).collect();
+                        blocks.iter().map(|&(line, height)| block(line, height)).collect();
                     let line_anchors = anchors(&text);
                     let Some(range) = map.set_blocks(lines.clone(), &blocks) else {
                         continue;
@@ -248,10 +248,10 @@ proptest! {
                     for block in &blocks {
                         if let Some(&anchor) = line_anchors.get(block.line)
                             && lines.contains(&block.line)
-                            && block.rows > 0
+                            && block.height > 0
                         {
                             model.retain(|(at, _)| *at != anchor);
-                            model.push((anchor, u8::try_from(block.rows).unwrap()));
+                            model.push((anchor, u16::try_from(block.height).unwrap()));
                         }
                     }
                     changed(&before, &map.snapshot(), range)
@@ -296,23 +296,28 @@ proptest! {
             };
             let after = map.snapshot();
             model.sort_unstable();
-            let kept: Vec<(usize, u8)> =
-                after.blocks_from(0).map(|block| (block.anchor, block.rows)).collect();
+            let kept: Vec<(usize, u16)> =
+                after.blocks_from(0).map(|block| (block.anchor, block.height)).collect();
             prop_assert_eq!(&kept, &model, "the blocks follow as the model says");
             wrap = wrap.edited(&before, &after, &edit);
             let mut left = budget;
             budgeted = budgeted.edited_within(&before, &after, &edit, &mut left).0;
-            // Provisional rows wrap nothing, but count each shown block's rows at once.
+            // Provisional rows wrap nothing, but count each shown block's row and pixels at once.
             prop_assert_eq!(budgeted.block_rows(), wrap.block_rows(), "provisional");
+            prop_assert_eq!(
+                budgeted.tree.summary().block_px,
+                wrap.tree.summary().block_px,
+                "provisional pixels"
+            );
             let fresh = wrap_of(&after, columns);
             let expected = reference(&wrap_of(&plain.snapshot(), columns), &after, &model);
             prop_assert_eq!(shown(&fresh, &after), expected.clone(), "from scratch");
             prop_assert_eq!(shown(&wrap, &after), expected, "kept through the changes");
             prop_assert_eq!(wrap.tree.summary(), fresh.tree.summary());
             // Pixels and rows both ways (ADR 0246), kept rows as those from scratch.
-            let tops = check(&wrap, weights)?;
-            prop_assert_eq!(check(&fresh, weights)?, tops, "pixels kept through the changes");
-            check(&budgeted, weights)?;
+            let tops = check(&wrap, &after, weights)?;
+            prop_assert_eq!(check(&fresh, &after, weights)?, tops, "pixels kept through the changes");
+            check(&budgeted, &after, weights)?;
             // y and row both ways; no offset is in a block's row.
             for row in 0..wrap.row_count() {
                 prop_assert_eq!(wrap.at_y(wrap.y_of(row)), AtY::Text(row));

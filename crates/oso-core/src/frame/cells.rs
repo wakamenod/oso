@@ -28,7 +28,7 @@ pub fn cursor_rect(
     point: DisplayPoint,
     cells: usize,
 ) -> Option<CellRect> {
-    let index = screen.row_of(point).filter(|&index| index < text.rows)?;
+    let index = (screen.row_of(point)).filter(|&index| index < screen.in_view(text.rows).len())?;
     let row = &screen.rows()[index];
     let (origin, lead) = (screen.origin(row), screen.lead(row));
     let start = point.column.max(origin);
@@ -68,7 +68,7 @@ pub fn other_cursor_cells(
         return;
     }
     let all = selections.as_slice();
-    for row in screen.rows().iter().take(text.rows) {
+    for row in screen.in_view(text.rows) {
         let (low, high) = shown_offsets((screen, display), row);
         // The buffer's end is on its last line's last row, where a cursor can be.
         let last = !row.continues && row.block.is_none() && row.line + 1 == display.row_count();
@@ -231,7 +231,7 @@ fn range_cells<T>(
 ) {
     let mut first = 0;
     let mut ends: Option<(usize, DisplayPoint, DisplayPoint)> = None;
-    let shown = screen.rows().iter().enumerate().take(text.rows);
+    let shown = screen.in_view(text.rows).iter().enumerate();
     for (index, row) in shown.skip(rows.start).take(rows.len()) {
         let (origin, lead, edge) = (screen.origin(row), screen.lead(row), screen.shown_end(row));
         let (low, high) = shown_offsets((screen, display), row);

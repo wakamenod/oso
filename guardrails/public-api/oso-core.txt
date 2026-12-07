@@ -1392,9 +1392,9 @@ pub fn oso_core::display_map::cell::CellStyle::fmt(&self, &mut core::fmt::Format
 impl core::marker::Copy for oso_core::display_map::cell::CellStyle
 impl core::marker::StructuralPartialEq for oso_core::display_map::cell::CellStyle
 pub struct oso_core::display_map::Block
+pub oso_core::display_map::Block::height: u32
 pub oso_core::display_map::Block::key: u64
 pub oso_core::display_map::Block::line: usize
-pub oso_core::display_map::Block::rows: u32
 impl core::clone::Clone for oso_core::display_map::Block
 pub fn oso_core::display_map::Block::clone(&self) -> oso_core::display_map::Block
 impl core::cmp::Eq for oso_core::display_map::Block
@@ -1486,8 +1486,8 @@ impl core::marker::Copy for oso_core::display_map::DisplayPoint
 impl core::marker::StructuralPartialEq for oso_core::display_map::DisplayPoint
 pub struct oso_core::display_map::DisplaySnapshot
 impl oso_core::display_map::DisplaySnapshot
+pub fn oso_core::display_map::DisplaySnapshot::block_height_below(&self, usize) -> u32
 pub fn oso_core::display_map::DisplaySnapshot::block_revision(&self) -> u64
-pub fn oso_core::display_map::DisplaySnapshot::block_rows_below(&self, usize) -> u32
 pub fn oso_core::display_map::DisplaySnapshot::has_blocks(&self) -> bool
 impl oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplaySnapshot::buffer_point(&self, usize) -> oso_core::display_map::tab_map::TabPoint
@@ -1614,7 +1614,7 @@ impl core::hash::Hash for oso_core::display_map::cell::TabWidth
 pub fn oso_core::display_map::cell::TabWidth::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::display_map::cell::TabWidth
 impl core::marker::StructuralPartialEq for oso_core::display_map::cell::TabWidth
-pub const oso_core::display_map::MAX_BLOCK_ROWS: u32
+pub const oso_core::display_map::MAX_BLOCK_HEIGHT: u32
 pub const oso_core::display_map::MAX_CLUSTER_BYTES: usize
 pub const oso_core::display_map::MAX_PLACEHOLDER_BYTES: usize
 pub fn oso_core::display_map::escape(char) -> core::option::Option<oso_core::display_map::cell::Escape>
@@ -4507,6 +4507,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::preview_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::prompt_screen(&self, &mut oso_core::window::Screen)
+pub fn oso_core::editor::Editor::reaches(&self, oso_core::window::WindowId, usize) -> bool
 pub fn oso_core::editor::Editor::screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::shown_ranges(&self, &mut alloc::vec::Vec<(oso_core::buffer::BufferId, core::ops::range::Range<usize>)>)
@@ -5913,13 +5914,14 @@ impl core::marker::StructuralPartialEq for oso_core::frame::FloatRegions
 pub struct oso_core::frame::FrameLayout
 pub oso_core::frame::FrameLayout::echo: oso_core::frame::CellRect
 impl oso_core::frame::FrameLayout
-pub fn oso_core::frame::FrameLayout::footer(&self, oso_core::window::WindowId) -> core::option::Option<oso_core::frame::CellRect>
-pub fn oso_core::frame::FrameLayout::padding(&self, oso_core::window::WindowId) -> core::option::Option<[oso_core::frame::CellRect; 2]>
-impl oso_core::frame::FrameLayout
+pub fn oso_core::frame::FrameLayout::cell_height(&self) -> u32
 pub fn oso_core::frame::FrameLayout::regions(&self, oso_core::window::WindowId) -> core::option::Option<&oso_core::frame::WindowRegions>
 pub fn oso_core::frame::FrameLayout::size(&self) -> oso_core::frame::FrameSize
 pub fn oso_core::frame::FrameLayout::tiled(&self) -> oso_core::frame::CellRect
 pub fn oso_core::frame::FrameLayout::windows(&self) -> &[(oso_core::window::WindowId, oso_core::frame::WindowRegions)]
+impl oso_core::frame::FrameLayout
+pub fn oso_core::frame::FrameLayout::footer(&self, oso_core::window::WindowId) -> core::option::Option<oso_core::frame::CellRect>
+pub fn oso_core::frame::FrameLayout::padding(&self, oso_core::window::WindowId) -> core::option::Option<[oso_core::frame::CellRect; 2]>
 impl core::clone::Clone for oso_core::frame::FrameLayout
 pub fn oso_core::frame::FrameLayout::clone(&self) -> oso_core::frame::FrameLayout
 impl core::cmp::Eq for oso_core::frame::FrameLayout
@@ -8846,19 +8848,18 @@ pub fn oso_core::window::Screen::origin(&self, &oso_core::window::ScreenRow) -> 
 pub fn oso_core::window::Screen::shown_end(&self, &oso_core::window::ScreenRow) -> usize
 pub fn oso_core::window::Screen::text_end(&self, &oso_core::window::ScreenRow) -> usize
 impl oso_core::window::Screen
-pub fn oso_core::window::Screen::row_at(&self, u32) -> core::option::Option<usize>
-pub fn oso_core::window::Screen::span_px(&self, core::ops::range::Range<usize>) -> core::option::Option<(i64, u32)>
-impl oso_core::window::Screen
+pub fn oso_core::window::Screen::in_view(&self, usize) -> &[oso_core::window::ScreenRow]
 pub fn oso_core::window::Screen::show_lines(&mut self, &oso_core::display_map::DisplaySnapshot, oso_core::window::ViewTop, oso_core::window::ViewSize, u32)
 pub fn oso_core::window::Screen::vscroll(&self) -> u32
+impl oso_core::window::Screen
+pub fn oso_core::window::Screen::row_at(&self, u32) -> core::option::Option<usize>
+pub fn oso_core::window::Screen::span_px(&self, core::ops::range::Range<usize>) -> core::option::Option<(i64, u32)>
 impl core::default::Default for oso_core::window::Screen
 pub fn oso_core::window::Screen::default() -> oso_core::window::Screen
 impl core::fmt::Debug for oso_core::window::Screen
 pub fn oso_core::window::Screen::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::window::ScreenBlock
 pub oso_core::window::ScreenBlock::key: u64
-pub oso_core::window::ScreenBlock::row: u32
-pub oso_core::window::ScreenBlock::rows: u32
 impl core::clone::Clone for oso_core::window::ScreenBlock
 pub fn oso_core::window::ScreenBlock::clone(&self) -> oso_core::window::ScreenBlock
 impl core::cmp::Eq for oso_core::window::ScreenBlock
@@ -9002,7 +9003,6 @@ impl core::marker::StructuralPartialEq for oso_core::window::WindowId
 pub const oso_core::window::CONTEXT_LINES: usize
 pub const oso_core::window::JUMPS_MAX: usize
 pub fn oso_core::window::follow(oso_core::window::ViewTop, oso_core::window::ViewSize, oso_core::display_map::DisplayPoint, usize) -> oso_core::window::ViewTop
-pub fn oso_core::window::reaches(usize, oso_core::window::ViewSize, usize) -> bool
 pub fn oso_core::window::recenter_top(usize, oso_core::window::ViewSize, oso_core::window::Recenter) -> usize
 pub fn oso_core::window::row_in_view(usize, usize, oso_core::window::ViewSize, usize) -> core::option::Option<usize>
 pub fn oso_core::window::screen_lines(oso_core::window::ViewSize) -> usize

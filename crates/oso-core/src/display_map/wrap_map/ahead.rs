@@ -40,16 +40,16 @@ impl WrapSnapshot {
                 return TabAhead::None(at);
             };
             let skip = first.take().unwrap_or(0);
-            let whole = skip == 0 && rows.iter().all(|row| row.continues);
+            let whole = skip == 0 && rows.iter().all(|row| row.continues());
             if whole && !cursor.item_summary().is_some_and(|summary| summary.tabs) {
                 at += cursor.item_summary().map_or(0, |summary| summary.bytes);
             } else {
                 for row in &rows[skip..] {
-                    if row.tabs {
+                    if row.tabs() {
                         return TabAhead::At(at);
                     }
                     at += row.len as usize;
-                    if !row.continues {
+                    if !row.continues() {
                         return TabAhead::None(at);
                     }
                 }

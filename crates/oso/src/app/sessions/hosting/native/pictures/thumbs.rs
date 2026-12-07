@@ -1,5 +1,5 @@
 //! A native session's thumbnails fitted to its transcript (ADR 0231, step 8): below each kept
-//! picture's label line, a block of as many rows as its thumbnail takes in the widest tiled
+//! picture's label line, a block as tall as the whole rows its thumbnail takes in the widest tiled
 //! window that shows the transcript: at most 400 logical pixels tall, and as wide as that
 //! window's text past the label's column, to scale, never enlarged (Q1).
 //!
@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use oso_core::buffer::BufferId;
-use oso_core::display_map::Block;
+use oso_core::display_map::{Block, MAX_BLOCK_HEIGHT};
 use oso_core::editor::Editor;
 use oso_core::frame::PixelGrid;
 
@@ -43,7 +43,7 @@ pub(in super::super) struct Fitted {
     /// A row with labels was drawn since.
     pub(in super::super) stale: bool,
     /// Each kept picture's block, by its file's name: its thumbnail's serial, its column and
-    /// its rows.
+    /// its height in physical pixels.
     blocks: HashMap<String, (u64, usize, u32)>,
 }
 
@@ -107,10 +107,10 @@ pub(in super::super) fn set_row_blocks(editor: &mut Editor, native: &Native, at:
     let lines = line(range.start)..line(range.end);
     let blocks: Vec<Block> = (kept.iter())
         .filter_map(|(start, name, _)| {
-            let (serial, column, rows) = *fitted.blocks.get(*name)?;
+            let (serial, column, height) = *fitted.blocks.get(*name)?;
             Some(Block {
                 line: line(range.start + start),
-                rows,
+                height,
                 key: block_key(serial, column),
             })
         })
@@ -133,14 +133,14 @@ fn room_of(editor: &Editor, grid: PixelGrid, scale: f32, buffer: BufferId) -> Op
     })
 }
 
-/// The size a picture of `size` shows at from `column` in `room`, as shown, and the rows it
-/// takes; none where no pixel fits.
+/// The size a picture of `size` shows at from `column` in `room`, as shown, and the height in
+/// physical pixels of its block: the whole rows it reaches; none where no pixel fits.
 #[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "a picture's sides, a column and a window's pixels fit an f32, and the results are \
-              whole, positive and at most a picture's side or 255"
+              whole, positive and at most a picture's side or a block's tallest"
 )]
 fn fit((width, height): (u32, u32), column: usize, room: Room) -> Option<((u32, u32), u32)> {
     let room_width = room.width - (column + 1) as f32 * room.cell.0;
@@ -154,8 +154,9 @@ fn fit((width, height): (u32, u32), column: usize, room: Room) -> Option<((u32, 
         (width * scale).floor().max(1.0),
         (height * scale).floor().max(1.0),
     );
-    let rows = (shown.1 / room.cell.1).ceil().clamp(1.0, 255.0);
-    Some(((shown.0 as u32, shown.1 as u32), rows as u32))
+    let rows = (shown.1 / room.cell.1).ceil().max(1.0);
+    let height = (rows * room.cell.1).round().min(MAX_BLOCK_HEIGHT as f32);
+    Some(((shown.0 as u32, shown.1 as u32), height as u32))
 }
 
 /// The rows whose blocks change from `old` to `new`: those with a picture whose block did.
@@ -210,13 +211,13 @@ impl App {
             for at in native.pictures.labels.keys() {
                 for (_, name, column) in kept_on(native, *at) {
                     let size = self.images.thumb_size(&directory.join(name));
-                    let Some((serial, (shown, rows))) =
+                    let Some((serial, (shown, height))) =
                         size.and_then(|(serial, size)| Some((serial, fit(size, column, room)?)))
                     else {
                         continue;
                     };
                     self.images.fit_thumb(serial, shown);
-                    blocks.insert(name.to_owned(), (serial, column, rows));
+                    blocks.insert(name.to_owned(), (serial, column, height));
                 }
             }
             let rows = rows_changed(native, &native.pictures.thumbs.blocks, &blocks);
@@ -261,18 +262,18 @@ mod tests {
 
     #[test]
     fn a_thumbnail_fits_the_window_past_its_column_and_400_logical_pixels_never_enlarged() {
-        // Small: as it is, in as many rows as it reaches.
-        assert_eq!(fit((64, 48), 4, ROOM), Some(((64, 48), 3)));
+        // Small: as it is, in the whole rows it reaches.
+        assert_eq!(fit((64, 48), 4, ROOM), Some(((64, 48), 60)));
         // Wide: as wide as the text past its column and a cell, to scale.
-        assert_eq!(fit((1500, 300), 4, ROOM), Some(((750, 150), 8)));
+        assert_eq!(fit((1500, 300), 4, ROOM), Some(((750, 150), 160)));
         // Tall: 400 logical pixels, 800 at a scale of 2.
-        assert_eq!(fit((400, 2000), 4, ROOM), Some(((160, 800), 40)));
-        // At most 255 rows, and none for no room or no pixels.
+        assert_eq!(fit((400, 2000), 4, ROOM), Some(((160, 800), 800)));
+        // More than 255 rows of a short cell, and none for no room or no pixels.
         let tiny = Room {
             cell: (10.0, 2.0),
             ..ROOM
         };
-        assert_eq!(fit((100, 800), 4, tiny), Some(((100, 800), 255)));
+        assert_eq!(fit((100, 800), 4, tiny), Some(((100, 800), 800)));
         assert_eq!(fit((10, 10), 80, ROOM), None);
         assert_eq!(fit((0, 10), 4, ROOM), None);
     }

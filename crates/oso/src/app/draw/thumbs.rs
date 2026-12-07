@@ -1,7 +1,7 @@
 //! The thumbnails over a native session's transcript's blocks (ADR 0231, step 8; ADR 0250):
-//! each tiled window's screen rows that are a thumbnail's block take its picture, from the
-//! block's first row, at the column its key says, cut to the rows in view; and which thumbnails
-//! a frame showed, for the host to ask their pixels after it.
+//! each tiled window's screen row that is a thumbnail's block, one a block (ADR 0246), takes its
+//! picture at the column its key says, cut to the window; and which thumbnails a frame showed,
+//! for the host to ask their pixels after it.
 //!
 //! Must not depend on: the view helper, the transcript's rows or key presses: a block's key is
 //! all a frame reads of it, and the host gives the pictures.
@@ -61,18 +61,10 @@ pub(super) fn row_pictures<'a>(
     seen.clear();
     for (cells, (window, _)) in cells.iter().zip(editor.frame().windows()) {
         let start = pictures.len();
-        let rows = cells.screen.rows();
-        let mut at = 0;
-        while let Some(row) = rows.get(at) {
-            let Some((block, (serial, column))) =
-                (row.block).and_then(|block| Some((block, of_key(block.key)?)))
-            else {
-                at += 1;
+        for (at, row) in cells.screen.rows().iter().enumerate() {
+            let Some((serial, column)) = row.block.and_then(|block| of_key(block.key)) else {
                 continue;
             };
-            let covers = (rows[at..].iter())
-                .take_while(|each| each.block.is_some_and(|other| other.key == block.key))
-                .count();
             if !seen.contains(&serial) {
                 seen.push(serial);
             }
@@ -83,8 +75,9 @@ pub(super) fn row_pictures<'a>(
                 };
                 pictures.push(RowPicture {
                     row: at,
-                    rows: covers,
-                    above: usize::try_from(block.row).unwrap_or(0),
+                    // A block is one row (ADR 0246).
+                    rows: 1,
+                    above: 0,
                     column,
                     image: &thumb.image,
                     width,
@@ -93,7 +86,6 @@ pub(super) fn row_pictures<'a>(
                     flipped: thumb.flipped,
                 });
             }
-            at += covers.max(1);
         }
         if pictures.len() > start {
             placed.push((*window, start..pictures.len()));

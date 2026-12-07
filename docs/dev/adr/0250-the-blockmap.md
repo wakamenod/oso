@@ -90,6 +90,34 @@ The author approved the plan on 2026-12-07, its six questions as recommended.
 2. **7b:** the `Screen`'s block rows and every reader of them, the renderer, agents and the dev
    socket, `set-blocks` and an e2e flow.
 
+## Amendments
+
+### ADR 0246, PR 5: blocks in pixels (2026-12-07)
+
+The author approved ADR 0246's PR 5 plan on 2026-12-07, its seven questions as recommended.
+It changes this ADR in four places; the rest stands.
+
+- **The Block shape (§2).** `Block { line, height, key }`: `height` is the block's height in
+  whole physical pixels, no longer a count of rows. Physical, as a row of text's is
+  (`RowHeights`'s base, the frame's cell height), since core has no scale factor: a mode fits
+  its blocks in the device's pixels and sets them again when the scale factor changes, as a
+  transcript's thumbnails already fit theirs. A block of 0 pixels is left out, as one of 0 rows
+  was.
+- **The 65535 px cap (§2, Consequences).** At most `MAX_BLOCK_HEIGHT`, 65535 px, in place of
+  `MAX_BLOCK_ROWS`' 255 rows: a view row keeps the block's height in a `u16`, its two flags
+  packed into one byte, so that it stays 8 bytes; a taller one is taken as 65535. That is 40
+  screens of a 1600 px window; a picture is never near it.
+- **A block is one row (§1, §3, §4).** A block's rows are one row, one `y`, as tall as the
+  block: the screen gives it as one `ScreenRow` with the block's key, its `height` the block's
+  (`ScreenBlock` holds only the key), and scrolling, `C-n` and the rest count it as one row. A
+  screen with blocks holds the rows any pixel of which shows, which may be more or fewer than the
+  window's rows of text; what reads a screen by its region's rows takes them from
+  `Screen::in_view`.
+- **`{ "block": px }` (§4).** The agent channel's and the dev socket's visible rows give a block
+  once as `{ "block": height }`, its height in physical pixels, ADR 0246's form in pixels. The
+  agent channel counts it as the window's rows of text it takes, its height over a row's rounded
+  up. The dev socket's `set-blocks` takes `[line, px]` pairs, and `oso ctl set-blocks` `LINE:PX`.
+
 ## Consequences
 
 - ADR 0231's step 8 and ADR 0246's PRs have rows to build on; ADR 0246's first PR adds pixels to
@@ -99,7 +127,8 @@ The author approved the plan on 2026-12-07, its six questions as recommended.
 - A window on a buffer that does not wrap holds a tree of rows while the buffer has blocks:
   about one item a 256 lines and two a block, built on the UI thread as a wrap's first
   provisional rows are, when the blocks come or the window shows the buffer.
-- At most 255 rows a block until ADR 0246 gives blocks pixel heights.
+- At most 255 rows a block until ADR 0246 gives blocks pixel heights. (ADR 0246's PR 5 did:
+  at most 65535 px; see the amendments.)
 - A window's top cannot rest inside a block until `vscroll`; a block taller than the window
   scrolls past whole. (ADR 0246's PR 3 built `vscroll`.)
 

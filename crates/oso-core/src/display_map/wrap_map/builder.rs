@@ -85,7 +85,7 @@ impl Builder {
 
     /// Adds one row.
     pub(super) fn row(&mut self, row: Row) {
-        if !row.continues && self.line_started && row.below == 0 {
+        if !row.continues() && self.line_started && row.below == 0 {
             // A whole line in one row, with no block below it, which only an item of rows
             // holds (ADR 0250).
             if self.rows.is_empty() {
@@ -102,16 +102,10 @@ impl Builder {
             self.flush_run();
         }
         for len in std::mem::take(&mut self.near) {
-            self.push(Row {
-                len,
-                continues: false,
-                tabs: false,
-                back: 0,
-                below: 0,
-            });
+            self.push(Row::new(len as usize, (false, false), 0, 0));
         }
         self.push(row);
-        self.line_started = !row.continues;
+        self.line_started = !row.continues();
     }
 
     pub(super) fn finish(mut self) -> Vec<WrapItem> {

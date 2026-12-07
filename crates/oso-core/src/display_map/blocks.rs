@@ -1,5 +1,6 @@
-//! Blocks (ADR 0250): whole rows below a buffer line that hold no text, which a window shows
-//! after the line's last row and the cursor never enters, as a picture's room.
+//! Blocks (ADR 0250): rows below a buffer line that hold no text, each as tall as its own
+//! pixels (ADR 0246), which a window shows after the line's last row and the cursor never
+//! enters, as a picture's room.
 //!
 //! Must not depend on: `selection`, `buffer`, `window` or other editor state. It reads the
 //! [`TabMap`] for lines; it changes no column and no row of the layers below.
@@ -23,15 +24,16 @@ use super::tab_map::{TabMap, TabPoint};
 use super::{DisplayMap, DisplayPoint, DisplaySnapshot};
 use crate::sum_tree::{Bias, Dimension, Item, SumTree, Summary};
 
-/// The most rows a block takes; more are taken as this many.
-pub const MAX_BLOCK_ROWS: u32 = u8::MAX as u32;
+/// The tallest a block is, in physical pixels; a taller one is taken as this tall.
+pub const MAX_BLOCK_HEIGHT: u32 = u16::MAX as u32;
 
-/// A block a mode puts below buffer line `line`: `rows` whole rows, at most
-/// [`MAX_BLOCK_ROWS`], and its `key`, by which the mode knows what to draw over them.
+/// A block a mode puts below buffer line `line`: one row `height` physical pixels tall, at
+/// most [`MAX_BLOCK_HEIGHT`] (ADR 0246), and its `key`, by which the mode knows what to draw
+/// over it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Block {
     pub line: usize,
-    pub rows: u32,
+    pub height: u32,
     pub key: u64,
 }
 
@@ -39,17 +41,17 @@ impl fmt::Debug for Block {
     /// Leaves out the line (see the module docs).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Block")
-            .field("rows", &self.rows)
+            .field("height", &self.height)
             .finish_non_exhaustive()
     }
 }
 
 /// A block in the tree: the bytes from the anchor before it, or from the buffer's start, to its
-/// own anchor, its rows and its key.
+/// own anchor, its height and its key.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Entry {
     gap: usize,
-    rows: u8,
+    height: u16,
     key: u64,
 }
 
@@ -99,11 +101,12 @@ impl Dimension<BlockSummary> for Count {
     }
 }
 
-/// One block as a reader sees it: where its anchor is, its rows and its key.
+/// One block as a reader sees it: where its anchor is, its height in physical pixels and its
+/// key.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Placed {
     pub(crate) anchor: usize,
-    pub(crate) rows: u8,
+    pub(crate) height: u16,
     pub(crate) key: u64,
 }
 
@@ -156,7 +159,7 @@ impl BlockMap {
             cursor.next();
             Some(Placed {
                 anchor,
-                rows: entry.rows,
+                height: entry.height,
                 key: entry.key,
             })
         })
@@ -169,7 +172,7 @@ impl BlockMap {
         let mut new: Vec<Placed> = blocks
             .iter()
             .copied()
-            .filter(|block| range.contains(&block.anchor) && block.rows > 0)
+            .filter(|block| range.contains(&block.anchor) && block.height > 0)
             .collect();
         // The last of those with one anchor wins: a stable sort keeps their order, and the
         // first of each run is kept after reversing.
@@ -210,7 +213,7 @@ impl BlockMap {
                 at += entry.gap;
                 Placed {
                     anchor: at,
-                    rows: entry.rows,
+                    height: entry.height,
                     key: entry.key,
                 }
             })
@@ -218,7 +221,7 @@ impl BlockMap {
         let (first, tail) = right.split(&Count(1), Bias::Right);
         let first = first.iter().next().map(|entry| Placed {
             anchor: at + entry.gap,
-            rows: entry.rows,
+            height: entry.height,
             key: entry.key,
         });
         Stretch {
@@ -250,7 +253,7 @@ impl BlockMap {
             .map(|block| {
                 let entry = Entry {
                     gap: block.anchor.saturating_sub(at),
-                    rows: block.rows,
+                    height: block.height,
                     key: block.key,
                 };
                 at = block.anchor.max(at);
@@ -285,8 +288,8 @@ fn buffer_line_anchor(tab: &TabMap, line: usize) -> usize {
 
 impl DisplayMap {
     /// Puts `blocks` below buffer lines `lines` in place of the blocks they had: each on a line
-    /// among them, one a line, the last of several on one line, its rows taken to
-    /// [`MAX_BLOCK_ROWS`] and left out with none. Returns the offsets from the first line's start
+    /// among them, one a line, the last of several on one line, its height taken to
+    /// [`MAX_BLOCK_HEIGHT`] and left out with none. Returns the offsets from the first line's start
     /// to the last's end if the blocks changed, which the windows wrap again, and counts it in
     /// [`DisplaySnapshot::block_revision`]. O(log b + log n) a block, plus those the lines had.
     pub(crate) fn set_blocks(
@@ -308,7 +311,7 @@ impl DisplayMap {
             .filter(|block| lines.contains(&block.line) && block.line <= last)
             .map(|block| Placed {
                 anchor: buffer_line_anchor(tab, block.line),
-                rows: u8::try_from(block.rows.min(MAX_BLOCK_ROWS)).unwrap_or(u8::MAX),
+                height: u16::try_from(block.height.min(MAX_BLOCK_HEIGHT)).unwrap_or(u16::MAX),
                 key: block.key,
             })
             .collect();
@@ -334,9 +337,10 @@ impl DisplaySnapshot {
         self.block_revision
     }
 
-    /// The rows of the block below display line `line`, 0 if none shows there (ADR 0250), for
-    /// what reads a buffer's rows by its lines. O(1) with no blocks; else O(log b + log n).
-    pub fn block_rows_below(&self, line: usize) -> u32 {
+    /// The height in physical pixels of the block below display line `line`, 0 if none shows
+    /// there (ADR 0250, ADR 0246), for what reads a buffer's rows by its lines. O(1) with no
+    /// blocks; else O(log b + log n).
+    pub fn block_height_below(&self, line: usize) -> u32 {
         if !self.has_blocks() || line >= self.row_count() {
             return 0;
         }
@@ -345,7 +349,7 @@ impl DisplaySnapshot {
             false => self.len(),
         };
         self.block_below(line, end)
-            .map_or(0, |block| u32::from(block.rows))
+            .map_or(0, |block| u32::from(block.height))
     }
 
     /// The block below display line `line`, which ends at `end`, past its line break: the one

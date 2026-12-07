@@ -1,5 +1,5 @@
-//! Blocks below a buffer's lines (ADR 0250): rows that hold no text, set by a mode, which every
-//! window on the buffer shows after the line's last row.
+//! Blocks below a buffer's lines (ADR 0250): rows that hold no text, each as tall as its block
+//! (ADR 0246), set by a mode, which every window on the buffer shows after the line's last row.
 //!
 //! Must not depend on: `command` or `keymap`.
 //!
@@ -18,8 +18,9 @@ use crate::editor::Editor;
 impl Editor {
     /// Puts `blocks` below buffer lines `lines` of buffer `id` in place of the blocks they had
     /// (ADR 0250), as a mode shows its pictures: one a line, the last of several on one line,
-    /// each on a line among `lines`, with at most
-    /// [`MAX_BLOCK_ROWS`](crate::display_map::MAX_BLOCK_ROWS) rows and none left out. The
+    /// each on a line among `lines`, at most
+    /// [`MAX_BLOCK_HEIGHT`](crate::display_map::MAX_BLOCK_HEIGHT) physical pixels tall and none
+    /// of no pixels left out. The
     /// windows on the buffer follow in one splice over the lines. Whether the blocks changed;
     /// false for a buffer that is gone.
     pub fn set_blocks(&mut self, id: BufferId, lines: Range<usize>, blocks: &[Block]) -> bool {

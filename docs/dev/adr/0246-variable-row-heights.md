@@ -151,7 +151,8 @@ The plan's six questions were answered as recommended on 2026-12-07.
   window's `RowHeights` while seeking (`wrap_map/heights.rs`). A new font size or scale factor
   then rebuilds no window's rows, and edits, jobs and reports need no metrics. Each later kind
   of height is one more count and one more term: blocks in logical pixels (PR 5), rows at one
-  scale (PR 6). That fits one scale, 1.2 for Org's and Markdown's level 1. A future with many
+  scale (PR 6). (PR 5 reversed the first: blocks are in physical pixels, summed in the summary;
+  see "PR 5, as built".) That fits one scale, 1.2 for Org's and Markdown's level 1. A future with many
   distinct scales would need either a count per scale or a stored pixel term.
 - **Units:** whole physical pixels, as `CellMetrics` and `PixelGrid` give a cell's height.
   `RowHeights { base }` is passed with each call (at least 1); PR 2 brings it from the frame's
@@ -197,8 +198,8 @@ The plan's eight questions were answered as recommended on 2026-12-07.
   column across (PR 6 decides `x` on a scaled row). The host works the pixel out from the
   pointer and the grid. A click on a block's row puts point at the end of the line above it.
 - **The dev socket:** `get-state`'s `text` gives `tops` and `heights`, one for each entry of
-  `rows`, a block's entry its first row's top and its rows' heights summed; and `grid`, the
-  first cell's corner and a cell's size.
+  `rows`, a block's entry its first row's top and its rows' heights summed (one row since PR 5);
+  and `grid`, the first cell's corner and a cell's size.
 - **The uniform path:** a pass of an addition a row in view when a screen is filled, a copy of a
   layout a row drawn, and a search a click. No benchmark changed; main's gated metrics after the
   merge are compared with the run before.
@@ -308,6 +309,48 @@ The plan's six questions were answered as recommended on 2026-12-07.
   20: fills, the flash, waves and strikes, the cursor's box, hollow, the others', a label and
   its key, faded text, the gutter's numbers and signs, and a shifted float. An e2e flow reads
   the cursor's and the popup's pixels next to a block, and under a `vscroll`.
+
+## PR 5, as built
+
+The plan's seven questions were answered as recommended on 2026-12-07. PR 5 is two PRs: 5a,
+the core, the renderer and the readers, with a transcript's thumbnails still in whole rows, so
+nothing changes visibly; and 5b, each thumbnail's block exactly its picture's height.
+
+- **Physical pixels, which reverses PR 1's note.** PR 1 planned blocks in logical pixels,
+  weighed by a scale while seeking. They are in physical pixels, as a row of text's base is:
+  core has no scale factor to weigh by, a mode that fits a picture fits it in the device's
+  pixels (ADR 0231's thumbnails already do), and a frame sums a block's pixels with its rows'
+  of text, which are physical. A scale change refits and sets the blocks again, as it does the
+  thumbnails; a font change, which changes the base, rebuilds nothing. The summary therefore
+  holds pixels after all: the sum of its blocks' heights beside the count of its rows of each
+  kind, so that a prefix's pixels are `rows of text × base + blocks' pixels`.
+- **A block is one row** of its own height (ADR 0250's amendments): one `y`, one screen row,
+  `AtY::Block { row }`. A view row keeps its block's height in a `u16`, its flags packed in a
+  byte, so that it stays 8 bytes (a test holds it), and a block is at most 65535 px.
+- **A screen with blocks** holds the rows any pixel of which shows, more than the window's cells
+  where blocks are short and fewer where they are tall. `Screen::in_view(rows)` gives a reader
+  them all then, and at most `rows` of a screen with none, as before. The gutter, the current
+  line's band, trailing whitespace, a jump's targets, diagnostics, Org's block bands, the frame's
+  cells and the renderer's text, labels, line numbers and signs read through it.
+- **What counts rows** of a window: `Window::shown_bytes`, what a frame's highlighting and
+  marks read, takes two rows of text more than the window has past its top, which cover its
+  pixels whatever its blocks; `realize_view` counts rows of text already, so needs nothing;
+  `window::reaches` gave way to `Editor::reaches(window, row)`, the rows any pixel of which a
+  window shows by the frame's row heights, which a load's next part asks.
+- **Agents and the dev socket:** `{ "block": px }`; the dev socket's `tops` and `heights` give a
+  block's row as any other, and `set-blocks` takes `[line, px]`. The agent channel counts a block
+  as its height over the base, rounded up, of the window's rows (`FrameLayout::cell_height`).
+- **The thumbnails (5a):** a thumbnail's block is the whole rows its picture reaches times the
+  cell's height, so it shows as before; its picture is drawn over the block's one row.
+- **The uniform path:** a buffer with no blocks takes none of these paths: `in_view` is a
+  slice, `shown_bytes` an addition, `reaches` a test of `has_blocks` first. No benchmark changed.
+- **Tests:** a block's row as tall as the block through the height index, the screen, `span_px`,
+  clicks, the cursor's pixels, scrolling and the proptests, with blocks of any height in place of
+  the weights only tests had; the 8-byte row and the 65535 px cap; short blocks that leave room
+  for more rows than the window has, `in_view`, `shown_bytes` and `realize_view` over them, and
+  `Editor::reaches`; the renderer drawing text past the region's cells' count; the agent
+  channel's and the dev socket's `{ "block": px }`. The e2e flows that set blocks set them in
+  pixels, three of the grid's rows tall where they were three rows.
 
 ## Consequences
 

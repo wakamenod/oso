@@ -5,15 +5,15 @@
 //! window's bottom; with the cursor's line scrolled past under a `vscroll`, it has no place.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Rows of uneven
-//! heights, and what the renderer draws on them, are in oso-core's and oso-render's tests; rows
-//! here are all a cell tall, as the app has them until blocks have heights of their own.
+//! heights, and what the renderer draws on them, are in oso-core's and oso-render's tests; the
+//! blocks here are whole rows of text tall.
 
 use serde_json::{Value, json};
 
 use super::config::set_mode;
 use super::cursor;
 use super::harness::{App, Scratch};
-use super::row_heights::{grid, numbers};
+use super::row_heights::{cell_px, grid, numbers};
 use super::starts::{project, record_line};
 
 /// A `[x, y, width, height]` of `get-state`, or `None` for null.
@@ -99,7 +99,8 @@ fn the_cursor_and_the_popup_take_their_rows_pixels_next_to_a_block() {
         _ => format!("l{line}\n"),
     }));
     let mut app = started(&scratch, &text);
-    let set = json!({ "start": 0, "end": 61, "blocks": [[1, 3]] });
+    let h = cell_px(&app.state());
+    let set = json!({ "start": 0, "end": 61, "blocks": [[1, 3 * h]] });
     assert_eq!(
         app.call("set-blocks", Some(set)),
         json!({ "changed": true })
@@ -111,11 +112,8 @@ fn the_cursor_and_the_popup_take_their_rows_pixels_next_to_a_block() {
     assert_eq!(cursor(&state), (2, 2));
     assert_eq!(state["popup"]["rows"], json!(["foo", "format"]), "{state}");
     let (tops, heights) = (numbers(&state, "tops"), numbers(&state, "heights"));
-    let ([_, cell], top) = (grid(&state).1, text_top(&state));
-    assert_eq!(
-        heights[..4],
-        [cell as u64, cell as u64, 3 * cell as u64, cell as u64]
-    );
+    let top = text_top(&state);
+    assert_eq!(heights[..4], [h, h, 3 * h, h]);
     let [_, y, _, height] = px(&state["cursor"]["px"]).expect("the cursor's place");
     assert_eq!(
         (y, height),
@@ -143,12 +141,12 @@ fn a_cursor_scrolled_past_under_a_vscroll_has_no_place() {
     let scratch = Scratch::new("row-cursor-vscroll");
     let text: String = (0..40).map(|line| format!("l{line}\n")).collect();
     let mut app = started(&scratch, &text);
-    let rows = app.state()["window"]["rows"]
-        .as_u64()
-        .expect("the window's rows");
+    let state = app.state();
+    let rows = state["window"]["rows"].as_u64().expect("the window's rows");
     // A block ten rows taller than the window below l1: `C-v` pages into it, the cursor
     // staying on l1, scrolled past.
-    let set = json!({ "start": 0, "end": 40, "blocks": [[1, rows + 10]] });
+    let height = (rows + 10) * cell_px(&state);
+    let set = json!({ "start": 0, "end": 40, "blocks": [[1, height]] });
     assert_eq!(
         app.call("set-blocks", Some(set)),
         json!({ "changed": true })

@@ -265,7 +265,7 @@ impl Editor {
         }
         // A docked window's gutter is the composer's mark on its text's first row (ADR 0170).
         if window.docked().is_some() {
-            for row in screen.rows().iter().take(regions.text.rows) {
+            for row in screen.in_view(regions.text.rows) {
                 let start = gutter.text.len();
                 if row.line == 0 && row.starts_line() {
                     gutter.text.push_str(COMPOSER_MARK);
@@ -293,7 +293,7 @@ impl Editor {
             let view = (screen, regions.text.rows);
             starts_in_view(diagnostics, &display, view, &mut gutter.starts);
         }
-        for row in screen.rows().iter().take(regions.text.rows) {
+        for row in screen.in_view(regions.text.rows) {
             let start = gutter.text.len();
             // A row's number is its buffer line's, as Emacs numbers a folded heading's row and
             // skips the lines it hides (ADR 0229); `row.line` counts display lines.

@@ -29,7 +29,7 @@ impl Editor {
             return;
         }
         let text = regions.text;
-        let rows = &screen.rows()[..screen.rows().len().min(text.rows)];
+        let rows = screen.in_view(text.rows);
         let (Some(first), Some(last)) = (rows.first(), rows.last()) else {
             return;
         };

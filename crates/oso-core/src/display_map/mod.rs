@@ -13,8 +13,8 @@
 //!   → TabMap               tabs and cluster widths on the cell grid
 //!   → FoldMap              hidden ranges, shown as a placeholder (ADR 0229), and conceals,
 //!                          shown as nothing (ADR 0244)
-//!   → WrapMap              a window's view rows (ADR 0100), and the rows of the blocks below
-//!                          lines (ADR 0250), which the buffer's BlockMap holds
+//!   → WrapMap              a window's view rows (ADR 0100), and the row of each block below
+//!                          a line (ADR 0250), which the buffer's BlockMap holds
 //! DisplayPoint
 //! ```
 //!
@@ -58,7 +58,7 @@ use crate::rope::{Rope, RopeEdit};
 use crate::sum_tree::Bias;
 
 use blocks::BlockMap;
-pub use blocks::{Block, MAX_BLOCK_ROWS};
+pub use blocks::{Block, MAX_BLOCK_HEIGHT};
 pub use cell::{CellKind, CellStyle, Clusters, Escape, MAX_CLUSTER_BYTES, TabWidth, escape};
 #[cfg(test)]
 pub(crate) use checkpoints::tests::pieces;

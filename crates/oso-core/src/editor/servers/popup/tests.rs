@@ -321,14 +321,13 @@ fn on_a_wrapped_line_the_popup_hangs_from_the_cursor_s_row() {
 
 #[test]
 fn below_a_block_the_popup_hangs_from_the_cursor_s_row_s_pixel_bottom() {
-    // Rows of text 10 px, the block's two rows below `ab` 7 px each: `fo` 24–34 px.
+    // Rows of text 10 px, the block below `ab` 14 px: `fo` 24–34 px.
     let mut editor = editing("ab\nfo\n", 5);
     editor.set_pixel_grid(crate::frame::PixelGrid::new(8.0, 10.0));
-    editor.weigh_block_rows(7);
     let id = editor.window().buffer();
     let block = crate::display_map::Block {
         line: 0,
-        rows: 2,
+        height: 14,
         key: 1,
     };
     editor.set_blocks(id, 0..3, &[block]);

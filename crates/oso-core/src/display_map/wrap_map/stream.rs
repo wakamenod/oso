@@ -131,8 +131,9 @@ impl<'a> RowStream<'a> {
         self.back > 0
     }
 
-    /// The rows of the block below the line being read, which ends at `end` (ADR 0250).
-    fn below(&self, end: usize) -> u8 {
+    /// The height in physical pixels of the block below the line being read, which ends at
+    /// `end`, or 0 if none (ADR 0250, ADR 0246).
+    fn below(&self, end: usize) -> u16 {
         if !self.blocks {
             return 0;
         }
@@ -140,10 +141,12 @@ impl<'a> RowStream<'a> {
     }
 }
 
-/// The rows of the block below display line `line` of `display`, which ends at `end`, past its
-/// line break (ADR 0250).
-pub(super) fn below(display: &DisplaySnapshot, line: usize, end: usize) -> u8 {
-    display.block_below(line, end).map_or(0, |block| block.rows)
+/// The height of the block below display line `line` of `display`, which ends at `end`, past
+/// its line break, in physical pixels (ADR 0250, ADR 0246).
+pub(super) fn below(display: &DisplaySnapshot, line: usize, end: usize) -> u16 {
+    display
+        .block_below(line, end)
+        .map_or(0, |block| block.height)
 }
 
 impl Iterator for RowStream<'_> {
@@ -152,13 +155,8 @@ impl Iterator for RowStream<'_> {
     fn next(&mut self) -> Option<Row> {
         loop {
             if let Some((end, tabs)) = self.whole.take() {
-                let row = Row {
-                    len: u32::try_from(end - self.at).unwrap_or(u32::MAX),
-                    continues: false,
-                    tabs,
-                    back: std::mem::take(&mut self.back),
-                    below: self.below(end),
-                };
+                let back = std::mem::take(&mut self.back);
+                let row = Row::new(end - self.at, (false, tabs), back, self.below(end));
                 self.at = end;
                 self.column = 0;
                 if self.line + 1 < self.display.row_count() {
@@ -184,13 +182,8 @@ impl Iterator for RowStream<'_> {
                 self.open(DisplayPoint::new(self.line, 0));
                 continue;
             };
-            let row = Row {
-                len: u32::try_from(end - self.at).unwrap_or(u32::MAX),
-                continues,
-                tabs,
-                back: self.back,
-                below: if continues { 0 } else { self.below(end) },
-            };
+            let below = if continues { 0 } else { self.below(end) };
+            let row = Row::new(end - self.at, (continues, tabs), self.back, below);
             // A row that starts inside a placeholder starts at the fold's end, before the
             // column of that end (ADR 0229, 7).
             self.back = if continues && on_placeholder {

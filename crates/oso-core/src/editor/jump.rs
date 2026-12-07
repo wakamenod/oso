@@ -460,7 +460,7 @@ impl Editor {
             let rank = cursors.len();
             cursors.push((id, cursor));
             self.screen_of(id, screen);
-            let rows = screen.rows().len().min(view.text.rows);
+            let rows = screen.in_view(view.text.rows).len();
             let within = (
                 WINDOW_BUDGET.min(left),
                 MAX_FOUND.saturating_sub(found.len()),

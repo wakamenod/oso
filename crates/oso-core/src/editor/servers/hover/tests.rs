@@ -160,15 +160,13 @@ fn a_text_of_more_lines_than_are_measured_takes_the_widest_float() {
 
 #[test]
 fn below_a_block_its_float_hangs_from_the_cursor_s_row_s_pixel_bottom() {
-    // Rows of text 10 px, the block's two rows below the first line 7 px each: the cursor's
-    // line 24–34 px.
+    // Rows of text 10 px, the block below the first line 14 px: the cursor's line 24–34 px.
     let (mut editor, _) = asked("x\nfn main() {}\n");
     editor.set_pixel_grid(crate::frame::PixelGrid::new(8.0, 10.0));
-    editor.weigh_block_rows(7);
     let id = editor.window().buffer();
     let block = crate::display_map::Block {
         line: 0,
-        rows: 2,
+        height: 14,
         key: 1,
     };
     editor.set_blocks(id, 0..3, &[block]);

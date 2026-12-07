@@ -76,13 +76,7 @@ impl WrapSnapshot {
         let anchor = if outside < row { from } else { anchor };
         let mut fresh = Vec::new();
         if anchor > from {
-            fresh.push(Fresh::Row(Row {
-                len: u32::try_from(anchor - from).unwrap_or(u32::MAX),
-                continues: true,
-                tabs: true,
-                back: 0,
-                below: 0,
-            }));
+            fresh.push(Fresh::Row(Row::new(anchor - from, (true, true), 0, 0)));
         }
         *budget = budget.saturating_sub(SPLICE_COST);
         let mut stream = RowStream::new(display, anchor, self.fit);

@@ -14,14 +14,16 @@ use crate::display_map::{DisplaySnapshot, Preedit};
 use crate::motion;
 
 impl Screen {
-    /// Gives each row its top and height: a block's rows the heights' block row's, the others a
-    /// row of text's.
+    /// Gives each row its top and height: a block's row keeps the block's, the others a row of
+    /// text's.
     pub(super) fn place(&mut self) {
-        let (text, block) = (self.heights.text_row(), self.heights.block_row());
+        let text = self.heights.text_row();
         let mut top = 0_u32;
         for row in &mut self.rows {
             row.top = top;
-            row.height = if row.block.is_some() { block } else { text };
+            if row.block.is_none() {
+                row.height = text;
+            }
             top = top.saturating_add(row.height);
         }
     }

@@ -93,8 +93,8 @@ pub enum UiOp {
     },
     /// Show the outermost folds of the selected window's buffer that meet a range.
     Unfold { start: usize, end: usize },
-    /// Put blocks of whole rows below buffer lines of the selected window's buffer, each by
-    /// its line and rows, in place of those below lines `lines` (ADR 0250).
+    /// Put blocks below buffer lines of the selected window's buffer, each by its line and its
+    /// height in physical pixels (ADR 0246), in place of those below lines `lines` (ADR 0250).
     SetBlocks {
         lines: Range<usize>,
         blocks: Vec<(usize, u32)>,
@@ -1051,12 +1051,12 @@ mod tests {
         let line = |params: &str| format!(r#"{{"method": "set-blocks", "params": {params}}}"#);
         assert_eq!(
             parsed(&line(
-                r#"{"start": 0, "end": 9, "blocks": [[1, 3], [4, 2]]}"#
+                r#"{"start": 0, "end": 9, "blocks": [[1, 54], [4, 37]]}"#
             ))
             .method,
             Method::Ui(UiOp::SetBlocks {
                 lines: 0..9,
-                blocks: vec![(1, 3), (4, 2)],
+                blocks: vec![(1, 54), (4, 37)],
             })
         );
         assert_eq!(

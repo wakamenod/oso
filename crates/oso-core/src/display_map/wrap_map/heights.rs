@@ -2,28 +2,25 @@
 //!
 //! Must not depend on: windows, fonts or the renderer.
 //!
-//! - The summary holds no pixels. It counts rows by kind, rows of text and the blocks' rows
-//!   (ADR 0250), and a prefix's pixels are those counts weighed by a [`RowHeights`] while
-//!   seeking. A new font size or scale factor then rebuilds no window's rows, and edits, jobs
-//!   and reports need no metrics.
-//! - Each later kind of height is one more count and one more term in [`Weights::px`]:
-//!   blocks in logical pixels (ADR 0246's PR 5), and rows at one scale (its PR 6).
+//! - Rows of text are weighed: the summary counts them, and their pixels are that count times
+//!   a [`RowHeights`]'s base while seeking, so a new font size rebuilds no window's rows.
+//! - A block is one row as tall as its own physical pixels (its PR 5), which the summary sums
+//!   apart: a mode sets its blocks again when the scale factor changes.
+//! - Rows at one scale (its PR 6) will be one more count and one more term in [`Weights::px`].
 //! - A `y` is a row as the screen counts them (`ys.rs`); a `px` is a pixel from the buffer's
 //!   first row's top.
 
 use std::cmp::Ordering;
 
 use super::ys::Ys;
-use super::{AtY, Start, WrapItem, WrapSnapshot, WrapSummary};
+use super::{AtY, Row, Start, WrapItem, WrapSnapshot, WrapSummary};
 use crate::sum_tree::{Bias, SeekTarget};
 
-/// The heights of a window's rows in whole physical pixels (ADR 0246): a base row's, the
-/// font's cell height. A block's rows are base rows until blocks have pixel heights, but in
-/// tests, which weigh them apart.
+/// The heights of a window's rows of text in whole physical pixels (ADR 0246): a base row's,
+/// the font's cell height. A block's row is as tall as the block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct RowHeights {
     base: u32,
-    block: u32,
 }
 
 impl Default for RowHeights {
@@ -36,17 +33,7 @@ impl Default for RowHeights {
 impl RowHeights {
     /// Rows `base` pixels tall, at least 1.
     pub(crate) fn new(base: u32) -> Self {
-        let base = base.max(1);
-        Self { base, block: base }
-    }
-
-    /// The same with a block's rows `block` pixels tall, at least 1, for tests.
-    #[cfg(test)]
-    pub(crate) fn with_block_row(self, block: u32) -> Self {
-        Self {
-            block: block.max(1),
-            ..self
-        }
+        Self { base: base.max(1) }
     }
 
     /// A base row's height in pixels.
@@ -57,11 +44,6 @@ impl RowHeights {
     /// The height of a row of text in pixels.
     pub(crate) fn text_row(self) -> u32 {
         self.base
-    }
-
-    /// The height of a row of a block in pixels.
-    pub(crate) fn block_row(self) -> u32 {
-        self.block
     }
 
     /// The top of row `y` of `count` rows of the base height; past the last, their bottom.
@@ -81,23 +63,20 @@ impl RowHeights {
     fn weights(self) -> Weights {
         Weights {
             row: self.base as usize,
-            block_row: self.block as usize,
         }
     }
 }
 
-/// Pixels a row of each kind. Only tests weigh the kinds apart, until a kind has heights of its
-/// own (ADR 0246, PRs 5 and 6).
+/// Pixels a row of text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Weights {
     pub(super) row: usize,
-    pub(super) block_row: usize,
 }
 
 impl Weights {
-    /// The pixels of the rows before `start`.
+    /// The pixels of the rows before `start`, the blocks' among them.
     fn px(self, start: &Start) -> usize {
-        start.rows * self.row + start.blocks * self.block_row
+        start.rows * self.row + start.block_px
     }
 }
 
@@ -141,13 +120,26 @@ impl WrapSnapshot {
     }
 
     pub(super) fn px_count_with(&self, weights: Weights) -> usize {
-        self.row_count() * weights.row + self.block_rows() * weights.block_row
+        self.row_count() * weights.row + self.tree.summary().block_px
     }
 
     pub(super) fn height_with(&self, y: usize, weights: Weights) -> usize {
         match self.at_y(y) {
             AtY::Text(_) => weights.row,
-            AtY::Block { .. } => weights.block_row,
+            AtY::Block { row } => self.block_px_below(row),
+        }
+    }
+
+    /// The pixels of the block below view row `row`, its line's last. O(log n).
+    fn block_px_below(&self, row: usize) -> usize {
+        let mut cursor = self.tree.cursor::<(super::ViewRows, Start)>();
+        cursor.seek(&super::ViewRows(row), Bias::Right);
+        let start = cursor.start().1;
+        match cursor.item() {
+            Some(WrapItem::Rows(rows)) => rows
+                .get(row - start.rows)
+                .map_or(0, |row: &Row| usize::from(row.below)),
+            _ => 0,
         }
     }
 
@@ -173,12 +165,13 @@ impl WrapSnapshot {
             }
             px += weights.row;
             at += 1;
-            let below = usize::from(row.below);
-            if y < at + below {
-                return px + (y - at) * weights.block_row;
+            if row.below > 0 {
+                if y == at {
+                    return px;
+                }
+                px += usize::from(row.below);
+                at += 1;
             }
-            px += below * weights.block_row;
-            at += below;
         }
         px
     }
@@ -208,16 +201,12 @@ impl WrapSnapshot {
             }
             top += weights.row;
             y += 1;
-            let block = usize::from(row.below) * weights.block_row;
+            let block = usize::from(row.below);
             if px < top + block {
-                let into = px - top;
-                return (
-                    y + into / weights.block_row,
-                    offset(into % weights.block_row),
-                );
+                return (y, offset(px - top));
             }
             top += block;
-            y += usize::from(row.below);
+            y += row.block_rows();
         }
         // Not reached: the seek stopped in the item that holds `px`.
         (last, 0)

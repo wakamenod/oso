@@ -158,7 +158,7 @@ impl Editor {
         let window = &self.windows[index];
         let display = self.shown(window).display();
         let last = window.row_count(&display).saturating_sub(1);
-        crate::window::reaches(window.top_row(&display), window.size(), last)
+        self.reaches_at(index, last)
     }
 
     /// The window at `index` was scrolled toward the end: in a transcript whose last row it

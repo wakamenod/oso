@@ -36,7 +36,7 @@ use crate::display_map::{DisplayPoint, DisplaySnapshot, LinePrefix, Preedit};
 use crate::motion;
 
 pub use blocks::ScreenBlock;
-use blocks::{display_block_rows, text_row};
+use blocks::text_row;
 
 /// How many rows the preedit's line is laid out for past a screen: those an edit's rewrap
 /// steps back over before the cursor's row, and one more, so that each row shown knows where
@@ -64,9 +64,10 @@ pub struct ScreenRow {
     /// indent (ADR 0165) or its line's rest prefix (ADR 0237), never more than its column; on a
     /// line's first row, the line's first prefix.
     pub(crate) indent: usize,
-    /// On a row of the block below line `line` (ADR 0250), which row of it this is. Such a row
-    /// holds no text: its `column` and `end_column` are `usize::MAX`, and `start` and `end`
-    /// both where the line's last row ends, so no offset and no point is on it.
+    /// On the row of the block below line `line` (ADR 0250), the block. Such a row holds no
+    /// text: its `column` and `end_column` are `usize::MAX`, and `start` and `end` both where
+    /// the line's last row ends, so no offset and no point is on it. Its `height` is the
+    /// block's (ADR 0246).
     pub block: Option<ScreenBlock>,
     /// Its top in physical pixels, from the first row's: the heights of the rows before it.
     pub top: u32,
@@ -217,10 +218,10 @@ impl Screen {
         self.rows.push(row);
     }
 
-    /// The pixels `row` takes.
+    /// The pixels `row` takes: a block's its own, a row of text's the heights' (ADR 0246).
     fn row_px(&self, row: &ScreenRow) -> usize {
         match row.block {
-            Some(_) => self.heights.block_row() as usize,
+            Some(_) => row.height as usize,
             None => self.heights.text_row() as usize,
         }
     }
@@ -399,8 +400,8 @@ fn fill(
                 top: 0,
                 height: 0,
             });
-            if let Some(wrap) = blocks {
-                out.push_block(display, (line, next), wrap.below(line), wanted);
+            if blocks.is_some() {
+                out.push_block(display, (line, next), wanted);
             }
             start = next;
         }
@@ -502,7 +503,7 @@ fn push_rows(
             height: 0,
         });
         if !continues {
-            out.push_block(display, (point.row, end), wrap.below(row), wanted);
+            out.push_block(display, (point.row, end), wanted);
         }
     }
 }
@@ -559,12 +560,7 @@ fn push_spliced(
             height: 0,
         });
         if end_column == usize::MAX && !row.continues {
-            out.push_block(
-                display,
-                (line, row.end),
-                display_block_rows(display, line, row.end),
-                wanted,
-            );
+            out.push_block(display, (line, row.end), wanted);
         }
     }
 }
