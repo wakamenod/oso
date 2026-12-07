@@ -209,6 +209,16 @@ pub struct PageFind {
     pub ignore_case: bool,
 }
 
+impl PageFind {
+    /// What finds any of the strings in a page's text, a run of white space matching any run
+    /// of it, line breaks among it, as isearch's lax spaces do, within the regex crate's size
+    /// and nest limits (ADR 0231, step 6b): `None` past them, and the find says its string is
+    /// too long to search.
+    pub fn regex(&self) -> Option<regex::Regex> {
+        crate::search::compile_page_find(&self.strings, self.ignore_case)
+    }
+}
+
 impl fmt::Debug for PageFind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PageFind")

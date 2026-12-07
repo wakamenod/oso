@@ -113,6 +113,16 @@ impl Dispatcher {
         }
     }
 
+    /// A PDF's search reads its string in `prompt`, or none does (ADR 0231, step 6b): its
+    /// prompt gets the search's `C-s` and `C-r`.
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "the images host, which searches PDFs, is Unix's")
+    )]
+    pub(crate) fn set_pdf_search(&mut self, prompt: Option<oso_core::minibuffer::PromptId>) {
+        self.keymaps.pdf_searching = prompt;
+    }
+
     /// Runs `save-buffers-kill-terminal` confirmed, as `y` to its question would, for an exit
     /// that waited until no terminal was busy, and it exits. If more is at risk than the person
     /// agreed to lose, or a comment of theirs is not sent, it asks nothing, as no question opens from a background event

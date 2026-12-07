@@ -51,6 +51,8 @@ pub(super) struct Kept {
     last: u64,
     /// What the helper read of each PDF beside its pages, and the outline buffers (step 5d).
     pub(super) lists: super::pdfs::Lists,
+    /// The search under way in a PDF, and its pages' texts read (step 6b).
+    pub(super) searches: super::pdfs::Searches,
 }
 
 impl Kept {

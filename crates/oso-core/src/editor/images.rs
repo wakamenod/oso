@@ -3,7 +3,7 @@
 //! visit the next picture in its directory, or to play an animation, show another of its frames
 //! or change its speed (step 4c); and `C-c C-c`, which shows a picture's file as text and back,
 //! as Emacs's `image-toggle-display` does. pdf-view-mode's keys ask through the same queue, to
-//! change a window's page of a PDF or how it fits (step 5b).
+//! change a window's page of a PDF or how it fits (step 5b), and to search its text (step 6b).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or helper; the host
 //! keeps each window's view of a picture and decodes off the UI thread.
@@ -110,6 +110,22 @@ pub enum PdfChange {
     JumpToRegister(char),
     /// Show the PDF's outline, or act on it from its own buffer (`o`, step 5d).
     Outline(OutlineAct),
+    /// Search the PDF's text as isearch searches a buffer's, or act on the search under way
+    /// (step 6b).
+    Search(PdfSearch),
+}
+
+/// What a key of a PDF's search asks (step 6b), as pdf-tools' isearch does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PdfSearch {
+    /// Read a string in a prompt and search the PDF for it as it is typed, from the window's
+    /// top left, or from its bottom right if `backward` (`C-s`, `C-r`).
+    Start { backward: bool },
+    /// Go to the next match, or the one before if `backward`, on to the next page with one;
+    /// past the last, fail, and then go round (`C-s`, `C-r` in its prompt).
+    Step { backward: bool },
+    /// End the search where it is (`RET`).
+    Done,
 }
 
 /// What a key of pdf-tools' outline asks, from the PDF's window or the outline's own (step 5d).

@@ -131,6 +131,8 @@ impl Lists {
             }
             (List::Labels, _) => listed.labels = Read::Failed,
             (List::Outline, _) => listed.outline = Read::Failed,
+            // A page's text goes to the search.
+            (List::Text(_), _) => {}
         }
     }
 

@@ -92,7 +92,7 @@ fn it_probes_then_asks_for_its_first_page_fitted_to_the_text_area() {
     );
     assert_eq!(line(&view).as_deref(), Some("Drawing the page…"));
     view.answered(pixels(464, 600), 2);
-    let ImageShows::Picture(picture, shown) = view.shows() else {
+    let ImageShows::Picture(picture, shown, _) = view.shows() else {
         panic!("the page shows");
     };
     assert_eq!(
@@ -325,7 +325,7 @@ fn a_revert_keeps_the_page_and_the_fit_within_the_new_count() {
 #[test]
 fn a_page_narrower_than_the_window_is_centred_across_from_the_top() {
     let (view, _) = shown(1);
-    let ImageShows::Picture(_, shown) = view.shows() else {
+    let ImageShows::Picture(_, shown, _) = view.shows() else {
         panic!("the page shows");
     };
     assert_eq!(shown.inset, (168, 0));
@@ -426,7 +426,7 @@ fn a_page_scrolls_by_lines_columns_and_windows_within_itself() {
     view.change(PdfChange::Scroll(ImageScroll::Right), CELL)
         .unwrap();
     assert_eq!(view.scrolled(), (200, 435));
-    let ImageShows::Picture(_, shown) = view.shows() else {
+    let ImageShows::Picture(_, shown, _) = view.shows() else {
         panic!("the page shows");
     };
     assert_eq!((shown.scroll, shown.inset), ((200, 435), (0, 0)));
@@ -490,7 +490,7 @@ fn a_turned_page_is_drawn_upright_in_the_box_turned_and_shown_turned() {
         "the window's box, turned"
     );
     view.answered(page_pixels(0, 600, 776), 3);
-    let ImageShows::Picture(picture, shown) = view.shows() else {
+    let ImageShows::Picture(picture, shown, _) = view.shows() else {
         panic!("the page shows");
     };
     assert_eq!((picture.width, picture.height), (600, 776), "drawn upright");

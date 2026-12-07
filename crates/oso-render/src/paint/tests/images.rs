@@ -1,11 +1,13 @@
-//! Pictures in panes (ADR 0206, B3c), in real pixels: under a float, and dimmed.
+//! Pictures in panes (ADR 0206, B3c), in real pixels: under a float, and dimmed; and a PDF
+//! search's marks on a page, its paper in a face's background and its ink in its foreground
+//! (ADR 0231, step 6b).
 //!
 //! Must not depend on: a font backend; no glyph is drawn.
 
 use std::sync::Arc;
 
 use super::*;
-use crate::pane::{ImageView, PaneImage, Placement, Shown};
+use crate::pane::{ImageMark, ImageView, PaneImage, Placement, Shown};
 
 /// Two pixels side by side: red, then blue.
 fn red_then_blue() -> PaneImage {
@@ -31,6 +33,7 @@ fn a_picture_fills_its_panes_width_to_scale_under_what_is_in_front() {
             image: &image,
             dim: false,
             placement: Placement::Width,
+            marks: &[],
         }),
         ..pane(0, (0, 0, 4, 10), 0, Some(Face::Text), &[])
     };
@@ -61,6 +64,7 @@ fn a_dimmed_picture_goes_half_way_to_the_background() {
             image: &image,
             dim: true,
             placement: Placement::Width,
+            marks: &[],
         }),
         ..pane(0, (0, 0, 4, 10), 0, Some(Face::Text), &[])
     };
@@ -111,6 +115,7 @@ fn a_shown_picture_is_turned_then_flipped_and_cut_at_the_pane() {
                 flipped,
                 inset: (0, 0),
             }),
+            marks: &[],
         }),
         ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
     };
@@ -134,10 +139,84 @@ fn a_shown_picture_is_turned_then_flipped_and_cut_at_the_pane() {
                 flipped: true,
                 inset: (0, 0),
             }),
+            marks: &[],
         }),
         ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
     };
     let pixels = draw(&[flipped]);
     assert_is(&pixels, (20, 28), [0.0, 0.0, 1.0, 1.0], "blue on the left");
     assert_is(&pixels, (76, 28), [1.0, 0.0, 0.0, 1.0], "red on the right");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_mark_shows_its_part_of_the_page_in_its_face_s_colours() {
+    // White paper on the left, black ink on the right, shown 80 x 40 from x 8, y 8.
+    let page = PaneImage {
+        id: 9,
+        version: 1,
+        keep: false,
+        width: 2,
+        height: 1,
+        pixels: Arc::from(vec![255, 255, 255, 255, 0, 0, 0, 255]),
+    };
+    let marks = |marks| Pane {
+        content: PaneContent::Image(ImageView {
+            image: &page,
+            dim: false,
+            placement: Placement::Shown(Shown {
+                width: 80,
+                height: 40,
+                scroll: (0, 0),
+                turns: 0,
+                flipped: false,
+                inset: (0, 0),
+            }),
+            marks,
+        }),
+        ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
+    };
+    let white = [1.0, 1.0, 1.0, 1.0];
+    let black = [0.0, 0.0, 0.0, 1.0];
+    let pixels = draw(&[marks(&[])]);
+    assert_is(&pixels, (20, 28), white, "the paper, unmarked");
+    assert_is(&pixels, (76, 28), black, "the ink, unmarked");
+    // The current match over the paper, another over the ink.
+    let both = [
+        ImageMark {
+            area: [0.0, 0.0, 0.5, 1.0],
+            face: Face::SearchCurrent,
+        },
+        ImageMark {
+            area: [0.5, 0.0, 1.0, 1.0],
+            face: Face::SearchMatch,
+        },
+    ];
+    let pixels = draw(&[marks(&both)]);
+    let theme = theme();
+    assert_is(
+        &pixels,
+        (20, 28),
+        theme.background(Face::SearchCurrent),
+        "the paper in the current match's background",
+    );
+    assert_is(
+        &pixels,
+        (76, 28),
+        theme.foreground(Face::SearchMatch),
+        "the ink in another match's foreground",
+    );
+    // Only its part: a mark over x 8..18, the paper's pixel drawn unfiltered to x 28.
+    let part = [ImageMark {
+        area: [0.0, 0.0, 0.125, 1.0],
+        face: Face::SearchCurrent,
+    }];
+    let pixels = draw(&[marks(&part)]);
+    assert_is(
+        &pixels,
+        (12, 28),
+        theme.background(Face::SearchCurrent),
+        "within the mark",
+    );
+    assert_is(&pixels, (24, 28), white, "past it, the paper as it is");
 }

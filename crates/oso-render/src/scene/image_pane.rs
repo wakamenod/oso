@@ -1,15 +1,16 @@
 //! A pane that shows a picture (ADR 0206, B3c; ADR 0231): from the pane's top left, as wide as
 //! the pane with its height to scale, or turned, flipped, sized and scrolled as image-mode shows
-//! it, cut at the pane's edges, dimmed half way to the text's background when asked; and a
-//! column of small pictures, one a row, as a list's icons.
+//! it, cut at the pane's edges, dimmed half way to the text's background when asked, with its
+//! marks over it, such as a PDF search's matches (ADR 0231, step 6b); and a column of small
+//! pictures, one a row, as a list's icons.
 //!
 //! Must not depend on: `text_pane` or `grid_pane`; a picture has no text.
 
 use oso_core::frame::CellRect;
 
 use super::Draws;
-use crate::image::{ImageDraw, ImageInstance, MAX_IMAGES};
-use crate::pane::{Face, ImageView, PaneImage, Placement, Shown};
+use crate::image::{ImageDraw, ImageInstance, MAX_IMAGES, MAX_MARKS};
+use crate::pane::{Face, ImageMark, ImageView, PaneImage, Placement, Shown};
 use crate::text::Layout;
 
 /// How far a dimmed picture goes towards the background.
@@ -23,7 +24,7 @@ pub(super) fn draw_image(
     region: CellRect,
 ) {
     let image = view.image;
-    if draws.images.len() >= MAX_IMAGES || image.width == 0 || image.height == 0 {
+    if pictures(draws) >= MAX_IMAGES || image.width == 0 || image.height == 0 {
         return;
     }
     let Some(rect) = layout.frame_cells(region) else {
@@ -47,6 +48,68 @@ pub(super) fn draw_image(
         image: image.clone(),
         instance: ImageInstance { dim, ..instance },
     });
+    if let Placement::Shown(shown) = view.placement {
+        draw_marks(draws, image, view.marks, (rect, shown));
+    }
+}
+
+/// The pictures of the frame so far, its marks left out.
+fn pictures(draws: &Draws) -> usize {
+    (draws.images.iter())
+        .filter(|draw| draw.instance.ink[3] == 0.0)
+        .count()
+}
+
+/// Adds each of `marks` over `image` as `shown` shows it in `rect`, in its face's colours, the
+/// part of it in view, while there is room for them.
+fn draw_marks(
+    draws: &mut Draws,
+    image: &PaneImage,
+    marks: &[ImageMark],
+    (rect, shown): (oso_core::frame::PixelRect, Shown),
+) {
+    let mut room = MAX_MARKS.saturating_sub(draws.images.len() - pictures(draws));
+    for mark in marks {
+        if room == 0 {
+            return;
+        }
+        let Some(instance) = part_in(rect, shown, shown_area(mark.area, shown)) else {
+            continue;
+        };
+        let paper = draws.theme.background(mark.face);
+        let [r, g, b, _] = draws.theme.foreground(mark.face);
+        draws.images.push(ImageDraw {
+            image: image.clone(),
+            instance: ImageInstance {
+                dim: paper,
+                ink: [r, g, b, 1.0],
+                ..instance
+            },
+        });
+        room -= 1;
+    }
+}
+
+/// Where `area` of a picture, as fractions of it as its pixels are, shows once it is turned and
+/// flipped as `shown` says: its left, top, right and bottom as fractions of it as shown.
+fn shown_area([left, top, right, bottom]: [f32; 4], shown: Shown) -> [f32; 4] {
+    let (x0, y0) = shown_point(left, top, shown.turns, shown.flipped);
+    let (x1, y1) = shown_point(right, bottom, shown.turns, shown.flipped);
+    [x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)]
+}
+
+/// Where the point `u`, `v` of a picture shows, from 0 to 1 each way, once it is turned `turns`
+/// quarters clockwise and then flipped: [`picture_point`] undone.
+fn shown_point(u: f32, v: f32, turns: u8, flipped: bool) -> (f32, f32) {
+    let mut point = (u, v);
+    // A quarter turn clockwise takes (u, v) to (1 - v, u).
+    for _ in 0..turns % 4 {
+        point = (1.0 - point.1, point.0);
+    }
+    if flipped {
+        point.0 = 1.0 - point.0;
+    }
+    point
 }
 
 /// Adds each of `icons`' pictures on its row of `region`, from its top, as large as fits the row
@@ -61,7 +124,7 @@ pub(super) fn draw_icons(
         let Some(image) = icon else {
             continue;
         };
-        if draws.images.len() >= MAX_IMAGES {
+        if pictures(draws) >= MAX_IMAGES {
             return;
         }
         let cells = CellRect {
@@ -104,6 +167,7 @@ fn fitted(rect: oso_core::frame::PixelRect, (width, height): (u32, u32)) -> Opti
         rect: [x, y, drawn_width, drawn_height],
         uv: ImageInstance::upright([0.0, 0.0, 1.0, 1.0]),
         dim: [0.0; 4],
+        ink: [0.0; 4],
     })
 }
 
@@ -123,6 +187,7 @@ fn placed(rect: oso_core::frame::PixelRect, (width, height): (u32, u32)) -> Opti
         rect: [rect.x, rect.y, rect.width, shown],
         uv: ImageInstance::upright([0.0, 0.0, 1.0, shown / drawn]),
         dim: [0.0; 4],
+        ink: [0.0; 4],
     })
 }
 
@@ -130,6 +195,16 @@ fn placed(rect: oso_core::frame::PixelRect, (width, height): (u32, u32)) -> Opti
 /// from the top left moved by its inset, and which point of the picture each corner of that
 /// part shows. None when none of it is in view.
 fn shown_in(rect: oso_core::frame::PixelRect, shown: Shown) -> Option<ImageInstance> {
+    part_in(rect, shown, [0.0, 0.0, 1.0, 1.0])
+}
+
+/// As [`shown_in`], for the `part` of the picture as shown, its left, top, right and bottom as
+/// fractions of it: where what is in view of that part goes, and which points it shows.
+fn part_in(
+    rect: oso_core::frame::PixelRect,
+    shown: Shown,
+    [left, top, right, bottom]: [f32; 4],
+) -> Option<ImageInstance> {
     #[expect(
         clippy::cast_precision_loss,
         reason = "a picture's sides and scroll fit an f32's mantissa"
@@ -149,16 +224,25 @@ fn shown_in(rect: oso_core::frame::PixelRect, shown: Shown) -> Option<ImageInsta
     if width <= 0.0 || height <= 0.0 || room_x <= 0.0 || room_y <= 0.0 {
         return None;
     }
-    let (right, bottom) = (
-        (scroll_x + room_x).min(width),
-        (scroll_y + room_y).min(height),
+    // The part's pixels, as shown, that are in view.
+    let (start_x, start_y) = (
+        (left.clamp(0.0, 1.0) * width).max(scroll_x),
+        (top.clamp(0.0, 1.0) * height).max(scroll_y),
     );
-    if right <= scroll_x || bottom <= scroll_y {
+    let (right, bottom) = (
+        (scroll_x + room_x)
+            .min(width)
+            .min(right.clamp(0.0, 1.0) * width),
+        (scroll_y + room_y)
+            .min(height)
+            .min(bottom.clamp(0.0, 1.0) * height),
+    );
+    if right <= start_x || bottom <= start_y {
         return None;
     }
     let (x0, y0, x1, y1) = (
-        scroll_x / width,
-        scroll_y / height,
+        start_x / width,
+        start_y / height,
         right / width,
         bottom / height,
     );
@@ -171,10 +255,10 @@ fn shown_in(rect: oso_core::frame::PixelRect, shown: Shown) -> Option<ImageInsta
     ];
     Some(ImageInstance {
         rect: [
-            rect.x + inset_x,
-            rect.y + inset_y,
-            right - scroll_x,
-            bottom - scroll_y,
+            rect.x + inset_x + (start_x - scroll_x),
+            rect.y + inset_y + (start_y - scroll_y),
+            right - start_x,
+            bottom - start_y,
         ],
         uv: [
             top_left.0,
@@ -187,6 +271,7 @@ fn shown_in(rect: oso_core::frame::PixelRect, shown: Shown) -> Option<ImageInsta
             bottom_right.1,
         ],
         dim: [0.0; 4],
+        ink: [0.0; 4],
     })
 }
 
@@ -205,9 +290,11 @@ fn picture_point(x: f32, y: f32, turns: u8, flipped: bool) -> (f32, f32) {
 mod tests {
     use oso_core::frame::PixelRect;
 
-    use super::{fitted, picture_point, placed, shown_in};
-    use crate::image::ImageInstance;
-    use crate::pane::Shown;
+    use super::{fitted, part_in, picture_point, placed, shown_area, shown_in, shown_point};
+    use crate::image::{ImageInstance, MAX_MARKS};
+    use crate::pane::{Face, ImageMark, ImageView, PaneContent, PaneImage, Placement, Shown};
+    use crate::scene::Scene;
+    use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect, theme};
 
     fn shown(width: u32, height: u32, scroll: (u32, u32), turns: u8, flipped: bool) -> Shown {
         Shown {
@@ -368,5 +455,146 @@ mod tests {
         // Shorter: the rest of the pane shows its background.
         let short = placed(rect, (400, 150)).unwrap();
         assert_eq!((short.rect[3], short.uv[5]), (150.0, 1.0));
+    }
+
+    #[test]
+    fn where_a_point_shows_undoes_which_point_shows_there() {
+        for turns in 0..4 {
+            for flipped in [false, true] {
+                for (x, y) in [(0.0, 0.0), (0.25, 0.75), (1.0, 0.5)] {
+                    let (u, v) = picture_point(x, y, turns, flipped);
+                    let back = shown_point(u, v, turns, flipped);
+                    assert!(
+                        (back.0 - x).abs() < 1e-6 && (back.1 - y).abs() < 1e-6,
+                        "{turns} {flipped}: {back:?}"
+                    );
+                }
+            }
+        }
+        // A quarter turn clockwise: the picture's top right shows at the bottom right.
+        assert_eq!(
+            shown_area([0.5, 0.0, 1.0, 0.25], shown(30, 40, (0, 0), 1, false)),
+            [0.75, 0.5, 1.0, 1.0]
+        );
+    }
+
+    /// Whether each of `got` is within a thousandth of `want`'s.
+    fn near(got: &[f32], want: &[f32]) -> bool {
+        got.len() == want.len() && got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-3)
+    }
+
+    #[test]
+    fn a_mark_shows_where_its_part_is_in_view_and_is_cut_at_the_pane_s_edges() {
+        // A 200 × 100 picture scrolled to (50, 0) in a 100 × 50 rect at (10, 20).
+        let view = shown(200, 100, (50, 0), 0, false);
+        let mark = part_in(RECT, view, [0.3, 0.1, 0.4, 0.2]).unwrap();
+        assert!(
+            near(&mark.rect, &[20.0, 30.0, 20.0, 10.0]),
+            "{:?}",
+            mark.rect
+        );
+        let uv = ImageInstance::upright([0.3, 0.1, 0.4, 0.2]);
+        assert!(near(&mark.uv, &uv), "{:?}", mark.uv);
+        // Half in view at the left: cut where the view starts.
+        let cut = part_in(RECT, view, [0.2, 0.0, 0.3, 0.1]).unwrap();
+        assert!(near(&cut.rect, &[10.0, 20.0, 10.0, 10.0]), "{:?}", cut.rect);
+        let uv = ImageInstance::upright([0.25, 0.0, 0.3, 0.1]);
+        assert!(near(&cut.uv, &uv), "{:?}", cut.uv);
+        // Scrolled out of view, or below the rect's bottom: nothing.
+        assert!(part_in(RECT, view, [0.0, 0.0, 0.2, 0.1]).is_none());
+        assert!(part_in(RECT, view, [0.3, 0.6, 0.4, 0.7]).is_none());
+        // Moved by the inset as the picture is.
+        let inset = Shown {
+            inset: (5, 4),
+            ..shown(40, 30, (0, 0), 0, false)
+        };
+        let moved = part_in(RECT, inset, [0.5, 0.5, 1.0, 1.0]).unwrap();
+        assert!(
+            near(&moved.rect, &[35.0, 39.0, 20.0, 15.0]),
+            "{:?}",
+            moved.rect
+        );
+    }
+
+    fn page() -> PaneImage {
+        PaneImage {
+            id: 7,
+            version: 1,
+            keep: true,
+            width: 40,
+            height: 30,
+            pixels: vec![255; 40 * 30 * 4].into(),
+        }
+    }
+
+    #[test]
+    fn marks_go_over_their_picture_in_their_face_s_ink_and_paper() {
+        let image = page();
+        let marks = [
+            ImageMark {
+                area: [0.0, 0.0, 0.5, 0.5],
+                face: Face::SearchCurrent,
+            },
+            ImageMark {
+                area: [0.5, 0.5, 1.0, 1.0],
+                face: Face::SearchMatch,
+            },
+        ];
+        let view = ImageView {
+            image: &image,
+            dim: false,
+            placement: Placement::Shown(shown(40, 30, (0, 0), 0, false)),
+            marks: &marks,
+        };
+        let panes = [pane(0, rect(0, 0, 10, 20), 0, PaneContent::Image(view))];
+        let mut scene = Scene::new(LIMITS, theme());
+        build(&mut scene, &panes, &mut FakeAtlas::default());
+        let images = scene.images();
+        assert_eq!(images.len(), 3, "the page, then its two marks");
+        assert_eq!(images[0].instance.ink[3], 0.0);
+        for (draw, face) in images[1..]
+            .iter()
+            .zip([Face::SearchCurrent, Face::SearchMatch])
+        {
+            assert_eq!(draw.image.id, 7, "the page's own texture");
+            assert_eq!(draw.instance.dim, theme().background(face));
+            let [r, g, b, _] = theme().foreground(face);
+            assert_eq!(draw.instance.ink, [r, g, b, 1.0]);
+        }
+        assert_eq!(scene.layers()[0].images, 0..3);
+    }
+
+    #[test]
+    fn a_picture_fitted_to_the_width_draws_no_marks_and_marks_stop_at_their_most() {
+        let image = page();
+        let mark = ImageMark {
+            area: [0.0, 0.0, 0.1, 0.1],
+            face: Face::SearchMatch,
+        };
+        let marks = vec![mark; MAX_MARKS + 5];
+        let wide = ImageView {
+            image: &image,
+            dim: false,
+            placement: Placement::Width,
+            marks: &marks,
+        };
+        let panes = [pane(0, rect(0, 0, 10, 20), 0, PaneContent::Image(wide))];
+        let mut scene = Scene::new(LIMITS, theme());
+        build(&mut scene, &panes, &mut FakeAtlas::default());
+        assert_eq!(scene.images().len(), 1);
+        let shown_view = ImageView {
+            image: &image,
+            dim: false,
+            placement: Placement::Shown(shown(40, 30, (0, 0), 0, false)),
+            marks: &marks,
+        };
+        let panes = [pane(
+            0,
+            rect(0, 0, 10, 20),
+            0,
+            PaneContent::Image(shown_view),
+        )];
+        build(&mut scene, &panes, &mut FakeAtlas::default());
+        assert_eq!(scene.images().len(), 1 + MAX_MARKS);
     }
 }

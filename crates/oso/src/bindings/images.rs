@@ -11,9 +11,14 @@
 //! pages, as `pdf-history-minor-mode`'s map, and registers (step 5c-2); and `o` for the
 //! outline, `M-g l` for a page's label, and the outline buffer's own keys, as
 //! `pdf-outline-buffer-mode-map` has them (step 5d-1), its folding among them (step 5d-2), but
-//! its follow mode and mouse, which come with links. Search comes with step 6.
+//! its follow mode and mouse, which come with links; and `C-s` and `C-r` for its search, as
+//! `pdf-isearch-minor-mode` binds them (step 6b), whose prompt's own keys are
+//! [`crate::commands::PDF_SEARCH_KEYS`].
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
+
+use oso_core::command::Registry;
+use oso_core::keymap::Keymap;
 
 /// The tables of an image-mode buffer, a picture's file shown as text, a PDF's buffer and a
 /// PDF's outline, in that order.
@@ -90,6 +95,8 @@ pub const PDF: &[(&str, &str)] = &[
     ("M-g M-g", "pdf-view-goto-page"),
     ("M-g l", "pdf-view-goto-label"),
     ("o", "pdf-outline"),
+    ("C-s", "pdf-isearch-forward"),
+    ("C-r", "pdf-isearch-backward"),
     ("<", "pdf-view-first-page"),
     (">", "pdf-view-last-page"),
     ("SPC", "pdf-view-scroll-up-or-next-page"),
@@ -128,6 +135,17 @@ pub const PDF: &[(&str, &str)] = &[
     ("g", "revert-buffer"),
     ("q", "quit-window"),
 ];
+
+/// The keys of a PDF's search's prompt, with the minibuffer's, above the global ones (step 6b).
+/// Empty for a registry without its commands.
+pub(crate) fn pdf_search_keymap(registry: &Registry) -> Keymap {
+    let table = [
+        super::minibuffer::MINIBUFFER,
+        crate::commands::PDF_SEARCH_KEYS,
+    ]
+    .concat();
+    super::one_line_keymap(registry, &table)
+}
 
 /// Key sequences and the commands they run, in a PDF's outline buffer only.
 pub const PDF_OUTLINE: &[(&str, &str)] = &[

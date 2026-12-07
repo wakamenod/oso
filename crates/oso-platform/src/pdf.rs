@@ -271,7 +271,7 @@ impl Document {
 
     /// Page `index`'s text, from 0, as PDFKit reads it, at most `most` characters, each with
     /// its box; None if it has no such page. A character PDFKit gives half of, as a lone
-    /// surrogate, is U+FFFD.
+    /// surrogate, is U+FFFD; a line break, drawn nowhere, has a box of nothing.
     pub fn text(&mut self, index: usize, most: usize) -> Option<PageText> {
         let (crop, turns) = self.crop_and_turns(index)?;
         let unit = placed_in(crop, turns, (1.0, 1.0));
@@ -289,19 +289,27 @@ impl Document {
                 return Some(text);
             };
             let units = (0..string.length()).map(|at| string.characterAtIndex(at));
+            // PDFKit's character indices count the string's UTF-16 units but none of the line
+            // breaks it adds between lines: each line's indices are as many fewer as the
+            // breaks before it.
             let mut at = 0usize;
             for decoded in char::decode_utf16(units) {
                 if text.boxes.len() == most {
                     text.cut = true;
                     break;
                 }
+                let character = decoded.unwrap_or(char::REPLACEMENT_CHARACTER);
+                if character == '\n' {
+                    text.text.push(character);
+                    text.boxes.push([0.0; 4]);
+                    continue;
+                }
                 let Ok(unit_index) = isize::try_from(at) else {
                     break;
                 };
                 // SAFETY: `unit_index` is below the length of the page's string, whose
-                // UTF-16 units PDFKit's character indices count.
+                // UTF-16 units, less its line breaks, PDFKit's character indices count.
                 let bounds = unsafe { page.characterBoundsAtIndex(unit_index) };
-                let character = decoded.unwrap_or(char::REPLACEMENT_CHARACTER);
                 // A lone surrogate, made U+FFFD, was one unit, as U+FFFD is.
                 at += character.len_utf16();
                 text.text.push(character);

@@ -230,6 +230,46 @@ fn a_page_s_text_reads_with_each_character_s_box_on_the_page_as_it_shows() {
 }
 
 #[test]
+fn the_line_breaks_pdfkit_adds_have_no_box_and_the_lines_after_keep_their_own() {
+    // Objects: 4 the page, 5 its text in three lines, the first two words apart, 6 its font.
+    let page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 300] \
+                /Contents 5 0 R /Resources << /Font << /F1 6 0 R >> >> >>"
+        .to_owned();
+    let stream = "BT /F1 18 Tf 24 250 Td 26 TL [(ab) -2000 (cd)] TJ (ef gh) ' (ij kl) ' ET";
+    let extra = [
+        format!(
+            "<< /Length {} >>\nstream\n{stream}\nendstream",
+            stream.len()
+        ),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
+    ];
+    let bytes = pdf(&[page], "", &extra);
+    let mut document = Document::open(file(&bytes), 1 << 20).unwrap();
+    let text = document.text(0, 100).unwrap();
+    assert_eq!(text.text, "ab cd\nef gh\nij kl");
+    assert_eq!(text.boxes.len(), text.text.chars().count());
+    let boxes: Vec<(char, [f64; 4])> = text.text.chars().zip(text.boxes).collect();
+    // Each line starts 24 points in, of 400, and each is below the one before.
+    let mut above = 0.0;
+    for (at, line) in [(0, 'a'), (6, 'e'), (12, 'i')] {
+        let (character, [left, top, right, bottom]) = boxes[at];
+        assert_eq!(character, line);
+        assert!((0.05..0.07).contains(&left), "{line}: {left}");
+        assert!(left < right && top < bottom && top > above, "{line}: {top}");
+        above = bottom;
+    }
+    for (character, char_box) in &boxes {
+        if *character == '\n' {
+            assert_eq!(*char_box, [0.0; 4]);
+        } else {
+            assert!(char_box[0] < char_box[2], "{character} is drawn");
+        }
+    }
+    // The space PDFKit adds between words apart is drawn across the gap.
+    assert!(boxes[2].1[2] - boxes[2].1[0] > 0.05);
+}
+
+#[test]
 fn a_descriptor_that_writes_or_is_no_file_or_too_long_is_refused() {
     let bytes = pdf(&[page(10, 10, 0)], "", &[]);
     let path = written(&bytes);

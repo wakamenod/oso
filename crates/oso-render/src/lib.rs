@@ -24,8 +24,8 @@ pub use capture::{Capture, CaptureError, GpuInfo, Image};
 use paint::Painter;
 pub use pane::{
     Bands, CursorStyle, Face, FlashFill, GridCell, GridColor, GridCursor, GridCursorShape, GridRow,
-    GridStyle, GridView, ImageView, Layer, Masked, Pane, PaneContent, PaneId, PaneImage, Panel,
-    Placement, Rules, Shown, Span, TextMarks, TextView,
+    GridStyle, GridView, ImageMark, ImageView, Layer, Masked, Pane, PaneContent, PaneId, PaneImage,
+    Panel, Placement, Rules, Shown, Span, TextMarks, TextView,
 };
 pub use sprite::{Sprite, Sprites};
 use theme::{Theme, themes};

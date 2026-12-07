@@ -1,12 +1,15 @@
 //! A picture's window in a frame (ADR 0231, steps 4a and 4b): where a tiled window shows an
 //! image-mode buffer, its text pane shows the picture as its view shows it, from the top left,
-//! or the one line that says why there is none.
+//! with the matches a PDF's search marks on it (step 6b), or the one line that says why there
+//! is none.
 //!
 //! Must not depend on: the view helper or its client; a frame only reads what the host gives
 //! it.
 
 use oso_core::window::WindowId;
-use oso_render::{Face, ImageView, Pane, PaneContent, PaneImage, Placement, Shown, Span};
+use oso_render::{
+    Face, ImageMark, ImageView, Pane, PaneContent, PaneImage, Placement, Shown, Span,
+};
 
 use super::tiled::{Part, pane_id};
 
@@ -18,7 +21,7 @@ pub(in crate::app) struct ImageDrawn {
 
 /// What an image-mode window shows in place of its buffer's text.
 pub(in crate::app) enum ImageShows {
-    /// The picture, decoded for the window, and how it shows there.
+    /// The picture, decoded for the window, how it shows there, and the matches marked on it.
     #[cfg_attr(
         not(unix),
         expect(
@@ -26,7 +29,7 @@ pub(in crate::app) enum ImageShows {
             reason = "no picture is decoded where the helper has no client"
         )
     )]
-    Picture(PaneImage, Shown),
+    Picture(PaneImage, Shown, Vec<ImageMark>),
     /// Why there is no picture yet, or none at all; empty while the file loads.
     Line(String),
 }
@@ -59,10 +62,11 @@ pub(super) fn show<'a>(
     let mut next_line = 0;
     for image in images {
         let content = match &image.shows {
-            ImageShows::Picture(picture, shown) => PaneContent::Image(ImageView {
+            ImageShows::Picture(picture, shown, marks) => PaneContent::Image(ImageView {
                 image: picture,
                 dim: false,
                 placement: Placement::Shown(*shown),
+                marks,
             }),
             ImageShows::Line(_) => {
                 let at = next_line;

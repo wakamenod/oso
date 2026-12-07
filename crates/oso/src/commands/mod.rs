@@ -30,6 +30,9 @@ pub use modes::FONT_LOCK;
 // Only the images host, on Unix, lists the labels and builds outlines.
 #[cfg(unix)]
 pub(crate) use pdf_outline::{fold_long as fold_long_outline, open_to as open_outline_to};
+pub use pdf_search::PDF_SEARCH_KEYS;
+#[cfg(unix)]
+pub use pdf_search::{PDF_SEARCH_ANSWER, PDF_SEARCH_HISTORY};
 #[cfg(unix)]
 pub use pdfs::PDF_LABELS;
 pub use projects::PROJECTS_LIST;
@@ -57,6 +60,7 @@ mod modes;
 mod motion;
 pub(crate) mod org;
 mod pdf_outline;
+mod pdf_search;
 mod pdfs;
 mod point;
 mod popup;
@@ -148,6 +152,7 @@ const TABLES: &[&[Command]] = &[
     images::COMMANDS,
     pdfs::COMMANDS,
     pdf_outline::COMMANDS,
+    pdf_search::COMMANDS,
     enghi::COMMANDS,
     indent::COMMANDS,
     isearch::COMMANDS,
@@ -913,6 +918,12 @@ mod tests {
         // They open another file, as `C-x C-f` does (ADR 0231, step 4b-2).
         "image-next-file",
         "image-previous-file",
+        // A PDF's search, which reads a prompt as it is typed (ADR 0231).
+        "pdf-isearch-backward",
+        "pdf-isearch-done",
+        "pdf-isearch-forward",
+        "pdf-isearch-repeat-backward",
+        "pdf-isearch-repeat-forward",
         "imenu",
         // The theme, which is the person's and is remembered on disk (ADR 0089).
         "load-theme",

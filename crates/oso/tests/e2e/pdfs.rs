@@ -9,7 +9,9 @@
 //! on the page and fit it showed last; and (step 5d-1) show the outline in a buffer of its own,
 //! go to an entry's page from it, go to a page by its label, and say when a PDF has no outline;
 //! `M-RET` deletes the outline's window (ADR 0245); and (step 5d-2) fold its entries with `TAB`
-//! and `Q`, and show the one `.` goes to.
+//! and `Q`, and show the one `.` goes to; and (step 6b) search its pages' texts with `C-s`,
+//! the match marked on the page it goes to, `C-g` going back to where it began and `RET`
+//! staying, with `B` back.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a page is fitted, and the helper's drawing are in unit tests.
@@ -60,17 +62,42 @@ fn outlined() -> Vec<u8> {
 /// As [`pdf`], with `catalog` added to the catalog's entries and `extra` objects after the
 /// pages', numbered from 3 + 2 × the pages.
 fn pdf_with((width, height): (u32, u32), fills: &[&str], catalog: &str, extra: &[&str]) -> Vec<u8> {
+    let bodies: Vec<String> = (fills.iter())
+        .map(|fill| format!("{fill} rg 0 0 {width} {height} re f"))
+        .collect();
+    pdf_of((width, height), &bodies, "", (catalog, extra))
+}
+
+/// A PDF of three pages of 300 × 100 points, white, each with a line of black Helvetica, which
+/// the PDF does not embed: `first page`, `a word here` and `another word`.
+fn texts() -> Vec<u8> {
+    let font = "/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>";
+    let bodies: Vec<String> = ["first page", "a word here", "another word"]
+        .iter()
+        .map(|line| {
+            format!("1 1 1 rg 0 0 300 100 re f 0 0 0 rg BT /F1 24 Tf 20 40 Td ({line}) Tj ET")
+        })
+        .collect();
+    pdf_of((300, 100), &bodies, font, ("", &[]))
+}
+
+/// A PDF of a page of `size` points for each of `bodies`, its content stream, with `resources`
+/// in each page's resources, `catalog` added to the catalog's entries and `extra` objects after
+/// the pages', numbered from 3 + 2 × the pages.
+fn pdf_of(
+    (width, height): (u32, u32),
+    bodies: &[String],
+    resources: &str,
+    (catalog, extra): (&str, &[&str]),
+) -> Vec<u8> {
     let page = |contents: usize| {
         format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << >> \
-             /Contents {contents} 0 R >>"
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] \
+             /Resources << {resources} >> /Contents {contents} 0 R >>"
         )
     };
-    let stream = |fill: &str| {
-        let body = format!("{fill} rg 0 0 {width} {height} re f");
-        format!("<< /Length {} >>\nstream\n{body}\nendstream", body.len())
-    };
-    let kids: Vec<String> = (0..fills.len())
+    let stream = |body: &str| format!("<< /Length {} >>\nstream\n{body}\nendstream", body.len());
+    let kids: Vec<String> = (0..bodies.len())
         .map(|at| format!("{} 0 R", 3 + 2 * at))
         .collect();
     let mut objects = vec![
@@ -78,12 +105,12 @@ fn pdf_with((width, height): (u32, u32), fills: &[&str], catalog: &str, extra: &
         format!(
             "<< /Type /Pages /Kids [{}] /Count {} >>",
             kids.join(" "),
-            fills.len()
+            bodies.len()
         ),
     ];
-    for (at, fill) in fills.iter().enumerate() {
+    for (at, body) in bodies.iter().enumerate() {
         objects.push(page(4 + 2 * at));
-        objects.push(stream(fill));
+        objects.push(stream(body));
     }
     objects.extend(extra.iter().map(|object| (*object).to_owned()));
     let mut out = b"%PDF-1.4\n".to_vec();
@@ -520,4 +547,85 @@ fn pdf_outline_lists_the_entries_goes_to_their_pages_and_m_g_l_goes_to_a_label()
     wait_for_page(&mut app, "P1/2");
     app.send_keys("o");
     app.wait_for("no outline", |state| state["echo"] == "PDF has no outline");
+}
+
+/// How many of the screenshot's pixels have a colour, not a grey: a search's marks tint the
+/// white page and its black text.
+fn tinted(shot: &Png) -> usize {
+    shot.rgba
+        .chunks_exact(4)
+        .filter(|pixel| {
+            let (most, least) = (pixel[..3].iter().max(), pixel[..3].iter().min());
+            most.zip(least)
+                .is_some_and(|(most, least)| most - least > 48)
+        })
+        .count()
+}
+
+/// Waits until the state says the search's match current on the page shown is `current`.
+fn wait_for_match(app: &mut App, current: u64) -> Value {
+    app.wait_for(&format!("match {current}"), |state| {
+        shown_pdf(state).is_some_and(|pdf| pdf["search"]["current"] == current)
+    })
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn c_s_searches_the_pages_marks_the_match_and_c_g_or_ret_ends_it() {
+    let scratch = Scratch::new("pdf-search");
+    let file = scratch.write("texts.pdf", &texts());
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("pdf-view-mode", |state| {
+        state["buffer"]["read_only"] == "pdf"
+    });
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    wait_for_page(&mut app, "P1/3");
+
+    // The first page has no `word`: the search reads the next and shows it, its match marked.
+    app.send_keys("C-s");
+    wait_for_prompt(&mut app, "I-search: ");
+    let unmarked = tinted(&app.screenshot());
+    app.send_keys("w o r d");
+    wait_for_page(&mut app, "P2/3");
+    let state = wait_for_match(&mut app, 1);
+    assert_eq!(shown_pdf(&state).unwrap()["search"]["matches"], 1);
+    let started = Instant::now();
+    while tinted(&app.screenshot()) < unmarked + 200 {
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the match was not marked"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    // `C-s` goes on to the third page; past its match, the search fails.
+    app.send_keys("C-s");
+    wait_for_page(&mut app, "P3/3");
+    wait_for_match(&mut app, 1);
+    app.send_keys("C-s");
+    app.wait_for("failing", |state| {
+        shown_pdf(state).is_some_and(|pdf| pdf["search"]["failing"] == true)
+    });
+
+    // `C-g` ends it on the page it began on, with no search left.
+    app.send_keys("C-g");
+    let state = wait_for_page(&mut app, "P1/3");
+    assert!(shown_pdf(&state).unwrap()["search"].is_null());
+
+    // `RET` stays where it is, and `B` goes back to where the search began.
+    app.send_keys("C-s");
+    wait_for_prompt(&mut app, "I-search: ");
+    app.send_keys("w o r d C-s");
+    wait_for_page(&mut app, "P3/3");
+    app.send_keys("RET");
+    app.wait_for("the prompt closed", |state| {
+        state["prompts"] == serde_json::json!([])
+    });
+    let state = wait_for_page(&mut app, "P3/3");
+    assert!(shown_pdf(&state).unwrap()["search"].is_null());
+    app.send_keys("B");
+    wait_for_page(&mut app, "P1/3");
 }

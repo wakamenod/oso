@@ -121,7 +121,7 @@ impl View {
     /// What its window shows now.
     pub(super) fn shows(&self) -> ImageShows {
         if let (Some(picture), Some(shown)) = (&self.picture, self.shown()) {
-            ImageShows::Picture(picture.clone(), shown)
+            ImageShows::Picture(picture.clone(), shown, Vec::new())
         } else if let Some(line) = &self.stopped {
             ImageShows::Line(line.clone())
         } else {
