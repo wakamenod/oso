@@ -96,15 +96,17 @@ const ALL_APP_PACKAGES: &str = "S-1-15-2-1";
 /// ALL RESTRICTED APPLICATION PACKAGES, which every AppContainer is among.
 const ALL_RESTRICTED_APP_PACKAGES: &str = "S-1-15-2-2";
 
-/// Leaves `path` readable through the SID `sid` alone: its DACL is one ACE, read for that SID,
-/// not inherited, and protected from its directory's. Its owner keeps what an owner always
-/// has, and the directory lets this process remove it.
+/// Leaves `path` readable through the SID `sid_text` alone among package SIDs: its DACL is two
+/// ACEs, read for this process's user and read for that SID, neither inherited, and protected
+/// from its directory's. An AppContainer's access is what both its user and its package SIDs
+/// are granted, so the user's ACE passes the first check and the package SID decides. Its
+/// owner keeps what an owner always has, and the directory lets this process remove it.
 fn for_one_sid_alone(path: &Path, sid_text: &str) {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Foundation::{ERROR_SUCCESS, LocalFree};
     use windows_sys::Win32::Security::Authorization::{
         ConvertStringSidToSidW, EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE,
-        SE_FILE_OBJECT, SetEntriesInAclW, SetNamedSecurityInfoW, TRUSTEE_IS_SID,
+        SE_FILE_OBJECT, SetEntriesInAclW, SetNamedSecurityInfoW, TRUSTEE_IS_SID, TRUSTEE_IS_USER,
         TRUSTEE_IS_WELL_KNOWN_GROUP, TRUSTEE_W,
     };
     use windows_sys::Win32::Security::{
@@ -119,7 +121,8 @@ fn for_one_sid_alone(path: &Path, sid_text: &str) {
     // to a SID it allocated, freed below.
     let converted = unsafe { ConvertStringSidToSidW(name.as_ptr(), &raw mut sid) };
     assert_ne!(converted, 0);
-    let access = EXPLICIT_ACCESS_W {
+    let user = current_user();
+    let read_for = |sid: PSID, kind| EXPLICIT_ACCESS_W {
         grfAccessPermissions: FILE_GENERIC_READ,
         grfAccessMode: GRANT_ACCESS,
         grfInheritance: NO_INHERITANCE,
@@ -127,14 +130,19 @@ fn for_one_sid_alone(path: &Path, sid_text: &str) {
             pMultipleTrustee: std::ptr::null_mut(),
             MultipleTrusteeOperation: NO_MULTIPLE_TRUSTEE,
             TrusteeForm: TRUSTEE_IS_SID,
-            TrusteeType: TRUSTEE_IS_WELL_KNOWN_GROUP,
+            TrusteeType: kind,
             ptstrName: sid.cast(),
         },
     };
+    let access = [
+        read_for(user.sid(), TRUSTEE_IS_USER),
+        read_for(sid, TRUSTEE_IS_WELL_KNOWN_GROUP),
+    ];
     let mut acl: *mut ACL = std::ptr::null_mut();
-    // SAFETY: `access` names `sid`, valid until freed below; no old ACL, so the new one holds
-    // that ACE alone, which the call allocates into `acl`, a local, freed below.
-    let made = unsafe { SetEntriesInAclW(1, &raw const access, std::ptr::null(), &raw mut acl) };
+    // SAFETY: `access` names the user's SID, inside `user`, which lives to the end, and `sid`,
+    // valid until freed below; no old ACL, so the new one holds those two ACEs alone, which the
+    // call allocates into `acl`, a local, freed below.
+    let made = unsafe { SetEntriesInAclW(2, access.as_ptr(), std::ptr::null(), &raw mut acl) };
     assert_eq!(made, ERROR_SUCCESS);
     let path = wide(path.as_os_str());
     // SAFETY: `path` is NUL-terminated, and `acl` a valid ACL; only the DACL is set, and it is
@@ -156,6 +164,53 @@ fn for_one_sid_alone(path: &Path, sid_text: &str) {
         LocalFree(sid);
     }
     assert_eq!(set, ERROR_SUCCESS);
+}
+
+/// This process's token's user, `TOKEN_USER`, in words, so that it is aligned.
+struct CurrentUser(Vec<u64>);
+
+impl CurrentUser {
+    /// The user's SID, which points inside the words and lives as long as they do.
+    fn sid(&self) -> windows_sys::Win32::Security::PSID {
+        // SAFETY: the words hold a `TOKEN_USER` the system wrote, aligned, and at least its
+        // size (checked in `current_user`).
+        unsafe {
+            (*self
+                .0
+                .as_ptr()
+                .cast::<windows_sys::Win32::Security::TOKEN_USER>())
+            .User
+            .Sid
+        }
+    }
+}
+
+/// This process's token's user, read with `TokenUser`, so that no name is resolved.
+fn current_user() -> CurrentUser {
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    let mut raw = std::ptr::null_mut();
+    // SAFETY: the current process's pseudo handle is always valid; `raw` is a local.
+    let opened = unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut raw) };
+    assert_ne!(opened, 0);
+    // SAFETY: `OpenProcessToken` just opened `raw` for this caller.
+    let token = unsafe { OwnedHandle::from_raw_handle(raw) };
+    let mut words = vec![0u64; 64];
+    let mut size = 0u32;
+    // SAFETY: the token is open, and the call writes at most 512 bytes into `words`.
+    let done = unsafe {
+        GetTokenInformation(
+            token.as_raw_handle(),
+            TokenUser,
+            words.as_mut_ptr().cast(),
+            512,
+            &raw mut size,
+        )
+    };
+    assert_ne!(done, 0);
+    assert!(size as usize >= size_of::<TOKEN_USER>());
+    CurrentUser(words)
 }
 
 /// One test, so that nothing else starts a child meanwhile. First two children start at once,
@@ -333,15 +388,30 @@ fn each_check_reads_as_passed_in_the_sandbox(report: &mut Report) {
             Some((name.to_owned(), passed == "true"))
         })
         .collect();
+    // The token's security attributes, or where reading them stopped, word for word.
+    let attributes: String = ran
+        .words
+        .lines()
+        .find_map(|line| {
+            line.split_once("attributes\t")
+                .map(|(_, rest)| rest.trim_end())
+        })
+        .unwrap_or("none written")
+        .to_owned();
     if rows.is_empty() {
         report.add("the checks, read back", ran, Ended::Code(WENT_THROUGH));
         return;
     }
     for (name, passed) in rows {
+        let more = if name.starts_with("less privileged") {
+            format!("; the token's attributes: {attributes}")
+        } else {
+            String::new()
+        };
         let read = Ran {
             ended: Ended::Code(if passed { WENT_THROUGH } else { REFUSED }),
             said: format!(
-                "{name}: read back as {}",
+                "{name}: read back as {}{more}",
                 if passed { "passed" } else { "failed" }
             ),
             words: String::new(),
@@ -465,6 +535,11 @@ fn sandboxed_child() {
         for (name, passed) in oso_platform::sandbox::checks() {
             let _ = writeln!(output, "check\t{name}\t{passed}");
         }
+        let _ = writeln!(
+            output,
+            "attributes\t{:?}",
+            oso_platform::sandbox::token_attributes()
+        );
         let entered = oso_platform::sandbox::enter(oso_platform::sandbox::Profile::PureComputation);
         std::process::exit(if entered.is_ok() {
             WENT_THROUGH

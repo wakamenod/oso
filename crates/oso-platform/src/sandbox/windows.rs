@@ -249,33 +249,46 @@ fn capabilities(token: &OwnedHandle) -> Option<u32> {
 /// Whether the token carries [`NO_ALL_APP_PACKAGES`], named as Windows names it, in any case.
 /// A buffer that cannot be read fails.
 pub(super) fn less_privileged(token: &OwnedHandle) -> bool {
-    attribute_names(token).is_some_and(|names| {
+    attribute_names(token).is_ok_and(|names| {
         names
             .iter()
             .any(|name| name.eq_ignore_ascii_case(NO_ALL_APP_PACKAGES))
     })
 }
 
+/// The names of this process's token's security attributes, or where reading them stopped.
+pub(super) fn token_attributes() -> Result<Vec<String>, &'static str> {
+    attribute_names(&token().map_err(|_| "the token did not open")?)
+}
+
 /// The names of the token's security attributes, if every one of them lies inside the buffer
-/// the system wrote.
-fn attribute_names(token: &OwnedHandle) -> Option<Vec<String>> {
-    let (buffer, written) = token_info(token, TokenSecurityAttributes)?;
+/// the system wrote; else where reading them stopped.
+fn attribute_names(token: &OwnedHandle) -> Result<Vec<String>, &'static str> {
+    let (buffer, written) =
+        token_info(token, TokenSecurityAttributes).ok_or("the token gave no attributes")?;
     // SAFETY: `buffer` holds at least `written` bytes, which the slice borrows for no longer
     // than `buffer` lives; any byte is a valid `u8`.
     let bytes = unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), written) };
-    let info: CLAIM_SECURITY_ATTRIBUTES_INFORMATION = read_in(bytes, bytes.as_ptr() as usize)?;
+    let info: CLAIM_SECURITY_ATTRIBUTES_INFORMATION =
+        read_in(bytes, bytes.as_ptr() as usize).ok_or("the header lies outside the buffer")?;
     if info.Version != ATTRIBUTES_V1 {
-        return None;
+        return Err("the attributes are not of version 1");
     }
     // SAFETY: a version 1 structure's union is its `pAttributeV1`; reading the pointer's value
     // reads nothing it points to.
     let first = unsafe { info.Attribute.pAttributeV1 } as usize;
     let step = size_of::<CLAIM_SECURITY_ATTRIBUTE_V1>();
-    (0..usize::try_from(info.AttributeCount).ok()?)
+    let count = usize::try_from(info.AttributeCount).map_err(|_| "too many attributes")?;
+    (0..count)
         .map(|index| {
-            let at = first.checked_add(index.checked_mul(step)?)?;
-            let attribute: CLAIM_SECURITY_ATTRIBUTE_V1 = read_in(bytes, at)?;
+            let at = index
+                .checked_mul(step)
+                .and_then(|offset| first.checked_add(offset));
+            let attribute: CLAIM_SECURITY_ATTRIBUTE_V1 = at
+                .and_then(|at| read_in(bytes, at))
+                .ok_or("an attribute lies outside the buffer")?;
             name_in(bytes, attribute.Name as usize)
+                .ok_or("a name lies outside the buffer or has no end")
         })
         .collect()
 }
@@ -390,7 +403,11 @@ mod tests {
     /// the attribute reads as absent, and the check fails.
     #[test]
     fn outside_the_sandbox_no_all_app_packages_reads_as_absent() {
-        assert!(!less_privileged(&token().unwrap()));
+        assert!(
+            !less_privileged(&token().unwrap()),
+            "{:?}",
+            super::token_attributes()
+        );
         let all = checks();
         assert!(all.contains(&("less privileged (LPAC)", false)), "{all:?}");
     }

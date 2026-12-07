@@ -94,6 +94,18 @@ pub fn checks() -> Vec<(&'static str, bool)> {
     windows::checks()
 }
 
+/// The names of this process's token's security attributes on Windows, where [`enter`] looks
+/// for the one that marks a less privileged AppContainer; or where reading them stopped. Every
+/// pointer in what the system wrote is checked to lie inside it first.
+///
+/// # Errors
+///
+/// If the token gives none, or what it gives does not read so: which step stopped.
+#[cfg(windows)]
+pub fn token_attributes() -> Result<Vec<String>, &'static str> {
+    windows::token_attributes()
+}
+
 #[cfg(target_os = "macos")]
 mod imp {
     use std::ffi::{CStr, CString, c_char, c_int};

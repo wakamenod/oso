@@ -433,11 +433,16 @@ Each is one PR. Images turn on for a system only in that system's last PR.
     for each, so a wrong bit is a failing row in CI.
 
   The stand-in also proves LPAC by what it does: a file readable through ALL APPLICATION
-  PACKAGES (`S-1-15-2-1`) alone is refused to it, and one readable through ALL RESTRICTED
-  APPLICATION PACKAGES (`S-1-15-2-2`) alone, the control, reads. Each has one ACE, set with
-  `SetEntriesInAclW` and `SetNamedSecurityInfoW`, protected from its directory's.
+  PACKAGES (`S-1-15-2-1`) is refused to it, and one readable through ALL RESTRICTED
+  APPLICATION PACKAGES (`S-1-15-2-2`), the control, reads. An AppContainer's access is what
+  both its user and its package SIDs are granted, so each file has two ACEs, read for the
+  user's SID (from `TokenUser`, no name resolved) and read for its package SID, set with
+  `SetEntriesInAclW` and `SetNamedSecurityInfoW`, protected from its directory's. With the
+  package SID's ACE alone, both were refused (CI, 2026-12-08), which proved nothing.
 
-  `sandbox::checks` gives each check by name, for the stand-in. `Profile::Fonts` fails on
+  `sandbox::checks` gives each check by name, for the stand-in, and on Windows
+  `sandbox::token_attributes` the token's security attributes' names, or which step of reading
+  them stopped, for diagnosis and for the LPAC check, through the same bounds. `Profile::Fonts` fails on
   Windows: no PDFs there.
 - **The channel's frame.** The messages are unchanged, and so is the protocol's version. On
   Windows a request's bytes are followed by the value of its handle in the helper, eight bytes,
