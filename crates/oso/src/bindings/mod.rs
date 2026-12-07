@@ -25,6 +25,7 @@ mod edit;
 mod enghi;
 mod files;
 mod help;
+pub use help::help_keymap;
 mod images;
 mod indent;
 mod isearch;
@@ -663,6 +664,19 @@ mod tests {
                 };
                 assert_eq!(registry.get(id).unwrap().name, *name);
             }
+        }
+    }
+
+    #[test]
+    fn help_mode_s_keymap_binds_all_its_rows() {
+        let registry = commands::registry();
+        let keymap = super::help_keymap(&registry);
+        for (keys, name) in super::help::HELP_MODE {
+            let keys: KeySequence = keys.parse().unwrap();
+            let Some(Binding::Command(id)) = keymap.lookup(&keys.0) else {
+                panic!("{keys} is not bound to a command");
+            };
+            assert_eq!(registry.get(id).unwrap().name, *name);
         }
     }
 

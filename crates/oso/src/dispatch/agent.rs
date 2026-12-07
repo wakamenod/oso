@@ -492,7 +492,10 @@ fn has_own_keys(mode: Mode) -> bool {
         // A page takes the person's keys while its window is selected (ADR 0206, B3a), and its
         // text's `RET` opens a link (B4c).
         Mode::Page | Mode::PageText => true,
+        // Help's keys only quit and scroll its window (ADR 0247), as a picture's and a PDF's
+        // only move through it.
         Mode::Fundamental
+        | Mode::Help
         | Mode::SessionMove
         | Mode::Image(_)
         | Mode::Pdf

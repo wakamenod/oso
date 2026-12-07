@@ -95,6 +95,8 @@ pub(super) struct Modes {
     plan: Keymap,
     /// enghi's task list's keys, in its float (ADR 0191, E3).
     enghi: Keymap,
+    /// `*Help*`'s and `*Lossage*`'s keys, as help-mode's (ADR 0247).
+    help: Keymap,
 }
 
 impl Modes {
@@ -150,6 +152,7 @@ impl Modes {
             answer: bindings::answer_keymap(registry),
             plan: bindings::plan_keymap(registry),
             enghi: bindings::enghi_keymap(registry),
+            help: bindings::help_keymap(registry),
         }
     }
 
@@ -159,7 +162,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 47] {
+    pub(super) fn all(&self) -> [&Keymap; 48] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -201,6 +204,7 @@ impl Modes {
             answer,
             plan,
             enghi,
+            help,
         } = self;
         [
             list,
@@ -250,6 +254,7 @@ impl Modes {
             answer,
             plan,
             enghi,
+            help,
         ]
     }
 
@@ -283,6 +288,7 @@ impl Modes {
             | Mode::Todo => None,
             Mode::Pdf => Some(&self.pdf[0]),
             Mode::PdfOutline => Some(&self.pdf[1]),
+            Mode::Help => Some(&self.help),
             Mode::Image(_) => Some(&self.image[0]),
             Mode::NativeSession => Some(&self.native),
             Mode::Composer => Some(&self.composer),

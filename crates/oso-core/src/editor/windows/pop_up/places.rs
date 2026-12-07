@@ -16,12 +16,12 @@ use crate::window::WindowId;
 const SPLIT_HEIGHT_THRESHOLD: usize = 80;
 /// Emacs's `split-width-threshold`: the fewest columns, its gutter included, a window has for
 /// `split-window-sensibly` to split it side by side.
-const SPLIT_WIDTH_THRESHOLD: usize = 160;
+pub(in crate::editor::windows) const SPLIT_WIDTH_THRESHOLD: usize = 160;
 
 impl Editor {
     /// Whether the list may go in, or be split off, the window `id`: one with cells, in the tree,
     /// in no pair, neither the side window nor docked (ADR 0121, ADR 0122, ADR 0170).
-    fn pop_up_takes(&self, id: WindowId) -> bool {
+    pub(in crate::editor::windows) fn pop_up_takes(&self, id: WindowId) -> bool {
         self.splits.contains(id)
             && Some(id) != self.side_window()
             && !self.is_docked(id)
@@ -57,7 +57,7 @@ impl Editor {
 
     /// The window with the most cells, the first such from the selected one in the tree's order,
     /// as Emacs's `get-largest-window` picks it.
-    pub(super) fn pop_up_largest(&self) -> Option<WindowId> {
+    pub(in crate::editor::windows) fn pop_up_largest(&self) -> Option<WindowId> {
         let order: Vec<WindowId> = self.splits.iter().collect();
         let me = self.tree_id();
         let at = order.iter().position(|id| *id == me).unwrap_or(0);
@@ -110,7 +110,7 @@ impl Editor {
     }
 
     /// Whether the window `id` spans the tree's whole width, as Emacs's `window-full-width-p`.
-    fn full_width(&self, id: WindowId) -> bool {
+    pub(in crate::editor::windows) fn full_width(&self, id: WindowId) -> bool {
         let span = |id: WindowId| {
             let outer = self.frame.regions(id)?.outer();
             (outer.columns > 0).then_some((outer.column, outer.column + outer.columns))

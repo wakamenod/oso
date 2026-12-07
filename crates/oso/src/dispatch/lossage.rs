@@ -16,6 +16,7 @@ use oso_core::key::KeyPress;
 use oso_core::keymap::is_cancel;
 use oso_core::minibuffer::{Kind, cells_of};
 use oso_core::selection::SelectionSet;
+use oso_core::window::Window;
 
 use super::Dispatcher;
 use crate::commands::help::{VIEW_LOSSAGE, show_internal};
@@ -258,8 +259,19 @@ impl Dispatcher {
             return false;
         }
         let text = self.lossage.text(&self.registry);
-        if show_internal(editor, &mut self.lossage.buffer, LOSSAGE, &text, true) {
-            editor.current_mut().0.selections = SelectionSet::new(text.len());
+        // help-mode's `view-lossage` leaves the selection where it is (ADR 0247).
+        let shown = show_internal(
+            editor,
+            &mut self.lossage.buffer,
+            (LOSSAGE, &text),
+            true,
+            false,
+        );
+        // The cursor goes after the newest key in `*Lossage*`'s window, which is not selected.
+        if let Some(window) = shown
+            && let Some(scroll) = editor.window_by_id(window).map(Window::scroll)
+        {
+            editor.restore_positions_in(window, SelectionSet::new(text.len()), scroll);
         }
         true
     }
