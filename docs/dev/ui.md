@@ -2135,7 +2135,7 @@ a switch made with its command stands until that setting changes in the file
     fold's mark it folds. Presses wait while a prompt or a key sequence holds input, as
     everywhere.
 - `C-c a b` (`session-switch`) completes over sessions as `*Spaces*`' tree calls them, each after
-  its state's mark in its face; their state, space, name and recap are searched too, so `&needs`
+  its state's mark in its face, drawn as the image `*Spaces*` draws (ADR 0231); their state, space, name and recap are searched too, so `&needs`
   finds those that need input (ADR 0136, "Session switches, as amended"). `C-c a l`
   (`space-session-switch`) completes over the space in front's alone. Both keep the host's order
   (ADR 0136, "Session switches, as amended"): the space in front's first, each group by the
@@ -2196,7 +2196,7 @@ a switch made with its command stands until that setting changes in the file
   `space-new` and the space menu's commands say "Spaces are off; C-c t s turns them on". A
   restart keeps whether spaces are off and the side in front; a quit forgets it.
 - The selected window's modeline counts `⚠ N` sessions that need input and `● N` done or
-  ready for review. A session's own modeline says its state and age, `needs input
+  ready for review, their marks drawn as `*Spaces*`' images (ADR 0231). A session's own modeline says its state and age, `needs input
   (permission) 3m`, before its title. A session counts as seen after 2 s in the selected window
   of a focused oso window: done becomes idle.
 - Sessions of Claude Code run outside oso, from its registry, are listed too, as working or

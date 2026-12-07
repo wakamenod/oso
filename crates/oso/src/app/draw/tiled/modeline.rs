@@ -7,7 +7,7 @@
 
 use oso_core::editor::{Editor, ServerFace, Status};
 use oso_core::window::WindowId;
-use oso_render::{Face, Span};
+use oso_render::{Face, MarkedLines, PaneContent, Span};
 
 /// A modeline's spans: warnings first, so that nothing can push them off the row, after
 /// `Agent` while the agent channel is on, dim, and bright while an agent is connected
@@ -80,6 +80,20 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
 
 /// How many spans a modeline is drawn in.
 pub(super) const MODELINE_SPANS: usize = 20;
+
+/// The spans of [`modeline_spans`] that begin with a sessions' mark, `⚠` or `●`, or a blank
+/// while the marks blink off: each its row and its index.
+const SESSION_MARKS: &[(usize, usize)] = &[(0, 2), (0, 3)];
+
+/// What a modeline's pane shows: its `lines`, with the sessions' marks drawn as images as
+/// `*Spaces*` draws them, unless `marks_as_text` (ADR 0231).
+pub(super) fn modeline_content<'a>(
+    lines: &'a [&'a [Span<'a>]],
+    marks_as_text: bool,
+) -> PaneContent<'a> {
+    let marks = if marks_as_text { &[] } else { SESSION_MARKS };
+    PaneContent::MarkedLines(MarkedLines { lines, marks })
+}
 
 /// The face of a modeline and its text: the selected window's, or that of one not selected
 /// (ADR 0112).

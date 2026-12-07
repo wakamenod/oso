@@ -319,7 +319,7 @@ fn draw_preedit<G: GlyphSource>(
         face: Face::Preedit,
     }];
     let room = layout.columns().end.saturating_sub(at);
-    let shaped = rows.line(PREEDIT_ROW, &spans, room, system);
+    let shaped = rows.line(PREEDIT_ROW, (&spans, &[]), room, system);
     for &(column, cells) in &shaped.boxes {
         draws.fill(layout.display_cells(row, at + column, cells), Face::Boxed);
     }

@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built, in part (2026-12-06); step 6 as built, in part (2026-12-07); amended by 0245
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built, in part (2026-12-06); step 6 as built, in part (2026-12-07); amended by 0245
 - Date: 2026-12-06
 
 ## Context
@@ -408,6 +408,21 @@ release builds. The figures are medians of 20 runs after 3 warmups.
 - **The spinner** is Lucide's `loader-circle`, an arc, turned 36° a frame. Each Braille frame draws as its own
   turn, so the spinner keeps its clock and adds no wakeup.
 - **`[ui] marks`** takes `"images"` (the default) or `"text"`, and applies at the next frame.
+- **The session switches and the modelines** (the author's choice, 2026-12-07). The same icons
+  draw the state marks of `C-c a l` and the other session switches' rows, and the modelines'
+  `⚠ N` and `● N`, in the faces ADR 0131, as amended, gives each state. These rows are spans,
+  not a buffer, so their pane names its marks: `PaneContent::MarkedLines` holds the rows and,
+  for each mark, its row and the index of the span it begins (`MarkedLines::marks`). The float
+  names a row's mark span where the row shows it and the mark is a state's; a modeline names
+  its two counts' spans, which hold blanks while their marks blink off. Any other character,
+  such as a `⚠` in a session's name, stays text, and the text is the characters, as before.
+  - A mark spills into a plain space after it as in `*Spaces*`. In rows that are no buffer's
+    both cells show the pane's background unless a span's face fills its cells, as a review's
+    bands do (ADR 0201), so a mark keeps its cell only before a space filled in another face.
+  - A working session's row keeps a still `▶` there, drawn as `play`: it does not spin
+    (ADR 0136). `[ui] marks = "text"` draws these marks as characters too.
+  - The shaping cache compares a row's marks as it does its text, so a change of the marks
+    alone shapes the row again.
 
 ## Step 3, as built
 
@@ -1209,6 +1224,9 @@ pdf-tools' `pdf-isearch.el` and `pdf-occur.el` were read for what they do, nothi
   `M-p`. They draw as marks.
 - **[ADR 0229](0229-folding.md), the placeholder:** the ellipsis stays the placeholder's text
   and cells. It draws as a mark.
+- **[ADR 0131](0131-an-orca-style-sessions-pane.md), the modelines' marks, and
+  [ADR 0136](0136-issue-spaces.md), the session switches' rows (2026-12-07):** the marks stay
+  their characters and faces, and draw as marks.
 
 ## Consequences
 

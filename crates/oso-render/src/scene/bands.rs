@@ -10,7 +10,7 @@ use crate::pane::Face;
 /// Whether a span in `face` fills its cells with the face's background in rows that are no
 /// buffer's: a review's bands, which go across the gutter beside its rows (ADR 0201).
 /// Other spans draw on the pane's background.
-fn fills_cells(face: Face) -> bool {
+pub(super) fn fills_cells(face: Face) -> bool {
     matches!(
         face,
         Face::DiffAdded

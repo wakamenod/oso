@@ -1,6 +1,6 @@
 # 0131. An Orca-style sessions pane
 
-- Status: Accepted, amended by 0132, 0136, 0140, 0143 and 0165; "Each state its own colour, as amended" (2026-12-07)
+- Status: Accepted, amended by 0132, 0136, 0140, 0143, 0165 and 0231 (marks drawn as icons); "Each state its own colour, as amended" (2026-12-07)
 - Date: 2026-11-14
 
 ## Context
@@ -643,7 +643,8 @@ means; the glyphs and the spinner stay as they are.
   4.5:1 at least, on the text's background, the current line's band, the pane's bands (a space's
   row, the front worktree's, the session shown's and point's) and a float's, where the session
   switches' rows are; the alert and done faces on both modelines too, which draw `⚠ N` (needs
-  input) and `● N` (done and ready for review) in them. The light brown is redder and greyer than
+  input) and `● N` (done and ready for review) in them. Since 2026-12-07 those marks and the
+  switches' draw as the icons `*Spaces*` draws (ADR 0231, step 2), in these faces. The light brown is redder and greyer than
   the light warning's amber, which is itself a dark yellow-brown.
 - **The seven are told apart:** every two of their colours are at least 0.05 apart in OKLab, in
   every theme (a test), as other faces that must be told apart are.
