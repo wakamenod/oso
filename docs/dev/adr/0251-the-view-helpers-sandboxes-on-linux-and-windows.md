@@ -1,6 +1,7 @@
 # 0251. The view helper's sandboxes on Linux and Windows
 
-- Status: Accepted (the author, 2026-12-07); steps 9b and 9c-1 as built (2026-12-07)
+- Status: Accepted (the author, 2026-12-07); steps 9b and 9c-1 as built (2026-12-07); step
+  9c-2 as built (2026-12-08)
 - Date: 2026-12-07
 
 ## Context
@@ -400,3 +401,57 @@ Each is one PR. Images turn on for a system only in that system's last PR.
     `STATUS_INVALID_HANDLE`, which the stand-in counts as refused. A wrong value from oso ends
     the helper the same way, so it fails closed.
 
+
+## Step 9c-2, as built
+
+- **Images stay off on Windows.** oso's images host is still Unix-only, and
+  `sandbox::SUPPORTED` stays false there until 9c-3, when oso starts the helper (the
+  coordinator, 2026-12-08). Everything else the helper and the client need is built, and CI
+  runs the real helper in the real sandbox.
+- **`sandbox::enter` on Windows** shuts nothing in and checks, failing closed
+  (`sandbox/windows.rs`):
+  - the token is an AppContainer's, less privileged (LPAC), with no capability. LPAC and the
+    capabilities go beyond the decision's list (the coordinator, 2026-12-08), as CI showed the
+    helper runs so;
+  - the process is in a job, whose own limits have one active process, kill on close, death on
+    an unhandled exception, a process memory limit and every UI restriction;
+  - each mitigation is on, read back with `GetProcessMitigationPolicy`.
+
+  The policies' structures come from the bindings. Their flags are bit fields, which the
+  bindings leave out, so each bit is written from `winnt.h`, as the creation flags are from
+  `winbase.h`. Two things show a wrong one:
+  - unit tests: each creation flag is "always on" in a field of its own, and outside the
+    sandbox each mitigation reads as off, so no check passes by reading nothing;
+  - the stand-in: a child, started as the helper is, reads each check back and reports one row
+    for each, so a wrong bit is a failing row in CI.
+
+  `sandbox::checks` gives each check by name, for the stand-in. `Profile::Fonts` fails on
+  Windows: no PDFs there.
+- **The channel's frame.** The messages are unchanged, and so is the protocol's version. On
+  Windows a request's bytes are followed by the value of its handle in the helper, eight bytes,
+  little endian; a reply by nothing. oso duplicates the section or the file just before it
+  sends: `SharedMap::send_to`, or `helper_pipe::send_file` with read access alone.
+- **Taking a handle.** The helper takes each value as the request's kind says: the section for
+  the first message (`helper_pipe::take_section`, which refuses a null or pseudo handle), a
+  disk file, checked, for any other (`take_file`). That is `oso-view`'s one `unsafe` block, in
+  the Windows channel (the coordinator, 2026-12-08). `oso-view-helper` has
+  `#![deny(unsafe_code)]`.
+- **`Job::file` is a `std::fs::File`** on every system, not an `OwnedFd` (the coordinator,
+  2026-12-08).
+- **The file's identity.** `file_meta::stat_open` on Windows asks the handle alone
+  (`GetFileInformationByHandle`): the volume's serial number for the device, the file's index
+  for the inode, its size and when it was last written. The helper reads at an offset with
+  `seek_read`, which moves the handle's offset; reading a whole file seeks to its start first.
+- **The client.** The helper's start and its sends are in `client/helper.rs`, one version per
+  system. On Windows it starts the helper with `spawn_sandboxed`, its job's memory limit at
+  `Bounds::memory`; the rest of the client is the same on every system.
+- **Tests on Windows** (`oso-view-helper/tests/helper/windows.rs`, from `helper.rs`, so no
+  test target is added):
+  - without pipes the helper stops with exit 2, and with pipes but no sandbox with exit 3;
+  - through the client, it gives a picture's size and pixels;
+  - in its sandbox it answers requests until the channel closes, refuses another protocol
+    version with exit 5 and a second mapping with exit 4, and answers every format and the
+    crafted files.
+
+  The helper's in-process tests run there too. The client's own tests use shell stand-ins,
+  so they stay Unix-only.

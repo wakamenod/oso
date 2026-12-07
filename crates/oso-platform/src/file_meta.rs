@@ -439,6 +439,60 @@ pub fn stat_open(file: &impl std::os::fd::AsFd) -> io::Result<OpenStat> {
     })
 }
 
+/// What the system says of an open file on Windows: no path is looked at.
+#[cfg(windows)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpenStat {
+    /// Its volume's serial number.
+    pub device: u64,
+    /// Its index on that volume.
+    pub inode: u64,
+    pub len: u64,
+    /// When it was last written: seconds and nanoseconds since the Unix epoch.
+    pub modified: (i64, i64),
+}
+
+/// What the open `file` is, asked by its handle alone, as the view helper asks in its
+/// AppContainer, which may open no path (ADR 0251).
+///
+/// # Errors
+///
+/// If the system refused, as for a handle that may not read its attributes.
+#[cfg(windows)]
+pub fn stat_open(file: &impl std::os::windows::io::AsHandle) -> io::Result<OpenStat> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    };
+    /// From 1601, where Windows counts its time, to 1970, in its ticks of 100 ns.
+    const EPOCH: i64 = 116_444_736_000_000_000;
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the handle is kept open by `file` across the call, which writes one structure
+    // into `info`, a local, keeping no pointer to it.
+    let done =
+        unsafe { GetFileInformationByHandle(file.as_handle().as_raw_handle(), &raw mut info) };
+    if done == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let wide = |high: u32, low: u32| (u64::from(high) << 32) | u64::from(low);
+    let written = wide(
+        info.ftLastWriteTime.dwHighDateTime,
+        info.ftLastWriteTime.dwLowDateTime,
+    );
+    let ticks = i64::try_from(written)
+        .unwrap_or(i64::MAX)
+        .saturating_sub(EPOCH);
+    Ok(OpenStat {
+        device: u64::from(info.dwVolumeSerialNumber),
+        inode: wide(info.nFileIndexHigh, info.nFileIndexLow),
+        len: wide(info.nFileSizeHigh, info.nFileSizeLow),
+        modified: (
+            ticks.div_euclid(10_000_000),
+            ticks.rem_euclid(10_000_000) * 100,
+        ),
+    })
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use std::ffi::CString;

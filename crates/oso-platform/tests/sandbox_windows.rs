@@ -2,7 +2,8 @@
 //! itself with `spawn_sandboxed`, as oso starts the view helper, and the child tries that one
 //! thing. It reads what to try from its standard input, a pipe, and reports by its exit code,
 //! as its standard output goes to the test harness's lines. One child each, so that what one
-//! tries cannot help another.
+//! tries cannot help another. One more child reads back each check `sandbox::enter` makes and
+//! writes one line for each, so that each is a row.
 //!
 //! Must not depend on: anything but the crate's public items and the system's calls a child
 //! needs to know it is in an AppContainer.
@@ -86,6 +87,7 @@ fn the_sandbox_stops_what_it_must_and_lets_through_what_it_was_given() {
     each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads(&mut report);
     a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it(&mut report);
     the_loopback_is_closed(&mut report);
+    each_check_reads_as_passed_in_the_sandbox(&mut report);
     report.check();
 }
 
@@ -127,6 +129,8 @@ impl Report {
 struct Ran {
     ended: Ended,
     said: String,
+    /// What it wrote to its standard output, the harness's words among it.
+    words: String,
 }
 
 fn two_children_start_at_once(report: &mut Report) {
@@ -148,6 +152,7 @@ fn two_children_start_at_once(report: &mut Report) {
                 one.join().unwrap_or_else(|_| Ran {
                     ended: Ended::Otherwise,
                     said: "its thread panicked".into(),
+                    words: String::new(),
                 })
             })
             .collect()
@@ -225,6 +230,38 @@ fn the_loopback_is_closed(report: &mut Report) {
     report.add("the loopback", ran, Ended::Code(REFUSED));
 }
 
+/// Each check `sandbox::enter` makes, read back inside the sandbox, one row each: a policy bit
+/// written wrong shows as a failing row, not a silent pass. Then `enter` itself.
+fn each_check_reads_as_passed_in_the_sandbox(report: &mut Report) {
+    let ran = run_child("checks", None);
+    let rows: Vec<(String, bool)> = ran
+        .words
+        .lines()
+        .filter_map(|line| {
+            // The harness's own words may start the line, as its "test sandboxed_child ...".
+            let (_, rest) = line.split_once("check\t")?;
+            let (name, passed) = rest.trim_end().split_once('\t')?;
+            Some((name.to_owned(), passed == "true"))
+        })
+        .collect();
+    if rows.is_empty() {
+        report.add("the checks, read back", ran, Ended::Code(WENT_THROUGH));
+        return;
+    }
+    for (name, passed) in rows {
+        let read = Ran {
+            ended: Ended::Code(if passed { WENT_THROUGH } else { REFUSED }),
+            said: format!(
+                "{name}: read back as {}",
+                if passed { "passed" } else { "failed" }
+            ),
+            words: String::new(),
+        };
+        report.add(format!("check: {name}"), read, Ended::Code(WENT_THROUGH));
+    }
+    report.add("sandbox::enter", ran, Ended::Code(WENT_THROUGH));
+}
+
 /// Starts a child, sends it `line`, or what `late` makes of the started child followed by
 /// `line`'s second part, and says how it ended.
 fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ran {
@@ -248,6 +285,7 @@ fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ran {
             return Ran {
                 ended: Ended::Otherwise,
                 said: format!("not started: {error}"),
+                words: String::new(),
             };
         }
     };
@@ -261,15 +299,15 @@ fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ran {
     let mut harness = Vec::new();
     let _ = { pipe.from_child }.read_to_end(&mut harness);
     let code = child.wait().unwrap().code();
-    let words = String::from_utf8_lossy(&harness);
-    let words = words.trim();
+    let words = String::from_utf8_lossy(&harness).into_owned();
+    let trimmed = words.trim();
     let said = format!(
         "exit code {}; harness: {}",
         code.map_or_else(|| "none".to_owned(), |code| format!("{code:#x}")),
-        if words.is_empty() {
+        if trimmed.is_empty() {
             "nothing on stdout (its stderr goes to NUL)"
         } else {
-            words
+            trimmed
         },
     );
     let ended = match code {
@@ -277,7 +315,7 @@ fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ran {
         Some(INVALID_HANDLE) => Ended::BadHandle,
         _ => Ended::Otherwise,
     };
-    Ran { ended, said }
+    Ran { ended, said, words }
 }
 
 /// Makes `file`'s handle inheritable, as a careless spawn would leave it.
@@ -331,9 +369,20 @@ fn sandboxed_child() {
     if !in_app_container() {
         return;
     }
-    let (input, _output) = helper_pipe::from_std_streams().unwrap();
+    let (input, mut output) = helper_pipe::from_std_streams().unwrap();
     let mut line = String::new();
     BufReader::new(input).read_line(&mut line).unwrap();
+    if line.trim_end() == "checks" {
+        for (name, passed) in oso_platform::sandbox::checks() {
+            let _ = writeln!(output, "check\t{name}\t{passed}");
+        }
+        let entered = oso_platform::sandbox::enter(oso_platform::sandbox::Profile::PureComputation);
+        std::process::exit(if entered.is_ok() {
+            WENT_THROUGH
+        } else {
+            REFUSED
+        });
+    }
     let mut parts = line.trim_end().split('\t');
     let (what, arg, rest) = (
         parts.next().unwrap_or_default(),

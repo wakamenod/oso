@@ -10,8 +10,8 @@
 //!   gives the handle's value there, for the message to carry. oso duplicates at the moment it
 //!   sends, so a request replaced in the queue sends nothing.
 //! - The helper takes its pipes with [`from_std_streams`], which refuses anything but pipes,
-//!   and a file with [`take_file`], which refuses anything but a disk file. It names nothing
-//!   and opens nothing.
+//!   a file with [`take_file`], which refuses anything but a disk file, and the mapping's
+//!   section with [`take_section`]. It names nothing and opens nothing.
 
 use std::fs::File;
 use std::io::{self, PipeReader, PipeWriter};
@@ -144,6 +144,32 @@ pub unsafe fn take_file(value: u64) -> io::Result<File> {
     // SAFETY: `raw` names a disk file, which by the caller's promise oso duplicated here and
     // nothing else owns.
     Ok(File::from(unsafe { OwnedHandle::from_raw_handle(raw) }))
+}
+
+/// The section whose handle's value the first message carries, which oso duplicated here with
+/// [`crate::shared_map::SharedMap::send_to`]. Nothing tells a section's handle from another's
+/// but mapping it, which `SharedMapWriter::open` does.
+///
+/// # Errors
+///
+/// If `value` is no handle's, or a pseudo handle's, such as this process's own. It is then
+/// left alone.
+///
+/// # Safety
+///
+/// If `value` is a handle's, it must be one oso duplicated into this process for the caller
+/// and nothing else owns: the returned handle closes it.
+pub unsafe fn take_section(value: u64) -> io::Result<OwnedHandle> {
+    let raw = usize::try_from(value).map_err(|_| io::ErrorKind::InvalidInput)?;
+    // A pseudo handle is negative, and the null one names nothing.
+    if raw == 0 || raw.cast_signed() < 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a section's handle must be a real one",
+        ));
+    }
+    // SAFETY: by the caller's promise, oso duplicated `raw` here and nothing else owns it.
+    Ok(unsafe { OwnedHandle::from_raw_handle(raw as HANDLE) })
 }
 
 /// Which kind of object `handle` is.

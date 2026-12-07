@@ -6,14 +6,15 @@
 //!
 //! - `limits`: the bounds on sizes, frames, memory and time.
 //! - `message`: the requests and replies, and their bytes.
-//! - `channel`: the messages over a control stream's pair, with their descriptors. Unix only
-//!   for now, as the stream is; elsewhere nothing is decoded (ADR 0231, step 9).
+//! - `channel`: the messages with the file or mapping each request brings: over a control
+//!   stream's pair on Unix, and over two pipes, with handles duplicated into the helper, on
+//!   Windows (ADR 0251).
 //! - `client`: oso's side, a thread that starts the helper, sends it requests, and kills it past
-//!   its time or memory. Unix only, as the channel is.
+//!   its time or memory. On Windows it starts the helper in its sandbox.
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub mod channel;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub mod client;
 pub mod limits;
 pub mod message;

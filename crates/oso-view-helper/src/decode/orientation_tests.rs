@@ -4,7 +4,6 @@
 //! Must not depend on: `serve`.
 
 use std::io::Cursor;
-use std::os::fd::OwnedFd;
 
 use image::{ImageFormat, Rgb, RgbImage};
 use oso_view::message::{Format, Reply};
@@ -12,8 +11,8 @@ use oso_view::message::{Format, Reply};
 use super::e2e_tests::halves_jpeg;
 use super::probe;
 
-/// A descriptor of a file holding `bytes`, already unlinked.
-fn fd(bytes: &[u8]) -> OwnedFd {
+/// A file holding `bytes`, already unlinked.
+fn fd(bytes: &[u8]) -> std::fs::File {
     let mut name = [0u8; 8];
     oso_platform::random::fill(&mut name).unwrap();
     let name: String = name.iter().map(|byte| format!("{byte:02x}")).collect();
@@ -21,7 +20,7 @@ fn fd(bytes: &[u8]) -> OwnedFd {
     std::fs::write(&path, bytes).unwrap();
     let file = std::fs::File::open(&path).unwrap();
     std::fs::remove_file(&path).unwrap();
-    file.into()
+    file
 }
 
 /// `jpeg` with an APP1 segment after its start that holds `exif`, as a camera writes it.

@@ -73,7 +73,7 @@ fn open_files(queue: &mpsc::Receiver<Open>, shared: &SharedViewer, waker: &Waker
         match oso_platform::file_meta::open_for_reading(&open.path) {
             Ok(Some((file, _))) => viewer.ask(Job {
                 slot: open.slot,
-                file: file.into(),
+                file,
                 ask: open.ask,
             }),
             Ok(None) | Err(_) => {
