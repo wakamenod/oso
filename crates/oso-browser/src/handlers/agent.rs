@@ -237,6 +237,11 @@ unsafe extern "C" fn on_request_context_initialized(
     // only the person's profile's rule kept the same.
     // SAFETY: CEF's context or null, on its UI thread.
     let _ = unsafe { super::prediction::turn_off(&hooks.table, context) };
+    // FedCM's chooser crashes an Alloy-style browser in any profile (`fedcm`).
+    // SAFETY: as above.
+    if let Err(why) = unsafe { super::fedcm::block(context) } {
+        log::warn!("FedCM could not be blocked in an agent's profile: {why}");
+    }
     // SAFETY: a valid context or null, and ones oso holds, on the main thread.
     let found =
         (held.into_iter()).find(|(_, held)| unsafe { same_context(context, held.as_ptr()) });

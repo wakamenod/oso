@@ -10,7 +10,8 @@
   prediction off for the whole profile (the author, 2026-12-06, "A listed file in a page: `W`");
   Chromium's shared database deleted with its records (the author, 2026-12-06, "Chromium's own
   records"); a page's address in its modeline, which narrows V5 to the buffer's name (the
-  author, 2026-12-07, "A page's address in its modeline")
+  author, 2026-12-07, "A page's address in its modeline"); FedCM blocked for the whole profile
+  (the author, 2026-12-07, "FedCM")
 - Date: 2026-11-30
 
 ## Context
@@ -3757,3 +3758,37 @@ the modeline, beside the title, and, when it is long, the host and the start of 
   - `Status::page` and `Status::page_parts`;
   - `oso_browser::Cef::origin_for_display`, with `cef_format_url_for_security_display` in the
     table of functions found with `dlsym`.
+
+### FedCM
+
+Opening Notion crashed the installed oso's browser process every time, on a Mac whose oso
+profile was signed in to Google (CEF 158.0.7): a null pointer read in CEF's main thread, under
+oso's pump. The author's decision (2026-12-07, through the orchestrator): FedCM is blocked in
+every profile oso's browser uses.
+
+- **What crashed:** Google's sign-in on the page asked for FedCM (the browser's "Sign in with
+  Google" account chooser). When the identity provider's accounts came back,
+  `FederatedAuthRequestImpl` asked Chrome's dialog controller to show them. That code takes
+  the tab's browser window (`TabInterface::GetBrowserWindowInterface`) and reads its type
+  without checking it. On a CEF Alloy-style browser, which all of oso's are (they sit in oso's
+  window, not in a Chrome window), CEF's tab gives no window. So the read is of a null pointer.
+  No symbols for CEF 158 on macOS are published, so this was read from the framework's
+  disassembly and the strings around each frame: CEF's tab's slot returns null, and the
+  dialog code dereferences it. No oso callback was on the stack. Only a signed-in profile
+  gets accounts back, so only a signed-in profile reaches the chooser.
+- **No switch stops it:** FedCM shipped long ago, and Chromium 158 has no `FedCm` feature
+  for `--disable-features` or `--disable-blink-features` to turn off.
+- **What oso does:** once each request context is ready, the global one and each agent's,
+  `handlers::fedcm` sets the default of the `FEDERATED_IDENTITY_API` content setting to block,
+  and reads it back. That is the content setting behind Chrome's "Third-party sign-in" site
+  setting. `FederatedAuthRequestImpl` checks it before it fetches any account, and refuses the
+  page's request ("FedCM was disabled … via site settings"). So the chooser's code is never
+  reached. As with network prediction, the setting is kept in the profile, and it is set
+  again at each start.
+- **The cost:** a site's FedCM sign-in, such as Google's One Tap chooser, does not show in oso's
+  browser. Google Identity Services falls back to its popup or redirect flows, and a site's own
+  "Continue with Google" button, as Notion's, is an OAuth popup or redirect, which oso's pages
+  and pop-ups already carry.
+- **Not reported upstream** for now (the author, 2026-12-07). Should CEF fix its Alloy tab, or
+  Chromium check the window, the block can go, with a check that the chooser shows.
+
