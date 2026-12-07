@@ -32,9 +32,10 @@ impl Screen {
         let key = display.block_below(line, end).map_or(0, |block| block.key);
         let count = u32::try_from(rows).unwrap_or(u32::MAX);
         for index in 0..count {
-            if self.rows.len() >= wanted {
+            if self.full(wanted) {
                 return;
             }
+            self.filled += self.heights.block_row() as usize;
             self.rows.push(ScreenRow {
                 line,
                 column: usize::MAX,

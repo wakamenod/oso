@@ -7,13 +7,14 @@
 
 use super::Editor;
 use crate::buffer::Buffer;
+use crate::display_map::wrap_map::RowHeights;
 use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
 use crate::frame::{self, CellRect, FrameLayout, FrameSize, PixelGrid, WindowRegions};
 use crate::motion;
-use crate::motion::Edge;
 use crate::selection::{MarkActive, SelectionSet};
-use crate::window::{self, Recenter, Screen, Scroll, ViewSize, ViewTop, Window, WindowId};
+use crate::window::{self, Screen, Scroll, ViewSize, ViewTop, Window, WindowId};
 
+mod scroll;
 mod sideways;
 
 impl Editor {
@@ -122,8 +123,14 @@ impl Editor {
     /// the last row. Other cursors keep their places, so this does not use
     /// [`Window::set_top`]. Returns whether the view moved.
     fn fill_below_last_row(&mut self, index: usize, added: usize) -> bool {
+        let heights = self.row_heights();
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
+        if window.rows(&display).has_blocks() {
+            let at = window.top_px(&display, heights);
+            let next = window.px_rows(&display, heights).pull_back(at, added);
+            return window.set_view_px(next, &display);
+        }
         let top = window.top_row(&display);
         let bottom = window
             .row_count(&display)
@@ -317,18 +324,19 @@ impl Editor {
         self.sync_wrap(index);
         // The window is borrowed from the whole editor, so the preedit steps out.
         let (preedit, preview) = self.preedit_out(index);
+        let heights = self.row_heights();
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
-        let before = window.scroll();
+        let before = (window.scroll(), window.vscroll());
         // The cursor's row, then the rows in view once there, wrapped if provisional
         // (ADR 0103); a top they moved is found again, while the budget lasts.
         window.realize(&display, window.selections.primary().cursor, 0);
         let shown = preedit.as_ref().or(preview.as_ref());
-        follow_in(window, &display, shown);
+        follow_in(window, (&display, heights), shown);
         while window.realize_view(&display) {
-            follow_in(window, &display, shown);
+            follow_in(window, (&display, heights), shown);
         }
-        let moved = window.scroll() != before;
+        let moved = (window.scroll(), window.vscroll()) != before;
         if preedit.is_some() {
             self.preedit = preedit;
         }
@@ -357,154 +365,6 @@ impl Editor {
         self.follow_window(index);
     }
 
-    /// Scrolls the view of the tiled window `id` by `rows` (down toward the end if positive),
-    /// for the mouse wheel and trackpad, without selecting it (ADR 0112). Cursors left outside
-    /// the view move to its nearest row, as in Emacs, so that every window's cursor stays in
-    /// its view, but not in the selected window while a preedit is shown: the commit goes
-    /// where the composition started, and the next command brings the view back (ADR 0069).
-    /// Returns whether the view moved: never for a window that is not tiled.
-    ///
-    /// While a prompt is open, the cursors of the window beneath it stay, so that what the
-    /// prompt's command acts on does not move (ADR 0072); they follow once it closes.
-    pub fn scroll_view(&mut self, id: WindowId, rows: isize) -> bool {
-        let Some(index) = self.tiled_window_index(id) else {
-            return false;
-        };
-        self.wheel_at(index, rows)
-    }
-
-    /// [`Editor::scroll_view`] for the window at `index`, tiled or a buffer float's (ADR 0193).
-    pub(super) fn wheel_at(&mut self, index: usize, rows: isize) -> bool {
-        let id = self.windows[index].id();
-        let cursors_stay = self.cursors_stay(index);
-        // The wheel's budget, all of it for the window it scrolls (ADR 0112).
-        self.refill_wraps();
-        self.pass_wrap_budget(index);
-        let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
-        let before = window.scroll();
-        // The rows the wheel reaches, wrapped first if provisional (ADR 0103).
-        let count = rows.unsigned_abs();
-        if rows < 0 {
-            // The rows just above the top first, from an anchor before it, so that a
-            // provisional row there does not take the top to its line's start.
-            window.realize(&display, window.scroll().start.saturating_sub(1), 0);
-            let row = window.top_row(&display).saturating_sub(count);
-            let at = window.rows(&display).start(row);
-            window.realize(&display, at, count);
-        } else {
-            let reach = window.size().rows.saturating_add(count);
-            window.realize(&display, window.scroll().start, reach);
-        }
-        let top = window.top_row(&display);
-        let next = window::wheel(top, window.size(), window.row_count(&display), rows);
-        if cursors_stay {
-            let left = before.left;
-            window.set_view_top(ViewTop { row: next, left }, &display);
-        } else {
-            window.set_top(next, &display);
-        }
-        window.realize_view(&display);
-        let moved = window.scroll() != before;
-        // The other window of its pair scrolls with it (ADR 0122).
-        if moved {
-            self.wheel_pair(id, false);
-        }
-        if moved && rows > 0 && !cursors_stay {
-            self.reach_native_end(index);
-        }
-        moved
-    }
-
-    /// Whether the wheel leaves the cursors of the tiled window at `index` where they are, out
-    /// of view too: beneath a preedit or a prompt (ADR 0069, ADR 0072). The window beneath the
-    /// prompts is the selected one while none is open.
-    pub(super) fn cursors_stay(&self, index: usize) -> bool {
-        index == self.tiled_index() && (self.preedit.is_some() || !self.prompts.is_empty())
-    }
-
-    /// Scrolls the selected window by `lines` view rows, the text up, toward the end, if
-    /// positive, as Emacs's `scroll-up` does, and moves cursors that would leave it to the
-    /// start of its nearest row (ADR 0040). The rows it reaches are wrapped first if they are
-    /// provisional (ADR 0103). Returns whether the view moved.
-    ///
-    /// # Errors
-    ///
-    /// The edge it cannot scroll past, with nothing moved.
-    pub fn scroll_lines(&mut self, lines: isize) -> Result<bool, Edge> {
-        self.scroll_lines_at(self.selected, lines)
-    }
-
-    /// [`Editor::scroll_lines`] for the tiled window `id`, selected or not, as
-    /// `scroll-other-window` scrolls the next one (ADR 0190). Returns whether the view moved:
-    /// never for a window that is not tiled.
-    ///
-    /// # Errors
-    ///
-    /// The edge it cannot scroll past, with nothing moved.
-    pub fn scroll_lines_of(&mut self, id: WindowId, lines: isize) -> Result<bool, Edge> {
-        let Some(index) = self.tiled_window_index(id) else {
-            return Ok(false);
-        };
-        self.in_other_window(index, |editor| editor.scroll_lines_at(index, lines))
-    }
-
-    pub(super) fn scroll_lines_at(&mut self, index: usize, lines: isize) -> Result<bool, Edge> {
-        let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
-        let count = lines.unsigned_abs();
-        if lines >= 0 {
-            let reach = window.size().rows.saturating_add(count);
-            window.realize(&display, window.scroll().start, reach);
-        } else {
-            // As the wheel does going up.
-            window.realize(&display, window.scroll().start.saturating_sub(1), 0);
-            let row = window.top_row(&display).saturating_sub(count);
-            let at = window.rows(&display).start(row);
-            window.realize(&display, at, count);
-        }
-        let (top, row_count) = (window.top_row(&display), window.row_count(&display));
-        let next = if lines >= 0 {
-            window::scroll_up(top, row_count, count)
-        } else {
-            window::scroll_down(top, count)
-        }?;
-        let moved = window.set_top(next, &display);
-        window.realize_view(&display);
-        if moved && lines > 0 {
-            self.reach_native_end(index);
-        }
-        Ok(moved)
-    }
-
-    /// Scrolls the selected window so that its primary cursor's view row is where `target`
-    /// says, as `C-l` does (ADR 0058). Returns whether the view moved.
-    pub fn recenter(&mut self, target: Recenter) -> bool {
-        self.recenter_at(self.selected, target)
-    }
-
-    /// [`Editor::recenter`] for the tiled window `id`, selected or not, as
-    /// `recenter-other-window` recenters the next one (ADR 0190). Returns whether the view
-    /// moved: never for a window that is not tiled.
-    pub fn recenter_of(&mut self, id: WindowId, target: Recenter) -> bool {
-        let Some(index) = self.tiled_window_index(id) else {
-            return false;
-        };
-        self.in_other_window(index, |editor| editor.recenter_at(index, target))
-    }
-
-    fn recenter_at(&mut self, index: usize, target: Recenter) -> bool {
-        let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
-        let cursor = window.selections.primary().cursor;
-        window.realize(&display, cursor, window.size().rows);
-        let row = window.cursor_row(&display);
-        let top = window::recenter_top(row, window.size(), target);
-        let moved = window.set_top(top, &display);
-        window.realize_view(&display);
-        moved
-    }
-
     /// The tiled window `id`, selected or not, to change, and the buffer it shows, as
     /// `end-of-buffer-other-window` moves the next one's cursors (ADR 0190). It follows its
     /// primary cursor after the command, as a window an edit moved does ([`Editor::follow_cursor`]).
@@ -516,30 +376,23 @@ impl Editor {
         }
         Some(self.window_mut(index))
     }
-
-    /// Runs `scroll` on the window at `index`, which spends what is left of the command's wrap
-    /// budget, its wrap first in step with its buffer, and gives the rest back to the selected
-    /// window (ADR 0112).
-    fn in_other_window<R>(&mut self, index: usize, scroll: impl FnOnce(&mut Self) -> R) -> R {
-        if index == self.selected {
-            return scroll(self);
-        }
-        self.sync_wrap(index);
-        self.pass_wrap_budget(index);
-        let result = scroll(self);
-        self.pass_wrap_budget(self.selected);
-        result
-    }
 }
 
 /// Scrolls `window` by the fewest rows and columns that show its primary cursor, its box
 /// pushed by `preedit` (ADR 0069). While wrapped, rows are view rows and the left column 0; a
-/// window too narrow to wrap scrolls sideways as one that does not wrap (ADR 0104).
-pub(super) fn follow_in(window: &mut Window, display: &DisplaySnapshot, preedit: Option<&Preedit>) {
+/// window too narrow to wrap scrolls sideways as one that does not wrap (ADR 0104). Where its
+/// rows have blocks among them, `heights` weighs them, and the view moves by the fewest pixels
+/// (ADR 0246).
+pub(super) fn follow_in(
+    window: &mut Window,
+    (display, heights): (&DisplaySnapshot, RowHeights),
+    preedit: Option<&Preedit>,
+) {
     let point = window.cursor_point(display);
     let (cursor, cells) = motion::cursor_box(display, point, preedit);
     let span = cursor.column - point.column + cells;
     let rows = window.rows(display);
+    let blocks = rows.has_blocks();
     let (point, cells) = if rows.wrapped() {
         // While composing, the caret's row as the preedit wraps (ADR 0104).
         let row = preedit
@@ -548,7 +401,7 @@ pub(super) fn follow_in(window: &mut Window, display: &DisplaySnapshot, preedit:
         (DisplayPoint::new(row, 0), 1)
     } else {
         // Unwrapped, a view row is a line, but where blocks' rows come between (ADR 0250).
-        let row = match rows.has_blocks() {
+        let row = match blocks {
             true => window.cursor_row(display),
             false => point.row,
         };
@@ -562,6 +415,19 @@ pub(super) fn follow_in(window: &mut Window, display: &DisplaySnapshot, preedit:
         row: window.top_row(display),
         left: window.scroll().left,
     };
+    if blocks {
+        // Sideways by columns, as rows of one height; up and down by pixels.
+        let across = DisplayPoint::new(top.row, point.column);
+        let left = window::follow(top, window.size(), across, cells).left;
+        if left != top.left {
+            window.set_scroll(Scroll {
+                left,
+                ..window.scroll()
+            });
+        }
+        scroll::follow_px(window, display, heights, point.row);
+        return;
+    }
     let next = window::follow(top, window.size(), point, cells);
     if next != top {
         window.set_view_top(next, display);

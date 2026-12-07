@@ -196,6 +196,10 @@ pub struct FrameLayout {
     /// A cell's height in whole physical pixels, as the host's [`PixelGrid`] has it, at least
     /// 1: a text area's base row's (ADR 0246).
     cell_height: u32,
+    /// A block's row's pixels, for tests that weigh blocks apart from text, as nothing does yet
+    /// (ADR 0246).
+    #[cfg(test)]
+    pub(crate) block_row: Option<u32>,
 }
 
 impl FrameLayout {
@@ -348,6 +352,8 @@ pub(crate) fn layout(
         around: docks::Around::default(),
         echo: CellRect::EMPTY,
         cell_height: 1,
+        #[cfg(test)]
+        block_row: None,
     };
     layout_into(&mut frame, size, (splits, None, None), keep, gutter);
     frame

@@ -21,10 +21,11 @@ impl Screen {
         }
     }
 
-    /// The index of the row that holds pixel `y`, counted from the first row's top: a row's top
-    /// pixel is its own. `None` past the last row's bottom. A search, so it costs no more with
-    /// more rows.
+    /// The index of the row that holds pixel `y`, counted from the window's top, which is
+    /// [`Screen::vscroll`] below the first row's: a row's top pixel is its own. `None` past the
+    /// last row's bottom. A search, so it costs no more with more rows.
     pub fn row_at(&self, y: u32) -> Option<usize> {
+        let y = y.saturating_add(self.vscroll);
         let index = self
             .rows
             .partition_point(|row| row.top <= y)

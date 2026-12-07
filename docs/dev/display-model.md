@@ -225,7 +225,9 @@ clicks and floats then count in. The index is built (its PR 1): the summary coun
 kind, and `wrap_map/heights.rs` weighs them by a window's row heights in pixels while seeking,
 so `y ↔ px` is O(log n), and O(1) for a buffer with no blocks. A frame's `Screen` gives each row a
 pixel top and height (its PR 2), which the renderer draws a text pane's rows at and a click
-finds its row by.
+finds its row by. A window whose rows have blocks scrolls by pixels (its PR 3,
+`window/vscroll.rs`): its top is a row of text and a `vscroll` into a block taller than the
+window, and a screen starts at the first row any pixel of which shows.
 
 ## Soft wrap and motion
 

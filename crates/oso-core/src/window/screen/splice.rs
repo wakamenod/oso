@@ -125,6 +125,7 @@ mod tests {
             },
             cursor,
             heights: RowHeights::default(),
+            vscroll: 0,
         };
         out.fill(source, &display, Some(preedit));
         out

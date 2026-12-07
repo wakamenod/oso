@@ -273,6 +273,7 @@ impl Editor {
             size: regions.inner.view_size(),
             cursor: start,
             heights: self.row_heights(),
+            vscroll: 0,
         };
         out.fill(source, &display, None);
     }
@@ -333,7 +334,7 @@ impl Editor {
         let (window, buffer) = self.current();
         let display = buffer.display();
         let point = window.cursor_point(&display);
-        let (row, origin, lead) = window.cursor_place(&display, None)?;
+        let (row, origin, lead) = window.cursor_place((&display, self.row_heights()), None)?;
         let region = self.selected_region();
         let column = lead + point.column.checked_sub(origin)?;
         (row < region.rows && column < region.columns).then(|| CellRect {

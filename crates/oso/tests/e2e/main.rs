@@ -71,6 +71,7 @@ mod review_send;
 mod review_since;
 mod review_start;
 mod row_heights;
+mod row_scroll;
 #[cfg(target_os = "macos")]
 mod secure;
 mod session_tools;

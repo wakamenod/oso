@@ -4,8 +4,9 @@
 //!
 //! Must not depend on: `editor`, `command` or anything that draws.
 
-use super::{Rows, Scroll, ViewTop, Window, follow, row_in_view};
+use super::{PxRows, Rows, Scroll, TopPx, ViewTop, Window, follow, row_in_view};
 use crate::display_map::DisplaySnapshot;
+use crate::display_map::wrap_map::RowHeights;
 use crate::motion;
 use crate::selection::SelectionSet;
 
@@ -30,8 +31,9 @@ impl Window {
             start: rows.start(row),
             left: if rows.wrapped() { 0 } else { top.left },
         };
-        let moved = scroll != self.scroll;
+        let moved = scroll != self.scroll || self.vscroll() > 0;
         self.scroll = scroll;
+        self.vscroll = None;
         moved
     }
 
@@ -45,6 +47,7 @@ impl Window {
         display: &DisplaySnapshot,
     ) {
         self.selections = selections;
+        self.vscroll = None;
         self.scroll = Scroll {
             start: scroll.start.min(display.len()),
             left: match &self.wrap {
@@ -69,10 +72,11 @@ impl Window {
         let was = rows.row_of(self.scroll.start);
         // Never in a block's rows, which hold no text (ADR 0250).
         let top = rows.text_row(top.min(row_count.saturating_sub(1)), top > was);
-        if top == was {
+        if top == was && self.vscroll() == 0 {
             return false;
         }
         self.scroll.start = rows.start(top);
+        self.vscroll = None;
         let size = self.size;
         let primary = self.selections.primary().cursor;
         self.selections.update(|selection| {
@@ -87,6 +91,93 @@ impl Window {
             let point = self.cursor_point(display);
             let cells = motion::cursor_cells(display, point);
             let next = follow(self.view_top(display), size, point, cells);
+            self.scroll.left = next.left;
+        }
+        true
+    }
+}
+
+/// The view in pixels (ADR 0246, PR 3), for a window whose rows have blocks among them.
+impl Window {
+    /// How many pixels below its top row's top its view starts, in a unit of rows taller than
+    /// the window (ADR 0246); 0 for any other top.
+    pub fn vscroll(&self) -> u32 {
+        match self.vscroll {
+            Some((start, px)) if start == self.scroll.start => px,
+            _ => 0,
+        }
+    }
+
+    /// Its rows over `display` weighed by `heights`, in its window's pixels.
+    pub(crate) fn px_rows<'a>(
+        &'a self,
+        display: &'a DisplaySnapshot,
+        heights: RowHeights,
+    ) -> PxRows<'a> {
+        PxRows::new(self.rows(display), heights, self.size.rows)
+    }
+
+    /// Where its view starts, its `vscroll` as it may show.
+    pub(crate) fn top_px(&self, display: &DisplaySnapshot, heights: RowHeights) -> TopPx {
+        let top = TopPx {
+            row: self.top_row(display),
+            vscroll: self.vscroll(),
+        };
+        self.px_rows(display, heights).valid(top)
+    }
+
+    /// The first row any pixel of which shows, and how many show: the window's size of rows
+    /// from its top, or, where its rows have blocks among them, as many as its pixels hold.
+    pub(crate) fn shown_rows(
+        &self,
+        display: &DisplaySnapshot,
+        heights: RowHeights,
+    ) -> (usize, usize) {
+        let rows = self.rows(display);
+        if !rows.has_blocks() {
+            return (rows.row_of(self.scroll.start), self.size.rows);
+        }
+        let (first, _, count) = self
+            .px_rows(display, heights)
+            .shown(self.top_px(display, heights));
+        (first, count)
+    }
+
+    /// Shows from `at` and leaves every cursor where it is. Returns whether the view moved.
+    pub(crate) fn set_view_px(&mut self, at: TopPx, display: &DisplaySnapshot) -> bool {
+        let before = (self.scroll, self.vscroll());
+        self.scroll.start = self.rows(display).start(at.row);
+        self.vscroll = (at.vscroll > 0).then_some((self.scroll.start, at.vscroll));
+        (self.scroll, self.vscroll()) != before
+    }
+
+    /// Shows from `at`, and moves every cursor the view left behind to the nearest row of text
+    /// in view, as [`Window::set_top`] does by rows. Returns whether the view moved.
+    pub(crate) fn set_top_px(
+        &mut self,
+        at: TopPx,
+        display: &DisplaySnapshot,
+        heights: RowHeights,
+    ) -> bool {
+        if !self.set_view_px(at, display) {
+            return false;
+        }
+        let rows = Rows::new(
+            display,
+            self.wrap.as_ref().map(|wrap| (wrap, self.wrap_revision)),
+        );
+        let px = PxRows::new(rows, heights, self.size.rows);
+        let primary = self.selections.primary().cursor;
+        self.selections.update(|selection| {
+            if let Some(row) = px.in_view(at, rows.row_of(selection.cursor)) {
+                selection.move_to(rows.start(row));
+            }
+            Ok::<(), ()>(())
+        });
+        if self.selections.primary().cursor != primary && !rows.wrapped() {
+            let point = self.cursor_point(display);
+            let cells = motion::cursor_cells(display, point);
+            let next = follow(self.view_top(display), self.size, point, cells);
             self.scroll.left = next.left;
         }
         true

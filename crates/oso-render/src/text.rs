@@ -1149,4 +1149,20 @@ mod tests {
         assert_eq!(rect(2..2), None, "no rows");
         assert_eq!(rect(9..12), None, "past the screen");
     }
+
+    /// A screen's first row in part above the pane's top, as a `vscroll` places it (ADR 0246):
+    /// its cells and a span from it start at the pane's top.
+    #[test]
+    fn a_row_above_the_panes_top_is_cut_at_it() {
+        let l = layout();
+        let placed = l.on_row(-5, 20);
+        let cells = placed.display_cells(0, 1, 2).unwrap();
+        assert_eq!(
+            [cells.x, cells.y, cells.width, cells.height],
+            [18.0, 8.0, 20.0, 15.0]
+        );
+        let span = l.span_px(-5, 30).map(|r| [r.x, r.y, r.width, r.height]);
+        assert_eq!(span, Some([8.0, 8.0, 200.0, 25.0]));
+        assert_eq!(l.span_px(-30, 30), None, "all of it above");
+    }
 }

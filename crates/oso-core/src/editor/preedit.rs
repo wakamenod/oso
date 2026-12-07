@@ -21,7 +21,8 @@ impl Editor {
         let point = window.cursor_point(&display);
         let cells = motion::cursor_cells(&display, point);
         // With a preedit, its start: the cursor's cell with the preedit laid out (ADR 0104).
-        let (row, origin, lead) = window.cursor_place(&display, self.preedit.as_ref())?;
+        let (row, origin, lead) =
+            window.cursor_place((&display, self.row_heights()), self.preedit.as_ref())?;
         let region = self.selected_region();
         let start = point.column.max(origin);
         let shown_end = origin.saturating_add(region.columns).saturating_sub(lead);
@@ -61,7 +62,7 @@ impl Editor {
         // keeps one rectangle, its start's, for now.
         let region = self.selected_region();
         let (row, origin, lead) = window
-            .cursor_place(&display, Some(preedit))
+            .cursor_place((&display, self.row_heights()), Some(preedit))
             .filter(|&(row, _, _)| row < region.rows)?;
         // Left of the text area when its start is scrolled off; past a line's prefix.
         let column = (region.column + lead) as i64 + point.column as i64 - origin as i64;

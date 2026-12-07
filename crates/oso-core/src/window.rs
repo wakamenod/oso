@@ -34,6 +34,7 @@ mod row_map;
 mod rows;
 mod screen;
 mod top;
+mod vscroll;
 
 pub use dock::DockSlot;
 pub use jumps::{JUMPS_MAX, Jumps};
@@ -44,6 +45,7 @@ pub use row_map::{BadRowMap, RowMap};
 pub(crate) use rows::Rows;
 pub(crate) use screen::ScreenSource;
 pub use screen::{Screen, ScreenBlock, ScreenRow};
+pub(crate) use vscroll::{PxRows, TopPx};
 
 /// Rows that `C-v` and `M-v` keep from the previous screen, as Emacs's
 /// `next-screen-context-lines`.
@@ -117,6 +119,10 @@ pub struct Window {
     pub selections: SelectionSet,
     /// What the window shows.
     scroll: Scroll,
+    /// How many pixels below its top row's top its view starts, in a unit of rows taller than
+    /// the window (ADR 0246), and the start of the top row it is of: none while the top is any
+    /// other, so that whatever moves the top leaves it.
+    vscroll: Option<(usize, u32)>,
     size: ViewSize,
     /// Where it was in the buffers it showed before (ADR 0088).
     places: Places,
@@ -175,6 +181,7 @@ impl Window {
             buffer,
             selections: SelectionSet::default(),
             scroll: Scroll::default(),
+            vscroll: None,
             size: ViewSize::default(),
             places: Places::default(),
             wrap: None,
@@ -201,6 +208,7 @@ impl Window {
             buffer: self.buffer,
             selections,
             scroll: self.scroll,
+            vscroll: self.vscroll,
             size: self.size,
             places: self.places.clone(),
             wrap: self.wrap.as_ref().map(WrapMap::detached),
@@ -311,10 +319,13 @@ impl Window {
 
     /// Puts in the wrap and the view that followed a change of its buffer, which is now at
     /// `revision`. Nothing here can panic (ADR 0053).
+    /// A `vscroll` goes with the top's start.
     pub(crate) fn follow_change(&mut self, wrap: Option<WrapMap>, scroll: Scroll, revision: u64) {
+        let vscroll = self.vscroll();
         self.wrap = wrap;
         self.wrap_revision = revision;
         self.scroll = scroll;
+        self.vscroll = (vscroll > 0).then_some((scroll.start, vscroll));
     }
 
     /// Its view rows over `display`, its buffer as it shows now.
@@ -336,11 +347,16 @@ impl Window {
     }
 
     /// The bytes its rows in view hold, from its top row's start to where the row after its
-    /// last starts: a few seeks, with no row laid out (ADR 0111).
+    /// last starts: a few seeks, with no row laid out (ADR 0111). With a `vscroll` into its top
+    /// row's tall unit, as many rows past the unit's end as the window has (ADR 0246).
     pub fn shown_bytes(&self, display: &DisplaySnapshot) -> std::ops::Range<usize> {
         let rows = self.rows(display);
         let top = rows.row_of(self.scroll.start);
-        let after = top.saturating_add(self.size.rows);
+        let unit = match self.vscroll() {
+            0 => 0,
+            _ => 1 + rows.block_below(top),
+        };
+        let after = top.saturating_add(unit).saturating_add(self.size.rows);
         let end = if after < rows.count() {
             rows.start(after)
         } else {

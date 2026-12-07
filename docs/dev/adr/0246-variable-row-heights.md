@@ -67,7 +67,7 @@ outside text areas stays a grid of cells.
   taller than the window (Emacs's `vscroll`). The rows in view are those whose tops fit the
   window's pixels.
 - `scroll-margin`, `recenter` and paging count pixels: a page is the window's height less two
-  of the base rows, as today's two rows.
+  of the base rows, as today's two rows. (oso has no `scroll-margin` yet; see PR 3, as built.)
 - A click maps `y` to a row through the `Screen`'s row tops, and `x` to a cell through that
   row's cell width.
 - The cursor's box, the input method's place, labels and floats anchored to a row take its
@@ -209,6 +209,57 @@ The plan's eight questions were answered as recommended on 2026-12-07.
   placed at its index drawn as before, one placed elsewhere drawn there, and `rows_px`. An e2e
   flow reads tops and heights with a block, clicks in pixels at the edges of rows and of the
   block, from a top past it, and on a wrapped line's second row.
+
+## PR 3, as built
+
+The plan's nine questions were answered on 2026-12-07: the author chose a `vscroll` less than
+its unit's pixels, ADR 0250's rule kept for a block that fits, and `C-n` going to the next line
+at once.
+
+- **A unit** is a row of text and the block below it, if it is its line's last row: what an
+  Emacs image line is here. It is **tall** when it takes more pixels than the window, its rows
+  times the base row's. The rules are in `window/vscroll.rs`, `PxRows` over a window's rows and
+  their heights; a buffer with no blocks never comes there (`Rows::has_blocks`, O(1)), and
+  scrolls by the row rules as before.
+- **The view's top** is `scroll.start`, a row of text, and a `vscroll` in pixels into its unit,
+  a `Window` field tied to the `scroll.start` it was set at, so that whatever moves the top
+  without it drops it. It is non-zero only in a tall unit, and less than its pixels, so that the
+  rows after it may show below its end. An edit before the top carries it with the top
+  (`follow_change`); a resize that makes the unit fit drops it. Every command makes a pixel the
+  window's top should be at, and `PxRows::resolve` makes it a top: in a tall unit exactly there;
+  else a unit's top, whole, a block the view would stop in going past when the view moves down
+  and to its line when it moves up, as ADR 0250 has it.
+- **Counts:** `C-v` and `M-v` page by the window's pixels less two base rows, at least one. `C-u N
+  C-v`, `scroll-up-line` and the like count rows as the screen counts them, each its own height.
+  The wheel moves by its rows of the base height, and going down stops once the last row's
+  bottom is at the window's bottom. `C-l` puts the cursor's row's top a number of base rows
+  below the window's top, or its bottom above the window's bottom, snapped toward the row so
+  that it shows.
+- **The cursor** on the top's row with a `vscroll` into its unit counts as in view, as point
+  stays on an Emacs image line scrolled into; its box is not drawn. Elsewhere, following it
+  scrolls by the fewest pixels that show its row: `C-n` past a tall block goes to the next line
+  at once, which comes in at the window's bottom. A cursor the view leaves goes to the top's row
+  above, and below to the last row of text that shows whole.
+- **No `scroll-margin`:** oso has none, in rows or in pixels; §4's word for it stays for when
+  one comes.
+- **The screen's first row** is the first any pixel of which shows, perhaps a block's, and
+  `Screen::vscroll` says how many of its pixels are above the window's top. A screen with blocks
+  is filled until its rows cover the window's pixels, and rows that end above the top are
+  dropped (`window/screen/shown.rs`); `row_at` adds the `vscroll`, so a click counts from the
+  window's top. The renderer draws each row at its top less the `vscroll`
+  (`Layout::on_screen_row`), and a picture over a block's rows cuts that much more of its top.
+- **Until PR 5** every row is the base height, so a `vscroll` is whole rows, and a screen's
+  `vscroll` 0: a block taller than the window is paged through a row at a time, from one of its
+  rows. The dev socket gives the window's `vscroll` in `scroll`, and the screen's in `text`, from
+  the block's entry that shows first.
+- **Tests:** in core, the rules over sample rows of mixed heights and a proptest that rows of
+  one height scroll as the row rules do and keep the cursor in view; screens from a `vscroll`
+  into a block and into a row of text, a preedit's rows, and a proptest that a screen covers
+  the window's pixels; the editor's `C-v`, lines, the wheel, `C-l`, following, a click, an edit
+  before the top, a resize and another window, with blocks weighed apart from text as only tests
+  do. In the renderer, a row and a picture cut at the pane's top. An e2e flow pages through a
+  block ten rows taller than the window, wheels and `C-l`s into it, `C-n`s past it and clicks
+  below a `vscroll`.
 
 ## Consequences
 

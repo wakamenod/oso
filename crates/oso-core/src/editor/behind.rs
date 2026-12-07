@@ -239,9 +239,9 @@ impl Editor {
         }
         let cursor = window.selections.primary().cursor;
         window.realize(&display, cursor, 0);
-        super::view::follow_in(&mut window, &display, None);
+        super::view::follow_in(&mut window, (&display, self.row_heights()), None);
         while window.realize_view(&display) {
-            super::view::follow_in(&mut window, &display, None);
+            super::view::follow_in(&mut window, (&display, self.row_heights()), None);
         }
         Some(StandIn {
             prompt,
