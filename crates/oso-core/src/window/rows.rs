@@ -1,10 +1,13 @@
 //! A window's view rows over its buffer as it shows now: its wrap's, or one a logical line
-//! (ADR 0100, ADR 0103).
+//! (ADR 0100, ADR 0103), and the rows of the blocks below lines among them (ADR 0250). The rows
+//! here are counted as the screen counts them, a block's rows among them: what scrolling reads.
+//! A block's rows hold no text, so no offset is in one, and a window's top is never one: it goes
+//! to a row of text past the block or before it, as [`Rows::text_row`] says.
 //!
 //! Must not depend on: `editor`, `command` or anything that draws.
 
 use crate::display_map::DisplaySnapshot;
-use crate::display_map::wrap_map::{WrapMap, WrapSnapshot};
+use crate::display_map::wrap_map::{AtY, WrapMap, WrapSnapshot};
 use crate::motion;
 
 /// The rows of `wrap`, which follows its buffer at `revision`, if they are of `display`'s text:
@@ -36,29 +39,62 @@ impl<'a> Rows<'a> {
         }
     }
 
-    /// How many there are.
+    /// How many there are, the blocks' rows among them.
     pub(crate) fn count(&self) -> usize {
         match self.wrap {
-            Some(wrap) => wrap.row_count(),
+            Some(wrap) => wrap.y_count(),
             None => self.display.row_count(),
         }
     }
 
-    /// The row that holds `offset`; the last at or past the end.
+    /// The row that holds `offset`; the last row of text at or past the end. Never a block's.
     pub(crate) fn row_of(&self, offset: usize) -> usize {
         let offset = offset.min(self.display.len());
         match self.wrap {
-            Some(wrap) => wrap.row_of(self.display, offset),
+            Some(wrap) => wrap.y_of(wrap.row_of(self.display, offset)),
             None => self.display.offset_to_display_point(offset).row,
         }
     }
 
-    /// Where row `row` starts, clamped to the last.
+    /// Where row `row` starts, clamped to the last; a block's row where the row after the
+    /// block starts, as it holds no text.
     pub(crate) fn start(&self, row: usize) -> usize {
         let row = row.min(self.count() - 1);
         match self.wrap {
-            Some(wrap) => wrap.row_span(self.display, row).0,
+            Some(wrap) => match wrap.at_y(row) {
+                AtY::Text(row) => wrap.row_span(self.display, row).0,
+                AtY::Block { row, .. } => wrap.row_span(self.display, row).1,
+            },
             None => motion::line_start(self.display, row),
+        }
+    }
+
+    /// Whether any row is a block's (ADR 0250). O(1).
+    pub(crate) fn has_blocks(&self) -> bool {
+        self.wrap.is_some_and(|wrap| wrap.block_rows() > 0)
+    }
+
+    /// `row` if it holds text; in a block, the first row of text after the block when going
+    /// `down` and one follows, and else its line's last row, just above it. A window's top and
+    /// the rows cursors go to are such rows.
+    pub(crate) fn text_row(&self, row: usize, down: bool) -> usize {
+        let Some(wrap) = self.wrap.filter(|wrap| wrap.block_rows() > 0) else {
+            return row;
+        };
+        match wrap.at_y(row) {
+            AtY::Text(_) => row.min(self.count() - 1),
+            AtY::Block {
+                row: line_row,
+                index,
+                rows,
+            } => {
+                let after = row - index + rows;
+                if down && after < self.count() {
+                    after
+                } else {
+                    wrap.y_of(line_row)
+                }
+            }
         }
     }
 

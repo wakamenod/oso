@@ -13,9 +13,10 @@
 
 use std::ops::Range;
 
-use super::edit::{Fresh, provisional};
+use super::edit::Fresh;
 use super::job::SPLICE_COST;
 use super::map::WrapMap;
+use super::provisional::provisional;
 use super::{Builder, Bytes, Fit, Row, RowStream, WrapSnapshot};
 use crate::display_map::DisplaySnapshot;
 
@@ -80,6 +81,7 @@ impl WrapSnapshot {
                 continues: true,
                 tabs: true,
                 back: 0,
+                below: 0,
             }));
         }
         *budget = budget.saturating_sub(SPLICE_COST);

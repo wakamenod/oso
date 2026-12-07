@@ -129,7 +129,8 @@ impl fmt::Debug for FilePreviewRead {
 /// them and the file's device and inode. `Debug` says nothing of it.
 pub struct Excerpt {
     text: Rope,
-    display: DisplayMap,
+    /// Boxed, so that a read that withholds the file is no larger than a pointer to one.
+    display: Box<DisplayMap>,
     /// Where the row's place is in `text`.
     cursor: usize,
     identity: Option<(u64, u64)>,
@@ -181,7 +182,7 @@ impl Excerpt {
         }
         let cursor = cursor.unwrap_or(text.len());
         let text = Rope::from(text.as_str());
-        let display = DisplayMap::new(&text, TabWidth::default());
+        let display = Box::new(DisplayMap::new(&text, TabWidth::default()));
         Self {
             text,
             display,

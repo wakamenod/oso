@@ -93,7 +93,8 @@ pub(crate) enum BlameReport {
     /// were kept.
     Laid {
         generation: u64,
-        laid: Laid,
+        /// Boxed, as it holds a display model, so that the other reports stay small.
+        laid: Box<Laid>,
         commit: Option<String>,
         name: Vec<u8>,
         cut: bool,
@@ -262,7 +263,7 @@ fn answer(
     };
     BlameReport::Laid {
         generation,
-        laid: lay(blame, path, columns, &mut date),
+        laid: Box::new(lay(blame, path, columns, &mut date)),
         commit: commit.clone(),
         name: path.clone(),
         cut: blame.cut,

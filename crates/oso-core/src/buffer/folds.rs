@@ -70,6 +70,16 @@ impl Buffer {
         self.display.conceal(lines, hidden)
     }
 
+    /// Puts `blocks` below buffer lines `lines` in place of theirs (ADR 0250); see
+    /// `DisplayMap::set_blocks`. The offsets to wrap again if they changed.
+    pub(crate) fn set_blocks(
+        &mut self,
+        lines: Range<usize>,
+        blocks: &[crate::display_map::Block],
+    ) -> Option<Range<usize>> {
+        self.display.set_blocks(lines, blocks)
+    }
+
     /// Watches its edits for a mode that conceals its markup, or no longer (ADR 0244); see
     /// `DisplayMap::watch_conceals`.
     pub(crate) fn watch_conceals(&mut self, on: bool) {

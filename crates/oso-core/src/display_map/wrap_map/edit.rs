@@ -7,6 +7,7 @@
 
 use super::ahead::Ahead;
 use super::breaks;
+use super::provisional::provisional;
 use super::{Builder, Bytes, Row, RowStream, Start, WrapItem, WrapSnapshot};
 use crate::display_map::{DisplayPoint, DisplaySnapshot, MAX_CLUSTER_BYTES, PrefixRule};
 use crate::rope::RopeEdit;
@@ -454,8 +455,15 @@ impl WrapSnapshot {
                 // The empty line after a last line break has no bytes, so the range takes
                 // it too, and it goes back.
                 cursor.next();
-                while let Some(WrapItem::Lines { lines, bytes: 0 }) = cursor.item() {
-                    builder.lines(*lines, 0);
+                while let Some(item) = cursor.item() {
+                    match item {
+                        WrapItem::Lines { lines, bytes: 0 } => builder.lines(*lines, 0),
+                        // With a block below it, that line is a row of its own (ADR 0250).
+                        WrapItem::Rows(rows) if rows.iter().all(|row| row.len == 0) => {
+                            rows.iter().for_each(|row| builder.row(*row));
+                        }
+                        _ => break,
+                    }
                     cursor.next();
                 }
             }
@@ -469,89 +477,4 @@ impl WrapSnapshot {
 pub(super) enum Fresh {
     Row(Row),
     Lines(u32, usize),
-}
-
-/// The most bytes [`provisional`] searches for line breaks; past it, it finds the lines from
-/// the display map, in O(log n), so that a long provisional row costs no more than a short one.
-const SEARCHED: usize = 4 * 1024;
-
-/// Provisional rows over `range` of `display`, a row's start to an old row's: each logical
-/// line one row, unwrapped, and the empty line after a last line break if the range reaches
-/// it. A short range with no line break but at its end, as a spent splice's within a long
-/// line, takes one search of its bytes and no scan.
-pub(super) fn provisional(
-    display: &DisplaySnapshot,
-    range: (usize, usize),
-    fresh: &mut Vec<Fresh>,
-) {
-    let (at, end) = range;
-    let row = |len: usize, continues: bool| {
-        Fresh::Row(Row {
-            len: u32::try_from(len).unwrap_or(u32::MAX),
-            continues,
-            // Unknown, so a later resync here compares columns.
-            tabs: true,
-            back: 0,
-        })
-    };
-    if at < end {
-        let single = end - at <= SEARCHED && {
-            let mut breaks = 0;
-            let mut last = 0;
-            let mut offset = at;
-            for piece in display.text_in(at..end) {
-                for (index, _) in piece.match_indices('\n') {
-                    breaks += 1;
-                    last = offset + index;
-                }
-                offset += piece.len();
-            }
-            breaks == 0 || (breaks == 1 && last + 1 == end)
-        };
-        if single {
-            let ends_line =
-                end == display.len() || display.offset_to_display_point(end).column == 0;
-            fresh.push(row(end - at, !ends_line));
-        } else {
-            lines_between(display, (at, end), fresh, &row);
-        }
-    }
-    let point = display.max_point();
-    if end == display.len() && point.row > 0 && point.column == 0 {
-        // The empty line after a last line break, which no byte holds.
-        fresh.push(row(0, false));
-    }
-}
-
-/// [`provisional`]'s rows for a long range: its first line's part, its whole lines, and its
-/// last line's part, each found from the display map.
-fn lines_between(
-    display: &DisplaySnapshot,
-    (at, end): (usize, usize),
-    fresh: &mut Vec<Fresh>,
-    row: &dyn Fn(usize, bool) -> Fresh,
-) {
-    let len = display.len();
-    let first = display.offset_to_display_point(at).row;
-    let first_end = super::line_end(display, first, len);
-    if end <= first_end {
-        fresh.push(row(end - at, end < first_end));
-        return;
-    }
-    fresh.push(row(first_end - at, false));
-    let last = display.offset_to_display_point(end).row;
-    let last_start = display.display_point_to_offset(DisplayPoint::new(last, 0), Bias::Left);
-    let whole = last - (first + 1);
-    if whole > 0 {
-        fresh.push(Fresh::Lines(
-            u32::try_from(whole).unwrap_or(u32::MAX),
-            last_start - first_end,
-        ));
-    }
-    if end > last_start {
-        fresh.push(row(
-            end - last_start,
-            end < super::line_end(display, last, len),
-        ));
-    }
 }

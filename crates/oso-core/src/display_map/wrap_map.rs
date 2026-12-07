@@ -33,9 +33,11 @@ mod fit;
 mod indent;
 mod job;
 mod map;
+mod provisional;
 mod realize;
 mod spliced;
 mod stream;
+mod ys;
 
 use std::fmt;
 use std::sync::Arc;
@@ -47,6 +49,7 @@ pub use self::job::{COMMAND_BUDGET, Splice, WrapJob, WrapReport};
 pub(crate) use self::map::WrapMap;
 pub(crate) use self::spliced::SplicedRow;
 use self::stream::RowStream;
+pub(crate) use self::ys::AtY;
 use super::{DisplayPoint, DisplaySnapshot, LinePrefix};
 use crate::sum_tree::{Bias, Dimension, Item, SumTree, Summary};
 
@@ -87,12 +90,15 @@ struct Row {
     /// clusters after its first are, but on the cell where it broke (ADR 0229, 7). No rewrap
     /// starts at such a row, as its column is not its offset's, nor joins old rows there.
     back: u8,
+    /// The rows of the block below its line, on its line's last row (ADR 0250): view rows
+    /// after it that hold no text. In the byte `back` leaves, so a row stays 8 bytes.
+    below: u8,
 }
 
 /// An item of the tree.
 #[derive(Clone)]
 enum WrapItem {
-    /// Whole logical lines, each in one row.
+    /// Whole logical lines, each in one row, none with a block below it.
     Lines { lines: u32, bytes: usize },
     /// Consecutive rows, of one logical line or several.
     Rows(Arc<[Row]>),
@@ -107,6 +113,8 @@ struct WrapSummary {
     lines: usize,
     /// Whether a row of a line that wraps holds a tab.
     tabs: bool,
+    /// The rows of the blocks below its lines, which `rows` does not count (ADR 0250).
+    blocks: usize,
 }
 
 impl Summary for WrapSummary {
@@ -115,6 +123,7 @@ impl Summary for WrapSummary {
         self.rows += other.rows;
         self.lines += other.lines;
         self.tabs |= other.tabs;
+        self.blocks += other.blocks;
     }
 }
 
@@ -128,12 +137,14 @@ impl Item for WrapItem {
                 rows: *lines as usize,
                 lines: *lines as usize,
                 tabs: false,
+                blocks: 0,
             },
             Self::Rows(rows) => WrapSummary {
                 bytes: rows.iter().map(|row| row.len as usize).sum(),
                 rows: rows.len(),
                 lines: rows.iter().filter(|row| !row.continues).count(),
                 tabs: rows.iter().any(|row| row.tabs),
+                blocks: rows.iter().map(|row| usize::from(row.below)).sum(),
             },
         }
     }
@@ -159,12 +170,14 @@ impl Dimension<WrapSummary> for ViewRows {
     }
 }
 
-/// Where an item starts: its offset, its first view row and the logical lines before it.
+/// Where an item starts: its offset, its first view row, the logical lines before it and the
+/// blocks' rows before it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Start {
     bytes: usize,
     rows: usize,
     lines: usize,
+    blocks: usize,
 }
 
 impl Dimension<WrapSummary> for Start {
@@ -172,6 +185,7 @@ impl Dimension<WrapSummary> for Start {
         self.bytes += summary.bytes;
         self.rows += summary.rows;
         self.lines += summary.lines;
+        self.blocks += summary.blocks;
     }
 }
 
@@ -469,6 +483,8 @@ pub(crate) fn rows_at_most(display: &DisplaySnapshot, columns: usize, most: usiz
     RowStream::new(display, 0, fit).take(most).count().max(1)
 }
 
+#[cfg(test)]
+mod block_tests;
 #[cfg(test)]
 mod conceal_tests;
 #[cfg(test)]

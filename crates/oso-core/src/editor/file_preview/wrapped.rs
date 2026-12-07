@@ -88,7 +88,7 @@ impl Excerpt {
             out.push_str(row);
         }
         let text = Rope::from(out.as_str());
-        let display = DisplayMap::new(&text, TabWidth::default());
+        let display = Box::new(DisplayMap::new(&text, TabWidth::default()));
         Self {
             text,
             display,

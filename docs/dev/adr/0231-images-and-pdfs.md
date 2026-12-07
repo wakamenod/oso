@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); amended by 0245
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built, in part (2026-12-07); amended by 0245
 - Date: 2026-12-06
 
 ## Context
@@ -1328,6 +1328,30 @@ pdf-tools' `pdf-isearch.el` and `pdf-occur.el` were read for what they do, nothi
     a secret, a withheld and a plain PDF. An e2e flow lists `word`'s two lines, goes to the
     second with `RET`, its match marked, shows the first with `C-o`, quits with `q`, takes the
     offered pattern, and lists a search's string with `M-s o` in its prompt.
+
+## Step 7, as built
+
+Step 7, the BlockMap's first slice, is decided in [ADR 0250](0250-the-blockmap.md): the plan's
+six questions, approved as recommended. It is two PRs: 7a the model, 7b the screen and its
+readers.
+
+- **7a, the model:** a buffer's blocks in its `DisplayMap`, anchored at their lines' ends and
+  following edits and folds; their rows in each window's rows, a window whose buffer does not
+  wrap holding rows that never wrap while the buffer has blocks; scrolling that counts them and
+  never leaves a window's top in one; and `Editor::set_blocks`, with no caller yet. Nothing
+  shows a block yet.
+  - **A block's rows:** at most 255 (`MAX_BLOCK_ROWS`), not the 1024 the plan named, so that
+    the count stays in the byte a view row has free and a view row stays 8 bytes. One block a
+    line; of several, the last wins.
+  - **The rows' meanings:** the WrapSnapshot's rows stay rows of text; its `y`s count the
+    blocks' too, and a window's `Rows` and every scrolling rule count `y`s.
+  - Two enums that held a display model by value got it boxed, as the model grew by the
+    blocks: `Excerpt`'s and `BlameReport::Laid`'s.
+  - Tests: a proptest of sets, folds and edits against a reference built line by line, of the
+    rows kept through them against rows made from scratch, provisional rows included, and of
+    `y`s and rows both ways; anchors through `\r\n`, the last line and edits; a window that
+    does not wrap getting rows and losing them; `C-n` over a block; the top never in a block
+    after `C-v`, the wheel and `recenter`; a block taller than the window.
 
 ## Changes to accepted ADRs
 

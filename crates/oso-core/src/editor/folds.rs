@@ -299,7 +299,12 @@ impl Editor {
     /// Brings the windows showing `id`, and the preview's rows of it, from its folds as
     /// `before` shows them to its folds as they are now, after a change asked for over
     /// `range`: a splice over `range` and every fold it met before or meets now.
-    fn folds_changed(&mut self, id: BufferId, before: DisplaySnapshot, range: Range<usize>) {
+    pub(super) fn folds_changed(
+        &mut self,
+        id: BufferId,
+        before: DisplaySnapshot,
+        range: Range<usize>,
+    ) {
         let Some(display) = self.buffer(id).map(Buffer::display) else {
             return;
         };
@@ -340,6 +345,8 @@ fn holding(display: &DisplaySnapshot, at: usize) -> Option<Range<usize>> {
         .find(|fold| fold.range.start < at)
         .map(|fold| fold.range)
 }
+
+mod blocks;
 
 #[cfg(test)]
 mod tests;

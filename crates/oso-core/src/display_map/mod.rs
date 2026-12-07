@@ -13,8 +13,8 @@
 //!   → TabMap               tabs and cluster widths on the cell grid
 //!   → FoldMap              hidden ranges, shown as a placeholder (ADR 0229), and conceals,
 //!                          shown as nothing (ADR 0244)
-//!   → WrapMap              a window's view rows (ADR 0100)
-//!   → BlockMap             (not yet)
+//!   → WrapMap              a window's view rows (ADR 0100), and the rows of the blocks below
+//!                          lines (ADR 0250), which the buffer's BlockMap holds
 //! DisplayPoint
 //! ```
 //!
@@ -29,7 +29,8 @@
 //! - The FoldMap changes no column: a [`DisplayPoint`] is a logical line and a cell
 //!   column whether or not the line is folded. It changes which spans of the buffer
 //!   are view rows, which windows read (ADR 0229).
-//! - The BlockMap goes above the WrapMap.
+//! - The blocks are the buffer's, in its [`DisplayMap`]; their rows are each window's, in its
+//!   wrap's rows after their line's last (ADR 0250).
 //!
 //! Callers use only [`DisplayMap`] and [`DisplaySnapshot`], so adding a
 //! layer does not change their code. Text that is no buffer's has no layers, and
@@ -37,6 +38,7 @@
 //! through [`row_clusters`], which a new layer must keep in step with
 //! [`DisplaySnapshot::clusters`].
 
+mod blocks;
 pub mod cell;
 mod checkpoints;
 mod conceal_map;
@@ -55,6 +57,8 @@ use crate::decode::InvalidBytes;
 use crate::rope::{Rope, RopeEdit};
 use crate::sum_tree::Bias;
 
+use blocks::BlockMap;
+pub use blocks::{Block, MAX_BLOCK_ROWS};
 pub use cell::{CellKind, CellStyle, Clusters, Escape, MAX_CLUSTER_BYTES, TabWidth, escape};
 #[cfg(test)]
 pub(crate) use checkpoints::tests::pieces;
@@ -272,6 +276,10 @@ pub struct DisplayMap {
     conceal_revision: u64,
     /// What changed since the conceals were found, in no snapshot.
     conceal_watch: ConcealWatch,
+    /// The rows below lines (ADR 0250).
+    blocks: BlockMap,
+    /// How many times the blocks were set anew (ADR 0250).
+    block_revision: u64,
 }
 
 impl DisplayMap {
@@ -288,6 +296,8 @@ impl DisplayMap {
             conceals: ConcealMap::new(buffer.len()),
             conceal_revision: 0,
             conceal_watch: ConcealWatch::default(),
+            blocks: BlockMap::default(),
+            block_revision: 0,
         }
     }
 
@@ -326,6 +336,7 @@ impl DisplayMap {
         if let Some(section) = section {
             self.conceal_watch.dirty(section);
         }
+        self.blocks.edit(replaced.clone(), inserted);
         self.folds.edit(replaced, inserted, kind, &self.tab_map);
     }
 
@@ -365,6 +376,8 @@ impl DisplayMap {
             prefixes: self.prefixes.clone(),
             conceals: self.conceals.clone(),
             conceal_revision: self.conceal_revision,
+            blocks: self.blocks.clone(),
+            block_revision: self.block_revision,
         }
     }
 }
@@ -395,6 +408,8 @@ pub struct DisplaySnapshot {
     prefixes: LinePrefixes,
     conceals: ConcealMap,
     conceal_revision: u64,
+    blocks: BlockMap,
+    block_revision: u64,
 }
 
 impl DisplaySnapshot {

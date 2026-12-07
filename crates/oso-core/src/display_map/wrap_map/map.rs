@@ -22,6 +22,9 @@ pub(crate) struct WrapMap {
     pub(super) wrap: WrapSnapshot,
     /// The window's width, which the rows may not have caught up with.
     columns: usize,
+    /// Whether its rows never wrap, as a window's on a buffer that does not wrap but has
+    /// blocks, whose rows the window counts from them (ADR 0250).
+    unwrapped: bool,
     /// What a job should do next: rewrap stale ranges, or wrap at the window's width.
     wanted: Option<Work>,
     /// The generation of the job whose report is awaited, and that the job reads to stop.
@@ -71,10 +74,25 @@ impl WrapMap {
         map
     }
 
+    /// The rows of `display` with nothing wrapped, one a logical line and the blocks' after
+    /// them (ADR 0250), at once: found from the display map in O(log n) and O(log n) a block,
+    /// with no job wanted, as provisional rows that do not wrap are exact.
+    pub(crate) fn unwrapped(display: &DisplaySnapshot) -> Self {
+        let mut map = Self::with_rows(WrapSnapshot::provisional(display, Fit::UNWRAPPED), 0);
+        map.unwrapped = true;
+        map
+    }
+
+    /// Whether its rows never wrap ([`WrapMap::unwrapped`]).
+    pub(crate) fn is_unwrapped(&self) -> bool {
+        self.unwrapped
+    }
+
     fn with_rows(wrap: WrapSnapshot, columns: usize) -> Self {
         Self {
             wrap,
             columns,
+            unwrapped: false,
             wanted: None,
             live: Arc::new(AtomicU64::new(0)),
             running: false,
@@ -90,7 +108,10 @@ impl WrapMap {
     /// rows, with a job for all of them that supersedes the running one.
     pub(crate) fn reset(&mut self, display: &DisplaySnapshot) {
         let columns = self.columns;
-        let fresh = Self::provisional(display, columns, self.wrap.fit.indents);
+        let fresh = match self.unwrapped {
+            true => Self::unwrapped(display),
+            false => Self::provisional(display, columns, self.wrap.fit.indents),
+        };
         self.wrap = fresh.wrap;
         self.unrealized = fresh.unrealized;
         self.since = Hulls::default();
@@ -104,6 +125,7 @@ impl WrapMap {
     /// this one reports to it: every row is wanted again at its width.
     pub(crate) fn detached(&self) -> Self {
         let mut map = Self::with_rows(self.wrap.clone(), self.columns);
+        map.unwrapped = self.unwrapped;
         if map.wrap.wraps() {
             map.wanted = Some(Work::Columns(self.columns));
             map.unrealized = std::iter::once(0..self.wrap.len()).collect();
@@ -194,7 +216,7 @@ impl WrapMap {
     /// at the new width. Below [`MIN_COLUMNS`](super::MIN_COLUMNS), nothing wraps, and the
     /// rows are exact at once.
     pub(crate) fn set_columns(&mut self, columns: usize, display: &DisplaySnapshot) {
-        if columns == self.columns {
+        if columns == self.columns || self.unwrapped {
             return;
         }
         let (was, fit) = (self.wrap.wraps(), Fit::new(columns, self.wrap.fit.indents));

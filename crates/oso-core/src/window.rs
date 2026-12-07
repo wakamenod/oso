@@ -23,7 +23,7 @@ use std::fmt;
 use crate::buffer::BufferId;
 use crate::display_map::wrap_map::{WrapMap, WrapSnapshot};
 use crate::display_map::{DisplayPoint, DisplaySnapshot};
-use crate::motion::{self, Edge};
+use crate::motion::Edge;
 use crate::selection::SelectionSet;
 
 mod dock;
@@ -33,6 +33,7 @@ mod quit_restore;
 mod row_map;
 mod rows;
 mod screen;
+mod top;
 
 pub use dock::DockSlot;
 pub use jumps::{JUMPS_MAX, Jumps};
@@ -361,26 +362,6 @@ impl Window {
         }
     }
 
-    /// Moves the view and leaves every cursor where it is, for following the
-    /// cursor, for the sideways wheel and for a window that gets taller. Anything
-    /// else that moves the view on its own uses [`Window::set_top`].
-    pub(crate) fn set_scroll(&mut self, scroll: Scroll) {
-        self.scroll = scroll;
-    }
-
-    /// Shows `top` as rows count them, its row's start at the top, and leaves every cursor
-    /// where it is. Returns whether the view moved.
-    pub(crate) fn set_view_top(&mut self, top: ViewTop, display: &DisplaySnapshot) -> bool {
-        let rows = self.rows(display);
-        let scroll = Scroll {
-            start: rows.start(top.row),
-            left: if rows.wrapped() { 0 } else { top.left },
-        };
-        let moved = scroll != self.scroll;
-        self.scroll = scroll;
-        moved
-    }
-
     /// Wraps the row that holds the top if it is provisional, so that the view does not
     /// show from the start of its logical line (ADR 0103).
     pub(crate) fn realize_top(&mut self, display: &DisplaySnapshot) {
@@ -405,60 +386,9 @@ impl Window {
         self.realize(display, start, rows.saturating_mul(2))
     }
 
-    /// Puts back cursors and a view that were saved together. The top stays within the
-    /// buffer, which may have changed since. The cursor may end up out of view, and rows
-    /// there may be provisional, so the editor follows it afterwards, which wraps them.
-    pub(crate) fn restore_positions(
-        &mut self,
-        selections: SelectionSet,
-        scroll: Scroll,
-        display: &DisplaySnapshot,
-    ) {
-        self.selections = selections;
-        self.scroll = Scroll {
-            start: scroll.start.min(display.len()),
-            left: if self.wrap.is_some() { 0 } else { scroll.left },
-        };
-    }
-
     /// The cursor a frame draws, and the view follows: the primary one.
     pub fn cursor_point(&self, display: &DisplaySnapshot) -> DisplayPoint {
         display.offset_to_display_point(self.selections.primary().cursor)
-    }
-
-    /// Shows view rows from `top` on, or from the last row if that is past it, and
-    /// moves every cursor the view left behind to the start of the nearest row in
-    /// view, as Emacs does after `C-v`, `M-v` and the mouse wheel. The view follows
-    /// the primary cursor sideways if it moved, so that it stays in view with
-    /// `left` above 0. A cursor that did not move stays as it is, since the sideways
-    /// wheel may have left it out of view on purpose. Returns whether the view moved.
-    pub fn set_top(&mut self, top: usize, display: &DisplaySnapshot) -> bool {
-        let rows = Rows::new(
-            display,
-            self.wrap.as_ref().map(|wrap| (wrap, self.wrap_revision)),
-        );
-        let row_count = rows.count();
-        let top = top.min(row_count.saturating_sub(1));
-        if top == rows.row_of(self.scroll.start) {
-            return false;
-        }
-        self.scroll.start = rows.start(top);
-        let size = self.size;
-        let primary = self.selections.primary().cursor;
-        self.selections.update(|selection| {
-            let row = rows.row_of(selection.cursor);
-            if let Some(row) = row_in_view(row, top, size, row_count) {
-                selection.move_to(rows.start(row));
-            }
-            Ok::<(), ()>(())
-        });
-        if self.selections.primary().cursor != primary && !rows.wrapped() {
-            let point = self.cursor_point(display);
-            let cells = motion::cursor_cells(display, point);
-            let next = follow(self.view_top(display), size, point, cells);
-            self.scroll.left = next.left;
-        }
-        true
     }
 }
 
