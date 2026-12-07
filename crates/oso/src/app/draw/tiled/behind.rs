@@ -40,8 +40,8 @@ impl<'a> Behind<'a> {
 }
 
 /// The fills behind a window's text, from the back: `*Spaces*`' bands and the lit beat of its
-/// blink, in the side window only (ADR 0140), an annotation's rows by age (ADR 0209), the
-/// current line's band, a native session's rows' bands (ADR 0165), a review's bands (added,
+/// blink, in the side window only (ADR 0140), an annotation's rows by age (ADR 0209), the band
+/// behind an Org buffer's blocks (ADR 0228, step 13), the current line's band, a native session's rows' bands (ADR 0165), a review's bands (added,
 /// removed and changed lines (ADR 0199), a pane's filler rows, their refined words, file headers
 /// and comment cards), trailing whitespace, a dictation's text while Claude fixes it (ADR 0175),
 /// then the current match first, so that it always has room, a jump's matches as isearch's
@@ -78,6 +78,8 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (Face::GitAge16, &cells.review.ages[16][..]),
         (Face::GitAge17, &cells.review.ages[17][..]),
         (Face::GitUncommitted, &cells.review.ages[18][..]),
+        // An Org block's band, under the current line's, as Emacs's hl-line over `org-block`.
+        (Face::OrgBlock, &cells.org_blocks[..]),
         (Face::CurrentLine, &cells.band[..]),
         // A native session's rows', as a review's (ADR 0165).
         (Face::SessionPrompt, &cells.transcript.prompts[..]),
@@ -122,4 +124,4 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 60;
+const FILLS: usize = 61;

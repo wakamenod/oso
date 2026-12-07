@@ -1614,6 +1614,13 @@ hide-emphasis-markers = false
 link-descriptive = true
 ```
 
+## Org blocks on a band
+
+A src, example or export block in an Org file is drawn on a band of its own, from its
+`#+begin_` line to its `#+end_` line, to the window's edge, as Org's `org-block` face with
+`:extend t`. With `org-indent-mode` the band starts past each line's indentation. The current
+line's band is drawn over it. Quote and verse blocks have none, as in Org.
+
 ## Indenting code in Org src blocks
 
 `TAB` on a line of a src block's code indents it by the block's language, as Org does with its

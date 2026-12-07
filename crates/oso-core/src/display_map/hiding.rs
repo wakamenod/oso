@@ -123,6 +123,13 @@ impl DisplaySnapshot {
         self.prefixes.in_protecting_block(start)
     }
 
+    /// The src, example and export blocks Org fontifies that meet `range`, in order, each from
+    /// its first line's start to past its last (ADR 0228, step 13); none while nothing holds
+    /// the blocks.
+    pub(crate) fn protecting_blocks(&self, range: Range<usize>) -> Vec<Range<usize>> {
+        self.prefixes.protecting_blocks(range)
+    }
+
     /// Every fold's range, nested ones too, an outer one before those inside it (ADR 0229).
     /// O(f).
     pub(crate) fn every_fold(&self) -> Vec<Range<usize>> {

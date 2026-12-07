@@ -318,8 +318,10 @@ const FADED_FLOOR: f32 = 4.5;
 /// An annotation's fills by age (ADR 0209) end it: a line's text keeps its age's face on them,
 /// which a dark theme draws in the age's colour on fills that are its background, and a light
 /// theme in [`Face::Text`]'s on its pale ones, each checked by the ages' own floors.
-pub(crate) const SYNTAX_FILLS: [Face; 46] = [
+pub(crate) const SYNTAX_FILLS: [Face; 47] = [
     Face::CurrentLine,
+    // The band behind an Org block (ADR 0228, step 13).
+    Face::OrgBlock,
     Face::DiffAdded,
     Face::DiffRemoved,
     // A changed line's band (ADR 0199), and the current hunk's in two panes (ADR 0201).
@@ -495,7 +497,7 @@ pub(crate) mod tests {
     }
 
     /// Plain text is read on every fill a line of it sits on, and on a selected candidate.
-    const TEXT: [(Face, f32); 40] = [
+    const TEXT: [(Face, f32); 41] = [
         (Face::Text, 7.0),
         // A native session's prompt (ADR 0165).
         (Face::SessionPrompt, 7.0),
@@ -538,6 +540,7 @@ pub(crate) mod tests {
         (Face::GitAge17, 7.0),
         (Face::GitUncommitted, 7.0),
         (Face::CurrentLine, 7.0),
+        (Face::OrgBlock, 7.0),
         (Face::Flash, 7.0),
         (Face::Region, 7.0),
         (Face::SearchMatch, 7.0),
@@ -547,9 +550,11 @@ pub(crate) mod tests {
 
     /// Highlighted text is read on the background, on [`SYNTAX_FILLS`], and on a float's
     /// background, where the preview of `switch-to-buffer` and the mark list draws it.
-    const SYNTAX_PAIRS: [(Face, f32); 10] = [
+    const SYNTAX_PAIRS: [(Face, f32); 11] = [
         (Face::Text, 7.0),
         (SYNTAX_FILLS[0], 7.0),
+        // The band behind an Org block (ADR 0228, step 13).
+        (Face::OrgBlock, 7.0),
         (Face::Float, 7.0),
         // A review's lines of a side, highlighted over their bands (ADR 0122, step 9), held to
         // 6, so that the other hunks' bands are seen in the dark themes (ADR 0201).
@@ -566,9 +571,10 @@ pub(crate) mod tests {
 
     /// Quiet highlighted text, Org's markers and what it says of its text (ADR 0228), is read
     /// where highlighted text is, as a label.
-    const QUIET_SYNTAX_PAIRS: [(Face, f32); 10] = [
+    const QUIET_SYNTAX_PAIRS: [(Face, f32); 11] = [
         (Face::Text, 4.5),
         (SYNTAX_FILLS[0], 4.5),
+        (Face::OrgBlock, 4.5),
         (Face::Float, 4.5),
         (Face::DiffAdded, 4.5),
         (Face::DiffRemoved, 4.5),
@@ -581,13 +587,14 @@ pub(crate) mod tests {
 
     /// An escape's label sits wherever text can: on every fill behind buffer text, a review's
     /// bands among them, in a modeline's name and on a float.
-    const ESCAPE_PAIRS: [(Face, f32); 44] = [
+    const ESCAPE_PAIRS: [(Face, f32); 45] = [
         // A native session's prompt (ADR 0165).
         (Face::SessionPrompt, 4.5),
         (Face::SessionBrief, 4.5),
         (Face::Text, 4.5),
         (Face::DictationProvisional, 4.5),
         (Face::CurrentLine, 4.5),
+        (Face::OrgBlock, 4.5),
         (Face::Flash, 4.5),
         (Face::Region, 4.5),
         (Face::SearchMatch, 4.5),
@@ -633,13 +640,14 @@ pub(crate) mod tests {
     ];
 
     /// A whitespace or wrap mark sits on everything behind buffer text (ADR 0097).
-    const MARK_PAIRS: [(Face, f32); 40] = [
+    const MARK_PAIRS: [(Face, f32); 41] = [
         // A native session's prompt (ADR 0165).
         (Face::SessionPrompt, 3.0),
         (Face::SessionBrief, 3.0),
         (Face::Text, 3.0),
         (Face::DictationProvisional, 3.0),
         (Face::CurrentLine, 3.0),
+        (Face::OrgBlock, 3.0),
         (Face::TrailingWhitespace, 3.0),
         (Face::Flash, 3.0),
         (Face::Region, 3.0),
@@ -1008,6 +1016,7 @@ pub(crate) mod tests {
             | Face::TrailingWhitespace
             | Face::DictationProvisional
             | Face::CurrentLine
+            | Face::OrgBlock
             | Face::Flash
             | Face::DiffRefineAdded
             | Face::DiffRefineRemoved
@@ -1317,6 +1326,22 @@ pub(crate) mod tests {
         );
     }
 
+    /// The current line's band over an Org block's (ADR 0228, step 13) stands apart in a dark
+    /// theme: a light theme's background and current line are too near for a band between them
+    /// a whole step from both, and one past the current line's holds syntax under 7:1.
+    #[test]
+    fn the_current_line_stands_apart_on_an_org_blocks_band_in_a_dark_theme() {
+        for theme in themes().iter().filter(|theme| theme.kind() == Kind::Dark) {
+            let band = theme.background(Face::OrgBlock);
+            let step = (oklab(theme.background(Face::CurrentLine))[0] - oklab(band)[0]).abs();
+            assert!(
+                step >= 0.02,
+                "{}: CurrentLine on OrgBlock {step:.3}",
+                theme.name()
+            );
+        }
+    }
+
     #[test]
     fn fills_stand_apart_from_what_they_sit_on() {
         for theme in &themes() {
@@ -1338,6 +1363,7 @@ pub(crate) mod tests {
                 (Face::Field, theme.panel().fill),
                 (Face::Field, float),
                 (Face::CurrentLine, behind_text),
+                (Face::OrgBlock, behind_text),
                 (Face::TrailingWhitespace, behind_text),
                 (Face::DictationProvisional, behind_text),
                 (Face::Flash, behind_text),
