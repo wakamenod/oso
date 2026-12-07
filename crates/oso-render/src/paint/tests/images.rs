@@ -34,6 +34,7 @@ fn a_picture_fills_its_panes_width_to_scale_under_what_is_in_front() {
             dim: false,
             placement: Placement::Width,
             marks: &[],
+            recolour: None,
         }),
         ..pane(0, (0, 0, 4, 10), 0, Some(Face::Text), &[])
     };
@@ -65,6 +66,7 @@ fn a_dimmed_picture_goes_half_way_to_the_background() {
             dim: true,
             placement: Placement::Width,
             marks: &[],
+            recolour: None,
         }),
         ..pane(0, (0, 0, 4, 10), 0, Some(Face::Text), &[])
     };
@@ -116,6 +118,7 @@ fn a_shown_picture_is_turned_then_flipped_and_cut_at_the_pane() {
                 inset: (0, 0),
             }),
             marks: &[],
+            recolour: None,
         }),
         ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
     };
@@ -140,6 +143,7 @@ fn a_shown_picture_is_turned_then_flipped_and_cut_at_the_pane() {
                 inset: (0, 0),
             }),
             marks: &[],
+            recolour: None,
         }),
         ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
     };
@@ -173,6 +177,7 @@ fn a_mark_shows_its_part_of_the_page_in_its_face_s_colours() {
                 inset: (0, 0),
             }),
             marks,
+            recolour: None,
         }),
         ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
     };

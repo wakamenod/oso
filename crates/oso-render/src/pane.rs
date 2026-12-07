@@ -256,6 +256,9 @@ pub struct ImageView<'a> {
     /// background: a PDF search's matches (ADR 0231, step 6b). Drawn with
     /// [`Placement::Shown`] only.
     pub marks: &'a [ImageMark],
+    /// How a PDF's page is coloured again, as pdf-tools' midnight or themed mode colours it
+    /// (ADR 0231, step 5e-2); `None` for its own colours.
+    pub recolour: Option<oso_core::editor::Recolour>,
 }
 
 /// A part of a picture drawn over it in a face's colours, as isearch colours a match: its dark

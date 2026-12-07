@@ -2792,6 +2792,7 @@ pub oso_core::editor::PdfChange::Next(i64)
 pub oso_core::editor::PdfChange::Occur(oso_core::editor::OccurAct)
 pub oso_core::editor::PdfChange::OpenExternally
 pub oso_core::editor::PdfChange::Outline(oso_core::editor::OutlineAct)
+pub oso_core::editor::PdfChange::Recolour(oso_core::editor::Recolour)
 pub oso_core::editor::PdfChange::Reset
 pub oso_core::editor::PdfChange::Rotate(i8)
 pub oso_core::editor::PdfChange::Scroll(oso_core::editor::ImageScroll)
@@ -2969,6 +2970,18 @@ impl core::fmt::Debug for oso_core::editor::Quit
 pub fn oso_core::editor::Quit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::Quit
 impl core::marker::StructuralPartialEq for oso_core::editor::Quit
+pub enum oso_core::editor::Recolour
+pub oso_core::editor::Recolour::Midnight
+pub oso_core::editor::Recolour::Themed
+impl core::clone::Clone for oso_core::editor::Recolour
+pub fn oso_core::editor::Recolour::clone(&self) -> oso_core::editor::Recolour
+impl core::cmp::Eq for oso_core::editor::Recolour
+impl core::cmp::PartialEq for oso_core::editor::Recolour
+pub fn oso_core::editor::Recolour::eq(&self, &oso_core::editor::Recolour) -> bool
+impl core::fmt::Debug for oso_core::editor::Recolour
+pub fn oso_core::editor::Recolour::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::Recolour
+impl core::marker::StructuralPartialEq for oso_core::editor::Recolour
 pub enum oso_core::editor::RecoveryAction
 pub oso_core::editor::RecoveryAction::Compare(usize)
 pub oso_core::editor::RecoveryAction::Delete(usize)

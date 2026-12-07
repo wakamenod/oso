@@ -13,7 +13,9 @@
 //! the match marked on the page it goes to, `C-g` going back to where it began and `RET`
 //! staying, with `B` back; and the wheel scrolls a page on to the next page at its bottom and
 //! back at its top; and (step 6c) `M-s o` lists the lines that match in a buffer of their own,
-//! whose keys show a match in the PDF's window, and lists a search's string from its prompt.
+//! whose keys show a match in the PDF's window, and lists a search's string from its prompt;
+//! and (step 5e-2) `C-c C-r m` and `C-c C-r t` colour the page again, midnight's white paper
+//! dark, and off again.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a page is fitted, and the helper's drawing are in unit tests.
@@ -779,4 +781,70 @@ fn m_s_o_lists_the_lines_that_match_and_shows_a_match_in_the_pdf_s_window() {
     wait_for_list(&mut app, "1 match");
     let state = wait_for_page(&mut app, "P3/3");
     assert!(shown_pdf(&state).unwrap()["search"].is_null());
+}
+
+/// White, which a page of the recolour's flow is all of.
+const WHITE: [u8; 3] = [255, 255, 255];
+
+/// What white paper shows as in midnight mode: pdf-tools' midnight background, `#002b36`.
+const MIDNIGHT_PAPER: [u8; 3] = [0x00, 0x2b, 0x36];
+
+/// Waits until the modeline follows its mode with `lighter`, or with none, and state names
+/// `recolour`, and gives the state.
+fn wait_for_recolour(app: &mut App, lighter: &str, recolour: &Value) -> Value {
+    let what = format!("P1/1  PDFView{lighter}");
+    app.wait_for(&what, |state| {
+        let after = (state["modeline"].as_str())
+            .and_then(|modeline| modeline.split("P1/1  PDFView").nth(1))
+            .map(|rest| rest.split("  ").next().unwrap_or_default().trim_end());
+        shown_pdf(state).is_some_and(|pdf| pdf["recolour"] == *recolour) && after == Some(lighter)
+    })
+}
+
+/// Waits until `enough` holds of how many of the screenshot's pixels are `colour`, and gives
+/// it.
+fn wait_for_count(app: &mut App, colour: [u8; 3], enough: impl Fn(usize) -> bool) -> Png {
+    let started = Instant::now();
+    loop {
+        let shot = app.screenshot();
+        if enough(count(&shot, colour)) {
+            return shot;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "{colour:?}: {} pixels",
+            count(&shot, colour)
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn c_c_c_r_m_and_t_colour_the_page_again_and_off() {
+    let scratch = Scratch::new("pdfs");
+    let file = scratch.write("white.pdf", &pdf((200, 100), &["1 1 1"]));
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    wait_for_recolour(&mut app, "", &Value::Null);
+    // The page is white; a light theme's background may count as white too.
+    let white = count(&wait_for_colour(&mut app, WHITE, &[MIDNIGHT_PAPER]), WHITE);
+
+    // Midnight: the white paper takes pdf-tools' midnight background.
+    app.send_keys("C-c C-r m");
+    wait_for_recolour(&mut app, " Mid", &json!("midnight"));
+    wait_for_count(&mut app, MIDNIGHT_PAPER, |pixels| pixels > 1000);
+
+    // Themed takes its place: the paper takes the theme's background, not midnight's.
+    app.send_keys("C-c C-r t");
+    wait_for_recolour(&mut app, " Thm", &json!("themed"));
+    wait_for_count(&mut app, MIDNIGHT_PAPER, |pixels| pixels == 0);
+
+    // Its own key turns it off: the page is white again.
+    app.send_keys("C-c C-r t");
+    wait_for_recolour(&mut app, "", &Value::Null);
+    wait_for_count(&mut app, WHITE, |pixels| pixels >= white * 9 / 10);
 }

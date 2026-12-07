@@ -121,6 +121,9 @@ pub enum PdfChange {
     /// Open the PDF's file in the system's viewer, where oso does not show it (`C-c C-o`, ADR
     /// 0249).
     OpenExternally,
+    /// Turn this recolour of the PDF's pages on in each window that shows it, or off if it is on
+    /// (`C-c C-r m`, `C-c C-r t`, step 5e-2).
+    Recolour(Recolour),
 }
 
 /// What a key of a PDF's search asks (step 6b), as pdf-tools' isearch does.
@@ -155,6 +158,18 @@ pub enum OutlineAct {
     ToCurrentPage,
     /// Quit the outline's window and kill its buffer (`C-c C-q`).
     QuitAndKill,
+}
+
+/// How a PDF's pages are coloured again as they are drawn, as pdf-tools' minor modes do (step
+/// 5e-2). One at a time, per buffer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Recolour {
+    /// Dark for reading at night: pdf-tools' midnight mode, which keeps each colour's hue and
+    /// turns its lightness round between its colours, `#839496` on `#002b36`.
+    Midnight,
+    /// In the theme's text colours: pdf-tools' themed mode, which maps each colour's lightness
+    /// onto the line from the theme's foreground to its background, losing its hue.
+    Themed,
 }
 
 /// What a key of pdf-tools' occur asks (step 6c), from the PDF's window, the search's prompt or
@@ -476,6 +491,12 @@ mod tests {
         let line = modeline(&editor);
         assert!(line.contains("a.pdf  P3/12  PDFView"), "{line}");
         assert!(!line.contains("1:0") && !line.contains("LF"), "{line}");
+        // A recolour's lighter follows the mode, as pdf-tools' minor modes' do (step 5e-2).
+        let pdf = editor.window().buffer();
+        editor.set_mode_note(pdf, "Mid".into());
+        let line = modeline(&editor);
+        assert!(line.contains("a.pdf  P3/12  PDFView Mid"), "{line}");
+        editor.set_mode_note(pdf, String::new());
         editor.set_view_note(window, String::new());
         assert_eq!(editor.view_note(window), "");
     }

@@ -45,6 +45,7 @@ mod labels;
 mod lines;
 mod marks;
 mod panel;
+mod recolour;
 mod rules;
 mod text_pane;
 
