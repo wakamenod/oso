@@ -10,7 +10,7 @@ use crate::sum_tree::{Bias, Dimension};
 /// A row counted as the screen counts them, a block's rows among them (ADR 0250): a `y`, in
 /// rows until rows have heights (ADR 0246).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-struct Ys(usize);
+pub(super) struct Ys(pub(super) usize);
 
 impl Dimension<WrapSummary> for Ys {
     fn add_summary(&mut self, summary: &WrapSummary) {

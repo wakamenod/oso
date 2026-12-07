@@ -221,7 +221,9 @@ Until they are built, an Org level-1 heading is bold, not taller
 ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)).
 [ADR 0246](adr/0246-variable-row-heights.md) decides how they are built: blocks with a
 height in pixels and lines drawn at a scale, one height index for both, and what scrolling,
-clicks and floats then count in.
+clicks and floats then count in. The index is built (its PR 1): the summary counts rows by
+kind, and `wrap_map/heights.rs` weighs them by a window's row heights in pixels while seeking,
+so `y ↔ px` is O(log n), and O(1) for a buffer with no blocks.
 
 ## Soft wrap and motion
 

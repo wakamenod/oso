@@ -142,6 +142,34 @@ An e2e flow comes with 2, 3, 6 and 8.
 - **Speed:** a buffer with no tall row must cost nothing more per frame. A buffer with many
   scaled headings costs the index's O(log n) per row in view.
 
+## PR 1, as built
+
+The plan's six questions were answered as recommended on 2026-12-07.
+
+- **The summary holds no pixels.** A window's WrapMap summary counts rows by kind: rows of
+  text, and the blocks' rows (ADR 0250). A prefix's pixels are those counts weighed by the
+  window's `RowHeights` while seeking (`wrap_map/heights.rs`). A new font size or scale factor
+  then rebuilds no window's rows, and edits, jobs and reports need no metrics. Each later kind
+  of height is one more count and one more term: blocks in logical pixels (PR 5), rows at one
+  scale (PR 6). That fits one scale, 1.2 for Org's and Markdown's level 1. A future with many
+  distinct scales would need either a count per scale or a stored pixel term.
+- **Units:** whole physical pixels, as `CellMetrics` and `PixelGrid` give a cell's height.
+  `RowHeights { base }` is passed with each call (at least 1); PR 2 brings it from the frame's
+  grid to the `Screen`.
+- **The API**, all `pub(crate)`, so the public API does not change: `WrapSnapshot::px_count`,
+  `top_of(y)`, `at_px(px) -> (y, offset)` and `height_of(y)`, and the same on a window's `Rows`,
+  through the wrap or, with none, row times base. A row's top pixel is its own; a pixel past the
+  end is the last row's last. A `y` stays a row as the screen counts them (ADR 0250).
+- **The uniform path:** no field in the summary or in a row, so a buffer with no blocks costs
+  the one test ADR 0250 already makes, then a multiplication or division. With blocks, a seek
+  is O(log n), as `y ↔ row` is.
+- **Tests:** a private weight per kind of row lets tests weigh blocks' rows apart from rows of
+  text, as production does not yet. A proptest checks every row's top and height, pixels at its
+  edges and past the end, against a reference built row by row. It runs over wrap, folds, sets
+  of blocks and edits, on rows kept through them and on provisional rows, and the kept rows
+  match rows made from scratch. Unit tests cover no blocks, a block's rows, an empty buffer and
+  a window's `Rows`.
+
 ## Consequences
 
 - Org and Markdown can show headings and images as the author's Emacs does, and transcript

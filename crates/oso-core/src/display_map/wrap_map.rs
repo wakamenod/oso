@@ -30,6 +30,7 @@ mod breaks;
 mod builder;
 mod edit;
 mod fit;
+mod heights;
 mod indent;
 mod job;
 mod map;
@@ -44,6 +45,7 @@ use std::sync::Arc;
 
 use self::builder::Builder;
 use self::fit::Fit;
+pub(crate) use self::heights::RowHeights;
 pub(crate) use self::job::SPLICES_READ;
 pub use self::job::{COMMAND_BUDGET, Splice, WrapJob, WrapReport};
 pub(crate) use self::map::WrapMap;
@@ -489,6 +491,8 @@ mod block_tests;
 mod conceal_tests;
 #[cfg(test)]
 mod fold_tests;
+#[cfg(test)]
+mod height_tests;
 #[cfg(test)]
 mod prefix_tests;
 #[cfg(test)]
