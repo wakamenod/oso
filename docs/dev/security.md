@@ -411,6 +411,12 @@ features beyond the browser (T11).
   name may hold secrets, or that the recent files would not keep, is never written, and the
   file read back is judged by its names again. The agent channel neither reads it nor opens a
   file from it.
+- A picture's bytes are decoded only by the view helper, in its sandbox, from the descriptor
+  oso opened. On macOS that is `pure-computation`. On Linux, on x86_64 and aarch64, it is a
+  seccomp allowlist ([ADR 0251](adr/0251-the-view-helpers-sandboxes-on-linux-and-windows.md)):
+  the descriptors it holds and memory, never executable. A call that names a path gets an error;
+  any other call off the list ends the process. Where neither sandbox can be had, no helper
+  starts and no picture is decoded.
 - A PDF's outline titles and page labels (ADR 0231, step 5d) are the file's text, read by the
   view helper in its sandbox and checked again as they come back, within its limits. An
   outline buffer shows each title with its control characters as blanks and its invisible

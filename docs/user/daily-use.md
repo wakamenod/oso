@@ -38,7 +38,8 @@ This builds the release binary, as `just release` does, with no dev features.
 - On macOS it puts the binary in an app, `~/Applications/oso.app`, signs it with your
   certificate, and makes `~/.local/bin/oso` a link to the app's binary. `oso` in a shell and oso
   from the Dock are then the same program.
-- On Linux it puts the binary at `~/.local/bin/oso`.
+- On Linux it puts the binary at `~/.local/bin/oso`, and beside it `oso-view-helper`, the
+  sandboxed process that decodes pictures (on x86_64 and aarch64).
 
 Give another directory for `oso` as `just install DIR`, and on macOS another app as
 `just install DIR APP` (`just install "" APP` keeps the directory). The new files are put
@@ -1224,7 +1225,7 @@ and a table as a box as wide as the window lets it, at most 100 columns, once it
 with too many columns for the window stays as written);
 `M-w` copies what shows.
 A picture a message brings, such as a screenshot or a `Read` of an image, shows as a line
-`image · NAME · SIZE` with its thumbnail below it (on macOS), at most 400 points tall and never
+`image · NAME · SIZE` with its thumbnail below it (on macOS and Linux), at most 400 points tall and never
 larger than the picture; a call shows six of its pictures, and `RET` on `… N more images` shows
 the rest. `RET` on a picture's line opens it in image-mode in the next window, and
 `C-c C-x C-v` turns the thumbnails off and back on. oso keeps each picture in the session's

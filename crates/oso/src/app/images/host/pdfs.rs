@@ -34,7 +34,6 @@ pub(super) use search::Searches;
 
 /// The line a PDF's view shows where no helper runs, with the key that opens it elsewhere
 /// (ADR 0249).
-#[cfg(not(target_os = "macos"))]
 pub(super) const PDF_NOT_HERE: &str =
     "PDFs are shown on macOS only. C-c C-o opens this one in the system's viewer.";
 

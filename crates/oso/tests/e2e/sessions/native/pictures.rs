@@ -2,8 +2,9 @@
 //! person's message and a `Read`'s result each bring a synthetic PNG; each shows as a label line,
 //! is kept as a private file in the session's directory, and `RET` on a label opens the kept
 //! file in image-mode beside the session, or says the picture was not kept when its file is gone.
-//! On macOS, the one OS with the view helper so far, each label has a block below it where its
-//! thumbnail shows at the picture's own size, and `C-c C-x C-v` turns them off and on.
+//! Where the view helper has a sandbox, macOS and Linux on x86_64 and aarch64 (ADR 0251), each
+//! label has a block below it where its thumbnail shows at the picture's own size, and
+//! `C-c C-x C-v` turns them off and on.
 //!
 //! Must not depend on: the app's internals, or what the wire, rows and keeper's tests cover:
 //! names refused, sizes, crafted base64 and the cap on past turns.
@@ -196,9 +197,9 @@ fn colour_drawn(app: &mut App, enough: impl Fn(usize) -> bool) -> usize {
 
 /// Both pictures' thumbnails show in blocks below their labels, at their own size, and
 /// `C-c C-x C-v` takes the blocks away, the labels staying, and brings them back (ADR 0231,
-/// step 8). Only on macOS, where the helper reads the pictures.
+/// step 8). Only where the helper reads the pictures.
 fn thumbnails_show_and_turn_off(app: &mut App) {
-    if !cfg!(target_os = "macos") {
+    if !crate::images::PICTURES {
         return;
     }
     let state = app.wait_for("the thumbnails' blocks", |state| blocks(state).len() == 2);

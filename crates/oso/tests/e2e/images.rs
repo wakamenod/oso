@@ -1,10 +1,10 @@
 //! Pictures through a running instance (ADR 0231, steps 4a to 4d): a picture's file opens in
-//! image-mode, read-only, and on macOS, the one OS with the view helper so far, the window draws
-//! it at one of its pixels to one of the screen's, from the text area's top left; image-mode's
-//! keys turn, flip and zoom it; `n` and `p` visit the directory's other pictures in place of its
-//! buffer, and `C-c C-c` shows its file as text and back; a JPEG first shows as its EXIF
-//! orientation says; and a GIF's frames show with `f`, `b` and `F`, `RET` plays it once, and
-//! its frames are kept decoded to play again.
+//! image-mode, read-only, and where the view helper has a sandbox, macOS and Linux on x86_64 and
+//! aarch64 (ADR 0251), the window draws it at one of its pixels to one of the screen's, from the
+//! text area's top left; image-mode's keys turn, flip and zoom it; `n` and `p` visit the
+//! directory's other pictures in place of its buffer, and `C-c C-c` shows its file as text and
+//! back; a JPEG first shows as its EXIF orientation says; and a GIF's frames show with `f`, `b`
+//! and `F`, `RET` plays it once, and its frames are kept decoded to play again.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a picture is fitted, and the helper's decoding are in unit tests.
@@ -15,6 +15,16 @@ use serde_json::Value;
 
 use super::harness::{App, Scratch};
 use super::png::Png;
+
+/// Whether the view helper starts here: where oso has a sandbox for it (ADR 0251). Elsewhere a
+/// picture's buffer opens in image-mode and draws nothing.
+pub(crate) const PICTURES: bool = cfg!(any(
+    target_os = "macos",
+    all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )
+));
 
 /// The picture's size, in pixels.
 const SIZE: (u32, u32) = (64, 48);
@@ -79,7 +89,7 @@ fn a_picture_opens_read_only_and_is_drawn_at_its_own_size() {
     app.wait_for("image-mode", |state| {
         state["buffer"]["read_only"] == "image"
     });
-    if !cfg!(target_os = "macos") {
+    if !PICTURES {
         return;
     }
     let whole = (SIZE.0 * SIZE.1) as usize;
@@ -129,7 +139,7 @@ fn wait_for_halves(
     half: usize,
     placed: impl Fn((f64, f64), (f64, f64)) -> bool,
 ) {
-    if !cfg!(target_os = "macos") {
+    if !PICTURES {
         return;
     }
     let started = Instant::now();
@@ -160,8 +170,8 @@ fn image_mode_s_keys_turn_flip_and_zoom_the_picture() {
     app.wait_for("image-mode", |state| {
         state["buffer"]["read_only"] == "image"
     });
-    // No view helper starts off macOS, so nothing is decoded there (ADR 0231).
-    if !cfg!(target_os = "macos") {
+    // No view helper starts where oso has no sandbox for it, so nothing is decoded there.
+    if !PICTURES {
         return;
     }
     app.wait_for("the picture at its own size", |state| {
@@ -347,8 +357,8 @@ fn a_jpeg_turns_as_its_exif_orientation_says() {
     app.wait_for("image-mode", |state| {
         state["buffer"]["read_only"] == "image"
     });
-    // No view helper starts off macOS, so nothing is decoded there (ADR 0231).
-    if !cfg!(target_os = "macos") {
+    // No view helper starts where oso has no sandbox for it, so nothing is decoded there.
+    if !PICTURES {
         return;
     }
     let state = app.wait_for("turned as its orientation says", |state| {
@@ -364,7 +374,7 @@ fn a_jpeg_turns_as_its_exif_orientation_says() {
         (&picture["width"], &picture["height"]),
         (&32.into(), &16.into())
     );
-    if cfg!(target_os = "macos") {
+    if PICTURES {
         let started = Instant::now();
         loop {
             let (red, blue) = jpeg_halves(&app.screenshot());
@@ -431,10 +441,10 @@ fn cached(state: &Value) -> Option<u64> {
     picture["image"]["cached"].as_u64()
 }
 
-/// Waits until the window draws the GIF's frame in `colour`, at least its inside. Off macOS
-/// there is no picture to look at.
+/// Waits until the window draws the GIF's frame in `colour`, at least its inside. Where no
+/// helper starts there is no picture to look at.
 fn wait_for_colour(app: &mut App, colour: [u8; 3]) {
-    if !cfg!(target_os = "macos") {
+    if !PICTURES {
         return;
     }
     let started = Instant::now();
@@ -461,8 +471,8 @@ fn a_gif_s_frames_show_with_f_b_and_f_and_ret_plays_it_once() {
     app.wait_for("image-mode", |state| {
         state["buffer"]["read_only"] == "image"
     });
-    // No view helper starts off macOS, so nothing is decoded there (ADR 0231).
-    if !cfg!(target_os = "macos") {
+    // No view helper starts where oso has no sandbox for it, so nothing is decoded there.
+    if !PICTURES {
         return;
     }
     let state = app.wait_for("the first frame, still", |state| {
