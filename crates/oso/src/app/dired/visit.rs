@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use oso_core::buffer::BufferId;
+use oso_core::editor::Editor;
+use oso_core::rope::Rope;
 
 use super::super::App;
 use super::lexically_clean;
@@ -94,19 +96,11 @@ impl App {
             return;
         };
         let line = listing.header_lines + index;
-        let (Some(record), Some(shown)) = (self.editor.listing(buffer), self.editor.buffer(buffer))
-        else {
+        let Some(record) = self.editor.listing(buffer).cloned() else {
             return;
         };
-        let offset = record.name_start(shown.text(), line);
-        let (window, _) = self.editor.current_mut();
-        if window.buffer() != buffer {
-            return;
-        }
-        let _ = window.selections.update(|selection| {
-            selection.cursor = offset;
-            selection.goal = None;
-            Ok::<(), ()>(())
+        move_cursors(&mut self.editor, buffer, |text, _| {
+            Some(record.name_start(text, line))
         });
     }
 
@@ -125,27 +119,17 @@ impl App {
         let Some(record) = self.editor.listing(buffer).cloned() else {
             return;
         };
-        let (window, shown) = self.editor.current_mut();
-        if window.buffer() != buffer {
-            return;
-        }
-        let text = shown.text().clone();
-        let mut found = false;
-        let _ = window.selections.update(|selection| {
-            let point = text.offset_to_point(selection.cursor);
+        let found = move_cursors(&mut self.editor, buffer, |text, cursor| {
+            let point = text.offset_to_point(cursor);
             let from = if point.column == 0 && count > 0 {
                 point.row
             } else {
                 point.row + 1
             };
-            if let Some(line) = nth_dirline(&rows, header, from, count) {
-                found = true;
-                selection.cursor = record.name_start(&text, line);
-                selection.goal = None;
-            }
-            Ok::<(), ()>(())
+            let line = nth_dirline(&rows, header, from, count)?;
+            Some(record.name_start(text, line))
         });
-        if !found {
+        if found == Some(false) {
             self.editor.message("No more subdirectories");
         }
     }
@@ -217,6 +201,36 @@ pub(super) fn nth_dirline(rows: &[Row], header: usize, from: usize, count: isize
             .filter(|i| *i < rows.len())?
     };
     Some(header + index)
+}
+
+/// Moves each of the selected window's cursors, if it shows `buffer`, to the offset `to` gives
+/// for the text and the cursor's offset, or leaves it for `None`. Then the window scrolls by the
+/// fewest rows that show its primary cursor: the dispatcher followed the cursor when the command
+/// ended, before the host served its request, so a row out of view would leave the cursor
+/// unseen. Whether any cursor had somewhere to go, or `None` if the window shows another buffer.
+pub(super) fn move_cursors(
+    editor: &mut Editor,
+    buffer: BufferId,
+    mut to: impl FnMut(&Rope, usize) -> Option<usize>,
+) -> Option<bool> {
+    let (window, shown) = editor.current_mut();
+    if window.buffer() != buffer {
+        return None;
+    }
+    let text = shown.text().clone();
+    let mut found = false;
+    let update = window.selections.update(|selection| {
+        if let Some(offset) = to(&text, selection.cursor) {
+            found = true;
+            selection.cursor = offset;
+            selection.goal = None;
+        }
+        Ok::<(), ()>(())
+    });
+    if update.changed {
+        editor.follow_cursor();
+    }
+    Some(found)
 }
 
 /// The index of the row of `rows`, a listing of `directory`, that names `path`, made absolute

@@ -228,3 +228,74 @@ fn what_was_typed_is_checked_before_anything_runs() {
     assert_eq!(plan.changes[1].to, None);
     assert_eq!(plan.changes[1].link, Some(PathBuf::from("/dev/null")));
 }
+
+#[test]
+fn j_and_angle_brackets_scroll_to_a_row_out_of_view() {
+    use oso_core::buffer::Buffer;
+    use oso_core::editor::{Editor, Listing, ListingShown};
+    use oso_core::load::decode_all;
+    use oso_core::syntax::Highlights;
+    use oso_core::window::ViewSize;
+
+    use super::visit::move_cursors;
+
+    // A header and 40 rows, in a window of 10.
+    let mut text = String::from("  /tmp/d/:\n");
+    for i in 0..40 {
+        text.push_str(&format!("  -rw-  f{i:02}\n"));
+    }
+    let mut editor = Editor::with_buffer(Buffer::from_text("other", ""));
+    editor.set_view_size(ViewSize::new(10, 40));
+    let other = editor.window().buffer();
+    let id = editor.add_listing(PathBuf::from("/tmp/d"));
+    editor.show(id);
+    let record = Listing {
+        directory: PathBuf::from("/tmp/d"),
+        header_lines: 1,
+        name_column: 8,
+        rows: 40,
+        details: true,
+        order: oso_core::editor::ListingOrder::Name,
+        note: String::new(),
+        switches: String::new(),
+        marked: 0,
+        flagged: 0,
+    };
+    let shown = ListingShown {
+        record: record.clone(),
+        highlights: Highlights::new(text.len()),
+        resolved: Some(vec![PathBuf::from("/tmp/d")]),
+        line: 1,
+        lines: Vec::new(),
+    };
+    editor.set_listing_text(id, decode_all(text.as_bytes(), Default::default()), shown);
+    editor.follow_cursor();
+    let in_view = |editor: &Editor, row: usize| {
+        let rope = editor.buffer(id).unwrap().text();
+        let top = rope.offset_to_point(editor.window().scroll().start).row;
+        let cursor = editor.window().selections.primary().cursor;
+        assert_eq!(rope.offset_to_point(cursor).row, row);
+        (top..top + 10).contains(&row)
+    };
+    assert!(in_view(&editor, 1));
+    // `j` to the last row, which was below the view.
+    let found = move_cursors(&mut editor, id, |text, _| Some(record.name_start(text, 40)));
+    assert_eq!(found, Some(true));
+    assert!(in_view(&editor, 40));
+    assert_eq!(
+        editor.window().selections.primary().cursor,
+        text.find("f39").unwrap()
+    );
+    // `<` back up to a row above it.
+    let found = move_cursors(&mut editor, id, |text, _| Some(record.name_start(text, 2)));
+    assert_eq!(found, Some(true));
+    assert!(in_view(&editor, 2));
+    // No row to go to leaves the cursor and the view.
+    let start = editor.window().scroll().start;
+    assert_eq!(move_cursors(&mut editor, id, |_, _| None), Some(false));
+    assert!(in_view(&editor, 2));
+    assert_eq!(editor.window().scroll().start, start);
+    // Nor does the listing, once the window shows another buffer.
+    editor.show(other);
+    assert_eq!(move_cursors(&mut editor, id, |_, _| Some(0)), None);
+}

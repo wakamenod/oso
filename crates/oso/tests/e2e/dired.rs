@@ -2,7 +2,8 @@
 //! directory on the lister's threads, `RET` and `^` moving between directories in one buffer,
 //! opening a file, the watcher's refresh, `s` and `(`, a listing that may hold secrets, a
 //! listing over a restart, `C-x C-f` listing a directory (ADR 0141), `C-o` showing a row in
-//! another window, and each listing's own order, `C-u s` reading its switches.
+//! another window, each listing's own order, `C-u s` reading its switches, and `j` and `<`
+//! scrolling to a row out of view.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The rows' text,
 //! their order and the platform's listing have their own tests.
@@ -517,4 +518,58 @@ fn q_deletes_the_window_o_or_c_o_split_off_and_puts_back_one_c_o_reused() {
     app.send_keys("q");
     let state = after_q(&mut app, "the window gone", 1, &listing);
     assert_eq!(state["buffer"]["name"], name.as_str());
+}
+
+/// Waits for point on `row`, drawn in the view, and returns the state then.
+fn drawn_on_row(app: &mut App, what: &str, row: usize) -> Value {
+    app.wait_for(what, |state| {
+        state["cursor"]["row"] == row && !state["cursor"]["px"].is_null()
+    })
+}
+
+/// The first row the view shows.
+fn top(state: &Value) -> u64 {
+    state["scroll"]["top"].as_u64().expect("scroll top")
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn j_and_angle_brackets_scroll_to_a_row_out_of_view() {
+    let scratch = Scratch::new("dired-goto");
+    let notes = scratch.write("listed/notes.md", b"agenda\n");
+    std::fs::create_dir(scratch.path().join("listed/sub")).unwrap();
+    // More rows than any window the harness opens.
+    for i in 0..150 {
+        scratch.write(&format!("listed/f{i:03}.txt"), b"x\n");
+    }
+    let name = "listed/".to_owned();
+    let mut app = App::start(Some(&notes), scratch.path());
+    app.wait_until_ready();
+    app.send_keys("C-x C-j");
+    listed(&mut app, &name, "notes.md");
+    let shown = rows(&mut app);
+    app.send_keys("M-<");
+    let state = drawn_on_row(&mut app, "point at the top", 0);
+    assert_eq!(top(&state), 0, "{state}");
+
+    // `j` to a row below the view moves point there, sets the mark, and the view follows.
+    app.send_keys("j");
+    app.wait_for("the goto prompt", |state| {
+        state["prompts"][0]["prompt"] == "Goto file:"
+    });
+    app.send_keys(&typing("f140.txt"));
+    app.send_keys("RET");
+    let state = drawn_on_row(&mut app, "point on f140.txt", row_of(&shown, "f140.txt"));
+    assert!(top(&state) > 0, "{state}");
+    assert_eq!(state["echo"], "Mark set", "{state}");
+    assert_eq!(state["cursor"]["mark"]["row"], 0, "{state}");
+
+    // `<` from the end to the directory row above the view: the view goes back up to it.
+    app.send_keys("M->");
+    let end = drawn_on_row(&mut app, "point at the end", shown.len() - 1);
+    let sub = row_of(&shown, "sub");
+    assert!(top(&end) > sub as u64, "{end}");
+    app.send_keys("<");
+    let state = drawn_on_row(&mut app, "point on sub", sub);
+    assert!(top(&state) <= sub as u64, "{state}");
 }
