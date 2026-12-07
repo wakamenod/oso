@@ -7,7 +7,7 @@
 //! Must not depend on: `editor`, `command` or anything that draws.
 
 use crate::display_map::DisplaySnapshot;
-use crate::display_map::wrap_map::{AtY, WrapMap, WrapSnapshot};
+use crate::display_map::wrap_map::{AtY, RowHeights, WrapMap, WrapSnapshot};
 use crate::motion;
 
 /// The rows of `wrap`, which follows its buffer at `revision`, if they are of `display`'s text:
@@ -109,3 +109,40 @@ impl<'a> Rows<'a> {
         self.wrap
     }
 }
+
+/// Rows in pixels (ADR 0246): through the wrap's height index, or of the base height each with
+/// no wrap.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "ADR 0246's PR 2 places the screen's rows by them")
+)]
+impl Rows<'_> {
+    /// The pixels all rows take, the blocks' among them.
+    pub(crate) fn px_count(&self, heights: RowHeights) -> usize {
+        match self.wrap {
+            Some(wrap) => wrap.px_count(heights),
+            None => heights.uniform_top(self.count(), self.count()),
+        }
+    }
+
+    /// The pixel top of row `row`; past the last, their bottom.
+    pub(crate) fn top(&self, row: usize, heights: RowHeights) -> usize {
+        match self.wrap {
+            Some(wrap) => wrap.top_of(row, heights),
+            None => heights.uniform_top(row, self.count()),
+        }
+    }
+
+    /// The row that holds pixel `px`, and how far into it; past the end, the last row's last
+    /// pixel.
+    pub(crate) fn at_px(&self, px: usize, heights: RowHeights) -> (usize, u32) {
+        match self.wrap {
+            Some(wrap) => wrap.at_px(px, heights),
+            None => heights.uniform_at(px, self.count()),
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "rows_tests.rs"]
+mod tests;

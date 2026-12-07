@@ -1,11 +1,14 @@
 //! Tests of the rows of blocks (ADR 0250): a block's rows come after its line's last row, a fold
 //! that hides its line break hides them, and rows kept through sets, folds and edits are the
-//! rows a wrap from scratch gives, as a reference built line by line says.
+//! rows a wrap from scratch gives, as a reference built line by line says, and so are their
+//! pixels (ADR 0246).
 //!
 //! Must not depend on: windows or the renderer.
 
 use proptest::prelude::*;
 
+use super::height_tests::check;
+use super::heights::Weights;
 use super::*;
 use crate::display_map::{Block, DisplayMap, EditKind, TabWidth};
 use crate::rope::{Rope, RopeEdit};
@@ -208,7 +211,10 @@ proptest! {
         changes in prop::collection::vec(change(), 1..8),
         columns in prop_oneof![Just(None), (10usize..24).prop_map(Some)],
         budget in 0usize..40,
+        (row, block_row) in (1usize..40, 1usize..40),
     ) {
+        // Pixels a row of text and a block's row: weighed apart, as the index allows.
+        let weights = Weights { row, block_row };
         let mut text = text;
         let mut rope = Rope::from(text.as_str());
         let mut map = DisplayMap::new(&rope, TabWidth::new(4));
@@ -303,6 +309,10 @@ proptest! {
             prop_assert_eq!(shown(&fresh, &after), expected.clone(), "from scratch");
             prop_assert_eq!(shown(&wrap, &after), expected, "kept through the changes");
             prop_assert_eq!(wrap.tree.summary(), fresh.tree.summary());
+            // Pixels and rows both ways (ADR 0246), kept rows as those from scratch.
+            let tops = check(&wrap, weights)?;
+            prop_assert_eq!(check(&fresh, weights)?, tops, "pixels kept through the changes");
+            check(&budgeted, weights)?;
             // y and row both ways; no offset is in a block's row.
             for row in 0..wrap.row_count() {
                 prop_assert_eq!(wrap.at_y(wrap.y_of(row)), AtY::Text(row));
