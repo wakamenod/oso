@@ -1604,6 +1604,7 @@ dependencies = [
 name = "oso-browser"
 version = "0.1.0"
 dependencies = [
+ "log",
  "oso-platform",
  "proptest",
  "serde_json",

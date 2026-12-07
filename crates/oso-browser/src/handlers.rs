@@ -45,6 +45,7 @@ mod display;
 pub(crate) mod downloads;
 pub(crate) mod far;
 pub(crate) mod favicons;
+mod fedcm;
 pub(crate) mod files;
 mod focus;
 mod foreign;
