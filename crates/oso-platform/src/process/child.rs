@@ -50,8 +50,8 @@ impl Child {
     }
 
     /// The memory the process holds now, in bytes: on macOS its physical footprint, which
-    /// Activity Monitor shows as its memory, and on Linux its resident set. Unsupported on
-    /// other systems, and an error once the process has been waited for, as its ID may be
+    /// Activity Monitor shows as its memory, on Linux its resident set, and on Windows its
+    /// private bytes, which Task Manager shows. Unsupported on other systems, and an error once the process has been waited for, as its ID may be
     /// another process's by then. A look costs a system call, or on Linux one read of `/proc`.
     pub fn footprint(&self) -> io::Result<u64> {
         self.process.footprint()
@@ -119,6 +119,14 @@ impl Child {
             stdout,
             stderr,
         })
+    }
+}
+
+#[cfg(windows)]
+impl std::os::windows::io::AsHandle for Child {
+    /// The process's handle, to duplicate a handle into it (ADR 0251).
+    fn as_handle(&self) -> std::os::windows::io::BorrowedHandle<'_> {
+        self.process.as_handle()
     }
 }
 

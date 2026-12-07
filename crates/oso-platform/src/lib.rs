@@ -7,7 +7,8 @@
 //! macOS, loading a library by its path and checking that code is signed as this app is, for
 //! CEF's framework, and decoding a web page's snapshot (ADR 0206); and reading a generic password
 //! from the person's keychain, for a dist's token (ADR 0212). For the view helper (ADR 0231),
-//! memory shared with a child, on Unix, and shutting a process into the system's sandbox; with
+//! memory shared with a child, and shutting a process into the system's sandbox, or on Windows
+//! starting it in one, with its pipes (`helper_pipe`, ADR 0251); with
 //! the `view-decoders` feature, on macOS, the helper's ImageIO decoders, and drawing PDFs and
 //! reading their outline and labels (step 5).
 //!
@@ -21,6 +22,8 @@
 pub mod clipboard;
 pub mod control;
 pub mod file_meta;
+#[cfg(windows)]
+pub mod helper_pipe;
 pub mod host;
 #[cfg(all(feature = "browser", target_os = "macos"))]
 pub mod image;
@@ -37,7 +40,7 @@ pub mod privacy;
 pub mod process;
 pub mod random;
 pub mod sandbox;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub mod shared_map;
 #[cfg(all(feature = "browser", target_os = "macos"))]
 pub mod signature;

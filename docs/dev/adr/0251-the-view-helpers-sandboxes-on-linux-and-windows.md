@@ -1,6 +1,6 @@
 # 0251. The view helper's sandboxes on Linux and Windows
 
-- Status: Accepted (the author, 2026-12-07); step 9b as built (2026-12-07)
+- Status: Accepted (the author, 2026-12-07); steps 9b and 9c-1 as built (2026-12-07)
 - Date: 2026-12-07
 
 ## Context
@@ -304,4 +304,68 @@ Each is one PR. Images turn on for a system only in that system's last PR.
     helper's build there: no change.
   - The picture flows (`images`, and the transcript's thumbnails) now check pixels on Linux
     too. CI's Linux e2e job and the Wayland one run them.
+
+## Step 9c-1, as built
+
+- **Bindings.** `windows-sys` 0.61.2 has more features than the decision lists. The
+  coordinator and the author approved each of these:
+  - `Win32_System_SystemServices`: the `PROCESS_MITIGATION_*_POLICY` structures the helper
+    checks (9c-2);
+  - `Win32_System_WindowsProgramming`: `PROCESS_CREATION_CHILD_PROCESS_RESTRICTED` and the
+    opt-out of `ALL APPLICATION PACKAGES`;
+  - `Win32_Security_Authorization`: the executable's ACE, below.
+- **The mitigation flags are written by hand.** `windows-sys` has none of the 64-bit
+  `PROCESS_CREATION_MITIGATION_POLICY_*_ALWAYS_ON` values, only three old 32-bit ones. The six
+  oso uses are written in `process/sandboxed.rs` from `winbase.h`. They are values, not
+  layouts. A wrong one fails closed: the helper checks each mitigation through the system's own
+  structures and stops if one is off.
+- **The executable's ACE (the author, 2026-12-07).** An AppContainer can open only what grants
+  its SID, or every (restricted) app package, and that includes its own image. So
+  `spawn_sandboxed` adds one allow ACE for the container's SID, read and execute, to the one
+  executable it starts (`process/sandboxed/container.rs`):
+  - it is added once and never removed;
+  - it changes no other ACE and no directory's ACL;
+  - the docs list it beside the profile as something that persists (9c-3).
+
+  The stand-in proves the ACE is that narrow: the child reads its own executable, but cannot
+  write to it, and cannot read a file beside it.
+- **LPAC from the start.** The helper opts out of `ALL APPLICATION PACKAGES`, and the ACE names
+  its own SID, so it works for LPAC and a plain AppContainer alike. CI decides whether LPAC
+  stays.
+- **The modules:**
+  - `process::spawn_sandboxed` returns the [`Child`] and oso's pipe ends. On Windows a `Child`
+    is now either the standard library's or one started by hand, with its job; dropping the
+    latter ends the process.
+  - `Child::footprint` works on Windows for both kinds: private bytes, through
+    `K32GetProcessMemoryInfo`.
+  - `Child` gives its process handle (`AsHandle`), which `helper_pipe::send_file` and
+    `SharedMap::send_to` duplicate into.
+  - `helper_pipe` sits beside `file_meta` in `layers.txt`, below `shared_map` and `process`,
+    which use it.
+  - `process.rs`'s Windows module moved to `process/other.rs`, and `shared_map`'s Unix parts to
+    `shared_map/unix.rs`.
+- **The handles are inheritable for a short window, a residual.**
+  - The helper's two pipe ends and the null device are inheritable from just before
+    `CreateProcessW` until their copies close just after. The handle list keeps everything else
+    from the helper.
+  - A child the standard library starts on another thread in that window inherits every
+    inheritable handle, as `Command` lists none. oso has no lock to take: no `static` is
+    allowed, and `spawn` is a free function.
+  - Such a child could get the helper's end of a pipe or the null device. It never gets a file
+    or the section, which are duplicated into the helper alone, nor oso's ends, which are never
+    inheritable. With the end of standard input, it could read requests meant for the helper.
+    With the end of standard output, it could write into the replies oso reads, and oso's reader
+    would see no end of them until that child ends too. The helper still ends with its job. The
+    coordinator accepted this residual (2026-12-07), as the standard library's own spawn has the
+    same race on Windows.
+- **The stand-in** (`oso-platform/tests/sandbox_windows.rs`). The test starts itself with
+  `spawn_sandboxed`, reads what to try from its standard input and reports by its exit code. It
+  shows that the child:
+  - cannot read a file in `%TEMP%`, list the profile, read a file beside its executable, write
+    to its executable, or start `whoami.exe`;
+  - can read its own executable;
+  - is ended by the job past its memory;
+  - reads a file sent to it, but not an inheritable handle of the parent's;
+  - cannot connect to a listener on the loopback address. Only this test names
+    `TcpListener` and `TcpStream`, each with an `expect` that gives this reason.
 

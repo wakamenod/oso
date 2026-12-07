@@ -53,7 +53,9 @@ privacy shared_map
 # `random` reads the system's random bytes, for session ids (ADR 0121, step 1 as built).
 # `host` gives the machine's name, for a terminal's OSC 7 directory (ADR 0141).
 # `thread_time` gives a thread's CPU time, for the syntax worker's limits (ADR 0172).
-file_meta random host thread_time
+# `helper_pipe` holds the view helper's pipes on Windows and duplicates a handle into it, for
+# `process` and `shared_map` (ADR 0251).
+file_meta random host thread_time helper_pipe
 # `library` loads a library by its path, and `signature` checks that code is signed as this app
 # is, for CEF's framework, and hashes a CEF download (ADR 0206). `image` decodes a web page's
 # snapshot (ADR 0206, B3c). `keychain` reads a generic password, a dist's token (ADR 0212).

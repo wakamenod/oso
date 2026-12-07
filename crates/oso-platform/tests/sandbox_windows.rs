@@ -1,0 +1,299 @@
+//! Windows' sandbox from the inside (ADR 0251): for each thing it must stop, this test starts
+//! itself with `spawn_sandboxed`, as oso starts the view helper, and the child tries that one
+//! thing. It reads what to try from its standard input, a pipe, and reports by its exit code,
+//! as its standard output goes to the test harness's lines. One child each, so that what one
+//! tries cannot help another.
+//!
+//! Must not depend on: anything but the crate's public items and the system's calls a child
+//! needs to know it is in an AppContainer.
+
+#![cfg(windows)]
+
+use std::ffi::OsString;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::windows::io::{AsHandle, AsRawHandle};
+use std::path::{Path, PathBuf};
+
+use oso_platform::helper_pipe;
+use oso_platform::process::{Executable, Sandboxed, SandboxedSpawn, spawn_sandboxed};
+
+/// The child's exit code when what it tried was refused.
+const REFUSED: i32 = 0;
+/// Its exit code when what it tried went through.
+const WENT_THROUGH: i32 = 10;
+
+/// The memory limit of every child: far more than the harness needs.
+const MEMORY_LIMIT: usize = 256 << 20;
+
+/// How a child may end: by one of the two codes, or otherwise, as the job ends it.
+#[derive(Debug, PartialEq, Eq)]
+enum Ended {
+    Code(i32),
+    Otherwise,
+}
+
+/// The files and places the children try, made before and removed after.
+struct Places {
+    /// A file in the person's temporary directory.
+    temp: PathBuf,
+    /// A file beside the executable, which the ACE does not reach.
+    sibling: PathBuf,
+    /// The person's profile.
+    profile: PathBuf,
+    /// The test's executable.
+    exe: PathBuf,
+}
+
+impl Places {
+    fn make() -> Self {
+        let id = std::process::id();
+        let exe = std::env::current_exe().unwrap();
+        let temp = std::env::temp_dir().join(format!("oso-sandbox-temp-{id}.txt"));
+        std::fs::write(&temp, b"temp").unwrap();
+        let sibling = exe.with_file_name(format!("oso-sandbox-sibling-{id}.txt"));
+        std::fs::write(&sibling, b"sibling").unwrap();
+        let profile = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap();
+        Self {
+            temp,
+            sibling,
+            profile,
+            exe,
+        }
+    }
+}
+
+impl Drop for Places {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.temp);
+        let _ = std::fs::remove_file(&self.sibling);
+    }
+}
+
+#[test]
+fn each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads() {
+    let places = Places::make();
+    let path = |p: &Path| p.to_string_lossy().into_owned();
+    let system = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap();
+    let tries: [(&str, String, Ended); 7] = [
+        ("read", path(&places.temp), Ended::Code(REFUSED)),
+        ("list", path(&places.profile), Ended::Code(REFUSED)),
+        ("read", path(&places.sibling), Ended::Code(REFUSED)),
+        ("write", path(&places.exe), Ended::Code(REFUSED)),
+        (
+            "spawn",
+            path(&system.join(r"System32\whoami.exe")),
+            Ended::Code(REFUSED),
+        ),
+        // Its own executable, which the ACE lets it read: the sandbox is not merely broken.
+        ("read", path(&places.exe), Ended::Code(WENT_THROUGH)),
+        ("memory", String::new(), Ended::Otherwise),
+    ];
+    for (what, arg, wanted) in tries {
+        let ended = run_child(&format!("{what}\t{arg}"), None);
+        assert_eq!(ended, wanted, "{what} {arg}");
+    }
+}
+
+#[test]
+fn a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it() {
+    let places = Places::make();
+    let given = std::fs::File::open(&places.temp).unwrap();
+    let ended = run_child(
+        "given",
+        Some(&|sandboxed| {
+            let value = helper_pipe::send_file(sandboxed.child.as_handle(), &given).unwrap();
+            format!("{value}\ttemp")
+        }),
+    );
+    assert_eq!(ended, Ended::Code(WENT_THROUGH), "a file it was sent");
+    // A handle this process could pass on: only the listed ones reach the child.
+    let kept = std::fs::File::open(&places.sibling).unwrap();
+    inheritable(&kept);
+    let value = kept.as_raw_handle() as usize;
+    let ended = run_child(&format!("given\t{value}\tsibling"), None);
+    assert_eq!(
+        ended,
+        Ended::Code(REFUSED),
+        "an inheritable handle of the parent"
+    );
+}
+
+/// The loopback address is closed to it.
+#[test]
+#[expect(
+    clippy::disallowed_types,
+    reason = "proves the sandbox closes the loopback (ADR 0251)"
+)]
+fn the_loopback_is_closed() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let ended = run_child(&format!("connect\t{address}"), None);
+    assert_eq!(ended, Ended::Code(REFUSED));
+}
+
+/// Starts a child, sends it `line`, or what `late` makes of the started child followed by
+/// `line`'s second part, and says how it ended.
+fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ended {
+    let test = Executable::absolute(std::env::current_exe().unwrap()).unwrap();
+    let args: Vec<OsString> = [
+        "sandboxed_child",
+        "--exact",
+        "--ignored",
+        "--test-threads=1",
+    ]
+    .map(OsString::from)
+    .to_vec();
+    let mut sandboxed = spawn_sandboxed(&SandboxedSpawn {
+        executable: &test,
+        args: &args,
+        memory_limit: MEMORY_LIMIT,
+    })
+    .unwrap();
+    let line = match late.map(|late| late(&sandboxed)) {
+        Some(rest) => format!("{line}\t{rest}"),
+        None => line.to_owned(),
+    };
+    writeln!(sandboxed.pipe.to_child, "{line}").unwrap();
+    let Sandboxed { mut child, pipe } = sandboxed;
+    drop(pipe.to_child);
+    let mut harness = Vec::new();
+    let _ = { pipe.from_child }.read_to_end(&mut harness);
+    match child.wait().unwrap().code() {
+        Some(code @ (REFUSED | WENT_THROUGH)) => Ended::Code(code),
+        _ => Ended::Otherwise,
+    }
+}
+
+/// Makes `file`'s handle inheritable, as a careless spawn would leave it.
+fn inheritable(file: &std::fs::File) {
+    use windows_sys::Win32::Foundation::{HANDLE_FLAG_INHERIT, SetHandleInformation};
+    // SAFETY: the handle is open for as long as `file` lives; one flag of it changes.
+    let done = unsafe {
+        SetHandleInformation(
+            file.as_raw_handle(),
+            HANDLE_FLAG_INHERIT,
+            HANDLE_FLAG_INHERIT,
+        )
+    };
+    assert_ne!(done, 0);
+}
+
+/// Whether this process runs in an AppContainer: only then is it the child.
+fn in_app_container() -> bool {
+    use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TokenIsAppContainer};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    let mut token = std::ptr::null_mut();
+    // SAFETY: the current process's pseudo handle is always valid; `token` is a local.
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) } == 0 {
+        return false;
+    }
+    // SAFETY: `token` was just opened for this caller.
+    let token = unsafe {
+        <std::os::windows::io::OwnedHandle as std::os::windows::io::FromRawHandle>::from_raw_handle(
+            token,
+        )
+    };
+    let (mut is, mut size) = (0u32, 0u32);
+    // SAFETY: the token is open, and the call writes four bytes into `is`.
+    let done = unsafe {
+        GetTokenInformation(
+            token.as_raw_handle(),
+            TokenIsAppContainer,
+            (&raw mut is).cast(),
+            4,
+            &raw mut size,
+        )
+    };
+    done != 0 && is != 0
+}
+
+/// What the child runs: it reads what to try, tries it, and ends with its exit code. Run
+/// otherwise, out of an AppContainer, it does nothing.
+#[test]
+#[ignore = "run only as the child of this file's tests, in the sandbox"]
+fn sandboxed_child() {
+    if !in_app_container() {
+        return;
+    }
+    let (input, _output) = helper_pipe::from_std_streams().unwrap();
+    let mut line = String::new();
+    BufReader::new(input).read_line(&mut line).unwrap();
+    let mut parts = line.trim_end().split('\t');
+    let (what, arg, rest) = (
+        parts.next().unwrap_or_default(),
+        parts.next().unwrap_or_default(),
+        parts.next().unwrap_or_default(),
+    );
+    let went = tried(what, arg, rest);
+    std::process::exit(if went { WENT_THROUGH } else { REFUSED });
+}
+
+/// Tries `what` with `arg`: whether it went through.
+fn tried(what: &str, arg: &str, rest: &str) -> bool {
+    match what {
+        "read" => std::fs::read(arg).is_ok(),
+        "list" => std::fs::read_dir(arg).is_ok(),
+        "write" => std::fs::OpenOptions::new().append(true).open(arg).is_ok(),
+        "spawn" => spawns(arg),
+        "connect" => connects(arg),
+        "memory" => {
+            let held = vec![1u8; 512 << 20];
+            held.iter()
+                .step_by(4096)
+                .map(|&b| u64::from(b))
+                .sum::<u64>()
+                > 0
+        }
+        "given" => {
+            let Ok(value) = arg.parse::<u64>() else {
+                return false;
+            };
+            // SAFETY: a value the parent sent: a handle it duplicated here for this child, or
+            // one of its own, which names nothing here or not a disk file.
+            let Ok(mut file) = (unsafe { helper_pipe::take_file(value) }) else {
+                return false;
+            };
+            let mut text = String::new();
+            file.read_to_string(&mut text).is_ok() && text == rest
+        }
+        _ => true,
+    }
+}
+
+/// Whether the program at `path` starts and ends.
+fn spawns(path: &str) -> bool {
+    use oso_platform::process::{Sink, Source, Spawn, spawn};
+    let Ok(tool) = Executable::absolute(path) else {
+        return false;
+    };
+    spawn(&Spawn {
+        executable: &tool,
+        args: &[],
+        cwd: None,
+        project: None,
+        inherit: &[],
+        stdin: Source::Closed,
+        stdout: Sink::Null,
+        stderr: Sink::Null,
+        own_process_group: false,
+        own_session: false,
+        set: &[],
+        terminal: None,
+        pass_fd: None,
+        args_logged: false,
+    })
+    .and_then(|mut child| child.wait())
+    .is_ok()
+}
+
+/// Whether a connection to `address` is made.
+#[expect(
+    clippy::disallowed_types,
+    reason = "proves the sandbox closes the loopback (ADR 0251)"
+)]
+fn connects(address: &str) -> bool {
+    let Ok(address) = address.parse() else {
+        return false;
+    };
+    std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(2)).is_ok()
+}

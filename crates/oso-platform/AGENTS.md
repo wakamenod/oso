@@ -19,9 +19,12 @@ from a descriptor serve the restart of terminals, `oso dev`'s (ADR 0120, step 11
 as descriptor 3 (`ControlStream::inherited`, `process::PassedFd`, ADR 0133; its number is
 `privacy::inheritance`'s). The view helper takes its end of such a pair the same way
 (ADR 0231). `shared_map` makes memory shared with it whose size cannot change: a POSIX shared
-memory object on macOS, a sealed `memfd` on Linux. oso's side maps it read-only and only copies
+memory object on macOS, a sealed `memfd` on Linux, a section backed by the page file on Windows
+(ADR 0251). On Windows `process::spawn_sandboxed` starts the helper in its AppContainer, with
+mitigations, in a job, and `helper_pipe` holds its two pipes and duplicates a file or the
+section into it. oso's side maps it read-only and only copies
 out of it; the helper's alone writes. `sandbox` shuts the calling process into the system's
-sandbox, on macOS only; elsewhere it fails, and nothing that needed it runs (ADR 0231). With the
+sandbox, on macOS and on Linux on x86_64 and aarch64 (ADR 0251); elsewhere it fails, and nothing that needed it runs (ADR 0231). With the
 `view-decoders` feature, which only `oso-view-helper` turns on, on macOS, `image_io` reads a
 picture's size from its header and draws it through ImageIO, for HEIC, HEIF and TIFF; it runs in
 the helper's sandbox, never in oso's process. Process spawning lives in `process`, and pseudo-terminals in
