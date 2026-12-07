@@ -100,8 +100,9 @@ the author through the orchestrator.
   ([ADR 0027](0027-theme.md), [ADR 0089](0089-built-in-themes-switched-at-run-time.md)).
   Heading levels take distinct hues, normal weight, and **level 1 is bold** in place of a taller
   row (the author). Stars are dim.
-- **oso-render gains a strike-through attribute** for `Strike`. Until it draws, struck text is
-  dim.
+- **oso-render gains a strike-through attribute** for `Strike`. Until it drew (step 13), struck
+  text was dim; it is now in the text's colour with a line through it, as Emacs's
+  `:strike-through t`.
 
 ### 4. The look, in stages
 
@@ -389,8 +390,8 @@ Approved through the orchestrator (2026-12-05).
   `[YYYY-MM-DD ...]` outside verbatim, code and links.
 - Faces: level 1 is the main text colour, bold; `Strong` and `Todo` are bold, `Emphasis` italic,
   `Underline` underlined. Fonts' styles show in a "styled" view, which until now only a
-  session's transcript was; an Org buffer is one now. `OrgMeta`, `Strike` (until strike
-  drawing, step 13), `Done` and `Tag` are dim, in the prompt's colour, and are held to 4.5:1 on
+  session's transcript was; an Org buffer is one now. `OrgMeta`, `Done` and `Tag` are dim
+  (`Strike` was too, until step 13 drew it struck), in the prompt's colour, and are held to 4.5:1 on
   every background a text row can have; the rest are held to the syntax classes' contrast.
 - Levels 2 to 8 take a palette token of their own, `OrgLevel(n)`. In `dark` and `light`, levels
   2 to 6 are the author's Emacs's: modus-vivendi's and modus-operandi's `outline-2` to
@@ -1149,6 +1150,22 @@ which `org-cycle` does before anything else (`org-cycle-level-after-item/entry-c
   `org-indent-mode`'s per-level virtual prefix (step 12a, ADR 0237); a src block's code by its language
   (Q1; `TAB`, `RET` and `C-M-\` done by ADR 0242); inline tasks, LaTeX environments and property values' alignment (Q4).
 - **Public items:** `indent::org`, as the other modes' rules; the rest is crate-private.
+
+#### Step 13 as built, part A: struck text
+
+- A row's looks (`rows/looks.rs`) keep struck cells as they keep underlined ones, up to
+  `MAX_STRETCHES` runs a row, past which a row's text has no line through it; the wrap mark and
+  a fold's placeholder are never struck. Hidden `+` markers (ADR 0244) take no cells, so only
+  what shows is struck.
+- The scene draws them as underlines are drawn, one function for both (`boxes::row_lines`):
+  under the glyphs, through the cells' middle as `through` puts a terminal's and deprecated
+  code's strikes, in `OrgStrike`'s colour, now the text's, or the text's on a fill.
+- Struck text is no longer dim: Emacs's `+` is `:strike-through t` and keeps the colour.
+- Limit, left for a follow-up: a byte has one highlight, its innermost span's, so markup
+  nested in a span takes none of the outer span's look. In `+struck with /it/ inside+` the
+  `it` is italic and not struck, and the line breaks there; in `*a /b/ c*` the `b` is italic
+  and not bold. Emacs combines nested faces, and so is the target: the syntax layer gives the
+  outer spans' looks beside the highlights, and a cell's look takes them all in.
 
 ### Steps
 

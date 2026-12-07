@@ -775,12 +775,13 @@ pub(crate) mod tests {
             | Face::OrgStrong
             | Face::OrgEmphasis
             | Face::OrgUnderline
+            | Face::OrgStrike
             | Face::OrgBullet
             | Face::OrgTable
             | Face::OrgTodo
             | Face::OrgDate
             | Face::OrgCheckbox => &SYNTAX_PAIRS,
-            Face::OrgMeta | Face::OrgStrike | Face::OrgDone | Face::OrgTag => &QUIET_SYNTAX_PAIRS,
+            Face::OrgMeta | Face::OrgDone | Face::OrgTag => &QUIET_SYNTAX_PAIRS,
             // A fold's placeholder, on whatever a buffer's text is on (ADR 0229).
             Face::FoldPlaceholder => &QUIET_SYNTAX_PAIRS,
             // A jump's label is read on its own fill (ADR 0116). Nothing else is drawn on it, as
@@ -1064,22 +1065,23 @@ pub(crate) mod tests {
         let looks: Vec<_> = (FACES.iter())
             .map(|face| (*face, Look::of_face(*face)))
             .filter(|(_, look)| *look != Look::default())
-            .map(|(face, look)| (face, look.style, look.underlined))
+            .map(|(face, look)| (face, look.style, look.underlined, look.struck))
             .collect();
         assert_eq!(
             looks,
             [
-                (Face::SessionHeading, Bold, false),
-                (Face::SessionStrong, Bold, false),
-                (Face::SessionStrongCode, Bold, false),
-                (Face::SessionEmphasis, Italic, false),
-                (Face::SessionLink, Regular, true),
-                (Face::SessionThinking, Italic, false),
-                (Face::OrgHeading1, Bold, false),
-                (Face::OrgStrong, Bold, false),
-                (Face::OrgEmphasis, Italic, false),
-                (Face::OrgUnderline, Regular, true),
-                (Face::OrgTodo, Bold, false),
+                (Face::SessionHeading, Bold, false, false),
+                (Face::SessionStrong, Bold, false, false),
+                (Face::SessionStrongCode, Bold, false, false),
+                (Face::SessionEmphasis, Italic, false, false),
+                (Face::SessionLink, Regular, true, false),
+                (Face::SessionThinking, Italic, false, false),
+                (Face::OrgHeading1, Bold, false, false),
+                (Face::OrgStrong, Bold, false, false),
+                (Face::OrgEmphasis, Italic, false, false),
+                (Face::OrgUnderline, Regular, true, false),
+                (Face::OrgStrike, Regular, false, true),
+                (Face::OrgTodo, Bold, false, false),
             ]
         );
     }

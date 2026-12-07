@@ -178,7 +178,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::OrgStrong => (FgMain, BgMain),
         Face::OrgEmphasis => (SynMarkup, BgMain),
         Face::OrgUnderline => (FgMain, BgMain),
-        Face::OrgStrike => (FgPrompt, BgMain),
+        Face::OrgStrike => (FgMain, BgMain),
         Face::OrgBullet => (SynMacro, BgMain),
         Face::OrgTable => (SynString, BgMain),
         Face::OrgTodo => (SynHeading, BgMain),

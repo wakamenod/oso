@@ -405,7 +405,7 @@ pub enum Face {
     OrgEmphasis,
     /// Org's underlined text, underlined.
     OrgUnderline,
-    /// Org's struck text, dim until the renderer strikes text through.
+    /// Org's struck text, in the text's colour with a line through it.
     OrgStrike,
     /// An Org list item's bullet.
     OrgBullet,

@@ -266,6 +266,27 @@ fn a_links_line_is_inside() {
     assert_eq!(under(1), [(66.0, 1.0)]);
 }
 
+#[test]
+fn orgs_struck_text_has_a_line_through_its_cells_middle_in_the_texts_colour() {
+    let buffer = Buffer::from_text("t", "ab\ncd");
+    let mut highlights = Highlights::new(5);
+    highlights.replace(0..5, [(1, None), (1, Some(Highlight::Strike)), (3, None)]);
+    let content = TextView {
+        highlights: Some(&highlights),
+        styled: true,
+        ..view(&buffer)
+    };
+    let scene = scene_of(&[ruled(PaneContent::Text(content), 2)]);
+    let ink = theme().foreground(Face::OrgStrike);
+    assert_eq!(ink, theme().foreground(Face::Text));
+    let struck: Vec<_> = (rects(&scene).into_iter())
+        .filter(|rect| rect.2 == ink && rect.1[1] == 1.0)
+        .map(|rect| (rect.0, rect.1[0]))
+        .collect();
+    // `b`'s one cell, in the middle of its row from 48 to 68 px.
+    assert_eq!(struck, [([48.0, 58.0], 10.0)]);
+}
+
 /// A pane that is a line, in rows from 2 and columns 3 to 12.
 fn rule(rows: usize) -> Pane<'static> {
     let (ink, above, below) = (Face::Prompt, Face::Text, Face::Float);

@@ -11,7 +11,7 @@ use oso_core::frame::{self, CellRect, PixelRect};
 use oso_core::motion;
 use oso_platform::text::{CellMetrics, TextSystem};
 
-use super::boxes::underline_links;
+use super::boxes::{Line, row_lines};
 use super::marks::draw_marks;
 use super::rules::draw_rules;
 use super::{Covered, Draws, Fade, GlyphSource, RowFaces, line_width};
@@ -198,15 +198,16 @@ pub(super) fn draw_text<G: GlyphSource>(
                 .map(|cells| cells.column as i64..(cells.column + cells.columns) as i64),
         });
         let faces = (faces, Covered::on(view.labels, frame_row), fade);
-        if !shaped_row.underlines().is_empty() {
-            let row = (&row_layout, index);
-            underline_links(
-                draws,
-                row,
-                shaped_row.underlines(),
-                plain.on(frame_row),
-                metrics,
-            );
+        let lines = [
+            (shaped_row.underlines(), Line::Under, Face::SessionLink),
+            (shaped_row.strikes(), Line::Through, Face::OrgStrike),
+        ];
+        for (runs, kind, face) in lines {
+            if !runs.is_empty() {
+                let row = (&row_layout, index);
+                let on = (plain.on(frame_row), metrics);
+                row_lines(draws, row, runs, on, (kind, face));
+            }
         }
         if !draws.row((&row_layout, index), shaped_row, faces, system, glyphs) {
             break;
