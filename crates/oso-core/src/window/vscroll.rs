@@ -135,8 +135,9 @@ impl<'a> PxRows<'a> {
     ///
     /// # Errors
     ///
-    /// [`Edge::End`] when the top would go past the last row's top, or is there; [`Edge::Start`]
-    /// when the window's top is the first pixel.
+    /// [`Edge::End`] when the top would go past the last row's top, or is there, or cannot go
+    /// down: a block below the last line is no top's; [`Edge::Start`] when the window's top is
+    /// the first pixel.
     pub(crate) fn screen(&self, at: TopPx, forward: bool) -> Result<TopPx, Edge> {
         let page = self
             .window()
@@ -146,13 +147,28 @@ impl<'a> PxRows<'a> {
         if forward {
             let last = self.top(self.rows.count() - 1);
             match px.checked_add(page) {
-                Some(target) if px < last && target <= last => Ok(self.resolve(target, true)),
+                Some(target) if px < last && target <= last => self.down_to(px, target),
                 _ => Err(Edge::End),
             }
         } else if px == 0 {
             Err(Edge::Start)
         } else {
             Ok(self.resolve(px.saturating_sub(page), false))
+        }
+    }
+
+    /// The top that puts the window's top at pixel `target` going down from pixel `px`, as
+    /// [`PxRows::resolve`] makes it.
+    ///
+    /// # Errors
+    ///
+    /// [`Edge::End`] when that top is not below `px`: `target` is in the block below the last
+    /// line, which a top never rests in and has no row after it to go to (ADR 0250).
+    fn down_to(&self, px: usize, target: usize) -> Result<TopPx, Edge> {
+        let next = self.resolve(target, true);
+        match self.px(next) > px {
+            true => Ok(next),
+            false => Err(Edge::End),
         }
     }
 
@@ -171,7 +187,7 @@ impl<'a> PxRows<'a> {
             return match first.checked_add(count) {
                 Some(next) if next <= last && first < last => match count {
                     0 => Ok(self.valid(at)),
-                    _ => Ok(self.resolve(self.top(next), true)),
+                    _ => self.down_to(px, self.top(next)),
                 },
                 _ => Err(Edge::End),
             };

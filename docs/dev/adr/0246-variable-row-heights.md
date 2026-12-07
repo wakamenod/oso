@@ -231,6 +231,8 @@ at once.
   and to its line when it moves up, as ADR 0250 has it.
 - **Counts:** `C-v` and `M-v` page by the window's pixels less two base rows, at least one. `C-u N
   C-v`, `scroll-up-line` and the like count rows as the screen counts them, each its own height.
+  Going down, a step whose top would not move is the buffer's end, as the row rules' is: a
+  block below the last line that fits the window holds no top and has no row after it.
   The wheel moves by its rows of the base height, and going down stops once the last row's
   bottom is at the window's bottom. `C-l` puts the cursor's row's top a number of base rows
   below the window's top, or its bottom above the window's bottom, snapped toward the row so
