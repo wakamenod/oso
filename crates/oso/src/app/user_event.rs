@@ -133,16 +133,10 @@ pub enum UserEvent {
     /// or before (ADR 0231, step 8).
     PicturesKept(SessionKey, Vec<String>),
     /// The viewer has answers to take (ADR 0231).
-    #[cfg_attr(
-        not(target_os = "macos"),
-        expect(dead_code, reason = "no view helper starts here")
-    )]
+    #[cfg_attr(not(unix), expect(dead_code, reason = "no view helper starts here"))]
     Viewed,
     /// A picture's request never reached the view helper (ADR 0231).
-    #[cfg_attr(
-        not(target_os = "macos"),
-        expect(dead_code, reason = "no view helper starts here")
-    )]
+    #[cfg_attr(not(unix), expect(dead_code, reason = "no view helper starts here"))]
     NotViewed(u64, images::NotAsked),
     /// The picture image-mode's `n` or `p` visits was found, or why none (ADR 0231).
     PictureFound(Box<images::PictureFound>),

@@ -1,6 +1,6 @@
 # 0251. The view helper's sandboxes on Linux and Windows
 
-- Status: Accepted (the author, 2026-12-07)
+- Status: Accepted (the author, 2026-12-07); step 9b as built (2026-12-07)
 - Date: 2026-12-07
 
 ## Context
@@ -274,3 +274,34 @@ Each is one PR. Images turn on for a system only in that system's last PR.
 - **Decoding unsandboxed on Linux and Windows, with only the memory and time limits.** This was
   ADR 0231's first wording. Step 3 rejected it (oso-2, 2026-12-06): no decoding outside a
   sandbox on any system.
+
+## Step 9b, as built
+
+- **9b-1, the filter (#960):**
+  - `oso_platform::sandbox`'s private `filter` builds the program: classic BPF, plain data. Its
+    tests run each program in a small interpreter, on every system.
+  - `linux` holds the rules from `libc`'s numbers, in four groups (descriptors, memory, the
+    runtime, refused), each with its reason. `libc` has no `AUDIT_ARCH_*`, so the two are made
+    from `<linux/audit.h>`'s parts.
+  - **The standard library's `statx` (a finding).** Once `statx` has worked in a process, the
+    standard library's `metadata()` reports a later refusal as an error rather than asking
+    `fstat`. So the decision's fallback cannot be counted on in a process that asked before.
+    `oso_platform::file_meta::stat_open` asks `fstat` by the descriptor alone. The helper's
+    file reads and `SharedMapWriter::open` use it.
+  - `tests/sandbox_linux.rs` starts one child per thing the sandbox must stop. The helper's
+    tests in its sandbox run on Linux too, with every format, an SVG naming a file, and a zlib
+    bomb.
+  - The `sandbox-arm` job runs them on `ubuntu-24.04-arm`, and `ci-ok` needs it. As no pull
+    request runs CI (ADR 0188), each step's branch is proven by a run the coordinator dispatches
+    on its head before its PR opens.
+- **9b-2, images on Linux:**
+  - oso starts the helper where `sandbox::SUPPORTED` holds, macOS and Linux on x86_64 and
+    aarch64. Elsewhere a view says "Images are not yet shown on this system." PDFs stay macOS's:
+    off it, a PDF's view says so and `C-c C-o` opens the system's viewer (ADR 0249).
+  - On Linux on those two, `just install` builds the helper in a cargo invocation of its own.
+    It puts it beside `oso`, where oso looks for it, before `oso`, as on macOS.
+  - `release-safety` and the `no_decoders` guard already run on Linux in CI and check the
+    helper's build there: no change.
+  - The picture flows (`images`, and the transcript's thumbnails) now check pixels on Linux
+    too. CI's Linux e2e job and the Wayland one run them.
+

@@ -27,7 +27,9 @@
 //!   the same pixels shown again keep it, so the renderer may use a texture it kept, and it
 //!   never takes other pixels for one.
 //! - Opening a picture's file runs nothing of the file's: the helper reads its bytes in its
-//!   sandbox. Off macOS no helper starts, and a view says that pictures are not shown there yet.
+//!   sandbox. A helper starts only where oso has a sandbox for it, macOS and Linux on x86_64
+//!   and aarch64 (ADR 0251); elsewhere a view says that pictures are not shown there yet. PDFs
+//!   are shown on macOS only.
 //! - A PDF buffer's windows have views of their own (`pdfs`, step 5b), which share the cache,
 //!   the budget and the opener; the opener hands their files to a helper in its PDF role.
 //! - A native session's transcript's thumbnails (`thumbs`, step 8) share the cache and the
@@ -36,7 +38,6 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-#[cfg(target_os = "macos")]
 use std::sync::mpsc::Sender;
 use std::time::Instant;
 
@@ -62,9 +63,7 @@ mod pdfs;
 mod places;
 mod thumbs;
 
-#[cfg(target_os = "macos")]
-use opener::Open;
-use opener::{SharedViewer, lock};
+use opener::{Open, SharedViewer, lock};
 
 /// The bytes of the pictures windows draw in one frame.
 const SHOWN_BUDGET: u64 = 256 << 20;
@@ -74,10 +73,6 @@ const TOO_MANY: &str = "Too many pictures are shown at once: this one waits for 
 
 /// Why a request never reached the helper.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(target_os = "macos"),
-    expect(dead_code, reason = "no helper starts off macOS")
-)]
 pub enum NotAsked {
     /// No helper beside oso's executable.
     NoHelper,
@@ -89,7 +84,6 @@ pub enum NotAsked {
 #[derive(Default)]
 pub(in crate::app) struct Images {
     /// The opener's queue, once its thread has started.
-    #[cfg(target_os = "macos")]
     opener: Option<Sender<Open>>,
     /// The viewer, once the opener found the helper and started it.
     viewer: SharedViewer,
@@ -115,13 +109,8 @@ fn not_asked_line(not_asked: NotAsked) -> &'static str {
     }
 }
 
-/// The line a view shows where no helper runs.
-#[cfg(not(target_os = "macos"))]
-const NOT_HERE: &str = if cfg!(target_os = "linux") {
-    "Images are not yet shown on Linux."
-} else {
-    "Images are not yet shown on this system."
-};
+/// The line a view shows where oso has no sandbox for the helper, which then never starts.
+const NOT_HERE: &str = "Images are not yet shown on this system.";
 
 impl Images {
     fn view_mut(&mut self, slot: u64) -> Option<&mut View> {
@@ -275,21 +264,19 @@ impl App {
     /// Sends one view's request to the opener, or stops the view where none can be sent.
     fn ask_image(&mut self, slot: u64, path: PathBuf, ask: Ask) {
         let pdf = self.images.is_pdf_slot(slot);
-        #[cfg(target_os = "macos")]
-        let line = (!self.images.send(
-            Open {
+        let line = if pdf && !cfg!(target_os = "macos") {
+            Some(pdfs::PDF_NOT_HERE)
+        } else if !oso_platform::sandbox::SUPPORTED {
+            Some(NOT_HERE)
+        } else {
+            let open = Open {
                 slot,
                 path,
                 ask,
                 pdf,
-            },
-            &self.waker,
-        ))
-        .then_some("Pictures are not shown: no thread could open the file.");
-        #[cfg(not(target_os = "macos"))]
-        let line = {
-            let _ = (path, ask);
-            Some(if pdf { pdfs::PDF_NOT_HERE } else { NOT_HERE })
+            };
+            (!self.images.send(open, &self.waker))
+                .then_some("Pictures are not shown: no thread could open the file.")
         };
         if let Some(line) = line {
             self.images.stop(slot, line);
@@ -564,7 +551,6 @@ fn whole(length: f32) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(target_os = "macos")]
     #[test]
     fn the_helper_starts_with_no_arguments_and_the_default_bounds() {
         let (args, bounds) = super::opener::launch(false);
@@ -572,7 +558,6 @@ mod tests {
         assert_eq!(bounds, oso_view::client::Bounds::default());
     }
 
-    #[cfg(target_os = "macos")]
     #[test]
     fn the_pdf_helper_starts_with_pdf_and_the_default_bounds() {
         let (args, bounds) = super::opener::launch(true);

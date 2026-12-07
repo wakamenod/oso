@@ -139,16 +139,19 @@ install dir="" app="":
             | sed -n 's|.*"executable":"\([^"]*/oso\)".*|\1|p' | tail -n 1)
     fi
     [ -f "$bin" ] || { echo "error: cargo reported no oso binary"; exit 1; }
-    # On macOS, the view helper that decodes pictures in its sandbox, in a cargo invocation of its
-    # own, so that its decoders' features never reach oso's build (ADR 0231). Elsewhere none is
-    # installed: there is no sandbox for it yet, and oso starts none.
+    # The view helper that decodes pictures in its sandbox, in a cargo invocation of its own, so
+    # that its decoders' features never reach oso's build (ADR 0231): on macOS, and on Linux on
+    # x86_64 and aarch64, where it has a sandbox (ADR 0251). Elsewhere none is installed, and oso
+    # starts none.
     view_helper=""
-    if [ "$os" = Darwin ]; then
-        view_helper=$(cargo build --locked --release -p oso-view-helper \
-            --features oso-view-helper/helper --message-format=json-render-diagnostics \
-            | sed -n 's|.*"executable":"\([^"]*/oso-view-helper\)".*|\1|p' | tail -n 1)
-        [ -f "$view_helper" ] || { echo "error: cargo reported no oso-view-helper binary"; exit 1; }
-    fi
+    case "$os:$(uname -m)" in
+        Darwin:* | Linux:x86_64 | Linux:aarch64)
+            view_helper=$(cargo build --locked --release -p oso-view-helper \
+                --features oso-view-helper/helper --message-format=json-render-diagnostics \
+                | sed -n 's|.*"executable":"\([^"]*/oso-view-helper\)".*|\1|p' | tail -n 1)
+            [ -f "$view_helper" ] || { echo "error: cargo reported no oso-view-helper binary"; exit 1; }
+            ;;
+    esac
     commit=$(git describe --always --dirty 2>/dev/null || echo unknown)
     crate=$(cargo pkgid --locked -p oso | sed 's/.*[#@]//')
     mkdir -p "$dir"
@@ -232,13 +235,24 @@ install dir="" app="":
             echo "with the browser but no CEF: the browser says it needs one; \`just cef-unpack\` puts one where this takes it"
         fi
     else
+        # The helper first, beside oso, where oso looks for it (ADR 0251): a running oso starts
+        # this one at its next picture, as on macOS.
+        if [ -n "$view_helper" ]; then
+            [ ! -d "$dir/oso-view-helper" ] || { echo "error: $dir/oso-view-helper is a directory"; exit 1; }
+            tmp=$(mktemp "$dir/.oso-view-helper.install.XXXXXX")
+            trap 'rm -f "$tmp"' EXIT
+            cp "$view_helper" "$tmp"
+            chmod 755 "$tmp"
+            mv -f "$tmp" "$dir/oso-view-helper"
+            trap - EXIT
+        fi
         tmp=$(mktemp "$dir/.oso.install.XXXXXX")
         trap 'rm -f "$tmp"' EXIT
         cp "$bin" "$tmp"
         chmod 755 "$tmp"
         mv -f "$tmp" "$dir/oso"
         trap - EXIT
-        echo "installed oso $crate ($commit) at $dir/oso"
+        echo "installed oso $crate ($commit) at $dir/oso${view_helper:+, with oso-view-helper beside it}"
     fi
     case ":$PATH:" in
         *":$dir:"*) ;;

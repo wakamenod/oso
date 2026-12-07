@@ -1,33 +1,27 @@
 //! The opener's thread, oso-view-open (ADR 0231, step 4a): it finds the view helper beside oso's
 //! executable at the first request and starts the viewer, then opens each request's file as oso
 //! opens any file, off the UI thread, and hands it to the viewer. A PDF's request goes to a
-//! viewer of its own, whose helper starts with `pdf` in its fonts sandbox (step 5).
+//! viewer of its own, whose helper starts with `pdf` in its fonts sandbox (step 5), on macOS
+//! only. It is asked of only where oso has a sandbox for the helper (ADR 0251).
 //!
 //! Must not depend on: the views, the cache or the editor; it takes requests and wakes the UI
 //! thread.
 
-#[cfg(target_os = "macos")]
 use std::path::PathBuf;
-#[cfg(target_os = "macos")]
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use oso_view::client::Viewer;
-#[cfg(target_os = "macos")]
 use oso_view::client::{Ask, Bounds, Job};
 
-#[cfg(target_os = "macos")]
 use super::super::super::{UserEvent, Waker};
-#[cfg(target_os = "macos")]
 use super::{Images, NotAsked};
 
 /// The view helper's executable, beside oso's.
-#[cfg(target_os = "macos")]
 const HELPER: &str = "oso-view-helper";
 
 /// A request for the opener's thread: open `path` and ask the viewer `ask` of it, the PDF
 /// viewer's if `pdf`.
-#[cfg(target_os = "macos")]
 pub(super) struct Open {
     pub(super) slot: u64,
     pub(super) path: PathBuf,
@@ -45,14 +39,12 @@ pub(super) fn lock(viewer: &SharedViewer) -> MutexGuard<'_, [Option<Arc<Viewer>>
 
 /// The arguments and bounds the helper starts with: none for pictures, `pdf` for PDFs, and the
 /// default bounds (ADR 0231, steps 4 and 5). A test holds them there.
-#[cfg(target_os = "macos")]
 pub(super) fn launch(pdf: bool) -> (Vec<std::ffi::OsString>, Bounds) {
     let args = if pdf { vec!["pdf".into()] } else { Vec::new() };
     (args, Bounds::default())
 }
 
 /// The helper beside oso's executable, where links lead.
-#[cfg(target_os = "macos")]
 fn helper() -> Option<oso_platform::process::Executable> {
     let oso = std::env::current_exe().ok()?.canonicalize().ok()?;
     let path = oso.with_file_name(HELPER);
@@ -64,7 +56,6 @@ fn helper() -> Option<oso_platform::process::Executable> {
 
 /// The opener's thread: finds and starts the helper of each role at its first request, then
 /// opens each request's file as oso opens any file, read-only, and hands it to the viewer.
-#[cfg(target_os = "macos")]
 fn open_files(queue: &mpsc::Receiver<Open>, shared: &SharedViewer, waker: &Waker) {
     let mut viewers: [Option<Arc<Viewer>>; 2] = [None, None];
     let mut no_helper = [false; 2];
@@ -94,7 +85,6 @@ fn open_files(queue: &mpsc::Receiver<Open>, shared: &SharedViewer, waker: &Waker
 
 /// The viewer of the helper beside oso, in the PDF role if `pdf`, which wakes the UI thread
 /// with each answer; none if there is no helper there or its thread could not start.
-#[cfg(target_os = "macos")]
 fn start_viewer(waker: &Waker, pdf: bool) -> Option<Viewer> {
     let program = helper()?;
     let waker = waker.clone();
@@ -108,7 +98,6 @@ fn start_viewer(waker: &Waker, pdf: bool) -> Option<Viewer> {
         .ok()
 }
 
-#[cfg(target_os = "macos")]
 impl Images {
     /// Sends `open` to the opener, starting its thread the first time. False if it cannot.
     pub(super) fn send(&mut self, open: Open, waker: &Waker) -> bool {
