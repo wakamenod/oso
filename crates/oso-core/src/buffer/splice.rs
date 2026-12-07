@@ -206,7 +206,7 @@ fn sync_as(
         .as_ref()
         .is_some_and(|wraps| wraps.len() < SPLICES_READ);
     let before = read.then(|| display.snapshot());
-    display.sync_replaced(text, edit, replaced, inserted, kind);
+    let rescaled = display.sync_replaced(text, edit, replaced, inserted, kind);
     if let Some(wraps) = wraps {
         let (before, after) = match (before, wraps.last()) {
             (Some(before), _) => (before, display.snapshot()),
@@ -215,9 +215,21 @@ fn sync_as(
         };
         wraps.push(WrapSplice {
             before,
-            after,
+            after: after.clone(),
             edit: edit.clone(),
         });
+        // The lines whose scale it changed past those it touched wrap again with it, each a
+        // splice over itself (ADR 0246, PR 7).
+        for lines in rescaled {
+            wraps.push(WrapSplice {
+                before: after.clone(),
+                after: after.clone(),
+                edit: RopeEdit {
+                    old: lines.clone(),
+                    new: lines,
+                },
+            });
+        }
     }
 }
 

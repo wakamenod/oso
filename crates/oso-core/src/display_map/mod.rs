@@ -47,6 +47,7 @@ mod folded;
 mod glyphs;
 mod hiding;
 mod line_prefixes;
+mod markdown_headings;
 mod opened;
 mod preedit;
 mod prefixed;
@@ -69,9 +70,11 @@ use fold_map::FoldMap;
 pub use fold_map::{Fold, MAX_PLACEHOLDER_BYTES};
 use line_prefixes::LinePrefixes;
 pub(crate) use line_prefixes::PrefixRule;
+use markdown_headings::MarkdownHeadings;
 pub(crate) use opened::Opened;
 pub use preedit::{Preedit, row_clusters};
 pub(crate) use prefixed::LinePrefix;
+pub(crate) use scaled::Headings;
 pub(crate) use tab_map::{Piece, PiecesAfter, PiecesBefore};
 pub use tab_map::{TabMap, TabPoint};
 
@@ -271,6 +274,8 @@ pub struct DisplayMap {
     opened: Vec<Opened>,
     /// Where headings are, for the lines' prefixes (ADR 0237).
     prefixes: LinePrefixes,
+    /// Where a Markdown buffer's level-1 headings are, while they are scaled (ADR 0246).
+    markdown: MarkdownHeadings,
     /// What shows nothing inside lines (ADR 0244).
     conceals: ConcealMap,
     /// How many times the conceals changed (ADR 0244).
@@ -294,6 +299,7 @@ impl DisplayMap {
             fold_revision: 0,
             opened: Vec::new(),
             prefixes: LinePrefixes::default(),
+            markdown: MarkdownHeadings::default(),
             conceals: ConcealMap::new(buffer.len()),
             conceal_revision: 0,
             conceal_watch: ConcealWatch::default(),
@@ -319,7 +325,9 @@ impl DisplayMap {
 
     /// [`DisplayMap::sync`] of an edit that replaced `replaced` with `inserted` bytes as
     /// `kind` says, which the folds follow (ADR 0229, 4). O(log f) more, plus the folds it
-    /// meets.
+    /// meets. Returns the lines whose scale it changed past the lines that hold its new text,
+    /// in the text after it, for the windows to wrap again with it: a Markdown fence it made or
+    /// took away, or an underline it typed (ADR 0246, PR 7).
     pub(crate) fn sync_replaced(
         &mut self,
         buffer: &Rope,
@@ -327,9 +335,10 @@ impl DisplayMap {
         replaced: std::ops::Range<usize>,
         inserted: usize,
         kind: EditKind,
-    ) {
+    ) -> Vec<std::ops::Range<usize>> {
         self.tab_map.sync(buffer, edit);
         let section = self.prefixes.sync(buffer, edit);
+        let rescaled = self.markdown.sync(buffer, edit);
         self.follow_opened(&replaced, inserted, kind);
         self.conceals
             .edit(replaced.clone(), inserted, self.tab_map.summary().bytes);
@@ -339,6 +348,7 @@ impl DisplayMap {
         }
         self.blocks.edit(replaced.clone(), inserted);
         self.folds.edit(replaced, inserted, kind, &self.tab_map);
+        rescaled
     }
 
     /// Adds invalid bytes, each shown as `\xNN`, at `base` plus each
@@ -375,6 +385,7 @@ impl DisplayMap {
             fold_revision: self.fold_revision,
             revision: 0,
             prefixes: self.prefixes.clone(),
+            markdown: self.markdown.clone(),
             conceals: self.conceals.clone(),
             conceal_revision: self.conceal_revision,
             blocks: self.blocks.clone(),
@@ -407,6 +418,7 @@ pub struct DisplaySnapshot {
     /// against; 0 for one taken from a map alone.
     revision: u64,
     prefixes: LinePrefixes,
+    markdown: MarkdownHeadings,
     conceals: ConcealMap,
     conceal_revision: u64,
     blocks: BlockMap,

@@ -764,6 +764,7 @@ pub(crate) mod tests {
             | Face::SyntaxProperty
             | Face::SyntaxMacro
             | Face::SyntaxHeading
+            | Face::SyntaxStrongHeading
             | Face::SyntaxLink
             | Face::SyntaxMarkup => &SYNTAX_PAIRS,
             // Org's text is read as highlighted text is (ADR 0228); what it says of the text
@@ -1076,8 +1077,8 @@ pub(crate) mod tests {
         }
     }
 
-    /// Of every face, only a session's own six (ADR 0165) and Org's five (ADR 0228) have a font
-    /// style or a line.
+    /// Of every face, only a session's own six (ADR 0165), Org's five (ADR 0228) and
+    /// Markdown's bold headings (ADR 0246) have a font style or a line.
     #[test]
     fn only_a_replys_classes_a_thoughts_and_orgs_have_a_look() {
         use crate::pane::Look;
@@ -1101,6 +1102,7 @@ pub(crate) mod tests {
                 (Face::OrgUnderline, Regular, true, false),
                 (Face::OrgStrike, Regular, false, true),
                 (Face::OrgTodo, Bold, false, false),
+                (Face::SyntaxStrongHeading, Bold, false, false),
             ]
         );
     }
@@ -1627,7 +1629,7 @@ pub(crate) mod tests {
     }
 
     /// The syntax faces, in the order of [`index`].
-    pub(crate) const SYNTAX: [Face; 11] = [
+    pub(crate) const SYNTAX: [Face; 12] = [
         Face::SyntaxComment,
         Face::SyntaxString,
         Face::SyntaxKeyword,
@@ -1637,6 +1639,7 @@ pub(crate) mod tests {
         Face::SyntaxProperty,
         Face::SyntaxMacro,
         Face::SyntaxHeading,
+        Face::SyntaxStrongHeading,
         Face::SyntaxLink,
         Face::SyntaxMarkup,
     ];
@@ -1674,21 +1677,21 @@ pub(crate) mod tests {
                 "dark",
                 [
                     0xb2b0aa, 0xa1a7eb, 0xc695e0, 0x3cbd93, 0xe48eb4, 0x00bbe2, 0xeceef4, 0xfd84bf,
-                    0xe69292, 0x0bbcb9, 0xbbaa0c,
+                    0xe69292, 0xe69292, 0x0bbcb9, 0xbbaa0c,
                 ],
             ),
             (
                 "light",
                 [
                     0x444345, 0x3837c0, 0x5536a9, 0x384d6b, 0x882757, 0x002ee0, 0x15161b, 0x900636,
-                    0x76273f, 0x06525e, 0x504f2e,
+                    0x76273f, 0x76273f, 0x06525e, 0x504f2e,
                 ],
             ),
             (
                 "dusk",
                 [
                     0xf3f3f6, 0xf3f3f6, 0xf3f3f6, 0x8efede, 0xf3f3f6, 0xb0fdf4, 0xf3f3f6, 0xf3f3f6,
-                    0xf3f3f6, 0x76fffb, 0xe2fb68,
+                    0xf3f3f6, 0xf3f3f6, 0x76fffb, 0xe2fb68,
                 ],
             ),
         ];
@@ -1717,6 +1720,7 @@ pub(crate) mod tests {
             Highlight::Property,
             Highlight::Macro,
             Highlight::Heading,
+            Highlight::StrongHeading,
             Highlight::Link,
             Highlight::Markup,
         ];
@@ -1785,6 +1789,7 @@ pub(crate) mod tests {
             Face::SyntaxProperty,
             Face::SyntaxMacro,
             Face::SyntaxHeading,
+            Face::SyntaxStrongHeading,
             Face::SyntaxLink,
             Face::SyntaxMarkup,
         ];

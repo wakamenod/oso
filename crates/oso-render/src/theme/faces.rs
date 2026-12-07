@@ -59,7 +59,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // Fields are drawn as text.
         Face::SyntaxProperty => (FgMain, BgMain),
         Face::SyntaxMacro => (SynMacro, BgMain),
-        Face::SyntaxHeading => (SynHeading, BgMain),
+        Face::SyntaxHeading | Face::SyntaxStrongHeading => (SynHeading, BgMain),
         Face::SyntaxLink => (SynLink, BgMain),
         Face::SyntaxMarkup => (SynMarkup, BgMain),
         // Drawn over the text, each in a fill of its own (ADR 0116).

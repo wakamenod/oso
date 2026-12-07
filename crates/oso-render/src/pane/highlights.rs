@@ -81,6 +81,7 @@ impl Face {
             Highlight::Property => Self::SyntaxProperty,
             Highlight::Macro => Self::SyntaxMacro,
             Highlight::Heading => Self::SyntaxHeading,
+            Highlight::StrongHeading => Self::SyntaxStrongHeading,
             Highlight::Link => Self::SyntaxLink,
             Highlight::Markup => Self::SyntaxMarkup,
             Highlight::DiffAdded => Self::DiffAdded,

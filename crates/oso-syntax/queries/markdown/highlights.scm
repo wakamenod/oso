@@ -8,12 +8,25 @@
 ; whose info string names Rust or TOML is highlighted with that grammar (document/fence.rs).
 ;
 ; Predicates: none.
+;
+; Headings of levels 1, 5 and 6 are `heading.strong`, drawn bold, as the author's Emacs draws
+; them; levels 2 to 4 are `heading` (ADR 0246, PR 7).
 
 (atx_heading
+  [(atx_h2_marker) (atx_h3_marker) (atx_h4_marker)]
   (inline) @heading)
 
+(atx_heading
+  [(atx_h1_marker) (atx_h5_marker) (atx_h6_marker)]
+  (inline) @heading.strong)
+
 (setext_heading
-  (paragraph) @heading)
+  (paragraph) @heading.strong
+  (setext_h1_underline))
+
+(setext_heading
+  (paragraph) @heading
+  (setext_h2_underline))
 
 [
   (atx_h1_marker)

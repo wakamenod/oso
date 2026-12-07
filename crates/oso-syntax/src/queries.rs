@@ -386,6 +386,7 @@ pub(crate) fn class(capture: &str) -> Option<Highlight> {
         "property" => Highlight::Property,
         "macro" => Highlight::Macro,
         "heading" => Highlight::Heading,
+        "heading.strong" => Highlight::StrongHeading,
         "link" => Highlight::Link,
         "markup" => Highlight::Markup,
         _ => return None,

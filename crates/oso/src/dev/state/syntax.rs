@@ -17,6 +17,7 @@ pub(super) fn has_syntax(highlights: &Highlights) -> bool {
                 highlight,
                 Highlight::String
                     | Highlight::Heading
+                    | Highlight::StrongHeading
                     | Highlight::Link
                     | Highlight::Markup
                     // Org's (ADR 0228).

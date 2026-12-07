@@ -265,7 +265,10 @@ impl<'a> ByLines<'a> {
             let highlight = highlights.run_at(at).and_then(|(_, highlight)| highlight);
             let code = match table {
                 Table::Markdown => {
-                    matches!(highlight, Some(Highlight::Markup | Highlight::Heading))
+                    matches!(
+                        highlight,
+                        Some(Highlight::Markup | Highlight::Heading | Highlight::StrongHeading)
+                    )
                 }
                 // A key may be highlighted as a string, and these have no long strings.
                 Table::Json | Table::Yaml | Table::Toml => highlight != Some(Highlight::Comment),

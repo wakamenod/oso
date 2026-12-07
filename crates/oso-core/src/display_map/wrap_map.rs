@@ -562,6 +562,8 @@ mod fold_tests;
 #[cfg(test)]
 mod height_tests;
 #[cfg(test)]
+mod markdown_tests;
+#[cfg(test)]
 mod prefix_tests;
 #[cfg(test)]
 mod scaled_tests;

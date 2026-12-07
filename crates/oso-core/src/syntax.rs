@@ -53,6 +53,9 @@ pub enum Highlight {
     Macro,
     /// A heading in Markdown.
     Heading,
+    /// A heading in Markdown drawn bold: levels 1, 5 and 6, as the author's Emacs draws
+    /// them (ADR 0246, PR 7).
+    StrongHeading,
     /// A link or a reference in Markdown.
     Link,
     /// Emphasis and strong text in Markdown, and its markers: of headings, lists and quotes,

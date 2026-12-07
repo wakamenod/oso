@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use super::Editor;
 use crate::buffer::{Buffer, BufferId, Mode};
-use crate::display_map::PrefixRule;
+use crate::display_map::{Headings, PrefixRule};
 
 /// How Org buffers open, and those that opened before the host's settings came.
 #[derive(Debug, Default)]
@@ -88,17 +88,21 @@ impl Editor {
         self.org_indent_at_open(id, indented);
         self.set_glyphs(id, self.org_visibilities.looks.modern);
         self.org_conceal_at_open(id);
-        self.set_scaled_lines(id, true);
+        self.set_scaled_lines(id, Some(Headings::Org));
     }
 
-    /// Takes buffer `id`'s line prefixes, glyphs and scaled headings away, as another mode has
-    /// none of them.
+    /// Takes buffer `id`'s line prefixes, glyphs and Org's scaled headings away, as another
+    /// mode has none of them; a Markdown buffer's level-1 headings are drawn at the scale
+    /// instead, as the author's Emacs draws them (ADR 0246, PR 7).
     pub(super) fn org_look_off(&mut self, id: BufferId) {
         self.org_visibilities.looks.early.remove(&id);
         self.set_line_prefixes(id, PrefixRule::None);
         self.set_glyphs(id, false);
         self.org_conceal_off(id);
-        self.set_scaled_lines(id, false);
+        let markdown = self
+            .buffer(id)
+            .is_some_and(|buffer| buffer.mode() == Mode::Markdown);
+        self.set_scaled_lines(id, markdown.then_some(Headings::Markdown));
     }
 
     /// Draws buffer `id`'s stars and bullets as glyphs, or as typed.

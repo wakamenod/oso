@@ -6,7 +6,7 @@
 use oso_core::rope::Rope;
 use oso_core::syntax::Highlight::{
     self, Comment, Constant, Function, Heading, Keyword, Link, Macro, Markup, Property, String,
-    Type,
+    StrongHeading, Type,
 };
 use oso_core::syntax::Splice;
 
@@ -120,7 +120,7 @@ fn markdown_captures() {
         text,
         &[
             ("#", Markup),
-            ("Title ", Heading),
+            ("Title ", StrongHeading),
             ("*here*", Markup),
             ("- ", Markup),
             ("`code`", String),
@@ -129,6 +129,27 @@ fn markdown_captures() {
             ("link", Link),
             ("https://example.com", Link),
             ("*b*", Markup),
+        ],
+    );
+}
+
+#[test]
+fn markdown_headings_of_levels_one_five_and_six_are_strong() {
+    let text = "# One\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\n###### Six\n\n\
+                Over\n===\n\nUnder\n---\n";
+    assert_has(
+        Language::Markdown,
+        text,
+        &[
+            ("One", StrongHeading),
+            ("Two", Heading),
+            ("Three", Heading),
+            ("Four", Heading),
+            ("Five", StrongHeading),
+            ("Six", StrongHeading),
+            ("Over", StrongHeading),
+            ("===", Markup),
+            ("Under", Heading),
         ],
     );
 }

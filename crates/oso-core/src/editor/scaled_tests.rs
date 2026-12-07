@@ -23,7 +23,7 @@ fn editor(text: &str) -> Editor {
     });
     editor.set_pixel_grid(PixelGrid::new(10.0, 20.0).with_scaled(12.0, 24.0));
     let id = editor.window().buffer();
-    editor.set_scaled_lines(id, true);
+    editor.set_scaled_lines(id, Some(crate::display_map::Headings::Org));
     editor
 }
 
@@ -133,4 +133,54 @@ fn the_input_methods_rectangle_on_a_scaled_line_is_its_cells() {
             height: 24.0,
         }
     );
+}
+
+/// An editor on Markdown text `text`, opened as a file opens, in the frame [`editor`] gives.
+fn markdown(text: &str) -> (Editor, crate::buffer::BufferId) {
+    let mut buffer = Buffer::from_text("README.md", text);
+    assert!(buffer.set_mode(crate::buffer::Mode::Markdown));
+    let mut editor = Editor::with_buffer(buffer);
+    editor.set_frame_size(FrameSize {
+        rows: 12,
+        columns: 40,
+    });
+    editor.set_pixel_grid(PixelGrid::new(10.0, 20.0).with_scaled(12.0, 24.0));
+    let id = editor.window().buffer();
+    editor.org_opened(id);
+    (editor, id)
+}
+
+/// Each row on the screen: its top, its height and whether it is scaled.
+fn placed(editor: &Editor) -> Vec<(u32, u32, bool)> {
+    let screen = screen(editor);
+    screen
+        .rows()
+        .iter()
+        .map(|r| (r.top, r.height, r.scaled))
+        .collect()
+}
+
+#[test]
+fn a_markdown_buffer_scales_its_level_one_headings_from_its_open_to_another_mode() {
+    let text = "# Title\n## Two\n```sh\n# comment\n```\nOver\n===\n";
+    let (mut editor, id) = markdown(text);
+    let rows = placed(&editor);
+    let scaled: Vec<bool> = rows[..7].iter().map(|row| row.2).collect();
+    assert_eq!(scaled, [true, false, false, false, false, true, false]);
+    assert_eq!(rows[0].1, 24);
+    // A fence typed over them takes the first into code in the same edit, as a fresh open of
+    // the text has it.
+    let fence = crate::buffer::Replacement {
+        range: 0..0,
+        text: "```\n",
+    };
+    editor.apply_edits(id, &[fence]).unwrap();
+    let typed = format!("```\n{text}");
+    assert_eq!(placed(&editor), placed(&markdown(&typed).0));
+    assert!(!placed(&editor)[1].2, "in code");
+    // Another mode draws none at the scale.
+    assert!(editor.set_buffer_mode(id, crate::buffer::Mode::Fundamental));
+    assert!(placed(&editor).iter().all(|row| !row.2));
+    assert!(editor.set_buffer_mode(id, crate::buffer::Mode::Markdown));
+    assert!(placed(&editor)[6].2, "and back in Markdown");
 }
