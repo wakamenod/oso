@@ -423,6 +423,7 @@ pub fn oso_platform::pdf::Document::open(std::os::fd::owned::OwnedFd, u64) -> co
 pub fn oso_platform::pdf::Document::outline(&mut self, usize, u8) -> alloc::vec::Vec<oso_platform::pdf::OutlineItem>
 pub fn oso_platform::pdf::Document::page_count(&self) -> usize
 pub fn oso_platform::pdf::Document::page_size(&self, usize) -> core::option::Option<oso_platform::pdf::PageSize>
+pub fn oso_platform::pdf::Document::text(&mut self, usize, usize) -> core::option::Option<oso_platform::pdf::PageText>
 impl core::fmt::Debug for oso_platform::pdf::Document
 pub fn oso_platform::pdf::Document::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_platform::pdf::OutlineItem
@@ -449,6 +450,19 @@ impl core::fmt::Debug for oso_platform::pdf::PageSize
 pub fn oso_platform::pdf::PageSize::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::pdf::PageSize
 impl core::marker::StructuralPartialEq for oso_platform::pdf::PageSize
+pub struct oso_platform::pdf::PageText
+pub oso_platform::pdf::PageText::boxes: alloc::vec::Vec<[f64; 4]>
+pub oso_platform::pdf::PageText::cut: bool
+pub oso_platform::pdf::PageText::text: alloc::string::String
+impl core::clone::Clone for oso_platform::pdf::PageText
+pub fn oso_platform::pdf::PageText::clone(&self) -> oso_platform::pdf::PageText
+impl core::cmp::PartialEq for oso_platform::pdf::PageText
+pub fn oso_platform::pdf::PageText::eq(&self, &oso_platform::pdf::PageText) -> bool
+impl core::default::Default for oso_platform::pdf::PageText
+pub fn oso_platform::pdf::PageText::default() -> oso_platform::pdf::PageText
+impl core::fmt::Debug for oso_platform::pdf::PageText
+pub fn oso_platform::pdf::PageText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_platform::pdf::PageText
 pub fn oso_platform::pdf::warm_up()
 pub mod oso_platform::privacy
 pub enum oso_platform::privacy::Writers

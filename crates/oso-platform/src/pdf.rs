@@ -14,9 +14,11 @@
 //!   which oso already answers.
 //! - Pages are drawn at any size asked, up or down, white under the page, turned as the page
 //!   says: what the caller fits the size to, the limits decide.
-//! - The outline and labels come from PDFKit, which reads the same bytes on the first ask.
+//! - The outline, labels and pages' text come from PDFKit, which reads the same bytes on the
+//!   first ask. A page's text is the file's, so untrusted: its `Debug` prints its size alone.
 
 use std::ffi::c_void;
+use std::fmt;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::ptr::NonNull;
 
@@ -63,6 +65,27 @@ pub struct OutlineItem {
     pub depth: u8,
     pub page: Option<u32>,
     pub title: String,
+}
+
+/// A page's text as PDFKit reads it, and where each character is drawn: for each character of
+/// `text`, its left, top, right and bottom, as fractions of the page's width and height as it
+/// shows, from its top left, turned as the page is; `cut` when the page had more characters
+/// than were asked for.
+#[derive(Clone, Default, PartialEq)]
+pub struct PageText {
+    pub text: String,
+    pub boxes: Vec<[f64; 4]>,
+    pub cut: bool,
+}
+
+impl fmt::Debug for PageText {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PageText")
+            .field("bytes", &self.text.len())
+            .field("boxes", &self.boxes.len())
+            .field("cut", &self.cut)
+            .finish()
+    }
 }
 
 /// An open PDF.
@@ -246,6 +269,48 @@ impl Document {
         Some(())
     }
 
+    /// Page `index`'s text, from 0, as PDFKit reads it, at most `most` characters, each with
+    /// its box; None if it has no such page. A character PDFKit gives half of, as a lone
+    /// surrogate, is U+FFFD.
+    pub fn text(&mut self, index: usize, most: usize) -> Option<PageText> {
+        let (crop, turns) = self.crop_and_turns(index)?;
+        let unit = placed_in(crop, turns, (1.0, 1.0));
+        autoreleasepool(|_| {
+            let kit = self.kit()?;
+            // SAFETY: PDFKit's own getter on a document it read.
+            if index >= unsafe { kit.pageCount() } {
+                return None;
+            }
+            // SAFETY: as above, on a page index below its count.
+            let page = unsafe { kit.pageAtIndex(index) }?;
+            let mut text = PageText::default();
+            // SAFETY: PDFKit's own getter; the string is new, dropped here.
+            let Some(string) = (unsafe { page.string() }) else {
+                return Some(text);
+            };
+            let units = (0..string.length()).map(|at| string.characterAtIndex(at));
+            let mut at = 0usize;
+            for decoded in char::decode_utf16(units) {
+                if text.boxes.len() == most {
+                    text.cut = true;
+                    break;
+                }
+                let Ok(unit_index) = isize::try_from(at) else {
+                    break;
+                };
+                // SAFETY: `unit_index` is below the length of the page's string, whose
+                // UTF-16 units PDFKit's character indices count.
+                let bounds = unsafe { page.characterBoundsAtIndex(unit_index) };
+                let character = decoded.unwrap_or(char::REPLACEMENT_CHARACTER);
+                // A lone surrogate, made U+FFFD, was one unit, as U+FFFD is.
+                at += character.len_utf16();
+                text.text.push(character);
+                text.boxes.push(shown_box(unit, bounds));
+            }
+            Some(text)
+        })
+    }
+
     /// PDFKit's reading of the bytes, made on the first call.
     fn kit(&mut self) -> Option<&PDFDocument> {
         let bytes = &self.bytes;
@@ -333,6 +398,30 @@ fn children(entry: &PDFOutline) -> Vec<Retained<PDFOutline>> {
 /// What takes the page's `crop` box, turned `turns` quarters clockwise, onto `width` × `height`
 /// pixels, whose origin is at the bottom left as CoreGraphics counts.
 fn placed(crop: CGRect, turns: u8, (width, height): (u32, u32)) -> CGAffineTransform {
+    placed_in(crop, turns, (CGFloat::from(width), CGFloat::from(height)))
+}
+
+/// The left, top, right and bottom of `bounds`, in the page's own space, taken by `unit` onto
+/// the page as it shows, as fractions from its top left.
+fn shown_box(unit: CGAffineTransform, bounds: CGRect) -> [f64; 4] {
+    let corner = |x: CGFloat, y: CGFloat| {
+        (
+            unit.a * x + unit.c * y + unit.tx,
+            unit.b * x + unit.d * y + unit.ty,
+        )
+    };
+    let (x0, y0) = corner(bounds.origin.x, bounds.origin.y);
+    let (x1, y1) = corner(
+        bounds.origin.x + bounds.size.width,
+        bounds.origin.y + bounds.size.height,
+    );
+    // A quarter turn keeps a box's sides upright: two corners give it.
+    [x0.min(x1), 1.0 - y0.max(y1), x0.max(x1), 1.0 - y0.min(y1)]
+}
+
+/// What takes the page's `crop` box, turned `turns` quarters clockwise, onto a `width` ×
+/// `height` area whose origin is at the bottom left.
+fn placed_in(crop: CGRect, turns: u8, (width, height): (CGFloat, CGFloat)) -> CGAffineTransform {
     let (x0, y0) = (crop.origin.x, crop.origin.y);
     let (x1, y1) = (x0 + crop.size.width, y0 + crop.size.height);
     // Shown x' = a·x + c·y + tx and y' = b·x + d·y + ty, in points.
@@ -347,8 +436,8 @@ fn placed(crop: CGRect, turns: u8, (width, height): (u32, u32)) -> CGAffineTrans
     } else {
         (crop.size.height, crop.size.width)
     };
-    let sx = CGFloat::from(width) / shown_w;
-    let sy = CGFloat::from(height) / shown_h;
+    let sx = width / shown_w;
+    let sy = height / shown_h;
     CGAffineTransform {
         a: a * sx,
         b: b * sy,

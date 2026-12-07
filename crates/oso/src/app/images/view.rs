@@ -244,6 +244,7 @@ fn why(answer: &Answer) -> String {
         | Answer::Page { .. }
         | Answer::Outline(_)
         | Answer::Labels(_)
+        | Answer::Text(_)
         | Answer::Refused(Refusal::TooManyPages | Refusal::Locked) => {
             "The picture could not be read: the file is damaged or cut short.".into()
         }

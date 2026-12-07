@@ -9,13 +9,16 @@
 //! - Reading takes any bytes: what is not a whole, known message is an error, never a panic.
 //! - A pixels reply may claim no more than the mapping holds, by the limits.
 //! - A PDF's outline and page labels come back in the mapping too, as a list whose bytes
-//!   `lists` writes and reads, each entry within the limits (ADR 0231, step 5).
+//!   `lists` writes and reads, each entry within the limits (ADR 0231, step 5); so does a
+//!   page's text, with each character's box, whose bytes `text` writes and reads (step 6).
 
 use crate::limits;
 
 mod lists;
+mod text;
 
 pub use lists::{OutlineEntry, read_labels, read_outline, write_labels, write_outline};
+pub use text::{CharBox, PageText, read_text, write_text};
 
 /// The most bytes of a message after its length.
 pub const MAX_MESSAGE: usize = 64;
@@ -23,7 +26,7 @@ pub const MAX_MESSAGE: usize = 64;
 /// The version of these messages, which [`Request::Hello`] carries. Raise it with any change to
 /// a message's bytes or meaning: an oso and a helper of different builds then fail plainly, as
 /// after an install that replaced the helper beside a running oso.
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PROTOCOL_VERSION: u32 = 4;
 
 /// What oso asks the helper. Each brings one descriptor with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +49,8 @@ pub enum Request {
     Outline { id: u64 },
     /// Each of a PDF's pages' labels, into the mapping.
     Labels { id: u64 },
+    /// A PDF's page `page`'s text, from 0, with each character's box, into the mapping.
+    Text { id: u64, page: u32 },
 }
 
 /// What a file holds, by its bytes, not its name.
@@ -124,8 +129,9 @@ pub enum Reply {
         height: u32,
         turns: u8,
     },
-    /// A list of `count` entries is at the start of the mapping, `len` bytes: the outline or the
-    /// labels asked for, read with [`read_outline`] or [`read_labels`].
+    /// A list of `count` entries is at the start of the mapping, `len` bytes: the outline, the
+    /// labels or the page's characters asked for, read with [`read_outline`], [`read_labels`]
+    /// or [`read_text`].
     Listed {
         id: u64,
         len: u32,
@@ -162,6 +168,7 @@ impl Request {
             Self::Page { id, page } => out.u8(4).u64(id).u32(page),
             Self::Outline { id } => out.u8(5).u64(id),
             Self::Labels { id } => out.u8(6).u64(id),
+            Self::Text { id, page } => out.u8(7).u64(id).u32(page),
         };
         out.finish()
     }
@@ -187,6 +194,10 @@ impl Request {
             },
             5 => Self::Outline { id: read.u64()? },
             6 => Self::Labels { id: read.u64()? },
+            7 => Self::Text {
+                id: read.u64()?,
+                page: read.u32()?,
+            },
             _ => return Err(Error::Unknown),
         };
         read.end()?;
@@ -201,7 +212,8 @@ impl Request {
             | Self::Decode { id, .. }
             | Self::Page { id, .. }
             | Self::Outline { id }
-            | Self::Labels { id } => Some(id),
+            | Self::Labels { id }
+            | Self::Text { id, .. } => Some(id),
         }
     }
 }

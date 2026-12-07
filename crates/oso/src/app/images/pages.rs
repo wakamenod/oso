@@ -407,6 +407,7 @@ pub(super) fn why(answer: &Answer) -> String {
         | Answer::Page { .. }
         | Answer::Outline(_)
         | Answer::Labels(_)
+        | Answer::Text(_)
         | Answer::Refused(Refusal::TooLarge { .. }) => {
             "The PDF could not be read: the file is damaged or cut short.".into()
         }

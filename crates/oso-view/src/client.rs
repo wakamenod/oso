@@ -17,7 +17,8 @@
 //!   before they are ready, in a row, leave the viewer unavailable for a minute.
 //! - A reply that names another request, is of the wrong kind, or claims more than was asked
 //!   is the helper's fault: it is killed, and the request failed. A PDF's outline and labels
-//!   are copied out of the mapping and read again, each entry within the limits (step 5).
+//!   are copied out of the mapping and read again, each entry within the limits (step 5), and
+//!   so is a page's text with its boxes (step 6).
 //! - The helper's role is in its arguments: a viewer started with `pdf` asks for PDFs.
 //! - Dropping the [`Viewer`] ends its thread and the helper within a slice, without waiting.
 
@@ -34,7 +35,7 @@ use oso_platform::shared_map::SharedMap;
 
 use crate::channel::Channel;
 use crate::limits;
-use crate::message::{Format, OutlineEntry, PROTOCOL_VERSION, Refusal, Reply, Request};
+use crate::message::{Format, OutlineEntry, PROTOCOL_VERSION, PageText, Refusal, Reply, Request};
 
 use check::checked;
 #[cfg(test)]
@@ -97,6 +98,8 @@ pub enum Ask {
     Outline,
     /// Each of a PDF's pages' labels.
     Labels,
+    /// A PDF's page's text, with each character's box.
+    Text { page: u32 },
 }
 
 /// A request for one picture: its slot, which a later request for the same picture reuses, the
@@ -140,6 +143,8 @@ pub enum Answer {
     Outline(Vec<OutlineEntry>),
     /// A PDF's pages' labels, from its first page.
     Labels(Vec<String>),
+    /// A PDF's page's text, with each character's box.
+    Text(PageText),
     Refused(Refusal),
     /// The file could not be read, or the helper broke the protocol or ended.
     Failed,
@@ -451,6 +456,7 @@ impl Worker {
             Ask::Page { page } => Request::Page { id, page },
             Ask::Outline => Request::Outline { id },
             Ask::Labels => Request::Labels { id },
+            Ask::Text { page } => Request::Text { id, page },
         };
         if helper
             .channel

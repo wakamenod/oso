@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built, in part (2026-12-06); amended by 0245
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built, in part (2026-12-06); step 6 as built, in part (2026-12-07); amended by 0245
 - Date: 2026-12-06
 
 ## Context
@@ -1115,6 +1115,33 @@ viewer. Search stays step 6.
     long outline's top level and a short one's folds dropped; `.`'s path; and the commands
     only in an outline. e2e: `TAB` hides and shows `Section`, `Q` keeps the top level, and `.`
     from page 3 shows `Section` again and goes to it.
+
+## Step 6, as built
+
+Step 6 is three PRs: 6a the helper reads a page's text, 6b `C-s` and `C-r`, and 6c `M-s o`.
+pdf-tools' `pdf-isearch.el` and `pdf-occur.el` were read for what they do, nothing copied.
+
+- **6a, a page's text:** a new request, `Text { page }`, answers with the page's text as
+  PDFKit reads it and the box of each of its characters, as a list in the mapping, as the
+  outline and labels come (5a). The protocol's version is 4.
+  - **The boxes:** each character's box is in the page as it shows, turned as the page is,
+    from its top left, in 65535ths of its width and height, so that oso maps it as it maps the
+    page, with no size of its own. A character drawn nowhere, such as a line break PDFKit adds,
+    has a box of no width. A box past the page is kept within it.
+  - **Characters:** Unicode scalars, each with the box of its first UTF-16 unit, which PDFKit's
+    indices count. A lone surrogate is U+FFFD.
+  - **Limits:** at most 65 536 characters a page (`MAX_PAGE_TEXT`); a page with more is cut,
+    and the reply says so. oso reads the list again: a count past the limit, a text that is
+    not UTF-8 or not of that many characters, a box whose sides cross, or bytes over or short,
+    is the helper's fault.
+  - **Untrusted:** the text is the file's. Its `Debug` prints its size alone, in
+    `oso_platform::pdf` and in `oso_view::message`, so no log holds it.
+  - No `objc2` feature was added: `characterBoundsAtIndex:` and `string` are in `PDFPage`.
+  - Tests: what is written reads back, cut past the limit, a box kept within the page, and
+    any bytes an error or a page's text, never a panic; a synthetic PDF's `Hi` read with each
+    box where it is drawn, upright and turned a quarter, and cut at one character; the helper
+    reads `Hello` in a font the PDF does not embed inside its sandbox, refuses page 2 and, in
+    the picture role, the request; the client gets a page with no text as none.
 
 ## Changes to accepted ADRs
 
