@@ -184,11 +184,13 @@ mod tests {
                 lines: text.lines().count(),
                 patch: Vec::new(),
                 changed: (0, 0),
+                images: Default::default(),
             }),
             progress: None,
             folded: true,
             apart: false,
             waiting: false,
+            all_images: false,
         }
     }
 

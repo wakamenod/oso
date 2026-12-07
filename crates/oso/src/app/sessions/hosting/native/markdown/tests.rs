@@ -88,6 +88,7 @@ pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Nat
         result: None,
         result_of: None,
         calls: HashMap::new(),
+        pictures: HashMap::new(),
         composing: Composing::starting(false),
         state: NativeState::Running,
         card: None,

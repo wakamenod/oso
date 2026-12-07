@@ -371,7 +371,7 @@ impl App {
     /// Selects the window after the selected one in `C-x o`'s order that is neither docked
     /// (ADR 0170) nor the side window, so never the session's own composer; or a new one below
     /// the selected one when there is none.
-    fn select_window_beside(&mut self) {
+    pub(super) fn select_window_beside(&mut self) {
         let undocked = |_: &_, window: &oso_core::window::Window| window.docked().is_none();
         if let Err(error) = self.editor.other_or_split_below(undocked, true) {
             self.editor.message(error.to_string());

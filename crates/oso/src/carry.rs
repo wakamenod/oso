@@ -49,7 +49,7 @@ use crate::channel::wire::MAX_LINE;
 
 mod allowed;
 pub mod area;
-mod base64;
+pub mod base64;
 pub mod binary;
 mod changed;
 pub mod coming;

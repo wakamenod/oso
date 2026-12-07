@@ -6,12 +6,14 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use oso_platform::clipboard::{Image, ImageKind};
 
 use super::{
-    KEEP, delete_file, delete_session, plain_name, reference, save, session_directory, stem, sweep,
+    KEEP, delete_file, delete_session, keep_pictures, plain_name, reference, save,
+    session_directory, stem, sweep,
 };
 use crate::sessions::identity::SessionId;
 
@@ -391,4 +393,48 @@ fn the_keeper_keeps_says_and_removes_in_order() {
         .unwrap();
     rx.recv_timeout(Duration::from_secs(10)).unwrap().unwrap();
     assert!(!root.join(id(15).as_str()).exists());
+}
+
+#[test]
+fn a_transcripts_pictures_are_private_new_files_written_once() {
+    let scratch = Scratch::new("pictures");
+    let root = scratch.root();
+    let directory = root.join(id(6).as_str());
+    let files = |bytes: &[u8]| -> Vec<(String, Arc<[u8]>)> {
+        ["toolu_1-0.png", "u-2-1.jpg"]
+            .into_iter()
+            .map(|name| (name.to_owned(), Arc::from(bytes)))
+            .collect()
+    };
+    assert_eq!(keep_pictures(&root, &id(6), &files(b"one")), 2);
+    assert_eq!(names(&directory), ["toolu_1-0.png", "u-2-1.jpg"]);
+    for name in names(&directory) {
+        assert_eq!(mode(&directory.join(&name)), 0o600);
+        assert_eq!(fs::read(directory.join(&name)).unwrap(), b"one");
+    }
+    assert_eq!(mode(&directory), 0o700);
+    // The same names again are the same pictures: nothing is written over.
+    assert_eq!(keep_pictures(&root, &id(6), &files(b"two")), 0);
+    assert_eq!(fs::read(directory.join("toolu_1-0.png")).unwrap(), b"one");
+    // A name the wire would not make is never a path.
+    let outside = scratch.0.join("outside.png");
+    let bad: Vec<(String, Arc<[u8]>)> = ["../../outside-0.png", "a/b-0.png", "x-0.tiff"]
+        .into_iter()
+        .map(|name| (name.to_owned(), Arc::from(&b"bad"[..])))
+        .collect();
+    assert_eq!(keep_pictures(&root, &id(6), &bad), 0);
+    assert!(!outside.exists());
+    assert_eq!(names(&directory).len(), 2);
+    // A link in a picture's place is not followed.
+    fs::write(&outside, b"keep").unwrap();
+    std::os::unix::fs::symlink(&outside, directory.join("v-0.png")).unwrap();
+    let linked = vec![("v-0.png".to_owned(), Arc::from(&b"new"[..]))];
+    assert_eq!(keep_pictures(&root, &id(6), &linked), 0);
+    assert_eq!(fs::read(&outside).unwrap(), b"keep");
+    // A shared directory is refused.
+    let shared = root.join(id(7).as_str());
+    fs::create_dir_all(&shared).unwrap();
+    fs::set_permissions(&shared, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(keep_pictures(&root, &id(7), &files(b"x")), 0);
+    assert!(names(&shared).is_empty());
 }

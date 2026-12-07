@@ -142,7 +142,11 @@ fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
         let own = line.strip_prefix(guides.as_str()).unwrap_or(line);
         let first: String = own.chars().take(2).collect();
         let said = match row.kind {
-            Kind::Reply { .. } | Kind::Note(_) | Kind::Result(_) | Kind::Peer { .. } => &[][..],
+            Kind::Reply { .. }
+            | Kind::Note(_)
+            | Kind::Pictures(_)
+            | Kind::Result(_)
+            | Kind::Peer { .. } => &[][..],
             Kind::Prompt(_) => &["〉 ", "〉"],
             Kind::Brief { .. } => &["@ "],
             Kind::Thinking { .. } => &["… ", "▸ ", "▾ "],
@@ -444,7 +448,11 @@ proptest! {
         prop_assert!(chosen.lines.len() <= lines.len());
         let mut said = Vec::new();
         if briefed {
-            said.push(transcript::Said::Prompt { text: BRIEF.to_owned(), uuid: None });
+            said.push(transcript::Said::Prompt {
+                images: Default::default(),
+                text: BRIEF.to_owned(),
+                uuid: None,
+            });
         }
         for shown in &chosen.lines {
             let at = usize::try_from(shown.at).unwrap_or(usize::MAX);

@@ -216,12 +216,14 @@ fn earlier_turns_fold_as_the_next_starts_by_when_their_lines_were_written() {
     call["message"]["role"] = json!("assistant");
     let said = vec![
         Said::Prompt {
+            images: Default::default(),
             text: "One".into(),
             uuid: None,
         },
         assistant(call),
         assistant(text("m1", "First.")),
         Said::Prompt {
+            images: Default::default(),
             text: "Two".into(),
             uuid: None,
         },
@@ -395,6 +397,7 @@ fn an_earlier_one_queued_while_a_turn_ran_splits_it_by_when_its_lines_were_writt
     };
     let said = vec![
         Said::Prompt {
+            images: Default::default(),
             text: "One".into(),
             uuid: None,
         },

@@ -1,6 +1,6 @@
 # 0250. The BlockMap: whole rows below a buffer's lines
 
-- Status: Proposed
+- Status: Accepted (the author, 2026-12-07)
 - Date: 2026-12-07
 
 ## Context

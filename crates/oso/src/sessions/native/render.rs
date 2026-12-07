@@ -30,6 +30,7 @@ use std::path::Path;
 use oso_core::minibuffer::cells_of;
 
 mod peer;
+mod pictures;
 mod queued;
 mod reply;
 mod runs;
@@ -37,6 +38,7 @@ mod sending;
 mod tools;
 mod worked;
 
+pub use pictures::{PictureLine, picture_at};
 pub use queued::queue_rows;
 pub(super) use reply::reply_lines;
 pub use reply::{tables, tail};
@@ -121,6 +123,8 @@ pub struct Rendered {
     pub text: String,
     pub faces: Vec<(Range<usize>, Face)>,
     pub calls: Vec<(usize, Range<usize>)>,
+    /// Each picture's label line, for `RET` on it (ADR 0231, step 8).
+    pub pictures: Vec<(Range<usize>, PictureLine)>,
     /// The lines of each whole table of a reply among its row's, which depend on the width, and
     /// about what they took to draw, in cells.
     pub tables: Vec<Range<usize>>,
@@ -238,6 +242,7 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
             _ => tools::group_row(&mut out, tools, row.folded, &indent, (directory, width)),
         },
         Kind::Note(text) => out.lines(text, &follow, Some(Face::Dim), Some(Face::Dim)),
+        Kind::Pictures(images) => pictures::labels(&mut out, images, (None, true), "   "),
         Kind::Peer { from, body } => {
             peer::peer_row(&mut out, (from.as_deref(), body), row.folded, width);
         }

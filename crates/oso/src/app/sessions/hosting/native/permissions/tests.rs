@@ -26,6 +26,7 @@ fn tool(name: &str, input: &serde_json::Value) -> Tool {
         allowed: None,
         waiting: false,
         answered: None,
+        all_images: false,
     }
 }
 

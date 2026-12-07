@@ -30,6 +30,7 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value};
 
+use super::images::Images;
 use super::messages::{assistant, user};
 use super::peer::{self, Peer};
 use super::{Assistant, User, string};
@@ -96,10 +97,11 @@ pub struct Head {
 /// What a line shown says.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Said {
-    /// A message the person sent: its text and its line's id.
+    /// A message the person sent: its text, its line's id and its pictures.
     Prompt {
         text: String,
         uuid: Option<String>,
+        images: Images,
     },
     /// A message from another session, and its line's id.
     Peer {
@@ -340,9 +342,18 @@ pub fn said(line: &[u8], shows: Shows) -> Result<Option<Said>, Unreadable> {
             assistant(&object).map(Said::Assistant)
         }
         Shows::Message => user(&object).map(Said::User),
-        Shows::Prompt => user(&object)
-            .and_then(|user| Some((user.text?, user.uuid)))
-            .map(|(text, uuid)| Said::Prompt { text, uuid }),
+        // A prompt of pictures alone shows them under an empty one (ADR 0231, step 8).
+        Shows::Prompt => user(&object).and_then(|user| {
+            let images = user.images.map(|images| *images).unwrap_or_default();
+            let text = user
+                .text
+                .or_else(|| (!images.is_empty()).then(String::new))?;
+            Some(Said::Prompt {
+                text,
+                uuid: user.uuid,
+                images,
+            })
+        }),
         Shows::Remote => user(&object)
             .and_then(|user| Some((user.text?, user.uuid)))
             .map(|(text, uuid)| Said::Remote { text, uuid }),

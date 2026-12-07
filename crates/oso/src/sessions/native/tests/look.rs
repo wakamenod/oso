@@ -23,6 +23,7 @@ fn result_of(text: String) -> ToolResult {
         cut: false,
         patch: Vec::new(),
         changed: (0, 0),
+        images: Default::default(),
     }
 }
 

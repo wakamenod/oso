@@ -130,15 +130,25 @@ fn draw_run(editor: &mut Editor, native: &mut Native, rows: Range<usize>) -> boo
 /// and that a whole reply is to be highlighted again (part 2g).
 fn kept_drawn(native: &mut Native, at: usize, rendered: &render::Rendered, grew: bool) {
     if !grew {
-        if rendered.calls.is_empty() {
-            native.calls.remove(&at);
-        } else {
-            native.calls.insert(at, rendered.calls.clone());
-        }
+        keep_places(native, at, rendered);
     }
     let row = &native.rows.rows()[at];
     (native.widths).drawn(at, row, rendered, grew, native.rows.width());
     native.markdown.drawn(at);
+}
+
+/// Keeps where each call of row `at` and each picture's label is in it, as `rendered` says.
+pub(super) fn keep_places(native: &mut Native, at: usize, rendered: &render::Rendered) {
+    if rendered.calls.is_empty() {
+        native.calls.remove(&at);
+    } else {
+        native.calls.insert(at, rendered.calls.clone());
+    }
+    if rendered.pictures.is_empty() {
+        native.pictures.remove(&at);
+    } else {
+        native.pictures.insert(at, rendered.pictures.clone());
+    }
 }
 
 /// Puts `text`, in `runs`, as `part` of what stands after the session's rows. Whether it changed.

@@ -1,5 +1,6 @@
 //! Base64, standard alphabet with padding: how an item carries a terminal's state, which is
-//! bytes, in the text that items are (ADR 0120, step 11). Run off the UI thread.
+//! bytes, in the text that items are (ADR 0120, step 11), and the pictures a native session's
+//! messages bring (ADR 0231, step 8). Run off the UI thread.
 //!
 //! Must not depend on: anything but std.
 

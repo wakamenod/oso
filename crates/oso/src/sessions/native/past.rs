@@ -9,7 +9,9 @@
 //!   left by a rewind is not, and on across a compaction.
 //! - The newest whole turns are shown, within [`MAX_BYTES`] of their lines and [`MAX_LINES`]
 //!   lines: a cut starts at a message of the person's, or one from claude.ai (ADR
-//!   0181), and the rows say how many of them are before it.
+//!   0181), and the rows say how many of them are before it. A picture's base64 does not count
+//!   toward the bytes, as the rows show only its label (ADR 0231, step 8): of a line longer
+//!   than [`MEASURED`], only.
 //! - At most [`MAX_INDEXED`] lines are placed, many times the longest transcript measured; a
 //!   line's parent is found only among the lines before it, so the chain always goes back in
 //!   the file, and ends. A chain whose oldest line names a parent not placed, as one past the
@@ -24,6 +26,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+use super::wire::images::encoded_len;
 use super::wire::transcript::{self, Said, Shows};
 use crate::sessions::identity::SessionId;
 
@@ -51,6 +54,9 @@ pub enum Since {
 pub const MAX_BYTES: u64 = 8 << 20;
 /// The most lines shown.
 pub const MAX_LINES: usize = 2000;
+/// The shortest line whose pictures' base64 is left out of its length: a shorter one holds
+/// no picture that matters to [`MAX_BYTES`].
+pub const MEASURED: usize = 64 << 10;
 /// The most lines placed: four times the 32,000 of the longest transcript measured.
 pub const MAX_INDEXED: usize = 1 << 17;
 
@@ -64,6 +70,8 @@ struct Entry {
     shows: Shows,
     at: u64,
     len: u32,
+    /// Its length less its pictures' base64, as [`MAX_BYTES`] counts it.
+    counted: u32,
 }
 
 /// The lines of a transcript placed in the conversation, in the file's order.
@@ -130,6 +138,10 @@ impl Index {
             shows: head.shows,
             at,
             len,
+            counted: match line.len() {
+                long if long > MEASURED => len - u32::try_from(encoded_len(line)).unwrap_or(0),
+                _ => len,
+            },
         });
         // An id given twice is its first line's: a later copy, as a line written into the
         // file could be, does not move where the rows' messages are.
@@ -199,7 +211,7 @@ impl Index {
         let mut bytes = 0u64;
         let mut shown = 0;
         for entry in &chain {
-            let len = u64::from(entry.len);
+            let len = u64::from(entry.counted);
             if shown > 0 && (shown == MAX_LINES || bytes + len > MAX_BYTES) {
                 break;
             }

@@ -101,7 +101,8 @@ impl App {
     /// The start thread read native session `key`'s earlier turns: drawn, after the note on
     /// what they are and before the notes on what did not read and the notes that waited.
     /// Nothing if it waits for none.
-    pub(super) fn native_past(&mut self, key: SessionKey, past: Past) {
+    pub(super) fn native_past(&mut self, key: SessionKey, mut past: Past) {
+        self.keep_native_pictures(key, super::pictures::of_past(&mut past.said));
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
@@ -364,11 +365,7 @@ fn put_rendered(
     let mut lengths = Vec::with_capacity(drawn.len());
     for (at, rendered, width) in drawn {
         let at = *at;
-        if rendered.calls.is_empty() {
-            native.calls.remove(&at);
-        } else {
-            native.calls.insert(at, rendered.calls.clone());
-        }
+        super::drawing::keep_places(native, at, rendered);
         let row = &native.rows.rows()[at];
         (native.widths).drawn(at, row, rendered, false, *width);
         let row_runs = rendered.runs();

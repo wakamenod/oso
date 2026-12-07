@@ -22,6 +22,7 @@ use crate::sessions::state::Target;
 mod answered;
 mod background;
 mod look;
+mod pictures;
 mod sending;
 
 const TOOLS_2_1_330: &str = include_str!("fixtures/2.1.330/tools.jsonl");

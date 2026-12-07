@@ -151,6 +151,29 @@ fn a_cut_keeps_the_newest_whole_turns() {
 }
 
 #[test]
+fn a_pictures_base64_counts_as_its_label_not_its_bytes() {
+    // Twelve turns, each a tool's result of a 1 MiB picture: as bytes, the last seven fit.
+    let data = "QUJD".repeat(1 << 18);
+    let mut lines = Vec::new();
+    for turn in 0..12 {
+        let at = turn * 2 + 1;
+        lines.push(prompt(
+            at,
+            (turn > 0).then(|| at - 1),
+            &format!("turn {turn}"),
+        ));
+        lines.push(format!(
+            r#"{{"parentUuid":"{}","type":"user","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t{at}","content":[{{"type":"image","source":{{"type":"base64","media_type":"image/png","data":"{data}"}}}}]}}]}},"uuid":"{}"}}"#,
+            id(at),
+            id(at + 1)
+        ));
+    }
+    let chosen = index(&lines).chosen(&[]);
+    assert!(!chosen.cut, "every turn shows");
+    assert_eq!(chosen.lines.len(), 24);
+}
+
+#[test]
 fn at_most_so_many_lines_are_shown() {
     let mut lines = vec![prompt(1, None, "one")];
     for n in 2..MAX_LINES + 10 {
@@ -201,6 +224,7 @@ fn nothing_to_show_chooses_nothing() {
 #[test]
 fn the_notes_say_what_is_left_out_and_why() {
     let said = vec![Said::Prompt {
+        images: Default::default(),
         text: "hi".into(),
         uuid: None,
     }];
@@ -240,6 +264,7 @@ fn the_notes_say_what_is_left_out_and_why() {
     // What a conversation says is never in its `Debug`.
     let said = Past {
         said: vec![Said::Prompt {
+            images: Default::default(),
             text: "a secret".into(),
             uuid: None,
         }],
@@ -407,6 +432,7 @@ fn rows_not_on_the_chain_get_its_newest_turns() {
 #[test]
 fn the_note_says_where_the_turns_start() {
     let said = vec![Said::Prompt {
+        images: Default::default(),
         text: "hi".into(),
         uuid: None,
     }];
@@ -522,6 +548,7 @@ fn an_agents_brief_is_read_back_as_one() {
     let brief = "Session \"a\" started this session through oso, with this brief:\n\nGo";
     let worktree = "You are in a git worktree of /r at /w, on branch b from main.\n\nGo";
     let prompt = |text: &str| Said::Prompt {
+        images: Default::default(),
         text: text.to_owned(),
         uuid: None,
     };
