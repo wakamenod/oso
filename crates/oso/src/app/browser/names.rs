@@ -8,6 +8,8 @@
 //!   `.`, `-` and `_`, or an IPv6 literal, names nothing, and a title loses its control, bidi and
 //!   invisible characters. A modeline's site and path show any character but printable ASCII
 //!   as `%XX`, and the site in Unicode only as CEF's spoof checks gave it.
+//! - No user or password in an address shows: not in the modeline, the page's buffer or the
+//!   list of pages.
 
 use std::fmt::Write as _;
 
@@ -87,6 +89,32 @@ pub(super) fn shown_text(text: &str) -> String {
         .collect::<String>()
         .trim()
         .to_owned()
+}
+
+/// `address` as a page's buffer and the list of pages show it: without the user and the password
+/// before its host, which nothing of oso shows, as the modeline does not: `http://user:pw@host/`
+/// is `http://host/`, and a `blob:` address's inner one too. An address that [`may_be_cut`] in
+/// its authority, where a user could stand with no host after it, shows its scheme alone.
+pub(super) fn without_userinfo(address: &str) -> String {
+    let Some(scheme) = scheme_of(address) else {
+        return address.to_owned();
+    };
+    let rest = &address[scheme.len() + 1..];
+    if scheme.eq_ignore_ascii_case("blob") {
+        return format!("{scheme}:{}", without_userinfo(rest));
+    }
+    let Some(after) = rest.strip_prefix("//") else {
+        return address.to_owned();
+    };
+    let end = after.find(['/', '?', '#', '\\']).unwrap_or(after.len());
+    let (authority, path) = after.split_at(end);
+    if path.is_empty() && may_be_cut(address) {
+        return format!("{scheme}://…");
+    }
+    let host = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    format!("{scheme}://{host}{path}")
 }
 
 /// A site's text on one line, as a prompt's label shows it: no control, bidi or invisible
@@ -370,7 +398,10 @@ const SCHEME_BYTES: usize = 64;
 mod tests {
     use oso_core::buffer::{PageLine, PageMark, PageSecurity};
 
-    use super::{ShownPage, buffer_name, host_of, one_line, page_line, page_name, site_and_path};
+    use super::{
+        ShownPage, buffer_name, host_of, one_line, page_line, page_name, site_and_path,
+        without_userinfo,
+    };
 
     #[test]
     fn a_withheld_page_s_name_says_nothing_of_where_it_is() {
@@ -487,6 +518,41 @@ mod tests {
         assert_eq!(buffer_name(&cut), "*web*");
         let whole = format!("https://{}x.example/", "a.".repeat(100));
         assert_ne!(line_of(&whole).origin, "");
+    }
+
+    #[test]
+    fn an_address_s_user_and_password_never_show() {
+        let shown = |address| without_userinfo(address);
+        assert_eq!(
+            shown("http://user:pw@127.0.0.1:8765/a?q=1"),
+            "http://127.0.0.1:8765/a?q=1"
+        );
+        assert_eq!(shown("https://user@a.example"), "https://a.example");
+        // The last `@` before the path ends the user, as a browser parses it.
+        assert_eq!(
+            shown("https://a@b@c.example/x@y?z@w#v@u"),
+            "https://c.example/x@y?z@w#v@u"
+        );
+        assert_eq!(
+            shown("blob:https://u:p@a.example/1234"),
+            "blob:https://a.example/1234"
+        );
+        assert_eq!(shown("ftp://u:p@a.example/f"), "ftp://a.example/f");
+        // Addresses with no authority are as they were.
+        for plain in [
+            "about:blank",
+            "data:text/plain,a@b",
+            "mailto:a@b.example",
+            "file:///a@b",
+        ] {
+            assert_eq!(shown(plain), plain);
+        }
+        assert_eq!(shown("https://a.example/"), "https://a.example/");
+        // Cut in its authority, a user may have no host after it: the scheme alone.
+        let cut = format!("https://u:{}", "p".repeat(5000));
+        assert_eq!(shown(&cut), "https://…");
+        let long = format!("https://a.example/{}", "p".repeat(5000));
+        assert_eq!(shown(&long), long);
     }
 
     fn line_of(address: &str) -> PageLine {

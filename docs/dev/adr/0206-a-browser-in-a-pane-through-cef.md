@@ -3690,7 +3690,8 @@ the modeline, beside the title, and, when it is long, the host and the start of 
     - `file://` shows its path;
     - `chrome-extension://` shows its 32-letter ID, then its path;
     - any other scheme shows nothing.
-  - A user or a password in the address never shows.
+  - A user or a password in the address never shows. The page's buffer and the list of pages,
+    which showed the whole address until then, leave them out too (`names::without_userinfo`).
 - **A cut address shows no site.** CEF's addresses come cut at 4096 UTF-16 units
   (`Event::Address`), and a cut one's user, long enough, could pass for its host
   (`https://a.a.….accounts.example.com@evil.test/` cut before its `@`). An address of 4096 units

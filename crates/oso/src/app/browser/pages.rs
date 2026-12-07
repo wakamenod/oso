@@ -24,7 +24,7 @@ use oso_core::window::WindowId;
 use oso_platform::window::ChildView;
 
 use super::super::App;
-use super::names::{page_name, scheme_of, shown_text};
+use super::names::{page_name, scheme_of, shown_text, without_userinfo};
 use super::{Phase, points, whole_pixels};
 
 mod notes;
@@ -542,12 +542,12 @@ fn hidden_past(pages: impl Iterator<Item = Hidden>, most: usize) -> Vec<usize> {
     hidden[..past].iter().map(|(_, at)| *at).collect()
 }
 
-/// What a page's buffer says: its title, its address, how it goes, given what `state` says of
+/// What a page's buffer says: its title, its address without its user, how it goes, given what `state` says of
 /// the browser, if it does not run, and, when it shows in more windows than one, that the
 /// page shows in another.
 fn placeholder(page: &Page, state: Option<&str>, elsewhere: bool) -> String {
     let title = shown_text(&page.title);
-    let address = shown_text(&page.address);
+    let address = shown_text(&without_userinfo(&page.address));
     let mut text = String::new();
     if !title.is_empty() {
         text.push_str(&title);
@@ -652,6 +652,13 @@ mod tests {
         assert_eq!(
             placeholder(&page(true), None, true),
             "Example\nhttps://example.com/\n\nClosed while hidden: it loads again when shown.\n\nShown in another window.\n"
+        );
+        // An address's user and password never show.
+        let mut user = page(false);
+        user.address = "http://user:pw@127.0.0.1:8765/a?q=1".into();
+        assert_eq!(
+            placeholder(&user, None, false),
+            "Example\nhttp://127.0.0.1:8765/a?q=1\n\nThe page opens once its buffer is shown.\n"
         );
         // What the browser itself says comes first.
         let text = placeholder(&page(true), Some("Starting the browser…"), false);
