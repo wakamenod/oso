@@ -1115,6 +1115,13 @@ viewer. Search stays step 6.
     long outline's top level and a short one's folds dropped; `.`'s path; and the commands
     only in an outline. e2e: `TAB` hides and shows `Section`, `Q` keeps the top level, and `.`
     from page 3 shows `Section` again and goes to it.
+- **The wheel over a PDF (added on 2026-12-07, after step 6b-2):** steps 5b and 5c left the
+  wheel out, so a wheel or a trackpad scrolled the buffer's hidden text and the page did not
+  move. Now the wheel scrolls the page as `C-n` and `C-p` do, a line a row, on to the next page
+  or back to the one before at its edge, saying nothing past the first or the last; sideways it
+  scrolls within the page; and with Control it zooms a step a turn, by 1.2 or 0.8, as it does
+  a picture (step 4b). Tests: the changes a turn asks of a PDF and of a picture; e2e: the
+  wheel over a zoomed page scrolls it, and on past its bottom to the next page.
 
 ## Step 6, as built
 

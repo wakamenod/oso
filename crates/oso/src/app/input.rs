@@ -350,11 +350,11 @@ impl App {
 }
 
 impl App {
-    /// Scrolls the picture `window` shows by `rows` and `columns`, or with Control held zooms
-    /// it a step, in for a turn up and out for a turn down, as Emacs's `C-<wheel-up>` and
-    /// `C-<wheel-down>` do. False where it shows no picture.
+    /// Scrolls the picture or the PDF's page `window` shows by `rows` and `columns`, or with
+    /// Control held zooms it a step, in for a turn up and out for a turn down, as Emacs's
+    /// `C-<wheel-up>` and `C-<wheel-down>` do. False where it shows neither.
     fn wheel_picture(&mut self, window: WindowId, rows: isize, columns: isize) -> bool {
-        use oso_core::editor::{ImageChange, ImageRequest, ImageScroll};
+        use oso_core::editor::ImageRequest;
         let Some(buffer) = self
             .editor
             .windows()
@@ -363,30 +363,15 @@ impl App {
         else {
             return false;
         };
-        if !self
+        let Some(pdf) = self
             .editor
             .buffer(buffer)
-            .is_some_and(|shown| shown.is_image())
-        {
+            .and_then(|shown| (shown.is_image() || shown.is_pdf()).then(|| shown.is_pdf()))
+        else {
             return false;
-        }
-        let lines = |count: isize| i64::try_from(count).unwrap_or_default();
-        let changes = if self.modifiers.contains(Held::CONTROL) {
-            match rows.signum() {
-                -1 => vec![ImageChange::Zoom(1.2)],
-                1 => vec![ImageChange::Zoom(0.8)],
-                _ => Vec::new(),
-            }
-        } else {
-            [
-                (rows != 0).then(|| ImageChange::Scroll(ImageScroll::Lines(lines(rows)))),
-                (columns != 0).then(|| ImageChange::Scroll(ImageScroll::Columns(lines(columns)))),
-            ]
-            .into_iter()
-            .flatten()
-            .collect()
         };
-        for change in changes {
+        let control = self.modifiers.contains(Held::CONTROL);
+        for change in wheel_changes(pdf, control, (rows, columns)) {
             self.editor.request_image(ImageRequest {
                 window,
                 buffer,
@@ -396,6 +381,50 @@ impl App {
         self.sync_images();
         true
     }
+}
+
+/// What the wheel turned by `rows` and `columns` asks of a picture, or of a PDF's page if
+/// `pdf`, with Control held if `control`: a zoom step, or a scroll. A PDF's page scrolls by
+/// lines on to the next page or back to the one before at its edge, as `C-n` and `C-p` do,
+/// saying nothing past the first or the last (ADR 0231, step 5c), and sideways within the
+/// page.
+fn wheel_changes(
+    pdf: bool,
+    control: bool,
+    (rows, columns): (isize, isize),
+) -> Vec<oso_core::editor::ImageChange> {
+    use oso_core::editor::{ImageChange, ImageScroll, PdfChange};
+    let lines = |count: isize| i64::try_from(count).unwrap_or_default();
+    let zoom = |by: f64| {
+        if pdf {
+            ImageChange::Pdf(PdfChange::Zoom(by))
+        } else {
+            ImageChange::Zoom(by)
+        }
+    };
+    if control {
+        return match rows.signum() {
+            -1 => vec![zoom(1.2)],
+            1 => vec![zoom(0.8)],
+            _ => Vec::new(),
+        };
+    }
+    let down = (rows != 0).then(|| {
+        if pdf {
+            ImageChange::Pdf(PdfChange::LineOrPage(lines(rows)))
+        } else {
+            ImageChange::Scroll(ImageScroll::Lines(lines(rows)))
+        }
+    });
+    let across = (columns != 0).then(|| {
+        let by = ImageScroll::Columns(lines(columns));
+        if pdf {
+            ImageChange::Pdf(PdfChange::Scroll(by))
+        } else {
+            ImageChange::Scroll(by)
+        }
+    });
+    [down, across].into_iter().flatten().collect()
 }
 
 /// Whether `cell`, a row and a column, is in the float `regions` lay out, while one shows.
@@ -409,11 +438,50 @@ pub(in crate::app) fn over(
             && (cells.column..cells.column + cells.columns).contains(&column)
     })
 }
+
 #[cfg(test)]
 mod tests {
-    use super::answers_once;
+    use super::{answers_once, wheel_changes};
     use oso_core::buffer::Mode;
+    use oso_core::editor::{ImageChange, ImageScroll, PdfChange};
     use oso_core::key::KeySequence;
+
+    #[test]
+    fn the_wheel_scrolls_a_pdf_s_pages_as_c_n_does_and_sideways_within_one() {
+        assert_eq!(
+            wheel_changes(true, false, (3, -2)),
+            [
+                ImageChange::Pdf(PdfChange::LineOrPage(3)),
+                ImageChange::Pdf(PdfChange::Scroll(ImageScroll::Columns(-2))),
+            ]
+        );
+        assert_eq!(
+            wheel_changes(true, false, (-1, 0)),
+            [ImageChange::Pdf(PdfChange::LineOrPage(-1))]
+        );
+        assert!(wheel_changes(true, false, (0, 0)).is_empty());
+        // With Control, a step in for a turn up, out for a turn down, as for a picture.
+        assert_eq!(
+            wheel_changes(true, true, (-4, 0)),
+            [ImageChange::Pdf(PdfChange::Zoom(1.2))]
+        );
+        assert_eq!(
+            wheel_changes(true, true, (2, 5)),
+            [ImageChange::Pdf(PdfChange::Zoom(0.8))]
+        );
+        // A picture's, as before.
+        assert_eq!(
+            wheel_changes(false, false, (3, -2)),
+            [
+                ImageChange::Scroll(ImageScroll::Lines(3)),
+                ImageChange::Scroll(ImageScroll::Columns(-2)),
+            ]
+        );
+        assert_eq!(
+            wheel_changes(false, true, (-1, 0)),
+            [ImageChange::Zoom(1.2)]
+        );
+    }
 
     fn key(name: &str) -> oso_core::key::KeyPress {
         let keys: KeySequence = name.parse().unwrap();
