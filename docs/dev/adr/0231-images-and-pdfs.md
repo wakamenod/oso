@@ -1142,6 +1142,62 @@ pdf-tools' `pdf-isearch.el` and `pdf-occur.el` were read for what they do, nothi
     box where it is drawn, upright and turned a quarter, and cut at one character; the helper
     reads `Hello` in a font the PDF does not embed inside its sandbox, refuses page 2 and, in
     the picture role, the request; the client gets a page with no text as none.
+- **6b, `C-s` and `C-r`:** in pdf-view-mode they search the PDF's pages' texts as isearch
+  searches a buffer: `pdf-isearch-forward` and `pdf-isearch-backward` open a prompt, `I-search: `
+  or `I-search backward: `, and as it is typed the window shows the nearest match.
+  - **Matching:** the string goes through `Editor::page_find`, as the browser's find: literal,
+    smart case, migemo's words, and a space that matches any run of white space, line breaks
+    too. `PageFind::regex` builds one regex of the strings, each escaped, within isearch's size
+    limit and migemo's nest limit; a string past them, or past 4096 bytes, says "The string is
+    too long to search". The regex runs on the UI thread, a page at a time: at the limits, a
+    page of `MAX_PAGE_TEXT` characters and 2048 words, it takes about 1.5 ms in a dev build,
+    0.1 ms of it the regex; a test keeps it under 20 ms in a dev build and 2 ms in a release
+    one. Pages read from texts kept go on for at most 2 ms an event, then after the next
+    frame.
+  - **Where it goes:** the first match is the nearest at or after the window's top left, or for
+    `C-r` before its bottom right, as pdf-tools starts; a longer string keeps the match where
+    it was if it still matches there. Matches go top to bottom, then left to right. `C-s` and
+    `C-r` in the prompt go to the next match and the one before; with nothing typed they take
+    the last string, as isearch does. The first step the other way only turns the search
+    round. Past a page's last match, the next pages' texts are read one at a time through a
+    view of the buffer, until one has a match. Past the last page the prompt says "Failing",
+    and the next `C-s` goes round from the first page and says "Wrapped"; after eight pages
+    without a match it says "Searching…". A prompt's label is fixed once it opens, so these
+    are its message (Q1).
+  - **Marks:** the page's matches are marked as pdf-tools draws them: each match's area is the
+    union of its characters' boxes on each line, and a mark draws its part of the page again,
+    its ink in the face's foreground and its paper in its background, by each pixel's
+    lightness, `SearchCurrent` for the current match and `SearchMatch` for the others, at
+    most 192 a page. oso-render's `ImageView` gained `marks`; a picture's has none. The
+    current match is scrolled into view, the least scroll that shows it.
+  - **The end:** `RET` ends the search where it is: if the page changed, it goes in the
+    window's history after the one the search began on, so `B` goes back there (Q2). `C-g`,
+    or anything else that closes the prompt, shows the page, fit and scroll it began with
+    again, and adds no history. The search ends at once if its window, buffer or view goes,
+    or the buffer loads again.
+  - **Texts:** a page's text is asked for once a view of the buffer has nothing of its page to
+    ask, and kept by buffer, revision and page, at most 8 MiB a buffer, the least recently
+    used going first. A page whose text could not be read is searched as one with none.
+  - **Untrusted:** nothing logs or shows a page's text in 6b. The agent channel's state says,
+    while a search is open, how many matches the page shown has, which is current, and
+    whether it fails; never the string or the text.
+  - The commands are `Person`: they read a prompt as it is typed. A key that steps reads what
+    was typed before it first, so that keys that come together, `w o r d C-s`, step from the
+    string's first match.
+  - **6a's boxes, fixed:** PDFKit's character indices count none of the line breaks its page
+    string adds, so 6a gave each line's characters the boxes of characters further on, by as
+    many as the breaks before it, and the last line's last characters none. The helper now
+    gives each line break a box of nothing, as 6a meant, and does not count it; the spaces
+    PDFKit adds between words drawn apart are counted, and drawn across the gap.
+  - Tests: matches and their areas, one a line, across a line break; the nearest either way;
+    the finder's steps, its walk through the pages, waiting for a text, failing and going
+    round, a longer string kept where it was; the texts' limit; the least scroll and a turned
+    area; the commands' requests and the last string; the renderer's marks, placed and cut,
+    and on a GPU, a mark's ink and paper in its face's colours; the time a page takes at the
+    limits; in the helper, a page of three lines, each character's box on its own line and
+    each line break's empty. An e2e flow types `w o r d`, sees the second page's match marked,
+    steps to the third page and fails, ends with `C-g` on the first page, then types
+    `w o r d C-s`, ends with `RET` on the third page, and `B` goes back to the first.
 
 ## Changes to accepted ADRs
 

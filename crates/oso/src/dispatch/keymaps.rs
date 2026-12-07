@@ -62,6 +62,10 @@ pub(super) struct Keymaps {
     /// (ADR 0206, "Find in a page"), and the prompt, while it is open.
     pub(super) page_find: Keymap,
     pub(super) finding: Option<PromptId>,
+    /// The keys of a PDF's search's prompt, with the minibuffer's, above the global ones
+    /// (ADR 0231, step 6b), and the prompt, while it is open.
+    pub(super) pdf_search: Keymap,
+    pub(super) pdf_searching: Option<PromptId>,
     /// The keys of the layer `C-x TAB` opens, first while it is open (ADR 0115).
     pub(super) rigid: Keymap,
     /// The commands the layer runs rather than closes for.
@@ -123,6 +127,8 @@ impl Keymaps {
             hinting: false,
             page_find: bindings::page_find_keymap(registry),
             finding: None,
+            pdf_search: bindings::images::pdf_search_keymap(registry),
+            pdf_searching: None,
             rigid: bindings::rigid_keymap(registry),
             rigid_commands: bindings::rigid_commands(registry),
             popup,
@@ -160,6 +166,8 @@ impl Keymaps {
             hinting: _,
             page_find,
             finding: _,
+            pdf_search,
+            pdf_searching: _,
             rigid,
             rigid_commands: _,
             popup,
@@ -191,6 +199,7 @@ impl Keymaps {
             replace,
             hints,
             page_find,
+            pdf_search,
             rigid,
             popup,
             hover,
@@ -326,6 +335,10 @@ impl Keymaps {
                 Kind::Date { .. } => Some(&self.date),
                 // A page's find's `C-s` and `C-r` (ADR 0206).
                 Kind::Text { .. } if self.finding == Some(prompt.id()) => Some(&self.page_find),
+                // A PDF's search's (ADR 0231).
+                Kind::Text { .. } if self.pdf_searching == Some(prompt.id()) => {
+                    Some(&self.pdf_search)
+                }
                 _ => Some(&self.minibuffer),
             }
         } else {

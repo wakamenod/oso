@@ -240,6 +240,42 @@ pub(crate) fn compile_migemo(
     Some(regexp)
 }
 
+/// Compiles what a find in a page looks for (ADR 0231, step 6b): any of `strings`, each as it
+/// is, but a run of white space, which matches any run of white space, line breaks among it, as
+/// isearch's lax spaces do; case-insensitive if `ignore_case`. Within the worker's size limit
+/// and migemo's nest limit, and `None` past either or for no strings: the caller says the
+/// string is too long to search.
+pub(crate) fn compile_page_find(strings: &[Box<str>], ignore_case: bool) -> Option<Regex> {
+    let mut pattern = String::new();
+    for string in strings.iter().filter(|string| !string.is_empty()) {
+        if !pattern.is_empty() {
+            pattern.push('|');
+        }
+        pattern.push_str("(?:");
+        let mut spaces = false;
+        for c in string.chars() {
+            if c.is_whitespace() {
+                if !spaces {
+                    pattern.push_str(r"\s+");
+                }
+                spaces = true;
+                continue;
+            }
+            spaces = false;
+            let mut one = [0; 4];
+            pattern.push_str(&regex::escape(c.encode_utf8(&mut one)));
+        }
+        pattern.push(')');
+    }
+    if pattern.is_empty() {
+        return None;
+    }
+    builder(&pattern, ignore_case)
+        .nest_limit(MIGEMO_NEST)
+        .build()
+        .ok()
+}
+
 /// What a pattern over [`MAX_PATTERN_CHARS`] says.
 fn too_long() -> String {
     format!("Invalid regexp: longer than {MAX_PATTERN_CHARS} characters")

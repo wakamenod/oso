@@ -445,3 +445,39 @@ proptest! {
         }
     }
 }
+
+fn page_find(strings: &[&str], ignore_case: bool) -> Option<regex::Regex> {
+    let strings: Vec<Box<str>> = strings.iter().map(|&string| string.into()).collect();
+    super::compile_page_find(&strings, ignore_case)
+}
+
+/// The matches of `regex` in `text`, as the text they cover.
+fn found<'t>(regex: &regex::Regex, text: &'t str) -> Vec<&'t str> {
+    regex.find_iter(text).map(|found| found.as_str()).collect()
+}
+
+#[test]
+fn a_find_in_a_page_matches_its_strings_as_they_are_with_lax_spaces() {
+    let regex = page_find(&["a.b", "c+"], false).unwrap();
+    assert_eq!(found(&regex, "axb a.b cc c+"), ["a.b", "c+"], "escaped");
+    let lax = page_find(&["two  words"], true).unwrap();
+    assert_eq!(
+        found(&lax, "Two\nwords, two \t words, twowords"),
+        ["Two\nwords", "two \t words"],
+        "a run of spaces matches any run of white space, a line break too"
+    );
+    let cased = page_find(&["Word"], false).unwrap();
+    assert_eq!(found(&cased, "word Word WORD"), ["Word"]);
+    let folded = page_find(&["word"], true).unwrap();
+    assert_eq!(found(&folded, "word Word WORD"), ["word", "Word", "WORD"]);
+    let any = page_find(&["かな", "kana"], true).unwrap();
+    assert_eq!(found(&any, "kana かな"), ["kana", "かな"], "any of them");
+}
+
+#[test]
+fn a_find_in_a_page_with_nothing_to_look_for_or_past_the_limits_compiles_to_none() {
+    assert!(page_find(&[], true).is_none());
+    assert!(page_find(&[""], true).is_none());
+    let huge = "x".repeat(1 << 20);
+    assert!(page_find(&[&huge], true).is_none(), "past the size limit");
+}

@@ -26,7 +26,7 @@ mod enghi;
 mod files;
 mod help;
 pub use help::help_keymap;
-mod images;
+pub(crate) mod images;
 mod indent;
 mod isearch;
 mod jejeje;

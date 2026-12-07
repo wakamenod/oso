@@ -32,6 +32,7 @@ pub(crate) use case::casified;
 pub(crate) use job::{Counting, Find, MatchWork, Matched, Prepared, Report, after};
 pub use job::{SearchJob, SearchReport};
 pub(crate) use needle::Needle;
+pub(crate) use regexp::compile_page_find;
 pub use regexp::compile_regex;
 pub(crate) use regexp::{
     CompileError, FRAME_TIME, Line, LineRoom, LineTooLong, MAX_LINE, On, Regexp,

@@ -2728,6 +2728,7 @@ pub oso_core::editor::PdfChange::Reset
 pub oso_core::editor::PdfChange::Rotate(i8)
 pub oso_core::editor::PdfChange::Scroll(oso_core::editor::ImageScroll)
 pub oso_core::editor::PdfChange::ScrollOrPage(oso_core::editor::ImageScroll)
+pub oso_core::editor::PdfChange::Search(oso_core::editor::PdfSearch)
 pub oso_core::editor::PdfChange::ToRegister(char)
 pub oso_core::editor::PdfChange::Zoom(f64)
 impl core::clone::Clone for oso_core::editor::PdfChange
@@ -2738,6 +2739,21 @@ impl core::fmt::Debug for oso_core::editor::PdfChange
 pub fn oso_core::editor::PdfChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::PdfChange
 impl core::marker::StructuralPartialEq for oso_core::editor::PdfChange
+pub enum oso_core::editor::PdfSearch
+pub oso_core::editor::PdfSearch::Done
+pub oso_core::editor::PdfSearch::Start
+pub oso_core::editor::PdfSearch::Start::backward: bool
+pub oso_core::editor::PdfSearch::Step
+pub oso_core::editor::PdfSearch::Step::backward: bool
+impl core::clone::Clone for oso_core::editor::PdfSearch
+pub fn oso_core::editor::PdfSearch::clone(&self) -> oso_core::editor::PdfSearch
+impl core::cmp::Eq for oso_core::editor::PdfSearch
+impl core::cmp::PartialEq for oso_core::editor::PdfSearch
+pub fn oso_core::editor::PdfSearch::eq(&self, &oso_core::editor::PdfSearch) -> bool
+impl core::fmt::Debug for oso_core::editor::PdfSearch
+pub fn oso_core::editor::PdfSearch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::PdfSearch
+impl core::marker::StructuralPartialEq for oso_core::editor::PdfSearch
 pub enum oso_core::editor::Placed
 pub oso_core::editor::Placed::New(oso_core::window::WindowId)
 pub oso_core::editor::Placed::Reused
@@ -5090,6 +5106,8 @@ impl core::marker::StructuralPartialEq for oso_core::editor::Over
 pub struct oso_core::editor::PageFind
 pub oso_core::editor::PageFind::ignore_case: bool
 pub oso_core::editor::PageFind::strings: alloc::vec::Vec<alloc::boxed::Box<str>>
+impl oso_core::editor::PageFind
+pub fn oso_core::editor::PageFind::regex(&self) -> core::option::Option<regex::regex::string::Regex>
 impl core::clone::Clone for oso_core::editor::PageFind
 pub fn oso_core::editor::PageFind::clone(&self) -> oso_core::editor::PageFind
 impl core::cmp::Eq for oso_core::editor::PageFind

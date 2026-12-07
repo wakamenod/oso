@@ -21,6 +21,8 @@
 //!   and its file's saved place keep (`marks`, step 5c-2).
 //! - It asks for its PDF's outline or page labels when the host wants them, once nothing of its
 //!   page is to ask, and hands the answer back as is (step 5d): the host keeps them by buffer.
+//!   So it asks for a page's text a search wants (step 6b), and shows the page and the part of
+//!   it a search found (`found`).
 
 use std::time::Instant;
 
@@ -37,6 +39,7 @@ use super::view::{REFIT_AFTER, VIEW_IDS};
 
 mod ahead;
 mod fit;
+mod found;
 mod history;
 mod marks;
 mod scroll;
@@ -57,6 +60,8 @@ pub(super) enum List {
     Outline,
     /// Its pages' labels, as `M-g l` completes them.
     Labels,
+    /// A page's text, from 0, as a search reads it (step 6b).
+    Text(u32),
 }
 
 /// One window's view of one PDF buffer.
@@ -192,7 +197,7 @@ impl PdfView {
                 flipped: false,
                 inset: fit::inset(size, self.area.0),
             };
-            ImageShows::Picture(picture.clone(), shown)
+            ImageShows::Picture(picture.clone(), shown, Vec::new())
         } else if let Some(line) = &self.stopped {
             ImageShows::Line(line.clone())
         } else {
@@ -258,11 +263,12 @@ impl PdfView {
                 Some(page) => return Err(format!("No such page: {}", u64::from(page) + 1)),
                 None => {}
             },
-            // The host keeps the registers and the outline.
+            // The host keeps the registers, the outline and the search.
             PdfChange::Rotate(_)
             | PdfChange::ToRegister(_)
             | PdfChange::JumpToRegister(_)
-            | PdfChange::Outline(_) => {}
+            | PdfChange::Outline(_)
+            | PdfChange::Search(_) => {}
         }
         if self.page != before {
             self.history.push(self.page);
@@ -371,6 +377,7 @@ impl PdfView {
         Some(match list {
             List::Outline => Ask::Outline,
             List::Labels => Ask::Labels,
+            List::Text(page) => Ask::Text { page },
         })
     }
 

@@ -134,7 +134,7 @@ impl App {
     pub(in crate::app) fn sync_images(&mut self) {
         let requests = self.take_view_requests();
         if requests.is_empty() {
-            return;
+            return self.sync_pdf_search();
         }
         let grid = self
             .view
@@ -568,7 +568,7 @@ impl Images {
 fn within_budget(out: &mut [ImageDrawn], budget: u64) {
     let mut total: u64 = 0;
     for drawn in out {
-        if let ImageShows::Picture(picture, _) = &drawn.shows {
+        if let ImageShows::Picture(picture, ..) = &drawn.shows {
             let bytes = picture.pixels.len() as u64;
             if total + bytes > budget {
                 drawn.shows = ImageShows::Line(TOO_MANY.into());
@@ -646,6 +646,7 @@ mod tests {
                     pixels: vec![0; bytes].into(),
                 },
                 shown,
+                Vec::new(),
             ),
         };
         let mut out = vec![

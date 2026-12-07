@@ -2,8 +2,9 @@
 //! buffer beside the pictures' views, its pages kept in the same cache by page, those before
 //! and after drawn ahead into it, its requests sent through the same opener to the helper in
 //! its PDF role, what pdf-view-mode's keys change, its window's modeline's `P3/12`, and what
-//! agents learn of it; and what the helper read of the PDF beside its pages, its outline and
-//! page labels (`lists`), which `o` and `M-g l` use (`outline`, step 5d).
+//! agents learn of it; what the helper read of the PDF beside its pages, its outline and page
+//! labels (`lists`), which `o` and `M-g l` use (`outline`, step 5d); and `C-s` and `C-r`'s
+//! search through its pages' texts, whose matches its page shows marked (`search`, step 6b).
 //!
 //! Must not depend on: a decoder, or anything that blocks the UI thread; what a view asks and
 //! shows is `pages`'.
@@ -20,13 +21,15 @@ use oso_view::client::{Answer, Ask};
 use super::super::super::App;
 use super::super::super::draw::ImageShows;
 use super::super::cache::{Key, Pixels};
-use super::super::pages::PdfView;
+use super::super::pages::{List, PdfView};
 use super::{Images, NotAsked, whole};
 
 mod lists;
 mod outline;
+mod search;
 
 pub(super) use lists::Lists;
+pub(super) use search::Searches;
 
 /// The line a PDF's view shows where no helper runs.
 #[cfg(not(target_os = "macos"))]
@@ -124,6 +127,8 @@ impl Images {
         now: Instant,
     ) -> (ImageShows, Option<(u64, Ask)>) {
         let at = self.pdf_at(window, buffer, revision);
+        let texting = (self.pdfs.iter())
+            .any(|view| view.buffer == buffer && matches!(view.listing, Some(List::Text(_))));
         let Self {
             pdfs, cache, kept, ..
         } = self;
@@ -135,6 +140,7 @@ impl Images {
             view.take_place(place);
         }
         kept.lists.give(view);
+        kept.searches.give(view, texting);
         let mut ask = view.next_ask(area, now);
         if let Some(Ask::Decode {
             max_width,
@@ -180,9 +186,10 @@ impl Images {
                 })
             };
             let slot = view.ahead.slot;
-            return (view.shows(), view.next_ahead(holds).map(|ask| (slot, ask)));
+            let ask = view.next_ahead(holds).map(|ask| (slot, ask));
+            return (marked(view, &kept.searches), ask);
         }
-        (view.shows(), ask)
+        (marked(view, &kept.searches), ask)
     }
 
     /// Takes in the answer to the request of `slot`, a PDF view's or one it made ahead, its
@@ -214,6 +221,9 @@ impl Images {
         if let Some(list) = view.listing.take() {
             view.waiting = false;
             let read = (view.buffer, view.revision);
+            if let List::Text(page) = list {
+                return self.kept.searches.answered((read.0, read.1, page), answer);
+            }
             return self.kept.lists.answered(read, list, answer);
         }
         let version = match (&answer, view.asked) {
@@ -265,6 +275,7 @@ impl Images {
         };
         let alive = |buffer| editor.buffer(buffer).is_some();
         self.kept.lists.forget(current, alive, asking);
+        self.kept.searches.forget(alive);
         for view in self.pdfs.iter_mut().filter(|view| !view.seen) {
             if view.picture.take().is_some() {
                 view.asked = None;
@@ -288,8 +299,9 @@ impl Images {
 
     /// Adds to the agent channel's `entry` for the PDF `buffer` what its views say: its page
     /// count, the page a window shows, from 1, how it fits, its size there as turned, how far
-    /// it is scrolled and how far turned clockwise, in degrees, and how many labels `M-g l`
-    /// lists once they are read (step 5d).
+    /// it is scrolled and how far turned clockwise, in degrees, how many labels `M-g l` lists
+    /// once they are read (step 5d), and while a search is open, how many matches the page
+    /// shown has and which is current (step 6b).
     pub(super) fn add_pdf(&self, buffer: BufferId, entry: &mut serde_json::Value) {
         entry["kind"] = serde_json::json!("pdf");
         let Some(view) = self
@@ -312,8 +324,19 @@ impl Images {
             "scroll": { "x": x, "y": y },
             "rotation": u32::from(view.turns) * 90,
             "labels": self.kept.lists.labels(buffer, view.revision).map(|labels| labels.len()),
+            "search": self.kept.searches.counts(buffer, view.page),
         });
     }
+}
+
+/// What `view` shows, with the matches `searches` marks on its page.
+fn marked(view: &PdfView, searches: &Searches) -> ImageShows {
+    let mut shows = view.shows();
+    if let ImageShows::Picture(_, _, marks) = &mut shows {
+        let shown = (view.window, view.buffer, view.revision);
+        searches.mark(shown, view.picture_page(), marks);
+    }
+    shows
 }
 
 impl App {
@@ -328,6 +351,9 @@ impl App {
     ) {
         if let PdfChange::Outline(act) = change {
             return self.outline_act(window, buffer, act);
+        }
+        if let PdfChange::Search(asked) = change {
+            return self.pdf_search(window, buffer, asked);
         }
         let cell = self.view.as_ref().map_or((0, 0), |view| {
             let grid = view.render_state.pixel_grid();
@@ -345,9 +371,11 @@ impl App {
         self.request_redraw();
     }
 
-    /// Says in each window's modeline which page of its PDF shows, where that changed; shows
-    /// the outlines read since `o` asked; and keeps `M-g l`'s list the selected PDF's labels.
+    /// Goes on with the search under way; says in each window's modeline which page of its PDF
+    /// shows, where that changed; shows the outlines read since `o` asked; and keeps `M-g l`'s
+    /// list the selected PDF's labels.
     pub(super) fn note_pdfs(&mut self) {
+        self.sync_pdf_search();
         let notes: Vec<(WindowId, String)> = self
             .editor
             .windows()

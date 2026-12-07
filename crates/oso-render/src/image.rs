@@ -11,6 +11,8 @@
 //!   up to [`KEPT_UNDRAWN`] in all and [`KEPT_MOST`] of them, the most recently drawn first, so
 //!   that showing one again uploads nothing (ADR 0231, step 4d). A kept texture is used again
 //!   only for the same id and version.
+//! - A mark over a picture, such as a PDF search's match (ADR 0231, step 6b), is one more quad
+//!   of the same texture, so it uploads nothing: its ink and paper take a face's colours.
 
 use std::ops::Range;
 
@@ -31,6 +33,12 @@ const KEPT_MOST: usize = 4 * MAX_IMAGES;
 /// float shows a row each (ADR 0206).
 pub(crate) const MAX_IMAGES: usize = 64;
 
+/// The most marks over pictures a frame draws, besides the pictures (ADR 0231, step 6b).
+pub(crate) const MAX_MARKS: usize = 192;
+
+/// The most quads of pictures and marks a frame draws.
+const MAX_DRAWS: usize = MAX_IMAGES + MAX_MARKS;
+
 /// A picture as the GPU takes it (see `image.wgsl`).
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq, Pod, Zeroable)]
@@ -42,6 +50,9 @@ pub(crate) struct ImageInstance {
     pub(crate) uv: [f32; 8],
     /// The colour it is dimmed towards, linear, with how far in its alpha.
     pub(crate) dim: [f32; 4],
+    /// With an alpha over 0, a mark's: the colour its dark parts take, linear, as its light
+    /// parts take `dim`'s, by their lightness.
+    pub(crate) ink: [f32; 4],
 }
 
 impl ImageInstance {
@@ -51,7 +62,7 @@ impl ImageInstance {
     }
 
     fn desc() -> wgpu::VertexBufferLayout<'static> {
-        const ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4];
+        const ATTRIBUTES: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4];
         wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<ImageInstance>() as wgpu::BufferAddress,
             step_mode: wgpu::VertexStepMode::Instance,
@@ -128,7 +139,7 @@ impl ImageRenderer {
         });
         let instances = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Image Instance Buffer"),
-            size: (std::mem::size_of::<ImageInstance>() * MAX_IMAGES) as u64,
+            size: (std::mem::size_of::<ImageInstance>() * MAX_DRAWS) as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -153,7 +164,7 @@ impl ImageRenderer {
 
     /// Uploads what `draws` needs that the GPU does not hold yet, keeps of what no draw needs
     /// only the most recently drawn up to [`KEPT_UNDRAWN`], and writes the instances. The scene
-    /// keeps at most [`MAX_IMAGES`].
+    /// keeps at most [`MAX_IMAGES`] pictures and [`MAX_MARKS`] marks.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -167,7 +178,7 @@ impl ImageRenderer {
         self.drawn.clear();
         let largest = device.limits().max_texture_dimension_2d;
         let mut instances = Vec::with_capacity(draws.len());
-        for draw in draws.iter().take(MAX_IMAGES) {
+        for draw in draws.iter().take(MAX_DRAWS) {
             let image = &draw.image;
             let length = u64::from(image.width) * u64::from(image.height) * 4;
             let whole = u64::try_from(image.pixels.len()).ok() == Some(length);

@@ -237,6 +237,21 @@ pub struct ImageView<'a> {
     /// Drawn half way to the text's background, as what shows only where it no longer is.
     pub dim: bool,
     pub placement: Placement,
+    /// Parts of the picture drawn again over it, their ink and paper in a face's foreground and
+    /// background: a PDF search's matches (ADR 0231, step 6b). Drawn with
+    /// [`Placement::Shown`] only.
+    pub marks: &'a [ImageMark],
+}
+
+/// A part of a picture drawn over it in a face's colours, as isearch colours a match: its dark
+/// parts in the face's foreground and its light parts in its background.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ImageMark {
+    /// Its left, top, right and bottom, as fractions of the picture's width and height, as its
+    /// pixels are, before the view turns or flips it.
+    pub area: [f32; 4],
+    /// Whose colours it takes, such as [`Face::SearchCurrent`] or [`Face::SearchMatch`].
+    pub face: Face,
 }
 
 /// How a [`PaneContent::Image`]'s picture is sized in its pane.

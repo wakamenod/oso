@@ -517,9 +517,21 @@ pub fn oso_render::Image::eq(&self, &oso_render::Image) -> bool
 impl core::fmt::Debug for oso_render::Image
 pub fn oso_render::Image::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_render::Image
+pub struct oso_render::ImageMark
+pub oso_render::ImageMark::area: [f32; 4]
+pub oso_render::ImageMark::face: oso_render::Face
+impl core::clone::Clone for oso_render::ImageMark
+pub fn oso_render::ImageMark::clone(&self) -> oso_render::ImageMark
+impl core::cmp::PartialEq for oso_render::ImageMark
+pub fn oso_render::ImageMark::eq(&self, &oso_render::ImageMark) -> bool
+impl core::fmt::Debug for oso_render::ImageMark
+pub fn oso_render::ImageMark::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::ImageMark
+impl core::marker::StructuralPartialEq for oso_render::ImageMark
 pub struct oso_render::ImageView<'a>
 pub oso_render::ImageView::dim: bool
 pub oso_render::ImageView::image: &'a oso_render::PaneImage
+pub oso_render::ImageView::marks: &'a [oso_render::ImageMark]
 pub oso_render::ImageView::placement: oso_render::Placement
 pub struct oso_render::Layer(pub u8)
 impl oso_render::Layer

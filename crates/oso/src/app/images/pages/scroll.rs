@@ -32,7 +32,7 @@ impl PdfView {
 
     /// The size its page scrolls within, turned: the picture's, if drawn for the box and page
     /// it shows now, or else the size the helper will draw it at, once its points are read.
-    fn bounds(&self) -> Option<(u32, u32)> {
+    pub(super) fn bounds(&self) -> Option<(u32, u32)> {
         let size = self.size(self.page);
         let now = self
             .boxed(size, self.area.0)

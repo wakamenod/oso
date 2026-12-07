@@ -33,6 +33,7 @@ mod cut;
 
 pub(crate) use back::find_backward;
 use compile::builder;
+pub(crate) use compile::compile_page_find;
 pub use compile::compile_regex;
 pub(crate) use compile::{CompileError, On, compile, compile_isearch, compile_migemo, smart_case};
 
