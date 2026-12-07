@@ -19,6 +19,7 @@ use oso_core::buffer::BufferId;
 use oso_core::editor::{BrowserRequest, CompletionStyle};
 
 use super::super::App;
+use super::names::scheme_of;
 use crate::commands::browser::page::GO_ANSWER;
 use crate::commands::browser::{ADDRESS_HISTORY, OPEN_ANSWER};
 
@@ -120,16 +121,6 @@ fn is_ipv4(host: &str) -> bool {
         && parts
             .iter()
             .all(|part| !part.is_empty() && part.len() <= 3 && part.parse::<u8>().is_ok())
-}
-
-/// The scheme `typed` starts with, as `mailto` in `mailto:a@b`: a letter, then letters,
-/// digits, `+`, `-` and `.`, then `:`.
-fn scheme_of(typed: &str) -> Option<&str> {
-    let (scheme, _) = typed.split_once(':')?;
-    let mut chars = scheme.chars();
-    let first = chars.next()?;
-    (first.is_ascii_alphabetic() && chars.all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)))
-        .then_some(scheme)
 }
 
 /// Whether a scheme is short and plain enough to name in the echo area.

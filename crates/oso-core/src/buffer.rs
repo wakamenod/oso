@@ -71,6 +71,7 @@ pub(crate) use fields::Fields;
 pub(crate) use mode::Reveal;
 pub use mode::{ImageFormat, Mode};
 pub(crate) use names::{base as file_base, distinct as distinct_names};
+pub use page::{PageLine, PageMark, PageSecurity};
 pub use read_only::ReadOnly;
 pub use server::ServerMark;
 pub(crate) use sliced::{Budget, FOLLOW_WORK, PIECE, SPLICE_WORK};

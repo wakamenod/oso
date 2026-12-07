@@ -743,6 +743,9 @@ mod reference_tests {
     unsafe extern "C" fn value() -> *mut crate::capi::cef_value_t {
         std::ptr::null_mut()
     }
+    unsafe extern "C" fn format(_: *const cef_string_t) -> crate::capi::cef_string_userfree_t {
+        std::ptr::null_mut()
+    }
 
     /// Hooks over a table of stand-ins, which the tests below never reach.
     pub(super) fn hooks(told: Arc<Mutex<Vec<String>>>) -> &'static Hooks {
@@ -767,6 +770,7 @@ mod reference_tests {
             request_context_create_context: context,
             request_context_get_global_context: global,
             value_create: value,
+            format_url_for_security_display: format,
         };
         Box::leak(Box::new(Hooks {
             table,

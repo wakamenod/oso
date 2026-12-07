@@ -8,8 +8,81 @@
 //! its text is not carried over a restart as text. It is read-only, keeps no undo record, its
 //! mode is `Page`, and the agent channel does not read it: its title is a page's own text
 //! (ADR 0206, B6).
+//!
+//! Its modeline says what the host sets in a [`PageLine`]: the words oso chose, then the page's
+//! site, its path and its title, which the modeline fits to its cells (`editor::status`).
 
 use super::{Buffer, Mode};
+
+/// What a page buffer's modeline says after `Page` (ADR 0206, B2c). oso's own words come from
+/// `mark` and `security`, which the modeline writes itself, so that no site's text can stand
+/// for them; the site's are in `origin`, `path` and `title`, which the host cleaned: no
+/// control, bidi or invisible character. The modeline shows them in this order; narrowed,
+/// `title` gives way first, then `path`, then the buffer's name down to its least, then
+/// `origin`, and oso's words and `loading` never.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PageLine {
+    pub mark: PageMark,
+    pub security: PageSecurity,
+    /// Its site, as `github.com`, `127.0.0.1:8765` or `data:`, or nothing. Cut, it keeps its
+    /// end, where a host's most telling labels are.
+    pub origin: String,
+    /// The rest of its address after `origin`, `/a/b?c#d`, or nothing. Cut, it keeps its start.
+    pub path: String,
+    /// The page's title, or nothing; it gives way first.
+    pub title: String,
+    /// How far it has loaded, in percent, while it loads.
+    pub loading: Option<u8>,
+}
+
+/// Whose page it is, as its modeline says first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PageMark {
+    /// The person's: nothing.
+    #[default]
+    Own,
+    /// An agent's own page (B6a): `agent`.
+    Agent,
+    /// The person's page lent to an agent (B6c): `lent`.
+    Lent,
+}
+
+/// What its modeline says of its address's security.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PageSecurity {
+    /// Nothing, as for `about:blank`.
+    #[default]
+    Unsaid,
+    /// `https`.
+    Https,
+    /// `not secure`, for `http:` and `data:`.
+    NotSecure,
+    /// `certificate refused` (B4d).
+    CertificateRefused,
+}
+
+impl PageMark {
+    /// What the modeline says.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Own => "",
+            Self::Agent => "agent",
+            Self::Lent => "lent",
+        }
+    }
+}
+
+impl PageSecurity {
+    /// What the modeline says.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Unsaid => "",
+            Self::Https => "https",
+            Self::NotSecure => "not secure",
+            Self::CertificateRefused => "certificate refused",
+        }
+    }
+}
 
 impl Buffer {
     /// An empty web page's buffer called `name`.
@@ -26,6 +99,15 @@ impl Buffer {
     /// Whether this is a web page's buffer.
     pub fn is_page(&self) -> bool {
         self.page
+    }
+
+    /// What its modeline says after `Page`, once the host set it.
+    pub fn page_line(&self) -> Option<&PageLine> {
+        self.notes.page.as_deref()
+    }
+
+    pub(crate) fn set_page_line(&mut self, line: PageLine) {
+        self.notes.page = Some(Box::new(line));
     }
 }
 

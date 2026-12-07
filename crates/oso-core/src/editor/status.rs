@@ -9,7 +9,8 @@
 //! does, however large the buffer is.
 //!
 //! The modeline's warnings come first, so that no name can push them off the row. A
-//! name gets the columns the rest leaves, down to [`MIN_NAME_CELLS`].
+//! name gets the columns the rest leaves, down to [`MIN_NAME_CELLS`], or less beside a native
+//! session's note, or none beside a web page's site (`note`, `page`).
 //!
 //! For a buffer that may hold secrets it says no position and no number of cursors
 //! ([`Status::state`]). It stays out of `get-state` while one is shown, as screenshots
@@ -18,12 +19,12 @@
 use std::fmt::Write;
 use std::ops::Range;
 
+pub(super) use self::cut::keep_end;
+use self::cut::{keep_end_from, push_cut, text_cells};
 use self::state::push_state;
 use super::Editor;
-use super::messages::CUT;
 use crate::buffer::{Buffer, Mode, ServerMark};
 use crate::diagnostic::{Counts, Severity};
-use crate::display_map::text_clusters;
 use crate::frame::CellRect;
 use crate::window::WindowId;
 
@@ -127,6 +128,12 @@ pub struct Status {
     pub waits: String,
     /// Loading progress, the position, the major mode, the encoding and line endings.
     pub state: String,
+    /// A web page's buffer's words after `Page`, its site, its path, its title and how far it
+    /// has loaded, fitted to the row (ADR 0206, B2c), or nothing. The host draws them as
+    /// [`Status::page_parts`] splits them.
+    pub page: String,
+    /// Where in [`Self::page`] the site, the path, the title and what follows it start.
+    page_starts: [usize; 4],
     /// The echo area's line, as it comes from a message.
     pub echo: String,
     /// Where in [`Self::echo`] text is composed in isearch, in bytes: what an input method is
@@ -147,7 +154,7 @@ impl Status {
     /// The modeline as one string.
     pub fn modeline(&self) -> String {
         format!(
-            "{}{}{}{}{}{}{}{}{}{}{}{}",
+            "{}{}{}{}{}{}{}{}{}{}{}{}{}",
             self.agent,
             self.dictation,
             self.sessions,
@@ -159,7 +166,8 @@ impl Status {
             self.lsp,
             self.lsp_counts,
             self.waits,
-            self.state
+            self.state,
+            self.page
         )
     }
 
@@ -285,54 +293,30 @@ fn push_name(out: &mut String, buffer: &Buffer, marker: &str, cells: usize) {
         return;
     }
     out.push_str(marker);
-    out.push(' ');
-    push_cut(out, buffer.name(), cells);
+    // A web page beside its site may give its name no cells, and the space before it then goes.
+    if cells > 0 {
+        out.push(' ');
+        push_cut(out, buffer.name(), cells);
+    }
     out.push_str(GAP);
 }
 
-/// Adds `name` to `out`, ended by [`CUT`] if it would take more than `cells` cells.
-/// A cluster stays whole.
-fn push_cut(out: &mut String, name: &str, cells: usize) {
-    let mut used = 0;
-    let mut keep = 0;
-    for cluster in text_clusters(name, 0) {
-        used += cluster.cells;
-        if used > cells {
-            out.push_str(&name[..keep]);
-            out.push(CUT);
-            return;
-        }
-        if used < cells {
-            keep = cluster.offset + cluster.text.len();
-        }
+/// The cells `buffer`'s name takes, where the modeline's other parts take `others` of `columns`:
+/// once a web page's line is fitted into `status.page` (ADR 0206, B2c), or else as a native
+/// session's note at `note` leaves them (ADR 0165).
+fn name_cells(
+    status: &mut Status,
+    buffer: &Buffer,
+    note: Option<Range<usize>>,
+    others: usize,
+    columns: usize,
+) -> usize {
+    status.page.clear();
+    status.page_starts = [0; 4];
+    match buffer.page_line() {
+        Some(line) => page::fit(status, line, text_cells(buffer.name()), others, columns),
+        None => note::name_cells(status, note, others, columns),
     }
-    out.push_str(name);
-}
-
-/// Cuts the start of `out` and puts [`CUT`] there if it takes more than `cells` cells, so that
-/// its end shows; a cluster stays whole.
-pub(super) fn keep_end(out: &mut String, cells: usize) {
-    let all = text_cells(out);
-    if all <= cells {
-        return;
-    }
-    // One cell is the mark's.
-    let over = all + 1 - cells;
-    let kept = text_clusters(out, 0)
-        .find(|cluster| cluster.column >= over)
-        .map_or(out.len(), |cluster| cluster.offset);
-    out.replace_range(..kept, "");
-    if cells > 0 {
-        out.insert(0, CUT);
-    }
-}
-
-/// The cells `text` takes: its bytes when they are all printable ASCII, each a cell.
-fn text_cells(text: &str) -> usize {
-    if text.bytes().all(|byte| (b' '..=b'~').contains(&byte)) {
-        return text.len();
-    }
-    text_clusters(text, 0).map(|cluster| cluster.cells).sum()
 }
 
 /// The warnings a modeline starts with, of `buffer`, into `out`; `docks_hidden` if the window is
@@ -481,7 +465,7 @@ impl Editor {
             + status.waits.len()
             + text_cells(&status.state);
         let columns = regions.modeline.columns;
-        let cells = note::name_cells(status, note, others, columns);
+        let cells = name_cells(status, buffer, note, others, columns);
         push_name(&mut status.name, buffer, marker, cells);
 
         status.warnings_on_echo_row = regions.modeline.rows == 0 && window.docked().is_none();
@@ -588,7 +572,9 @@ impl Editor {
     }
 }
 
+mod cut;
 mod note;
+mod page;
 mod state;
 
 #[cfg(test)]
@@ -597,7 +583,9 @@ mod tests {
     use super::state::percent;
     use super::*;
     use crate::buffer::Replacement;
+    use crate::display_map::text_clusters;
     use crate::editor::AgentChannel;
+    use crate::editor::messages::CUT;
     use crate::frame::FrameSize;
     use crate::load::Builder;
     use crate::selection::{Selection, SelectionSet};

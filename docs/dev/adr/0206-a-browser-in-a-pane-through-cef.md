@@ -9,7 +9,8 @@
   2026-12-05, "Devices and the local network"); a listed file in a page added, with network
   prediction off for the whole profile (the author, 2026-12-06, "A listed file in a page: `W`");
   Chromium's shared database deleted with its records (the author, 2026-12-06, "Chromium's own
-  records")
+  records"); a page's address in its modeline, which narrows V5 to the buffer's name (the
+  author, 2026-12-07, "A page's address in its modeline")
 - Date: 2026-11-30
 
 ## Context
@@ -213,7 +214,8 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
 - **Hidden pages are discarded** past a count (8 by default, in `config.toml`): the browser
   closes, the buffer keeps its address and title, and the page loads again when shown.
 - **The modeline** shows the title, the host (an internationalized name shown in its ASCII
-  form when it mixes scripts, T3), loading, and whether the connection is secure.
+  form when it mixes scripts, T3), loading, and whether the connection is secure; since
+  2026-12-07 its address's path too ("A page's address in its modeline").
 - **An `oso-restart` carries a page as its address and title** (ADR 0133); it loads when first
   shown. Nothing else of a page is carried.
 - **Floats over a page (Q10):** while a prompt, a menu, a completion or a buffer float overlaps
@@ -1338,7 +1340,8 @@ instance starts (2026-12-01).
 
 The author's choices for B2, through the orchestrator (2026-12-01): a page buffer is named
 `*web: <host>*`, with `<2>` and on for a clash (V1); a host is always shown in its ASCII form,
-punycode included (V5); the dev commands go (V6); the modeline and what a restart carries are as
+punycode included (V5; narrowed to the buffer's name since "A page's address in its modeline",
+whose site Chromium's spoof checks may show in Unicode); the dev commands go (V6); the modeline and what a restart carries are as
 "Pages" says (V2, V4); a second window showing the same page shows oso's text, dimmed, and the
 snapshot waits for B3, with the snapshot under floats (V3, B2b).
 
@@ -1396,9 +1399,11 @@ snapshot waits for B3, with the snapshot under floats (V3, B2b).
 
 ### B2c. The modeline, and carrying pages over a restart
 
-- **The modeline** (V2): `*web: <host>*  Page  <title>  https  loading 40%`. The title is the
-  page's, its control, bidi and invisible characters left out and cut at 256 bytes, as a
-  terminal's title is, before `Editor::set_mode_note`, which the modeline cuts again to fit.
+- **The modeline** (V2): `*web: <host>*  Page  <title>  https  loading 40%`, since "A page's
+  address in its modeline" `*web: <host>*  Page  https  <site><path>  <title>  loading 40%`,
+  through `Editor::set_page_line`. The title is the page's, its control, bidi and invisible
+  characters left out and cut at 256 bytes, as a terminal's title is, which the modeline cuts
+  again to fit.
   `https` for an `https:` address, `not secure` for `http:` and `data:`, nothing for
   `about:blank`: certificate errors are refused (B4), so the scheme says enough. `loading N%`
   shows while the page loads, from CEF's `OnLoadingStateChange` and `OnLoadingProgressChange`
@@ -3662,3 +3667,92 @@ configuration must set `[browser] update = "off"`.
   links to sites refused; Q-W5 (a) not carried; Q-W6 (a) HTML files only, by extension.
 - After the in-app check: (a) `F` and the page text's `RET` may open a file page's web link as
   an ordinary page, the person's keys only.
+
+### A page's address in its modeline
+
+Status: Accepted (the author, 2026-12-07, through the orchestrator). Until now a page's address
+showed only through `w` (copy) or the list of pages (`C-c b`). The author chose to show it in
+the modeline, beside the title, and, when it is long, the host and the start of the path.
+
+- **The line:** `*web: <host>*  Page  [agent|lent  ]https  <site><path>  <title>  loading 40%`.
+  - oso's words come first: whose the page is, then `https`, `not secure` or `certificate
+    refused`, as before. They are `PageMark` and `PageSecurity` in `oso_core::buffer::PageLine`,
+    and the modeline writes their words itself, so no site's text can stand for them.
+  - The site follows. For `http:` and `https:` it is the host and a port that is not the
+    scheme's, with no scheme, as the word before says it, as Chromium's omnibox does. Then come
+    the path, query and fragment, then the title and how far the page has loaded.
+  - Only a host is a site that keeps its end when cut. Any other scheme's variable text goes in
+    the dim path:
+    - `data:` is the site, with its media type in the path when it has the form `type/subtype`,
+      and never its data, which could read as another address;
+    - `about:blank` is the site for a plain name, and its query or fragment is in the path;
+    - `blob:` shows its inner `http(s)` host;
+    - `file://` shows its path;
+    - `chrome-extension://` shows its 32-letter ID, then its path;
+    - any other scheme shows nothing.
+  - A user or a password in the address never shows.
+- **A cut address shows no site.** CEF's addresses come cut at 4096 UTF-16 units
+  (`Event::Address`), and a cut one's user, long enough, could pass for its host
+  (`https://a.a.….accounts.example.com@evil.test/` cut before its `@`). An address of 4096 units
+  or more shows no site and no path, and its buffer is named `*web*` (V1 then gives way), as the
+  agent's list already refuses a cut address (B6a).
+- **Faces:** the site is drawn in the modeline's face, the path and the title dim
+  (`Status::page_parts`), as Chromium dims all of an address but its host, so that no title
+  passes for a site.
+- **Narrowed** (`editor::status`'s `page`):
+  - the title gives way first, then the path (at most 48 cells even in a wide window), then the
+    buffer's name, then the space's and the project's names;
+  - beside a site, the name goes all at once, leaving only the marker: `%%  Page  not secure
+    127.0.0.1:8765`. The site names the host as the name does, and a name cut to its least,
+    `*web: 1…`, told nothing in the browser's narrow area (the author, 2026-12-07, after the
+    check in the app). A page with no site keeps its name down to 8 cells, as before;
+  - the site goes last and keeps its end, where a host's telling labels are:
+    `…com.sign-in.evil.test`, never `accounts.example.com…`;
+  - oso's words and `loading` never give way to what the site wrote.
+- **The host in Unicode where Chromium finds it safe.** This narrows V5 to the buffer's name,
+  which stays ASCII.
+  - The modeline asks CEF's `cef_format_url_for_security_display` (`Cef::origin_for_display`),
+    that is, Chromium's `url_formatter::FormatUrlForSecurityDisplay`.
+  - Its IDN spoof checker shows a label in Unicode only where ICU's highly restrictive level
+    allows its scripts, with no Latin lookalike, deviation character or dangerous character. It
+    also checks that the label's skeleton matches no top domain and that the TLD allows its
+    script; otherwise the label shows in punycode. oso cannot repeat those rules, which need ICU
+    and Chromium's data, so it asks.
+  - It asks once per address change, on the main thread, for `http:` and `https:` only.
+  - oso keeps CEF's answer only when every one of these holds:
+    - it fits in 512 UTF-16 units;
+    - it has the same scheme;
+    - it holds no control, bidi, invisible or blank character, and none of `/`, `\`, `@`, `?`,
+      `#` and `%`;
+    - it names the address's own host: all ASCII, the same as the address's; otherwise the same
+      port and as many labels, each ASCII label the same, and each other label where the
+      address has punycode (`xn--`).
+  - Otherwise, and before CEF runs, as for a page carried over a restart, the ASCII host shows.
+- **The path as CEF gives it,** percent-encoded, which Chromium's canonical addresses are.
+  Any character but printable ASCII that still comes is shown as the `%XX` of its UTF-8 bytes,
+  not dropped, so the path never reads as another. At most 512 bytes are kept.
+- **When it changes:**
+  - It changes at each address CEF reports for the main frame (`OnAddressChange`): redirects, a
+    fragment, `history.pushState`, back and forward. CEF reports an address once its load
+    commits, so while a load is under way the address shown stays the committed one, as
+    Chromium does for a load a page started.
+  - A page with no browser yet (a new one, a carried one, or one discarded while hidden) shows
+    the address it will open.
+  - The line is made again only when its page's address, title, load, mark or refusal changed,
+    so an event costs a page that stayed the same a comparison of a few numbers.
+- **A page withheld from agents** (ADR 0198), such as a file page, shows no site and no path,
+  only oso's words and its title, as before.
+  - The agent channel never carries the modeline: `get-state` leaves it out, and no tool returns
+    a picture of oso's window (`browser_screenshot` is CDP's picture of an agent's own page).
+  - The dev socket's `get-state` and `screenshot`, in dev builds only, do carry it. They already
+    carried a withheld page's title, and its address in the page buffer's text, which is
+    unchanged.
+- **What a site can change:** only its title, its path and the host it is on. All of these come
+  after oso's words and are fitted after them. An agent writes nothing to the modeline; its
+  pages and the pages lent to it are marked first, as before.
+- **New public items:**
+  - `oso_core::buffer::PageLine`, `PageMark` and `PageSecurity`;
+  - `Buffer::page_line` and `Editor::set_page_line`;
+  - `Status::page` and `Status::page_parts`;
+  - `oso_browser::Cef::origin_for_display`, with `cef_format_url_for_security_display` in the
+    table of functions found with `dlsym`.

@@ -171,6 +171,15 @@ impl Editor {
         self.add_buffer(Buffer::page(name))
     }
 
+    /// Sets what the modeline of the page buffer `id` says after `Page` (ADR 0206, B2c), which
+    /// it fits to its cells. The host cleans each part first. Nothing happens to a buffer that is
+    /// not a page's.
+    pub fn set_page_line(&mut self, id: BufferId, line: crate::buffer::PageLine) {
+        if let Some(buffer) = self.buffer_mut(id).filter(|buffer| buffer.is_page()) {
+            buffer.set_page_line(line);
+        }
+    }
+
     /// Names the page buffer `id` `base`, or `base<2>` and on, as [`Editor::add_page_buffer`]
     /// names a new one, when its page moves to another host. Gives the name it took, or `None`
     /// for another buffer, which keeps its name.
