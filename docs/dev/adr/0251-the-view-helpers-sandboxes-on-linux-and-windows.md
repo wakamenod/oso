@@ -1,0 +1,276 @@
+# 0251. The view helper's sandboxes on Linux and Windows
+
+- Status: Accepted (the author, 2026-12-07)
+- Date: 2026-12-07
+
+## Context
+
+- [ADR 0231](0231-images-and-pdfs.md) decodes pictures in a helper process, `oso-view-helper`.
+  It holds every decoder, so a crafted file's bytes never reach a decoder in oso's process,
+  which holds every buffer.
+- On macOS the helper enters `pure-computation` before it reads a byte (step 3). Its picture
+  and PDF roles each have a sandbox of their own (step 5).
+- ADR 0231's step 9 brings Linux's and Windows' sandboxes. Until then those systems start no
+  helper:
+  - `sandbox::enter` fails there, and the helper exits 3;
+  - oso says images are not yet shown there, and a transcript shows only its pictures' labels;
+  - the rule holds that nothing is decoded outside a sandbox, on any system.
+- **What the helper needs once it is in its sandbox.** It only works on what it already holds:
+  - its channel, which it reads requests from and writes replies to;
+  - the shared memory from its first message, which it maps;
+  - each request's file, which it reads at offsets, seeks in and asks the size of;
+  - memory;
+  - and it closes what it is done with.
+
+  It names no path, makes no socket, starts no process or thread, and maps no code. Its
+  decoders are pure Rust on these systems: no HEIC, TIFF or PDF there (ADR 0231, ADR 0249).
+- **Where the two systems stand:**
+  - **Linux** has the rest already:
+    - the client and its Unix socket, which passes descriptors (`SCM_RIGHTS`);
+    - the shared memory, a `memfd` sealed against resizing;
+    - the helper's footprint, read from `/proc`.
+  - **Windows** has none of it:
+    - no channel (`ControlStream` is unsupported there), no shared memory and no client;
+    - processes start through the standard library's `Command`, which cannot start one in an
+      AppContainer or with process attributes.
+- The author approved the plan on 2026-12-07, its seven questions as recommended.
+
+## Decision
+
+Nothing is decoded outside a sandbox, on any system. Where a sandbox below cannot be had,
+images stay off on that system, as now. Each part of a sandbox fails closed.
+
+### Linux: a seccomp allowlist (Q1, Q2)
+
+- **`sandbox::enter` installs a seccomp-bpf filter.** It first sets `PR_SET_NO_NEW_PRIVS` and
+  `PR_SET_DUMPABLE` to 0, then installs the filter with `SECCOMP_FILTER_FLAG_TSYNC`. As on
+  macOS, it is entered after the warm-up and before the first request.
+  - Any of these refused, or a kernel older than `SECCOMP_RET_KILL_PROCESS` (4.14), makes
+    `enter` fail, and the helper exits 3.
+  - It cannot be undone.
+- **The filter is written by hand over `libc`, with no new crate.** `libc` has the structures,
+  the BPF and `SECCOMP_RET_*` constants, `AUDIT_ARCH_*`, and each architecture's syscall numbers.
+  - It is a straight list of comparisons, built once, about 60 instructions.
+  - **The architecture first:** a filter whose `seccomp_data.arch` is not the build's kills the
+    process.
+  - **Syscalls are matched by exact number,** so x86_64's x32 numbers (`| 0x4000_0000`) match
+    nothing.
+- **Allowed,** each with its reason in the code and in its PR:
+  - **Its descriptors:**
+    - `read`, `readv`, `pread64`, `lseek`, `fstat` and `close`;
+    - `fcntl` with `F_GETFD`, `F_SETFD`, `F_GETFL` or `F_DUPFD_CLOEXEC` only;
+    - `recvmsg` and `sendmsg` on descriptor 3 only, the channel;
+    - `write` and `writev` on descriptors 2 and 3 only (standard error, for a panic's message,
+      and the channel).
+  - **Memory:**
+    - `mmap` and `mprotect`, but never with `PROT_EXEC`;
+    - `munmap`, `mremap`, `madvise` and `brk`.
+  - **The runtime:** `futex`, `sched_yield`, `clock_gettime`, `nanosleep`,
+    `clock_nanosleep`, `getpid`, `gettid`, `rt_sigprocmask`, `rt_sigreturn`, `sigaltstack`,
+    `getrandom`, `restart_syscall`, `exit` and `exit_group`.
+- **Refused with an error, as probes that fall back:**
+  - `statx` and `newfstatat` give `ENOSYS`, so the standard library asks `fstat` instead. Both
+    take a path, which a filter cannot read, so they are never allowed.
+  - `open` and `openat` give `EPERM`, for library code that tries a file and goes on without it.
+- **Everything else kills the process,** among them:
+  - `socket`, `connect`, `execve`, `fork`, `clone`, `clone3`, `kill`, `ptrace`, `ioctl`,
+    `pkey_mprotect`, `io_uring_*`, `bpf`, `userfaultfd` and `memfd_create`.
+
+  The client already treats a helper's death as a failed request and starts another.
+- **The allowlist is found by trial on CI's Linux.** An entry the helper turns out to need is
+  added only with its reason, and only if it names no path, makes no socket, starts nothing and
+  maps no code.
+- **x86_64 and aarch64 (Q2).** Each has its own numbers from `libc` and its own `AUDIT_ARCH`.
+  `SUPPORTED` is true for those two only. Elsewhere it stays false, and images stay off.
+- **Left out (Q1):**
+  - **Landlock.** It restricts paths and, from its fourth version, TCP ports. The allowlist has
+    no call that takes a path or makes a socket, so landlock would restrict nothing the filter
+    lets through.
+  - **Namespaces.** Unprivileged user namespaces are refused by AppArmor on Ubuntu 24.04 and on
+    hardened systems. There the helper would fail closed, and images would be off for no gain
+    over the filter.
+
+### Windows: an AppContainer, a job object and mitigations (Q3–Q6)
+
+- **oso starts the helper inside its sandbox.** The helper does not enter one, as a Windows
+  process cannot shut itself into an AppContainer. The only spawn that does this is a new
+  `oso_platform::process::spawn_sandboxed`, Windows only. It calls `CreateProcessW` with an
+  extended startup information's attribute list:
+  - **An AppContainer** named `oso.view-helper`, with no capability: no network, and no access
+    to the person's files or registry.
+    - It is less privileged (LPAC, opted out of `ALL APPLICATION PACKAGES`) if CI shows the
+      helper starts so; otherwise a plain AppContainer.
+    - If it needs a registered profile, oso creates it once per user with
+      `CreateAppContainerProfile` (Q6). The user docs say what persists: the profile's
+      registry key and its folder under `%LOCALAPPDATA%\Packages`, and how to remove them.
+  - **The handle list:** only the helper's two pipe ends are inherited, as its standard input
+    and output. Its standard error is the null device.
+  - **Mitigations:**
+    - no win32k system calls (the helper loads no `user32` or `gdi32`);
+    - no dynamic code;
+    - no images from remote paths or with a low label;
+    - strict handle checks;
+    - extension points off.
+  - **No child process** (`PROCESS_CREATION_CHILD_PROCESS_RESTRICTED`).
+- **A job object, assigned before the helper runs:**
+  - it is created suspended, put in the job, then resumed;
+  - one active process, killed when oso's handle to the job closes;
+  - death on an unhandled exception;
+  - every UI restriction;
+  - a process memory limit of 1.5 GiB, the client's bound. Here the limit is the system's, not
+    only the client's 50 ms reading. The reading stays, through `K32GetProcessMemoryInfo`, for
+    one behaviour on every system.
+- **The helper checks all of it, and fails closed.** On Windows `sandbox::enter` changes nothing
+  and only checks:
+  - its token is an AppContainer's;
+  - it is in a job with the limits above;
+  - each mitigation is on.
+
+  If any check fails, `enter` fails and the helper exits 3. So a helper started otherwise, by
+  hand among others, decodes nothing.
+- **The channel (Q5).**
+  - Two anonymous pipes carry the same messages as on Unix, one each way.
+  - The client's reader thread blocks on its pipe, and the waits are in 50 ms slices, as now.
+  - Ending the helper breaks the pipe, and the reader returns.
+- **Handles go to the helper by duplication.**
+  - oso opens each file as it does now, then `DuplicateHandle`s it into the helper with read
+    access only. The message carries the handle's value, where Unix sends a descriptor beside
+    it.
+  - The helper checks that the handle is a disk file's, and closes it after the request.
+  - oso duplicates at the moment it sends, so a request replaced in the queue sends nothing.
+  - The helper names nothing and opens nothing.
+- **The shared memory is a section backed by the page file,** made with its size and never
+  resized: a section cannot shrink, so the `SIGBUS` concern of ADR 0231's 3a has no counterpart
+  here.
+  - `SharedMap` maps it read-only in oso.
+  - The helper gets it in its first message, duplicated with `FILE_MAP_READ | FILE_MAP_WRITE`
+    and nothing more.
+- **Bindings (Q4).** `windows-sys` 0.61.2, a `cfg(windows)` dependency of `oso-platform` with
+  only the features these calls need:
+  - `Win32_Foundation`, `Win32_Security`, `Win32_Security_Isolation`;
+  - `Win32_System_Threading`, `Win32_System_JobObjects`, `Win32_System_Memory`,
+    `Win32_System_Pipes`, `Win32_System_ProcessStatus`;
+  - `Win32_Storage_FileSystem`.
+
+  The same version is already in `Cargo.lock`, so no crate is added. It is researched and asked
+  for as any dependency is. Security code takes its structures' layouts from the bindings, not
+  from hand-written declarations.
+
+### Modules and layers
+
+- **`oso-platform`:**
+  - `sandbox` gains Linux's filter and Windows' checks.
+  - `process` gains `spawn_sandboxed` (Windows).
+  - `shared_map` gains Windows' section, and a way to duplicate it into a child.
+  - A new public module, `helper_pipe` (Windows), holds the pipe pair and the duplication of a
+    handle into the process at its other end.
+  - No new crate, and no new crate edge. Only `oso-platform` touches the system (ADR 0039).
+- **`oso-view`:** `channel` and `client` build on Windows too, over `helper_pipe` there and
+  `ControlStream` on Unix. The messages do not change; the protocol version stays.
+- **`oso-view-helper`:**
+  - on Windows it takes its pipes from its standard input and output;
+  - it stops if they are not pipes (exit 2) or if `enter` fails (exit 3), as on Unix.
+
+### Proof
+
+The author can run only macOS, so each system's sandbox is proven where CI runs it.
+
+- **Linux:** `just ci` on `ubuntu-latest` runs these, and a job on `ubuntu-24.04-arm` runs the
+  sandbox tests for aarch64 (Q2):
+  - `oso-platform/tests/sandbox.rs`, where a child of the test enters the sandbox and checks:
+    - opening, making and asking the size of a path fail;
+    - an internet socket, a connection to the loopback address and a Unix socket fail;
+    - starting a process fails;
+    - mapping memory executable fails;
+    - a descriptor opened before still reads;
+    - a syscall off the list ends it with `SIGSYS`.
+  - The helper's tests of its life: crafted files, a hang that is killed, and the protocol.
+- **Windows:** `just ci` on `windows-latest` runs a stand-in child started with
+  `spawn_sandboxed`, which checks:
+  - reading a file in `%TEMP%` or the person's profile fails;
+  - connecting to the loopback address fails;
+  - starting a process fails;
+  - it holds no handle but its pipes and what it was given;
+  - the job ends it past its memory.
+
+  The helper's tests of its life run there too.
+- **Locally,** these are the Linux clippy with stub C tools and `just clippy-windows`. Windows is
+  iterated through CI on the PR's branch.
+
+### Steps
+
+Each is one PR. Images turn on for a system only in that system's last PR.
+
+1. **9a, this ADR.**
+2. **9b-1, Linux's sandbox.**
+   - The filter.
+   - `tests/sandbox.rs` on Linux.
+   - The helper's tests on Linux.
+   - The `ubuntu-24.04-arm` job, asked first.
+3. **9b-2, images on Linux.**
+   - oso starts the helper there.
+   - `just install` puts it beside oso.
+   - `release-safety` and the `no_decoders` guard cover it.
+   - The docs.
+   - An image-mode flow on the Wayland e2e job.
+4. **9c-1, Windows' platform parts.**
+   - `windows-sys`, asked first.
+   - `spawn_sandboxed`, the job, the section and `helper_pipe`.
+   - Tests over a stand-in.
+5. **9c-2, Windows' client and helper.**
+   - `oso-view`'s channel and client on Windows.
+   - The helper's serving and checks.
+6. **9c-3, images on Windows.**
+   - oso starts the helper there.
+   - Packaging.
+   - The profile in the docs.
+
+## Changes to accepted ADRs
+
+- **[ADR 0231](0231-images-and-pdfs.md), "Platforms":**
+  - "The helper is not sandboxed at first" and "sandboxes are later steps" are replaced by this
+    ADR: off macOS, too, the helper decodes only in its sandbox.
+  - Linux's sandbox is a seccomp allowlist, without landlock.
+  - Windows' sandbox is an AppContainer and a job object, with mitigations.
+- **ADR 0231, step 3c-1, "Off macOS nothing is shipped or started":** this holds for each system
+  until that system's last step here.
+
+## Consequences
+
+- Pictures and SVG show on Linux and Windows as on macOS, with the same decoders, limits and
+  checks. HEIC, TIFF and PDF still do not (ADR 0231, ADR 0249).
+- A compromised decoder on Linux can still read the descriptors it holds: the one file it was
+  sent, and the shared memory. That is so on macOS too.
+- On Windows an AppContainer can read what is open to every app package, such as `System32` and
+  some of the registry: nothing of the person's, and read-only. LPAC narrows it further.
+- A kernel with no seccomp, or one older than 4.14, shows no images. The same goes for a
+  container whose own filter refuses `seccomp()`, and for a Linux architecture other than
+  x86_64 and aarch64.
+- Windows may keep an AppContainer profile per user, which the docs list.
+- **CI:**
+  - an aarch64 Linux job;
+  - Windows' sandbox is proven only on `windows-latest`, and a regression there shows only in
+    CI.
+- New `unsafe` in `oso-platform` for the filter and the Windows calls, each with its
+  `// SAFETY:` comment.
+- PDF on Linux and Windows stays an open question.
+
+## Alternatives considered
+
+- **Landlock beside seccomp.** It would restrict nothing the allowlist lets through, and it would
+  add code and a kernel version to reason about.
+- **Namespaces (user, network, PID, mount).** Many systems refuse them unprivileged, so the
+  helper would fail closed there, with no gain over the filter.
+- **The `seccompiler` crate.** It is well kept, but it is a new dependency for a filter of about
+  60 straight comparisons, which `libc` already supports.
+- **A denylist filter.** A syscall added to a later kernel would pass it.
+- **On Windows, a restricted token at untrusted integrity with an alternate desktop, in
+  Chromium's way.** It needs a token that is lowered after start, and more edge cases than an
+  AppContainer, for no gain this helper needs.
+- **AF_UNIX sockets on Windows.** They cannot pass a handle, so the duplication would still be
+  needed, and their support varies with the Windows version.
+- **Linux and Windows together (Q7).** Linux needs only the filter, so it ships first, and
+  Windows' larger change does not hold it back.
+- **Decoding unsandboxed on Linux and Windows, with only the memory and time limits.** This was
+  ADR 0231's first wording. Step 3 rejected it (oso-2, 2026-12-06): no decoding outside a
+  sandbox on any system.
