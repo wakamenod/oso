@@ -142,6 +142,18 @@ impl Lcg {
     }
 }
 
+/// Runs only the phase named `phase`, to try one out: `lsp`, the typing with a language server
+/// attached.
+pub fn run_only(exe: &Path, scale: &Scale, phase: &str) -> Result<Report, String> {
+    let mut report = Report::new();
+    report.commit = commit();
+    match phase {
+        "lsp" => lsp::lsp(exe, scale.key_runs, scale.keys, &mut report)?,
+        _ => return Err(format!("--only knows `lsp`, not `{phase}`")),
+    }
+    Ok(report)
+}
+
 /// Runs every benchmark.
 pub fn run_all(exe: &Path, scale: &Scale) -> Result<Report, String> {
     let dir =

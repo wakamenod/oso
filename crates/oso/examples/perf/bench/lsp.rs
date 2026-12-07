@@ -29,10 +29,17 @@ const LINES: usize = 2000;
 /// The cursors of the typing with many, each on a line of its own (ADR 0138, Performance).
 const CURSORS: usize = 1000;
 
-/// The items of a completion's answer: ADR 0138's most (`COMPLETION_ITEMS_MAX`).
+/// The items of a completion's answer: ADR 0138's most (`COMPLETION_ITEMS_MAX`). All but the
+/// last are `item0000` to `item4998`; the last is [`ODD_ONE`], so that they share no prefix,
+/// as a real server's list on an empty line does not, and `C-M-i` inserts none before its
+/// popup opens (ADR 0238, (c)).
 const ITEMS: usize = 5000;
 
-/// What is typed into the popup once it is open: each narrows it, none closes it.
+/// The last item's label, which starts with no `i`.
+const ODD_ONE: &str = "value";
+
+/// What is typed into the popup once it is open, on the line `C-M-i` left empty: each narrows
+/// it, none closes it.
 const NARROWING: [&str; 6] = ["i", "t", "e", "m", "1", "2"];
 
 /// How long the server may take to be ready, or a report to be counted.
@@ -217,7 +224,13 @@ fn rules_for(root: &Path, script: Script) -> Result<Value, String> {
         }
         Script::Completing => {
             let items: Vec<Value> = (0..ITEMS)
-                .map(|item| json!({"label": format!("item{item:04}"), "kind": 6, "detail": "i32"}))
+                .map(|item| {
+                    let label = match item {
+                        last if last == ITEMS - 1 => ODD_ONE.to_owned(),
+                        _ => format!("item{item:04}"),
+                    };
+                    json!({"label": label, "kind": 6, "detail": "i32"})
+                })
                 .collect();
             let reply = json!({"reply": {"isIncomplete": false, "items": items}});
             rules.push(json!({"method": "textDocument/didOpen", "do": [mark]}));
@@ -310,9 +323,10 @@ fn typing(app: &mut App, cursors: usize, count: usize, rng: &mut Lcg) -> Result<
     Ok(samples)
 }
 
-/// `C-M-i` on a line of its own, until the popup shows its items, then [`NARROWING`] typed
-/// into it, `C-g` and the typing killed, until `count` keys narrowed: how long each popup took,
-/// as the state shows it, and each narrowing key's press to presented frame.
+/// `C-M-i` on a line of its own, until the popup shows its items, with nothing inserted, then
+/// [`NARROWING`] typed into it, `C-g` and the typing killed, until `count` keys narrowed: how
+/// long each popup took, as the state shows it, and each narrowing key's press to presented
+/// frame.
 fn completing(app: &mut App, count: usize, rng: &mut Lcg) -> Result<(Vec<f64>, Vec<f64>), String> {
     app.send_keys("C-e RET")?;
     settle(app)?;
@@ -324,6 +338,14 @@ fn completing(app: &mut App, count: usize, rng: &mut Lcg) -> Result<(Vec<f64>, V
         app.send_keys("C-M-i")?;
         let took = popup_within(app, sent)?;
         settle(app)?;
+        let state = app.call("get-state", None)?;
+        if state["cursor"]["column"] != 0 {
+            return Err(format!(
+                "C-M-i inserted a prefix before its popup opened, which items that share none \
+                 should not (ADR 0238, (c)): {}",
+                state["text"]
+            ));
+        }
         let keys = paced_keys(app, &NARROWING, NARROWING.len(), rng)?;
         let state = app.call("get-state", None)?;
         if state["popup"].is_null() {

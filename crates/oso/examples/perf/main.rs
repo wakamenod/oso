@@ -23,11 +23,12 @@ use std::process::ExitCode;
 
 const USAGE: &str = "\
 usage:
-  perf run --oso PATH [--out FILE] [--quick]
+  perf run --oso PATH [--out FILE] [--quick] [--only lsp]
   perf compare BASE NEW [--summary FILE]
   perf build-time [--runs N] [--out FILE]
 
-run         benchmarks the app at PATH, an optimized build with the dev feature
+run         benchmarks the app at PATH, an optimized build with the dev feature;
+            --only lsp runs only the phase with a language server attached
 compare     compares two results; a missing BASE passes with a note
 build-time  times the incremental dev build of the tip crate, from the
             workspace root; it edits one source file and puts it back, so it
@@ -82,7 +83,10 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
     } else {
         bench::Scale::FULL
     };
-    let report = bench::run_all(&exe, &scale)?;
+    let report = match option(args, "--only")? {
+        None => bench::run_all(&exe, &scale)?,
+        Some(phase) => bench::run_only(&exe, &scale, phase)?,
+    };
     write_out(&report, option(args, "--out")?)?;
     Ok(ExitCode::SUCCESS)
 }
