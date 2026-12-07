@@ -1,5 +1,6 @@
-//! The font style a face's text is shaped in, and whether a line is drawn under it (ADR 0165,
-//! "The look: styles"): a native session's own classes and Org's (ADR 0228) alone have any.
+//! The font style a face's text is shaped in, and whether a line is drawn under it or through it
+//! (ADR 0165, "The look: styles"): a native session's own classes and Org's (ADR 0228) alone have
+//! any.
 //!
 //! Must not depend on: `atlas`, `cells`, `grid`, `rows`, `scene`, `shape`, `text` or the
 //! GPU, as the rest of the pane's types.
@@ -14,6 +15,8 @@ use super::Face;
 pub(crate) struct Look {
     pub(crate) style: FontStyle,
     pub(crate) underlined: bool,
+    /// A line through it, as Org's `+struck+` (ADR 0228).
+    pub(crate) struck: bool,
 }
 
 impl Look {
@@ -39,6 +42,7 @@ impl Look {
         Self {
             style,
             underlined: matches!(face, Face::SessionLink | Face::OrgUnderline),
+            struck: face == Face::OrgStrike,
         }
     }
 }

@@ -277,7 +277,7 @@ pub enum Highlight {
     Emphasis,
     /// Org's `_underlined_` text.
     Underline,
-    /// Org's `+struck+` text, drawn dim until the renderer strikes text through.
+    /// Org's `+struck+` text, struck through.
     Strike,
     /// A list item's bullet in Org.
     Bullet,

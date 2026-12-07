@@ -131,43 +131,55 @@ pub(super) fn through(rect: PixelRect, line: f32) -> PixelRect {
     }
 }
 
-/// Draws the lines under `links` of view row `row`, each its first column and cells, at the
-/// cells' bottom, below what tells letters apart, and behind the glyphs: in a link's colour, or where a fill in `plain` is, in the
-/// text's, as the glyphs are.
-pub(super) fn underline_links(
+/// Where a row's line goes on its cells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Line {
+    /// At the cells' bottom, below what tells letters apart: a link's or Org's underline.
+    Under,
+    /// Through their middle, as a terminal's strike is: Org's `+struck+` (ADR 0228).
+    Through,
+}
+
+/// Draws the lines `kind` puts on `runs` of view row `row`, each its first column and cells,
+/// behind the glyphs: in `face`'s colour, or where a fill in `plain` is, in the text's, as the
+/// glyphs are.
+pub(super) fn row_lines(
     draws: &mut Draws,
     (layout, row): (&Layout, usize),
-    links: &[(usize, usize)],
-    mut plain: RowCells<'_>,
-    metrics: CellMetrics,
+    runs: &[(usize, usize)],
+    (mut plain, metrics): (RowCells<'_>, CellMetrics),
+    (kind, own): (Line, Face),
 ) {
     let line = line_width(metrics);
-    let mut under = |columns: Range<usize>, face| {
+    let mut draw = |columns: Range<usize>, face| {
         let rect = layout.display_cells(row, columns.start, columns.len());
-        let rect = rect.map(|rect| PixelRect {
-            // Of what shows of the cells, as a ruled pane's text ends above its line.
-            y: rect.y + rect.height - line,
-            height: line,
-            ..rect
+        let rect = rect.map(|rect| match kind {
+            Line::Under => PixelRect {
+                // Of what shows of the cells, as a ruled pane's text ends above its line.
+                y: rect.y + rect.height - line,
+                height: line,
+                ..rect
+            },
+            Line::Through => through(rect, line),
         });
         let ink = draws.theme.foreground(face);
         draws.fill_color(rect, ink);
     };
-    for &(column, cells) in links {
+    for &(column, cells) in runs {
         let [_, first] = layout.frame_cell(row, column);
-        let (mut start, mut face) = (0, Face::SessionLink);
+        let (mut start, mut face) = (0, own);
         for cell in 0..cells {
             let at = first + i64::try_from(cell).unwrap_or(i64::MAX);
             let now = if plain.meets(&(at..at + 1)) {
                 Face::Text
             } else {
-                Face::SessionLink
+                own
             };
             if now != face {
-                under(column + start..column + cell, face);
+                draw(column + start..column + cell, face);
                 (start, face) = (cell, now);
             }
         }
-        under(column + start..column + cells, face);
+        draw(column + start..column + cells, face);
     }
 }

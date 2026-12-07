@@ -1,5 +1,5 @@
-//! The font styles and underlines a row's text takes from its highlights, where its view has any
-//! (ADR 0165, "The look: styles").
+//! The font styles, underlines and strikes a row's text takes from its highlights, where its view
+//! has any (ADR 0165, "The look: styles"; ADR 0228's strike).
 //!
 //! Must not depend on: the GPU, `text` or the display model.
 //!
@@ -17,8 +17,8 @@ use super::{Rows, ShapedRow};
 use crate::pane::{Face, Look};
 
 /// The most stretches of a row's text in a style of their own, each a piece to shape, and the
-/// most underlined, each a rectangle: past them, a row's text is regular, and has no line under
-/// it. A row of text has a few; a crafted one could have one every other column.
+/// most underlined or struck, each a rectangle: past them, a row's text is regular, and has no
+/// line under or through it. A row of text has a few; a crafted one could have one every other column.
 pub(super) const MAX_STRETCHES: usize = 8;
 
 /// What a row draws besides its text and colours.
@@ -31,6 +31,8 @@ pub(super) struct RowLooks {
     pub(super) styles: Vec<(u32, FontStyle)>,
     /// Underlined cells: their first column, from the row's base, and how many.
     underlines: Vec<(usize, usize)>,
+    /// Struck cells, as the underlined.
+    strikes: Vec<(usize, usize)>,
 }
 
 impl RowLooks {
@@ -38,6 +40,7 @@ impl RowLooks {
         self.changes.clear();
         self.styles.clear();
         self.underlines.clear();
+        self.strikes.clear();
     }
 }
 
@@ -52,9 +55,14 @@ impl ShapedRow {
         self.looks.as_ref().map_or(&[], |looks| &looks.underlines)
     }
 
+    /// Its struck cells, from its base.
+    pub(crate) fn strikes(&self) -> &[(usize, usize)] {
+        self.looks.as_ref().map_or(&[], |looks| &looks.strikes)
+    }
+
     /// Takes `looks`, as it was read with them.
     pub(super) fn keep_looks(&mut self, looks: &RowLooks) {
-        // No change means no style and no underline.
+        // No change means no style, no underline and no strike.
         if looks.changes.is_empty() {
             self.looks = None;
         } else {
@@ -62,12 +70,13 @@ impl ShapedRow {
             kept.changes.clone_from(&looks.changes);
             kept.styles.clone_from(&looks.styles);
             kept.underlines.clone_from(&looks.underlines);
+            kept.strikes.clone_from(&looks.strikes);
         }
     }
 }
 
 impl Rows {
-    /// Puts the styles and the underlines `highlights` gives on the row just read, cutting its
+    /// Puts the styles, underlines and strikes `highlights` gives on the row just read, cutting its
     /// pieces where a style changes. An escape, a box, a whitespace mark and the wrap mark stay
     /// regular.
     pub(super) fn put_looks(&mut self, highlights: &Highlights) {
@@ -85,12 +94,13 @@ impl Rows {
                     look = *next;
                 }
             }
-            if look.underlined
-                && grapheme.face != Face::WrapMark
-                && grapheme.face != Face::FoldPlaceholder
-            {
-                let cells = grapheme.cells as usize;
-                push_underline(&mut self.looks.underlines, grapheme.column, cells);
+            let lined = grapheme.face != Face::WrapMark && grapheme.face != Face::FoldPlaceholder;
+            let cells = grapheme.cells as usize;
+            if look.underlined && lined {
+                push_line(&mut self.looks.underlines, grapheme.column, cells);
+            }
+            if look.struck && lined {
+                push_line(&mut self.looks.strikes, grapheme.column, cells);
             }
             let style = if grapheme.face == Face::Text {
                 stretches.next(look.style)
@@ -166,13 +176,13 @@ impl Stretches {
     }
 }
 
-/// Adds `cells` at `column` to `underlines`, joining the last if it ends there, up to
-/// [`MAX_STRETCHES`] of them.
-fn push_underline(underlines: &mut Vec<(usize, usize)>, column: usize, cells: usize) {
-    let room = underlines.len() < MAX_STRETCHES;
-    match underlines.last_mut() {
+/// Adds `cells` at `column` to `lines`, a row's underlined or struck cells, joining the last if
+/// it ends there, up to [`MAX_STRETCHES`] of them.
+fn push_line(lines: &mut Vec<(usize, usize)>, column: usize, cells: usize) {
+    let room = lines.len() < MAX_STRETCHES;
+    match lines.last_mut() {
         Some((start, width)) if *start + *width == column => *width += cells,
-        _ if room => underlines.push((column, cells)),
+        _ if room => lines.push((column, cells)),
         _ => {}
     }
 }

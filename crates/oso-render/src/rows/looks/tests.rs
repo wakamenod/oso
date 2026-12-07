@@ -299,6 +299,28 @@ fn a_styled_row_is_reused_without_its_text_while_the_revision_and_its_styles_hol
 }
 
 #[test]
+fn orgs_struck_cells_are_struck_apart_from_its_underlined_and_bounded() {
+    let text = "a +gone+ _kept_ 値";
+    let styles = highlights(
+        text,
+        &[(2..8, Highlight::Strike), (9..15, Highlight::Underline)],
+    );
+    let mut setup = Setup::new(text);
+    let row = setup.row(Some(&styles));
+    assert_eq!(row.strikes(), [(2, 6)]);
+    assert_eq!(row.underlines(), [(9, 6)]);
+    assert_eq!(setup.system.styles, [Regular]);
+    assert!(setup.row(None).strikes().is_empty());
+    let many = "ab".repeat(60);
+    let runs: Vec<_> = (0..60)
+        .map(|n| (2 * n..2 * n + 1, Highlight::Strike))
+        .collect();
+    let styles = highlights(&many, &runs);
+    let mut setup = Setup::new(&many);
+    assert_eq!(setup.row(Some(&styles)).strikes().len(), MAX_STRETCHES);
+}
+
+#[test]
 fn a_row_has_a_bounded_number_of_underlines() {
     let text = "ab".repeat(60);
     let runs: Vec<_> = (0..60)
