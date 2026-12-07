@@ -334,19 +334,21 @@ Each is one PR. Images turn on for a system only in that system's last PR.
   variable and `TEMP` into the container's own folder. So `spawn_sandboxed` inherits it by name
   on top of `spawn`'s allowlist. That leaks nothing, as the child gets the container's folder,
   which the stand-in checks. Each step's error names its step.
-- **Starts at once are tried again (CI, 2026-12-08).** CI's second Windows run started three
-  children at once on a machine that had never made the profile. One
-  `CreateAppContainerProfile` failed with `E_UNEXPECTED`, and the starts that found the profile
-  made were refused with `ERROR_FILE_NOT_FOUND`, it seems because it was not yet whole. oso
-  meets the same race: each viewer's thread starts its own helper (image and PDF), and two oso
-  processes may start theirs on a machine's first run.
-  - `spawn_sandboxed` tries each of those two steps again after 50, 100, 200 and 400 ms. Its
-    error then says how many tries it took. A start not found is tried again only while the
-    executable is there; a missing one fails at once. It takes no lock, as oso has no `static` to keep one
-    in.
-  - The stand-in starts two children at once first, then runs its checks one after another.
-  - Not known yet: whether a profile a lost race left half made stays broken. If every try
-    fails, the helper does not start, and the viewer reports it as any failed start.
+- **The profile is made under a lock (CI, 2026-12-08).** CI started children at once on a
+  machine that had never made the profile:
+  - `CreateAppContainerProfile` failed with `E_UNEXPECTED` or `ERROR_BAD_ENVIRONMENT`;
+  - starts that found the profile made were refused (`ERROR_FILE_NOT_FOUND`) for longer than
+    750 ms of tries.
+
+  oso meets the same race: each viewer's thread starts its own helper (image and PDF), and two
+  oso processes may start theirs on a machine's first run. So `container::profile` holds a
+  named mutex, `Local\oso.view-helper.profile`, while it makes or names the profile. That
+  serialises starts across threads and processes alike, with no `static`. A start waits at most
+  10 s, and a holder that died hands it on. Another program of the person's could hold the
+  name, and starts would then fail, with an error that names the mutex; such a program could
+  stop the helper anyway. A first try,
+  retrying each step after it failed, did not outlast the race and was dropped. The stand-in
+  starts two children at once before its other checks.
 - **The helper has no console (CI, 2026-12-08).** Started with `CREATE_NO_WINDOW`, every child
   died as it loaded, with `STATUS_DLL_INIT_FAILED`, before its `main`. A console program gets a
   `conhost.exe`, even one with no window, which Windows starts as its child while it loads, and
@@ -391,5 +393,10 @@ Each is one PR. Images turn on for a system only in that system's last PR.
   - is ended by the job past its memory;
   - reads a file sent to it, but not an inheritable handle of the parent's;
   - cannot connect to a listener on the loopback address. Only this test names
-    `TcpListener` and `TcpStream`, each with an `expect` that gives this reason.
+    `TcpListener` and `TcpStream`, each with an `expect` that gives this reason. In the
+    sandbox Winsock itself does not start (`WSAStartup` fails with `WSASYSCALLFAILURE`), and the
+    standard library panics on that, which the child counts as refused.
+  - A handle value the child was not given ends it: strict handle checks raise
+    `STATUS_INVALID_HANDLE`, which the stand-in counts as refused. A wrong value from oso ends
+    the helper the same way, so it fails closed.
 

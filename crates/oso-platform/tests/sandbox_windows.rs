@@ -25,12 +25,17 @@ const WENT_THROUGH: i32 = 10;
 /// The memory limit of every child: far more than the harness needs.
 const MEMORY_LIMIT: usize = 256 << 20;
 
-/// How a child may end: by one of the two codes, or otherwise, as the job ends it.
+/// How a child may end: by one of the two codes, ended by strict handle checks for using a
+/// handle it does not have, or otherwise, as the job ends it.
 #[derive(Debug, PartialEq, Eq)]
 enum Ended {
     Code(i32),
+    BadHandle,
     Otherwise,
 }
+
+/// `STATUS_INVALID_HANDLE`, the exit code of a child strict handle checks end.
+const INVALID_HANDLE: i32 = 0xC000_0008_u32 as i32;
 
 /// The files and places the children try, made before and removed after.
 struct Places {
@@ -199,11 +204,13 @@ fn a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it(report: &mut Re
     inheritable(&kept);
     let value = kept.as_raw_handle() as usize;
     let ran = run_child(&format!("given\t{value}\tsibling"), None);
-    report.add(
-        "an inheritable handle of the parent",
-        ran,
-        Ended::Code(REFUSED),
-    );
+    // The value names nothing there, so strict handle checks end it, or something else, which
+    // is no disk file.
+    let refused = match ran.ended {
+        Ended::BadHandle => Ended::BadHandle,
+        _ => Ended::Code(REFUSED),
+    };
+    report.add("an inheritable handle of the parent", ran, refused);
 }
 
 /// The loopback address is closed to it.
@@ -267,6 +274,7 @@ fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ran {
     );
     let ended = match code {
         Some(code @ (REFUSED | WENT_THROUGH)) => Ended::Code(code),
+        Some(INVALID_HANDLE) => Ended::BadHandle,
         _ => Ended::Otherwise,
     };
     Ran { ended, said }
@@ -398,7 +406,8 @@ fn spawns(path: &str) -> bool {
     .is_ok()
 }
 
-/// Whether a connection to `address` is made.
+/// Whether a connection to `address` is made. In the sandbox, Winsock itself does not start
+/// (`WSAStartup` fails), which the standard library meets with a panic: no socket at all.
 #[expect(
     clippy::disallowed_types,
     reason = "proves the sandbox closes the loopback (ADR 0251)"
@@ -407,5 +416,8 @@ fn connects(address: &str) -> bool {
     let Ok(address) = address.parse() else {
         return false;
     };
-    std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(2)).is_ok()
+    std::panic::catch_unwind(|| {
+        std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(2)).is_ok()
+    })
+    .unwrap_or(false)
 }

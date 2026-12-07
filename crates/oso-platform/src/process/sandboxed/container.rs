@@ -4,7 +4,9 @@
 //! Must not depend on: anything but the system's calls.
 //!
 //! - [`profile`] makes the profile `oso.view-helper` the first time, or names the one made
-//!   before, and gives its SID. It has no capability: no network, and nothing of the person's.
+//!   before, and gives its SID. It holds the mutex [`LOCK`] meanwhile: starts on two threads, or
+//!   in two oso processes, that make it at once fail (`E_UNEXPECTED`, `ERROR_BAD_ENVIRONMENT`)
+//!   or find it not yet whole, and the process then cannot start in it. It has no capability: no network, and nothing of the person's.
 //!   Windows keeps the profile, a registry key and a folder under `%LOCALAPPDATA%\Packages`,
 //!   until it is deleted.
 //! - [`grant`] adds one allow ACE for that SID, read and execute, to the executable's own
@@ -12,9 +14,13 @@
 //!   removed and changes nothing else: no other ACE, and no directory's.
 
 use std::io;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
 
-use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HLOCAL, LocalFree};
+use windows_sys::Win32::Foundation::{
+    ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HLOCAL, LocalFree, WAIT_ABANDONED, WAIT_OBJECT_0,
+    WAIT_TIMEOUT,
+};
 use windows_sys::Win32::Security::Authorization::{
     EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, NO_MULTIPLE_TRUSTEE, SE_FILE_OBJECT,
     SetEntriesInAclW, SetNamedSecurityInfoW, TRUSTEE_IS_SID, TRUSTEE_IS_UNKNOWN, TRUSTEE_W,
@@ -29,11 +35,19 @@ use windows_sys::Win32::Security::{
 };
 use windows_sys::Win32::Storage::FileSystem::{FILE_GENERIC_EXECUTE, FILE_GENERIC_READ};
 use windows_sys::Win32::System::SystemServices::ACCESS_ALLOWED_ACE_TYPE;
+use windows_sys::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
 
 use super::wide;
 
 /// The profile's name, which its SID is derived from.
 pub(super) const NAME: &str = "oso.view-helper";
+
+/// The mutex held while the profile is made, in the person's session. Another program of
+/// theirs could hold it too; a start then fails after [`LOCK_WAIT_MS`], as it could anyway.
+const LOCK: &str = r"Local\oso.view-helper.profile";
+
+/// How long a start waits for another making the profile, in milliseconds.
+const LOCK_WAIT_MS: u32 = 10_000;
 
 /// What the ACE allows: reading and running the file, nothing more.
 const READ_AND_RUN: u32 = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
@@ -72,8 +86,43 @@ impl Drop for Local {
     }
 }
 
-/// The SID of the profile [`NAME`], made now if it was not made before.
+/// [`LOCK`], held until dropped, on the thread that took it.
+struct Held(OwnedHandle);
+
+impl Held {
+    fn take() -> io::Result<Self> {
+        let name = wide(LOCK.as_ref())?;
+        // SAFETY: default security, so the handle is not inheritable; not owned at first; and a
+        // NUL-terminated name that outlives the call, which returns a new handle or null.
+        let raw = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
+        if raw.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: `CreateMutexW` just made `raw` for this caller, owned by nothing else.
+        let mutex = unsafe { OwnedHandle::from_raw_handle(raw) };
+        // SAFETY: the handle is open.
+        match unsafe { WaitForSingleObject(mutex.as_raw_handle(), LOCK_WAIT_MS) } {
+            // A holder that ended without letting it go left it to this one.
+            WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(Self(mutex)),
+            WAIT_TIMEOUT => Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("another process held the mutex {LOCK} for {LOCK_WAIT_MS} ms"),
+            )),
+            _ => Err(io::Error::last_os_error()),
+        }
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        // SAFETY: this thread holds the mutex, which it took in `take`.
+        unsafe { ReleaseMutex(self.0.as_raw_handle()) };
+    }
+}
+
+/// The SID of the profile [`NAME`], made now if it was not made before, one start at a time.
 pub(super) fn profile() -> io::Result<Sid> {
+    let _held = Held::take()?;
     let name = wide(NAME.as_ref())?;
     let display = wide("oso view helper".as_ref())?;
     let description = wide("Decodes pictures for oso, in a sandbox".as_ref())?;
