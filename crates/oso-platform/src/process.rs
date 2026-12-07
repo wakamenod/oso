@@ -29,6 +29,9 @@
 //!   this process holds, and is started with `posix_spawn`, never a fork, but a terminal's
 //!   child on macOS (`unix`, ADR 0137).
 //!   Windows starts it through the standard library's `Command` (`other`).
+//! - On Windows, [`spawn_sandboxed`] starts the view helper inside its sandbox, an AppContainer
+//!   with mitigations in a job object, with two pipes as its standard input and output
+//!   (`sandboxed`, ADR 0251).
 //!
 //! In every build since the terminal ships (ADR 0120).
 
@@ -44,6 +47,10 @@ mod started;
 mod unix;
 
 #[cfg(not(unix))]
+mod other;
+#[cfg(windows)]
+mod sandboxed;
+#[cfg(not(unix))]
 use other as imp;
 #[cfg(unix)]
 use unix as imp;
@@ -52,6 +59,8 @@ pub use child::Child;
 pub use opener::{
     open_file_in_viewer, open_in_brave, open_link, open_link_unlogged, open_loopback_link,
 };
+#[cfg(windows)]
+pub use sandboxed::{Sandboxed, SandboxedSpawn, spawn_sandboxed};
 
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -519,83 +528,6 @@ fn command(request: &Spawn<'_>, environment: &[(OsString, OsString)]) -> std::pr
         command.current_dir(cwd);
     }
     command
-}
-
-/// Starting a child where oso does not start it by hand: Windows, through the standard
-/// library's `Command` (ADR 0137). There is no terminal (ConPTY is later, ADR 0120) and no
-/// descriptor to pass, so no value of either reaches it.
-#[cfg(not(unix))]
-mod other {
-    use std::ffi::OsString;
-    use std::io;
-    use std::process::ExitStatus;
-
-    use super::{Child, Spawn};
-
-    /// A process the standard library started, its pipes taken out into [`Child`].
-    #[derive(Debug)]
-    pub(super) struct Process(std::process::Child);
-
-    /// Starts the child `request` asks for, with exactly the variables of `environment`, the last
-    /// of a name winning.
-    pub(super) fn start(
-        request: &Spawn<'_>,
-        environment: &[(OsString, OsString)],
-    ) -> io::Result<Child> {
-        if let Some(slave) = request.terminal {
-            slave.never();
-        }
-        if let Some(passed) = request.pass_fd {
-            match passed.never {}
-        }
-        let mut child = super::command(request, environment)
-            .stdin(request.stdin)
-            .stdout(request.stdout)
-            .stderr(request.stderr)
-            .spawn()?;
-        Ok(Child {
-            stdin: child.stdin.take(),
-            stdout: child.stdout.take(),
-            stderr: child.stderr.take(),
-            process: Process(child),
-        })
-    }
-
-    impl Process {
-        pub(super) fn id(&self) -> u32 {
-            self.0.id()
-        }
-
-        pub(super) fn wait(&mut self) -> io::Result<ExitStatus> {
-            self.0.wait()
-        }
-
-        pub(super) fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
-            self.0.try_wait()
-        }
-
-        /// The handle keeps the process's ID its own until it is dropped, so a look reaps
-        /// nothing that matters.
-        pub(super) fn exited(&mut self) -> io::Result<bool> {
-            Ok(self.0.try_wait()?.is_some())
-        }
-
-        /// No system but macOS and Linux is asked yet: oso watches a child's memory only
-        /// where the view helper runs (ADR 0231).
-        pub(super) fn footprint(&self) -> io::Result<u64> {
-            Err(io::ErrorKind::Unsupported.into())
-        }
-
-        pub(super) fn kill(&mut self) -> io::Result<()> {
-            self.0.kill()
-        }
-
-        /// Windows has neither `SIGINT`, `SIGTERM` nor a group here: the process alone ends at
-        /// once.
-        pub(super) fn signal(&mut self, _: super::Signal, _: bool) -> io::Result<()> {
-            self.0.kill()
-        }
-    }
 }
 
 #[cfg(test)]
