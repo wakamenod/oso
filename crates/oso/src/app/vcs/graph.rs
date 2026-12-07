@@ -294,6 +294,7 @@ impl App {
         }
         match report {
             GraphReport::Laid { generation, laid } if generation == graph.asked => {
+                let laid = *laid;
                 graph.loading = false;
                 if self.editor.reload_waits() {
                     let old = graph.waiting.replace(laid);

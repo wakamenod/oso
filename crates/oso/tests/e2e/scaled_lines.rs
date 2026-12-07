@@ -3,6 +3,8 @@
 //! placed after it, a click on a heading finding its cell by the scaled width, the goal of
 //! `C-p` landing on the cell under its pixels, the cursor's place a scaled cell, a line that
 //! becomes a heading as it is typed, and a long heading wrapped at the scaled width.
+//! Markdown's (PR 7): `#` and setext level-1 headings scaled outside fenced code, a fence typed
+//! far below taking a heading above into code, and an underline typed scaling the line over it.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which lines scale,
 //! how they wrap and how a goal crosses scales are in oso-core's tests, and how the renderer
@@ -123,4 +125,51 @@ fn an_org_level_one_heading_is_drawn_at_a_scale_and_clicks_and_motion_follow_it(
     assert!(cells(first + 1) > 0, "it goes on in a second row");
     let heights = numbers(&state, "heights");
     assert_eq!(heights[first..first + 2], [sh, sh], "both rows scaled");
+}
+
+/// A Markdown file: a level-1 heading, a level-2 one and a `#` comment in fenced code; a tilde
+/// block that never closes, so it holds no code, with a setext heading and a line for an
+/// underline in it; then more than a chunk of text, so that an edit at the end is far from the
+/// headings.
+fn markdown() -> String {
+    let filler = (0..40).map(|n| format!("filler line of plain prose, number {n}\n"));
+    let head = "# Title\n## Two\n```sh\n# comment\n```\n~~~\nOver\n===\nUnder\n\n";
+    format!("{head}{}last\n", filler.collect::<String>())
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_markdown_level_one_heading_is_drawn_at_a_scale_outside_fenced_code() {
+    let scratch = Scratch::new("scaled-markdown");
+    let file = scratch.write("README.md", markdown().as_bytes());
+    let mut app = App::start(Some(&file), scratch.path());
+    app.visual_aids_off();
+    app.wait_until_ready();
+    let state = app.state();
+    let (_, [_, h]) = grid(&state);
+    let [_, sh] = scaled_cell(&state);
+    let (h, sh) = (h.round() as u64, sh.round() as u64);
+
+    // `# Title` and `Over` over `===` are level 1; `## Two`, the comment in code and the
+    // underline are not.
+    let first = |app: &mut App| numbers(&app.state(), "heights")[..10].to_vec();
+    assert_eq!(first(&mut app), [sh, h, h, h, h, h, sh, h, h, h], "{state}");
+
+    // A closing fence typed at the end closes the tilde block: the setext heading over a
+    // kilobyte above is in code now, and out again as it goes.
+    app.send_keys("M-> ~ ~ ~ M-<");
+    let closed = [sh, h, h, h, h, h, h, h, h, h];
+    assert_eq!(first(&mut app), closed, "in code");
+    app.send_keys("M-> DEL DEL DEL M-<");
+    assert_eq!(
+        first(&mut app),
+        [sh, h, h, h, h, h, sh, h, h, h],
+        "out again"
+    );
+
+    // An underline typed under `Under` makes it a level-1 heading, and back.
+    app.send_keys("C-n C-n C-n C-n C-n C-n C-n C-n C-n = =");
+    assert_eq!(first(&mut app)[8], sh, "a setext heading now");
+    app.send_keys("DEL DEL");
+    assert_eq!(first(&mut app)[8], h, "a line again");
 }

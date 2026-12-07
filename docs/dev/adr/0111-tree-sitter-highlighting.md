@@ -271,6 +271,9 @@ question (Q1–Q13), listed under the author's choices with the options not take
   - Erratum (2026-11-12, as built in step 5, the author's choice): the default look is vivid,
     not subdued, and its colours are provisional until the author's own syntax theme. See
     step 5's As built.
+  - Amended (2026-12-08, [ADR 0246](0246-variable-row-heights.md), "PR 7, as built"): a
+    twelfth class, `StrongHeading`, Markdown's headings of levels 1, 5 and 6, which its face
+    draws bold in the heading's colours, as the author's Emacs does.
 - **`Face` gains one variant per class,** and `theme.rs` maps each in all three themes.
 - **Contrast (Q10):** every syntax face is text that is read, so it meets 7:1 on every fill a
   line of text sits on: the background, the current line, the flash, the region and both search

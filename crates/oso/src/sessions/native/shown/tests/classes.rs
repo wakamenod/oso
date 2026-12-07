@@ -20,6 +20,7 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::Property
         | Highlight::Macro
         | Highlight::Heading
+        | Highlight::StrongHeading
         | Highlight::Link
         | Highlight::Markup
         | Highlight::SessionCode

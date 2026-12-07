@@ -50,8 +50,9 @@ pub(crate) enum GraphRequest {
 
 /// What the thread found.
 pub(crate) enum GraphReport {
-    /// The text of every row read so far, for the request `generation`.
-    Laid { generation: u64, laid: Laid },
+    /// The text of every row read so far, for the request `generation`. Boxed, as it holds a
+    /// display map and the other reports are small.
+    Laid { generation: u64, laid: Box<Laid> },
     /// No page could be read: the graph holds all it will.
     Unchanged { generation: u64 },
     /// Why nothing could be read.
@@ -155,7 +156,7 @@ fn serve(
         let report = match paged {
             Ok(true) => GraphReport::Laid {
                 generation,
-                laid: state.text.laid(&state.title, state.more),
+                laid: Box::new(state.text.laid(&state.title, state.more)),
             },
             Ok(false) => GraphReport::Unchanged { generation },
             Err(why) => GraphReport::Failed { generation, why },

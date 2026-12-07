@@ -249,6 +249,7 @@ pub oso_render::Face::SyntaxMacro
 pub oso_render::Face::SyntaxMarkup
 pub oso_render::Face::SyntaxProperty
 pub oso_render::Face::SyntaxString
+pub oso_render::Face::SyntaxStrongHeading
 pub oso_render::Face::SyntaxType
 pub oso_render::Face::TerminalColor0
 pub oso_render::Face::TerminalColor1

@@ -7,7 +7,7 @@
 
 use super::Editor;
 use crate::buffer::{Buffer, BufferId, Mode};
-use crate::display_map::PrefixRule;
+use crate::display_map::{Headings, PrefixRule};
 
 impl Editor {
     /// Whether Org buffers opened from now on start with `org-indent-mode` on, unless their
@@ -68,15 +68,16 @@ impl Editor {
         self.whole_display_changed(id, before);
     }
 
-    /// Draws buffer `id`'s level-1 headings at the scale, or no longer (ADR 0246), and brings
-    /// its windows along: the lines whose scale changed wrap again at their width.
-    pub(crate) fn set_scaled_lines(&mut self, id: BufferId, on: bool) {
+    /// Draws buffer `id`'s level-1 headings, as `headings` reads them, at the scale, or none
+    /// (ADR 0246), and brings its windows along: the lines whose scale changed wrap again at
+    /// their width.
+    pub(crate) fn set_scaled_lines(&mut self, id: BufferId, headings: Option<Headings>) {
         let Some(before) = self.buffer(id).map(Buffer::display) else {
             return;
         };
         if self
             .buffer_mut(id)
-            .is_some_and(|buffer| buffer.set_scaled(on))
+            .is_some_and(|buffer| buffer.set_scaled(headings))
         {
             self.whole_display_changed(id, before);
             for index in 0..self.windows.len() {

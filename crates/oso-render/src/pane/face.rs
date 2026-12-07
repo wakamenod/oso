@@ -97,6 +97,8 @@ pub enum Face {
     SyntaxMacro,
     /// A heading in Markdown.
     SyntaxHeading,
+    /// A heading in Markdown drawn bold: levels 1, 5 and 6 (ADR 0246, PR 7).
+    SyntaxStrongHeading,
     /// A link or a reference in Markdown.
     SyntaxLink,
     /// Emphasis, strong text and the markers of Markdown.

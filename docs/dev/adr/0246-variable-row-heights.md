@@ -423,6 +423,61 @@ mode turning a scale on, so nothing changes on screen; and 6b, Org's level-1 hea
   provisional ones; a window's screen, clicks, the goal across scales and the input method's
   rectangle on a scaled row; a restart's goal.
 
+## PR 7, as built
+
+The plan's questions were answered on 2026-12-08; the author answered the visible ones.
+
+- **Which lines (amends §6, use 2):** Markdown's level-1 headings are read as markdown-mode
+  reads them, not from the highlighting, so that they follow each edit as Org's do. A level-1
+  heading is a line that starts with `#` and a blank, or a line that starts with other than a
+  blank or `-` and whose next line is `=` alone: only that line, not a paragraph over the
+  underline. A line in fenced code is none. Three or more backticks or tildes after blanks open
+  a block, backticks only if the first word after them holds none; as many or more of the same
+  mark, alone, close it. A block that never closes holds no code, as in markdown-mode. A fence
+  longer than six counts as six. YAML front matter and HTML blocks are not read.
+- **An unclosed fence:** tree-sitter colours the lines after a fence that never closes as
+  code, while markdown-mode's rule keeps their headings' scale. It lasts only while a block is
+  being typed, until its closing fence.
+- **What scales:** the whole display line, the `#` marker too (§2), unlike the author's Emacs,
+  which draws the marker at the base size. The `===` line stays at the base size, as Emacs
+  draws it.
+- **Weights:** headings of levels 1, 5 and 6 are bold, levels 2 to 4 regular, as the author's
+  Emacs draws them: levels 2 to 4 at normal weight by its settings, 5 and 6 at markdown-mode's
+  default bold. A highlight class, `Highlight::StrongHeading`, has its own face,
+  `SyntaxStrongHeading`, in the heading's colours; the highlight query gives it by the marker
+  or the underline. A Markdown buffer's rows now read their looks, as Org's and a transcript's
+  do; no other Markdown class has one. The weight comes from tree-sitter's parse, which reads CommonMark; the
+  scale from the index. They differ only on rare lines: a heading indented by one to three
+  blanks, or a paragraph of several lines over `===`.
+- **The index:** `MarkdownHeadings`, a sum tree of runs (a level-1 heading's line, a fence's
+  line, the gaps between) beside the heading index; a buffer holds one of the two
+  (`Headings::Org` or `Headings::Markdown`). Its summary maps each of the nine fence states (out
+  of a block, or in one of each mark and length 3 to 6) to the state after the runs, and keeps
+  where the block open at the end opened, so whether a heading is in code is a seek, O(log n).
+  It counts level-1 headings in code too, so `has_scaled_lines` may be true with none scaled:
+  the tall-row paths then cost what they cost with one.
+- **Edits:** an edit reads again its lines and the line before them, whose underline it may be.
+  The lines whose scale changed outside those that hold its new text are handed to the windows
+  in the same edit, each as a splice of its own (`DisplayMap::sync_replaced` returns them), so no frame
+  shows an old scale: the line before, the line the edit's end starts, and, where a fence came
+  or went, the headings it moved into or out of code. Those are read up to where the fence
+  states before and after meet again and, where the block open at the end changed, from where
+  it opened. Past 4096 such headings, the rest is one splice.
+- **Turning it on:** the hook that gives an Org buffer its look as it opens, reverts or has its
+  mode set gives a Markdown buffer its scale, and another mode takes it away. A hover's popup
+  and a session's plan never pass through it, so they are not scaled.
+- **Cost:** opening a 100 MB Markdown file with one level-1 heading in about 8 KB takes 20 ms
+  for the index and 38 ms in all (release build). A crafted 100 MB with two in every 230 bytes,
+  900,000 in all, takes 180 ms for the index and 2.2 s in all, most of it the rows that a
+  window that does not wrap keeps for each scaled line, as it does for Org's (PR 6).
+- **Tests:** the index's lines against a plain reading of markdown-mode's rules, by table and
+  by property; through random edits, its runs as a fresh pass gives them, and every line whose
+  scale changed either one the edit holds or one it names; a window's rows through edits with
+  the named lines' splices, as rows from scratch give them, provisional ones too; a Markdown
+  buffer's screen as it opens, after a fence is typed and in another mode; the classes of
+  headings by level. The e2e flow `scaled_lines.rs` reads a Markdown file's rows through the
+  dev socket.
+
 ## Consequences
 
 - Org and Markdown can show headings and images as the author's Emacs does, and transcript

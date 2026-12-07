@@ -14,9 +14,9 @@ use crate::display_map::{DisplayMap, EditKind, TabWidth};
 use crate::rope::Rope;
 
 /// A row by its start, line, column, whether it goes on and whether it is scaled.
-type Shape = (usize, usize, usize, bool, bool);
+pub(super) type Shape = (usize, usize, usize, bool, bool);
 
-fn shape(wrap: &WrapSnapshot, display: &DisplaySnapshot) -> Vec<Shape> {
+pub(super) fn shape(wrap: &WrapSnapshot, display: &DisplaySnapshot) -> Vec<Shape> {
     (0..wrap.row_count())
         .map(|index| {
             let row = wrap.row(display, index);
@@ -28,7 +28,7 @@ fn shape(wrap: &WrapSnapshot, display: &DisplaySnapshot) -> Vec<Shape> {
 
 /// The rows of `display` laid out in `columns`: each scaled line's as a uniform wrap at the
 /// scaled width lays it out, each other line's at the base width, or none wrapped.
-fn reference(display: &DisplaySnapshot, columns: Option<Columns>) -> Vec<Shape> {
+pub(super) fn reference(display: &DisplaySnapshot, columns: Option<Columns>) -> Vec<Shape> {
     let (base, scaled) = match columns {
         Some(columns) if columns.base >= MIN_COLUMNS => (
             WrapSnapshot::new(display, columns.base),
@@ -52,7 +52,7 @@ fn reference(display: &DisplaySnapshot, columns: Option<Columns>) -> Vec<Shape> 
     out
 }
 
-fn wrap_of(display: &DisplaySnapshot, columns: Option<Columns>) -> WrapSnapshot {
+pub(super) fn wrap_of(display: &DisplaySnapshot, columns: Option<Columns>) -> WrapSnapshot {
     match columns {
         Some(columns) => WrapSnapshot::with_fit(display, Fit::new(columns, false)),
         None => WrapSnapshot::unwrapped(display),
@@ -62,7 +62,7 @@ fn wrap_of(display: &DisplaySnapshot, columns: Option<Columns>) -> WrapSnapshot 
 fn scaled_map(text: &str) -> (Rope, DisplayMap) {
     let rope = Rope::from(text);
     let mut map = DisplayMap::new(&rope, TabWidth::new(4));
-    assert!(map.set_scaled(&rope, true));
+    assert!(map.set_scaled(&rope, Some(crate::display_map::Headings::Org)));
     (rope, map)
 }
 

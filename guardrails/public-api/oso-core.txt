@@ -8622,6 +8622,7 @@ pub oso_core::syntax::Highlight::SessionWorking
 pub oso_core::syntax::Highlight::Strike
 pub oso_core::syntax::Highlight::String
 pub oso_core::syntax::Highlight::Strong
+pub oso_core::syntax::Highlight::StrongHeading
 pub oso_core::syntax::Highlight::Table
 pub oso_core::syntax::Highlight::Tag
 pub oso_core::syntax::Highlight::Terminal(u8)

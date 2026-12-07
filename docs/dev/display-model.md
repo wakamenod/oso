@@ -236,7 +236,9 @@ from the screen, the input method's place and the floats at point the cursor's r
 tall as the block (its PR 5), so a screen with blocks may hold more rows than its window has
 cells, or fewer: what reads it by its region's rows takes them from `Screen::in_view`.
 A line can be drawn at a scale (its PR 6): the heading index says which (a display line whose
-first buffer line is a level-1 heading, while a mode turns it on), a view row of such a line
+first buffer line is a level-1 heading, while a mode turns it on; Markdown's come from an index
+of its own, which also reads the fences, and an edit that moves a heading into or out of code
+hands the windows that heading's line in the same edit, PR 7), a view row of such a line
 carries a flag the summary counts, and its rows are a scaled cell tall and wrap at
 `floor(columns × cell width / scaled cell width)` of its own cells. Its columns count those
 cells; `C-n` and `C-p` carry a goal across lines of the two kinds by its pixels

@@ -35,10 +35,10 @@ const BADGE_WITHIN: usize = 24;
 const CHIP: usize = 2;
 
 /// Whether the text of `buffer` has font styles and underlines: a session's transcript (ADR
-/// 0165, "The look: styles") and an Org file, whose first level's headings, strong text and
-/// emphasis have them (ADR 0228).
+/// 0165, "The look: styles"), an Org file, whose strong text and emphasis have them (ADR 0228),
+/// and a Markdown file, whose headings of levels 1, 5 and 6 are bold (ADR 0246, PR 7).
 pub(super) fn styled(buffer: &Buffer) -> bool {
-    buffer.is_native_session() || buffer.mode() == Mode::Org
+    buffer.is_native_session() || matches!(buffer.mode(), Mode::Org | Mode::Markdown)
 }
 
 /// What a transcript fills behind its text, kept from frame to frame.
@@ -207,13 +207,15 @@ mod tests {
     }
 
     #[test]
-    fn only_a_transcript_and_org_have_styles() {
+    fn only_a_transcript_org_and_markdown_have_styles() {
         let mut setup = Setup::new();
         let editor = &mut setup.editor;
         assert!(styled(editor.buffer(setup.id).unwrap()));
         let org = editor.add_internal_buffer("*org*", Mode::Org);
         assert!(styled(editor.buffer(org).unwrap()));
-        let file = editor.add_buffer(Buffer::from_text("a.md", "# **a**"));
+        let markdown = editor.add_internal_buffer("*md*", Mode::Markdown);
+        assert!(styled(editor.buffer(markdown).unwrap()));
+        let file = editor.add_buffer(Buffer::from_text("a.rs", "fn a() {}"));
         let others = [
             file,
             editor.add_internal_buffer("*Help*", Mode::Fundamental),
