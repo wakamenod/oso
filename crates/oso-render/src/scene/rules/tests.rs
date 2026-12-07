@@ -12,7 +12,8 @@ use oso_core::syntax::{Highlight, Highlights};
 use oso_core::window::{Screen, ViewSize, ViewTop};
 
 use crate::pane::{
-    Bands, CursorStyle, Face, FlashFill, Pane, PaneContent, Rules, Span, TextMarks, TextView,
+    Bands, CursorStyle, Face, FlashFill, Pane, PaneContent, PaneRows, Rules, Span, TextMarks,
+    TextView,
 };
 use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, id, pane, rect, screen_of, theme};
@@ -48,6 +49,7 @@ fn view(buffer: &Buffer) -> TextView<'static> {
 /// x 38 to 138, with both rules.
 fn ruled(content: PaneContent<'_>, rows: usize) -> Pane<'_> {
     Pane {
+        rows: PaneRows::Grid,
         background: Some(Face::Float),
         rules: BOTH,
         ..pane(0, rect(2, 3, rows, 10), 0, content)
@@ -107,6 +109,7 @@ fn the_lines_are_along_the_first_rows_top_and_the_last_rows_bottom() {
     );
     // One alone, and none in no cells.
     let alone = Pane {
+        rows: PaneRows::Grid,
         rules: Rules {
             below: None,
             ..BOTH
@@ -204,6 +207,7 @@ fn no_text_is_drawn_where_a_line_is() {
         (49.0, 67.0),
     );
     let banded = Pane {
+        rows: PaneRows::Grid,
         layer: crate::pane::Layer(1),
         bands: Bands {
             above: true,
@@ -214,6 +218,7 @@ fn no_text_is_drawn_where_a_line_is() {
     inside(&scene_of(&[banded]), (49.0, 67.0));
     // On the frame's top row too, whose glyphs keep the margin above.
     let top = Pane {
+        rows: PaneRows::Grid,
         region: rect(0, 3, 1, 10),
         ..ruled(PaneContent::Lines(&rows), 1)
     };
@@ -329,12 +334,14 @@ fn no_text_of_the_panes_beside_a_rule_is_drawn_on_it() {
     }];
     let rows: [&[Span<'_>]; 1] = [&spans];
     let text = Pane {
+        rows: PaneRows::Grid,
         background: Some(Face::Float),
         ..pane(1, rect(3, 3, 1, 10), 0, PaneContent::Text(view(&buffer)))
     };
     // A footer's row keeps its band above, within the half under the line.
     let footer = pane(2, rect(5, 3, 1, 10), 0, PaneContent::Lines(&rows));
     let under = Pane {
+        rows: PaneRows::Grid,
         id: crate::pane::PaneId(3),
         region: rect(4, 3, 1, 10),
         ..rule(1)

@@ -16,7 +16,8 @@ use oso_core::window::{Screen, ViewSize, ViewTop};
 use oso_platform::text::{self, FontRequest};
 
 use crate::pane::{
-    Bands, CursorStyle, Face, FlashFill, Layer, Pane, PaneContent, PaneId, Panel, Span, TextView,
+    Bands, CursorStyle, Face, FlashFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Span,
+    TextView,
 };
 use crate::theme::{Theme, themes};
 
@@ -91,6 +92,7 @@ fn text_pane<'a>(
         panel: None,
         bands: Bands::NONE,
         rules: crate::pane::Rules::NONE,
+        rows: PaneRows::Grid,
         content: PaneContent::Text(TextView {
             display: buffer.display(),
             buffer: id,
@@ -128,6 +130,7 @@ fn lines<'a>(id: u32, region: CellRect, layer: Layer, lines: &'a [&'a [Span<'a>]
         panel: None,
         bands: Bands::NONE,
         rules: crate::pane::Rules::NONE,
+        rows: PaneRows::Grid,
         content: PaneContent::Lines(lines),
     }
 }
@@ -217,6 +220,7 @@ fn completion_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
         lines(1, cells(TEXT_ROWS, 0, 1, COLUMNS), Layer::TILED, &modeline),
         lines(2, cells(TEXT_ROWS + 1, 0, 1, COLUMNS), Layer::TILED, &echo),
         Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: cells(10, 10, 9, 60),
                 field: None,
@@ -301,6 +305,7 @@ fn question_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
             }),
             bands: Bands::NONE,
             rules: crate::pane::Rules::NONE,
+            rows: PaneRows::Grid,
             content: PaneContent::Lines(&[]),
         },
         lines(4, cells(1, 6, 1, 68), Layer::FLOAT_CONTENT, &label),
@@ -447,6 +452,7 @@ fn tiled_pane<'a>(
         panel: None,
         bands: Bands::NONE,
         rules: crate::pane::Rules::NONE,
+        rows: PaneRows::Grid,
         content,
     }
 }

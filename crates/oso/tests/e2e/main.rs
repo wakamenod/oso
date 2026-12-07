@@ -70,6 +70,7 @@ mod review_pr;
 mod review_send;
 mod review_since;
 mod review_start;
+mod row_cursor;
 mod row_heights;
 mod row_scroll;
 #[cfg(target_os = "macos")]

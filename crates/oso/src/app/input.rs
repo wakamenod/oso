@@ -299,7 +299,7 @@ impl App {
             self.wheel_terminal(shown, (rows, columns), at);
             return Some((shown, false));
         }
-        if float || over(self.editor.hover_layout(), cell) {
+        if float || over_shifted(self.editor.hover_layout(), grid, at) {
             let moved = rows != 0
                 && if float {
                     self.editor.scroll_buffer_float(rows)
@@ -428,6 +428,18 @@ fn wheel_changes(
 }
 
 /// Whether `cell`, a row and a column, is in the float `regions` lay out, while one shows.
+/// [`over`] for a float at point, which is drawn its shift below its cells (ADR 0246): whether
+/// the pointer `at` is over it.
+fn over_shifted(
+    regions: Option<oso_core::frame::FloatRegions>,
+    grid: oso_core::frame::PixelGrid,
+    at: Option<Position>,
+) -> bool {
+    let shifted = regions.map(|regions| grid.moved(regions.shift as f32));
+    let cell = (shifted.zip(at)).and_then(|(grid, at)| grid.cell_at(at.x, at.y));
+    over(regions, cell)
+}
+
 pub(in crate::app) fn over(
     regions: Option<oso_core::frame::FloatRegions>,
     cell: Option<(usize, usize)>,

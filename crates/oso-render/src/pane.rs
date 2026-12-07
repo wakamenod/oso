@@ -533,7 +533,44 @@ pub struct Pane<'a> {
     pub bands: Bands,
     /// The lines along its edges.
     pub rules: Rules,
+    /// Where its rows are in pixels (ADR 0246). A [`PaneContent::Text`]'s are always where its
+    /// view's screen places them.
+    pub rows: PaneRows<'a>,
     pub content: PaneContent<'a>,
+}
+
+/// Where a pane's rows are in pixels (ADR 0246).
+#[derive(Clone, Copy, Debug, Default)]
+pub enum PaneRows<'a> {
+    /// On the frame's grid: each row in its cells.
+    #[default]
+    Grid,
+    /// All of the pane, its panel, its clip and its content, this many physical pixels below its
+    /// cells, above if negative: a float at point whose row is off the grid
+    /// ([`FloatRegions::shift`](oso_core::frame::FloatRegions::shift)).
+    Shifted(i32),
+    /// Each row at the top and the height of this screen's row of the same index, as a
+    /// window's text is drawn: its gutter's numbers and signs ([`PaneContent::Lines`] and
+    /// [`PaneContent::Signs`]). A row past the screen's is a row of text's height below it.
+    Screen(&'a Screen),
+}
+
+impl<'a> PaneRows<'a> {
+    /// The screen that places its rows, if one does.
+    pub(crate) fn screen(self) -> Option<&'a Screen> {
+        match self {
+            Self::Screen(screen) => Some(screen),
+            Self::Grid | Self::Shifted(_) => None,
+        }
+    }
+
+    /// How far below its cells it is drawn, in physical pixels.
+    pub(crate) fn down(self) -> f32 {
+        match self {
+            Self::Shifted(down) => down as f32,
+            Self::Grid | Self::Screen(_) => 0.0,
+        }
+    }
 }
 
 #[cfg(test)]

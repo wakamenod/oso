@@ -7,6 +7,7 @@
 use std::ops::Range;
 
 use oso_core::frame::{CellRect, PixelRect};
+use oso_core::window::Screen;
 use oso_platform::text::CellMetrics;
 
 use super::highlight::RowCells;
@@ -65,10 +66,11 @@ pub(super) fn outline_others(
     metrics: CellMetrics,
 ) {
     let line = line_width(metrics);
+    let screen = Some(view.screen);
     for rect in view
         .others
         .iter()
-        .filter_map(|cells| layout.frame_cells(*cells))
+        .filter_map(|cells| layout.cells_px(screen, *cells))
     {
         for side in outline(rect, line) {
             draws.fill(Some(side), Face::SecondaryCursor);
@@ -76,15 +78,16 @@ pub(super) fn outline_others(
     }
 }
 
-/// Fills the cursor box over `cells`, or only its outline for a hollow one.
+/// Fills the cursor box over `cells`, or only its outline for a hollow one, on its row's pixels
+/// as `screen` places it if given (ADR 0246).
 pub(super) fn fill_cursor(
     draws: &mut Draws,
-    layout: &Layout,
+    (layout, screen): (&Layout, Option<&Screen>),
     cells: CellRect,
     hollow: bool,
     metrics: CellMetrics,
 ) {
-    let Some(rect) = layout.frame_cells(cells) else {
+    let Some(rect) = layout.cells_px(screen, cells) else {
         return;
     };
     if hollow {

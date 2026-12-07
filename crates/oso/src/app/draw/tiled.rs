@@ -23,8 +23,8 @@ use oso_core::editor::{
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::window::{Screen, WindowId};
 use oso_render::{
-    Bands, CursorStyle, Face, FlashFill, GridRow, GridView, Layer, Pane, PaneContent, Rules, Span,
-    TextMarks, TextView,
+    Bands, CursorStyle, Face, FlashFill, GridRow, GridView, Layer, Pane, PaneContent, PaneRows,
+    Rules, Span, TextMarks, TextView,
 };
 
 use super::card::CardFills;
@@ -341,6 +341,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
         panel: None,
         bands: Bands::NONE,
         rules,
+        rows: PaneRows::Grid,
         content,
     };
     let pane =
@@ -411,7 +412,8 @@ fn gutter_panes<'a>(
     docked: &[WindowId],
     list: &mut Vec<Pane<'a>>,
 ) {
-    let pane = |(id, rules), region, background, content| Pane {
+    // Each row where the window's screen places its text's row (ADR 0246).
+    let pane = |(id, rules), (region, screen), background, content| Pane {
         id,
         region,
         layer: Layer::TILED,
@@ -419,6 +421,7 @@ fn gutter_panes<'a>(
         panel: None,
         bands: Bands::NONE,
         rules,
+        rows: PaneRows::Screen(screen),
         content,
     };
     let rules = |id: WindowId| match docked.contains(&id) {
@@ -439,7 +442,7 @@ fn gutter_panes<'a>(
         if let Some(signs) = signs {
             let content = PaneContent::Signs(&cells.signs);
             let its = (pane_id(*id, Part::Signs), Rules::NONE);
-            list.push(pane(its, signs, None, content));
+            list.push(pane(its, (signs, &cells.screen), None, content));
         }
         // No band: the current line's number marks the line there. A composer's is on its text's
         // background.
@@ -447,7 +450,7 @@ fn gutter_panes<'a>(
         let its = (pane_id(*id, Part::Gutter), rules(*id));
         let composer = docked.contains(id) && composer::is_composer(editor, *id);
         let background = super::card::dock_face(editor, *id).filter(|_| composer);
-        list.push(pane(its, numbers, background, content));
+        list.push(pane(its, (numbers, &cells.screen), background, content));
     }
 }
 
@@ -479,6 +482,7 @@ fn divider<'a>(id: WindowId, regions: &WindowRegions, list: &mut Vec<Pane<'a>>) 
             panel: None,
             bands: Bands::NONE,
             rules: Rules::NONE,
+            rows: PaneRows::Grid,
             content: PaneContent::Divider,
         });
     }

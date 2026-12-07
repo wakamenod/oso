@@ -7,8 +7,8 @@ use oso_core::display_map::text_clusters;
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::CellRect;
 use oso_render::{
-    Bands, Face, GridCursor, GridCursorShape, GridView, Layer, Pane, PaneContent, PaneId, Rules,
-    Span,
+    Bands, Face, GridCursor, GridCursorShape, GridView, Layer, Pane, PaneContent, PaneId, PaneRows,
+    Rules, Span,
 };
 
 /// The echo area's pane, apart from every window's and float's.
@@ -62,6 +62,7 @@ pub(super) fn panes<'a>(
         panel: None,
         bands: Bands::NONE,
         rules: Rules::NONE,
+        rows: PaneRows::Grid,
         content,
     };
     let preedit = editor.preedit().filter(|_| composed(status).is_some());

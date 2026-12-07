@@ -10,7 +10,7 @@
 use oso_core::buffer::Mode;
 use oso_core::editor::Editor;
 use oso_core::window::{DockSlot, WindowId};
-use oso_render::{Bands, Face, Layer, Pane, PaneContent, Rules};
+use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneRows, Rules};
 
 use super::{Part, pane_id};
 use crate::app::draw::card::dock_face;
@@ -52,6 +52,7 @@ pub(super) fn rule_panes(editor: &Editor, id: WindowId, list: &mut Vec<Pane<'_>>
         panel: None,
         bands: Bands::NONE,
         rules: Rules::NONE,
+        rows: PaneRows::Grid,
         content: PaneContent::Rule {
             ink: Face::Prompt,
             above,

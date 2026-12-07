@@ -13,7 +13,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::minibuffer::{cells_of, cut_to};
 use oso_core::window::{DockSlot, Screen, WindowId};
-use oso_render::{Bands, Face, Layer, Pane, PaneContent, Rules, Span};
+use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneRows, Rules, Span};
 
 use super::{Part, WindowCells, pane_id};
 use crate::app::draw::reuse;
@@ -139,6 +139,7 @@ pub(super) fn pane<'a>((id, region, _): &Row<'_>, line: &'a Line<'a>, rules: Rul
         panel: None,
         bands: Bands::NONE,
         rules,
+        rows: PaneRows::Grid,
         content: PaneContent::Lines(line),
     }
 }

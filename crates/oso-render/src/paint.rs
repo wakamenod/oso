@@ -165,7 +165,7 @@ mod tests {
     //! system, so these assert the same on an OS with no text backend.
 
     use super::*;
-    use crate::pane::{Bands, Layer, PaneContent, PaneId, Panel, Span};
+    use crate::pane::{Bands, Layer, PaneContent, PaneId, PaneRows, Panel, Span};
     use crate::theme::TextGamma;
     use oso_core::frame::CellRect;
     use oso_platform::text::{
@@ -379,6 +379,7 @@ mod tests {
             panel: None,
             bands: Bands::NONE,
             rules: crate::pane::Rules::NONE,
+            rows: PaneRows::Grid,
             content: PaneContent::Lines(lines),
         }
     }
@@ -543,6 +544,7 @@ mod tests {
             Face::Key,
         )];
         let panes = [Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: CellRect {
                     row: 0,
@@ -653,6 +655,7 @@ mod tests {
     #[ignore = "needs a GPU"]
     fn the_selected_candidate_is_a_box_on_its_row_inside_the_panel() {
         let panes = [Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: CellRect {
                     row: 0,
@@ -710,6 +713,7 @@ mod tests {
         let lines: [&[Span<'_>]; 1] = [&word];
         let label = pane(0, (0, 2, 1, 6), 17, None, &lines);
         let answer = Pane {
+            rows: PaneRows::Grid,
             bands: Bands {
                 above: true,
                 below: false,
@@ -734,6 +738,7 @@ mod tests {
     fn a_box_narrower_than_its_corners_never_lightens_what_is_around_it() {
         // A panel one column wide, x 28..38, with corners of 10 px: wider than half of it.
         let panes = [Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: CellRect {
                     row: 0,
@@ -799,6 +804,7 @@ mod tests {
         );
         let labels = [label];
         let panes = [Pane {
+            rows: PaneRows::Grid,
             content: PaneContent::Text(TextView {
                 display: buffer.display(),
                 buffer: oso_core::editor::Editor::default().window().buffer(),
@@ -873,6 +879,7 @@ mod tests {
         }];
         let underlines = [(Face::DiagnosticError, &cells[..])];
         let panes = [Pane {
+            rows: PaneRows::Grid,
             content: PaneContent::Text(TextView {
                 display: buffer.display(),
                 buffer: oso_core::editor::Editor::default().window().buffer(),

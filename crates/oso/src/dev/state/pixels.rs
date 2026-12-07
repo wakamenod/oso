@@ -3,7 +3,8 @@
 //!
 //! Must not depend on: `app`, winit or sockets.
 
-use oso_core::frame::PixelGrid;
+use oso_core::editor::Editor;
+use oso_core::frame::{FloatRegions, PixelGrid, PixelRect};
 use oso_core::window::Screen;
 use serde_json::{Value, json};
 
@@ -36,6 +37,37 @@ pub fn grid_state(grid: Option<PixelGrid>) -> Value {
     })
 }
 
+/// Adds where the selected window's cursor and the floats at its row are on the surface, in
+/// physical pixels, each `[x, y, width, height]` (ADR 0246): `cursor.px`, the place the input
+/// method is given ([`Editor::cursor_area`]), null while the cursor's row is out of view, and
+/// `popup.px` and `hover.px`, the completion popup's and the description's panels, shifted to
+/// the row's pixel edge. Nothing before the window opens, nor while a buffer that may hold
+/// secrets shows, as the cursor is left out then.
+pub fn add_pixels(editor: &Editor, grid: Option<PixelGrid>, state: &mut Value) {
+    let Some(grid) = grid.filter(|_| !editor.shows_secret()) else {
+        return;
+    };
+    let px = |rect: Option<PixelRect>| {
+        rect.map_or(Value::Null, |rect| {
+            json!([rect.x, rect.y, rect.width, rect.height])
+        })
+    };
+    let float = |regions: Option<FloatRegions>| {
+        px(regions.map(|regions| grid.moved(regions.shift as f32).rect(regions.outer)))
+    };
+    if state["cursor"].is_object() {
+        state["cursor"]["px"] = px(editor.cursor_area(grid));
+    }
+    if state["popup"].is_object() {
+        let mut screen = Screen::default();
+        editor.screen(&mut screen);
+        state["popup"]["px"] = float(editor.completion_popup_regions(&screen));
+    }
+    if state["hover"].is_object() {
+        state["hover"]["px"] = float(editor.hover_layout());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -46,5 +78,32 @@ mod tests {
         let expected = json!({ "origin": [8.0, 8.0], "cell": [9.0, 18.0] });
         assert_eq!(grid_state(Some(grid)), expected);
         assert_eq!(grid_state(None), Value::Null);
+    }
+
+    /// The cursor's place for the input method, and null for floats that do not show; nothing
+    /// before the window opens.
+    #[test]
+    fn the_cursor_is_given_in_pixels_where_the_input_method_gets_it() {
+        use oso_core::buffer::Buffer;
+        use oso_core::frame::FrameSize;
+
+        let mut editor = Editor::with_buffer(Buffer::from_text("t", "ab\ncd"));
+        editor.set_frame_size(FrameSize {
+            rows: 10,
+            columns: 40,
+        });
+        let grid = PixelGrid::new(9.0, 18.0);
+        editor.set_pixel_grid(grid);
+        let mut state = json!({ "cursor": { "offset": 0 }, "popup": null, "hover": null });
+        add_pixels(&editor, None, &mut state);
+        assert_eq!(state["cursor"].get("px"), None, "no window yet");
+        add_pixels(&editor, Some(grid), &mut state);
+        let area = editor.cursor_area(grid).unwrap();
+        let expected = json!([area.x, area.y, area.width, area.height]);
+        assert_eq!(state["cursor"]["px"], expected);
+        assert_eq!(
+            (&state["popup"], &state["hover"]),
+            (&Value::Null, &Value::Null)
+        );
     }
 }

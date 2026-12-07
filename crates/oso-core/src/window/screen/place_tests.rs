@@ -101,6 +101,21 @@ fn a_pixel_is_in_the_row_whose_top_it_is_at_or_below() {
     assert_eq!(Screen::default().row_at(0), None, "no rows");
 }
 
+#[test]
+fn a_span_of_rows_is_from_the_firsts_top_to_the_lasts_bottom() {
+    // l0 0–10, l1 10–20, its block's two rows 20–26, l2 26–36.
+    let (window, display) = make("ab\ncd\nef", &[(1, 2)], (6, 10), false, 0);
+    let shown = screen(&window, &display, None);
+    assert_eq!(shown.span_px(0..1), Some((0, 10)));
+    assert_eq!(shown.span_px(1..4), Some((10, 16)), "a row and its block");
+    assert_eq!(shown.span_px(4..5), Some((26, 10)));
+    // Past the last row, rows of text below it, as the frame's cells under it are.
+    assert_eq!(shown.span_px(5..6), Some((36, 10)));
+    assert_eq!(shown.span_px(4..7), Some((26, 30)));
+    assert_eq!(shown.span_px(2..2), None, "no rows");
+    assert_eq!(Screen::default().span_px(0..1), Some((0, 1)), "none placed");
+}
+
 proptest! {
     /// Whatever the text, the blocks, the wrap, the top and a preedit, each row's top is the
     /// heights of the rows before it, its height its kind's, and its pixels are its own.
@@ -124,6 +139,9 @@ proptest! {
             prop_assert_eq!((row.top, row.height), (bottom, height));
             prop_assert_eq!(shown.row_at(row.top), Some(index));
             prop_assert_eq!(shown.row_at(row.top + height - 1), Some(index));
+            prop_assert_eq!(shown.span_px(index..index + 1), Some((i64::from(bottom), height)));
+            let whole = shown.span_px(0..index + 1);
+            prop_assert_eq!(whole, Some((0, bottom + height)));
             bottom += height;
         }
         prop_assert_eq!(shown.row_at(bottom), None);

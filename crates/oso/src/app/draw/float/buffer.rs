@@ -12,8 +12,8 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, Layer, Pane, PaneContent, PaneId, PaneImage, Panel, Rules, TextMarks,
-    TextView,
+    Bands, CursorStyle, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows, Panel, Rules,
+    TextMarks, TextView,
 };
 
 use crate::app::draw::LIST_ICON_CELLS;
@@ -54,6 +54,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
             panel: None,
             bands: Bands::NONE,
             rules: Rules::NONE,
+            rows: PaneRows::Grid,
             content: grid(editor, (window, true), grids),
         });
         return;
@@ -91,6 +92,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         panel: None,
         bands: Bands::NONE,
         rules: Rules::NONE,
+        rows: PaneRows::Grid,
         content: PaneContent::Text(view),
     });
     if listed {
@@ -125,6 +127,7 @@ fn panel_pane(
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,
+        rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
     }
 }
@@ -155,6 +158,7 @@ fn icon_pane<'a>(
         panel: None,
         bands: Bands::NONE,
         rules: Rules::NONE,
+        rows: PaneRows::Grid,
         content: PaneContent::Icons(icons),
     });
 }

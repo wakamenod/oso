@@ -27,6 +27,10 @@ pub struct FloatRegions {
     /// that divides them, in the candidates' rows (ADR 0088). Empty with none, or where the
     /// candidates would get fewer than [`MIN_LIST_COLUMNS`].
     pub preview: CellRect,
+    /// The pixels it is drawn below its cells, above them if negative: what puts a float at
+    /// point at the pixel edge of a row off the frame's grid (ADR 0246). Less than a cell; 0
+    /// for every other float.
+    pub shift: i32,
 }
 
 /// The fewest columns the candidates keep beside a preview; with fewer, the preview goes.
@@ -159,6 +163,7 @@ pub(crate) fn completion_regions(
         gap: false,
         candidates,
         preview,
+        shift: 0,
     }
 }
 
@@ -278,7 +283,17 @@ pub(crate) fn buffer_float_regions(frame: &FrameLayout, place: FloatPlace) -> Fl
         gap: false,
         candidates: none,
         preview: none,
+        shift: 0,
     }
+}
+
+/// The row a float at point is placed at (ADR 0246): its pixels from the top of the area it
+/// goes in, the top negative where the area's top cuts it, and the cell column it starts at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Anchor {
+    pub(crate) top: i64,
+    pub(crate) height: u32,
+    pub(crate) column: usize,
 }
 
 /// Where a float at point goes in `area`, a window's text area (ADR 0138: the completion popup,
@@ -287,35 +302,43 @@ pub(crate) fn buffer_float_regions(frame: &FrameLayout, place: FloatPlace) -> Fl
 /// needs. It goes below the anchor's row, or above it when fewer rows fit below than above,
 /// and never covers that row; rows and columns are cut to the room. `None` when nothing fits,
 /// or the anchor is outside `area`. `candidates` and `preview` are empty.
-pub(crate) fn at_point(
+///
+/// Its rows are cells `cell` pixels tall, as many as fit between the row's edge and the area's,
+/// and it is [shifted](FloatRegions::shift) to sit on that edge, off the grid where the row is
+/// (ADR 0246).
+pub(crate) fn at_px(
     area: CellRect,
-    (anchor_row, anchor_column): (usize, usize),
+    (anchor, cell): (Anchor, u32),
     (rows, columns): (usize, usize),
 ) -> Option<FloatRegions> {
-    let inside = |at: usize, start: usize, len: usize| at >= start && at < start + len;
-    if !inside(anchor_row, area.row, area.rows) || !inside(anchor_column, area.column, area.columns)
-    {
+    let cell = i64::from(cell.max(1));
+    let (top, bottom) = (anchor.top, anchor.top + i64::from(anchor.height));
+    let area_px = area.rows as i64 * cell;
+    let inside = anchor.column >= area.column && anchor.column < area.column + area.columns;
+    if !inside || bottom <= 0 || top >= area_px {
         return None;
     }
-    let below = area.row + area.rows - (anchor_row + 1);
-    let above = anchor_row - area.row;
-    let (row, rows) = if below >= rows || below >= above {
-        (anchor_row + 1, rows.min(below))
+    let fit = |px: i64| usize::try_from(px.max(0) / cell).unwrap_or(0);
+    let (below, above) = (fit(area_px - bottom), fit(top));
+    let (row, rows, shift) = if below >= rows || below >= above {
+        (bottom / cell, rows.min(below), bottom % cell)
     } else {
         let rows = rows.min(above);
-        (anchor_row - rows, rows)
+        let end = (top + cell - 1) / cell;
+        (end - rows as i64, rows, top - end * cell)
     };
     // The text and a column of padding on each side, as wide as the area lets it be.
     let width = (columns + 2).min(area.columns);
     if rows == 0 || width < 3 {
         return None;
     }
-    let column = anchor_column
+    let column = anchor
+        .column
         .saturating_sub(1)
         .min(area.column + area.columns - width)
         .max(area.column);
     let outer = CellRect {
-        row,
+        row: area.row + usize::try_from(row).ok()?,
         column,
         rows,
         columns: width,
@@ -336,7 +359,24 @@ pub(crate) fn at_point(
         gap: false,
         candidates: none,
         preview: none,
+        shift: i32::try_from(shift).ok()?,
     })
+}
+
+/// [`at_px`] for an anchor on the cell row `anchor_row` of the frame, as rows of one cell's
+/// height place it.
+#[cfg(test)]
+pub(crate) fn at_point(
+    area: CellRect,
+    (anchor_row, anchor_column): (usize, usize),
+    size: (usize, usize),
+) -> Option<FloatRegions> {
+    let anchor = Anchor {
+        top: anchor_row as i64 - area.row as i64,
+        height: 1,
+        column: anchor_column,
+    };
+    at_px(area, (anchor, 1), size)
 }
 
 /// The columns of a float that takes `share` of `total` of the text area's `columns`, at least
@@ -417,6 +457,7 @@ fn answer_regions(frame: &FrameLayout, rows: usize, (extra, low): (usize, bool))
             columns: 0,
             ..inner
         },
+        shift: 0,
     }
 }
 

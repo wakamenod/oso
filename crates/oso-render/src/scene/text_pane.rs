@@ -14,7 +14,11 @@ use oso_platform::text::{CellMetrics, TextSystem};
 
 use super::bands::fills_cells;
 use super::boxes::{Line, row_lines};
+use super::boxes::{fill_cursor, outline_others};
+use super::image_pane::draw_row_pictures;
+use super::labels::draw_labels;
 use super::marks::draw_marks;
+use super::rules::between;
 use super::rules::draw_rules;
 use super::{Covered, Draws, Fade, GlyphSource, RowFaces, line_width};
 use crate::grid::PlacedGlyph;
@@ -23,6 +27,44 @@ use crate::rows::{Rows, ShapedRow};
 use crate::sprite::GlyphRef;
 use crate::text::Layout;
 use oso_core::window::ScreenRow;
+
+/// A text pane's fills, text, pictures, cursors and labels, over what `draw_behind` drew.
+pub(super) fn draw_text_pane<G: GlyphSource>(
+    draws: &mut Draws,
+    (pane, view): (&Pane<'_>, &TextView<'_>),
+    (unscrolled, cursor, hollow, held): (&Layout, Option<CellRect>, bool, usize),
+    (metrics, rows): (CellMetrics, &mut Rows),
+    (system, glyphs): (&mut dyn TextSystem, &mut G),
+) {
+    draw_fills(draws, (view, pane), (unscrolled, cursor), metrics);
+    draws.cursor_box = cursor.filter(|_| !hollow);
+    let left = view.screen.left();
+    let layout = unscrolled.with_left(left).with_bands(pane.bands);
+    let mut layout = between(layout, pane.rules, metrics);
+    if let Some(cells) = cursor.filter(|_| !hollow) {
+        // Glyphs take the box's color only where the box is.
+        layout = layout.with_cursor(cells);
+    }
+    draw_text(draws, view, pane, &layout, rows, system, glyphs);
+    draw_row_pictures(draws, view, unscrolled);
+    draws.cursor_box = None;
+    draws.held -= held;
+    // The cursors' boxes are over the lines, in their whole cells.
+    outline_others(draws, view, unscrolled, metrics);
+    underline_preedit(draws, view, &layout, metrics);
+    if let Some(cells) = cursor {
+        fill_cursor(
+            draws,
+            (unscrolled, Some(view.screen)),
+            cells,
+            hollow,
+            metrics,
+        );
+    }
+    // Over all of it, the cursor box too, and over the rest of the layer (ADR 0116).
+    let on = (pane, unscrolled, view.screen);
+    draw_labels(draws, view.labels, on, system, glyphs);
+}
 
 /// The frame's cells under the cursor box of `view` in `region`, if it shows.
 /// The box covers the whole character under it, two cells for a full-width one
@@ -101,7 +143,8 @@ pub(super) fn underline_preedit(
 /// Fills what is behind `view`'s boxes and glyphs, in `layout`, the pane's unscrolled one: its
 /// fills back to front, so the text keeps its face, with the pane's lines just over the current
 /// line's band (ADR 0170), then the flash, then a server's marks over them and under the glyphs,
-/// but in the `cursor`'s cells (ADR 0138).
+/// but in the `cursor`'s cells (ADR 0138). Each on its rows' pixels, as the view's screen places
+/// them (ADR 0246).
 pub(super) fn draw_fills(
     draws: &mut Draws,
     (view, pane): (&TextView<'_>, &Pane<'_>),
@@ -113,10 +156,11 @@ pub(super) fn draw_fills(
         .then(|| (view.fills.iter()).rposition(|(face, _)| *face == Face::CurrentLine))
         .flatten();
     let (behind, over) = view.fills.split_at(band.map_or(0, |band| band + 1));
+    let screen = Some(view.screen);
     let fill = |draws: &mut Draws, fills: &[(Face, &[CellRect])]| {
         for &(face, cells) in fills {
             for cells in cells {
-                draws.fill(layout.frame_cells(*cells), face);
+                draws.fill(layout.cells_px(screen, *cells), face);
             }
         }
     };
@@ -124,10 +168,10 @@ pub(super) fn draw_fills(
     draw_rules(draws, pane, layout, metrics);
     fill(draws, over);
     if let Some(flash) = view.flash {
-        let cells = layout.frame_cells(flash.cells);
+        let cells = layout.cells_px(screen, flash.cells);
         draws.fill_faded(cells, Face::Flash, flash.strength);
     }
-    draw_marks(draws, &view.marks, (layout, cursor), metrics);
+    draw_marks(draws, &view.marks, (layout, screen, cursor), metrics);
 }
 
 /// Draws a window's view of a buffer in `layout`: the rows of its region, its plain text in

@@ -10,8 +10,10 @@ use crate::motion;
 
 impl Editor {
     /// Where the selected window's primary cursor is on the surface, in physical
-    /// pixels, for the OS's input method to place its candidate window. `None` if
-    /// it is out of view. In isearch, where its string goes on, on the echo row (ADR 0158).
+    /// pixels, for the OS's input method to place its candidate window: its cells across, its
+    /// row's pixels down, as the window's screen places the row (ADR 0246), cut to the text area
+    /// where its top or bottom cuts the row. `None` if it is out of view. In isearch, where its
+    /// string goes on, on the echo row (ADR 0158).
     pub fn cursor_area(&self, grid: PixelGrid) -> Option<PixelRect> {
         if self.isearch().is_some() {
             return Some(grid.rect(self.search_cell()?));
@@ -21,24 +23,25 @@ impl Editor {
         let point = window.cursor_point(&display);
         let cells = motion::cursor_cells(&display, point);
         // With a preedit, its start: the cursor's cell with the preedit laid out (ADR 0104).
-        let (row, origin, lead) =
-            window.cursor_place((&display, self.row_heights()), self.preedit.as_ref())?;
+        let place = window.cursor_px((&display, self.row_heights()), self.preedit.as_ref())?;
         let region = self.selected_region();
-        let start = point.column.max(origin);
-        let shown_end = origin.saturating_add(region.columns).saturating_sub(lead);
+        let start = point.column.max(place.origin);
+        let shown_end = (place.origin.saturating_add(region.columns)).saturating_sub(place.lead);
         let end = (point.column.saturating_add(cells.max(1))).min(shown_end);
-        (row < region.rows && start < end).then(|| {
-            grid.rect(CellRect {
-                row: region.row + row,
-                column: region.column + lead + (start - origin),
-                rows: 1,
-                columns: end - start,
-            })
-        })
+        if place.row >= region.rows || start >= end {
+            return None;
+        }
+        let cells = grid.rect(CellRect {
+            row: region.row,
+            column: region.column + place.lead + (start - place.origin),
+            rows: 1,
+            columns: end - start,
+        });
+        Some(on_row(cells, (place.top, place.height), grid.rect(region)))
     }
 
     /// Where the composition is drawn, for the input method (ADR 0077): the rectangle of its
-    /// first cell as the window now scrolls, in physical pixels, and into `out`, emptied
+    /// first cell as the window now scrolls, on its row's pixels (ADR 0246), in physical pixels, and into `out`, emptied
     /// first, the x of each of its characters from that cell's left, then of its end, each
     /// kept inside the text area. `None`, with `out` empty, with no composition, one whose row
     /// is out of view, or one too long to place.
@@ -61,12 +64,15 @@ impl Editor {
         // Where it starts as its line is laid out with it in (ADR 0104). A preedit that wraps
         // keeps one rectangle, its start's, for now.
         let region = self.selected_region();
-        let (row, origin, lead) = window
-            .cursor_place((&display, self.row_heights()), Some(preedit))
-            .filter(|&(row, _, _)| row < region.rows)?;
+        let place = window
+            .cursor_px((&display, self.row_heights()), Some(preedit))
+            .filter(|place| place.row < region.rows)?;
         // Left of the text area when its start is scrolled off; past a line's prefix.
-        let column = (region.column + lead) as i64 + point.column as i64 - origin as i64;
-        let [x, y] = grid.cell((region.row + row) as i64, column);
+        let column =
+            (region.column + place.lead) as i64 + point.column as i64 - place.origin as i64;
+        let [x, _] = grid.cell(region.row as i64, column);
+        let area = grid.rect(region);
+        let row = on_row(PixelRect { x, ..area }, (place.top, place.height), area);
         preedit.char_positions(grid.cell_width(), out);
         if out.is_empty() {
             return None;
@@ -76,13 +82,11 @@ impl Editor {
         for position in out.iter_mut() {
             *position = position.clamp(left - x, right - x);
         }
-        let cell = grid.rect(CellRect {
-            row: 0,
-            column: 0,
-            rows: 1,
-            columns: 1,
-        });
-        Some(PixelRect { x, y, ..cell })
+        // Its first cell, on its row.
+        Some(PixelRect {
+            width: grid.cell_width(),
+            ..row
+        })
     }
 
     /// What an input method is composing in the selected window's text: none in isearch, whose
@@ -135,5 +139,18 @@ impl Editor {
     /// control socket leaves it out until it ends.
     pub fn preedit_withheld(&self) -> bool {
         self.preedit_withheld
+    }
+}
+
+/// `cells`, a row's cells on the text `area`'s first row, moved to the row `top` pixels below the
+/// area's top and `height` tall (ADR 0246), and kept inside the area: a row the window's top or
+/// bottom cuts gives the part that shows.
+fn on_row(cells: PixelRect, (top, height): (i64, u32), area: PixelRect) -> PixelRect {
+    let y = area.y + top as f32;
+    let (start, end) = (y.max(area.y), (y + height as f32).min(area.y + area.height));
+    PixelRect {
+        y: start.min(end),
+        height: (end - start).max(0.0),
+        ..cells
     }
 }

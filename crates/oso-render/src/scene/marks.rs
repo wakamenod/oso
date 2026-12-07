@@ -16,6 +16,7 @@
 use std::ops::Range;
 
 use oso_core::frame::{CellRect, PixelRect};
+use oso_core::window::Screen;
 use oso_platform::text::CellMetrics;
 
 use super::boxes::through;
@@ -73,25 +74,27 @@ fn rows_of(cells: &CellRect) -> impl Iterator<Item = CellRect> + '_ {
 }
 
 /// Draws `marks`' wavy lines and strikes in `layout`, the pane's unscrolled one, as its
-/// frame cells give them.
+/// frame cells give them, on their rows' pixels as `screen` places them (ADR 0246).
 pub(super) fn draw_marks(
     draws: &mut Draws,
     marks: &TextMarks<'_>,
-    (layout, cursor): (&Layout, Option<CellRect>),
+    (layout, screen, cursor): (&Layout, Option<&Screen>, Option<CellRect>),
     metrics: CellMetrics,
 ) {
     for &(face, cells) in marks.underlines {
         for cells in cells.iter().flat_map(rows_of) {
             // Not over the cursor's cells: its box, or a hollow one's sides, stays whole.
             for cells in around(cells, cursor).into_iter().flatten() {
-                draws.wave(layout.frame_cells(cells), face, metrics);
+                draws.wave(layout.cells_px(screen, cells), face, metrics);
             }
         }
     }
     let line = line_width(metrics);
     let ink = draws.theme.foreground(Face::Text);
     for cells in marks.struck.iter().flat_map(rows_of) {
-        let rect = layout.frame_cells(cells).map(|rect| through(rect, line));
+        let rect = layout
+            .cells_px(screen, cells)
+            .map(|rect| through(rect, line));
         draws.fill_color(rect, ink);
     }
 }
@@ -117,11 +120,12 @@ fn around(cells: CellRect, cut: Option<CellRect>) -> [Option<CellRect>; 2] {
 }
 
 /// Draws a sign column's bars from `region`'s top row: each a third of a cell wide, at least a
-/// pixel, at its cell's left, the row's full height.
+/// pixel, at its cell's left, the row's full height, where `screen` places its row of the same
+/// index if given, as a window's gutter has it (ADR 0246).
 pub(super) fn draw_signs(
     draws: &mut Draws,
     signs: &[Option<Face>],
-    layout: &Layout,
+    (layout, screen): (&Layout, Option<&Screen>),
     region: CellRect,
 ) {
     for (row, face) in signs.iter().enumerate().take(region.rows) {
@@ -134,7 +138,7 @@ pub(super) fn draw_signs(
             rows: 1,
             columns: 1,
         };
-        let rect = layout.frame_cells(cell).map(|rect| PixelRect {
+        let rect = layout.cells_px(screen, cell).map(|rect| PixelRect {
             width: (rect.width / 3.0).round().max(1.0),
             ..rect
         });
