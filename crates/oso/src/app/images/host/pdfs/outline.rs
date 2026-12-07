@@ -9,6 +9,8 @@
 //!   does, else one the PDF is shown in beside the outline's.
 //! - A page goes through the PDF's view as `M-g g` goes, so its window's history keeps it; a
 //!   window just made to show the PDF opens at that page.
+//! - A built outline is folded as pdf-tools' opens (step 5d-2): only its top level if it is
+//!   longer than one and a half frames; and `.` shows the entry it goes to.
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{OutlineAct, PdfChange};
@@ -73,6 +75,7 @@ impl App {
                     .map_or(0, |view| view.page);
                 let line = lines::line_of_page(&outline.lines, page);
                 let depth = outline.lines.get(line).map_or(0, |line| line.depth);
+                crate::commands::open_outline_to(&mut self.editor, buffer, line);
                 self.move_to_entry(window, line, depth);
             }
             OutlineAct::QuitAndKill => {
@@ -167,6 +170,7 @@ impl App {
         outline.lines = lines;
         let buffer = outline.buffer;
         self.editor.set_internal_text(buffer, &text);
+        crate::commands::fold_long_outline(&mut self.editor, buffer);
         self.display_outline(buffer, select);
         if kept.is_none() {
             self.editor.message(TRY);

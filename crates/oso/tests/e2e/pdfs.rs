@@ -8,7 +8,8 @@
 //! pages, keep a place in a register and show it again, and open the file again, after an exit,
 //! on the page and fit it showed last; and (step 5d-1) show the outline in a buffer of its own,
 //! go to an entry's page from it, go to a page by its label, and say when a PDF has no outline;
-//! `M-RET` deletes the outline's window (ADR 0245).
+//! `M-RET` deletes the outline's window (ADR 0245); and (step 5d-2) fold its entries with `TAB`
+//! and `Q`, and show the one `.` goes to.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a page is fitted, and the helper's drawing are in unit tests.
@@ -453,8 +454,23 @@ fn pdf_outline_lists_the_entries_goes_to_their_pages_and_m_g_l_goes_to_a_label()
     assert_eq!(state["text"]["rows"][2], "  Section (3)");
     assert_eq!(state["echo"], "Try SPC, o, . or M-RET");
 
+    // TAB on `Chapter` hides `Section` behind an ellipsis, and shows it again (step 5d-2).
+    app.send_keys("n TAB");
+    app.wait_for("Chapter folded", |state| {
+        state["text"]["rows"][1] == "Chapter (2)..." && state["text"]["rows"][2] != "  Section (3)"
+    });
+    app.send_keys("TAB");
+    app.wait_for("Chapter shown", |state| {
+        state["text"]["rows"][2] == "  Section (3)"
+    });
+    // Q on a top-level entry leaves only the top level.
+    app.send_keys("Q");
+    app.wait_for("the top level", |state| {
+        state["text"]["rows"][1] == "Chapter (2)..."
+    });
+
     // RET on `Chapter` shows its page in the PDF's window and selects it.
-    app.send_keys("n RET");
+    app.send_keys("RET");
     wait_for_page(&mut app, "P2/3");
     wait_for_colour(&mut app, BLUE, &[RED, GREEN]);
 
@@ -482,6 +498,20 @@ fn pdf_outline_lists_the_entries_goes_to_their_pages_and_m_g_l_goes_to_a_label()
             .is_some_and(|windows| windows.len() == 1)
     });
     assert_eq!(state["buffer"]["name"], "outlined.pdf");
+
+    // On the third page, `o` shows the outline again, folded as it was, and `.` shows the
+    // hidden `Section`, the third page's, and goes to it.
+    app.send_keys("n");
+    wait_for_page(&mut app, "P3/3");
+    app.send_keys("o");
+    app.wait_for("the outline again", |state| {
+        state["buffer"]["name"] == "*Outline outlined.pdf*"
+            && state["text"]["rows"][1] == "Chapter (2)..."
+    });
+    app.send_keys(".");
+    app.wait_for("Section shown", |state| {
+        state["text"]["rows"][2] == "  Section (3)" && state["cursor"]["row"] == 2
+    });
 
     app.open_file(&plain);
     app.wait_for("the plain PDF", |state| {

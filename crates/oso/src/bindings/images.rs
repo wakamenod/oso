@@ -10,8 +10,8 @@
 //! image-mode's keys that scroll across, and the author's `j` and `k`; and for the history of
 //! pages, as `pdf-history-minor-mode`'s map, and registers (step 5c-2); and `o` for the
 //! outline, `M-g l` for a page's label, and the outline buffer's own keys, as
-//! `pdf-outline-buffer-mode-map` has them, but its folding, which comes with step 5d-2, and its
-//! follow mode and mouse, which come with links (step 5d-1). Search comes with step 6.
+//! `pdf-outline-buffer-mode-map` has them (step 5d-1), its folding among them (step 5d-2), but
+//! its follow mode and mouse, which come with links. Search comes with step 6.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -145,7 +145,15 @@ pub const PDF_OUTLINE: &[(&str, &str)] = &[
     ("n", "next-line"),
     ("p", "previous-line"),
     ("<", "beginning-of-buffer"),
-    (">", "end-of-buffer"),
+    (">", "pdf-outline-end-of-buffer"),
+    ("TAB", "outline-toggle-children"),
+    ("d", "outline-hide-subtree"),
+    ("s", "outline-show-subtree"),
+    ("a", "outline-show-all"),
+    ("Q", "outline-hide-sublevels"),
+    ("u", "pdf-outline-up-heading"),
+    ("f", "outline-forward-same-level"),
+    ("b", "outline-backward-same-level"),
     ("RET", "pdf-outline-follow-link"),
     ("M-RET", "pdf-outline-follow-link-and-quit"),
     ("SPC", "pdf-outline-display-link"),
