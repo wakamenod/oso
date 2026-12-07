@@ -14,6 +14,10 @@ log.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
+# The view helper's sandbox on Windows (ADR 0251).
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
 # The CoreText text system (ADR 0005, ADR 0036). Only the bindings it uses.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-foundation.workspace = true

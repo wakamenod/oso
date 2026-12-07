@@ -69,6 +69,23 @@ objc2-core-text = { version = "0.3.2", default-features = false, features = ["st
 # gives a PDF's outline and page labels, and later its text (step 5), through its `pdf`.
 objc2-image-io = { version = "0.3.2", default-features = false, features = ["std", "CGImageSource", "objc2-core-graphics"] }
 objc2-pdf-kit = { version = "0.3.2", default-features = false, features = ["std", "PDFDocument", "PDFPage", "PDFOutline", "PDFDestination"] }
+# The view helper's sandbox on Windows (ADR 0251): its AppContainer, job object, mitigations,
+# pipes, handles, section and the ACE on its executable, from the bindings. Already in the
+# lock through other crates.
+windows-sys = { version = "0.61.2", default-features = false, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Isolation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_WindowsProgramming",
+] }
 # Property-based testing: automatically explores boundary values (e.g. usize::MAX).
 proptest = "1"
 # Line diff for comparing an emergency copy with its file (ADR 0064). Only `std`, for

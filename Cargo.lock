@@ -1656,6 +1656,7 @@ dependencies = [
  "objc2-quartz-core 0.3.2",
  "raw-window-handle",
  "unicode-segmentation",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
