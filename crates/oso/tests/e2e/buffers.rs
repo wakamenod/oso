@@ -29,6 +29,9 @@ fn c_x_b_previews_the_selected_buffer_and_switches_to_it() {
     app.open_file(&notes);
     let state = app.wait_until_ready();
     assert_eq!(state["buffer"]["name"], "notes.md");
+    // The window as it is before `C-x b`: the input method's place (`cursor.px`) is the
+    // prompt's while it is open, so only this state shows the window's own.
+    let (cursor, scroll) = (state["cursor"].clone(), state["scroll"].clone());
     let before = app.screenshot().foreground().expect("the text is drawn");
 
     app.send_keys("C-x b");
@@ -61,8 +64,8 @@ fn c_x_b_previews_the_selected_buffer_and_switches_to_it() {
     assert_ne!(completion["behind"], id_of(&state, "plan.md"), "it follows");
     assert_eq!(state["buffer"]["name"], "notes.md");
 
-    // C-g leaves the window as it was, as nothing of it moved.
-    let (cursor, scroll) = (state["cursor"].clone(), state["scroll"].clone());
+    // C-g leaves the window as it was, as nothing of it moved, the input method's place back
+    // in it.
     app.send_keys("C-g");
     let state = app.state();
     assert_eq!(state["prompts"], serde_json::json!([]));
