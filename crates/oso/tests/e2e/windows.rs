@@ -204,7 +204,11 @@ fn a_split_frame_comes_back_after_a_restart_with_each_windows_buffer_and_place()
         selected(&before),
         "the same window selected"
     );
-    assert_eq!(after["cursor"], before["cursor"], "its cursor");
+    assert_eq!(
+        super::handover::cursor_kept(&after),
+        super::handover::cursor_kept(&before),
+        "its cursor"
+    );
     if after["surface"] == before["surface"] {
         let areas = |state: &Value| -> Vec<Value> {
             windows(state)

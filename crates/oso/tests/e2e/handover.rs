@@ -15,6 +15,16 @@ const UNSAVED: &str = "CARRIED-E2E-TEXT";
 /// The keys that type [`UNSAVED`], in the notation of `send-keys`.
 const UNSAVED_KEYS: &str = "C A R R I E D - E 2 E - T E X T";
 
+/// `state`'s cursor as a restart carries it: without `px`, the input method's place on the
+/// instance's own surface (ADR 0246), which a new instance's window may place elsewhere.
+pub(super) fn cursor_kept(state: &Value) -> Value {
+    let mut cursor = state["cursor"].clone();
+    if let Some(fields) = cursor.as_object_mut() {
+        fields.remove("px");
+    }
+    cursor
+}
+
 /// Hands `old`'s state to `new` as `oso dev` does: exports it, moves each item a piece at a
 /// time, imports it, and exits `old` with the export's generation. Returns the state and how
 /// many pieces went across.
@@ -77,7 +87,7 @@ fn unsaved_text_its_region_and_its_kills_move_to_a_new_instance_and_save_there()
     assert_eq!(after["buffer"]["secret"], false);
     assert_eq!(after["buffer"]["path"].as_str(), file.to_str());
     assert_eq!(after["buffer"]["modified"], true);
-    assert_eq!(after["cursor"], before["cursor"]);
+    assert_eq!(cursor_kept(&after), cursor_kept(&before));
     assert_eq!(
         after["windows"][0]["mark_active"], true,
         "the region is shown"
