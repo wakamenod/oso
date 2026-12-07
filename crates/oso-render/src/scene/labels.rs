@@ -16,8 +16,8 @@
 use std::ops::Range;
 
 use oso_core::frame::{CellRect, PixelRect};
-use oso_core::window::ViewTop;
-use oso_platform::text::{CellMetrics, FontStyle, ShapedGlyph, TextSystem};
+use oso_core::window::Screen;
+use oso_platform::text::{FontStyle, ShapedGlyph, TextSystem};
 
 use super::{Draws, GlyphSource, LayerDraw};
 use crate::grid::{Grapheme, PlacedGlyph, Placer};
@@ -182,14 +182,15 @@ impl Keys {
     }
 }
 
-/// Draws `labels` over the text of `pane`, drawn with `metrics`, and over the rest of its layer:
-/// each one's cells in its face's background, cut to the pane like the fills, and its keys in its
-/// face's foreground, one a cell from its first and cut to its cells, wherever the pane's view is
-/// scrolled and its cursor box is. A label whose fill finds no room draws no key.
+/// Draws `labels` over the text of `pane`, in `unscrolled`, its unscrolled layout, and over the
+/// rest of its layer: each one's cells in its face's background, cut to the pane like the fills,
+/// and its keys in its face's foreground, one a cell from its first and cut to its cells,
+/// wherever the pane's view is scrolled and its cursor box is, on its row's pixels as `screen`
+/// places it (ADR 0246). A label whose fill finds no room draws no key.
 pub(super) fn draw_labels<G: GlyphSource>(
     draws: &mut Draws,
     labels: &[(CellRect, Span<'_>)],
-    (pane, metrics): (&Pane<'_>, CellMetrics),
+    (pane, unscrolled, screen): (&Pane<'_>, &Layout, &Screen),
     system: &mut dyn TextSystem,
     glyphs: &mut G,
 ) {
@@ -198,15 +199,17 @@ pub(super) fn draw_labels<G: GlyphSource>(
         "labels come sorted by row, then column"
     );
     let region = pane.region;
-    let layout = Layout::new(metrics, region, ViewTop::default()).with_bands(pane.bands);
+    let layout = unscrolled.with_bands(pane.bands);
+    let screen = Some(screen);
     for (cells, span) in labels {
         // A label on no row of the pane shows nothing, nor do its keys past the pane's columns.
-        let Some(fill) = layout.frame_cells(*cells) else {
-            continue;
-        };
         let Some(row) = (cells.row.checked_sub(region.row)).filter(|row| *row < region.rows) else {
             continue;
         };
+        let Some(fill) = layout.cells_px(screen, *cells) else {
+            continue;
+        };
+        let on_row = layout.on_index(screen, row);
         if !draws.fill_over(fill, span.face) {
             return;
         }
@@ -231,7 +234,7 @@ pub(super) fn draw_labels<G: GlyphSource>(
                 let Some(entry) = glyphs.get(system, glyph.key) else {
                     continue;
                 };
-                let quad = layout.quad(row, &glyph, &entry, &draws.theme);
+                let quad = on_row.quad(row, &glyph, &entry, &draws.theme);
                 if let Some(quad) = quad.and_then(|quad| quad.cut_to(fill)) {
                     draws.over.quads.push(quad);
                 }

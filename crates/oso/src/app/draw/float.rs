@@ -18,8 +18,8 @@ use oso_core::frame::{CellRect, FloatRegions};
 use oso_core::minibuffer::{self, Kind, PromptLayout};
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, Face, Layer, MarkedLines, Masked, Pane, PaneContent, PaneId, Panel, Rules,
-    Span, TextMarks, TextView,
+    Bands, CursorStyle, Face, Layer, MarkedLines, Masked, Pane, PaneContent, PaneId, PaneRows,
+    Panel, Rules, Span, TextMarks, TextView,
 };
 
 mod buffer;
@@ -361,6 +361,7 @@ pub(super) fn panes<'a>(
         panel: None,
         bands: content_bands(layout, region),
         rules: Rules::NONE,
+        rows: PaneRows::Grid,
         content,
     };
     let field = Some(layout.field).filter(|field| field.columns > 0);
@@ -389,6 +390,7 @@ pub(super) fn panes<'a>(
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,
+        rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
     });
     if layout.label_cells.rows > 0 && layout.label_cells.columns > 0 {
@@ -463,6 +465,7 @@ fn list_panes<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Vec<Pan
         panel: None,
         bands: Bands::NONE,
         rules: Rules::NONE,
+        rows: PaneRows::Grid,
         content: PaneContent::Lines(&lines.count),
     };
     if parts.list.is_some() && layout.count.columns > 0 {
@@ -481,6 +484,7 @@ fn list_panes<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Vec<Pan
                 below: regions.candidates_padded(),
             },
             rules: Rules::NONE,
+            rows: PaneRows::Grid,
             content: PaneContent::MarkedLines(MarkedLines {
                 lines: &lines.candidates,
                 marks: lines.marks,

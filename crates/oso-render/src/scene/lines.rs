@@ -3,6 +3,7 @@
 //!
 //! Must not depend on: `capture`, `paint` or a font backend.
 
+use oso_core::window::Screen;
 use oso_platform::text::{CellMetrics, TextSystem};
 
 use super::bands::fill_bands;
@@ -30,15 +31,18 @@ pub(super) fn draw_line_pane<G: GlyphSource>(
         unscrolled.with_bands(pane.bands)
     };
     let layout = between(layout, pane.rules, metrics);
-    draw_lines(draws, lines, &layout, shown, rows, system, glyphs);
+    // A window's gutter, where its screen places its rows (ADR 0246).
+    let on = (&layout, pane.rows.screen());
+    draw_lines(draws, lines, on, shown, rows, system, glyphs);
 }
 
 /// Draws rows that are no buffer's, from the region's top row, with the marks `lines` names
-/// drawn as images.
+/// drawn as images, each where `screen` places its row of the same index if given, at the base
+/// size (ADR 0246).
 pub(super) fn draw_lines<G: GlyphSource>(
     draws: &mut Draws,
     (lines, marks): Marked<'_, '_>,
-    layout: &Layout,
+    (layout, screen): (&Layout, Option<&Screen>),
     shown: usize,
     rows: &mut Rows,
     system: &mut dyn TextSystem,
@@ -51,6 +55,7 @@ pub(super) fn draw_lines<G: GlyphSource>(
         let from = marks.partition_point(|&(at, _)| at < row);
         let to = from + marks[from..].partition_point(|&(at, _)| at == row);
         let shaped = rows.line(row, (spans, &marks[from..to]), end, system);
+        let layout = &layout.on_index(screen, row);
         fill_bands(draws, layout, row, shaped);
         let looks = (None, Covered::NONE, None);
         if !draws.row((layout, row), shaped, looks, system, glyphs) {

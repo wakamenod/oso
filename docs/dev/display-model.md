@@ -227,7 +227,10 @@ so `y ↔ px` is O(log n), and O(1) for a buffer with no blocks. A frame's `Scre
 pixel top and height (its PR 2), which the renderer draws a text pane's rows at and a click
 finds its row by. A window whose rows have blocks scrolls by pixels (its PR 3,
 `window/vscroll.rs`): its top is a row of text and a `vscroll` into a block taller than the
-window, and a screen starts at the first row any pixel of which shows.
+window, and a screen starts at the first row any pixel of which shows. What is in a window's
+frame cells, fills, marks, the cursor's box and labels, and its gutter, take their rows' pixels
+from the screen, the input method's place and the floats at point the cursor's row's
+(its PR 4, `Screen::span_px`, `Window::cursor_px`, `FloatRegions::shift`).
 
 ## Soft wrap and motion
 

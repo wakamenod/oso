@@ -325,6 +325,17 @@ pub oso_render::PaneContent::Rule::below: oso_render::Face
 pub oso_render::PaneContent::Rule::ink: oso_render::Face
 pub oso_render::PaneContent::Signs(&'a [core::option::Option<oso_render::Face>])
 pub oso_render::PaneContent::Text(oso_render::TextView<'a>)
+pub enum oso_render::PaneRows<'a>
+pub oso_render::PaneRows::Grid
+pub oso_render::PaneRows::Screen(&'a oso_core::window::screen::Screen)
+pub oso_render::PaneRows::Shifted(i32)
+impl<'a> core::clone::Clone for oso_render::PaneRows<'a>
+pub fn oso_render::PaneRows<'a>::clone(&self) -> oso_render::PaneRows<'a>
+impl<'a> core::default::Default for oso_render::PaneRows<'a>
+pub fn oso_render::PaneRows<'a>::default() -> oso_render::PaneRows<'a>
+impl<'a> core::fmt::Debug for oso_render::PaneRows<'a>
+pub fn oso_render::PaneRows<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for oso_render::PaneRows<'a>
 pub enum oso_render::Placement
 pub oso_render::Placement::Shown(oso_render::Shown)
 pub oso_render::Placement::Width
@@ -570,6 +581,7 @@ pub oso_render::Pane::id: oso_render::PaneId
 pub oso_render::Pane::layer: oso_render::Layer
 pub oso_render::Pane::panel: core::option::Option<oso_render::Panel<'a>>
 pub oso_render::Pane::region: oso_core::frame::CellRect
+pub oso_render::Pane::rows: oso_render::PaneRows<'a>
 pub oso_render::Pane::rules: oso_render::Rules
 pub struct oso_render::PaneId(pub u32)
 impl core::clone::Clone for oso_render::PaneId

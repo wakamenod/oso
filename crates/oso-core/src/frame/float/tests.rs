@@ -251,3 +251,74 @@ fn a_float_at_an_edge_of_a_small_frame_takes_what_rows_there_are() {
         assert_eq!((regions.outer.row, regions.outer.rows), (0, 2));
     }
 }
+
+/// An anchor `top` pixels down the area, `height` tall, at column 10.
+fn anchor(top: i64, height: u32) -> Anchor {
+    Anchor {
+        top,
+        height,
+        column: 10,
+    }
+}
+
+#[test]
+fn off_the_grid_it_sits_on_its_rows_bottom_by_a_shift() {
+    // Cells 20 px tall; a row from 47 to 57 px, as after a block of 27 px.
+    let float = at_px(AREA, (anchor(47, 10), 20), (5, 12)).unwrap();
+    assert_eq!((float.outer.row, float.outer.rows, float.shift), (2, 5, 17));
+    assert_eq!(
+        float.outer.row as i64 * 20 + i64::from(float.shift),
+        57,
+        "its top is the row's bottom"
+    );
+    // A row taller than a cell, as a scaled one: below its bottom all the same.
+    let float = at_px(AREA, (anchor(40, 24), 20), (5, 12)).unwrap();
+    assert_eq!((float.outer.row, float.shift), (3, 4));
+}
+
+#[test]
+fn off_the_grid_above_its_row_it_ends_on_its_rows_top() {
+    // A row from 347 to 357 px of 400: 2 cells' room below, 17 above.
+    let float = at_px(AREA, (anchor(347, 10), 20), (5, 12)).unwrap();
+    let end = (float.outer.row + float.outer.rows) as i64 * 20 + i64::from(float.shift);
+    assert_eq!(
+        (float.outer.rows, end),
+        (5, 347),
+        "its bottom is the row's top"
+    );
+    assert!((-19..=0).contains(&float.shift));
+    // As many rows as whole cells fit above.
+    let float = at_px(AREA, (anchor(347, 10), 20), (30, 12)).unwrap();
+    assert_eq!(
+        (float.outer.row, float.outer.rows, float.shift),
+        (1, 17, -13)
+    );
+}
+
+#[test]
+fn rows_only_in_part_in_the_area_still_anchor_one() {
+    // The cursor's row cut by the area's top under a vscroll: below what shows of it.
+    let float = at_px(AREA, (anchor(-5, 10), 20), (5, 12)).unwrap();
+    assert_eq!((float.outer.row, float.shift), (0, 5));
+    // A row wholly above or below the area anchors nothing.
+    assert!(at_px(AREA, (anchor(-10, 10), 20), (5, 12)).is_none());
+    assert!(at_px(AREA, (anchor(400, 10), 20), (5, 12)).is_none());
+}
+
+proptest::proptest! {
+    /// On rows of one height, a row's pixels place a float where its cells did, with no shift.
+    #[test]
+    fn prop_rows_on_the_grid_place_it_as_cells_do(
+        row in 0usize..20,
+        column in 0usize..50,
+        (rows, columns) in (0usize..30, 0usize..60),
+        cell in 1u32..40,
+    ) {
+        let cells = at_point(AREA, (row, column), (rows, columns));
+        let top = row as i64 * i64::from(cell);
+        let anchor = Anchor { top, height: cell, column };
+        let px = at_px(AREA, (anchor, cell), (rows, columns));
+        proptest::prop_assert_eq!(px, cells);
+        proptest::prop_assert!(px.is_none_or(|float| float.shift == 0));
+    }
+}

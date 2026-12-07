@@ -9,7 +9,7 @@ use std::ops::Range;
 use oso_core::editor::Editor;
 use oso_core::frame::FloatRegions;
 use oso_core::window::Screen;
-use oso_render::{Bands, Layer, Pane, PaneContent, PaneId, Panel, Rules, Span};
+use oso_render::{Bands, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span};
 
 use super::row::{annotation_column, candidate_spans, lead_of};
 
@@ -67,6 +67,8 @@ impl<'a> PopupSpans<'a> {
         list: &mut Vec<Pane<'a>>,
     ) {
         let (outer, inner) = (self.regions.outer, self.regions.inner);
+        // At the cursor's row's pixel edge, off the grid where the row is (ADR 0246).
+        let shifted = PaneRows::Shifted(self.regions.shift);
         let selected = self.selected.map(|index| oso_core::frame::CellRect {
             row: inner.row + index,
             rows: 1,
@@ -88,6 +90,7 @@ impl<'a> PopupSpans<'a> {
             }),
             bands: Bands::NONE,
             rules: Rules::NONE,
+            rows: shifted,
             content: PaneContent::Lines(&[]),
         });
         list.push(Pane {
@@ -98,6 +101,7 @@ impl<'a> PopupSpans<'a> {
             panel: None,
             bands: Bands::NONE,
             rules: Rules::NONE,
+            rows: shifted,
             content: PaneContent::Lines(lines),
         });
     }

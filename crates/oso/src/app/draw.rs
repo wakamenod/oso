@@ -1686,4 +1686,72 @@ mod tests {
             },
         );
     }
+
+    /// The gutter's panes are placed by the window's own screen, and the completion popup's by
+    /// its shift off the grid (ADR 0246): its regions' 0 on rows of one height.
+    #[test]
+    fn the_gutter_takes_its_windows_rows_and_the_popup_its_shift() {
+        use oso_core::buffer::ServerMark;
+        use oso_core::editor::{CompletionPopupAnswer, CompletionPopupItem};
+        use oso_core::selection::SelectionSet;
+        use oso_core::window::Screen;
+        use oso_render::PaneRows;
+
+        let mut editor = Editor::with_buffer(Buffer::from_text("t.rs", "ab\nfo"));
+        editor.set_frame_size(FrameSize {
+            rows: 20,
+            columns: 80,
+        });
+        let id = editor.window().buffer();
+        let buffer = editor.buffer_mut(id).unwrap();
+        buffer.set_followed(true);
+        buffer.set_server(Some(ServerMark::Ready));
+        editor.current_mut().0.selections = SelectionSet::new(5);
+        let item = |label: &str| CompletionPopupItem {
+            label: label.into(),
+            annotation: "".into(),
+            filter: None,
+            text: label.into(),
+            range: None,
+            extra: Vec::new(),
+        };
+        let at = editor.ask_at();
+        let answer = CompletionPopupAnswer {
+            serial: 1,
+            incomplete: false,
+            invoked: false,
+            at,
+            revision: at.revision,
+            items: vec![item("foo"), item("fox")],
+        };
+        editor.open_completion_popup(answer).unwrap();
+        let mut screen = Screen::default();
+        editor.screen(&mut screen);
+        let regions = editor.completion_popup_regions(&screen).unwrap();
+        with_panes(
+            &editor,
+            &statuses(&editor),
+            &mut Cells::default(),
+            |panes| {
+                let text = panes.iter().find_map(|pane| match &pane.content {
+                    PaneContent::Text(view) if pane.layer == Layer::TILED => Some(view.screen),
+                    _ => None,
+                });
+                let gutter = panes
+                    .iter()
+                    .find(|pane| pane.id == gutter_id(&editor))
+                    .unwrap();
+                let placed = match gutter.rows {
+                    PaneRows::Screen(screen) => Some(screen),
+                    _ => None,
+                };
+                assert!(placed.zip(text).is_some_and(|(a, b)| std::ptr::eq(a, b)));
+                let rows = panes
+                    .iter()
+                    .find(|pane| pane.region == regions.inner)
+                    .unwrap();
+                assert!(matches!(rows.rows, PaneRows::Shifted(0)));
+            },
+        );
+    }
 }

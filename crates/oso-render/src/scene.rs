@@ -49,16 +49,16 @@ mod recolour;
 mod rules;
 mod text_pane;
 
-use boxes::{draw_divider, fill_cursor, line_width, outline, outline_others, pane_cursor};
+use boxes::{draw_divider, fill_cursor, line_width, outline, pane_cursor};
 
 use highlight::{CellRows, RowFaces};
-use image_pane::{draw_icons, draw_image, draw_row_pictures};
-use labels::{Covered, Keys, Over, draw_labels};
+use image_pane::{draw_icons, draw_image};
+use labels::{Covered, Keys, Over};
 use lines::{draw_line_pane, draw_lines};
 use marks::{Fade, draw_signs};
 
 use rules::{between, draw_rule, draw_rules};
-use text_pane::{draw_fills, draw_text, preedit_lines, underline_preedit};
+use text_pane::{draw_text_pane, preedit_lines};
 
 /// Where a frame's glyphs come from, as an atlas gives them.
 pub(crate) trait GlyphSource {
@@ -445,7 +445,8 @@ fn draw_pane<G: GlyphSource>(
     system: &mut dyn TextSystem,
     glyphs: &mut G,
 ) {
-    let unscrolled = Layout::new(metrics, pane.region, ViewTop::default());
+    // A float at point off the grid, its panel and content with it (ADR 0246).
+    let unscrolled = Layout::new(metrics, pane.region, ViewTop::default()).moved(pane.rows.down());
     // A text pane's cursor box is filled last, over its background and boxes, and
     // none of them can take its place.
     let cursor = pane_cursor(pane);
@@ -455,27 +456,14 @@ fn draw_pane<G: GlyphSource>(
     draw_behind(draws, pane, &unscrolled, metrics);
     match &pane.content {
         PaneContent::Text(view) => {
-            draw_fills(draws, (view, pane), (&unscrolled, cursor), metrics);
-            draws.cursor_box = cursor.filter(|_| !hollow);
-            let left = view.screen.left();
-            let layout = unscrolled.with_left(left).with_bands(pane.bands);
-            let mut layout = between(layout, pane.rules, metrics);
-            if let Some(cells) = cursor.filter(|_| !hollow) {
-                // Glyphs take the box's color only where the box is.
-                layout = layout.with_cursor(cells);
-            }
-            draw_text(draws, view, pane, &layout, rows, system, glyphs);
-            draw_row_pictures(draws, view, &unscrolled);
-            draws.cursor_box = None;
-            draws.held -= held;
-            // The cursors' boxes are over the lines, in their whole cells.
-            outline_others(draws, view, &unscrolled, metrics);
-            underline_preedit(draws, view, &layout, metrics);
-            if let Some(cells) = cursor {
-                fill_cursor(draws, &unscrolled, cells, hollow, metrics);
-            }
-            // Over all of it, the cursor box too, and over the rest of the layer (ADR 0116).
-            draw_labels(draws, view.labels, (pane, metrics), system, glyphs);
+            let placed = (&unscrolled, cursor, hollow, held);
+            draw_text_pane(
+                draws,
+                (pane, view),
+                placed,
+                (metrics, rows),
+                (system, glyphs),
+            );
         }
         PaneContent::Lines(lines) => {
             let lines = (*lines, &[][..]);
@@ -518,7 +506,7 @@ fn draw_pane<G: GlyphSource>(
             draw_lines(
                 draws,
                 (&line, &[]),
-                &layout,
+                (&layout, None),
                 pane.region.rows.min(1),
                 rows,
                 system,
@@ -526,7 +514,7 @@ fn draw_pane<G: GlyphSource>(
             );
             draws.held -= held;
             if let Some(cells) = cursor {
-                fill_cursor(draws, &unscrolled, cells, false, metrics);
+                fill_cursor(draws, (&unscrolled, None), cells, false, metrics);
             }
         }
     }
@@ -548,7 +536,9 @@ fn draw_behind(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: Cel
 fn draw_shapes(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: CellMetrics) {
     match pane.content {
         PaneContent::Divider => draw_divider(draws, layout, pane.region),
-        PaneContent::Signs(signs) => draw_signs(draws, signs, layout, pane.region),
+        PaneContent::Signs(signs) => {
+            draw_signs(draws, signs, (layout, pane.rows.screen()), pane.region);
+        }
         PaneContent::Icons(icons) => draw_icons(draws, icons, layout, pane.region),
         PaneContent::Rule { ink, above, below } => {
             draw_rule(draws, layout, pane.region, [above, ink, below], metrics);
@@ -567,9 +557,8 @@ fn draw_panel(draws: &mut Draws, pane: &Pane<'_>, metrics: CellMetrics) {
     if let Some(panel) = &pane.panel {
         let room = MAX_ROUNDED.saturating_sub(draws.rounded.len());
         let cell = [metrics.width, metrics.height];
-        draws
-            .rounded
-            .extend(panel::boxes(panel, pane.region, cell, &draws.theme).take(room));
+        let boxes = panel::boxes(panel, (pane.region, pane.rows.down()), cell, &draws.theme);
+        draws.rounded.extend(boxes.take(room));
     }
 }
 
@@ -584,9 +573,12 @@ fn held_rects(pane: &Pane<'_>, cursor: Option<CellRect>, hollow: bool) -> usize 
 }
 
 #[cfg(test)]
+mod placed_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pane::{Bands, FlashFill, Layer, Masked, Panel, TextView};
+    use crate::pane::{Bands, FlashFill, Layer, Masked, PaneRows, Panel, TextView};
     use crate::rows::tests::Recorder;
     use oso_core::buffer::{Buffer, BufferId};
     use oso_core::display_map::{DisplayPoint, DisplaySnapshot};
@@ -704,6 +696,7 @@ mod tests {
             panel: None,
             bands: Bands::NONE,
             rules: crate::pane::Rules::NONE,
+            rows: PaneRows::Grid,
             content,
         }
     }
@@ -994,6 +987,7 @@ mod tests {
     fn a_panel_is_rounded_boxes_cut_to_the_region_and_the_margin_above_it() {
         let keys = [(rect(3, 4, 1, 3), Face::Key), (rect(3, 8, 1, 3), Face::Key)];
         let panes = [Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: rect(0, 2, 4, 10),
                 field: Some(rect(2, 4, 1, 6)),
@@ -1044,6 +1038,7 @@ mod tests {
     fn a_panel_off_the_top_edge_has_all_four_corners_rounded_and_keeps_to_its_cells() {
         // Where a completion's float starts, below the top row (ADR 0241).
         let panes = [Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: rect(3, 2, 4, 10),
                 field: Some(rect(5, 4, 1, 6)),
@@ -1070,6 +1065,7 @@ mod tests {
     fn a_field_reaches_only_into_its_room_and_a_box_out_of_the_region_is_dropped() {
         let keys = [(rect(9, 4, 1, 3), Face::Key)];
         let panes = [Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: rect(0, 2, 2, 10),
                 // No gap and no padding: the field keeps to its row.
@@ -1095,6 +1091,7 @@ mod tests {
     #[test]
     fn the_selected_candidate_is_a_box_a_little_wider_than_its_row_inside_the_panel() {
         let panes = [Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: rect(0, 1, 6, 10),
                 field: None,
@@ -1123,6 +1120,7 @@ mod tests {
     fn a_menus_chips_reach_past_their_keys_and_its_default_head_is_marked_in_its_column() {
         let keys = [(rect(2, 3, 1, 1), Face::MenuKeyStay)];
         let panes = [Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: rect(0, 1, 6, 30),
                 field: None,
@@ -1151,6 +1149,7 @@ mod tests {
     #[test]
     fn a_panel_with_a_border_has_it_in_place_of_the_hairline() {
         let panes = [Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: rect(2, 2, 4, 8),
                 field: None,
@@ -1188,6 +1187,7 @@ mod tests {
     #[test]
     fn a_bar_beside_a_preview_ends_where_its_cells_do() {
         let panes = [Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: rect(2, 2, 4, 8),
                 field: None,
@@ -1217,6 +1217,7 @@ mod tests {
     #[test]
     fn a_shadow_with_little_room_below_shrinks_to_end_inside_its_pane() {
         let panes = [Pane {
+            rows: PaneRows::Grid,
             panel: Some(Panel {
                 cells: rect(0, 2, 2, 10),
                 field: None,
@@ -1241,6 +1242,7 @@ mod tests {
     fn a_frame_with_no_panel_has_no_rounded_box() {
         let lines: [&[Span<'_>]; 1] = [&line("abc")];
         let panes = [Pane {
+            rows: PaneRows::Grid,
             background: Some(Face::Text),
             ..pane(0, rect(0, 0, 3, 10), 0, PaneContent::Lines(&lines))
         }];
@@ -1405,6 +1407,7 @@ mod tests {
             },
         ] {
             let panes = [Pane {
+                rows: PaneRows::Grid,
                 bands,
                 ..pane(0, rect(2, 0, 1, 4), 17, PaneContent::Lines(&lines))
             }];

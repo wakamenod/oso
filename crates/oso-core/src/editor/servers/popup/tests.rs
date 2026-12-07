@@ -318,3 +318,31 @@ fn on_a_wrapped_line_the_popup_hangs_from_the_cursor_s_row() {
     let area = editor.tiled_regions().text;
     assert!(regions.outer.row > area.row + cursor_row, "{regions:?}");
 }
+
+#[test]
+fn below_a_block_the_popup_hangs_from_the_cursor_s_row_s_pixel_bottom() {
+    // Rows of text 10 px, the block's two rows below `ab` 7 px each: `fo` 24–34 px.
+    let mut editor = editing("ab\nfo\n", 5);
+    editor.set_pixel_grid(crate::frame::PixelGrid::new(8.0, 10.0));
+    editor.weigh_block_rows(7);
+    let id = editor.window().buffer();
+    let block = crate::display_map::Block {
+        line: 0,
+        rows: 2,
+        key: 1,
+    };
+    editor.set_blocks(id, 0..3, &[block]);
+    editor
+        .open_completion_popup(answer(
+            &editor,
+            vec![item("foo", None), item("format", None)],
+        ))
+        .unwrap();
+    let mut screen = Screen::default();
+    editor.screen(&mut screen);
+    let regions = editor.completion_popup_regions(&screen).unwrap();
+    let text = editor.tiled_regions().text;
+    assert_eq!((regions.outer.row, regions.shift), (text.row + 3, 4));
+    let top = (regions.outer.row - text.row) as i32 * 10 + regions.shift;
+    assert_eq!(top, 34, "the row's bottom");
+}
