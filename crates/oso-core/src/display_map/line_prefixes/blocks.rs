@@ -1,5 +1,6 @@
 //! Blocks as Org's fontification reads them (`org-fontify-meta-lines-and-blocks`), for the
-//! glyphs it leaves out of src, export and example blocks (ADR 0240).
+//! glyphs it leaves out of src, export and example blocks (ADR 0240) and the band drawn behind
+//! them (ADR 0228, step 13).
 //!
 //! Must not depend on: `org`, `buffer` or the renderer.
 //!
@@ -14,6 +15,8 @@
 //!   the whole buffer here, a stretch of it on Emacs's screen (ADR 0240).
 //! - Org takes the display properties off a src, export or example block from its first line
 //!   to its last, so that a heading that ends one keeps no glyph.
+
+use std::ops::Range;
 
 use super::{Bytes, LinePrefixes, MOST_RUNS, Run};
 use crate::sum_tree::Bias;
@@ -108,6 +111,71 @@ impl LinePrefixes {
             }
         }
         open.is_some_and(Font::protecting)
+    }
+
+    /// The src, export and example blocks as Org fontifies them that meet `range`, in order: each
+    /// from its `#+begin_NAME` line's start to past its `#+end_NAME` line, or to the heading or
+    /// stop that ends it, which is no line of it. O(log n) plus the runs from the section
+    /// before `range` to its end, at most [`MOST_RUNS`] of them back and twice that ahead.
+    pub(crate) fn protecting_blocks(&self, range: Range<usize>) -> Vec<Range<usize>> {
+        // Back to where the section starts: a heading or a stop ends any block open before it.
+        let mut back = self.tree.cursor::<Bytes>();
+        back.seek(&Bytes(range.start), Bias::Right);
+        let mut from = back.start().0;
+        for _ in 0..MOST_RUNS {
+            if !back.prev() {
+                break;
+            }
+            from = back.start().0;
+            if matches!(back.item(), Some(Run::Heading { .. } | Run::Stop(_))) {
+                break;
+            }
+        }
+        let mut blocks = Vec::new();
+        let mut keep = |begin: Font, block: Range<usize>| {
+            if begin.protecting() && block.start < range.end && block.end > range.start {
+                blocks.push(block);
+            }
+        };
+        let mut ahead = self.tree.cursor::<Bytes>();
+        ahead.seek(&Bytes(from), Bias::Right);
+        let mut open: Option<(Font, usize)> = None;
+        for _ in 0..MOST_RUNS.saturating_mul(2) {
+            let (Some(&run), at) = (ahead.item(), ahead.start().0) else {
+                break;
+            };
+            if at >= range.end && open.is_none() {
+                break;
+            }
+            match run {
+                Run::Heading { .. } | Run::Stop(_) => {
+                    if let Some((begin, start)) = open.take() {
+                        keep(begin, start..at);
+                    }
+                }
+                Run::Block {
+                    font: Some(font),
+                    bytes,
+                    ..
+                } => match open {
+                    Some((begin, start)) if font.end && font.name == begin.name => {
+                        open = None;
+                        keep(begin, start..at + bytes);
+                    }
+                    None if !font.end => {
+                        // Org's fontification reads no block past one that ends nowhere.
+                        if !self.ends_after(at + bytes, font.name) {
+                            break;
+                        }
+                        open = Some((font, at));
+                    }
+                    _ => {}
+                },
+                Run::Gap(_) | Run::Block { .. } => {}
+            }
+            ahead.next();
+        }
+        blocks
     }
 
     /// Whether a heading, or a `#+end_NAME` of block `name`, comes after the line at `start`.

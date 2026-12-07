@@ -163,6 +163,7 @@ pub oso_render::Face::MenuNote
 pub oso_render::Face::MenuTitle
 pub oso_render::Face::Modeline
 pub oso_render::Face::ModelineInactive
+pub oso_render::Face::OrgBlock
 pub oso_render::Face::OrgBullet
 pub oso_render::Face::OrgCheckbox
 pub oso_render::Face::OrgCode

@@ -1167,6 +1167,28 @@ which `org-cycle` does before anything else (`org-cycle-level-after-item/entry-c
   and not bold. Emacs combines nested faces, and so is the target: the syntax layer gives the
   outer spans' looks beside the highlights, and a cell's look takes them all in.
 
+#### Step 13 as built, part B: the block band
+
+- Emacs, probed (`emacs -Q --batch`, the author's modus-vivendi with
+  `modus-themes-org-blocks 'gray-background`): `org-block` covers the body lines of src,
+  example and export blocks, and `org-block-begin-line` and `org-block-end-line` their first and
+  last lines, all with the same background and `:extend t`, the line break included, so the
+  band runs to the window's edge. Quote and verse bodies have no face. A heading that ends a
+  block keeps its own.
+- oso: `Editor::org_block_cells` gives a window's rows on those lines, one cell rectangle a
+  row, from where the row's text starts, past its line's prefix or rest prefix (Q2), to the text
+  area's edge. The blocks are the line prefixes' index of block lines
+  (`LinePrefixes::protecting_blocks`, which a proptest holds to `in_protecting_block`): O(log n)
+  plus the block lines of the sections in view, a step a row.
+- The renderer's `Face::OrgBlock` is a fill under the current line's band, as Emacs's hl-line
+  over `org-block`; it is one of `SYNTAX_FILLS`, so highlighted text keeps its floors on it.
+  Its colours: `#131418` in `dark`, `#f3f3f0` in `light`, `#37373f` in `dusk`, a lightness step
+  of at least 0.02 from the background. In a dark theme the current line's band stands a step
+  from it too; `light`'s background and current line are 0.038 apart, too near for a band a
+  step from both, and a band past the current line's would hold syntax colours under 7:1, so
+  there the current line shows over the band 0.014 apart.
+- No band in Markdown fences in this step (Q4).
+
 ### Steps
 
 Each step is its own pull request with its tests. Steps 5 to 7 need only step 2 and can run

@@ -33,8 +33,7 @@ use crate::project::Project;
 use crate::selection::SelectionSet;
 use crate::window::{Window, WindowId};
 use follow::Selected;
-use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
+use std::sync::{Arc, atomic::AtomicU64};
 
 mod agent;
 mod aids;
@@ -76,6 +75,7 @@ mod marks;
 mod messages;
 mod migemo;
 mod order;
+mod org_band;
 mod org_conceal;
 mod org_indent;
 mod org_modern;

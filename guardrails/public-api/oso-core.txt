@@ -4663,6 +4663,8 @@ pub fn oso_core::editor::Editor::open_xref_list(&mut self, oso_core::editor::Xre
 pub fn oso_core::editor::Editor::take_xref_hit(&mut self) -> core::option::Option<oso_core::editor::ListedHit>
 pub fn oso_core::editor::Editor::xref_listed(&mut self, oso_core::editor::XrefRows)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::org_block_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::org_check_edit(&mut self, oso_core::editor::OrgEdit) -> core::result::Result<(), alloc::string::String>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::org_indented(&self, oso_core::buffer::BufferId) -> bool

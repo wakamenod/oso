@@ -421,6 +421,10 @@ pub enum Face {
     OrgDate,
     /// An Org list item's checkbox.
     OrgCheckbox,
+    /// The band behind an Org src, example or export block, from its first line to its last
+    /// (ADR 0228, step 13), as Org's `org-block` with `:extend t`: a fill, under the current
+    /// line's band, on which text keeps its syntax faces.
+    OrgBlock,
     /// A fold's placeholder, such as Org's ` ▼`, drawn in place of the text it hides
     /// (ADR 0229): dim, as Org's `org-ellipsis`, and never in a face of the buffer's
     /// highlights, so that it is not taken for text.

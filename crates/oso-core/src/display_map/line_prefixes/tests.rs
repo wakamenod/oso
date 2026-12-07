@@ -175,3 +175,78 @@ fn without_a_rule_no_line_has_a_prefix_and_nothing_is_read() {
     assert_eq!(display.line_prefix(1), LinePrefix::default());
     assert!(LinePrefixes::new(&rope, PrefixRule::None).runs().is_empty());
 }
+
+#[test]
+fn a_protecting_block_runs_from_its_begin_line_to_past_its_end_or_to_a_heading() {
+    let text = "a\n#+begin_src sh\necho\n#+end_src\n#+begin_quote\nq\n#+end_quote\n\
+                #+BEGIN_EXAMPLE\nx\n#+END_EXAMPLE\n#+begin_export html\n<b>\n* H\nz\n";
+    let rope = Rope::from(text);
+    let prefixes = LinePrefixes::new(&rope, PrefixRule::Org);
+    let at = |line: &str| text.find(line).unwrap();
+    let blocks = prefixes.protecting_blocks(0..text.len());
+    assert_eq!(
+        blocks,
+        [
+            at("#+begin_src")..at("#+begin_quote"),
+            at("#+BEGIN_EXAMPLE")..at("#+begin_export"),
+            // Ended by the heading, which is no line of it.
+            at("#+begin_export")..at("* H"),
+        ]
+    );
+    // Only those that meet the range asked for.
+    let inside = at("echo")..at("echo") + 1;
+    assert_eq!(prefixes.protecting_blocks(inside), [blocks[0].clone()]);
+    assert!(
+        prefixes
+            .protecting_blocks(at("q\n")..at("q\n") + 1)
+            .is_empty()
+    );
+    // A block that ends nowhere opens none, nor any after it.
+    let open = "#+begin_src\nx\n#+begin_example\ny\n#+end_example\n";
+    let rope = Rope::from(open);
+    let prefixes = LinePrefixes::new(&rope, PrefixRule::Org);
+    assert!(prefixes.protecting_blocks(0..open.len()).is_empty());
+}
+
+/// Text of block lines, headings and text, for the property test of the blocks.
+fn block_text() -> impl Strategy<Value = String> {
+    let line = prop_oneof![
+        Just("#+begin_src sh".to_owned()),
+        Just("#+end_src".to_owned()),
+        Just("#+BEGIN_EXAMPLE".to_owned()),
+        Just("#+end_example".to_owned()),
+        Just("#+begin_quote".to_owned()),
+        Just("#+end_quote".to_owned()),
+        Just("* H".to_owned()),
+        Just("text".to_owned()),
+        Just(String::new()),
+    ];
+    proptest::collection::vec(line, 0..16).prop_map(|lines| lines.join("\n"))
+}
+
+proptest! {
+    /// A line other than a heading is in a block's band past its first line exactly where Org's
+    /// fontification protects it, and a range gives the blocks the whole text gives that meet it.
+    #[test]
+    fn the_blocks_agree_with_what_is_protected(text in block_text(), a in 0..200usize, b in 0..200usize) {
+        let rope = Rope::from(text.as_str());
+        let prefixes = LinePrefixes::new(&rope, PrefixRule::Org);
+        let all = prefixes.protecting_blocks(0..text.len() + 1);
+        for row in 0..rope.line_count() {
+            let start = rope.line_start(row);
+            if text[start..].starts_with("* ") {
+                continue;
+            }
+            let banded = all.iter().any(|block| block.start < start && start < block.end);
+            prop_assert_eq!(banded, prefixes.in_protecting_block(start), "line {}", row);
+        }
+        let (a, b) = (a.min(text.len()), b.min(text.len()));
+        let range = a.min(b)..a.max(b) + 1;
+        let meeting: Vec<_> = all
+            .iter()
+            .filter(|block| block.start < range.end && block.end > range.start)
+            .cloned()
+            .collect();
+        prop_assert_eq!(prefixes.protecting_blocks(range), meeting);
+    }
+}

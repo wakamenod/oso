@@ -5,7 +5,9 @@
 
 use super::{Color, rgb, rgba};
 
+mod ages;
 mod org;
+use ages::{DARK_AGES, DUSK_AGES, LIGHT_AGES, age};
 use org::{DARK_ORG_LEVELS, DUSK_ORG_LEVELS, LIGHT_ORG_LEVELS, org_level};
 
 /// The names of a palette's colours. A face map refers to these, and each theme's palette
@@ -51,6 +53,11 @@ pub(super) enum Name {
     BgTrailing,
     /// The current line's band.
     BgCurrentLine,
+    /// The band behind an Org block (ADR 0228, step 13): a step from the background, and in a
+    /// dark theme from the current line's band, which is drawn over it. A light theme's two are
+    /// too near for a whole step between, and a band past the current line's would hold its
+    /// syntax colours under 7:1.
+    BgOrgBlock,
     /// The band of the session `*Spaces*` shows (ADR 0140).
     BgShown,
     /// The cursor flash, at full strength.
@@ -182,45 +189,6 @@ fn terminal(table: &[u32; 16], n: u8) -> Color {
     rgb(table[usize::from(n % 16)])
 }
 
-/// The ages an annotation tells apart (ADR 0209), and the one past them that no commit has.
-const AGES: usize = 19;
-
-/// Colour `n` of a theme's table of ages, the last past them.
-fn age(table: &[u32; AGES], n: u8) -> Color {
-    rgb(table[usize::from(n).min(AGES - 1)])
-}
-
-/// `dark`'s ages: Emacs's `vc-annotate` colours for a dark background, red the newest, hue by
-/// hue to blue the oldest, the two bluest made paler to reach 4.5:1 (the author's choice,
-/// 2026-12-01), and magenta for what no commit has.
-const DARK_AGES: [u32; AGES] = [
-    0xff3f3f, 0xff6c3f, 0xff993f, 0xffc63f, 0xfff33f, 0xddff3f, 0xb0ff3f, 0x83ff3f,
-    0x56ff3f, //
-    0x3fff56, 0x3fff83, 0x3fffb0, 0x3fffdd, 0x3ff3ff, 0x3fc6ff, 0x3f99ff, 0x4e78ff,
-    0x7272ff, //
-    0xff3fff,
-];
-
-/// `light`'s ages: Emacs's `vc-annotate` fills for a light background, the three yellowest made
-/// darker to stand apart from the off-white background (the author's choice, 2026-12-01), and
-/// magenta for what no commit has.
-const LIGHT_AGES: [u32; AGES] = [
-    0xffcccc, 0xffd8cc, 0xffe4cc, 0xfff0cc, 0xf9f6c8, 0xf1fac8, 0xe8fdca, 0xdeffcc,
-    0xd2ffcc, //
-    0xccffd2, 0xccffde, 0xccffea, 0xccfff6, 0xccfcff, 0xccf0ff, 0xcce4ff, 0xccd8ff,
-    0xccccff, //
-    0xffccff,
-];
-
-/// `dusk`'s ages: `dark`'s, those that fall short of 4.5:1 on its grey made paler, hue kept.
-const DUSK_AGES: [u32; AGES] = [
-    0xffa0a0, 0xffa386, 0xffa556, 0xffc63f, 0xfff33f, 0xddff3f, 0xb0ff3f, 0x83ff3f,
-    0x56ff3f, //
-    0x3fff56, 0x3fff83, 0x3fffb0, 0x3fffdd, 0x3ff3ff, 0x42c7ff, 0x84beff, 0xa2b8ff,
-    0xb4b4ff, //
-    0xff93ff,
-];
-
 /// `dark`'s terminal colours. From its palette: 0 the key chip's fill, 1 the stay chip's
 /// coral, 3 the completion's gold, 8 the line numbers' grey and 15 the modeline's white.
 const DARK_TERMINAL: [u32; 16] = [
@@ -274,6 +242,7 @@ pub(super) fn dark(name: Name) -> Color {
         FgWhitespace => rgb(0x9aa0b8),
         BgTrailing => rgb(0x3a1b22),
         BgCurrentLine => rgb(0x181a22),
+        BgOrgBlock => rgb(0x131418),
         BgShown => rgb(0x2a2140),
         BgFlash => rgb(0x4a2a5a),
         BgProvisional => rgb(0x15323a),
@@ -393,6 +362,7 @@ pub(super) fn light(name: Name) -> Color {
         FgWhitespace => rgb(0x5f6577),
         BgTrailing => rgb(0xf5d6d6),
         BgCurrentLine => rgb(0xeeefe8),
+        BgOrgBlock => rgb(0xf3f3f0),
         BgShown => rgb(0xe9dcf5),
         BgFlash => rgb(0xebc9ef),
         BgProvisional => rgb(0xc4e6e6),
@@ -513,6 +483,7 @@ pub(super) fn dusk(name: Name) -> Color {
         FgWhitespace => rgb(0xa3a7bd),
         BgTrailing => rgb(0x5d3a46),
         BgCurrentLine => rgb(0x4a4a52),
+        BgOrgBlock => rgb(0x37373f),
         BgShown => rgb(0x5a4a72),
         BgFlash => rgb(0x603c6c),
         BgProvisional => rgb(0x1f5058),
