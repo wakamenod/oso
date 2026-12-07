@@ -2,7 +2,8 @@
 //! buffer, as an Org command will do, and the folds the window shows in `get-state`, so that
 //! a flow can fold a buffer and check what it shows. A buffer that may hold secrets gets no
 //! fold from here and shows none: whether a range hides anything tells its length. And
-//! `set-blocks`, which puts blocks of whole rows below its lines (ADR 0250), as a mode will.
+//! `set-blocks`, which puts blocks below its lines, each its height in physical pixels (ADR 0250,
+//! ADR 0246), as a mode will.
 //!
 //! Must not depend on: `app`, winit or sockets.
 
@@ -37,16 +38,17 @@ pub fn unfold(editor: &mut Editor, start: usize, end: usize) -> Reply {
     Ok(json!({ "unfolded": editor.unfold(id, start..end) }))
 }
 
-/// `set-blocks`: puts `blocks`, each by its line and rows, its key its line, below buffer lines
+/// `set-blocks`: puts `blocks`, each by its line and its height in physical pixels (ADR 0246),
+/// its key its line, below buffer lines
 /// `lines` of the selected window's buffer in place of theirs, as [`Editor::set_blocks`] does,
 /// and says whether they changed.
 pub fn set_blocks(editor: &mut Editor, lines: Range<usize>, blocks: &[(usize, u32)]) -> Reply {
     let id = selected_buffer(editor)?;
     let blocks: Vec<Block> = blocks
         .iter()
-        .map(|&(line, rows)| Block {
+        .map(|&(line, height)| Block {
             line,
-            rows,
+            height,
             key: line as u64,
         })
         .collect();

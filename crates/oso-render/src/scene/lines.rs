@@ -24,8 +24,11 @@ pub(super) fn draw_line_pane<G: GlyphSource>(
     lines: Marked<'_, '_>,
     (rows, system, glyphs): (&mut Rows, &mut dyn TextSystem, &mut G),
 ) {
-    let shown = pane.region.rows;
-    let layout = if pane.layer == Layer::TILED && shown == 1 {
+    // A window's gutter shows as many rows as its screen (ADR 0246).
+    let shown = (pane.rows.screen()).map_or(pane.region.rows, |screen| {
+        screen.in_view(pane.region.rows).len()
+    });
+    let layout = if pane.layer == Layer::TILED && pane.region.rows == 1 {
         unscrolled.with_band_above()
     } else {
         unscrolled.with_bands(pane.bands)

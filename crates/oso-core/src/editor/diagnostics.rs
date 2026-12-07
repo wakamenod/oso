@@ -123,7 +123,7 @@ impl Editor {
             display: &display,
             text: regions.text,
         };
-        let shown = &screen.rows()[..screen.rows().len().min(regions.text.rows)];
+        let shown = screen.in_view(regions.text.rows);
         cells.spans.clear();
         let mut line_end = None;
         for row in shown {
@@ -447,7 +447,7 @@ pub(super) fn starts_in_view(
     out: &mut Vec<(usize, Severity)>,
 ) {
     out.clear();
-    let shown = &screen.rows()[..screen.rows().len().min(rows)];
+    let shown = screen.in_view(rows);
     let (Some(first), Some(last)) = (shown.first(), shown.last()) else {
         return;
     };

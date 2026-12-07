@@ -81,7 +81,10 @@ pub fn state(
             .filter(|(window, _)| window.docked().is_none() || !unreadable(editor.shown(window)))
             .map(|(window, regions)| window_state(editor, window, regions))
             .collect::<Vec<_>>(),
-        "text": (!unreadable(buffer)).then(|| visible_text(window, buffer.text(), &buffer.display())),
+        "text": (!unreadable(buffer)).then(|| {
+            let base = editor.frame().cell_height();
+            visible_text((window, base), buffer.text(), &buffer.display())
+        }),
         "undoing": undoing_state(editor),
         // A float that shows a buffer, by its buffer's name, never its text (ADR 0193).
         "float": buffer_float_state(editor, menu.is_some()),
@@ -346,9 +349,10 @@ pub const fn kind(kind: Kind) -> &'static str {
     }
 }
 
-/// The rows the window shows in full, at most [`MAX_VISIBLE_TEXT`].
-fn visible_text(window: &Window, text: &Rope, display: &DisplaySnapshot) -> Value {
-    let (rows, truncated) = visible_rows(window, text, display, MAX_VISIBLE_TEXT);
+/// The rows the window shows in full, at most [`MAX_VISIBLE_TEXT`], its rows of text `base`
+/// physical pixels tall.
+fn visible_text((window, base): (&Window, u32), text: &Rope, display: &DisplaySnapshot) -> Value {
+    let (rows, truncated) = visible_rows((window, base), text, display, MAX_VISIBLE_TEXT);
     let first = first_line(window, text, display);
     json!({ "first_row": first, "rows": rows, "truncated": truncated })
 }
@@ -362,10 +366,11 @@ fn first_line(window: &Window, text: &Rope, display: &DisplaySnapshot) -> usize 
 
 /// The rows the window shows in full, from its top row and left column, cut at its right
 /// edge, and whether `budget` bytes cut them short. A wide character across either edge is
-/// included. The rows of a block below a line are one entry, `{ "block": rows }`, and count
-/// among the window's rows (ADR 0250). The dev socket's state shares it (ADR 0044).
+/// included. The block below a line is one entry, `{ "block": height }`, its height in physical
+/// pixels (ADR 0250, ADR 0246), and counts as the window's rows of text, `base` pixels tall,
+/// that it takes. The dev socket's state shares it (ADR 0044).
 pub fn visible_rows(
-    window: &Window,
+    (window, base): (&Window, u32),
     text: &Rope,
     display: &DisplaySnapshot,
     budget: usize,
@@ -406,10 +411,10 @@ pub fn visible_rows(
             budget -= end - start;
             rows.push(slice(text, start..end).into());
         }
-        let below = display.block_rows_below(row);
+        let below = display.block_height_below(row);
         if below > 0 && taken < size.rows {
             rows.push(json!({ "block": below }));
-            taken = taken.saturating_add(below as usize);
+            taken = taken.saturating_add(below.div_ceil(base.max(1)) as usize);
         }
     }
     (rows, false)
@@ -519,19 +524,32 @@ mod tests {
     }
 
     #[test]
-    fn a_blocks_rows_are_one_entry_and_count_among_the_windows_rows() {
+    fn a_block_is_one_entry_and_counts_as_the_windows_rows_it_takes() {
         let mut editor = editor("a\nb\nc\nd\ne");
         editor.set_view_size(ViewSize::new(5, 40));
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(9.0, 18.0));
         let id = editor.tiled().0.buffer();
-        let block = |line, rows| oso_core::display_map::Block { line, rows, key: 0 };
-        assert!(editor.set_blocks(id, 0..5, &[block(0, 2), block(2, 3)]));
-        let state = state(&editor, None, 0);
+        let block = |line, height| oso_core::display_map::Block {
+            line,
+            height,
+            key: 0,
+        };
+        // Two rows of 18 px, then three.
+        assert!(editor.set_blocks(id, 0..5, &[block(0, 36), block(2, 54)]));
+        let shown = state(&editor, None, 0);
         assert_eq!(
-            state["text"]["rows"],
-            json!(["a", { "block": 2 }, "b", "c"]),
+            shown["text"]["rows"],
+            json!(["a", { "block": 36 }, "b", "c"]),
             "c's block is past the window's rows"
         );
-        assert!(editor.set_blocks(id, 0..5, &[block(4, 1)]));
+        // Shorter than a row: a row.
+        assert!(editor.set_blocks(id, 0..5, &[block(0, 5)]));
+        let shown = state(&editor, None, 0);
+        assert_eq!(
+            shown["text"]["rows"],
+            json!(["a", { "block": 5 }, "b", "c", "d"])
+        );
+        assert!(editor.set_blocks(id, 0..5, &[block(4, 18)]));
         let state = super::state(&editor, None, 0, (&|_| None, None));
         assert_eq!(
             state["text"]["rows"],

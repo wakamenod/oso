@@ -83,7 +83,7 @@ pub(super) fn cursor_cells(view: &TextView<'_>, region: CellRect) -> Option<Cell
 pub(super) fn preedit_lines(pane: &Pane<'_>) -> usize {
     match &pane.content {
         PaneContent::Text(view) if view.preedit.is_some_and(|preedit| !preedit.is_preview()) => {
-            let rows = view.screen.rows().iter().take(pane.region.rows);
+            let rows = view.screen.in_view(pane.region.rows).iter();
             2 * rows
                 .filter(|row| view.screen.preedit_on(row).is_some())
                 .count()
@@ -174,8 +174,19 @@ pub(super) fn draw_fills(
     draw_marks(draws, &view.marks, (layout, screen, cursor), metrics);
 }
 
-/// Draws a window's view of a buffer in `layout`: the rows of its region, its plain text in
-/// the faces of its highlights (ADR 0111), but where a jump's labels cover it (ADR 0116).
+/// Starts `rows` on `view`'s buffer as it shows now: its revision, folds and conceals, and how
+/// it draws whitespace and sprites.
+fn begin_rows(rows: &mut Rows, view: &TextView) {
+    rows.set_whitespace(view.whitespace);
+    rows.set_sprites(&view.sprites);
+    rows.begin(view.buffer, view.revision);
+    rows.set_folds(view.display.fold_revision());
+    rows.set_conceals(view.display.conceal_revision());
+}
+
+/// Draws a window's view of a buffer in `layout`: the rows any pixel of which shows, its plain
+/// text in the faces of its highlights (ADR 0111), but where a jump's labels cover it
+/// (ADR 0116).
 pub(super) fn draw_text<G: GlyphSource>(
     draws: &mut Draws,
     view: &TextView,
@@ -187,17 +198,18 @@ pub(super) fn draw_text<G: GlyphSource>(
 ) {
     let display = &view.display;
     let metrics = system.metrics();
-    rows.set_whitespace(view.whitespace);
-    rows.set_sprites(&view.sprites);
-    rows.begin(view.buffer, view.revision);
-    rows.set_folds(display.fold_revision());
-    rows.set_conceals(display.conceal_revision());
+    begin_rows(rows, view);
     let screen = view.screen;
     // From the window's left column; 0 while wrapped.
     let shaped = layout.shaped_columns();
     // Where the screen was laid out with the preedit, and only there (ADR 0104).
     let preedit = (screen.preedit()).zip(view.preedit);
-    let shown = &screen.rows()[..screen.rows().len().min(pane.region.rows)];
+    // The rows any pixel of which shows (ADR 0246), and the region's cells as many.
+    let shown = screen.in_view(pane.region.rows);
+    let region = CellRect {
+        rows: shown.len(),
+        ..pane.region
+    };
     // The key of each row, its line and first column shaped (`Rows::view_row`).
     let columns_of = |row: &ScreenRow| {
         let limit = screen.text_end(row);
@@ -208,10 +220,10 @@ pub(super) fn draw_text<G: GlyphSource>(
     rows.will_draw(texts().map(|row| (row.line, columns_of(row).start)));
     let mut plain = std::mem::take(&mut draws.plain);
     let mut faded = std::mem::take(&mut draws.faded);
-    faded.read_cells(view.marks.faded.iter(), pane.region);
+    faded.read_cells(view.marks.faded.iter(), region);
     let styles = view.highlights.filter(|_| view.styled);
     if view.highlights.is_some() || !faded.is_empty() {
-        plain.read(view, pane.region);
+        plain.read(view, region);
     }
     for (index, row) in shown.iter().enumerate() {
         if row.block.is_some() {

@@ -1,8 +1,9 @@
 //! A window's view rows over its buffer as it shows now: its wrap's, or one a logical line
-//! (ADR 0100, ADR 0103), and the rows of the blocks below lines among them (ADR 0250). The rows
-//! here are counted as the screen counts them, a block's rows among them: what scrolling reads.
-//! A block's rows hold no text, so no offset is in one, and a window's top is never one: it goes
-//! to a row of text past the block or before it, as [`Rows::text_row`] says.
+//! (ADR 0100, ADR 0103), and the rows of the blocks below lines among them (ADR 0250), one a
+//! block, as tall as its pixels (ADR 0246). The rows here are counted as the screen counts them,
+//! a block's row among them: what scrolling reads. A block's row holds no text, so no offset is
+//! in one, and a window's top is never one: it goes to a row of text past the block or before
+//! it, as [`Rows::text_row`] says.
 //!
 //! Must not depend on: `editor`, `command` or anything that draws.
 
@@ -39,7 +40,7 @@ impl<'a> Rows<'a> {
         }
     }
 
-    /// How many there are, the blocks' rows among them.
+    /// How many there are, the blocks' rows among them, one a block.
     pub(crate) fn count(&self) -> usize {
         match self.wrap {
             Some(wrap) => wrap.y_count(),
@@ -83,12 +84,8 @@ impl<'a> Rows<'a> {
         };
         match wrap.at_y(row) {
             AtY::Text(_) => row.min(self.count() - 1),
-            AtY::Block {
-                row: line_row,
-                index,
-                rows,
-            } => {
-                let after = row - index + rows;
+            AtY::Block { row: line_row } => {
+                let after = row + 1;
                 if down && after < self.count() {
                     after
                 } else {
@@ -98,8 +95,8 @@ impl<'a> Rows<'a> {
         }
     }
 
-    /// The rows of the block below row `y`, 0 if none follows it. O(1) with no blocks, else
-    /// O(log n).
+    /// The rows of the block below row `y`: 1, or 0 if none follows it. O(1) with no blocks,
+    /// else O(log n).
     pub(crate) fn block_below(&self, y: usize) -> usize {
         let Some(wrap) = self.wrap.filter(|wrap| wrap.block_rows() > 0) else {
             return 0;
@@ -108,8 +105,27 @@ impl<'a> Rows<'a> {
             return 0;
         }
         match wrap.at_y(y + 1) {
-            AtY::Block { index: 0, rows, .. } => rows,
+            AtY::Block { .. } => 1,
             _ => 0,
+        }
+    }
+
+    /// The row `n` rows of text past row `y`, the blocks' rows between them counted; the count
+    /// of rows past the last. As each row of text is a base row tall, `n` of them past a
+    /// window's top cover its pixels whatever its blocks (ADR 0246). O(1) with no blocks, else
+    /// O(log n).
+    pub(crate) fn past_text_rows(&self, y: usize, n: usize) -> usize {
+        let Some(wrap) = self.wrap.filter(|wrap| wrap.block_rows() > 0) else {
+            return y.saturating_add(n).min(self.count());
+        };
+        // From a block's row, the rows of text after it.
+        let first = match wrap.at_y(y) {
+            AtY::Text(row) => row,
+            AtY::Block { row } => row + 1,
+        };
+        match first.saturating_add(n) {
+            to if to < wrap.row_count() => wrap.y_of(to),
+            _ => self.count(),
         }
     }
 

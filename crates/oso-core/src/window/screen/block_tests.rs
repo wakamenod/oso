@@ -1,6 +1,7 @@
-//! Tests of a screen's block rows (ADR 0250): after their line's last row, holding no text and
-//! no point, cut at the window's last row, and counted where a frame puts the cursor, a
-//! preedit's line laid out again among them.
+//! Tests of a screen's block rows (ADR 0250): one a block, after its line's last row, as tall
+//! as the block (ADR 0246), holding no text and no point, the last perhaps past the window's
+//! bottom, and counted where a frame puts the cursor, a preedit's line laid out again among
+//! them. Rows of text are a pixel tall here, so a block's height reads as rows' worth.
 //!
 //! Must not depend on: `editor` or `command`; windows are made here.
 
@@ -12,7 +13,7 @@ use crate::rope::Rope;
 use crate::selection::SelectionSet;
 use crate::window::{ViewSize, WindowId};
 
-/// A window `rows` by `columns` on `text`, with `blocks` as (line, rows), its key the line
+/// A window `rows` by `columns` on `text`, with `blocks` as (line, height), its key the line
 /// times 10, wrapped if `wraps`, its cursor at `cursor`.
 pub(super) fn make(
     text: &str,
@@ -25,9 +26,9 @@ pub(super) fn make(
     let mut map = DisplayMap::new(&rope, TabWidth::default());
     let blocks: Vec<Block> = blocks
         .iter()
-        .map(|&(line, rows)| Block {
+        .map(|&(line, height)| Block {
             line,
-            rows,
+            height,
             key: line as u64 * 10,
         })
         .collect();
@@ -50,11 +51,11 @@ fn screen(window: &Window, display: &DisplaySnapshot, preedit: Option<&Preedit>)
     out
 }
 
-/// Each row as a line's (line, column, continues), or a block's (line, key, row, rows).
+/// Each row as a line's (line, column, continues), or a block's (line, key, height).
 #[derive(Debug, PartialEq, Eq)]
 enum Shape {
     Text(usize, usize, bool),
-    Block(usize, u64, u32, u32),
+    Block(usize, u64, u32),
 }
 
 fn shape(screen: &Screen) -> Vec<Shape> {
@@ -62,14 +63,14 @@ fn shape(screen: &Screen) -> Vec<Shape> {
         .rows()
         .iter()
         .map(|row| match row.block {
-            Some(block) => Shape::Block(row.line, block.key, block.row, block.rows),
+            Some(block) => Shape::Block(row.line, block.key, row.height),
             None => Shape::Text(row.line, row.column, row.continues),
         })
         .collect()
 }
 
 #[test]
-fn an_unwrapped_lines_block_rows_follow_it_with_no_text_or_number() {
+fn an_unwrapped_lines_block_row_follows_it_with_no_text_or_number() {
     let (window, display) = make("ab\ncd\nef\n", &[(1, 2)], (6, 10), false, 0);
     let screen = screen(&window, &display, None);
     assert_eq!(
@@ -77,11 +78,14 @@ fn an_unwrapped_lines_block_rows_follow_it_with_no_text_or_number() {
         [
             Shape::Text(0, 0, false),
             Shape::Text(1, 0, false),
-            Shape::Block(1, 10, 0, 2),
-            Shape::Block(1, 10, 1, 2),
+            Shape::Block(1, 10, 2),
             Shape::Text(2, 0, false),
             Shape::Text(3, 0, false),
         ]
+    );
+    assert_eq!(
+        (screen.rows().iter().map(|row| row.top)).collect::<Vec<_>>(),
+        [0, 1, 2, 4, 5]
     );
     let block = screen.rows()[2];
     assert!(!block.starts_line());
@@ -94,12 +98,12 @@ fn an_unwrapped_lines_block_rows_follow_it_with_no_text_or_number() {
     assert_eq!(screen.mark(&block), None);
     // A point on the line is on its row of text, and the next line's on its own.
     assert_eq!(screen.row_of(DisplayPoint::new(1, 2)), Some(1));
-    assert_eq!(screen.row_of(DisplayPoint::new(2, 0)), Some(4));
+    assert_eq!(screen.row_of(DisplayPoint::new(2, 0)), Some(3));
     assert_eq!(screen.span(), 0..9);
 }
 
 #[test]
-fn a_wrapped_lines_block_follows_its_last_row_and_is_cut_at_the_windows_end() {
+fn a_wrapped_lines_block_follows_its_last_row_and_shows_past_the_windows_end() {
     let text = "aaaa bbbb cccc\nx\n";
     let (window, display) = make(text, &[(0, 5)], (4, 11), true, 0);
     let screen = screen(&window, &display, None);
@@ -108,14 +112,18 @@ fn a_wrapped_lines_block_follows_its_last_row_and_is_cut_at_the_windows_end() {
         [
             Shape::Text(0, 0, true),
             Shape::Text(0, 10, false),
-            Shape::Block(0, 0, 0, 5),
-            Shape::Block(0, 0, 1, 5),
+            Shape::Block(0, 0, 5),
         ]
+    );
+    assert_eq!(
+        screen.in_view(4).len(),
+        3,
+        "all of its rows, fewer than the window's"
     );
 }
 
 #[test]
-fn rows_from_a_top_after_a_block_and_the_cursors_place_count_its_rows() {
+fn rows_from_a_top_after_a_block_and_the_cursors_place_count_its_row() {
     let text = "l0\nl1\nl2\nl3\n";
     for wraps in [false, true] {
         let (mut window, display) = make(text, &[(0, 3), (1, 1)], (4, 10), wraps, 6);
@@ -126,15 +134,15 @@ fn rows_from_a_top_after_a_block_and_the_cursors_place_count_its_rows() {
             None
         );
         // l1, the block's row below it, l2 and l3.
-        window.set_top(4, &display);
-        assert_eq!(window.top_row(&display), 4);
+        window.set_top(2, &display);
+        assert_eq!(window.top_row(&display), 2);
         let screen = screen(&window, &display, None);
-        assert_eq!(screen.top(), 4);
+        assert_eq!(screen.top(), 2);
         assert_eq!(
             shape(&screen),
             [
                 Shape::Text(1, 0, false),
-                Shape::Block(1, 10, 0, 1),
+                Shape::Block(1, 10, 1),
                 Shape::Text(2, 0, false),
                 Shape::Text(3, 0, false),
             ],
@@ -158,8 +166,7 @@ fn a_preedit_on_a_line_with_a_block_keeps_the_block_below_its_rows() {
         [
             Shape::Text(0, 0, true),
             Shape::Text(0, 5, false),
-            Shape::Block(0, 0, 0, 2),
-            Shape::Block(0, 0, 1, 2),
+            Shape::Block(0, 0, 2),
             Shape::Text(1, 0, false),
         ]
     );
@@ -171,16 +178,75 @@ fn a_preedit_on_a_line_with_a_block_keeps_the_block_below_its_rows() {
             .map(|place| place.0),
         Some(1)
     );
-    // With a block above the line, the caret's row counts its rows.
+    // With a block above the line, the caret's row counts its row.
     let (window, display) = make("top\naaaa bbbbb\n", &[(0, 3)], (10, 11), true, 14);
-    assert_eq!(window.caret_row(&display, &preedit), Some(5));
+    assert_eq!(window.caret_row(&display, &preedit), Some(3));
     assert_eq!(
         window
             .cursor_place((&display, RowHeights::default()), Some(&preedit))
             .map(|place| place.0),
-        Some(5)
+        Some(3)
     );
     let screen = self::screen(&window, &display, Some(&preedit));
-    assert_eq!(screen.rows()[5].line, 1);
-    assert_eq!(screen.rows()[5].column, 5);
+    assert_eq!(screen.rows()[3].line, 1);
+    assert_eq!(screen.rows()[3].column, 5);
+}
+
+/// `l0` to `l7`, each wrapping into three rows at 10 columns, with a block a pixel tall below
+/// each, in a window of 4 rows of 10 px.
+fn short_blocks() -> (String, Vec<(usize, u32)>) {
+    let text = "aaaa bbbb cccc dddd eeee\n".repeat(8);
+    (text, (0..8).map(|line| (line, 1)).collect())
+}
+
+#[test]
+fn short_blocks_leave_room_for_more_rows_than_the_window_has() {
+    let (text, blocks) = short_blocks();
+    let (window, display) = make(&text, &blocks, (4, 10), true, 0);
+    let mut shown = Screen::default();
+    window.screen_into((&display, None), RowHeights::new(10), &mut shown);
+    // l0's three rows 0–30, its block 30–31, l1's first row 31–41: five rows in 40 px.
+    assert_eq!(shown.rows().len(), 5);
+    assert_eq!(
+        shown.in_view(4).len(),
+        5,
+        "all of them, past the window's 4 rows"
+    );
+}
+
+#[test]
+fn realizing_the_view_wraps_every_row_of_text_short_blocks_let_show() {
+    let (text, blocks) = short_blocks();
+    let (mut window, display) = make(&text, &blocks, (4, 10), true, 0);
+    let heights = RowHeights::new(10);
+    let mut expected = Screen::default();
+    window.screen_into((&display, None), heights, &mut expected);
+    // Not yet wrapped, then the view wrapped as commands do, each with a budget, till nothing
+    // in its reach is left: tests' budgets are small.
+    window.set_wrap(Some(WrapMap::provisional(&display, 10, false)), &display, 0);
+    loop {
+        window.wrap.as_mut().expect("a wrap").refill();
+        if !window.realize_view(&display) {
+            break;
+        }
+    }
+    let mut shown = Screen::default();
+    window.screen_into((&display, None), heights, &mut shown);
+    assert_eq!(shape(&shown), shape(&expected));
+}
+
+#[test]
+fn the_bytes_in_view_cover_the_rows_short_blocks_let_show() {
+    let (text, blocks) = short_blocks();
+    let (window, display) = make(&text, &blocks, (4, 10), true, 0);
+    let mut shown = Screen::default();
+    window.screen_into((&display, None), RowHeights::new(10), &mut shown);
+    let last = shown.rows().last().copied().expect("rows");
+    let bytes = window.shown_bytes(&display);
+    assert_eq!(bytes.start, 0);
+    assert!(
+        bytes.end >= last.end,
+        "{bytes:?} holds the last row's {}",
+        last.end
+    );
 }

@@ -19,7 +19,7 @@ impl Window {
     }
 
     /// Shows `top` as rows count them, its row's start at the top, and leaves every cursor
-    /// where it is. A top in a block's rows goes to the row of text after the block if the view
+    /// where it is. A top on a block's row goes to the row of text after the block if the view
     /// moves down, and else to the block's line (ADR 0250). Returns whether the view moved.
     pub(crate) fn set_view_top(&mut self, top: ViewTop, display: &DisplaySnapshot) -> bool {
         let rows = self.rows(display);
@@ -70,7 +70,7 @@ impl Window {
         );
         let row_count = rows.count();
         let was = rows.row_of(self.scroll.start);
-        // Never in a block's rows, which hold no text (ADR 0250).
+        // Never on a block's row, which holds no text (ADR 0250).
         let top = rows.text_row(top.min(row_count.saturating_sub(1)), top > was);
         if top == was && self.vscroll() == 0 {
             return false;

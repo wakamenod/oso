@@ -1,7 +1,6 @@
 //! Tests of where the cursor's row is in pixels without a screen (ADR 0246, PR 4): the place the
 //! input method and the floats at point take, which must be where the screen draws the row,
-//! after blocks, under a `vscroll` and with a preedit. Blocks' rows are weighed apart from rows
-//! of text, as only tests do until blocks have heights of their own.
+//! after blocks, under a `vscroll` and with a preedit. A block's row is as tall as the block.
 //!
 //! Must not depend on: `editor` or `command`; windows are made here.
 
@@ -11,9 +10,9 @@ use crate::display_map::Preedit;
 use crate::window::{PxRows, TopPx};
 use proptest::prelude::*;
 
-/// Rows of text 10 pixels tall, a block's 7.
+/// Rows of text 10 pixels tall.
 fn heights() -> RowHeights {
-    RowHeights::new(10).with_block_row(7)
+    RowHeights::new(10)
 }
 
 fn screen(window: &Window, display: &DisplaySnapshot, preedit: Option<&Preedit>) -> Screen {
@@ -45,11 +44,11 @@ fn rows_of_one_height_place_the_cursor_a_height_a_row() {
 #[test]
 fn a_cursor_below_a_block_is_below_its_pixels() {
     for wraps in [false, true] {
-        // l0 0–10, l1 10–20, its block's two rows 20–34, l2 34–44.
-        let (window, display) = make("l0\nl1\nl2", &[(1, 2)], (6, 10), wraps, "l0\nl1\n".len());
+        // l0 0–10, l1 10–20, its block 20–34, l2 34–44.
+        let (window, display) = make("l0\nl1\nl2", &[(1, 14)], (6, 10), wraps, "l0\nl1\n".len());
         assert_eq!(
             px(&window, &display, None),
-            Some((4, 34, 10)),
+            Some((3, 34, 10)),
             "wraps {wraps}"
         );
     }
@@ -57,9 +56,9 @@ fn a_cursor_below_a_block_is_below_its_pixels() {
 
 #[test]
 fn a_cursor_under_a_vscroll_is_at_its_rows_top_less_it() {
-    // Six rows of a block below l1, 20–62 px, in a window of three rows; from 55 px: the
-    // block's last row, then l2 7 px down.
-    let (mut window, display) = make("l0\nl1\nl2\nl3\n", &[(1, 6)], (3, 10), false, 6);
+    // A block below l1, 20–62 px, in a window of three rows; from 55 px: the block's last
+    // 7 px, then l2 7 px down.
+    let (mut window, display) = make("l0\nl1\nl2\nl3\n", &[(1, 42)], (3, 10), false, 6);
     window.set_view_px(
         TopPx {
             row: 1,
@@ -69,7 +68,7 @@ fn a_cursor_under_a_vscroll_is_at_its_rows_top_less_it() {
     );
     assert_eq!(px(&window, &display, None), Some((1, 7, 10)));
     // l1's row, 5 px of it in view above the block: cut by the window's top.
-    let (mut window, display) = make("l0\nl1\nl2\nl3\n", &[(1, 6)], (3, 10), false, 3);
+    let (mut window, display) = make("l0\nl1\nl2\nl3\n", &[(1, 42)], (3, 10), false, 3);
     window.set_view_px(TopPx { row: 1, vscroll: 5 }, &display);
     assert_eq!(px(&window, &display, None), Some((0, -5, 10)));
 }
@@ -79,7 +78,7 @@ fn a_cursor_on_a_preedits_second_row_is_below_its_first() {
     // The preedit wraps l1 over a second row after the block below l0.
     let (window, display) = make(
         "l0\nabcdefgh\nl2",
-        &[(0, 1)],
+        &[(0, 7)],
         (6, 10),
         true,
         "l0\nabcdefgh".len(),
@@ -99,8 +98,8 @@ proptest! {
     fn prop_the_cursors_pixels_are_its_screen_rows(
         lines in 1usize..14,
         long in any::<bool>(),
-        blocks in prop::collection::vec((0usize..14, 1u32..8), 0..4),
-        (base, block) in (1u32..12, 1u32..16),
+        blocks in prop::collection::vec((0usize..14, 1u32..100), 0..4),
+        base in 1u32..12,
         size in 1usize..7,
         wraps in any::<bool>(),
         (row, vscroll) in (0usize..60, 0u32..300),
@@ -112,7 +111,7 @@ proptest! {
             .collect();
         let cursor = at.min(text.len());
         let (mut window, display) = make(&text, &blocks, (size, 10), wraps, cursor);
-        let heights = RowHeights::new(base).with_block_row(block);
+        let heights = RowHeights::new(base);
         let at = {
             let rows = window.rows(&display);
             let row = rows.text_row(row.min(rows.count() - 1), false);

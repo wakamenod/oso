@@ -457,7 +457,8 @@ fn mark_state(mark: Option<usize>, display: &DisplaySnapshot) -> Value {
 /// where a row has one, are the blank cells each row is drawn after (ADR 0237); `glyphs`, only
 /// where a row has one, each row as drawn with its glyphs, or null (ADR 0240); `shown`, only
 /// where a row hides text, each row as it shows with what it conceals left out, or null
-/// (ADR 0244). The rows of a block below a line are one entry, `{ "block": rows }`, with no lead,
+/// (ADR 0244). The row of a block below a line is one entry, `{ "block": height }`, its height in
+/// physical pixels (ADR 0246), with no lead,
 /// glyphs or shown row (ADR 0250); `start_row` counts them, as scrolling does: the first that
 /// shows. `tops` and `heights` place each entry in pixels from the first's top (ADR 0246).
 fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Value {
@@ -470,15 +471,13 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
     let mut glyphs = Vec::new();
     let mut shown = Vec::new();
     let mut truncated = false;
-    for (index, row) in screen.rows().iter().enumerate() {
-        if let Some(block) = row.block {
-            // A block's rows, once, by how many, from its first in view (ADR 0250, ADR 0246).
-            if block.row == 0 || index == 0 {
-                rows.push(json!({ "block": block.rows }));
-                leads.push(0);
-                glyphs.push(None);
-                shown.push(None);
-            }
+    for row in screen.rows() {
+        if row.block.is_some() {
+            // A block's row, by its height in physical pixels (ADR 0250, ADR 0246).
+            rows.push(json!({ "block": row.height }));
+            leads.push(0);
+            glyphs.push(None);
+            shown.push(None);
             continue;
         }
         let origin = screen.origin(row);
@@ -857,38 +856,42 @@ mod tests {
     }
 
     #[test]
-    fn a_blocks_rows_are_one_entry_between_the_rows_of_text() {
+    fn a_blocks_row_is_one_entry_between_the_rows_of_text() {
         let mut editor = editor("a\nb\nc\nd\n", 5, 10);
         let id = editor.tiled().0.buffer();
-        let block = |line, rows| oso_core::display_map::Block { line, rows, key: 0 };
-        assert!(editor.set_blocks(id, 0..5, &[block(0, 2)]));
+        let block = |line, height| oso_core::display_map::Block {
+            line,
+            height,
+            key: 0,
+        };
+        assert!(editor.set_blocks(id, 0..5, &[block(0, 36)]));
         editor.set_pixel_grid(oso_core::frame::PixelGrid::new(9.0, 18.0));
         assert_eq!(
             state(&editor, &[])["text"],
             json!({
                 "start_row": 0,
                 "start_column": 0,
-                "rows": ["a", { "block": 2 }, "b", "c"],
+                "rows": ["a", { "block": 36 }, "b", "c"],
                 "truncated": false,
                 "tops": [0, 18, 54, 72],
                 "heights": [18, 36, 18, 18],
                 "vscroll": 0,
             }),
-            "five rows: a, the block's two, b and c, placed in the grid's cells (ADR 0246)",
+            "four rows: a, the block, b and c, in the window's 90 px (ADR 0246)",
         );
-        // From c, the block above is out of view; the top counts its rows.
+        // From c, the block above is out of view; the top counts its row.
         editor.restore_positions(SelectionSet::new(4), Scroll { start: 4, left: 0 });
-        assert_eq!(state(&editor, &[])["text"]["start_row"], 4);
+        assert_eq!(state(&editor, &[])["text"]["start_row"], 3);
     }
 
     #[test]
     fn a_view_into_a_block_taller_than_the_window_gives_its_vscroll() {
-        // Three rows of 18 px, and six of a block below a: C-v pages a row at a time.
+        // Three rows of 18 px, and a block of 108 below a: C-v pages a row at a time.
         let mut editor = editor("a\nb\nc\n", 3, 10);
         let id = editor.tiled().0.buffer();
         let block = oso_core::display_map::Block {
             line: 0,
-            rows: 6,
+            height: 108,
             key: 0,
         };
         assert!(editor.set_blocks(id, 0..4, &[block]));
@@ -904,15 +907,15 @@ mod tests {
         assert_eq!(
             state["text"],
             json!({
-                "start_row": 2,
+                "start_row": 1,
                 "start_column": 0,
-                "rows": [{ "block": 6 }],
+                "rows": [{ "block": 108 }],
                 "truncated": false,
                 "tops": [0],
-                "heights": [54],
-                "vscroll": 0,
+                "heights": [108],
+                "vscroll": 18,
             }),
-            "from the block's second row: a and its first are above"
+            "from 18 px into the block: a is above"
         );
     }
 

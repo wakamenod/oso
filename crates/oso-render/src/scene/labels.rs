@@ -203,7 +203,8 @@ pub(super) fn draw_labels<G: GlyphSource>(
     let screen = Some(screen);
     for (cells, span) in labels {
         // A label on no row of the pane shows nothing, nor do its keys past the pane's columns.
-        let Some(row) = (cells.row.checked_sub(region.row)).filter(|row| *row < region.rows) else {
+        let shown = screen.map_or(region.rows, |screen| screen.in_view(region.rows).len());
+        let Some(row) = (cells.row.checked_sub(region.row)).filter(|row| *row < shown) else {
             continue;
         };
         let Some(fill) = layout.cells_px(screen, *cells) else {

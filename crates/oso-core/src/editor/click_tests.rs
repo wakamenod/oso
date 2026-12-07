@@ -178,11 +178,11 @@ fn on_a_blocks_row_point_goes_to_the_end_of_its_line_and_below_it_to_the_next() 
     let buffer = editor.window().buffer();
     let block = Block {
         line: 0,
-        rows: 2,
+        height: 2 * ROW,
         key: 1,
     };
     assert!(editor.set_blocks(buffer, 0..4, &[block]));
-    // Rows: "abc", the block's two, "defgh".
+    // Rows: "abc", the block's, two rows of text tall, "defgh".
     assert_eq!(click(&mut editor, 1, 2), 3);
     assert_eq!(click_at(&mut editor, 3 * ROW - 1, 0), 3);
     assert_eq!(click_at(&mut editor, 3 * ROW, 2), 6);

@@ -2,17 +2,17 @@
 //! `C-v` and `M-v` page through it by `vscroll`, the cursor stays on its line, the wheel and
 //! `C-l` go into it, `C-n` past it brings the next line in at the bottom, and a click below the
 //! window's top finds its row. `get-state` gives the window's `vscroll` in pixels, and the
-//! screen's first row, perhaps one of the block's.
+//! screen's first row, perhaps the block's, and its own `vscroll` into it.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The scrolling rules
-//! over rows of mixed heights are in oso-core's tests; rows here are all a cell tall, as the app
-//! has them until blocks have heights of their own.
+//! over rows of mixed heights are in oso-core's tests; the block here is whole rows of text
+//! tall, so that pages end on rows' edges.
 
 use serde_json::{Value, json};
 
 use super::cursor;
 use super::harness::{App, Scratch};
-use super::row_heights::{click, grid, numbers};
+use super::row_heights::{cell_px, click, numbers};
 
 /// The selected window's top row and `vscroll`.
 fn top(state: &Value) -> (u64, u64) {
@@ -26,7 +26,8 @@ fn window_rows(state: &Value) -> u64 {
     state["window"]["rows"].as_u64().expect("the window's rows")
 }
 
-/// The window's sizes: a cell's pixels, the window's rows, and the block's rows below l1.
+/// The window's sizes: a cell's pixels, the window's rows, and the rows of text the block below
+/// l1 is as tall as.
 #[derive(Clone, Copy)]
 struct Sizes {
     h: u64,
@@ -45,12 +46,11 @@ fn a_block_taller_than_the_window_is_scrolled_through_by_its_vscroll() {
     app.wait_until_ready();
 
     let state = app.state();
-    let (_, [_, cell]) = grid(&state);
-    let (h, r) = (cell as u64, window_rows(&state));
+    let (h, r) = (cell_px(&state), window_rows(&state));
     assert!(h > 0 && r >= 5, "a window of {r} rows of {h} px");
     // Ten rows more than the window below l1: l1's unit is taller than the window.
     let sizes = Sizes { h, r, b: r + 10 };
-    let set = json!({ "start": 0, "end": 40, "blocks": [[1, sizes.b]] });
+    let set = json!({ "start": 0, "end": 40, "blocks": [[1, sizes.b * h]] });
     assert_eq!(
         app.call("set-blocks", Some(set)),
         json!({ "changed": true })
@@ -72,13 +72,13 @@ fn pages_and_wheels_through(app: &mut App, Sizes { h, r, b }: Sizes) {
     let state = app.state();
     assert_eq!(top(&state), (1, page - h));
     assert_eq!(cursor(&state), (1, 0));
-    assert_eq!(state["text"]["rows"][0], json!({ "block": b }));
+    assert_eq!(state["text"]["rows"][0], json!({ "block": b * h }));
+    assert_eq!(state["text"]["start_row"], 2, "the block's row");
     assert_eq!(
-        state["text"]["start_row"],
-        r - 2,
-        "the block's row the page reached"
+        state["text"]["vscroll"],
+        page - 2 * h,
+        "the page less l0 and l1"
     );
-    assert_eq!(state["text"]["vscroll"], 0, "whole rows");
     assert_eq!(numbers(&state, "tops")[0], 0);
 
     let wheel = |lines: i64| json!({ "lines": [0, lines], "at": { "row": 2, "column": 2 } });
@@ -98,14 +98,15 @@ fn pages_and_wheels_through(app: &mut App, Sizes { h, r, b }: Sizes) {
         assert_eq!(at.1, px - h);
         assert_eq!(cursor(&app.state()), (1, 0));
     };
+    // Its top: the `row - 1` rows of text before it and the block, `b` rows' worth.
     assert_eq!(
-        (row * h, vscroll),
+        ((row - 1 + b) * h, vscroll),
         (px, 0),
         "past the block, at a row's top"
     );
-    assert!(row > b + 1, "a row after the block");
+    assert!(row > 2, "a row after the block");
     let line = cursor(&app.state()).0;
-    assert_eq!(line, row - b, "the cursor on the top's line");
+    assert_eq!(line, row - 1, "the cursor on the top's line");
     // M-v: back into it, with two rows of context.
     app.send_keys("M-v");
     let state = app.state();
@@ -128,11 +129,16 @@ fn follows_recenters_and_clicks(app: &mut App, Sizes { h, r, b }: Sizes) {
     assert_eq!(top(&state), (1, (b + 1 - r / 2) * h));
     let rows = state["text"]["rows"].as_array().expect("rows").clone();
     let l2 = rows.iter().position(|row| row == "l2").expect("l2 shows");
-    assert_eq!(rows[0], json!({ "block": b }));
+    assert_eq!(rows[0], json!({ "block": b * h }));
+    // The block's top is that far above the window's: a row is at its top less it.
+    let vscroll = state["text"]["vscroll"]
+        .as_u64()
+        .expect("the screen's vscroll");
+    assert_eq!(vscroll, (b - r / 2) * h);
 
     // On l2, and on the block, which puts point at the end of its line, l1, in view.
     let tops = numbers(&state, "tops");
-    click(app, tops[l2] + 1, 1);
+    click(app, tops[l2] - vscroll + 1, 1);
     assert_eq!(cursor(&app.state()), (2, 1));
     let shown = top(&app.state());
     click(app, 1, 0);

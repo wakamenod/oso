@@ -1,14 +1,13 @@
 //! Rows as the screen counts them (ADR 0250): the view rows, and after a line's last row the
-//! rows of the block below it, which hold no text. A `y` counts them from the buffer's start, in
-//! rows until rows have heights (ADR 0246).
+//! row of the block below it, which holds no text and is as tall as the block (ADR 0246). A `y`
+//! counts them from the buffer's start.
 //!
 //! Must not depend on: windows or the renderer.
 
 use super::{Start, ViewRows, WrapItem, WrapSnapshot, WrapSummary};
 use crate::sum_tree::{Bias, Dimension};
 
-/// A row counted as the screen counts them, a block's rows among them (ADR 0250): a `y`, in
-/// rows until rows have heights (ADR 0246).
+/// A row counted as the screen counts them, a block's row among them (ADR 0250): a `y`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Ys(pub(super) usize);
 
@@ -23,16 +22,13 @@ impl Dimension<WrapSummary> for Ys {
 pub(crate) enum AtY {
     /// A view row.
     Text(usize),
-    /// Row `index` of the `rows` of the block below view row `row`, its line's last.
-    Block {
-        row: usize,
-        index: usize,
-        rows: usize,
-    },
+    /// The row of the block below view row `row`, its line's last.
+    Block { row: usize },
 }
 
 impl WrapSnapshot {
-    /// The rows of the blocks below lines (ADR 0250), which the view rows do not count. O(1).
+    /// The rows of the blocks below lines, one a block (ADR 0250), which the view rows do not
+    /// count. O(1).
     pub(crate) fn block_rows(&self) -> usize {
         self.tree.summary().blocks
     }
@@ -54,23 +50,11 @@ impl WrapSnapshot {
         let before: usize = match cursor.item() {
             Some(WrapItem::Rows(rows)) => rows[..row - start.rows]
                 .iter()
-                .map(|row| usize::from(row.below))
+                .map(|row| row.block_rows())
                 .sum(),
             _ => 0,
         };
         row + start.blocks + before
-    }
-
-    /// The rows of the block below view row `row`, 0 if none or if it is not its line's last.
-    /// O(1) with no blocks, else O(log n).
-    pub(crate) fn below(&self, row: usize) -> usize {
-        if self.block_rows() == 0 {
-            return 0;
-        }
-        match self.at_y(self.y_of(row) + 1) {
-            AtY::Block { row: at, rows, .. } if at == row => rows,
-            _ => 0,
-        }
     }
 
     /// What is at `y`, clamped to the last: a view row, or a row of the block below one. O(1)
@@ -87,15 +71,13 @@ impl WrapSnapshot {
         match cursor.item() {
             Some(WrapItem::Rows(rows)) => {
                 for (index, row) in rows.iter().enumerate() {
-                    let below = usize::from(row.below);
+                    let below = row.block_rows();
                     if y == at {
                         return AtY::Text(start.rows + index);
                     }
                     if y <= at + below {
                         return AtY::Block {
                             row: start.rows + index,
-                            index: y - at - 1,
-                            rows: below,
                         };
                     }
                     at += 1 + below;

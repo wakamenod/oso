@@ -7,15 +7,15 @@ use super::*;
 use crate::display_map::{EditKind, TabWidth};
 use crate::rope::Rope;
 
-fn block(line: usize, rows: u32, key: u64) -> Block {
-    Block { line, rows, key }
+fn block(line: usize, height: u32, key: u64) -> Block {
+    Block { line, height, key }
 }
 
-/// The blocks of `map` as (anchor, rows, key).
-fn placed(map: &DisplayMap) -> Vec<(usize, u8, u64)> {
+/// The blocks of `map` as (anchor, height, key).
+fn placed(map: &DisplayMap) -> Vec<(usize, u16, u64)> {
     map.snapshot()
         .blocks_from(0)
-        .map(|block| (block.anchor, block.rows, block.key))
+        .map(|block| (block.anchor, block.height, block.key))
         .collect()
 }
 
@@ -71,15 +71,16 @@ fn the_empty_last_line_after_a_line_break_has_the_buffers_end() {
 fn a_set_replaces_its_lines_blocks_and_keeps_the_rest() {
     let (_, mut map) = map_of("a\nb\nc\nd\n");
     map.set_blocks(0..5, &[block(0, 1, 0), block(2, 1, 2), block(3, 1, 3)]);
-    // Lines 1 and 2: line 2's goes, line 1 gets one, the last of two on it, rows clamped.
-    let range = map.set_blocks(1..3, &[block(1, 1, 10), block(1, 999, 11), block(3, 1, 99)]);
-    assert_eq!(range, Some(2..6));
-    assert_eq!(
-        placed(&map),
-        [(1, 1, 0), (3, MAX_BLOCK_ROWS as u8, 11), (7, 1, 3)]
+    // Lines 1 and 2: line 2's goes, line 1 gets one, the last of two on it, its height clamped.
+    let tall = MAX_BLOCK_HEIGHT + 999;
+    let range = map.set_blocks(
+        1..3,
+        &[block(1, 1, 10), block(1, tall, 11), block(3, 1, 99)],
     );
+    assert_eq!(range, Some(2..6));
+    assert_eq!(placed(&map), [(1, 1, 0), (3, u16::MAX, 11), (7, 1, 3)]);
     assert_eq!(
-        map.set_blocks(1..3, &[block(1, 999, 11)]),
+        map.set_blocks(1..3, &[block(1, tall, 11)]),
         None,
         "nothing changed"
     );
@@ -90,7 +91,7 @@ fn a_set_replaces_its_lines_blocks_and_keeps_the_rest() {
     );
     assert!(
         !map.snapshot().has_blocks(),
-        "a block of no rows is left out"
+        "a block of no pixels is left out"
     );
 }
 

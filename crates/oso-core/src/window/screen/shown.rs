@@ -90,6 +90,17 @@ impl Screen {
         self.vscroll = u32::try_from(offset - top).unwrap_or(u32::MAX);
     }
 
+    /// Its rows in a text area `rows` cells tall: where its rows have blocks among them, all of
+    /// them, as it holds those any pixel of which shows, perhaps more than the area's cells or
+    /// fewer (ADR 0246); else at most `rows`, as before. What reads a screen by the area's rows
+    /// takes them from here.
+    pub fn in_view(&self, rows: usize) -> &[super::ScreenRow] {
+        match self.budget {
+            Some(_) => &self.rows,
+            None => &self.rows[..self.rows.len().min(rows)],
+        }
+    }
+
     /// The pixels of its first row above the window's top: some, where a `vscroll` starts the
     /// window inside a row (ADR 0246). Each row's [`top`](super::ScreenRow::top) is from that
     /// row's top, so a row is drawn this much higher.

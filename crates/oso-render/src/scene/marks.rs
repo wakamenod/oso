@@ -128,7 +128,8 @@ pub(super) fn draw_signs(
     (layout, screen): (&Layout, Option<&Screen>),
     region: CellRect,
 ) {
-    for (row, face) in signs.iter().enumerate().take(region.rows) {
+    let shown = screen.map_or(region.rows, |screen| screen.in_view(region.rows).len());
+    for (row, face) in signs.iter().enumerate().take(shown) {
         let Some(face) = face else {
             continue;
         };

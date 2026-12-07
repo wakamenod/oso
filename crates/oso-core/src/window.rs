@@ -347,16 +347,16 @@ impl Window {
     }
 
     /// The bytes its rows in view hold, from its top row's start to where the row after its
-    /// last starts: a few seeks, with no row laid out (ADR 0111). With a `vscroll` into its top
-    /// row's tall unit, as many rows past the unit's end as the window has (ADR 0246).
+    /// last starts: a few seeks, with no row laid out (ADR 0111). Where its rows have blocks,
+    /// two rows of text more than the window has past its top row, which cover its pixels
+    /// whatever their heights and a `vscroll` (ADR 0246).
     pub fn shown_bytes(&self, display: &DisplaySnapshot) -> std::ops::Range<usize> {
         let rows = self.rows(display);
         let top = rows.row_of(self.scroll.start);
-        let unit = match self.vscroll() {
-            0 => 0,
-            _ => 1 + rows.block_below(top),
+        let after = match rows.has_blocks() {
+            true => rows.past_text_rows(top, self.size.rows.saturating_add(2)),
+            false => top.saturating_add(self.size.rows),
         };
-        let after = top.saturating_add(unit).saturating_add(self.size.rows);
         let end = if after < rows.count() {
             rows.start(after)
         } else {
@@ -402,7 +402,9 @@ impl Window {
     }
 
     /// Wraps at once the provisional rows in view, and as many again below them, which
-    /// `C-v` and the wheel reach. Returns whether they changed.
+    /// `C-v` and the wheel reach. Returns whether they changed. It counts rows of text, a base
+    /// row tall each, and a block holds no text, so they cover the window's pixels whatever its
+    /// blocks (ADR 0246).
     pub(crate) fn realize_view(&mut self, display: &DisplaySnapshot) -> bool {
         let (start, rows) = (self.scroll.start, self.size.rows);
         self.realize(display, start, rows.saturating_mul(2))
@@ -412,12 +414,6 @@ impl Window {
     pub fn cursor_point(&self, display: &DisplaySnapshot) -> DisplayPoint {
         display.offset_to_display_point(self.selections.primary().cursor)
     }
-}
-
-/// Whether a view whose top row is `top` reaches `row` or the rows after
-/// it. A buffer that grew from `row` on needs a new frame only then.
-pub fn reaches(top: usize, size: ViewSize, row: usize) -> bool {
-    top.saturating_add(size.rows) > row
 }
 
 /// The top that shows the cursor at `cursor`, a view row and a column, whose cluster
@@ -658,14 +654,6 @@ mod tests {
         assert_eq!(wheel(95, SIZE, 100, 3), 95, "past that after C-v");
         assert_eq!(wheel(95, SIZE, 100, -3), 92);
         assert_eq!(wheel(0, SIZE, 5, 3), 0, "a short buffer");
-    }
-
-    #[test]
-    fn a_view_reaches_only_the_rows_it_shows_in_full() {
-        assert!(reaches(10, SIZE, 15));
-        assert!(reaches(10, SIZE, 19), "its last row");
-        assert!(!reaches(10, SIZE, 20), "the row below it");
-        assert!(reaches(30, SIZE, 21), "below the old end");
     }
 
     #[test]

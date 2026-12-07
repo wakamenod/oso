@@ -1,7 +1,7 @@
 //! Provisional rows (ADR 0100, ADR 0103): each logical line one row, unwrapped, found from the
 //! display map with no rule read, where an edit spent its budget or a new width waits for a job.
-//! A line's last row carries the rows of the block below it, so that they count at once
-//! (ADR 0250).
+//! A line's last row carries the height of the block below it, so that its row and pixels
+//! count at once (ADR 0250, ADR 0246).
 //!
 //! Must not depend on: windows, the renderer or the rules of `breaks.rs`.
 
@@ -17,7 +17,7 @@ const SEARCHED: usize = 4 * 1024;
 
 /// Provisional rows over `range` of `display`, a row's start to an old row's: each logical
 /// line one row, unwrapped, and the empty line after a last line break if the range reaches
-/// it, each line's last row with the rows of the block below it (ADR 0250). A short range with
+/// it, each line's last row with the height of the block below it (ADR 0250). A short range with
 /// no line break but at its end, as a spent splice's within a long line, takes one search of
 /// its bytes and no scan.
 pub(super) fn provisional(
@@ -60,17 +60,11 @@ pub(super) fn provisional(
     }
 }
 
-/// A provisional row `len` bytes long, whose line goes on past it if it `continues`, with the
-/// rows of the block `below` it.
-fn provisional_row(len: usize, continues: bool, below: u8) -> Fresh {
-    Fresh::Row(Row {
-        len: u32::try_from(len).unwrap_or(u32::MAX),
-        continues,
-        // Unknown, so a later resync here compares columns.
-        tabs: true,
-        back: 0,
-        below,
-    })
+/// A provisional row `len` bytes long, whose line goes on past it if it `continues`, with a
+/// block `below` it that many physical pixels tall, or none if 0.
+fn provisional_row(len: usize, continues: bool, below: u16) -> Fresh {
+    // Whether it holds a tab is unknown, so a later resync here compares columns.
+    Fresh::Row(Row::new(len, (continues, true), 0, below))
 }
 
 /// [`provisional`]'s rows for a long range: its first line's part, its whole lines, and its

@@ -16,20 +16,26 @@ use crate::frame::CellRect;
 use crate::window::{Rows, Screen, ScreenSource, Scroll, WindowId};
 
 impl Editor {
-    /// The heights a window's rows are placed by (ADR 0246): the frame's cell's.
+    /// The heights a window's rows of text are placed by (ADR 0246): the frame's cell's.
     pub(crate) fn row_heights(&self) -> RowHeights {
-        let heights = RowHeights::new(self.frame.cell_height());
-        #[cfg(test)]
-        if let Some(block) = self.frame.block_row {
-            return heights.with_block_row(block);
-        }
-        heights
+        RowHeights::new(self.frame.cell_height())
     }
 
-    /// Weighs a block's row `block` pixels apart from a row of text, for tests (ADR 0246).
-    #[cfg(test)]
-    pub(crate) fn weigh_block_rows(&mut self, block: u32) {
-        self.frame.block_row = Some(block);
+    /// Whether window `id` shows its row `row`, as its rows count them, a block's among them, or
+    /// rows after it, by the frame's row heights (ADR 0246): a buffer that grew from `row` on
+    /// needs a new frame only then. False for a window it does not have.
+    pub fn reaches(&self, id: WindowId, row: usize) -> bool {
+        (self.windows.iter())
+            .position(|window| window.id() == id)
+            .is_some_and(|index| self.reaches_at(index, row))
+    }
+
+    /// [`Editor::reaches`] for the window at `index`.
+    pub(in crate::editor) fn reaches_at(&self, index: usize, row: usize) -> bool {
+        let window = &self.windows[index];
+        let display = self.shown(window).display();
+        let (top, shown) = window.shown_rows(&display, self.row_heights());
+        top.saturating_add(shown) > row
     }
 
     /// The rows a frame shows of the tiled window, also beneath a prompt, into `out`: with the

@@ -22,7 +22,7 @@ Buffer (rope, file content)
   ↓ FoldMap     hide ranges and show a placeholder (" ▼") on a joined display line, and
                 conceal ranges inside a line, shown as nothing (Org's markup, ADR 0244)
   ↓ WrapMap     soft wrap at the window width (off by default)
-  ↓ BlockMap    insert blocks between rows, whole rows for now (ADR 0250)
+  ↓ BlockMap    insert blocks between rows, each a row of its height in pixels (ADR 0250)
 Display rows
 ```
 
@@ -140,16 +140,17 @@ M1-4 built only what the viewer needs (`oso_core::display_map`):
   WrapMap goes above the FoldMap, in the window, since its rows depend on the window's width
   ([ADR 0100](adr/0100-soft-wrap.md)). The blocks are the buffer's, their rows each window's
   ([ADR 0250](adr/0250-the-blockmap.md), below). Concealment needs no InlayMap (ADR 0244).
-- **Blocks** ([ADR 0250](adr/0250-the-blockmap.md)): whole rows below a buffer line that hold no
-  text, as a picture's room. They are the buffer's, in its `DisplayMap`, a `SumTree` of blocks
+- **Blocks** ([ADR 0250](adr/0250-the-blockmap.md)): a row below a buffer line that holds no
+  text, as a picture's room, its height in physical pixels ([ADR 0246](adr/0246-variable-row-heights.md),
+  PR 5). They are the buffer's, in its `DisplayMap`, a `SumTree` of blocks
   by the anchor each has at its line's end, the line break's offset or the buffer's end, following
   each edit: text inserted at an anchor goes before it, and an edit that deletes the line break
   drops the block. `Editor::set_blocks` puts a span of lines' blocks anew and takes the windows
   along as a fold does. Their rows are each window's, in its WrapMap's tree: a line's last row
-  carries its block's rows, and the summary counts them, so a `y`, a row as the screen counts
-  them, and a view row convert both ways in O(log n). A window on a buffer that does not wrap holds
+  carries its block's height, and the summary counts the blocks and sums their pixels, so a `y`,
+  a row as the screen counts them, a block one, and a view row convert both ways in O(log n). A window on a buffer that does not wrap holds
   rows that never wrap while the buffer has blocks. A fold that hides a block's line break hides
-  the block. No offset is in a block's rows, so no cursor and no window's top is: a top that would
+  the block. No offset is in a block's row, so no cursor and no window's top is: a top that would
   fall in one goes past the block going down and to its line going up.
 
 ## Cell grid
@@ -214,23 +215,26 @@ edge, as a composer's is, keeps none past it, and its text is cut to inside it
 
 Rows have uniform height by default. The architecture supports rows of
 different heights from the start (inline images, larger headings, multi-row
-blocks) by keeping a height index in the tree of a window's rows, which counts the blocks' rows
-(ADR 0250), so `y → row` stays
+blocks) by keeping a height index in the tree of a window's rows, which counts the blocks and
+their pixels (ADR 0250), so `y → row` stays
 O(log n). This is cheaper than retrofitting variable heights later.
 Until they are built, an Org level-1 heading is bold, not taller
 ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)).
 [ADR 0246](adr/0246-variable-row-heights.md) decides how they are built: blocks with a
 height in pixels and lines drawn at a scale, one height index for both, and what scrolling,
 clicks and floats then count in. The index is built (its PR 1): the summary counts rows by
-kind, and `wrap_map/heights.rs` weighs them by a window's row heights in pixels while seeking,
-so `y ↔ px` is O(log n), and O(1) for a buffer with no blocks. A frame's `Screen` gives each row a
+kind and sums the blocks' pixels (its PR 5), and `wrap_map/heights.rs` weighs rows of text by a
+window's base row height while seeking, so `y ↔ px` is O(log n), and O(1) for a buffer with no
+blocks. A frame's `Screen` gives each row a
 pixel top and height (its PR 2), which the renderer draws a text pane's rows at and a click
 finds its row by. A window whose rows have blocks scrolls by pixels (its PR 3,
 `window/vscroll.rs`): its top is a row of text and a `vscroll` into a block taller than the
 window, and a screen starts at the first row any pixel of which shows. What is in a window's
 frame cells, fills, marks, the cursor's box and labels, and its gutter, take their rows' pixels
 from the screen, the input method's place and the floats at point the cursor's row's
-(its PR 4, `Screen::span_px`, `Window::cursor_px`, `FloatRegions::shift`).
+(its PR 4, `Screen::span_px`, `Window::cursor_px`, `FloatRegions::shift`). A block's row is as
+tall as the block (its PR 5), so a screen with blocks may hold more rows than its window has
+cells, or fewer: what reads it by its region's rows takes them from `Screen::in_view`.
 
 ## Soft wrap and motion
 

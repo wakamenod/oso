@@ -78,24 +78,57 @@ const LINES_PER_ITEM: u32 = 256;
 #[cfg(test)]
 const LINES_PER_ITEM: u32 = 2;
 
-/// One view row in an item of rows: its length in bytes, and whether its line goes on and
-/// it holds a tab.
+/// One view row in an item of rows: its length in bytes, whether its line goes on and it
+/// holds a tab, and the block below it. 8 bytes.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Row {
     len: u32,
-    /// Whether its logical line goes on in the next row.
-    continues: bool,
-    /// Whether it holds a tab, whose cells depend on its column modulo the tab width.
-    tabs: bool,
     /// The cells of a fold's placeholder it starts with before its offset's column: a row
     /// that starts inside a placeholder starts at the fold's end, where the placeholder's
     /// clusters after its first are, but on the cell where it broke (ADR 0229, 7). No rewrap
     /// starts at such a row, as its column is not its offset's, nor joins old rows there.
     back: u8,
-    /// The rows of the block below its line, on its line's last row (ADR 0250): view rows
-    /// after it that hold no text. In the byte `back` leaves, so a row stays 8 bytes.
-    below: u8,
+    /// [`CONTINUES`] and [`TABS`].
+    flags: u8,
+    /// The height in physical pixels of the block below its line, on its line's last row
+    /// (ADR 0250, ADR 0246): one row after it that holds no text; 0 for none.
+    below: u16,
 }
+
+/// A [`Row`] whose logical line goes on in the next row.
+const CONTINUES: u8 = 1;
+/// A [`Row`] that holds a tab, whose cells depend on its column modulo the tab width.
+const TABS: u8 = 2;
+
+impl Row {
+    /// A row `len` bytes long, whose line goes on if it `continues`, holding a tab if `tabs`,
+    /// starting `back` cells inside a placeholder, with a block `below` pixels tall after it.
+    fn new(len: usize, (continues, tabs): (bool, bool), back: u8, below: u16) -> Self {
+        Self {
+            len: u32::try_from(len).unwrap_or(u32::MAX),
+            back,
+            flags: if continues { CONTINUES } else { 0 } | if tabs { TABS } else { 0 },
+            below,
+        }
+    }
+
+    /// Whether its logical line goes on in the next row.
+    fn continues(self) -> bool {
+        self.flags & CONTINUES != 0
+    }
+
+    /// Whether it holds a tab.
+    fn tabs(self) -> bool {
+        self.flags & TABS != 0
+    }
+
+    /// The rows of the block below it as the screen counts them: 1, or 0 for none.
+    fn block_rows(self) -> usize {
+        usize::from(self.below > 0)
+    }
+}
+
+const _: () = assert!(std::mem::size_of::<Row>() == 8, "a row stays 8 bytes");
 
 /// An item of the tree.
 #[derive(Clone)]
@@ -115,8 +148,10 @@ struct WrapSummary {
     lines: usize,
     /// Whether a row of a line that wraps holds a tab.
     tabs: bool,
-    /// The rows of the blocks below its lines, which `rows` does not count (ADR 0250).
+    /// The blocks below its lines, a row each, which `rows` does not count (ADR 0250).
     blocks: usize,
+    /// Their heights in physical pixels (ADR 0246).
+    block_px: usize,
 }
 
 impl Summary for WrapSummary {
@@ -126,6 +161,7 @@ impl Summary for WrapSummary {
         self.lines += other.lines;
         self.tabs |= other.tabs;
         self.blocks += other.blocks;
+        self.block_px += other.block_px;
     }
 }
 
@@ -140,13 +176,15 @@ impl Item for WrapItem {
                 lines: *lines as usize,
                 tabs: false,
                 blocks: 0,
+                block_px: 0,
             },
             Self::Rows(rows) => WrapSummary {
                 bytes: rows.iter().map(|row| row.len as usize).sum(),
                 rows: rows.len(),
-                lines: rows.iter().filter(|row| !row.continues).count(),
-                tabs: rows.iter().any(|row| row.tabs),
-                blocks: rows.iter().map(|row| usize::from(row.below)).sum(),
+                lines: rows.iter().filter(|row| !row.continues()).count(),
+                tabs: rows.iter().any(|row| row.tabs()),
+                blocks: rows.iter().map(|row| row.block_rows()).sum(),
+                block_px: rows.iter().map(|row| usize::from(row.below)).sum(),
             },
         }
     }
@@ -172,14 +210,15 @@ impl Dimension<WrapSummary> for ViewRows {
     }
 }
 
-/// Where an item starts: its offset, its first view row, the logical lines before it and the
-/// blocks' rows before it.
+/// Where an item starts: its offset, its first view row, the logical lines before it, and the
+/// blocks before it and their pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Start {
     bytes: usize,
     rows: usize,
     lines: usize,
     blocks: usize,
+    block_px: usize,
 }
 
 impl Dimension<WrapSummary> for Start {
@@ -188,6 +227,7 @@ impl Dimension<WrapSummary> for Start {
         self.rows += summary.rows;
         self.lines += summary.lines;
         self.blocks += summary.blocks;
+        self.block_px += summary.block_px;
     }
 }
 
@@ -387,7 +427,7 @@ impl WrapSnapshot {
             Some(WrapItem::Rows(rows)) => {
                 let index = row - start.rows;
                 let before: usize = rows[..index].iter().map(|row| row.len as usize).sum();
-                let ended = rows[..index].iter().filter(|row| !row.continues).count();
+                let ended = rows[..index].iter().filter(|row| !row.continues()).count();
                 let offset = start.bytes + before;
                 let this = rows[index];
                 ViewRow {
@@ -397,7 +437,7 @@ impl WrapSnapshot {
                     // Inside a placeholder, before its offset's column (ADR 0229, 7).
                     column: (display.offset_to_display_point(offset).column)
                         .saturating_sub(usize::from(this.back)),
-                    continues: this.continues,
+                    continues: this.continues(),
                 }
             }
         }
@@ -420,7 +460,7 @@ impl WrapSnapshot {
                 (
                     offset,
                     offset + rows[index].len as usize,
-                    rows[index].continues,
+                    rows[index].continues(),
                 )
             }
             _ => {

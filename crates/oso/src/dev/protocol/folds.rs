@@ -58,7 +58,8 @@ pub(super) fn parse_fold(method: &str, params: &Map<String, Value>) -> Result<Ui
 }
 
 /// The parameters of `set-blocks`: the buffer lines `start..end` whose blocks it puts anew, and
-/// `blocks`, pairs of a line and its rows, at most [`MAX_FOLD_RANGES`] of them.
+/// `blocks`, pairs of a line and its block's height in physical pixels (ADR 0246), at most
+/// [`MAX_FOLD_RANGES`] of them.
 pub(super) fn parse_set_blocks(params: &Map<String, Value>) -> Result<UiOp, String> {
     let lines =
         parse_size(params, "set-blocks", "start")?..parse_size(params, "set-blocks", "end")?;
@@ -70,12 +71,12 @@ pub(super) fn parse_set_blocks(params: &Map<String, Value>) -> Result<UiOp, Stri
                 let pair = pair.as_array().map(Vec::as_slice);
                 let number = |value: &Value| value.as_u64();
                 match pair {
-                    Some([line, rows]) => number(line)
+                    Some([line, height]) => number(line)
                         .and_then(|line| usize::try_from(line).ok())
-                        .zip(number(rows).and_then(|rows| u32::try_from(rows).ok())),
+                        .zip(number(height).and_then(|height| u32::try_from(height).ok())),
                     _ => None,
                 }
-                .ok_or_else(|| "each of set-blocks's \"blocks\" is [line, rows]".to_owned())
+                .ok_or_else(|| "each of set-blocks's \"blocks\" is [line, px]".to_owned())
             })
             .collect::<Result<_, _>>()?,
         Some(_) => {

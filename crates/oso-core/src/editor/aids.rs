@@ -95,7 +95,7 @@ impl Editor {
         let text = regions.text;
         let selections = window.selections.as_slice();
         let mut left = FRAME_CHARS;
-        for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
+        for (index, row) in screen.in_view(text.rows).iter().enumerate() {
             // A block's rows end no line (ADR 0250).
             if row.continues || row.block.is_some() {
                 continue;
@@ -151,7 +151,7 @@ impl Editor {
 /// shows it: every view row the line takes, if some of it is in view, but the rows of a block
 /// below it (ADR 0250).
 pub(super) fn line_band(line: usize, text: CellRect, screen: &Screen) -> Option<CellRect> {
-    let rows = &screen.rows()[..screen.rows().len().min(text.rows)];
+    let rows = screen.in_view(text.rows);
     let on_line = |row: &ScreenRow| row.line == line && row.block.is_none();
     let top = rows.iter().position(on_line)?;
     let count = rows[top..].iter().take_while(|row| on_line(row)).count();
@@ -215,7 +215,9 @@ impl Editor {
         let (window, buffer, regions) = self.selected_in_tree(id)?;
         let text = regions.text;
         let point = window.cursor_point(&buffer.display());
-        let row = screen.row_of(point).filter(|&row| row < text.rows)?;
+        let row = screen
+            .row_of(point)
+            .filter(|&row| row < screen.in_view(text.rows).len())?;
         let shown = &screen.rows()[row];
         let column = point
             .column
