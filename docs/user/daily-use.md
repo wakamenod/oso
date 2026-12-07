@@ -519,8 +519,8 @@ show too, and those untouched for a week wait in a folded `quiet` row. `s` group
 sessions by state instead. A session that needs you takes a second line with the question it
 asks, and a stopped one that could not resume one with the reason. Marks are coloured by what they ask of you:
 red needs you, amber works (its mark turns while it is in view), green is done, grey is idle.
-The marks, at a row's start and at its right edge, and a fold's `▼` in any buffer, are drawn
-as small pictures; the text is still the character, for copying and search. `[ui] marks = "text"` in `config.toml`
+The marks, at a row's start and at its right edge, the same marks in the session switches'
+rows and the modeline's counts, and a fold's `▼` in any buffer, are drawn as small pictures; the text is still the character, for copying and search. `[ui] marks = "text"` in `config.toml`
 draws the characters instead.
 Sessions run outside oso are listed too, all in grey: under their worktree, or in a folded
 `Other projects` group. The worktree you are in has its name in an accent colour and a faint

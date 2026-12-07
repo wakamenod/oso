@@ -204,6 +204,9 @@ pub enum PaneContent<'a> {
     /// was shaped every frame, so they carry no revision. Large and long-lived
     /// text belongs in a buffer.
     Lines(&'a [&'a [Span<'a>]]),
+    /// Rows as [`PaneContent::Lines`] shows them, some of whose marks are drawn as images
+    /// (ADR 0231): a session switch's rows, a modeline's sessions' counts.
+    MarkedLines(MarkedLines<'a>),
     /// One row that stands for typed text without showing it, such as one `*` per
     /// character of a passphrase (ADR 0072), with a cursor box.
     Masked(Masked<'a>),
@@ -229,6 +232,18 @@ pub enum PaneContent<'a> {
     /// icons (ADR 0206): each as large as fits a row's height and the pane's width, to scale,
     /// centred there. A row with none, or past the list, shows nothing.
     Icons(&'a [Option<PaneImage>]),
+}
+
+/// What [`PaneContent::MarkedLines`] shows: rows of spans, and the marks among them drawn as
+/// images (ADR 0231).
+pub struct MarkedLines<'a> {
+    /// The rows, as [`PaneContent::Lines`] takes them.
+    pub lines: &'a [&'a [Span<'a>]],
+    /// The spans that begin with a mark their producer placed, each its row and its index in
+    /// the row, in order: the first character of each is drawn as an image if
+    /// [`Sprite::of`](crate::Sprite::of) has one for it. The same character anywhere else, as
+    /// in a name, stays text, so a mark that is drawn is one the producer placed.
+    pub marks: &'a [(usize, usize)],
 }
 
 /// What [`PaneContent::Image`] shows.

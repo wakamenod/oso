@@ -26,6 +26,12 @@ pub(super) fn visible_part(text: &str, columns: usize) -> &str {
 /// What a view row that continues ends with (ADR 0100).
 const WRAP_MARK: &str = "\u{21a9}";
 
+/// The character `cluster` is, if it is one.
+fn one_char(cluster: &DisplayCluster<'_>) -> Option<char> {
+    let mut chars = cluster.text.chars();
+    chars.next().filter(|_| chars.next().is_none())
+}
+
 /// The first character of `text`.
 fn first_char(text: &str) -> &str {
     text.chars().next().map_or("", |c| &text[..c.len_utf8()])
@@ -95,37 +101,56 @@ impl Rows {
     /// The mark `cluster` draws as, if the view draws it as an image (ADR 0231): a fold's
     /// placeholder's `▼`, or a mark at a byte the view names. Either is one character.
     fn sprite_of(&self, cluster: &DisplayCluster<'_>) -> Option<Sprite> {
-        let mut chars = cluster.text.chars();
-        let c = chars.next().filter(|_| chars.next().is_none())?;
         match cluster.kind {
-            CellKind::Placeholder if self.sprites.placeholders => Sprite::of_placeholder(c),
+            CellKind::Placeholder if self.sprites.placeholders => {
+                Sprite::of_placeholder(one_char(cluster)?)
+            }
             CellKind::Text if self.sprites.marks.binary_search(&cluster.offset).is_ok() => {
-                Sprite::of(c)
+                Self::mark_of(cluster)
             }
             _ => None,
         }
     }
 
+    /// The mark `cluster` draws as where its producer placed it, if it is one mark's
+    /// character as text.
+    fn mark_of(cluster: &DisplayCluster<'_>) -> Option<Sprite> {
+        (cluster.kind == CellKind::Text)
+            .then(|| one_char(cluster))
+            .flatten()
+            .and_then(Sprite::of)
+    }
+
     /// Reads the clusters of `spans` that start before column `end`, and no
     /// further, into the scratch space. Each span is segmented on its own, and
     /// its columns follow the last one's, and has its own budget of characters.
-    /// A piece to shape starts at each span and wherever the face changes.
-    pub(super) fn read_line(&mut self, spans: &[Span<'_>], end: usize) {
+    /// A piece to shape starts at each span and wherever the face changes. The first cluster
+    /// of a span `marks` names, each its row and the span's index, draws as an image if it
+    /// is one mark's character (ADR 0231), a piece of its own.
+    pub(super) fn read_line(&mut self, spans: &[Span<'_>], marks: &[(usize, usize)], end: usize) {
         self.clear_scratch();
         self.base = 0;
         let budget = end.saturating_mul(CHARS_PER_COLUMN);
         let mut column = 0;
-        for span in spans {
+        for (index, span) in spans.iter().enumerate() {
             let mut spent = 0;
             let mut face = None;
+            let mut marked = marks.iter().any(|&(_, at)| at == index);
             for cluster in text_clusters(visible_part(span.text, end), column) {
                 if cluster.column >= end {
                     return;
                 }
                 column = cluster.column.saturating_add(cluster.cells);
                 let first = self.graphemes.len();
+                let sprite = std::mem::take(&mut marked)
+                    .then(|| Self::mark_of(&cluster))
+                    .flatten();
                 let cut = self.push_cluster(&cluster, span.face, budget, &mut spent);
-                self.break_at(first, cut, &mut face);
+                if let Some(sprite) = sprite {
+                    self.sprites_at.push((first, sprite));
+                }
+                // A mark is a piece of its own, so its glyphs are its alone.
+                self.break_at(first, cut || sprite.is_some(), &mut face);
             }
         }
     }

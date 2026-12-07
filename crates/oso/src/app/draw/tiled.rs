@@ -53,7 +53,7 @@ use behind::Behind;
 use composer::{rule_panes, rules_of};
 pub(super) use ids::{Part, pane_id};
 use labels::{label_runs, labels_of};
-use modeline::{MODELINE_SPANS, modeline_face, modeline_spans};
+use modeline::{MODELINE_SPANS, modeline_content, modeline_face, modeline_spans};
 pub(super) use preview::previews_behind;
 use preview::{docked_behind, drawn_regions, excerpt, insertion};
 
@@ -390,7 +390,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
         let regions = &drawn_regions(editor, *id, regions);
         let modeline = drawn.modelines.get(index).map_or(&[][..], |row| &row[..]);
         let face = modeline_face(status_of(drawn.statuses, (index, *id), &empty));
-        let content = PaneContent::Lines(modeline);
+        let content = modeline_content(modeline, drawn.looks.marks_as_text);
         list.push(pane(
             pane_id(*id, Part::Modeline),
             regions.modeline,

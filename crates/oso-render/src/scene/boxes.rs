@@ -102,6 +102,7 @@ pub(super) fn pane_cursor(pane: &Pane<'_>) -> Option<CellRect> {
         PaneContent::Text(view) => cursor_cells(view, pane.region),
         PaneContent::Masked(masked) => masked_cursor(masked, pane.region),
         PaneContent::Lines(_)
+        | PaneContent::MarkedLines(_)
         | PaneContent::Divider
         | PaneContent::Grid(_)
         | PaneContent::Signs(_)

@@ -10,6 +10,7 @@ use oso_core::complete::Candidate;
 use oso_core::minibuffer::{self, cells_of};
 use oso_render::{Face, Span};
 
+use super::{Parts, blank, preview};
 use crate::sessions::list::{MARKS, mark_face};
 
 /// What a line break in a `M-y` row reads as, drawn in the annotation's face (ADR 0091).
@@ -152,6 +153,62 @@ pub(super) fn candidate_spans<'a>(
         }
     }
     spans
+}
+
+/// A float's candidate rows shown, as spans; the marks among them drawn as images, each its row
+/// and span; and the count's spans.
+type ListSpans<'s> = (Vec<Vec<Span<'s>>>, Vec<(usize, usize)>, [Span<'s>; 2]);
+
+impl Parts<'_> {
+    /// The spans of the candidate rows shown, their annotations in one column, the marks
+    /// among them drawn as images, none if `marks_as_text` (ADR 0231), and the count's.
+    pub(super) fn list_spans(&self, marks_as_text: bool) -> ListSpans<'_> {
+        let Some((candidates, count)) = &self.list else {
+            return (Vec::new(), Vec::new(), [blank(), blank()]);
+        };
+        let count = [
+            Span {
+                text: count,
+                face: Face::CompletionPrompt,
+            },
+            blank(),
+        ];
+        let shown = self.layout.regions.candidates;
+        let named = candidates
+            .shown(shown.rows)
+            .map(|(_, candidate)| (candidate.text(), candidate.binding()));
+        let lead = lead_of(candidates.shown(shown.rows).map(|(_, candidate)| candidate));
+        let column = annotation_column(named, shown.columns, lead);
+        let mut highlights = Vec::new();
+        let mut marks = Vec::new();
+        let rows = candidates
+            .shown(shown.rows)
+            .enumerate()
+            .map(|(row, (place, candidate))| {
+                let at = (shown.columns, column, lead);
+                let candidate = preview::row_shown(self.withheld_row.as_ref(), (place, candidate));
+                if !marks_as_text && state_mark(candidate, shown.columns, lead) {
+                    marks.push((row, 0));
+                }
+                // A search's row: its path and line, then its text, matched by the search.
+                if let Some((prefix, found)) =
+                    self.search_rows.as_ref().and_then(|rows| rows.get(row))
+                {
+                    return candidate_spans(candidate, (*prefix, found), at, self.breaks);
+                }
+                candidates.query().highlights(candidate, &mut highlights);
+                candidate_spans(candidate, (0, &highlights), at, self.breaks)
+            })
+            .collect();
+        (rows, marks, count)
+    }
+}
+
+/// Whether the row of `candidate` that [`candidate_spans`] gives in `columns` cells, `lead` of
+/// them before its text, begins with a state's mark as a span of its own: a session's, which
+/// draws as an image as `*Spaces*` draws it (ADR 0231).
+fn state_mark(candidate: &Candidate, columns: usize, lead: usize) -> bool {
+    lead > 0 && columns > lead && candidate.mark().and_then(mark_face).is_some()
 }
 
 /// `mark` as text to draw: a slice of the marks `*Spaces*` draws where it is one of them, as

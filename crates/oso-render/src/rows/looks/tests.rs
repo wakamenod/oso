@@ -349,7 +349,7 @@ fn a_line_or_another_buffer_after_a_styled_row_is_regular() {
         face: Face::Text,
     }];
     setup.system = Recorder::default();
-    let row = setup.rows.line(0, &spans, 40, &mut setup.system);
+    let row = setup.rows.line(0, (&spans, &[]), 40, &mut setup.system);
     assert!(row.underlines().is_empty());
     assert_eq!(setup.system.styles, [Regular]);
 }

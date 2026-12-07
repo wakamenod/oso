@@ -112,6 +112,9 @@ pub(crate) struct ShapedRow {
     pub(crate) clusters: Vec<(usize, usize)>,
     /// Its styles and underlines, if it has any: none but in a view of styles.
     looks: Option<Box<RowLooks>>,
+    /// The graphemes drawn as marks, by index (ADR 0231). Compared, as the glyphs depend on
+    /// them, so a row whose marks change with its text as it was is placed again.
+    sprites: Vec<(usize, Sprite)>,
 }
 
 impl ShapedRow {
@@ -412,15 +415,17 @@ impl Rows {
     }
 
     /// The shaped columns of `spans` up to `end`, as row `row`, shaping them if
-    /// the cache has none for that text.
+    /// the cache has none for that text and those marks. `marks` are the row's of a
+    /// [`MarkedLines`](crate::MarkedLines): each its row and the index of a span whose first
+    /// character draws as an image, if it is a mark (ADR 0231).
     pub(crate) fn line(
         &mut self,
         row: usize,
-        spans: &[Span<'_>],
+        (spans, marks): (&[Span<'_>], &[(usize, usize)]),
         end: usize,
         system: &mut dyn TextSystem,
     ) -> &ShapedRow {
-        self.read_line(spans, end);
+        self.read_line(spans, marks, end);
         self.keep((row, 0), 0..end, system, true)
     }
 
@@ -476,6 +481,7 @@ impl Rows {
             || shaped.graphemes != self.graphemes
             || shaped.breaks != self.breaks
             || shaped.styles() != self.looks.styles
+            || shaped.sprites != self.sprites_at
         {
             self.shaped += 1;
             shape_pieces(
@@ -500,6 +506,7 @@ impl Rows {
             shaped.text.clone_from(&self.text);
             shaped.graphemes.clone_from(&self.graphemes);
             shaped.breaks.clone_from(&self.breaks);
+            shaped.sprites.clone_from(&self.sprites_at);
         }
         shaped.boxes.clone_from(&self.boxes);
         shaped.clusters.clone_from(&self.clusters);
@@ -871,6 +878,80 @@ pub(crate) mod tests {
         assert_eq!(draw(&mut rows, &Sprites::default()), None);
     }
 
+    /// A span `marks` names draws its first character as an image, if it is a mark, in the
+    /// span's face; the same character elsewhere stays text, and a mark followed by a plain
+    /// space has room for it (ADR 0231).
+    #[test]
+    fn a_named_spans_mark_draws_as_a_sprite_and_the_same_character_elsewhere_stays_text() {
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        let spans = [
+            Span {
+                text: "⚠ 2  ",
+                face: Face::SessionAlert,
+            },
+            Span {
+                text: "● ⚠",
+                face: Face::Text,
+            },
+            Span {
+                text: "⠹ x",
+                face: Face::SessionWorking,
+            },
+            Span {
+                text: "ab",
+                face: Face::SessionDone,
+            },
+        ];
+        // The first span, the spinner's frame and a span with no mark are named; the second is
+        // not.
+        let marks = [(0, 0), (0, 2), (0, 3)];
+        rows.begin_lines();
+        let shaped = rows.line(0, (&spans, &marks), 128, &mut system);
+        let drawn: Vec<_> = shaped
+            .glyphs
+            .iter()
+            .filter_map(|glyph| match glyph.key {
+                GlyphRef::Sprite(sprite, room) => Some((glyph.column, sprite, room, glyph.face)),
+                GlyphRef::Font(_) => None,
+            })
+            .collect();
+        assert_eq!(
+            drawn,
+            [
+                (0, Sprite::Alert, 2, Face::SessionAlert),
+                (8, Sprite::Spinner(2), 2, Face::SessionWorking),
+            ]
+        );
+        // The text is the characters still.
+        assert_eq!(shaped.text, "⚠ 2  ● ⚠⠹ xab");
+    }
+
+    /// A row of spans whose marks change, its text as it was, is placed again; one whose marks
+    /// hold is not shaped again.
+    #[test]
+    fn a_change_of_a_rows_marks_places_it_again_and_none_does_not() {
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        let spans = [Span {
+            text: "◆ a",
+            face: Face::SessionReview,
+        }];
+        let mut first = |rows: &mut Rows, marks: &[(usize, usize)]| {
+            rows.begin_lines();
+            let shaped = rows.line(0, (&spans, marks), 128, &mut system);
+            sprites_of(shaped)[0].1
+        };
+        assert_eq!(first(&mut rows, &[]), None);
+        let before = rows.shaped_count();
+        assert_eq!(first(&mut rows, &[(0, 0)]), Some(Sprite::Review));
+        assert_eq!(rows.shaped_count(), before + 1);
+        assert_eq!(first(&mut rows, &[(0, 0)]), Some(Sprite::Review));
+        assert_eq!(rows.shaped_count(), before + 1);
+        assert_eq!(first(&mut rows, &[]), None);
+        assert_eq!(rows.shaped_count(), before + 2);
+    }
+
     #[test]
     fn a_change_of_conceals_reads_every_row_again_and_shapes_only_one_that_changed() {
         use oso_core::buffer::Mode;
@@ -1168,12 +1249,12 @@ pub(crate) mod tests {
         let mut rows = Rows::default();
         let mut system = Recorder::default();
         let spans = [span("name", Face::Text), span("12:5", Face::Text)];
-        rows.line(0, &spans, 128, &mut system);
+        rows.line(0, (&spans, &[]), 128, &mut system);
         let spans = [span("name", Face::Text), span("13:5", Face::Text)];
-        rows.line(0, &spans, 128, &mut system);
+        rows.line(0, (&spans, &[]), 128, &mut system);
         assert_eq!(system.shaped, ["name", "12:5", "13:5"]);
         rows.invalidate();
-        rows.line(0, &spans, 128, &mut system);
+        rows.line(0, (&spans, &[]), 128, &mut system);
         assert_eq!(
             system.shaped[3..],
             ["name", "13:5"],
@@ -1193,7 +1274,7 @@ pub(crate) mod tests {
                 } else {
                     Face::LineNumber
                 };
-                rows.line(row, &[span(&text, face)], 128, system);
+                rows.line(row, (&[span(&text, face)], &[]), 128, system);
             }
         };
         numbers(&mut rows, &mut system, 1, 1);
@@ -1670,7 +1751,7 @@ pub(crate) mod tests {
         let mut rows = Rows::default();
         let mut system = Recorder::default();
         let spans = [span("aあ", Face::Cursor), span("bc", Face::Text)];
-        let shaped = rows.line(0, &spans, 128, &mut system);
+        let shaped = rows.line(0, (&spans, &[]), 128, &mut system);
         assert_eq!(shown(shaped), [('a', 0), ('あ', 1), ('b', 3), ('c', 4)]);
         let faces: Vec<_> = shaped.glyphs.iter().map(|g| g.face).collect();
         assert_eq!(faces, [Face::Cursor, Face::Cursor, Face::Text, Face::Text]);
@@ -1681,7 +1762,7 @@ pub(crate) mod tests {
         let mut rows = Rows::default();
         let mut system = Recorder::default();
         let line = [span("a\u{202e}b\r", Face::Cursor)];
-        let shaped = rows.line(0, &line, 128, &mut system);
+        let shaped = rows.line(0, (&line, &[]), 128, &mut system);
         assert_eq!(system.shaped, ["a", "U+202E", "b", "^M"]);
         assert_eq!(shaped.boxes, [(1, 6)]);
         assert_eq!(shaped.glyphs[0].face, Face::Cursor);
@@ -1694,7 +1775,7 @@ pub(crate) mod tests {
         let mut rows = Rows::default();
         let mut system = Recorder::default();
         let spans = [span("a\nb\tc\r\n", Face::Cursor), span("warn", Face::Text)];
-        let shaped = rows.line(0, &spans, 128, &mut system);
+        let shaped = rows.line(0, (&spans, &[]), 128, &mut system);
         assert_eq!(system.shaped, ["a", "^J", "b", "^I", "c", "^M^J", "warn"]);
         let last = shaped.glyphs.last().unwrap();
         assert_eq!((last.column, last.face), (14, Face::Text));
@@ -1749,7 +1830,7 @@ pub(crate) mod tests {
 
     fn joined(spans: &[Span<'_>]) -> Vec<(char, usize, u32)> {
         let mut rows = Rows::default();
-        rows.line(0, spans, 128, &mut Joiner)
+        rows.line(0, (spans, &[]), 128, &mut Joiner)
             .glyphs
             .iter()
             .map(|g| {
@@ -1813,7 +1894,7 @@ pub(crate) mod tests {
         let mut rows = Rows::default();
         let mut system = Recorder::default();
         let spans = [span(&long, Face::Text), span("e\u{301}", Face::Cursor)];
-        rows.line(0, &spans, 100, &mut system);
+        rows.line(0, (&spans, &[]), 100, &mut system);
         assert_eq!(system.shaped.last().unwrap(), "e\u{301}");
     }
 
@@ -1821,11 +1902,20 @@ pub(crate) mod tests {
     fn the_same_text_split_otherwise_is_shaped_again() {
         let mut rows = Rows::default();
         let whole = [span("->", Face::Text)];
-        assert_eq!(rows.line(0, &whole, 128, &mut Joiner).glyphs.len(), 1);
+        assert_eq!(
+            rows.line(0, (&whole, &[]), 128, &mut Joiner).glyphs.len(),
+            1
+        );
         let apart = [span("-", Face::Text), span(">", Face::Text)];
-        assert_eq!(rows.line(0, &apart, 128, &mut Joiner).glyphs.len(), 2);
+        assert_eq!(
+            rows.line(0, (&apart, &[]), 128, &mut Joiner).glyphs.len(),
+            2
+        );
         assert_eq!(rows.shaped_count(), 2);
-        assert_eq!(rows.line(0, &apart, 128, &mut Joiner).glyphs.len(), 2);
+        assert_eq!(
+            rows.line(0, (&apart, &[]), 128, &mut Joiner).glyphs.len(),
+            2
+        );
         assert_eq!(rows.shaped_count(), 2, "the same split is not shaped again");
     }
 
@@ -1838,7 +1928,7 @@ pub(crate) mod tests {
         assert_eq!(system.shaped.len(), 1);
         assert!(rows.breaks.is_empty());
         let mut system = Recorder::default();
-        rows.line(0, &[span("one row", Face::Text)], 128, &mut system);
+        rows.line(0, (&[span("one row", Face::Text)], &[]), 128, &mut system);
         assert_eq!(system.shaped, ["one row"]);
         assert_eq!(
             rows.breaks,
@@ -1846,7 +1936,7 @@ pub(crate) mod tests {
             "a short line is one piece kept by its text"
         );
         let long = "x".repeat(KEPT_PIECE_BYTES + 1);
-        rows.line(0, &[span(&long, Face::Text)], 128, &mut system);
+        rows.line(0, (&[span(&long, Face::Text)], &[]), 128, &mut system);
         assert!(rows.breaks.is_empty());
     }
 
@@ -1866,7 +1956,7 @@ pub(crate) mod tests {
         let text = "a".repeat(10_000_000);
         let mut rows = Rows::default();
         let mut system = Recorder::default();
-        rows.line(0, &[span(&text, Face::Text)], 128, &mut system);
+        rows.line(0, (&[span(&text, Face::Text)], &[]), 128, &mut system);
         assert_eq!(system.shaped[0].len(), 128);
     }
 
@@ -1874,7 +1964,7 @@ pub(crate) mod tests {
     fn a_wide_cluster_in_the_last_column_is_read_whole() {
         let mut rows = Rows::default();
         let mut system = Recorder::default();
-        let shaped = rows.line(0, &[span("aあb", Face::Text)], 2, &mut system);
+        let shaped = rows.line(0, (&[span("aあb", Face::Text)], &[]), 2, &mut system);
         assert_eq!(shown(shaped), [('a', 0), ('あ', 1)]);
     }
 
@@ -1915,14 +2005,14 @@ pub(crate) mod tests {
         let mut rows = Rows::default();
         let mut system = Recorder::default();
         rows.begin_lines();
-        rows.line(0, &[span("one", Face::Text)], 128, &mut system);
-        rows.line(0, &[span("one", Face::Text)], 128, &mut system);
+        rows.line(0, (&[span("one", Face::Text)], &[]), 128, &mut system);
+        rows.line(0, (&[span("one", Face::Text)], &[]), 128, &mut system);
         assert_eq!(rows.shaped_count(), 1);
         // Another row, other text, and the same text in another face.
-        rows.line(1, &[span("one", Face::Text)], 128, &mut system);
-        rows.line(0, &[span("two", Face::Text)], 128, &mut system);
+        rows.line(1, (&[span("one", Face::Text)], &[]), 128, &mut system);
+        rows.line(0, (&[span("two", Face::Text)], &[]), 128, &mut system);
         assert_eq!(rows.shaped_count(), 3);
-        let shaped = rows.line(0, &[span("two", Face::Cursor)], 128, &mut system);
+        let shaped = rows.line(0, (&[span("two", Face::Cursor)], &[]), 128, &mut system);
         assert_eq!(shaped.glyphs[0].face, Face::Cursor);
     }
 
@@ -1935,7 +2025,7 @@ pub(crate) mod tests {
         rows.begin(id, 1);
         rows.row(&buffer.display(), 0, 0..128, None, &mut system);
         rows.begin_lines();
-        let line = rows.line(0, &[span("line", Face::Text)], 128, &mut system);
+        let line = rows.line(0, (&[span("line", Face::Text)], &[]), 128, &mut system);
         assert_eq!(shown(line), columns_from(0, "line"));
         rows.begin(id, 1);
         let row = rows.row(&buffer.display(), 0, 0..128, None, &mut system);
@@ -1993,9 +2083,9 @@ pub(crate) mod tests {
                 let split = split.min(pieces.len());
                 let (first, second) = (pieces[..split].concat(), pieces[split..].concat());
                 let spans = [span(&first, Face::Cursor), span(&second, Face::Text)];
-                let old = cached.line(0, &spans, end, &mut Joiner).glyphs.clone();
+                let old = cached.line(0, (&spans, &[]), end, &mut Joiner).glyphs.clone();
                 let mut fresh = Rows::default();
-                let new = fresh.line(0, &spans, end, &mut Joiner).glyphs.clone();
+                let new = fresh.line(0, (&spans, &[]), end, &mut Joiner).glyphs.clone();
                 proptest::prop_assert_eq!(old, new);
             }
         }
@@ -2036,7 +2126,7 @@ pub(crate) mod tests {
             let spans: Vec<_> = spans.iter().map(|text| span(text, Face::Text)).collect();
             let mut rows = Rows::default();
             let mut system = Recorder::default();
-            let shaped = rows.line(0, &spans, end, &mut system);
+            let shaped = rows.line(0, (&spans, &[]), end, &mut system);
             let mut last = 0;
             for g in &shaped.glyphs {
                 proptest::prop_assert!(g.column >= last, "columns are in order");

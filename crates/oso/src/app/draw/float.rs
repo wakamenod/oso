@@ -18,8 +18,8 @@ use oso_core::frame::{CellRect, FloatRegions};
 use oso_core::minibuffer::{self, Kind, PromptLayout};
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, Face, Layer, Masked, Pane, PaneContent, PaneId, Panel, Rules, Span,
-    TextMarks, TextView,
+    Bands, CursorStyle, Face, Layer, MarkedLines, Masked, Pane, PaneContent, PaneId, Panel, Rules,
+    Span, TextMarks, TextView,
 };
 
 mod buffer;
@@ -34,7 +34,7 @@ pub(super) use hover::hover_panes;
 
 use calendar::Calendar;
 use preview::{DIVIDER, NOT_OPEN, WITHHELD, preview_panes};
-use row::{SPACES, candidate_spans};
+use row::SPACES;
 
 /// What the innermost prompt shows, worked out for one frame.
 pub(super) struct Parts<'a> {
@@ -139,47 +139,9 @@ impl<'a> Parts<'a> {
         })
     }
 
-    /// The spans of the candidate rows shown, their annotations in one column, and of the
-    /// count.
-    fn list_spans(&self) -> (Vec<Vec<Span<'_>>>, [Span<'_>; 2]) {
-        let Some((candidates, count)) = &self.list else {
-            return (Vec::new(), [blank(), blank()]);
-        };
-        let count = [
-            Span {
-                text: count,
-                face: Face::CompletionPrompt,
-            },
-            blank(),
-        ];
-        let shown = self.layout.regions.candidates;
-        let named = candidates
-            .shown(shown.rows)
-            .map(|(_, candidate)| (candidate.text(), candidate.binding()));
-        let lead = row::lead_of(candidates.shown(shown.rows).map(|(_, candidate)| candidate));
-        let column = row::annotation_column(named, shown.columns, lead);
-        let mut highlights = Vec::new();
-        let rows = candidates
-            .shown(shown.rows)
-            .enumerate()
-            .map(|(row, (place, candidate))| {
-                let at = (shown.columns, column, lead);
-                let candidate = preview::row_shown(self.withheld_row.as_ref(), (place, candidate));
-                // A search's row: its path and line, then its text, matched by the search.
-                if let Some((prefix, found)) =
-                    self.search_rows.as_ref().and_then(|rows| rows.get(row))
-                {
-                    return candidate_spans(candidate, (*prefix, found), at, self.breaks);
-                }
-                candidates.query().highlights(candidate, &mut highlights);
-                candidate_spans(candidate, (0, &highlights), at, self.breaks)
-            })
-            .collect();
-        (rows, count)
-    }
-
-    /// The spans of its rows.
-    pub(super) fn spans(&self) -> Spans<'_> {
+    /// The spans of its rows, and the marks among them drawn as images, none if
+    /// `marks_as_text` (ADR 0231).
+    pub(super) fn spans(&self, marks_as_text: bool) -> Spans<'_> {
         // A question's label is in a colour no buffer text is drawn in (ADR 0089), a prompt's is
         // dim beside its answer, and a completion's takes its count's accent.
         let face = if self.kind.is_question() {
@@ -208,7 +170,7 @@ impl<'a> Parts<'a> {
             text,
             face: Face::Float,
         });
-        let (candidates, count) = self.list_spans();
+        let (candidates, marks, count) = self.list_spans(marks_as_text);
         let divider = [Span {
             text: DIVIDER,
             face: Face::CompletionAnnotation,
@@ -231,6 +193,7 @@ impl<'a> Parts<'a> {
             message,
             keys: self.keys(),
             candidates,
+            marks,
             count,
             divider,
             withheld,
@@ -311,6 +274,8 @@ pub(super) struct Spans<'a> {
     message: [Span<'a>; 4],
     keys: [Span<'a>; 18],
     candidates: Vec<Vec<Span<'a>>>,
+    /// The candidates' marks drawn as images: each its row and span (ADR 0231).
+    marks: Vec<(usize, usize)>,
     count: [Span<'a>; 2],
     /// The column between the candidates and a preview.
     divider: [Span<'a>; 1],
@@ -333,6 +298,7 @@ impl<'a> Spans<'a> {
             message: [&self.message],
             keys: [&self.keys],
             candidates: self.candidates.iter().map(|row| &row[..]).collect(),
+            marks: &self.marks,
             count: [&self.count],
             divider: vec![&self.divider[..]; complete::ROWS],
             withheld: [&self.withheld],
@@ -350,6 +316,7 @@ pub(super) struct Lines<'a> {
     message: [&'a [Span<'a>]; 1],
     keys: [&'a [Span<'a>]; 1],
     candidates: Vec<&'a [Span<'a>]>,
+    marks: &'a [(usize, usize)],
     count: [&'a [Span<'a>]; 1],
     /// The divider's rows, one for each candidate row there can be.
     divider: Vec<&'a [Span<'a>]>,
@@ -514,7 +481,10 @@ fn list_panes<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Vec<Pan
                 below: regions.candidates_padded(),
             },
             rules: Rules::NONE,
-            content: PaneContent::Lines(&lines.candidates),
+            content: PaneContent::MarkedLines(MarkedLines {
+                lines: &lines.candidates,
+                marks: lines.marks,
+            }),
         });
     }
 }

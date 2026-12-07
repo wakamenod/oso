@@ -183,7 +183,7 @@ pub(super) fn with_frame<R>(
     };
     // A prompt's float goes over the tiled panes.
     let float = float::Parts::of(editor, &cells.answer);
-    let float_spans = float.as_ref().map(float::Parts::spans);
+    let float_spans = (float.as_ref()).map(|parts| parts.spans(cells.looks.marks_as_text));
     let lines = float_spans.as_ref().map(|spans| spans.lines());
     let mut list: Vec<Pane<'_>> = reuse(std::mem::take(&mut cells.panes));
     pages::tiled_panes(editor, &drawn, &cells.pages, &mut list);
@@ -583,7 +583,16 @@ mod tests {
     use oso_core::editor::AgentChannel;
     use oso_core::frame::{self, FrameSize};
     use oso_core::minibuffer::Kind;
-    use oso_render::{Layer, PaneContent, PaneId};
+    use oso_render::{Layer, PaneContent, PaneId, Span};
+
+    /// The rows of a pane of spans, some of whose marks may be drawn as images (ADR 0231).
+    fn lines_of<'a>(content: &PaneContent<'a>) -> Option<&'a [&'a [Span<'a>]]> {
+        match content {
+            PaneContent::Lines(lines) => Some(lines),
+            PaneContent::MarkedLines(marked) => Some(marked.lines),
+            _ => None,
+        }
+    }
 
     fn statuses(editor: &Editor) -> Vec<(WindowId, Status)> {
         let mut statuses = Vec::new();
@@ -614,20 +623,12 @@ mod tests {
                     .iter()
                     .filter(|pane| pane.id != gutter_id(&editor))
                     .map(|pane| {
-                        let spans = match &pane.content {
-                            PaneContent::Text(_)
-                            | PaneContent::Masked(_)
-                            | PaneContent::Grid(_)
-                            | PaneContent::Signs(_)
-                            | PaneContent::Rule { .. }
-                            | PaneContent::Image(_)
-                            | PaneContent::Icons(_)
-                            | PaneContent::Divider => Vec::new(),
-                            PaneContent::Lines(lines) => lines[0]
+                        let spans = lines_of(&pane.content).map_or_else(Vec::new, |lines| {
+                            lines[0]
                                 .iter()
                                 .map(|span| (span.text.to_owned(), span.face))
-                                .collect(),
-                        };
+                                .collect()
+                        });
                         (pane.region, pane.background, spans)
                     })
                     .collect()
@@ -1054,14 +1055,17 @@ mod tests {
                 .map(|pane| {
                     let what = match &pane.content {
                         PaneContent::Text(view) => format!("{:?}", view.cursor_style),
-                        PaneContent::Lines(lines) => lines
-                            .first()
-                            .map(|row| {
-                                row.iter()
-                                    .map(|span| format!("{}{:?}", span.text, span.face))
-                                    .collect()
-                            })
-                            .unwrap_or_default(),
+                        PaneContent::Lines(_) | PaneContent::MarkedLines(_) => {
+                            lines_of(&pane.content)
+                                .unwrap_or_default()
+                                .first()
+                                .map(|row| {
+                                    row.iter()
+                                        .map(|span| format!("{}{:?}", span.text, span.face))
+                                        .collect()
+                                })
+                                .unwrap_or_default()
+                        }
                         PaneContent::Divider => "divider".to_owned(),
                         PaneContent::Rule { .. } => "rule".to_owned(),
                         PaneContent::Masked(_) => String::new(),
@@ -1213,8 +1217,8 @@ mod tests {
             let modeline = panes
                 .iter()
                 .find(|pane| pane.background == Some(Face::Modeline));
-            match modeline.map(|pane| &pane.content) {
-                Some(PaneContent::Lines(lines)) => lines[0]
+            match modeline.and_then(|pane| lines_of(&pane.content)) {
+                Some(lines) => lines[0]
                     .iter()
                     .map(|span| (span.text.to_owned(), span.face))
                     .collect::<Vec<_>>(),
@@ -1259,8 +1263,8 @@ mod tests {
                 let modeline = panes
                     .iter()
                     .find(|pane| pane.background == Some(Face::Modeline));
-                match modeline.map(|pane| &pane.content) {
-                    Some(PaneContent::Lines(lines)) => lines[0]
+                match modeline.and_then(|pane| lines_of(&pane.content)) {
+                    Some(lines) => lines[0]
                         .iter()
                         .map(|span| (span.text.to_owned(), span.face))
                         .collect::<Vec<_>>(),
@@ -1271,6 +1275,78 @@ mod tests {
         // As `*Spaces*` draws their marks (ADR 0131).
         assert_eq!(modeline[2], ("⚠ 2  ".to_owned(), Face::SessionAlert));
         assert_eq!(modeline[3], ("● 3  ".to_owned(), Face::SessionDone));
+    }
+
+    /// The marks drawn as images in the pane `which` finds, each its row and span, with
+    /// `[ui] marks = "text"` if `as_text` (ADR 0231); `None` for a pane of no marks.
+    fn image_marks(
+        editor: &Editor,
+        as_text: bool,
+        which: impl Fn(&Pane<'_>) -> bool,
+    ) -> Option<Vec<(usize, usize)>> {
+        let mut cells = Cells::default();
+        cells.looks.marks_as_text = as_text;
+        with_panes(editor, &statuses(editor), &mut cells, |panes| {
+            let pane = panes.iter().find(|pane| which(pane))?;
+            let PaneContent::MarkedLines(marked) = &pane.content else {
+                return None;
+            };
+            Some(marked.marks.to_vec())
+        })
+    }
+
+    /// The sessions' marks in a modeline draw as `*Spaces*` draws them, as images, but with
+    /// `[ui] marks = "text"` (ADR 0231).
+    #[test]
+    fn the_sessions_marks_in_a_modeline_draw_as_images() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", ""));
+        editor.set_frame_size(FrameSize {
+            rows: 24,
+            columns: 80,
+        });
+        editor.set_session_marks(oso_core::editor::SessionMarks {
+            needs_input: 2,
+            done: 3,
+            dark: false,
+        });
+        let modeline = |pane: &Pane<'_>| pane.background == Some(Face::Modeline);
+        let marks = image_marks(&editor, false, modeline).unwrap();
+        assert_eq!(marks, [(0, 2), (0, 3)]);
+        let spans = modeline_of(&editor);
+        let named: Vec<_> = marks.iter().map(|&(_, at)| spans[at].0.as_str()).collect();
+        assert_eq!(named, ["⚠ 2  ", "● 3  "]);
+        assert_eq!(image_marks(&editor, true, modeline).unwrap(), []);
+    }
+
+    /// A session switch's rows draw their states' marks as images, but a mark that is no
+    /// state's, and with `[ui] marks = "text"` none (ADR 0231).
+    #[test]
+    fn a_switchs_state_marks_draw_as_images() {
+        use oso_core::complete::Candidate;
+        use oso_core::editor::CompletionStyle;
+        let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", ""));
+        editor.set_frame_size(FrameSize {
+            rows: 24,
+            columns: 80,
+        });
+        let style = CompletionStyle {
+            given_order: true,
+            ..CompletionStyle::default()
+        };
+        let rows = [
+            Candidate::new("fix", "", "working").with_mark('▶'),
+            Candidate::new("other", "", "").with_mark('x'),
+            Candidate::new("plain", "", ""),
+            Candidate::new("ask ⚠", "", "needs input").with_mark('⚠'),
+        ];
+        let label = "Session in space:";
+        editor
+            .open_completion_as(label, "session", rows.into(), style)
+            .unwrap();
+        let candidates = |pane: &Pane<'_>| pane.id == PaneId(9);
+        let marks = image_marks(&editor, false, candidates).unwrap();
+        assert_eq!(marks, [(0, 0), (3, 0)]);
+        assert_eq!(image_marks(&editor, true, candidates).unwrap(), []);
     }
 
     #[test]
@@ -1285,9 +1361,9 @@ mod tests {
                 editor,
                 &statuses(editor),
                 &mut Cells::default(),
-                |panes| match &panes[2].content {
-                    PaneContent::Lines(lines) => (lines[0][0].text.to_owned(), lines[0][0].face),
-                    _ => panic!("a modeline has lines"),
+                |panes| match lines_of(&panes[2].content) {
+                    Some(lines) => (lines[0][0].text.to_owned(), lines[0][0].face),
+                    None => panic!("a modeline has lines"),
                 },
             )
         };
@@ -1349,10 +1425,7 @@ mod tests {
                 }
                 let shown: String = inside
                     .iter()
-                    .filter_map(|pane| match &pane.content {
-                        PaneContent::Lines(lines) => lines.first().copied(),
-                        _ => None,
-                    })
+                    .filter_map(|pane| lines_of(&pane.content)?.first().copied())
                     .flat_map(|row| row.iter().map(|span| span.text))
                     .collect();
                 assert!(shown.contains(" y ") && shown.contains(" n "), "{shown}");
@@ -1572,7 +1645,7 @@ mod tests {
                     .iter()
                     .find(|pane| pane.id == tiled::pane_id(window, tiled::Part::Modeline))
                     .unwrap();
-                let PaneContent::Lines(rows) = &modeline.content else {
+                let Some(rows) = lines_of(&modeline.content) else {
                     panic!("modeline");
                 };
                 let counts: Vec<_> = rows[0]

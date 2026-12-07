@@ -29,7 +29,7 @@ use oso_platform::text::{CellMetrics, TextSystem};
 use crate::atlas::AtlasGlyph;
 use crate::cells::Decode;
 use crate::image::ImageDraw;
-use crate::pane::{CursorStyle, Face, Layer, Pane, PaneContent, PaneId, Span};
+use crate::pane::{CursorStyle, Face, Pane, PaneContent, PaneId, Span};
 use crate::rows::{Rows, ShapedRow};
 use crate::shape::{MAX_ROUNDED, Rect, Rounded, Wave};
 use crate::sprite::GlyphRef;
@@ -42,6 +42,7 @@ mod grid_pane;
 mod highlight;
 mod image_pane;
 mod labels;
+mod lines;
 mod marks;
 mod panel;
 mod rules;
@@ -49,10 +50,10 @@ mod text_pane;
 
 use boxes::{draw_divider, fill_cursor, line_width, outline, outline_others, pane_cursor};
 
-use bands::fill_bands;
 use highlight::{CellRows, RowFaces};
 use image_pane::{draw_icons, draw_image};
 use labels::{Covered, Keys, Over, draw_labels};
+use lines::{draw_line_pane, draw_lines};
 use marks::{Fade, draw_signs};
 
 use rules::{between, draw_rule, draw_rules};
@@ -213,11 +214,12 @@ impl Draws {
             if let Some(faces) = faces.as_mut().filter(|_| text) {
                 glyph.face = faces.face(glyph.column, cells.clone());
             }
-            if text {
+            // A mark in its own face, as in rows that are no buffer's, may spill too.
+            if text || matches!(glyph.key, GlyphRef::Sprite(..)) {
                 self.spill(
                     &mut glyph,
                     (frame_row, &cells),
-                    &columns,
+                    (&columns, shaped),
                     (&mut faces, &mut covered),
                 );
             }
@@ -474,15 +476,22 @@ fn draw_pane<G: GlyphSource>(
             draw_labels(draws, view.labels, (pane, metrics), system, glyphs);
         }
         PaneContent::Lines(lines) => {
-            let rows_shown = pane.region.rows;
-            // A modeline or an echo area. Other panes keep what their `bands` say.
-            let layout = if pane.layer == Layer::TILED && rows_shown == 1 {
-                unscrolled.with_band_above()
-            } else {
-                unscrolled.with_bands(pane.bands)
-            };
-            let layout = between(layout, pane.rules, metrics);
-            draw_lines(draws, lines, &layout, rows_shown, rows, system, glyphs);
+            let lines = (*lines, &[][..]);
+            draw_line_pane(
+                draws,
+                (pane, &unscrolled, metrics),
+                lines,
+                (rows, system, glyphs),
+            );
+        }
+        PaneContent::MarkedLines(marked) => {
+            let lines = (marked.lines, marked.marks);
+            draw_line_pane(
+                draws,
+                (pane, &unscrolled, metrics),
+                lines,
+                (rows, system, glyphs),
+            );
         }
         PaneContent::Divider
         | PaneContent::Signs(_)
@@ -506,7 +515,7 @@ fn draw_pane<G: GlyphSource>(
             let line: [&[Span<'_>]; 1] = [&span];
             draw_lines(
                 draws,
-                &line,
+                (&line, &[]),
                 &layout,
                 pane.region.rows.min(1),
                 rows,
@@ -544,6 +553,7 @@ fn draw_shapes(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: Cel
         }
         PaneContent::Text(_)
         | PaneContent::Lines(_)
+        | PaneContent::MarkedLines(_)
         | PaneContent::Masked(_)
         | PaneContent::Grid(_)
         | PaneContent::Image(_) => {}
@@ -571,34 +581,10 @@ fn held_rects(pane: &Pane<'_>, cursor: Option<CellRect>, hollow: bool) -> usize 
     cursor.map_or(0, |_| if hollow { 4 } else { 1 }) + preedit_lines(pane) + grid
 }
 
-/// Draws rows that are no buffer's, from the region's top row.
-fn draw_lines<G: GlyphSource>(
-    draws: &mut Draws,
-    lines: &[&[Span<'_>]],
-    layout: &Layout,
-    shown: usize,
-    rows: &mut Rows,
-    system: &mut dyn TextSystem,
-    glyphs: &mut G,
-) {
-    rows.begin_lines();
-    let end = layout.columns().end;
-    for (row, spans) in lines.iter().enumerate().take(shown) {
-        let shaped = rows.line(row, spans, end, system);
-        fill_bands(draws, layout, row, shaped);
-        let looks = (None, Covered::NONE, None);
-        if !draws.row((layout, row), shaped, looks, system, glyphs) {
-            break;
-        }
-    }
-    let shown = lines.len().min(shown);
-    rows.evict(shown, 0..=shown.saturating_mul(2));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pane::{Bands, FlashFill, Masked, Panel, TextView};
+    use crate::pane::{Bands, FlashFill, Layer, Masked, Panel, TextView};
     use crate::rows::tests::Recorder;
     use oso_core::buffer::{Buffer, BufferId};
     use oso_core::display_map::{DisplayPoint, DisplaySnapshot};

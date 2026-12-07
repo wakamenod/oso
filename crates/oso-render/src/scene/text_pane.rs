@@ -11,13 +11,14 @@ use oso_core::frame::{self, CellRect, PixelRect};
 use oso_core::motion;
 use oso_platform::text::{CellMetrics, TextSystem};
 
+use super::bands::fills_cells;
 use super::boxes::{Line, row_lines};
 use super::marks::draw_marks;
 use super::rules::draw_rules;
 use super::{Covered, Draws, Fade, GlyphSource, RowFaces, line_width};
 use crate::grid::PlacedGlyph;
 use crate::pane::{CursorStyle, Face, Pane, PaneContent, Rules, TextView};
-use crate::rows::Rows;
+use crate::rows::{Rows, ShapedRow};
 use crate::sprite::GlyphRef;
 use crate::text::Layout;
 use oso_core::window::ScreenRow;
@@ -222,16 +223,18 @@ pub(super) fn draw_text<G: GlyphSource>(
 }
 
 impl Draws {
-    /// Lets a mark drawn as `glyph`, of a text face, at the frame's `row` and `cells`, spill
-    /// into the plain space after it that its room takes, larger (ADR 0231), or keeps it to its
-    /// own cells. It spills only where the space is in the pane's `columns`, on the background
-    /// of the mark's own cell, so none of it is lost on another such as a blink's box, under no
-    /// label, and not under the cursor box, which stays whole in sight.
+    /// Lets a mark drawn as `glyph`, at the frame's `row` and `cells` of `shaped`, spill into
+    /// the plain space after it that its room takes, larger (ADR 0231), or keeps it to its own
+    /// cells. It spills only where the space is in the pane's `columns`, on the background of
+    /// the mark's own cell, so none of it is lost on another such as a blink's box, under no
+    /// label, and not under the cursor box, which stays whole in sight. The backgrounds are
+    /// those `faces` gives; with none, as in rows that are no buffer's, a cell is on the
+    /// pane's background unless its face fills it, and a space in the mark's face shares its.
     pub(super) fn spill(
         &self,
         glyph: &mut PlacedGlyph,
         (row, cells): (i64, &Range<i64>),
-        columns: &Range<usize>,
+        (columns, shaped): (&Range<usize>, &ShapedRow),
         (faces, covered): (&mut Option<RowFaces<'_>>, &mut Covered<'_>),
     ) {
         let GlyphRef::Sprite(sprite, room) = glyph.key else {
@@ -243,21 +246,26 @@ impl Draws {
         let spill = cells.end..cells.start + i64::from(room);
         let shows = glyph.column + room as usize <= columns.end;
         let at = glyph.column + glyph.cells as usize;
-        let mut space = || {
-            faces
-                .as_mut()
-                .map_or(Face::Text, |faces| faces.face(at, spill.clone()))
+        let mut same_ground = || match faces.as_mut() {
+            Some(faces) => {
+                let space = faces.face(at, spill.clone());
+                self.theme.background(space) == self.theme.background(glyph.face)
+            }
+            None => {
+                let graphemes = shaped.graphemes();
+                let next = graphemes.partition_point(|grapheme| grapheme.column < at);
+                graphemes.get(next).is_some_and(|space| {
+                    space.face == glyph.face
+                        || !(fills_cells(space.face) || fills_cells(glyph.face))
+                })
+            }
         };
         let cursor = self.cursor_box.is_some_and(|cursor| {
             let rows = cursor.row as i64..(cursor.row + cursor.rows.max(1)) as i64;
             let columns = cursor.column as i64..(cursor.column + cursor.columns.max(1)) as i64;
             rows.contains(&row) && columns.start < spill.end && spill.start < columns.end
         });
-        if shows
-            && !cursor
-            && self.theme.background(space()) == self.theme.background(glyph.face)
-            && !covered.any(&spill)
-        {
+        if shows && !cursor && same_ground() && !covered.any(&spill) {
             glyph.cells = room;
         } else {
             glyph.key = GlyphRef::Sprite(sprite, glyph.cells);
