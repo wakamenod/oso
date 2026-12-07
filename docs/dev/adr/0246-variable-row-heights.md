@@ -1,0 +1,163 @@
+# 0246. Variable row heights
+
+- Status: Accepted
+- Date: 2026-12-07
+
+## Context
+
+- [ADR 0006](0006-display-model.md) supports variable row heights in the architecture
+  ("inline images, larger headings, multi-row blocks"); rows are uniform by default. The
+  display model (`docs/dev/display-model.md`, "Row heights") plans how: a height index in the
+  BlockMap's tree, so that `y → row` stays O(log n).
+- Nothing is built yet. Everything that lays out or reads a window's text assumes rows of one
+  height, the cell's:
+  - the frame's regions and the windows' heights, in rows ([ADR 0035](0035-sumtree-rope-and-cell-grid.md),
+    "Cell grid"; [ADR 0052](0052-glyphs-stay-in-their-cells.md));
+  - the `window::Screen`, whose rows are indexed from the window's top, and `ViewTop`, a row;
+  - scrolling, `scroll-margin`, `recenter` and paging, counted in rows;
+  - a click's `y → row`, the cursor's box, the input method's place, labels, and floats and
+    popups placed by cells;
+  - the renderer's row cache and each row's `y`, its index times the cell's height;
+  - the dev socket's and the agent channel's rows, and every e2e flow that reads them.
+- [ADR 0231](0231-images-and-pdfs.md) plans the BlockMap's first slice (its step 7): blocks of
+  whole rows below a buffer line, which the cursor never enters, "no pixel heights yet". Its
+  step 8 draws a transcript's thumbnails over a block's blank cells.
+- [ADR 0228](0228-org-mode-showing-org-files-and-tangling.md) draws an Org level-1 heading
+  bold "in place of a taller row" (the author), until variable row heights exist.
+- The author's Emacs: `org-level-1` and `markdown-header-face-1` are `:height 1.2`; Org's
+  level 1 is normal weight, Markdown's bold. Inline images are off at start, as Emacs's
+  defaults (`org-startup-with-inline-images` nil), and turned on by command.
+
+## Decision
+
+The author accepted all of it on 2026-12-07, the three uses beyond Org's level-1 headings
+included. Its first PR waits for ADR 0231's step 7, the BlockMap's whole-row blocks.
+
+Rows of a text area may be taller than a cell, in two ways, with one height index. The frame
+outside text areas stays a grid of cells.
+
+### 1. Two kinds of tall rows
+
+- **Blocks** (ADR 0231's BlockMap) get a height in pixels, not a whole number of rows. A block
+  sits below a buffer line; the cursor never enters it. Images use them.
+- **Scaled lines:** a display line drawn at a scale, 1.2 for a heading. Each of its rows is
+  `scale` times the cell's height, its glyphs are rasterized at `scale` times the font's size,
+  and its cells are `scale` times as wide. Headings use them.
+
+### 2. The height index
+
+- The BlockMap's tree summarizes rows and pixels: `y → row` and `row → y` are O(log n) over
+  blocks and scaled lines, as ADR 0006 plans.
+- A buffer with no block and no scaled line keeps today's path: a row's `y` is its index times
+  the cell's height, and the index costs one test that it is empty.
+- Scales come from a mode, as faces do: Org's and Markdown's level-1 headings. A scale is per
+  display line, not per span, as Emacs's `:height` on a whole heading line is.
+
+### 3. Columns on a scaled line
+
+- A scaled line's rows fit `floor(columns / scale)` of its cells: the WrapMap wraps it at that
+  width, and a line with no wrap shows that many before the window's edge.
+- Columns stay counted in the line's own cells for motion and the goal column. `C-n` and `C-p`
+  carry the goal as a pixel `x` across lines of different scales, as Emacs's
+  `line-move-visual` does, and land on the cell under it.
+
+### 4. Windows, scrolling and clicks
+
+- `ViewTop` stays a row, plus a pixel offset into that row, which is non-zero only for a block
+  taller than the window (Emacs's `vscroll`). The rows in view are those whose tops fit the
+  window's pixels.
+- `scroll-margin`, `recenter` and paging count pixels: a page is the window's height less two
+  of the base rows, as today's two rows.
+- A click maps `y` to a row through the `Screen`'s row tops, and `x` to a cell through that
+  row's cell width.
+- The cursor's box, the input method's place, labels and floats anchored to a row take its
+  pixel top and height. A float stays a grid of cells inside itself.
+- The gutter draws each row's number at its row's top, in the base size.
+
+### 5. Text scaling is another mechanism
+
+Emacs's `text-scale-adjust` (`C-x C-+`) scales a buffer's whole text in a window: its rows
+stay uniform at another size. It changes a window's cell metrics, not row heights, and is not
+part of this ADR; it would come with a decision of its own.
+
+### 6. The uses
+
+1. **Org level-1 headings at 1.2** (and back to normal weight, as the author's face): a scaled
+   line. Cost: one more raster size in the glyph atlas for the glyphs headings use, a few
+   hundred; a rewrap of a heading's line when its scale comes or goes.
+2. **Markdown level-1 headings at 1.2, bold**: the same, from Markdown's highlighting.
+3. **Inline images in Org and Markdown**, as `org-display-inline-images` and
+   `markdown-display-inline-images`: off at start, one command each turns them on for the
+   buffer, as Emacs's `C-c C-x C-v` and `C-c C-x C-i`.
+   - A link to a local image file, `[[file:x.png]]` or `![alt](x.png)`, gets a block below its
+     line, the picture's height, at most the text column's width and ADR 0231's 400 logical px
+     unless a width is given (`#+attr_org: :width`).
+   - Decoding is ADR 0231's helper's, never in oso's process, with its size caps; a file is read
+     only once its block would show. Remote addresses are never fetched. Opening a file still
+     reads nothing it names until the command turns images on.
+   - Cost: ADR 0231's about 1 ms a picture in the helper, and its texture budget.
+4. **A transcript's thumbnails** (ADR 0231, step 8): a block of the thumbnail's pixel height
+   instead of whole rows drawn over, so that no blank cells are left below a short picture.
+   Cost: nothing past the block.
+
+### 7. Agents and the dev socket
+
+The agent channel's and the dev socket's text stays rows of text; a block is reported as
+`{ "block": height }` between them, so an agent reads what the window shows without pixels.
+A scaled row is reported as its text.
+
+### PRs
+
+1. The height index in the BlockMap's summary, `y ↔ row`, on ADR 0231's whole-row blocks. No
+   visible change. Tests: a proptest of `y ↔ row` with blocks over folds and wrap.
+2. `Screen` rows with a top and a height; the renderer places rows by them; clicks by them. The
+   uniform path is benchmarked unchanged (the benchmarks are protected; asked first).
+3. Scrolling with mixed heights: rows in view by pixels, `scroll-margin`, `recenter`, paging,
+   `vscroll` for a block taller than the window.
+4. The cursor, the input method, labels, floats and the gutter by row pixels.
+5. Blocks in pixels for a transcript's thumbnails (after ADR 0231's step 8).
+6. Scaled lines: the atlas's raster size, shaping at a scale, the WrapMap's width per scaled
+   line, the goal column by `x`; Org's level 1 at 1.2.
+7. Markdown's level-1 headings.
+8. Inline images in Org and Markdown, and their commands.
+
+An e2e flow comes with 2, 3, 6 and 8.
+
+### Risks
+
+- **Scrolling:** mixed heights bring off-by-one rows at the window's bottom, a partly shown
+  last row, jitter when a tall row enters or leaves, and a block taller than the window. Each
+  rule moves from rows to pixels; a proptest of scrolling over random heights keeps point in
+  view.
+- **Clicks:** `y → row` and `x → cell` on a scaled row; a click on a block opens what it shows
+  or moves point to its line.
+- **Floats:** the completion popup, the prompt float and labels are placed below or on the
+  cursor's row; on a scaled row they take its pixel bottom, so a float can sit off the frame's
+  grid.
+- **The wrap map:** a scaled line's width differs from the window's; a scale coming or going
+  rewraps its line; the preedit on a scaled line shapes at its scale.
+- **e2e:** every flow reads rows by index. Uniform rows by default keep them as they are; the
+  new flows read tops and heights through the dev socket. Screenshots of scaled text differ by
+  font size between machines' scale factors.
+- **Speed:** a buffer with no tall row must cost nothing more per frame. A buffer with many
+  scaled headings costs the index's O(log n) per row in view.
+
+## Consequences
+
+- Org and Markdown can show headings and images as the author's Emacs does, and transcript
+  images take only their own height.
+- No accepted ADR changes. ADR 0006 already allows rows of other heights. ADR 0035's cell
+  grid says how many cells a cluster takes, which holds on every row, counted in a scaled
+  row's own cells. ADR 0052's rule, a glyph paints its cells and its row with two bands, holds
+  row by row, with a scaled row's cells and bands.
+- About eight PRs, each touching layout, scrolling or drawing, after ADR 0231's step 7.
+
+## Alternatives considered
+
+- **Keep level 1 bold and rows uniform** (today): no cost, no larger headings or inline
+  images; transcript thumbnails stay over whole blank rows.
+- **Taller rows with glyphs at the base size** (padding only): cheaper, no atlas size and no
+  column change, but no larger text, which is the point of a heading's height.
+- **Pixel heights for blocks only, no scaled lines:** images and thumbnails, no headings;
+  half the PRs (1–5, 8).
+- **Text scaling per window as the way to larger text:** scales everything, not a heading.

@@ -207,6 +207,9 @@ blocks) by keeping a height index in the BlockMap tree, so `y → row` stays
 O(log n). This is cheaper than retrofitting variable heights later.
 Until they are built, an Org level-1 heading is bold, not taller
 ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)).
+[ADR 0246](adr/0246-variable-row-heights.md) decides how they are built: blocks with a
+height in pixels and lines drawn at a scale, one height index for both, and what scrolling,
+clicks and floats then count in.
 
 ## Soft wrap and motion
 
