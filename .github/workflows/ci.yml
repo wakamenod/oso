@@ -181,7 +181,7 @@ jobs:
         with:
           # Only main writes the cache, so a branch cannot poison it.
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo test --locked -p oso-platform --lib -- sandbox::
+      - run: "cargo test --locked -p oso-platform --lib -- sandbox::"
       - run: cargo test --locked -p oso-platform --test sandbox_linux
       - run: cargo test --locked -p oso-view-helper --features helper --test helper
 
