@@ -132,6 +132,7 @@ pub oso_core::buffer::Mode::Page
 pub oso_core::buffer::Mode::PageList
 pub oso_core::buffer::Mode::PageText
 pub oso_core::buffer::Mode::Pdf
+pub oso_core::buffer::Mode::PdfOccur
 pub oso_core::buffer::Mode::PdfOutline
 pub oso_core::buffer::Mode::Plan
 pub oso_core::buffer::Mode::RenamePreview
@@ -2199,7 +2200,6 @@ impl core::cmp::PartialEq for oso_core::editor::ImageChange
 pub fn oso_core::editor::ImageChange::eq(&self, &oso_core::editor::ImageChange) -> bool
 impl core::fmt::Debug for oso_core::editor::ImageChange
 pub fn oso_core::editor::ImageChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for oso_core::editor::ImageChange
 impl core::marker::StructuralPartialEq for oso_core::editor::ImageChange
 pub enum oso_core::editor::ImageFit
 pub oso_core::editor::ImageFit::Both
@@ -2645,6 +2645,23 @@ impl core::fmt::Display for oso_core::editor::NoPair
 pub fn oso_core::editor::NoPair::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::NoPair
 impl core::marker::StructuralPartialEq for oso_core::editor::NoPair
+pub enum oso_core::editor::OccurAct
+pub oso_core::editor::OccurAct::Again
+pub oso_core::editor::OccurAct::FromSearch
+pub oso_core::editor::OccurAct::Goto
+pub oso_core::editor::OccurAct::Read
+pub oso_core::editor::OccurAct::Read::literal: bool
+pub oso_core::editor::OccurAct::Start
+pub oso_core::editor::OccurAct::Start::pattern: alloc::string::String
+pub oso_core::editor::OccurAct::View
+impl core::clone::Clone for oso_core::editor::OccurAct
+pub fn oso_core::editor::OccurAct::clone(&self) -> oso_core::editor::OccurAct
+impl core::cmp::Eq for oso_core::editor::OccurAct
+impl core::cmp::PartialEq for oso_core::editor::OccurAct
+pub fn oso_core::editor::OccurAct::eq(&self, &oso_core::editor::OccurAct) -> bool
+impl core::fmt::Debug for oso_core::editor::OccurAct
+pub fn oso_core::editor::OccurAct::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::OccurAct
 pub enum oso_core::editor::OrgCommand
 pub oso_core::editor::OrgCommand::Cycle
 pub oso_core::editor::OrgCommand::ForceArchived
@@ -2772,6 +2789,7 @@ pub oso_core::editor::PdfChange::JumpToRegister(char)
 pub oso_core::editor::PdfChange::Last
 pub oso_core::editor::PdfChange::LineOrPage(i64)
 pub oso_core::editor::PdfChange::Next(i64)
+pub oso_core::editor::PdfChange::Occur(oso_core::editor::OccurAct)
 pub oso_core::editor::PdfChange::Outline(oso_core::editor::OutlineAct)
 pub oso_core::editor::PdfChange::Reset
 pub oso_core::editor::PdfChange::Rotate(i8)
@@ -2786,7 +2804,6 @@ impl core::cmp::PartialEq for oso_core::editor::PdfChange
 pub fn oso_core::editor::PdfChange::eq(&self, &oso_core::editor::PdfChange) -> bool
 impl core::fmt::Debug for oso_core::editor::PdfChange
 pub fn oso_core::editor::PdfChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for oso_core::editor::PdfChange
 impl core::marker::StructuralPartialEq for oso_core::editor::PdfChange
 pub enum oso_core::editor::PdfSearch
 pub oso_core::editor::PdfSearch::Done
@@ -4960,7 +4977,6 @@ impl core::cmp::PartialEq for oso_core::editor::ImageRequest
 pub fn oso_core::editor::ImageRequest::eq(&self, &oso_core::editor::ImageRequest) -> bool
 impl core::fmt::Debug for oso_core::editor::ImageRequest
 pub fn oso_core::editor::ImageRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for oso_core::editor::ImageRequest
 impl core::marker::StructuralPartialEq for oso_core::editor::ImageRequest
 pub struct oso_core::editor::Isearch
 impl oso_core::editor::Isearch
@@ -8505,6 +8521,7 @@ pub oso_core::syntax::Highlight::Keyword
 pub oso_core::syntax::Highlight::Link
 pub oso_core::syntax::Highlight::Macro
 pub oso_core::syntax::Highlight::Markup
+pub oso_core::syntax::Highlight::Match
 pub oso_core::syntax::Highlight::OrgHeading(u8)
 pub oso_core::syntax::Highlight::OrgMeta
 pub oso_core::syntax::Highlight::OrgNested

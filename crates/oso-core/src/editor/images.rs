@@ -23,7 +23,7 @@ pub(super) struct Views {
 }
 
 /// What an image-mode command asks of the host: `change` to the view `window` has of `buffer`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ImageRequest {
     pub window: WindowId,
     pub buffer: BufferId,
@@ -31,7 +31,7 @@ pub struct ImageRequest {
 }
 
 /// A change to how a window shows a picture, as Emacs's image-mode makes it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ImageChange {
     /// Its size as shown times this, which is more than 0 (`i +`, `i -`, `C-<wheel>`).
     Zoom(f64),
@@ -71,7 +71,7 @@ pub enum ImageChange {
 }
 
 /// A change to a window's view of a PDF, as pdf-tools' pdf-view-mode makes it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum PdfChange {
     /// Show the page this many after the one shown, before it if negative; past the first or
     /// the last, stay and say so (`n`, `p`).
@@ -115,6 +115,9 @@ pub enum PdfChange {
     /// Search the PDF's text as isearch searches a buffer's, or act on the search under way
     /// (step 6b).
     Search(PdfSearch),
+    /// List the PDF's lines that match a pattern in a buffer of their own, or act on that list
+    /// from its buffer (`M-s o`, step 6c).
+    Occur(OccurAct),
 }
 
 /// What a key of a PDF's search asks (step 6b), as pdf-tools' isearch does.
@@ -149,6 +152,27 @@ pub enum OutlineAct {
     ToCurrentPage,
     /// Quit the outline's window and kill its buffer (`C-c C-q`).
     QuitAndKill,
+}
+
+/// What a key of pdf-tools' occur asks (step 6c), from the PDF's window, the search's prompt or
+/// the list's own buffer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OccurAct {
+    /// Read a pattern in a prompt that offers the last one, a regexp, or a string if `literal`
+    /// (`M-s o`, `C-u M-s o`).
+    Read { literal: bool },
+    /// List the lines that match `pattern`, as the prompt read it: empty for the one it offered.
+    Start { pattern: String },
+    /// End the search under way where it is, and list the lines its string matches (`M-s o` in
+    /// its prompt).
+    FromSearch,
+    /// Show the match of the line at point in the PDF's window, and select it (`RET`).
+    Goto,
+    /// Show the match of the line at point in the PDF's window, staying in the list (`C-o`,
+    /// `SPC`).
+    View,
+    /// List the lines that match the list's pattern again (`g`).
+    Again,
 }
 
 /// A change to how fast an animation plays, as Emacs's image-mode makes it.

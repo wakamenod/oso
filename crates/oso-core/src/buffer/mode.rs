@@ -228,6 +228,10 @@ pub enum Mode {
     /// entry a line, indented by its depth, with its page; its keys go to the page in the PDF's
     /// window.
     PdfOutline,
+    /// The lines of a PDF that match a pattern, as pdf-tools' `pdf-occur-buffer-mode` lists
+    /// them (ADR 0231, step 6c): one match a line, after its page; its keys show the match in the
+    /// PDF's window.
+    PdfOccur,
     /// `*Help*` and `*Lossage*`, which oso writes, as Emacs's help-mode: `q` quits the window,
     /// `SPC` and `DEL` scroll (ADR 0247).
     Help,
@@ -396,6 +400,7 @@ impl Mode {
             // As pdf-tools' pdf-view-mode names itself.
             Self::Pdf => "PDFView",
             Self::PdfOutline => "PDF Outline",
+            Self::PdfOccur => "PDF Occur",
             Self::Help => "Help",
         }
     }
@@ -452,6 +457,7 @@ impl Mode {
             | Self::Worktrees
             | Self::SpacePulls
             | Self::PdfOutline
+            | Self::PdfOccur
             | Self::Help
             | Self::Review
             | Self::ReviewFiles
@@ -545,6 +551,7 @@ impl Mode {
             | Self::Worktrees
             | Self::SpacePulls
             | Self::PdfOutline
+            | Self::PdfOccur
             | Self::Help
             | Self::Review
             | Self::ReviewFiles

@@ -4,7 +4,8 @@
 //! its PDF role, what pdf-view-mode's keys change, its window's modeline's `P3/12`, and what
 //! agents learn of it; what the helper read of the PDF beside its pages, its outline and page
 //! labels (`lists`), which `o` and `M-g l` use (`outline`, step 5d); and `C-s` and `C-r`'s
-//! search through its pages' texts, whose matches its page shows marked (`search`, step 6b).
+//! search through its pages' texts, whose matches its page shows marked (`search`, step 6b),
+//! and `M-s o`'s list of the lines that match (`search`, step 6c).
 //!
 //! Must not depend on: a decoder, or anything that blocks the UI thread; what a view asks and
 //! shows is `pages`'.
@@ -100,7 +101,7 @@ impl Images {
         match change {
             PdfChange::Rotate(_) => {
                 let mut views = self.pdfs.iter_mut().filter(|view| view.buffer == buffer);
-                return views.try_for_each(|view| view.change(change, cell));
+                return views.try_for_each(|view| view.change(change.clone(), cell));
             }
             PdfChange::ToRegister(name) => return self.register_pdf((window, buffer), name, false),
             PdfChange::JumpToRegister(name) => {
@@ -355,6 +356,9 @@ impl App {
         if let PdfChange::Search(asked) = change {
             return self.pdf_search(window, buffer, asked);
         }
+        if let PdfChange::Occur(act) = change {
+            return self.occur_act(window, buffer, act);
+        }
         let cell = self.view.as_ref().map_or((0, 0), |view| {
             let grid = view.render_state.pixel_grid();
             let (origin, cell) = (grid.cell(0, 0), grid.cell(1, 1));
@@ -376,6 +380,7 @@ impl App {
     /// list the selected PDF's labels.
     pub(super) fn note_pdfs(&mut self) {
         self.sync_pdf_search();
+        self.sync_pdf_occur();
         let notes: Vec<(WindowId, String)> = self
             .editor
             .windows()

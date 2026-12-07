@@ -189,6 +189,9 @@ impl Face {
             Highlight::UsageBar => Self::UsageBar,
             Highlight::UsageWarning => Self::UsageWarning,
             Highlight::UsageCritical => Self::UsageCritical,
+            // Drawn as a completion's matched characters: a highlight colours text alone, and
+            // the search's faces colour what is behind it.
+            Highlight::Match => Self::CompletionMatch,
         }
     }
 

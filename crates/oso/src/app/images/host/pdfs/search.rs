@@ -30,17 +30,16 @@ use oso_core::buffer::BufferId;
 use oso_core::editor::PdfSearch;
 use oso_core::minibuffer::{Kind, PromptId};
 use oso_core::window::WindowId;
-use oso_render::{Face, ImageMark};
-use oso_view::client::Answer;
-use oso_view::message::PageText;
 use regex::Regex;
 
 use super::super::super::super::App;
-use super::super::super::pages::{List, Mark, PdfView};
+use super::super::super::pages::Mark;
 use crate::commands::{PDF_SEARCH_ANSWER, PDF_SEARCH_HISTORY};
 
 mod clear;
 mod found;
+mod kept;
+mod occur;
 mod texts;
 
 use found::{Found, from_match, matches, nearest};
@@ -64,6 +63,8 @@ const MOST_MARKS: usize = 192;
 pub(in crate::app::images) struct Searches {
     texts: Texts,
     search: Option<Search>,
+    /// The occur list, whose pages' texts are the search's (step 6c).
+    occur: occur::Occurs,
 }
 
 /// A search under way.
@@ -302,98 +303,6 @@ fn next_page(page: u32, backward: bool, pages: u32) -> Option<u32> {
     }
 }
 
-impl Searches {
-    /// Wants `view` to ask for the text of the page the search waits for, if it is of the
-    /// search's buffer, asks for nothing, and no view of the buffer, `texting` says, asks for
-    /// a page's text already.
-    pub(super) fn give(&self, view: &mut PdfView, texting: bool) {
-        let Some(search) = self.search.as_ref().map(|search| &search.finder) else {
-            return;
-        };
-        let ours = view.buffer == search.buffer && view.revision == search.revision;
-        if !ours || texting || view.wants.is_some() || view.listing.is_some() {
-            return;
-        }
-        if let Some(page) = search.wanted
-            && !self.texts.holds(search.buffer, search.revision, page)
-        {
-            view.wants = Some(List::Text(page));
-        }
-    }
-
-    /// Takes in `answer`, the text of `page` of `buffer` at `revision`: a page whose text could
-    /// not be read is searched as one with none.
-    pub(super) fn answered(
-        &mut self,
-        (buffer, revision, page): (BufferId, u64, u32),
-        answer: Answer,
-    ) {
-        let text = match answer {
-            Answer::Text(text) => text,
-            _ => PageText::default(),
-        };
-        self.texts.put((buffer, revision, page), Arc::new(text));
-    }
-
-    /// Adds to `marks` the matches on `page`, the page `window`'s picture of `buffer` at
-    /// `revision` is of, the current one first and in its own face.
-    pub(super) fn mark(
-        &self,
-        (window, buffer, revision): (WindowId, BufferId, u64),
-        page: Option<u32>,
-        marks: &mut Vec<ImageMark>,
-    ) {
-        let Some(search) = &self.search else {
-            return;
-        };
-        let ours = search.window == window;
-        let search = &search.finder;
-        let ours = ours && search.buffer == buffer && search.revision == revision;
-        let Some(page) = page.filter(|_| ours) else {
-            return;
-        };
-        let Some((_, found)) = search.found.iter().find(|(each, _)| *each == page) else {
-            return;
-        };
-        let current = search
-            .current
-            .and_then(|(on, at)| (on == page).then_some(at));
-        let current = current.and_then(|at| found.get(at).map(|found| (at, found)));
-        fn areas(found: &Found, face: Face) -> impl Iterator<Item = ImageMark> + '_ {
-            (found.areas.iter()).map(move |area| ImageMark { area: *area, face })
-        }
-        let first = current.map(|(_, found)| areas(found, Face::SearchCurrent));
-        let rest = (found.iter().enumerate())
-            .filter(|(at, _)| current.is_none_or(|(current, _)| current != *at))
-            .flat_map(|(_, found)| areas(found, Face::SearchMatch));
-        marks.extend(first.into_iter().flatten().chain(rest).take(MOST_MARKS));
-    }
-
-    /// What the agent channel says of the search of `buffer` on `page`, the page a window
-    /// shows: how many matches it has and which is current, from 1; nothing of the string or
-    /// of the text.
-    pub(super) fn counts(&self, buffer: BufferId, page: u32) -> serde_json::Value {
-        let search = self.search.as_ref().map(|search| &search.finder);
-        let Some(search) = search.filter(|search| search.buffer == buffer) else {
-            return serde_json::Value::Null;
-        };
-        let found = search.found.iter().find(|(each, _)| *each == page);
-        let current = search
-            .current
-            .and_then(|(on, at)| (on == page).then_some(at + 1));
-        serde_json::json!({
-            "matches": found.map(|(_, found)| found.len()),
-            "current": current,
-            "failing": search.failing,
-        })
-    }
-
-    /// Lets go of the texts of buffers `alive` says are gone.
-    pub(super) fn forget(&mut self, alive: impl Fn(BufferId) -> bool) {
-        self.texts.forget(alive);
-    }
-}
-
 impl App {
     /// What a PDF's search command asked of `window`'s view of `buffer`.
     pub(super) fn pdf_search(&mut self, window: WindowId, buffer: BufferId, asked: PdfSearch) {
@@ -422,6 +331,7 @@ impl App {
     /// counted.
     fn start_pdf_search(&mut self, window: WindowId, buffer: BufferId, backward: bool) {
         self.end_pdf_search(false);
+        self.images.kept.searches.occur.hide_shown();
         let view = (self.images.pdfs.iter())
             .find(|view| view.window == window && view.buffer == buffer && view.pages.is_some());
         let Some((revision, start, start_page)) =
@@ -493,7 +403,7 @@ impl App {
             self.search_typed(typed, view);
         }
         let pages = self.images.pdfs[view].pages.unwrap_or(0);
-        let Searches { texts, search } = &mut self.images.kept.searches;
+        let Searches { texts, search, .. } = &mut self.images.kept.searches;
         let Some(Search {
             prompt: own,
             said: told,

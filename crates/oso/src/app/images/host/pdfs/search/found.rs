@@ -12,6 +12,9 @@
 //!   as the line breaks PDFKit adds, add nothing, and a match of only those is left out.
 //! - Areas are fractions of the page as its pixels are, before a view turns it: left, top,
 //!   right and bottom.
+//! - The occur list (step 6c) takes each match with where it is in the text, for its line.
+
+use std::ops::Range;
 
 use oso_view::message::{CharBox, PageText};
 use regex::Regex;
@@ -31,18 +34,32 @@ impl Found {
 
 /// Every match of `regex` in `page`, from the top, then the left.
 pub(super) fn matches(regex: &Regex, page: &PageText) -> Vec<Found> {
+    each_match(regex, page, usize::MAX)
+        .into_iter()
+        .map(|(_, found)| found)
+        .collect()
+}
+
+/// The first `most` matches of `regex` in `page`, each with where it is in the page's text, in
+/// bytes, from the top, then the left.
+pub(super) fn each_match(
+    regex: &Regex,
+    page: &PageText,
+    most: usize,
+) -> Vec<(Range<usize>, Found)> {
     // Where each character starts, in bytes, for a match's characters.
     let starts: Vec<usize> = page.text.char_indices().map(|(at, _)| at).collect();
     let index = |byte: usize| starts.partition_point(|&at| at < byte);
-    let mut found: Vec<Found> = regex
+    let mut found: Vec<(Range<usize>, Found)> = regex
         .find_iter(&page.text)
         .filter_map(|found| {
             let boxes = page.boxes.get(index(found.start())..index(found.end()))?;
             let areas = areas(boxes);
-            (!areas.is_empty()).then_some(Found { areas })
+            (!areas.is_empty()).then_some((found.range(), Found { areas }))
         })
+        .take(most)
         .collect();
-    found.sort_by(|a, b| {
+    found.sort_by(|(_, a), (_, b)| {
         let (a, b) = (a.start(), b.start());
         (a[1].total_cmp(&b[1])).then(a[0].total_cmp(&b[0]))
     });

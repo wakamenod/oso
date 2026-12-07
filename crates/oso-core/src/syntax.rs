@@ -259,6 +259,10 @@ pub enum Highlight {
     UsageWarning,
     /// A limit past 90% used, or one the CLI calls critical.
     UsageCritical,
+    /// A match of a search, listed with its line as occur lists it: a PDF's occur list (ADR
+    /// 0231, step 6c), drawn in the colour of a completion's matched characters. Only the host
+    /// gives it; no parser does.
+    Match,
     /// One of a terminal's 16 colors, 0 to 15, in a terminal's copy (ADR 0203, step 3): drawn in
     /// the theme's `terminal-color-N`. Only the host gives these; no parser does.
     Terminal(u8),

@@ -101,6 +101,7 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::Worktrees
         | Mode::SpacePulls
         | Mode::PdfOutline
+        | Mode::PdfOccur
         | Mode::Help
         | Mode::Review
         | Mode::ReviewFiles

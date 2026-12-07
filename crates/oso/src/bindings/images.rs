@@ -13,16 +13,17 @@
 //! `pdf-outline-buffer-mode-map` has them (step 5d-1), its folding among them (step 5d-2), but
 //! its follow mode and mouse, which come with links; and `C-s` and `C-r` for its search, as
 //! `pdf-isearch-minor-mode` binds them (step 6b), whose prompt's own keys are
-//! [`crate::commands::PDF_SEARCH_KEYS`].
+//! [`crate::commands::PDF_SEARCH_KEYS`]; and `M-s o` for the occur list, and the list's own keys,
+//! as `pdf-occur-buffer-mode-map` has them (step 6c), but its tablist's.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
 use oso_core::command::Registry;
 use oso_core::keymap::Keymap;
 
-/// The tables of an image-mode buffer, a picture's file shown as text, a PDF's buffer and a
-/// PDF's outline, in that order.
-pub const TABLES: [&[(&str, &str)]; 4] = [IMAGE, AS_TEXT, PDF, PDF_OUTLINE];
+/// The tables of an image-mode buffer, a picture's file shown as text, a PDF's buffer, a PDF's
+/// outline and its occur list, in that order.
+pub const TABLES: [&[(&str, &str)]; 5] = [IMAGE, AS_TEXT, PDF, PDF_OUTLINE, PDF_OCCUR];
 
 /// Key sequences and the commands they run, in an image-mode buffer only.
 pub const IMAGE: &[(&str, &str)] = &[
@@ -97,6 +98,7 @@ pub const PDF: &[(&str, &str)] = &[
     ("o", "pdf-outline"),
     ("C-s", "pdf-isearch-forward"),
     ("C-r", "pdf-isearch-backward"),
+    ("M-s o", "pdf-occur"),
     ("<", "pdf-view-first-page"),
     (">", "pdf-view-last-page"),
     ("SPC", "pdf-view-scroll-up-or-next-page"),
@@ -180,4 +182,16 @@ pub const PDF_OUTLINE: &[(&str, &str)] = &[
     (".", "pdf-outline-move-to-current-page"),
     ("q", "quit-window"),
     ("C-c C-q", "pdf-outline-quit-and-kill"),
+];
+
+/// Key sequences and the commands they run, in a PDF's occur list only: `pdf-occur-buffer-mode`'s
+/// own, but its tablist's sorting and marking.
+pub const PDF_OCCUR: &[(&str, &str)] = &[
+    ("n", "next-line"),
+    ("p", "previous-line"),
+    ("RET", "pdf-occur-goto-occurrence"),
+    ("C-o", "pdf-occur-view-occurrence"),
+    ("SPC", "pdf-occur-view-occurrence"),
+    ("g", "pdf-occur-revert-buffer"),
+    ("q", "quit-window"),
 ];

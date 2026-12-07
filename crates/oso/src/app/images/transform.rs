@@ -250,7 +250,7 @@ mod tests {
     fn changed(changes: &[ImageChange], size: (u32, u32)) -> Transform {
         let mut transform = Transform::default();
         for change in changes {
-            transform.change(*change, size, ROOM).unwrap();
+            transform.change(change.clone(), size, ROOM).unwrap();
         }
         transform
     }

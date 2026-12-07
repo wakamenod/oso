@@ -134,7 +134,8 @@ impl App {
     pub(in crate::app) fn sync_images(&mut self) {
         let requests = self.take_view_requests();
         if requests.is_empty() {
-            return self.sync_pdf_search();
+            self.sync_pdf_search();
+            return self.sync_pdf_occur();
         }
         let grid = self
             .view

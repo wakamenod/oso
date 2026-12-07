@@ -256,6 +256,7 @@ impl Editor {
             | Mode::Worktrees
             | Mode::SpacePulls
             | Mode::PdfOutline
+            | Mode::PdfOccur
             | Mode::Help
             | Mode::Review
             | Mode::ReviewFiles
@@ -972,6 +973,14 @@ mod tests {
         assert!(editor.set_internal_highlights(tasks, row).is_none());
         let shown = editor.buffer(tasks).unwrap().highlights().unwrap();
         assert_eq!(shown.at(0), Some(Highlight::EnghiCurrent));
+        // So does a PDF's occur list (ADR 0231, step 6c), its matches drawn.
+        let occur = editor.add_internal_buffer("*PDF-Occur*", Mode::PdfOccur);
+        editor.set_internal_text(occur, "1: a word");
+        let mut found = Highlights::new("1: a word".len());
+        found.replace(5..9, [(4, Some(Highlight::Match))]);
+        assert!(editor.set_internal_highlights(occur, found).is_none());
+        let shown = editor.buffer(occur).unwrap().highlights().unwrap();
+        assert_eq!((shown.at(4), shown.at(5)), (None, Some(Highlight::Match)));
         // Another internal buffer, and a buffer of the person's, take none.
         let report = editor.add_internal_buffer("*Report*", Mode::Fundamental);
         editor.set_internal_text(report, "⚠ ask\n");
