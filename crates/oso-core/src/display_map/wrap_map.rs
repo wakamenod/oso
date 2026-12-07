@@ -44,6 +44,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use self::builder::Builder;
+pub(crate) use self::fit::Columns;
 use self::fit::Fit;
 pub(crate) use self::heights::RowHeights;
 pub(crate) use self::job::SPLICES_READ;
@@ -88,7 +89,7 @@ struct Row {
     /// clusters after its first are, but on the cell where it broke (ADR 0229, 7). No rewrap
     /// starts at such a row, as its column is not its offset's, nor joins old rows there.
     back: u8,
-    /// [`CONTINUES`] and [`TABS`].
+    /// [`CONTINUES`], [`TABS`] and [`SCALED`].
     flags: u8,
     /// The height in physical pixels of the block below its line, on its line's last row
     /// (ADR 0250, ADR 0246): one row after it that holds no text; 0 for none.
@@ -99,6 +100,8 @@ struct Row {
 const CONTINUES: u8 = 1;
 /// A [`Row`] that holds a tab, whose cells depend on its column modulo the tab width.
 const TABS: u8 = 2;
+/// A [`Row`] of a line drawn at a scale (ADR 0246): as tall as a scaled cell, its cells as wide.
+const SCALED: u8 = 4;
 
 impl Row {
     /// A row `len` bytes long, whose line goes on if it `continues`, holding a tab if `tabs`,
@@ -120,6 +123,19 @@ impl Row {
     /// Whether it holds a tab.
     fn tabs(self) -> bool {
         self.flags & TABS != 0
+    }
+
+    /// The same row, of a line drawn at a scale if `scaled` (ADR 0246).
+    fn at_scale(self, scaled: bool) -> Self {
+        Self {
+            flags: self.flags | if scaled { SCALED } else { 0 },
+            ..self
+        }
+    }
+
+    /// Whether its line is drawn at a scale.
+    fn scaled(self) -> bool {
+        self.flags & SCALED != 0
     }
 
     /// The rows of the block below it as the screen counts them: 1, or 0 for none.
@@ -152,6 +168,8 @@ struct WrapSummary {
     blocks: usize,
     /// Their heights in physical pixels (ADR 0246).
     block_px: usize,
+    /// The rows of lines drawn at a scale, which `rows` counts too (ADR 0246).
+    scaled: usize,
 }
 
 impl Summary for WrapSummary {
@@ -162,6 +180,7 @@ impl Summary for WrapSummary {
         self.tabs |= other.tabs;
         self.blocks += other.blocks;
         self.block_px += other.block_px;
+        self.scaled += other.scaled;
     }
 }
 
@@ -177,6 +196,7 @@ impl Item for WrapItem {
                 tabs: false,
                 blocks: 0,
                 block_px: 0,
+                scaled: 0,
             },
             Self::Rows(rows) => WrapSummary {
                 bytes: rows.iter().map(|row| row.len as usize).sum(),
@@ -185,6 +205,7 @@ impl Item for WrapItem {
                 tabs: rows.iter().any(|row| row.tabs()),
                 blocks: rows.iter().map(|row| row.block_rows()).sum(),
                 block_px: rows.iter().map(|row| usize::from(row.below)).sum(),
+                scaled: rows.iter().filter(|row| row.scaled()).count(),
             },
         }
     }
@@ -210,8 +231,8 @@ impl Dimension<WrapSummary> for ViewRows {
     }
 }
 
-/// Where an item starts: its offset, its first view row, the logical lines before it, and the
-/// blocks before it and their pixels.
+/// Where an item starts: its offset, its first view row, the logical lines before it, the
+/// blocks before it and their pixels, and the rows of scaled lines before it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Start {
     bytes: usize,
@@ -219,6 +240,7 @@ struct Start {
     lines: usize,
     blocks: usize,
     block_px: usize,
+    scaled: usize,
 }
 
 impl Dimension<WrapSummary> for Start {
@@ -228,6 +250,7 @@ impl Dimension<WrapSummary> for Start {
         self.lines += summary.lines;
         self.blocks += summary.blocks;
         self.block_px += summary.block_px;
+        self.scaled += summary.scaled;
     }
 }
 
@@ -292,13 +315,13 @@ impl WrapSnapshot {
     /// The view rows of `display` in a window `columns` cells wide: each row holds one
     /// column less, for the mark. O(n), so a large buffer is wrapped off the UI thread.
     pub fn new(display: &DisplaySnapshot, columns: usize) -> Self {
-        Self::with_fit(display, Fit::new(columns, false))
+        Self::with_fit(display, Fit::new(Columns::uniform(columns), false))
     }
 
     /// [`WrapSnapshot::new`] of a buffer whose rows are indented (`indent.rs`).
     #[cfg(test)]
     pub(crate) fn indenting(display: &DisplaySnapshot, columns: usize) -> Self {
-        Self::with_fit(display, Fit::new(columns, true))
+        Self::with_fit(display, Fit::new(Columns::uniform(columns), true))
     }
 
     /// The view rows of `display` with nothing wrapped: one per logical line.
@@ -338,7 +361,7 @@ impl WrapSnapshot {
     /// fit from its bytes.
     #[cfg(test)]
     fn scanned(display: &DisplaySnapshot, columns: usize) -> Self {
-        let fit = Fit::new(columns, false);
+        let fit = Fit::new(Columns::uniform(columns), false);
         let mut builder = Builder::new(true);
         let mut stream = RowStream::new(display, 0, fit);
         stream.plain = false;
@@ -378,6 +401,11 @@ impl WrapSnapshot {
     /// wraps.
     pub(crate) fn width(&self) -> usize {
         self.fit.width
+    }
+
+    /// Those of a row of a line drawn at a scale, in its own cells (ADR 0246).
+    pub(crate) fn scaled_width(&self) -> usize {
+        self.fit.scaled
     }
 
     /// The cells logical line `line`'s first row is drawn after, and those of each row it goes
@@ -521,7 +549,7 @@ impl WrapSnapshot {
 /// How many view rows `display` takes from its start in a window `columns` wide, as its wrap
 /// breaks them, counting no more than `most`: it reads only those rows.
 pub(crate) fn rows_at_most(display: &DisplaySnapshot, columns: usize, most: usize) -> usize {
-    let fit = Fit::new(columns, false);
+    let fit = Fit::new(Columns::uniform(columns), false);
     RowStream::new(display, 0, fit).take(most).count().max(1)
 }
 
@@ -535,5 +563,7 @@ mod fold_tests;
 mod height_tests;
 #[cfg(test)]
 mod prefix_tests;
+#[cfg(test)]
+mod scaled_tests;
 #[cfg(test)]
 mod tests;

@@ -360,6 +360,60 @@ nothing changes visibly; and 5b, each thumbnail's block exactly its picture's he
   channel's and the dev socket's `{ "block": px }`. The e2e flows that set blocks set them in
   pixels, three of the grid's rows tall where they were three rows.
 
+## PR 6, as built
+
+The plan's nine questions were answered as recommended on 2026-12-07; the author answered the
+visible ones. PR 6 is two PRs: 6a, the core, the renderer and the host's second font, with no
+mode turning a scale on, so nothing changes on screen; and 6b, Org's level-1 headings.
+
+- **Which lines (amends §1 and §6):** a display line is scaled when its first buffer line is a
+  level-1 heading, read from the heading index (ADR 0237), which counts them in its summary, so
+  whether a buffer has any is O(1) and the next from an offset a seek. A folded heading stays
+  scaled. The whole display line scales, its prefix and its fold's placeholder too. A mode
+  turns it on per buffer (`Editor::set_scaled_lines`, crate-private); every Org buffer does,
+  with no setting (6b).
+- **Columns (a precision of §3):** a scaled line's row holds `floor(columns × cell width /
+  scaled cell width)` of its cells, and wraps at one less, the mark's column aside, as a base
+  row does (`floor(columns × cw / scw) - 1`), never below `MIN_COLUMNS - 1`. Cell widths are
+  whole pixels, as the grid gives them. A new grid whose widths changed wraps the windows
+  again; a new height alone rebuilds nothing.
+- **The summary:** a view row's flags byte gains a scaled bit, so a row stays 8 bytes, and the
+  summary counts the rows of scaled lines beside the rest, so a prefix's pixels are
+  `(rows - scaled) × base + scaled × scaled height + blocks' pixels`. A line whose scale changed
+  wraps again from its start; a run of whole lines never holds a scaled one, and provisional
+  rows count a scaled line's row at once, as they do a block's. Past a command's budget, while
+  any line is scaled, provisional rows join the old ones only where a line starts before and
+  after the edit, so that no old row of a line whose scale changed, or that a fold joined to a
+  heading, is kept.
+- **Tall rows:** blocks and scaled lines both make a window's rows tall
+  (`Rows::has_tall_rows`): pixel scrolling, the screen's pixel paths and `shown_bytes` take
+  them; a buffer with neither keeps the uniform path. A window on a buffer that does not wrap
+  holds rows that never wrap while the buffer has scaled lines, as it does with blocks.
+- **The screen:** a `ScreenRow` says whether it is `scaled`, its height is a scaled cell's, and
+  its columns, origin, lead and mark are in its own cells; `Screen::row_columns(row)` gives the
+  cells it holds across the text area.
+- **The goal (§3):** a goal taken on a scaled line is `Goal::Scaled(column)`. On a line of the
+  other kind a goal lands on the cell under its pixels, `floor(c × cw / scw)` or
+  `floor(c × scw / cw)`, as Emacs's `line-move-visual` does; `motion::move_lines` takes the
+  two widths, which `Editor::cell_widths` gives. A restart carries the goal as
+  `{ "column": c, "scaled": true }`.
+- **Clicks (§4):** `Editor::click_point(id, y, x)` takes `x` in physical pixels from the text
+  area's left, and the row under `y` finds its cell by its own width.
+- **The cursor and floats:** the input method's rectangle is the scaled cell's; a float at
+  point starts at the base cell under the cursor's pixels.
+- **The line number (amends §4):** the gutter draws a scaled row's number in the base size on
+  the row's baseline, not at its top, as the author's Emacs does.
+- **The renderer and the host:** the host loads the font a second time at `HEADING_SCALE`
+  (1.2) times the scale factor, and gives the renderer both; the renderer shapes and
+  rasterizes a scaled row with the second, and the grid it gives carries the scaled cell's
+  size. The dev socket's `grid` gives it as `scaled`.
+- **The uniform path:** a buffer with no scaled line costs the tests that it has none, as with
+  blocks. No benchmark changed.
+- **Tests:** scaled rows wrap at their width and weigh a scaled row's pixels, kept through
+  folds and edits as rows from scratch and a reference made of two uniform wraps say, and
+  provisional ones; a window's screen, clicks, the goal across scales and the input method's
+  rectangle on a scaled row; a restart's goal.
+
 ## Consequences
 
 - Org and Markdown can show headings and images as the author's Emacs does, and transcript

@@ -14,7 +14,8 @@ use crate::display_map::{Block, DisplayMap, TabWidth};
 use crate::rope::Rope;
 
 /// Each row's height, as `at_y` says what is at each `y`: a row of text's the weight's, a
-/// block's the block's below its row's line in `display`, which `wrap`'s rows are of.
+/// scaled line's the scaled weight's (ADR 0246), a block's the block's below its row's line in
+/// `display`, which `wrap`'s rows are of.
 fn reference_heights(
     wrap: &WrapSnapshot,
     display: &DisplaySnapshot,
@@ -22,7 +23,10 @@ fn reference_heights(
 ) -> Vec<usize> {
     (0..wrap.y_count())
         .map(|y| match wrap.at_y(y) {
-            AtY::Text(_) => weights.row,
+            AtY::Text(index) => match display.line_scaled(wrap.row(display, index).line) {
+                true => weights.scaled,
+                false => weights.row,
+            },
             AtY::Block { row } => {
                 let row = wrap.row(display, row);
                 (display.block_below(row.line, row.end)).map_or(0, |block| block.height.into())
@@ -128,7 +132,10 @@ fn a_blocks_row_is_as_tall_as_the_block_after_its_line() {
     assert_eq!(wrap.height_of(2, heights), 20);
     // Shorter than a row of text, and a font of another size: the block keeps its pixels.
     let (wrap, _) = wrap_with("ab\ncd\nef", &[block(1, 3)], None);
-    let weights = Weights { row: 10 };
+    let weights = Weights {
+        row: 10,
+        scaled: 10,
+    };
     assert_eq!(wrap.top_with(2, weights), 20);
     assert_eq!(wrap.top_with(3, weights), 23);
     assert_eq!(wrap.at_px_with(22, weights), (2, 2));
@@ -145,7 +152,15 @@ fn a_row_holds_the_tallest_block_in_eight_bytes() {
     let heights = RowHeights::new(20);
     assert_eq!(wrap.height_of(1, heights), tallest, "taken as the tallest");
     assert_eq!(wrap.px_count(heights), 2 * 20 + tallest as usize);
-    check(&wrap, &display, Weights { row: 20 }).unwrap();
+    check(
+        &wrap,
+        &display,
+        Weights {
+            row: 20,
+            scaled: 20,
+        },
+    )
+    .unwrap();
 }
 
 #[test]
@@ -159,7 +174,10 @@ fn an_empty_buffer_has_one_row() {
     );
     assert_eq!(heights.uniform_at(500, 0), (0, 19));
     let (wrap, display) = wrap_with("", &[block(0, 2)], None);
-    let weights = Weights { row: 10 };
+    let weights = Weights {
+        row: 10,
+        scaled: 10,
+    };
     check(&wrap, &display, weights).unwrap();
     assert_eq!(wrap.px_count_with(weights), 12);
 }
@@ -183,11 +201,11 @@ proptest! {
         let blocks: Vec<Block> =
             blocks.iter().map(|&(line, height)| block(line, height)).collect();
         let (wrap, display) = wrap_with(&text, &blocks, columns);
-        check(&wrap, &display, Weights { row })?;
+        check(&wrap, &display, Weights { row, scaled: row })?;
         // Through the window's heights as through the weights.
         let heights = RowHeights::new(u32::try_from(row).unwrap());
         for y in 0..wrap.y_count() {
-            prop_assert_eq!(wrap.top_of(y, heights), wrap.top_with(y, Weights { row }));
+            prop_assert_eq!(wrap.top_of(y, heights), wrap.top_with(y, Weights { row, scaled: row }));
         }
     }
 }

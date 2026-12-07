@@ -172,7 +172,7 @@ impl Editor {
         window.set_size(regions.text.view_size());
         let display = shown.display();
         let revision = shown.revision();
-        wrap_as(&mut window, shown);
+        wrap_as(&mut window, shown, &self.frame);
         let scroll = if real.buffer() == id {
             real.scroll()
         } else {

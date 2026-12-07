@@ -102,8 +102,8 @@ fn a_press_on_a_text_area_is_its_pixel_down_and_its_cells_column_across() {
     };
     let at = |x, y| text_place(grid, text, Position { x, y });
     assert_eq!(at(38.0, 48.0), Some((0, 0)), "its first pixel");
-    assert_eq!(at(47.9, 67.9), Some((19, 0)), "its first cell's last pixel");
-    assert_eq!(at(65.0, 105.5), Some((57, 2)));
+    assert_eq!(at(47.9, 67.9), Some((19, 9)), "its first cell's last pixel");
+    assert_eq!(at(65.0, 105.5), Some((57, 27)));
     assert_eq!(at(38.0, 500.0), Some((452, 0)), "below it, past its rows");
     assert_eq!(at(38.0, 47.9), None, "above it");
     assert_eq!(at(37.9, 48.0), None, "left of it");

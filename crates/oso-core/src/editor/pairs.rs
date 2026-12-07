@@ -386,7 +386,7 @@ impl Editor {
         let line = line.min(last);
         let column = match goal {
             Some(Goal::LineEnd) => usize::MAX,
-            Some(Goal::Column(column)) => column,
+            Some(Goal::Column(column) | Goal::Scaled(column)) => column,
             None => 0,
         };
         let offset = display.buffer_point_to_offset(TabPoint::new(line, column), Bias::Left);

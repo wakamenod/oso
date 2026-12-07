@@ -18,7 +18,15 @@ use crate::window::{Rows, Screen, ScreenSource, Scroll, WindowId};
 impl Editor {
     /// The heights a window's rows of text are placed by (ADR 0246): the frame's cell's.
     pub(crate) fn row_heights(&self) -> RowHeights {
-        RowHeights::new(self.frame.cell_height())
+        self.frame.row_heights()
+    }
+
+    /// A cell's width and a scaled line's cell's, in whole physical pixels (ADR 0246): what
+    /// [`motion::move_lines`](crate::motion::move_lines) carries a goal across lines of the
+    /// two kinds by. 1 each until the host gives its grid.
+    pub fn cell_widths(&self) -> [u32; 2] {
+        let heights = self.row_heights();
+        [heights.cell_width(false), heights.cell_width(true)]
     }
 
     /// Whether window `id` shows its row `row`, as its rows count them, a block's among them, or

@@ -347,13 +347,13 @@ impl Window {
     }
 
     /// The bytes its rows in view hold, from its top row's start to where the row after its
-    /// last starts: a few seeks, with no row laid out (ADR 0111). Where its rows have blocks,
-    /// two rows of text more than the window has past its top row, which cover its pixels
-    /// whatever their heights and a `vscroll` (ADR 0246).
+    /// last starts: a few seeks, with no row laid out (ADR 0111). Where its rows have blocks or
+    /// scaled lines, two rows of text more than the window has past its top row, which cover
+    /// its pixels whatever their heights and a `vscroll` (ADR 0246).
     pub fn shown_bytes(&self, display: &DisplaySnapshot) -> std::ops::Range<usize> {
         let rows = self.rows(display);
         let top = rows.row_of(self.scroll.start);
-        let after = match rows.has_blocks() {
+        let after = match rows.has_tall_rows() {
             true => rows.past_text_rows(top, self.size.rows.saturating_add(2)),
             false => top.saturating_add(self.size.rows),
         };

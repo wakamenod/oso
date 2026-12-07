@@ -342,8 +342,9 @@ impl View {
         let started = Instant::now();
         let window = event_loop.open_window();
         let (width, height) = window.inner_size();
-        let text_system = text::load(window.scale_factor());
-        let render_state = window.start_renderer(width, height, text_system);
+        // With a scaled line's font, which its rows are drawn in (ADR 0246).
+        let text_systems = text::load_both(window.scale_factor());
+        let render_state = window.start_renderer(width, height, text_systems);
         // Under `ControlFlow::Wait` nothing is drawn until requested, and
         // not every platform sends an initial resize or redraw.
         window.request_redraw();
@@ -404,7 +405,8 @@ impl App {
     /// pixels at once, which place a window's rows and find a click's (ADR 0246).
     pub(super) fn set_scale(&mut self, scale_factor: f64) {
         if let Some(view) = &mut self.view {
-            let redraw = view.render_state.set_text_system(text::load(scale_factor));
+            let (base, scaled) = text::load_both(scale_factor);
+            let redraw = view.render_state.set_text_system(base, scaled);
             view.redraw_if(redraw);
             self.editor.set_pixel_grid(view.render_state.pixel_grid());
         }

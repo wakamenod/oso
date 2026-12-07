@@ -10,9 +10,10 @@
 use std::io::Write as _;
 use std::time::{Duration, Instant};
 
-use oso_platform::text::{self, FontRequest, GlyphFormat, TextSystem};
+use oso_platform::text::{self, FontRequest, GlyphFormat, NullTextSystem, TextSystem};
 
 use crate::sprite::GlyphRef;
+use crate::text::TextSystems;
 
 use super::{grid_pane, plain};
 use crate::atlas::AtlasGlyph;
@@ -126,7 +127,10 @@ impl Grid {
         let start = Instant::now();
         self.scene.build(
             &[grid_pane(rect(0, 0, ROWS, COLUMNS), content)],
-            system,
+            &mut TextSystems {
+                base: system,
+                scaled: &mut NullTextSystem::new(12.0, 1.0),
+            },
             &mut Places,
         );
         start.elapsed()

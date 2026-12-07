@@ -148,8 +148,9 @@ impl WrapSnapshot {
             Some((start, _, true)) => start,
             _ => from,
         };
-        let join = self.old_boundary(before, old.end.min(old_end));
         let now = |at: usize| at.checked_add_signed(base).unwrap_or(0);
+        let moved = |at: usize| now(at.checked_add_signed(delta).unwrap_or(0));
+        let join = self.join_boundary((before, display), old.end.min(old_end), moved);
         let join_now = now(join.checked_add_signed(delta).unwrap_or(0)).max(now(from));
         let mut fresh = Vec::new();
         provisional(display, (now(from), join_now), &mut fresh);
@@ -192,7 +193,8 @@ impl WrapSnapshot {
         fresh: &mut Vec<Fresh>,
     ) -> (usize, Range<usize>) {
         let old_end = self.tree.summary().bytes;
-        let join = self.old_boundary(before, near.min(old_end));
+        let moved = |at: usize| at.checked_add_signed(delta).unwrap_or(0);
+        let join = self.join_boundary((before, display), near.min(old_end), moved);
         let join_new = join.checked_add_signed(delta).unwrap_or(0).max(at);
         provisional(display, (at, join_new), fresh);
         (join, at..join_new)
@@ -215,6 +217,39 @@ impl WrapSnapshot {
         let (wrap, _, reached) =
             self.edited_unless((display, display), &edit, &mut unlimited, (stop, false))?;
         Some((wrap, reached))
+    }
+
+    /// Where provisional rows from an edit before `near` join the old rows: [`Self::old_boundary`],
+    /// or, where a line is drawn at a scale in `before` or `display`, the first old line start at
+    /// or after it that `now` puts at a line's start in `display` too, as the old rows of a line
+    /// whose scale changed, or that a fold joined to one, are of the wrong width and weight
+    /// (ADR 0246). A line that starts there after the edit kept its text, so its scale.
+    fn join_boundary(
+        &self,
+        (before, display): (&DisplaySnapshot, &DisplaySnapshot),
+        near: usize,
+        now: impl Fn(usize) -> usize,
+    ) -> usize {
+        let mut join = self.old_boundary(before, near);
+        let scaling =
+            self.scaled_rows() > 0 || before.has_scaled_lines() || display.has_scaled_lines();
+        if !scaling {
+            return join;
+        }
+        let (end, len) = (self.tree.summary().bytes, display.len());
+        while join < end {
+            let point = before.offset_to_display_point(join);
+            let at = now(join);
+            if point.column == 0 && (at >= len || display.offset_to_display_point(at).column == 0) {
+                return join;
+            }
+            // The next line's start, past the end after the last line.
+            join = match point.row + 1 < before.row_count() {
+                true => super::line_end(before, point.row, before.len()).max(join + 1),
+                false => end,
+            };
+        }
+        end
     }
 
     /// The first place at or after `near` where a row started in `before`, which these rows
@@ -264,15 +299,17 @@ impl WrapSnapshot {
     /// (ADR 0125).
     ///
     /// Where rows are indented, or lines have prefixes (ADR 0237), an edit of what a line's
-    /// indent or prefixes are read from starts at the line's start (`indent.rs`).
+    /// indent or prefixes are read from starts at the line's start (`indent.rs`), as does one
+    /// that made its line drawn at a scale or no longer (ADR 0246).
     pub(super) fn rewrap_start(&self, display: &DisplaySnapshot, at: usize) -> usize {
         let point = display.offset_to_display_point(at);
+        let fit = self.fit.of_line(display, point.row);
         // A line's prefixes are read from its start, its bullet's end within half a row.
         let reach = match display.prefix_rule() {
-            PrefixRule::None => self.fit.reach(),
-            PrefixRule::Org => self.fit.wraps().then(|| self.fit.most()),
+            PrefixRule::None => fit.reach(),
+            PrefixRule::Org => fit.wraps().then(|| fit.most()),
         };
-        if reach.is_some_and(|reach| point.column <= reach) {
+        if reach.is_some_and(|reach| point.column <= reach) || self.scale_changed(display, at) {
             let line = DisplayPoint::new(point.row, 0);
             return display.display_point_to_offset(line, Bias::Left);
         }
@@ -293,7 +330,7 @@ impl WrapSnapshot {
         let reads_at = |row_start: usize| {
             before_at.is_some_and(|column| {
                 column.saturating_sub(display.offset_to_display_point(row_start).column)
-                    <= self.fit.width
+                    <= fit.width
             })
         };
         let (mut steps, mut short) = (0, true);
@@ -320,11 +357,22 @@ impl WrapSnapshot {
         }
     }
 
+    /// Whether the line that holds `at` in `display` is drawn at a scale where its row here was
+    /// not, or the other way (ADR 0246). O(1) with no scaled line before or now.
+    fn scale_changed(&self, display: &DisplaySnapshot, at: usize) -> bool {
+        if self.scaled_rows() == 0 && !display.has_scaled_lines() {
+            return false;
+        }
+        let line = display.offset_to_display_point(at).row;
+        self.row_scaled(self.row_of(display, at)) != display.line_scaled(line)
+    }
+
     /// Whether a row started at `old` in `before`, as one now starts at `at`, the same place
     /// in `display` after the edit with what precedes it unchanged, at `point`. Past a tab on
     /// the line, the columns must also agree modulo the tab width, for its cells to. Where rows
     /// are indented, the line's indent must be as it was, or `at` start a line; where lines
-    /// have prefixes (ADR 0237), its prefixes must be as they were, at a line's start too.
+    /// have prefixes (ADR 0237), its prefixes must be as they were, at a line's start too. Its
+    /// line must be drawn at the scale it was (ADR 0246).
     fn starts_row_at(
         &self,
         (before, display): (&DisplaySnapshot, &DisplaySnapshot),
@@ -335,13 +383,16 @@ impl WrapSnapshot {
         // Where lines have prefixes, a heading's level moves every line to the next heading.
         let prefixed =
             display.prefix_rule() != PrefixRule::None || before.prefix_rule() != PrefixRule::None;
+        let scaled = (before.has_scaled_lines() || display.has_scaled_lines())
+            .then(|| display.line_scaled(display.offset_to_display_point(at).row));
         let mut cursor = self.tree.cursor::<(Bytes, Start)>();
         cursor.seek(&Bytes(old), Bias::Right);
         let start = cursor.start().1;
         match cursor.item() {
             None => false,
             Some(WrapItem::Lines { .. }) => {
-                (old == start.bytes || display.offset_to_display_point(at).column == 0)
+                scaled != Some(true)
+                    && (old == start.bytes || display.offset_to_display_point(at).column == 0)
                     && (!prefixed
                         || (rows_from_before
                             && ahead.same_indent(self.fit, (before, display), (old, point.row))))
@@ -350,7 +401,9 @@ impl WrapSnapshot {
                 let mut row_start = start.bytes;
                 for index in 0..rows.len() {
                     if row_start == old {
-                        if rows[index].back > 0 {
+                        if rows[index].back > 0
+                            || scaled.is_some_and(|scaled| scaled != rows[index].scaled())
+                        {
                             return false;
                         }
                         if (prefixed || (point.column > 0 && self.fit.reach().is_some()))

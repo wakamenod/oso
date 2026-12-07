@@ -36,6 +36,10 @@ pub(super) struct RowStream<'a> {
     pub(super) plain: bool,
     /// Whether the buffer has blocks, whose rows a line's last row carries (ADR 0250).
     blocks: bool,
+    /// Whether the buffer has lines drawn at a scale, and whether the line being read is one,
+    /// whose rows hold the scaled width (ADR 0246).
+    scaling: bool,
+    scaled: bool,
 }
 
 impl<'a> RowStream<'a> {
@@ -56,6 +60,8 @@ impl<'a> RowStream<'a> {
             end: buffer_end(display),
             plain: true,
             blocks: display.has_blocks(),
+            scaling: display.has_scaled_lines(),
+            scaled: false,
         };
         stream.open(point);
         stream
@@ -64,6 +70,7 @@ impl<'a> RowStream<'a> {
     /// Starts reading the line of `point` from its column.
     pub(super) fn open(&mut self, point: DisplayPoint) {
         let line_end = line_end(self.display, point.row, self.end);
+        self.scaled = self.scaling && self.display.line_scaled(point.row);
         if point.column == 0
             && self.plain
             && let Some(tabs) = self.fits_plainly((self.at, line_end), point.row)
@@ -73,7 +80,7 @@ impl<'a> RowStream<'a> {
             return;
         }
         let clusters: Clustered<'a> = self.display.clusters(point).map(Cluster::of);
-        let indent = LineIndent::of(self.fit, self.display, point.row);
+        let indent = LineIndent::of(self.fit.at(self.scaled), self.display, point.row);
         self.rows = Some(Rows::new(clusters, indent, line_end));
     }
 
@@ -85,7 +92,8 @@ impl<'a> RowStream<'a> {
             return Some(true);
         }
         // A prefix before the line's first row takes of its width (ADR 0237).
-        let width = self.fit.width - self.fit.first_prefix(self.display, line);
+        let fit = self.fit.at(self.scaled);
+        let width = fit.width - fit.first_prefix(self.display, line);
         let len = end - start;
         if len > width + 2 {
             return None;
@@ -156,7 +164,8 @@ impl Iterator for RowStream<'_> {
         loop {
             if let Some((end, tabs)) = self.whole.take() {
                 let back = std::mem::take(&mut self.back);
-                let row = Row::new(end - self.at, (false, tabs), back, self.below(end));
+                let row = Row::new(end - self.at, (false, tabs), back, self.below(end))
+                    .at_scale(self.scaled);
                 self.at = end;
                 self.column = 0;
                 if self.line + 1 < self.display.row_count() {
@@ -183,7 +192,8 @@ impl Iterator for RowStream<'_> {
                 continue;
             };
             let below = if continues { 0 } else { self.below(end) };
-            let row = Row::new(end - self.at, (continues, tabs), self.back, below);
+            let row =
+                Row::new(end - self.at, (continues, tabs), self.back, below).at_scale(self.scaled);
             // A row that starts inside a placeholder starts at the fold's end, before the
             // column of that end (ADR 0229, 7).
             self.back = if continues && on_placeholder {

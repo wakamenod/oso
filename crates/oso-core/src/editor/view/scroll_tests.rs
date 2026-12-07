@@ -113,9 +113,10 @@ fn a_click_finds_its_row_below_the_windows_top_with_a_vscroll() {
     editor.screen_of(id, &mut screen);
     // From 50 px: the block, 30 px of it above, l2 at 12 px.
     assert_eq!((screen.top(), screen.vscroll()), (2, 30));
-    assert!(editor.click_point(id, 14, 1));
+    // In the second cell, 8 px wide.
+    assert!(editor.click_point(id, 14, 8));
     assert_eq!(view(&editor), (1, 40, 7), "on l2");
-    assert!(editor.click_point(id, 0, 1));
+    assert!(editor.click_point(id, 0, 8));
     assert_eq!(view(&editor), (1, 40, 5), "the block's row: its line's end");
 }
 

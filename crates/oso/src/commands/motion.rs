@@ -233,11 +233,12 @@ fn previous_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 /// (ADR 0244, 4).
 fn move_lines(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
     let goal_column = ctx.editor.current().1.goal_column();
+    let widths = ctx.editor.cell_widths();
     let step = move |display: &DisplaySnapshot, s: &mut Selection| {
         if let Some(column) = goal_column {
             s.goal = Some(Goal::Column(column));
         }
-        motion::move_lines(display, s, n)
+        motion::move_lines(display, s, n, widths)
     };
     ctx.editor.show_landing_lines_as_typed(step);
     move_cursors(ctx, step)

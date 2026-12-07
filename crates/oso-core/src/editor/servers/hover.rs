@@ -317,7 +317,13 @@ impl Editor {
         let (_, _, mut wrap) = kept
             .filter(|(kept, width, _)| *kept == revision && *width == columns)
             .unwrap_or_else(|| {
-                let wrap = WrapMap::provisional(&display, Self::wrap_columns(columns), false);
+                let wrap = WrapMap::provisional(
+                    &display,
+                    self.frame
+                        .row_heights()
+                        .columns(Self::wrap_columns(columns)),
+                    false,
+                );
                 (revision, columns, wrap)
             });
         wrap.refill();
@@ -332,9 +338,12 @@ impl Editor {
         let (window, buffer) = self.current();
         let display = buffer.display();
         let point = window.cursor_point(&display);
-        let place = window.cursor_px((&display, self.row_heights()), None)?;
+        let heights = self.row_heights();
+        let place = window.cursor_px((&display, heights), None)?;
         let region = self.selected_region();
-        let column = place.lead + point.column.checked_sub(place.origin)?;
+        let cells = place.lead + point.column.checked_sub(place.origin)?;
+        // Under the cursor's pixels on a scaled line, whose cells are wider (ADR 0246).
+        let column = heights.base_cells(cells, place.scaled);
         (place.row < region.rows && column < region.columns).then_some(Anchor {
             top: place.top,
             height: place.height,

@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
 
 use super::job::{Hulls, MAX_STALE, WHOLE_PAST, Work, command_edits, shifted};
-use super::{COMMAND_BUDGET, Fit, Splice, WrapJob, WrapReport, WrapSnapshot};
+use super::{COMMAND_BUDGET, Columns, Fit, Splice, WrapJob, WrapReport, WrapSnapshot};
 use crate::display_map::DisplaySnapshot;
 use crate::rope::RopeEdit;
 
@@ -21,7 +21,7 @@ use crate::rope::RopeEdit;
 pub(crate) struct WrapMap {
     pub(super) wrap: WrapSnapshot,
     /// The window's width, which the rows may not have caught up with.
-    columns: usize,
+    columns: Columns,
     /// Whether its rows never wrap, as a window's on a buffer that does not wrap but has
     /// blocks, whose rows the window counts from them (ADR 0250).
     unwrapped: bool,
@@ -49,20 +49,31 @@ impl WrapMap {
     /// The rows of `display` at `columns`, wrapped at once.
     #[cfg(test)]
     pub(crate) fn new(display: &DisplaySnapshot, columns: usize) -> Self {
-        Self::with_rows(WrapSnapshot::new(display, columns), columns)
+        Self::with_rows(
+            WrapSnapshot::new(display, columns),
+            Columns::uniform(columns),
+        )
     }
 
     /// [`WrapMap::new`] of a buffer whose rows are indented (`indent.rs`).
     #[cfg(test)]
     pub(crate) fn indenting(display: &DisplaySnapshot, columns: usize) -> Self {
-        Self::with_rows(WrapSnapshot::indenting(display, columns), columns)
+        Self::with_rows(
+            WrapSnapshot::indenting(display, columns),
+            Columns::uniform(columns),
+        )
     }
 
     /// The rows of `display` at `columns` before any is wrapped: one a logical line, made in
     /// O(log n), with a job wanted for all of them. The rows near the view are then wrapped
     /// with [`WrapMap::realize`]. The rows a line goes on in are indented if it `indents`
     /// (`indent.rs`).
-    pub(crate) fn provisional(display: &DisplaySnapshot, columns: usize, indents: bool) -> Self {
+    pub(crate) fn provisional(
+        display: &DisplaySnapshot,
+        columns: impl Into<Columns>,
+        indents: bool,
+    ) -> Self {
+        let columns = columns.into();
         let mut map = Self::with_rows(
             WrapSnapshot::provisional(display, Fit::new(columns, indents)),
             columns,
@@ -78,7 +89,10 @@ impl WrapMap {
     /// them (ADR 0250), at once: found from the display map in O(log n) and O(log n) a block,
     /// with no job wanted, as provisional rows that do not wrap are exact.
     pub(crate) fn unwrapped(display: &DisplaySnapshot) -> Self {
-        let mut map = Self::with_rows(WrapSnapshot::provisional(display, Fit::UNWRAPPED), 0);
+        let mut map = Self::with_rows(
+            WrapSnapshot::provisional(display, Fit::UNWRAPPED),
+            Columns::uniform(0),
+        );
         map.unwrapped = true;
         map
     }
@@ -88,7 +102,7 @@ impl WrapMap {
         self.unwrapped
     }
 
-    fn with_rows(wrap: WrapSnapshot, columns: usize) -> Self {
+    fn with_rows(wrap: WrapSnapshot, columns: Columns) -> Self {
         Self {
             wrap,
             columns,
@@ -215,7 +229,8 @@ impl WrapMap {
     /// breaks until a job reports, but those near the view, which [`WrapMap::realize`] wraps
     /// at the new width. Below [`MIN_COLUMNS`](super::MIN_COLUMNS), nothing wraps, and the
     /// rows are exact at once.
-    pub(crate) fn set_columns(&mut self, columns: usize, display: &DisplaySnapshot) {
+    pub(crate) fn set_columns(&mut self, columns: impl Into<Columns>, display: &DisplaySnapshot) {
+        let columns = columns.into();
         if columns == self.columns || self.unwrapped {
             return;
         }

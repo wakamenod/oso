@@ -31,12 +31,13 @@ use std::fmt;
 use std::ops::Range;
 
 use super::{Rows, Scroll, ViewSize, Window};
-use crate::display_map::wrap_map::{RowHeights, SplicedRow, WrapSnapshot};
-use crate::display_map::{DisplayPoint, DisplaySnapshot, LinePrefix, Preedit};
+use crate::display_map::wrap_map::{RowHeights, SplicedRow};
+use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
 use crate::motion;
 
 pub use blocks::ScreenBlock;
 use blocks::text_row;
+use pushed::{indent_at, next_line_start, origin_lead, push_rows, push_spliced, spliced_from};
 
 /// How many rows the preedit's line is laid out for past a screen: those an edit's rewrap
 /// steps back over before the cursor's row, and one more, so that each row shown knows where
@@ -73,6 +74,9 @@ pub struct ScreenRow {
     pub top: u32,
     /// Its height in physical pixels (ADR 0246).
     pub height: u32,
+    /// Whether its line is drawn at a scale (ADR 0246): its row is as tall as a scaled cell, and
+    /// its cells, which it counts its columns in, as wide.
+    pub scaled: bool,
 }
 
 impl ScreenRow {
@@ -106,6 +110,9 @@ pub struct Screen {
     /// them; `usize::MAX` when
     /// nothing wraps.
     width: usize,
+    /// Those of a scaled line's row, in its own cells (ADR 0246).
+    scaled_columns: usize,
+    scaled_width: usize,
     /// The point of a preedit and its cells, which push what follows it on its line.
     preedit: Option<(DisplayPoint, usize)>,
     /// The cells of that line a preview hides from its point (ADR 0238).
@@ -154,13 +161,6 @@ impl Screen {
     /// The text area's columns.
     pub fn columns(&self) -> usize {
         self.columns
-    }
-
-    /// The cells a wrapped row's text takes, its indent among them, the mark's column after
-    /// them; `usize::MAX` when
-    /// nothing wraps.
-    pub(crate) fn width(&self) -> usize {
-        self.width
     }
 
     /// The point a preedit is spliced in at and the cells it takes, which push what follows
@@ -218,11 +218,12 @@ impl Screen {
         self.rows.push(row);
     }
 
-    /// The pixels `row` takes: a block's its own, a row of text's the heights' (ADR 0246).
+    /// The pixels `row` takes: a block's its own, a row of text's the heights', a scaled
+    /// line's taller (ADR 0246).
     fn row_px(&self, row: &ScreenRow) -> usize {
         match row.block {
             Some(_) => row.height as usize,
-            None => self.heights.text_row() as usize,
+            None => self.heights.row(row.scaled) as usize,
         }
     }
 
@@ -368,6 +369,7 @@ fn fill(
     out.filled = 0;
     out.top = rows.row_of(scroll.start);
     out.columns = size.columns;
+    out.scaled_columns = view.heights.columns(size.columns).scaled;
     out.left = if rows.wrapped() { 0 } else { scroll.left };
     out.hides = preedit.map_or(0, Preedit::hides);
     out.preedit = preedit.map(|preedit| {
@@ -380,6 +382,7 @@ fn fill(
     let blocks = rows.wrap().filter(|wrap| wrap.block_rows() > 0);
     let Some(wrap) = rows.wrap().filter(|wrap| wrap.wraps()) else {
         out.width = usize::MAX;
+        out.scaled_width = usize::MAX;
         let first = blocks.map_or(out.top, |wrap| text_row(wrap, out.top));
         // Each line's start is the one before's end: one seek a row.
         let mut start = motion::line_start(display, first);
@@ -399,6 +402,7 @@ fn fill(
                 block: None,
                 top: 0,
                 height: 0,
+                scaled: display.line_scaled(line),
             });
             if blocks.is_some() {
                 out.push_block(display, (line, next), wanted);
@@ -407,7 +411,7 @@ fn fill(
         }
         return;
     };
-    out.width = wrap.width();
+    (out.width, out.scaled_width) = (wrap.width(), wrap.scaled_width());
     // The wrap's row of the top, which is never a block's.
     let top = text_row(wrap, out.top);
     let cursor_row = rows.row_of(cursor);
@@ -437,134 +441,6 @@ fn fill(
     out.end_last_row(display, cursor, wrap.wraps() && in_view);
 }
 
-/// Where the line after `line` starts, or the buffer's end.
-fn next_line_start(display: &DisplaySnapshot, line: usize) -> usize {
-    if line + 1 < display.row_count() {
-        motion::line_start(display, line + 1)
-    } else {
-        display.len()
-    }
-}
-
-/// The [origin](Screen::origin) and [lead](Screen::lead) of a row that starts at `column` of
-/// its line, indented by `indent`, in a window scrolled `left` columns sideways.
-fn origin_lead(column: usize, left: usize, indent: usize) -> (usize, usize) {
-    let at = column.saturating_add(left);
-    (at.saturating_sub(indent), indent.saturating_sub(at))
-}
-
-/// The cells a row that starts at `start` is indented by, as [`indent_of`] has it.
-fn indent_at(wrap: &WrapSnapshot, display: &DisplaySnapshot, start: DisplayPoint) -> usize {
-    indent_of(start.column, || wrap.prefix(display, start.row))
-}
-
-/// The cells a row that starts at `column` of a line with prefixes `prefix` is indented by: the
-/// first on its line's first, and otherwise the rest, never more than its column, which a row
-/// of an edit not yet wrapped again may start before.
-fn indent_of(column: usize, prefix: impl FnOnce() -> LinePrefix) -> usize {
-    match column {
-        0 => prefix().first,
-        column => prefix().rest.min(column),
-    }
-}
-
-/// Adds the wrap's rows `rows` to `out` until it holds `wanted`.
-fn push_rows(
-    out: &mut Screen,
-    (wrap, display): (&WrapSnapshot, &DisplaySnapshot),
-    rows: Range<usize>,
-    wanted: usize,
-) {
-    let end = rows.end.min(wrap.row_count());
-    // A line's prefixes are read once for its rows in view.
-    let mut known = (usize::MAX, LinePrefix::default());
-    for row in rows.start..end {
-        if out.full(wanted) {
-            return;
-        }
-        let (start, end, continues) = wrap.row_span(display, row);
-        let point = display.offset_to_display_point(start);
-        let indent = indent_of(point.column, || {
-            if known.0 != point.row {
-                known = (point.row, wrap.prefix(display, point.row));
-            }
-            known.1
-        });
-        out.push(ScreenRow {
-            line: point.row,
-            column: point.column,
-            end_column: usize::MAX,
-            continues,
-            start,
-            end,
-            indent,
-            block: None,
-            top: 0,
-            height: 0,
-        });
-        if !continues {
-            out.push_block(display, (point.row, end), wanted);
-        }
-    }
-}
-
-/// The first of the preedit's line's rows, laid out from the window's row `first`, that a
-/// window whose top is its wrap's row `top` shows: the one that holds the top's start, or the first
-/// if the top is above them.
-fn spliced_from(
-    spliced: &[SplicedRow],
-    top: usize,
-    first: usize,
-    wrap: &WrapSnapshot,
-    display: &DisplaySnapshot,
-) -> usize {
-    if top <= first {
-        return 0;
-    }
-    // The top's start is before the cursor, where columns are as the buffer has them.
-    let column = display
-        .offset_to_display_point(wrap.row_span(display, top).0)
-        .column;
-    spliced
-        .partition_point(|row| row.column <= column)
-        .saturating_sub(1)
-}
-
-/// Adds the rows of line `line` laid out with the preedit in it to `out`, until it holds
-/// `wanted`.
-fn push_spliced(
-    out: &mut Screen,
-    (wrap, display): (&WrapSnapshot, &DisplaySnapshot),
-    (spliced, line): (&[SplicedRow], usize),
-    wanted: usize,
-) {
-    let prefix = wrap.prefix(display, line);
-    for (index, row) in spliced.iter().enumerate() {
-        if out.full(wanted) {
-            return;
-        }
-        let end_column = match spliced.get(index + 1) {
-            Some(next) if row.continues => next.column,
-            _ => usize::MAX,
-        };
-        out.push(ScreenRow {
-            line,
-            column: row.column,
-            end_column,
-            continues: row.continues,
-            start: row.start,
-            end: row.end,
-            indent: indent_of(row.column, || prefix),
-            block: None,
-            top: 0,
-            height: 0,
-        });
-        if end_column == usize::MAX && !row.continues {
-            out.push_block(display, (line, row.end), wanted);
-        }
-    }
-}
-
 #[cfg(test)]
 mod block_tests;
 mod blocks;
@@ -574,6 +450,7 @@ mod cursor_px_tests;
 mod place;
 #[cfg(test)]
 mod place_tests;
+mod pushed;
 #[cfg(test)]
 mod scrolled_tests;
 mod shown;

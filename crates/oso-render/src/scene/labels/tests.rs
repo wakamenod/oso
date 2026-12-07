@@ -52,7 +52,7 @@ fn label(cells: CellRect, text: &str, face: Face) -> (CellRect, Span<'_>) {
 fn looked_up(atlas: &FakeAtlas) -> String {
     let char_of = |key: &GlyphRef| match key {
         GlyphRef::Font(key) => char::from_u32(u32::from(key.glyph.0)).unwrap_or('?'),
-        GlyphRef::Sprite(..) => '?',
+        _ => '?',
     };
     atlas.looked_up.iter().map(char_of).collect()
 }

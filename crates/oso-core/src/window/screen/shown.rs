@@ -1,10 +1,10 @@
 //! Which rows a screen shows (ADR 0246): a window's size of them from its top, or, where its
-//! rows have blocks among them, those any pixel of which is in the window's pixels, from a
+//! rows have blocks or scaled lines among them, those any pixel of which is in the window's pixels, from a
 //! `vscroll` into its top row's tall unit, the first perhaps in part above the window's top.
 //!
 //! Must not depend on: `editor`, `command` or anything that draws.
 //!
-//! A buffer with no blocks costs the one test that it has none: the screen holds the window's
+//! A buffer with neither costs the one test that it has none: the screen holds the window's
 //! rows from its top, as before.
 
 use super::{Screen, ScreenSource, fill};
@@ -13,7 +13,7 @@ use crate::display_map::{DisplaySnapshot, Preedit};
 use crate::motion;
 use crate::window::{PxRows, Rows, Scroll, TopPx, ViewSize, ViewTop};
 
-/// The rows a screen with blocks among them shows past its top's: how many are above the first
+/// The rows a screen with tall rows among them shows past its top's: how many are above the first
 /// that shows, which that is, and how many show, as its rows count them; and the pixels from
 /// its top row's top to the window's top, and to its bottom.
 struct Shown {
@@ -24,9 +24,9 @@ struct Shown {
     bottom: usize,
 }
 
-/// Which rows `source` shows, if its rows have blocks among them.
+/// Which rows `source` shows, if its rows have blocks or scaled lines among them.
 fn shown(source: &ScreenSource<'_>) -> Option<Shown> {
-    if !source.rows.has_blocks() {
+    if !source.rows.has_tall_rows() {
         return None;
     }
     let px = PxRows::new(source.rows, source.heights, source.size.rows);
@@ -90,7 +90,7 @@ impl Screen {
         self.vscroll = u32::try_from(offset - top).unwrap_or(u32::MAX);
     }
 
-    /// Its rows in a text area `rows` cells tall: where its rows have blocks among them, all of
+    /// Its rows in a text area `rows` cells tall: where it has tall rows among them, all of
     /// them, as it holds those any pixel of which shows, perhaps more than the area's cells or
     /// fewer (ADR 0246); else at most `rows`, as before. What reads a screen by the area's rows
     /// takes them from here.

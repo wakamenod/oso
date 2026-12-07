@@ -382,10 +382,13 @@ impl Editor {
         // At the pixel edges of the cursor's row, as the screen places it (ADR 0246).
         let index = cursor.row - area.row;
         let (top, height) = screen.span_px(index..index + 1)?;
+        // Under the cursor's pixels on a scaled line, whose cells are wider.
+        let scaled = screen.rows().get(index).is_some_and(|row| row.scaled);
+        let cells = self.row_heights().base_cells(column - area.column, scaled);
         let anchor = Anchor {
             top,
             height,
-            column,
+            column: area.column + cells,
         };
         at_px(area, (anchor, self.row_heights().base()), (rows, columns))
     }

@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc ab174080e3afe74362d41df98890373f02c2284b95e14ff95ba2980d65c69f60 # shrinks to text = " *a日日*\n\n *日日日日*aa*aa日\na\n** ***a", changes = [Edit(2595680252322998928, 0, " "), Edit(3906177922057462903, 0, " \na"), Edit(8933876744780552911, 1, "\n* ")], columns = Some(Columns { base: 10, scaled: 6 }), budget = 0, (row, scaled) = (1, 1)
+cc a26106f2f8d428e2c1c354fb520e2b7eb05848cf566a1b9dfbc7ca5bdcf5b708 # shrinks to text = "* 日\n***aa日日\n", changes = [Edit(819201308603965031, 1, "\n* "), Fold(2085672928787934949, 8437849830128811630)], columns = None, budget = 0, (row, scaled) = (1, 1)

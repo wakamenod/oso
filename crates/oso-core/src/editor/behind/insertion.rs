@@ -108,7 +108,7 @@ impl Editor {
         let mut window = Window::new(real.id(), real.buffer());
         let regions = self.regions_for(&window, under);
         window.set_size(regions.text.view_size());
-        wrap_as_display(&mut window, shown, &display);
+        wrap_as_display(&mut window, (shown, &display), &self.frame);
         let parts = (inserted.iter())
             .map(|range| Selection {
                 cursor: range.end,

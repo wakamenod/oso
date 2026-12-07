@@ -76,6 +76,12 @@ fn a_state_round_trips() {
             mark: None,
             goal: Some(Goal::LineEnd),
         },
+        // Taken on a line drawn at a scale (ADR 0246).
+        Selection {
+            cursor: 21,
+            mark: None,
+            goal: Some(Goal::Scaled(2)),
+        },
     ];
     editor.restore_positions(
         SelectionSet::from_parts(selections.clone(), 1).unwrap(),

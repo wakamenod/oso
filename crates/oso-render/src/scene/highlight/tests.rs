@@ -17,7 +17,7 @@ use oso_platform::text::{
 use crate::pane::{CursorStyle, Face, FlashFill, PaneContent, TextView};
 use crate::rows::tests::Recorder;
 use crate::scene::Scene;
-use crate::scene::tests::{FakeAtlas, LIMITS, build, id, pane, rect, screen_of, theme};
+use crate::scene::tests::{FakeAtlas, LIMITS, build, build_in, id, pane, rect, screen_of, theme};
 
 mod blocks;
 mod sprites;
@@ -414,7 +414,7 @@ fn a_ligature_takes_its_first_clusters_face() {
     let mut scene = Scene::new(LIMITS, theme());
     let mut system = Ligatures::default();
     let panes = [pane(0, rect(0, 0, 1, 20), 0, content)];
-    scene.build(&panes, &mut system, &mut FakeAtlas::default());
+    build_in(&mut scene, &panes, &mut system, &mut FakeAtlas::default());
     assert_eq!(faces(&scene), [Face::SyntaxKeyword]);
 }
 

@@ -1,7 +1,7 @@
 //! Provisional rows (ADR 0100, ADR 0103): each logical line one row, unwrapped, found from the
 //! display map with no rule read, where an edit spent its budget or a new width waits for a job.
-//! A line's last row carries the height of the block below it, so that its row and pixels
-//! count at once (ADR 0250, ADR 0246).
+//! A line's last row carries the height of the block below it, and a scaled line's rows their
+//! scale, so that its row and pixels count at once (ADR 0250, ADR 0246).
 //!
 //! Must not depend on: windows, the renderer or the rules of `breaks.rs`.
 
@@ -43,11 +43,16 @@ pub(super) fn provisional(
         if single {
             let ends_line =
                 end == display.len() || display.offset_to_display_point(end).column == 0;
+            let line = display.offset_to_display_point(at).row;
             let below = match ends_line {
-                true => below(display, display.offset_to_display_point(at).row, end),
+                true => below(display, line, end),
                 false => 0,
             };
-            fresh.push(provisional_row(end - at, !ends_line, below));
+            fresh.push(provisional_row(
+                end - at,
+                !ends_line,
+                (below, scaled(display, line)),
+            ));
         } else {
             lines_between(display, (at, end), fresh);
         }
@@ -56,15 +61,21 @@ pub(super) fn provisional(
     if end == display.len() && point.row > 0 && point.column == 0 {
         // The empty line after a last line break, which no byte holds.
         let below = below(display, point.row, end);
-        fresh.push(provisional_row(0, false, below));
+        fresh.push(provisional_row(0, false, (below, false)));
     }
 }
 
 /// A provisional row `len` bytes long, whose line goes on past it if it `continues`, with a
-/// block `below` it that many physical pixels tall, or none if 0.
-fn provisional_row(len: usize, continues: bool, below: u16) -> Fresh {
+/// block `below` it that many physical pixels tall, or none if 0, of a line drawn at a scale if
+/// `scaled` (ADR 0246).
+fn provisional_row(len: usize, continues: bool, (below, scaled): (u16, bool)) -> Fresh {
     // Whether it holds a tab is unknown, so a later resync here compares columns.
-    Fresh::Row(Row::new(len, (continues, true), 0, below))
+    Fresh::Row(Row::new(len, (continues, true), 0, below).at_scale(scaled))
+}
+
+/// Whether display line `line` is drawn at a scale (ADR 0246).
+fn scaled(display: &DisplaySnapshot, line: usize) -> bool {
+    display.line_scaled(line)
 }
 
 /// [`provisional`]'s rows for a long range: its first line's part, its whole lines, and its
@@ -78,14 +89,12 @@ fn lines_between(display: &DisplaySnapshot, (at, end): (usize, usize), fresh: &m
             true => below(display, first, end),
             false => 0,
         };
-        fresh.push(provisional_row(end - at, end < first_end, below));
+        let tail = (below, scaled(display, first));
+        fresh.push(provisional_row(end - at, end < first_end, tail));
         return;
     }
-    fresh.push(provisional_row(
-        first_end - at,
-        false,
-        below(display, first, first_end),
-    ));
+    let tail = (below(display, first, first_end), scaled(display, first));
+    fresh.push(provisional_row(first_end - at, false, tail));
     let last = display.offset_to_display_point(end).row;
     let last_start = display.display_point_to_offset(DisplayPoint::new(last, 0), Bias::Left);
     whole_lines(display, (first + 1, first_end), (last, last_start), fresh);
@@ -95,13 +104,14 @@ fn lines_between(display: &DisplaySnapshot, (at, end): (usize, usize), fresh: &m
             true => below(display, last, end),
             false => 0,
         };
-        fresh.push(provisional_row(end - last_start, end < last_end, below));
+        let tail = (below, scaled(display, last));
+        fresh.push(provisional_row(end - last_start, end < last_end, tail));
     }
 }
 
 /// The whole lines from `line`, which starts at `start`, to `last`, which starts at `end`, as
-/// runs of lines, and each with a block below it as a row of its own (ADR 0250): a search of
-/// the blocks there, O(log n) each.
+/// runs of lines, and each with a block below it or drawn at a scale as a row of its own
+/// (ADR 0250, ADR 0246): a search of the blocks and scaled lines there, O(log n) each.
 fn whole_lines(
     display: &DisplaySnapshot,
     (mut line, mut start): (usize, usize),
@@ -117,25 +127,31 @@ fn whole_lines(
             ));
         }
     };
-    let anchors: Vec<usize> = display
-        .blocks_from(start)
+    let mut held: Vec<usize> = (display.blocks_from(start))
         .map(|block| block.anchor)
         .take_while(|&anchor| anchor < end)
+        .map(|anchor| display.offset_to_display_point(anchor).row)
         .collect();
-    for anchor in anchors {
-        let held = display.offset_to_display_point(anchor).row;
+    held.extend(
+        (display.scaled_lines_from(start))
+            .take_while(|&(_, at)| at < end)
+            .map(|(line, _)| line),
+    );
+    held.sort_unstable();
+    held.dedup();
+    for held in held {
         if held < line || held >= last {
             continue;
         }
         let held_start = display.display_point_to_offset(DisplayPoint::new(held, 0), Bias::Left);
         let held_end = super::line_end(display, held, len);
-        let rows = below(display, held, held_end);
-        if rows == 0 {
+        let tail = (below(display, held, held_end), scaled(display, held));
+        if tail == (0, false) {
             // Hidden by a fold, or not at its line's end.
             continue;
         }
         run(fresh, (line, start), (held, held_start));
-        fresh.push(provisional_row(held_end - held_start, false, rows));
+        fresh.push(provisional_row(held_end - held_start, false, tail));
         (line, start) = (held + 1, held_end);
     }
     run(fresh, (line, start), (last, end));

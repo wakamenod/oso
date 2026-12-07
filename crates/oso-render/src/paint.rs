@@ -12,7 +12,7 @@ use crate::pane::{Face, Pane};
 use crate::scene::{GlyphSource, Limits, Scene};
 use crate::shape::{MAX_RECTS, ShapeRenderer};
 use crate::sprite::GlyphRef;
-use crate::text::TextRenderer;
+use crate::text::{TextRenderer, TextSystems};
 use crate::theme::Theme;
 
 /// The real atlas, with what it needs to add a glyph this frame.
@@ -90,12 +90,12 @@ impl Painter {
     }
 
     /// Shapes, rasterizes and uploads what one frame of `panes` draws, with at
-    /// most `budget` new glyphs.
+    /// most `budget` new glyphs, a scaled line's rows with the scaled text system (ADR 0246).
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        system: &mut dyn TextSystem,
+        mut systems: TextSystems<'_>,
         panes: &[Pane<'_>],
         budget: &mut RasterBudget,
     ) {
@@ -108,7 +108,7 @@ impl Painter {
             atlas: &mut self.text.atlas,
             budget,
         };
-        self.scene.build(panes, system, &mut atlas);
+        self.scene.build(panes, &mut systems, &mut atlas);
         let new_glyphs = self.text.atlas.rasterized() - rasterized;
         // A pane gone from the list took its count along.
         let new_rows = self.scene.shaped_count().saturating_sub(shaped);
@@ -169,7 +169,8 @@ mod tests {
     use crate::theme::TextGamma;
     use oso_core::frame::CellRect;
     use oso_platform::text::{
-        CellMetrics, FontId, FontStyle, GlyphBitmap, GlyphFormat, GlyphId, GlyphKey, ShapedGlyph,
+        CellMetrics, FontId, FontStyle, GlyphBitmap, GlyphFormat, GlyphId, GlyphKey,
+        NullTextSystem, ShapedGlyph,
     };
 
     mod images;
@@ -289,7 +290,12 @@ mod tests {
         // Frames until every glyph is rasterized, as the app draws them.
         for _ in 0..64 {
             let mut budget = RasterBudget::new(64);
-            painter.prepare(device, queue, system, panes, &mut budget);
+            // No row is scaled here: the scaled system draws nothing.
+            let systems = TextSystems {
+                base: &mut *system,
+                scaled: &mut NullTextSystem::new(12.0, 1.0),
+            };
+            painter.prepare(device, queue, systems, panes, &mut budget);
             if !budget.exhausted {
                 break;
             }

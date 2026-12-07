@@ -75,6 +75,12 @@ impl<'a> Rows<'a> {
         self.wrap.is_some_and(|wrap| wrap.block_rows() > 0)
     }
 
+    /// Whether rows are of more than one height: a block's or a scaled line's are among them
+    /// (ADR 0246), so that they are placed and scrolled by pixels. O(1).
+    pub(crate) fn has_tall_rows(&self) -> bool {
+        self.wrap.is_some_and(WrapSnapshot::has_tall_rows)
+    }
+
     /// `row` if it holds text; in a block, the first row of text after the block when going
     /// `down` and one follows, and else its line's last row, just above it. A window's top and
     /// the rows cursors go to are such rows.

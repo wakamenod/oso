@@ -87,8 +87,8 @@ impl Editor {
 
     /// Makes the window at `index` hold a wrap while its buffer wraps, at its width, of its
     /// text as it is now: a text that no splice led to, as a load's, starts it over. While a
-    /// buffer that does not wrap has blocks, the window holds rows that do not wrap, which count
-    /// the blocks' rows (ADR 0250).
+    /// buffer that does not wrap has blocks or scaled lines, the window holds rows that do not
+    /// wrap, which count the blocks' rows and weigh the scaled lines' (ADR 0250, ADR 0246).
     pub(super) fn sync_wrap(&mut self, index: usize) {
         if !self.may_wrap(index) {
             return;
@@ -96,14 +96,18 @@ impl Editor {
         // What it wraps here, and as it follows next, spends from the command's one budget,
         // a new wrap's own included (ADR 0112).
         let budget = self.gather_wrap_budget();
+        // In the frame's cells and a scaled line's (ADR 0246).
+        let columns = self
+            .frame
+            .row_heights()
+            .columns(self.windows[index].size().columns);
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
         let (wraps, revision) = (buffer.wraps(), buffer.revision());
-        let columns = window.size().columns;
-        let blocks = !wraps && display.has_blocks();
+        let blocks = !wraps && (display.has_blocks() || display.has_scaled_lines());
         let held = window.wrap_map().map(WrapMap::is_unwrapped);
         if held.is_some_and(|unwrapped| unwrapped != blocks) {
-            // Wrapping came or went with blocks there: the rows start over as the buffer wants.
+            // Wrapping came or went with tall rows there: the rows start over as the buffer wants.
             window.set_wrap(None, &display, revision);
         }
         if blocks {
@@ -375,7 +379,11 @@ impl Editor {
             id,
             revision,
             columns: region.columns,
-            wrap: WrapMap::provisional(&display, region.columns, indents),
+            wrap: WrapMap::provisional(
+                &display,
+                self.frame.row_heights().columns(region.columns),
+                indents,
+            ),
         });
         kept.wrap.refill();
         kept.wrap.realize(&display, start, region.rows);

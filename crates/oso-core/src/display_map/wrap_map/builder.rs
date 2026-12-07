@@ -85,9 +85,9 @@ impl Builder {
 
     /// Adds one row.
     pub(super) fn row(&mut self, row: Row) {
-        if !row.continues() && self.line_started && row.below == 0 {
-            // A whole line in one row, with no block below it, which only an item of rows
-            // holds (ADR 0250).
+        if !row.continues() && self.line_started && row.below == 0 && !row.scaled() {
+            // A whole line in one row, with no block below it and drawn at no scale, which
+            // only an item of rows holds (ADR 0250, ADR 0246).
             if self.rows.is_empty() {
                 self.lines(1, row.len as usize);
             } else {

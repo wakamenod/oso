@@ -46,7 +46,9 @@ fn click(editor: &mut Editor, row: usize, column: usize) -> usize {
 /// Clicks the selected window at pixel `y`, `column` of its text and returns point.
 fn click_at(editor: &mut Editor, y: u32, column: usize) -> usize {
     let id = selected(editor);
-    assert!(editor.click_point(id, y, column));
+    // Inside the cell, by its left pixel.
+    let x = editor.cell_widths()[0] * u32::try_from(column).expect("a column");
+    assert!(editor.click_point(id, y, x));
     cursor(editor, id)
 }
 
@@ -146,7 +148,8 @@ fn a_click_on_a_window_not_selected_moves_its_point_and_keeps_the_selection() {
     let mut editor = editor("abc\ndef\nghi\n");
     let upper = selected(&editor);
     let lower = editor.split_window(Way::Down, false).unwrap();
-    assert!(editor.click_point(lower, inside(2), 1));
+    let x = editor.cell_widths()[0];
+    assert!(editor.click_point(lower, inside(2), x));
     assert_eq!(cursor(&editor, lower), 9);
     assert_eq!(cursor(&editor, upper), 0);
     assert_eq!(selected(&editor), upper);

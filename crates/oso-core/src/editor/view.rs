@@ -31,9 +31,16 @@ impl Editor {
 
     /// Takes where the frame's cells are on the surface, `grid`, from the host, which draws
     /// them: a window's rows are placed in its cell's height (ADR 0246). Cheap, so the host
-    /// gives it with each frame.
+    /// gives it with each frame. Where a cell's width or a scaled cell's changed, the windows
+    /// wrap again, as a scaled line's row holds another count of its cells.
     pub fn set_pixel_grid(&mut self, grid: PixelGrid) {
+        let before = self.cell_widths();
         self.frame.set_grid(grid);
+        if self.cell_widths() != before {
+            for index in 0..self.windows.len() {
+                self.sync_wrap(index);
+            }
+        }
     }
 
     /// [`Editor::set_frame_size`] within what is left of the wraps' budget, for a gutter that
@@ -126,7 +133,7 @@ impl Editor {
         let heights = self.row_heights();
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
-        if window.rows(&display).has_blocks() {
+        if window.rows(&display).has_tall_rows() {
             let at = window.top_px(&display, heights);
             let next = window.px_rows(&display, heights).pull_back(at, added);
             return window.set_view_px(next, &display);
@@ -381,8 +388,8 @@ impl Editor {
 /// Scrolls `window` by the fewest rows and columns that show its primary cursor, its box
 /// pushed by `preedit` (ADR 0069). While wrapped, rows are view rows and the left column 0; a
 /// window too narrow to wrap scrolls sideways as one that does not wrap (ADR 0104). Where its
-/// rows have blocks among them, `heights` weighs them, and the view moves by the fewest pixels
-/// (ADR 0246).
+/// rows have blocks or scaled lines among them, `heights` weighs them, and the view moves by
+/// the fewest pixels; sideways, a scaled line's row holds fewer of its wider cells (ADR 0246).
 pub(super) fn follow_in(
     window: &mut Window,
     (display, heights): (&DisplaySnapshot, RowHeights),
@@ -392,7 +399,11 @@ pub(super) fn follow_in(
     let (cursor, cells) = motion::cursor_box(display, point, preedit);
     let span = cursor.column - point.column + cells;
     let rows = window.rows(display);
-    let blocks = rows.has_blocks();
+    let blocks = rows.has_tall_rows();
+    let mut size = window.size();
+    if display.line_scaled(point.row) {
+        size.columns = heights.columns(size.columns).scaled.max(1);
+    }
     let (point, cells) = if rows.wrapped() {
         // While composing, the caret's row as the preedit wraps (ADR 0104).
         let row = preedit
@@ -405,7 +416,7 @@ pub(super) fn follow_in(
             true => window.cursor_row(display),
             false => point.row,
         };
-        if span <= window.size().columns {
+        if span <= size.columns {
             (DisplayPoint::new(row, point.column), span)
         } else {
             (DisplayPoint::new(row, cursor.column), cells)
@@ -418,7 +429,7 @@ pub(super) fn follow_in(
     if blocks {
         // Sideways by columns, as rows of one height; up and down by pixels.
         let across = DisplayPoint::new(top.row, point.column);
-        let left = window::follow(top, window.size(), across, cells).left;
+        let left = window::follow(top, size, across, cells).left;
         if left != top.left {
             window.set_scroll(Scroll {
                 left,
@@ -428,7 +439,7 @@ pub(super) fn follow_in(
         scroll::follow_px(window, display, heights, point.row);
         return;
     }
-    let next = window::follow(top, window.size(), point, cells);
+    let next = window::follow(top, size, point, cells);
     if next != top {
         window.set_view_top(next, display);
     }

@@ -30,6 +30,9 @@ pub(crate) use offsets::{
 pub enum Goal {
     /// A display column, in cells.
     Column(usize),
+    /// A display column taken on a line drawn at a scale, in its own wider cells (ADR 0246):
+    /// on such a line it is that column, and on another the cell under its pixels.
+    Scaled(usize),
     /// The end of each line: vertical motion started at a line end
     /// (`track-eol`, ADR 0030).
     LineEnd,

@@ -33,7 +33,7 @@ use crate::pane::{CursorStyle, Face, Pane, PaneContent, PaneId, Span};
 use crate::rows::{Rows, ShapedRow};
 use crate::shape::{MAX_ROUNDED, Rect, Rounded, Wave};
 use crate::sprite::GlyphRef;
-use crate::text::{GlyphInstance, Layout};
+use crate::text::{GlyphInstance, Layout, TextSystems};
 use crate::theme::Theme;
 
 mod bands;
@@ -216,7 +216,7 @@ impl Draws {
                 glyph.face = faces.face(glyph.column, cells.clone());
             }
             // A mark in its own face, as in rows that are no buffer's, may spill too.
-            if text || matches!(glyph.key, GlyphRef::Sprite(..)) {
+            if text || glyph.key.sprite().is_some() {
                 self.spill(
                     &mut glyph,
                     (frame_row, &cells),
@@ -324,11 +324,12 @@ impl Scene {
         &self.layers
     }
 
-    /// Builds the frame of `panes`.
+    /// Builds the frame of `panes`, a scaled line's rows with the scaled text system
+    /// (ADR 0246).
     pub(crate) fn build<G: GlyphSource>(
         &mut self,
         panes: &[Pane<'_>],
-        system: &mut dyn TextSystem,
+        systems: &mut TextSystems<'_>,
         glyphs: &mut G,
     ) {
         debug_assert!(
@@ -352,11 +353,11 @@ impl Scene {
         self.order.sort_by_key(|&index| panes[index].layer);
         self.rows
             .retain(|(id, _)| panes.iter().any(|pane| pane.id == *id));
-        let metrics = system.metrics();
+        let metrics = systems.metrics();
         // A frame that fills the atlas clears it and is built once more, so a
         // full atlas never leaves glyphs invisible for good.
         for attempt in 0..2 {
-            self.build_once(panes, metrics, system, glyphs);
+            self.build_once(panes, metrics, systems, glyphs);
             if !glyphs.take_full() {
                 break;
             }
@@ -370,8 +371,8 @@ impl Scene {
     fn build_once<G: GlyphSource>(
         &mut self,
         panes: &[Pane<'_>],
-        metrics: CellMetrics,
-        system: &mut dyn TextSystem,
+        metrics: (CellMetrics, CellMetrics),
+        systems: &mut TextSystems<'_>,
         glyphs: &mut G,
     ) {
         self.draws.rects.clear();
@@ -400,7 +401,7 @@ impl Scene {
                 });
             }
             let rows = rows_of(&mut self.rows, pane.id);
-            draw_pane(&mut self.draws, pane, metrics, rows, system, glyphs);
+            draw_pane(&mut self.draws, pane, metrics, rows, systems, glyphs);
             if let Some(layer) = self.layers.last_mut() {
                 layer.rects.end = self.draws.rects.len() as u32;
                 layer.rounded.end = self.draws.rounded.len() as u32;
@@ -437,12 +438,13 @@ fn rows_of(rows: &mut Vec<(PaneId, Rows)>, id: PaneId) -> &mut Rows {
     &mut rows[index].1
 }
 
+/// Draws `pane` in the base cells `metrics`, a window's scaled lines in `scaled` (ADR 0246).
 fn draw_pane<G: GlyphSource>(
     draws: &mut Draws,
     pane: &Pane<'_>,
-    metrics: CellMetrics,
+    (metrics, scaled): (CellMetrics, CellMetrics),
     rows: &mut Rows,
-    system: &mut dyn TextSystem,
+    systems: &mut TextSystems<'_>,
     glyphs: &mut G,
 ) {
     // A float at point off the grid, its panel and content with it (ADR 0246).
@@ -456,31 +458,33 @@ fn draw_pane<G: GlyphSource>(
     draw_behind(draws, pane, &unscrolled, metrics);
     match &pane.content {
         PaneContent::Text(view) => {
-            let placed = (&unscrolled, cursor, hollow, held);
+            // A window's rows and its gutter's know a scaled line's cells (ADR 0246).
+            let placed = (&unscrolled.with_scaled(scaled), cursor, hollow, held);
             draw_text_pane(
                 draws,
                 (pane, view),
                 placed,
                 (metrics, rows),
-                (system, glyphs),
+                (systems, glyphs),
             );
         }
+        // What is no buffer's is drawn in the base font (ADR 0246).
         PaneContent::Lines(lines) => {
             let lines = (*lines, &[][..]);
             draw_line_pane(
                 draws,
-                (pane, &unscrolled, metrics),
+                (pane, &unscrolled.with_scaled(scaled), metrics),
                 lines,
-                (rows, system, glyphs),
+                (rows, &mut *systems.base, glyphs),
             );
         }
         PaneContent::MarkedLines(marked) => {
             let lines = (marked.lines, marked.marks);
             draw_line_pane(
                 draws,
-                (pane, &unscrolled, metrics),
+                (pane, &unscrolled.with_scaled(scaled), metrics),
                 lines,
-                (rows, system, glyphs),
+                (rows, &mut *systems.base, glyphs),
             );
         }
         PaneContent::Divider
@@ -490,7 +494,8 @@ fn draw_pane<G: GlyphSource>(
         PaneContent::Image(view) => draw_image(draws, view, &unscrolled, pane.region),
         PaneContent::Grid(view) => {
             let layout = (&unscrolled, held, metrics);
-            grid_pane::draw_grid(draws, view, pane, layout, (rows, system, glyphs));
+            let text = (rows, &mut *systems.base as &mut dyn TextSystem, glyphs);
+            grid_pane::draw_grid(draws, view, pane, layout, text);
         }
         PaneContent::Masked(masked) => {
             let layout = unscrolled.with_bands(pane.bands);
@@ -509,7 +514,7 @@ fn draw_pane<G: GlyphSource>(
                 (&layout, None),
                 pane.region.rows.min(1),
                 rows,
-                system,
+                &mut *systems.base,
                 glyphs,
             );
             draws.held -= held;
@@ -703,8 +708,22 @@ mod tests {
 
     pub(super) fn build(scene: &mut Scene, panes: &[Pane<'_>], atlas: &mut FakeAtlas) -> Recorder {
         let mut system = Recorder::default();
-        scene.build(panes, &mut system, atlas);
+        build_in(scene, panes, &mut system, atlas);
         system
+    }
+
+    /// Builds `panes` with `system` as the base text system, and no scaled row shaped.
+    pub(super) fn build_in(
+        scene: &mut Scene,
+        panes: &[Pane<'_>],
+        system: &mut dyn oso_platform::text::TextSystem,
+        atlas: &mut FakeAtlas,
+    ) {
+        let systems = &mut TextSystems {
+            base: system,
+            scaled: &mut Recorder::default(),
+        };
+        scene.build(panes, systems, atlas);
     }
 
     /// The quads' top-left corners, as `(row, column)` of the 10 x 20 px grid

@@ -29,6 +29,7 @@
 //! the top-left margin and holds whole cells only. The pixels left over at the
 //! bottom and on the right are not part of any region.
 
+use crate::display_map::wrap_map::RowHeights;
 use crate::window::{ViewSize, WindowId};
 
 mod cells;
@@ -198,6 +199,9 @@ pub struct FrameLayout {
     /// A cell's height in whole physical pixels, as the host's [`PixelGrid`] has it, at least
     /// 1: a text area's base row's (ADR 0246).
     cell_height: u32,
+    /// A cell's width, and a scaled line's cell's width and height, likewise (ADR 0246).
+    cell_width: u32,
+    scaled_cell: [u32; 2],
 }
 
 impl FrameLayout {
@@ -212,10 +216,19 @@ impl FrameLayout {
         self.cell_height
     }
 
-    /// Takes a cell's height from the host's `grid`, kept through layouts.
+    /// Takes a cell's size, and a scaled line's cell's, from the host's `grid`, kept through
+    /// layouts.
     pub(crate) fn set_grid(&mut self, grid: PixelGrid) {
         // Whole pixels, as `CellMetrics` gives them; a frame's cell is far below `u32::MAX`.
-        self.cell_height = (grid.cell[1].round() as u32).max(1);
+        let whole = |px: f32| (px.round() as u32).max(1);
+        self.cell_height = whole(grid.cell[1]);
+        self.cell_width = whole(grid.cell[0]);
+        self.scaled_cell = [whole(grid.scaled[0]), whole(grid.scaled[1])];
+    }
+
+    /// The heights a text area's rows are placed by, and its cells' widths (ADR 0246).
+    pub(crate) fn row_heights(&self) -> RowHeights {
+        RowHeights::of_cells([self.cell_width, self.cell_height], self.scaled_cell)
     }
 
     /// Each tiled window's regions: the side window's first, while there is one (ADR 0121),
@@ -351,6 +364,8 @@ pub(crate) fn layout(
         around: docks::Around::default(),
         echo: CellRect::EMPTY,
         cell_height: 1,
+        cell_width: 1,
+        scaled_cell: [1, 1],
     };
     layout_into(&mut frame, size, (splits, None, None), keep, gutter);
     frame
@@ -480,6 +495,8 @@ pub struct PixelRect {
 pub struct PixelGrid {
     origin: [f32; 2],
     cell: [f32; 2],
+    /// A cell of a line drawn at a scale (ADR 0246).
+    scaled: [f32; 2],
 }
 
 impl PixelGrid {
@@ -490,7 +507,23 @@ impl PixelGrid {
         Self {
             origin: [MARGIN_X, MARGIN_Y],
             cell: [cell_width, cell_height],
+            scaled: [cell_width, cell_height],
         }
+    }
+
+    /// The same grid with a line drawn at a scale in cells of this size, in whole physical
+    /// pixels, as the scaled font's `CellMetrics` gives them (ADR 0246); as the frame's cells
+    /// until it is given.
+    pub fn with_scaled(self, cell_width: f32, cell_height: f32) -> Self {
+        Self {
+            scaled: [cell_width, cell_height],
+            ..self
+        }
+    }
+
+    /// How wide and tall a scaled line's cell is, in physical pixels (ADR 0246).
+    pub fn scaled_cell(self) -> [f32; 2] {
+        self.scaled
     }
 
     /// The same grid `down` physical pixels lower, above if negative: where a float at point

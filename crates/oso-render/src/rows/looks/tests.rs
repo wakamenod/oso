@@ -54,7 +54,7 @@ impl Setup {
             line,
             (None, None),
             (None, styles),
-            &mut self.system,
+            (&mut self.system, false),
         )
     }
 
@@ -193,7 +193,7 @@ fn a_links_cells_are_underlined_and_it_is_shaped_regular() {
     let line = (0, 0..5);
     let (marks, look) = ((Some(5), None), (None, Some(&styles)));
     let mut rows = Rows::default();
-    let row = rows.view_row(&display, line, marks, look, &mut setup.system);
+    let row = rows.view_row(&display, line, marks, look, (&mut setup.system, false));
     assert_eq!(row.underlines(), [(2, 3)]);
 }
 
@@ -217,7 +217,7 @@ fn escapes_boxes_whitespace_and_a_row_with_a_preedit_are_regular_in_a_style() {
         (0, 0..128),
         (Some(4), None),
         (Some((1, &preedit)), Some(&styles)),
-        &mut system,
+        (&mut system, false),
     );
     assert_eq!(system.shaped, ["a", "か", "b", "\u{21a9}"]);
     assert_eq!(system.styles, [Regular; 4], "no row composed in has styles");
@@ -279,7 +279,13 @@ fn a_styled_row_is_reused_without_its_text_while_the_revision_and_its_styles_hol
     let mut draw = |buffer: &Buffer, columns: Range<usize>, styles: &Highlights| -> String {
         rows.begin(id, 1);
         let (marks, look) = ((None, None), (None, Some(styles)));
-        let row = rows.view_row(&buffer.display(), (0, columns), marks, look, &mut system);
+        let row = rows.view_row(
+            &buffer.display(),
+            (0, columns),
+            marks,
+            look,
+            (&mut system, false),
+        );
         (row.glyphs.iter())
             .map(|g| char::from_u32(u32::from(g.key.font().glyph.0)).unwrap())
             .collect()
@@ -422,7 +428,7 @@ proptest::proptest! {
                 rows.begin(id, revision);
                 rows.will_draw([(0, columns.start)]);
                 let (marks, look) = ((None, Some(slot)), (None, styled.then_some(&styles)));
-                let row = rows.view_row(&display, (0, columns.clone()), marks, look, &mut system);
+                let row = rows.view_row(&display, (0, columns.clone()), marks, look, (&mut system, false));
                 let glyphs: Vec<_> = row.glyphs.clone();
                 (glyphs, row.boxes.clone(), row.underlines().to_vec())
             };
@@ -487,7 +493,7 @@ mod fonts {
         let mut row = |styles: Option<&Highlights>| {
             let line = (0, 0..256);
             let (marks, look) = ((None, None), (None, styles));
-            cells(Rows::default().view_row(&display, line, marks, look, &mut *system))
+            cells(Rows::default().view_row(&display, line, marks, look, (&mut *system, false)))
         };
         let (regular, styled) = (row(None), row(Some(&styles)));
         // Where each cluster is, as the display model says, whatever the font.

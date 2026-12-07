@@ -1,5 +1,6 @@
 //! Org's virtual indentation, `org-indent-mode` (ADR 0237): whether an Org buffer's lines are
-//! drawn after the prefixes Org gives them, as it opens and when toggled. The display map
+//! drawn after the prefixes Org gives them, as it opens and when toggled, and its level-1
+//! headings drawn at a scale (ADR 0246). The display map
 //! holds the prefixes; the windows follow in one splice over the whole buffer.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads.
@@ -65,5 +66,31 @@ impl Editor {
             buffer.set_prefix_rule(rule);
         }
         self.whole_display_changed(id, before);
+    }
+
+    /// Draws buffer `id`'s level-1 headings at the scale, or no longer (ADR 0246), and brings
+    /// its windows along: the lines whose scale changed wrap again at their width.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "Org's level-1 headings scale with it in ADR 0246's PR 6b"
+        )
+    )]
+    pub(crate) fn set_scaled_lines(&mut self, id: BufferId, on: bool) {
+        let Some(before) = self.buffer(id).map(Buffer::display) else {
+            return;
+        };
+        if self
+            .buffer_mut(id)
+            .is_some_and(|buffer| buffer.set_scaled(on))
+        {
+            self.whole_display_changed(id, before);
+            for index in 0..self.windows.len() {
+                if self.windows[index].buffer() == id {
+                    self.sync_wrap(index);
+                }
+            }
+        }
     }
 }

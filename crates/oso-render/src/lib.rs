@@ -29,6 +29,7 @@ pub use pane::{
     TextView,
 };
 pub use sprite::{Sprite, Sprites};
+use text::TextSystems;
 use theme::{Theme, themes};
 
 use std::sync::Arc;
@@ -137,6 +138,18 @@ impl std::fmt::Display for RenderError {
 
 impl std::error::Error for RenderError {}
 
+/// Logs the GPU and the surface's setup.
+fn log_setup(info: &wgpu::AdapterInfo, config: &wgpu::SurfaceConfiguration) {
+    log::debug!(
+        "wgpu backend {:?}, adapter {:?} ({:?}), present mode {:?}, frame latency {}",
+        info.backend,
+        info.name,
+        info.device_type,
+        config.present_mode,
+        config.desired_maximum_frame_latency,
+    );
+}
+
 /// Whether the caller should request another frame from its window.
 #[must_use = "the caller must request a redraw when one is needed"]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,8 +181,10 @@ pub struct RenderState {
     /// The built-in themes, and which one is drawn (ADR 0089).
     themes: Vec<Theme>,
     theme: usize,
-    /// Shapes and rasterizes text; see `oso_platform::text`.
+    /// Shapes and rasterizes text; see `oso_platform::text`. A scaled line's text, an Org
+    /// heading's, comes from the second, its font loaded larger (ADR 0246).
     text_system: Box<dyn TextSystem>,
+    scaled_system: Box<dyn TextSystem>,
     /// Frames in a row that failed to draw; see `count_failed_frame`.
     failed_frames: u8,
     /// Frames presented so far.
@@ -197,12 +212,14 @@ pub struct FrameTimes {
 impl RenderState {
     /// Sets up the GPU for `target`, whose drawable area is `width` x
     /// `height` physical pixels. Text is drawn with `text_system`, whose
-    /// fonts are loaded for the window's scale factor.
+    /// fonts are loaded for the window's scale factor, and a scaled line's with `scaled`, the
+    /// same fonts loaded at its scale (ADR 0246).
     pub async fn new(
         target: Arc<dyn wgpu::DisplayAndWindowHandle>,
         width: u32,
         height: u32,
         text_system: Box<dyn TextSystem>,
+        scaled: Box<dyn TextSystem>,
     ) -> Self {
         // 1. Create a wgpu instance for this OS's backend.
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
@@ -267,14 +284,7 @@ impl RenderState {
         surface.configure(&device, &config);
 
         let info = adapter.get_info();
-        log::debug!(
-            "wgpu backend {:?}, adapter {:?} ({:?}), present mode {:?}, frame latency {}",
-            info.backend,
-            info.name,
-            info.device_type,
-            config.present_mode,
-            config.desired_maximum_frame_latency,
-        );
+        log_setup(&info, &config);
 
         // 6. Initialize the shape and text renderers.
         let themes = themes();
@@ -297,6 +307,7 @@ impl RenderState {
             themes,
             theme: 0,
             text_system,
+            scaled_system: scaled,
             failed_frames: 0,
             presented: 0,
             #[cfg(feature = "dev")]
@@ -311,11 +322,16 @@ impl RenderState {
         self.text_system.metrics()
     }
 
-    /// Replaces the text system, for example after the scale factor
-    /// changed. Cached shaping and glyphs are dropped and redone on the
+    /// Replaces the text systems, the base one and a scaled line's (ADR 0246), for example
+    /// after the scale factor changed. Cached shaping and glyphs are dropped and redone on the
     /// next frame.
-    pub fn set_text_system(&mut self, text_system: Box<dyn TextSystem>) -> Redraw {
-        self.text_system = text_system;
+    pub fn set_text_system(
+        &mut self,
+        base: Box<dyn TextSystem>,
+        scaled: Box<dyn TextSystem>,
+    ) -> Redraw {
+        self.text_system = base;
+        self.scaled_system = scaled;
         self.painter.invalidate();
         Redraw::Needed
     }
@@ -333,10 +349,12 @@ impl RenderState {
         Some(Redraw::Needed)
     }
 
-    /// Where the frame's cells are on the surface.
+    /// Where the frame's cells are on the surface, and how large a scaled line's are
+    /// (ADR 0246).
     pub fn pixel_grid(&self) -> PixelGrid {
         let metrics = self.text_system.metrics();
-        PixelGrid::new(metrics.width, metrics.height)
+        let scaled = self.scaled_system.metrics();
+        PixelGrid::new(metrics.width, metrics.height).with_scaled(scaled.width, scaled.height)
     }
 
     /// The whole cells the surface holds, which the frame is laid out in.
@@ -518,13 +536,12 @@ impl RenderState {
     /// Shapes, rasterizes and uploads what one frame of `panes` draws, with at
     /// most `budget` new glyphs. Touches the queue, not the surface.
     fn prepare_frame(&mut self, panes: &[Pane<'_>], budget: &mut RasterBudget) {
-        self.painter.prepare(
-            &self.device,
-            &self.queue,
-            &mut *self.text_system,
-            panes,
-            budget,
-        );
+        let systems = TextSystems {
+            base: &mut *self.text_system,
+            scaled: &mut *self.scaled_system,
+        };
+        self.painter
+            .prepare(&self.device, &self.queue, systems, panes, budget);
     }
 }
 

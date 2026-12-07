@@ -13,6 +13,7 @@ pub(crate) fn goal_state(goal: Option<Goal>) -> Value {
     match goal {
         None => Value::Null,
         Some(Goal::Column(column)) => json!({ "column": column }),
+        Some(Goal::Scaled(column)) => json!({ "column": column, "scaled": true }),
         Some(Goal::LineEnd) => json!("line-end"),
     }
 }
@@ -53,7 +54,10 @@ pub(in crate::carry) fn parse_selections(
             let goal = match selection.get("goal") {
                 None | Some(Value::Null) => None,
                 Some(Value::String(goal)) if goal == "line-end" => Some(Goal::LineEnd),
-                Some(Value::Object(goal)) => Some(Goal::Column(size(goal, "column")?)),
+                Some(Value::Object(goal)) => Some(match goal.get("scaled") {
+                    Some(Value::Bool(true)) => Goal::Scaled(size(goal, "column")?),
+                    _ => Goal::Column(size(goal, "column")?),
+                }),
                 Some(_) => return Err("a selection's goal is not understood".to_owned()),
             };
             let mark = match selection.get("mark") {

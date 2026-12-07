@@ -49,6 +49,8 @@ pub(crate) struct LinePrefixes {
     glyphs: bool,
     /// Whether a mode conceals its lines' markup, which reads the blocks (ADR 0244).
     watched: bool,
+    /// Whether its level-1 headings are drawn at a scale (ADR 0246, `scaled.rs`).
+    scaled: bool,
     tree: SumTree<Run>,
 }
 
@@ -112,12 +114,15 @@ struct RunSummary {
     bytes: usize,
     /// The level of the last heading in the runs, if one is.
     last: Option<usize>,
+    /// The level-1 headings in the runs (ADR 0246).
+    ones: usize,
 }
 
 impl Summary for RunSummary {
     fn add_summary(&mut self, other: &Self) {
         self.bytes += other.bytes;
         self.last = other.last.or(self.last);
+        self.ones += other.ones;
     }
 }
 
@@ -131,6 +136,7 @@ impl Item for Run {
                 Self::Gap(_) | Self::Stop(_) | Self::Block { .. } => None,
                 Self::Heading { level, .. } => Some(level),
             },
+            ones: usize::from(matches!(*self, Self::Heading { level: 1, .. })),
         }
     }
 }
@@ -177,7 +183,7 @@ impl LinePrefixes {
     /// Whether it holds the headings and blocks: while its lines have prefixes or glyphs, or a
     /// mode conceals markup.
     fn indexed(&self) -> bool {
-        self.rule == PrefixRule::Org || self.glyphs || self.watched
+        self.rule == PrefixRule::Org || self.glyphs || self.watched || self.scaled
     }
 
     /// Gives `rope`'s lines prefixes as `rule` says, and glyphs if `glyphs`. O(n) where it
@@ -225,9 +231,11 @@ impl LinePrefixes {
         let old_len = self.tree.extent::<Bytes>().0;
         if self.tree.is_empty() || old_len != rope.len() + edit.old.len() - edit.new.len() {
             let (rule, glyphs, watched) = (self.rule, self.glyphs, self.watched);
+            let scaled = self.scaled;
             *self = Self::default();
             self.set(rope, rule, glyphs);
             self.watch(rope, watched);
+            self.set_scaled(rope, scaled);
             return watched.then_some(0..rope.len());
         }
         // The runs the old lines meet, widened to whole runs, and to the gaps beside them so
@@ -581,6 +589,7 @@ impl Lines {
 
 mod blocks;
 mod marks;
+mod scaled;
 
 use marks::marks;
 #[cfg(test)]
