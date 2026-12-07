@@ -420,6 +420,15 @@ Each is one PR. Images turn on for a system only in that system's last PR.
     attributes' buffer holds pointers into itself; each pointer and length is checked to lie
     inside it, aligned, before it is read, and a missing attribute or a buffer that does not
     read so fails;
+  - the buffer is the kernel's `TOKEN_SECURITY_ATTRIBUTES_INFORMATION` with
+    `TOKEN_SECURITY_ATTRIBUTE_V1`s (`ntseapi.h`), declared in `sandbox/windows.rs` with the
+    bindings' `UNICODE_STRING`, as the bindings leave them out, and their sizes and offsets are
+    pinned for 64 and 32 bits. Each name is counted in bytes, not ended by a NUL, and read by
+    its length: even, at most its maximum and 512 bytes. It was first read as
+    `CLAIM_SECURITY_ATTRIBUTES_INFORMATION`, whose header is alike but whose attribute names
+    its name with a bare pointer, 32 bytes to the kernel's 40 on x64: the first name's
+    "pointer" was its length and lay outside the buffer, so the check failed closed (CI,
+    2026-12-08);
   - the process is in a job, whose own limits have one active process, kill on close, death on
     an unhandled exception, a process memory limit and every UI restriction;
   - each mitigation is on, read back with `GetProcessMitigationPolicy`.

@@ -22,11 +22,10 @@
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 
-use windows_sys::Win32::Foundation::HANDLE;
+use windows_sys::Win32::Foundation::{HANDLE, UNICODE_STRING};
 use windows_sys::Win32::Security::{
-    CLAIM_SECURITY_ATTRIBUTE_V1, CLAIM_SECURITY_ATTRIBUTES_INFORMATION, GetTokenInformation,
-    TOKEN_INFORMATION_CLASS, TOKEN_QUERY, TokenCapabilities, TokenIsAppContainer,
-    TokenSecurityAttributes,
+    GetTokenInformation, TOKEN_INFORMATION_CLASS, TOKEN_QUERY, TokenCapabilities,
+    TokenIsAppContainer, TokenSecurityAttributes,
 };
 use windows_sys::Win32::System::JobObjects::{
     IsProcessInJob, JOB_OBJECT_LIMIT_ACTIVE_PROCESS, JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION,
@@ -52,12 +51,66 @@ use windows_sys::Win32::System::Threading::{
 /// APPLICATION PACKAGES does not reach it.
 const NO_ALL_APP_PACKAGES: &str = "WIN://NOALLAPPPKG";
 
-/// `CLAIM_SECURITY_ATTRIBUTES_INFORMATION_VERSION_V1`: the attributes are
-/// `CLAIM_SECURITY_ATTRIBUTE_V1`s.
+/// `TOKEN_SECURITY_ATTRIBUTES_INFORMATION_VERSION_V1`: the attributes are
+/// `TOKEN_SECURITY_ATTRIBUTE_V1`s.
 const ATTRIBUTES_V1: u16 = 1;
 
-/// The longest attribute name read, in UTF-16 units; a longer one is not the one looked for.
-const LONGEST_NAME: usize = 256;
+/// What `TokenSecurityAttributes` writes first, `TOKEN_SECURITY_ATTRIBUTES_INFORMATION` in
+/// `ntseapi.h`: the bindings leave the kernel's token types out, so it is written here. Not
+/// `CLAIM_SECURITY_ATTRIBUTES_INFORMATION`, whose attributes are laid out otherwise: read so,
+/// the first name lay outside the buffer on CI's Windows.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct AttributesInformation {
+    version: u16,
+    reserved: u16,
+    count: u32,
+    /// The first of `count` attributes, one after the other.
+    first: *const Attribute,
+}
+
+/// One `TOKEN_SECURITY_ATTRIBUTE_V1`, from `ntseapi.h`. Only the name is read.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Attribute {
+    /// Counted, in bytes, and not ended by a NUL.
+    name: UNICODE_STRING,
+    value_type: u16,
+    reserved: u16,
+    flags: u32,
+    value_count: u32,
+    values: *const u8,
+}
+
+// `ntseapi.h`'s layout: on x64 the information is 16 bytes, with the first attribute at 8, and
+// an attribute 40, its name 16 bytes and its values at 32; on x86, 12; 28, 8 and 24.
+#[cfg(target_pointer_width = "64")]
+const _: () = {
+    assert!(size_of::<AttributesInformation>() == 16);
+    assert!(std::mem::offset_of!(AttributesInformation, first) == 8);
+    assert!(size_of::<UNICODE_STRING>() == 16);
+    assert!(std::mem::offset_of!(Attribute, value_type) == 16);
+    assert!(std::mem::offset_of!(Attribute, value_count) == 24);
+    assert!(std::mem::offset_of!(Attribute, values) == 32);
+    assert!(size_of::<Attribute>() == 40);
+};
+// oso builds no 32-bit Windows target, so no CI target compiles these; they are kept for one.
+#[cfg(target_pointer_width = "32")]
+const _: () = {
+    assert!(size_of::<AttributesInformation>() == 12);
+    assert!(std::mem::offset_of!(AttributesInformation, first) == 8);
+    assert!(size_of::<UNICODE_STRING>() == 8);
+    assert!(std::mem::offset_of!(Attribute, value_type) == 8);
+    assert!(std::mem::offset_of!(Attribute, value_count) == 16);
+    assert!(std::mem::offset_of!(Attribute, values) == 20);
+    assert!(size_of::<Attribute>() == 24);
+};
+
+/// What reading the token's attributes says when the token gives none.
+const NO_ATTRIBUTES: &str = "the token gave no attributes";
+
+/// The longest attribute name read, in bytes; a longer one is not the one looked for.
+const LONGEST_NAME: usize = 512;
 
 /// Every UI restriction the helper's job must have.
 const UI_LIMITS: u32 = JOB_OBJECT_UILIMIT_HANDLES
@@ -264,47 +317,43 @@ pub(super) fn token_attributes() -> Result<Vec<String>, &'static str> {
 /// The names of the token's security attributes, if every one of them lies inside the buffer
 /// the system wrote; else where reading them stopped.
 fn attribute_names(token: &OwnedHandle) -> Result<Vec<String>, &'static str> {
-    let (buffer, written) =
-        token_info(token, TokenSecurityAttributes).ok_or("the token gave no attributes")?;
+    let (buffer, written) = token_info(token, TokenSecurityAttributes).ok_or(NO_ATTRIBUTES)?;
     // SAFETY: `buffer` holds at least `written` bytes, which the slice borrows for no longer
     // than `buffer` lives; any byte is a valid `u8`.
     let bytes = unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), written) };
-    let info: CLAIM_SECURITY_ATTRIBUTES_INFORMATION =
+    let info: AttributesInformation =
         read_in(bytes, bytes.as_ptr() as usize).ok_or("the header lies outside the buffer")?;
-    if info.Version != ATTRIBUTES_V1 {
+    if info.version != ATTRIBUTES_V1 {
         return Err("the attributes are not of version 1");
     }
-    // SAFETY: a version 1 structure's union is its `pAttributeV1`; reading the pointer's value
-    // reads nothing it points to.
-    let first = unsafe { info.Attribute.pAttributeV1 } as usize;
-    let step = size_of::<CLAIM_SECURITY_ATTRIBUTE_V1>();
-    let count = usize::try_from(info.AttributeCount).map_err(|_| "too many attributes")?;
+    let first = info.first as usize;
+    let step = size_of::<Attribute>();
+    let count = usize::try_from(info.count).map_err(|_| "too many attributes")?;
     (0..count)
         .map(|index| {
             let at = index
                 .checked_mul(step)
                 .and_then(|offset| first.checked_add(offset));
-            let attribute: CLAIM_SECURITY_ATTRIBUTE_V1 = at
+            let attribute: Attribute = at
                 .and_then(|at| read_in(bytes, at))
                 .ok_or("an attribute lies outside the buffer")?;
-            name_in(bytes, attribute.Name as usize)
-                .ok_or("a name lies outside the buffer or has no end")
+            name_in(bytes, &attribute.name).ok_or("a name lies outside the buffer or is malformed")
         })
         .collect()
 }
 
-/// The NUL-terminated UTF-16 name at `address`, if it ends within [`LONGEST_NAME`] units and
-/// inside `bytes`.
-fn name_in(bytes: &[u8], address: usize) -> Option<String> {
-    let mut units = Vec::new();
-    for index in 0..=LONGEST_NAME {
-        let unit: u16 = read_in(bytes, address.checked_add(index * 2)?)?;
-        if unit == 0 {
-            return Some(String::from_utf16_lossy(&units));
-        }
-        units.push(unit);
+/// The counted UTF-16 name `name` describes, if its length is even, at most its maximum and
+/// [`LONGEST_NAME`], and each unit lies inside `bytes`.
+fn name_in(bytes: &[u8], name: &UNICODE_STRING) -> Option<String> {
+    let len = usize::from(name.Length);
+    if len % 2 != 0 || name.Length > name.MaximumLength || len > LONGEST_NAME {
+        return None;
     }
-    None
+    let start = name.Buffer as usize;
+    let units = (0..len / 2)
+        .map(|index| read_in::<u16>(bytes, start.checked_add(index * 2)?))
+        .collect::<Option<Vec<u16>>>()?;
+    Some(String::from_utf16_lossy(&units))
 }
 
 /// The `T` at `address`, if it lies wholly inside `bytes` and is aligned for it.
@@ -384,7 +433,10 @@ pub(super) fn enter() -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{MITIGATIONS, checks, is_on, less_privileged, name_in, read_in, token};
+    use super::{
+        Attribute, AttributesInformation, MITIGATIONS, UNICODE_STRING, checks, is_on,
+        less_privileged, name_in, read_in, token,
+    };
 
     /// Outside the sandbox, as this test runs, each mitigation and the AppContainer read as
     /// off, so their checks do not pass by reading nothing. Inside, the stand-in in
@@ -403,24 +455,39 @@ mod tests {
     /// the attribute reads as absent, and the check fails.
     #[test]
     fn outside_the_sandbox_no_all_app_packages_reads_as_absent() {
+        // Read whole, or a token with no attributes at all: no other error.
+        let names = super::token_attributes();
         assert!(
-            !less_privileged(&token().unwrap()),
-            "{:?}",
-            super::token_attributes()
+            names.is_ok() || names == Err(super::NO_ATTRIBUTES),
+            "{names:?}"
         );
+        assert!(!less_privileged(&token().unwrap()), "{names:?}");
         let all = checks();
         assert!(all.contains(&("less privileged (LPAC)", false)), "{all:?}");
     }
 
     /// A name or a value that does not lie wholly inside the buffer, or is not aligned for its
-    /// type, is not read.
+    /// type, or a name whose length is odd or past its maximum, is not read.
     #[test]
     fn nothing_outside_the_buffer_is_read() {
         let words = [0x0041_u64 | (0x0042 << 16), 0];
         // SAFETY: `words` is 16 bytes, which the slice borrows while `words` lives.
         let bytes = unsafe { std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), 16) };
         let base = bytes.as_ptr() as usize;
-        assert_eq!(name_in(bytes, base).as_deref(), Some("AB"));
+        let name = |at: usize, len: u16, max: u16| UNICODE_STRING {
+            Length: len,
+            MaximumLength: max,
+            Buffer: at as *mut u16,
+        };
+        assert_eq!(name_in(bytes, &name(base, 4, 4)).as_deref(), Some("AB"));
+        assert_eq!(name_in(bytes, &name(base, 3, 4)), None, "odd");
+        assert_eq!(name_in(bytes, &name(base, 4, 2)), None, "past its maximum");
+        assert_eq!(
+            name_in(bytes, &name(base + 8, 10, 10)),
+            None,
+            "past the end"
+        );
+        assert_eq!(name_in(bytes, &name(base + 1, 2, 2)), None, "unaligned");
         assert_eq!(read_in::<u16>(bytes, base + 1), None, "unaligned");
         assert_eq!(read_in::<u64>(bytes, base + 16), None, "past the end");
         assert_eq!(
@@ -428,11 +495,28 @@ mod tests {
             None,
             "before the start"
         );
-        // A name with no NUL inside the buffer.
-        let full = [0x0041_0041_0041_0041_u64; 2];
-        // SAFETY: as above, for `full`.
-        let bytes = unsafe { std::slice::from_raw_parts(full.as_ptr().cast::<u8>(), 16) };
-        assert_eq!(name_in(bytes, bytes.as_ptr() as usize), None);
+    }
+
+    /// The kernel's token attribute types, as `ntseapi.h` lays them out.
+    #[test]
+    fn the_attribute_types_are_laid_out_as_the_kernels() {
+        let pointer = size_of::<usize>();
+        assert_eq!(size_of::<AttributesInformation>(), 8 + pointer);
+        assert_eq!(std::mem::offset_of!(AttributesInformation, first), 8);
+        assert_eq!(size_of::<UNICODE_STRING>(), 2 * pointer);
+        assert_eq!(std::mem::offset_of!(Attribute, value_type), 2 * pointer);
+        assert_eq!(
+            std::mem::offset_of!(Attribute, value_count),
+            2 * pointer + 8
+        );
+        assert_eq!(
+            std::mem::offset_of!(Attribute, values),
+            (2 * pointer + 12).next_multiple_of(pointer)
+        );
+        assert_eq!(
+            size_of::<Attribute>(),
+            (3 * pointer + 16).next_multiple_of(pointer)
+        );
     }
 
     /// Each policy's structure is one four-byte union of flags, as `is_on` reads it, and each
