@@ -11,6 +11,7 @@
 //!   window just made to show the PDF opens at that page.
 //! - A built outline is folded as pdf-tools' opens (step 5d-2): only its top level if it is
 //!   longer than one and a half frames; and `.` shows the entry it goes to.
+//! - The outline is kept from the agent channel while the PDF's buffer is (step 6c).
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{OutlineAct, PdfChange};
@@ -169,6 +170,7 @@ impl App {
         outline.revision = revision;
         outline.lines = lines;
         let buffer = outline.buffer;
+        super::lists::follow_pdf_for_agents(&mut self.editor, pdf, buffer);
         self.editor.set_internal_text(buffer, &text);
         crate::commands::fold_long_outline(&mut self.editor, buffer);
         self.display_outline(buffer, select);

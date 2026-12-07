@@ -1137,6 +1137,11 @@ viewer. Search stays step 6.
   scrolls within the page; and with Control it zooms a step a turn, by 1.2 or 0.8, as it does
   a picture (step 4b). Tests: the changes a turn asks of a PDF and of a picture; e2e: the
   wheel over a zoomed page scrolls it, and on past its bottom to the next page.
+- **The outline kept from agents (fixed on 2026-12-07, with step 6c):** 5d-1 built
+  `*Outline NAME*` as an internal buffer the agent channel could read, whatever the PDF's own
+  buffer was. A PDF whose buffer may hold secrets, or is withheld from agents, has its outline
+  withheld too, each time it is built; with the PDF's buffer gone, it stays as it was. Test:
+  a list of a secret PDF, a withheld one and a plain one.
 
 ## Step 6, as built
 
