@@ -43,7 +43,7 @@ mod rings;
 mod syntax;
 mod text;
 use crate::channel::state::{searches_around_secret, slice};
-pub use pixels::grid_state;
+pub use pixels::{add_pixels, grid_state};
 pub use text::get_text;
 
 /// The most visible text `get-state` returns, in bytes. A cell usually holds

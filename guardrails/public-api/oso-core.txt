@@ -5895,6 +5895,7 @@ pub oso_core::frame::FloatRegions::gap: bool
 pub oso_core::frame::FloatRegions::inner: oso_core::frame::CellRect
 pub oso_core::frame::FloatRegions::outer: oso_core::frame::CellRect
 pub oso_core::frame::FloatRegions::preview: oso_core::frame::CellRect
+pub oso_core::frame::FloatRegions::shift: i32
 impl oso_core::frame::FloatRegions
 pub fn oso_core::frame::FloatRegions::candidates_padded(&self) -> bool
 pub fn oso_core::frame::FloatRegions::padded_below(&self) -> bool
@@ -5965,6 +5966,7 @@ impl oso_core::frame::PixelGrid
 pub fn oso_core::frame::PixelGrid::cell(self, i64, i64) -> [f32; 2]
 pub fn oso_core::frame::PixelGrid::cell_at(self, f64, f64) -> core::option::Option<(usize, usize)>
 pub fn oso_core::frame::PixelGrid::frame_size(self, u32, u32) -> oso_core::frame::FrameSize
+pub fn oso_core::frame::PixelGrid::moved(self, f32) -> Self
 pub fn oso_core::frame::PixelGrid::new(f32, f32) -> Self
 pub fn oso_core::frame::PixelGrid::rect(self, oso_core::frame::CellRect) -> oso_core::frame::PixelRect
 impl core::clone::Clone for oso_core::frame::PixelGrid
@@ -8845,6 +8847,7 @@ pub fn oso_core::window::Screen::shown_end(&self, &oso_core::window::ScreenRow) 
 pub fn oso_core::window::Screen::text_end(&self, &oso_core::window::ScreenRow) -> usize
 impl oso_core::window::Screen
 pub fn oso_core::window::Screen::row_at(&self, u32) -> core::option::Option<usize>
+pub fn oso_core::window::Screen::span_px(&self, core::ops::range::Range<usize>) -> core::option::Option<(i64, u32)>
 impl oso_core::window::Screen
 pub fn oso_core::window::Screen::show_lines(&mut self, &oso_core::display_map::DisplaySnapshot, oso_core::window::ViewTop, oso_core::window::ViewSize, u32)
 pub fn oso_core::window::Screen::vscroll(&self) -> u32

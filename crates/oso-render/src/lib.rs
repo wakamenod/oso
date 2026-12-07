@@ -25,7 +25,8 @@ use paint::Painter;
 pub use pane::{
     Bands, CursorStyle, Face, FlashFill, GridCell, GridColor, GridCursor, GridCursorShape, GridRow,
     GridStyle, GridView, ImageMark, ImageView, Layer, MarkedLines, Masked, Pane, PaneContent,
-    PaneId, PaneImage, Panel, Placement, RowPicture, Rules, Shown, Span, TextMarks, TextView,
+    PaneId, PaneImage, PaneRows, Panel, Placement, RowPicture, Rules, Shown, Span, TextMarks,
+    TextView,
 };
 pub use sprite::{Sprite, Sprites};
 use theme::{Theme, themes};

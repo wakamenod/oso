@@ -38,8 +38,10 @@ mod splits;
 pub(crate) use cells::match_cells_at;
 pub(crate) use cells::match_cells_on_row;
 pub use cells::{cursor_rect, match_cells, other_cursor_cells, region_cells};
+#[cfg(test)]
 pub(crate) use float::at_point;
 pub(crate) use float::completion_regions;
+pub(crate) use float::{Anchor, at_px};
 pub use float::{Bound, FloatPlace, FloatRegions, MIN_LIST_COLUMNS, Percent, float_regions};
 pub(crate) use float::{buffer_float_regions, float_regions_for};
 pub(crate) use splits::Splits;
@@ -493,6 +495,15 @@ impl PixelGrid {
         Self {
             origin: [MARGIN_X, MARGIN_Y],
             cell: [cell_width, cell_height],
+        }
+    }
+
+    /// The same grid `down` physical pixels lower, above if negative: where a float at point
+    /// whose row is off the grid draws its cells (ADR 0246).
+    pub fn moved(self, down: f32) -> Self {
+        Self {
+            origin: [self.origin[0], self.origin[1] + down],
+            ..self
         }
     }
 

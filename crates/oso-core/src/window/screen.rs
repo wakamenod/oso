@@ -573,6 +573,8 @@ fn push_spliced(
 mod block_tests;
 mod blocks;
 mod columns;
+#[cfg(test)]
+mod cursor_px_tests;
 mod place;
 #[cfg(test)]
 mod place_tests;

@@ -31,7 +31,7 @@ use std::sync::Arc;
 
 use crate::buffer::{Buffer, BufferId, Replacement};
 use crate::complete::{Candidate, Candidates};
-use crate::frame::{FloatRegions, at_point};
+use crate::frame::{Anchor, FloatRegions, at_px};
 use crate::selection::{OffsetEdit, follow_sorted};
 use crate::sum_tree::Bias;
 use crate::window::{Screen, WindowId};
@@ -347,7 +347,7 @@ impl Editor {
     }
 
     /// Where the popup goes over the selected window's text area, as `screen` shows the window
-    /// ([`Editor::screen`]): under or over the cursor's row, its text from where the replaced
+    /// ([`Editor::screen`]): under or over the cursor's row, at its pixel edge, its text from where the replaced
     /// text starts while that is on the cursor's row, as many rows as match, at most
     /// [`COMPLETION_POPUP_ROWS`], and as wide as the rows shown need, at most [`COMPLETION_POPUP_COLUMNS`] and half
     /// the area.
@@ -379,7 +379,15 @@ impl Editor {
             .unwrap_or(0);
         let columns = widest.clamp(1, COMPLETION_POPUP_COLUMNS.min((area.columns / 2).max(1)));
         let rows = popup.len().min(COMPLETION_POPUP_ROWS);
-        at_point(area, (cursor.row, column), (rows, columns))
+        // At the pixel edges of the cursor's row, as the screen places it (ADR 0246).
+        let index = cursor.row - area.row;
+        let (top, height) = screen.span_px(index..index + 1)?;
+        let anchor = Anchor {
+            top,
+            height,
+            column,
+        };
+        at_px(area, (anchor, self.row_heights().base()), (rows, columns))
     }
 
     /// Moves the popup's word and its items' ranges in `buffer` through an edit's `steps`, as

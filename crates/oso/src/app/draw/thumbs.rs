@@ -11,7 +11,7 @@ use std::ops::Range;
 
 use oso_core::editor::Editor;
 use oso_core::window::WindowId;
-use oso_render::{Pane, PaneContent, PaneImage, RowPicture};
+use oso_render::{Pane, PaneContent, PaneImage, PaneRows, RowPicture};
 
 use super::images::ImageShows;
 use super::tiled::{Part, WindowCells, pane_id};
@@ -111,6 +111,7 @@ pub(super) fn show<'a>(
         let id = pane_id(*window, Part::Text);
         let pane = list.iter_mut().find(|pane| pane.id == id);
         if let Some(Pane {
+            rows: PaneRows::Grid,
             content: PaneContent::Text(view),
             ..
         }) = pane

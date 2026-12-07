@@ -861,6 +861,7 @@ mod tests {
         let mut editor = Editor::with_buffer(Buffer::from_text("t", "ab\n日本\n"));
         editor.set_view_size(ViewSize::new(10, 20));
         let grid = PixelGrid::new(10.0, 20.0);
+        editor.set_pixel_grid(grid);
         let area = |x, y, width| PixelRect {
             x,
             y,
@@ -885,6 +886,7 @@ mod tests {
         editor.current_mut().0.selections = SelectionSet::new(5 * "line 000\n".len());
         editor.follow_cursor();
         let grid = PixelGrid::new(10.0, 20.0);
+        editor.set_pixel_grid(grid);
         let before = editor.cursor_area(grid).map(|area| area.y);
         assert_eq!(before, Some(8.0 + 5.0 * 20.0));
         assert!(editor.scroll_view(editor.tiled().0.id(), 2));
@@ -899,6 +901,7 @@ mod tests {
         editor.current_mut().0.selections = SelectionSet::new(18);
         editor.follow_cursor();
         let grid = PixelGrid::new(10.0, 20.0);
+        editor.set_pixel_grid(grid);
         let before = editor.cursor_area(grid).unwrap();
         let mut positions = vec![1.0];
         assert_eq!(
@@ -1110,6 +1113,8 @@ mod prompt_tests;
 mod reload_tests;
 #[cfg(test)]
 mod reviews_tests;
+#[cfg(test)]
+mod row_px_tests;
 #[cfg(test)]
 mod save_tests;
 #[cfg(test)]

@@ -72,12 +72,14 @@ fn the_prompts_window_is_where_its_answer_goes() {
     assert_eq!(editor.window().size().columns, layout.input.columns);
     assert_eq!(editor.tiled().0.size().columns, 200, "the window beneath");
     let grid = PixelGrid::new(10.0, 20.0);
+    let input = layout.input;
+    editor.set_pixel_grid(grid);
     let area = editor.cursor_area(grid).unwrap();
     assert_eq!(
         area,
         grid.rect(crate::frame::CellRect {
             columns: 1,
-            ..layout.input
+            ..input
         })
     );
 }

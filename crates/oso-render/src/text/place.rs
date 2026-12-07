@@ -29,6 +29,47 @@ impl Layout {
         self.on_row(i64::from(row.top) - i64::from(screen.vscroll()), row.height)
     }
 
+    /// [`Layout::on_row`] for row `index` from the region's top as `screen` places it, a row past
+    /// its last a row of text's height below it; the same with no screen, on the grid.
+    pub(crate) fn on_index(self, screen: Option<&Screen>, index: usize) -> Self {
+        let placed = screen.and_then(|screen| screen.span_px(index..index.saturating_add(1)));
+        match placed {
+            Some((top, height)) => self.on_row(top, height),
+            None => self,
+        }
+    }
+
+    /// The pixels of the frame's `cells`, cut to the pane: their columns on the grid and their
+    /// rows where `screen` places its rows of the same index from the region's top (ADR 0246),
+    /// as a window's fills, marks, cursor boxes and labels take them; with no screen, or for
+    /// cells above the region, on the grid.
+    pub(crate) fn cells_px(&self, screen: Option<&Screen>, cells: CellRect) -> Option<PixelRect> {
+        let (Some(screen), Some(first)) = (screen, cells.row.checked_sub(self.region.row)) else {
+            return self.frame_cells(cells);
+        };
+        let (top, height) = screen.span_px(first..first.saturating_add(cells.rows))?;
+        let [x, region_top] = (self.grid).cell(self.region.row as i64, cells.column as i64);
+        self.clip(PixelRect {
+            x,
+            y: region_top + top as f32,
+            width: cells.columns as f32 * self.metrics.width,
+            height: height as f32,
+        })
+    }
+
+    /// The same layout with its cells `down` pixels below the grid's, above if negative, its clip
+    /// with them: a float at point off the grid (ADR 0246).
+    pub(crate) fn moved(self, down: f32) -> Self {
+        Self {
+            grid: self.grid.moved(down),
+            clip: PixelRect {
+                y: self.clip.y + down,
+                ..self.clip
+            },
+            ..self
+        }
+    }
+
     /// The pixels `screen`'s rows `rows` take across the region, as their tops and heights place
     /// them, cut to the screen's rows and to the pane: where a picture drawn over a block's rows
     /// goes (ADR 0231, step 8). `None` if none of them shows.

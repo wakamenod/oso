@@ -14,7 +14,7 @@ use oso_core::syntax::{Highlight, Highlights};
 use oso_core::window::{Screen, ViewSize, ViewTop};
 
 use super::{COLUMNS, ROWS, cells, draw, write};
-use crate::pane::{Bands, CursorStyle, Face, Layer, Pane, PaneContent, PaneId, TextView};
+use crate::pane::{Bands, CursorStyle, Face, Layer, Pane, PaneContent, PaneId, PaneRows, TextView};
 use crate::theme::Theme;
 
 /// Rust and Markdown, each highlighted part as `⟨class:text⟩`.
@@ -122,6 +122,7 @@ fn frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
         panel: None,
         bands: Bands::NONE,
         rules: crate::pane::Rules::NONE,
+        rows: PaneRows::Grid,
         content: PaneContent::Text(TextView {
             display: buffer.display(),
             buffer: oso_core::editor::Editor::default().window().buffer(),

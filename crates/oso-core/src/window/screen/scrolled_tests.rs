@@ -45,6 +45,8 @@ fn a_screen_into_a_block_starts_at_its_first_row_in_view() {
         let shown = screen(&window, &display, None);
         // From 30 px: the block's second row, 3 px of it above; through its sixth.
         assert_eq!((shown.top(), shown.vscroll()), (3, 3), "wraps {wraps}");
+        // Counted from the window's top: the first row 3 px above it.
+        assert_eq!(shown.span_px(0..2), Some((-3, 14)), "wraps {wraps}");
         assert_eq!(
             places(&shown),
             [
@@ -110,6 +112,11 @@ fn rows_after_the_unit_show_below_it_and_the_cursor_is_placed_among_them() {
     );
     let place = window.cursor_place((&display, heights()), None);
     assert_eq!(place.map(|place| place.0), Some(1), "l2, the second row");
+    assert_eq!(
+        shown.span_px(1..2),
+        Some((7, 10)),
+        "below the block's last row"
+    );
     // On l1, scrolled past: not drawn.
     let (window, display) = sample(false, 3, 45);
     assert_eq!(window.cursor_place((&display, heights()), None), None);

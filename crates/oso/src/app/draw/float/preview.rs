@@ -13,7 +13,8 @@ use oso_core::minibuffer::PromptLayout;
 use oso_core::syntax::Highlights;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, Face, Layer, Pane, PaneContent, PaneId, Rules, TextMarks, TextView,
+    Bands, CursorStyle, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Rules, TextMarks,
+    TextView,
 };
 
 use super::{Lines, Parts, Screens};
@@ -98,6 +99,7 @@ pub(super) fn preview_panes<'a>(
         panel: None,
         bands: Bands::NONE,
         rules: Rules::NONE,
+        rows: PaneRows::Grid,
         content,
     };
     let divider = CellRect {

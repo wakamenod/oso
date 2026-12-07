@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::pane::{ImageMark, ImageView, PaneImage, Placement, Shown};
+use crate::pane::{ImageMark, ImageView, PaneImage, PaneRows, Placement, Shown};
 
 /// Two pixels side by side: red, then blue.
 fn red_then_blue() -> PaneImage {
@@ -29,6 +29,7 @@ fn a_picture_fills_its_panes_width_to_scale_under_what_is_in_front() {
     // 100 x 50 from the top left, and the pane's background shows below it. Its pixels are
     // filtered, so each is looked at away from where they meet.
     let picture = Pane {
+        rows: PaneRows::Grid,
         content: PaneContent::Image(ImageView {
             image: &image,
             dim: false,
@@ -61,6 +62,7 @@ fn a_picture_fills_its_panes_width_to_scale_under_what_is_in_front() {
 fn a_dimmed_picture_goes_half_way_to_the_background() {
     let image = red_then_blue();
     let picture = Pane {
+        rows: PaneRows::Grid,
         content: PaneContent::Image(ImageView {
             image: &image,
             dim: true,
@@ -84,6 +86,7 @@ fn icons_are_drawn_a_row_each_to_scale_and_rows_without_one_show_the_background(
     // Rows 0 and 1, columns 0 to 3: x 8..48, y 8..48. The picture, 2 x 1, fits the first row's
     // 40 x 20 pixels as 40 x 20.
     let column = Pane {
+        rows: PaneRows::Grid,
         content: PaneContent::Icons(&icons),
         ..pane(0, (0, 0, 2, 4), 0, Some(Face::Text), &[])
     };
@@ -106,6 +109,7 @@ fn a_shown_picture_is_turned_then_flipped_and_cut_at_the_pane() {
     // 40 x 80 from x 8, y 8: red over y 8..48, blue over y 48..88, in a pane 30 pixels tall
     // past the picture's bottom (rows 0 to 4 are y 8..108).
     let turned = |flipped| Pane {
+        rows: PaneRows::Grid,
         content: PaneContent::Image(ImageView {
             image: &image,
             dim: false,
@@ -131,6 +135,7 @@ fn a_shown_picture_is_turned_then_flipped_and_cut_at_the_pane() {
     }
     // Upright and flipped, blue is on the left.
     let flipped = Pane {
+        rows: PaneRows::Grid,
         content: PaneContent::Image(ImageView {
             image: &image,
             dim: false,
@@ -165,6 +170,7 @@ fn a_mark_shows_its_part_of_the_page_in_its_face_s_colours() {
         pixels: Arc::from(vec![255, 255, 255, 255, 0, 0, 0, 255]),
     };
     let marks = |marks| Pane {
+        rows: PaneRows::Grid,
         content: PaneContent::Image(ImageView {
             image: &page,
             dim: false,

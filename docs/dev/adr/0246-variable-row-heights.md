@@ -231,6 +231,8 @@ at once.
   and to its line when it moves up, as ADR 0250 has it.
 - **Counts:** `C-v` and `M-v` page by the window's pixels less two base rows, at least one. `C-u N
   C-v`, `scroll-up-line` and the like count rows as the screen counts them, each its own height.
+  Going down, a step whose top would not move is the buffer's end, as the row rules' is: a
+  block below the last line that fits the window holds no top and has no row after it.
   The wheel moves by its rows of the base height, and going down stops once the last row's
   bottom is at the window's bottom. `C-l` puts the cursor's row's top a number of base rows
   below the window's top, or its bottom above the window's bottom, snapped toward the row so
@@ -260,6 +262,52 @@ at once.
   do. In the renderer, a row and a picture cut at the pane's top. An e2e flow pages through a
   block ten rows taller than the window, wheels and `C-l`s into it, `C-n`s past it and clicks
   below a `vscroll`.
+
+## PR 4, as built
+
+The plan's six questions were answered as recommended on 2026-12-07.
+
+- **One step from cells to pixels.** What is in a window's frame cells, fills, the flash, a
+  server's marks, the cursor's box, the other cursors' and labels, keeps its cells: a cell's row
+  is a key, the region's row and the index of a screen row. Only the step to pixels changes:
+  `Screen::span_px(rows)` gives a span of a screen's rows' top, from the window's top and less
+  its `vscroll`, and their pixels to the last's bottom, a row past the last a row of text's
+  height below it. The renderer's `Layout::cells_px` takes columns from the grid and rows from
+  it. Faded text needs nothing: it colours glyphs, which are on their row since PR 2.
+- **Labels** fill their row's pixels, and their keys are drawn at the row's top at the base
+  size. **The gutter's** numbers and signs are drawn where the window's screen places each row
+  (`PaneRows::Screen`), at the base size, a sign the row's full height; a block's rows show
+  none.
+- **The input method's place** is worked out after each event, before a frame draws a screen:
+  `Window::cursor_px` gives the cursor's row's pixels without one, a seek to its line's first
+  row and the screen's, as a line's rows before the cursor's are rows of text, with a preedit
+  too. `Editor::cursor_area` and `preedit_layout` take the row's top and height from it, cut to
+  the text area. A proptest checks that it is where the screen places the row, over blocks,
+  heights, wrap, a `vscroll` and a preedit.
+- **Floats at point** (the completion popup and hover) take the row's pixel bottom, or its top
+  above it: as many whole cells as fit there, and `FloatRegions::shift`, less than a cell, the
+  pixels the float is drawn below its cells. The renderer moves such a pane, its panel, its
+  clip and its content, by `PaneRows::Shifted`. On rows of one height the shift is 0 and the
+  regions are those of before, which a proptest checks. A float stays a grid of cells inside.
+- **A cursor under a `vscroll`:** its row scrolled past gives no box, no place for the input
+  method (the OS keeps the last) and no float, as before. A row the window's top cuts, which
+  only PR 5 can make, draws the box cut, gives the input method what shows of it, and hangs
+  the floats from its pixel bottom.
+- **A pane's rows** are `Pane::rows`: `PaneRows::Grid`, `Shifted(px)` or `Screen(&Screen)`. A
+  text pane's are always its view's screen's.
+- **The dev socket:** `get-state` gives `cursor.px`, the input method's place, and `popup.px`
+  and `hover.px`, the floats' panels as drawn, each `[x, y, width, height]`.
+- **The uniform path:** two reads of a screen's rows where a rectangle multiplied a row, one
+  multiplication for the input method's place, and a division or two for a float at point. Rows
+  of one height draw the same rectangles as before. No benchmark changed.
+- **Tests:** in core, `span_px` over blocks, past the last row and under a `vscroll`;
+  `cursor_px` after a block, under a `vscroll`, cut at the window's top, with a preedit, and the
+  proptest; floats off the grid below and above, cut rows, and the proptest of rows of one
+  height; the editor's input method's place, popup and hover below a block, with blocks weighed
+  apart from text as only tests do. In the renderer, a screen whose rows are 30 px on a grid of
+  20: fills, the flash, waves and strikes, the cursor's box, hollow, the others', a label and
+  its key, faded text, the gutter's numbers and signs, and a shifted float. An e2e flow reads
+  the cursor's and the popup's pixels next to a block, and under a `vscroll`.
 
 ## Consequences
 

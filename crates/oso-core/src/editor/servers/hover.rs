@@ -23,7 +23,7 @@ use super::jumps::AskAt;
 use crate::buffer::{Buffer, BufferId, Mode, Replacement};
 use crate::display_map::wrap_map::WrapMap;
 use crate::editor::Editor;
-use crate::frame::{self, CellRect, FloatRegions};
+use crate::frame::{self, Anchor, FloatRegions};
 use crate::window::{Rows, Screen, ScreenSource, Scroll, WindowId};
 
 /// The most columns of text the float shows.
@@ -182,7 +182,7 @@ impl Editor {
             && window.selections.primary().cursor == shown.offset
             && !buffer.is_secret()
             && self.nothing_over_the_text()
-            && self.cursor_cell().is_some();
+            && self.cursor_anchor().is_some();
         still.then_some(shown)
     }
 
@@ -243,12 +243,9 @@ impl Editor {
         let rows = Rows::new(&display, self.hover_wrap(buffer.revision(), columns))
             .count()
             .clamp(1, ROWS_MAX);
-        let anchor = self.cursor_cell()?;
-        frame::at_point(
-            self.selected_region(),
-            (anchor.row, anchor.column),
-            (rows, columns),
-        )
+        let anchor = self.cursor_anchor()?;
+        let cell = self.row_heights().base();
+        frame::at_px(self.selected_region(), (anchor, cell), (rows, columns))
     }
 
     /// The rows the description's float shows, into `out`; none while none shows.
@@ -329,19 +326,19 @@ impl Editor {
         self.servers.hover.wrap = Some((revision, columns, wrap));
     }
 
-    /// The cell of the selected window's primary cursor, while it is in view.
-    fn cursor_cell(&self) -> Option<CellRect> {
+    /// Where the selected window's primary cursor's row is, while it is in view: its pixels from
+    /// the text area's top (ADR 0246), and the cursor's cell column.
+    fn cursor_anchor(&self) -> Option<Anchor> {
         let (window, buffer) = self.current();
         let display = buffer.display();
         let point = window.cursor_point(&display);
-        let (row, origin, lead) = window.cursor_place((&display, self.row_heights()), None)?;
+        let place = window.cursor_px((&display, self.row_heights()), None)?;
         let region = self.selected_region();
-        let column = lead + point.column.checked_sub(origin)?;
-        (row < region.rows && column < region.columns).then(|| CellRect {
-            row: region.row + row,
+        let column = place.lead + point.column.checked_sub(place.origin)?;
+        (place.row < region.rows && column < region.columns).then_some(Anchor {
+            top: place.top,
+            height: place.height,
             column: region.column + column,
-            rows: 1,
-            columns: 1,
         })
     }
 }

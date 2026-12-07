@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::editor::edit_tests::edit;
-use crate::frame::FrameSize;
+use crate::frame::{CellRect, FrameSize};
 use crate::selection::SelectionSet;
 
 fn area() -> CellRect {
@@ -156,4 +156,26 @@ fn a_text_of_more_lines_than_are_measured_takes_the_widest_float() {
         3,
         "as wide as its name"
     );
+}
+
+#[test]
+fn below_a_block_its_float_hangs_from_the_cursor_s_row_s_pixel_bottom() {
+    // Rows of text 10 px, the block's two rows below the first line 7 px each: the cursor's
+    // line 24–34 px.
+    let (mut editor, _) = asked("x\nfn main() {}\n");
+    editor.set_pixel_grid(crate::frame::PixelGrid::new(8.0, 10.0));
+    editor.weigh_block_rows(7);
+    let id = editor.window().buffer();
+    let block = crate::display_map::Block {
+        line: 0,
+        rows: 2,
+        key: 1,
+    };
+    editor.set_blocks(id, 0..3, &[block]);
+    editor.windows[0].selections = SelectionSet::new(2);
+    let at = editor.ask_at();
+    assert!(editor.show_hover(at, "srv", "text", false));
+    let regions = editor.hover_layout().unwrap();
+    let text = editor.tiled_regions().text;
+    assert_eq!((regions.outer.row, regions.shift), (text.row + 3, 4));
 }

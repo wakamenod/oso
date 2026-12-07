@@ -27,12 +27,13 @@ fn whole(size: f32, pt: f32) -> f32 {
 /// frame's top row the panel and the region reach up to the surface's edge, over the margin.
 pub(super) fn boxes(
     panel: &Panel<'_>,
-    region: CellRect,
+    (region, down): (CellRect, f32),
     cell: [f32; 2],
     theme: &Theme,
 ) -> impl Iterator<Item = Rounded> {
     let style = theme.panel();
-    let grid = PixelGrid::new(cell[0], cell[1]);
+    // A float at point off the grid is `down` pixels below its cells (ADR 0246).
+    let grid = PixelGrid::new(cell[0], cell[1]).moved(down);
     let pt = point(cell[1]);
     let clip = to_edge(grid.rect(region), region.row == 0);
     let attached = panel.cells.row == 0;

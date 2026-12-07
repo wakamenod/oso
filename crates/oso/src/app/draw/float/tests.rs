@@ -32,6 +32,7 @@ fn regions(preview: bool) -> FloatRegions {
         gap: true,
         candidates: list,
         preview,
+        shift: 0,
     }
 }
 
