@@ -108,6 +108,7 @@ impl Language {
             | Mode::Worktrees
             | Mode::SpacePulls
             | Mode::PdfOutline
+            | Mode::Help
             | Mode::Review
             | Mode::ReviewFiles
             | Mode::ReviewCommits

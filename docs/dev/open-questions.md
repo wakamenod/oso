@@ -405,8 +405,11 @@ item notes when it must be settled.
   - `C-x 4`: `switch-to-buffer-other-window`, `find-file-other-window` and
     `kill-buffer-and-window`, with rules for where a buffer is shown, as Emacs's
     `display-buffer`, each taking up ADR 0245's record so that `q` deletes the windows they
-    make; `*Help*` in another window, as Emacs's `help-mode`
-    ([ADR 0245](adr/0245-q-deletes-a-window-made-for-display.md));
+    make, through `Editor::display_buffer`
+    ([ADR 0245](adr/0245-q-deletes-a-window-made-for-display.md),
+    [ADR 0247](adr/0247-help-in-another-window.md));
+  - after ADR 0247's help in another window: `C-h e` in another window, `*Git keys*` through
+    the display, and the other `describe-*` commands;
   - undoing a change of layout, as Emacs's `winner-mode`;
   - repeating `C-x o` and the resize keys with their last key alone, as Emacs's `repeat-mode`;
   - drags on dividers and modelines, with mouse focus (a click selects a window since ADR 0120's

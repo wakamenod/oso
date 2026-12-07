@@ -117,6 +117,7 @@ pub oso_core::buffer::Mode::GitPrList
 pub oso_core::buffer::Mode::GitPrMessage
 pub oso_core::buffer::Mode::GitStatus
 pub oso_core::buffer::Mode::Go
+pub oso_core::buffer::Mode::Help
 pub oso_core::buffer::Mode::Html
 pub oso_core::buffer::Mode::Image(oso_core::buffer::ImageFormat)
 pub oso_core::buffer::Mode::JavaScript
@@ -4367,6 +4368,8 @@ pub fn oso_core::editor::Editor::dictation_span_text(&self, oso_core::editor::Di
 pub fn oso_core::editor::Editor::settle_dictation_span(&mut self, oso_core::editor::DictationSpan)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::directory_answer_waits(&self) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::display_buffer(&mut self, oso_core::buffer::BufferId, impl core::ops::function::Fn(&Self, &oso_core::window::Window) -> bool, bool) -> core::result::Result<oso_core::window::WindowId, oso_core::frame::TooSmall>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::dock_window(&self, oso_core::buffer::BufferId, oso_core::window::DockSlot) -> core::option::Option<oso_core::window::WindowId>
 pub fn oso_core::editor::Editor::set_dock(&mut self, oso_core::buffer::BufferId, oso_core::window::DockSlot, core::option::Option<oso_core::buffer::BufferId>)

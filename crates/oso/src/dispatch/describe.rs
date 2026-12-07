@@ -136,7 +136,9 @@ impl Dispatcher {
         match found {
             Found::Runs(id, read) => {
                 let text = self.described(&shown(), id, read);
-                if show_internal(editor, &mut self.describe.buffer, HELP, &text, false)
+                // helpful's `helpful-key`, the author's `C-h k`, selects it (ADR 0247).
+                let help = (HELP, text.as_str());
+                if show_internal(editor, &mut self.describe.buffer, help, false, true).is_some()
                     && let Some(id) = self.describe.buffer
                 {
                     // A command's documentation is a paragraph a line, as Emacs fills it.

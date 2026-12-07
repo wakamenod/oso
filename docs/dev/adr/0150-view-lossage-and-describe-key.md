@@ -1,6 +1,6 @@
 # 0150. View lossage and describe key
 
-- Status: Accepted
+- Status: Accepted, amended by 0247
 - Date: 2026-11-17
 
 ## Context
@@ -86,7 +86,8 @@ The author chose what is hidden on 2026-11-17, through the coordinator.
 - `*Lossage*` says nothing of keys typed where secrets may be, so a key problem in such a buffer
   cannot be checked there. The person checks the same key in an ordinary buffer.
 - `*Help*` and `*Lossage*` take the selected window, as `*Messages*` does. The person leaves
-  them with `C-x b`.
+  them with `C-x b`. Since [ADR 0247](0247-help-in-another-window.md), they show in another
+  window, `*Help*` selected, and `q` leaves them.
 
 ## Alternatives considered
 

@@ -228,6 +228,9 @@ pub enum Mode {
     /// entry a line, indented by its depth, with its page; its keys go to the page in the PDF's
     /// window.
     PdfOutline,
+    /// `*Help*` and `*Lossage*`, which oso writes, as Emacs's help-mode: `q` quits the window,
+    /// `SPC` and `DEL` scroll (ADR 0247).
+    Help,
 }
 
 /// Which folds show when a command leaves a cursor inside one: [`Mode::reveal`].
@@ -393,6 +396,7 @@ impl Mode {
             // As pdf-tools' pdf-view-mode names itself.
             Self::Pdf => "PDFView",
             Self::PdfOutline => "PDF Outline",
+            Self::Help => "Help",
         }
     }
 
@@ -448,6 +452,7 @@ impl Mode {
             | Self::Worktrees
             | Self::SpacePulls
             | Self::PdfOutline
+            | Self::Help
             | Self::Review
             | Self::ReviewFiles
             | Self::ReviewCommits
@@ -540,6 +545,7 @@ impl Mode {
             | Self::Worktrees
             | Self::SpacePulls
             | Self::PdfOutline
+            | Self::Help
             | Self::Review
             | Self::ReviewFiles
             | Self::ReviewCommits

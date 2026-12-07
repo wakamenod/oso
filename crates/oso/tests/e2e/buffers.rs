@@ -1,6 +1,7 @@
 //! Buffers in the running app (ADR 0088): `C-x b` with its preview in the window behind its float
-//! following the selection (ADR 0232), a modified buffer killed after its question, and `M-,`
-//! and `M-/`.
+//! following the selection (ADR 0232), a modified buffer killed after its question, `M-,`
+//! and `M-/`, and `*Help*` and `*Lossage*` in a window split off, which `q` deletes
+//! (ADR 0247).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The order, the
 //! names and the rules of a kill have their own tests.
@@ -106,4 +107,41 @@ fn c_x_k_asks_before_killing_a_modified_buffer() {
         "agenda\n",
         "nothing was saved"
     );
+}
+
+/// How many windows `state` has, and the name of the selected one's buffer.
+fn windows_and_shown(state: &Value) -> (usize, String) {
+    let windows = state["windows"].as_array().map_or(0, Vec::len);
+    let name = state["buffer"]["name"].as_str().unwrap_or_default();
+    (windows, name.to_owned())
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn help_and_the_lossage_show_in_a_window_split_off_which_q_deletes() {
+    let scratch = Scratch::new("buffers-help");
+    let notes = scratch.write("notes.md", b"agenda\n");
+    let mut app = App::start(Some(&notes), scratch.path());
+    app.wait_until_ready();
+    let alone = |state: &Value| windows_and_shown(state) == (1, "notes.md".to_owned());
+
+    // `C-h k` selects `*Help*`, as helpful's `pop-to-buffer` does; `q` deletes its window.
+    app.send_keys("C-x 1 C-h k C-f");
+    app.wait_for("*Help* selected beside", |state| {
+        windows_and_shown(state) == (2, "*Help*".to_owned())
+    });
+    app.send_keys("q");
+    app.wait_for("one window on notes.md", alone);
+
+    // `C-h l` leaves the selection where it was, as help-mode's `view-lossage` does.
+    app.send_keys("C-h l");
+    app.wait_for("*Lossage* beside", |state| {
+        windows_and_shown(state) == (2, "notes.md".to_owned())
+    });
+    app.send_keys("C-x o");
+    app.wait_for("*Lossage* selected", |state| {
+        windows_and_shown(state) == (2, "*Lossage*".to_owned())
+    });
+    app.send_keys("q");
+    app.wait_for("one window on notes.md again", alone);
 }

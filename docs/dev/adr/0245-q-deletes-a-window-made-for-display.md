@@ -391,7 +391,7 @@ another buffer (ADR 0171) and now also forgets the record.
 ## Follow-ups
 
 - `*Help*` in another window, as Emacs's `help-mode` shows it with `display-buffer`, so that
-  `q` closes it (question 6).
+  `q` closes it (question 6): done in [ADR 0247](0247-help-in-another-window.md).
 - `C-x 4` and the rules for where a buffer goes, as the author's `display-buffer-base-action`
   and `display-buffer-alist` have them (`open-questions.md`, "After window splits"). Each
   takes up the record of this ADR.

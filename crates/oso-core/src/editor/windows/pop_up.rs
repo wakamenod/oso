@@ -20,6 +20,8 @@ use crate::window::{Scroll, WindowId};
 
 mod places;
 
+pub(in crate::editor::windows) use places::SPLIT_WIDTH_THRESHOLD;
+
 /// A window popped up by [`Editor::pop_up_below`], for [`Editor::close_pop_up`].
 pub struct PopUp {
     window: WindowId,
