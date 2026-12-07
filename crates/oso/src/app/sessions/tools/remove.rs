@@ -12,8 +12,13 @@
 //!
 //! A removal of a worktree that holds a session of a space other than the caller's (of any
 //! space, for a caller in none) asks the same way, merged or not, naming each such session, its space and what the removal does to it
-//! (ADR 0221). One that starts, works, needs input or has text in its input box refuses
-//! instead; after `y`, one the question did not name as it is now calls the removal off.
+//! (ADR 0221). One that starts, works or needs input refuses instead; after `y`, one the
+//! question did not name as it is now calls the removal off.
+//!
+//! A terminal session in the worktree, of any space, whose input box holds text asks the same
+//! way, its text quoted in a label agents cannot read (ADR 0248); after `y`, a box that holds
+//! other text than the question showed calls the removal off. The agent hears only that the
+//! person was asked, how many drafts they were shown, and their answer.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -31,13 +36,22 @@ use crate::sessions::hosted::Run;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::tools::close::Standing;
-use crate::sessions::tools::remove::{Fate, OTHER_UNNAMED, OTHERS_DETAILS, Other, other_refuses};
+use crate::sessions::tools::remove::{
+    Drafted, Fate, OTHER_UNNAMED, OTHERS_DETAILS, Other, drafts_details, drafts_said, other_refuses,
+};
 use crate::sessions::tools::{self as rules, Tool};
 use crate::sessions::worktree::checks::{self, Check};
 use crate::sessions::worktree::jobs::{self, Asked, Checked, Go, Report};
 
+mod drafts;
+
+use drafts::{Shown, shown as drafts_shown, still_drafted};
+
 /// The most names of what git ignored a reply gives.
 const NAMES: usize = 20;
+
+/// The sessions of other spaces in a worktree, and its sessions whose input box holds text.
+type Found = (Vec<(SessionId, Other)>, Vec<(SessionId, Drafted)>);
 
 /// The sessions of other spaces in a worktree, by id, with what its removal does to each.
 type Named = Vec<(SessionId, Fate)>;
@@ -56,6 +70,9 @@ pub(in crate::app) struct Removing {
     /// The sessions of other spaces in it that the person's `y` let it stop or archive: any
     /// other calls it off.
     others: Named,
+    /// The drafts the person's `y` let it lose (ADR 0248): a box that holds other text calls
+    /// it off.
+    drafts: Shown,
     /// The caller's own space, as it was when the removal started, whose sessions alone it may
     /// stop unasked (none: in no space, so only those in no space): judged again from it, not
     /// from the caller's connection, which may be gone by then.
@@ -74,6 +91,8 @@ pub(in crate::app) struct AskedRemoval {
     checked: Checked,
     /// The sessions of other spaces the question named.
     others: Named,
+    /// The drafts the question showed.
+    drafts: Shown,
 }
 
 impl App {
@@ -92,27 +111,28 @@ impl App {
             Ok(trust) => trust,
             Err(why) => return pending.answer(Err(why)),
         };
-        let others = match self.may_remove(caller, &path) {
-            Ok(others) => others,
+        let (others, drafts) = match self.may_remove(caller, &path) {
+            Ok(found) => found,
             Err(why) => return pending.answer(Err(why)),
         };
-        // A session of a space other than the caller's in it: the person is asked, merged or
-        // not.
-        let asked = if others.is_empty() {
+        // A session of a space other than the caller's in it, or text in a session's input
+        // box: the person is asked, merged or not.
+        let asked = if others.is_empty() && drafts.is_empty() {
             Asked::Unasked
         } else {
             Asked::Asking
         };
         let scope = caller.own_space().cloned();
         let acting = caller.acting_at.clone();
-        self.start_tool_removal(pending, trust, path, asked, (Vec::new(), scope, acting));
+        let carried = (Vec::new(), Vec::new(), scope, acting);
+        self.start_tool_removal(pending, trust, path, asked, carried);
     }
 
     /// What refuses `caller`'s removal of the worktree at `path` before its job, if anything:
     /// its own session's, sessions not all known yet, a session of another space in it that
-    /// is not settled, or what the UI holds. Else the sessions of other spaces in it, which the
-    /// person is asked about.
-    fn may_remove(&self, caller: &Caller, path: &Path) -> Result<Vec<(SessionId, Other)>, String> {
+    /// is not settled, or what the UI holds. Else the sessions of other spaces in it and the
+    /// text in its sessions' input boxes, which the person is asked about.
+    fn may_remove(&self, caller: &Caller, path: &Path) -> Result<Found, String> {
         if caller.runs_in.starts_with(path) {
             return Err("that worktree is your own session's".into());
         }
@@ -126,7 +146,7 @@ impl App {
         if let Some(check) = checks::held_refusal(&self.held_at(path)) {
             return Err(format!("kept: {}", check.why()));
         }
-        Ok(others)
+        Ok((others, self.drafts_at(path)))
     }
 
     /// The sessions in the worktree at `path` outside space `scope`, the caller's own (for
@@ -134,9 +154,9 @@ impl App {
     ///
     /// # Errors
     ///
-    /// Why the removal is refused: one is starting, works, needs input or has text in its
-    /// input box, which a stop would lose, judged as `space_close` judges it (ADR 0219). A
-    /// background shell is the job's to read (check 4).
+    /// Why the removal is refused: one is starting, works or needs input, judged as
+    /// `space_close` judges it (ADR 0219). Text in its input box asks the person instead
+    /// (`drafts_at`, ADR 0248). A background shell is the job's to read (check 4).
     fn others_at(
         &self,
         scope: Option<&SpaceId>,
@@ -155,7 +175,8 @@ impl App {
                 Run::Starting | Run::Running { .. } => match self.close_standing(session.key) {
                     Standing::Starting => return Err(refused("is starting")),
                     Standing::Busy => return Err(refused("is working or needs input")),
-                    Standing::Drafting => return Err(refused("has text in its input box")),
+                    // Asked about with the rest of the worktree's drafts (ADR 0248).
+                    Standing::Drafting => Fate::Runs,
                     // As `space_close` judges them, failing closed.
                     Standing::Stopping => return Err(refused("is being stopped")),
                     Standing::NoProcess => {
@@ -181,7 +202,7 @@ impl App {
         trust: jobs::Trust,
         path: PathBuf,
         asked: Asked,
-        (others, scope, acting): (Named, Option<SpaceId>, Option<TrustedRoot>),
+        (others, drafts, scope, acting): (Named, Shown, Option<SpaceId>, Option<TrustedRoot>),
     ) {
         let token = self.worktree_token();
         let snapshot = self.worktree_snapshot();
@@ -201,6 +222,7 @@ impl App {
                 path,
                 unmerged,
                 others,
+                drafts,
                 scope,
                 acting: acting.map(Box::new),
             }),
@@ -233,13 +255,13 @@ impl App {
             Ok(caller) => caller,
             Err(why) => return pending.answer(Err(why)),
         };
-        let others = match self.may_remove(&caller, &path) {
-            Ok(others) => others,
+        let (others, drafts) = match self.may_remove(&caller, &path) {
+            Ok(found) => found,
             Err(why) => return pending.answer(Err(why)),
         };
-        if others.is_empty() && checked.unmerged.is_none() {
-            // The sessions of other spaces went meanwhile, and its branch is merged: it goes
-            // with no question (Q14), its checks run again.
+        if others.is_empty() && drafts.is_empty() && checked.unmerged.is_none() {
+            // The sessions of other spaces and the drafts went meanwhile, and its branch is
+            // merged: it goes with no question (Q14), its checks run again.
             let trust = match self.caller_trust(&caller) {
                 Ok(trust) => trust,
                 Err(why) => return pending.answer(Err(why)),
@@ -250,7 +272,7 @@ impl App {
                 trust,
                 path,
                 Asked::Unasked,
-                (Vec::new(), scope, caller.acting_at.clone()),
+                (Vec::new(), Vec::new(), scope, caller.acting_at.clone()),
             );
         }
         if self.agent_question_waits() {
@@ -259,44 +281,31 @@ impl App {
         let (named, shown_others): (Named, Vec<Other>) = (others.into_iter())
             .map(|(id, other)| ((id, other.fate), other))
             .unzip();
-        let said = [
-            rules::remove::others_said(&shown_others),
-            (checked.unmerged.as_ref()).map_or_else(String::new, checks::Unmerged::said),
-        ];
-        let label = rules::remove_question(&caller.name, &shown(&path), &said);
-        let of_others = if named.is_empty() { "" } else { OTHERS_DETAILS };
-        let more = deleted_details(&checked.ignored);
-        let details = details(
-            &caller.name,
-            &label,
-            &format!("{}{of_others}{more}", rules::REMOVE_DETAILS),
-        );
-        self.agent_log(if named.is_empty() {
-            "worktree_remove: asking, its branch is not merged"
-        } else {
-            "worktree_remove: asking, sessions of other spaces are in it"
+        let drafted: Vec<Drafted> = drafts.iter().map(|(_, drafted)| drafted.clone()).collect();
+        let (label, short, details) =
+            asked_words(&caller.name, &path, (&shown_others, &drafted), &checked);
+        // No word of a draft: the log is no place for the person's text.
+        self.agent_log(match (named.is_empty(), drafted.is_empty()) {
+            (true, true) => "worktree_remove: asking, its branch is not merged",
+            (false, true) => "worktree_remove: asking, sessions of other spaces are in it",
+            (_, false) => "worktree_remove: asking, a session's input box holds text",
         });
         let ids = (caller.id.clone(), target(&path));
-        // What the frame shows if it would cut a label that names sessions of other spaces:
-        // what goes first, then the names, so that a cut loses names, never a consequence (ADR
-        // 0221). ADR 0220's question alone already puts what `y` does before its names.
-        let short = (!named.is_empty()).then(|| {
-            rules::remove::remove_question_short(
-                &caller.name,
-                &shown(&path),
-                &shown_others,
-                (checked.unmerged.as_ref()).map(|u| (&*u.words, u.review.len())),
-            )
-        });
+        // A label that quotes a draft is withheld from agents (ADR 0248).
+        let withheld = !drafted.is_empty();
         let plan = Plan::Remove(Box::new(AskedRemoval {
             path,
             checked,
             others: named,
+            drafts: drafts_shown(&drafts),
         }));
         match short {
-            Some(short) => {
-                self.queue_question_or_short(pending, ids, (label, short, details), plan)
-            }
+            Some(short) => self.queue_question_or_short(
+                pending,
+                ids,
+                (label, short, details),
+                (plan, withheld),
+            ),
             None => self.queue_question(pending, ids, (label, details), plan),
         }
     }
@@ -309,6 +318,7 @@ impl App {
             path,
             checked,
             others,
+            drafts,
         } = asked;
         let caller = match self.removal_caller(pending.connection, &path) {
             Ok(caller) => caller,
@@ -319,7 +329,11 @@ impl App {
             Err(why) => return pending.answer(Err(why)),
         };
         let now = self.may_remove(&caller, &path);
-        if let Err(why) = now.and_then(|now| still_named(&others, &now)) {
+        let still = now.and_then(|(now, drafted)| {
+            still_named(&others, &now)?;
+            still_drafted(&drafts, &drafted)
+        });
+        if let Err(why) = still {
             return pending.answer(Err(why));
         }
         let asked = Asked::Named {
@@ -332,7 +346,8 @@ impl App {
         ));
         let scope = caller.own_space().cloned();
         let acting = caller.acting_at.clone();
-        self.start_tool_removal(pending, trust, path, asked, (others, scope, acting));
+        let carried = (others, drafts, scope, acting);
+        self.start_tool_removal(pending, trust, path, asked, carried);
     }
 
     /// The session of `connection` as it calls on the worktree at `path` now: an orchestrator's
@@ -378,8 +393,11 @@ impl App {
         }
         // Another space's session may have come in, or started, since the call or the
         // question: a removal stops or archives only those the person's `y` let it, judged by
-        // the caller's space when it started, whether its call is still there or not.
-        let others = (self.others_at(scope, path)).and_then(|now| still_named(named, &now));
+        // the caller's space when it started, whether its call is still there or not. So with
+        // a draft: one typed since, or typed on, calls it off (ADR 0248).
+        let others = (self.others_at(scope, path))
+            .and_then(|now| still_named(named, &now))
+            .and_then(|()| still_drafted(&removing.drafts, &self.drafts_at(path)));
         if let Err(why) = others {
             if let Some(Job::Removing(removing)) = self.hosting.tools.jobs.get_mut(&token)
                 && let Some(pending) = removing.pending.take()
@@ -400,9 +418,14 @@ impl App {
             pending,
             path,
             unmerged,
+            others,
+            drafts,
             ..
         } = removing;
-        let asked = unmerged.is_some();
+        // The person was asked about its branch, the sessions of other spaces in it, or its
+        // drafts; the agent hears how many drafts, never their text.
+        let asked = unmerged.is_some() || !others.is_empty() || !drafts.is_empty();
+        let drafts = drafts.len();
         let report = match report {
             Report::Checked { result, .. } => {
                 return self.ask_to_remove(connection, pending, path, result);
@@ -446,6 +469,7 @@ impl App {
                     "deleted_ignored_count": ignored.len(),
                     "archived": archived,
                     "asked": asked,
+                    "drafts": drafts,
                 })));
             }
             Err(why) => {
@@ -457,6 +481,47 @@ impl App {
         }
         self.relist_if_shown();
     }
+}
+
+/// The question of `caller`'s removal of the worktree at `path`, which `checked` found, with
+/// the sessions of other spaces in it and its sessions' drafts: its label; what the frame
+/// shows if it would cut a label that names sessions of other spaces or drafts, what goes
+/// first and the names last, so that a cut loses names, never a consequence (ADR 0221; ADR
+/// 0220's question alone already puts what `y` does before its names); and what `?` shows.
+fn asked_words(
+    caller: &str,
+    path: &Path,
+    (others, drafted): (&[Other], &[Drafted]),
+    checked: &Checked,
+) -> (String, Option<String>, String) {
+    let place = shown(path);
+    let said = [
+        rules::remove::others_said(others),
+        drafts_said(drafted),
+        (checked.unmerged.as_ref()).map_or_else(String::new, checks::Unmerged::said),
+    ];
+    let label = rules::remove_question(caller, &place, &said);
+    let of_others = if others.is_empty() {
+        ""
+    } else {
+        OTHERS_DETAILS
+    };
+    let of_drafts = drafts_details(drafted);
+    let more = deleted_details(&checked.ignored);
+    let details = details(
+        caller,
+        &label,
+        &format!("{}{of_others}{of_drafts}{more}", rules::REMOVE_DETAILS),
+    );
+    let short = (!others.is_empty() || !drafted.is_empty()).then(|| {
+        rules::remove::remove_question_short(
+            caller,
+            &place,
+            (others, drafted.len()),
+            (checked.unmerged.as_ref()).map(|u| (&*u.words, u.review.len())),
+        )
+    });
+    (label, short, details)
 }
 
 /// The agent's call on the worktree at `path`, by the path's parts, so that `/r/w/` and `/r/w`

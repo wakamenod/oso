@@ -97,6 +97,7 @@ impl Editor {
             typed: None,
             default: None,
             from_agent,
+            label_withheld: false,
             completion: None,
             regexp: false,
             history_key: None,

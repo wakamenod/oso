@@ -4076,6 +4076,7 @@ pub fn oso_core::editor::Editor::submit_typed(&mut self) -> core::result::Result
 pub fn oso_core::editor::Editor::take_prompt_outcome(&mut self) -> core::option::Option<oso_core::minibuffer::Outcome>
 pub fn oso_core::editor::Editor::tiled(&self) -> (&oso_core::window::Window, &oso_core::buffer::Buffer)
 pub fn oso_core::editor::Editor::walk_history(&mut self, bool) -> core::result::Result<(), oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::withhold_prompt_label_from_agents(&mut self, oso_core::minibuffer::PromptId)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::answer_question_third(&mut self) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::ask_with_no(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
@@ -6878,6 +6879,7 @@ pub fn oso_core::minibuffer::Prompt::from_agent(&self) -> bool
 pub fn oso_core::minibuffer::Prompt::id(&self) -> oso_core::minibuffer::PromptId
 pub fn oso_core::minibuffer::Prompt::kind(&self) -> oso_core::minibuffer::Kind
 pub fn oso_core::minibuffer::Prompt::label(&self) -> &str
+pub fn oso_core::minibuffer::Prompt::label_withheld_from_agents(&self) -> bool
 pub fn oso_core::minibuffer::Prompt::message(&self) -> core::option::Option<&str>
 pub fn oso_core::minibuffer::Prompt::message_withheld(&self) -> bool
 impl core::fmt::Debug for oso_core::minibuffer::Prompt

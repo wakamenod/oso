@@ -162,6 +162,15 @@ impl Editor {
         self.for_agent(|editor| editor.ask_with(question, yes, verbs))
     }
 
+    /// Withholds prompt `id`'s label from agents, if it is open: the agent channel's state
+    /// then says only that its label is withheld (ADR 0248). For a question whose label quotes
+    /// what no agent may read.
+    pub fn withhold_prompt_label_from_agents(&mut self, id: PromptId) {
+        if let Some(prompt) = self.prompts.iter_mut().find(|prompt| prompt.id == id) {
+            prompt.label_withheld = true;
+        }
+    }
+
     /// Whether `question`, asked now with [`Self::ask_for_agent`] and `verbs`, would show whole
     /// in the frame as it is, not cut with `…`: for a question whose every word the person
     /// must see before answering, as an address an agent shows them (ADR 0206).

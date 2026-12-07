@@ -7,6 +7,7 @@
 //! Must not depend on: `app`, `dispatch` or the UI thread; these are words over plain text.
 
 use super::quoted;
+use crate::git::printable;
 
 /// What `?` shows of a removal that asks, after the question.
 pub const REMOVE_DETAILS: &str = "oso stops the idle sessions in the worktree, as k in *Spaces* \
@@ -22,6 +23,101 @@ pub const OTHERS_DETAILS: &str = "\n\nThe sessions of other spaces in it are sto
 
 /// The most sessions of other spaces a question names.
 const MAX_OTHERS: usize = 5;
+/// The most sessions with a draft a question names; `?` names every one.
+const MAX_DRAFTED: usize = 5;
+/// The most characters of a draft's first row a question quotes.
+const QUOTED_FIRST: usize = 60;
+/// The most rows of a draft `?` shows, and the most characters of each.
+const DETAILS_ROWS: usize = 6;
+const DETAILS_ROW: usize = 200;
+
+/// A session in the worktree, of any space, whose terminal's input box holds text that a
+/// removal would lose (ADR 0248): its rows as its screen shows them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Drafted {
+    pub name: String,
+    /// Its space's name, if it is in one.
+    pub space: Option<String>,
+    pub rows: Vec<String>,
+}
+
+/// What `?` says before the drafts it shows.
+pub const DRAFTS_DETAILS: &str = "\n\nWhat each input box holds, which the removal loses, as \
+     its screen shows it:";
+
+/// Why a removal is called off: a session's input box holds text the person's question did
+/// not show as it is now. It says no word of the text, which no agent reads.
+pub const DRAFT_CHANGED: &str = "the text in a session's input box in that worktree changed \
+     since the person was asked: run worktree_remove again";
+
+/// `text` of a draft as a question shows it, as text only: its quotes and backslashes
+/// escaped, its invisible, control and bidirectional characters written as `\u{…}`, cut with
+/// `…` past `max` characters, between quotes.
+fn draft_quoted(text: &str, max: usize) -> String {
+    let escaped = text.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{}\"", printable(&escaped, max))
+}
+
+/// What the question says of the sessions whose input box holds text, starting with a
+/// capital, or nothing for none: each named with its space, its draft's first row quoted, at
+/// most [`MAX_DRAFTED`], then how many more.
+pub fn drafts_said(drafted: &[Drafted]) -> String {
+    let mut said: Vec<String> = (drafted.iter().take(MAX_DRAFTED))
+        .map(|session| {
+            let first = session.rows.first().map_or("", String::as_str);
+            let more = match session.rows.len().saturating_sub(1) {
+                0 => String::new(),
+                1 => " and 1 more row".to_owned(),
+                n => format!(" and {n} more rows"),
+            };
+            format!(
+                "{} has text in its input box, which the removal loses: {}{more}",
+                named(&session.name, session.space.as_deref()),
+                draft_quoted(first, QUOTED_FIRST)
+            )
+        })
+        .collect();
+    match drafted.len().saturating_sub(MAX_DRAFTED) {
+        0 => {}
+        1 => said.push("so does 1 more session".to_owned()),
+        more => said.push(format!("so do {more} more sessions")),
+    }
+    capitalized(&said.join("; "))
+}
+
+/// What `?` adds of the drafts, or nothing for none: after [`DRAFTS_DETAILS`], every session
+/// named, then its rows, each as text only, at most [`DETAILS_ROWS`], each cut past
+/// [`DETAILS_ROW`] characters, and how many rows were cut.
+pub fn drafts_details(drafted: &[Drafted]) -> String {
+    if drafted.is_empty() {
+        return String::new();
+    }
+    let mut details = DRAFTS_DETAILS.to_owned();
+    for session in drafted {
+        details.push_str(&format!(
+            "\n\n{}:",
+            capitalized(&named(&session.name, session.space.as_deref()))
+        ));
+        for row in session.rows.iter().take(DETAILS_ROWS) {
+            details.push_str("\n  ");
+            details.push_str(&draft_quoted(row, DETAILS_ROW));
+        }
+        match session.rows.len().saturating_sub(DETAILS_ROWS) {
+            0 => {}
+            1 => details.push_str("\n  (cut: 1 more row)"),
+            more => details.push_str(&format!("\n  (cut: {more} more rows)")),
+        }
+    }
+    details
+}
+
+/// `said` with its first letter a capital.
+fn capitalized(said: &str) -> String {
+    let mut chars = said.chars();
+    chars.next().map_or_else(String::new, |first| {
+        format!("{}{}", first.to_uppercase(), chars.as_str())
+    })
+}
 
 /// What a removal does to a session of another space in its worktree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,11 +197,7 @@ pub fn others_said(others: &[Other]) -> String {
         1 => said.push("so is 1 more session of another space".to_owned()),
         more => said.push(format!("so are {more} more sessions of other spaces")),
     }
-    let said = said.join("; ");
-    let mut chars = said.chars();
-    chars.next().map_or_else(String::new, |first| {
-        format!("{}{}", first.to_uppercase(), chars.as_str())
-    })
+    capitalized(&said.join("; "))
 }
 
 /// The question of session `caller`'s removal of the worktree at `place`, which `said` says
@@ -127,11 +219,12 @@ pub fn remove_question(caller: &str, place: &str, said: &[String]) -> String {
 /// would cut [`remove_question`]: what the removal does first, counted, and the names last, so
 /// that a cut loses names, never a consequence. Its branch's words (`checks::Unmerged::words`)
 /// come first if it is not merged, with the sessions ready for review there counted; then the
-/// sessions of other spaces, counted, then each by name and space.
+/// sessions whose input box holds text, counted, which `?` shows (ADR 0248); then the sessions
+/// of other spaces, counted, then each by name and space.
 pub fn remove_question_short(
     caller: &str,
     place: &str,
-    others: &[Other],
+    (others, drafted): (&[Other], usize),
     unmerged: Option<(&str, usize)>,
 ) -> String {
     let mut said = String::new();
@@ -146,7 +239,16 @@ pub fn remove_question_short(
         }
         said.push_str(". ");
     }
+    match drafted {
+        0 => {}
+        1 => said
+            .push_str("1 session has text in its input box, which the removal loses: ? shows it. "),
+        n => said.push_str(&format!(
+            "{n} sessions have text in their input box, which the removal loses: ? shows it. "
+        )),
+    }
     said.push_str(&match others.len() {
+        0 => String::new(),
         1 => "1 session of another space is in it and ends up archived, stopped first if it \
               runs: "
             .to_owned(),
@@ -166,6 +268,7 @@ pub fn remove_question_short(
         0 => {}
         more => said.push_str(&format!(" and {more} more")),
     }
+    let said = said.trim_end().trim_end_matches('.');
     format!(
         "let session {} remove worktree {}, keeping its branch? {said}.",
         quoted(caller),
@@ -175,7 +278,124 @@ pub fn remove_question_short(
 
 #[cfg(test)]
 mod tests {
-    use super::{Fate, Other, others_said, remove_question, remove_question_short};
+    use super::{
+        Drafted, Fate, Other, drafts_details, drafts_said, others_said, remove_question,
+        remove_question_short,
+    };
+
+    fn drafted(name: &str, space: Option<&str>, rows: &[&str]) -> Drafted {
+        Drafted {
+            name: name.to_owned(),
+            space: space.map(str::to_owned),
+            rows: rows.iter().map(|row| (*row).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn the_question_quotes_each_drafts_first_row_as_text_only() {
+        let one = drafted("w", Some("s"), &["cat now.txt"]);
+        assert_eq!(
+            drafts_said(std::slice::from_ref(&one)),
+            "Session \"w\" of space \"s\" has text in its input box, which the removal loses: \
+             \"cat now.txt\""
+        );
+        // Japanese stays readable; quotes, backslashes and hidden characters cannot change
+        // how the question reads; a long row is cut; more rows are counted.
+        let many = drafted(
+            "x",
+            None,
+            &[
+                "テストを直して \"q\" \\ \u{202e}evil\u{7}",
+                "second",
+                "third",
+            ],
+        );
+        let said = drafts_said(&[many]);
+        assert!(
+            said.starts_with("Session \"x\", in no space, has text"),
+            "{said}"
+        );
+        assert!(
+            said.contains("\"テストを直して \\\"q\\\" \\\\ \\u{202e}evil\\u{7}\" and 2 more rows"),
+            "{said}"
+        );
+        let long = drafted("y", Some("s"), &[&"a".repeat(100)]);
+        let said = drafts_said(&[long]);
+        assert!(
+            said.ends_with(&format!("\"{}…\"", "a".repeat(60))),
+            "{said}"
+        );
+        // Past five, the rest are counted.
+        let six: Vec<Drafted> = (0..7)
+            .map(|n| drafted(&n.to_string(), None, &["t"]))
+            .collect();
+        let said = drafts_said(&six);
+        assert!(said.contains("\"4\""), "{said}");
+        assert!(!said.contains("\"5\""), "{said}");
+        assert!(said.ends_with("; so do 2 more sessions"), "{said}");
+        assert_eq!(drafts_said(&[]), "");
+    }
+
+    #[test]
+    fn details_show_every_draft_cut_after_six_rows() {
+        let rows: Vec<String> = (1..=9).map(|n| format!("row {n}")).collect();
+        let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
+        let details =
+            drafts_details(&[drafted("w", Some("s"), &rows), drafted("v", None, &["one"])]);
+        assert!(
+            details.contains("Session \"w\" of space \"s\":\n  \"row 1\""),
+            "{details}"
+        );
+        assert!(
+            details.contains("\"row 6\"\n  (cut: 3 more rows)"),
+            "{details}"
+        );
+        assert!(!details.contains("row 7"), "{details}");
+        assert!(
+            details.ends_with("Session \"v\", in no space,:\n  \"one\""),
+            "{details}"
+        );
+        assert_eq!(drafts_details(&[]), "");
+    }
+
+    #[test]
+    fn one_question_says_the_drafts_with_the_other_spaces_and_the_branch() {
+        let other = Other {
+            name: "w".to_owned(),
+            space: Some("s".to_owned()),
+            fate: Fate::Runs,
+        };
+        let asked = remove_question(
+            "o",
+            "/w",
+            &[
+                others_said(std::slice::from_ref(&other)),
+                drafts_said(&[drafted("w", Some("s"), &["fix it"])]),
+                "Branch \"b\" has no commits of its own".to_owned(),
+            ],
+        );
+        assert!(
+            asked.contains(
+                "stopped and archived. Session \"w\" of space \"s\" has text in its input box, \
+                 which the removal loses: \"fix it\". Branch \"b\""
+            ),
+            "{asked}"
+        );
+        // The short form counts the drafts before any name.
+        let short = remove_question_short("o", "/w", (&[other], 2), None);
+        assert_eq!(
+            short,
+            "let session \"o\" remove worktree \"/w\", keeping its branch? 2 sessions have text \
+             in their input box, which the removal loses: ? shows it. 1 session of another space \
+             is in it and ends up archived, stopped first if it runs: \"w\" of space \"s\"."
+        );
+        let alone = remove_question_short("o", "/w", (&[], 1), Some(("is merged", 0)));
+        assert_eq!(
+            alone,
+            "let session \"o\" remove worktree \"/w\", keeping its branch? Its branch is \
+             merged. 1 session has text in its input box, which the removal loses: ? shows it."
+        );
+    }
 
     #[test]
     fn the_short_question_counts_what_goes_before_any_name() {
@@ -188,7 +408,7 @@ mod tests {
         let short = remove_question_short(
             "o",
             "/w",
-            &two,
+            (&two, 0),
             Some(("has 3 commits not merged into \"origin/main\"", 1)),
         );
         assert_eq!(
@@ -198,7 +418,7 @@ mod tests {
              for review. 2 sessions of other spaces are in it and end up archived, stopped first \
              if they run: \"x\" of space \"s\", \"y\", in no space."
         );
-        let merged = remove_question_short("o", "/w", &two[..1], None);
+        let merged = remove_question_short("o", "/w", (&two[..1], 0), None);
         assert!(
             merged.ends_with(
                 "? 1 session of another space is in it and ends up archived, \
@@ -207,7 +427,7 @@ mod tests {
             "{merged}"
         );
         let many: Vec<Other> = (0..7).map(|n| other(&n.to_string(), Some("s"))).collect();
-        let said = remove_question_short("o", "/w", &many, None);
+        let said = remove_question_short("o", "/w", (&many, 0), None);
         assert!(said.ends_with("\"4\" of space \"s\" and 2 more."), "{said}");
     }
 

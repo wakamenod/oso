@@ -518,15 +518,15 @@ fn an_idle_session_carried_over_a_restart_is_judged_and_its_worktree_removed() {
 }
 
 const WORKING: &str = include_str!("../../src/sessions/screens/working.txt");
-const DONE: &str = include_str!("../../src/sessions/screens/done.txt");
-const IDLE: &str = include_str!("../../src/sessions/screens/idle-start.txt");
+pub(super) const DONE: &str = include_str!("../../src/sessions/screens/done.txt");
+pub(super) const IDLE: &str = include_str!("../../src/sessions/screens/idle-start.txt");
 
 /// Has `run` of the fake, session `name`, print `screen`, without the blank rows that pad it to
 /// a tall terminal's height: in a short window they would scroll what it says out of sight. Its
 /// rules are cut to the terminal's width, as Claude Code draws them: the screens' are 100
 /// columns, and a narrower terminal, as a space's pane and windows leave one, would wrap each
 /// rule over two rows, so that its prompt box would be read between the halves of one.
-fn print(app: &mut App, flow: &Flow, run: &Run, name: &str, screen: &str) {
+pub(super) fn print(app: &mut App, flow: &Flow, run: &Run, name: &str, screen: &str) {
     let columns = columns_of(app, name);
     let rows: Vec<String> = (screen.trim_end().lines())
         .map(|row| {

@@ -93,9 +93,15 @@ pub fn state(
                 "by": if prompt.from_agent() { "agent" } else { "person" },
             });
             // Only the questions the agent caused say what they ask; a person's prompt
-            // may be about what they type.
+            // may be about what they type. One whose label quotes what no agent may read,
+            // such as the person's draft in a terminal, says only that it is withheld
+            // (ADR 0248).
             if prompt.from_agent() && !prompt.around_secret() {
-                state["label"] = json!(prompt.label());
+                if prompt.label_withheld_from_agents() {
+                    state["label_withheld"] = json!(true);
+                } else {
+                    state["label"] = json!(prompt.label());
+                }
             }
             state
         }).collect::<Vec<_>>(),
@@ -900,6 +906,30 @@ mod tests {
                 .as_str()
                 .unwrap()
                 .contains("Agent: Save over notes.md?")
+        );
+    }
+
+    /// An agent's question whose label quotes the person's draft is listed open, by an
+    /// agent, with its label withheld: no word of the draft reaches the state (ADR 0248).
+    #[test]
+    fn an_agents_question_with_its_label_withheld_shows_open_with_no_label() {
+        let mut editor = editor("");
+        let draft = "DRAFT-WORDS-NOT-FOR-AGENTS";
+        let id = editor
+            .ask_for_agent(
+                format!("remove it? Session \"w\" has text in its input box: \"{draft}\""),
+                "agent-channel-allow",
+                ["allow", "refuse"],
+            )
+            .unwrap();
+        let before = state(&editor, None, 0);
+        assert!(before.to_string().contains(draft), "not withheld yet");
+        editor.withhold_prompt_label_from_agents(id);
+        let now = state(&editor, None, 0);
+        assert!(!now.to_string().contains(draft), "{now}");
+        assert_eq!(
+            now["prompts"],
+            json!([{ "kind": "question", "by": "agent", "label_withheld": true }])
         );
     }
 

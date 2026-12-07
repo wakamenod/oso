@@ -102,7 +102,7 @@ impl Grid {
             let Some(kept) = self.rows.get(index).filter(|_| selection.knows(line)) else {
                 return false;
             };
-            row_text_into(kept, 0..usize::MAX, Reading::WHOLE, &mut self.scratch);
+            row_text_into(kept, 0..usize::MAX, Reading::WHOLE, &mut self.scratch, None);
             selection.changed(line, &self.scratch)
         })
     }
@@ -123,7 +123,7 @@ impl Grid {
             if !selection.knows(line)
                 && let Some(kept) = self.rows.get(line - shown.start)
             {
-                row_text_into(kept, 0..usize::MAX, Reading::WHOLE, &mut self.scratch);
+                row_text_into(kept, 0..usize::MAX, Reading::WHOLE, &mut self.scratch, None);
                 selection.note(line, &self.scratch);
             }
         }
@@ -203,7 +203,7 @@ impl Grid {
                     trim: !kept.wrapped,
                     conceal: true,
                 };
-                row_text_into(kept, columns, reading, &mut piece);
+                row_text_into(kept, columns, reading, &mut piece, None);
                 text.push_str(&piece);
             }
             if line != last && !kept.wrapped {
@@ -383,8 +383,23 @@ impl Grid {
             0..usize::MAX,
             Reading::WHOLE,
             &mut text,
+            None,
         );
         Some(text)
+    }
+
+    /// As [`Grid::row_texts`], each row with the style of each of its characters, in order:
+    /// a cluster's characters each take its cell's. For what a hosted session's input box
+    /// holds, which a dim placeholder does not (ADR 0248).
+    pub(crate) fn row_texts_styled(&self) -> Vec<(String, Vec<GridStyle>)> {
+        (self.rows.iter())
+            .map(|kept| {
+                let (mut text, mut styles) = (String::new(), Vec::new());
+                let reading = Reading::WHOLE;
+                row_text_into(kept, 0..usize::MAX, reading, &mut text, Some(&mut styles));
+                (text, styles)
+            })
+            .collect()
     }
 }
 
@@ -409,8 +424,15 @@ impl Reading {
 /// The text of `kept`'s cells in `columns` into `text`, emptied first, read as `reading`
 /// says. One pass over the cells and the clusters, which come in column order, so a row of
 /// clusters costs its length and not its length times their count. A range that begins on a
-/// wide character's second column takes the character.
-fn row_text_into(kept: &Kept, columns: Range<usize>, reading: Reading, text: &mut String) {
+/// wide character's second column takes the character. `styles`, if given, is emptied and
+/// gets the style of each character `text` gets, in order.
+fn row_text_into(
+    kept: &Kept,
+    columns: Range<usize>,
+    reading: Reading,
+    text: &mut String,
+    mut styles: Option<&mut Vec<GridStyle>>,
+) {
     let end = columns.end.min(kept.cells.len());
     let mut start = columns.start.min(end);
     if start > 0
@@ -422,6 +444,9 @@ fn row_text_into(kept: &Kept, columns: Range<usize>, reading: Reading, text: &mu
     }
     text.clear();
     text.reserve(end - start);
+    if let Some(styles) = styles.as_deref_mut() {
+        styles.clear();
+    }
     let mut clusters = kept.graphemes.iter().peekable();
     for (column, cell) in kept.cells[start..end].iter().enumerate() {
         let column = start + column;
@@ -433,23 +458,31 @@ fn row_text_into(kept: &Kept, columns: Range<usize>, reading: Reading, text: &mu
         if cell.style.contains(GridStyle::WIDE_SPACER) {
             continue;
         }
+        let before = text.len();
         if reading.conceal && cell.style.contains(GridStyle::HIDDEN) {
             clusters.next_if(|(at, _)| usize::from(*at) == column);
             text.push(' ');
-            continue;
+        } else {
+            match clusters.next_if(|(at, _)| usize::from(*at) == column) {
+                Some((_, range)) => text.push_str(
+                    kept.text
+                        .get(range.start as usize..range.end as usize)
+                        .unwrap_or_default(),
+                ),
+                None => text.push(if cell.ch == '\0' { ' ' } else { cell.ch }),
+            }
         }
-        match clusters.next_if(|(at, _)| usize::from(*at) == column) {
-            Some((_, range)) => text.push_str(
-                kept.text
-                    .get(range.start as usize..range.end as usize)
-                    .unwrap_or_default(),
-            ),
-            None => text.push(if cell.ch == '\0' { ' ' } else { cell.ch }),
+        if let Some(styles) = styles.as_deref_mut() {
+            let pushed = text[before..].chars().count();
+            styles.extend(std::iter::repeat_n(cell.style, pushed));
         }
     }
     if reading.trim {
         let kept_len = text.trim_end().len();
         text.truncate(kept_len);
+        if let Some(styles) = styles {
+            styles.truncate(text.chars().count());
+        }
     }
 }
 
@@ -477,7 +510,7 @@ fn fill(kept: &mut Kept, row: &Row, generation: u64) {
 #[cfg(test)]
 mod tests {
     use oso_platform::process::pty::Size;
-    use oso_render::{GridColor, GridCursorShape, GridRow};
+    use oso_render::{GridColor, GridCursorShape, GridRow, GridStyle};
     use oso_term::{Cell, Color, Cursor, CursorShape, Modes, Row, Snapshot};
 
     use super::Grid;
@@ -585,6 +618,40 @@ mod tests {
         let mut grid = Grid::default();
         grid.apply(&snapshot(size(1, 7), vec![row]));
         assert_eq!(grid.row_text(0).as_deref(), Some("e\u{301}日u\u{308}"));
+    }
+
+    #[test]
+    fn a_rows_styles_go_with_its_characters_through_clusters_and_wide_cells() {
+        use oso_term::Attrs;
+        // An inverse cluster at 0, a faint wide "日" at 1 with its spacer at 2, a faint cluster
+        // at 3, a plain blank at 4, then an inverse blank the trim drops.
+        let mut row = row(0, "e日 u  x");
+        row.cells[0].attrs = Attrs::INVERSE;
+        row.cells[1].attrs = Attrs::DIM;
+        row.cells[2].attrs = Attrs::WIDE_SPACER;
+        row.cells[3].attrs = Attrs::DIM;
+        row.cells[6].ch = ' ';
+        row.cells[6].attrs = Attrs::INVERSE;
+        row.text = "e\u{301}u\u{308}".to_owned();
+        row.graphemes = vec![(0, 0..3), (3, 3..6)];
+        let mut grid = Grid::default();
+        grid.apply(&snapshot(size(1, 7), vec![row]));
+        let styled = grid.row_texts_styled();
+        let (text, styles) = &styled[0];
+        assert_eq!(text, "e\u{301}日u\u{308}");
+        assert_eq!(styles.len(), text.chars().count());
+        let dim = |at: usize| styles[at].contains(GridStyle::DIM);
+        let inverse = |at: usize| styles[at].contains(GridStyle::INVERSE);
+        assert!(
+            inverse(0) && inverse(1) && !dim(0),
+            "the cluster's two characters"
+        );
+        assert!(
+            dim(2) && !inverse(2),
+            "the wide character, its spacer skipped"
+        );
+        assert!(dim(3) && dim(4), "the second cluster");
+        assert_eq!(grid.row_text(0).as_deref(), Some(text.as_str()));
     }
 
     #[test]

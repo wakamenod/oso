@@ -28,13 +28,16 @@
 //! turn has not ended, holds a draft or runs a background shell, is refused, naming it; the orchestrator's
 //! close of its own space is answered at once and closes the space, stopping both sessions and
 //! keeping the worktree, only once the orchestrator's turn ends, with no question (ADR 0219).
-//! `worktree_remove` of a worktree that holds the person's session of the repository's space
-//! is refused while that session holds a draft, naming it and its space, and once it is idle
-//! asks the person, naming it; `y` stops and archives it, and that space forgets the worktree
-//! and stays open (ADR 0221). A worker's removal of a worktree that holds a session outside its
-//! own space asks the same way. An orchestrator the person replaced, resumed, is told by
-//! `space_status` it is a former one and why, and a call that needs a project says it runs in
-//! none instead of calling its project untrusted (ADR 0223).
+//! `worktree_remove` of a worktree that holds the person's session of the repository's space is
+//! refused while that session works, and once its turn ended asks the person, naming it; a
+//! draft in its input box is quoted in the question, the agent hearing only how many, while the
+//! suggestion Claude Code shows faint in an empty box is none; `y` stops and archives it, and
+//! that space forgets the worktree and stays open (ADR 0221, ADR 0248). An orchestrator's
+//! removal of its own worker's worktree asks too while the worker's box holds a draft, and `n`
+//! keeps it, the agent told no word of the draft. A worker's removal of a worktree that holds a
+//! session outside its own space asks the same way. An orchestrator the person replaced,
+//! resumed, is told by `space_status` it is a former one and why, and a call that needs a
+//! project says it runs in none instead of calling its project untrusted (ADR 0223).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: which repository
 //! `repo` names and the scope have their own tests.
@@ -47,11 +50,16 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::session_tools::{
-    Bridge, FAKE, Run, answer, registered, run_in, runs, turn, turn_ends_empty,
+    Bridge, DONE, FAKE, IDLE, Run, answer, print, registered, run_in, runs, turn, turn_ends_empty,
 };
 use super::sessions::live_elsewhere;
 use super::spaces::{PrivateRoot, answer as reply_with, echo, space, trust_restricted};
 use super::worktrees::{DEADLINE, Flow, asks, keys, terminal};
+
+/// `done.txt` once its turn ended, its input box empty but for the prompt Claude Code suggests,
+/// drawn as Claude Code 2.1.337 draws a placeholder: its first character inverse under the
+/// cursor, the rest faint.
+const SUGGESTED: &str = include_str!("../../src/sessions/screens/suggested.ansi");
 
 /// A space of the flow's repository and an untrusted `other` one, made with `C-c a O`, which
 /// starts its orchestrator: the instance, the orchestrator's bridge and `other`.
@@ -832,6 +840,28 @@ fn an_orchestrator_closes_its_own_space_once_its_turn_ends() {
     refused_close(&mut bridge, "fix-login", "background shell");
     registered(&flow, &run_w, &place_w, "idle");
 
+    // Removing its own worker's worktree while the worker's box holds a draft asks the
+    // person, showing it; `n` keeps it, and the agent hears no word of it (ADR 0248). Before,
+    // the removal stopped the worker with no word, and the draft was lost.
+    let buffer_w = "*claude: wa*";
+    print(&mut app, &flow, &run_w, "wa", DONE);
+    app.wait_for("the worker's draft on screen", |state| {
+        terminal(state, buffer_w).is_some_and(|t| t["rows"].to_string().contains("cat now.txt"))
+    });
+    let own_call = json!({ "path": place_w.display().to_string() });
+    let id = bridge.call_when_free(&mut app, "worktree_remove", &own_call);
+    let question = answer(&mut app, &bridge, "n");
+    assert!(question.contains("input box"), "{question}");
+    let (said, error) = bridge.result(id);
+    assert!(error && said.to_string().contains("refused"), "{said}");
+    assert!(!said.to_string().contains("now.txt"), "{said}");
+    assert!(place_w.is_dir(), "its worktree is kept");
+    print(&mut app, &flow, &run_w, "wa", IDLE);
+    app.wait_for("the worker's box empty again", |state| {
+        terminal(state, buffer_w)
+            .is_some_and(|t| t["rows"].to_string().contains("write a test for"))
+    });
+
     // Its own space: answered at once, with no question, and still open while its turn goes on.
     let (said, error) = bridge.tool_when_free("space_close", &json!({ "space": "fix-login" }));
     assert!(!error, "{said}");
@@ -903,46 +933,61 @@ fn an_orchestrators_removal_of_another_spaces_session_asks_the_person() {
     assert!(held(&app.state()), "the repository's space holds it");
     let call = json!({ "path": place.display().to_string() });
 
-    // `done.txt` leaves a draft at its prompt, which a stop would lose.
+    // Its turn ends with Claude Code's suggestion faint in its empty box: no draft. The
+    // orchestrator's listing counts the session, and says the removal asks for it alone.
     turn(&mut app, &flow, &run, "e2e-other");
-    let (said, error) = bridge.tool_when_free("worktree_remove", &call);
-    assert!(
-        error
-            && said.to_string().contains(
-                "session \\\"e2e-other\\\" of space \\\"repo\\\" is in that worktree and has text in \
-                 its input box"
-            ),
-        "{said}"
-    );
-    turn_ends_empty(&mut app, &flow, &run, "e2e-other");
+    print(&mut app, &flow, &run, "e2e-other", SUGGESTED);
+    let buffer = "*claude: e2e-other*";
+    app.wait_for("the suggestion on screen", |state| {
+        terminal(state, buffer).is_some_and(|t| t["rows"].to_string().contains("un the tests"))
+    });
     registered(&flow, &run, &place, "idle");
-    // The orchestrator's listing counts it, and says the removal asks.
-    let (listed, error) = bridge.tool("worktree_list", json!({ "repo": "repo" }));
-    assert!(!error, "{listed}");
-    let row = (listed["worktrees"].as_array().into_iter().flatten())
-        .find(|row| row["branch"] == "e2e-other")
-        .unwrap_or_else(|| panic!("{listed}"));
+    let row = listed_row(&mut bridge, "e2e-other");
     assert_eq!(
         (row["removable"].clone(), row["asks_person"].clone()),
         (json!(false), json!(true)),
         "{row}"
     );
     assert_eq!(row["sessions"], json!(["1 outside your space"]), "{row}");
+    let kept = row["kept_because"].to_string();
+    assert!(
+        !kept.contains("input box"),
+        "a suggestion is no draft: {row}"
+    );
+
+    // `done.txt` leaves a draft at its prompt, which a stop would lose: the listing counts it
+    // and never quotes it, and the question quotes it (ADR 0248).
+    print(&mut app, &flow, &run, "e2e-other", DONE);
+    app.wait_for("the draft on screen", |state| {
+        terminal(state, buffer).is_some_and(|t| t["rows"].to_string().contains("cat now.txt"))
+    });
+    let row = listed_row(&mut bridge, "e2e-other");
+    let kept = row["kept_because"].to_string();
+    assert!(kept.contains("has text in its input box"), "{row}");
+    assert!(!row.to_string().contains("now.txt"), "{row}");
 
     let id = bridge.call_when_free(&mut app, "worktree_remove", &call);
     let question = answer(&mut app, &bridge, "y");
-    // Whole, or in the short form a frame too narrow for it asks: both say what goes.
+    // Whole, or in the short form a frame too narrow for it asks: both say what goes, the
+    // short one that `?` shows the draft.
     for said in [
         "\"e2e-other\" of space \"repo\"",
         "stopped",
         "archived",
         "has no commits of its own",
+        "input box, which the removal loses",
     ] {
         assert!(question.contains(said), "{said}: {question}");
     }
+    assert!(
+        question.contains("\"cat now.txt\"") || question.contains("? shows it"),
+        "{question}"
+    );
     let (removed, error) = bridge.result(id);
     assert!(!error, "{removed}");
     assert_eq!(removed["asked"], true, "{removed}");
+    assert_eq!(removed["drafts"], 1, "{removed}");
+    assert!(!removed.to_string().contains("now.txt"), "{removed}");
     assert_eq!(removed["archived"], 1, "{removed}");
     assert!(!place.exists(), "the worktree is still there");
     let listed = flow.git(&flow.repo, &["branch", "--list", "e2e-other"]);
@@ -955,6 +1000,16 @@ fn an_orchestrators_removal_of_another_spaces_session_asks_the_person() {
         "the other space was closed"
     );
     flow.exit_with(0);
+}
+
+/// The orchestrator's `worktree_list` row of `branch` in the repository `repo`.
+fn listed_row(bridge: &mut Bridge, branch: &str) -> Value {
+    let (listed, error) = bridge.tool("worktree_list", json!({ "repo": "repo" }));
+    assert!(!error, "{listed}");
+    (listed["worktrees"].as_array().into_iter().flatten())
+        .find(|row| row["branch"] == branch)
+        .cloned()
+        .unwrap_or_else(|| panic!("{listed}"))
 }
 
 /// A worker's `worktree_remove` of a worktree that holds a session outside the worker's own
