@@ -32,6 +32,9 @@ use crate::display_map::wrap_map::{SplicedRow, WrapSnapshot};
 use crate::display_map::{DisplayPoint, DisplaySnapshot, LinePrefix, Preedit};
 use crate::motion;
 
+pub use blocks::ScreenBlock;
+use blocks::{display_block_rows, text_row};
+
 /// How many rows the preedit's line is laid out for past a screen: those an edit's rewrap
 /// steps back over before the cursor's row, and one more, so that each row shown knows where
 /// the next one starts.
@@ -58,6 +61,10 @@ pub struct ScreenRow {
     /// indent (ADR 0165) or its line's rest prefix (ADR 0237), never more than its column; on a
     /// line's first row, the line's first prefix.
     pub(crate) indent: usize,
+    /// On a row of the block below line `line` (ADR 0250), which row of it this is. Such a row
+    /// holds no text: its `column` and `end_column` are `usize::MAX`, and `start` and `end`
+    /// both where the line's last row ends, so no offset and no point is on it.
+    pub block: Option<ScreenBlock>,
 }
 
 impl ScreenRow {
@@ -248,7 +255,8 @@ impl Window {
         let index = spliced
             .partition_point(|row| row.column <= caret.column)
             .saturating_sub(1);
-        Some(first + index)
+        // As rows count, the blocks' before the line among them (ADR 0250).
+        Some(wrap.y_of(first) + index)
     }
 
     /// Where a frame shows the primary cursor, with `preedit` laid out at it: the index of its
@@ -291,10 +299,12 @@ impl Window {
         let at = spliced
             .partition_point(|row| row.column <= point.column)
             .checked_sub(1)?;
-        let index = if top <= first {
-            first - top + at
+        // The top as the wrap counts its rows; no block is in the line's rows.
+        let top_row = text_row(wrap, top);
+        let index = if top_row <= first {
+            wrap.y_of(first) - top + at
         } else {
-            at.checked_sub(spliced_from(&spliced, top, first, rows, display))?
+            at.checked_sub(spliced_from(&spliced, top_row, first, wrap, display))?
         };
         let start = DisplayPoint::new(point.row, spliced[at].column);
         let (origin, lead) = origin_lead(start.column, 0, indent_at(wrap, display, start));
@@ -352,12 +362,17 @@ fn fill(
     });
     let wanted = size.rows;
     // A window too narrow to wrap shows a line a row, scrolled sideways (ADR 0104).
+    // The rows of blocks below lines, if any (ADR 0250); unwrapped, the wrap's rows are lines.
+    let blocks = rows.wrap().filter(|wrap| wrap.block_rows() > 0);
     let Some(wrap) = rows.wrap().filter(|wrap| wrap.wraps()) else {
         out.width = usize::MAX;
-        let end = out.top.saturating_add(wanted).min(display.row_count());
+        let first = blocks.map_or(out.top, |wrap| text_row(wrap, out.top));
         // Each line's start is the one before's end: one seek a row.
-        let mut start = motion::line_start(display, out.top);
-        for line in out.top..end {
+        let mut start = motion::line_start(display, first);
+        for line in first..display.row_count() {
+            if out.rows.len() >= wanted {
+                break;
+            }
             let next = next_line_start(display, line);
             out.push(ScreenRow {
                 line,
@@ -367,22 +382,27 @@ fn fill(
                 start,
                 end: next,
                 indent: display.line_prefix(line).first,
+                block: None,
             });
+            if let Some(wrap) = blocks {
+                out.push_block(display, (line, next), wrap.below(line), wanted);
+            }
             start = next;
         }
         return;
     };
     out.width = wrap.width();
-    let top = out.top;
+    // The wrap's row of the top, which is never a block's.
+    let top = text_row(wrap, out.top);
     let cursor_row = rows.row_of(cursor);
-    let in_view = top <= cursor_row && cursor_row < top.saturating_add(wanted);
+    let in_view = out.top <= cursor_row && cursor_row < out.top.saturating_add(wanted);
     match preedit.filter(|_| wrap.wraps() && in_view) {
         Some(preedit) => {
             let mut spliced = std::mem::take(&mut out.spliced);
             let limits = (wanted.saturating_add(SPLICED_PAST_SCREEN), usize::MAX);
             let first = wrap.spliced_rows(display, (cursor, preedit), limits, &mut spliced);
             push_rows(out, (wrap, display), top..first, wanted);
-            let shown = spliced_from(&spliced, top, first, rows, display);
+            let shown = spliced_from(&spliced, top, first, wrap, display);
             let line = display.offset_to_display_point(cursor).row;
             push_spliced(out, (wrap, display), (&spliced[shown..], line), wanted);
             let last = out.rows.last().copied();
@@ -462,25 +482,31 @@ fn push_rows(
             start,
             end,
             indent,
+            block: None,
         });
+        if !continues {
+            out.push_block(display, (point.row, end), wrap.below(row), wanted);
+        }
     }
 }
 
 /// The first of the preedit's line's rows, laid out from the window's row `first`, that a
-/// window whose top is its row `top` shows: the one that holds the top's start, or the first
+/// window whose top is its wrap's row `top` shows: the one that holds the top's start, or the first
 /// if the top is above them.
 fn spliced_from(
     spliced: &[SplicedRow],
     top: usize,
     first: usize,
-    rows: Rows<'_>,
+    wrap: &WrapSnapshot,
     display: &DisplaySnapshot,
 ) -> usize {
     if top <= first {
         return 0;
     }
     // The top's start is before the cursor, where columns are as the buffer has them.
-    let column = display.offset_to_display_point(rows.start(top)).column;
+    let column = display
+        .offset_to_display_point(wrap.row_span(display, top).0)
+        .column;
     spliced
         .partition_point(|row| row.column <= column)
         .saturating_sub(1)
@@ -511,10 +537,22 @@ fn push_spliced(
             start: row.start,
             end: row.end,
             indent: indent_of(row.column, || prefix),
+            block: None,
         });
+        if end_column == usize::MAX && !row.continues {
+            out.push_block(
+                display,
+                (line, row.end),
+                display_block_rows(display, line, row.end),
+                wanted,
+            );
+        }
     }
 }
 
+#[cfg(test)]
+mod block_tests;
+mod blocks;
 mod columns;
 mod splice;
 #[cfg(test)]

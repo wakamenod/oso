@@ -197,10 +197,8 @@ fn reposition_window(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let Some(start) = start else {
         return Err(CommandError::new(NO_DEFUN));
     };
-    let row_of = |offset| match window.wrap_of(&display) {
-        Some(wrap) => wrap.row_of(&display, offset),
-        None => display.offset_to_display_point(offset).row,
-    };
+    // As the window counts rows, a block's below a line among them (ADR 0250).
+    let row_of = |offset| window.row_of(&display, offset);
     let below = row_of(cursor).saturating_sub(row_of(start));
     let target = if below < window.size().rows {
         Recenter::Line(isize::try_from(below).unwrap_or(isize::MAX))

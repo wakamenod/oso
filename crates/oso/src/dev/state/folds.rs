@@ -1,12 +1,14 @@
 //! Folds over the control socket (ADR 0229): `fold` and `unfold` on the selected window's
 //! buffer, as an Org command will do, and the folds the window shows in `get-state`, so that
 //! a flow can fold a buffer and check what it shows. A buffer that may hold secrets gets no
-//! fold from here and shows none: whether a range hides anything tells its length.
+//! fold from here and shows none: whether a range hides anything tells its length. And
+//! `set-blocks`, which puts blocks of whole rows below its lines (ADR 0250), as a mode will.
 //!
 //! Must not depend on: `app`, winit or sockets.
 
 use std::ops::Range;
 
+use oso_core::display_map::Block;
 use oso_core::editor::Editor;
 use oso_core::window::Screen;
 use serde_json::{Value, json};
@@ -33,6 +35,22 @@ pub fn fold(editor: &mut Editor, ranges: Vec<Range<usize>>, placeholder: &str) -
 pub fn unfold(editor: &mut Editor, start: usize, end: usize) -> Reply {
     let id = selected_buffer(editor)?;
     Ok(json!({ "unfolded": editor.unfold(id, start..end) }))
+}
+
+/// `set-blocks`: puts `blocks`, each by its line and rows, its key its line, below buffer lines
+/// `lines` of the selected window's buffer in place of theirs, as [`Editor::set_blocks`] does,
+/// and says whether they changed.
+pub fn set_blocks(editor: &mut Editor, lines: Range<usize>, blocks: &[(usize, u32)]) -> Reply {
+    let id = selected_buffer(editor)?;
+    let blocks: Vec<Block> = blocks
+        .iter()
+        .map(|&(line, rows)| Block {
+            line,
+            rows,
+            key: line as u64,
+        })
+        .collect();
+    Ok(json!({ "changed": editor.set_blocks(id, lines, &blocks) }))
 }
 
 fn selected_buffer(editor: &Editor) -> Result<oso_core::buffer::BufferId, String> {

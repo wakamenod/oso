@@ -24,7 +24,8 @@ pub fn rows(
 ) {
     out.clear();
     for (at, row) in screen.rows().iter().take(height).enumerate() {
-        if !body.contains(&row.start) {
+        // A block's rows below a line hold no text (ADR 0250).
+        if row.block.is_some() || !body.contains(&row.start) {
             continue;
         }
         let end = if row.continues {

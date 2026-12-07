@@ -11,6 +11,7 @@
 
 mod agent;
 mod agent_restart;
+mod blocks;
 mod buffer_float;
 mod buffers;
 mod complete;

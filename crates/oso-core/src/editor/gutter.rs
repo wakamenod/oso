@@ -313,9 +313,9 @@ impl Editor {
                 }
                 _ => {}
             }
-            gutter
-                .rows
-                .push((start..gutter.text.len(), row.line == current));
+            // A block's rows below the cursor's line are not that line's (ADR 0250).
+            let on_current = row.line == current && row.block.is_none();
+            gutter.rows.push((start..gutter.text.len(), on_current));
             if signs > 0 {
                 let sign = (row.starts_line())
                     .then(|| line_sign(&gutter.starts, row.line))

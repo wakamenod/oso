@@ -37,6 +37,10 @@ impl Editor {
             (buffer.display()).protecting_blocks(first.start..last.end.max(first.start + 1));
         let mut blocks = blocks.iter().peekable();
         for (index, row) in rows.iter().enumerate() {
+            // A row of a block below a line (ADR 0250), not an Org block, holds no text.
+            if row.block.is_some() {
+                continue;
+            }
             while blocks.next_if(|block| block.end <= row.start).is_some() {}
             if blocks.peek().is_some_and(|block| block.start <= row.start) {
                 // Where the row's text starts: past a first row's prefix, a row's rest prefix.

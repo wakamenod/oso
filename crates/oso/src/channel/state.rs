@@ -362,13 +362,14 @@ fn first_line(window: &Window, text: &Rope, display: &DisplaySnapshot) -> usize 
 
 /// The rows the window shows in full, from its top row and left column, cut at its right
 /// edge, and whether `budget` bytes cut them short. A wide character across either edge is
-/// included. The dev socket's state shares it (ADR 0044).
+/// included. The rows of a block below a line are one entry, `{ "block": rows }`, and count
+/// among the window's rows (ADR 0250). The dev socket's state shares it (ADR 0044).
 pub fn visible_rows(
     window: &Window,
     text: &Rope,
     display: &DisplaySnapshot,
     budget: usize,
-) -> (Vec<String>, bool) {
+) -> (Vec<Value>, bool) {
     let size = window.size();
     let scroll = window.scroll();
     // The display lines shown: a fold's row with its placeholder, its hidden text left out
@@ -377,8 +378,14 @@ pub fn visible_rows(
     let end_row = top.saturating_add(size.rows).min(display.row_count());
     let right = scroll.left.saturating_add(size.columns);
     let mut budget = budget;
-    let mut rows = Vec::new();
+    let mut rows: Vec<Value> = Vec::new();
+    // The window's rows taken, a block's among them.
+    let mut taken = 0;
     for row in top..end_row {
+        if taken >= size.rows {
+            break;
+        }
+        taken += 1;
         let start =
             display.display_point_to_offset(DisplayPoint::new(row, scroll.left), Bias::Left);
         let end = display.display_point_to_offset(DisplayPoint::new(row, right), Bias::Right);
@@ -386,19 +393,24 @@ pub fn visible_rows(
             // A fold's row as drawn: its placeholder for what it hides (ADR 0229, 6).
             let drawn = drawn_row(display, DisplayPoint::new(row, scroll.left), right);
             if drawn.len() > budget {
-                rows.push(drawn[..drawn.floor_char_boundary(budget)].to_owned());
+                rows.push(drawn[..drawn.floor_char_boundary(budget)].into());
                 return (rows, true);
             }
             budget -= drawn.len();
-            rows.push(drawn);
-            continue;
+            rows.push(drawn.into());
+        } else {
+            if end - start > budget {
+                rows.push(slice(text, start..start + budget).into());
+                return (rows, true);
+            }
+            budget -= end - start;
+            rows.push(slice(text, start..end).into());
         }
-        if end - start > budget {
-            rows.push(slice(text, start..start + budget));
-            return (rows, true);
+        let below = display.block_rows_below(row);
+        if below > 0 && taken < size.rows {
+            rows.push(json!({ "block": below }));
+            taken = taken.saturating_add(below as usize);
         }
-        budget -= end - start;
-        rows.push(slice(text, start..end));
     }
     (rows, false)
 }
@@ -504,6 +516,28 @@ mod tests {
         let mut editor = Editor::with_buffer(Buffer::from_text("notes.md", text));
         editor.set_view_size(ViewSize::new(10, 40));
         editor
+    }
+
+    #[test]
+    fn a_blocks_rows_are_one_entry_and_count_among_the_windows_rows() {
+        let mut editor = editor("a\nb\nc\nd\ne");
+        editor.set_view_size(ViewSize::new(5, 40));
+        let id = editor.tiled().0.buffer();
+        let block = |line, rows| oso_core::display_map::Block { line, rows, key: 0 };
+        assert!(editor.set_blocks(id, 0..5, &[block(0, 2), block(2, 3)]));
+        let state = state(&editor, None, 0);
+        assert_eq!(
+            state["text"]["rows"],
+            json!(["a", { "block": 2 }, "b", "c"]),
+            "c's block is past the window's rows"
+        );
+        assert!(editor.set_blocks(id, 0..5, &[block(4, 1)]));
+        let state = super::state(&editor, None, 0, (&|_| None, None));
+        assert_eq!(
+            state["text"]["rows"],
+            json!(["a", "b", "c", "d", "e"]),
+            "the last line's block is past the window's rows"
+        );
     }
 
     /// A float that shows a buffer is named and said to show, but none of its text is read:

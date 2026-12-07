@@ -20,7 +20,7 @@ use std::fmt;
 use std::ops::Range;
 
 use super::tab_map::{TabMap, TabPoint};
-use super::{DisplayMap, DisplaySnapshot};
+use super::{DisplayMap, DisplayPoint, DisplaySnapshot};
 use crate::sum_tree::{Bias, Dimension, Item, SumTree, Summary};
 
 /// The most rows a block takes; more are taken as this many.
@@ -332,6 +332,20 @@ impl DisplaySnapshot {
     /// drop blocks change the buffer's revision instead.
     pub fn block_revision(&self) -> u64 {
         self.block_revision
+    }
+
+    /// The rows of the block below display line `line`, 0 if none shows there (ADR 0250), for
+    /// what reads a buffer's rows by its lines. O(1) with no blocks; else O(log b + log n).
+    pub fn block_rows_below(&self, line: usize) -> u32 {
+        if !self.has_blocks() || line >= self.row_count() {
+            return 0;
+        }
+        let end = match line + 1 < self.row_count() {
+            true => self.display_point_to_offset(DisplayPoint::new(line + 1, 0), Bias::Left),
+            false => self.len(),
+        };
+        self.block_below(line, end)
+            .map_or(0, |block| u32::from(block.rows))
     }
 
     /// The block below display line `line`, which ends at `end`, past its line break: the one

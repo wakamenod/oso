@@ -58,6 +58,10 @@ impl SpacesFills {
         };
         let text = regions.text;
         for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
+            // A block's rows below a line hold no text and take no band (ADR 0250).
+            if row.block.is_some() {
+                continue;
+            }
             let at = text.row + index;
             if bands.sections.binary_search(&row.line).is_ok() {
                 push_row(&mut self.sections, text, at);

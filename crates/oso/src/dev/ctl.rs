@@ -36,6 +36,9 @@ methods:
                     hides bytes START..END of the selected window's buffer behind
                     PLACEHOLDER, \"...\" if none is given
   unfold START END  shows the outermost folds of that buffer that meet START..END
+  set-blocks START END [LINE:ROWS]...
+                    puts blocks of ROWS blank rows below lines LINE of that buffer
+                    in place of those below lines START..END
   check-handover    the generation, or why a restart would lose text
   export-state      what a new instance needs to take over: paths and positions,
                     and the generation
@@ -168,6 +171,7 @@ fn parse_params(
         }
         "show-buffer" => Some(json!({ "buffer": parse_number(method, "ID", positional)? })),
         "fold" | "unfold" => Some(parse_fold(method, positional)?),
+        "set-blocks" => Some(parse_set_blocks(positional)?),
         "import-state" => {
             let state = positional.next().ok_or("import-state needs JSON")?;
             let state: Value =
@@ -249,6 +253,22 @@ fn parse_fold(
         None
     };
     Ok(json!({ "start": start, "end": end, "placeholder": placeholder }))
+}
+
+/// The arguments of `set-blocks`, `START END [LINE:ROWS]...`.
+fn parse_set_blocks(positional: &mut impl Iterator<Item = String>) -> Result<Value, String> {
+    let start = parse_number("set-blocks", "START", positional)?;
+    let end = parse_number("set-blocks", "END", positional)?;
+    let blocks = positional
+        .map(|block| {
+            let pair = block.split_once(':').and_then(|(line, rows)| {
+                Some((line.parse::<u64>().ok()?, rows.parse::<u64>().ok()?))
+            });
+            pair.map(|(line, rows)| json!([line, rows]))
+                .ok_or_else(|| format!("a block is LINE:ROWS: {block:?}"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(json!({ "start": start, "end": end, "blocks": blocks }))
 }
 
 /// The next argument of `method`, called `what` in messages, as a number.
@@ -376,6 +396,25 @@ mod tests {
         assert!(parse(&["unfold", "3", "3", "x"]).is_err());
         assert!(parse(&["fold", "3"]).unwrap_err().contains("END"));
         assert!(parse(&["fold", "a", "3"]).unwrap_err().contains("START"));
+    }
+
+    #[test]
+    fn parses_set_blocks() {
+        let params = |args: &[&str]| parse(args).unwrap().unwrap().params;
+        assert_eq!(
+            params(&["set-blocks", "0", "9", "1:3", "4:2"]),
+            Some(json!({ "start": 0, "end": 9, "blocks": [[1, 3], [4, 2]] }))
+        );
+        assert_eq!(
+            params(&["set-blocks", "0", "9"]),
+            Some(json!({ "start": 0, "end": 9, "blocks": [] }))
+        );
+        assert!(
+            parse(&["set-blocks", "0", "9", "1"])
+                .unwrap_err()
+                .contains("LINE:ROWS")
+        );
+        assert!(parse(&["set-blocks", "0"]).unwrap_err().contains("END"));
     }
 
     #[test]

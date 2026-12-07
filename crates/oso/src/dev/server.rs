@@ -314,6 +314,7 @@ mod tests {
             | UiOp::Focus(_)
             | UiOp::Fold { .. }
             | UiOp::Unfold { .. }
+            | UiOp::SetBlocks { .. }
             | UiOp::WindowFocus
             | UiOp::InputSource { .. }
             | UiOp::PostNative(_)

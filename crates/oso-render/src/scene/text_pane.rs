@@ -157,7 +157,9 @@ pub(super) fn draw_text<G: GlyphSource>(
         let limit = screen.text_end(row);
         row.column + shaped.start..row.column.saturating_add(shaped.end).min(limit)
     };
-    rows.will_draw(shown.iter().map(|row| (row.line, columns_of(row).start)));
+    // A block's rows hold no text: only their background shows (ADR 0250).
+    let texts = || shown.iter().filter(|row| row.block.is_none());
+    rows.will_draw(texts().map(|row| (row.line, columns_of(row).start)));
     let mut plain = std::mem::take(&mut draws.plain);
     let mut faded = std::mem::take(&mut draws.faded);
     faded.read_cells(view.marks.faded.iter(), pane.region);
@@ -166,6 +168,9 @@ pub(super) fn draw_text<G: GlyphSource>(
         plain.read(view, pane.region);
     }
     for (index, row) in shown.iter().enumerate() {
+        if row.block.is_some() {
+            continue;
+        }
         let columns = columns_of(row);
         let (origin, lead) = (screen.origin(row), screen.lead(row));
         let mark = screen

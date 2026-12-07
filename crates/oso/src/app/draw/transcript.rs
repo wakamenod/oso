@@ -81,6 +81,10 @@ impl TranscriptFills {
         let text = regions.text;
         let mut display = None;
         for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
+            // A block's rows below a line hold no text and take no band (ADR 0250).
+            if row.block.is_some() {
+                continue;
+            }
             let at = text.row + index;
             // The start of the buffer line the row is of, folded or not (ADR 0229).
             let rope = buffer.text();

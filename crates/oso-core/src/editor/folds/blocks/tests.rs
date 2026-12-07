@@ -5,6 +5,7 @@
 
 use crate::display_map::Block;
 use crate::editor::Editor;
+use crate::editor::VisualAids;
 use crate::editor::edit_tests::editor_with;
 use crate::editor::wrap_tests::settle;
 use crate::motion;
@@ -169,4 +170,59 @@ fn recenter_and_follow_keep_the_cursor_in_view_near_a_block() {
             assert_eq!(window.rows(&display).text_row(top, false), top);
         }
     }
+}
+
+#[test]
+fn the_gutter_and_the_current_lines_band_leave_a_blocks_rows_out() {
+    let (mut editor, id) = editor_with(&lines());
+    editor.set_view_size(ViewSize::new(8, 20));
+    editor.set_visual_aids(VisualAids {
+        line_numbers: true,
+        current_line: true,
+        whitespace: true,
+        ..VisualAids::default()
+    });
+    editor.set_blocks(id, 0..11, &[block(1, 2)]);
+    at(&mut editor, 3);
+    let screen = editor.screen_now();
+    let window = editor.tiled().0.id();
+    let mut gutter = crate::editor::gutter::Gutter::default();
+    editor.gutter_into(window, &screen, &mut gutter);
+    let rows: Vec<(String, bool)> = gutter
+        .rows()
+        .map(|(text, current)| (text.trim().to_owned(), current))
+        .collect();
+    assert_eq!(
+        rows[..5],
+        [
+            ("1".to_owned(), false),
+            ("2".to_owned(), true),
+            (String::new(), false),
+            (String::new(), false),
+            ("3".to_owned(), false),
+        ]
+    );
+    let band = editor.current_line_cells(window, &screen).unwrap();
+    assert_eq!((band.row, band.rows), (1, 1), "l1's row alone");
+    // No trailing-whitespace cells on the block's rows.
+    let mut cells = Vec::new();
+    editor.trailing_cells(window, &screen, &mut cells);
+    assert!(cells.iter().all(|cell| !(2..4).contains(&cell.row)));
+}
+
+#[test]
+fn a_screens_rows_hold_a_blocks_after_its_line() {
+    let (mut editor, id) = editor_with(&lines());
+    editor.set_view_size(ViewSize::new(6, 20));
+    editor.set_blocks(id, 0..11, &[block(0, 2)]);
+    let screen = editor.screen_now();
+    let blocks: Vec<Option<(u64, u32, u32)>> = screen
+        .rows()
+        .iter()
+        .map(|row| row.block.map(|block| (block.key, block.row, block.rows)))
+        .collect();
+    assert_eq!(
+        blocks,
+        [None, Some((0, 0, 2)), Some((0, 1, 2)), None, None, None]
+    );
 }

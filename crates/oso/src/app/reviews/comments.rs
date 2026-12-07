@@ -344,7 +344,10 @@ impl App {
             else {
                 continue;
             };
-            let lines = (screen.rows().iter()).map(|row| text.offset_to_point(row.start).row);
+            // A block's row is no line's (ADR 0250).
+            let lines = (screen.rows().iter())
+                .filter(|row| row.block.is_none())
+                .map(|row| text.offset_to_point(row.start).row);
             let (first, last) = lines.fold((usize::MAX, 0), |(lo, hi), line| {
                 (lo.min(line), hi.max(line))
             });

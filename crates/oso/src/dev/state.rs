@@ -33,7 +33,7 @@ use oso_core::window::{Screen, Window, WindowId};
 use serde_json::{Value, json};
 
 use super::Reply;
-pub use folds::{fold, unfold};
+pub use folds::{fold, set_blocks, unfold};
 
 mod folds;
 mod popup;
@@ -454,18 +454,29 @@ fn mark_state(mark: Option<usize>, display: &DisplaySnapshot) -> Value {
 /// where a row has one, are the blank cells each row is drawn after (ADR 0237); `glyphs`, only
 /// where a row has one, each row as drawn with its glyphs, or null (ADR 0240); `shown`, only
 /// where a row hides text, each row as it shows with what it conceals left out, or null
-/// (ADR 0244).
+/// (ADR 0244). The rows of a block below a line are one entry, `{ "block": rows }`, with no lead,
+/// glyphs or shown row (ADR 0250); `start_row` counts them, as scrolling does.
 fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Value {
     let mut screen = Screen::default();
     editor.text_screen(&mut screen);
     let mut budget = MAX_VISIBLE_TEXT;
-    let mut rows = Vec::new();
+    let mut rows: Vec<Value> = Vec::new();
     // The blank cells before each row's text, a line's prefix (ADR 0237).
     let mut leads = Vec::new();
     let mut glyphs = Vec::new();
     let mut shown = Vec::new();
     let mut truncated = false;
     for row in screen.rows() {
+        if let Some(block) = row.block {
+            // A block's rows, once, by how many, as ADR 0246 will give them in pixels (ADR 0250).
+            if block.row == 0 {
+                rows.push(json!({ "block": block.rows }));
+                leads.push(0);
+                glyphs.push(None);
+                shown.push(None);
+            }
+            continue;
+        }
         let origin = screen.origin(row);
         leads.push(screen.lead(row));
         let right = row.end_column.min(screen.shown_end(row));
@@ -488,17 +499,17 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
             let from = DisplayPoint::new(row.line, origin);
             let drawn = crate::channel::state::drawn_row(display, from, right);
             if drawn.len() > budget {
-                rows.push(drawn[..drawn.floor_char_boundary(budget)].to_owned());
+                rows.push(drawn[..drawn.floor_char_boundary(budget)].into());
                 truncated = true;
                 break;
             }
             budget -= drawn.len();
-            rows.push(drawn);
+            rows.push(drawn.into());
             shown.push(None);
             continue;
         }
         if end - start > budget {
-            rows.push(slice(text, start..start + budget));
+            rows.push(slice(text, start..start + budget).into());
             truncated = true;
             break;
         }
@@ -509,7 +520,7 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
         let drawn = crate::channel::state::drawn_row(display, from, right);
         let drawn = drawn.trim_end_matches(['\n', '\r']);
         shown.push((drawn != typed).then(|| drawn.to_owned()));
-        rows.push(typed);
+        rows.push(typed.into());
     }
     let mut text = json!({
         "start_row": screen.top(),
@@ -832,6 +843,27 @@ mod tests {
             }),
             "only rows that exist, and the columns from the left edge",
         );
+    }
+
+    #[test]
+    fn a_blocks_rows_are_one_entry_between_the_rows_of_text() {
+        let mut editor = editor("a\nb\nc\nd\n", 5, 10);
+        let id = editor.tiled().0.buffer();
+        let block = |line, rows| oso_core::display_map::Block { line, rows, key: 0 };
+        assert!(editor.set_blocks(id, 0..5, &[block(0, 2)]));
+        assert_eq!(
+            state(&editor, &[])["text"],
+            json!({
+                "start_row": 0,
+                "start_column": 0,
+                "rows": ["a", { "block": 2 }, "b", "c"],
+                "truncated": false,
+            }),
+            "five rows: a, the block's two, b and c",
+        );
+        // From c, the block above is out of view; the top counts its rows.
+        editor.restore_positions(SelectionSet::new(4), Scroll { start: 4, left: 0 });
+        assert_eq!(state(&editor, &[])["text"]["start_row"], 4);
     }
 
     #[test]

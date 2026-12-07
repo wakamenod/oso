@@ -75,6 +75,10 @@ impl CardFills {
         let text = regions.text;
         let (display, highlights) = (buffer.display(), buffer.highlights());
         for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
+            // A block's rows below a line hold no text and take no band (ADR 0250).
+            if row.block.is_some() {
+                continue;
+            }
             // The buffer line the row is of, folded or not (ADR 0229).
             let line = buffer.text().offset_to_point(row.start).row;
             let on_row = CellRect {

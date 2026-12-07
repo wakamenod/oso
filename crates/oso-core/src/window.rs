@@ -43,7 +43,7 @@ pub(crate) use quit_restore::{Came, QuitRestore};
 pub use row_map::{BadRowMap, RowMap};
 pub(crate) use rows::Rows;
 pub(crate) use screen::ScreenSource;
-pub use screen::{Screen, ScreenRow};
+pub use screen::{Screen, ScreenBlock, ScreenRow};
 
 /// Rows that `C-v` and `M-v` keep from the previous screen, as Emacs's
 /// `next-screen-context-lines`.
@@ -351,7 +351,13 @@ impl Window {
 
     /// The view row of the primary cursor.
     pub fn cursor_row(&self, display: &DisplaySnapshot) -> usize {
-        self.rows(display).row_of(self.selections.primary().cursor)
+        self.row_of(display, self.selections.primary().cursor)
+    }
+
+    /// The view row that holds `offset`, as scrolling counts rows, the rows of blocks below
+    /// lines among them (ADR 0250); the last row of text at or past the end.
+    pub fn row_of(&self, display: &DisplaySnapshot, offset: usize) -> usize {
+        self.rows(display).row_of(offset)
     }
 
     /// The top and the left column as rows count them.
