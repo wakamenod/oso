@@ -11,7 +11,8 @@
 //! types.
 //!
 //! - A page's title and address are a site's text: control characters become spaces before
-//!   they reach a buffer, and the buffer's name takes only an address's host in ASCII.
+//!   they reach a buffer, and the buffer's name takes only an address's host in ASCII. Its
+//!   modeline's site and path are `names`', from CEF's own short form of its site (`notes`).
 //! - A page opens only while its buffer shows: one opened in no window waits.
 
 use std::time::Instant;
@@ -23,8 +24,10 @@ use oso_core::window::WindowId;
 use oso_platform::window::ChildView;
 
 use super::super::App;
-use super::names::{page_name, page_note, shown_text};
+use super::names::{page_name, scheme_of, shown_text, without_userinfo};
 use super::{Phase, points, whole_pixels};
+
+mod notes;
 
 /// The window a page's view covers the text of, and that text's place in pixels: x, y, width
 /// and height.
@@ -61,8 +64,13 @@ pub(super) struct Page {
     /// Its certificate was refused (B4d), and whether the error page's load has ended since:
     /// the modeline says so, not `https`, until the next load starts after that one.
     certificate_refused: Option<bool>,
-    /// What its modeline was last told.
-    noted: String,
+    /// CEF's short form of its address's site (B2c), until its address changes.
+    origin: Option<String>,
+    /// Counts the changes of its address and title, so that its modeline's line is made again
+    /// only when what it is made of changed.
+    changes: u64,
+    /// What its modeline's line was last made of.
+    noted: Option<notes::Noted>,
     /// Its snapshot, and whether its view is hidden for a float over it (B3c).
     pub(super) shot: super::shots::Shot,
     /// The agent connection whose page it is (B6a), in a request context of its own.
@@ -98,7 +106,9 @@ impl Page {
             loading: None,
             written: String::new(),
             certificate_refused: None,
-            noted: String::new(),
+            origin: None,
+            changes: 0,
+            noted: None,
             shot: super::shots::Shot::default(),
             agent: None,
             loan: None,
@@ -131,6 +141,8 @@ impl Page {
     /// Aims its page at `address`, which it opens once it has a browser (B4a).
     pub(super) fn aim(&mut self, address: String) {
         self.address = address;
+        self.origin = None;
+        self.changes += 1;
     }
 
     /// The address its page shows, and its title, as a restart carries them (B2c).
@@ -384,36 +396,6 @@ impl App {
         }
     }
 
-    /// Tells each page buffer's modeline its page's title, whether its address is secure and
-    /// how far it has loaded, where that changed.
-    fn write_page_notes(&mut self) {
-        let notes: Vec<(BufferId, String)> = {
-            let mut engine = self.browser.engine.borrow_mut();
-            (engine.pages.iter_mut())
-                .filter(|page| !page.gone)
-                .filter_map(|page| {
-                    let note = if page.certificate_refused.is_some() {
-                        "certificate refused".to_owned()
-                    } else {
-                        let mark = match (&page.agent, &page.loan) {
-                            (Some(_), _) => "agent",
-                            (None, Some(_)) => "lent",
-                            (None, None) => "",
-                        };
-                        page_note(&page.title, &page.address, page.loading, mark)
-                    };
-                    (note != page.noted).then(|| {
-                        page.noted.clone_from(&note);
-                        (page.buffer, note)
-                    })
-                })
-                .collect()
-        };
-        for (buffer, note) in notes {
-            self.editor.set_mode_note(buffer, note);
-        }
-    }
-
     /// `id`'s certificate was refused (B4d): its modeline says so until it shows another address.
     pub(super) fn page_certificate_refused(&mut self, id: PageId) {
         self.with_page(id, |page| page.certificate_refused = Some(false));
@@ -475,14 +457,25 @@ impl App {
     }
 
     /// CEF said `id`'s main frame shows `address`: its buffer is named after its host when that
-    /// changed.
+    /// changed, and its modeline's site is CEF's own short form of it (B2c).
     pub(super) fn page_address(&mut self, id: PageId, address: String) {
         let found = {
             let mut engine = self.browser.engine.borrow_mut();
+            let engine = &mut *engine;
+            // Chromium's own short form of the site, its host in Unicode only where its spoof
+            // checks let it (B2c); only for the schemes whose host the modeline shows.
+            let web = scheme_of(&address).is_some_and(|scheme| {
+                scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
+            });
+            let origin = (engine.cef.as_ref())
+                .filter(|_| web)
+                .and_then(|cef| cef.origin_for_display(&address));
             (engine.pages.iter_mut())
                 .find(|page| page.id == Some(id))
                 .map(|page| {
                     page.address.clone_from(&address);
+                    page.origin = origin;
+                    page.changes += 1;
                     (page.buffer, page.withheld)
                 })
         };
@@ -505,6 +498,7 @@ impl App {
             let mut engine = self.browser.engine.borrow_mut();
             if let Some(page) = engine.pages.iter_mut().find(|page| page.id == Some(id)) {
                 page.title = title;
+                page.changes += 1;
             }
         }
         self.write_page_placeholders();
@@ -548,12 +542,12 @@ fn hidden_past(pages: impl Iterator<Item = Hidden>, most: usize) -> Vec<usize> {
     hidden[..past].iter().map(|(_, at)| *at).collect()
 }
 
-/// What a page's buffer says: its title, its address, how it goes, given what `state` says of
+/// What a page's buffer says: its title, its address without its user, how it goes, given what `state` says of
 /// the browser, if it does not run, and, when it shows in more windows than one, that the
 /// page shows in another.
 fn placeholder(page: &Page, state: Option<&str>, elsewhere: bool) -> String {
     let title = shown_text(&page.title);
-    let address = shown_text(&page.address);
+    let address = shown_text(&without_userinfo(&page.address));
     let mut text = String::new();
     if !title.is_empty() {
         text.push_str(&title);
@@ -637,7 +631,9 @@ mod tests {
             loading: None,
             written: String::new(),
             certificate_refused: None,
-            noted: String::new(),
+            origin: None,
+            changes: 0,
+            noted: None,
             shot: super::super::shots::Shot::default(),
             agent: None,
             loan: None,
@@ -656,6 +652,13 @@ mod tests {
         assert_eq!(
             placeholder(&page(true), None, true),
             "Example\nhttps://example.com/\n\nClosed while hidden: it loads again when shown.\n\nShown in another window.\n"
+        );
+        // An address's user and password never show.
+        let mut user = page(false);
+        user.address = "http://user:pw@127.0.0.1:8765/a?q=1".into();
+        assert_eq!(
+            placeholder(&user, None, false),
+            "Example\nhttp://127.0.0.1:8765/a?q=1\n\nThe page opens once its buffer is shown.\n"
         );
         // What the browser itself says comes first.
         let text = placeholder(&page(true), Some("Starting the browser…"), false);

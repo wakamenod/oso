@@ -18,8 +18,9 @@ pub(super) const NATIVE_NOTE_CELLS: usize = 96;
 /// What a native session's note joins its parts with.
 const SEPARATOR: &str = " · ";
 
-/// The cells of the buffer's name that give way last to what a native session's note starts with.
-const NATIVE_NAME_CELLS: usize = 8;
+/// The cells of the buffer's name that give way last to what a native session's note starts
+/// with, and that a web page's name keeps when no site shows.
+pub(super) const LEAST_NAME_CELLS: usize = 8;
 
 /// The cells the buffer's name takes, where the modeline's other parts take `others` of `columns`:
 /// its least at the least, once the parts of a native session's note, at `note`, were fitted, and
@@ -31,7 +32,7 @@ pub(super) fn name_cells(
     columns: usize,
 ) -> usize {
     let least = match note {
-        Some(_) => NATIVE_NAME_CELLS,
+        Some(_) => LEAST_NAME_CELLS,
         None => MIN_NAME_CELLS,
     };
     let others = fit(status, note, others, columns);
@@ -50,17 +51,29 @@ fn fit(status: &mut Status, note: Option<Range<usize>>, others: usize, columns: 
     let before = text_cells(&status.state);
     drop_parts(&mut status.state, note, over);
     // Counted again whole, as a cluster may straddle a part's start.
-    let mut others = others - (before - text_cells(&status.state)).min(others);
-    for place in [&mut status.space, &mut status.project] {
-        if others + MIN_NAME_CELLS > columns {
-            others -= text_cells(place).min(others);
-            place.clear();
-        }
-    }
+    let others = others - (before - text_cells(&status.state)).min(others);
+    let mut others = drop_names(status, others, MIN_NAME_CELLS, columns);
     if others + MIN_NAME_CELLS > columns {
         let before = text_cells(&status.state);
         status.state.replace_range(..start, "");
         others -= (before - text_cells(&status.state)).min(others);
+    }
+    others
+}
+
+/// The cells the modeline's other parts take, `others`, once the space's name, then the
+/// project's, are dropped while `kept` more cells would not fit in `columns`.
+pub(super) fn drop_names(
+    status: &mut Status,
+    mut others: usize,
+    kept: usize,
+    columns: usize,
+) -> usize {
+    for place in [&mut status.space, &mut status.project] {
+        if others + kept > columns {
+            others -= text_cells(place).min(others);
+            place.clear();
+        }
     }
     others
 }

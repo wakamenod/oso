@@ -572,6 +572,7 @@ pub fn oso_browser::Cef::do_work(&self)
 pub fn oso_browser::Cef::open(&self, core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32, &str) -> core::option::Option<oso_browser::PageId>
 pub fn oso_browser::Cef::open_page_ids(&self) -> alloc::vec::Vec<oso_browser::PageId>
 pub fn oso_browser::Cef::open_pages(&self) -> usize
+pub fn oso_browser::Cef::origin_for_display(&self, &str) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::Cef::set_brave_sites(&self, &[alloc::string::String])
 pub fn oso_browser::Cef::set_hidden(&self, oso_browser::PageId, bool)
 pub fn oso_browser::Cef::set_popup_parent(&self, core::option::Option<(core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32)>)

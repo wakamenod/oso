@@ -1,8 +1,8 @@
 //! A terminal's buffer (ADR 0120): a buffer of kind `Terminal`, which holds nothing of the
 //! grid. The tip crate maps its id to the terminal; the buffer only says what it is, whether
 //! a program runs in it, whether that program reads a password, whether the person let the
-//! agent channel read it, and what the modeline says of it, which a native session's buffer and a
-//! list's have too.
+//! agent channel read it, and what the modeline says of it, which a native session's buffer, a
+//! list's and a web page's have too (a page's in its own `PageLine`, `page`).
 //!
 //! Must not depend on: `window`, `editor` or `command`.
 //!
@@ -20,6 +20,8 @@ pub(super) struct Notes {
     mode: String,
     /// In place of that in a window that shows the buffer's footer, if it has one (ADR 0170).
     beside_footer: Option<String>,
+    /// A web page's, in place of `mode`, once the host set it (ADR 0206, B2c).
+    pub(super) page: Option<Box<super::PageLine>>,
 }
 
 impl Buffer {

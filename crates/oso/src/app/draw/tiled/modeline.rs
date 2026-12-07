@@ -16,7 +16,8 @@ use oso_render::{Face, Span};
 /// the space in front's name
 /// after the project (ADR 0159), then the sessions' marks, `⚠ N` and
 /// `● N` in their states' faces, as `*Spaces*` draws them (ADR 0121, ADR 0131), and the
-/// server's counts in their severities' faces (ADR 0138). A name and the rest are shaped apart,
+/// server's counts in their severities' faces (ADR 0138), and a web page's site bright and its path
+/// and title dim (ADR 0206, B2c). A name and the rest are shaped apart,
 /// so that neither changes how the other reads. A window that is not selected has its modeline
 /// in [`Face::ModelineInactive`] (ADR 0112).
 pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
@@ -33,6 +34,10 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
     let [errors, warnings, information] = status
         .count_parts()
         .map(|(text, severity)| (text, super::severity_face(severity).unwrap_or(face)));
+    // A page's site bright, its path and title dim (ADR 0206, B2c).
+    let [words, site, path, title, loading] = status
+        .page_parts()
+        .map(|(text, dim)| span(text, if dim { Face::Prompt } else { face }));
     let dictation = if status.dictation.starts_with('●') {
         Face::Dictation
     } else {
@@ -65,11 +70,16 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
         // Dim too: what an agent's open or save left for the person (ADR 0118).
         span(&status.waits[..], Face::Prompt),
         span(&status.state[..], face),
+        words,
+        site,
+        path,
+        title,
+        loading,
     ]
 }
 
 /// How many spans a modeline is drawn in.
-pub(super) const MODELINE_SPANS: usize = 15;
+pub(super) const MODELINE_SPANS: usize = 20;
 
 /// The face of a modeline and its text: the selected window's, or that of one not selected
 /// (ADR 0112).

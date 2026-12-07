@@ -49,6 +49,10 @@ const RENDERER_HELPER: &str = "oso Helper (Renderer).app/Contents/MacOS/oso Help
 /// (E7).
 const ALREADY_RUNNING: i32 = 24;
 
+/// The most UTF-16 units of a site's short form read from CEF: a host is at most 253 bytes in
+/// ASCII, and its Unicode form no longer.
+const ORIGIN_UNITS: usize = 512;
+
 /// The keychain item that holds the key of the profile's cookies (ADR 0206, Q2): oso's own,
 /// never Chromium's, which a Chromium installed beside would share.
 const KEYCHAIN_SERVICE: &str = "oso Browser Safe Storage";
@@ -215,6 +219,24 @@ impl Cef {
         // SAFETY: CEF started on this thread, the main one, which `Cef` never leaves.
         unsafe { (self.hooks.table.do_message_loop_work)() };
         self.icons_due();
+    }
+
+    /// `address`'s site as Chromium shows it for a person to judge it by (ADR 0206, B2c):
+    /// `scheme://host[:port]`, with no user, no password, no default port and, for a standard
+    /// scheme, no path; its host in Unicode only where Chromium's spoof checks find it safe, else
+    /// in punycode. `None` if CEF said nothing, or more than a site takes. The text is CEF's, to
+    /// be checked as a site's.
+    pub fn origin_for_display(&self, address: &str) -> Option<String> {
+        let ours = CefText::new(address);
+        let string = ours.as_cef();
+        // SAFETY: CEF started on this thread, the main one; `string` borrows `ours`, which
+        // outlives the call, and CEF only reads it.
+        let shown = unsafe { (self.hooks.table.format_url_for_security_display)(&string) };
+        // SAFETY: CEF gave it to be freed by its taker, which this is, once. One unit more than
+        // is kept tells one that was cut, whose host would have lost its end.
+        let shown = unsafe { crate::strings::take_cut(&self.hooks.table, shown, ORIGIN_UNITS + 1) };
+        let units = shown.encode_utf16().count();
+        (units > 0 && units <= ORIGIN_UNITS).then_some(shown)
     }
 
     /// Opens `address` in a new page, a view CEF puts in `parent` (an `NSView *` of oso's

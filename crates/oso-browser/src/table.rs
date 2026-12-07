@@ -85,6 +85,11 @@ pub(crate) struct Table {
         unsafe extern "C" fn() -> *mut cef_request_context_t,
     /// `cef_value_t* cef_value_create(void)`: a new value, with a reference.
     pub(crate) value_create: unsafe extern "C" fn() -> *mut cef_value_t,
+    /// `cef_string_userfree_t cef_format_url_for_security_display(const cef_string_t*
+    /// origin_url)`: Chromium's own short form of an address for a person to judge its site by
+    /// (ADR 0206, B2c), its name in Unicode only where Chromium's spoof checks let it.
+    pub(crate) format_url_for_security_display:
+        unsafe extern "C" fn(*const cef_string_t) -> cef_string_userfree_t,
 }
 
 impl Table {
@@ -125,6 +130,7 @@ impl Table {
             request_context_create_context: find!(c"cef_request_context_create_context"),
             request_context_get_global_context: find!(c"cef_request_context_get_global_context"),
             value_create: find!(c"cef_value_create"),
+            format_url_for_security_display: find!(c"cef_format_url_for_security_display"),
         })
     }
 }

@@ -1,7 +1,8 @@
 //! The list of the open web pages (ADR 0206, "The list of pages"): `browser-list-pages`
 //! (`C-c b`, and `T` on a page) shows `*Pages*` in a buffer float at the completion's place, a
-//! row a page buffer, with a stand-in for its icon, its title and its address; `RET` goes to the
-//! chosen page, `k` closes it, `g` writes the list again, and `q` closes the float.
+//! row a page buffer, with a stand-in for its icon, its title and its address, without its user
+//! and password; `RET` goes to the chosen page, `k` closes it, `g` writes the list again, and `q`
+//! closes the float.
 //!
 //! Must not depend on: CEF or the threads; the pages and the editor in, the buffer's text out.
 //!
@@ -24,6 +25,7 @@ use oso_core::syntax::{Highlight, Highlights};
 use oso_render::PaneImage;
 
 use super::super::App;
+use super::names::without_userinfo;
 
 mod rows;
 
@@ -243,7 +245,7 @@ impl App {
                 Row {
                     buffer: page.buffer,
                     title: title.to_owned(),
-                    address: address.to_owned(),
+                    address: without_userinfo(address),
                     whose,
                     shown,
                     icon: page.icon.image.clone().map(Icon),
