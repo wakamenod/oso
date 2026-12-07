@@ -280,6 +280,11 @@ impl Rows {
                     result.changed = (0, 0);
                 }
                 changed |= !result.error && !result.patch.is_empty();
+                // A call that brought pictures shows open, its labels (ADR 0231, step 8).
+                if !result.images.is_empty() {
+                    changed = true;
+                    tool.folded = false;
+                }
                 tool.result = Some(result);
             }));
             // A change shows open: the person sees what was changed without a key.
@@ -300,12 +305,18 @@ impl Rows {
             return changes;
         }
         if let Some(text) = message.text {
+            let pictures = (message.came == Came::AsSaid)
+                .then_some(message.images)
+                .flatten();
             changes.extend(match message.came {
                 Came::AsSaid => self.replayed(text),
                 // Not oso's, whatever its text: what oso sent still waits for its own replay.
                 Came::Elsewhere => self.not_sent(text).into_iter().collect(),
                 Came::Remote => vec![self.remote(&text)],
             });
+            if let Some(images) = pictures {
+                changes.push(self.push(Kind::Pictures(*images), 0, false));
+            }
         }
         changes
     }

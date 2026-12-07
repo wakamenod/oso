@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); amended by 0245
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); step 8 as built, in part (2026-12-07); amended by 0245
 - Date: 2026-12-06
 
 ## Context
@@ -1378,6 +1378,54 @@ readers.
     flow sets a block, reads it in `get-state`, goes over it with `C-n` and `C-p`, scrolls by
     `C-u 3 C-v` and `C-u 1 M-v` past and back onto its line, and compares a frame with one of
     the same text with three empty lines in its place.
+
+## Step 8, as built
+
+Step 8, a transcript's images, is planned with seven questions, all answered as recommended:
+the widest tiled window showing a transcript sets a thumbnail's width, and a narrower one cuts
+it at its right edge (Q1); a picture's size is read as it is kept, the newest first (Q2); the
+person's own pictures show too (Q3); `RET` opens a picture, and clicks wait for ADR 0246's
+second PR (Q4); a transcript stays withheld from agents (Q5); a picture counts toward the past
+turns' bytes as its label, not its base64 (Q6); `C-c C-x C-v` turns the thumbnails off and on
+(Q7). It is two PRs: 8a the labels and the kept files, 8b the thumbnails.
+
+- **8a, labels and kept files:** the wire reads an `image` block of a tool's result, and of
+  the person's message, on the thread that reads the line: base64 decoded there, at most 20
+  MiB of it, measured before anything is decoded; PNG, JPEG, GIF and WebP only; an address
+  kept as text and never fetched. At most 64 pictures of a message or a result are read, and
+  only how many more there are is kept past them, so a line of many small pictures makes no
+  more files than that.
+  - **Kept:** each as `<id>-<n>.<ext>` in the session's private directory of ADR 0142, `0600`,
+    made with `create_new` by the images' keeper thread; `id` is the call's, or the person's
+    message's line's, and one of anything but ASCII letters, digits, `_` and `-`, or longer
+    than 64, names no file: that picture is shown but not kept. The keeper checks each name
+    again. A file of that name is the same picture, kept before, so a streamed message and a
+    resume write it once. The bytes leave the events as they reach the UI thread, for the
+    keeper's: the rows keep labels only.
+  - **Shown:** a label line, `image · NAME · SIZE`, NAME the file a `Read` named or else the
+    kept file's, under a call's result, which opens; at most six a call, then `… N more
+    images`, where `RET` shows them all. The person's pictures are a row of labels under their
+    message, which a finished turn never folds away. An address shows as written with "not
+    fetched"; a picture too large, unreadable or not kept says so.
+  - **`RET` on a label** opens the kept file, never a path the message names, in image-mode in
+    the window beside the session. The file is written a moment after the label shows; `RET`
+    looks once whether it is there, and says "Picture not kept" for one the keeper could not
+    write, rather than opening a new, empty file.
+  - **Past turns:** a line longer than 64 KiB counts toward the 8 MiB of past lines shown
+    without its pictures' base64, found as each string after `"data":"` in a line with an
+    `"type":"image"`, neither of which stands unescaped in a string's text. A shorter line
+    counts whole.
+  - **Agents:** a transcript is withheld from agents (ADR 0165), so they see neither labels nor
+    pictures; the dev socket's rows give the labels. No pixels or base64 go to a log, the dev
+    socket or an agent.
+  - Tests: pictures read and named; ids refused, never made into a name; addresses, types not
+    kept, bad base64 and too large; the cap on a message; the keeper's files, their modes,
+    names written once, names it refuses and a link not followed; the labels and the line past
+    six; a `Read`'s row opening on its label, and the person's under their message from the
+    stream and from a transcript; the base64 a line is measured without, and twelve turns of
+    1 MiB pictures all shown. An e2e flow streams the person's picture and a `Read`'s, reads
+    both labels, finds both files private with the picture's bytes, opens the `Read`'s with
+    `RET` in image-mode, and after removing the person's file, reads "Picture not kept" for it.
 
 ## Changes to accepted ADRs
 

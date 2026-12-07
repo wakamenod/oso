@@ -62,6 +62,7 @@ mod mode;
 mod note;
 mod past;
 mod permissions;
+mod pictures;
 mod prompt_history;
 mod pull_create;
 mod recap;
@@ -179,8 +180,10 @@ struct Native {
     /// Its `*result: NAME*`, once `RET` showed a call's whole result, and that call's id.
     result: Option<BufferId>,
     result_of: Option<String>,
-    /// Where each call of each open row of several is in the row, as drawn last.
+    /// Where each call of each open row of several is in the row, and each picture's label
+    /// line (ADR 0231, step 8), as drawn last.
     calls: HashMap<usize, Vec<(usize, Range<usize>)>>,
+    pictures: HashMap<usize, Vec<(Range<usize>, crate::sessions::native::render::PictureLine)>>,
     /// Its composer, its queue and its history (step 2).
     composing: composer::Composing,
     /// A message was written to it, or its conversation was there already: without one,
@@ -439,7 +442,8 @@ impl App {
     /// What native session `key`'s stream read.
     pub(in crate::app) fn native_reported(&mut self, key: SessionKey, out: Out) {
         match out {
-            Out::Events(events) => {
+            Out::Events(mut events) => {
+                self.keep_native_pictures(key, pictures::of_events(&mut events));
                 self.native_background(key, &events);
                 self.native_pull_created(key, &events);
                 // The CLI's requests oso answers unasked, and its cancels, before the rows they
@@ -537,14 +541,13 @@ impl App {
         if let Some(row) = stray {
             self.native_note_row(key, &row);
         }
-        if marked
-            != self
-                .hosting
-                .natives
-                .map
-                .get(&key)
-                .and_then(|n| n.remote.mark())
-        {
+        let mark = self
+            .hosting
+            .natives
+            .map
+            .get(&key)
+            .and_then(|n| n.remote.mark());
+        if marked != mark {
             self.remote_changed(key);
         }
         self.remote_ready(key);

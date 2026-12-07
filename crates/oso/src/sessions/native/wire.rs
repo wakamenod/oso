@@ -21,13 +21,14 @@
 //!   the stdio route's requests and answers (ADR 0195), `slash` the slash commands
 //!   listed, `status_line` what the status line reads of the answers (part 3a), `todo` the
 //!   to-do tools' input and results (part 3e), `remote` what the stream says of Remote
-//!   Control (ADR 0181), `peer` a message from another session (ADR 0200) and `side` a side
-//!   question's lines (ADR 0239): with this file
+//!   Control (ADR 0181), `peer` a message from another session (ADR 0200), `side` a side
+//!   question's lines (ADR 0239) and `images` the pictures messages bring (ADR 0231): with this file
 //!   and `transcript`, the only places
 //!   that touch JSON.
 
 pub mod card;
 pub mod control;
+pub mod images;
 mod messages;
 pub mod peer;
 pub mod permission;
@@ -249,6 +250,9 @@ pub struct User {
     /// How it came, as `native::remote` judged it (ADR 0181).
     pub came: remote::Came,
     pub results: Vec<ToolResult>,
+    /// The pictures of the message itself, the person's, if any (ADR 0231, step 8): boxed, as
+    /// few messages have one.
+    pub images: Option<Box<images::Images>>,
     /// What a to-do tool gave back, for a message of one result (part 3e).
     pub todo: Option<todo::Done>,
 }
@@ -267,6 +271,8 @@ pub struct ToolResult {
     pub patch: Vec<Hunk>,
     /// The hunks' added and removed lines, counted once as they came.
     pub changed: (usize, usize),
+    /// The pictures it gave back (ADR 0231, step 8).
+    pub images: images::Images,
 }
 
 /// One hunk of a file change.

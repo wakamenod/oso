@@ -202,6 +202,7 @@ impl App {
             result: None,
             result_of: None,
             calls: HashMap::new(),
+            pictures: HashMap::new(),
             // Its first message's turn is under way once it runs.
             composing: composer::Composing::starting(first.is_some()),
             markdown: markdown::Marks::default(),

@@ -326,6 +326,7 @@ fn the_calls_paths_come_newest_first_each_once() {
         allowed: None,
         waiting: false,
         answered: None,
+        all_images: false,
     };
     let row = |tools| Row {
         kind: Kind::Tools(tools),

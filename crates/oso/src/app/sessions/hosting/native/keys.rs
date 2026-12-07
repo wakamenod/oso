@@ -155,6 +155,10 @@ impl App {
         {
             return;
         }
+        // A picture's label opens its kept file (ADR 0231, step 8).
+        if action == NativeAction::Open && self.native_picture(key, offset) {
+            return;
+        }
         match action {
             NativeAction::Toggle { all } => self.native_toggle(key, offset, all),
             NativeAction::Open => self.native_result(key, offset),

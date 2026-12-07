@@ -90,9 +90,14 @@ impl Rows {
             // The newest, as a queued message says when it was sent.
             newest = newest.max(written);
             let changed = match said {
-                Said::Prompt { text, uuid } => {
+                Said::Prompt { text, uuid, images } => {
                     self.keep(uuid, true);
-                    self.past_prompt(text, &mut first).into_iter().collect()
+                    let mut changed: Vec<_> =
+                        self.past_prompt(text, &mut first).into_iter().collect();
+                    if !images.is_empty() {
+                        changed.push(self.push(Kind::Pictures(images), 0, false));
+                    }
+                    changed
                 }
                 // Never the person's here nor a brief (ADR 0181), and the first message if it
                 // is: no later one is a brief then.

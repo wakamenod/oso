@@ -5,6 +5,7 @@
 
 use serde_json::{Map, Value};
 
+use super::images::images;
 use super::tools::decode;
 use super::{
     Assistant, Block, BlockKind, Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, MAX_TEXT, PartKind, Partial,
@@ -163,6 +164,7 @@ pub(super) fn user(object: &Map<String, Value>) -> Option<User> {
         peer: None,
         came: super::remote::Came::default(),
         results: Vec::new(),
+        images: None,
         todo: None,
     };
     match message.get("content")? {
@@ -175,8 +177,11 @@ pub(super) fn user(object: &Map<String, Value>) -> Option<User> {
                     "text" => texts.push(text(block, "text", MAX_TEXT).0),
                     "tool_result" => {
                         let (text, cut) = result_text(block.get("content"));
+                        let tool_use_id = string(block, "tool_use_id");
+                        let parts = block.get("content").and_then(Value::as_array);
+                        let images = images(parts.into_iter().flatten(), &tool_use_id);
                         user.results.push(ToolResult {
-                            tool_use_id: string(block, "tool_use_id"),
+                            tool_use_id,
                             error: block
                                 .get("is_error")
                                 .and_then(Value::as_bool)
@@ -186,11 +191,14 @@ pub(super) fn user(object: &Map<String, Value>) -> Option<User> {
                             cut,
                             patch: Vec::new(),
                             changed: (0, 0),
+                            images,
                         });
                     }
                     _ => {}
                 }
             }
+            let found = images(blocks.iter().take(1024), user.uuid.as_deref().unwrap_or(""));
+            user.images = (!found.is_empty()).then(|| Box::new(found));
             if let [only] = user.results.as_mut_slice() {
                 only.changed = counts(&patch);
                 only.patch = patch;

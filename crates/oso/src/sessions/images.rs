@@ -15,6 +15,9 @@
 //! - A TIFF is converted to PNG by macOS's `/usr/bin/sips`, in a child process with a time
 //!   limit, so that decoding another app's image never runs in oso's own process, which holds
 //!   every buffer. The other types are copied as they came and never decoded.
+//! - The pictures a native session's messages bring are kept in the same directory, named by
+//!   `wire::images` as `<id>-<n>.<ext>`, and written once: a file of that name is the same
+//!   picture, kept before (ADR 0231, step 8).
 //! - A session's directory goes when the session is archived or dropped from the record, and
 //!   files older than [`KEEP`] when oso starts and after each image is kept.
 //! - Nothing is removed through a link: a directory is removed only once it and the way to it
@@ -24,6 +27,7 @@ use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -33,6 +37,7 @@ use oso_platform::privacy::PrivateDir;
 use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 
 use super::identity::SessionId;
+use super::native::wire::images::is_kept_name;
 
 /// How long an image is kept at most: files older than this go when oso starts.
 pub const KEEP: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -145,6 +150,12 @@ enum Work {
     Session { root: PathBuf, id: SessionId },
     /// Remove this image, which no paste refers to.
     File(PathBuf),
+    /// Keep these pictures of session `id`'s transcript, each `(name, bytes)`, under `root`.
+    Pictures {
+        root: PathBuf,
+        id: SessionId,
+        files: Vec<(String, Arc<[u8]>)>,
+    },
 }
 
 impl Keeper {
@@ -183,6 +194,12 @@ impl Keeper {
     /// Removes the image at `path`.
     pub fn drop_file(&mut self, path: PathBuf) {
         let _ = self.send(Work::File(path));
+    }
+
+    /// Keeps `files`, pictures of session `id`'s transcript, each `(name, bytes)`, under `root`
+    /// (ADR 0231, step 8). Their bytes are dropped on the keeper's thread.
+    pub fn keep_pictures(&mut self, root: PathBuf, id: SessionId, files: Vec<(String, Arc<[u8]>)>) {
+        let _ = self.send(Work::Pictures { root, id, files });
     }
 
     /// Sends `work` to the thread, starting one first if none runs. Gives the work back if no
@@ -243,6 +260,10 @@ fn run(work: Work) {
         }
         Work::Session { root, id } => delete_session(&root, &id),
         Work::File(path) => delete_file(&path),
+        Work::Pictures { root, id, files } => {
+            keep_pictures(&root, &id, &files);
+            Ok(())
+        }
     };
     if let Err(e) = removed {
         log::warn!("could not remove a session's images: {e}");
@@ -310,6 +331,32 @@ pub fn save(
         "Cannot keep the image: every name up to {} is taken",
         tried.unwrap_or(stem)
     ))
+}
+
+/// Writes each of `files`, pictures of session `id`'s transcript, as it is named, in the
+/// session's directory under `root`, made private first. A name `wire::images` would not make
+/// is skipped, and a file there by that name is the picture, kept before. What goes wrong is
+/// logged without names. Returns how many were written.
+pub fn keep_pictures(root: &Path, id: &SessionId, files: &[(String, Arc<[u8]>)]) -> usize {
+    let Some(directory) = session_directory(root, id) else {
+        return 0;
+    };
+    let directory = match PrivateDir::open(directory) {
+        Ok(directory) => directory,
+        Err(e) => {
+            log::warn!("could not keep a session's pictures: {}", e.kind());
+            return 0;
+        }
+    };
+    let mut written = 0;
+    for (name, bytes) in files.iter().filter(|(name, _)| is_kept_name(name)) {
+        match write_new(&directory.path().join(name), bytes) {
+            Ok(()) => written += 1,
+            Err(Failed::Taken) => {}
+            Err(Failed::Said(_)) => log::warn!("could not keep a session's picture"),
+        }
+    }
+    written
 }
 
 /// Why one name could not be used.

@@ -161,6 +161,19 @@ impl Rows {
         Some(RowChange::Changed(index))
     }
 
+    /// Shows all the pictures of the call in row `index`, the one at `slot` of a row of several,
+    /// past the first its row shows (ADR 0231, step 8).
+    pub fn show_all_images(&mut self, index: usize, slot: Option<usize>) -> Option<RowChange> {
+        let Kind::Tools(tools) = &mut self.rows.get_mut(index)?.kind else {
+            return None;
+        };
+        let tool = tools.get_mut(slot.unwrap_or(0))?;
+        (!tool.all_images).then(|| {
+            tool.all_images = true;
+            RowChange::Changed(index)
+        })
+    }
+
     /// Changes the call `id`, if there is one, and says its row changed.
     pub(super) fn update_call(
         &mut self,
@@ -263,6 +276,7 @@ pub(super) fn new_call(id: String, name: String, input: ToolInput, state: ToolSt
         allowed: None,
         waiting: false,
         answered: None,
+        all_images: false,
     }
 }
 

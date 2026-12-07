@@ -175,6 +175,21 @@ impl App {
         self.request_redraw();
     }
 
+    /// Keeps `files`, the pictures session `key`'s messages brought, each `(name, bytes)`, in
+    /// its directory (ADR 0231, step 8). With no session or cache directory to keep them in,
+    /// their bytes go to the freer.
+    pub(in crate::app) fn keep_transcript_pictures(
+        &mut self,
+        key: SessionKey,
+        files: Vec<(String, std::sync::Arc<[u8]>)>,
+    ) {
+        let id = (self.hosting.table().get(key)).map(|session| session.id.clone());
+        match id.zip(images::root()) {
+            Some((id, root)) => self.watch.sending.keeper.keep_pictures(root, id, files),
+            None => self.freer.free(files),
+        }
+    }
+
     /// Session `id`'s images go, as it was archived or dropped (ADR 0142).
     pub(in crate::app) fn drop_session_images(&mut self, id: SessionId) {
         if let Some(root) = images::root() {

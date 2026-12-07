@@ -18,6 +18,7 @@ fn remote(text: &str) -> Said {
 
 fn prompt_of(text: &str) -> Said {
     Said::Prompt {
+        images: Default::default(),
         text: text.to_owned(),
         uuid: None,
     }

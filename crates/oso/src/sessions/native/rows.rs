@@ -42,6 +42,7 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use super::shown::{self, LineStart};
+use super::wire::images::Images;
 use super::wire::{
     Assistant, Block, BlockKind, Event, PartKind, Partial, Task, ToolInput, ToolResult, TurnResult,
 };
@@ -108,6 +109,8 @@ pub enum Kind {
     Tools(Vec<Tool>),
     /// A line from the CLI that is not the person's: a command's output, a message from afar.
     Note(String),
+    /// The pictures of the person's message before it, a label line each (ADR 0231, step 8).
+    Pictures(Images),
     /// A message from another session, which starts a turn (ADR 0200): the name it gave
     /// itself, if any, and what it says. Folded, it shows one line.
     Peer { from: Option<String>, body: String },
@@ -145,6 +148,8 @@ pub struct Tool {
     pub waiting: bool,
     /// The questions the person answered, if it is an `AskUserQuestion` they did (ADR 0182).
     pub answered: Option<Vec<Answered>>,
+    /// `RET` on its `… N more images` showed all its pictures (ADR 0231, step 8).
+    pub all_images: bool,
 }
 
 /// Where a tool call is.
@@ -317,7 +322,9 @@ impl Rows {
     fn push(&mut self, kind: Kind, depth: u8, folded: bool) -> RowChange {
         let joins = matches!(
             (self.rows.last().map(|row| &row.kind), &kind),
-            (Some(Kind::Tools(_)), Kind::Tools(_)) | (_, Kind::Result(_))
+            (Some(Kind::Tools(_)), Kind::Tools(_))
+                | (Some(Kind::Prompt(_)), Kind::Pictures(_))
+                | (_, Kind::Result(_))
         );
         let gap = !joins && self.gap_next();
         self.rows.push(Row {

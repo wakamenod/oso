@@ -35,10 +35,12 @@ fn a_wrapped_prompt_and_a_commands_output_show_as_live_ones() {
     rows.past(
         vec![
             Said::Prompt {
+                images: Default::default(),
                 text: "<command-name>/model</command-name>".into(),
                 uuid: None,
             },
             Said::Prompt {
+                images: Default::default(),
                 text: "hello".into(),
                 uuid: None,
             },

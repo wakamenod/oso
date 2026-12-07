@@ -21,7 +21,9 @@ use oso_core::editor::Approval;
 
 use oso_core::minibuffer::{cells_of, cut_to as cut_to_cells};
 
-use super::{Face, GUIDE, Icon, MAX_TARGET, Rendered, blank_mark, capped, one_line, target};
+use super::{
+    Face, GUIDE, Icon, MAX_TARGET, Rendered, blank_mark, capped, one_line, pictures, target,
+};
 use crate::sessions::native::rows::{Answered, Tool, ToolState};
 use crate::sessions::native::wire::{Hunk, MAX_TEXT, ToolResult};
 
@@ -44,11 +46,9 @@ pub(super) fn tool_row(
     (directory, width): (&Path, usize),
 ) {
     let answered = (tool.answered.as_deref()).filter(|answered| !answered.is_empty());
-    let opens = tool
-        .result
-        .as_ref()
-        .is_some_and(|result| !result.text.is_empty() || !result.patch.is_empty())
-        || shown_input(tool).is_some()
+    let opens = tool.result.as_ref().is_some_and(|result| {
+        !result.text.is_empty() || !result.patch.is_empty() || !result.images.is_empty()
+    }) || shown_input(tool).is_some()
         || answered.is_some();
     let (mark, face) = match (&tool.state, opens, folded) {
         // The person's turn, not the call's.
@@ -206,9 +206,19 @@ fn call_body(out: &mut Rendered, tool: &Tool, body: &str) {
     }
     let face = Some(if result.error { Face::Error } else { Face::Dim });
     let (head, note) = first_lines(result);
-    out.lines(head, body, Some(Face::Dim), face);
+    // A result of pictures alone shows their labels only (ADR 0231, step 8).
+    if !head.is_empty() || result.images.is_empty() {
+        out.lines(head, body, Some(Face::Dim), face);
+    }
     if let Some(note) = note {
         out.lines(&note, body, Some(Face::Dim), None);
+    }
+    if !result.images.is_empty() {
+        let read = (tool.name == "Read")
+            .then_some(tool.input.path.as_deref())
+            .flatten()
+            .and_then(pictures::read_name);
+        pictures::labels(out, &result.images, (read, tool.all_images), body);
     }
 }
 
@@ -317,6 +327,10 @@ fn suffix(tool: &Tool, folded: bool) -> (String, Option<Face>) {
             Some(result) if !result.patch.is_empty() && folded => {
                 let (added, removed) = result.changed;
                 (format!("  +{added} −{removed}"), None)
+            }
+            // A picture's label says what it read (ADR 0231, step 8).
+            Some(result) if result.text.is_empty() && !result.images.is_empty() => {
+                (String::new(), None)
             }
             Some(result) if tool.name == "Read" => (format!("  {}", counted(result.lines)), None),
             _ => (String::new(), None),
