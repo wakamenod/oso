@@ -2790,6 +2790,7 @@ pub oso_core::editor::PdfChange::Last
 pub oso_core::editor::PdfChange::LineOrPage(i64)
 pub oso_core::editor::PdfChange::Next(i64)
 pub oso_core::editor::PdfChange::Occur(oso_core::editor::OccurAct)
+pub oso_core::editor::PdfChange::OpenExternally
 pub oso_core::editor::PdfChange::Outline(oso_core::editor::OutlineAct)
 pub oso_core::editor::PdfChange::Reset
 pub oso_core::editor::PdfChange::Rotate(i8)

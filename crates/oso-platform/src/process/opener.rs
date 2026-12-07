@@ -11,13 +11,16 @@
 //! - A web page opens in Brave only on macOS, through `open -b` with Brave's bundle ID, and only
 //!   an `http` or `https` address of a URL's own characters but a quote, its address kept out
 //!   of the spawn line (ADR 0206, B4f).
+//! - A file opens only as a PDF document (ADR 0249): its canonical path, of plain characters,
+//!   must name a regular file whose name ends in `.pdf`, as the opener picks the app by the
+//!   name. Its path stays out of the spawn line.
 //! - The opener is spawned as every child is, with the variables a desktop's opener needs on
 //!   top of the base set, its input closed and its output dropped. The caller waits for it off
 //!   the UI thread.
 
 use std::ffi::OsString;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::{Child, Executable, Sink, Source, Spawn, spawn};
 
@@ -91,6 +94,78 @@ pub fn open_loopback_link(port: u16, path: &str, project: Option<&Path>) -> io::
     start(&url, project, LOOPBACK_LOGGED)
 }
 
+/// Starts the system's opener on the PDF's file at `path`, followed through links to the file
+/// it names, which must be a regular file whose name ends in `.pdf` in any case, its path of
+/// plain characters (ADR 0249). Its path stays out of the spawn line. Reading the path is I/O:
+/// the caller calls this off the UI thread, then waits for the opener and reaps it.
+///
+/// # Errors
+///
+/// If the file is not one that may open, or the opener cannot be found or started.
+pub fn open_file_in_viewer(path: &Path) -> io::Result<Child> {
+    let file = viewable(path)?;
+    let (executable, inherit) = opener(None)?;
+    let args = [file.into_os_string()];
+    spawn(&request(&executable, inherit, &args, None, FILE_LOGGED))
+}
+
+/// The path the opener is given for `path`: canonical, as the opener should open the file its
+/// name is checked on, and only a PDF's, of plain characters.
+fn viewable(path: &Path) -> io::Result<PathBuf> {
+    let refused = |why: &str| io::Error::new(io::ErrorKind::InvalidInput, why.to_owned());
+    let file = plain_path(std::fs::canonicalize(path)?)
+        .ok_or_else(|| refused("only a path of plain characters opens"))?;
+    if !file.is_absolute() {
+        return Err(refused("only an absolute path opens"));
+    }
+    let named_pdf = file
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            name.len() > 4
+                && name
+                    .get(name.len() - 4..)
+                    .is_some_and(|end| end.eq_ignore_ascii_case(".pdf"))
+        });
+    if !named_pdf {
+        return Err(refused("only a file named .pdf opens"));
+    }
+    if !std::fs::metadata(&file)?.is_file() {
+        return Err(refused("only a regular file opens"));
+    }
+    Ok(file)
+}
+
+/// `path` as the opener may be given it: UTF-8 with no control character; on Windows also no
+/// `"` or `,`, which `explorer.exe` takes apart, and a drive's path without the `\\?\` that
+/// making it canonical put before it.
+fn plain_path(path: PathBuf) -> Option<PathBuf> {
+    let text = path.into_os_string().into_string().ok()?;
+    if text.chars().any(char::is_control) {
+        return None;
+    }
+    windows_path(text).map(PathBuf::from)
+}
+
+#[cfg(windows)]
+fn windows_path(text: String) -> Option<String> {
+    let text = match text.strip_prefix(r"\\?\") {
+        Some(rest) if rest.get(1..3) == Some(r":\") => rest.to_owned(),
+        Some(_) => return None,
+        None => text,
+    };
+    (!text.contains(['"', ','])).then_some(text)
+}
+
+#[cfg(not(windows))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the same as on Windows, which refuses some"
+)]
+fn windows_path(text: String) -> Option<String> {
+    Some(text)
+}
+
 /// Brave's bundle ID, which `open -b` finds it by on macOS (ADR 0206, B4f).
 #[cfg(target_os = "macos")]
 const BRAVE: &str = "com.brave.Browser";
@@ -157,6 +232,9 @@ const LINK_LOGGED: bool = true;
 const LOOPBACK_LOGGED: bool = false;
 /// Whether it logs a link from a service's data: no, as for a loopback page.
 const UNLOGGED_LINK_LOGGED: bool = false;
+/// Whether it logs a file opened in the system's viewer: no, as a file's path is the
+/// person's (ADR 0249).
+const FILE_LOGGED: bool = false;
 /// Whether it logs a page opened in Brave: no, as it is the person's browsing (B4f).
 #[cfg(any(target_os = "macos", test))]
 const BRAVE_LOGGED: bool = false;
@@ -265,9 +343,77 @@ mod tests {
 
     use super::super::{Executable, LoggedArgs};
     use super::{
-        BRAVE_LOGGED, LINK_LOGGED, LOOPBACK_LOGGED, UNLOGGED_LINK_LOGGED, loopback_address,
-        may_open, may_open_page, open_in_brave, open_link_unlogged, request,
+        BRAVE_LOGGED, FILE_LOGGED, LINK_LOGGED, LOOPBACK_LOGGED, UNLOGGED_LINK_LOGGED,
+        loopback_address, may_open, may_open_page, open_file_in_viewer, open_in_brave,
+        open_link_unlogged, request, viewable,
     };
+
+    #[test]
+    fn only_a_regular_file_named_pdf_opens_through_its_links_its_path_unlogged() {
+        let root = std::fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!("osopdf-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("dir.pdf")).unwrap();
+        for name in ["a.pdf", "b.PDF", "c.txt", "d.pdf.command", ".pdf"] {
+            std::fs::write(root.join(name), b"%PDF-1.4").unwrap();
+        }
+        assert_eq!(viewable(&root.join("a.pdf")).unwrap(), root.join("a.pdf"));
+        assert_eq!(viewable(&root.join("b.PDF")).unwrap(), root.join("b.PDF"));
+        let invalid = |path: &std::path::Path| viewable(path).unwrap_err().kind();
+        for name in ["c.txt", "d.pdf.command", ".pdf", "dir.pdf"] {
+            assert_eq!(
+                invalid(&root.join(name)),
+                std::io::ErrorKind::InvalidInput,
+                "{name}"
+            );
+        }
+        assert_eq!(
+            invalid(&root.join("none.pdf")),
+            std::io::ErrorKind::NotFound
+        );
+        #[cfg(unix)]
+        {
+            // A link named .pdf to a file that is not is refused; one to a PDF opens the PDF.
+            std::os::unix::fs::symlink(root.join("c.txt"), root.join("e.pdf")).unwrap();
+            std::os::unix::fs::symlink(root.join("a.pdf"), root.join("f.txt")).unwrap();
+            assert_eq!(
+                invalid(&root.join("e.pdf")),
+                std::io::ErrorKind::InvalidInput
+            );
+            assert_eq!(viewable(&root.join("f.txt")).unwrap(), root.join("a.pdf"));
+            // So is one with a control character in its name.
+            std::fs::write(root.join("g\nh.pdf"), b"%PDF").unwrap();
+            assert_eq!(
+                invalid(&root.join("g\nh.pdf")),
+                std::io::ErrorKind::InvalidInput
+            );
+        }
+        let refused = open_file_in_viewer(&root.join("c.txt"))
+            .map(|_| ())
+            .unwrap_err();
+        assert_eq!(refused.kind(), std::io::ErrorKind::InvalidInput);
+        std::fs::remove_dir_all(&root).unwrap();
+        let executable = Executable::absolute(std::env::current_exe().unwrap()).unwrap();
+        let file = [OsString::from("/home/someone/private/report.pdf")];
+        let opened = request(&executable, &[], &file, None, FILE_LOGGED);
+        let shown = format!("{opened:?} {:?}", LoggedArgs(&opened));
+        assert!(!shown.contains("private"), "{shown}");
+        assert!(shown.contains("[1 arguments not logged]"), "{shown}");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_windows_path_loses_its_verbatim_prefix_and_refuses_what_explorer_takes_apart() {
+        use super::windows_path;
+        assert_eq!(
+            windows_path(r"\\?\C:\a\b.pdf".into()).as_deref(),
+            Some(r"C:\a\b.pdf")
+        );
+        assert_eq!(windows_path(r"\\?\UNC\host\b.pdf".into()), None);
+        assert_eq!(windows_path(r"C:\a,b.pdf".into()), None);
+        assert_eq!(windows_path(r#"C:\a"b.pdf"#.into()), None);
+    }
 
     #[test]
     fn a_page_opens_in_brave_only_with_a_web_address_of_plain_characters_unlogged() {

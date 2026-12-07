@@ -269,7 +269,8 @@ impl PdfView {
             | PdfChange::JumpToRegister(_)
             | PdfChange::Outline(_)
             | PdfChange::Search(_)
-            | PdfChange::Occur(_) => {}
+            | PdfChange::Occur(_)
+            | PdfChange::OpenExternally => {}
         }
         if self.page != before {
             self.history.push(self.page);

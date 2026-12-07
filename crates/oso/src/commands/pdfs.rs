@@ -4,7 +4,8 @@
 //! edge, and turning its pages (step 5c); and walking the window's history of pages, as
 //! `pdf-history-minor-mode` does, and keeping its place in a register of the buffer's and
 //! showing it again (step 5c-2); and its outline, in a buffer of its own whose keys show an
-//! entry's page, as `pdf-outline` does, and going to a page by its label (step 5d). Each asks
+//! entry's page, as `pdf-outline` does, and going to a page by its label (step 5d); and opening
+//! its file in the system's viewer where oso does not show it (ADR 0249). Each asks
 //! the host, which keeps each window's view of a PDF and knows its page count, so says at an
 //! edge that there is no such page.
 //!
@@ -220,6 +221,16 @@ pub const COMMANDS: &[Command] = &[
         "Quit the outline's window and kill its buffer, selecting the PDF's window if one shows it.",
         |ctx, _| in_outline(ctx, OutlineAct::QuitAndKill),
     ),
+    Command {
+        name: "pdf-view-open-externally",
+        doc: "Open the PDF's file in the system's viewer, where oso does not show PDFs: on Linux and Windows.\n\n\
+              Only a regular file whose name ends in `.pdf`, a link followed to where it leads. \
+              On macOS, where oso shows the PDF, it opens nothing and says so.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| ask(ctx, PdfChange::OpenExternally),
+        state: None,
+    },
 ];
 
 /// A view command that reads a register's name in a prompt that says `prompt`.

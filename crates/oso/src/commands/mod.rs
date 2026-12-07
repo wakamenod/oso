@@ -931,6 +931,8 @@ mod tests {
         "pdf-isearch-repeat-forward",
         "pdf-occur",
         "pdf-occur-done",
+        // It starts the system's viewer on the PDF's file (ADR 0249).
+        "pdf-view-open-externally",
         "imenu",
         // The theme, which is the person's and is remembered on disk (ADR 0089).
         "load-theme",

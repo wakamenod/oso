@@ -15,7 +15,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 use oso_core::buffer::{BufferId, Mode};
-use oso_core::editor::{ImageChange, ImageRequest};
+use oso_core::editor::{ImageChange, ImageRequest, PdfChange};
 use oso_core::window::WindowId;
 use oso_platform::file_meta::{Directory, EntryKind, EntryMeta};
 
@@ -32,14 +32,17 @@ pub(crate) struct Found {
 
 impl App {
     /// image-mode's requests since the last event, with the visits `n` and `p` asked for
-    /// started here, and pdf-view-mode's made on its views (step 5b-2): the rest change a
-    /// window's view of a picture.
+    /// started here, and pdf-view-mode's made on its views (step 5b-2), and its `C-c C-o` (ADR
+    /// 0249): the rest change a window's view of a picture.
     pub(in crate::app) fn take_view_requests(&mut self) -> Vec<ImageRequest> {
         let mut rest = Vec::new();
         for request in self.editor.take_image_requests() {
             match request.change {
                 ImageChange::Visit(steps) => {
                     self.find_picture(request.window, request.buffer, steps);
+                }
+                ImageChange::Pdf(PdfChange::OpenExternally) => {
+                    self.open_pdf_externally(request.buffer);
                 }
                 ImageChange::Pdf(change) => self.change_pdf(request.window, request.buffer, change),
                 _ => rest.push(request),
