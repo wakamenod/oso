@@ -451,8 +451,8 @@ Each is one PR. Images turn on for a system only in that system's last PR.
 
   `sandbox::checks` gives each check by name, for the stand-in, and on Windows
   `sandbox::token_attributes` the token's security attributes' names, or which step of reading
-  them stopped, for diagnosis and for the LPAC check, through the same bounds. `Profile::Fonts` fails on
-  Windows: no PDFs there.
+  them stopped, for diagnosis and for the LPAC check, through the same bounds.
+  `Profile::Fonts` fails on Windows: no PDFs there.
 - **The channel's frame.** The messages are unchanged, and so is the protocol's version. On
   Windows a request's bytes are followed by the value of its handle in the helper, eight bytes,
   little endian; a reply by nothing. oso duplicates the section or the file just before it
@@ -481,3 +481,9 @@ Each is one PR. Images turn on for a system only in that system's last PR.
 
   The helper's in-process tests run there too. The client's own tests use shell stand-ins,
   so they stay Unix-only.
+- **Random bytes on Windows.** `random::fill` was a stub there that refused, and the helper's
+  tests name their files with it, so they could not run (CI, 2026-12-08). It now asks
+  `BCryptGenRandom` for the system's preferred generator, in chunks of at most `u32::MAX`
+  bytes, and a status other than success is an error that names it (the coordinator,
+  2026-12-08). The workspace turns on windows-sys's `Win32_Security_Cryptography` for it; no
+  crate is added.
