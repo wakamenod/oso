@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 60ed54924b0b4f09624c26de429e96426c3f31405a96b2ad152fe0312dbb5229 # shrinks to text = "\n日 日 \n日\n\n ", changes = [(10182684084130564356, 8232624365587820726, 3, false)], columns = 10
+cc 8208290086b23142be43f291f1c3af62efc919dd0db3f86806d296cf7d0f409b # CI run 47767311702: text = "\na日\na日日a 日日\n \naa a日日日a    a日日\n\n", changes = [(3527332641231324576, 6733709103255933614, 0, false), (16758145253125703935, 13438115124671382588, 2, false), (271878022424780224, 15063129943467999233, 0, false)], columns = 10
