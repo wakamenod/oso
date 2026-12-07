@@ -334,6 +334,19 @@ Each is one PR. Images turn on for a system only in that system's last PR.
   variable and `TEMP` into the container's own folder. So `spawn_sandboxed` inherits it by name
   on top of `spawn`'s allowlist. That leaks nothing, as the child gets the container's folder,
   which the stand-in checks. Each step's error names its step.
+- **Starts at once are tried again (CI, 2026-12-08).** CI's second Windows run started three
+  children at once on a machine that had never made the profile. One
+  `CreateAppContainerProfile` failed with `E_UNEXPECTED`, and the starts that found the profile
+  made were refused with `ERROR_FILE_NOT_FOUND`, it seems because it was not yet whole. oso
+  meets the same race: each viewer's thread starts its own helper (image and PDF), and two oso
+  processes may start theirs on a machine's first run.
+  - `spawn_sandboxed` tries each of those two steps again after 50, 100, 200 and 400 ms. Its
+    error then says how many tries it took. A start not found is tried again only while the
+    executable is there; a missing one fails at once. It takes no lock, as oso has no `static` to keep one
+    in.
+  - The stand-in starts two children at once first, then runs its checks one after another.
+  - Not known yet: whether a profile a lost race left half made stays broken. If every try
+    fails, the helper does not start, and the viewer reports it as any failed start.
 - **LPAC from the start.** The helper opts out of `ALL APPLICATION PACKAGES`, and the ACE names
   its own SID, so it works for LPAC and a plain AppContainer alike. CI decides whether LPAC
   stays.

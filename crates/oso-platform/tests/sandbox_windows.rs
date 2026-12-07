@@ -26,7 +26,7 @@ const WENT_THROUGH: i32 = 10;
 const MEMORY_LIMIT: usize = 256 << 20;
 
 /// How a child may end: by one of the two codes, or otherwise, as the job ends it.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Ended {
     Code(i32),
     Otherwise,
@@ -69,7 +69,40 @@ impl Drop for Places {
     }
 }
 
+/// One test, so that nothing else starts a child meanwhile. First two children start at once,
+/// as oso's two viewers may: on a machine that never made the profile, as CI's, they race to
+/// make it, which `spawn_sandboxed` must outlast. Then the checks, one after another. The
+/// checks run even when the race was lost, so that one run tells both.
 #[test]
+fn the_sandbox_stops_what_it_must_and_lets_through_what_it_was_given() {
+    let exe = std::env::current_exe()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let line = format!("read\t{exe}");
+    let barrier = std::sync::Barrier::new(2);
+    let at_once: Vec<_> = std::thread::scope(|scope| {
+        let started: Vec<_> = (0..2)
+            .map(|_| {
+                scope.spawn(|| {
+                    barrier.wait();
+                    run_child(&line, None)
+                })
+            })
+            .collect();
+        started.into_iter().map(|one| one.join().ok()).collect()
+    });
+    each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads();
+    a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it();
+    the_loopback_is_closed();
+    let wanted = Some(Ended::Code(WENT_THROUGH));
+    assert_eq!(
+        at_once,
+        [wanted.clone(), wanted],
+        "two children started at once"
+    );
+}
+
 fn each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads() {
     let places = Places::make();
     let path = |p: &Path| p.to_string_lossy().into_owned();
@@ -97,7 +130,6 @@ fn each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads() {
     }
 }
 
-#[test]
 fn a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it() {
     let places = Places::make();
     let given = std::fs::File::open(&places.temp).unwrap();
@@ -122,7 +154,6 @@ fn a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it() {
 }
 
 /// The loopback address is closed to it.
-#[test]
 #[expect(
     clippy::disallowed_types,
     reason = "proves the sandbox closes the loopback (ADR 0251)"

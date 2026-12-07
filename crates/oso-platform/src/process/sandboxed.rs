@@ -19,6 +19,12 @@
 //!   Windows points an AppContainer's `LOCALAPPDATA` and `TEMP` into the container's own folder,
 //!   and refuses to start one whose environment lacks them. It runs in oso's current directory.
 //! - Each step's error names the step, as no other trace of a failed start is left.
+//! - **Starts at once.** Each viewer's thread starts its own helper, and two oso processes may
+//!   start theirs, so the first starts can race to make the profile: Windows then fails one
+//!   making it (`E_UNEXPECTED`) and refuses to start a process in it before it is whole
+//!   (`ERROR_FILE_NOT_FOUND`). Each of those two steps is tried again a few times, over
+//!   [`WAITS`] in all, and its error then says how many tries it took. No lock is taken: oso
+//!   has no `static` to keep one in.
 
 mod container;
 
@@ -29,6 +35,7 @@ use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
+use std::time::Duration;
 
 use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::Security::SECURITY_CAPABILITIES;
@@ -105,9 +112,23 @@ pub struct Sandboxed {
     pub pipe: Parent,
 }
 
+/// The waits before each further try of a step that another start may still be racing
+/// (`E_UNEXPECTED` making the profile, `ERROR_FILE_NOT_FOUND` starting in it): 750 ms in all.
+const WAITS: [Duration; 4] = [
+    Duration::from_millis(50),
+    Duration::from_millis(100),
+    Duration::from_millis(200),
+    Duration::from_millis(400),
+];
+
+/// `HRESULT` `E_UNEXPECTED`, which `CreateAppContainerProfile` gives a start that raced another
+/// making the profile.
+const UNEXPECTED: i32 = 0x8000_FFFF_u32 as i32;
+
 /// Starts `request`'s executable inside the view helper's sandbox. The first time, it makes the
 /// AppContainer's profile and lets it read and run the executable (`container`). It reads the
-/// file system and starts a process, so it never runs on the UI thread.
+/// file system, starts a process and may wait up to [`WAITS`] for another start, so it never
+/// runs on the UI thread.
 ///
 /// # Errors
 ///
@@ -115,7 +136,10 @@ pub struct Sandboxed {
 /// runs.
 pub fn spawn_sandboxed(request: &SandboxedSpawn<'_>) -> io::Result<Sandboxed> {
     let program = request.executable.path();
-    let sid = container::profile().map_err(at("the AppContainer's profile"))?;
+    let sid = retried(container::profile, |error| {
+        error.raw_os_error() == Some(UNEXPECTED)
+    })
+    .map_err(at("the AppContainer's profile"))?;
     container::grant(program, &sid).map_err(at("the executable's ACE"))?;
     let environment = super::allowed_env(std::env::vars_os(), &["LOCALAPPDATA"]);
     log::info!(
@@ -127,7 +151,10 @@ pub fn spawn_sandboxed(request: &SandboxedSpawn<'_>) -> io::Result<Sandboxed> {
     let job = job(request.memory_limit).map_err(at("the job"))?;
     let (pipe, ends) = helper_pipe::pair().map_err(at("the pipes"))?;
     let null = (OpenOptions::new().write(true).open("NUL")).map_err(at("the null device"))?;
-    let started = start(request, &environment, &sid, &ends, &null)?;
+    let started = retried(
+        || start(request, &environment, &sid, &ends, &null),
+        |error| racing_start(error, program),
+    )?;
     drop((ends, null));
     let process = put_in_job(started, &job).map_err(at("putting it in the job"))?;
     let id = process.id;
@@ -145,6 +172,34 @@ pub fn spawn_sandboxed(request: &SandboxedSpawn<'_>) -> io::Result<Sandboxed> {
         },
         pipe,
     })
+}
+
+/// Runs `step`, and again after each of [`WAITS`] while it fails as `racing` says another start
+/// would make it fail; the last error says how many tries it took.
+fn retried<T>(
+    mut step: impl FnMut() -> io::Result<T>,
+    racing: impl Fn(&io::Error) -> bool,
+) -> io::Result<T> {
+    let mut waits = WAITS.iter();
+    loop {
+        match step() {
+            Err(error) if racing(&error) => match waits.next() {
+                Some(wait) => std::thread::sleep(*wait),
+                None => {
+                    let tries = WAITS.len() + 1;
+                    let said = format!("{error}, after {tries} tries");
+                    return Err(io::Error::new(error.kind(), said));
+                }
+            },
+            done => return done,
+        }
+    }
+}
+
+/// Whether `error`, from starting `program`, may be a start that found the profile not yet
+/// whole: not found, while `program` itself is there. A missing executable fails at once.
+fn racing_start(error: &io::Error, program: &Path) -> bool {
+    error.kind() == io::ErrorKind::NotFound && program.is_file()
 }
 
 /// What turns an error into one that names `step`.
@@ -482,7 +537,36 @@ fn environment_block(environment: &[(OsString, OsString)]) -> io::Result<Vec<u16
 mod tests {
     use std::ffi::OsString;
 
-    use super::{command_line, environment_block};
+    use std::io;
+
+    use super::{command_line, environment_block, racing_start, retried};
+
+    #[test]
+    fn a_missing_executable_is_not_tried_again() {
+        let not_found = || io::Error::from(io::ErrorKind::NotFound);
+        let here = std::env::current_exe().unwrap();
+        let missing = here.with_file_name("oso-no-such-helper.exe");
+        assert!(racing_start(&not_found(), &here));
+        assert!(!racing_start(&not_found(), &missing));
+        assert!(!racing_start(
+            &io::Error::from(io::ErrorKind::PermissionDenied),
+            &here
+        ));
+        let mut tries = 0;
+        let started = std::time::Instant::now();
+        let failed = retried::<()>(
+            || {
+                tries += 1;
+                Err(not_found())
+            },
+            |error| racing_start(error, &missing),
+        );
+        assert_eq!(
+            (tries, failed.unwrap_err().kind()),
+            (1, io::ErrorKind::NotFound)
+        );
+        assert!(started.elapsed() < std::time::Duration::from_millis(50));
+    }
 
     fn line(args: &[&str]) -> String {
         let args: Vec<OsString> = args.iter().map(OsString::from).collect();
