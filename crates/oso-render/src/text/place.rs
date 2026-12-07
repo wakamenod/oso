@@ -26,10 +26,6 @@ impl Layout {
     /// The pixels `screen`'s rows `rows` take across the region, as their tops and heights place
     /// them, cut to the screen's rows and to the pane: where a picture drawn over a block's rows
     /// goes (ADR 0231, step 8). `None` if none of them shows.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "ADR 0231's step 8 places a block's picture by it")
-    )]
     pub(crate) fn rows_px(&self, screen: &Screen, rows: Range<usize>) -> Option<PixelRect> {
         let shown = screen.rows();
         let (first, last) = (
@@ -46,6 +42,11 @@ impl Layout {
             width: self.region.columns as f32 * self.metrics.width,
             height: bottom.checked_sub(first.top)? as f32,
         })
+    }
+
+    /// The width of a half-width cell in pixels.
+    pub(crate) const fn cell_width(&self) -> f32 {
+        self.metrics.width
     }
 
     /// The height of a row in pixels: its own once placed, else a cell's.

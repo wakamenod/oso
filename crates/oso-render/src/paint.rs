@@ -816,6 +816,7 @@ mod tests {
                 marks: crate::pane::TextMarks::NONE,
                 styled: false,
                 sprites: Default::default(),
+                pictures: &[],
             }),
             ..pane(0, (0, 0, 3, 6), 0, Some(Face::Text), &[])
         }];
@@ -892,6 +893,7 @@ mod tests {
                     ..crate::pane::TextMarks::NONE
                 },
                 sprites: Default::default(),
+                pictures: &[],
             }),
             ..pane(0, (0, 0, 1, 10), 0, Some(Face::Text), &[])
         }];

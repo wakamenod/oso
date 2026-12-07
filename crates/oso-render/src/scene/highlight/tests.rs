@@ -60,6 +60,7 @@ fn view<'a>(buffer: &Buffer, revision: u64, look: Look<'a>) -> PaneContent<'a> {
         marks: crate::pane::TextMarks::NONE,
         styled: look.styled,
         sprites: Default::default(),
+        pictures: &[],
     })
 }
 

@@ -180,10 +180,10 @@ struct Native {
     /// Its `*result: NAME*`, once `RET` showed a call's whole result, and that call's id.
     result: Option<BufferId>,
     result_of: Option<String>,
-    /// Where each call of each open row of several is in the row, and each picture's label
-    /// line (ADR 0231, step 8), as drawn last.
+    /// Where each call of each open row of several is in the row, as drawn last, and its
+    /// pictures' label lines and thumbnails (ADR 0231, step 8).
     calls: HashMap<usize, Vec<(usize, Range<usize>)>>,
-    pictures: HashMap<usize, Vec<(Range<usize>, crate::sessions::native::render::PictureLine)>>,
+    pictures: pictures::Pictures,
     /// Its composer, its queue and its history (step 2).
     composing: composer::Composing,
     /// A message was written to it, or its conversation was there already: without one,

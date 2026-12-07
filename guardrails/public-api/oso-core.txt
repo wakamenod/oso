@@ -2618,6 +2618,7 @@ pub oso_core::editor::NativeAction::Note
 pub oso_core::editor::NativeAction::Open
 pub oso_core::editor::NativeAction::Page(isize)
 pub oso_core::editor::NativeAction::PastPrompt
+pub oso_core::editor::NativeAction::Pictures
 pub oso_core::editor::NativeAction::Prompt(isize)
 pub oso_core::editor::NativeAction::Queue
 pub oso_core::editor::NativeAction::ReadOn(isize)

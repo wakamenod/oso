@@ -68,6 +68,7 @@ pub(in crate::app::draw) fn hover_panes<'a>(
             ..TextMarks::NONE
         },
         sprites: Default::default(),
+        pictures: &[],
     };
     list.push(Pane {
         id: PaneId(HOVER_PANES + 1),

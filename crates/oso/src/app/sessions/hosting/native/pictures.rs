@@ -10,7 +10,10 @@
 //! - `RET` opens the file the picture was kept as, in the session's private directory, never a
 //!   path a message names: a `Read`'s name is only shown. It looks once whether the file is
 //!   there, the one touch of the disk here, and says "Picture not kept" if not.
+//! - Their thumbnails' blocks are `thumbs`'.
 
+use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::Arc;
 
 use super::drawing::draw;
@@ -19,13 +22,39 @@ use crate::sessions::images;
 use crate::sessions::native::point;
 use crate::sessions::native::render::{PictureLine, picture_at};
 use crate::sessions::native::rows::Kind;
-use crate::sessions::native::wire::images::take_bytes;
+use crate::sessions::native::wire::images::{Images, take_bytes};
 use crate::sessions::native::wire::transcript::Said;
 use crate::sessions::native::wire::{Event, User};
 use crate::sessions::worker::SessionKey;
 
+mod thumbs;
+
+pub(super) use thumbs::set_row_blocks;
+
 /// A picture's name and bytes, to keep.
 type File = (String, Arc<[u8]>);
+
+/// A native session's pictures as its transcript shows them.
+#[derive(Debug, Default)]
+pub(super) struct Pictures {
+    /// Each row's label lines, where each is in the row and what it is, as drawn last.
+    pub(super) labels: HashMap<usize, Vec<(Range<usize>, PictureLine)>>,
+    /// Their thumbnails' blocks (ADR 0231, step 8).
+    pub(super) thumbs: thumbs::Fitted,
+}
+
+/// The pictures of row `at` of `native`'s rows that a label line at byte `within` of it shows
+/// one of: the person's message's, or the result's of the call it is under.
+fn images_at(native: &super::Native, at: usize, within: usize) -> Option<&Images> {
+    match &native.rows.rows().get(at)?.kind {
+        Kind::Pictures(images) => Some(images),
+        Kind::Tools(tools) => {
+            let slot = (native.calls.get(&at)).and_then(|calls| point::slot(calls, within));
+            Some(&tools.get(slot.unwrap_or(0))?.result.as_ref()?.images)
+        }
+        _ => None,
+    }
+}
 
 /// Takes the bytes of the pictures `events` bring.
 pub(super) fn of_events(events: &mut [Event]) -> Vec<File> {
@@ -79,23 +108,16 @@ impl App {
             return false;
         };
         let within = offset - native.placed.start(row);
-        let Some(line) = (native.pictures.get(&row)).and_then(|lines| picture_at(lines, within))
-        else {
+        let labels = native.pictures.labels.get(&row);
+        let Some(line) = labels.and_then(|lines| picture_at(lines, within)) else {
             return false;
         };
-        let slot = (native.calls.get(&row)).and_then(|calls| point::slot(calls, within));
-        let images = match &native.rows.rows()[row].kind {
-            Kind::Pictures(images) => images,
-            Kind::Tools(tools) => {
-                match tools.get(slot.unwrap_or(0)).and_then(|t| t.result.as_ref()) {
-                    Some(result) => &result.images,
-                    None => return false,
-                }
-            }
-            _ => return false,
+        let Some(images) = images_at(native, row, within) else {
+            return false;
         };
         let name = match line {
             PictureLine::More => {
+                let slot = (native.calls.get(&row)).and_then(|calls| point::slot(calls, within));
                 if let Some(change) = native.rows.show_all_images(row, slot) {
                     draw(&mut self.editor, native, [change]);
                 }

@@ -13,6 +13,8 @@
 //! - Each put gives its pixels a version, from one counter, which a view that shows them gives
 //!   the renderer: the same pixels shown again keep their version, so the renderer may use the
 //!   texture it kept, and no other pixels ever have it.
+//! - A transcript's thumbnails (step 8) are kept here too, by their own key, within the same
+//!   budget.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -31,6 +33,17 @@ pub(super) struct Key {
     /// The box it was asked to fit.
     pub(super) asked: (u32, u32),
     pub(super) frame: u32,
+}
+
+/// What a transcript's thumbnail's pixels are kept by (step 8): its serial and the box it was
+/// asked to fit.
+pub(super) type ThumbKey = (u64, (u32, u32));
+
+/// What an entry is kept by: a view's picture, or a thumbnail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Kept {
+    View(Key),
+    Thumb(ThumbKey),
 }
 
 /// A decoded picture: its size, its premultiplied RGBA and its frame's delay.
@@ -62,7 +75,7 @@ struct Entry {
 /// The pixels kept, within [`BUDGET`].
 #[derive(Debug, Default)]
 pub(super) struct Cache {
-    entries: HashMap<Key, Entry>,
+    entries: HashMap<Kept, Entry>,
     bytes: u64,
     /// Counts puts and takes, for least recently used.
     clock: u64,
@@ -75,6 +88,15 @@ pub(super) struct Cache {
 impl Cache {
     /// The pixels kept for `key`, if any, and their version.
     pub(super) fn get(&mut self, key: Key) -> Option<(Pixels, u64)> {
+        self.take(Kept::View(key))
+    }
+
+    /// The pixels kept for thumbnail `key`, if any, and their version.
+    pub(super) fn get_thumb(&mut self, key: ThumbKey) -> Option<(Pixels, u64)> {
+        self.take(Kept::Thumb(key))
+    }
+
+    fn take(&mut self, key: Kept) -> Option<(Pixels, u64)> {
         self.clock += 1;
         let entry = self.entries.get_mut(&key)?;
         entry.used = self.clock;
@@ -83,12 +105,21 @@ impl Cache {
 
     /// Whether pixels are kept for `key`.
     pub(super) fn holds(&self, key: Key) -> bool {
-        self.entries.contains_key(&key)
+        self.entries.contains_key(&Kept::View(key))
     }
 
     /// Keeps `pixels` for `key`, letting others go to stay within [`BUDGET`]; not if they alone
     /// are past it. Returns the version it gives them, a new one, kept or not.
     pub(super) fn put(&mut self, key: Key, pixels: Pixels) -> u64 {
+        self.keep(Kept::View(key), pixels)
+    }
+
+    /// As [`Cache::put`], for thumbnail `key`.
+    pub(super) fn put_thumb(&mut self, key: ThumbKey, pixels: Pixels) -> u64 {
+        self.keep(Kept::Thumb(key), pixels)
+    }
+
+    fn keep(&mut self, key: Kept, pixels: Pixels) -> u64 {
         let version = self.new_version();
         if pixels.bytes() > BUDGET {
             return version;
@@ -132,6 +163,15 @@ impl Cache {
 
     /// A window draws `key`'s pixels in the frame being made.
     pub(super) fn drawn(&mut self, key: Key) {
+        self.mark_drawn(Kept::View(key));
+    }
+
+    /// A window draws thumbnail `key`'s pixels in the frame being made.
+    pub(super) fn thumb_drawn(&mut self, key: ThumbKey) {
+        self.mark_drawn(Kept::Thumb(key));
+    }
+
+    fn mark_drawn(&mut self, key: Kept) {
         if let Some(entry) = self.entries.get_mut(&key) {
             entry.drawn = Some(self.frame);
         }
@@ -139,15 +179,22 @@ impl Cache {
 
     /// How many pictures are kept of `buffer` at `revision`, for agents.
     pub(super) fn count(&self, buffer: BufferId, revision: u64) -> usize {
-        let of = |key: &&Key| key.buffer == buffer && key.revision == revision;
+        let of = |key: &&Kept| matches!(key, Kept::View(key) if key.buffer == buffer && key.revision == revision);
         self.entries.keys().filter(of).count()
     }
 
-    /// Keeps only the pixels of buffers at the revision `current` gives, none for one gone.
-    pub(super) fn keep(&mut self, current: impl Fn(BufferId) -> Option<u64>) {
+    /// Keeps only the pixels of buffers at the revision `current` gives, none for one gone, and
+    /// of the thumbnails `thumb` says are still there.
+    pub(super) fn retain(
+        &mut self,
+        current: impl Fn(BufferId) -> Option<u64>,
+        thumb: impl Fn(u64) -> bool,
+    ) {
         let before = self.entries.len();
-        self.entries
-            .retain(|key, _| current(key.buffer) == Some(key.revision));
+        self.entries.retain(|key, _| match key {
+            Kept::View(key) => current(key.buffer) == Some(key.revision),
+            Kept::Thumb((serial, _)) => thumb(*serial),
+        });
         if self.entries.len() != before {
             self.bytes = self
                 .entries

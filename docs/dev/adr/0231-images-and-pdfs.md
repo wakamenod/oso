@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); step 8 as built, in part (2026-12-07); amended by 0245
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); step 8 as built (2026-12-07); amended by 0245
 - Date: 2026-12-06
 
 ## Context
@@ -1426,6 +1426,46 @@ turns' bytes as its label, not its base64 (Q6); `C-c C-x C-v` turns the thumbnai
     1 MiB pictures all shown. An e2e flow streams the person's picture and a `Read`'s, reads
     both labels, finds both files private with the picture's bytes, opens the `Read`'s with
     `RET` in image-mode, and after removing the person's file, reads "Picture not kept" for it.
+- **8b, thumbnails:** below each kept picture's label, a block (ADR 0250) holds its
+  thumbnail.
+  - **Sizes:** the keeper says which pictures it kept, whether written now or before, a link
+    in a name's place not counting. Their sizes are read then, through the opener and the
+    helper as image-mode's are, the newest first and four at a time. A label shows alone
+    until its size is read, and for good if it cannot be.
+  - **Fit:** at the widest tiled window that shows the transcript, as wide as that window's
+    text past the label's column and one cell, at most 400 logical pixels tall, to scale,
+    never enlarged, turned as its EXIF orientation says. Its block takes as many rows as that
+    height reaches, at most 255. Every window shows the same rows; a narrower one cuts the
+    picture at its right edge.
+  - **Blocks set:** a row drawn again loses its blocks with its line breaks, so each drawing
+    of a row with pictures, live or from past turns, sets them again from the last fit.
+    Before a frame, the thumbnails are fitted again when a size was read, the widest window's
+    width, the cell or the scale changed, or a row with labels was drawn; only the rows whose
+    blocks changed are set. A block's key is `1 << 61`, the label's column and the
+    thumbnail's serial, so a frame needs no table to find a block's picture.
+  - **Pixels:** asked after a frame, for the thumbnails whose blocks its screens showed, at
+    the fitted size, first frame only, an animation's still. They are kept in the pixel
+    cache under a key of their own, within its budget. A frame draws them within what
+    image-mode's pictures leave of `SHOWN_BUDGET`, and the renderer's `MAX_IMAGES` holds.
+    A thumbnail no frame showed lets go of its pixels; shown again, the cache gives them.
+    There is no decoding a screen ahead: a thumbnail scrolled into view shows a frame later.
+  - **Drawn:** `TextView.pictures`, a `RowPicture` for each run of a block's rows on the
+    screen, drawn after the text where ADR 0246's `rows_px` places those rows by their tops and
+    heights, from the label's column, cut to the rows in view and the pane. A block cut at the
+    view's top shows its bottom, its rows above taken as high as its first row in view.
+  - **Off and on:** `native-session-toggle-images`, `C-c C-x C-v` in the transcript and
+    the composer, sets no blocks while off, and the labels stay. Its reach is `Person`, as
+    every key of the transcript is (ADR 0165), not the `Look` the plan said. It is
+    `NativeAction::Pictures`, a new variant of oso-core's.
+  - **Not here:** clicks wait for ADR 0246's second PR (Q4); Linux and Windows show labels
+    only, as no helper reads sizes there.
+  - Tests: the fit, at most 400 logical pixels, the window past the column, 255 rows, none
+    for no room; sizes read newest first and a few at a time, turned by orientation, a
+    failure not asked again; pixels asked once a frame shows them, at the fit, as the file
+    has them, taken from the cache when shown again, a failure not asked again; a block's
+    key; a text view's pictures from their column, cut to their rows and the pane. The e2e
+    flow, on macOS, waits for both blocks, counts both thumbnails' colour at their own size
+    in a screenshot, and turns them off, the labels staying and no pixel of it left, and on.
 
 ## Changes to accepted ADRs
 

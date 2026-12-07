@@ -35,6 +35,7 @@ mod images;
 mod menu;
 mod pages;
 mod spaces;
+mod thumbs;
 mod tiled;
 mod transcript;
 
@@ -42,6 +43,9 @@ pub(super) use images::{ImageDrawn, ImageShows};
 pub(super) use pages::PageDrawn;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub(super) use pages::PageShows;
+#[cfg(unix)]
+pub(super) use thumbs::THUMB_IDS;
+pub(super) use thumbs::{ThumbDrawn, block_key};
 pub(super) use tiled::statuses_into;
 
 /// What a frame draws besides the editor's state, kept from frame to frame so that it is not
@@ -75,6 +79,10 @@ pub(super) struct Cells {
     /// The windows that show image-mode buffers, and what they show, which the host gives
     /// (ADR 0231).
     pub(super) images: Vec<ImageDrawn>,
+    /// A transcript's thumbnails with pixels, by serial, which the host gives, and those the
+    /// frame showed, for the host after it (ADR 0231, step 8).
+    pub(super) thumbs: std::collections::HashMap<u64, ThumbDrawn>,
+    pub(super) thumbs_seen: Vec<u64>,
 }
 
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -190,6 +198,11 @@ pub(super) fn with_frame<R>(
     let image_spans = images::spans(&cells.images);
     let image_lines = images::lines(&image_spans);
     images::show(&cells.images, &image_lines, &mut list);
+    let (mut pictures, mut placed) = (Vec::new(), Vec::new());
+    let thumbs_seen = &mut cells.thumbs_seen;
+    let into = (&mut pictures, &mut placed);
+    thumbs::row_pictures(editor, &cells.windows, &cells.thumbs, into, thumbs_seen);
+    thumbs::show(&pictures, &placed, &mut list);
     // After the windows, so that no amount of text can take its place (ADR 0061).
     echo::panes(editor, status, &echo, &mut list);
     let preview_fills = [
@@ -438,6 +451,16 @@ impl App {
         }
     }
 
+    /// After the first frame: how long it took, from the window and from the start.
+    fn note_first_frame(&mut self) {
+        if let Some(started) = self.view.as_mut().and_then(|view| view.started.take()) {
+            log::debug!("first frame {:?} after the window", started.elapsed());
+        }
+        if let Some(started) = self.started.take() {
+            log::debug!("first frame {:?} after start", started.elapsed());
+        }
+    }
+
     /// Before a frame: gives it the windows that show image-mode buffers, and what they show
     /// (ADR 0231), asking for the pictures they need.
     fn give_image_draws(&mut self) {
@@ -484,8 +507,9 @@ impl App {
         // Where a web page's view covers a window's text, and what shows there (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.give_page_draws();
-        // What the windows that show pictures draw (ADR 0231).
+        // What the windows that show pictures draw (ADR 0231), and a transcript's thumbnails.
         self.give_image_draws();
+        self.give_thumb_draws();
         let Some(view) = self.view.as_mut() else {
             return;
         };
@@ -545,12 +569,7 @@ impl App {
                 if view.render_state.presented_frames() == 0 {
                     return;
                 }
-                if let Some(started) = view.started.take() {
-                    log::debug!("first frame {:?} after the window", started.elapsed());
-                }
-                if let Some(started) = self.started.take() {
-                    log::debug!("first frame {:?} after start", started.elapsed());
-                }
+                self.note_first_frame();
                 log::trace!("frame drawn in {:?}", frame.elapsed());
                 self.note_first_screens();
             }
@@ -558,6 +577,7 @@ impl App {
             Err(e) => log::error!("render error: {e}"),
         }
         self.frame_of_requests_drawn(whole);
+        self.take_thumbs_seen();
         // A float over a page's view hides it for the page's snapshot (ADR 0206, B3c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.take_covered_pages();

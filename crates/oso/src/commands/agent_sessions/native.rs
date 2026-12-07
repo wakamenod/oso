@@ -116,6 +116,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "native-session-toggle-images",
+        doc: "Turn off the thumbnails of the pictures in the transcript of the native session whose transcript or composer this is, or turn them back on (ADR 0231).\n\nEach picture's label line stays either way, and `RET` on it opens the picture in image-mode.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: toggle_images,
+        state: None,
+    },
+    Command {
         name: "native-remote-control",
         doc: "Turn Claude Code's Remote Control on for the native session whose transcript or composer this is, after a question, or off.\n\nOn, claude.ai follows the session, sends it messages, stops it and changes its permission mode; permission questions are answered in oso alone. What was said and what the tools gave, so far and from now on, is sent to Anthropic's servers and kept there. claude ends and resumes its conversation, idle, to turn it on or off. A session an agent started and an orchestrator are never connected. Off, claude.ai keeps what it has, and may still list the session.",
         args: ArgSpec::None,
@@ -221,6 +229,10 @@ fn cycle_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn todo(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Todo)
+}
+
+fn toggle_images(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::Pictures)
 }
 
 fn remote_control(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

@@ -64,7 +64,45 @@ impl Images {
     }
 }
 
+impl Images {
+    /// No thumbnail's size is read here (ADR 0231, step 8).
+    pub(in crate::app) const fn thumb_size(
+        &self,
+        _path: &std::path::Path,
+    ) -> Option<(u64, (u32, u32))> {
+        None
+    }
+
+    /// No size is read here, so none changes.
+    pub(in crate::app) const fn thumbs_changed(&self) -> u64 {
+        0
+    }
+
+    /// No thumbnail is decoded here.
+    pub(in crate::app) const fn fit_thumb(&mut self, _serial: u64, _fit: (u32, u32)) {}
+}
+
 impl App {
+    /// No thumbnail is shown here: the kept pictures' sizes are not read.
+    pub(in crate::app) fn pictures_kept(
+        &mut self,
+        _key: crate::sessions::worker::SessionKey,
+        _names: Vec<String>,
+    ) {
+    }
+
+    /// No thumbnail has pixels here.
+    pub(in crate::app) fn thumb_draws(
+        &self,
+        _shown: u64,
+        out: &mut std::collections::HashMap<u64, super::super::draw::ThumbDrawn>,
+    ) {
+        out.clear();
+    }
+
+    /// No thumbnail's pixels are asked for here.
+    pub(in crate::app) fn thumbs_seen(&mut self, _seen: &[u64]) {}
+
     /// Before a frame: each tiled window that shows an image-mode buffer, with its line.
     pub(in crate::app) fn image_draws(&mut self, _grid: PixelGrid, out: &mut Vec<ImageDrawn>) {
         out.clear();

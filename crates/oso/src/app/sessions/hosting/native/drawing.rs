@@ -1,6 +1,7 @@
 //! How a native session's transcript is drawn (ADR 0165): each row that changed where it is, and
 //! what stands after the rows, put a part at a time: the messages being sent, the queue's and the
-//! block of the call that waits, one tail (ADR 0182).
+//! block of the call that waits, one tail (ADR 0182). A row with pictures sets its thumbnails'
+//! blocks again once drawn, as drawing it took them with its line breaks (ADR 0231, step 8).
 //!
 //! Must not depend on: key presses or how a frame is drawn; the rows and the tail say what stands
 //! where.
@@ -10,6 +11,7 @@ use std::ops::Range;
 use oso_core::buffer::Buffer;
 use oso_core::editor::Editor;
 
+use super::pictures::set_row_blocks;
 use super::{Native, sending};
 use crate::sessions::native::render;
 use crate::sessions::native::rows::RowChange;
@@ -79,6 +81,7 @@ fn draw_one(editor: &mut Editor, native: &mut Native, change: RowChange) -> bool
     let runs = rendered.runs();
     editor.replace_native_rows(native.buffer, range.clone(), &rendered.text, &runs);
     native.placed.put(at, range, rendered.text.len());
+    set_row_blocks(editor, native, at);
     debug_assert_eq!(
         editor.buffer(native.buffer).map(|b| b.text().len()),
         Some(native.placed.end() + native.tail.len())
@@ -119,6 +122,9 @@ fn draw_run(editor: &mut Editor, native: &mut Native, rows: Range<usize>) -> boo
     }
     editor.replace_native_rows(native.buffer, range.clone(), &text, &runs);
     native.placed.put_run(rows.start, range, &lengths);
+    for at in rows {
+        set_row_blocks(editor, native, at);
+    }
     debug_assert_eq!(
         editor.buffer(native.buffer).map(|b| b.text().len()),
         Some(native.placed.end() + native.tail.len())
@@ -145,9 +151,11 @@ pub(super) fn keep_places(native: &mut Native, at: usize, rendered: &render::Ren
         native.calls.insert(at, rendered.calls.clone());
     }
     if rendered.pictures.is_empty() {
-        native.pictures.remove(&at);
+        native.pictures.labels.remove(&at);
     } else {
-        native.pictures.insert(at, rendered.pictures.clone());
+        native.pictures.labels.insert(at, rendered.pictures.clone());
+        // Its thumbnails are fitted before the next frame (ADR 0231, step 8).
+        native.pictures.thumbs.stale = true;
     }
 }
 

@@ -61,6 +61,8 @@ pub const NATIVE: &[(&str, &str)] = &[
     ("S-TAB", "native-session-cycle-mode"),
     // The to-do strip, opened or folded (step 3, part 3e).
     ("C-c C-t", "native-session-todo"),
+    // The thumbnails of its pictures, off and on, as Org's inline images (ADR 0231, step 8).
+    ("C-c C-x C-v", "native-session-toggle-images"),
     // To what waits for the person (ADR 0182).
     ("C-c C-j", "native-session-request"),
 ];
@@ -85,6 +87,8 @@ pub const COMPOSER: &[(&str, &str)] = &[
     // The permission mode's next (part 3b), as in the transcript.
     ("S-TAB", "native-session-cycle-mode"),
     ("C-c C-t", "native-session-todo"),
+    // The thumbnails of its pictures, off and on, as Org's inline images (ADR 0231, step 8).
+    ("C-c C-x C-v", "native-session-toggle-images"),
     ("C-c C-j", "native-session-request"),
 ];
 

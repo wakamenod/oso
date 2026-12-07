@@ -80,7 +80,7 @@ pub(super) struct WindowCells {
     pane: SpacesFills,
     transcript: TranscriptFills,
     card: CardFills,
-    screen: Screen,
+    pub(super) screen: Screen,
     gutter: Gutter,
     /// The band each gutter row carries in a review's two panes (ADR 0201).
     bands: Vec<Option<numbers::Band>>,
@@ -556,6 +556,7 @@ fn text<'a>(
             struck: &cells.diagnostics.deprecated,
         },
         sprites: sprites(drawn.looks.marks_as_text, &cells.marks),
+        pictures: &[],
     })
 }
 

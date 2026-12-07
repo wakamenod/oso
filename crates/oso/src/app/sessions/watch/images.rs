@@ -184,10 +184,15 @@ impl App {
         files: Vec<(String, std::sync::Arc<[u8]>)>,
     ) {
         let id = (self.hosting.table().get(key)).map(|session| session.id.clone());
-        match id.zip(images::root()) {
-            Some((id, root)) => self.watch.sending.keeper.keep_pictures(root, id, files),
-            None => self.freer.free(files),
-        }
+        let Some((id, root)) = id.zip(images::root()) else {
+            return self.freer.free(files);
+        };
+        // Their sizes are read once they are there (ADR 0231, step 8).
+        let waker = self.waker.clone();
+        let done = Box::new(move |kept| {
+            waker.send(UserEvent::PicturesKept(key, kept));
+        });
+        (self.watch.sending.keeper).keep_pictures((root, id), files, done);
     }
 
     /// Session `id`'s images go, as it was archived or dropped (ADR 0142).
