@@ -73,6 +73,7 @@ mod review_start;
 mod row_cursor;
 mod row_heights;
 mod row_scroll;
+mod scaled_lines;
 #[cfg(target_os = "macos")]
 mod secure;
 mod session_tools;

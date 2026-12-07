@@ -1096,7 +1096,6 @@ pub(crate) mod tests {
                 (Face::SessionEmphasis, Italic, false, false),
                 (Face::SessionLink, Regular, true, false),
                 (Face::SessionThinking, Italic, false, false),
-                (Face::OrgHeading1, Bold, false, false),
                 (Face::OrgStrong, Bold, false, false),
                 (Face::OrgEmphasis, Italic, false, false),
                 (Face::OrgUnderline, Regular, true, false),

@@ -104,7 +104,7 @@ impl Buffer {
         let mut display = self.display.clone();
         let mut changed = Vec::new();
         let mut wraps = Vec::new();
-        let collect = self.wraps.then_some(&mut wraps);
+        let collect = self.keeps_rows().then_some(&mut wraps);
         let undo = apply_marking(
             splices,
             &mut text,

@@ -20,6 +20,7 @@ use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, build_in, id, pane, rect, screen_of, theme};
 
 mod blocks;
+mod scaled;
 mod sprites;
 
 /// `text`'s highlights: `runs` as ranges with what each is, the rest plain.
@@ -371,8 +372,7 @@ fn text_that_moves_in_the_buffer_keeps_its_highlights_without_shaping_again() {
     assert_eq!(faces(&scene), [t, t, t, s, s]);
 }
 
-/// A text system that shapes `fi` as one glyph over both clusters, and each other character
-/// as one glyph.
+/// A text system that shapes `fi` as one glyph over both clusters, each other character alone.
 #[derive(Default)]
 struct Ligatures(Recorder);
 

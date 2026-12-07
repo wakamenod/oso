@@ -52,7 +52,7 @@ pub(super) fn draw_text_pane<G: GlyphSource>(
     draws.held -= held;
     // The cursors' boxes are over the lines, in their whole cells.
     outline_others(draws, view, unscrolled, metrics);
-    underline_preedit(draws, view, &layout, metrics);
+    underline_preedit(draws, view, &layout);
     if let Some(cells) = cursor {
         fill_cursor(
             draws,
@@ -95,13 +95,8 @@ pub(super) fn preedit_lines(pane: &Pane<'_>) -> usize {
 
 /// Underlines `view`'s preedit, one line thick, and the segment being converted
 /// two lines thick, at the bottom of its cells, as macOS text views draw them
-/// (ADR 0069).
-pub(super) fn underline_preedit(
-    draws: &mut Draws,
-    view: &TextView<'_>,
-    layout: &Layout,
-    metrics: CellMetrics,
-) {
+/// (ADR 0069); a line of its row's font, a scaled line's on one's (ADR 0246).
+pub(super) fn underline_preedit(draws: &mut Draws, view: &TextView<'_>, layout: &Layout) {
     // A completion's preview has no underline (ADR 0238).
     let Some(preedit) = view.preedit.filter(|preedit| !preedit.is_preview()) else {
         return;
@@ -109,7 +104,6 @@ pub(super) fn underline_preedit(
     let Some((at, _)) = view.screen.preedit() else {
         return;
     };
-    let line = line_width(metrics);
     let (all, segment) = preedit.underlines(at.column);
     let screen = view.screen;
     for (index, row) in screen.rows().iter().enumerate() {
@@ -121,6 +115,7 @@ pub(super) fn underline_preedit(
             .on_screen_row(screen, row)
             .indented(screen.lead(row))
             .with_left(screen.origin(row));
+        let line = line_width(row_layout.metrics());
         let mut underline = |columns: Range<usize>, thickness: f32| {
             let (start, end) = (columns.start.max(shown.start), columns.end.min(shown.end));
             if start >= end {
@@ -198,7 +193,6 @@ pub(super) fn draw_text<G: GlyphSource>(
     glyphs: &mut G,
 ) {
     let display = &view.display;
-    let metrics = systems.base.metrics();
     begin_rows(rows, view);
     let screen = view.screen;
     // From the window's left column; 0 while wrapped.
@@ -267,7 +261,8 @@ pub(super) fn draw_text<G: GlyphSource>(
                 .map(|cells| cells.column as i64..(cells.column + cells.columns) as i64),
         });
         let faces = (faces, Covered::on(view.labels, frame_row), fade);
-        let on = (plain.on(frame_row), metrics);
+        // Links' and struck text's lines as thick as the row's font's (ADR 0246).
+        let on = (plain.on(frame_row), row_layout.metrics());
         draw_row_lines(draws, (&row_layout, index), shaped_row, on);
         let system = systems.of(row.scaled);
         if !draws.row((&row_layout, index), shaped_row, faces, system, glyphs) {

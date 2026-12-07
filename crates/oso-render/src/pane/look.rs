@@ -50,7 +50,6 @@ impl Look {
             Face::SessionHeading
             | Face::SessionStrong
             | Face::SessionStrongCode
-            | Face::OrgHeading1
             | Face::OrgStrong
             | Face::OrgTodo => FontStyle::Bold,
             Face::SessionEmphasis | Face::SessionThinking | Face::OrgEmphasis => FontStyle::Italic,

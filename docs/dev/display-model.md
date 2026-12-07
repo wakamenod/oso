@@ -218,8 +218,8 @@ different heights from the start (inline images, larger headings, multi-row
 blocks) by keeping a height index in the tree of a window's rows, which counts the blocks and
 their pixels (ADR 0250), so `y → row` stays
 O(log n). This is cheaper than retrofitting variable heights later.
-Until they are built, an Org level-1 heading is bold, not taller
-([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)).
+An Org level-1 heading is drawn 1.2 times larger, at normal weight
+([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md), amended by ADR 0246's PR 6).
 [ADR 0246](adr/0246-variable-row-heights.md) decides how they are built: blocks with a
 height in pixels and lines drawn at a scale, one height index for both, and what scrolling,
 clicks and floats then count in. The index is built (its PR 1): the summary counts rows by

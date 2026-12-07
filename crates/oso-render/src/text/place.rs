@@ -221,6 +221,12 @@ impl Layout {
         self.metrics.width
     }
 
+    /// The cells it draws in: a scaled line's once placed on one's row (ADR 0246), whose lines
+    /// under and through text are as thick as its font's.
+    pub(crate) const fn metrics(&self) -> CellMetrics {
+        self.metrics
+    }
+
     /// The height of a row in pixels: its own once placed, else a cell's.
     pub(super) fn row_height(&self) -> f32 {
         self.placed

@@ -103,7 +103,7 @@ impl Buffer {
             text: self.text.clone(),
             display: self.display.clone(),
             rewrap: Rewrap::Splices(Vec::new()),
-            wraps: self.wraps,
+            wraps: self.keeps_rows(),
             apply: GroupApply::default(),
             work: work_of(group.batches().1),
             highlighting: self.follow_highlighting(),
@@ -171,7 +171,7 @@ impl Buffer {
         staged.revision == self.revision
             && staged.history == self.history.changes()
             && !staged.edited.stale(&self.edited)
-            && staged.wraps == self.wraps
+            && staged.wraps == self.keeps_rows()
     }
 
     /// The cursors of the state a crossing that ended returns to, if its group has them.

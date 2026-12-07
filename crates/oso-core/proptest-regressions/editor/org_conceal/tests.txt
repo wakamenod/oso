@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 47de72e97a256ca006f1c2fb329a4c493253de6c6bbc6533f75b429bb97139dc # shrinks to text = "\n* H \n#+end_src\n\n* H  \n#+end_src\n[[u]]\n* H [[u]]* \n#+title: \n| \n#+begin_src\n\n#+end_src\n", steps = [(false, 969324760256689107, 0, ""), (false, 413938633233944, 0, ""), (true, 15690595257136510574, 1, "\n#+begin_src\n\n* H *\n- "), (true, 12090813027763450530, 5, "[[t][d]]\n#+begin_src\n")]
