@@ -84,8 +84,15 @@ fn paths_lead_from_the_files_directory_the_home_or_where_they_say() {
     };
     assert_eq!(resolve("a.png", nowhere), None);
     assert_eq!(resolve("~/a.png", nowhere), None);
-    assert_eq!(
-        resolve("/abs/a.png", nowhere),
-        Some(PathBuf::from("/abs/a.png"))
-    );
+    // An absolute path needs no place. On Windows that has a drive: a rooted path without
+    // one, `/abs/a.png`, takes the drive of the file's directory, and with none is no file.
+    let absolute = if cfg!(windows) {
+        r"C:\abs\a.png"
+    } else {
+        "/abs/a.png"
+    };
+    assert_eq!(resolve(absolute, nowhere), Some(PathBuf::from(absolute)));
+    if cfg!(windows) {
+        assert_eq!(resolve("/abs/a.png", nowhere), None);
+    }
 }
