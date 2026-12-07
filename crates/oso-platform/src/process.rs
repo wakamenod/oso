@@ -19,11 +19,9 @@
 //! - [`start_time`] says when a process started, by its ID (ADR 0121).
 //! - [`terminate_parent`] asks this process's own parent to end, only while it is its parent
 //!   (ADR 0151, step 2).
-//! - [`open_link`] opens an `https` address with the system's opener (ADR 0127, step 5a), and
-//!   [`open_loopback_link`] a page on a loopback port, from the port and a plain path, and
-//!   [`open_link_unlogged`] an `https` address from a service's data or a native session's
-//!   reply, kept out of the log (ADR 0191, ADR 0198); [`open_in_brave`] opens a web page in
-//!   Brave, on macOS, kept out of the log too (ADR 0206, B4f).
+//! - The system's opener starts on an `https` address ([`open_link`], ADR 0127), one kept out
+//!   of the log ([`open_link_unlogged`], ADR 0191, 0198), a loopback page ([`open_loopback_link`]),
+//!   Brave on macOS ([`open_in_brave`], ADR 0206) or a PDF's file ([`open_file_in_viewer`], 0249).
 //! - A caller can pass one descriptor, which the child finds as its descriptor 3
 //!   ([`PassedFd`]): `oso-restart`'s end of the pair for the instance it starts (ADR 0133), or
 //!   oso's for its view helper (ADR 0231).
@@ -51,7 +49,9 @@ use other as imp;
 use unix as imp;
 
 pub use child::Child;
-pub use opener::{open_in_brave, open_link, open_link_unlogged, open_loopback_link};
+pub use opener::{
+    open_file_in_viewer, open_in_brave, open_link, open_link_unlogged, open_loopback_link,
+};
 
 use std::env;
 use std::ffi::{OsStr, OsString};

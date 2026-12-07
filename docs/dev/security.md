@@ -416,6 +416,13 @@ features beyond the browser (T11).
   outline buffer shows each title with its control characters as blanks and its invisible
   ones, bidi controls among them, dropped, so a line shows what it holds. Nothing of either is
   written to disk.
+- A PDF opens in the system's viewer only from the person's `C-c C-o`, on Linux and Windows
+  ([ADR 0249](adr/0249-open-a-pdf-in-the-systems-viewer.md)), a `Person` command. The opener
+  (`oso_platform::process::open_file_in_viewer`) takes the path made canonical, so a link's
+  target, and only a regular file whose name ends in `.pdf`, as the opener picks the app by
+  the name; UTF-8 with no control character, and on Windows no `"` or `,`. The path is checked
+  and the opener started off the UI thread, and the path stays out of the spawn line and the
+  log. Only `app/images/viewer.rs` calls it, once, as the openers guard checks.
 - The browser's history (ADR 0206, B4a), `browser/history` in oso's state directory, is private
   (`0600`) and holds the `http:` and `https:` addresses the person's pages loaded, their titles
   and times, for 90 days: never an address with a user or a password, nor its fragment. A

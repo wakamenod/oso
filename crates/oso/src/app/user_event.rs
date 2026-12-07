@@ -143,6 +143,12 @@ pub enum UserEvent {
     NotViewed(u64, images::NotAsked),
     /// The picture image-mode's `n` or `p` visits was found, or why none (ADR 0231).
     PictureFound(Box<images::PictureFound>),
+    /// What opening a PDF in the system's viewer came to, as the echo area says it (ADR 0249).
+    #[cfg_attr(
+        target_os = "macos",
+        expect(dead_code, reason = "no PDF opens elsewhere here")
+    )]
+    PdfOpened(String),
     /// A hosted session's start thread found something (ADR 0121).
     SessionStart(crate::sessions::start::Report),
     /// The list `session-adopt` completes over was made (ADR 0121).

@@ -15,8 +15,9 @@ use super::super::draw::{ImageDrawn, ImageShows};
 /// The line each image-mode window shows.
 const NOT_HERE: &str = "Images are not yet shown on this system.";
 
-/// The line each pdf-view-mode window shows (ADR 0231, step 5).
-const PDF_NOT_HERE: &str = "PDFs are shown on macOS only.";
+/// The line each pdf-view-mode window shows (ADR 0231, step 5), with its key (ADR 0249).
+const PDF_NOT_HERE: &str =
+    "PDFs are shown on macOS only. C-c C-o opens this one in the system's viewer.";
 
 /// Why a request never reached the helper; no request is made here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

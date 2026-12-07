@@ -1142,6 +1142,11 @@ viewer. Search stays step 6.
   buffer was. A PDF whose buffer may hold secrets, or is withheld from agents, has its outline
   withheld too, each time it is built; with the PDF's buffer gone, it stays as it was. Test:
   a list of a secret PDF, a withheld one and a plain one.
+- **5e-1, the system's viewer (2026-12-07):** Q4's key is `C-c C-o`
+  (`pdf-view-open-externally`, `Person`), as [ADR 0249](0249-open-a-pdf-in-the-systems-viewer.md)
+  decides: on Linux and Windows it opens the PDF's file in the system's viewer, and the line in
+  place of the page names it; on macOS it opens nothing and says so. `PdfChange::OpenExternally`
+  asks the host, which checks the path and starts the opener on a thread of its own.
 
 ## Step 6, as built
 

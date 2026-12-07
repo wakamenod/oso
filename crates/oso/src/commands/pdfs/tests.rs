@@ -1,6 +1,6 @@
 //! Tests of pdf-view-mode's commands (ADR 0231, steps 5b-2, 5c and 5d): what each asks of the
 //! host for the selected window's PDF, image-mode's scrolling among them, the page a label
-//! goes to, the outline's own commands, and what each refuses.
+//! goes to, the outline's own commands, `C-c C-o` (ADR 0249), and what each refuses.
 //!
 //! Must not depend on: the host or the view helper; they read only what was asked.
 
@@ -280,4 +280,18 @@ fn the_outline_s_commands_ask_from_the_outline_only() {
     let (result, _) = run(&mut in_pdf, "pdf-outline-follow-link", Args::NONE);
     assert!(result.is_err());
     assert!(in_pdf.take_image_requests().is_empty());
+}
+
+#[test]
+fn c_c_c_o_asks_the_host_to_open_the_pdf_in_the_system_s_viewer_for_a_person_alone() {
+    assert_eq!(
+        asked("pdf-view-open-externally", Args::NONE),
+        pdf_change(PdfChange::OpenExternally)
+    );
+    let registry = crate::commands::registry();
+    let id = registry.lookup("pdf-view-open-externally").unwrap();
+    assert_eq!(
+        registry.get(id).unwrap().reach,
+        oso_core::command::Reach::Person
+    );
 }

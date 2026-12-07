@@ -14,7 +14,8 @@
 //! its follow mode and mouse, which come with links; and `C-s` and `C-r` for its search, as
 //! `pdf-isearch-minor-mode` binds them (step 6b), whose prompt's own keys are
 //! [`crate::commands::PDF_SEARCH_KEYS`]; and `M-s o` for the occur list, and the list's own keys,
-//! as `pdf-occur-buffer-mode-map` has them (step 6c), but its tablist's.
+//! as `pdf-occur-buffer-mode-map` has them (step 6c), but its tablist's; and oso's own `C-c C-o`,
+//! which opens the PDF in the system's viewer (ADR 0249).
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -132,6 +133,7 @@ pub const PDF: &[(&str, &str)] = &[
     ("-", "pdf-view-shrink"),
     ("0", "pdf-view-scale-reset"),
     ("W", "pdf-view-fit-width-to-window"),
+    ("C-c C-o", "pdf-view-open-externally"),
     ("H", "pdf-view-fit-height-to-window"),
     ("P", "pdf-view-fit-page-to-window"),
     ("g", "revert-buffer"),

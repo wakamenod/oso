@@ -32,9 +32,11 @@ mod search;
 pub(super) use lists::Lists;
 pub(super) use search::Searches;
 
-/// The line a PDF's view shows where no helper runs.
+/// The line a PDF's view shows where no helper runs, with the key that opens it elsewhere
+/// (ADR 0249).
 #[cfg(not(target_os = "macos"))]
-pub(super) const PDF_NOT_HERE: &str = "PDFs are shown on macOS only.";
+pub(super) const PDF_NOT_HERE: &str =
+    "PDFs are shown on macOS only. C-c C-o opens this one in the system's viewer.";
 
 /// Why a PDF's request never reached the helper.
 pub(super) fn pdf_not_asked_line(not_asked: NotAsked) -> &'static str {

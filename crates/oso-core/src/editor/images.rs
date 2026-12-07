@@ -118,6 +118,9 @@ pub enum PdfChange {
     /// List the PDF's lines that match a pattern in a buffer of their own, or act on that list
     /// from its buffer (`M-s o`, step 6c).
     Occur(OccurAct),
+    /// Open the PDF's file in the system's viewer, where oso does not show it (`C-c C-o`, ADR
+    /// 0249).
+    OpenExternally,
 }
 
 /// What a key of a PDF's search asks (step 6b), as pdf-tools' isearch does.
