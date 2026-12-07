@@ -628,13 +628,11 @@ pub fn oso_render::RenderState::surface_size(&self) -> (u32, u32)
 impl oso_render::RenderState
 pub fn oso_render::RenderState::gpu_info(&self) -> oso_render::GpuInfo
 pub struct oso_render::RowPicture<'a>
-pub oso_render::RowPicture::above: usize
 pub oso_render::RowPicture::column: usize
 pub oso_render::RowPicture::flipped: bool
 pub oso_render::RowPicture::height: u32
 pub oso_render::RowPicture::image: &'a oso_render::PaneImage
 pub oso_render::RowPicture::row: usize
-pub oso_render::RowPicture::rows: usize
 pub oso_render::RowPicture::turns: u8
 pub oso_render::RowPicture::width: u32
 impl<'a> core::clone::Clone for oso_render::RowPicture<'a>

@@ -342,6 +342,14 @@ nothing changes visibly; and 5b, each thumbnail's block exactly its picture's he
   as its height over the base, rounded up, of the window's rows (`FrameLayout::cell_height`).
 - **The thumbnails (5a):** a thumbnail's block is the whole rows its picture reaches times the
   cell's height, so it shows as before; its picture is drawn over the block's one row.
+- **The thumbnails (5b):** a thumbnail's block is exactly its picture's height as fitted, in
+  physical pixels, so no blank band is left under a short picture, and a tall one is scrolled
+  into by its `vscroll` as any tall block. `RowPicture` is over one row: it lost `rows` and
+  `above`, and a picture whose row the view's top cuts takes the screen's `vscroll` as the part
+  of it above. A scale change fits the thumbnails again and sets their blocks anew, as before.
+  Tests: the fit's exact heights, down to 1 px; a picture as tall as its row, from its column,
+  cut at the pane's edges, and one cut at the view's top by a `vscroll`. The e2e flow checks
+  each block's height is its thumbnail's.
 - **The uniform path:** a buffer with no blocks takes none of these paths: `in_view` is a
   slice, `shown_bytes` an addition, `reaches` a test of `has_blocks` first. No benchmark changed.
 - **Tests:** a block's row as tall as the block through the height index, the screen, `span_px`,

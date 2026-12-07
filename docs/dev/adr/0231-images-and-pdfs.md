@@ -1436,7 +1436,8 @@ turns' bytes as its label, not its base64 (Q6); `C-c C-x C-v` turns the thumbnai
     text past the label's column and one cell, at most 400 logical pixels tall, to scale,
     never enlarged, turned as its EXIF orientation says. Its block takes as many rows as that
     height reaches, at most 255. Every window shows the same rows; a narrower one cuts the
-    picture at its right edge.
+    picture at its right edge. (Since ADR 0246's PR 5, its block is exactly that height in
+    physical pixels, one row, so no blank band is left under a short picture.)
   - **Blocks set:** a row drawn again loses its blocks with its line breaks, so each drawing
     of a row with pictures, live or from past turns, sets them again from the last fit.
     Before a frame, the thumbnails are fitted again when a size was read, the widest window's
@@ -1452,7 +1453,9 @@ turns' bytes as its label, not its base64 (Q6); `C-c C-x C-v` turns the thumbnai
   - **Drawn:** `TextView.pictures`, a `RowPicture` for each run of a block's rows on the
     screen, drawn after the text where ADR 0246's `rows_px` places those rows by their tops and
     heights, from the label's column, cut to the rows in view and the pane. A block cut at the
-    view's top shows its bottom, its rows above taken as high as its first row in view.
+    view's top shows its bottom, its rows above taken as high as its first row in view. (Since
+    ADR 0246's PR 5, a `RowPicture` is over its block's one row, with no `rows` or `above`; a
+    block the view's top cuts by a `vscroll` shows its bottom past that `vscroll`.)
   - **Off and on:** `native-session-toggle-images`, `C-c C-x C-v` in the transcript and
     the composer, sets no blocks while off, and the labels stay. Its reach is `Person`, as
     every key of the transcript is (ADR 0165), not the `Look` the plan said. It is
