@@ -212,7 +212,13 @@ fn only_oso_is_in_its_faces(row: &Row, rendered: &Rendered) -> bool {
         Face::Thought => matches!(row.kind, Kind::Thinking { .. }),
         Face::Reply(_) => matches!(row.kind, Kind::Reply { .. }),
         Face::Dim | Face::Error => true,
-        Face::Prompt | Face::Target | Face::CardTitle | Face::CardKey | Face::RequestBody => false,
+        // A to-do item under way is drawn in the strip, never in a row.
+        Face::Prompt
+        | Face::Target
+        | Face::Working
+        | Face::CardTitle
+        | Face::CardKey
+        | Face::RequestBody => false,
     })
 }
 

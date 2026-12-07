@@ -208,6 +208,7 @@ pub oso_render::Face::SessionBullet
 pub oso_render::Face::SessionCode
 pub oso_render::Face::SessionDone
 pub oso_render::Face::SessionEmphasis
+pub oso_render::Face::SessionFailed
 pub oso_render::Face::SessionFront
 pub oso_render::Face::SessionFrontTint
 pub oso_render::Face::SessionHeader
@@ -220,6 +221,7 @@ pub oso_render::Face::SessionIconShell
 pub oso_render::Face::SessionIconTask
 pub oso_render::Face::SessionIconWeb
 pub oso_render::Face::SessionIconWrite
+pub oso_render::Face::SessionIdle
 pub oso_render::Face::SessionLink
 pub oso_render::Face::SessionPoint
 pub oso_render::Face::SessionPointBar
@@ -227,6 +229,7 @@ pub oso_render::Face::SessionPrompt
 pub oso_render::Face::SessionPromptMark
 pub oso_render::Face::SessionQuiet
 pub oso_render::Face::SessionRepository
+pub oso_render::Face::SessionReview
 pub oso_render::Face::SessionRunning
 pub oso_render::Face::SessionShown
 pub oso_render::Face::SessionSpace

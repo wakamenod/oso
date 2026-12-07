@@ -49,6 +49,9 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::EnghiCurrent
         | Highlight::SessionWorking
         | Highlight::SessionDone
+        | Highlight::SessionFailed
+        | Highlight::SessionReview
+        | Highlight::SessionIdle
         | Highlight::SessionQuiet
         | Highlight::SessionFront
         | Highlight::SessionSpace

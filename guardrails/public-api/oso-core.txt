@@ -8503,6 +8503,7 @@ pub oso_core::syntax::Highlight::SessionBullet
 pub oso_core::syntax::Highlight::SessionCode
 pub oso_core::syntax::Highlight::SessionDone
 pub oso_core::syntax::Highlight::SessionEmphasis
+pub oso_core::syntax::Highlight::SessionFailed
 pub oso_core::syntax::Highlight::SessionFront
 pub oso_core::syntax::Highlight::SessionHeading
 pub oso_core::syntax::Highlight::SessionIconAgent
@@ -8513,11 +8514,13 @@ pub oso_core::syntax::Highlight::SessionIconShell
 pub oso_core::syntax::Highlight::SessionIconTask
 pub oso_core::syntax::Highlight::SessionIconWeb
 pub oso_core::syntax::Highlight::SessionIconWrite
+pub oso_core::syntax::Highlight::SessionIdle
 pub oso_core::syntax::Highlight::SessionLink
 pub oso_core::syntax::Highlight::SessionPrompt
 pub oso_core::syntax::Highlight::SessionPromptMark
 pub oso_core::syntax::Highlight::SessionQuiet
 pub oso_core::syntax::Highlight::SessionRepository
+pub oso_core::syntax::Highlight::SessionReview
 pub oso_core::syntax::Highlight::SessionRunning
 pub oso_core::syntax::Highlight::SessionSpace
 pub oso_core::syntax::Highlight::SessionStrong

@@ -552,6 +552,8 @@ use row::Row;
 pub use tree::{ClosedSpace, Project, SpaceInput, SpaceRows, Tree, Worktree, space_rows};
 
 #[cfg(test)]
+mod marks_tests;
+#[cfg(test)]
 mod remote_tests;
 #[cfg(test)]
 mod sprite_tests;

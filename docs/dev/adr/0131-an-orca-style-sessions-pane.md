@@ -1,6 +1,6 @@
 # 0131. An Orca-style sessions pane
 
-- Status: Accepted, amended by 0132, 0136, 0140, 0143 and 0165
+- Status: Accepted, amended by 0132, 0136, 0140, 0143 and 0165; "Each state its own colour, as amended" (2026-12-07)
 - Date: 2026-11-14
 
 ## Context
@@ -619,6 +619,41 @@ Each passage stays in its ADR as written; what holds now follows it.
   and untracked counts, its pull request and checks, and its sessions nested": the tree is the
   grouping by repository and worktree; `s` toggles tree and state; the worktree row shows its branch
   only (Q9), and the rest stays in the board's cards and `worktree-cleanup`.
+
+## Each state its own colour, as amended
+
+Amended on 2026-12-07, with the author's choices through the coordinator. Q5 gave two states one
+face each time: needs input and failed in red, ready for review and done in green, idle and
+stopped dim. The author could not tell a waiting session from a failed one, nor one to review
+from one done, and the working amber read as a warning. Each state now has its colour by what it
+means; the glyphs and the spinner stay as they are.
+
+| State | Mark | Face | Colour |
+|---|---|---|---|
+| Needs input | `⚠` (blinks, ADR 0140) | `SessionAlert` | amber: the warning's |
+| Failed | `✗` | `SessionFailed` | red: the terminal's colour 9, as before |
+| Working | `▶`, the spinner | `SessionWorking` | green: the terminal's colour 10 |
+| Ready for review | `◆` | `SessionReview` | purple: `FgReview`, new |
+| Done | `●` | `SessionDone` | blue: a server's information's, `FgInfo` |
+| Idle | `○` | `SessionIdle` | brown: `FgIdle`, new |
+| Stopped | `■` | `SessionQuiet` | a prompt's dim colour, as before |
+
+- **The new colours** are muted, as the rest of each palette: purple `#c08cec` in dark, `#6243b0`
+  in light and `#d4bdfd` in dusk; brown `#cc9278`, `#70403a` and `#e3c0b4`. Each is a label, at
+  4.5:1 at least, on the text's background, the current line's band, the pane's bands (a space's
+  row, the front worktree's, the session shown's and point's) and a float's, where the session
+  switches' rows are; the alert and done faces on both modelines too, which draw `⚠ N` (needs
+  input) and `● N` (done and ready for review) in them. The light brown is redder and greyer than
+  the light warning's amber, which is itself a dark yellow-brown.
+- **The seven are told apart:** every two of their colours are at least 0.05 apart in OKLab, in
+  every theme (a test), as other faces that must be told apart are.
+- **The other users keep their meaning:** amber is what waits on the person, red what failed and
+  green what is under way. A row's `⇄` (ADR 0181), enghi's `no next` and a native session's
+  `waiting for you` are amber; a native session's errors and a failed side answer (ADR 0239) are
+  red; the side answer's `waiting · N s` and the to-do strip's item in progress (ADR 0165) are
+  green. The modeline's `● REC` (ADR 0175) stays red.
+- **A waiting row's lit beat** (ADR 0140) is drawn on a fill of the amber, its glyphs in the
+  text's background colour.
 
 ## Consequences
 

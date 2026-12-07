@@ -108,7 +108,7 @@ fn exchange_drawn(drawn: &mut Drawn, exchange: &Exchange, width: usize) {
         Outcome::Failed(failure) => {
             let look = match failure {
                 Failure::Cancelled => Highlight::SessionQuiet,
-                _ => Highlight::SessionAlert,
+                _ => Highlight::SessionFailed,
             };
             drawn.note(&failed(failure), look);
         }

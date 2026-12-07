@@ -402,7 +402,8 @@ fn next(face: Face) -> (Option<Face>, bool) {
         Face::Added => (Face::Removed, false),
         Face::Removed => (Face::Error, false),
         Face::Error => (Face::Waiting, false),
-        Face::Waiting => (Face::CardTitle, false),
+        Face::Waiting => (Face::Working, false),
+        Face::Working => (Face::CardTitle, false),
         Face::CardTitle => (Face::CardKey, false),
         Face::CardKey => (Face::RequestBody, false),
         Face::RequestBody => (Face::Icon(Icon::Read), false),
@@ -441,7 +442,7 @@ fn no_text_of_a_reply_has_a_class_of_a_row_s_own() {
         face = after;
         seen += 1;
     }
-    assert_eq!(seen, 34);
+    assert_eq!(seen, 35);
 }
 
 /// What is drawn in bold, in italic or over a line is a reply's, or what Claude thought: nothing
