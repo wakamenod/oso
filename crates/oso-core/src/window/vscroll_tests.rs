@@ -111,6 +111,39 @@ fn lines_count_rows_as_the_screen_does_each_its_own_height() {
 }
 
 #[test]
+fn a_block_below_the_last_line_is_the_end_for_screens_and_lines() {
+    // Ten lines and the empty one after them, with two rows of a block below that one: 10 px
+    // rows of text, 7 px of a block's, a window of 2 rows, 20 px, so that `l10`'s unit, 24 px,
+    // is tall. y: 9 `l9` 90–100, 10 the empty line 100–110, 11–12 the block 110–124.
+    let (display, wrap) = rows_of(10, &[(10, 2)]);
+    let rows = Rows::new(&display, Some((&wrap, display.revision())));
+    let px = PxRows::new(rows, RowHeights::new(10).with_block_row(7), 2);
+    assert_eq!(
+        px.screen(top(9, 0), true),
+        Ok(top(10, 0)),
+        "a page of 10 px"
+    );
+    // Into the tall unit as far as a page goes, then no further: the top never rests past it.
+    assert_eq!(px.screen(top(10, 0), true), Ok(top(10, 10)));
+    assert_eq!(
+        px.lines(top(10, 0), 1),
+        Ok(top(10, 10)),
+        "its block's first row"
+    );
+    // A unit that fits: a window of 3 rows, 30 px. Its block's rows are no top's.
+    let px = PxRows::new(rows, RowHeights::new(10).with_block_row(7), 3);
+    assert_eq!(px.screen(top(10, 0), true), Err(Edge::End));
+    assert_eq!(px.lines(top(10, 0), 1), Err(Edge::End));
+    assert_eq!(px.lines(top(10, 0), 2), Err(Edge::End));
+    assert_eq!(
+        px.lines(top(10, 0), 0),
+        Ok(top(10, 0)),
+        "no lines: it stays"
+    );
+    assert_eq!(px.lines(top(9, 0), 2), Ok(top(10, 0)), "to the last line");
+}
+
+#[test]
 fn the_wheel_moves_by_base_rows_and_stops_with_the_end_at_the_bottom() {
     let (display, wrap) = sample();
     let px = px(&display, &wrap);
@@ -192,6 +225,19 @@ fn by_rows(rows: &Rows<'_>, was: usize, next: usize) -> TopPx {
     TopPx::at(rows.text_row(next, next > was))
 }
 
+/// [`by_rows`] of a step down by `lines` rows that the row rules allow: the end where the top
+/// would go to no row of text below `was`, as in a block below the last line.
+fn down_by_rows(
+    rows: &Rows<'_>,
+    was: usize,
+    (next, lines): (Result<usize, Edge>, usize),
+) -> Result<TopPx, Edge> {
+    match next.map(|next| by_rows(rows, was, next)) {
+        Ok(top) if lines > 0 && top.row == was => Err(Edge::End),
+        other => other,
+    }
+}
+
 proptest! {
     /// With rows of one height and no unit taller than the window, screens, lines, the wheel and
     /// following are the row rules.
@@ -214,13 +260,13 @@ proptest! {
         let view = ViewSize::new(size, 80);
         let lines_by = by.unsigned_abs();
         let expected = match by >= 0 {
-            true => window::scroll_up(was, count, lines_by),
-            false => window::scroll_down(was, lines_by),
+            true => down_by_rows(&rows, was, (window::scroll_up(was, count, lines_by), lines_by)),
+            false => window::scroll_down(was, lines_by).map(|next| by_rows(&rows, was, next)),
         };
-        prop_assert_eq!(px.lines(at, by), expected.map(|next| by_rows(&rows, was, next)));
+        prop_assert_eq!(px.lines(at, by), expected);
         let screen = window::screen_lines(view);
-        let expected = window::scroll_up(was, count, screen);
-        prop_assert_eq!(px.screen(at, true), expected.map(|next| by_rows(&rows, was, next)));
+        let expected = down_by_rows(&rows, was, (window::scroll_up(was, count, screen), screen));
+        prop_assert_eq!(px.screen(at, true), expected);
         let expected = window::scroll_down(was, screen);
         prop_assert_eq!(px.screen(at, false), expected.map(|next| by_rows(&rows, was, next)));
         let next = window::wheel(was, view, count, by);
