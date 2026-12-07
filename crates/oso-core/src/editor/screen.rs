@@ -11,10 +11,16 @@ use std::ops::Range;
 
 use super::{Editor, Preview};
 use crate::buffer::BufferId;
+use crate::display_map::wrap_map::RowHeights;
 use crate::frame::CellRect;
 use crate::window::{Rows, Screen, ScreenSource, Scroll, WindowId};
 
 impl Editor {
+    /// The heights a window's rows are placed by (ADR 0246): the frame's cell's.
+    pub(crate) fn row_heights(&self) -> RowHeights {
+        RowHeights::new(self.frame.cell_height())
+    }
+
     /// The rows a frame shows of the tiled window, also beneath a prompt, into `out`: with the
     /// preedit laid out in its line while no prompt is open, as only then does it show there
     /// (ADR 0069, ADR 0072).
@@ -36,7 +42,7 @@ impl Editor {
         let preedit = (self.inline_preedit())
             .or_else(|| self.completion_preview())
             .filter(|_| selected);
-        window.screen_into(&buffer.display(), preedit, out);
+        window.screen_into((&buffer.display(), preedit), self.row_heights(), out);
     }
 
     /// The rows a frame draws of the tiled window `id`, into `out`: as [`Editor::screen_of`],
@@ -53,7 +59,9 @@ impl Editor {
         }
         match self.preview_behind() {
             Some((behind, _)) if behind == id => match self.drawn_window(id) {
-                Some((window, buffer, _)) => window.screen_into(&buffer.display(), None, out),
+                Some((window, buffer, _)) => {
+                    window.screen_into((&buffer.display(), None), self.row_heights(), out)
+                }
                 None => out.clear(),
             },
             _ => self.screen_of(id, out),
@@ -97,7 +105,7 @@ impl Editor {
     /// a composition.
     pub fn text_screen(&self, out: &mut Screen) {
         let (window, buffer) = self.tiled();
-        window.screen_into(&buffer.display(), None, out);
+        window.screen_into((&buffer.display(), None), self.row_heights(), out);
     }
 
     /// The rows a frame shows of the innermost prompt's answer, its window's, with the preedit
@@ -110,7 +118,7 @@ impl Editor {
         }
         let window = &self.windows[self.selected];
         let display = self.shown(window).display();
-        window.screen_into(&display, self.preedit.as_ref(), out);
+        window.screen_into((&display, self.preedit.as_ref()), self.row_heights(), out);
     }
 
     /// The area the selected window is drawn in: the innermost prompt's answer while one is
@@ -160,6 +168,7 @@ impl Editor {
                     scroll: Scroll { start, left },
                     size: region.view_size(),
                     cursor,
+                    heights: self.row_heights(),
                 };
                 out.fill(source, &display, None);
             }
@@ -174,6 +183,7 @@ impl Editor {
                     scroll: Scroll { start, left },
                     size: region.view_size(),
                     cursor,
+                    heights: self.row_heights(),
                 };
                 out.fill(source, &display, None);
             }

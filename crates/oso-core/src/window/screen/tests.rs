@@ -66,7 +66,7 @@ fn make_org(
 
 fn screen(window: &Window, display: &DisplaySnapshot, preedit: Option<&Preedit>) -> Screen {
     let mut out = Screen::default();
-    window.screen_into(display, preedit, &mut out);
+    window.screen_into((display, preedit), RowHeights::default(), &mut out);
     out
 }
 

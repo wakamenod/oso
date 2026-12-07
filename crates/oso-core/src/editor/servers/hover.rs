@@ -272,6 +272,7 @@ impl Editor {
             scroll: Scroll { start, left: 0 },
             size: regions.inner.view_size(),
             cursor: start,
+            heights: self.row_heights(),
         };
         out.fill(source, &display, None);
     }

@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::buffer::BufferId;
-use crate::display_map::wrap_map::WrapMap;
+use crate::display_map::wrap_map::{RowHeights, WrapMap};
 use crate::display_map::{Block, DisplayMap, TabWidth};
 use crate::rope::Rope;
 use crate::selection::SelectionSet;
@@ -14,7 +14,7 @@ use crate::window::{ViewSize, WindowId};
 
 /// A window `rows` by `columns` on `text`, with `blocks` as (line, rows), its key the line
 /// times 10, wrapped if `wraps`, its cursor at `cursor`.
-fn make(
+pub(super) fn make(
     text: &str,
     blocks: &[(usize, u32)],
     (rows, columns): (usize, usize),
@@ -46,7 +46,7 @@ fn make(
 
 fn screen(window: &Window, display: &DisplaySnapshot, preedit: Option<&Preedit>) -> Screen {
     let mut out = Screen::default();
-    window.screen_into(display, preedit, &mut out);
+    window.screen_into((display, preedit), RowHeights::default(), &mut out);
     out
 }
 

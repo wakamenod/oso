@@ -778,7 +778,12 @@ mod tests {
         // 2 px into the row below.
         let buffer = Buffer::from_text("t", "xxxx\nxxxx\nxxxx");
         let mut screen = Screen::default();
-        screen.show_lines(&buffer.display(), ViewTop::default(), ViewSize::new(3, 6));
+        screen.show_lines(
+            &buffer.display(),
+            ViewTop::default(),
+            ViewSize::new(3, 6),
+            20,
+        );
         // On row 1, columns 0 and 1, x 8..28 and y 28..48. The space draws no key.
         let label = (
             CellRect {
@@ -853,7 +858,12 @@ mod tests {
         // y 25..28.
         let buffer = Buffer::from_text("t", "");
         let mut screen = Screen::default();
-        screen.show_lines(&buffer.display(), ViewTop::default(), ViewSize::new(1, 10));
+        screen.show_lines(
+            &buffer.display(),
+            ViewTop::default(),
+            ViewSize::new(1, 10),
+            20,
+        );
         let cells = [CellRect {
             row: 0,
             column: 0,

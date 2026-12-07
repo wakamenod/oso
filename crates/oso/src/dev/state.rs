@@ -36,12 +36,14 @@ use super::Reply;
 pub use folds::{fold, set_blocks, unfold};
 
 mod folds;
+mod pixels;
 mod popup;
 mod prompt;
 mod rings;
 mod syntax;
 mod text;
 use crate::channel::state::{searches_around_secret, slice};
+pub use pixels::grid_state;
 pub use text::get_text;
 
 /// The most visible text `get-state` returns, in bytes. A cell usually holds
@@ -455,7 +457,8 @@ fn mark_state(mark: Option<usize>, display: &DisplaySnapshot) -> Value {
 /// where a row has one, each row as drawn with its glyphs, or null (ADR 0240); `shown`, only
 /// where a row hides text, each row as it shows with what it conceals left out, or null
 /// (ADR 0244). The rows of a block below a line are one entry, `{ "block": rows }`, with no lead,
-/// glyphs or shown row (ADR 0250); `start_row` counts them, as scrolling does.
+/// glyphs or shown row (ADR 0250); `start_row` counts them, as scrolling does. `tops` and
+/// `heights` place each entry in pixels from the first's top (ADR 0246).
 fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Value {
     let mut screen = Screen::default();
     editor.text_screen(&mut screen);
@@ -528,6 +531,7 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
         "rows": rows,
         "truncated": truncated,
     });
+    pixels::add_places(&mut text, &screen, rows.len());
     // Only where a row has one, as in an Org buffer with `org-indent-mode` on.
     if leads.iter().any(|&lead| lead > 0) {
         text["leads"] = json!(leads);
@@ -772,7 +776,7 @@ mod tests {
                     "start_row": 0,
                     "start_column": 3,
                     "rows": ["", "\u{fffd}S"],
-                    "truncated": false,
+                    "truncated": false, "tops": [0, 1], "heights": [1, 1],
                 },
                 "buffers": [buffer],
                 "windows": [{
@@ -822,6 +826,8 @@ mod tests {
                 "start_column": 0,
                 "rows": ["line 0", "line 0", "line 0"],
                 "truncated": false,
+                "tops": [0, 1, 2],
+                "heights": [1, 1, 1],
             })
         );
         // The cursor at the view's first cell, so that following it moves nothing.
@@ -840,6 +846,8 @@ mod tests {
                 "start_column": 5,
                 "rows": ["98", "99", ""],
                 "truncated": false,
+                "tops": [0, 1, 2],
+                "heights": [1, 1, 1],
             }),
             "only rows that exist, and the columns from the left edge",
         );
@@ -851,6 +859,7 @@ mod tests {
         let id = editor.tiled().0.buffer();
         let block = |line, rows| oso_core::display_map::Block { line, rows, key: 0 };
         assert!(editor.set_blocks(id, 0..5, &[block(0, 2)]));
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(9.0, 18.0));
         assert_eq!(
             state(&editor, &[])["text"],
             json!({
@@ -858,8 +867,10 @@ mod tests {
                 "start_column": 0,
                 "rows": ["a", { "block": 2 }, "b", "c"],
                 "truncated": false,
+                "tops": [0, 18, 54, 72],
+                "heights": [18, 36, 18, 18],
             }),
-            "five rows: a, the block's two, b and c",
+            "five rows: a, the block's two, b and c, placed in the grid's cells (ADR 0246)",
         );
         // From c, the block above is out of view; the top counts its rows.
         editor.restore_positions(SelectionSet::new(4), Scroll { start: 4, left: 0 });
@@ -896,6 +907,11 @@ mod tests {
         let bytes: usize = rows.iter().map(|r| r.as_str().unwrap().len()).sum();
         assert!(bytes <= MAX_VISIBLE_TEXT, "{bytes}");
         assert!(bytes > MAX_VISIBLE_TEXT - 4, "{bytes}");
+        let places = |key: &str| state["text"][key].as_array().unwrap().len();
+        assert_eq!(
+            (places("tops"), places("heights")),
+            (rows.len(), rows.len())
+        );
         assert_eq!(state["buffers"][0]["id"], 0);
     }
 

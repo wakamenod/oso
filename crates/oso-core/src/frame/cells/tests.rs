@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::buffer::BufferId;
-use crate::display_map::wrap_map::WrapMap;
+use crate::display_map::wrap_map::{RowHeights, WrapMap};
 use crate::display_map::{DisplayMap, Preedit, TabWidth};
 use crate::rope::Rope;
 use crate::selection::MarkActive;
@@ -58,7 +58,11 @@ fn screen(display: &DisplaySnapshot, view: View, preedit: Option<(usize, &Preedi
     });
     window.selections = SelectionSet::new(preedit.map_or(start, |(cursor, _)| cursor));
     let mut out = Screen::default();
-    window.screen_into(display, preedit.map(|(_, preedit)| preedit), &mut out);
+    window.screen_into(
+        (display, preedit.map(|(_, preedit)| preedit)),
+        RowHeights::default(),
+        &mut out,
+    );
     out
 }
 

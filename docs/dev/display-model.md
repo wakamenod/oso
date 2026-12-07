@@ -223,7 +223,9 @@ Until they are built, an Org level-1 heading is bold, not taller
 height in pixels and lines drawn at a scale, one height index for both, and what scrolling,
 clicks and floats then count in. The index is built (its PR 1): the summary counts rows by
 kind, and `wrap_map/heights.rs` weighs them by a window's row heights in pixels while seeking,
-so `y ↔ px` is O(log n), and O(1) for a buffer with no blocks.
+so `y ↔ px` is O(log n), and O(1) for a buffer with no blocks. A frame's `Screen` gives each row a
+pixel top and height (its PR 2), which the renderer draws a text pane's rows at and a click
+finds its row by.
 
 ## Soft wrap and motion
 

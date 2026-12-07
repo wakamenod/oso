@@ -249,7 +249,11 @@ impl Editor {
             return;
         }
         let window = &self.windows[self.selected];
-        window.screen_into(&self.shown(window).display(), None, out);
+        window.screen_into(
+            (&self.shown(window).display(), None),
+            self.row_heights(),
+            out,
+        );
     }
 
     /// Adds `text` at the end of the internal buffer `id`, with `runs` laid over it as lengths

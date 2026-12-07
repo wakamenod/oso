@@ -8,7 +8,7 @@
 use super::Editor;
 use crate::buffer::Buffer;
 use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
-use crate::frame::{self, CellRect, FrameLayout, FrameSize, WindowRegions};
+use crate::frame::{self, CellRect, FrameLayout, FrameSize, PixelGrid, WindowRegions};
 use crate::motion;
 use crate::motion::Edge;
 use crate::selection::{MarkActive, SelectionSet};
@@ -26,6 +26,13 @@ impl Editor {
         // A resize starts each wrap's budget (ADR 0103).
         self.refill_wraps();
         self.lay_out(size)
+    }
+
+    /// Takes where the frame's cells are on the surface, `grid`, from the host, which draws
+    /// them: a window's rows are placed in its cell's height (ADR 0246). Cheap, so the host
+    /// gives it with each frame.
+    pub fn set_pixel_grid(&mut self, grid: PixelGrid) {
+        self.frame.set_grid(grid);
     }
 
     /// [`Editor::set_frame_size`] within what is left of the wraps' budget, for a gutter that

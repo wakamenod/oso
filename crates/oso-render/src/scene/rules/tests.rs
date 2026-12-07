@@ -225,6 +225,8 @@ fn a_preedits_underlines_are_above_the_line_under_them() {
     // Converting な, the second of two cells of kana.
     let preedit = Preedit::new("かな".into(), Some(3..6));
     let mut editor = Editor::with_buffer(Buffer::from_text("t", "ab"));
+    // Rows as tall as the fake text system's cells (ADR 0246).
+    editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
     editor.set_view_size(ViewSize::new(1, 10));
     editor.current_mut().0.selections = SelectionSet::new(1);
     editor.set_preedit(Some(preedit.clone()));

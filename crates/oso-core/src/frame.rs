@@ -193,12 +193,26 @@ pub struct FrameLayout {
     docked_in: Vec<(WindowId, WindowId)>,
     /// The rows docked windows have around their text, and the footers under them (ADR 0170).
     around: docks::Around,
+    /// A cell's height in whole physical pixels, as the host's [`PixelGrid`] has it, at least
+    /// 1: a text area's base row's (ADR 0246).
+    cell_height: u32,
 }
 
 impl FrameLayout {
     /// The size of the frame it divides.
     pub fn size(&self) -> FrameSize {
         self.size
+    }
+
+    /// A cell's height in whole physical pixels: 1 until the host gives its grid.
+    pub(crate) fn cell_height(&self) -> u32 {
+        self.cell_height
+    }
+
+    /// Takes a cell's height from the host's `grid`, kept through layouts.
+    pub(crate) fn set_grid(&mut self, grid: PixelGrid) {
+        // Whole pixels, as `CellMetrics` gives them; a frame's cell is far below `u32::MAX`.
+        self.cell_height = (grid.cell[1].round() as u32).max(1);
     }
 
     /// Each tiled window's regions: the side window's first, while there is one (ADR 0121),
@@ -333,6 +347,7 @@ pub(crate) fn layout(
         docked_in: Vec::new(),
         around: docks::Around::default(),
         echo: CellRect::EMPTY,
+        cell_height: 1,
     };
     layout_into(&mut frame, size, (splits, None, None), keep, gutter);
     frame

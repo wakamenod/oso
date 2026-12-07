@@ -12,7 +12,7 @@
 //!   first row's top.
 #![cfg_attr(
     not(test),
-    expect(dead_code, reason = "ADR 0246's PR 2 places the screen's rows by them")
+    expect(dead_code, reason = "ADR 0246's PR 3 scrolls by them")
 )]
 
 use std::cmp::Ordering;
@@ -22,21 +22,50 @@ use super::{AtY, Start, WrapItem, WrapSnapshot, WrapSummary};
 use crate::sum_tree::{Bias, SeekTarget};
 
 /// The heights of a window's rows in whole physical pixels (ADR 0246): a base row's, the
-/// font's cell height. A block's rows are base rows until blocks have pixel heights.
+/// font's cell height. A block's rows are base rows until blocks have pixel heights, but in
+/// tests, which weigh them apart.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct RowHeights {
     base: u32,
+    block: u32,
+}
+
+impl Default for RowHeights {
+    /// Rows a pixel tall, as rows counted in pixels count them.
+    fn default() -> Self {
+        Self::new(1)
+    }
 }
 
 impl RowHeights {
     /// Rows `base` pixels tall, at least 1.
     pub(crate) fn new(base: u32) -> Self {
-        Self { base: base.max(1) }
+        let base = base.max(1);
+        Self { base, block: base }
+    }
+
+    /// The same with a block's rows `block` pixels tall, at least 1, for tests.
+    #[cfg(test)]
+    pub(crate) fn with_block_row(self, block: u32) -> Self {
+        Self {
+            block: block.max(1),
+            ..self
+        }
     }
 
     /// A base row's height in pixels.
     pub(crate) fn base(self) -> u32 {
         self.base
+    }
+
+    /// The height of a row of text in pixels.
+    pub(crate) fn text_row(self) -> u32 {
+        self.base
+    }
+
+    /// The height of a row of a block in pixels.
+    pub(crate) fn block_row(self) -> u32 {
+        self.block
     }
 
     /// The top of row `y` of `count` rows of the base height; past the last, their bottom.
@@ -56,7 +85,7 @@ impl RowHeights {
     fn weights(self) -> Weights {
         Weights {
             row: self.base as usize,
-            block_row: self.base as usize,
+            block_row: self.block as usize,
         }
     }
 }

@@ -103,7 +103,7 @@ fn frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
     let buffer = Buffer::from_text("sample.rs", &text);
     let mut screen = Screen::default();
     let size = ViewSize::new(ROWS, COLUMNS);
-    screen.show_lines(&buffer.display(), ViewTop::default(), size);
+    screen.show_lines(&buffer.display(), ViewTop::default(), size, 20);
     let mut matches = found(&text, "name");
     let current = [matches.remove(2)];
     let band = [cells(9, 0, 1, COLUMNS)];

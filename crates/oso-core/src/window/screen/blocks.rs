@@ -48,6 +48,8 @@ impl Screen {
                     row: index,
                     rows: count,
                 }),
+                top: 0,
+                height: 0,
             });
         }
     }

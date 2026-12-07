@@ -161,3 +161,24 @@ fn a_buffer_that_may_hold_secrets_is_previewed_with_no_rows_and_no_wrap() {
     assert!(screen.rows().is_empty());
     assert!(editor.preview_wrap.is_none());
 }
+
+#[test]
+fn a_windows_rows_take_the_grids_cell_height_through_layouts() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("notes.txt", "a\nb\nc\n"));
+    let size = FrameSize {
+        rows: 12,
+        columns: 40,
+    };
+    editor.set_frame_size(size);
+    let places = |editor: &Editor| {
+        let screen = editor.screen_now();
+        let rows = screen.rows().iter();
+        rows.map(|row| (row.top, row.height))
+            .take(3)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(places(&editor), [(0, 1), (1, 1), (2, 1)], "before any grid");
+    editor.set_pixel_grid(crate::frame::PixelGrid::new(9.0, 18.0));
+    editor.set_frame_size(FrameSize { rows: 10, ..size });
+    assert_eq!(places(&editor), [(0, 18), (18, 18), (36, 18)]);
+}
