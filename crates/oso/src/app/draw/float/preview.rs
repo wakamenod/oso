@@ -175,5 +175,6 @@ fn hollow<'a>(
         styled,
         marks: TextMarks::NONE,
         sprites: Default::default(),
+        pictures: &[],
     }
 }

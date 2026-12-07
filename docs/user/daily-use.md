@@ -1223,6 +1223,12 @@ your messages, and `]` and `[` between tool rows and the lines of folded turns. 
 and a table as a box as wide as the window lets it, at most 100 columns, once its last row came (one
 with too many columns for the window stays as written);
 `M-w` copies what shows.
+A picture a message brings, such as a screenshot or a `Read` of an image, shows as a line
+`image · NAME · SIZE` with its thumbnail below it (on macOS), at most 400 points tall and never
+larger than the picture; a call shows six of its pictures, and `RET` on `… N more images` shows
+the rest. `RET` on a picture's line opens it in image-mode in the next window, and
+`C-c C-x C-v` turns the thumbnails off and back on. oso keeps each picture in the session's
+private directory, with the images it keeps for `C-c C-y`.
 Long lines wrap there, in the composer and in the results; `C-x x t` in one of them cuts them at
 the window's edge instead.
 The `C-c` keys of a session's terminal work there too, except `C-c +` and `C-c -`. Claude

@@ -145,6 +145,33 @@ pub struct TextView<'a> {
     /// Which of its marks are drawn as images (ADR 0231). A change shapes the rows in view
     /// again.
     pub sprites: Sprites<'a>,
+    /// The pictures over its blocks' rows (ADR 0250), as a native session's transcript shows
+    /// a picture a message brought (ADR 0231, step 8). A block's rows hold no text, so nothing
+    /// else draws there.
+    pub pictures: &'a [RowPicture<'a>],
+}
+
+/// A picture over the rows of a block below a line (ADR 0250): from its block's first row, at
+/// a cell column, at its own size to scale, cut at the pane's edges and to the rows it covers
+/// in view, so that a block the view's top cuts shows its bottom and one its last row cuts
+/// shows its top.
+#[derive(Clone, Copy)]
+pub struct RowPicture<'a> {
+    /// The first row of the view it covers, from the view's top.
+    pub row: usize,
+    /// How many rows of the view it covers, from `row`.
+    pub rows: usize,
+    /// How many rows of its block are above the view's top: none unless `row` is 0.
+    pub above: usize,
+    /// The cell column it starts at, from the view's left edge.
+    pub column: usize,
+    pub image: &'a PaneImage,
+    /// The size it shows at in pixels, after it is turned.
+    pub width: u32,
+    pub height: u32,
+    /// Quarter turns clockwise, then mirrored, as [`Shown`] turns and flips a picture.
+    pub turns: u8,
+    pub flipped: bool,
 }
 
 /// What is drawn on a view's text for a language server's diagnostics (ADR 0138), each in the

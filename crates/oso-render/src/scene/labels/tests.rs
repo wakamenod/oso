@@ -37,6 +37,7 @@ fn view<'a>(
         marks: crate::pane::TextMarks::NONE,
         styled: false,
         sprites: Default::default(),
+        pictures: &[],
     })
 }
 

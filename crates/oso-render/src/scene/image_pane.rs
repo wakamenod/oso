@@ -2,8 +2,8 @@
 //! the pane with its height to scale, or turned, flipped, sized and scrolled as image-mode shows
 //! it, cut at the pane's edges, coloured again as a PDF's midnight or themed mode says (ADR
 //! 0231, step 5e-2), dimmed half way to the text's background when asked, with its marks over
-//! it, such as a PDF search's matches (ADR 0231, step 6b); and a column of small
-//! pictures, one a row, as a list's icons.
+//! it, such as a PDF search's matches (ADR 0231, step 6b); a column of small pictures, one a
+//! row, as a list's icons; and a text view's pictures over its blocks' rows (step 8).
 //!
 //! Must not depend on: `text_pane` or `grid_pane`; a picture has no text.
 
@@ -11,7 +11,7 @@ use oso_core::frame::CellRect;
 
 use super::{Draws, recolour};
 use crate::image::{ImageDraw, ImageInstance, MAX_IMAGES, MAX_MARKS};
-use crate::pane::{Face, ImageMark, ImageView, PaneImage, Placement, Shown};
+use crate::pane::{Face, ImageMark, ImageView, PaneImage, Placement, Shown, TextView};
 use crate::text::Layout;
 
 /// How far a dimmed picture goes towards the background.
@@ -117,6 +117,54 @@ fn shown_point(u: f32, v: f32, turns: u8, flipped: bool) -> (f32, f32) {
         point.0 = 1.0 - point.0;
     }
     point
+}
+
+/// Adds each of `view`'s pictures over its blocks' rows (ADR 0231, step 8) where `layout`
+/// places those rows of its screen, as their tops and heights say (ADR 0246), from its column,
+/// cut at the pane's edges and to its rows, while there is room for them. A block's rows above
+/// the view are taken as high as its first row in view.
+pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: &Layout) {
+    let cell = layout.cell_width();
+    for picture in view.pictures {
+        if pictures(draws) >= MAX_IMAGES {
+            return;
+        }
+        let rows = picture.row..picture.row + picture.rows;
+        let Some(mut rect) = layout.rows_px(view.screen, rows) else {
+            continue;
+        };
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a column within a pane fits an f32's mantissa"
+        )]
+        let indent = picture.column as f32 * cell;
+        if indent >= rect.width {
+            continue;
+        }
+        (rect.x, rect.width) = (rect.x + indent, rect.width - indent);
+        let first = view
+            .screen
+            .rows()
+            .get(picture.row)
+            .map_or(0, |row| row.height);
+        let above = u32::try_from(picture.above)
+            .unwrap_or(u32::MAX)
+            .saturating_mul(first);
+        let shown = Shown {
+            width: picture.width,
+            height: picture.height,
+            scroll: (0, above),
+            turns: picture.turns,
+            flipped: picture.flipped,
+            inset: (0, 0),
+        };
+        if let Some(instance) = shown_in(rect, shown) {
+            draws.images.push(ImageDraw {
+                image: picture.image.clone(),
+                instance,
+            });
+        }
+    }
 }
 
 /// Adds each of `icons`' pictures on its row of `region`, from its top, as large as fits the row
@@ -612,5 +660,75 @@ mod tests {
         )];
         build(&mut scene, &panes, &mut FakeAtlas::default());
         assert_eq!(scene.images().len(), 1 + MAX_MARKS);
+    }
+
+    /// A text view over 8 lines with `pictures` over its rows, in a pane of 6 rows by 20.
+    fn row_pictures(pictures: &[crate::pane::RowPicture<'_>]) -> Vec<[f32; 4]> {
+        use oso_core::buffer::Buffer;
+        use oso_core::display_map::DisplayPoint;
+        use oso_core::window::ViewTop;
+
+        use crate::pane::{CursorStyle, TextMarks, TextView};
+        use crate::scene::tests::{id, screen_of};
+
+        let buffer = Buffer::from_text("t", "a\nb\nc\nd\ne\nf\ng\nh");
+        let view = TextView {
+            display: buffer.display(),
+            buffer: id(),
+            revision: 1,
+            screen: screen_of(&buffer.display(), ViewTop::default()),
+            cursor: DisplayPoint::new(1000, 0),
+            cursor_style: CursorStyle::Box,
+            others: &[],
+            preedit: None,
+            fills: &[],
+            labels: &[],
+            whitespace: false,
+            flash: None,
+            highlights: None,
+            marks: TextMarks::NONE,
+            styled: false,
+            sprites: Default::default(),
+            pictures,
+        };
+        let panes = [pane(0, rect(0, 0, 6, 20), 0, PaneContent::Text(view))];
+        let mut scene = Scene::new(LIMITS, theme());
+        build(&mut scene, &panes, &mut FakeAtlas::default());
+        scene
+            .images()
+            .iter()
+            .map(|draw| draw.instance.rect)
+            .collect()
+    }
+
+    #[test]
+    fn a_text_views_pictures_show_from_their_column_cut_to_their_rows_and_the_pane() {
+        use crate::pane::RowPicture;
+
+        let image = page();
+        let at = |row, rows, above, column| RowPicture {
+            row,
+            rows,
+            above,
+            column,
+            image: &image,
+            width: 40,
+            height: 30,
+            turns: 0,
+            flipped: false,
+        };
+        // Rows are 20 px high and cells 10 px wide, past an 8 px margin: whole, from row 1 and
+        // column 4.
+        assert_eq!(row_pictures(&[at(1, 2, 0, 4)]), [[48.0, 28.0, 40.0, 30.0]]);
+        // Its block's first row above the view: its bottom 10 px show.
+        assert_eq!(row_pictures(&[at(0, 1, 1, 4)]), [[48.0, 8.0, 40.0, 10.0]]);
+        // Cut to the one row it covers, the view's last; and at the pane's right edge.
+        assert_eq!(row_pictures(&[at(5, 1, 0, 4)]), [[48.0, 108.0, 40.0, 20.0]]);
+        assert_eq!(
+            row_pictures(&[at(1, 2, 0, 18)]),
+            [[188.0, 28.0, 20.0, 30.0]]
+        );
+        // Past the pane's rows or columns, nothing.
+        assert!(row_pictures(&[at(6, 2, 0, 4), at(1, 2, 0, 20)]).is_empty());
     }
 }

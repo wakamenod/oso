@@ -124,7 +124,7 @@ fn a_buffer_gone_or_loaded_again_lets_go_of_its_pixels() {
     let mut cache = Cache::default();
     cache.put(key(buffer, 0), pixels(8));
     cache.put(key(other, 0), pixels(8));
-    cache.keep(|each| (each == buffer).then_some(1));
+    cache.retain(|each| (each == buffer).then_some(1), |_| false);
     assert!(!cache.holds(key(buffer, 0)), "another revision");
     assert!(!cache.holds(key(other, 0)), "gone");
     assert_eq!(cache.bytes(), 0);

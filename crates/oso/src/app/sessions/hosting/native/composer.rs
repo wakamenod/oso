@@ -211,6 +211,7 @@ impl App {
             | NativeAction::ReadOn(_)
             | NativeAction::Unread
             | NativeAction::Todo
+            | NativeAction::Pictures
             | NativeAction::EditPlan
             | NativeAction::Approve(_)
             | NativeAction::Confirmed

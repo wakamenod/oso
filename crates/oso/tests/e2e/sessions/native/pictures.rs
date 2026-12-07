@@ -2,6 +2,8 @@
 //! person's message and a `Read`'s result each bring a synthetic PNG; each shows as a label line,
 //! is kept as a private file in the session's directory, and `RET` on a label opens the kept
 //! file in image-mode beside the session, or says the picture was not kept when its file is gone.
+//! On macOS, the one OS with the view helper so far, each label has a block below it where its
+//! thumbnail shows at the picture's own size, and `C-c C-x C-v` turns them off and on.
 //!
 //! Must not depend on: the app's internals, or what the wire, rows and keeper's tests cover:
 //! names refused, sizes, crafted base64 and the cap on past turns.
@@ -14,6 +16,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::super::super::harness::App;
+use super::super::super::png::Png;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::image::kept;
@@ -164,6 +167,66 @@ fn kept_privately(flow: &Flow, picture: &[u8]) -> Vec<PathBuf> {
     files
 }
 
+/// How many of `shot`'s pixels are `colour`.
+fn count(shot: &Png, colour: [u8; 3]) -> usize {
+    (shot.rgba.chunks_exact(4))
+        .filter(|pixel| pixel[..3] == colour)
+        .count()
+}
+
+/// The rows of the blocks the screen shows, each block's.
+fn blocks(state: &Value) -> Vec<u64> {
+    (state["text"]["rows"].as_array().into_iter().flatten())
+        .filter_map(|row| row["block"].as_u64())
+        .collect()
+}
+
+/// Waits, at most 10 s, until a screenshot's pixels of [`COLOUR`] pass `enough`, and gives how
+/// many there are then.
+fn colour_drawn(app: &mut App, enough: impl Fn(usize) -> bool) -> usize {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let drawn = count(&app.screenshot(), COLOUR);
+        if enough(drawn) || Instant::now() > deadline {
+            return drawn;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Both pictures' thumbnails show in blocks below their labels, at their own size, and
+/// `C-c C-x C-v` takes the blocks away, the labels staying, and brings them back (ADR 0231,
+/// step 8). Only on macOS, where the helper reads the pictures.
+fn thumbnails_show_and_turn_off(app: &mut App) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let state = app.wait_for("the thumbnails' blocks", |state| blocks(state).len() == 2);
+    let shown = (state["text"]["rows"].as_array().into_iter().flatten()).collect::<Vec<_>>();
+    let label = (shown.iter())
+        .position(|row| {
+            row.as_str()
+                .is_some_and(|row| row.starts_with("    image · shot"))
+        })
+        .unwrap();
+    assert!(shown[label + 1]["block"].as_u64().is_some(), "{state}");
+    // Each picture's inside is its colour itself; its edges may fall between pixels.
+    let inside = ((SIZE.0 - 2) * (SIZE.1 - 2)) as usize * 2;
+    let whole = ((SIZE.0 + 2) * (SIZE.1 + 2)) as usize * 2;
+    let drawn = colour_drawn(app, |drawn| drawn >= inside);
+    assert!(
+        (inside..=whole).contains(&drawn),
+        "both thumbnails at their own size: {drawn} pixels of their colour"
+    );
+    app.send_keys("C-c C-x C-v");
+    let state = app.wait_for("no blocks", |state| blocks(state).is_empty());
+    assert!(text(&state).contains("    image · shot.png"), "{state}");
+    assert_eq!(colour_drawn(app, |drawn| drawn == 0), 0);
+    app.send_keys("C-c C-x C-v");
+    app.wait_for("the blocks again", |state| blocks(state).len() == 2);
+    assert!(colour_drawn(app, |drawn| drawn >= inside) >= inside);
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_pictures_label_shows_its_file_is_kept_private_and_ret_opens_it() {
@@ -191,6 +254,7 @@ fn a_pictures_label_shows_its_file_is_kept_private_and_ret_opens_it() {
     );
 
     let files = kept_privately(&flow, &picture);
+    thumbnails_show_and_turn_off(&mut app);
 
     // `RET` on the call's label opens the kept file in image-mode beside the session.
     let label = (shown.lines())

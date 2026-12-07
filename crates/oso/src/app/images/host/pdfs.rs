@@ -63,6 +63,8 @@ impl Images {
         } else if let Some(view) = self.pdfs.iter_mut().find(|view| view.slot == slot) {
             view.waiting = false;
             view.stopped = Some(line.into());
+        } else {
+            self.thumbs.stop(slot);
         }
     }
 

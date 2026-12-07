@@ -45,6 +45,7 @@ fn view<'a>(
         styled: false,
         marks,
         sprites: Default::default(),
+        pictures: &[],
     })
 }
 

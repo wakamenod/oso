@@ -150,11 +150,13 @@ enum Work {
     Session { root: PathBuf, id: SessionId },
     /// Remove this image, which no paste refers to.
     File(PathBuf),
-    /// Keep these pictures of session `id`'s transcript, each `(name, bytes)`, under `root`.
+    /// Keep these pictures of session `id`'s transcript, each `(name, bytes)`, under `root`,
+    /// then say which are kept.
     Pictures {
         root: PathBuf,
         id: SessionId,
         files: Vec<(String, Arc<[u8]>)>,
+        done: Box<dyn FnOnce(Vec<String>) + Send>,
     },
 }
 
@@ -197,9 +199,20 @@ impl Keeper {
     }
 
     /// Keeps `files`, pictures of session `id`'s transcript, each `(name, bytes)`, under `root`
-    /// (ADR 0231, step 8). Their bytes are dropped on the keeper's thread.
-    pub fn keep_pictures(&mut self, root: PathBuf, id: SessionId, files: Vec<(String, Arc<[u8]>)>) {
-        let _ = self.send(Work::Pictures { root, id, files });
+    /// (ADR 0231, step 8), then calls `done` with the names of those kept, on the keeper's
+    /// thread. Their bytes are dropped there.
+    pub fn keep_pictures(
+        &mut self,
+        (root, id): (PathBuf, SessionId),
+        files: Vec<(String, Arc<[u8]>)>,
+        done: Box<dyn FnOnce(Vec<String>) + Send>,
+    ) {
+        let _ = self.send(Work::Pictures {
+            root,
+            id,
+            files,
+            done,
+        });
     }
 
     /// Sends `work` to the thread, starting one first if none runs. Gives the work back if no
@@ -260,8 +273,13 @@ fn run(work: Work) {
         }
         Work::Session { root, id } => delete_session(&root, &id),
         Work::File(path) => delete_file(&path),
-        Work::Pictures { root, id, files } => {
-            keep_pictures(&root, &id, &files);
+        Work::Pictures {
+            root,
+            id,
+            files,
+            done,
+        } => {
+            done(keep_pictures(&root, &id, &files));
             Ok(())
         }
     };
@@ -335,28 +353,34 @@ pub fn save(
 
 /// Writes each of `files`, pictures of session `id`'s transcript, as it is named, in the
 /// session's directory under `root`, made private first. A name `wire::images` would not make
-/// is skipped, and a file there by that name is the picture, kept before. What goes wrong is
-/// logged without names. Returns how many were written.
-pub fn keep_pictures(root: &Path, id: &SessionId, files: &[(String, Arc<[u8]>)]) -> usize {
+/// is skipped, and a regular file there by that name is the picture, kept before. What goes
+/// wrong is logged without names. Returns the names of those kept, now or before, in order.
+pub fn keep_pictures(root: &Path, id: &SessionId, files: &[(String, Arc<[u8]>)]) -> Vec<String> {
+    let mut kept = Vec::new();
     let Some(directory) = session_directory(root, id) else {
-        return 0;
+        return kept;
     };
     let directory = match PrivateDir::open(directory) {
         Ok(directory) => directory,
         Err(e) => {
             log::warn!("could not keep a session's pictures: {}", e.kind());
-            return 0;
+            return kept;
         }
     };
-    let mut written = 0;
     for (name, bytes) in files.iter().filter(|(name, _)| is_kept_name(name)) {
-        match write_new(&directory.path().join(name), bytes) {
-            Ok(()) => written += 1,
-            Err(Failed::Taken) => {}
+        let path = directory.path().join(name);
+        match write_new(&path, bytes) {
+            Ok(()) => kept.push(name.clone()),
+            // Kept before, unless a link or another kind of file took its name.
+            Err(Failed::Taken) => {
+                if fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file()) {
+                    kept.push(name.clone());
+                }
+            }
             Err(Failed::Said(_)) => log::warn!("could not keep a session's picture"),
         }
     }
-    written
+    kept
 }
 
 /// Why one name could not be used.

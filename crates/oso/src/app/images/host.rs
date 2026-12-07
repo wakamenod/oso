@@ -16,7 +16,7 @@
 //! - A view not shown in a frame lets go of its pixels; one whose window or buffer is gone is
 //!   dropped. An animation no window shows stops.
 //! - An animation's next frame is due on a deadline of the event loop; each view of its buffer
-//!   then asks for it, and the animation goes on once one has shown it (`animation`). An
+//!   then asks for it, and the animation goes on once one has shown it (`animation`, `frames`). An
 //!   animation all of whose seen views stopped, as on a failed frame, stops.
 //! - Decoded pixels are kept within one budget (`cache`): a view takes its picture from there
 //!   when it holds it, and asks the helper nothing. A played animation whose frames fit is
@@ -30,6 +30,9 @@
 //!   sandbox. Off macOS no helper starts, and a view says that pictures are not shown there yet.
 //! - A PDF buffer's windows have views of their own (`pdfs`, step 5b), which share the cache,
 //!   the budget and the opener; the opener hands their files to a helper in its PDF role.
+//! - A native session's transcript's thumbnails (`thumbs`, step 8) share the cache and the
+//!   opener: their sizes are read as their files are kept, their pixels once a frame shows
+//!   their blocks.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -48,14 +51,16 @@ use super::super::draw::{ImageDrawn, ImageShows};
 use super::animation::{Animations, TOO_BIG};
 use super::cache::{Cache, Key, Pixels};
 use super::pages::PdfView;
-use super::prefetch::{Prefetch, Prefetches, fits};
+use super::prefetch::Prefetches;
 use super::transform::Room;
 use super::view::View;
 
 mod agents;
+mod frames;
 mod opener;
 mod pdfs;
 mod places;
+mod thumbs;
 
 #[cfg(target_os = "macos")]
 use opener::Open;
@@ -99,6 +104,8 @@ pub(in crate::app) struct Images {
     cache: Cache,
     /// The animations decoded ahead.
     prefetches: Prefetches,
+    /// A native session's transcript's thumbnails (step 8).
+    thumbs: thumbs::Thumbs,
 }
 
 fn not_asked_line(not_asked: NotAsked) -> &'static str {
@@ -296,6 +303,8 @@ impl App {
         for (slot, answer) in answers.collect::<Vec<_>>() {
             self.images.answered(slot, answer);
         }
+        // A size read frees the room to read the next.
+        self.probe_thumbs();
         self.frames_shown(Instant::now());
         self.note_pdfs();
         self.request_redraw();
@@ -338,6 +347,7 @@ impl App {
             not_asked_line(not_asked)
         };
         self.images.stop(slot, line);
+        self.probe_thumbs();
         self.request_redraw();
     }
 
@@ -358,31 +368,6 @@ impl App {
 }
 
 impl Images {
-    /// Makes an animation for each buffer a view read more than one frame of, and lets each
-    /// animation that awaits a frame go on if a view of its buffer shows that frame. Returns the
-    /// buffers whose animation it forgot, as their file has one frame now.
-    fn animate_shown(&mut self, now: Instant) -> Vec<BufferId> {
-        let mut stills = Vec::new();
-        for view in &self.views {
-            match view.info {
-                Some(info) if info.frames > 1 => {
-                    self.animations.get(view.buffer, view.revision, info.frames);
-                }
-                Some(_) if self.animations.forget(view.buffer) => stills.push(view.buffer),
-                _ => {}
-            }
-        }
-        let views = &self.views;
-        self.animations.showed(now, |buffer, frame| {
-            views
-                .iter()
-                .filter(|view| view.buffer == buffer && view.picture.is_some())
-                .find_map(|view| view.frame.filter(|(shown, _)| *shown == frame))
-                .map(|(_, delay_ms)| delay_ms)
-        });
-        stills
-    }
-
     /// `window`'s view of `buffer`, made, or started again if the buffer loaded since.
     fn view_for(&mut self, window: WindowId, buffer: BufferId, revision: u64) -> &mut View {
         let at = self.view_at(window, buffer, revision);
@@ -465,6 +450,10 @@ impl Images {
     /// Takes in the answer to the request of `slot`: a view's, whose pixels the cache keeps,
     /// or an animation's decoded ahead.
     fn answered(&mut self, slot: u64, answer: Answer) {
+        if self.thumbs.owns(slot) {
+            self.thumbs.answered(slot, answer, &mut self.cache);
+            return;
+        }
         if self.prefetches.owns(slot) {
             self.prefetches.answered(answer, &mut self.cache);
             return;
@@ -506,31 +495,6 @@ impl Images {
         view.answered(answer, version);
     }
 
-    /// Decodes ahead the frames of `buffer`'s animation, whose file is at `path`, if it plays
-    /// and they fit, at the size a seen window shows it.
-    fn decode_ahead(&mut self, buffer: BufferId, path: Option<PathBuf>) {
-        let Some(animation) = self.animations.of(buffer).filter(|each| each.playing()) else {
-            return;
-        };
-        let frames = animation.frames;
-        let shown = self.views.iter().find_map(|view| {
-            let picture = view
-                .picture
-                .as_ref()
-                .filter(|_| view.buffer == buffer && view.seen)?;
-            Some((view.revision, view.asked?, (picture.width, picture.height)))
-        });
-        let (Some((revision, asked, size)), Some(path)) = (shown, path) else {
-            return;
-        };
-        if fits(frames, size) {
-            let slot = self.next_slot;
-            self.next_slot += 1;
-            let prefetch = Prefetch::new(slot, (buffer, revision), path, asked, frames);
-            self.prefetches.start(prefetch);
-        }
-    }
-
     /// Lets go of the pixels of views not shown, and drops those whose window or buffer is
     /// gone.
     fn forget_unseen(&mut self, editor: &oso_core::editor::Editor) {
@@ -560,7 +524,8 @@ impl Images {
                 .buffer(buffer)
                 .map(oso_core::buffer::Buffer::revision)
         };
-        self.cache.keep(current);
+        let Self { cache, thumbs, .. } = self;
+        cache.retain(current, |serial| thumbs.has(serial));
         self.prefetches.keep(current);
     }
 }

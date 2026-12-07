@@ -81,6 +81,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         styled: false,
         marks: TextMarks::NONE,
         sprites: Default::default(),
+        pictures: &[],
     };
     list.push(Pane {
         id: PaneId(BUFFER_FLOAT_PANES + 1),

@@ -81,6 +81,7 @@ pub(super) fn excerpt<'a>(
         styled: false,
         marks: TextMarks::default(),
         sprites: Default::default(),
+        pictures: &[],
     }))
 }
 
@@ -112,5 +113,6 @@ pub(super) fn insertion<'a>(
         styled: false,
         marks: TextMarks::default(),
         sprites: Default::default(),
+        pictures: &[],
     }))
 }

@@ -446,6 +446,9 @@ pub enum NativeAction {
     /// From the transcript or the composer (step 3, part 3e): open the session's to-do strip
     /// to its rows, or fold it back to one line.
     Todo,
+    /// From the transcript or the composer (ADR 0231, step 8): turn the thumbnails of the
+    /// pictures its messages brought off, or back on; their label lines stay either way.
+    Pictures,
     /// From a plan's card (part 3d): edit the plan in `*plan: NAME*`, in place of the
     /// transcript.
     EditPlan,

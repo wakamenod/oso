@@ -129,6 +129,9 @@ pub enum UserEvent {
         SessionKey,
         Box<Result<crate::sessions::images::Kept, String>>,
     ),
+    /// The image thread kept these pictures of this native session's transcript, by name, now
+    /// or before (ADR 0231, step 8).
+    PicturesKept(SessionKey, Vec<String>),
     /// The viewer has answers to take (ADR 0231).
     #[cfg_attr(
         not(target_os = "macos"),

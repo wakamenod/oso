@@ -40,6 +40,7 @@ fn view(buffer: &Buffer) -> TextView<'static> {
         styled: false,
         marks: TextMarks::NONE,
         sprites: Default::default(),
+        pictures: &[],
     }
 }
 
