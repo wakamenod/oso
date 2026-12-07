@@ -390,7 +390,11 @@ fn move_to_window_line_top_bottom(ctx: &mut Ctx<'_>, args: Args) -> Result<(), C
     if screen.rows().is_empty() {
         return Ok(());
     }
-    let start = screen.rows().get(line).map(|row| row.start);
+    // A row of a block below a line goes to that line's last row (ADR 0250).
+    let start = screen.rows().get(..=line).and_then(|rows| {
+        let row = rows.iter().rev().find(|row| row.block.is_none())?;
+        Some(row.start)
+    });
     move_cursors(ctx, |display, s| {
         s.move_to(start.unwrap_or_else(|| motion::buffer_end(display)));
         Ok(())

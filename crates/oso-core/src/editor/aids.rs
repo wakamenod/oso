@@ -12,7 +12,7 @@ use crate::display_map::DisplaySnapshot;
 use crate::frame::{self, CellRect};
 use crate::motion;
 use crate::rope::Rope;
-use crate::window::{Screen, WindowId};
+use crate::window::{Screen, ScreenRow, WindowId};
 
 /// The most whitespace one row's walk back over its trailing run may pass.
 const ROW_CHARS: usize = 512;
@@ -96,7 +96,8 @@ impl Editor {
         let selections = window.selections.as_slice();
         let mut left = FRAME_CHARS;
         for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
-            if row.continues {
+            // A block's rows end no line (ADR 0250).
+            if row.continues || row.block.is_some() {
                 continue;
             }
             // A cursor anywhere on the line, found by a search: selections keep their order,
@@ -147,14 +148,13 @@ impl Editor {
 }
 
 /// The cells of the band on the display line `line` in the text region `text`, as `screen`
-/// shows it: every view row the line takes, if some of it is in view.
+/// shows it: every view row the line takes, if some of it is in view, but the rows of a block
+/// below it (ADR 0250).
 pub(super) fn line_band(line: usize, text: CellRect, screen: &Screen) -> Option<CellRect> {
     let rows = &screen.rows()[..screen.rows().len().min(text.rows)];
-    let top = rows.iter().position(|row| row.line == line)?;
-    let count = rows[top..]
-        .iter()
-        .take_while(|row| row.line == line)
-        .count();
+    let on_line = |row: &ScreenRow| row.line == line && row.block.is_none();
+    let top = rows.iter().position(on_line)?;
+    let count = rows[top..].iter().take_while(|row| on_line(row)).count();
     Some(CellRect {
         row: text.row + top,
         rows: count,

@@ -19,6 +19,7 @@ use crate::rows::tests::Recorder;
 use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, id, pane, rect, screen_of, theme};
 
+mod blocks;
 mod sprites;
 
 /// `text`'s highlights: `runs` as ranges with what each is, the rest plain.

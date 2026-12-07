@@ -71,7 +71,7 @@ pub fn other_cursor_cells(
     for row in screen.rows().iter().take(text.rows) {
         let (low, high) = shown_offsets((screen, display), row);
         // The buffer's end is on its last line's last row, where a cursor can be.
-        let last = !row.continues && row.line + 1 == display.row_count();
+        let last = !row.continues && row.block.is_none() && row.line + 1 == display.row_count();
         let high = if last { high + 1 } else { high };
         let first = all.partition_point(|selection| selection.cursor < low);
         for (index, selection) in all.iter().enumerate().skip(first) {

@@ -147,6 +147,10 @@ impl Editor {
         let current = self.review_current_in_pane(shown_window.buffer());
         let mut spans = std::mem::take(&mut out.spans);
         for (index, screen_row) in screen.rows().iter().enumerate().take(area.rows) {
+            // A block's row is no line's (ADR 0250).
+            if screen_row.block.is_some() {
+                continue;
+            }
             // The review's rows are buffer lines; `screen_row.line` counts display lines
             // (ADR 0229).
             let line = display.buffer_point(screen_row.start).row;

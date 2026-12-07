@@ -114,6 +114,7 @@ impl App {
             op @ (dev::UiOp::ShowBuffer(_) | dev::UiOp::Fold { .. } | dev::UiOp::Unfold { .. }) => {
                 self.dev_show(op)
             }
+            op @ dev::UiOp::SetBlocks { .. } => self.dev_show(op),
             dev::UiOp::Screenshot => {
                 self.take_screenshot(reply);
                 return None;
@@ -416,8 +417,8 @@ impl App {
         (keys.first()).is_some_and(|&key| self.typed_as_point_came(Typing::Key(key)))
     }
 
-    /// What changes what the selected window shows: `show-buffer`, and `fold` and `unfold` on
-    /// its buffer (ADR 0229). A frame shows what it did.
+    /// What changes what the selected window shows: `show-buffer`, and `fold` and `unfold`
+    /// (ADR 0229) and `set-blocks` (ADR 0250) on its buffer. A frame shows what it did.
     fn dev_show(&mut self, op: dev::UiOp) -> dev::Reply {
         let result = match op {
             dev::UiOp::ShowBuffer(buffer) => dev::show_buffer(&mut self.editor, buffer),
@@ -426,6 +427,9 @@ impl App {
                 placeholder,
             } => dev::fold(&mut self.editor, ranges, &placeholder),
             dev::UiOp::Unfold { start, end } => dev::unfold(&mut self.editor, start, end),
+            dev::UiOp::SetBlocks { lines, blocks } => {
+                dev::set_blocks(&mut self.editor, lines, &blocks)
+            }
             _ => return Err("not an op on what the window shows".into()),
         };
         if result.is_ok() {

@@ -53,7 +53,7 @@ pub const MAX_DEV_MESSAGE: usize = 1024;
 pub use crate::carry::Reply;
 pub use clipboard::ClipboardOp;
 use clipboard::parse_clipboard;
-use folds::parse_fold;
+use folds::{parse_fold, parse_set_blocks};
 pub use native_keys::{Native, NativeKey};
 use native_keys::{parse_native_click, parse_native_keys};
 
@@ -93,6 +93,12 @@ pub enum UiOp {
     },
     /// Show the outermost folds of the selected window's buffer that meet a range.
     Unfold { start: usize, end: usize },
+    /// Put blocks of whole rows below buffer lines of the selected window's buffer, each by
+    /// its line and rows, in place of those below lines `lines` (ADR 0250).
+    SetBlocks {
+        lines: Range<usize>,
+        blocks: Vec<(usize, u32)>,
+    },
     /// A request of a restart, as `oso-restart`'s pair asks it too (ADR 0120, step 11; ADR
     /// 0133): `check-handover`, `export-state`, `hand-over-terminals`, `import-terminals`,
     /// `import-state`, `export-text` and `import-text`.
@@ -216,6 +222,7 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
         },
         "show-buffer" => UiOp::ShowBuffer(parse_buffer(params).map_err(|m| bad(&id, m))?),
         "fold" | "unfold" => parse_fold(method, params).map_err(|m| bad(&id, m))?,
+        "set-blocks" => parse_set_blocks(params).map_err(|m| bad(&id, m))?,
         "check-handover" => UiOp::Restart(Op::CheckHandover {
             terminals: carry::terminals::asked(params).map_err(|m| bad(&id, m))?,
         }),
@@ -1037,6 +1044,33 @@ mod tests {
             Method::Ui(UiOp::ShowBuffer(3))
         );
         assert!(error(&line("show-buffer", "{}")).1.contains("\"buffer\""));
+    }
+
+    #[test]
+    fn parses_set_blocks() {
+        let line = |params: &str| format!(r#"{{"method": "set-blocks", "params": {params}}}"#);
+        assert_eq!(
+            parsed(&line(
+                r#"{"start": 0, "end": 9, "blocks": [[1, 3], [4, 2]]}"#
+            ))
+            .method,
+            Method::Ui(UiOp::SetBlocks {
+                lines: 0..9,
+                blocks: vec![(1, 3), (4, 2)],
+            })
+        );
+        assert_eq!(
+            parsed(&line(r#"{"start": 0, "end": 9, "blocks": []}"#)).method,
+            Method::Ui(UiOp::SetBlocks {
+                lines: 0..9,
+                blocks: Vec::new(),
+            })
+        );
+        for blocks in ["[[1]]", "[[1, -1]]", "[1, 3]", "{}", "[[1, 4294967296]]"] {
+            let params = format!(r#"{{"start": 0, "end": 9, "blocks": {blocks}}}"#);
+            assert!(error(&line(&params)).1.contains("blocks"), "{blocks}");
+        }
+        assert!(error(&line(r#"{"end": 9}"#)).1.contains("start"));
     }
 
     #[test]

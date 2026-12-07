@@ -198,7 +198,9 @@ impl Editor {
         };
         let mut screen = Screen::default();
         self.preview_screen(&mut screen);
+        // A block's rows hold no line (ADR 0250).
         let rows = (screen.rows().iter())
+            .filter(|row| row.block.is_none())
             .map(|row| {
                 let drawn = screen.drawn(row);
                 let at = |column, bias| {

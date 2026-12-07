@@ -441,7 +441,8 @@ the dev control socket ([ADR 0023](adr/0023-control-socket-protocol-and-restart.
   system says of it does not count there, so that a flow does not change with the machine's keyboard,
   which stays as it is. Every flow that shows a call says one or the other (`request::Keyboard`).
 - `get-text` reads whole rows, up to 512 KiB and 10,000 rows, and fails clearly
-  past that.
+  past that. Its rows are rows of text: unlike `get-state`'s `start_row` and `scroll.top`, they
+  do not count the rows of blocks below lines ([ADR 0250](adr/0250-the-blockmap.md)).
 - `show-buffer` shows a buffer by id, until `switch-to-buffer` arrives in M2.
 - `fold` hides `start..end` of the selected window's buffer, or each pair of `ranges`, behind
   `placeholder` (`...` if none is given), and `unfold` shows the outermost folds that meet
@@ -449,6 +450,12 @@ the dev control socket ([ADR 0023](adr/0023-control-socket-protocol-and-restart.
   secrets. `get-state`'s `folds` lists the outermost folds in the window's view, by offsets,
   buffer lines and placeholder, at most 256 of them; it is null for such a buffer. The agent
   channel has neither.
+- `set-blocks` puts blocks of whole blank rows below buffer lines of the selected window's
+  buffer, as a mode will put pictures there ([ADR 0250](adr/0250-the-blockmap.md)): `blocks`
+  holds pairs of a line and its rows, each keyed by its line, in place of the blocks below
+  lines `start..end`. It takes no buffer that may hold secrets. `get-state`'s visible rows give
+  each block once, `{ "block": rows }`, between the rows of text, as the agent channel's state
+  does, and a screenshot shows its rows blank. The agent channel does not have the request.
 - `dev-panic` panics on the UI thread outside the command boundary, and `dev-end-unasked` ends the event loop with nobody having agreed to it. The command `dev-panic`
   panics under the boundary. Each panic's message quotes the buffer's text, to show that it goes nowhere
   ([ADR 0062](adr/0062-emergency-save-and-the-panic-hook.md)). `--emergency-dir DIR`, as a dev build's first argument, sends the copies elsewhere, and the harness always passes it.

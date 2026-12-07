@@ -61,6 +61,18 @@ impl WrapSnapshot {
         row + start.blocks + before
     }
 
+    /// The rows of the block below view row `row`, 0 if none or if it is not its line's last.
+    /// O(1) with no blocks, else O(log n).
+    pub(crate) fn below(&self, row: usize) -> usize {
+        if self.block_rows() == 0 {
+            return 0;
+        }
+        match self.at_y(self.y_of(row) + 1) {
+            AtY::Block { row: at, rows, .. } if at == row => rows,
+            _ => 0,
+        }
+    }
+
     /// What is at `y`, clamped to the last: a view row, or a row of the block below one. O(1)
     /// with no blocks, else O(log n).
     pub(crate) fn at_y(&self, y: usize) -> AtY {

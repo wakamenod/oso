@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built, in part (2026-12-07); amended by 0245
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); amended by 0245
 - Date: 2026-12-06
 
 ## Context
@@ -1352,6 +1352,32 @@ readers.
     `y`s and rows both ways; anchors through `\r\n`, the last line and edits; a window that
     does not wrap getting rows and losing them; `C-n` over a block; the top never in a block
     after `C-v`, the wheel and `recenter`; a block taller than the window.
+- **7b, the screen and its readers:** a `Screen` gives a block's rows after its line's last
+  row, each a `ScreenRow` whose `block` is a `ScreenBlock { key, row, rows }`, with no text and
+  no point: `column` and `end_column` are `usize::MAX`, and `start` and `end` both where the
+  line's last row ends, so no number, cursor, region or match lands there. Every reader of a
+  screen's rows was looked at; those that went by a row's line or start now leave block rows
+  out: the renderer's text (which would have overflowed on one, scrolled 64 columns or more),
+  the current line's band, the gutter's current row, trailing whitespace, review and Org
+  bands, a transcript's, a card's and `*Spaces*`'s bands, a request's reading rows, read review
+  comments, the listed view's preview, and `move-to-window-line`, which goes to the line above
+  a block's row. Where a frame puts the cursor and a preedit's caret count the rows of blocks
+  above them; `C-M-a`'s recenter and a load's check of what a window reaches count rows as
+  the window does, through the new `Window::row_of`.
+  - **Agents and the dev socket:** `get-state`'s visible rows and the agent channel's give a
+    block once, `{ "block": rows }`, between the rows of text; the agent's, which are display
+    lines, read it through the new `DisplaySnapshot::block_rows_below` and count its rows
+    among the window's. `get-text`'s rows stay rows of text.
+  - **`set-blocks`**, a dev-only control request and `oso ctl set-blocks START END
+    [LINE:ROWS]...`, puts blocks on the selected window's buffer, each keyed by its line, and
+    refuses a buffer that may hold secrets.
+  - Tests: the screen's block rows, unwrapped and wrapped, cut at the window's end, from a top
+    after a block, with a preedit on and below the line; the gutter, the current line's band
+    and trailing whitespace beside a block; `get-state`'s and the agent's rows; the renderer
+    drawing nothing on block rows, scrolled far left or not; `set-blocks`'s parsing. An e2e
+    flow sets a block, reads it in `get-state`, goes over it with `C-n` and `C-p`, scrolls by
+    `C-u 3 C-v` and `C-u 1 M-v` past and back onto its line, and compares a frame with one of
+    the same text with three empty lines in its place.
 
 ## Changes to accepted ADRs
 

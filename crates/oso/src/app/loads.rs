@@ -590,10 +590,7 @@ fn reaches_offset(editor: &Editor, id: BufferId, offset: usize) -> bool {
     };
     let display = buffer.display();
     windows_showing(editor, id).any(|window| {
-        let row = match window.wrap_of(&display) {
-            Some(wrap) => wrap.row_of(&display, offset),
-            None => display.offset_to_display_point(offset).row,
-        };
+        let row = window.row_of(&display, offset);
         window::reaches(window.top_row(&display), window.size(), row)
     })
 }
