@@ -11,14 +11,15 @@
 //! `M-RET` deletes the outline's window (ADR 0245); and (step 5d-2) fold its entries with `TAB`
 //! and `Q`, and show the one `.` goes to; and (step 6b) search its pages' texts with `C-s`,
 //! the match marked on the page it goes to, `C-g` going back to where it began and `RET`
-//! staying, with `B` back.
+//! staying, with `B` back; and the wheel scrolls a page on to the next page at its bottom and
+//! back at its top.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a page is fitted, and the helper's drawing are in unit tests.
 
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::harness::{App, Scratch};
 use super::png::Png;
@@ -638,4 +639,45 @@ fn c_s_searches_the_pages_marks_the_match_and_c_g_or_ret_ends_it() {
     assert!(shown_pdf(&state).unwrap()["search"].is_null());
     app.send_keys("B");
     wait_for_page(&mut app, "P1/3");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_wheel_scrolls_a_pdf_s_page_on_to_the_next_page_and_back() {
+    let scratch = Scratch::new("pdf-wheel");
+    let file = scratch.write("tall.pdf", &pdf((100, 200), &["1 0 0", "0 0 1"]));
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("pdf-view-mode", |state| {
+        state["buffer"]["read_only"] == "pdf"
+    });
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    wait_for_page(&mut app, "P1/2");
+    // As wide as the window, the page is twice as tall as wide: taller than the window.
+    app.send_keys("W");
+    app.wait_for("fit width", |state| {
+        shown_pdf(state).is_some_and(|pdf| pdf["fit"] == "width")
+    });
+    let scrolled =
+        |state: &Value| shown_pdf(state).map_or(0, |pdf| pdf["scroll"]["y"].as_u64().unwrap_or(0));
+    let wheel = |lines: i64| json!({ "lines": [0, lines], "at": { "row": 5, "column": 10 } });
+    // A turn down scrolls the page, on its first page.
+    app.call("wheel", Some(wheel(-1)));
+    app.wait_for("a scroll", |state| scrolled(state) > 0);
+    wait_for_page(&mut app, "P1/2");
+    // On past its bottom: the next page; and up past its top: the page before, at its bottom.
+    for (lines, page) in [(-10, "P2/2"), (10, "P1/2")] {
+        let started = Instant::now();
+        while !app.state()["modeline"]
+            .as_str()
+            .is_some_and(|modeline| modeline.contains(page))
+        {
+            assert!(started.elapsed() < Duration::from_secs(10), "no {page}");
+            app.call("wheel", Some(wheel(lines)));
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    app.wait_for("the page before's bottom", |state| scrolled(state) > 0);
 }
