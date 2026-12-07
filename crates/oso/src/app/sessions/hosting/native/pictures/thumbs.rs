@@ -16,14 +16,12 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use oso_core::buffer::BufferId;
 use oso_core::display_map::{Block, MAX_BLOCK_HEIGHT};
 use oso_core::editor::Editor;
-use oso_core::frame::PixelGrid;
 
 use super::super::Native;
 use crate::app::App;
-use crate::app::draw::block_key;
+use crate::app::draw::{Room, block_key, room_of};
 use crate::sessions::images;
 use crate::sessions::native::render::PictureLine;
 use crate::sessions::native::rows::{Kind, RowChange};
@@ -45,15 +43,6 @@ pub(in super::super) struct Fitted {
     /// Each kept picture's block, by its file's name: its thumbnail's serial, its column and
     /// its height in physical pixels.
     blocks: HashMap<String, (u64, usize, u32)>,
-}
-
-/// The widest tiled window's text that shows a transcript, in device pixels, a cell's width of
-/// its text, and the scale of logical pixels to them.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Room {
-    width: f32,
-    cell: f32,
-    scale: f32,
 }
 
 /// The cell column a picture's label line of row kind `kind` starts its text at, and its
@@ -116,21 +105,6 @@ pub(in super::super) fn set_row_blocks(editor: &mut Editor, native: &Native, at:
         })
         .collect();
     editor.set_blocks(native.buffer, lines, &blocks);
-}
-
-/// The room of the widest tiled window that shows `buffer`, if one does.
-fn room_of(editor: &Editor, grid: PixelGrid, scale: f32, buffer: BufferId) -> Option<Room> {
-    let shows = |id| (editor.windows()).any(|each| each.id() == id && each.buffer() == buffer);
-    let width = (editor.frame().windows().iter())
-        .filter(|(id, _)| shows(*id))
-        .map(|(_, regions)| grid.rect(regions.text).width)
-        .reduce(f32::max)?;
-    let ([x0, _], [x1, _]) = (grid.cell(0, 0), grid.cell(1, 1));
-    Some(Room {
-        width,
-        cell: x1 - x0,
-        scale,
-    })
 }
 
 /// The size a picture of `size` shows at from `column` in `room`, as shown, and the height in

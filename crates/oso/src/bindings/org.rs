@@ -1,6 +1,7 @@
 //! Org mode's own key bindings (ADR 0228), in a keymap above the global one in an Org buffer:
 //! `C-c C-v t` and `C-c C-v C-t` tangle, `TAB`, `S-TAB` and `C-c C-TAB` fold, and `C-c C-n`,
-//! `C-c C-p`, `C-c C-f`, `C-c C-b` and `C-c C-u` go by headings, as in Emacs.
+//! `C-c C-p`, `C-c C-f`, `C-c C-b` and `C-c C-u` go by headings, and `C-c C-x C-v` shows the
+//! pictures links name (ADR 0246), as in Emacs.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -16,4 +17,5 @@ pub const ORG: &[(&str, &str)] = &[
     ("C-c C-f", "org-forward-heading-same-level"),
     ("C-c C-b", "org-backward-heading-same-level"),
     ("C-c C-u", "org-up-heading"),
+    ("C-c C-x C-v", "org-toggle-inline-images"),
 ];

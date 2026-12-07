@@ -159,6 +159,20 @@ impl Editor {
         self.wrap_pool = unspent;
     }
 
+    /// Whether the window at `index` holds rows that do not wrap while its buffer has neither
+    /// blocks nor scaled lines, nor wraps. O(1).
+    fn holds_unwanted_rows(&self, index: usize) -> bool {
+        let Some(window) = self.windows.get(index) else {
+            return false;
+        };
+        let Some(buffer) = self.buffer(window.buffer()) else {
+            return false;
+        };
+        let display = buffer.display();
+        window.wrap_map().is_some_and(WrapMap::is_unwrapped)
+            && !(buffer.wraps() || display.has_blocks() || display.has_scaled_lines())
+    }
+
     /// Whether the window at `index` may wrap: a tiled one, a buffer float's (ADR 0193), or a
     /// review comment's draft (ADR 0122).
     fn may_wrap(&self, index: usize) -> bool {
@@ -272,6 +286,12 @@ impl Editor {
                 if index < tiled && index != self.selected && !self.moved_windows.contains(&id) {
                     self.moved_windows.push(id);
                 }
+            }
+            // An edit that took the buffer's last block or scaled line away leaves rows that
+            // do not wrap, which it no longer wants: they go now, before another edit of the
+            // same command splices them (ADR 0250).
+            if self.holds_unwanted_rows(index) {
+                self.sync_wrap(index);
             }
         }
         // A draft's answer may take more rows or fewer (ADR 0122), and a docked window's

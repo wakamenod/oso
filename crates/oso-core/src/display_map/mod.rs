@@ -46,6 +46,7 @@ mod fold_map;
 mod folded;
 mod glyphs;
 mod hiding;
+mod image_watch;
 mod line_prefixes;
 mod markdown_headings;
 mod opened;
@@ -282,6 +283,8 @@ pub struct DisplayMap {
     conceal_revision: u64,
     /// What changed since the conceals were found, in no snapshot.
     conceal_watch: ConcealWatch,
+    /// What changed since the inline images' links were read (ADR 0246, PR 8), in no snapshot.
+    image_watch: Option<Box<ConcealWatch>>,
     /// The rows below lines (ADR 0250).
     blocks: BlockMap,
     /// How many times the blocks were set anew (ADR 0250).
@@ -303,6 +306,7 @@ impl DisplayMap {
             conceals: ConcealMap::new(buffer.len()),
             conceal_revision: 0,
             conceal_watch: ConcealWatch::default(),
+            image_watch: None,
             blocks: BlockMap::default(),
             block_revision: 0,
         }
@@ -343,6 +347,9 @@ impl DisplayMap {
         self.conceals
             .edit(replaced.clone(), inserted, self.tab_map.summary().bytes);
         self.conceal_watch.edit(&replaced, inserted);
+        if let Some(watch) = &mut self.image_watch {
+            watch.edit(&replaced, inserted);
+        }
         if let Some(section) = section {
             self.conceal_watch.dirty(section);
         }

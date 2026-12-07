@@ -37,6 +37,7 @@ mod held_starts;
 mod idle_quit;
 mod images;
 mod ime;
+mod inline_images;
 mod input;
 mod jejeje;
 mod jumps;
@@ -245,6 +246,8 @@ pub struct App {
     restart: restart::Restart,
     /// The windows' views of pictures, and the thread that opens their files (ADR 0231).
     images: images::Images,
+    /// The inline images of Org and Markdown buffers (ADR 0246, PR 8).
+    inline_images: inline_images::InlineImages,
     /// The browser: its updater, if its thread started (ADR 0206, step B7), and CEF (B1d).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser: browser::Browser,
@@ -371,6 +374,7 @@ impl App {
             handover: handover::Handover::default(),
             restart: restart::Restart::default(),
             images: images::Images::new(theme_directory),
+            inline_images: inline_images::InlineImages::default(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             browser: browser::Browser::new(browser_updates),
         }

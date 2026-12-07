@@ -36,7 +36,7 @@ const RED: [u8; 3] = [255, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
 
 /// A BMP of `width` × `height` pixels, all `colour`.
-fn bmp(size: (u32, u32), colour: [u8; 3]) -> Vec<u8> {
+pub(crate) fn bmp(size: (u32, u32), colour: [u8; 3]) -> Vec<u8> {
     bmp_of(size, |_, _| colour)
 }
 

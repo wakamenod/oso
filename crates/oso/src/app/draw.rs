@@ -45,7 +45,7 @@ pub(super) use pages::PageDrawn;
 pub(super) use pages::PageShows;
 #[cfg(unix)]
 pub(super) use thumbs::THUMB_IDS;
-pub(super) use thumbs::{ThumbDrawn, block_key};
+pub(super) use thumbs::{Room, ThumbDrawn, block_key, room_of};
 pub(super) use tiled::statuses_into;
 
 /// What a frame draws besides the editor's state, kept from frame to frame so that it is not

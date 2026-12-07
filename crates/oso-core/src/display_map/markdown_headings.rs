@@ -265,6 +265,12 @@ impl MarkdownHeadings {
         cursor.start().1
     }
 
+    /// Whether the line that starts at `start` is fenced code: inside a block that closes, its
+    /// closing fence too; false while off. O(log n).
+    pub(crate) fn in_code_at(&self, start: usize) -> bool {
+        self.in_code(self.fenced_at(start))
+    }
+
     /// Whether a line in fence state `fenced` is code: inside a block that closes.
     fn in_code(&self, fenced: Fenced) -> bool {
         let Some(tree) = self.tree.as_ref().filter(|_| fenced.state != OUT) else {

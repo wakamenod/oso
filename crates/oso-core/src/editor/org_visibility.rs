@@ -174,6 +174,7 @@ impl Editor {
     ///
     /// Org's error for a `:VISIBILITY:` before the first heading is said, as Emacs says it.
     pub fn org_opened(&mut self, id: BufferId) {
+        self.inline_images_reopened(id);
         let Some(buffer) = self.buffer(id).filter(|buffer| buffer.mode() == Mode::Org) else {
             self.org_look_off(id);
             return;

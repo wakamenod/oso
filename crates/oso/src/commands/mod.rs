@@ -47,6 +47,7 @@ mod format;
 pub(crate) mod help;
 mod images;
 pub(crate) mod indent;
+mod inline_images;
 mod isearch;
 pub(crate) mod jejeje;
 mod jump;
@@ -153,6 +154,7 @@ const TABLES: &[&[Command]] = &[
     files::COMMANDS,
     help::COMMANDS,
     images::COMMANDS,
+    inline_images::COMMANDS,
     pdfs::COMMANDS,
     pdf_outline::COMMANDS,
     pdf_search::COMMANDS,
@@ -632,6 +634,10 @@ mod tests {
         "native-session-toggle",
         "native-session-todo",
         "native-session-toggle-images",
+        // Shows the pictures a buffer's links name, which may start the view helper
+        // (ADR 0246, PR 8).
+        "org-toggle-inline-images",
+        "markdown-toggle-inline-images",
         "native-session-visit",
         "native-session-visit-pick",
         // A native session's composer, queue and permission card: the person's message and

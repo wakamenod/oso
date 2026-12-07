@@ -1628,6 +1628,25 @@ A src, example or export block in an Org file is drawn on a band of its own, fro
 `:extend t`. With `org-indent-mode` the band starts past each line's indentation. The current
 line's band is drawn over it. Quote and verse blocks have none, as in Org.
 
+## Pictures in Org and Markdown files
+
+`C-c C-x C-v` in an Org file shows the picture each link names below the link's line, as Org's
+`org-toggle-inline-images` does, and takes them away again. `C-c C-x C-i` does the same for a
+Markdown file's images, as markdown-mode's `markdown-toggle-inline-images`. They are off when a
+file opens, and opening a file reads none of the pictures it names.
+
+- In Org, a link with no description to a picture file, `[[file:diagram.png]]` or
+  `file:diagram.png`, shows it 500 pixels wide, a small one enlarged, as Org does with
+  `org-image-actual-width` set to 500. `#+attr_org: :width` is ignored, as it is there.
+- In Markdown, `![alt](diagram.png)` shows it at its own size, at most 700 pixels wide.
+- Neither is wider than the window's text: a wider one is scaled down to it.
+- A relative path is read from the file's directory, and `~/` from your home directory. Web
+  addresses are never fetched. A missing file, or one that cannot be read, shows nothing.
+- A link in a src block, in fenced code or in a folded entry shows nothing.
+- A file is read only once its line is on screen, and decoded by oso's view helper, in its
+  sandbox, as in image-mode. A buffer that may hold secrets shows none.
+- Pictures show on macOS and Linux.
+
 ## Indenting code in Org src blocks
 
 `TAB` on a line of a src block's code indents it by the block's language, as Org does with its

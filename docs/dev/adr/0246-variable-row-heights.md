@@ -91,7 +91,8 @@ part of this ADR; it would come with a decision of its own.
    buffer, as Emacs's `C-c C-x C-v` and `C-c C-x C-i`.
    - A link to a local image file, `[[file:x.png]]` or `![alt](x.png)`, gets a block below its
      line, the picture's height, at most the text column's width and ADR 0231's 400 logical px
-     unless a width is given (`#+attr_org: :width`).
+     unless a width is given (`#+attr_org: :width`). PR 8 replaced these sizes with the
+     author's Emacs settings; see "PR 8, as built".
    - Decoding is ADR 0231's helper's, never in oso's process, with its size caps; a file is read
      only once its block would show. Remote addresses are never fetched. Opening a file still
      reads nothing it names until the command turns images on.
@@ -477,6 +478,58 @@ The plan's questions were answered on 2026-12-08; the author answered the visibl
   buffer's screen as it opens, after a fence is typed and in another mode; the classes of
   headings by level. The e2e flow `scaled_lines.rs` reads a Markdown file's rows through the
   dev socket.
+
+## PR 8, as built
+
+The plan's questions were answered on 2026-12-08; the author chose the sizes.
+
+- **Sizes (amends §6, use 3):** the 400 logical px cap and `#+attr_org: :width` are replaced by
+  the author's Emacs settings: `org-image-actual-width` 500, `markdown-max-image-size`
+  `(700 . nil)`, and `org-image-max-width` left at its default.
+  - Org: a picture shows 500 logical px wide, its height to scale. A smaller one is enlarged.
+    `#+attr_org` is ignored, as it is with a number for `org-image-actual-width`. There is no
+    height cap. The `:max-width` Org adds is not applied: Emacs's `:width` takes precedence
+    over it.
+  - Markdown: a picture shows at its own size, one of its pixels a logical px, at most 700
+    logical px wide, never enlarged, with no height cap.
+  - The one deviation: both are at most the widest window's text column wide. Emacs cuts a
+    picture wider than the window at its edge; oso scales it to the column.
+  - A block is at most `MAX_BLOCK_HEIGHT` tall.
+  - A transcript's thumbnails keep their fit in physical px (PR 5): a picture's pixel a device
+    pixel, never enlarged.
+- **Which links:**
+  - Org: a bracket link with no description whose target is `file:` or a path starting `/`,
+    `./`, `../` or `~/`, and a plain `file:` link. The `::search` part is dropped.
+  - Markdown: `![alt](dest)`, its title and `<dest>` forms, outside code spans.
+  - The file's extension must be a picture's. A link with a scheme, a `//` or `\\` start or a
+    remote `/host:` path is never read.
+  - None in Org's src, example or export blocks, in Markdown's fenced code, or in a fold.
+  - A line shows its first readable picture only.
+- **Paths:** a relative path is read from the buffer's file's directory; with no file, none is
+  read. `~/` is read from the home directory; an absolute path, `..` included, as it is. A
+  missing file, or one whose size or pixels cannot be read, has no block.
+- **Turning it on:** both commands toggle the whole buffer, and are `Person`, as a picture may
+  start the view helper. A buffer that may hold secrets refuses, and one that becomes secret
+  shows none. An Org buffer past the outline's size limit refuses. A revert keeps them on; a
+  change of mode turns them off.
+- **Reading:** only lines a window shows ask a picture's size, through the thumbnails' path
+  (ADR 0231, step 8), one owner per buffer beside the transcripts'. Lines edited out of view
+  are set again from the sizes already read, while the buffer has blocks; with none, only the
+  lines in view are read, so turning images on in a large file costs what the view holds. Core
+  keeps the edited lines (`image_watch`,
+  following edits as the conceals' watch does), and the host sets their blocks before each
+  frame. When images go off or the buffer closes, its thumbnails are forgotten, so turning
+  them on again reads the files anew.
+- **A fix of PR 5 and 6a's kept rows:** an edit that took a buffer's last block or scaled line
+  away left a window that does not wrap holding rows it no longer wanted until the next frame;
+  a second edit of the same command spliced them and could panic with Org's conceals.
+  `commit_views` now drops them at once, an O(1) check per window. A regression test and a
+  proptest of a host setting blocks through random edits cover it.
+- **Tests:** the scanners by table, positive and negative; the toggle's refusals, folds, code
+  blocks, edited lines and modes in oso-core; the sizes and paths in the host. The e2e flow
+  `inline_images.rs` checks the blocks' heights, the blue picture drawn exactly 500 logical px
+  wide past its `#+attr_org` width, edits, a fold, turning off, and a Markdown picture at its
+  own size. The dev socket's `get-state` gives the window's `scale`.
 
 ## Consequences
 
