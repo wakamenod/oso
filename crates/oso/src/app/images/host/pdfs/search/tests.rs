@@ -19,7 +19,7 @@ use super::texts::Texts;
 
 /// A page whose text is `lines`, each character 1/100 of the page wide, the line `n` at a
 /// height of `n / 10`, with a line break drawn nowhere between lines.
-fn page(lines: &[&str]) -> Arc<PageText> {
+pub(super) fn page(lines: &[&str]) -> Arc<PageText> {
     let mut page = PageText::default();
     for (row, line) in lines.iter().enumerate() {
         if row > 0 {
@@ -45,7 +45,7 @@ fn regex(string: &str) -> Option<regex::Regex> {
     .regex()
 }
 
-fn buffer() -> BufferId {
+pub(super) fn buffer() -> BufferId {
     Editor::with_buffer(Buffer::from_text("a.pdf", ""))
         .window()
         .buffer()

@@ -29,6 +29,8 @@ pub use edit::MAX_CROSSINGS;
 pub use modes::FONT_LOCK;
 // Only the images host, on Unix, lists the labels and builds outlines.
 #[cfg(unix)]
+pub use pdf_occur::{PDF_OCCUR_ANSWER, PDF_OCCUR_HISTORY};
+#[cfg(unix)]
 pub(crate) use pdf_outline::{fold_long as fold_long_outline, open_to as open_outline_to};
 pub use pdf_search::PDF_SEARCH_KEYS;
 #[cfg(unix)]
@@ -59,6 +61,7 @@ mod minibuffer;
 mod modes;
 mod motion;
 pub(crate) mod org;
+mod pdf_occur;
 mod pdf_outline;
 mod pdf_search;
 mod pdfs;
@@ -153,6 +156,7 @@ const TABLES: &[&[Command]] = &[
     pdfs::COMMANDS,
     pdf_outline::COMMANDS,
     pdf_search::COMMANDS,
+    pdf_occur::COMMANDS,
     enghi::COMMANDS,
     indent::COMMANDS,
     isearch::COMMANDS,
@@ -922,8 +926,11 @@ mod tests {
         "pdf-isearch-backward",
         "pdf-isearch-done",
         "pdf-isearch-forward",
+        "pdf-isearch-occur",
         "pdf-isearch-repeat-backward",
         "pdf-isearch-repeat-forward",
+        "pdf-occur",
+        "pdf-occur-done",
         "imenu",
         // The theme, which is the person's and is remembered on disk (ADR 0089).
         "load-theme",

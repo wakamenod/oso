@@ -390,7 +390,7 @@ pub fn markdown_keymap(registry: &Registry) -> Keymap {
 
 /// image-mode's own keymap, above the global one in an image-mode buffer, a picture's file's
 /// shown as text, pdf-view-mode's and a PDF outline's (ADR 0231); empty without their commands.
-pub fn image_keymaps(registry: &Registry) -> [Keymap; 4] {
+pub fn image_keymaps(registry: &Registry) -> [Keymap; 5] {
     (images::TABLES).map(|table| Keymap::from_table(registry, table).unwrap_or_default())
 }
 

@@ -11,6 +11,7 @@
 //!   window just made to show the PDF opens at that page.
 //! - A built outline is folded as pdf-tools' opens (step 5d-2): only its top level if it is
 //!   longer than one and a half frames; and `.` shows the entry it goes to.
+//! - The outline is kept from the agent channel while the PDF's buffer is (step 6c).
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{OutlineAct, PdfChange};
@@ -107,7 +108,7 @@ impl App {
         {
             outline.window = window;
             let buffer = outline.buffer;
-            return self.display_outline(buffer, select);
+            return self.display_list(buffer, select);
         }
         match lists.outline(pdf, revision) {
             Some(Ok(entries)) => self.build_outline((window, pdf, revision), &entries, select),
@@ -169,18 +170,20 @@ impl App {
         outline.revision = revision;
         outline.lines = lines;
         let buffer = outline.buffer;
+        super::lists::follow_pdf_for_agents(&mut self.editor, pdf, buffer);
         self.editor.set_internal_text(buffer, &text);
         crate::commands::fold_long_outline(&mut self.editor, buffer);
-        self.display_outline(buffer, select);
+        self.display_list(buffer, select);
         if kept.is_none() {
             self.editor.message(TRY);
         }
         self.request_redraw();
     }
 
-    /// Shows the outline `buffer` in the window that shows it, else in another one, split off
-    /// if there is none, as Emacs's `display-buffer`; selected if `select`.
-    fn display_outline(&mut self, buffer: BufferId, select: bool) {
+    /// Shows the list `buffer`, an outline or an occur list, in the window that shows it, else in
+    /// another one, split off if there is none, as Emacs's `display-buffer`; selected if
+    /// `select`.
+    pub(super) fn display_list(&mut self, buffer: BufferId, select: bool) {
         let shown = (self.editor.windows())
             .find(|window| window.buffer() == buffer)
             .map(oso_core::window::Window::id);
@@ -202,22 +205,37 @@ impl App {
     /// The window that shows `outline`'s PDF: the one it last went to, else any, else, if
     /// `make`, one beside the outline's it is shown in now.
     fn pdf_window(&mut self, outline: &OutlineBuffer, make: bool) -> Option<WindowId> {
+        let window = self.pdf_window_for((outline.pdf, outline.window), make)?;
+        let kept =
+            (self.images.kept.lists.buffers.iter_mut()).find(|kept| kept.buffer == outline.buffer);
+        if let Some(kept) = kept {
+            kept.window = window;
+        }
+        Some(window)
+    }
+
+    /// The window that shows `pdf`, for a list of it: `last`, the one the list last went to, if
+    /// it still does, else any, else, if `make`, one beside the selected one it is shown in now.
+    pub(super) fn pdf_window_for(
+        &mut self,
+        (pdf, last): (BufferId, WindowId),
+        make: bool,
+    ) -> Option<WindowId> {
         let shows = |id: WindowId| {
-            (self.editor.windows())
-                .any(|window| window.id() == id && window.buffer() == outline.pdf)
+            (self.editor.windows()).any(|window| window.id() == id && window.buffer() == pdf)
         };
-        let found = if shows(outline.window) {
-            Some(outline.window)
+        let found = if shows(last) {
+            Some(last)
         } else {
             (self.editor.windows())
-                .find(|window| window.buffer() == outline.pdf)
+                .find(|window| window.buffer() == pdf)
                 .map(oso_core::window::Window::id)
         };
         let window = match found {
             Some(window) => window,
             None if make => match self.editor.other_or_split_below(|_, _| true, false) {
                 Ok(window) => {
-                    self.editor.show_in(window, outline.pdf);
+                    self.editor.show_in(window, pdf);
                     window
                 }
                 Err(too_small) => {
@@ -227,16 +245,11 @@ impl App {
             },
             None => return None,
         };
-        let kept =
-            (self.images.kept.lists.buffers.iter_mut()).find(|kept| kept.buffer == outline.buffer);
-        if let Some(kept) = kept {
-            kept.window = window;
-        }
         Some(window)
     }
 
     /// Shows `page`, from 0, in `window`'s view of `pdf`: at once, or as the view opens.
-    fn show_pdf_page(&mut self, window: WindowId, pdf: BufferId, page: u32) {
+    pub(super) fn show_pdf_page(&mut self, window: WindowId, pdf: BufferId, page: u32) {
         let Some(revision) = self
             .editor
             .buffer(pdf)
@@ -258,7 +271,7 @@ impl App {
     }
 
     /// The row of the primary cursor of `window`, the selected one.
-    fn point_row(&self, window: WindowId) -> usize {
+    pub(super) fn point_row(&self, window: WindowId) -> usize {
         let (shown, buffer) = self.editor.current();
         if shown.id() != window {
             return 0;

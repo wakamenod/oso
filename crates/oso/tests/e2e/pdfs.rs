@@ -12,7 +12,8 @@
 //! and `Q`, and show the one `.` goes to; and (step 6b) search its pages' texts with `C-s`,
 //! the match marked on the page it goes to, `C-g` going back to where it began and `RET`
 //! staying, with `B` back; and the wheel scrolls a page on to the next page at its bottom and
-//! back at its top.
+//! back at its top; and (step 6c) `M-s o` lists the lines that match in a buffer of their own,
+//! whose keys show a match in the PDF's window, and lists a search's string from its prompt.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a page is fitted, and the helper's drawing are in unit tests.
@@ -680,4 +681,102 @@ fn the_wheel_scrolls_a_pdf_s_page_on_to_the_next_page_and_back() {
         }
     }
     app.wait_for("the page before's bottom", |state| scrolled(state) > 0);
+}
+
+/// Waits until the list shows and the PDF's window stays selected, the pages all searched.
+fn wait_for_list(app: &mut App, matches: &str) {
+    let said = format!("Occur search finished with {matches}");
+    app.wait_for("the list", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|windows| windows.len() == 2)
+            && state["buffer"]["name"] == "texts.pdf"
+            && state["echo"] == said.as_str()
+    });
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn m_s_o_lists_the_lines_that_match_and_shows_a_match_in_the_pdf_s_window() {
+    let scratch = Scratch::new("pdf-occur");
+    let file = scratch.write("texts.pdf", &texts());
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("pdf-view-mode", |state| {
+        state["buffer"]["read_only"] == "pdf"
+    });
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    wait_for_page(&mut app, "P1/3");
+
+    // `M-s o` lists the two lines with `word`, in another window, the PDF's staying selected.
+    app.send_keys("M-s o");
+    wait_for_prompt(&mut app, "List lines matching regexp: ");
+    app.send_keys("w o r d RET");
+    wait_for_list(&mut app, "2 matches");
+    app.send_keys("C-x o");
+    let state = app.wait_for("the list selected", |state| {
+        state["buffer"]["name"] == "*PDF-Occur*"
+    });
+    let rows = &state["text"]["rows"];
+    assert_eq!(rows[0], "2 matches in document `texts.pdf`");
+    assert_eq!(rows[1], "2: a word here");
+    assert_eq!(rows[2], "3: another word");
+    // The list's matches are highlighted too: the page's mark is counted past them.
+    let unmarked = tinted(&app.screenshot());
+
+    // `RET` on the second shows its page, its match marked, and selects the PDF's window.
+    app.send_keys("n n RET");
+    wait_for_page(&mut app, "P3/3");
+    app.wait_for("the PDF selected", |state| {
+        state["buffer"]["name"] == "texts.pdf"
+    });
+    let started = Instant::now();
+    while tinted(&app.screenshot()) < unmarked + 200 {
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the match was not marked"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    // `C-o` on the first shows its page and stays in the list; `q` deletes the list's window,
+    // which `M-s o` split off.
+    // The modeline is the list's, selected: the page is the PDF's state's, from 1.
+    app.send_keys("C-x o p C-o");
+    app.wait_for("the second page, the list still selected", |state| {
+        state["buffer"]["name"] == "*PDF-Occur*"
+            && shown_pdf(state).is_some_and(|pdf| pdf["page"] == 2)
+    });
+    app.send_keys("q");
+    app.wait_for("one window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|windows| windows.len() == 1)
+            && state["buffer"]["name"] == "texts.pdf"
+    });
+
+    // The prompt offers the last pattern, which `RET` takes.
+    app.send_keys("M-s o");
+    wait_for_prompt(&mut app, "List lines matching regexp (default word): ");
+    app.send_keys("RET");
+    wait_for_list(&mut app, "2 matches");
+    app.send_keys("C-x o q");
+    app.wait_for("one window again", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|windows| windows.len() == 1)
+    });
+
+    // In a search's prompt, `M-s o` ends the search where it is and lists its string.
+    app.send_keys("C-s");
+    wait_for_prompt(&mut app, "I-search: ");
+    app.send_keys("a n o t h e r");
+    wait_for_page(&mut app, "P3/3");
+    wait_for_match(&mut app, 1);
+    app.send_keys("M-s o");
+    wait_for_list(&mut app, "1 match");
+    let state = wait_for_page(&mut app, "P3/3");
+    assert!(shown_pdf(&state).unwrap()["search"].is_null());
 }

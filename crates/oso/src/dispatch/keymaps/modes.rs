@@ -26,8 +26,8 @@ pub(super) struct Modes {
     /// file's shown as text by `C-c C-c`, above its mode's (ADR 0231).
     image: [Keymap; 2],
     /// pdf-view-mode's own keys, above the global ones in a PDF's buffer (ADR 0231, step 5b-2),
-    /// and those of a PDF's outline (step 5d).
-    pdf: [Keymap; 2],
+    /// and those of a PDF's outline (step 5d) and of its occur list (step 6c).
+    pdf: [Keymap; 3],
     /// Org's own keys, above the global ones in an Org buffer, and `*Tangle*`'s (ADR 0228).
     org: [Keymap; 2],
     /// A `*Brief*` buffer's own keys, and a `*Worktrees*` buffer's, above the global ones
@@ -103,8 +103,8 @@ impl Modes {
     /// The default keymaps of the major modes over the commands in `registry`.
     pub(super) fn new(registry: &Registry) -> Self {
         let (list, copy) = bindings::recovery_keymaps(registry);
-        let [image, image_text, pdf, pdf_outline] = bindings::image_keymaps(registry);
-        let (image, pdf) = ([image, image_text], [pdf, pdf_outline]);
+        let [image, image_text, pdf, pdf_outline, pdf_occur] = bindings::image_keymaps(registry);
+        let (image, pdf) = ([image, image_text], [pdf, pdf_outline, pdf_occur]);
         // `*pulls: SPACE*`'s table is its commands' own, as a pull request's is (ADR 0243).
         let pulls = crate::commands::agent_sessions::PULL_KEYS;
         let space_pulls = Keymap::from_table(registry, pulls).unwrap_or_default();
@@ -162,12 +162,12 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 48] {
+    pub(super) fn all(&self) -> [&Keymap; 49] {
         let Self {
             copy: [list, copy],
             markdown,
             image: [image, image_text],
-            pdf: [pdf, pdf_outline],
+            pdf: [pdf, pdf_outline, pdf_occur],
             org: [org, tangle],
             worktrees: [brief, worktrees],
             sessions,
@@ -214,6 +214,7 @@ impl Modes {
             image_text,
             pdf,
             pdf_outline,
+            pdf_occur,
             org,
             tangle,
             brief,
@@ -288,6 +289,7 @@ impl Modes {
             | Mode::Todo => None,
             Mode::Pdf => Some(&self.pdf[0]),
             Mode::PdfOutline => Some(&self.pdf[1]),
+            Mode::PdfOccur => Some(&self.pdf[2]),
             Mode::Help => Some(&self.help),
             Mode::Image(_) => Some(&self.image[0]),
             Mode::NativeSession => Some(&self.native),

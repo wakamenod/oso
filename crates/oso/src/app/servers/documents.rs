@@ -68,6 +68,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         | Mode::Worktrees
         | Mode::SpacePulls
         | Mode::PdfOutline
+        | Mode::PdfOccur
         | Mode::Help
         | Mode::Review
         | Mode::ReviewFiles

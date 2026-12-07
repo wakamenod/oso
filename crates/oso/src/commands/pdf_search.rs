@@ -19,10 +19,12 @@ pub const PDF_SEARCH_ANSWER: &str = "pdf-isearch-done";
 pub const PDF_SEARCH_HISTORY: &str = "pdf-isearch";
 
 /// The keys of a PDF's search's prompt, above the minibuffer's: the next match and the one
-/// before, or with nothing typed, the last string searched for.
+/// before, or with nothing typed, the last string searched for; and the lines the string
+/// matches listed (step 6c).
 pub const PDF_SEARCH_KEYS: &[(&str, &str)] = &[
     ("C-s", "pdf-isearch-repeat-forward"),
     ("C-r", "pdf-isearch-repeat-backward"),
+    ("M-s o", "pdf-isearch-occur"),
 ];
 
 /// A PDF's search's commands.

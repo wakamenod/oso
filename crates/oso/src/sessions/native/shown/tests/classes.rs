@@ -124,6 +124,7 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::UsageBar
         | Highlight::UsageWarning
         | Highlight::UsageCritical
+        | Highlight::Match
         | Highlight::Terminal(_)
         | Highlight::OrgHeading(_)
         | Highlight::OrgMeta

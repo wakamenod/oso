@@ -8,11 +8,14 @@
 //! - Both are kept by buffer and revision: a revert reads them again.
 //! - A list a view asked for whose view went away is asked for again by another.
 //! - Each label is listed once, at its first page, with that page from 1 as its annotation.
+//! - A buffer that lists a PDF's text, as its outline does, is kept from the agent channel
+//!   while the PDF's own buffer is: it may hold secrets, or it is withheld.
 
 use std::sync::Arc;
 
 use oso_core::buffer::BufferId;
 use oso_core::complete::Candidate;
+use oso_core::editor::Editor;
 use oso_core::window::WindowId;
 use oso_view::client::Answer;
 use oso_view::message::OutlineEntry;
@@ -220,6 +223,21 @@ impl Lists {
             }
         }
         self.buffers.retain(|outline| alive(outline.buffer));
+    }
+}
+
+/// Keeps `list`, a buffer built from the PDF `pdf`'s text, from the agent channel while the
+/// PDF's own buffer is kept from it, as one that may hold secrets or one withheld; else lets
+/// the channel read it. With the PDF's buffer gone, it stays as it was.
+pub(super) fn follow_pdf_for_agents(editor: &mut Editor, pdf: BufferId, list: BufferId) {
+    let Some(withheld) = editor
+        .buffer(pdf)
+        .map(|pdf| pdf.is_secret() || pdf.withheld_from_agents())
+    else {
+        return;
+    };
+    if let Some(buffer) = editor.buffer_mut(list) {
+        buffer.set_withheld_from_agents(withheld);
     }
 }
 

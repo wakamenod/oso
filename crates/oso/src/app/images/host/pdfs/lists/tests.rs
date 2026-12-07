@@ -13,7 +13,7 @@ use oso_view::client::{Answer, Ask};
 use oso_view::message::{Format, OutlineEntry};
 
 use super::super::super::super::pages::{List, PdfView};
-use super::{Lists, candidates};
+use super::{Lists, candidates, follow_pdf_for_agents};
 
 /// The text area in device pixels.
 const AREA: (u32, u32) = (800, 600);
@@ -156,4 +156,28 @@ fn what_a_gone_view_asked_for_is_asked_for_again_and_old_revisions_go() {
 #[test]
 fn no_labels_list_nothing() {
     assert!(candidates(&[]).is_empty());
+}
+
+#[test]
+fn a_list_of_a_pdf_kept_from_agents_is_kept_from_them_too() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("plain.pdf", ""));
+    let plain = editor.window().buffer();
+    // A file whose path could not be resolved counts as one that may hold secrets.
+    let mut secret = Buffer::visiting(std::path::PathBuf::from("/nowhere/.ssh/keys.pdf"));
+    secret.judge_secret(None);
+    assert!(secret.is_secret());
+    let secret = editor.add_buffer(secret);
+    let mut withheld = Buffer::from_text("withheld.pdf", "");
+    withheld.withhold_from_agents();
+    let withheld = editor.add_buffer(withheld);
+    let list = editor.add_buffer(Buffer::from_text("*Outline*", ""));
+    let kept = |editor: &Editor| editor.buffer(list).unwrap().withheld_from_agents();
+    for (pdf, from_agents) in [(secret, true), (plain, false), (withheld, true)] {
+        follow_pdf_for_agents(&mut editor, pdf, list);
+        assert_eq!(kept(&editor), from_agents);
+    }
+    // With the PDF's buffer gone, the list stays as it was.
+    editor.kill_buffer(withheld);
+    follow_pdf_for_agents(&mut editor, withheld, list);
+    assert!(kept(&editor));
 }

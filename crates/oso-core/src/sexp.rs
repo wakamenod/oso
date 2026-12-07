@@ -97,6 +97,7 @@ impl Table {
             | Mode::Worktrees
             | Mode::SpacePulls
             | Mode::PdfOutline
+            | Mode::PdfOccur
             | Mode::Help
             | Mode::Review
             | Mode::ReviewFiles

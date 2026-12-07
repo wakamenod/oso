@@ -1137,6 +1137,11 @@ viewer. Search stays step 6.
   scrolls within the page; and with Control it zooms a step a turn, by 1.2 or 0.8, as it does
   a picture (step 4b). Tests: the changes a turn asks of a PDF and of a picture; e2e: the
   wheel over a zoomed page scrolls it, and on past its bottom to the next page.
+- **The outline kept from agents (fixed on 2026-12-07, with step 6c):** 5d-1 built
+  `*Outline NAME*` as an internal buffer the agent channel could read, whatever the PDF's own
+  buffer was. A PDF whose buffer may hold secrets, or is withheld from agents, has its outline
+  withheld too, each time it is built; with the PDF's buffer gone, it stays as it was. Test:
+  a list of a secret PDF, a withheld one and a plain one.
 
 ## Step 6, as built
 
@@ -1235,6 +1240,60 @@ pdf-tools' `pdf-isearch.el` and `pdf-occur.el` were read for what they do, nothi
     the flag kept with its own prompt; the least scroll above or below the float, or none;
     a float's part of a window's text area, half a row wider each way. The e2e flow of 6b sees the float go low over the
     second page's match, which a whole page shows under it.
+- **6c, `M-s o`:** in pdf-view-mode `pdf-occur` lists each match in the PDF's text, with the
+  line it is on, in `*PDF-Occur*`, as pdf-tools' `pdf-occur` does.
+  - **The prompt:** the host opens it, as the search's, so that it can offer the last
+    pattern: "List lines matching regexp: ", or "List lines matching regexp (default X): ",
+    which `RET` with nothing typed takes; with a prefix argument "List lines containing
+    string: ", matched as it is. Its history is `pdf-occur`. The regexp is the regex crate's,
+    compiled as query-replace's, with its limits and smart case, so the prompt says "regexp"
+    where pdf-tools says "PCRE"; one that does not compile keeps the prompt open, saying why.
+  - **`M-s o` in the search's prompt** (`pdf-isearch-occur`) ends the search where it is, as
+    `RET` does, and lists what its string finds, through the search's own regex, migemo and
+    lax white space too, as the search last read it.
+  - **The search:** the pages are searched in order, one text at a time through a view of the
+    PDF, from the search's texts, which they share; the search under way asks first. Each event
+    searches for at most 2 ms, as the search does. A PDF no window shows waits until one does.
+    At most 10 000 matches are listed; past them the header says "[stopped: too many
+    matches]".
+  - **The buffer:** internal, `Mode::PdfOccur` ("PDF Occur"), read-only, lines truncated, and
+    listed and killed as a person's buffer, as the outline's. One buffer, written again for
+    each pattern, as pdf-tools' is; it shows in the window that shows it, else in another, split
+    off below if there is none, and the PDF's window stays selected, as Emacs's occur leaves
+    it (Q1). Its first line is "N matches in document `NAME`", with " [N pages left]" while the
+    pages are searched; then one line a match, its page from 1, right-aligned to the PDF's last
+    page's width, `: ` and its line, the match highlighted through the new `Highlight::Match`
+    (Q2), in `CompletionMatch`'s colour: a highlight colours text alone, and `SearchMatch`
+    colours only what is behind it. A line runs from the line break before the match to the one
+    after it; a match across lines shows each break as `\n`, as pdf-tools does. The line is
+    cleaned as an outline's title is, and cut after 200 characters with `…`. While pages are
+    searched, the buffer is written again at most every 200 ms, its windows' cursors kept on
+    their lines; once all are, the echo area says "Occur search finished with N matches".
+  - **Its keys:** `RET` (`pdf-occur-goto-occurrence`) shows the line's match in the PDF's
+    window, marked in `SearchCurrent`'s face and scrolled into view, and selects that window;
+    `C-o` and `SPC` (`pdf-occur-view-occurrence`) show it and stay; `g`
+    (`pdf-occur-revert-buffer`) lists the pattern again, in the PDF as it is now; `n` and `p`
+    move by lines; `q` is `quit-window`, which deletes the window `M-s o` split off (ADR 0245).
+    The PDF's window is chosen as the outline's is. The page goes through the view as `M-g g`
+    goes, so its history keeps it. The match stays marked while its page shows, until a search
+    starts or another match is shown. A list of a PDF killed says "PDF buffer was killed", and
+    one changed since says so and that `g` lists it again. pdf-tools' tablist sorting and
+    marks, and its lists of several PDFs, are left out.
+  - **Agents:** the list holds the PDF's text, so each build withholds it from them while the
+    PDF's buffer is, a secret or withheld, as the outline's now is (the fix to 5d-1 under step
+    5); else they read it as any buffer (Q5). Nothing logs the text or the pattern.
+  - **API:** `PdfChange::Occur(OccurAct)`, with `OccurAct` `Read { literal }`, `Start {
+    pattern }`, `FromSearch`, `Goto`, `View` and `Again`; as `Start` holds a `String`,
+    `PdfChange`, `ImageChange` and `ImageRequest` are no longer `Copy`. `Mode::PdfOccur` and
+    `Highlight::Match`, drawn in oso-render's `CompletionMatch` face.
+  - The commands that read the pattern and search are `Person`; those of the list, `Look`.
+  - Tests: a match's line, across breaks, cleaned and cut, its mark following; the header and
+    the aligned pages; the walk through the pages, each text waited for, the budget, smart
+    case, another revision's texts none, the most matches; the page wanted and the match
+    shown marked only on its page in its window; the commands' requests and reaches; a list of
+    a secret, a withheld and a plain PDF. An e2e flow lists `word`'s two lines, goes to the
+    second with `RET`, its match marked, shows the first with `C-o`, quits with `q`, takes the
+    offered pattern, and lists a search's string with `M-s o` in its prompt.
 
 ## Changes to accepted ADRs
 
