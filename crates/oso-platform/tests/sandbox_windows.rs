@@ -26,7 +26,7 @@ const WENT_THROUGH: i32 = 10;
 const MEMORY_LIMIT: usize = 256 << 20;
 
 /// How a child may end: by one of the two codes, or otherwise, as the job ends it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 enum Ended {
     Code(i32),
     Otherwise,
@@ -71,17 +71,64 @@ impl Drop for Places {
 
 /// One test, so that nothing else starts a child meanwhile. First two children start at once,
 /// as oso's two viewers may: on a machine that never made the profile, as CI's, they race to
-/// make it, which `spawn_sandboxed` must outlast. Then the checks, one after another. The
-/// checks run even when the race was lost, so that one run tells both.
+/// make it, which `spawn_sandboxed` must outlast. Then the checks, one after another. Every
+/// check runs, and a failure lists them all, each with its exit code and what the child's
+/// harness wrote, so that one run tells everything.
 #[test]
 fn the_sandbox_stops_what_it_must_and_lets_through_what_it_was_given() {
-    let exe = std::env::current_exe()
-        .unwrap()
-        .to_string_lossy()
-        .into_owned();
-    let line = format!("read\t{exe}");
+    let mut report = Report::default();
+    two_children_start_at_once(&mut report);
+    each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads(&mut report);
+    a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it(&mut report);
+    the_loopback_is_closed(&mut report);
+    report.check();
+}
+
+/// What each child did, beside what it should have.
+#[derive(Default)]
+struct Report {
+    rows: Vec<(String, Ran, Ended)>,
+}
+
+impl Report {
+    fn add(&mut self, what: impl Into<String>, ran: Ran, wanted: Ended) {
+        self.rows.push((what.into(), ran, wanted));
+    }
+
+    fn check(self) {
+        let wrong = self
+            .rows
+            .iter()
+            .filter(|(_, ran, wanted)| ran.ended != *wanted);
+        if wrong.count() == 0 {
+            return;
+        }
+        let rows: Vec<String> = self
+            .rows
+            .iter()
+            .map(|(what, ran, wanted)| {
+                let mark = if ran.ended == *wanted { "ok  " } else { "FAIL" };
+                format!(
+                    "{mark} {what}: {:?}, wanted {wanted:?}; {}",
+                    ran.ended, ran.said
+                )
+            })
+            .collect();
+        panic!("the sandbox's checks:\n{}", rows.join("\n"));
+    }
+}
+
+/// How one child ended, and its exit code and harness's words, or why it did not start.
+struct Ran {
+    ended: Ended,
+    said: String,
+}
+
+fn two_children_start_at_once(report: &mut Report) {
+    let exe = std::env::current_exe().unwrap();
+    let line = format!("read\t{}", exe.to_string_lossy());
     let barrier = std::sync::Barrier::new(2);
-    let at_once: Vec<_> = std::thread::scope(|scope| {
+    let at_once: Vec<Ran> = std::thread::scope(|scope| {
         let started: Vec<_> = (0..2)
             .map(|_| {
                 scope.spawn(|| {
@@ -90,20 +137,26 @@ fn the_sandbox_stops_what_it_must_and_lets_through_what_it_was_given() {
                 })
             })
             .collect();
-        started.into_iter().map(|one| one.join().ok()).collect()
+        started
+            .into_iter()
+            .map(|one| {
+                one.join().unwrap_or_else(|_| Ran {
+                    ended: Ended::Otherwise,
+                    said: "its thread panicked".into(),
+                })
+            })
+            .collect()
     });
-    each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads();
-    a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it();
-    the_loopback_is_closed();
-    let wanted = Some(Ended::Code(WENT_THROUGH));
-    assert_eq!(
-        at_once,
-        [wanted.clone(), wanted],
-        "two children started at once"
-    );
+    for (index, ran) in at_once.into_iter().enumerate() {
+        report.add(
+            format!("started at once, {index}"),
+            ran,
+            Ended::Code(WENT_THROUGH),
+        );
+    }
 }
 
-fn each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads() {
+fn each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads(report: &mut Report) {
     let places = Places::make();
     let path = |p: &Path| p.to_string_lossy().into_owned();
     let system = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap();
@@ -125,31 +178,31 @@ fn each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads() {
         ("local", local, Ended::Code(WENT_THROUGH)),
     ];
     for (what, arg, wanted) in tries {
-        let ended = run_child(&format!("{what}\t{arg}"), None);
-        assert_eq!(ended, wanted, "{what} {arg}");
+        let ran = run_child(&format!("{what}\t{arg}"), None);
+        report.add(format!("{what} {arg}"), ran, wanted);
     }
 }
 
-fn a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it() {
+fn a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it(report: &mut Report) {
     let places = Places::make();
     let given = std::fs::File::open(&places.temp).unwrap();
-    let ended = run_child(
+    let ran = run_child(
         "given",
         Some(&|sandboxed| {
             let value = helper_pipe::send_file(sandboxed.child.as_handle(), &given).unwrap();
             format!("{value}\ttemp")
         }),
     );
-    assert_eq!(ended, Ended::Code(WENT_THROUGH), "a file it was sent");
+    report.add("a file it was sent", ran, Ended::Code(WENT_THROUGH));
     // A handle this process could pass on: only the listed ones reach the child.
     let kept = std::fs::File::open(&places.sibling).unwrap();
     inheritable(&kept);
     let value = kept.as_raw_handle() as usize;
-    let ended = run_child(&format!("given\t{value}\tsibling"), None);
-    assert_eq!(
-        ended,
+    let ran = run_child(&format!("given\t{value}\tsibling"), None);
+    report.add(
+        "an inheritable handle of the parent",
+        ran,
         Ended::Code(REFUSED),
-        "an inheritable handle of the parent"
     );
 }
 
@@ -158,16 +211,16 @@ fn a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it() {
     clippy::disallowed_types,
     reason = "proves the sandbox closes the loopback (ADR 0251)"
 )]
-fn the_loopback_is_closed() {
+fn the_loopback_is_closed(report: &mut Report) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
-    let ended = run_child(&format!("connect\t{address}"), None);
-    assert_eq!(ended, Ended::Code(REFUSED));
+    let ran = run_child(&format!("connect\t{address}"), None);
+    report.add("the loopback", ran, Ended::Code(REFUSED));
 }
 
 /// Starts a child, sends it `line`, or what `late` makes of the started child followed by
 /// `line`'s second part, and says how it ended.
-fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ended {
+fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ran {
     let test = Executable::absolute(std::env::current_exe().unwrap()).unwrap();
     let args: Vec<OsString> = [
         "sandboxed_child",
@@ -177,25 +230,46 @@ fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ended {
     ]
     .map(OsString::from)
     .to_vec();
-    let mut sandboxed = spawn_sandboxed(&SandboxedSpawn {
+    let started = spawn_sandboxed(&SandboxedSpawn {
         executable: &test,
         args: &args,
         memory_limit: MEMORY_LIMIT,
-    })
-    .unwrap();
+    });
+    let mut sandboxed = match started {
+        Ok(sandboxed) => sandboxed,
+        Err(error) => {
+            return Ran {
+                ended: Ended::Otherwise,
+                said: format!("not started: {error}"),
+            };
+        }
+    };
     let line = match late.map(|late| late(&sandboxed)) {
         Some(rest) => format!("{line}\t{rest}"),
         None => line.to_owned(),
     };
-    writeln!(sandboxed.pipe.to_child, "{line}").unwrap();
+    let _ = writeln!(sandboxed.pipe.to_child, "{line}");
     let Sandboxed { mut child, pipe } = sandboxed;
     drop(pipe.to_child);
     let mut harness = Vec::new();
     let _ = { pipe.from_child }.read_to_end(&mut harness);
-    match child.wait().unwrap().code() {
+    let code = child.wait().unwrap().code();
+    let words = String::from_utf8_lossy(&harness);
+    let words = words.trim();
+    let said = format!(
+        "exit code {}; harness: {}",
+        code.map_or_else(|| "none".to_owned(), |code| format!("{code:#x}")),
+        if words.is_empty() {
+            "nothing on stdout (its stderr goes to NUL)"
+        } else {
+            words
+        },
+    );
+    let ended = match code {
         Some(code @ (REFUSED | WENT_THROUGH)) => Ended::Code(code),
         _ => Ended::Otherwise,
-    }
+    };
+    Ran { ended, said }
 }
 
 /// Makes `file`'s handle inheritable, as a careless spawn would leave it.
