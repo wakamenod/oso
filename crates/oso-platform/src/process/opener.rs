@@ -350,9 +350,14 @@ mod tests {
 
     #[test]
     fn only_a_regular_file_named_pdf_opens_through_its_links_its_path_unlogged() {
-        let root = std::fs::canonicalize(std::env::temp_dir())
-            .unwrap()
-            .join(format!("osopdf-{}", std::process::id()));
+        // The opener is given the canonical path, which on Windows loses the `\\?\` that making
+        // it canonical puts before a drive's path, as explorer.exe does not take it.
+        let canonical = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+        let canonical = canonical
+            .to_str()
+            .and_then(|text| text.strip_prefix(r"\\?\"))
+            .map_or_else(|| canonical.clone(), std::path::PathBuf::from);
+        let root = canonical.join(format!("osopdf-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("dir.pdf")).unwrap();
         for name in ["a.pdf", "b.PDF", "c.txt", "d.pdf.command", ".pdf"] {

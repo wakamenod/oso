@@ -458,7 +458,9 @@ impl WrapSnapshot {
                 while let Some(item) = cursor.item() {
                     match item {
                         WrapItem::Lines { lines, bytes: 0 } => builder.lines(*lines, 0),
-                        // With a block below it, that line is a row of its own (ADR 0250).
+                        // With a block below it, that line is a row of its own (ADR 0250). So
+                        // is the part of a fold's placeholder that wraps past the buffer's end,
+                        // when the fold reaches it: a row of no bytes, at the end.
                         WrapItem::Rows(rows) if rows.iter().all(|row| row.len == 0) => {
                             rows.iter().for_each(|row| builder.row(*row));
                         }
