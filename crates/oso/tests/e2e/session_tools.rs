@@ -856,6 +856,26 @@ fn a_removal_of_work_not_merged_asks_the_person() {
     flow.exit_with(0);
 }
 
+/// An agent's question names a branch in Japanese as it is written, not as `\u{…}` escapes.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_question_names_a_japanese_branch_as_it_is_written() {
+    let flow = Flow::with_fake("session-tools-japanese", "", FAKE);
+    let (mut app, mut bridge) = hosted(&flow);
+    let id = bridge.call(
+        "start_worktree_session",
+        json!({ "branch": "jp-日本語の課題", "brief": "Fix the parser" }),
+    );
+    let question = answer(&mut app, &bridge, "n");
+    assert!(
+        question.contains("on new branch \"jp-日本語の課題\""),
+        "{question}"
+    );
+    let (said, error) = bridge.result(id);
+    assert!(error, "{said}");
+    flow.exit_with(0);
+}
+
 /// A hosted session whose registry entry says idle but not when its process started is busy:
 /// its worktree is kept, though its screen is settled and its work merged, until its own entry
 /// is back.

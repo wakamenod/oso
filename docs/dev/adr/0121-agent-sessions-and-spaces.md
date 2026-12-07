@@ -1395,7 +1395,8 @@ these points:
   one at a time with the connection's own question: "Agent: let session "api" start a session in
   a new worktree "…/.claude/worktrees/x" on new branch "x" from "main", with a brief of 42 lines
   (? to read it)? (y allow, n refuse)". Names, branches and paths are quoted, with their quotes,
-  backslashes, control and bidirectional characters escaped, and cut. `?` runs the new `Person`
+  backslashes, control and bidirectional characters escaped, and cut (which characters show as
+  escapes: "Questions show CJK as it is", as amended). `?` runs the new `Person`
   command `agent-question-details`, which shows `*Agent request*`: who asks, the question, and
   the whole brief. It is internal and withheld from agents, and closes with the question. `y`
   runs `agent-channel-allow`, as for a connection.
@@ -2118,6 +2119,37 @@ while its TUI waited at its prompt, and check 4 refused its worktree's removal a
 - **Not covered:** a read that fails after an earlier one leaves the earlier rows, so the state
   follows them for a while and is not marked; no failure was seen in the tests. The alternate
   screen has no scrollback, so a full-screen program is unchanged.
+
+## Questions show CJK as it is, as amended
+
+Amended on 2026-12-07, the author's choice (a) through the space's orchestrator. A question
+quoted each name, branch and path an agent's session tool put in it with every character that
+was not printable ASCII written as `\u{…}`, so that no invisible, control, bidi or look-alike
+character could change how it reads. A space, session, branch or file named in Japanese
+therefore showed as a row of escapes, which the author read as garbled text in the prompt
+float.
+
+- **Shown as it is:** printable ASCII, and CJK that looks like no ASCII character: CJK
+  punctuation (U+3001 to U+303E, less the tone marks U+302A to U+302F), hiragana and katakana
+  (U+3041 to U+30FF, less the combining voiced marks U+3099 and U+309A), katakana's phonetic
+  extensions (U+31F0 to U+31FF), halfwidth katakana (U+FF61 to U+FF9F), the unified
+  ideographs (U+3400 to U+4DBF, U+4E00 to U+9FFF, U+20000 to U+2EBEF, U+30000 to U+323AF)
+  and Hangul syllables (U+AC00 to U+D7A3).
+- **Escaped, as before:** `"` and `\` with a backslash, and as `\u{…}` every other character:
+  controls, bidi and invisible characters, every space but U+0020 (the ideographic space
+  U+3000 and the half fill space U+303F too), Latin, Cyrillic and Greek letters beyond ASCII,
+  curly quotes, the fullwidth ASCII forms (U+FF01 to U+FF5E), combining marks, variation
+  selectors, the compatibility ideographs (U+F900 to U+FAFF, U+2F800 to U+2FA1F), each the
+  same as another ideograph, and emoji.
+- **The cut counts cells,** a wide character as two and an escape as its length, and never
+  goes through a character or an escape: a field keeps a quarter of its 80 cells from its start
+  and the rest from its end, as before.
+- **Built in** `sessions::tools::quoted_within`, which every session tool's question uses. The
+  `*Worktrees*` removal question, which is the person's own, already showed text as
+  `git::printable` does, which escapes only what would not show.
+- **The residual** is recorded in `security.md`, T3: characters within those scripts that look
+  alike (カ and 力, ロ and 口, ニ and 二, ー and 一), so that a name can pass for another name
+  written in them, never for an ASCII one.
 
 ## Consequences
 
