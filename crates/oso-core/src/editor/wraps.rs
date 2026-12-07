@@ -86,7 +86,9 @@ impl Editor {
     }
 
     /// Makes the window at `index` hold a wrap while its buffer wraps, at its width, of its
-    /// text as it is now: a text that no splice led to, as a load's, starts it over.
+    /// text as it is now: a text that no splice led to, as a load's, starts it over. While a
+    /// buffer that does not wrap has blocks, the window holds rows that do not wrap, which count
+    /// the blocks' rows (ADR 0250).
     pub(super) fn sync_wrap(&mut self, index: usize) {
         if !self.may_wrap(index) {
             return;
@@ -98,6 +100,24 @@ impl Editor {
         let display = buffer.display();
         let (wraps, revision) = (buffer.wraps(), buffer.revision());
         let columns = window.size().columns;
+        let blocks = !wraps && display.has_blocks();
+        let held = window.wrap_map().map(WrapMap::is_unwrapped);
+        if held.is_some_and(|unwrapped| unwrapped != blocks) {
+            // Wrapping came or went with blocks there: the rows start over as the buffer wants.
+            window.set_wrap(None, &display, revision);
+        }
+        if blocks {
+            if window.wrap_map().is_none() {
+                window.set_wrap(Some(WrapMap::unwrapped(&display)), &display, revision);
+            } else if window.wrap_revision() != revision {
+                if let Some(wrap) = window.wrap_map_mut() {
+                    wrap.reset(&display);
+                }
+                window.set_wrap_revision(revision);
+            }
+            self.wrap_pool = budget;
+            return;
+        }
         let unspent = match (wraps, window.wrap_map().is_some()) {
             (true, false) => {
                 let mut wrap = WrapMap::provisional(&display, columns, buffer.is_native_session());

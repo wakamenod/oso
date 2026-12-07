@@ -1391,6 +1391,21 @@ impl core::fmt::Debug for oso_core::display_map::cell::CellStyle
 pub fn oso_core::display_map::cell::CellStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::display_map::cell::CellStyle
 impl core::marker::StructuralPartialEq for oso_core::display_map::cell::CellStyle
+pub struct oso_core::display_map::Block
+pub oso_core::display_map::Block::key: u64
+pub oso_core::display_map::Block::line: usize
+pub oso_core::display_map::Block::rows: u32
+impl core::clone::Clone for oso_core::display_map::Block
+pub fn oso_core::display_map::Block::clone(&self) -> oso_core::display_map::Block
+impl core::cmp::Eq for oso_core::display_map::Block
+impl core::cmp::PartialEq for oso_core::display_map::Block
+pub fn oso_core::display_map::Block::eq(&self, &oso_core::display_map::Block) -> bool
+impl core::fmt::Debug for oso_core::display_map::Block
+pub fn oso_core::display_map::Block::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::display_map::Block
+pub fn oso_core::display_map::Block::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::display_map::Block
+impl core::marker::StructuralPartialEq for oso_core::display_map::Block
 pub struct oso_core::display_map::CellRun<'a>
 pub oso_core::display_map::CellRun::cells: usize
 pub oso_core::display_map::CellRun::column: usize
@@ -1470,6 +1485,9 @@ pub fn oso_core::display_map::DisplayPoint::hash<__H: core::hash::Hasher>(&self,
 impl core::marker::Copy for oso_core::display_map::DisplayPoint
 impl core::marker::StructuralPartialEq for oso_core::display_map::DisplayPoint
 pub struct oso_core::display_map::DisplaySnapshot
+impl oso_core::display_map::DisplaySnapshot
+pub fn oso_core::display_map::DisplaySnapshot::block_revision(&self) -> u64
+pub fn oso_core::display_map::DisplaySnapshot::has_blocks(&self) -> bool
 impl oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplaySnapshot::buffer_point(&self, usize) -> oso_core::display_map::tab_map::TabPoint
 pub fn oso_core::display_map::DisplaySnapshot::buffer_point_to_offset(&self, oso_core::display_map::tab_map::TabPoint, oso_core::sum_tree::Bias) -> usize
@@ -1595,6 +1613,7 @@ impl core::hash::Hash for oso_core::display_map::cell::TabWidth
 pub fn oso_core::display_map::cell::TabWidth::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::display_map::cell::TabWidth
 impl core::marker::StructuralPartialEq for oso_core::display_map::cell::TabWidth
+pub const oso_core::display_map::MAX_BLOCK_ROWS: u32
 pub const oso_core::display_map::MAX_CLUSTER_BYTES: usize
 pub const oso_core::display_map::MAX_PLACEHOLDER_BYTES: usize
 pub fn oso_core::display_map::escape(char) -> core::option::Option<oso_core::display_map::cell::Escape>
@@ -4418,7 +4437,6 @@ pub fn oso_core::editor::Editor::restore_positions_in(&mut self, oso_core::windo
 pub fn oso_core::editor::Editor::scroll_lines(&mut self, isize) -> core::result::Result<bool, oso_core::motion::Edge>
 pub fn oso_core::editor::Editor::scroll_lines_of(&mut self, oso_core::window::WindowId, isize) -> core::result::Result<bool, oso_core::motion::Edge>
 pub fn oso_core::editor::Editor::scroll_view(&mut self, oso_core::window::WindowId, isize) -> bool
-pub fn oso_core::editor::Editor::scroll_view_sideways(&mut self, oso_core::window::WindowId, isize) -> bool
 pub fn oso_core::editor::Editor::set_frame_size(&mut self, oso_core::frame::FrameSize) -> bool
 pub fn oso_core::editor::Editor::set_view_size(&mut self, oso_core::window::ViewSize) -> bool
 pub fn oso_core::editor::Editor::tiled_regions(&self) -> oso_core::frame::WindowRegions
@@ -4852,6 +4870,10 @@ pub fn oso_core::editor::Editor::set_last_scope(&mut self, oso_core::project::Pr
 pub fn oso_core::editor::Editor::set_review_target(&mut self, core::option::Option<oso_core::project::ProjectId>)
 pub fn oso_core::editor::Editor::set_scope_count(&mut self, oso_core::project::ProjectId, u64, oso_core::editor::ScopeKind, oso_core::editor::Count) -> bool
 pub fn oso_core::editor::Editor::start_scope_counts(&mut self, oso_core::project::ProjectId, &[oso_core::editor::ScopeKind]) -> u64
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::scroll_view_sideways(&mut self, oso_core::window::WindowId, isize) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::set_blocks(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, &[oso_core::display_map::Block]) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_indent_on_save(&mut self, oso_core::editor::IndentOnSave)
 impl oso_core::editor::Editor
@@ -8910,7 +8932,6 @@ pub fn oso_core::window::Window::cursor_row(&self, &oso_core::display_map::Displ
 pub fn oso_core::window::Window::id(&self) -> oso_core::window::WindowId
 pub fn oso_core::window::Window::row_count(&self, &oso_core::display_map::DisplaySnapshot) -> usize
 pub fn oso_core::window::Window::scroll(&self) -> oso_core::window::Scroll
-pub fn oso_core::window::Window::set_top(&mut self, usize, &oso_core::display_map::DisplaySnapshot) -> bool
 pub fn oso_core::window::Window::shown_bytes(&self, &oso_core::display_map::DisplaySnapshot) -> core::ops::range::Range<usize>
 pub fn oso_core::window::Window::size(&self) -> oso_core::window::ViewSize
 pub fn oso_core::window::Window::top_row(&self, &oso_core::display_map::DisplaySnapshot) -> usize
@@ -8922,6 +8943,8 @@ impl oso_core::window::Window
 pub fn oso_core::window::Window::jumps(&self) -> &oso_core::window::Jumps
 impl oso_core::window::Window
 pub fn oso_core::window::Window::places(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::buffer::BufferId, &oso_core::window::Place)>
+impl oso_core::window::Window
+pub fn oso_core::window::Window::set_top(&mut self, usize, &oso_core::display_map::DisplaySnapshot) -> bool
 impl core::fmt::Debug for oso_core::window::Window
 pub fn oso_core::window::Window::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::window::WindowId(_)

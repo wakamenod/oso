@@ -14,6 +14,8 @@ use crate::motion::Edge;
 use crate::selection::{MarkActive, SelectionSet};
 use crate::window::{self, Recenter, Screen, Scroll, ViewSize, ViewTop, Window, WindowId};
 
+mod sideways;
+
 impl Editor {
     /// Lays out a frame of `size` (ADR 0057), with the gutter line numbers need (ADR 0097).
     /// The windows take its text area, and
@@ -521,51 +523,6 @@ impl Editor {
         self.pass_wrap_budget(self.selected);
         result
     }
-
-    /// Scrolls the view of the tiled window `id` by `columns` (toward the ends of lines if
-    /// positive), for the mouse wheel and trackpad, as far as the rows in view need, without
-    /// selecting it (ADR 0112). Cursors stay, even out of view, and the next command in that
-    /// window, or one that moves it, brings the view back. A short row may not reach the view
-    /// at all, so no place in view would do. Returns whether the view moved: never for a
-    /// window that is not tiled.
-    pub fn scroll_view_sideways(&mut self, id: WindowId, columns: isize) -> bool {
-        let Some(index) = self.tiled_window_index(id) else {
-            return false;
-        };
-        let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
-        if window.rows(&display).wrapped() {
-            // Nothing scrolls sideways while the buffer wraps (ADR 0100), but a window too
-            // narrow to wrap does (ADR 0104).
-            return false;
-        }
-        let scroll = window.scroll();
-        // Unwrapped, as nothing scrolls sideways while wrapped: a view row is a line.
-        let top = window.top_row(&display);
-        let size = window.size();
-        // How wide a row must be to go all the way, so that the search can stop
-        // there. Going left needs no row at all.
-        let wanted = scroll
-            .left
-            .saturating_add(columns.unsigned_abs())
-            .saturating_add(size.columns);
-        let mut widest = 0;
-        if columns > 0 {
-            for row in top..top.saturating_add(size.rows) {
-                widest = widest.max(display.row_cells(row));
-                if widest >= wanted {
-                    break;
-                }
-            }
-        }
-        let left = window::wheel_sideways(scroll.left, size, widest, columns);
-        window.set_scroll(Scroll { left, ..scroll });
-        let moved = left != scroll.left;
-        if moved {
-            self.wheel_pair(id, true);
-        }
-        moved
-    }
 }
 
 /// Scrolls `window` by the fewest rows and columns that show its primary cursor, its box
@@ -575,16 +532,24 @@ pub(super) fn follow_in(window: &mut Window, display: &DisplaySnapshot, preedit:
     let point = window.cursor_point(display);
     let (cursor, cells) = motion::cursor_box(display, point, preedit);
     let span = cursor.column - point.column + cells;
-    let (point, cells) = if window.rows(display).wrapped() {
+    let rows = window.rows(display);
+    let (point, cells) = if rows.wrapped() {
         // While composing, the caret's row as the preedit wraps (ADR 0104).
         let row = preedit
             .and_then(|preedit| window.caret_row(display, preedit))
             .unwrap_or_else(|| window.cursor_row(display));
         (DisplayPoint::new(row, 0), 1)
-    } else if span <= window.size().columns {
-        (point, span)
     } else {
-        (DisplayPoint::new(point.row, cursor.column), cells)
+        // Unwrapped, a view row is a line, but where blocks' rows come between (ADR 0250).
+        let row = match rows.has_blocks() {
+            true => window.cursor_row(display),
+            false => point.row,
+        };
+        if span <= window.size().columns {
+            (DisplayPoint::new(row, point.column), span)
+        } else {
+            (DisplayPoint::new(row, cursor.column), cells)
+        }
     };
     let top = ViewTop {
         row: window.top_row(display),

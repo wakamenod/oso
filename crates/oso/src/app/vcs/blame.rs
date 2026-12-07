@@ -360,7 +360,11 @@ impl App {
                 } else {
                     self.editor.message("Annotating... done");
                 }
-                let shown = Shown { laid, commit, name };
+                let shown = Shown {
+                    laid: *laid,
+                    commit,
+                    name,
+                };
                 if self.editor.reload_waits() {
                     let old = self.gits.blames.open[index]
                         .waiting

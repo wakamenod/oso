@@ -34,6 +34,8 @@ pub(super) struct RowStream<'a> {
     /// Whether a line may be found to fit from its bytes; off in tests that compare it with
     /// a scan of its clusters.
     pub(super) plain: bool,
+    /// Whether the buffer has blocks, whose rows a line's last row carries (ADR 0250).
+    blocks: bool,
 }
 
 impl<'a> RowStream<'a> {
@@ -53,6 +55,7 @@ impl<'a> RowStream<'a> {
             back: 0,
             end: buffer_end(display),
             plain: true,
+            blocks: display.has_blocks(),
         };
         stream.open(point);
         stream
@@ -127,6 +130,20 @@ impl<'a> RowStream<'a> {
     pub(super) fn inside_placeholder(&self) -> bool {
         self.back > 0
     }
+
+    /// The rows of the block below the line being read, which ends at `end` (ADR 0250).
+    fn below(&self, end: usize) -> u8 {
+        if !self.blocks {
+            return 0;
+        }
+        below(self.display, self.line, end)
+    }
+}
+
+/// The rows of the block below display line `line` of `display`, which ends at `end`, past its
+/// line break (ADR 0250).
+pub(super) fn below(display: &DisplaySnapshot, line: usize, end: usize) -> u8 {
+    display.block_below(line, end).map_or(0, |block| block.rows)
 }
 
 impl Iterator for RowStream<'_> {
@@ -140,6 +157,7 @@ impl Iterator for RowStream<'_> {
                     continues: false,
                     tabs,
                     back: std::mem::take(&mut self.back),
+                    below: self.below(end),
                 };
                 self.at = end;
                 self.column = 0;
@@ -171,6 +189,7 @@ impl Iterator for RowStream<'_> {
                 continues,
                 tabs,
                 back: self.back,
+                below: if continues { 0 } else { self.below(end) },
             };
             // A row that starts inside a placeholder starts at the fold's end, before the
             // column of that end (ADR 0229, 7).

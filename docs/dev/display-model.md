@@ -22,7 +22,7 @@ Buffer (rope, file content)
   ↓ FoldMap     hide ranges and show a placeholder (" ▼") on a joined display line, and
                 conceal ranges inside a line, shown as nothing (Org's markup, ADR 0244)
   ↓ WrapMap     soft wrap at the window width (off by default)
-  ↓ BlockMap    insert blocks between rows, possibly taller than one row
+  ↓ BlockMap    insert blocks between rows, whole rows for now (ADR 0250)
 Display rows
 ```
 
@@ -138,8 +138,19 @@ M1-4 built only what the viewer needs (`oso_core::display_map`):
 - An InlayMap, for text that is no buffer's such as inlay hints, will go below the TabMap; its
   items then mirror InlayMap chunks, and a display point then differs from a TabMap point. The
   WrapMap goes above the FoldMap, in the window, since its rows depend on the window's width
-  ([ADR 0100](adr/0100-soft-wrap.md)); whose the BlockMap is will be decided when it comes.
-  Concealment needs no InlayMap (ADR 0244).
+  ([ADR 0100](adr/0100-soft-wrap.md)). The blocks are the buffer's, their rows each window's
+  ([ADR 0250](adr/0250-the-blockmap.md), below). Concealment needs no InlayMap (ADR 0244).
+- **Blocks** ([ADR 0250](adr/0250-the-blockmap.md)): whole rows below a buffer line that hold no
+  text, as a picture's room. They are the buffer's, in its `DisplayMap`, a `SumTree` of blocks
+  by the anchor each has at its line's end, the line break's offset or the buffer's end, following
+  each edit: text inserted at an anchor goes before it, and an edit that deletes the line break
+  drops the block. `Editor::set_blocks` puts a span of lines' blocks anew and takes the windows
+  along as a fold does. Their rows are each window's, in its WrapMap's tree: a line's last row
+  carries its block's rows, and the summary counts them, so a `y`, a row as the screen counts
+  them, and a view row convert both ways in O(log n). A window on a buffer that does not wrap holds
+  rows that never wrap while the buffer has blocks. A fold that hides a block's line break hides
+  the block. No offset is in a block's rows, so no cursor and no window's top is: a top that would
+  fall in one goes past the block going down and to its line going up.
 
 ## Cell grid
 
@@ -203,7 +214,8 @@ edge, as a composer's is, keeps none past it, and its text is cut to inside it
 
 Rows have uniform height by default. The architecture supports rows of
 different heights from the start (inline images, larger headings, multi-row
-blocks) by keeping a height index in the BlockMap tree, so `y → row` stays
+blocks) by keeping a height index in the tree of a window's rows, which counts the blocks' rows
+(ADR 0250), so `y → row` stays
 O(log n). This is cheaper than retrofitting variable heights later.
 Until they are built, an Org level-1 heading is bold, not taller
 ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)).

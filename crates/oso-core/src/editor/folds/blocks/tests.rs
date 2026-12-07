@@ -1,0 +1,172 @@
+//! Tests that blocks reach every window on their buffer at once (ADR 0250), wrapped or not, and
+//! that motion and scrolling go past their rows: no cursor and no window's top is in one.
+//!
+//! Must not depend on: `command` or `keymap`.
+
+use crate::display_map::Block;
+use crate::editor::Editor;
+use crate::editor::edit_tests::editor_with;
+use crate::editor::wrap_tests::settle;
+use crate::motion;
+use crate::selection::SelectionSet;
+use crate::window::{Recenter, ViewSize};
+
+/// Ten lines, `l0` to `l9`, each 3 bytes with its line break.
+fn lines() -> String {
+    (0..10).map(|line| format!("l{line}\n")).collect()
+}
+
+fn block(line: usize, rows: u32) -> Block {
+    Block {
+        line,
+        rows,
+        key: line as u64,
+    }
+}
+
+/// The selected window's top row, its primary cursor's row and its rows, as scrolling counts
+/// them.
+fn rows(editor: &Editor) -> (usize, usize, usize) {
+    let (window, buffer) = editor.current();
+    let display = buffer.display();
+    (
+        window.top_row(&display),
+        window.cursor_row(&display),
+        window.row_count(&display),
+    )
+}
+
+/// Moves the primary cursor `n` lines, as `C-n` does, and the view after it.
+fn next_line(editor: &mut Editor, n: isize) {
+    let display = editor.current().1.display();
+    let window = editor.current_mut().0;
+    let _ = window.selections.update(|selection| {
+        let _ = motion::move_lines(&display, selection, n);
+        Ok::<(), ()>(())
+    });
+    editor.follow_cursor();
+}
+
+fn at(editor: &mut Editor, offset: usize) {
+    editor.current_mut().0.selections = SelectionSet::new(offset);
+}
+
+#[test]
+fn blocks_reach_a_window_that_does_not_wrap_and_change_no_revision() {
+    let (mut editor, id) = editor_with(&lines());
+    editor.set_view_size(ViewSize::new(8, 20));
+    let revision = editor.buffer(id).unwrap().revision();
+    assert_eq!(rows(&editor).2, 11);
+    assert!(editor.set_blocks(id, 0..11, &[block(1, 3), block(4, 2)]));
+    assert_eq!(rows(&editor).2, 16);
+    assert!(editor.window().wrap().is_some_and(|wrap| !wrap.wraps()));
+    assert_eq!(editor.buffer(id).unwrap().revision(), revision);
+    assert!(
+        !editor.set_blocks(id, 0..11, &[block(1, 3), block(4, 2)]),
+        "the same"
+    );
+    // All gone: the window counts a row a line again, with no rows of its own.
+    assert!(editor.set_blocks(id, 0..11, &[]));
+    assert_eq!(rows(&editor).2, 11);
+    assert!(editor.window().wrap().is_none());
+}
+
+#[test]
+fn a_wrapped_window_counts_a_blocks_rows_after_its_lines_last() {
+    let text = format!("{}\nshort\n", "word ".repeat(10));
+    let (mut editor, id) = editor_with(&text);
+    editor.set_view_size(ViewSize::new(8, 20));
+    assert!(editor.set_wraps(id, true));
+    settle(&mut editor);
+    let before = rows(&editor).2;
+    assert!(editor.set_blocks(id, 0..3, &[block(0, 4)]));
+    settle(&mut editor);
+    assert_eq!(rows(&editor).2, before + 4);
+    // The cursor on `short` is past the long line's rows and the block's.
+    at(&mut editor, text.find("short").unwrap());
+    let (window, buffer) = editor.current();
+    let display = buffer.display();
+    let wrapped_rows = window.wrap().unwrap().row_count() - 2;
+    assert_eq!(window.cursor_row(&display), wrapped_rows + 4);
+}
+
+#[test]
+fn c_n_goes_over_a_block_and_back() {
+    let (mut editor, id) = editor_with(&lines());
+    editor.set_view_size(ViewSize::new(8, 20));
+    editor.set_blocks(id, 0..11, &[block(1, 3)]);
+    at(&mut editor, 3);
+    assert_eq!(rows(&editor).1, 1);
+    next_line(&mut editor, 1);
+    assert_eq!(editor.window().selections.primary().cursor, 6, "on l2");
+    assert_eq!(rows(&editor).1, 5, "past the block's three rows");
+    next_line(&mut editor, -1);
+    assert_eq!(rows(&editor).1, 1);
+}
+
+#[test]
+fn the_top_never_rests_in_a_block() {
+    let (mut editor, id) = editor_with(&lines());
+    editor.set_view_size(ViewSize::new(4, 20));
+    editor.set_blocks(id, 0..11, &[block(1, 3)]);
+    at(&mut editor, 0);
+    // C-v by one row from l0, then l1: the next is the block's first, so the top goes past it.
+    editor.scroll_lines(1).unwrap();
+    assert_eq!(rows(&editor).0, 1, "l1");
+    editor.scroll_lines(1).unwrap();
+    assert_eq!(rows(&editor).0, 5, "l2, after the block");
+    // Back up by one: the block's last row goes to its line.
+    editor.scroll_lines(-1).unwrap();
+    assert_eq!(rows(&editor).0, 1);
+    // The wheel, any way, leaves the top on a line.
+    for delta in [1, 2, 1, -3, 2, 2, -1, 3, -2] {
+        let id = editor.window().id();
+        editor.scroll_view(id, delta);
+        let (window, buffer) = editor.current();
+        let display = buffer.display();
+        let top = window.top_row(&display);
+        let rows = window.rows(&display);
+        assert_eq!(rows.text_row(top, false), top, "after {delta}");
+        let cursor = window.cursor_row(&display);
+        assert!(
+            top <= cursor && cursor < top + 4,
+            "the cursor stays in view"
+        );
+    }
+}
+
+#[test]
+fn a_block_taller_than_the_window_shows_its_top_and_scrolls_whole() {
+    let (mut editor, id) = editor_with(&lines());
+    editor.set_view_size(ViewSize::new(4, 20));
+    editor.set_blocks(id, 0..11, &[block(1, 10)]);
+    at(&mut editor, 3);
+    editor.follow_cursor();
+    assert_eq!(rows(&editor).0, 0);
+    // C-n onto l2, eleven rows down: the view follows to it, past the block, not into it.
+    next_line(&mut editor, 1);
+    let (top, cursor, _) = rows(&editor);
+    assert_eq!((top, cursor), (12, 12));
+    next_line(&mut editor, -1);
+    let (top, cursor, _) = rows(&editor);
+    assert_eq!((top, cursor), (1, 1));
+}
+
+#[test]
+fn recenter_and_follow_keep_the_cursor_in_view_near_a_block() {
+    let (mut editor, id) = editor_with(&lines());
+    editor.set_view_size(ViewSize::new(5, 20));
+    editor.set_blocks(id, 0..11, &[block(2, 3), block(5, 2)]);
+    for line in 0..10 {
+        at(&mut editor, line * 3);
+        for target in [Recenter::Middle, Recenter::Line(0), Recenter::Line(-1)] {
+            editor.recenter(target);
+            editor.follow_cursor();
+            let (top, cursor, _) = rows(&editor);
+            assert!(top <= cursor && cursor < top + 5, "line {line} {target:?}");
+            let (window, buffer) = editor.current();
+            let display = buffer.display();
+            assert_eq!(window.rows(&display).text_row(top, false), top);
+        }
+    }
+}
