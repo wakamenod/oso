@@ -4100,11 +4100,13 @@ pub fn oso_core::editor::Editor::area_selected(&self) -> bool
 pub fn oso_core::editor::Editor::area_share(&self) -> oso_core::editor::AreaShare
 pub fn oso_core::editor::Editor::area_shown(&self) -> bool
 pub fn oso_core::editor::Editor::area_windows(&self) -> alloc::vec::Vec<oso_core::window::WindowId>
+pub fn oso_core::editor::Editor::delete_other_area_windows(&mut self) -> bool
 pub fn oso_core::editor::Editor::in_area(&self, oso_core::window::WindowId) -> bool
 pub fn oso_core::editor::Editor::place_page(&mut self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::editor::Placed>
 pub fn oso_core::editor::Editor::resize_area(&mut self, isize) -> core::result::Result<oso_core::editor::AreaShare, oso_core::editor::CannotResize>
 pub fn oso_core::editor::Editor::set_area_share(&mut self, oso_core::editor::AreaShare)
 pub fn oso_core::editor::Editor::set_area_shown(&mut self, bool) -> bool
+pub fn oso_core::editor::Editor::split_area_window(&mut self, oso_core::frame::Way, bool) -> core::result::Result<oso_core::window::WindowId, oso_core::frame::TooSmall>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::area_layout(&self) -> core::option::Option<oso_core::editor::AreaLayout>
 pub fn oso_core::editor::Editor::set_area_layout(&mut self, &oso_core::editor::AreaLayout) -> alloc::vec::Vec<oso_core::window::WindowId>

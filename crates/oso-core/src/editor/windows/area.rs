@@ -9,9 +9,12 @@
 //!   [`Editor::tiling`], a space's tree and `C-x +` in the tree never see them. `C-x o`, a
 //!   click and `windmove` reach them. They show page buffers only: showing another buffer
 //!   from one shows it in the tree's window selected last, and selects that window.
-//! - **A new page** ([`Editor::place_page`]) goes in a new window below the others, the rows
-//!   shared evenly; with no room for one more, in the window used least recently. The
-//!   selection stays.
+//! - **The person splits them** as the tree's (2026-12-07): `C-x 2` and `C-x 3` split an
+//!   area window inside the area ([`Editor::split_area_window`]), and `C-x 1` there makes it
+//!   the area's only window ([`Editor::delete_other_area_windows`]), the tree left alone.
+//! - **A new page** ([`Editor::place_page`]) goes in a new window below the others, across the
+//!   area's width, its top rows shared evenly; with no room for one more, in the window used
+//!   least recently. The selection stays.
 //! - **Hidden**, its windows are kept out of the frame, as they were, until it shows again.
 //!   `C-x 0` on its last window hides it, keeping that window.
 //! - **Its width** is a share of the frame's columns ([`AreaShare`]), which the host remembers.
@@ -20,7 +23,7 @@
 use super::super::Editor;
 use super::CannotResize;
 use crate::buffer::{Buffer, BufferId};
-use crate::frame::{AREA_LEAST, AreaColumns, Splits, Way, WindowRegions};
+use crate::frame::{AREA_LEAST, AreaColumns, Splits, TooSmall, Way, WindowRegions};
 use crate::window::{Window, WindowId};
 
 /// The browser area's share of the frame's columns, in ten-thousandths (ADR 0234).
@@ -133,6 +136,14 @@ impl Area {
         })
     }
 
+    /// Counts a gutter of `columns` in the smallest a split of its windows leaves, as the
+    /// tree's [`Splits::set_gutter`].
+    pub(in crate::editor) fn set_gutter(&mut self, columns: usize) {
+        if let Some(stack) = &mut self.stack {
+            stack.splits.set_gutter(columns);
+        }
+    }
+
     /// A use now of `window`.
     fn bump(&mut self, window: WindowId) {
         self.clock += 1;
@@ -201,7 +212,7 @@ impl Editor {
         self.set_area_shown(true);
         let rows = self.frame.echo.row;
         let full = (self.area.stack.as_ref())
-            .filter(|stack| !Splits::stack_fits(stack.splits.iter().count() + 1, rows))
+            .filter(|stack| !stack.splits.fits_below(rows))
             .and_then(Stack::least_used);
         let placed = if let Some(window) = full {
             let index = self.window_index(window)?;
@@ -229,6 +240,64 @@ impl Editor {
         self.area.bump(placed.window());
         self.lay_out(self.frame.size());
         Some(placed)
+    }
+
+    /// Splits the selected window of the browser area in two inside the area, as `C-x 2` with
+    /// [`Way::Down`] and `C-x 3` with [`Way::Across`] do there (ADR 0234, 2026-12-07): the
+    /// new window below or at the right shows the same page, and is selected with `select`.
+    /// The tree is left alone. Returns the new window's name. Ends isearch.
+    ///
+    /// # Errors
+    ///
+    /// [`TooSmall`] when either half would be smaller than a window may be, or no window of
+    /// the area is selected. Nothing changes.
+    pub fn split_area_window(&mut self, way: Way, select: bool) -> Result<WindowId, TooSmall> {
+        if !self.area_selected() {
+            return Err(TooSmall);
+        }
+        let at = self.tiled_index();
+        let id = WindowId::new(self.next_window);
+        self.set_split_gutter();
+        let stack = self.area.stack.as_mut().ok_or(TooSmall)?;
+        let mut splits = stack.splits.clone();
+        splits.split(self.windows[at].id(), way, id, &self.frame)?;
+        stack.splits = splits;
+        self.isearch_exit();
+        self.next_window += 1;
+        self.add_split_off(at, id);
+        self.area.bump(id);
+        self.lay_out(self.frame.size());
+        if select {
+            self.select_window(id);
+        }
+        Ok(id)
+    }
+
+    /// Makes the selected window of the browser area its only window, as `C-x 1` does there
+    /// (ADR 0234, 2026-12-07): the area's others go, and it takes the area's cells. The tree
+    /// is left alone. Returns whether any went. Ends isearch.
+    pub fn delete_other_area_windows(&mut self) -> bool {
+        if !self.area_selected() {
+            return false;
+        }
+        let keep = self.tiled_id();
+        let others: Vec<WindowId> = (self.area_windows().into_iter())
+            .filter(|id| *id != keep)
+            .collect();
+        let Some(stack) = &mut self.area.stack else {
+            return false;
+        };
+        if others.is_empty() {
+            return false;
+        }
+        stack.splits = stack.splits.only(keep);
+        stack.uses.retain(|(id, _)| *id == keep);
+        self.isearch_exit();
+        for id in others {
+            self.drop_window(id);
+        }
+        self.lay_out(self.frame.size());
+        true
     }
 
     /// Shows or hides the browser area, as `window-toggle-side-windows` does: hidden, it keeps
@@ -334,8 +403,9 @@ impl Editor {
     }
 
     /// Makes the selected window of the browser area `cells` taller, or shorter when
-    /// negative, among the area's own, or the area as many columns wider or narrower with
-    /// [`Way::Across`], which [`Editor::resize_area`] does.
+    /// negative, among the area's own. With [`Way::Across`], as many columns wider or narrower
+    /// among the area's columns while it is in one, as Emacs resizes a window inside its
+    /// combination; else the area itself, which [`Editor::resize_area`] does.
     pub(in crate::editor) fn resize_area_window(
         &mut self,
         way: Way,
@@ -346,10 +416,12 @@ impl Editor {
         } else {
             CannotResize::Shrink
         };
-        if way == Way::Across {
+        let id = self.tiled_id();
+        let among = (self.area.stack.as_ref()).is_some_and(|stack| stack.splits.in_run(id, way));
+        if way == Way::Across && !among {
             return self.resize_area(cells).map(|_| ());
         }
-        let id = self.tiled_id();
+        self.set_split_gutter();
         let Some(stack) = &mut self.area.stack else {
             return Err(refused);
         };
@@ -375,7 +447,8 @@ impl Editor {
     /// Makes the browser area `columns` wider, or narrower when negative, its border with the
     /// tree moving, as `C-S-h` and `C-S-l` do there: at least [`AREA_LEAST`] columns, and no
     /// wider than leaves the tree the narrowest a split leaves, nor than [`AreaShare::MOST`] of
-    /// the frame. Returns its new share of the frame, for the host to remember.
+    /// the frame. With columns of its own, it keeps the narrowest a split leaves each.
+    /// Returns its new share of the frame, for the host to remember.
     ///
     /// # Errors
     ///
@@ -391,23 +464,37 @@ impl Editor {
                 .filter(|regions| regions.has_cells())
                 .map(WindowRegions::outer)
         };
-        let Some(now) = self.area_windows().into_iter().find_map(outer) else {
+        // From its left-most window's left edge to its right-most's right edge.
+        let span = (self.area_windows().into_iter().filter_map(outer))
+            .map(|rect| (rect.column, rect.column + rect.columns))
+            .reduce(|(left, right), (l, r)| (left.min(l), right.max(r)));
+        let Some((left, right)) = span else {
             return Err(refused);
         };
+        let now = right - left;
+        let least = (self.area.stack.as_ref())
+            .map_or(0, |stack| stack.splits.least_across(&self.frame))
+            .max(AREA_LEAST);
         let frame = self.frame.size().columns;
         let side = (self.side_window())
             .and_then(outer)
             .map_or(0, |side| side.columns);
         let room = frame.saturating_sub(side + 1 + self.splits.least_columns());
         let most = room.min(frame * usize::from(AreaShare::MOST) / 10_000);
-        let wanted = now.columns.saturating_add_signed(columns);
-        let new = wanted.clamp(AREA_LEAST.min(now.columns), most.max(now.columns));
-        if new == now.columns || columns == 0 {
+        let wanted = now.saturating_add_signed(columns);
+        let new = wanted.clamp(least.min(now), most.max(now));
+        if new == now || columns == 0 {
             return Err(refused);
         }
         self.area.share = AreaShare::of(new, frame);
         self.lay_out(self.frame.size());
         Ok(self.area.share)
+    }
+
+    /// Trades the places of the browser area's windows `a` and `b` in it. Returns whether it
+    /// did.
+    pub(in crate::editor) fn swap_in_area(&mut self, a: WindowId, b: WindowId) -> bool {
+        (self.area.stack.as_mut()).is_some_and(|stack| stack.splits.swap(a, b))
     }
 
     /// A use of `id` now, if it is the area's, for the window used least recently.

@@ -1,6 +1,7 @@
 # 0234. A browser area at the frame's right
 
-- Status: Accepted (the author, 2026-12-06)
+- Status: Accepted (the author, 2026-12-06); amended 2026-12-07 (splits in the area, see
+  "Amendment (2026-12-07)")
 - Date: 2026-12-06
 
 ## Context
@@ -65,7 +66,9 @@ What the author's Emacs does, probed with `emacs -Q --batch` (32.0.50) on a 200Ã
   hydra steps by 3. The keys are bound in the page keymap, which oso takes from a page as it takes
   `C-x`: in a page buffer in the area they move the border; in a page buffer in the tree they say
   "Not in the browser area". The area keeps at least `AREA_LEAST` columns, and the tree its least.
-  `C-x {` and `C-x }` in an area window change its width the same way.
+  `C-x {` and `C-x }` in an area window change its width the same way, in a window across the
+  area's width; in one beside another of the area's, they resize among the area's columns
+  (amended 2026-12-07).
 - **The share is remembered.** Each change the person makes (`C-S-h`, `C-S-l`, `C-x {`, `C-x }`,
   and a drag of the divider once drags exist) sets the share to the area's columns over the
   frame's, and writes it to `oso/browser-area` in the state directory, as `oso/theme` is written
@@ -136,9 +139,9 @@ What stays as it is:
 - **`C-x 1` in the tree** keeps the area, as the side window does today. This matches Emacs only
   for side windows with the `no-delete-other-windows` parameter: plain Emacs's
   `delete-other-windows` deletes side windows too.
-- **`C-x 1`, `C-x 2` and `C-x 3` in an area window** are refused with Emacs's words, "Cannot
-  make side window the only window" and "Cannot split side window or parent of side window"
-  (Q5), as Emacs's side windows refuse them.
+- **`C-x 2` and `C-x 3` in an area window** split it inside the area, and **`C-x 1`** there makes
+  it the area's only window, the tree left alone (Q5, amended 2026-12-07; see "Amendment
+  (2026-12-07)").
 - **`C-x ^`, `C-x -` and `C-x +` in an area window** act on the area's rows only; in the tree,
   on the tree only.
 - **Hiding while selected:** `C-c t w` or `C-x 0` with an area window selected selects the
@@ -174,9 +177,9 @@ What stays as it is:
 ### Restarts
 
 - **`oso-restart` and `oso dev`'s handoff carry the front mode's area:** a new optional `area`
-  field in the state, with its windows (each a carried page buffer's name, B2c), their rows as a
-  `Tiling` of one stacked run, the selected one if the area held the selection, and whether it
-  was hidden. File pages and agents' pages are not carried (B2c, B6a), so their windows are
+  field in the state, with its windows (each a carried page buffer's name, B2c), their layout as
+  a `Tiling` (one stacked run until 2026-12-07; any the person split since), the selected one if
+  the area held the selection, and whether it was hidden. File pages and agents' pages are not carried (B2c, B6a), so their windows are
   dropped; an area left with none is empty. An instance from before ignores the field: its pages
   come back as buffers no window shows. The state's version is unchanged.
 - **The other mode's area is not carried,** as the side away's tree is not (ADR 0194).
@@ -258,8 +261,8 @@ What stays as it is:
   buffer gets the rule for free, and none can put a file in the area.
 - Pages in the area need cells: on a frame under about 60 columns the area has none, and pages
   open unseen until it widens. The echo area says so.
-- `C-x 1`, `C-x 2` and `C-x 3` refused in the area may surprise a person used to the tree; they
-  match Emacs's side windows.
+- `C-x 1`, `C-x 2` and `C-x 3` act in the area as in the tree (amended 2026-12-07), unlike
+  Emacs's side windows, which refuse them.
 - The state directory gains one small file. The restart state gains one optional field.
 - Follow-up: a drag of the divider, once oso has drags (it then sets the share too). Carrying the
   away mode's area, with ADR 0194's follow-up for the away side's tree.
@@ -294,7 +297,9 @@ What stays as it is:
 - **Q3** (the orchestrator's call). A page's new window goes to the area and is selected, as
   today: it is often a sign-in.
 - **Q4.** `browser-open` goes to the area too: every web page goes there.
-- **Q5.** `C-x 1`, `C-x 2` and `C-x 3` in an area window are refused with Emacs's words.
+- **Q5** (replaced 2026-12-07). `C-x 1`, `C-x 2` and `C-x 3` in an area window act inside the
+  area: the person splits it freely, and `C-x 1` makes the window the area's only one. On
+  2026-12-06 the author chose Emacs's refusals; on 2026-12-07 they found them too restrictive.
 - The `C-x 1` rule matches Emacs only with `no-delete-other-windows` on the side windows, and the
   redirect of a buffer that is not a page differs from Emacs's `switch-to-buffer`, as noted above.
 
@@ -371,3 +376,45 @@ The spaces modes' areas and restarts (`editor/windows/area_modes.rs`, `carry/are
   `*scratch*` there and no area is laid out. The restart was checked in the app with the
   browser instead (`oso-restart` with pages in the area), and the carry tests write and read the
   field. #877 already left the area's windows out of the tree's in the state.
+
+## Amendment (2026-12-07): splits in the area
+
+The author found Q5's refusals too restrictive and chose, on 2026-12-07, to let the person split
+windows freely inside the area. Everything else above stands: new pages stack, the least
+recently used window takes a page when there is no room, `C-x 0` on the area's last window
+hides it, `C-x 1` in the tree keeps it, the width keys and the toggle.
+
+- **The area stays a column at the frame's right, outside the tree.**
+- **`C-x 2` splits the selected area window above/below, and `C-x 3` splits it left/right,** as
+  in the tree, with the same least sizes. The new window shows the same page and is selected.
+  Windows split off inside the area show pages only: a buffer that is not a page goes to the
+  tree's window selected last, as before.
+- **`C-x 1` in an area window makes it the area's only window.** The tree is left alone. An
+  agent's `delete-other-windows` there is refused, as its `delete-window` is: the area's pages
+  are the person's to close.
+- **New pages still go below everything in the area,** across its whole width, the area's top
+  rows shared evenly and the person's splits inside them kept. The room for one more counts the
+  rows each top row needs (columns side by side take the rows of the tallest). With no room,
+  the window used least recently anywhere in the area takes the page.
+- **`C-x ^`, `C-x -`, `C-x +`, `windmove` and `C-x o`** act inside the area as in the tree.
+  `C-x {` and `C-x }` resize among the area's columns in a window beside another of the area's,
+  the share kept, and move the area's border in a window across the area's width, as before.
+  `C-S-h` and `C-S-l` always move the border; the area's width counts all its columns, and it
+  keeps the narrowest a split leaves each of them. The agent's refusal of
+  `enlarge-window-horizontally` and `shrink-window-horizontally` in the area stays as it is.
+- **Two of the area's windows trade places** with `windmove-swap-states-*`; a window of the
+  area and one of the tree never do ([ADR 0235](0235-swapping-windows.md), amended).
+- **A killed page's windows** leave the area, and its windows share the rows evenly again, as
+  before.
+- **A restart carries the area's whole layout,** not only one run down. The state's format is
+  unchanged: `carry/area.rs` already read any layout that holds the area's windows. An instance
+  from before stacks such a layout, its rows shared evenly, as it does with any layout it does
+  not take.
+- **Public API (oso-core):** `Editor::split_area_window(&mut self, Way, bool) -> Result<WindowId,
+  TooSmall>` and `Editor::delete_other_area_windows(&mut self) -> bool`, which `C-x 2`, `C-x 3`
+  and `C-x 1` call while an area window is selected. `Editor::split_window` and
+  `Editor::delete_other_windows` still act on the tree from the area, as the host's callers
+  expect (PR 1, "As built").
+- **No e2e flow,** as for PR 4: the e2e builds have no browser to make a page. The unit tests
+  split, select, resize, swap and carry the area; the person's flow is checked in the app with
+  the browser.

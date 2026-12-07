@@ -43,6 +43,9 @@ Some of oso's windows are not the tree's: the Spaces side window
 - **Refused with "No window <side> from selected window",** Emacs's text, when there is no
   window that way, and when either window is the side window, a docked window, one of the browser
   area's, or one of a pair, its own pair's other window included. Nothing changes.
+  - Amended 2026-12-07 ([ADR 0234](0234-a-browser-area-at-the-frames-right.md), "Amendment
+    (2026-12-07)"): two of the browser area's windows trade places in the area; a window of the
+    area and one of the tree still never do.
 - **Inside a prompt** the commands say "Can't swap window with the minibuffer", as Emacs's do.
 - **Public API:** `Editor::windmove_swap_states(&mut self, Side) -> Result<(), NoWindow>`, the
   refusal being ADR 0112's `NoWindow`. No new public module.

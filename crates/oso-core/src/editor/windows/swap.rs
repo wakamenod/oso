@@ -20,12 +20,18 @@ impl Editor {
     /// # Errors
     ///
     /// [`NoWindow`] with no window there, and when either window is the side window
-    /// (ADR 0121), a docked one (ADR 0170), one of the browser area's (ADR 0234) or one of a
-    /// pair (ADR 0122). Nothing changes.
+    /// (ADR 0121), a docked one (ADR 0170) or one of a pair (ADR 0122), or one is the browser
+    /// area's and the other the tree's: two of the area's trade places in it (ADR 0234,
+    /// 2026-12-07). Nothing changes.
     pub fn windmove_swap_states(&mut self, side: Side) -> Result<(), NoWindow> {
         let id = self.tiled_id();
         let other = self.window_toward(side)?;
-        if !self.swaps(id) || !self.swaps(other) || !self.splits.swap(id, other) {
+        let swapped = if self.in_area(id) || self.in_area(other) {
+            self.in_area(id) && self.in_area(other) && self.swap_in_area(id, other)
+        } else {
+            self.swaps(id) && self.swaps(other) && self.splits.swap(id, other)
+        };
+        if !swapped {
             return Err(NoWindow(side));
         }
         self.lay_out(self.frame.size());

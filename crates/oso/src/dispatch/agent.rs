@@ -241,7 +241,7 @@ fn area_refusal(editor: &Editor, name: &str) -> Option<&'static str> {
         return None;
     }
     match name {
-        "delete-window" => Some(AREA_REFUSED),
+        "delete-window" | "delete-other-windows" => Some(AREA_REFUSED),
         "enlarge-window-horizontally" | "shrink-window-horizontally" => Some(AREA_WIDTH_REFUSED),
         _ => None,
     }
@@ -1002,6 +1002,14 @@ mod tests {
         let ran = look(&mut dispatcher, &mut editor, "delete-window");
         assert_eq!(ran, Err(super::AREA_REFUSED.into()));
         assert_eq!(editor.area_windows(), [area]);
+        // Nor makes one of its windows the area's only one.
+        let below = editor
+            .split_area_window(oso_core::frame::Way::Down, true)
+            .unwrap();
+        let ran = look(&mut dispatcher, &mut editor, "delete-other-windows");
+        assert_eq!(ran, Err(super::AREA_REFUSED.into()));
+        assert_eq!(editor.area_windows(), [area, below]);
+        editor.select_window(area);
         let share = editor.area_share();
         for name in ["enlarge-window-horizontally", "shrink-window-horizontally"] {
             let ran = look(&mut dispatcher, &mut editor, name);

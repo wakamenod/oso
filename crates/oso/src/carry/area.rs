@@ -1,7 +1,7 @@
 //! The browser area as a restart carries it (ADR 0234): the front spaces mode's, as `area`, its
-//! windows top to bottom, each by the id of a buffer of the state, which a page entry makes
-//! again (ADR 0206, B2c), their rows as a layout of one run down, the selected one's place if
-//! the area held the selection, and whether it was hidden.
+//! windows in order, each by the id of a buffer of the state, which a page entry makes again
+//! (ADR 0206, B2c), their layout as the person split them (2026-12-07), the selected one's
+//! place if the area held the selection, and whether it was hidden.
 //!
 //! Must not depend on: `app`; this only writes and reads the state.
 //!
@@ -20,10 +20,10 @@ use super::layout::{MAX_WINDOWS, layout_state, parse_layout};
 /// The browser area to lay out again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AreaEntry {
-    /// Each window's buffer, by its place among the state's buffers, top to bottom; none for
-    /// a buffer the state does not have.
+    /// Each window's buffer, by its place among the state's buffers, in the windows' order;
+    /// none for a buffer the state does not have.
     pub windows: Vec<Option<usize>>,
-    /// Their rows.
+    /// Their layout.
     pub layout: Tiling,
     /// The selected window's place among them.
     pub selected: Option<usize>,
@@ -98,7 +98,7 @@ mod tests {
     use oso_core::frame::{Tiling, Way};
     use serde_json::json;
 
-    use super::{AreaEntry, parse};
+    use super::{AreaEntry, parse, state};
 
     fn buffers() -> Vec<serde_json::Value> {
         vec![
@@ -155,5 +155,35 @@ mod tests {
         }
         let state = json!({ "buffers": [] });
         assert_eq!(parse(state.as_object().unwrap(), &buffers()), None, "none");
+    }
+
+    #[test]
+    fn an_area_the_person_split_is_carried_as_split() {
+        let mut editor =
+            oso_core::editor::Editor::with_buffer(oso_core::buffer::Buffer::from_text("t", ""));
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 40,
+            columns: 200,
+        });
+        let one = editor.add_page_buffer("one.example");
+        let two = editor.add_page_buffer("two.example");
+        let a = editor.place_page(one).unwrap().window();
+        editor.select_window(a);
+        editor.split_area_window(Way::Across, true).unwrap();
+        editor.show_in(editor.window().id(), two);
+        editor.split_area_window(Way::Down, true).unwrap();
+        let carried = state(&editor).unwrap();
+        let buffers = vec![
+            json!({ "id": one.get(), "path": null }),
+            json!({ "id": two.get(), "path": null }),
+        ];
+        let read = parse(json!({ "area": carried }).as_object().unwrap(), &buffers).unwrap();
+        assert_eq!(read.windows, [Some(0), Some(1), Some(1)]);
+        assert_eq!(read.layout, editor.area_layout().unwrap().tiling);
+        let Tiling::Run { way, children } = &read.layout else {
+            panic!("a run");
+        };
+        assert_eq!((*way, children.len()), (Way::Across, 2));
+        assert_eq!(read.selected, Some(2));
     }
 }
