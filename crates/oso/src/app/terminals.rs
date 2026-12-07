@@ -339,6 +339,12 @@ impl App {
         })
     }
 
+    /// Whether the terminal `buffer`'s view is scrolled back: its rows show its history, not
+    /// what its program draws at the bottom, as Claude Code's input box (ADR 0248).
+    pub(in crate::app) fn scrolled_back(&self, buffer: BufferId) -> bool {
+        (self.terminals.map.get(buffer)).is_some_and(|hosted| hosted.grid.scrolled() > 0)
+    }
+
     /// The rows of the terminal `buffer` as the UI has them, each with each character's ink,
     /// for reading Claude Code's input box (ADR 0248).
     pub(in crate::app) fn drawn_of(

@@ -35,7 +35,7 @@ use crate::git::{TrustedRoot, printable};
 use crate::sessions::hosted::Run;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
-use crate::sessions::tools::close::Standing;
+use crate::sessions::tools::close::{SCROLLED_BACK, Standing};
 use crate::sessions::tools::remove::{
     Drafted, Fate, OTHER_UNNAMED, OTHERS_DETAILS, Other, drafts_details, drafts_said, other_refuses,
 };
@@ -146,7 +146,7 @@ impl App {
         if let Some(check) = checks::held_refusal(&self.held_at(path)) {
             return Err(format!("kept: {}", check.why()));
         }
-        Ok((others, self.drafts_at(path)))
+        Ok((others, self.drafts_at(path)?))
     }
 
     /// The sessions in the worktree at `path` outside space `scope`, the caller's own (for
@@ -177,6 +177,7 @@ impl App {
                     Standing::Busy => return Err(refused("is working or needs input")),
                     // Asked about with the rest of the worktree's drafts (ADR 0248).
                     Standing::Drafting => Fate::Runs,
+                    Standing::ScrolledBack => return Err(refused(SCROLLED_BACK)),
                     // As `space_close` judges them, failing closed.
                     Standing::Stopping => return Err(refused("is being stopped")),
                     Standing::NoProcess => {
@@ -397,7 +398,7 @@ impl App {
         // a draft: one typed since, or typed on, calls it off (ADR 0248).
         let others = (self.others_at(scope, path))
             .and_then(|now| still_named(named, &now))
-            .and_then(|()| still_drafted(&removing.drafts, &self.drafts_at(path)));
+            .and_then(|()| still_drafted(&removing.drafts, &self.drafts_at(path)?));
         if let Err(why) = others {
             if let Some(Job::Removing(removing)) = self.hosting.tools.jobs.get_mut(&token)
                 && let Some(pending) = removing.pending.take()

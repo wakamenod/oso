@@ -190,10 +190,18 @@ impl App {
             Run::Running { child: Some(pid) } => {
                 let drafted = (session.buffer)
                     .is_some_and(|buffer| self.input_box_of(buffer) == InputBox::Held);
-                match (settled(hosted_state(session, &self.watch)), drafted) {
-                    (false, _) => Standing::Busy,
-                    (true, true) => Standing::Drafting,
-                    (true, false) => Standing::Settled { pid },
+                // A view scrolled back shows no input box: its draft is unread, so it fails
+                // closed (ADR 0248).
+                let scrolled = (session.buffer).is_some_and(|buffer| self.scrolled_back(buffer));
+                match (
+                    settled(hosted_state(session, &self.watch)),
+                    scrolled,
+                    drafted,
+                ) {
+                    (false, _, _) => Standing::Busy,
+                    (true, true, _) => Standing::ScrolledBack,
+                    (true, false, true) => Standing::Drafting,
+                    (true, false, false) => Standing::Settled { pid },
                 }
             }
             // A stopped session is no running one: nothing of it is looked at.

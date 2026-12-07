@@ -376,7 +376,10 @@ impl App {
                 };
                 let (others, drafted) = if listing.hosted {
                     let others = self.others_counted(path, listing.own_space.as_ref());
-                    (others, self.drafts_at(path).len())
+                    (
+                        others,
+                        self.drafts_at(path).map_or(0, |drafts| drafts.len()),
+                    )
                 } else {
                     (0, 0)
                 };

@@ -14,7 +14,8 @@ use super::super::super::worktrees::{hosted_state, settled};
 use super::super::space::in_place;
 use crate::sessions::identity::SessionId;
 use crate::sessions::send::box_draft;
-use crate::sessions::tools::remove::{DRAFT_CHANGED, Drafted};
+use crate::sessions::tools::close::SCROLLED_BACK;
+use crate::sessions::tools::remove::{DRAFT_CHANGED, Drafted, other_refuses};
 
 /// The drafts a question showed, by session.
 pub(in crate::app) type Shown = Vec<(SessionId, Vec<String>)>;
@@ -24,10 +25,15 @@ impl App {
     /// holds text, with it. One that works or asks is not here: it keeps the worktree on its
     /// own (check 4, and `others_at`). A native session's composer is oso's, kept when it
     /// stops, so it is not here either.
+    ///
+    /// # Errors
+    ///
+    /// A settled session whose terminal is scrolled back: its input box cannot be read, so
+    /// the removal is refused, naming it ([`SCROLLED_BACK`]).
     pub(in crate::app::sessions::tools) fn drafts_at(
         &self,
         path: &Path,
-    ) -> Vec<(SessionId, Drafted)> {
+    ) -> Result<Vec<(SessionId, Drafted)>, String> {
         let spaces = self.watch.spaces();
         let mut drafts = Vec::new();
         for session in self.hosting.table.all() {
@@ -37,15 +43,22 @@ impl App {
             if !settled(hosted_state(session, &self.watch)) {
                 continue;
             }
+            let space = (self.space_of_session(session))
+                .and_then(|at| spaces.get(at))
+                .map(|space| space.label().to_owned());
+            if session
+                .buffer
+                .is_some_and(|buffer| self.scrolled_back(buffer))
+            {
+                let name = &session.name;
+                return Err(other_refuses(name, space.as_deref(), SCROLLED_BACK));
+            }
             let Some((rows, inks)) = session.buffer.and_then(|buffer| self.drawn_of(buffer)) else {
                 continue;
             };
             let Some(rows) = box_draft(&rows, &inks) else {
                 continue;
             };
-            let space = (self.space_of_session(session))
-                .and_then(|at| spaces.get(at))
-                .map(|space| space.label().to_owned());
             let drafted = Drafted {
                 name: session.name.clone(),
                 space,
@@ -53,7 +66,7 @@ impl App {
             };
             drafts.push((session.id.clone(), drafted));
         }
-        drafts
+        Ok(drafts)
     }
 }
 

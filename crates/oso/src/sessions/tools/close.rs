@@ -18,6 +18,8 @@ pub enum Standing {
     Busy,
     /// Its terminal's input box holds text: the person's draft, which a stop would lose.
     Drafting,
+    /// Its terminal's view is scrolled back, so its input box cannot be read (ADR 0248).
+    ScrolledBack,
     /// Its `claude` is being started.
     Starting,
     /// oso hung it up already, and it has not ended yet.
@@ -26,6 +28,11 @@ pub enum Standing {
     NoProcess,
 }
 
+/// Why a settled session whose terminal is scrolled back keeps its space open, or its
+/// worktree: the view shows its history, not its input box, so a draft there cannot be read
+/// (ADR 0248). The person scrolls it to the bottom.
+pub const SCROLLED_BACK: &str = "is scrolled back, so oso cannot read its input box";
+
 /// Why session `name`, standing as `standing`, keeps `space` open, if it does.
 pub fn keeps_open(name: &str, space: &str, standing: Standing) -> Option<String> {
     let (name, space) = (quoted(name), quoted(space));
@@ -33,6 +40,7 @@ pub fn keeps_open(name: &str, space: &str, standing: Standing) -> Option<String>
         Standing::Settled { .. } => return None,
         Standing::Busy => format!("session {name} of space {space} is working or needs input"),
         Standing::Drafting => format!("session {name} of space {space} has text in its input box"),
+        Standing::ScrolledBack => format!("session {name} of space {space} {SCROLLED_BACK}"),
         Standing::Starting => format!("session {name} of space {space} is starting"),
         Standing::Stopping => format!("session {name} of space {space} is being stopped"),
         Standing::NoProcess => format!("oso does not know the process of session {name}"),
