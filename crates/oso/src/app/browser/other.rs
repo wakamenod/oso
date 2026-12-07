@@ -242,7 +242,11 @@ fn judge_window(editor: &Editor, judged: &[BufferId]) -> Option<WindowId> {
 /// No window shows a judge's page, no other window, and none to split off below.
 fn judge_or_other(editor: &mut Editor, judged: &[BufferId]) -> Result<WindowId, TooSmall> {
     match judge_window(editor, judged) {
-        Some(window) => Ok(window),
+        Some(window) => {
+            // A reuse, for `q` to show the page before again (ADR 0245).
+            editor.note_display(window, false);
+            Ok(window)
+        }
         None => other_or_split(editor, Some(PROBLEM_ACROSS)),
     }
 }
@@ -264,6 +268,8 @@ fn other_or_split(editor: &mut Editor, across: Option<usize>) -> Result<WindowId
     {
         // A split from a docked window selects its host.
         editor.select_window(here);
+        // Made for the page, for `q` to delete (ADR 0245).
+        editor.note_display(other, true);
         return Ok(other);
     }
     editor.other_or_split_below(|_, window| window.docked().is_none(), false)

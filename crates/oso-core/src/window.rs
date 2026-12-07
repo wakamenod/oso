@@ -29,6 +29,7 @@ use crate::selection::SelectionSet;
 mod dock;
 mod jumps;
 mod places;
+mod quit_restore;
 mod row_map;
 mod rows;
 mod screen;
@@ -37,6 +38,7 @@ pub use dock::DockSlot;
 pub use jumps::{JUMPS_MAX, Jumps};
 pub use places::Place;
 pub(crate) use places::{Places, Walk};
+pub(crate) use quit_restore::{Came, QuitRestore};
 pub use row_map::{BadRowMap, RowMap};
 pub(crate) use rows::Rows;
 pub(crate) use screen::ScreenSource;
@@ -133,6 +135,8 @@ pub struct Window {
     /// Whether it was at the end of the native session's transcript it shows as it left the
     /// frame, or is to start there: it comes in at its end (ADR 0165). Read only as it does.
     tail: bool,
+    /// How displays came to show their buffers in it, for `q` (ADR 0245).
+    quit_restores: quit_restore::QuitRestores,
 }
 
 #[cfg(test)]
@@ -179,6 +183,7 @@ impl Window {
             jumps: Jumps::default(),
             docked: None,
             tail: false,
+            quit_restores: quit_restore::QuitRestores::default(),
         }
     }
 
@@ -205,6 +210,7 @@ impl Window {
             // A split of a docked window is a tiled one.
             docked: None,
             tail: false,
+            quit_restores: quit_restore::QuitRestores::default(),
         }
     }
 

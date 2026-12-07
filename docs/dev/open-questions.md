@@ -404,7 +404,9 @@ item notes when it must be settled.
 - After window splits ([ADR 0112](adr/0112-window-splits.md)):
   - `C-x 4`: `switch-to-buffer-other-window`, `find-file-other-window` and
     `kill-buffer-and-window`, with rules for where a buffer is shown, as Emacs's
-    `display-buffer`;
+    `display-buffer`, each taking up ADR 0245's record so that `q` deletes the windows they
+    make; `*Help*` in another window, as Emacs's `help-mode`
+    ([ADR 0245](adr/0245-q-deletes-a-window-made-for-display.md));
   - undoing a change of layout, as Emacs's `winner-mode`;
   - repeating `C-x o` and the resize keys with their last key alone, as Emacs's `repeat-mode`;
   - drags on dividers and modelines, with mouse focus (a click selects a window since ADR 0120's

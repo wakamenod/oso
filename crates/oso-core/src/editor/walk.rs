@@ -1,12 +1,13 @@
 //! Going back through the buffers a window showed: walking them with `M-,` and `M-/`, and
-//! `q`, which buries the buffer it leaves (ADR 0088, ADR 0171).
+//! `q`, which buries the buffer it leaves (ADR 0088, ADR 0171), and deletes a window a display
+//! made for it or shows a reused one's buffer again (ADR 0245).
 //!
 //! Must not depend on: the host's window, threads or I/O.
 
 use super::Editor;
 use super::switch::kept_as_users;
 use crate::buffer::BufferId;
-use crate::window::Walk;
+use crate::window::{Came, QuitRestore, Walk, WindowId};
 
 impl Editor {
     /// Shows the buffer `count` before the one shown in the tiled window's order, the most
@@ -57,25 +58,89 @@ impl Editor {
         Ok(())
     }
 
-    /// `quit-window`: shows in the selected window the buffer it showed before, or, with none,
-    /// the most recent other one a person goes to, and sends the buffer it leaves to the end of
-    /// the order, as Emacs's `q` buries it (ADR 0171). Does nothing with no other buffer.
-    pub fn quit_window(&mut self) {
+    /// `quit-window` (ADR 0245, ADR 0171), in the tree's selected window:
+    ///
+    /// - a display that reused the window while an earlier one's record held: the buffer it
+    ///   showed before comes back, the earlier record stays;
+    /// - a display that split the window off for the buffer it shows: the window is deleted,
+    ///   unless it is the tree's only one or a window of a pair (ADR 0122);
+    /// - a display that reused it: the buffer it showed before comes back;
+    /// - else the buffer it showed before, or with none the most recent other one a person goes
+    ///   to, as Emacs's `q` buries the buffer it leaves.
+    ///
+    /// After one of the first three, the window selected when the display came is selected
+    /// again, where it still can be. The buffer left goes to the end of the order. Returns it,
+    /// for `C-u q` to kill; `None` when nothing changed, with no other buffer to show.
+    pub fn quit_window(&mut self) -> Option<BufferId> {
         let index = self.tree_index();
         let here = self.windows[index].buffer();
+        let (first, prev) = self.windows[index].quit_restore();
+        let alive = |editor: &Self, id: BufferId| editor.buffer(id).is_some();
+        let restore = |record: Option<QuitRestore>| record.filter(|record| record.shown == here);
+        if let Some(record) = restore(prev)
+            && let Came::Reused { before } = record.came
+            && alive(self, before)
+        {
+            let id = self.windows[index].id();
+            self.quit_to(index, before, record.selected);
+            if let Some(index) = self.window_index(id) {
+                self.windows[index].keep_quit_restore(first);
+            }
+            return Some(here);
+        }
+        if let Some(record) = restore(first) {
+            match record.came {
+                Came::Made if self.quit_deletes(index) => {
+                    self.window_moves_on();
+                    self.leave_side();
+                    if self.delete_window().is_ok() {
+                        if let Some(selected) = self.quit_selects(record.selected) {
+                            self.select_window(selected);
+                        }
+                        self.bury_buffer(here);
+                        return Some(here);
+                    }
+                }
+                Came::Reused { before } if alive(self, before) => {
+                    self.quit_to(index, before, record.selected);
+                    return Some(here);
+                }
+                _ => {}
+            }
+        }
         let listed = self.buffers_by_recency();
         let set: std::collections::HashSet<BufferId> = listed.iter().copied().collect();
         let places = self.windows[index].places().map(|(id, _)| id);
-        let Some(back) = places
+        let back = places
             .chain(listed.iter().copied())
-            .find(|id| *id != here && set.contains(id))
-        else {
-            return;
-        };
+            .find(|id| *id != here && set.contains(id))?;
         self.window_moves_on();
         self.leave_side();
         self.window_shows_unrecorded(index, back);
         self.bury_buffer(here);
+        Some(here)
+    }
+
+    /// Shows `back` again in the window at `index`, as a display's record says, buries the
+    /// buffer it leaves, and selects `selected` again where it can (ADR 0245).
+    fn quit_to(&mut self, index: usize, back: BufferId, selected: WindowId) {
+        let here = self.windows[index].buffer();
+        self.window_moves_on();
+        self.leave_side();
+        self.window_shows_unrecorded(index, back);
+        self.bury_buffer(here);
+        if let Some(selected) = self.quit_selects(selected) {
+            self.select_window(selected);
+        }
+    }
+
+    /// Whether `q` may delete the tree's window at `index`: not the tree's only one, nor a
+    /// window of a pair, which `C-x 0` deletes with the other (ADR 0122).
+    fn quit_deletes(&self, index: usize) -> bool {
+        let id = self.windows[index].id();
+        self.splits.contains(id)
+            && self.splits.iter().nth(1).is_some()
+            && self.splits.pair_of(id).is_none()
     }
 
     /// The buffers a walk goes through from the window at `index`: the one it shows, those it

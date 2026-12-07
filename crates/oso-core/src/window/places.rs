@@ -128,6 +128,8 @@ impl Window {
         };
         places.leave(self.buffer, place);
         let place = places.take(buffer);
+        // A display's record names the buffer, or goes with the one it named (ADR 0245).
+        let quit_restores = self.quit_restores_after_show(buffer);
         *self = Self {
             size: self.size,
             places,
@@ -135,6 +137,7 @@ impl Window {
             way_back: std::mem::take(&mut self.way_back),
             jumps: std::mem::take(&mut self.jumps),
             docked: self.docked,
+            quit_restores,
             ..Self::new(self.id, buffer)
         };
         place
