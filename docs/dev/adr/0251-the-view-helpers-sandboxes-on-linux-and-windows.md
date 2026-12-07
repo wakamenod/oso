@@ -329,6 +329,11 @@ Each is one PR. Images turn on for a system only in that system's last PR.
 
   The stand-in proves the ACE is that narrow: the child reads its own executable, but cannot
   write to it, and cannot read a file beside it.
+- **`LOCALAPPDATA` is passed (CI, 2026-12-07).** Windows refuses to start an AppContainer
+  process whose environment lacks `LOCALAPPDATA` (`ERROR_ENVVAR_NOT_FOUND`): it points that
+  variable and `TEMP` into the container's own folder. So `spawn_sandboxed` inherits it by name
+  on top of `spawn`'s allowlist. That leaks nothing, as the child gets the container's folder,
+  which the stand-in checks. Each step's error names its step.
 - **LPAC from the start.** The helper opts out of `ALL APPLICATION PACKAGES`, and the ACE names
   its own SID, so it works for LPAC and a plain AppContainer alike. CI decides whether LPAC
   stays.

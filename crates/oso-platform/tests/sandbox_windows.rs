@@ -74,7 +74,8 @@ fn each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads() {
     let places = Places::make();
     let path = |p: &Path| p.to_string_lossy().into_owned();
     let system = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap();
-    let tries: [(&str, String, Ended); 7] = [
+    let local = std::env::var("LOCALAPPDATA").unwrap();
+    let tries: [(&str, String, Ended); 8] = [
         ("read", path(&places.temp), Ended::Code(REFUSED)),
         ("list", path(&places.profile), Ended::Code(REFUSED)),
         ("read", path(&places.sibling), Ended::Code(REFUSED)),
@@ -87,6 +88,8 @@ fn each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads() {
         // Its own executable, which the ACE lets it read: the sandbox is not merely broken.
         ("read", path(&places.exe), Ended::Code(WENT_THROUGH)),
         ("memory", String::new(), Ended::Otherwise),
+        // Its `LOCALAPPDATA` is the container's folder, not the person's.
+        ("local", local, Ended::Code(WENT_THROUGH)),
     ];
     for (what, arg, wanted) in tries {
         let ended = run_child(&format!("{what}\t{arg}"), None);
@@ -233,6 +236,10 @@ fn tried(what: &str, arg: &str, rest: &str) -> bool {
     match what {
         "read" => std::fs::read(arg).is_ok(),
         "list" => std::fs::read_dir(arg).is_ok(),
+        "local" => std::env::var("LOCALAPPDATA").is_ok_and(|ours| {
+            let ours = ours.to_lowercase();
+            ours != arg.to_lowercase() && ours.contains(r"\packages\oso.view-helper\")
+        }),
         "write" => std::fs::OpenOptions::new().append(true).open(arg).is_ok(),
         "spawn" => spawns(arg),
         "connect" => connects(arg),

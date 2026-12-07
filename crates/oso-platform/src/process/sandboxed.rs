@@ -15,8 +15,10 @@
 //! - **The job,** which the process is put in while suspended, before it runs: one active
 //!   process, killed when oso's handle to the job closes, as when the [`Child`] is dropped;
 //!   death on an unhandled exception; every UI restriction; and its memory limited.
-//! - Its environment is `spawn`'s allowlist, logged as `spawn` logs it. It runs in oso's
-//!   current directory.
+//! - Its environment is `spawn`'s allowlist and `LOCALAPPDATA`, logged as `spawn` logs it:
+//!   Windows points an AppContainer's `LOCALAPPDATA` and `TEMP` into the container's own folder,
+//!   and refuses to start one whose environment lacks them. It runs in oso's current directory.
+//! - Each step's error names the step, as no other trace of a failed start is left.
 
 mod container;
 
@@ -113,21 +115,21 @@ pub struct Sandboxed {
 /// runs.
 pub fn spawn_sandboxed(request: &SandboxedSpawn<'_>) -> io::Result<Sandboxed> {
     let program = request.executable.path();
-    let sid = container::profile()?;
-    container::grant(program, &sid)?;
-    let environment = super::allowed_env(std::env::vars_os(), &[]);
+    let sid = container::profile().map_err(at("the AppContainer's profile"))?;
+    container::grant(program, &sid).map_err(at("the executable's ACE"))?;
+    let environment = super::allowed_env(std::env::vars_os(), &["LOCALAPPDATA"]);
     log::info!(
         "{SPAWN_MARKER}: {} {:?} in the view helper's sandbox with {:?}",
         program.display(),
         request.args,
         environment.iter().map(|(name, _)| name).collect::<Vec<_>>(),
     );
-    let job = job(request.memory_limit)?;
-    let (pipe, ends) = helper_pipe::pair()?;
-    let null = OpenOptions::new().write(true).open("NUL")?;
+    let job = job(request.memory_limit).map_err(at("the job"))?;
+    let (pipe, ends) = helper_pipe::pair().map_err(at("the pipes"))?;
+    let null = (OpenOptions::new().write(true).open("NUL")).map_err(at("the null device"))?;
     let started = start(request, &environment, &sid, &ends, &null)?;
     drop((ends, null));
-    let process = put_in_job(started, &job)?;
+    let process = put_in_job(started, &job).map_err(at("putting it in the job"))?;
     let id = process.id;
     Ok(Sandboxed {
         child: Child {
@@ -143,6 +145,11 @@ pub fn spawn_sandboxed(request: &SandboxedSpawn<'_>) -> io::Result<Sandboxed> {
         },
         pipe,
     })
+}
+
+/// What turns an error into one that names `step`.
+fn at(step: &'static str) -> impl Fn(io::Error) -> io::Error {
+    move |error| io::Error::new(error.kind(), format!("{step}: {error}"))
 }
 
 /// A process made suspended, with its first thread.
@@ -191,7 +198,7 @@ fn start(
     let mitigations = MITIGATIONS;
     let children = PROCESS_CREATION_CHILD_PROCESS_RESTRICTED;
     let packages = PROCESS_CREATION_ALL_APPLICATION_PACKAGES_OPT_OUT;
-    let mut attributes = Attributes::new(5)?;
+    let mut attributes = Attributes::new(5).map_err(at("the attribute list"))?;
     // SAFETY: each value is a local above, which outlives `attributes`, of the type the
     // attribute takes.
     unsafe {
@@ -229,7 +236,7 @@ fn start(
         ends.stdout.as_handle(),
         null.as_handle(),
     ] {
-        helper_pipe::set_inheritable(handle, true)?;
+        helper_pipe::set_inheritable(handle, true).map_err(at("an inherited handle"))?;
     }
     create(request, environment, &info)
 }
@@ -266,7 +273,7 @@ fn create(
         )
     };
     if created == 0 {
-        return Err(io::Error::last_os_error());
+        return Err(at("CreateProcessW")(io::Error::last_os_error()));
     }
     // SAFETY: `CreateProcessW` made both handles for this caller, owned by nothing else.
     Ok(unsafe {
@@ -364,7 +371,9 @@ impl Attributes {
             )
         };
         if done == 0 {
-            return Err(io::Error::last_os_error());
+            let error = io::Error::last_os_error();
+            let step = format!("attribute {attribute:#x}");
+            return Err(io::Error::new(error.kind(), format!("{step}: {error}")));
         }
         Ok(())
     }
