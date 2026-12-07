@@ -11,7 +11,7 @@ use oso_core::syntax::Highlight::{
     self, Bullet, Checkbox, Code, Comment, Date, Done, Emphasis, Keyword, Link, Markup, OrgHeading,
     OrgMeta, OrgProperty, OrgTitle, Strike, Strong, Table, Tag, Todo, Underline, Verbatim,
 };
-use oso_core::syntax::Splice;
+use oso_core::syntax::{OrgClass, OrgLooks, Splice};
 use proptest::prelude::*;
 
 use super::super::highlight_tests::{assert_runs, highlighted, runs};
@@ -202,7 +202,17 @@ fn emphasis_and_code_with_their_markers_dim() {
             ("f", Verbatim),
             ("g", Code),
             ("x ", Strong),
-            ("y", Emphasis),
+            // Italic inside bold, as Emacs (ADR 0228, step 13).
+            (
+                "y",
+                Highlight::OrgNested {
+                    class: OrgClass::Emphasis,
+                    around: OrgLooks {
+                        strong: true,
+                        ..OrgLooks::default()
+                    },
+                },
+            ),
             (" z", Strong),
         ],
     );

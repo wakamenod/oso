@@ -293,4 +293,71 @@ pub enum Highlight {
     Date,
     /// A list item's checkbox in Org, `[ ]`, `[X]` or `[-]`.
     Checkbox,
+    /// Org markup inside one or more spans of emphasis, such as the `/b/` of `+a /b/ c+`: in
+    /// `class`'s colour, with its own look and the looks of the spans `around` it, as Emacs
+    /// combines nested faces (ADR 0228, step 13).
+    OrgNested {
+        /// What the innermost span is.
+        class: OrgClass,
+        /// The looks of the spans that hold it.
+        around: OrgLooks,
+    },
+}
+
+/// What Org markup inside a span of emphasis is ([`Highlight::OrgNested`]): a span of emphasis
+/// itself, verbatim text, code, a link, a timestamp, or a marker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum OrgClass {
+    /// As [`Highlight::Strong`].
+    Strong,
+    /// As [`Highlight::Emphasis`].
+    Emphasis,
+    /// As [`Highlight::Underline`].
+    Underline,
+    /// As [`Highlight::Strike`].
+    Strike,
+    /// As [`Highlight::Verbatim`].
+    Verbatim,
+    /// As [`Highlight::Code`].
+    Code,
+    /// As [`Highlight::Link`].
+    Link,
+    /// As [`Highlight::OrgMeta`]: a marker, or a link's brackets and target.
+    Meta,
+    /// As [`Highlight::Date`].
+    Date,
+}
+
+impl OrgClass {
+    /// The highlight the same markup has when no span holds it.
+    pub fn alone(self) -> Highlight {
+        match self {
+            Self::Strong => Highlight::Strong,
+            Self::Emphasis => Highlight::Emphasis,
+            Self::Underline => Highlight::Underline,
+            Self::Strike => Highlight::Strike,
+            Self::Verbatim => Highlight::Verbatim,
+            Self::Code => Highlight::Code,
+            Self::Link => Highlight::Link,
+            Self::Meta => Highlight::OrgMeta,
+            Self::Date => Highlight::Date,
+        }
+    }
+}
+
+/// The looks of Org's spans of emphasis that hold some markup ([`Highlight::OrgNested`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "four looks that add up independently, as Emacs's face attributes"
+)]
+pub struct OrgLooks {
+    /// Inside `*strong*`: bold.
+    pub strong: bool,
+    /// Inside `/emphasis/`: italic.
+    pub emphasis: bool,
+    /// Inside `_underlined_`: a line under it.
+    pub underline: bool,
+    /// Inside `+struck+`: a line through it.
+    pub strike: bool,
 }

@@ -70,6 +70,8 @@ impl Face {
             Highlight::Tag => Self::OrgTag,
             Highlight::Date => Self::OrgDate,
             Highlight::Checkbox => Self::OrgCheckbox,
+            // Inside spans of emphasis, in its own colour; their looks are the look's (ADR 0228).
+            Highlight::OrgNested { class, .. } => Self::of_highlight(class.alone()),
             Highlight::Comment => Self::SyntaxComment,
             Highlight::String => Self::SyntaxString,
             Highlight::Keyword => Self::SyntaxKeyword,

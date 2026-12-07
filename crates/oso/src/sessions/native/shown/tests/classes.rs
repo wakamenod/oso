@@ -138,6 +138,7 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::Done
         | Highlight::Tag
         | Highlight::Date
-        | Highlight::Checkbox => false,
+        | Highlight::Checkbox
+        | Highlight::OrgNested { .. } => false,
     }
 }

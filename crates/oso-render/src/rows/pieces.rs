@@ -27,13 +27,14 @@ pub(super) struct Pieces {
 }
 
 /// The font styles a piece can be in, and the place of each.
-const STYLES: usize = 3;
+const STYLES: usize = 4;
 
 fn slot(style: FontStyle) -> usize {
     match style {
         FontStyle::Regular => 0,
         FontStyle::Bold => 1,
         FontStyle::Italic => 2,
+        FontStyle::BoldItalic => 3,
     }
 }
 

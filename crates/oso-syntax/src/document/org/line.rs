@@ -10,7 +10,7 @@
 use std::ops::Range;
 
 use oso_core::org::{self, Inline};
-use oso_core::syntax::Highlight;
+use oso_core::syntax::{Highlight, OrgClass, OrgLooks};
 
 use super::{Kind, Span};
 use crate::paint::Capture;
@@ -158,48 +158,67 @@ fn is_rule(line: &str) -> bool {
 }
 
 /// The markup of `line` from `from`: emphasis and code with their markers dim, links with their
-/// brackets and a described link's target dim, and timestamps outside code and links.
+/// brackets and a described link's target dim, and timestamps outside code and links. Markup
+/// inside spans of emphasis takes their looks too, as [`Highlight::OrgNested`]; a span's own
+/// markers do not take its look.
 fn inline(line: &str, from: usize, add: &mut impl FnMut(Range<usize>, Highlight)) {
-    let mut add = |range: Range<usize>, class| add(from + range.start..from + range.end, class);
+    let mut add = |range: Range<usize>, class: OrgClass, around: OrgLooks| {
+        let highlight = if around == OrgLooks::default() {
+            class.alone()
+        } else {
+            Highlight::OrgNested { class, around }
+        };
+        add(from + range.start..from + range.end, highlight);
+    };
     let line = &line[from..];
     let spans = org::inline(line);
     // Code, verbatim text and links hold no timestamp: their ranges, in the order they start.
     let mut opaque = Vec::new();
+    // The spans of emphasis, in the order they start, each with its look, for the timestamps.
+    let mut emphases = Vec::new();
+    // The spans of emphasis open where a span starts, the innermost last: they nest.
+    let mut open = Around::default();
     for (range, span) in &spans {
+        let around = open.at(range);
         let class = match span {
-            Inline::Strong => Highlight::Strong,
-            Inline::Emphasis => Highlight::Emphasis,
-            Inline::Underline => Highlight::Underline,
-            Inline::Strike => Highlight::Strike,
-            Inline::Verbatim => Highlight::Verbatim,
-            Inline::Code => Highlight::Code,
+            Inline::Strong => OrgClass::Strong,
+            Inline::Emphasis => OrgClass::Emphasis,
+            Inline::Underline => OrgClass::Underline,
+            Inline::Strike => OrgClass::Strike,
+            Inline::Verbatim => OrgClass::Verbatim,
+            Inline::Code => OrgClass::Code,
             Inline::Link {
                 target,
                 description,
             } => {
                 opaque.push(range.clone());
                 if !line[range.clone()].starts_with("[[") {
-                    add(range.clone(), Highlight::Link);
+                    add(range.clone(), OrgClass::Link, around);
                     continue;
                 }
-                add(range.clone(), Highlight::OrgMeta);
+                add(range.clone(), OrgClass::Meta, around);
                 add(
                     description.clone().unwrap_or(target.clone()),
-                    Highlight::Link,
+                    OrgClass::Link,
+                    around,
                 );
                 continue;
             }
         };
-        if matches!(span, Inline::Verbatim | Inline::Code) {
+        if let Some(look) = look(span) {
+            emphases.push((range.clone(), look));
+            open.push(range.end, look);
+        } else {
             opaque.push(range.clone());
         }
-        add(range.clone(), class);
+        add(range.clone(), class, around);
         // A marker is one byte at each end.
-        add(range.start..range.start + 1, Highlight::OrgMeta);
-        add(range.end - 1..range.end, Highlight::OrgMeta);
+        add(range.start..range.start + 1, OrgClass::Meta, around);
+        add(range.end - 1..range.end, OrgClass::Meta, around);
     }
     opaque.sort_by_key(|range| range.start);
-    let mut next = 0;
+    let (mut next, mut next_emphasis) = (0, 0);
+    let mut open = Around::default();
     for date in dates(line) {
         while opaque
             .get(next)
@@ -210,7 +229,66 @@ fn inline(line: &str, from: usize, add: &mut impl FnMut(Range<usize>, Highlight)
         if opaque.get(next).is_some_and(|range| range.start < date.end) {
             continue;
         }
-        add(date, Highlight::Date);
+        while let Some((range, look)) = emphases
+            .get(next_emphasis)
+            .filter(|(range, _)| range.start <= date.start)
+        {
+            open.at(range);
+            open.push(range.end, *look);
+            next_emphasis += 1;
+        }
+        let around = open.at(&date);
+        add(date, OrgClass::Date, around);
+    }
+}
+
+/// A span of emphasis's look, or none for verbatim text, code and links.
+fn look(span: &Inline) -> Option<OrgLooks> {
+    let mut look = OrgLooks::default();
+    match span {
+        Inline::Strong => look.strong = true,
+        Inline::Emphasis => look.emphasis = true,
+        Inline::Underline => look.underline = true,
+        Inline::Strike => look.strike = true,
+        Inline::Verbatim | Inline::Code | Inline::Link { .. } => return None,
+    }
+    Some(look)
+}
+
+/// The spans of emphasis open at a point that only goes forward, the innermost last, each as its
+/// end and the looks of it and every span under it: as spans nest, each is pushed once and
+/// popped once, and the looks around a span are the top's, O(1).
+#[derive(Default)]
+struct Around(Vec<(usize, OrgLooks)>);
+
+impl Around {
+    /// Opens a span that ends at `end`, inside those open.
+    fn push(&mut self, end: usize, look: OrgLooks) {
+        let under = self
+            .0
+            .last()
+            .map_or(OrgLooks::default(), |&(_, under)| under);
+        let looks = OrgLooks {
+            strong: look.strong || under.strong,
+            emphasis: look.emphasis || under.emphasis,
+            underline: look.underline || under.underline,
+            strike: look.strike || under.strike,
+        };
+        self.0.push((end, looks));
+    }
+
+    /// The looks of the open spans that hold all of `range`, once those that end by its start
+    /// are closed. A span that ends inside `range`, which only a timestamp can cross, is
+    /// passed over, and so are those above it.
+    fn at(&mut self, range: &Range<usize>) -> OrgLooks {
+        while self.0.last().is_some_and(|&(end, _)| end <= range.start) {
+            self.0.pop();
+        }
+        self.0
+            .iter()
+            .rev()
+            .find(|&&(end, _)| end >= range.end)
+            .map_or(OrgLooks::default(), |&(_, looks)| looks)
     }
 }
 

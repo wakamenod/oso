@@ -20,11 +20,28 @@ pub(crate) struct Look {
 }
 
 impl Look {
-    /// The look of text that is `highlight`. The same in every theme.
+    /// The look of text that is `highlight`. The same in every theme. Org markup inside spans
+    /// of emphasis adds their looks to its own, as Emacs adds nested faces (ADR 0228).
     pub(crate) fn of(highlight: Option<Highlight>) -> Self {
-        highlight.map_or(Self::default(), |highlight| {
-            Self::of_face(Face::of_highlight(highlight))
-        })
+        let Some(highlight) = highlight else {
+            return Self::default();
+        };
+        let own = Self::of_face(Face::of_highlight(highlight));
+        let Highlight::OrgNested { around, .. } = highlight else {
+            return own;
+        };
+        let bold = around.strong || own.style == FontStyle::Bold;
+        let italic = around.emphasis || own.style == FontStyle::Italic;
+        Self {
+            style: match (bold, italic) {
+                (true, true) => FontStyle::BoldItalic,
+                (true, false) => FontStyle::Bold,
+                (false, true) => FontStyle::Italic,
+                (false, false) => own.style,
+            },
+            underlined: own.underlined || around.underline,
+            struck: own.struck || around.strike,
+        }
     }
 
     /// The look of text in `face`. A test over every face says which have one.
