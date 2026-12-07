@@ -809,6 +809,17 @@ colour and the marks', so highlighted text never passes for a label
 a parser's guess, which may differ from the compiler's, and never decides how a character is
 shown, boxed or escaped.
 
+A name, branch or path an agent's session tool puts in a question to the person is quoted,
+and every character in it that is neither printable ASCII nor CJK is written as `\u{…}`:
+controls, bidi and invisible characters, every space but U+0020, look-alikes of ASCII such
+as Cyrillic or Greek letters, curly quotes and the fullwidth ASCII forms, combining marks,
+compatibility ideographs and emoji. Han, kana (halfwidth katakana too), Hangul syllables and
+CJK punctuation show as they are, as no ASCII character looks like them
+([ADR 0121](adr/0121-agent-sessions-and-spaces.md), "Questions show CJK as it is"). The
+residual: characters within those scripts that look alike, such as カ and 力, ロ and 口, ニ
+and 二, or ー and 一, so that a name can pass for another name written in them, never for
+an ASCII one.
+
 ### Persistence (T4, T5)
 
 - Dictation's learning record and log (ADR 0175, step 3) keep words of the person's

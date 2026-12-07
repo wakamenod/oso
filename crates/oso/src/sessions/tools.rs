@@ -227,40 +227,87 @@ pub fn tool(name: &str) -> Option<&'static Tool> {
 /// What a call that would ask is told while another agent's question waits.
 pub const QUESTION_WAITS: &str = "a question an agent caused waits for the person; try again";
 
-/// The longest a quoted field of a question is shown, in characters.
+/// The longest a quoted field of a question is shown, in cells.
 const FIELD: usize = 80;
 
 /// `text` quoted for a question: its quotes and backslashes escaped, and every character
-/// that is not printable ASCII written as a `\u{…}` escape, so that no invisible, look-alike,
-/// control or bidirectional character can change how the question reads. Past [`FIELD`]
-/// characters its middle goes, so that a path keeps the end that names it.
+/// that is neither printable ASCII nor CJK ([`cjk_cells`]) written as a `\u{…}` escape, so
+/// that no invisible, look-alike, control or bidirectional character can change how the
+/// question reads. Past [`FIELD`] cells its middle goes, so that a path keeps the end that
+/// names it.
 pub fn quoted(text: &str) -> String {
     quoted_within(text, FIELD)
 }
 
-/// `text` quoted as [`quoted`] quotes it, its middle going only past `field` characters.
+/// `text` quoted as [`quoted`] quotes it, its middle going only past `field` cells.
 pub fn quoted_within(text: &str, field: usize) -> String {
+    use std::fmt::Write;
     let mut escaped = String::with_capacity(text.len());
+    // Where each character shown ends in `escaped`, and the cells up to there.
+    let mut ends = Vec::with_capacity(text.len());
+    let mut cells = 0;
     for c in text.chars() {
         match c {
             '"' | '\\' => {
                 escaped.push('\\');
                 escaped.push(c);
+                cells += 2;
             }
-            ' '..='~' => escaped.push(c),
-            other => escaped.push_str(&format!("\\u{{{:x}}}", u32::from(other))),
+            ' '..='~' => {
+                escaped.push(c);
+                cells += 1;
+            }
+            other => match cjk_cells(other) {
+                Some(wide) => {
+                    escaped.push(other);
+                    cells += wide;
+                }
+                None => {
+                    let start = escaped.len();
+                    let _ = write!(escaped, "\\u{{{:x}}}", u32::from(other));
+                    cells += escaped.len() - start;
+                }
+            },
         }
+        ends.push((escaped.len(), cells));
     }
-    let count = escaped.chars().count();
-    if count > field {
-        let head: String = escaped.chars().take(field / 4).collect();
-        let tail: String = escaped
-            .chars()
-            .skip(count - (field - field / 4 - 1))
-            .collect();
-        escaped = format!("{head}…{tail}");
+    if cells > field {
+        // The head: what fits in a quarter; the tail: what fits in the rest, less the `…`.
+        let head = ends
+            .iter()
+            .take_while(|&&(_, at)| at <= field / 4)
+            .last()
+            .map_or(0, |&(end, _)| end);
+        let room = (field - field / 4).saturating_sub(1);
+        let tail = ends
+            .iter()
+            .find(|&&(_, at)| cells - at <= room)
+            .map_or(escaped.len(), |&(end, _)| end);
+        escaped = format!("{}…{}", &escaped[..head], &escaped[tail.max(head)..]);
     }
     format!("\"{escaped}\"")
+}
+
+/// The cells of `c` if a question shows it as it is: a Japanese, Chinese or Korean letter,
+/// kana, or CJK punctuation. Each is a whole cluster of its own, takes one or two cells, and
+/// looks like no ASCII character. Not the ideographic space (U+3000) or the half fill space
+/// (U+303F), which show as blanks; nor the compatibility ideographs, each the same as another;
+/// nor the fullwidth ASCII forms, which look like the ASCII they stand for.
+fn cjk_cells(c: char) -> Option<usize> {
+    match u32::from(c) {
+        // Halfwidth katakana and its marks.
+        0xFF61..=0xFF9F => Some(1),
+        // CJK punctuation, hiragana and katakana, less their combining marks; katakana's
+        // phonetic extensions.
+        0x3001..=0x3029 | 0x3030..=0x303E | 0x3041..=0x3098 | 0x309B..=0x30FF | 0x31F0..=0x31FF => {
+            Some(2)
+        }
+        // CJK unified ideographs, extension A, then B to I.
+        0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0x20000..=0x2EBEF | 0x30000..=0x323AF => Some(2),
+        // Hangul syllables.
+        0xAC00..=0xD7A3 => Some(2),
+        _ => None,
+    }
 }
 
 /// A brief's size in lines, for a question.
