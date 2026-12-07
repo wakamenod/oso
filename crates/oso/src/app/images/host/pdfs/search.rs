@@ -39,6 +39,7 @@ use super::super::super::super::App;
 use super::super::super::pages::{List, Mark, PdfView};
 use crate::commands::{PDF_SEARCH_ANSWER, PDF_SEARCH_HISTORY};
 
+mod clear;
 mod found;
 mod texts;
 
@@ -78,6 +79,8 @@ struct Search {
     done: bool,
     /// What the prompt was last told.
     said: &'static str,
+    /// Its prompt was floated low, clear of a match (step 6b-2).
+    low: bool,
     finder: Finder,
 }
 
@@ -450,6 +453,7 @@ impl App {
             read_at: None,
             done: false,
             said: "",
+            low: false,
             finder: Finder::new(buffer, revision, backward),
         });
         self.dispatcher.set_pdf_search(Some(prompt));
@@ -524,6 +528,9 @@ impl App {
             && self.editor.prompt().map(|prompt| prompt.id()) == Some(own)
         {
             self.editor.prompt_says(said);
+        }
+        if moved {
+            self.clear_found(view);
         }
         if moved || more || asks || tell.is_some() {
             self.request_redraw();

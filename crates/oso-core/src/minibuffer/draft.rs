@@ -21,7 +21,7 @@ pub(crate) fn draft_layout(
     rows: usize,
 ) -> PromptLayout {
     let wanted = rows.clamp(1, MAX_DRAFT_ROWS).saturating_sub(1);
-    let mut placed = layout_for(frame, label, Kind::Draft, message, wanted);
+    let mut placed = layout_for(frame, label, Kind::Draft, message, (wanted, false));
     let tiled = frame.tiled();
     let outer = placed.regions.outer;
     // A float of one row keeps the label and the answer on it.

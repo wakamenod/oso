@@ -4794,6 +4794,7 @@ pub fn oso_core::editor::Editor::request_enghi(&mut self, oso_core::editor::Engh
 pub fn oso_core::editor::Editor::take_enghi_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::EnghiRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_image(&mut self, oso_core::editor::ImageRequest)
+pub fn oso_core::editor::Editor::set_prompt_low(&mut self, oso_core::minibuffer::PromptId, bool)
 pub fn oso_core::editor::Editor::set_view_note(&mut self, oso_core::window::WindowId, alloc::string::String)
 pub fn oso_core::editor::Editor::show_as_picture(&mut self, oso_core::buffer::BufferId) -> core::result::Result<(), &'static str>
 pub fn oso_core::editor::Editor::show_picture_as_text(&mut self, oso_core::buffer::BufferId) -> bool

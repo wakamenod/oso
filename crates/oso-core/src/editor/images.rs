@@ -3,13 +3,15 @@
 //! visit the next picture in its directory, or to play an animation, show another of its frames
 //! or change its speed (step 4c); and `C-c C-c`, which shows a picture's file as text and back,
 //! as Emacs's `image-toggle-display` does. pdf-view-mode's keys ask through the same queue, to
-//! change a window's page of a PDF or how it fits (step 5b), and to search its text (step 6b).
+//! change a window's page of a PDF or how it fits (step 5b), and to search its text (step 6b),
+//! its prompt floated low while it would hide the match (step 6b-2).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or helper; the host
 //! keeps each window's view of a picture and decodes off the UI thread.
 
 use super::Editor;
 use crate::buffer::{Buffer, BufferId, Mode};
+use crate::minibuffer::{self, Prompt, PromptId, PromptLayout};
 use crate::window::WindowId;
 
 /// What image-mode's keys asked of the host, in order, and what the host notes in each window's
@@ -227,6 +229,33 @@ impl Editor {
             .map_or("", |(_, note)| note)
     }
 
+    /// Floats the open prompt `prompt` at the tiled area's bottom with `low`, else where
+    /// prompts open, as a PDF's search asks while the float would hide its match (ADR 0231,
+    /// step 6b-2; ADR 0241, as amended). A prompt not open is left as it is.
+    pub fn set_prompt_low(&mut self, prompt: PromptId, low: bool) {
+        let Some(each) = self.prompts.iter_mut().find(|each| each.id == prompt) else {
+            return;
+        };
+        if each.low == low {
+            return;
+        }
+        each.low = low;
+        if self.prompts.last().is_some_and(|last| last.id == prompt) {
+            self.relayout_prompt();
+        }
+    }
+
+    /// Where `prompt`, a prompt of text with no candidates, floats with `message`: low if its
+    /// owner asked.
+    pub(super) fn text_prompt_layout(
+        &self,
+        prompt: &Prompt,
+        message: Option<&str>,
+    ) -> PromptLayout {
+        let place = (0, prompt.low);
+        minibuffer::layout_for(&self.frame, &prompt.label, prompt.kind, message, place)
+    }
+
     /// Shows the picture of the image-mode buffer `id` as its file's text, in Fundamental mode
     /// with the mode's indentation, marked so that [`Editor::show_as_picture`] shows it as a
     /// picture again, as Emacs's `image-mode-as-text` does. Returns whether it did: not for a
@@ -276,6 +305,45 @@ mod tests {
     use crate::editor::Editor;
     use crate::editor::edit_tests::self_insert;
     use crate::load::decode_all;
+
+    #[test]
+    fn a_prompt_floats_low_when_asked_and_only_the_innermost_moves_at_once() {
+        use crate::frame::FrameSize;
+        use crate::minibuffer::Kind;
+        let mut editor = Editor::default();
+        editor.set_frame_size(FrameSize {
+            rows: 34,
+            columns: 100,
+        });
+        let kind = Kind::Text { history: None };
+        let outer = editor.open_prompt("I-search: ", kind).unwrap();
+        let usual = editor.prompt_layout().unwrap().regions;
+        editor.set_prompt_low(outer, true);
+        let low = editor.prompt_layout().unwrap().regions;
+        assert!(
+            low.outer.row > usual.outer.row + usual.outer.rows,
+            "below where it was"
+        );
+        assert_eq!(
+            (low.outer.rows, low.outer.columns),
+            (usual.outer.rows, usual.outer.columns)
+        );
+        let input = editor.prompt_layout().unwrap().input;
+        let size = editor.window().size();
+        assert_eq!((size.rows, size.columns), (1, input.columns));
+        // A prompt opened over it opens where prompts do; the flag goes with its own prompt.
+        let inner = editor.open_prompt("Inner: ", kind).unwrap();
+        assert!(editor.prompt_layout().unwrap().regions.outer.row < low.outer.row);
+        editor.set_prompt_low(outer, false);
+        editor.set_prompt_low(inner, true);
+        assert_eq!(
+            editor.prompt_layout().unwrap().regions.outer.row,
+            low.outer.row
+        );
+        editor.quit();
+        let back = editor.prompt_layout().unwrap().regions;
+        assert_eq!(back.outer.row, usual.outer.row, "its own flag, off");
+    }
 
     #[test]
     fn requests_are_taken_in_order_once() {

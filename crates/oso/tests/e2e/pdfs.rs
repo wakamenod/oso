@@ -562,6 +562,11 @@ fn tinted(shot: &Png) -> usize {
         .count()
 }
 
+/// The row the innermost prompt's float starts on, once it shows.
+fn prompt_row(state: &Value) -> Option<u64> {
+    state["prompts"][0]["region"]["row"].as_u64()
+}
+
 /// Waits until the state says the search's match current on the page shown is `current`.
 fn wait_for_match(app: &mut App, current: u64) -> Value {
     app.wait_for(&format!("match {current}"), |state| {
@@ -588,10 +593,15 @@ fn c_s_searches_the_pages_marks_the_match_and_c_g_or_ret_ends_it() {
     app.send_keys("C-s");
     wait_for_prompt(&mut app, "I-search: ");
     let unmarked = tinted(&app.screenshot());
+    let usual = prompt_row(&app.state()).expect("the prompt's float");
     app.send_keys("w o r d");
     wait_for_page(&mut app, "P2/3");
     let state = wait_for_match(&mut app, 1);
     assert_eq!(shown_pdf(&state).unwrap()["search"]["matches"], 1);
+    // The match is under the float, and the page shows whole: the float goes low (step 6b-2).
+    app.wait_for("the prompt's float low", |state| {
+        prompt_row(state).is_some_and(|row| row > usual)
+    });
     let started = Instant::now();
     while tinted(&app.screenshot()) < unmarked + 200 {
         assert!(

@@ -102,6 +102,7 @@ impl Editor {
             regexp: false,
             history_key: None,
             date: None,
+            low: false,
         });
         self.start_date_read();
         self.relayout_prompt();
@@ -473,7 +474,7 @@ impl Editor {
                 None if matches!(prompt.kind, Kind::Date { .. }) => {
                     minibuffer::date_layout(&self.frame, &prompt.label, message)
                 }
-                None => minibuffer::layout(&self.frame, &prompt.label, prompt.kind, message),
+                None => self.text_prompt_layout(prompt, message),
             }
         });
         if let Some(layout) = &self.prompt_layout {
