@@ -44,7 +44,7 @@ jobs:
   # runs even when the run is cancelled, so a cancelled run never reads as passed.
   ci-ok:
     if: always()
-    needs: [ci, e2e, release-safety, public-api, deny, audit, markers, secrets]
+    needs: [ci, e2e, release-safety, public-api, deny, audit, markers, secrets, sandbox-arm]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -165,6 +165,25 @@ jobs:
           tool: cargo-audit@0.22.2
           fallback: none
       - run: cargo audit
+
+  # The view helper's Linux sandbox on aarch64 (ADR 0251): its seccomp filter has each
+  # architecture's numbers, and every other Linux job runs on x86_64. Only the crates the
+  # sandbox touches, not the whole of `just ci`.
+  sandbox-arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          # Only main writes the cache, so a branch cannot poison it.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: "cargo test --locked -p oso-platform --lib -- sandbox::"
+      - run: cargo test --locked -p oso-platform --test sandbox_linux
+      - run: cargo test --locked -p oso-view-helper --features helper --test helper
 
   # Conflict markers in any tracked file, docs included, without a build. `just ci` runs
   # the architecture test that holds the same check (ADR 0038).

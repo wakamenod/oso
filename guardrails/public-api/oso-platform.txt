@@ -306,6 +306,21 @@ pub fn oso_platform::file_meta::EntryMeta::eq(&self, &oso_platform::file_meta::E
 impl core::fmt::Debug for oso_platform::file_meta::EntryMeta
 pub fn oso_platform::file_meta::EntryMeta::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_platform::file_meta::EntryMeta
+pub struct oso_platform::file_meta::OpenStat
+pub oso_platform::file_meta::OpenStat::device: u64
+pub oso_platform::file_meta::OpenStat::inode: u64
+pub oso_platform::file_meta::OpenStat::len: u64
+pub oso_platform::file_meta::OpenStat::mode: u32
+pub oso_platform::file_meta::OpenStat::modified: (i64, i64)
+impl core::clone::Clone for oso_platform::file_meta::OpenStat
+pub fn oso_platform::file_meta::OpenStat::clone(&self) -> oso_platform::file_meta::OpenStat
+impl core::cmp::Eq for oso_platform::file_meta::OpenStat
+impl core::cmp::PartialEq for oso_platform::file_meta::OpenStat
+pub fn oso_platform::file_meta::OpenStat::eq(&self, &oso_platform::file_meta::OpenStat) -> bool
+impl core::fmt::Debug for oso_platform::file_meta::OpenStat
+pub fn oso_platform::file_meta::OpenStat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::file_meta::OpenStat
+impl core::marker::StructuralPartialEq for oso_platform::file_meta::OpenStat
 pub struct oso_platform::file_meta::Quarantine(_)
 impl oso_platform::file_meta::Quarantine
 pub fn oso_platform::file_meta::Quarantine::at(&std::path::Path) -> std::io::error::Result<core::option::Option<Self>>
@@ -327,6 +342,7 @@ pub fn oso_platform::file_meta::open_for_writing(&std::path::Path) -> std::io::e
 pub fn oso_platform::file_meta::open_regular_here(&std::path::Path) -> std::io::error::Result<core::option::Option<(std::fs::File, std::fs::Metadata)>>
 pub fn oso_platform::file_meta::path_of_opened(&std::fs::File) -> std::io::error::Result<core::option::Option<std::path::PathBuf>>
 pub fn oso_platform::file_meta::seal(&std::fs::File) -> std::io::error::Result<()>
+pub fn oso_platform::file_meta::stat_open(&impl std::os::fd::owned::AsFd) -> std::io::error::Result<oso_platform::file_meta::OpenStat>
 pub fn oso_platform::file_meta::user_name(u32) -> core::option::Option<alloc::string::String>
 pub fn oso_platform::file_meta::utc_offset_at(std::time::SystemTime) -> core::option::Option<i32>
 pub fn oso_platform::file_meta::volume_identity(&std::path::Path) -> std::io::error::Result<core::option::Option<([u8; 16], u64)>>

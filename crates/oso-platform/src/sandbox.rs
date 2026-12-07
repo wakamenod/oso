@@ -1,5 +1,5 @@
 //! Shutting the calling process into the system's sandbox, for good: the view helper does so
-//! before it reads a byte of a picture or a PDF (ADR 0231).
+//! before it reads a byte of a picture or a PDF (ADR 0231, ADR 0251).
 //!
 //! Must not depend on: any other module; it only asks the system.
 //!
@@ -8,13 +8,40 @@
 //!   as a PDF's text in a font it does not embed is drawn with them (step 5). After either, the
 //!   process cannot open other files, reach the network or start processes; it can still use
 //!   the descriptors it holds. It cannot be undone.
-//! - Elsewhere there is no sandbox yet (ADR 0231, step 9), and [`enter`] fails. A caller fails
-//!   closed: what needed the sandbox does not run.
+//! - On Linux, on x86_64 and aarch64, [`enter`] installs a seccomp allowlist for
+//!   [`Profile::PureComputation`] (`linux`, built by `filter`): the process can use the
+//!   descriptors it holds and memory, and nothing else. A call off the list ends it. Its size
+//!   and times are then asked of a file by its descriptor alone, with
+//!   [`file_meta::stat_open`](crate::file_meta::stat_open): the standard library's `metadata`
+//!   asks `statx`, which the filter refuses. [`Profile::Fonts`] is not there, as PDFs are not.
+//! - Elsewhere there is no sandbox yet (ADR 0251), and [`enter`] fails. A caller fails closed:
+//!   what needed the sandbox does not run.
+
+#[cfg(any(
+    test,
+    all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )
+))]
+mod filter;
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod linux;
 
 use std::io;
 
-/// Whether [`enter`] can shut this process in on this system.
-pub const SUPPORTED: bool = cfg!(target_os = "macos");
+/// Whether [`enter`] can shut this process in on this system, with
+/// [`Profile::PureComputation`].
+pub const SUPPORTED: bool = cfg!(any(
+    target_os = "macos",
+    all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )
+));
 
 /// Which sandbox a process enters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,7 +129,33 @@ mod imp {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod imp {
+    use std::io;
+
+    use super::Profile;
+
+    pub(super) fn enter(profile: Profile) -> io::Result<()> {
+        match profile {
+            Profile::PureComputation => super::linux::enter(),
+            Profile::Fonts => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "PDFs have no sandbox on Linux",
+            )),
+        }
+    }
+}
+
+#[cfg(not(any(
+    target_os = "macos",
+    all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )
+)))]
 mod imp {
     use std::io;
 
@@ -120,7 +173,13 @@ mod imp {
 mod tests {
     /// What a sandboxed process can still do is checked in `tests/sandbox.rs`, in a child of
     /// its own, as entering cannot be undone.
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(
+        target_os = "macos",
+        all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        )
+    )))]
     #[test]
     fn there_is_no_sandbox_here_and_entering_fails() {
         const { assert!(!super::SUPPORTED) };

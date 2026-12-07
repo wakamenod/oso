@@ -1,7 +1,7 @@
 //! The helper as oso starts it (ADR 0231): a child with one end of a control stream's pair at
 //! its descriptor 3. Without that channel, or without its sandbox, it stops before reading any
-//! request; on macOS it answers requests inside the sandbox until oso closes the channel. The
-//! PDF role's are in `pdf` (step 5).
+//! request; on macOS, and on Linux on x86_64 and aarch64 (ADR 0251), it answers requests inside
+//! the sandbox until oso closes the channel. The PDF role's are in `pdf` (step 5), macOS's.
 //!
 //! Must not depend on: anything but the crates' public items.
 
@@ -59,8 +59,14 @@ fn without_a_socket_at_descriptor_3_it_stops_at_once() {
     assert_eq!(child.wait().unwrap().code(), Some(NO_CHANNEL), "a pipe");
 }
 
-/// No system but macOS has a sandbox oso uses yet: the helper decodes nothing there.
-#[cfg(not(target_os = "macos"))]
+/// Where oso has no sandbox, the helper decodes nothing.
+#[cfg(not(any(
+    target_os = "macos",
+    all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )
+)))]
 #[test]
 fn without_a_sandbox_it_stops_before_any_request() {
     use oso_platform::control::ControlStream;
@@ -70,7 +76,13 @@ fn without_a_sandbox_it_stops_before_any_request() {
     assert_eq!(child.wait().unwrap().code(), Some(3));
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(
+    target_os = "macos",
+    all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )
+))]
 pub(crate) mod in_its_sandbox {
     use std::io::Cursor;
     use std::os::fd::{AsFd, OwnedFd};
@@ -244,6 +256,89 @@ pub(crate) mod in_its_sandbox {
         };
         channel.send_request(&hello, map.as_fd()).unwrap();
         assert_eq!(child.wait().unwrap().code(), Some(5));
+    }
+
+    /// Every format it reads, and crafted files, answered inside the sandbox: what each decoder
+    /// does there is allowed, or the helper would have ended (ADR 0251).
+    #[test]
+    fn every_format_and_crafted_files_are_answered_inside_the_sandbox() {
+        use image::DynamicImage;
+        let (mut child, channel, _map) = ready();
+        let rgba = RgbaImage::from_pixel(5, 4, Rgba([200, 40, 40, 255]));
+        let encoded = |picture: DynamicImage, format| {
+            let mut bytes = Vec::new();
+            picture
+                .write_to(&mut Cursor::new(&mut bytes), format)
+                .unwrap();
+            bytes
+        };
+        let rgb = DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(rgba.clone()).to_rgb8());
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="5" height="4">
+  <rect width="5" height="4" fill="#c82828"/>
+  <image href="/etc/hosts" width="5" height="4"/>
+</svg>"##;
+        let files = [
+            encoded(DynamicImage::ImageRgba8(rgba.clone()), ImageFormat::Png),
+            encoded(rgb.clone(), ImageFormat::Jpeg),
+            encoded(DynamicImage::ImageRgba8(rgba.clone()), ImageFormat::Gif),
+            encoded(DynamicImage::ImageRgba8(rgba), ImageFormat::WebP),
+            encoded(rgb, ImageFormat::Bmp),
+            svg.to_vec(),
+        ];
+        let mut id = 0;
+        for bytes in &files {
+            id += 1;
+            let probe = Request::Probe { id };
+            channel.send_request(&probe, file(bytes).as_fd()).unwrap();
+            let reply = channel.receive_reply().unwrap();
+            assert!(
+                matches!(
+                    reply,
+                    Reply::Info {
+                        width: 5,
+                        height: 4,
+                        ..
+                    }
+                ),
+                "{reply:?}"
+            );
+            id += 1;
+            let decode = Request::Decode {
+                id,
+                max_width: 100,
+                max_height: 100,
+                frame: 0,
+            };
+            channel.send_request(&decode, file(bytes).as_fd()).unwrap();
+            let reply = channel.receive_reply().unwrap();
+            assert!(
+                matches!(
+                    reply,
+                    Reply::Pixels {
+                        width: 5,
+                        height: 4,
+                        ..
+                    }
+                ),
+                "{reply:?}"
+            );
+        }
+        // A zlib bomb is refused or cut short, and the helper goes on.
+        let bomb = include_bytes!("fixtures/zlib-bomb.png");
+        let decode = Request::Decode {
+            id: 100,
+            max_width: 100,
+            max_height: 100,
+            frame: 0,
+        };
+        channel.send_request(&decode, file(bomb).as_fd()).unwrap();
+        let reply = channel.receive_reply().unwrap();
+        assert!(
+            matches!(reply, Reply::Pixels { .. } | Reply::Failed { .. }),
+            "{reply:?}"
+        );
+        drop(channel);
+        assert_eq!(child.wait().unwrap().code(), Some(0), "it lived to the end");
     }
 
     #[test]
