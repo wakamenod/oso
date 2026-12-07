@@ -393,6 +393,52 @@ pub fn path_of_opened(file: &File) -> io::Result<Option<PathBuf>> {
     backend::path_of_opened(file)
 }
 
+/// What `fstat` says of an open file: no path is looked at.
+#[cfg(unix)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpenStat {
+    pub device: u64,
+    pub inode: u64,
+    /// Its type and permissions, as `st_mode`.
+    pub mode: u32,
+    pub len: u64,
+    /// When it was last modified: seconds and nanoseconds since the epoch.
+    pub modified: (i64, i64),
+}
+
+/// What the open `file` is, asked by its descriptor alone, with `fstat`. Unlike the standard
+/// library's `metadata`, which asks `statx` with a path, it works inside Linux's sandbox
+/// ([`crate::sandbox`]), which refuses every call that names a path.
+///
+/// # Errors
+///
+/// If the system refused, as for a descriptor that is not open.
+#[cfg(unix)]
+pub fn stat_open(file: &impl std::os::fd::AsFd) -> io::Result<OpenStat> {
+    use std::os::fd::AsRawFd;
+    // SAFETY: `stat` is plain data, for which all zero is a valid value.
+    let mut stat: libc::stat = unsafe { std::mem::zeroed() };
+    // SAFETY: the descriptor is kept open by `file` across the call, and `fstat` writes one
+    // `stat` to `stat`, a local, keeping no pointer to it.
+    let done = unsafe { libc::fstat(file.as_fd().as_raw_fd(), &raw mut stat) };
+    if done != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // The fields' widths differ between systems; each fits the wider type.
+    #[allow(
+        clippy::useless_conversion,
+        clippy::unnecessary_cast,
+        reason = "the fields' types differ between systems"
+    )]
+    Ok(OpenStat {
+        device: stat.st_dev as u64,
+        inode: u64::from(stat.st_ino),
+        mode: u32::from(stat.st_mode),
+        len: u64::try_from(stat.st_size).unwrap_or(0),
+        modified: (i64::from(stat.st_mtime), i64::from(stat.st_mtime_nsec)),
+    })
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use std::ffi::CString;
@@ -421,6 +467,21 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn an_open_files_stat_is_its_metadatas() {
+        use std::os::unix::fs::MetadataExt;
+        let scratch = Scratch::new();
+        let path = scratch.0.join("stat");
+        fs::write(&path, b"twelve bytes").unwrap();
+        let file = fs::File::open(&path).unwrap();
+        let meta = file.metadata().unwrap();
+        let stat = super::stat_open(&file).unwrap();
+        assert_eq!(stat.len, 12);
+        assert_eq!((stat.device, stat.inode), (meta.dev(), meta.ino()));
+        assert_eq!(stat.mode, meta.mode());
+        assert_eq!(stat.modified, (meta.mtime(), meta.mtime_nsec()));
     }
 
     #[test]

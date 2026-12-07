@@ -1,12 +1,15 @@
 //! Reading the file oso passed, by its descriptor: the helper never opens a path (ADR 0231).
+//! Its size and times come from `fstat` ([`stat_open`]), as Linux's sandbox refuses the
+//! standard library's `statx` (ADR 0251).
 //!
 //! Must not depend on: `decode`, `serve` or a decoder; it only reads bytes.
 
 use std::fs::File;
 use std::hash::{DefaultHasher, Hasher};
 use std::io::{Read, Seek, SeekFrom};
-use std::os::unix::fs::{FileExt, MetadataExt};
+use std::os::unix::fs::FileExt;
 
+use oso_platform::file_meta::stat_open;
 use oso_view::limits::MAX_IMAGE_FILE;
 
 /// Why a file was not read.
@@ -36,12 +39,12 @@ const HEAD: usize = 64 * 1024;
 
 /// What `file` is on disk, if it can be looked at and read from its start.
 pub(crate) fn identity(file: &File) -> Option<Identity> {
-    let meta = file.metadata().ok()?;
+    let meta = stat_open(file).ok()?;
     Some(Identity {
-        device: meta.dev(),
-        inode: meta.ino(),
-        len: meta.len(),
-        modified: (meta.mtime(), meta.mtime_nsec()),
+        device: meta.device,
+        inode: meta.inode,
+        len: meta.len,
+        modified: meta.modified,
         head: head(file)?,
     })
 }
@@ -67,7 +70,7 @@ fn head(file: &File) -> Option<u64> {
 /// The whole of `file`, from its start, if it is at most [`MAX_IMAGE_FILE`] bytes. A file that
 /// grows while it is read is cut at one byte past the bound, and refused.
 pub(crate) fn read(mut file: File) -> Result<Vec<u8>, Unread> {
-    let len = file.metadata().map_err(|_| Unread::Failed)?.len();
+    let len = stat_open(&file).map_err(|_| Unread::Failed)?.len;
     if len > MAX_IMAGE_FILE {
         return Err(Unread::TooLarge);
     }

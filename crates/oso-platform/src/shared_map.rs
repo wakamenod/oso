@@ -20,10 +20,8 @@
 //! macOS and Linux only: on other Unix systems [`SharedMap::create`] fails, and Windows' mapping
 //! is a later step (ADR 0231, step 9).
 
-use std::fs::File;
 use std::io;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
-use std::os::unix::fs::MetadataExt;
 use std::ptr::NonNull;
 
 /// The most a mapping may hold: 1 GiB, far past what any caller asks for, so that a length
@@ -115,17 +113,18 @@ impl SharedMapWriter {
     /// bytes, or it cannot be mapped.
     pub fn open(fd: OwnedFd, len: usize) -> io::Result<Self> {
         check_len(len)?;
-        let meta = File::from(fd.try_clone()?).metadata()?;
+        // By the descriptor alone, which works in Linux's sandbox (ADR 0251).
+        let meta = crate::file_meta::stat_open(&fd)?;
         // A `memfd` is a regular file; macOS gives a shared memory object no file type.
         // `mode_t` is 16 bits on macOS and 32 on Linux: compared as 64.
-        let kind = u64::from(meta.mode()) & u64::from(libc::S_IFMT);
+        let kind = u64::from(meta.mode) & u64::from(libc::S_IFMT);
         if kind != u64::from(libc::S_IFREG) && kind != 0 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "a shared mapping must be shared memory",
             ));
         }
-        if meta.len() < len as u64 {
+        if meta.len < len as u64 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "the shared file is shorter than the mapping",
