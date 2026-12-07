@@ -27,7 +27,9 @@ pub(crate) mod dired;
 mod edit;
 pub use edit::MAX_CROSSINGS;
 pub use modes::FONT_LOCK;
-// Only the images host, on Unix, lists the labels.
+// Only the images host, on Unix, lists the labels and builds outlines.
+#[cfg(unix)]
+pub(crate) use pdf_outline::{fold_long as fold_long_outline, open_to as open_outline_to};
 #[cfg(unix)]
 pub use pdfs::PDF_LABELS;
 pub use projects::PROJECTS_LIST;
@@ -54,6 +56,7 @@ mod minibuffer;
 mod modes;
 mod motion;
 pub(crate) mod org;
+mod pdf_outline;
 mod pdfs;
 mod point;
 mod popup;
@@ -144,6 +147,7 @@ const TABLES: &[&[Command]] = &[
     help::COMMANDS,
     images::COMMANDS,
     pdfs::COMMANDS,
+    pdf_outline::COMMANDS,
     enghi::COMMANDS,
     indent::COMMANDS,
     isearch::COMMANDS,

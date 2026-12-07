@@ -1080,6 +1080,41 @@ viewer. Search stays step 6.
     commands only in an outline, and a label's page. e2e: `o` lists a three-entry outline,
     `n RET` shows page 2 in the PDF's window, `M-g l 1` page 3, labelled `1`, and `o` on a PDF
     with no outline says so.
+- **5d-2, the outline's folding:** pdf-tools' outline is Emacs's `outline-mode` with every line
+  a heading, one level below a line of two fewer spaces of indent. Its keys were checked
+  against `outline-mode` itself, run in `emacs -Q --batch` on a synthetic outline with those
+  settings; nothing was copied.
+  - **The keys:** `TAB` (`outline-toggle-children`) hides an entry's subtree if the line after
+    it shows, else shows its children with theirs hidden; `d` (`outline-hide-subtree`) and `s`
+    (`outline-show-subtree`) hide and show its subtree; `a` (`outline-show-all`) shows all;
+    `Q` (`outline-hide-sublevels`) keeps the top N levels, or with no argument those down to
+    the entry at point's, and says "Must keep at least one level of headers" below one. `u`
+    (`pdf-outline-up-heading`) goes up N levels, or to the top, sets the mark where point was,
+    and says "Already at top level of the outline" there; `f` and `b`
+    (`outline-forward-same-level`, `outline-backward-same-level`) go to the Nth sibling, as far
+    as there are, then say "No following same-level heading" or "No previous same-level
+    heading". `f`, `b` and `u` go to the start of the line; the others keep point. The names
+    are Emacs's, and each says "Not in a PDF's outline" in any other buffer.
+  - **`>`** is now `pdf-outline-end-of-buffer`, as pdf-tools binds it: to the start of the last
+    entry that shows, setting the mark. `end-of-buffer` would land inside a fold, which oso then
+    opens (ADR 0229), where Emacs shows point after the last line shown.
+  - **The folds:** which lines show is read back from the buffer's folds, so nothing is kept
+    beside it. Each command folds the whole buffer again in one `Editor::refold`: one fold for
+    each run of hidden lines, from the end of the line shown before it, behind `...`,
+    `outline-mode`'s ellipsis. A top-level entry always shows.
+  - **Opening:** an outline longer than one and a half frames, in rows, opens with only its
+    top level shown, as pdf-tools' does. One built again after a revert drops its folds and
+    does so again. `.` first shows the entry it goes to, as pdf-tools' `pdf-outline-move-to-page`
+    does: for each line above it that was hidden, up to the first that showed, the children of
+    the line above that one.
+  - The commands are in `commands/pdf_outline.rs`, with the flags' changes in a child module;
+    the host calls them when it builds an outline and for `.`. outline-mode's own `C-c C-*`
+    keys, which pdf-tools' outline inherits, are left out.
+  - Tests: each change of the flags as `outline-mode` left the same outline; the folds and the
+    ellipsis, point, the mark, and what is said at an edge; `>` with the last entry hidden; a
+    long outline's top level and a short one's folds dropped; `.`'s path; and the commands
+    only in an outline. e2e: `TAB` hides and shows `Section`, `Q` keeps the top level, and `.`
+    from page 3 shows `Section` again and goes to it.
 
 ## Changes to accepted ADRs
 
