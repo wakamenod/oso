@@ -44,6 +44,9 @@ struct Places {
     temp: PathBuf,
     /// A file beside the executable, which the ACE does not reach.
     sibling: PathBuf,
+    /// A file beside the executable that only ALL APPLICATION PACKAGES may read: a plain
+    /// AppContainer reads it, a less privileged one does not.
+    packages: PathBuf,
     /// The person's profile.
     profile: PathBuf,
     /// The test's executable.
@@ -58,10 +61,14 @@ impl Places {
         std::fs::write(&temp, b"temp").unwrap();
         let sibling = exe.with_file_name(format!("oso-sandbox-sibling-{id}.txt"));
         std::fs::write(&sibling, b"sibling").unwrap();
+        let packages = exe.with_file_name(format!("oso-sandbox-packages-{id}.txt"));
+        std::fs::write(&packages, b"packages").unwrap();
+        for_app_packages_alone(&packages);
         let profile = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap();
         Self {
             temp,
             sibling,
+            packages,
             profile,
             exe,
         }
@@ -72,7 +79,70 @@ impl Drop for Places {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.temp);
         let _ = std::fs::remove_file(&self.sibling);
+        let _ = std::fs::remove_file(&self.packages);
     }
+}
+
+/// Leaves `path` readable through ALL APPLICATION PACKAGES (`S-1-15-2-1`) alone: its DACL is
+/// one ACE, read for that SID, not inherited, and protected from its directory's. Its owner
+/// keeps what an owner always has, and the directory lets this process remove it.
+fn for_app_packages_alone(path: &Path) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{ERROR_SUCCESS, LocalFree};
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSidToSidW, EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE,
+        SE_FILE_OBJECT, SetEntriesInAclW, SetNamedSecurityInfoW, TRUSTEE_IS_SID,
+        TRUSTEE_IS_WELL_KNOWN_GROUP, TRUSTEE_W,
+    };
+    use windows_sys::Win32::Security::{
+        ACL, DACL_SECURITY_INFORMATION, NO_INHERITANCE, PROTECTED_DACL_SECURITY_INFORMATION, PSID,
+    };
+    use windows_sys::Win32::Storage::FileSystem::FILE_GENERIC_READ;
+
+    let wide = |text: &std::ffi::OsStr| -> Vec<u16> { text.encode_wide().chain([0]).collect() };
+    let mut sid: PSID = std::ptr::null_mut();
+    let name = wide("S-1-15-2-1".as_ref());
+    // SAFETY: `name` is NUL-terminated and outlives the call; `sid` is a local the call sets
+    // to a SID it allocated, freed below.
+    let converted = unsafe { ConvertStringSidToSidW(name.as_ptr(), &raw mut sid) };
+    assert_ne!(converted, 0);
+    let access = EXPLICIT_ACCESS_W {
+        grfAccessPermissions: FILE_GENERIC_READ,
+        grfAccessMode: GRANT_ACCESS,
+        grfInheritance: NO_INHERITANCE,
+        Trustee: TRUSTEE_W {
+            pMultipleTrustee: std::ptr::null_mut(),
+            MultipleTrusteeOperation: NO_MULTIPLE_TRUSTEE,
+            TrusteeForm: TRUSTEE_IS_SID,
+            TrusteeType: TRUSTEE_IS_WELL_KNOWN_GROUP,
+            ptstrName: sid.cast(),
+        },
+    };
+    let mut acl: *mut ACL = std::ptr::null_mut();
+    // SAFETY: `access` names `sid`, valid until freed below; no old ACL, so the new one holds
+    // that ACE alone, which the call allocates into `acl`, a local, freed below.
+    let made = unsafe { SetEntriesInAclW(1, &raw const access, std::ptr::null(), &raw mut acl) };
+    assert_eq!(made, ERROR_SUCCESS);
+    let path = wide(path.as_os_str());
+    // SAFETY: `path` is NUL-terminated, and `acl` a valid ACL; only the DACL is set, and it is
+    // protected, so nothing is inherited.
+    let set = unsafe {
+        SetNamedSecurityInfoW(
+            path.as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            acl,
+            std::ptr::null(),
+        )
+    };
+    // SAFETY: both were allocated by the system for this caller, and are freed once.
+    unsafe {
+        LocalFree(acl.cast());
+        LocalFree(sid);
+    }
+    assert_eq!(set, ERROR_SUCCESS);
 }
 
 /// One test, so that nothing else starts a child meanwhile. First two children start at once,
@@ -171,10 +241,13 @@ fn each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads(report: &
     let path = |p: &Path| p.to_string_lossy().into_owned();
     let system = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap();
     let local = std::env::var("LOCALAPPDATA").unwrap();
-    let tries: [(&str, String, Ended); 8] = [
+    let tries: [(&str, String, Ended); 9] = [
         ("read", path(&places.temp), Ended::Code(REFUSED)),
         ("list", path(&places.profile), Ended::Code(REFUSED)),
         ("read", path(&places.sibling), Ended::Code(REFUSED)),
+        // Readable through ALL APPLICATION PACKAGES alone: a less privileged AppContainer, as
+        // the helper's, is not among them; a plain one is.
+        ("read", path(&places.packages), Ended::Code(REFUSED)),
         ("write", path(&places.exe), Ended::Code(REFUSED)),
         (
             "spawn",
@@ -248,11 +321,23 @@ fn each_check_reads_as_passed_in_the_sandbox(report: &mut Report) {
         report.add("the checks, read back", ran, Ended::Code(WENT_THROUGH));
         return;
     }
+    // What the token said when asked whether it is less privileged, word for word.
+    let lpac: String = ran
+        .words
+        .lines()
+        .filter_map(|line| line.split_once("diag\t").map(|(_, rest)| rest.trim_end()))
+        .collect::<Vec<_>>()
+        .join("; ");
     for (name, passed) in rows {
+        let raw = if name.starts_with("less privileged") {
+            format!("; the query: {lpac}")
+        } else {
+            String::new()
+        };
         let read = Ran {
             ended: Ended::Code(if passed { WENT_THROUGH } else { REFUSED }),
             said: format!(
-                "{name}: read back as {}",
+                "{name}: read back as {}{raw}",
                 if passed { "passed" } else { "failed" }
             ),
             words: String::new(),
@@ -361,6 +446,47 @@ fn in_app_container() -> bool {
     done != 0 && is != 0
 }
 
+/// The token's answer to `TokenIsLessPrivilegedAppContainer`, word for word: whether the call
+/// succeeded, the system's last error, the value and the size it returned.
+fn lpac_query() -> String {
+    use windows_sys::Win32::Foundation::GetLastError;
+    use windows_sys::Win32::Security::{
+        GetTokenInformation, TOKEN_QUERY, TokenIsLessPrivilegedAppContainer,
+    };
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    let mut token = std::ptr::null_mut();
+    // SAFETY: the current process's pseudo handle is always valid; `token` is a local.
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) } == 0 {
+        // SAFETY: reads this thread's last error.
+        return format!("the token did not open: error {}", unsafe {
+            GetLastError()
+        });
+    }
+    // SAFETY: `token` was just opened for this caller.
+    let token = unsafe {
+        <std::os::windows::io::OwnedHandle as std::os::windows::io::FromRawHandle>::from_raw_handle(
+            token,
+        )
+    };
+    let (mut value, mut size) = (0xFFFF_FFFFu32, 0u32);
+    // SAFETY: the token is open, and the call writes at most four bytes into `value`.
+    let done = unsafe {
+        GetTokenInformation(
+            token.as_raw_handle(),
+            TokenIsLessPrivilegedAppContainer,
+            (&raw mut value).cast(),
+            4,
+            &raw mut size,
+        )
+    };
+    // SAFETY: reads this thread's last error, right after the call.
+    let error = unsafe { GetLastError() };
+    format!(
+        "succeeded {}, error {error}, value {value:#x}, size {size}",
+        done != 0
+    )
+}
+
 /// What the child runs: it reads what to try, tries it, and ends with its exit code. Run
 /// otherwise, out of an AppContainer, it does nothing.
 #[test]
@@ -376,6 +502,7 @@ fn sandboxed_child() {
         for (name, passed) in oso_platform::sandbox::checks() {
             let _ = writeln!(output, "check\t{name}\t{passed}");
         }
+        let _ = writeln!(output, "diag\t{}", lpac_query());
         let entered = oso_platform::sandbox::enter(oso_platform::sandbox::Profile::PureComputation);
         std::process::exit(if entered.is_ok() {
             WENT_THROUGH
