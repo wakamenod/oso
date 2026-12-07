@@ -387,17 +387,20 @@ impl App {
     /// Reloads the font for a display with another scale. The surface still has
     /// the old display's pixels, so cells counted now would give a frame of the
     /// wrong size for one event, and a taller one moves the view. The editor learns
-    /// the size from the `Resized` that follows, or from `draw_frame` if none does.
+    /// the size from the `Resized` that follows, or from `draw_frame` if none does; the cells'
+    /// pixels at once, which place a window's rows and find a click's (ADR 0246).
     pub(super) fn set_scale(&mut self, scale_factor: f64) {
         if let Some(view) = &mut self.view {
             let redraw = view.render_state.set_text_system(text::load(scale_factor));
             view.redraw_if(redraw);
+            self.editor.set_pixel_grid(view.render_state.pixel_grid());
         }
     }
 
-    /// Tells the editor how many whole cells the window holds.
+    /// Tells the editor how many whole cells the window holds, and where they are.
     fn update_frame_size(&mut self) {
         if let Some(view) = &self.view {
+            self.editor.set_pixel_grid(view.render_state.pixel_grid());
             self.editor.set_frame_size(view.render_state.frame_size());
         }
     }

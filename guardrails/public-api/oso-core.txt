@@ -4332,7 +4332,7 @@ pub fn oso_core::editor::Editor::set_review_panes_paint(&mut self, oso_core::edi
 pub fn oso_core::editor::Editor::show_review_panes(&mut self, oso_core::window::WindowId, oso_core::frame::Way) -> core::result::Result<(), oso_core::editor::NoPair>
 pub fn oso_core::editor::Editor::show_review_unified(&mut self, oso_core::window::WindowId) -> bool
 impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::click_point(&mut self, oso_core::window::WindowId, usize, usize) -> bool
+pub fn oso_core::editor::Editor::click_point(&mut self, oso_core::window::WindowId, u32, usize) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::close_completion_popup(&mut self)
 pub fn oso_core::editor::Editor::completion_popup(&self) -> core::option::Option<&oso_core::editor::CompletionPopup>
@@ -4439,6 +4439,7 @@ pub fn oso_core::editor::Editor::scroll_lines(&mut self, isize) -> core::result:
 pub fn oso_core::editor::Editor::scroll_lines_of(&mut self, oso_core::window::WindowId, isize) -> core::result::Result<bool, oso_core::motion::Edge>
 pub fn oso_core::editor::Editor::scroll_view(&mut self, oso_core::window::WindowId, isize) -> bool
 pub fn oso_core::editor::Editor::set_frame_size(&mut self, oso_core::frame::FrameSize) -> bool
+pub fn oso_core::editor::Editor::set_pixel_grid(&mut self, oso_core::frame::PixelGrid)
 pub fn oso_core::editor::Editor::set_view_size(&mut self, oso_core::window::ViewSize) -> bool
 pub fn oso_core::editor::Editor::tiled_regions(&self) -> oso_core::frame::WindowRegions
 pub fn oso_core::editor::Editor::top_row(&self) -> usize
@@ -8829,7 +8830,7 @@ pub fn oso_core::window::Screen::preedit(&self) -> core::option::Option<(oso_cor
 pub fn oso_core::window::Screen::preedit_on(&self, &oso_core::window::ScreenRow) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn oso_core::window::Screen::row_of(&self, oso_core::display_map::DisplayPoint) -> core::option::Option<usize>
 pub fn oso_core::window::Screen::rows(&self) -> &[oso_core::window::ScreenRow]
-pub fn oso_core::window::Screen::show_lines(&mut self, &oso_core::display_map::DisplaySnapshot, oso_core::window::ViewTop, oso_core::window::ViewSize)
+pub fn oso_core::window::Screen::show_lines(&mut self, &oso_core::display_map::DisplaySnapshot, oso_core::window::ViewTop, oso_core::window::ViewSize, u32)
 pub fn oso_core::window::Screen::span(&self) -> core::ops::range::Range<usize>
 pub fn oso_core::window::Screen::top(&self) -> usize
 impl oso_core::window::Screen
@@ -8839,6 +8840,8 @@ pub fn oso_core::window::Screen::mark(&self, &oso_core::window::ScreenRow) -> co
 pub fn oso_core::window::Screen::origin(&self, &oso_core::window::ScreenRow) -> usize
 pub fn oso_core::window::Screen::shown_end(&self, &oso_core::window::ScreenRow) -> usize
 pub fn oso_core::window::Screen::text_end(&self, &oso_core::window::ScreenRow) -> usize
+impl oso_core::window::Screen
+pub fn oso_core::window::Screen::row_at(&self, u32) -> core::option::Option<usize>
 impl core::default::Default for oso_core::window::Screen
 pub fn oso_core::window::Screen::default() -> oso_core::window::Screen
 impl core::fmt::Debug for oso_core::window::Screen
@@ -8864,8 +8867,10 @@ pub oso_core::window::ScreenRow::column: usize
 pub oso_core::window::ScreenRow::continues: bool
 pub oso_core::window::ScreenRow::end: usize
 pub oso_core::window::ScreenRow::end_column: usize
+pub oso_core::window::ScreenRow::height: u32
 pub oso_core::window::ScreenRow::line: usize
 pub oso_core::window::ScreenRow::start: usize
+pub oso_core::window::ScreenRow::top: u32
 impl oso_core::window::ScreenRow
 pub fn oso_core::window::ScreenRow::starts_line(&self) -> bool
 impl core::clone::Clone for oso_core::window::ScreenRow

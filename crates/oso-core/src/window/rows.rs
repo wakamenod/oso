@@ -114,7 +114,7 @@ impl<'a> Rows<'a> {
 /// no wrap.
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "ADR 0246's PR 2 places the screen's rows by them")
+    expect(dead_code, reason = "ADR 0246's PR 3 scrolls by them")
 )]
 impl Rows<'_> {
     /// The pixels all rows take, the blocks' among them.

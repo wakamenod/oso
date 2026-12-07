@@ -2,6 +2,7 @@
 //! wrap mark on those that continue and the lines under their links, the cursor box's cells and a preedit's underlines on each
 //! row it takes (ADR 0069, ADR 0100, ADR 0104), its text faded where a server says it is
 //! unnecessary (ADR 0138), and where a mark drawn as an image spills into a space (ADR 0231).
+//! Each row is drawn at the pixel top and height its screen gives it (ADR 0246).
 //!
 //! Must not depend on: `capture`, `paint` or a font backend.
 
@@ -75,7 +76,8 @@ pub(super) fn underline_preedit(
         // Each row underlines the part of the preedit it shows.
         let row_layout = layout
             .indented(screen.lead(row))
-            .with_left(screen.origin(row));
+            .with_left(screen.origin(row))
+            .on_row(row.top, row.height);
         let mut underline = |columns: Range<usize>, thickness: f32| {
             let (start, end) = (columns.start.max(shown.start), columns.end.min(shown.end));
             if start >= end {
@@ -193,6 +195,8 @@ pub(super) fn draw_text<G: GlyphSource>(
         );
         // Its columns count from its first cluster's.
         let row_layout = layout.indented(indent).with_left(start - shaped_row.base);
+        // Its cells are where its screen places it (ADR 0246).
+        let row_layout = row_layout.on_row(row.top, row.height);
         let frame_row = row_layout.frame_cell(index, 0)[0];
         let faces = (view.highlights)
             .map(|highlights| RowFaces::new(highlights, &shaped_row.clusters, &plain, frame_row));

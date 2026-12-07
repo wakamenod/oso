@@ -15,6 +15,11 @@ pub const FONT_SIZE_PT: f32 = 13.0;
 /// Loads the default font for a window at `scale` physical pixels per
 /// point. Where text cannot be drawn (no backend on this OS, or no font),
 /// the grid still exists and nothing is drawn on it.
+///
+/// Whoever puts the text system it gives in the renderer also gives the editor the renderer's
+/// pixel grid, as opening the window and a new scale factor do: a window's rows are placed in
+/// its cells' height (ADR 0246). A font from configuration or a command to resize the text,
+/// neither of which exists yet, must do so too.
 pub fn load(scale: f64) -> Box<dyn TextSystem> {
     let request = FontRequest {
         families: FONT_FAMILIES,

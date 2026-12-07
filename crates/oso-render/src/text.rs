@@ -155,6 +155,8 @@ pub(crate) struct Layout {
     keeps_band_below: bool,
     /// A line is along the region's top, so its glyphs keep no band above it (ADR 0170).
     ruled_above: bool,
+    /// The pixel top and height of the row drawn, once placed by its screen (ADR 0246).
+    placed: Option<[f32; 2]>,
 }
 
 impl Layout {
@@ -171,6 +173,7 @@ impl Layout {
             keeps_band_above: false,
             keeps_band_below: false,
             ruled_above: false,
+            placed: None,
         }
     }
 
@@ -205,26 +208,6 @@ impl Layout {
     /// The display columns the region shows.
     pub(crate) fn columns(&self) -> Range<usize> {
         self.scroll.left..self.scroll.left.saturating_add(self.region.columns)
-    }
-
-    /// The top-left corner of the cell at display `row` and `column`, in pixels.
-    /// Cells left of or above the region get coordinates outside it, even negative
-    /// ones.
-    fn display_cell(&self, row: usize, column: usize) -> [f32; 2] {
-        let column = column as i64 - self.scroll.left as i64;
-        let row = row as i64 - self.scroll.row as i64;
-        self.grid.cell(
-            self.region.row as i64 + row,
-            self.region.column as i64 + column,
-        )
-    }
-
-    /// The frame's row and column of `column` on `row`, as fills and the cursor box count them.
-    pub(crate) fn frame_cell(&self, row: usize, column: usize) -> [i64; 2] {
-        [
-            self.region.row as i64 + row as i64 - self.scroll.row as i64,
-            self.region.column as i64 + column as i64 - self.scroll.left as i64,
-        ]
     }
 
     /// What stays of `rect` in the pane, or `None` if nothing does.
@@ -262,7 +245,7 @@ impl Layout {
             x,
             y,
             width: cells as f32 * self.metrics.width,
-            height: self.metrics.height,
+            height: self.row_height(),
         })
     }
 
@@ -315,10 +298,11 @@ impl Layout {
     ) -> Option<GlyphInstance> {
         let CellMetrics {
             width,
-            height,
             ascent,
             descent,
+            ..
         } = self.metrics;
+        let height = self.row_height();
         let [cell_x, cell_y] = self.display_cell(row, glyph.column);
         let x = cell_x + glyph.offset[0] + entry.left as f32;
         let y = cell_y + ascent + glyph.offset[1] - entry.top as f32;
@@ -1110,5 +1094,59 @@ mod tests {
         l.scroll.left = 255;
         assert_eq!(l.shaped_columns(), 192..320);
         assert!(255 + l.region.columns <= 320);
+    }
+
+    #[test]
+    fn a_row_placed_at_its_index_is_drawn_where_its_index_puts_it() {
+        let l = layout();
+        let placed = l.on_row(2 * 20, 20);
+        assert_eq!(placed.display_cells(2, 1, 2), l.display_cells(2, 1, 2));
+        assert_eq!(
+            placed.quad(2, &glyph(1, 1), &entry(), &theme()),
+            l.quad(2, &glyph(1, 1), &entry(), &theme())
+        );
+    }
+
+    #[test]
+    fn a_placed_row_is_drawn_at_its_top_and_height_whatever_its_index() {
+        let placed = layout().on_row(13, 30);
+        let cells = placed.display_cells(0, 1, 2).unwrap();
+        assert_eq!(
+            [cells.x, cells.y, cells.width, cells.height],
+            [18.0, 21.0, 20.0, 30.0]
+        );
+        assert_eq!(placed.display_cells(4, 1, 2), Some(cells));
+        // Cell (0, 1) is at (18, 21); the baseline is 16 px down, the bitmap's top 12 above.
+        let q = placed.quad(3, &glyph(1, 1), &entry(), &theme()).unwrap();
+        assert_eq!(q.position, [19.0, 25.0]);
+    }
+
+    #[test]
+    fn a_screens_rows_take_the_pixels_their_tops_and_heights_give() {
+        use oso_core::buffer::Buffer;
+        use oso_core::window::{Screen, ViewSize};
+        let buffer = Buffer::from_text("a.txt", "a\nb\nc\nd\ne\nf\ng\n");
+        let mut screen = Screen::default();
+        let size = ViewSize::new(7, 20);
+        screen.show_lines(&buffer.display(), ViewTop::default(), size, 20);
+        let l = layout();
+        let rect = |rows| {
+            l.rows_px(&screen, rows)
+                .map(|r| [r.x, r.y, r.width, r.height])
+        };
+        assert_eq!(rect(1..3), Some([8.0, 28.0, 200.0, 40.0]));
+        assert_eq!(
+            rect(4..7),
+            Some([8.0, 88.0, 200.0, 20.0]),
+            "cut to the pane's 5 rows"
+        );
+        assert_eq!(
+            rect(3..20),
+            Some([8.0, 68.0, 200.0, 40.0]),
+            "cut to the screen's rows"
+        );
+        assert_eq!(rect(5..7), None, "below the pane");
+        assert_eq!(rect(2..2), None, "no rows");
+        assert_eq!(rect(9..12), None, "past the screen");
     }
 }

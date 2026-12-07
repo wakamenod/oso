@@ -663,7 +663,7 @@ mod tests {
     /// long as the test runs.
     pub(super) fn screen_of(display: &DisplaySnapshot, top: ViewTop) -> &'static Screen {
         let mut screen = Screen::default();
-        screen.show_lines(display, top, ViewSize::new(2048, 1024));
+        screen.show_lines(display, top, ViewSize::new(2048, 1024), 20);
         Box::leak(Box::new(screen))
     }
 
@@ -832,6 +832,8 @@ mod tests {
                 columns: 80,
             };
             let mut editor = oso_core::editor::Editor::default();
+            // Rows as tall as the fake text system's cells (ADR 0246).
+            editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
             editor.set_frame_size(size);
             let area = editor.tiled_regions().text;
             let mut scene = Scene::new(LIMITS, theme());
@@ -1618,6 +1620,8 @@ mod tests {
         let preedit = Preedit::new("かな".into(), Some(3..6));
         // The rows laid out with it at the cursor, after `a`.
         let mut editor = oso_core::editor::Editor::with_buffer(Buffer::from_text("t", "abc"));
+        // Rows as tall as the fake text system's cells (ADR 0246).
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
         editor.set_view_size(ViewSize::new(1, 10));
         editor.current_mut().0.selections = oso_core::selection::SelectionSet::new(1);
         editor.set_preedit(Some(preedit.clone()));
@@ -1719,6 +1723,8 @@ mod tests {
         // 11 columns: `aaaaaa ` and the mark's column, then `bbbbbb` from the left edge.
         let text = "aaaaaa bbbbbb";
         let mut editor = oso_core::editor::Editor::with_buffer(Buffer::from_text("t", text));
+        // Rows as tall as the fake text system's cells (ADR 0246).
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
         editor.set_view_size(ViewSize::new(3, 11));
         let id = editor.window().buffer();
         editor.set_wraps(id, true);
@@ -1772,6 +1778,8 @@ mod tests {
         // 21 columns: 20 of text and the mark's. The rows the item goes on in start under its
         // text, at column 4.
         let mut editor = oso_core::editor::Editor::default();
+        // Rows as tall as the fake text system's cells (ADR 0246).
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
         editor.set_view_size(ViewSize::new(3, 21));
         let id = editor.add_native_session_buffer("*claude: s*");
         editor.set_wraps(id, true);
@@ -1852,6 +1860,8 @@ mod tests {
         // each character typed at the start but keeps its text.
         let text = format!("a {}", "bbbbbbbbb ".repeat(20));
         let mut editor = oso_core::editor::Editor::with_buffer(Buffer::from_text("t", &text));
+        // Rows as tall as the fake text system's cells (ADR 0246).
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
         editor.set_view_size(ViewSize::new(8, 11));
         let id = editor.window().buffer();
         editor.set_wraps(id, true);
@@ -1889,6 +1899,7 @@ mod tests {
                 &display,
                 ViewTop { row: top, left: 0 },
                 ViewSize::new(40, 20),
+                20,
             );
             let content = PaneContent::Text(TextView {
                 display: buffer.display(),
@@ -1937,6 +1948,7 @@ mod tests {
                 &display,
                 ViewTop { row: top, left: 0 },
                 ViewSize::new(40, 20),
+                20,
             );
             let content = PaneContent::Text(TextView {
                 display: buffer.display(),
@@ -1976,7 +1988,12 @@ mod tests {
         let mut scene = Scene::new(LIMITS, theme());
         let frame = |left: usize, scene: &mut Scene| {
             let mut screen = Screen::default();
-            screen.show_lines(&display, ViewTop { row: 0, left }, ViewSize::new(20, 40));
+            screen.show_lines(
+                &display,
+                ViewTop { row: 0, left },
+                ViewSize::new(20, 40),
+                20,
+            );
             let content = PaneContent::Text(TextView {
                 display: buffer.display(),
                 buffer: id(),
@@ -2098,6 +2115,8 @@ mod tests {
     fn panes_keep_their_own_rows() {
         let (one, two) = (Buffer::from_text("t", "one"), Buffer::from_text("t", "two"));
         let mut editor = oso_core::editor::Editor::default();
+        // Rows as tall as the fake text system's cells (ADR 0246).
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
         let second = editor.add_buffer(Buffer::from_text("t", ""));
         let content = |buffer: &Buffer, id: BufferId| {
             PaneContent::Text(TextView {

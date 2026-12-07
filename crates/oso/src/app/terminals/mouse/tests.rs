@@ -6,7 +6,10 @@
 use oso_core::editor::Editor;
 use oso_platform::window::MouseButton;
 
-use super::{Drag, Pointing, PressGoes, route_press, whole};
+use oso_core::frame::{CellRect, PixelGrid};
+use oso_platform::window::Position;
+
+use super::{Drag, Pointing, PressGoes, route_press, text_place, whole};
 
 #[test]
 fn the_press_routing_table() {
@@ -85,4 +88,24 @@ fn a_drag_ended_early_leaves_its_release_nothing_to_copy() {
         "another button"
     );
     assert_eq!(pointing.released(MouseButton::Left), Some(Drag::Nothing));
+}
+
+#[test]
+fn a_press_on_a_text_area_is_its_pixel_down_and_its_cells_column_across() {
+    // Cells 10 x 20 from the 8-pixel margins; a text area from row 2, column 3.
+    let grid = PixelGrid::new(10.0, 20.0);
+    let text = CellRect {
+        row: 2,
+        column: 3,
+        rows: 4,
+        columns: 20,
+    };
+    let at = |x, y| text_place(grid, text, Position { x, y });
+    assert_eq!(at(38.0, 48.0), Some((0, 0)), "its first pixel");
+    assert_eq!(at(47.9, 67.9), Some((19, 0)), "its first cell's last pixel");
+    assert_eq!(at(65.0, 105.5), Some((57, 2)));
+    assert_eq!(at(38.0, 500.0), Some((452, 0)), "below it, past its rows");
+    assert_eq!(at(38.0, 47.9), None, "above it");
+    assert_eq!(at(37.9, 48.0), None, "left of it");
+    assert_eq!(at(2.0, 2.0), None, "in the margin");
 }

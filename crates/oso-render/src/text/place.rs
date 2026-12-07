@@ -1,14 +1,80 @@
 //! Where a row of a pane's text stands in its region: the column of its line at the region's
-//! left edge, how far in its text starts, and between which lines of the pane's it is drawn.
+//! left edge, how far in its text starts, between which lines of the pane's it is drawn, and
+//! its pixel top and height, as its screen places it (ADR 0246).
 //!
 //! Must not depend on: what a row holds, or glyphs.
 
+use std::ops::Range;
+
 use oso_core::frame::{CellRect, PixelRect};
-use oso_core::window::ViewTop;
+use oso_core::window::{Screen, ViewTop};
 
 use super::Layout;
 
 impl Layout {
+    /// The same for a row `top` pixels below the region's top and `height` tall, as a screen
+    /// row's [`top`](oso_core::window::ScreenRow::top) and height place it: its cells are there
+    /// whatever its index.
+    pub(crate) fn on_row(self, top: u32, height: u32) -> Self {
+        let [_, region_top] = self.grid.cell(self.region.row as i64, 0);
+        Self {
+            placed: Some([region_top + top as f32, height as f32]),
+            ..self
+        }
+    }
+
+    /// The pixels `screen`'s rows `rows` take across the region, as their tops and heights place
+    /// them, cut to the screen's rows and to the pane: where a picture drawn over a block's rows
+    /// goes (ADR 0231, step 8). `None` if none of them shows.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "ADR 0231's step 8 places a block's picture by it")
+    )]
+    pub(crate) fn rows_px(&self, screen: &Screen, rows: Range<usize>) -> Option<PixelRect> {
+        let shown = screen.rows();
+        let (first, last) = (
+            shown.get(rows.start)?,
+            shown.get(rows.end.min(shown.len()).checked_sub(1)?)?,
+        );
+        let bottom = last.top.checked_add(last.height)?;
+        let [x, y] = self
+            .grid
+            .cell(self.region.row as i64, self.region.column as i64);
+        self.clip(PixelRect {
+            x,
+            y: y + first.top as f32,
+            width: self.region.columns as f32 * self.metrics.width,
+            height: bottom.checked_sub(first.top)? as f32,
+        })
+    }
+
+    /// The height of a row in pixels: its own once placed, else a cell's.
+    pub(super) fn row_height(&self) -> f32 {
+        self.placed
+            .map_or(self.metrics.height, |[_, height]| height)
+    }
+
+    /// The top-left corner of the cell at display `row` and `column`, in pixels: on the row
+    /// placed, if one is. Cells left of or above the region get coordinates outside it, even
+    /// negative ones.
+    pub(super) fn display_cell(&self, row: usize, column: usize) -> [f32; 2] {
+        let column = column as i64 - self.scroll.left as i64;
+        let row = row as i64 - self.scroll.row as i64;
+        let [x, y] = self.grid.cell(
+            self.region.row as i64 + row,
+            self.region.column as i64 + column,
+        );
+        [x, self.placed.map_or(y, |[top, _]| top)]
+    }
+
+    /// The frame's row and column of `column` on `row`, as fills and the cursor box count them.
+    pub(crate) fn frame_cell(&self, row: usize, column: usize) -> [i64; 2] {
+        [
+            self.region.row as i64 + row as i64 - self.scroll.row as i64,
+            self.region.column as i64 + column as i64 - self.scroll.left as i64,
+        ]
+    }
+
     /// The same with `left`, a column of a row's line, at the region's left edge: a view
     /// row's start, or the window's left column on a line that does not wrap.
     pub(crate) fn with_left(self, left: usize) -> Self {

@@ -1,12 +1,14 @@
-//! Tests of a click moving point (ADR 0183): where a cell of a window's text puts it, and what
-//! it does to the cursors, the region, the mark ring and the goal.
+//! Tests of a click moving point (ADR 0183): where a cell of a window's text puts it, found by
+//! its pixel row (ADR 0246), and what it does to the cursors, the region, the mark ring and the
+//! goal.
 //!
 //! Must not depend on: `command` or `keymap`; these run on the editor alone.
 
 use crate::buffer::Buffer;
+use crate::display_map::Block;
 use crate::editor::Editor;
 use crate::editor::wrap_tests::settle;
-use crate::frame::{FrameSize, Way};
+use crate::frame::{FrameSize, PixelGrid, Way};
 use crate::selection::{Goal, MarkActive, Selection, SelectionSet};
 use crate::window::{Screen, WindowId};
 
@@ -16,7 +18,16 @@ fn editor(text: &str) -> Editor {
         rows: 12,
         columns: 40,
     });
+    editor.set_pixel_grid(PixelGrid::new(10.0, ROW as f32));
     editor
+}
+
+/// A row's height in pixels.
+const ROW: u32 = 20;
+
+/// A pixel inside row `row`, neither its first nor its last.
+fn inside(row: usize) -> u32 {
+    u32::try_from(row).unwrap() * ROW + 7
 }
 
 fn selected(editor: &Editor) -> WindowId {
@@ -29,8 +40,13 @@ fn cursor(editor: &Editor, id: WindowId) -> usize {
 
 /// Clicks the selected window at `row`, `column` of its text and returns point.
 fn click(editor: &mut Editor, row: usize, column: usize) -> usize {
+    click_at(editor, inside(row), column)
+}
+
+/// Clicks the selected window at pixel `y`, `column` of its text and returns point.
+fn click_at(editor: &mut Editor, y: u32, column: usize) -> usize {
     let id = selected(editor);
-    assert!(editor.click_point(id, row, column));
+    assert!(editor.click_point(id, y, column));
     cursor(editor, id)
 }
 
@@ -130,7 +146,7 @@ fn a_click_on_a_window_not_selected_moves_its_point_and_keeps_the_selection() {
     let mut editor = editor("abc\ndef\nghi\n");
     let upper = selected(&editor);
     let lower = editor.split_window(Way::Down, false).unwrap();
-    assert!(editor.click_point(lower, 2, 1));
+    assert!(editor.click_point(lower, inside(2), 1));
     assert_eq!(cursor(&editor, lower), 9);
     assert_eq!(cursor(&editor, upper), 0);
     assert_eq!(selected(&editor), upper);
@@ -142,6 +158,34 @@ fn a_window_that_is_not_tiled_takes_no_click() {
     let lower = editor.split_window(Way::Down, false).unwrap();
     editor.select_window(lower);
     editor.delete_window().unwrap();
-    assert!(!editor.click_point(lower, 0, 1));
+    assert!(!editor.click_point(lower, inside(0), 1));
     assert_eq!(cursor(&editor, selected(&editor)), 0);
+}
+
+#[test]
+fn a_rows_first_and_last_pixels_are_its_own() {
+    let mut editor = editor("abc\ndefgh\nij\n");
+    assert_eq!(click_at(&mut editor, 0, 1), 1);
+    assert_eq!(click_at(&mut editor, ROW - 1, 1), 1);
+    assert_eq!(click_at(&mut editor, ROW, 1), 5);
+    assert_eq!(click_at(&mut editor, 2 * ROW - 1, 1), 5);
+    assert_eq!(click_at(&mut editor, 2 * ROW, 1), 11);
+}
+
+#[test]
+fn on_a_blocks_row_point_goes_to_the_end_of_its_line_and_below_it_to_the_next() {
+    let mut editor = editor("abc\ndefgh\nij\n");
+    let buffer = editor.window().buffer();
+    let block = Block {
+        line: 0,
+        rows: 2,
+        key: 1,
+    };
+    assert!(editor.set_blocks(buffer, 0..4, &[block]));
+    // Rows: "abc", the block's two, "defgh".
+    assert_eq!(click(&mut editor, 1, 2), 3);
+    assert_eq!(click_at(&mut editor, 3 * ROW - 1, 0), 3);
+    assert_eq!(click_at(&mut editor, 3 * ROW, 2), 6);
+    // Below the last row: the buffer's end.
+    assert_eq!(click(&mut editor, 9, 0), 13);
 }

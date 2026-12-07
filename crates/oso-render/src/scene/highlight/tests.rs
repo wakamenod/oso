@@ -452,6 +452,8 @@ fn fills_that_meet_keep_the_colour_off_every_cell_they_cover() {
 fn a_box_and_the_wrap_mark_keep_their_faces_inside_a_highlight() {
     let text = "aa\u{202e}a bbbbbb";
     let mut editor = oso_core::editor::Editor::with_buffer(Buffer::from_text("t", text));
+    // Rows as tall as the fake text system's cells (ADR 0246).
+    editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
     editor.set_view_size(oso_core::window::ViewSize::new(3, 11));
     let id = editor.window().buffer();
     editor.set_wraps(id, true);

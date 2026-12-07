@@ -187,6 +187,7 @@ impl App {
         };
         state["ime"] = dev::ime_state(&self.editor, &facts);
         state["clipboard"] = json!({ "waiting": self.dispatcher.waits_for_clipboard() });
+        state["grid"] = dev::grid_state(self.view.as_ref().map(|v| v.render_state.pixel_grid()));
         // A menu hides a buffer float (ADR 0193).
         if self.dispatcher.menu_open() && !state["float"].is_null() {
             state["float"]["shown"] = json!(false);

@@ -683,6 +683,8 @@ pub(crate) mod tests {
         let mut buffer = Buffer::from_text("n.org", "*** Three\n  - item\n");
         assert!(buffer.set_mode(Mode::Org));
         let mut editor = oso_core::editor::Editor::with_buffer(buffer);
+        // Rows as tall as the fake text system's cells (ADR 0246).
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
         let id = editor.window().buffer();
         assert_eq!(editor.set_org_modern(id, true), Ok(()));
         let display = editor.buffer(id).unwrap().display();
@@ -959,6 +961,8 @@ pub(crate) mod tests {
         let mut buffer = Buffer::from_text("t.org", "C d\nA *b*\n");
         assert!(buffer.set_mode(Mode::Org));
         let mut editor = Editor::with_buffer(buffer);
+        // Rows as tall as the fake text system's cells (ADR 0246).
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
         let id = editor.current().0.buffer();
         editor.org_opened(id);
         let typed = editor.buffer(id).unwrap().display();
@@ -1299,6 +1303,8 @@ pub(crate) mod tests {
         let mut rows = Rows::default();
         let mut system = Recorder::default();
         let mut editor = oso_core::editor::Editor::default();
+        // Rows as tall as the fake text system's cells (ADR 0246).
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
         let first = editor.window().buffer();
         let second = editor.add_buffer(Buffer::from_text("t", ""));
         rows.begin(first, 1);

@@ -170,6 +170,46 @@ The plan's six questions were answered as recommended on 2026-12-07.
   match rows made from scratch. Unit tests cover no blocks, a block's rows, an empty buffer and
   a window's `Rows`.
 
+## PR 2, as built
+
+The plan's eight questions were answered as recommended on 2026-12-07.
+
+- **The cell's height reaches core** through `Editor::set_pixel_grid`, which keeps a cell's
+  height in whole physical pixels in the frame's layout, kept through layouts; 1 until the host
+  gives it. The host gives it when it tells the editor the frame's size, and when the scale
+  factor changes, which can keep the frame's cells and change their pixels. Those are the only
+  two places a text system is made: oso has no font configuration and no command that resizes
+  the text yet, and whichever comes must give the grid too (`crates/oso/src/text.rs`). The editor's screens
+  are placed by `RowHeights::new` of it.
+- **The screen's rows:** each `ScreenRow` has a `top` and a `height` in physical pixels, its top
+  from the first row's, a `u32` (PR 3's `vscroll` will be an offset on the screen). One pass at
+  the end of filling a screen places them: a row of text the heights' text row, a block's row
+  their block row, both the base until PR 5 (`window/screen/place.rs`). `Screen::row_at(y)` is the
+  row that holds a pixel, by a search over the tops; a row's top pixel is its own.
+  `Screen::show_lines` takes the cell's height, for the renderer's samples.
+- **The renderer** draws each row of a text pane at its top and height: `Layout::on_row` puts the
+  row's cells there whatever its index, for its glyphs, boxes, link and strike lines, and a
+  preedit's underlines. What is in the frame's cells, fills, the flash, a server's marks, the
+  cursor's box, labels and the gutter, stays there until PR 4; with rows of one height both agree.
+  `Layout::rows_px` gives the pixels of a span of a screen's rows, for ADR 0231's step 8 to place
+  a block's picture by.
+- **Clicks:** `Editor::click_point` takes the pixel down from the text area's top, and still a
+  column across (PR 6 decides `x` on a scaled row). The host works the pixel out from the
+  pointer and the grid. A click on a block's row puts point at the end of the line above it.
+- **The dev socket:** `get-state`'s `text` gives `tops` and `heights`, one for each entry of
+  `rows`, a block's entry its first row's top and its rows' heights summed; and `grid`, the
+  first cell's corner and a cell's size.
+- **The uniform path:** a pass of an addition a row in view when a screen is filled, a copy of a
+  layout a row drawn, and a search a click. No benchmark changed; main's gated metrics after the
+  merge are compared with the run before.
+- **Tests:** in core, tops and heights unwrapped and wrapped, with blocks weighed apart from text
+  as only tests do, with a preedit's line laid out again and from a top past a block, and a
+  proptest of tops as the heights before each row and `row_at` at each row's edges; clicks on a
+  row's first and last pixels, on a block's row and below the last row. In the renderer, a row
+  placed at its index drawn as before, one placed elsewhere drawn there, and `rows_px`. An e2e
+  flow reads tops and heights with a block, clicks in pixels at the edges of rows and of the
+  block, from a top past it, and on a wrapped line's second row.
+
 ## Consequences
 
 - Org and Markdown can show headings and images as the author's Emacs does, and transcript

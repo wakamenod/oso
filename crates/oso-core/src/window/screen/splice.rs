@@ -107,6 +107,7 @@ impl Screen {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::display_map::wrap_map::RowHeights;
     use crate::display_map::{DisplayMap, Preedit, TabWidth};
     use crate::rope::Rope;
     use crate::window::{Rows, ScreenSource, Scroll, ViewSize};
@@ -123,6 +124,7 @@ mod tests {
                 columns: 40,
             },
             cursor,
+            heights: RowHeights::default(),
         };
         out.fill(source, &display, Some(preedit));
         out

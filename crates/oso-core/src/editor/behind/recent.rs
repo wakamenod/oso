@@ -125,7 +125,9 @@ impl Editor {
         if stand_in.window.id() != id {
             return false;
         }
-        stand_in.window.screen_into(&excerpt.display(), None, out);
+        stand_in
+            .window
+            .screen_into((&excerpt.display(), None), self.row_heights(), out);
         true
     }
 

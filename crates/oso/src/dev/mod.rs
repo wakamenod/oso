@@ -31,8 +31,8 @@ use serde_json::json;
 pub use protocol::{ClipboardOp, ImeReport, Native, NativeKey, Reply, UiOp, WheelAt};
 pub use server::{Passed, UiRequest};
 pub use state::{
-    ImeFacts, fold, get_state, get_text, ime_state, screenshot_allowed, set_blocks, show_buffer,
-    unfold, wheel_reply,
+    ImeFacts, fold, get_state, get_text, grid_state, ime_state, screenshot_allowed, set_blocks,
+    show_buffer, unfold, wheel_reply,
 };
 pub use timing::{FrameSpans, HandledKey, ReviewText, SecretWatch, Timings};
 

@@ -15,6 +15,8 @@ use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect, theme};
 fn a_blocks_rows_draw_no_glyph_scrolled_or_not() {
     let text = format!("{}\nb\n", "x".repeat(100));
     let mut editor = oso_core::editor::Editor::with_buffer(Buffer::from_text("t", &text));
+    // Rows as tall as the fake text system's cells (ADR 0246).
+    editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
     editor.set_view_size(oso_core::window::ViewSize::new(5, 40));
     let id = editor.window().buffer();
     let block = oso_core::display_map::Block {

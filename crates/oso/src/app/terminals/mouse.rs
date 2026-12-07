@@ -1,6 +1,7 @@
 //! The mouse in the app (ADR 0120, step 4b-2; ADR 0112). A press closes a server's description
 //! at point (ADR 0138), and selects the window under it. A left press without Shift on a text
-//! buffer's text also moves point to the cell under it, selected or not (ADR 0183); the first
+//! buffer's text also moves point to the cell under it, on the row whose pixels hold it
+//! (ADR 0246), selected or not (ADR 0183); the first
 //! press on a terminal not selected does only select it. `*Spaces*` in the side window takes a
 //! left press itself (ADR 0131). In the selected window's terminal, a program that asked for
 //! mouse reports gets them,
@@ -15,6 +16,7 @@
 //! text is.
 
 use oso_core::buffer::BufferId;
+use oso_core::frame::{CellRect, PixelGrid};
 use oso_core::window::WindowId;
 use oso_platform::window::{Held, Mouse, MouseAction, MouseButton, Position};
 use oso_term::{Button, Pointer, PointerAction};
@@ -395,10 +397,13 @@ impl App {
     }
 
     /// A left press at `at` on the text of `window`, a text buffer's: selects the window, and
-    /// moves point to the cell under it as a plain motion (ADR 0183).
+    /// moves point to the cell under it as a plain motion (ADR 0183), on the row whose pixels
+    /// hold it (ADR 0246).
     fn press_point(&mut self, window: WindowId, at: Position) {
-        let cell = (self.view.as_ref())
-            .and_then(|view| view.render_state.pixel_grid().cell_at(at.x, at.y));
+        let grid = self
+            .view
+            .as_ref()
+            .map(|view| view.render_state.pixel_grid());
         let text = self
             .editor
             .frame()
@@ -406,11 +411,10 @@ impl App {
             .map(|regions| regions.text);
         let selected = window == self.editor.tiled().0.id();
         // Read from the rows drawn now, before selecting lays the frame out again.
-        let inside = cell.zip(text).and_then(|((row, column), text)| {
-            Some((row.checked_sub(text.row)?, column.checked_sub(text.column)?))
-        });
-        let moved =
-            inside.is_some_and(|(row, column)| self.editor.click_point(window, row, column));
+        let inside = grid
+            .zip(text)
+            .and_then(|(grid, text)| text_place(grid, text, at));
+        let moved = inside.is_some_and(|(y, column)| self.editor.click_point(window, y, column));
         if !selected {
             self.editor.select_window(window);
             self.start_released();
@@ -548,6 +552,18 @@ fn term_button(button: MouseButton) -> Button {
         MouseButton::Middle => Button::Middle,
         MouseButton::Right => Button::Right,
     }
+}
+
+/// Where the pointer `at` is in a window's text area `text` on `grid`: its pixel down from the
+/// area's top, by which a click finds its row (ADR 0246), and its cell's column from the area's
+/// left. `None` above the area, left of it, or in the frame's margins.
+fn text_place(grid: PixelGrid, text: CellRect, at: Position) -> Option<(u32, usize)> {
+    let (row, column) = grid.cell_at(at.x, at.y)?;
+    row.checked_sub(text.row)?;
+    let column = column.checked_sub(text.column)?;
+    let [_, top] = grid.cell(i64::try_from(text.row).ok()?, 0);
+    let y = whole(at.y - f64::from(top));
+    Some((u32::try_from(y).unwrap_or(u32::MAX), column))
 }
 
 /// `value` rounded down to a whole number, 0 for one below 0 or not finite.

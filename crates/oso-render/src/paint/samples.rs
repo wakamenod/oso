@@ -70,7 +70,7 @@ fn matches() -> Vec<CellRect> {
 fn sample_screen(buffer: &Buffer) -> Screen {
     let mut screen = Screen::default();
     let size = ViewSize::new(TEXT_ROWS, COLUMNS);
-    screen.show_lines(&buffer.display(), ViewTop::default(), size);
+    screen.show_lines(&buffer.display(), ViewTop::default(), size, 20);
     screen
 }
 
@@ -353,7 +353,7 @@ fn split_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
     let half = COLUMNS / 2;
     let size = ViewSize::new(TEXT_ROWS, half - 1);
     let mut screen = Screen::default();
-    screen.show_lines(&buffer.display(), ViewTop::default(), size);
+    screen.show_lines(&buffer.display(), ViewTop::default(), size, 20);
     let id = oso_core::editor::Editor::default().window().buffer();
     let band = [cells(3, 0, 1, half - 1)];
     let fills = [(Face::CurrentLine, &band[..])];
