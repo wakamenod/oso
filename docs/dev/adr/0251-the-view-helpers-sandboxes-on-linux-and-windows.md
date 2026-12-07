@@ -347,6 +347,12 @@ Each is one PR. Images turn on for a system only in that system's last PR.
   - The stand-in starts two children at once first, then runs its checks one after another.
   - Not known yet: whether a profile a lost race left half made stays broken. If every try
     fails, the helper does not start, and the viewer reports it as any failed start.
+- **The helper has no console (CI, 2026-12-08).** Started with `CREATE_NO_WINDOW`, every child
+  died as it loaded, with `STATUS_DLL_INIT_FAILED`, before its `main`. A console program gets a
+  `conhost.exe`, even one with no window, which Windows starts as its child while it loads, and
+  the sandbox lets it start none: its child processes are restricted, and its job holds one
+  process. So it starts with `DETACHED_PROCESS` and no console. Its standard input and output
+  are the pipes, and its standard error is the null device.
 - **LPAC from the start.** The helper opts out of `ALL APPLICATION PACKAGES`, and the ACE names
   its own SID, so it works for LPAC and a plain AppContainer alike. CI decides whether LPAC
   stays.

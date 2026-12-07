@@ -18,6 +18,9 @@
 //! - Its environment is `spawn`'s allowlist and `LOCALAPPDATA`, logged as `spawn` logs it:
 //!   Windows points an AppContainer's `LOCALAPPDATA` and `TEMP` into the container's own folder,
 //!   and refuses to start one whose environment lacks them. It runs in oso's current directory.
+//! - **No console.** It starts detached: a console would need a `conhost.exe`, which Windows
+//!   starts as the child's own child as it loads, and the sandbox lets it start none, so the
+//!   child would die as it loads (`STATUS_DLL_INIT_FAILED`). Its standard handles are the pipes.
 //! - Each step's error names the step, as no other trace of a failed start is left.
 //! - **Starts at once.** Each viewer's thread starts its own helper, and two oso processes may
 //!   start theirs, so the first starts can race to make the profile: Windows then fails one
@@ -50,7 +53,7 @@ use windows_sys::Win32::System::JobObjects::{
     JobObjectBasicUIRestrictions, JobObjectExtendedLimitInformation, SetInformationJobObject,
 };
 use windows_sys::Win32::System::Threading::{
-    CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
+    CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DETACHED_PROCESS,
     DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, InitializeProcThreadAttributeList,
     LPPROC_THREAD_ATTRIBUTE_LIST, PROC_THREAD_ATTRIBUTE_ALL_APPLICATION_PACKAGES_POLICY,
     PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
@@ -320,7 +323,7 @@ fn create(
             EXTENDED_STARTUPINFO_PRESENT
                 | CREATE_SUSPENDED
                 | CREATE_UNICODE_ENVIRONMENT
-                | CREATE_NO_WINDOW,
+                | DETACHED_PROCESS,
             block.as_ptr().cast(),
             std::ptr::null(),
             &raw const info.StartupInfo,
