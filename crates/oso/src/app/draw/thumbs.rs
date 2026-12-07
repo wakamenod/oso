@@ -9,7 +9,9 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
+use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
+use oso_core::frame::PixelGrid;
 use oso_core::window::WindowId;
 use oso_render::{Pane, PaneContent, PaneImage, PaneRows, RowPicture};
 
@@ -24,11 +26,43 @@ pub(in crate::app) const THUMB_IDS: u64 = 1 << 61;
 /// Where a block's key keeps the column its thumbnail starts at.
 const COLUMN_SHIFT: u32 = 48;
 
-/// A thumbnail's picture, decoded, and how it is turned and flipped to show.
+/// A thumbnail's picture, decoded, how it is turned and flipped to show, and the size it shows
+/// at after it is turned: its fit, which may be larger than its pixels, as an Org buffer's
+/// inline images are enlarged (ADR 0246, PR 8).
 pub(in crate::app) struct ThumbDrawn {
     pub(in crate::app) image: PaneImage,
     pub(in crate::app) turns: u8,
     pub(in crate::app) flipped: bool,
+    pub(in crate::app) shown: (u32, u32),
+}
+
+/// The widest tiled window's text that shows a buffer, in device pixels, a cell's width of
+/// its text, and the scale of logical pixels to them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::app) struct Room {
+    pub(in crate::app) width: f32,
+    pub(in crate::app) cell: f32,
+    pub(in crate::app) scale: f32,
+}
+
+/// The room of the widest tiled window that shows `buffer`, if one does.
+pub(in crate::app) fn room_of(
+    editor: &Editor,
+    grid: PixelGrid,
+    scale: f32,
+    buffer: BufferId,
+) -> Option<Room> {
+    let shows = |id| (editor.windows()).any(|each| each.id() == id && each.buffer() == buffer);
+    let width = (editor.frame().windows().iter())
+        .filter(|(id, _)| shows(*id))
+        .map(|(_, regions)| grid.rect(regions.text).width)
+        .reduce(f32::max)?;
+    let ([x0, _], [x1, _]) = (grid.cell(0, 0), grid.cell(1, 1));
+    Some(Room {
+        width,
+        cell: x1 - x0,
+        scale,
+    })
 }
 
 /// The key of the block below thumbnail `serial`'s label, whose picture starts at `column`.
@@ -69,10 +103,7 @@ pub(super) fn row_pictures<'a>(
                 seen.push(serial);
             }
             if let Some(thumb) = drawn.get(&serial) {
-                let (width, height) = match thumb.turns % 2 {
-                    1 => (thumb.image.height, thumb.image.width),
-                    _ => (thumb.image.width, thumb.image.height),
-                };
+                let (width, height) = thumb.shown;
                 pictures.push(RowPicture {
                     row: at,
                     column,
@@ -128,10 +159,12 @@ impl super::View {
 }
 
 impl App {
-    /// Before a frame: fits the transcripts' thumbnails, sets their blocks, and gives the frame
+    /// Before a frame: fits the transcripts' thumbnails and the inline images of Org and
+    /// Markdown buffers (ADR 0246, PR 8), sets their blocks, and gives the frame
     /// those with pixels, within what image-mode's pictures leave of the frame's budget.
     pub(super) fn give_thumb_draws(&mut self) {
         self.sync_thumbnails();
+        self.sync_inline_images();
         let Some(view) = self.view.as_mut() else {
             return;
         };

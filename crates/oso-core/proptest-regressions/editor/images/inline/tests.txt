@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 05a567a15e544c27b2f293f9bdbab664cd02e992222cf5169635ec12b91802ff # shrinks to start = ["\n", "[[file:a.png]]", "[[file:bb.gif]]", "[[file:bb.gif]]", "[[file:a.png]]", "\n", "[[file:bb.gif]]"], edits = [(0.9433434856138232, 0, ["file:ccc.svg "]), (0.9292400352660422, 1, []), (0.0, 15, ["\n"]), (0.21486115329898217, 18, []), (0.1954285499392543, 18, ["\n"]), (0.0, 11, []), (0.0, 0, [])]

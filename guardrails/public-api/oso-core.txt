@@ -4636,6 +4636,11 @@ pub fn oso_core::editor::Editor::show_side_window(&mut self, oso_core::buffer::B
 pub fn oso_core::editor::Editor::side_window(&self) -> core::option::Option<oso_core::window::WindowId>
 pub fn oso_core::editor::Editor::tree_window(&self) -> oso_core::window::WindowId
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::image_links(&self, oso_core::buffer::BufferId, core::ops::range::Range<usize>) -> alloc::vec::Vec<oso_core::editor::ImageLink>
+pub fn oso_core::editor::Editor::inline_images(&self, oso_core::buffer::BufferId) -> bool
+pub fn oso_core::editor::Editor::take_image_lines(&mut self, oso_core::buffer::BufferId) -> alloc::vec::Vec<core::ops::range::Range<usize>>
+pub fn oso_core::editor::Editor::toggle_inline_images(&mut self) -> core::result::Result<bool, alloc::string::String>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::indent_region(&mut self, core::option::Option<usize>, usize) -> core::result::Result<(), oso_core::editor::IndentError>
 pub fn oso_core::editor::Editor::indent_rigidly(&mut self, isize, usize) -> core::result::Result<(), oso_core::editor::IndentError>
 pub fn oso_core::editor::Editor::indent_rigidly_layer(&self) -> bool
@@ -5013,6 +5018,17 @@ impl core::fmt::Debug for oso_core::editor::HoverShown
 pub fn oso_core::editor::HoverShown::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::HoverShown
 impl core::marker::StructuralPartialEq for oso_core::editor::HoverShown
+pub struct oso_core::editor::ImageLink
+pub oso_core::editor::ImageLink::line: usize
+pub oso_core::editor::ImageLink::target: alloc::string::String
+impl core::clone::Clone for oso_core::editor::ImageLink
+pub fn oso_core::editor::ImageLink::clone(&self) -> oso_core::editor::ImageLink
+impl core::cmp::Eq for oso_core::editor::ImageLink
+impl core::cmp::PartialEq for oso_core::editor::ImageLink
+pub fn oso_core::editor::ImageLink::eq(&self, &oso_core::editor::ImageLink) -> bool
+impl core::fmt::Debug for oso_core::editor::ImageLink
+pub fn oso_core::editor::ImageLink::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::ImageLink
 pub struct oso_core::editor::ImageRequest
 pub oso_core::editor::ImageRequest::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ImageRequest::change: oso_core::editor::ImageChange

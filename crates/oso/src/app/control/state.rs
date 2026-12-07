@@ -24,6 +24,9 @@ impl App {
         state["clipboard"] = json!({ "waiting": self.dispatcher.waits_for_clipboard() });
         let grid = self.view.as_ref().map(|v| v.render_state.pixel_grid());
         state["grid"] = dev::grid_state(grid);
+        // Logical pixels to physical ones, for flows that size in logical pixels, as inline
+        // images are (ADR 0246, PR 8).
+        state["scale"] = json!(self.view.as_ref().map(|v| v.window.scale_factor()));
         // Where the cursor and the floats at its row are in pixels (ADR 0246).
         dev::add_pixels(&self.editor, grid, &mut state);
         // A menu hides a buffer float (ADR 0193).

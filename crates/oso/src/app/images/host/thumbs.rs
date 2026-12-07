@@ -12,6 +12,9 @@
 //!   be read is not asked again.
 //! - A thumbnail the last frame did not show lets go of its pixels; the cache may keep them.
 //! - An animated GIF or WebP shows its first frame, still.
+//! - The inline images of an Org or Markdown buffer (ADR 0246, PR 8) are thumbnails too, each
+//!   buffer's apart from a transcript's and from another buffer's, as each fits them to its own
+//!   windows: a file is a thumbnail of each owner that shows it.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -21,6 +24,7 @@ use oso_view::client::{Answer, Ask};
 
 use super::super::super::App;
 use super::super::super::draw::{THUMB_IDS, ThumbDrawn};
+use super::super::super::inline_images::InlineSize;
 use super::super::cache::Pixels;
 use super::super::transform::orientation;
 use super::Images;
@@ -30,10 +34,15 @@ use crate::sessions::worker::SessionKey;
 /// The sizes read at once.
 const PROBES: usize = 4;
 
+/// The owner of a native session's transcript's thumbnails; a buffer's inline images are
+/// owned by its id plus one.
+const TRANSCRIPT: u64 = 0;
+
 /// The thumbnails, by their files.
 #[derive(Default)]
 pub(in crate::app) struct Thumbs {
-    serials: HashMap<PathBuf, u64>,
+    /// Each thumbnail's serial, by its owner and its file.
+    serials: HashMap<(u64, PathBuf), u64>,
     thumbs: HashMap<u64, Thumb>,
     /// Each thumbnail's slot's serial.
     slots: HashMap<u64, u64>,
@@ -46,6 +55,7 @@ pub(in crate::app) struct Thumbs {
 }
 
 struct Thumb {
+    owner: u64,
     path: PathBuf,
     slot: u64,
     size: Size,
@@ -100,21 +110,23 @@ impl Thumbs {
         self.thumbs.contains_key(&serial)
     }
 
-    /// Reads the sizes of the files at `paths`, given oldest first, before those waiting.
-    fn want(&mut self, paths: Vec<PathBuf>, next_slot: &mut u64) {
+    /// Reads the sizes of the files at `paths`, given oldest first, before those waiting, as
+    /// `owner`'s thumbnails.
+    fn want(&mut self, owner: u64, paths: Vec<PathBuf>, next_slot: &mut u64) {
         for path in paths {
-            if self.serials.contains_key(&path) {
+            if self.serials.contains_key(&(owner, path.clone())) {
                 continue;
             }
             let serial = self.next;
             self.next += 1;
             let slot = *next_slot;
             *next_slot += 1;
-            self.serials.insert(path.clone(), serial);
+            self.serials.insert((owner, path.clone()), serial);
             self.slots.insert(slot, serial);
             self.thumbs.insert(
                 serial,
                 Thumb {
+                    owner,
                     path,
                     slot,
                     size: Size::Waiting,
@@ -189,6 +201,8 @@ impl Thumbs {
         ) = (answer, thumb.asked)
         else {
             thumb.failed = true;
+            // An inline image whose pixels cannot be read loses its block.
+            self.changed += 1;
             return;
         };
         let pixels = Pixels {
@@ -214,7 +228,29 @@ impl Thumbs {
         } else {
             thumb.decoding = false;
             thumb.failed = true;
+            self.changed += 1;
         }
+    }
+
+    /// Forgets `owner`'s thumbnails, their sizes and pixels, so that its files are read again
+    /// when asked: answers still to come for them are dropped.
+    fn forget(&mut self, owner: u64) {
+        let gone: Vec<u64> = (self.thumbs.iter())
+            .filter(|(_, thumb)| thumb.owner == owner)
+            .map(|(serial, _)| *serial)
+            .collect();
+        for serial in gone {
+            let Some(thumb) = self.thumbs.remove(&serial) else {
+                continue;
+            };
+            if thumb.size == Size::Probing {
+                self.probing = self.probing.saturating_sub(1);
+            }
+            self.slots.remove(&thumb.slot);
+            self.serials.remove(&(owner, thumb.path));
+        }
+        self.waiting
+            .retain(|serial| self.thumbs.contains_key(serial));
     }
 
     /// The pixels to ask for those of `seen` the last frame showed without them, theirs taken
@@ -277,7 +313,7 @@ fn picture(
 impl Images {
     /// The serial of the thumbnail of the file at `path`, and its size as shown, once read.
     pub(in crate::app) fn thumb_size(&self, path: &Path) -> Option<(u64, (u32, u32))> {
-        let serial = *self.thumbs.serials.get(path)?;
+        let serial = *self.thumbs.serials.get(&(TRANSCRIPT, path.to_path_buf()))?;
         let Size::Read {
             width,
             height,
@@ -299,6 +335,40 @@ impl Images {
     /// thumbnails again.
     pub(in crate::app) const fn thumbs_changed(&self) -> u64 {
         self.thumbs.changed
+    }
+
+    /// What is known of the picture at `path` as an inline image of `owner`'s: its serial and
+    /// its size as shown once read, or failed where its size or its pixels could not be read.
+    pub(in crate::app) fn inline_size(&self, owner: u64, path: &Path) -> InlineSize {
+        let Some(serial) = self.thumbs.serials.get(&(owner, path.to_path_buf())) else {
+            return InlineSize::Unasked;
+        };
+        let Some(thumb) = self.thumbs.thumbs.get(serial) else {
+            return InlineSize::Unasked;
+        };
+        match thumb.size {
+            Size::Waiting | Size::Probing => InlineSize::Waiting,
+            Size::Failed => InlineSize::Failed,
+            Size::Read { .. } if thumb.failed => InlineSize::Failed,
+            Size::Read {
+                width,
+                height,
+                turns,
+                ..
+            } => InlineSize::Read {
+                serial: *serial,
+                size: if turns % 2 == 1 {
+                    (height, width)
+                } else {
+                    (width, height)
+                },
+            },
+        }
+    }
+
+    /// Forgets `owner`'s inline images, so that its pictures are read again when asked.
+    pub(in crate::app) fn forget_inline(&mut self, owner: u64) {
+        self.thumbs.forget(owner);
     }
 
     /// Thumbnail `serial` shows at `fit` pixels, after it is turned.
@@ -324,7 +394,19 @@ impl App {
         let Images {
             thumbs, next_slot, ..
         } = &mut self.images;
-        thumbs.want(paths, next_slot);
+        thumbs.want(TRANSCRIPT, paths, next_slot);
+        self.probe_thumbs();
+    }
+
+    /// Reads the sizes of the pictures at `paths`, inline images of `owner`'s, in order.
+    pub(in crate::app) fn want_inline(&mut self, owner: u64, paths: Vec<PathBuf>) {
+        if paths.is_empty() {
+            return;
+        }
+        let Images {
+            thumbs, next_slot, ..
+        } = &mut self.images;
+        thumbs.want(owner, paths, next_slot);
         self.probe_thumbs();
     }
 
@@ -346,6 +428,11 @@ impl App {
             else {
                 continue;
             };
+            // As fitted, which an inline image may be larger than its pixels; else its pixels.
+            let shown = thumb.fit.unwrap_or(match turns % 2 {
+                1 => (image.height, image.width),
+                _ => (image.width, image.height),
+            });
             total += image.pixels.len() as u64;
             if total > budget {
                 return;
@@ -354,6 +441,7 @@ impl App {
                 image: image.clone(),
                 turns,
                 flipped,
+                shown,
             };
             out.insert(*serial, drawn);
         }

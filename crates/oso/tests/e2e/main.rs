@@ -42,6 +42,7 @@ mod highlight;
 mod images;
 mod ime;
 mod indent;
+mod inline_images;
 mod isearch;
 mod jejeje;
 mod jump;

@@ -80,6 +80,18 @@ impl Images {
 
     /// No thumbnail is decoded here.
     pub(in crate::app) const fn fit_thumb(&mut self, _serial: u64, _fit: (u32, u32)) {}
+
+    /// No inline image's size is read here (ADR 0246, PR 8): none shows.
+    pub(in crate::app) const fn inline_size(
+        &self,
+        _owner: u64,
+        _path: &std::path::Path,
+    ) -> super::super::inline_images::InlineSize {
+        super::super::inline_images::InlineSize::Failed
+    }
+
+    /// No inline image is kept here.
+    pub(in crate::app) const fn forget_inline(&mut self, _owner: u64) {}
 }
 
 impl App {
@@ -90,6 +102,9 @@ impl App {
         _names: Vec<String>,
     ) {
     }
+
+    /// No inline image's size is read here.
+    pub(in crate::app) fn want_inline(&mut self, _owner: u64, _paths: Vec<std::path::PathBuf>) {}
 
     /// No thumbnail has pixels here.
     pub(in crate::app) fn thumb_draws(

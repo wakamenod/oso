@@ -220,6 +220,9 @@ their pixels (ADR 0250), so `y → row` stays
 O(log n). This is cheaper than retrofitting variable heights later.
 An Org level-1 heading is drawn 1.2 times larger, at normal weight
 ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md), amended by ADR 0246's PR 6).
+Inline images in Org and Markdown (ADR 0246, PR 8) are blocks: core finds the links and
+keeps the lines edits touched, and the host sets their blocks before each frame from the
+pictures' sizes, read through the thumbnails' path (ADR 0231) only for lines in view.
 [ADR 0246](adr/0246-variable-row-heights.md) decides how they are built: blocks with a
 height in pixels and lines drawn at a scale, one height index for both, and what scrolling,
 clicks and floats then count in. The index is built (its PR 1): the summary counts rows by

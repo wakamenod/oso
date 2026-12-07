@@ -14,12 +14,17 @@ use crate::buffer::{Buffer, BufferId, Mode};
 use crate::minibuffer::{self, Prompt, PromptId, PromptLayout};
 use crate::window::WindowId;
 
-/// What image-mode's keys asked of the host, in order, and what the host notes in each window's
-/// modeline for the PDF it shows, its page (step 5).
+mod inline;
+pub use inline::ImageLink;
+
+/// What image-mode's keys asked of the host, in order, what the host notes in each window's
+/// modeline for the PDF it shows, its page (step 5), and which buffers show inline images.
 #[derive(Default)]
 pub(super) struct Views {
     requests: Vec<ImageRequest>,
     notes: Vec<(WindowId, String)>,
+    /// The buffers whose inline images show (ADR 0246, PR 8).
+    inline: inline::InlineImages,
 }
 
 /// What an image-mode command asks of the host: `change` to the view `window` has of `buffer`.

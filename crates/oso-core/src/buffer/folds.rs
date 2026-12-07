@@ -107,6 +107,23 @@ impl Buffer {
         self.display.take_conceal_work()
     }
 
+    /// Watches its edits for its inline images, or no longer (ADR 0246, PR 8); turned on, its
+    /// whole text is to read. See `DisplayMap::watch_images`.
+    pub(crate) fn watch_images(&mut self, on: bool) {
+        let len = self.text().len();
+        self.display.watch_images(on, len);
+    }
+
+    /// Whether its edits are watched for its inline images.
+    pub(crate) fn images_watched(&self) -> bool {
+        self.display.images_watched()
+    }
+
+    /// The text its edits made or changed since the last call, for its inline images.
+    pub(crate) fn take_image_dirt(&mut self) -> Vec<Range<usize>> {
+        self.display.take_image_dirt()
+    }
+
     /// Adds lines shown as typed, an offset on each, to those noted.
     pub(crate) fn add_shown(&mut self, starts: &[usize]) {
         self.display.add_shown(starts);
