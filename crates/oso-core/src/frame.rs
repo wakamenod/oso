@@ -608,10 +608,32 @@ mod tests {
         assert_eq!(regions.outer, rect(2, 20, 26, 60));
         assert_eq!(regions.outer.row + regions.outer.rows, 28);
         // An answer that will grow 20 rows: from row 3.
-        assert_eq!(float_regions_for(&layout, 1, 20).outer.row, 3);
+        assert_eq!(float_regions_for(&layout, 1, (20, false)).outer.row, 3);
         // One that cannot fit at all hangs from the top, as a short frame's float does.
-        let regions = float_regions_for(&layout, 1, 30);
+        let regions = float_regions_for(&layout, 1, (30, false));
         assert_eq!((regions.outer.row, regions.inner.row), (0, 0));
+    }
+
+    #[test]
+    fn a_low_float_ends_a_row_above_the_tiled_area_s_bottom_its_top_padded() {
+        let layout = frame(30, 100);
+        let tiled = layout.tiled();
+        let usual = float_regions(&layout, 1);
+        let low = float_regions_for(&layout, 1, (0, true));
+        assert_eq!(low.outer.row + low.outer.rows, tiled.row + tiled.rows - 1);
+        assert_eq!(low.inner.row, low.outer.row + 1, "padded above");
+        assert_eq!(
+            (low.outer.rows, low.outer.column, low.outer.columns),
+            (usual.outer.rows, usual.outer.column, usual.outer.columns),
+            "as tall and wide as usual"
+        );
+        assert!(low.outer.row > usual.outer.row + usual.outer.rows);
+        // A frame too short for it below hangs it from the top, as a usual one.
+        let short = frame(6, 100);
+        assert_eq!(
+            float_regions_for(&short, 1, (0, true)),
+            float_regions(&short, 1)
+        );
     }
 
     #[test]

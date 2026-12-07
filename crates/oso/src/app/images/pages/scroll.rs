@@ -16,7 +16,7 @@ use super::{PdfView, fit};
 impl PdfView {
     /// The most it scrolls each way: as much as the page drawn, as turned, passes the window's
     /// text area.
-    fn most_scroll(&self) -> (u32, u32) {
+    pub(super) fn most_scroll(&self) -> (u32, u32) {
         let Some((width, height)) = self.bounds() else {
             return (0, 0);
         };

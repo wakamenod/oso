@@ -1,6 +1,6 @@
 # 0241. The prompt float opens where completion does, on a fill that stands out
 
-- Status: Accepted
+- Status: Accepted; "Where a prompt floats, as amended" (2026-12-07)
 - Date: 2026-12-06
 
 ## Context
@@ -180,3 +180,10 @@ For each built-in theme, in `oso-render`'s theme tests:
   title. The author found ADR 0075's panel better.
 - **Changing `Face::Float`'s colour.** It would recolour the composer, cards and the
   `switch-to-buffer` preview, and its highlighted text would fall below 7:1.
+
+## Where a prompt floats, as amended
+
+Amended on 2026-12-07. The author chose that a PDF's search keeps its match in view. A prompt
+whose owner asks for it opens at the bottom of the tiled area instead, one row above its edge,
+padded and rounded as off the top edge; only a PDF's search does, when the float would hide its
+match and no scroll can show it ([ADR 0231](0231-images-and-pdfs.md), step 6b-2).

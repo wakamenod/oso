@@ -231,6 +231,8 @@ pub struct Prompt {
     pub(crate) history_key: Option<String>,
     /// For a date prompt, what its answer was last read as (ADR 0193).
     pub(crate) date: Option<DateRead>,
+    /// It floats at the tiled area's bottom, as its owner asked (ADR 0241, as amended).
+    pub(crate) low: bool,
 }
 
 /// What a date prompt's answer was last read as (ADR 0193).
@@ -418,7 +420,7 @@ struct Label {
 
 /// Cuts `body` into the rows a float in `frame` shows of it, and places them: on rows of
 /// their own, or first on a float of one row.
-fn place_label(frame: &FrameLayout, body: &str, kind: Kind, extra: usize) -> Label {
+fn place_label(frame: &FrameLayout, body: &str, kind: Kind, place: (usize, bool)) -> Label {
     // The width does not depend on the rows, nor whether there is one.
     let probe = float_regions(frame, 1);
     let one_row = probe.inner.rows <= 1;
@@ -435,7 +437,7 @@ fn place_label(frame: &FrameLayout, body: &str, kind: Kind, extra: usize) -> Lab
     } else {
         rows_of(body, width, most)
     };
-    let regions = float_regions_for(frame, rows.len(), extra);
+    let regions = float_regions_for(frame, rows.len(), place);
     let inner = regions.inner;
     let shown = if one_row {
         inner.rows
@@ -476,17 +478,18 @@ fn place_label(frame: &FrameLayout, body: &str, kind: Kind, extra: usize) -> Lab
 /// has its keys there instead. A float of one row puts the label first on it, as ADR 0072
 /// did.
 pub fn layout(frame: &FrameLayout, label: &str, kind: Kind, message: Option<&str>) -> PromptLayout {
-    layout_for(frame, label, kind, message, 0)
+    layout_for(frame, label, kind, message, (0, false))
 }
 
 /// [`layout`] for an answer that will take `extra` rows more than one, as a review draft's does
-/// (ADR 0122): the float is placed as high as that height needs (ADR 0241).
+/// (ADR 0122): the float is placed as high as that height needs (ADR 0241); or with `low`, at
+/// the tiled area's bottom (ADR 0241, as amended).
 pub(crate) fn layout_for(
     frame: &FrameLayout,
     label: &str,
     kind: Kind,
     message: Option<&str>,
-    extra: usize,
+    place: (usize, bool),
 ) -> PromptLayout {
     let body = match kind {
         Kind::Question { third, .. } => label
@@ -500,7 +503,7 @@ pub(crate) fn layout_for(
         cut: label_cut,
         cells: label_cells,
         one_row,
-    } = place_label(frame, body, kind, extra);
+    } = place_label(frame, body, kind, place);
     let inner = regions.inner;
     let row = inner.row + inner.rows.saturating_sub(1);
     let label_columns = label_cells.columns;

@@ -1198,6 +1198,21 @@ pdf-tools' `pdf-isearch.el` and `pdf-occur.el` were read for what they do, nothi
     each line break's empty. An e2e flow types `w o r d`, sees the second page's match marked,
     steps to the third page and fails, ends with `C-g` on the first page, then types
     `w o r d C-s`, ends with `RET` on the third page, and `B` goes back to the first.
+- **6b-2, the match clear of the prompt's float:** the author chose that the search keeps its
+  current match in view under the prompt's float
+  ([ADR 0241](0241-the-prompt-float-opens-where-completion-does.md)).
+  - Where the float hides any of the current match, or comes within half a row of it, once
+    it is revealed, the page scrolls up or down the least that shows the match above or below
+    the float, half a row apart, within the window; it never scrolls sideways.
+  - Where no scroll can, as when the whole page shows, the prompt floats low, at the tiled
+    area's bottom (`Editor::set_prompt_low`, ADR 0241, as amended), if it hides none of the
+    match there; else it stays where prompts open. Once low it stays low until the search
+    ends, so that it does not move at each match.
+  - Only the search's own prompt moves, and only while it is the innermost.
+  - Tests: a low float's place, as tall and wide as usual, and a short frame's at the top;
+    the flag kept with its own prompt; the least scroll above or below the float, or none;
+    a float's part of a window's text area, half a row wider each way. The e2e flow of 6b sees the float go low over the
+    second page's match, which a whole page shows under it.
 
 ## Changes to accepted ADRs
 

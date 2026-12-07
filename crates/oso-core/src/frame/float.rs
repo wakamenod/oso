@@ -88,14 +88,19 @@ const FLOAT_SIDE: usize = 2;
 /// with one row of text left, the label and the answer share it. It is never taller than the
 /// tiled area, so the bottom modelines and the echo area stay in view.
 pub fn float_regions(frame: &FrameLayout, rows: usize) -> FloatRegions {
-    answer_regions(frame, rows, 0)
+    answer_regions(frame, rows, (0, false))
 }
 
 /// [`float_regions`] for a float whose answer will take `extra` rows more than one, as a review
 /// draft's does (ADR 0122): placed as high as that height needs, which the caller then grows
-/// into.
-pub(crate) fn float_regions_for(frame: &FrameLayout, rows: usize, extra: usize) -> FloatRegions {
-    answer_regions(frame, rows, extra)
+/// into. With `low`, its bottom is a row above the tiled area's instead, its top padded, for a
+/// prompt whose owner asked for it (ADR 0241, as amended).
+pub(crate) fn float_regions_for(
+    frame: &FrameLayout,
+    rows: usize,
+    (extra, low): (usize, bool),
+) -> FloatRegions {
+    answer_regions(frame, rows, (extra, low))
 }
 
 /// The share of the frame's columns a completion's float takes, in hundredths.
@@ -356,7 +361,7 @@ fn float_side(columns: usize) -> usize {
 
 /// [`float_regions`]: the label's rows, the gap, the answer and its padding, for an answer of
 /// `extra` rows more than one.
-fn answer_regions(frame: &FrameLayout, rows: usize, extra: usize) -> FloatRegions {
+fn answer_regions(frame: &FrameLayout, rows: usize, (extra, low): (usize, bool)) -> FloatRegions {
     let text = frame.tiled();
     let columns = float_columns(text.columns, FLOAT_TENTHS, 10);
     let side = float_side(columns);
@@ -373,8 +378,13 @@ fn answer_regions(frame: &FrameLayout, rows: usize, extra: usize) -> FloatRegion
     // Its top on a completion's float's, with a row of padding above the label, or higher
     // where the rows below would not hold it, its answer grown included (ADR 0241). On the top
     // row it hangs from the edge, and the margin above pads it (ADR 0075).
-    let (wanted, _) = completion_rows(text, crate::complete::ROWS);
     let bottom = text.row + text.rows;
+    // Low, its bottom a row above the tiled area's, as a buffer float's at the bottom.
+    let wanted = if low {
+        bottom.saturating_sub(height + 1 + BUFFER_FLOAT_EDGE_ROWS)
+    } else {
+        completion_rows(text, crate::complete::ROWS).0
+    };
     let padded = wanted.min(bottom.saturating_sub(height + extra + 1));
     let (top, first) = if padded > text.row {
         (padded, padded + 1)
