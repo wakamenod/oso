@@ -15,7 +15,8 @@
 //! `pdf-isearch-minor-mode` binds them (step 6b), whose prompt's own keys are
 //! [`crate::commands::PDF_SEARCH_KEYS`]; and `M-s o` for the occur list, and the list's own keys,
 //! as `pdf-occur-buffer-mode-map` has them (step 6c), but its tablist's; and oso's own `C-c C-o`,
-//! which opens the PDF in the system's viewer (ADR 0249).
+//! which opens the PDF in the system's viewer (ADR 0249); and `C-c C-r m` and `C-c C-r t` for
+//! its midnight and themed modes (step 5e-2).
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -134,6 +135,8 @@ pub const PDF: &[(&str, &str)] = &[
     ("0", "pdf-view-scale-reset"),
     ("W", "pdf-view-fit-width-to-window"),
     ("C-c C-o", "pdf-view-open-externally"),
+    ("C-c C-r m", "pdf-view-midnight-minor-mode"),
+    ("C-c C-r t", "pdf-view-themed-minor-mode"),
     ("H", "pdf-view-fit-height-to-window"),
     ("P", "pdf-view-fit-page-to-window"),
     ("g", "revert-buffer"),

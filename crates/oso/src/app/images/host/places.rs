@@ -2,7 +2,9 @@
 //! memory, as pdf-tools keeps them in a register list of the buffer's own
 //! (`pdf-view-use-dedicated-register`); and each file's saved place, the page, fit and turn it
 //! showed last, remembered in `oso/pdf-places` in the per-user state directory, beside
-//! `recent-files`, as saveplace-pdf-view remembers it.
+//! `recent-files`, as saveplace-pdf-view remembers it; and each buffer's recolour, midnight or
+//! themed, kept in memory as long as the buffer, as pdf-tools' minor modes are the buffer's
+//! (step 5e-2), and never saved.
 //!
 //! Must not depend on: the viewer, or anything that blocks the UI thread; a view's mark and
 //! place are `pages`'.
@@ -22,6 +24,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use oso_core::buffer::BufferId;
+use oso_core::editor::Recolour;
 use oso_core::window::WindowId;
 
 use super::super::pages::{Mark, Place};
@@ -39,6 +42,8 @@ const MAX_REGISTERS: usize = 256;
 pub(super) struct Kept {
     /// Each buffer's registers, the oldest first.
     registers: Vec<(BufferId, char, Mark)>,
+    /// Each buffer's recolour, of those that have one.
+    recolours: Vec<(BufferId, Recolour)>,
     /// The saved places, by file, once read.
     places: HashMap<PathBuf, Entry>,
     /// What the read at start found, until it is taken.
@@ -152,9 +157,26 @@ impl Kept {
             .map(|(_, _, mark)| *mark)
     }
 
-    /// Lets go of the registers of buffers `alive` says are gone.
+    /// Lets go of the registers and the recolours of buffers `alive` says are gone.
     pub(super) fn forget_registers(&mut self, alive: impl Fn(BufferId) -> bool) {
         self.registers.retain(|(buffer, _, _)| alive(*buffer));
+        self.recolours.retain(|(buffer, _)| alive(*buffer));
+    }
+
+    /// Turns `recolour` on for `buffer`, in place of another, or off if it is on.
+    pub(super) fn toggle_recolour(&mut self, buffer: BufferId, recolour: Recolour) {
+        let was = self.recolour(buffer);
+        self.recolours.retain(|(each, _)| *each != buffer);
+        if was != Some(recolour) {
+            self.recolours.push((buffer, recolour));
+        }
+    }
+
+    /// `buffer`'s recolour, if it has one.
+    pub(super) fn recolour(&self, buffer: BufferId) -> Option<Recolour> {
+        (self.recolours.iter())
+            .find(|(each, _)| *each == buffer)
+            .map(|(_, recolour)| *recolour)
     }
 }
 
@@ -211,5 +233,39 @@ impl Images {
         let (done, answer) = std::sync::mpsc::sync_channel(1);
         jobs.send(Job::Flush(done)).ok()?;
         Some(answer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::buffer::Buffer;
+    use oso_core::editor::{Editor, Recolour};
+
+    use super::Kept;
+
+    #[test]
+    fn a_buffer_s_recolour_toggles_replaces_the_other_and_goes_with_the_buffer() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("a.pdf", ""));
+        let (a, b) = (
+            editor.window().buffer(),
+            editor.add_buffer(Buffer::from_text("b.pdf", "")),
+        );
+        let mut kept = Kept::default();
+        assert_eq!(kept.recolour(a), None);
+        kept.toggle_recolour(a, Recolour::Midnight);
+        assert_eq!(
+            (kept.recolour(a), kept.recolour(b)),
+            (Some(Recolour::Midnight), None)
+        );
+        // The other mode takes its place; its own key turns it off.
+        kept.toggle_recolour(a, Recolour::Themed);
+        assert_eq!(kept.recolour(a), Some(Recolour::Themed));
+        kept.toggle_recolour(a, Recolour::Themed);
+        assert_eq!(kept.recolour(a), None);
+        // A buffer killed takes its recolour with it.
+        kept.toggle_recolour(b, Recolour::Midnight);
+        editor.kill_buffer(b);
+        kept.forget_registers(|buffer| editor.buffer(buffer).is_some());
+        assert_eq!(kept.recolour(b), None);
     }
 }

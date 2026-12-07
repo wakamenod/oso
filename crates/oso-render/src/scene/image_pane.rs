@@ -1,14 +1,15 @@
 //! A pane that shows a picture (ADR 0206, B3c; ADR 0231): from the pane's top left, as wide as
 //! the pane with its height to scale, or turned, flipped, sized and scrolled as image-mode shows
-//! it, cut at the pane's edges, dimmed half way to the text's background when asked, with its
-//! marks over it, such as a PDF search's matches (ADR 0231, step 6b); and a column of small
+//! it, cut at the pane's edges, coloured again as a PDF's midnight or themed mode says (ADR
+//! 0231, step 5e-2), dimmed half way to the text's background when asked, with its marks over
+//! it, such as a PDF search's matches (ADR 0231, step 6b); and a column of small
 //! pictures, one a row, as a list's icons.
 //!
 //! Must not depend on: `text_pane` or `grid_pane`; a picture has no text.
 
 use oso_core::frame::CellRect;
 
-use super::Draws;
+use super::{Draws, recolour};
 use crate::image::{ImageDraw, ImageInstance, MAX_IMAGES, MAX_MARKS};
 use crate::pane::{Face, ImageMark, ImageView, PaneImage, Placement, Shown};
 use crate::text::Layout;
@@ -44,9 +45,15 @@ pub(super) fn draw_image(
     } else {
         [0.0; 4]
     };
+    let (fore, back) = recolour::colours(view.recolour, &draws.theme);
     draws.images.push(ImageDraw {
         image: image.clone(),
-        instance: ImageInstance { dim, ..instance },
+        instance: ImageInstance {
+            dim,
+            fore,
+            back,
+            ..instance
+        },
     });
     if let Placement::Shown(shown) = view.placement {
         draw_marks(draws, image, view.marks, (rect, shown));
@@ -168,6 +175,8 @@ fn fitted(rect: oso_core::frame::PixelRect, (width, height): (u32, u32)) -> Opti
         uv: ImageInstance::upright([0.0, 0.0, 1.0, 1.0]),
         dim: [0.0; 4],
         ink: [0.0; 4],
+        fore: [0.0; 4],
+        back: [0.0; 4],
     })
 }
 
@@ -188,6 +197,8 @@ fn placed(rect: oso_core::frame::PixelRect, (width, height): (u32, u32)) -> Opti
         uv: ImageInstance::upright([0.0, 0.0, 1.0, shown / drawn]),
         dim: [0.0; 4],
         ink: [0.0; 4],
+        fore: [0.0; 4],
+        back: [0.0; 4],
     })
 }
 
@@ -272,6 +283,8 @@ fn part_in(
         ],
         dim: [0.0; 4],
         ink: [0.0; 4],
+        fore: [0.0; 4],
+        back: [0.0; 4],
     })
 }
 
@@ -545,6 +558,7 @@ mod tests {
             dim: false,
             placement: Placement::Shown(shown(40, 30, (0, 0), 0, false)),
             marks: &marks,
+            recolour: None,
         };
         let panes = [pane(0, rect(0, 0, 10, 20), 0, PaneContent::Image(view))];
         let mut scene = Scene::new(LIMITS, theme());
@@ -577,6 +591,7 @@ mod tests {
             dim: false,
             placement: Placement::Width,
             marks: &marks,
+            recolour: None,
         };
         let panes = [pane(0, rect(0, 0, 10, 20), 0, PaneContent::Image(wide))];
         let mut scene = Scene::new(LIMITS, theme());
@@ -587,6 +602,7 @@ mod tests {
             dim: false,
             placement: Placement::Shown(shown(40, 30, (0, 0), 0, false)),
             marks: &marks,
+            recolour: None,
         };
         let panes = [pane(
             0,

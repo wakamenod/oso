@@ -53,6 +53,11 @@ pub(crate) struct ImageInstance {
     /// With an alpha over 0, a mark's: the colour its dark parts take, linear, as its light
     /// parts take `dim`'s, by their lightness.
     pub(crate) ink: [f32; 4],
+    /// A PDF page's recolour's foreground, linear, with its mode in the alpha: 0 for none, 1
+    /// themed, 2 midnight (ADR 0231, step 5e-2).
+    pub(crate) fore: [f32; 4],
+    /// A recolour's background, linear.
+    pub(crate) back: [f32; 4],
 }
 
 impl ImageInstance {
@@ -62,7 +67,7 @@ impl ImageInstance {
     }
 
     fn desc() -> wgpu::VertexBufferLayout<'static> {
-        const ATTRIBUTES: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4];
+        const ATTRIBUTES: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4];
         wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<ImageInstance>() as wgpu::BufferAddress,
             step_mode: wgpu::VertexStepMode::Instance,

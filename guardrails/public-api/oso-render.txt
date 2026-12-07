@@ -537,6 +537,7 @@ pub oso_render::ImageView::dim: bool
 pub oso_render::ImageView::image: &'a oso_render::PaneImage
 pub oso_render::ImageView::marks: &'a [oso_render::ImageMark]
 pub oso_render::ImageView::placement: oso_render::Placement
+pub oso_render::ImageView::recolour: core::option::Option<oso_core::editor::images::Recolour>
 pub struct oso_render::Layer(pub u8)
 impl oso_render::Layer
 pub const oso_render::Layer::FLOAT: Self

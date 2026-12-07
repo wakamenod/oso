@@ -5,7 +5,9 @@
 //! `pdf-history-minor-mode` does, and keeping its place in a register of the buffer's and
 //! showing it again (step 5c-2); and its outline, in a buffer of its own whose keys show an
 //! entry's page, as `pdf-outline` does, and going to a page by its label (step 5d); and opening
-//! its file in the system's viewer where oso does not show it (ADR 0249). Each asks
+//! its file in the system's viewer where oso does not show it (ADR 0249); and colouring its
+//! pages again, dark or in the theme's colours, as pdf-tools' midnight and themed modes do (step
+//! 5e-2). Each asks
 //! the host, which keeps each window's view of a PDF and knows its page count, so says at an
 //! edge that there is no such page.
 //!
@@ -14,7 +16,7 @@
 
 use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, CommandFn, Ctx, Prefix, Reach};
-use oso_core::editor::{ImageChange, ImageRequest, OutlineAct, PdfChange};
+use oso_core::editor::{ImageChange, ImageRequest, OutlineAct, PdfChange, Recolour};
 
 use super::images::screen_or_lines;
 
@@ -220,6 +222,22 @@ pub const COMMANDS: &[Command] = &[
         "pdf-outline-quit-and-kill",
         "Quit the outline's window and kill its buffer, selecting the PDF's window if one shows it.",
         |ctx, _| in_outline(ctx, OutlineAct::QuitAndKill),
+    ),
+    view(
+        "pdf-view-midnight-minor-mode",
+        "Show the PDF's pages dark, for reading at night, or as they are if they show so.\n\n\
+         Each colour keeps its hue and has its lightness turned round between `#839496` and \
+         `#002b36`, pdf-tools' midnight colours: white paper shows dark and black ink light. It \
+         turns themed mode off, and is the buffer's, in every window that shows it.",
+        |ctx, _| ask(ctx, PdfChange::Recolour(Recolour::Midnight)),
+    ),
+    view(
+        "pdf-view-themed-minor-mode",
+        "Show the PDF's pages in the theme's text colours, or as they are if they show so.\n\n\
+         Each colour takes its place between the theme's foreground and background by its \
+         lightness, losing its hue, and follows a change of theme. It turns midnight mode off, \
+         and is the buffer's, in every window that shows it.",
+        |ctx, _| ask(ctx, PdfChange::Recolour(Recolour::Themed)),
     ),
     Command {
         name: "pdf-view-open-externally",

@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{Editor, PdfChange};
+use oso_core::editor::{Editor, PdfChange, Recolour};
 use oso_core::window::WindowId;
 use oso_view::client::{Answer, Ask};
 
@@ -105,6 +105,10 @@ impl Images {
                 let mut views = self.pdfs.iter_mut().filter(|view| view.buffer == buffer);
                 return views.try_for_each(|view| view.change(change.clone(), cell));
             }
+            PdfChange::Recolour(recolour) => {
+                self.kept.toggle_recolour(buffer, recolour);
+                return Ok(());
+            }
             PdfChange::ToRegister(name) => return self.register_pdf((window, buffer), name, false),
             PdfChange::JumpToRegister(name) => {
                 return self.register_pdf((window, buffer), name, true);
@@ -190,9 +194,9 @@ impl Images {
             };
             let slot = view.ahead.slot;
             let ask = view.next_ahead(holds).map(|ask| (slot, ask));
-            return (marked(view, &kept.searches), ask);
+            return (marked(view, &kept.searches, kept.recolour(buffer)), ask);
         }
-        (marked(view, &kept.searches), ask)
+        (marked(view, &kept.searches, kept.recolour(buffer)), ask)
     }
 
     /// Takes in the answer to the request of `slot`, a PDF view's or one it made ahead, its
@@ -291,6 +295,16 @@ impl Images {
         self.pdfs.iter().filter_map(PdfView::refit_at).min()
     }
 
+    /// The lighter `buffer`'s modeline shows after its mode for its recolour, as pdf-tools'
+    /// minor modes' are: `Mid` or `Thm`, or nothing.
+    fn recolour_lighter(&self, buffer: BufferId) -> &'static str {
+        match self.kept.recolour(buffer) {
+            Some(Recolour::Midnight) => "Mid",
+            Some(Recolour::Themed) => "Thm",
+            None => "",
+        }
+    }
+
     /// What `window`'s modeline notes for the PDF `buffer` it shows: `P3/12` once counted.
     fn page_note(&self, window: WindowId, buffer: BufferId) -> String {
         self.pdfs
@@ -328,18 +342,29 @@ impl Images {
             "rotation": u32::from(view.turns) * 90,
             "labels": self.kept.lists.labels(buffer, view.revision).map(|labels| labels.len()),
             "search": self.kept.searches.counts(buffer, view.page),
+            "recolour": self.kept.recolour(buffer).map(recolour_name),
         });
     }
 }
 
-/// What `view` shows, with the matches `searches` marks on its page.
-fn marked(view: &PdfView, searches: &Searches) -> ImageShows {
+/// What `view` shows, with the matches `searches` marks on its page, coloured again as
+/// `recolour` says.
+fn marked(view: &PdfView, searches: &Searches, recolour: Option<Recolour>) -> ImageShows {
     let mut shows = view.shows();
-    if let ImageShows::Picture(_, _, marks) = &mut shows {
+    if let ImageShows::Picture(_, _, marks, coloured) = &mut shows {
+        *coloured = recolour;
         let shown = (view.window, view.buffer, view.revision);
         searches.mark(shown, view.picture_page(), marks);
     }
     shows
+}
+
+/// What agents read of `recolour`.
+fn recolour_name(recolour: Recolour) -> &'static str {
+    match recolour {
+        Recolour::Midnight => "midnight",
+        Recolour::Themed => "themed",
+    }
 }
 
 impl App {
@@ -366,8 +391,13 @@ impl App {
             let (origin, cell) = (grid.cell(0, 0), grid.cell(1, 1));
             (whole(cell[0] - origin[0]), whole(cell[1] - origin[1]))
         });
+        let recoloured = matches!(change, PdfChange::Recolour(_));
         if let Err(why) = self.images.change_pdf((window, buffer), change, cell) {
             self.editor.message(why);
+        }
+        if recoloured {
+            let lighter = self.images.recolour_lighter(buffer);
+            self.editor.set_mode_note(buffer, lighter.into());
         }
         if let Some(path) = self.editor.buffer(buffer).and_then(|buffer| buffer.path()) {
             let path = path.to_path_buf();

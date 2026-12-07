@@ -51,14 +51,15 @@ pub(super) fn push_state(
     // A picture's or a PDF's buffer has no line, column or encoding worth saying: a PDF's page
     // takes the position's place, as pdf-tools' `P3/12` does, and a picture's animation says
     // which frame shows after its mode, `[2/12]`, as Emacs's `mode-line-process` does in
-    // image-mode (ADR 0231, steps 4c and 5b).
+    // image-mode (ADR 0231, steps 4c and 5b). A PDF's recolour's lighter, `Mid` or `Thm`, follows
+    // its mode as pdf-tools' minor modes' do (step 5e-2).
     if buffer.is_viewed() {
         if buffer.is_pdf() && !view_note.is_empty() {
             push_cut(out, view_note, NOTE_CELLS);
             out.push_str(GAP);
         }
         out.push_str(buffer.mode().name());
-        if buffer.is_image() && !buffer.mode_note().is_empty() {
+        if !buffer.mode_note().is_empty() {
             out.push(' ');
             push_cut(out, buffer.mode_note(), NOTE_CELLS);
         }

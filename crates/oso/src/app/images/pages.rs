@@ -197,7 +197,7 @@ impl PdfView {
                 flipped: false,
                 inset: fit::inset(size, self.area.0),
             };
-            ImageShows::Picture(picture.clone(), shown, Vec::new())
+            ImageShows::Picture(picture.clone(), shown, Vec::new(), None)
         } else if let Some(line) = &self.stopped {
             ImageShows::Line(line.clone())
         } else {
@@ -270,7 +270,8 @@ impl PdfView {
             | PdfChange::Outline(_)
             | PdfChange::Search(_)
             | PdfChange::Occur(_)
-            | PdfChange::OpenExternally => {}
+            | PdfChange::OpenExternally
+            | PdfChange::Recolour(_) => {}
         }
         if self.page != before {
             self.history.push(self.page);

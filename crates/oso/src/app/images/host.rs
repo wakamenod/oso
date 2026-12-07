@@ -648,6 +648,7 @@ mod tests {
                 },
                 shown,
                 Vec::new(),
+                None,
             ),
         };
         let mut out = vec![

@@ -1,6 +1,7 @@
 //! Tests of pdf-view-mode's commands (ADR 0231, steps 5b-2, 5c and 5d): what each asks of the
 //! host for the selected window's PDF, image-mode's scrolling among them, the page a label
-//! goes to, the outline's own commands, `C-c C-o` (ADR 0249), and what each refuses.
+//! goes to, the outline's own commands, `C-c C-o` (ADR 0249), midnight and themed modes, and what
+//! each refuses.
 //!
 //! Must not depend on: the host or the view helper; they read only what was asked.
 
@@ -293,5 +294,18 @@ fn c_c_c_o_asks_the_host_to_open_the_pdf_in_the_system_s_viewer_for_a_person_alo
     assert_eq!(
         registry.get(id).unwrap().reach,
         oso_core::command::Reach::Person
+    );
+}
+
+#[test]
+fn c_c_c_r_m_and_t_ask_for_midnight_and_themed_modes() {
+    use oso_core::editor::Recolour;
+    assert_eq!(
+        asked("pdf-view-midnight-minor-mode", Args::NONE),
+        pdf_change(PdfChange::Recolour(Recolour::Midnight))
+    );
+    assert_eq!(
+        asked("pdf-view-themed-minor-mode", Args::NONE),
+        pdf_change(PdfChange::Recolour(Recolour::Themed))
     );
 }

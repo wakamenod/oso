@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built, in part (2026-12-06); step 6 as built, in part (2026-12-07); amended by 0245
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); amended by 0245
 - Date: 2026-12-06
 
 ## Context
@@ -1147,6 +1147,35 @@ viewer. Search stays step 6.
   decides: on Linux and Windows it opens the PDF's file in the system's viewer, and the line in
   place of the page names it; on macOS it opens nothing and says so. `PdfChange::OpenExternally`
   asks the host, which checks the path and starts the opener on a thread of its own.
+- **5e-2, midnight and themed modes (2026-12-07):**
+  - **Keys and defaults:** `C-c C-r m` (`pdf-view-midnight-minor-mode`) and `C-c C-r t`
+    (`pdf-view-themed-minor-mode`), both `Look`. Both are off when a PDF opens, as in
+    pdf-tools, where each is a buffer-local minor mode turned on by its key or a hook; the
+    author's Emacs sets neither, and oso has no setting for them (Q3). Its key turns a mode
+    off again.
+  - **One at a time, the buffer's (Q1):** pdf-tools keeps both in one set of render options,
+    so turning either off drops the colours while the other's lighter may still show. oso
+    keeps one recolour per buffer, in every window that shows it, kept as long as the buffer
+    and never saved: turning one on turns the other off.
+  - **Midnight (Q2 of the 5e plan, Q5):** pdf-tools' default, `pdf-view-midnight-invert` on,
+    keeps each colour's hue and turns its OKLab lightness round between the midnight colours,
+    `#839496` on `#002b36`, so white paper takes the background and black ink the
+    foreground. Its a and b are its own plus the two colours' by its lightness. The gamma is
+    pdf-tools' 1.0, not a setting. The table's colours above stand: the mode uses them.
+  - **Themed (Q2):** each colour's lightness, `0.30 R + 0.59 G + 0.11 B` in sRGB, puts it on
+    the line from the theme's text foreground to its background, losing its hue, as pdf-tools
+    does. The colours are read each frame, so a change of theme shows at once; pdf-tools reads
+    them when the mode is turned on, saved or reverted.
+  - **Drawing:** `image.wgsl` colours the page's pixels again before dimming them; the page is
+    not drawn again and the helper is not asked. A search's marks are drawn over it as before.
+    `Recolour` is oso-core's (Q4), with `PdfChange::Recolour`, and oso-render's `ImageView`
+    takes it.
+  - **The modeline and agents:** the lighter follows the mode, `PDFView Mid` or `PDFView Thm`;
+    `state` gives the PDF's `recolour`, `"midnight"`, `"themed"` or null.
+  - **Tests:** the two mappings on the CPU, white and black to the colours, hues kept or lost,
+    and the shader's matrices held to them; the toggle; the lighter; the keys. e2e: a white
+    page turns `#002b36` with `C-c C-r m`, loses it with `C-c C-r t`, and is white again
+    with `C-c C-r t`.
 
 ## Step 6, as built
 

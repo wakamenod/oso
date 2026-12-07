@@ -6,6 +6,7 @@
 //! Must not depend on: the view helper or its client; a frame only reads what the host gives
 //! it.
 
+use oso_core::editor::Recolour;
 use oso_core::window::WindowId;
 use oso_render::{
     Face, ImageMark, ImageView, Pane, PaneContent, PaneImage, Placement, Shown, Span,
@@ -21,7 +22,8 @@ pub(in crate::app) struct ImageDrawn {
 
 /// What an image-mode window shows in place of its buffer's text.
 pub(in crate::app) enum ImageShows {
-    /// The picture, decoded for the window, how it shows there, and the matches marked on it.
+    /// The picture, decoded for the window, how it shows there, the matches marked on it, and
+    /// how a PDF's page is coloured again (ADR 0231, step 5e-2).
     #[cfg_attr(
         not(unix),
         expect(
@@ -29,7 +31,7 @@ pub(in crate::app) enum ImageShows {
             reason = "no picture is decoded where the helper has no client"
         )
     )]
-    Picture(PaneImage, Shown, Vec<ImageMark>),
+    Picture(PaneImage, Shown, Vec<ImageMark>, Option<Recolour>),
     /// Why there is no picture yet, or none at all; empty while the file loads.
     Line(String),
 }
@@ -62,11 +64,12 @@ pub(super) fn show<'a>(
     let mut next_line = 0;
     for image in images {
         let content = match &image.shows {
-            ImageShows::Picture(picture, shown, marks) => PaneContent::Image(ImageView {
+            ImageShows::Picture(picture, shown, marks, recolour) => PaneContent::Image(ImageView {
                 image: picture,
                 dim: false,
                 placement: Placement::Shown(*shown),
                 marks,
+                recolour: *recolour,
             }),
             ImageShows::Line(_) => {
                 let at = next_line;
