@@ -1,5 +1,5 @@
 //! A native session's thumbnails fitted to its transcript (ADR 0231, step 8): below each kept
-//! picture's label line, a block as tall as the whole rows its thumbnail takes in the widest tiled
+//! picture's label line, a block exactly as tall as its thumbnail (ADR 0246) in the widest tiled
 //! window that shows the transcript: at most 400 logical pixels tall, and as wide as that
 //! window's text past the label's column, to scale, never enlarged (Q1).
 //!
@@ -47,12 +47,12 @@ pub(in super::super) struct Fitted {
     blocks: HashMap<String, (u64, usize, u32)>,
 }
 
-/// The widest tiled window's text that shows a transcript, in device pixels, a cell of its text,
-/// and the scale of logical pixels to them.
+/// The widest tiled window's text that shows a transcript, in device pixels, a cell's width of
+/// its text, and the scale of logical pixels to them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Room {
     width: f32,
-    cell: (f32, f32),
+    cell: f32,
     scale: f32,
 }
 
@@ -125,16 +125,16 @@ fn room_of(editor: &Editor, grid: PixelGrid, scale: f32, buffer: BufferId) -> Op
         .filter(|(id, _)| shows(*id))
         .map(|(_, regions)| grid.rect(regions.text).width)
         .reduce(f32::max)?;
-    let ([x0, y0], [x1, y1]) = (grid.cell(0, 0), grid.cell(1, 1));
+    let ([x0, _], [x1, _]) = (grid.cell(0, 0), grid.cell(1, 1));
     Some(Room {
         width,
-        cell: (x1 - x0, y1 - y0),
+        cell: x1 - x0,
         scale,
     })
 }
 
 /// The size a picture of `size` shows at from `column` in `room`, as shown, and the height in
-/// physical pixels of its block: the whole rows it reaches; none where no pixel fits.
+/// physical pixels of its block: the picture's own (ADR 0246); none where no pixel fits.
 #[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
@@ -143,9 +143,9 @@ fn room_of(editor: &Editor, grid: PixelGrid, scale: f32, buffer: BufferId) -> Op
               whole, positive and at most a picture's side or a block's tallest"
 )]
 fn fit((width, height): (u32, u32), column: usize, room: Room) -> Option<((u32, u32), u32)> {
-    let room_width = room.width - (column + 1) as f32 * room.cell.0;
+    let room_width = room.width - (column + 1) as f32 * room.cell;
     let room_height = MAX_HEIGHT * room.scale;
-    if width == 0 || height == 0 || room_width < 1.0 || room.cell.1 <= 0.0 {
+    if width == 0 || height == 0 || room_width < 1.0 {
         return None;
     }
     let (width, height) = (width as f32, height as f32);
@@ -154,9 +154,8 @@ fn fit((width, height): (u32, u32), column: usize, room: Room) -> Option<((u32, 
         (width * scale).floor().max(1.0),
         (height * scale).floor().max(1.0),
     );
-    let rows = (shown.1 / room.cell.1).ceil().max(1.0);
-    let height = (rows * room.cell.1).round().min(MAX_BLOCK_HEIGHT as f32);
-    Some(((shown.0 as u32, shown.1 as u32), height as u32))
+    let block = shown.1.min(MAX_BLOCK_HEIGHT as f32);
+    Some(((shown.0 as u32, shown.1 as u32), block as u32))
 }
 
 /// The rows whose blocks change from `old` to `new`: those with a picture whose block did.
@@ -256,24 +255,20 @@ mod tests {
 
     const ROOM: Room = Room {
         width: 800.0,
-        cell: (10.0, 20.0),
+        cell: 10.0,
         scale: 2.0,
     };
 
     #[test]
     fn a_thumbnail_fits_the_window_past_its_column_and_400_logical_pixels_never_enlarged() {
-        // Small: as it is, in the whole rows it reaches.
-        assert_eq!(fit((64, 48), 4, ROOM), Some(((64, 48), 60)));
+        // Small: as it is, its block exactly as tall.
+        assert_eq!(fit((64, 37), 4, ROOM), Some(((64, 37), 37)));
+        assert_eq!(fit((40, 1), 4, ROOM), Some(((40, 1), 1)));
         // Wide: as wide as the text past its column and a cell, to scale.
-        assert_eq!(fit((1500, 300), 4, ROOM), Some(((750, 150), 160)));
+        assert_eq!(fit((1500, 300), 4, ROOM), Some(((750, 150), 150)));
         // Tall: 400 logical pixels, 800 at a scale of 2.
         assert_eq!(fit((400, 2000), 4, ROOM), Some(((160, 800), 800)));
-        // More than 255 rows of a short cell, and none for no room or no pixels.
-        let tiny = Room {
-            cell: (10.0, 2.0),
-            ..ROOM
-        };
-        assert_eq!(fit((100, 800), 4, tiny), Some(((100, 800), 800)));
+        // None for no room or no pixels.
         assert_eq!(fit((10, 10), 80, ROOM), None);
         assert_eq!(fit((0, 10), 4, ROOM), None);
     }

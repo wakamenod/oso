@@ -75,9 +75,6 @@ pub(super) fn row_pictures<'a>(
                 };
                 pictures.push(RowPicture {
                     row: at,
-                    // A block is one row (ADR 0246).
-                    rows: 1,
-                    above: 0,
                     column,
                     image: &thumb.image,
                     width,

@@ -3,8 +3,8 @@
 //! is kept as a private file in the session's directory, and `RET` on a label opens the kept
 //! file in image-mode beside the session, or says the picture was not kept when its file is gone.
 //! Where the view helper has a sandbox, macOS and Linux on x86_64 and aarch64 (ADR 0251), each
-//! label has a block below it where its thumbnail shows at the picture's own size, and
-//! `C-c C-x C-v` turns them off and on.
+//! label has a block below it exactly as tall as its thumbnail (ADR 0246, PR 5), which shows at
+//! the picture's own size, and `C-c C-x C-v` turns them off and on.
 //!
 //! Must not depend on: the app's internals, or what the wire, rows and keeper's tests cover:
 //! names refused, sizes, crafted base64 and the cap on past turns.
@@ -23,8 +23,9 @@ use super::super::super::worktrees::keys;
 use super::image::kept;
 use super::{FAKE, Flow, MESSAGE, in_composer, text};
 
-/// The picture's size and colour.
-const SIZE: (u32, u32) = (64, 48);
+/// The picture's size and colour: not a whole number of rows of text tall, so that a block of
+/// whole rows would leave a band below it.
+const SIZE: (u32, u32) = (64, 37);
 const COLOUR: [u8; 3] = [200, 40, 40];
 
 /// The id of the `Read` that brings the picture.
@@ -175,7 +176,7 @@ fn count(shot: &Png, colour: [u8; 3]) -> usize {
         .count()
 }
 
-/// The rows of the blocks the screen shows, each block's.
+/// The heights of the blocks the screen shows, in physical pixels.
 fn blocks(state: &Value) -> Vec<u64> {
     (state["text"]["rows"].as_array().into_iter().flatten())
         .filter_map(|row| row["block"].as_u64())
@@ -211,6 +212,8 @@ fn thumbnails_show_and_turn_off(app: &mut App) {
         })
         .unwrap();
     assert!(shown[label + 1]["block"].as_u64().is_some(), "{state}");
+    // Never enlarged, so each block is its picture's height in pixels, with no band below.
+    assert_eq!(blocks(&state), [u64::from(SIZE.1); 2], "{state}");
     // Each picture's inside is its colour itself; its edges may fall between pixels.
     let inside = ((SIZE.0 - 2) * (SIZE.1 - 2)) as usize * 2;
     let whole = ((SIZE.0 + 2) * (SIZE.1 + 2)) as usize * 2;

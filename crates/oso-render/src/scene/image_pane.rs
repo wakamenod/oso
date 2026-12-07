@@ -11,7 +11,7 @@ use oso_core::frame::CellRect;
 
 use super::{Draws, recolour};
 use crate::image::{ImageDraw, ImageInstance, MAX_IMAGES, MAX_MARKS};
-use crate::pane::{Face, ImageMark, ImageView, PaneImage, Placement, RowPicture, Shown, TextView};
+use crate::pane::{Face, ImageMark, ImageView, PaneImage, Placement, Shown, TextView};
 use crate::text::Layout;
 
 /// How far a dimmed picture goes towards the background.
@@ -120,18 +120,17 @@ fn shown_point(u: f32, v: f32, turns: u8, flipped: bool) -> (f32, f32) {
 }
 
 /// Adds each of `view`'s pictures over its blocks' rows (ADR 0231, step 8) where `layout`
-/// places those rows of its screen, as their tops and heights say (ADR 0246), from its column,
-/// cut at the pane's edges and to its rows, while there is room for them. A block's rows above
-/// the view are taken as high as its first row in view, and that row's part above the view's
-/// top, a `vscroll`'s, is cut too.
+/// places its row of its screen, as its top and height say (ADR 0246), from its column, cut at
+/// the pane's edges and to its row, while there is room for them. A row the view's top cuts,
+/// the first's by a `vscroll`, cuts that much of the picture's top too.
 pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: &Layout) {
     let cell = layout.cell_width();
     for picture in view.pictures {
         if pictures(draws) >= MAX_IMAGES {
             return;
         }
-        let rows = picture.row..picture.row + picture.rows;
-        let Some(mut rect) = layout.rows_px(view.screen, rows) else {
+        let row = picture.row..picture.row.saturating_add(1);
+        let Some(mut rect) = layout.rows_px(view.screen, row) else {
             continue;
         };
         #[expect(
@@ -143,12 +142,10 @@ pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: 
             continue;
         }
         (rect.x, rect.width) = (rect.x + indent, rect.width - indent);
-        let first = view
-            .screen
-            .rows()
-            .get(picture.row)
-            .map_or(0, |row| row.height);
-        let above = above_px(picture, first, view.screen.vscroll());
+        let above = match picture.row {
+            0 => view.screen.vscroll(),
+            _ => 0,
+        };
         let shown = Shown {
             width: picture.width,
             height: picture.height,
@@ -164,17 +161,6 @@ pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: 
             });
         }
     }
-}
-
-/// How many pixels of `picture`'s top are above the view: its block's rows above it, each
-/// `first` tall as its first row in view, and, if that is the view's first, that row's pixels
-/// above the view's top, a `vscroll`'s (ADR 0246).
-fn above_px(picture: &RowPicture<'_>, first: u32, vscroll: u32) -> u32 {
-    let cut = if picture.row == 0 { vscroll } else { 0 };
-    u32::try_from(picture.above)
-        .unwrap_or(u32::MAX)
-        .saturating_mul(first)
-        .saturating_add(cut)
 }
 
 /// Adds each of `icons`' pictures on its row of `region`, from its top, as large as fits the row
@@ -363,7 +349,9 @@ mod tests {
 
     use super::{fitted, part_in, picture_point, placed, shown_area, shown_in, shown_point};
     use crate::image::{ImageInstance, MAX_MARKS};
-    use crate::pane::{Face, ImageMark, ImageView, PaneContent, PaneImage, Placement, Shown};
+    use crate::pane::{
+        Face, ImageMark, ImageView, PaneContent, PaneImage, Placement, RowPicture, Shown,
+    };
     use crate::scene::Scene;
     use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect, theme};
 
@@ -672,21 +660,45 @@ mod tests {
         assert_eq!(scene.images().len(), 1 + MAX_MARKS);
     }
 
-    /// A text view over 8 lines with `pictures` over its rows, in a pane of 6 rows by 20.
-    fn row_pictures(pictures: &[crate::pane::RowPicture<'_>]) -> Vec<[f32; 4]> {
+    /// The images drawn for `pictures` over a text view of `text`, in a pane of 6 rows of 20 px
+    /// by 20 cells of 10, with `blocks` below its lines as (line, px), scrolled by `wheel` base
+    /// rows: each one's rect, and its picture's top as a fraction of it.
+    fn row_pictures(
+        text: &str,
+        (blocks, wheel): (&[(usize, u32)], isize),
+        pictures: &[crate::pane::RowPicture<'_>],
+    ) -> Vec<([f32; 4], f32)> {
         use oso_core::buffer::Buffer;
-        use oso_core::display_map::DisplayPoint;
-        use oso_core::window::ViewTop;
+        use oso_core::display_map::{Block, DisplayPoint};
+        use oso_core::editor::Editor;
+        use oso_core::frame::PixelGrid;
+        use oso_core::window::{Screen, ViewSize};
 
         use crate::pane::{CursorStyle, TextMarks, TextView};
-        use crate::scene::tests::{id, screen_of};
+        use crate::scene::tests::id;
 
-        let buffer = Buffer::from_text("t", "a\nb\nc\nd\ne\nf\ng\nh");
+        let mut editor = Editor::with_buffer(Buffer::from_text("t", text));
+        editor.set_pixel_grid(PixelGrid::new(10.0, 20.0));
+        editor.set_view_size(ViewSize::new(6, 20));
+        let buffer = editor.window().buffer();
+        let blocks: Vec<Block> = (blocks.iter())
+            .map(|&(line, height)| Block {
+                line,
+                height,
+                key: 0,
+            })
+            .collect();
+        editor.set_blocks(buffer, 0..usize::MAX, &blocks);
+        let window = editor.window().id();
+        editor.scroll_view(window, wheel);
+        let mut screen = Screen::default();
+        editor.screen(&mut screen);
+        let display = editor.current().1.display();
         let view = TextView {
-            display: buffer.display(),
+            display,
             buffer: id(),
             revision: 1,
-            screen: screen_of(&buffer.display(), ViewTop::default()),
+            screen: &screen,
             cursor: DisplayPoint::new(1000, 0),
             cursor_style: CursorStyle::Box,
             others: &[],
@@ -704,67 +716,55 @@ mod tests {
         let panes = [pane(0, rect(0, 0, 6, 20), 0, PaneContent::Text(view))];
         let mut scene = Scene::new(LIMITS, theme());
         build(&mut scene, &panes, &mut FakeAtlas::default());
-        scene
-            .images()
-            .iter()
-            .map(|draw| draw.instance.rect)
+        (scene.images().iter())
+            .map(|draw| (draw.instance.rect, draw.instance.uv[1]))
             .collect()
     }
 
-    #[test]
-    fn a_text_views_pictures_show_from_their_column_cut_to_their_rows_and_the_pane() {
-        use crate::pane::RowPicture;
-
-        let image = page();
-        let at = |row, rows, above, column| RowPicture {
+    /// A picture `height` px tall over row `row` from `column`, 40 px wide.
+    fn over<'a>(image: &'a PaneImage, row: usize, column: usize, height: u32) -> RowPicture<'a> {
+        RowPicture {
             row,
-            rows,
-            above,
             column,
-            image: &image,
+            image,
             width: 40,
-            height: 30,
+            height,
             turns: 0,
             flipped: false,
-        };
-        // Rows are 20 px high and cells 10 px wide, past an 8 px margin: whole, from row 1 and
-        // column 4.
-        assert_eq!(row_pictures(&[at(1, 2, 0, 4)]), [[48.0, 28.0, 40.0, 30.0]]);
-        // Its block's first row above the view: its bottom 10 px show.
-        assert_eq!(row_pictures(&[at(0, 1, 1, 4)]), [[48.0, 8.0, 40.0, 10.0]]);
-        // Cut to the one row it covers, the view's last; and at the pane's right edge.
-        assert_eq!(row_pictures(&[at(5, 1, 0, 4)]), [[48.0, 108.0, 40.0, 20.0]]);
-        assert_eq!(
-            row_pictures(&[at(1, 2, 0, 18)]),
-            [[188.0, 28.0, 20.0, 30.0]]
-        );
-        // Past the pane's rows or columns, nothing.
-        assert!(row_pictures(&[at(6, 2, 0, 4), at(1, 2, 0, 20)]).is_empty());
+        }
     }
 
     #[test]
-    fn a_pictures_part_above_the_view_counts_a_vscroll_on_its_first_row() {
-        use crate::pane::RowPicture;
-
+    fn a_text_views_pictures_show_from_their_column_as_tall_as_their_row_cut_at_the_pane() {
         let image = page();
-        let at = |row, above| RowPicture {
-            row,
-            rows: 1,
-            above,
-            column: 0,
-            image: &image,
-            width: 40,
-            height: 30,
-            turns: 0,
-            flipped: false,
+        // Rows of 20 px and cells of 10, past an 8 px margin. `a`, its block of 30 px, `b`,
+        // `c`, its block of 45 px 90–135, cut at the pane's 120, and `d`.
+        let text = ("a\nb\nc\nd\n", (&[(0, 30), (2, 45)][..], 0));
+        let shown = |pictures: &[RowPicture<'_>]| -> Vec<[f32; 4]> {
+            let drawn = row_pictures(text.0, text.1, pictures);
+            drawn.into_iter().map(|(rect, _)| rect).collect()
         };
-        // Two of its block's rows above, 7 px each, and 3 px of the first in view (ADR 0246).
-        assert_eq!(super::above_px(&at(0, 2), 7, 3), 17);
-        assert_eq!(super::above_px(&at(0, 0), 7, 3), 3);
+        // Whole, as tall as its row, from column 4; at the pane's right edge.
+        assert_eq!(shown(&[over(&image, 1, 4, 30)]), [[48.0, 28.0, 40.0, 30.0]]);
         assert_eq!(
-            super::above_px(&at(2, 0), 7, 3),
-            0,
-            "not the view's first row"
+            shown(&[over(&image, 1, 18, 30)]),
+            [[188.0, 28.0, 20.0, 30.0]]
         );
+        // Its row cut at the pane's bottom: its top 30 px of 45.
+        assert_eq!(shown(&[over(&image, 4, 4, 45)]), [[48.0, 98.0, 40.0, 30.0]]);
+        // Past the screen's rows or the pane's columns, nothing.
+        assert!(shown(&[over(&image, 9, 4, 30), over(&image, 1, 20, 30)]).is_empty());
+    }
+
+    #[test]
+    fn a_picture_the_views_top_cuts_by_a_vscroll_shows_its_rest() {
+        let image = page();
+        // A block of 200 px below `a`, taller than the pane: two base rows of the wheel go
+        // 40 px down, into it, 20 px past its top.
+        let drawn = row_pictures("a\nb\n", (&[(0, 200)], 2), &[over(&image, 0, 0, 200)]);
+        assert_eq!(drawn.len(), 1);
+        let (rect, top) = drawn[0];
+        assert_eq!(rect, [8.0, 8.0, 40.0, 120.0], "cut to the pane");
+        assert!((top - 0.1).abs() < 1e-6, "from 20 px of 200 down: {top}");
     }
 }
