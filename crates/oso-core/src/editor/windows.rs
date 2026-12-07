@@ -473,7 +473,7 @@ impl Editor {
         let column = window.cursor_point(&display).column;
         // The cursor's cell, or the text area's first while it is out of view.
         let (row, column) = window
-            .cursor_place(&display, None)
+            .cursor_place((&display, self.row_heights()), None)
             .map_or((0, 0), |(row, origin, lead)| {
                 (row, lead + column.saturating_sub(origin))
             });

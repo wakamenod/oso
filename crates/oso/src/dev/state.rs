@@ -327,13 +327,14 @@ pub fn ime_state(editor: &Editor, facts: &ImeFacts) -> Value {
     })
 }
 
-/// Where the window's top starts, its view row, and its left column (ADR 0100).
+/// Where the window's top starts, its view row, left column (ADR 0100) and `vscroll` (ADR 0246).
 fn scroll_state(window: &Window, display: &DisplaySnapshot) -> Value {
     let scroll = window.scroll();
     json!({
         "start": scroll.start,
         "top": window.top_row(display),
         "left": scroll.left,
+        "vscroll": window.vscroll(),
     })
 }
 
@@ -457,8 +458,8 @@ fn mark_state(mark: Option<usize>, display: &DisplaySnapshot) -> Value {
 /// where a row has one, each row as drawn with its glyphs, or null (ADR 0240); `shown`, only
 /// where a row hides text, each row as it shows with what it conceals left out, or null
 /// (ADR 0244). The rows of a block below a line are one entry, `{ "block": rows }`, with no lead,
-/// glyphs or shown row (ADR 0250); `start_row` counts them, as scrolling does. `tops` and
-/// `heights` place each entry in pixels from the first's top (ADR 0246).
+/// glyphs or shown row (ADR 0250); `start_row` counts them, as scrolling does: the first that
+/// shows. `tops` and `heights` place each entry in pixels from the first's top (ADR 0246).
 fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Value {
     let mut screen = Screen::default();
     editor.text_screen(&mut screen);
@@ -469,10 +470,10 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
     let mut glyphs = Vec::new();
     let mut shown = Vec::new();
     let mut truncated = false;
-    for row in screen.rows() {
+    for (index, row) in screen.rows().iter().enumerate() {
         if let Some(block) = row.block {
-            // A block's rows, once, by how many, as ADR 0246 will give them in pixels (ADR 0250).
-            if block.row == 0 {
+            // A block's rows, once, by how many, from its first in view (ADR 0250, ADR 0246).
+            if block.row == 0 || index == 0 {
                 rows.push(json!({ "block": block.rows }));
                 leads.push(0);
                 glyphs.push(None);
@@ -764,7 +765,7 @@ mod tests {
                 "echo": "", "global_marks": [],
                 "buffer": buffer,
                 "cursor": { "offset": 6, "row": 1, "column": 4, "count": 1, "mark": null },
-                "scroll": { "start": 0, "top": 0, "left": 3 },
+                "scroll": { "start": 0, "top": 0, "left": 3, "vscroll": 0 },
                 "window": { "rows": 5, "columns": 2 },
                 "visual_aids": {
                     "whitespace": true,
@@ -776,7 +777,7 @@ mod tests {
                     "start_row": 0,
                     "start_column": 3,
                     "rows": ["", "\u{fffd}S"],
-                    "truncated": false, "tops": [0, 1], "heights": [1, 1],
+                    "truncated": false, "tops": [0, 1], "heights": [1, 1], "vscroll": 0,
                 },
                 "buffers": [buffer],
                 "windows": [{
@@ -787,7 +788,7 @@ mod tests {
                     "rows": 5,
                     "columns": 2,
                     "docked": null,
-                    "scroll": { "start": 0, "top": 0, "left": 3 },
+                    "scroll": { "start": 0, "top": 0, "left": 3, "vscroll": 0 },
                     "primary": 0,
                     "selections": [
                         { "cursor": 6, "row": 1, "column": 4, "goal": null, "mark": null },
@@ -828,6 +829,7 @@ mod tests {
                 "truncated": false,
                 "tops": [0, 1, 2],
                 "heights": [1, 1, 1],
+                "vscroll": 0,
             })
         );
         // The cursor at the view's first cell, so that following it moves nothing.
@@ -848,6 +850,7 @@ mod tests {
                 "truncated": false,
                 "tops": [0, 1, 2],
                 "heights": [1, 1, 1],
+                "vscroll": 0,
             }),
             "only rows that exist, and the columns from the left edge",
         );
@@ -869,12 +872,48 @@ mod tests {
                 "truncated": false,
                 "tops": [0, 18, 54, 72],
                 "heights": [18, 36, 18, 18],
+                "vscroll": 0,
             }),
             "five rows: a, the block's two, b and c, placed in the grid's cells (ADR 0246)",
         );
         // From c, the block above is out of view; the top counts its rows.
         editor.restore_positions(SelectionSet::new(4), Scroll { start: 4, left: 0 });
         assert_eq!(state(&editor, &[])["text"]["start_row"], 4);
+    }
+
+    #[test]
+    fn a_view_into_a_block_taller_than_the_window_gives_its_vscroll() {
+        // Three rows of 18 px, and six of a block below a: C-v pages a row at a time.
+        let mut editor = editor("a\nb\nc\n", 3, 10);
+        let id = editor.tiled().0.buffer();
+        let block = oso_core::display_map::Block {
+            line: 0,
+            rows: 6,
+            key: 0,
+        };
+        assert!(editor.set_blocks(id, 0..4, &[block]));
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(9.0, 18.0));
+        for _ in 0..2 {
+            assert_eq!(editor.scroll_screen(true), Ok(true));
+        }
+        let state = state(&editor, &[]);
+        assert_eq!(
+            state["scroll"],
+            json!({ "start": 0, "top": 0, "left": 0, "vscroll": 36 })
+        );
+        assert_eq!(
+            state["text"],
+            json!({
+                "start_row": 2,
+                "start_column": 0,
+                "rows": [{ "block": 6 }],
+                "truncated": false,
+                "tops": [0],
+                "heights": [54],
+                "vscroll": 0,
+            }),
+            "from the block's second row: a and its first are above"
+        );
     }
 
     #[test]

@@ -7,20 +7,26 @@
 use std::ops::Range;
 
 use oso_core::frame::{CellRect, PixelRect};
-use oso_core::window::{Screen, ViewTop};
+use oso_core::window::{Screen, ScreenRow, ViewTop};
 
 use super::Layout;
 
 impl Layout {
     /// The same for a row `top` pixels below the region's top and `height` tall, as a screen
-    /// row's [`top`](oso_core::window::ScreenRow::top) and height place it: its cells are there
-    /// whatever its index.
-    pub(crate) fn on_row(self, top: u32, height: u32) -> Self {
+    /// row's [`top`](oso_core::window::ScreenRow::top) less the screen's
+    /// [`vscroll`](Screen::vscroll) and its height place it: its cells are there whatever its
+    /// index. A row above the region's top, a tall one's, is cut by the clip.
+    pub(crate) fn on_row(self, top: i64, height: u32) -> Self {
         let [_, region_top] = self.grid.cell(self.region.row as i64, 0);
         Self {
             placed: Some([region_top + top as f32, height as f32]),
             ..self
         }
+    }
+
+    /// [`Layout::on_row`] for `screen`'s row `row`.
+    pub(crate) fn on_screen_row(self, screen: &Screen, row: &ScreenRow) -> Self {
+        self.on_row(i64::from(row.top) - i64::from(screen.vscroll()), row.height)
     }
 
     /// The pixels `screen`'s rows `rows` take across the region, as their tops and heights place
@@ -33,14 +39,21 @@ impl Layout {
             shown.get(rows.end.min(shown.len()).checked_sub(1)?)?,
         );
         let bottom = last.top.checked_add(last.height)?;
+        let top = i64::from(first.top) - i64::from(screen.vscroll());
+        self.span_px(top, bottom.checked_sub(first.top)?)
+    }
+
+    /// The pixels across the region from `top` below its top, above it if negative, `height`
+    /// tall, cut to the pane.
+    pub(super) fn span_px(&self, top: i64, height: u32) -> Option<PixelRect> {
         let [x, y] = self
             .grid
             .cell(self.region.row as i64, self.region.column as i64);
         self.clip(PixelRect {
             x,
-            y: y + first.top as f32,
+            y: y + top as f32,
             width: self.region.columns as f32 * self.metrics.width,
-            height: bottom.checked_sub(first.top)? as f32,
+            height: height as f32,
         })
     }
 

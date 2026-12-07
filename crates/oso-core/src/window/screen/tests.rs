@@ -255,7 +255,7 @@ proptest! {
         let expected = shown
             .row_of(point)
             .map(|row| (row, shown.origin(&shown.rows()[row]), shown.lead(&shown.rows()[row])));
-        prop_assert_eq!(window.cursor_place(&display, preedit.as_ref()), expected);
+        prop_assert_eq!(window.cursor_place((&display, RowHeights::default()), preedit.as_ref()), expected);
     }
 }
 
@@ -324,7 +324,9 @@ fn an_indented_row_draws_past_its_indent_with_its_mark_in_the_last_column() {
     // The cursor on that row, and on its hanging space.
     for (offset, cell) in [(17, 4), (28, 15), (29, 16)] {
         window.selections = SelectionSet::new(offset);
-        let (row, origin, _) = window.cursor_place(&display, None).unwrap();
+        let (row, origin, _) = window
+            .cursor_place((&display, RowHeights::default()), None)
+            .unwrap();
         assert_eq!((row, offset - origin), (1, cell));
     }
 }

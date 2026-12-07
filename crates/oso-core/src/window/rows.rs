@@ -98,6 +98,21 @@ impl<'a> Rows<'a> {
         }
     }
 
+    /// The rows of the block below row `y`, 0 if none follows it. O(1) with no blocks, else
+    /// O(log n).
+    pub(crate) fn block_below(&self, y: usize) -> usize {
+        let Some(wrap) = self.wrap.filter(|wrap| wrap.block_rows() > 0) else {
+            return 0;
+        };
+        if y + 1 >= self.count() {
+            return 0;
+        }
+        match wrap.at_y(y + 1) {
+            AtY::Block { index: 0, rows, .. } => rows,
+            _ => 0,
+        }
+    }
+
     /// Whether rows wrap: not while the window is too narrow to wrap, when they are one a
     /// logical line and scroll sideways as a window that does not wrap (ADR 0104).
     pub(crate) fn wrapped(&self) -> bool {
@@ -112,10 +127,6 @@ impl<'a> Rows<'a> {
 
 /// Rows in pixels (ADR 0246): through the wrap's height index, or of the base height each with
 /// no wrap.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "ADR 0246's PR 3 scrolls by them")
-)]
 impl Rows<'_> {
     /// The pixels all rows take, the blocks' among them.
     pub(crate) fn px_count(&self, heights: RowHeights) -> usize {

@@ -10,7 +10,7 @@ use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Prefix, Reach
 use oso_core::display_map::DisplayPoint;
 use oso_core::motion;
 use oso_core::sum_tree::Bias;
-use oso_core::window::{self, Recenter, WindowId};
+use oso_core::window::{Recenter, WindowId};
 
 /// The scrolling commands.
 pub const COMMANDS: &[Command] = &[
@@ -126,26 +126,58 @@ fn scroll(ctx: &mut Ctx<'_>, lines: isize) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// The lines a screen command scrolls: the numeric argument, or a screen less the
-/// context lines. `M--` alone is a screen the other way, as in Emacs.
-fn screen_or_count(ctx: &Ctx<'_>, args: Args) -> isize {
-    let lines = window::screen_lines(ctx.editor.window().size());
-    let screen = isize::try_from(lines).unwrap_or(isize::MAX);
-    match args.raw() {
-        None => screen,
-        Some(Prefix::Negative) => -screen,
-        Some(prefix) => prefix.value(),
+/// What a screen command scrolls by: the numeric argument's lines, or a screen, less the
+/// context lines, toward the end if `true`. `M--` alone is a screen the other way, as in Emacs.
+#[derive(Clone, Copy)]
+enum By {
+    Screen(bool),
+    Lines(isize),
+}
+
+impl By {
+    /// The other way.
+    fn back(self) -> Self {
+        match self {
+            Self::Screen(forward) => Self::Screen(!forward),
+            Self::Lines(lines) => Self::Lines(lines.saturating_neg()),
+        }
     }
 }
 
+/// What a screen command with `args` scrolls by, toward the end.
+fn screen_or_count(args: Args) -> By {
+    match args.raw() {
+        None => By::Screen(true),
+        Some(Prefix::Negative) => By::Screen(false),
+        Some(prefix) => By::Lines(prefix.value()),
+    }
+}
+
+/// Scrolls the selected window, or `other`, by `by`, as [`scroll`] does; a screen is in pixels
+/// where its rows have blocks among them (ADR 0246).
+fn scroll_by(ctx: &mut Ctx<'_>, other: Option<WindowId>, by: By) -> Result<(), CommandError> {
+    if other.is_none() {
+        super::mark::shift_select(ctx);
+    }
+    let moved = match (other, by) {
+        (None, By::Screen(forward)) => ctx.editor.scroll_screen(forward),
+        (None, By::Lines(lines)) => ctx.editor.scroll_lines(lines),
+        (Some(id), By::Screen(forward)) => ctx.editor.scroll_screen_of(id, forward),
+        (Some(id), By::Lines(lines)) => ctx.editor.scroll_lines_of(id, lines),
+    }
+    .map_err(|edge| CommandError::new(edge.message()))?;
+    if moved {
+        ctx.request_redraw();
+    }
+    Ok(())
+}
+
 fn scroll_up_command(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let lines = screen_or_count(ctx, args);
-    scroll(ctx, lines)
+    scroll_by(ctx, None, screen_or_count(args))
 }
 
 fn scroll_down_command(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let lines = screen_or_count(ctx, args);
-    scroll(ctx, lines.saturating_neg())
+    scroll_by(ctx, None, screen_or_count(args).back())
 }
 
 /// Where `C-l` puts point's line: the middle, then the top and the bottom on repeats, or the
@@ -187,21 +219,8 @@ fn other_window(ctx: &Ctx<'_>) -> Result<WindowId, CommandError> {
 /// argument.
 fn scroll_other(ctx: &mut Ctx<'_>, args: Args, down: bool) -> Result<(), CommandError> {
     let id = other_window(ctx)?;
-    let size = ctx.editor.window_by_id(id).map(|window| window.size());
-    let screen = size.map_or(1, window::screen_lines);
-    let screen = isize::try_from(screen).unwrap_or(isize::MAX);
-    let lines = match args.raw() {
-        None => screen,
-        Some(Prefix::Negative) => -screen,
-        Some(prefix) => prefix.value(),
-    };
-    let lines = if down { lines.saturating_neg() } else { lines };
-    let moved = (ctx.editor.scroll_lines_of(id, lines))
-        .map_err(|edge| CommandError::new(edge.message()))?;
-    if moved {
-        ctx.request_redraw();
-    }
-    Ok(())
+    let by = screen_or_count(args);
+    scroll_by(ctx, Some(id), if down { by.back() } else { by })
 }
 
 fn scroll_other_window(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {

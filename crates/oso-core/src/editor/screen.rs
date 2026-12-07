@@ -18,7 +18,18 @@ use crate::window::{Rows, Screen, ScreenSource, Scroll, WindowId};
 impl Editor {
     /// The heights a window's rows are placed by (ADR 0246): the frame's cell's.
     pub(crate) fn row_heights(&self) -> RowHeights {
-        RowHeights::new(self.frame.cell_height())
+        let heights = RowHeights::new(self.frame.cell_height());
+        #[cfg(test)]
+        if let Some(block) = self.frame.block_row {
+            return heights.with_block_row(block);
+        }
+        heights
+    }
+
+    /// Weighs a block's row `block` pixels apart from a row of text, for tests (ADR 0246).
+    #[cfg(test)]
+    pub(crate) fn weigh_block_rows(&mut self, block: u32) {
+        self.frame.block_row = Some(block);
     }
 
     /// The rows a frame shows of the tiled window, also beneath a prompt, into `out`: with the
@@ -169,6 +180,7 @@ impl Editor {
                     size: region.view_size(),
                     cursor,
                     heights: self.row_heights(),
+                    vscroll: 0,
                 };
                 out.fill(source, &display, None);
             }
@@ -184,6 +196,7 @@ impl Editor {
                     size: region.view_size(),
                     cursor,
                     heights: self.row_heights(),
+                    vscroll: 0,
                 };
                 out.fill(source, &display, None);
             }

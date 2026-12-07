@@ -12,7 +12,7 @@ use super::cursor;
 use super::harness::{App, Scratch};
 
 /// The numbers in `state`'s `text[key]`.
-fn numbers(state: &Value, key: &str) -> Vec<u64> {
+pub(super) fn numbers(state: &Value, key: &str) -> Vec<u64> {
     let numbers = state["text"][key].as_array().expect("one for each row");
     numbers
         .iter()
@@ -21,7 +21,7 @@ fn numbers(state: &Value, key: &str) -> Vec<u64> {
 }
 
 /// The grid's first cell's corner and a cell's size, in physical pixels.
-fn grid(state: &Value) -> ([f64; 2], [f64; 2]) {
+pub(super) fn grid(state: &Value) -> ([f64; 2], [f64; 2]) {
     let pair = |key: &str| {
         let pair = &state["grid"][key];
         let at = |i: usize| pair[i].as_f64().expect("a pixel");
@@ -32,7 +32,7 @@ fn grid(state: &Value) -> ([f64; 2], [f64; 2]) {
 
 /// A left click on the selected window's text, at pixel `y` from its text area's top and in the
 /// middle of cell `column` from its left.
-fn click(app: &mut App, y: u64, column: u64) {
+pub(super) fn click(app: &mut App, y: u64, column: u64) {
     let state = app.state();
     let ([x0, y0], [width, height]) = grid(&state);
     let windows = state["windows"].as_array().expect("windows");

@@ -77,7 +77,7 @@ pub(super) fn underline_preedit(
         let row_layout = layout
             .indented(screen.lead(row))
             .with_left(screen.origin(row))
-            .on_row(row.top, row.height);
+            .on_screen_row(screen, row);
         let mut underline = |columns: Range<usize>, thickness: f32| {
             let (start, end) = (columns.start.max(shown.start), columns.end.min(shown.end));
             if start >= end {
@@ -196,7 +196,7 @@ pub(super) fn draw_text<G: GlyphSource>(
         // Its columns count from its first cluster's.
         let row_layout = layout.indented(indent).with_left(start - shaped_row.base);
         // Its cells are where its screen places it (ADR 0246).
-        let row_layout = row_layout.on_row(row.top, row.height);
+        let row_layout = row_layout.on_screen_row(view.screen, row);
         let frame_row = row_layout.frame_cell(index, 0)[0];
         let faces = (view.highlights)
             .map(|highlights| RowFaces::new(highlights, &shaped_row.clusters, &plain, frame_row));

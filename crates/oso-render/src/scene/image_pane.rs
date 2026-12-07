@@ -11,7 +11,7 @@ use oso_core::frame::CellRect;
 
 use super::{Draws, recolour};
 use crate::image::{ImageDraw, ImageInstance, MAX_IMAGES, MAX_MARKS};
-use crate::pane::{Face, ImageMark, ImageView, PaneImage, Placement, Shown, TextView};
+use crate::pane::{Face, ImageMark, ImageView, PaneImage, Placement, RowPicture, Shown, TextView};
 use crate::text::Layout;
 
 /// How far a dimmed picture goes towards the background.
@@ -122,7 +122,8 @@ fn shown_point(u: f32, v: f32, turns: u8, flipped: bool) -> (f32, f32) {
 /// Adds each of `view`'s pictures over its blocks' rows (ADR 0231, step 8) where `layout`
 /// places those rows of its screen, as their tops and heights say (ADR 0246), from its column,
 /// cut at the pane's edges and to its rows, while there is room for them. A block's rows above
-/// the view are taken as high as its first row in view.
+/// the view are taken as high as its first row in view, and that row's part above the view's
+/// top, a `vscroll`'s, is cut too.
 pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: &Layout) {
     let cell = layout.cell_width();
     for picture in view.pictures {
@@ -147,9 +148,7 @@ pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: 
             .rows()
             .get(picture.row)
             .map_or(0, |row| row.height);
-        let above = u32::try_from(picture.above)
-            .unwrap_or(u32::MAX)
-            .saturating_mul(first);
+        let above = above_px(picture, first, view.screen.vscroll());
         let shown = Shown {
             width: picture.width,
             height: picture.height,
@@ -165,6 +164,17 @@ pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: 
             });
         }
     }
+}
+
+/// How many pixels of `picture`'s top are above the view: its block's rows above it, each
+/// `first` tall as its first row in view, and, if that is the view's first, that row's pixels
+/// above the view's top, a `vscroll`'s (ADR 0246).
+fn above_px(picture: &RowPicture<'_>, first: u32, vscroll: u32) -> u32 {
+    let cut = if picture.row == 0 { vscroll } else { 0 };
+    u32::try_from(picture.above)
+        .unwrap_or(u32::MAX)
+        .saturating_mul(first)
+        .saturating_add(cut)
 }
 
 /// Adds each of `icons`' pictures on its row of `region`, from its top, as large as fits the row
@@ -730,5 +740,31 @@ mod tests {
         );
         // Past the pane's rows or columns, nothing.
         assert!(row_pictures(&[at(6, 2, 0, 4), at(1, 2, 0, 20)]).is_empty());
+    }
+
+    #[test]
+    fn a_pictures_part_above_the_view_counts_a_vscroll_on_its_first_row() {
+        use crate::pane::RowPicture;
+
+        let image = page();
+        let at = |row, above| RowPicture {
+            row,
+            rows: 1,
+            above,
+            column: 0,
+            image: &image,
+            width: 40,
+            height: 30,
+            turns: 0,
+            flipped: false,
+        };
+        // Two of its block's rows above, 7 px each, and 3 px of the first in view (ADR 0246).
+        assert_eq!(super::above_px(&at(0, 2), 7, 3), 17);
+        assert_eq!(super::above_px(&at(0, 0), 7, 3), 3);
+        assert_eq!(
+            super::above_px(&at(2, 0), 7, 3),
+            0,
+            "not the view's first row"
+        );
     }
 }

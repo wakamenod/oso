@@ -30,7 +30,7 @@
 use std::fmt;
 use std::ops::Range;
 
-use super::{Rows, Scroll, ViewSize, ViewTop, Window};
+use super::{Rows, Scroll, ViewSize, Window};
 use crate::display_map::wrap_map::{RowHeights, SplicedRow, WrapSnapshot};
 use crate::display_map::{DisplayPoint, DisplaySnapshot, LinePrefix, Preedit};
 use crate::motion;
@@ -116,6 +116,12 @@ pub struct Screen {
     hanging: Vec<(usize, usize)>,
     /// The heights its rows are placed by.
     heights: RowHeights,
+    /// The pixels of its first row above the window's top (ADR 0246).
+    vscroll: u32,
+    /// Where its rows have blocks among them, the pixels it is filled to, from its first row's
+    /// top, rather than a number of rows; and the pixels its rows take so far.
+    budget: Option<usize>,
+    filled: usize,
 }
 
 impl fmt::Debug for Screen {
@@ -190,35 +196,12 @@ impl Screen {
         }
     }
 
-    /// Fills it with the logical lines of `display` from `top`, unwrapped, as a view of `size`
-    /// shows them, for a view no window holds, such as a sample of a theme: each row
-    /// `cell_height` physical pixels tall.
-    pub fn show_lines(
-        &mut self,
-        display: &DisplaySnapshot,
-        top: ViewTop,
-        size: ViewSize,
-        cell_height: u32,
-    ) {
-        let start = motion::line_start(display, top.row.min(display.row_count() - 1));
-        let view = ScreenSource {
-            rows: Rows::new(display, None),
-            scroll: Scroll {
-                start,
-                left: top.left,
-            },
-            size,
-            cursor: start,
-            heights: RowHeights::new(cell_height),
-        };
-        self.fill(view, display, None);
-    }
-
     /// Empties it, for a frame that shows no rows.
     pub(crate) fn clear(&mut self) {
         self.rows.clear();
         self.hanging.clear();
         self.preedit = None;
+        self.vscroll = 0;
     }
 
     /// Adds `row`, telling the row before it where it ends if it goes on in this one.
@@ -230,7 +213,24 @@ impl Screen {
         {
             last.end_column = row.column;
         }
+        self.filled += self.row_px(&row);
         self.rows.push(row);
+    }
+
+    /// The pixels `row` takes.
+    fn row_px(&self, row: &ScreenRow) -> usize {
+        match row.block {
+            Some(_) => self.heights.block_row() as usize,
+            None => self.heights.text_row() as usize,
+        }
+    }
+
+    /// Whether it holds the rows it is filled to: `wanted` of them, or its pixels' worth.
+    fn full(&self, wanted: usize) -> bool {
+        match self.budget {
+            None => self.rows.len() >= wanted,
+            Some(budget) => self.filled >= budget,
+        }
     }
 }
 
@@ -250,6 +250,7 @@ impl Window {
             size: self.size,
             cursor: self.selections.primary().cursor,
             heights,
+            vscroll: self.vscroll(),
         };
         out.fill(view, display, preedit);
     }
@@ -282,17 +283,18 @@ impl Window {
     /// row among those [`Window::screen_into`] gives, and the row's [origin](Screen::origin)
     /// and [lead](Screen::lead), so that a column `c` of its line is the area's cell
     /// `lead + c - origin`. As those rows have it, without building them: a seek, and the
-    /// preedit's line laid out up to the cursor's row. `None` if its row is out of view.
+    /// preedit's line laid out up to the cursor's row. `None` if its row is out of view. Rows are
+    /// weighed by `heights` where blocks are among them (ADR 0246).
     pub(crate) fn cursor_place(
         &self,
-        display: &DisplaySnapshot,
+        (display, heights): (&DisplaySnapshot, RowHeights),
         preedit: Option<&Preedit>,
     ) -> Option<(usize, usize, usize)> {
         let rows = self.rows(display);
         let cursor = self.selections.primary().cursor.min(display.len());
-        let top = rows.row_of(self.scroll.start);
+        let (top, shown) = self.shown_rows(display, heights);
         let row = rows.row_of(cursor);
-        if !(top..top.saturating_add(self.size.rows)).contains(&row) {
+        if !(top..top.saturating_add(shown)).contains(&row) {
             return None;
         }
         // A window too narrow to wrap scrolls sideways as one that does not wrap (ADR 0104).
@@ -327,7 +329,7 @@ impl Window {
         };
         let start = DisplayPoint::new(point.row, spliced[at].column);
         let (origin, lead) = origin_lead(start.column, 0, indent_at(wrap, display, start));
-        (index < self.size.rows).then_some((index, origin, lead))
+        (index < shown).then_some((index, origin, lead))
     }
 }
 
@@ -341,40 +343,28 @@ pub(crate) struct ScreenSource<'a> {
     pub(crate) cursor: usize,
     /// The heights its rows are placed by (ADR 0246).
     pub(crate) heights: RowHeights,
+    /// How far into its top row's tall unit it starts (ADR 0246).
+    pub(crate) vscroll: u32,
 }
 
-impl Screen {
-    /// Fills it with the rows `source` shows over `display`, with `preedit` spliced in at its
-    /// cursor if there is one.
-    pub(crate) fn fill(
-        &mut self,
-        source: ScreenSource<'_>,
-        display: &DisplaySnapshot,
-        preedit: Option<&Preedit>,
-    ) {
-        self.heights = source.heights;
-        fill(source, display, preedit, self);
-        self.place();
-    }
-}
-
-/// [`Screen::fill`] into `out`.
+/// [`Screen::fill`] into `out`, `wanted` rows from the top's.
 fn fill(
     view: ScreenSource<'_>,
     display: &DisplaySnapshot,
     preedit: Option<&Preedit>,
-    out: &mut Screen,
+    (wanted, out): (usize, &mut Screen),
 ) {
     let ScreenSource {
         rows,
         scroll,
         size,
         cursor,
-        heights: _,
+        ..
     } = view;
     let cursor = cursor.min(display.len());
     out.rows.clear();
     out.hanging.clear();
+    out.filled = 0;
     out.top = rows.row_of(scroll.start);
     out.columns = size.columns;
     out.left = if rows.wrapped() { 0 } else { scroll.left };
@@ -384,7 +374,6 @@ fn fill(
         let start = point.column.saturating_sub(preedit.hides());
         (DisplayPoint::new(point.row, start), preedit.cells())
     });
-    let wanted = size.rows;
     // A window too narrow to wrap shows a line a row, scrolled sideways (ADR 0104).
     // The rows of blocks below lines, if any (ADR 0250); unwrapped, the wrap's rows are lines.
     let blocks = rows.wrap().filter(|wrap| wrap.block_rows() > 0);
@@ -394,7 +383,7 @@ fn fill(
         // Each line's start is the one before's end: one seek a row.
         let mut start = motion::line_start(display, first);
         for line in first..display.row_count() {
-            if out.rows.len() >= wanted {
+            if out.full(wanted) {
                 break;
             }
             let next = next_line_start(display, line);
@@ -489,7 +478,7 @@ fn push_rows(
     // A line's prefixes are read once for its rows in view.
     let mut known = (usize::MAX, LinePrefix::default());
     for row in rows.start..end {
-        if out.rows.len() >= wanted {
+        if out.full(wanted) {
             return;
         }
         let (start, end, continues) = wrap.row_span(display, row);
@@ -550,7 +539,7 @@ fn push_spliced(
 ) {
     let prefix = wrap.prefix(display, line);
     for (index, row) in spliced.iter().enumerate() {
-        if out.rows.len() >= wanted {
+        if out.full(wanted) {
             return;
         }
         let end_column = match spliced.get(index + 1) {
@@ -587,6 +576,9 @@ mod columns;
 mod place;
 #[cfg(test)]
 mod place_tests;
+#[cfg(test)]
+mod scrolled_tests;
+mod shown;
 mod splice;
 #[cfg(test)]
 mod tests;

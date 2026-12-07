@@ -4430,15 +4430,10 @@ pub fn oso_core::editor::Editor::follow_cursor(&mut self) -> bool
 pub fn oso_core::editor::Editor::frame(&self) -> &oso_core::frame::FrameLayout
 pub fn oso_core::editor::Editor::other_cursor_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::editor::Editor::prompt_region_cells(&self, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
-pub fn oso_core::editor::Editor::recenter(&mut self, oso_core::window::Recenter) -> bool
-pub fn oso_core::editor::Editor::recenter_of(&mut self, oso_core::window::WindowId, oso_core::window::Recenter) -> bool
 pub fn oso_core::editor::Editor::region_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::editor::Editor::regions(&self, oso_core::window::WindowId) -> core::option::Option<&oso_core::frame::WindowRegions>
 pub fn oso_core::editor::Editor::restore_positions(&mut self, oso_core::selection::SelectionSet, oso_core::window::Scroll)
 pub fn oso_core::editor::Editor::restore_positions_in(&mut self, oso_core::window::WindowId, oso_core::selection::SelectionSet, oso_core::window::Scroll)
-pub fn oso_core::editor::Editor::scroll_lines(&mut self, isize) -> core::result::Result<bool, oso_core::motion::Edge>
-pub fn oso_core::editor::Editor::scroll_lines_of(&mut self, oso_core::window::WindowId, isize) -> core::result::Result<bool, oso_core::motion::Edge>
-pub fn oso_core::editor::Editor::scroll_view(&mut self, oso_core::window::WindowId, isize) -> bool
 pub fn oso_core::editor::Editor::set_frame_size(&mut self, oso_core::frame::FrameSize) -> bool
 pub fn oso_core::editor::Editor::set_pixel_grid(&mut self, oso_core::frame::PixelGrid)
 pub fn oso_core::editor::Editor::set_view_size(&mut self, oso_core::window::ViewSize) -> bool
@@ -4836,6 +4831,14 @@ pub fn oso_core::editor::Editor::preview_selected_file(&mut self) -> core::resul
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::quit_window(&mut self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::walk_buffers(&mut self, isize) -> core::result::Result<(), &'static str>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::recenter(&mut self, oso_core::window::Recenter) -> bool
+pub fn oso_core::editor::Editor::recenter_of(&mut self, oso_core::window::WindowId, oso_core::window::Recenter) -> bool
+pub fn oso_core::editor::Editor::scroll_lines(&mut self, isize) -> core::result::Result<bool, oso_core::motion::Edge>
+pub fn oso_core::editor::Editor::scroll_lines_of(&mut self, oso_core::window::WindowId, isize) -> core::result::Result<bool, oso_core::motion::Edge>
+pub fn oso_core::editor::Editor::scroll_screen(&mut self, bool) -> core::result::Result<bool, oso_core::motion::Edge>
+pub fn oso_core::editor::Editor::scroll_screen_of(&mut self, oso_core::window::WindowId, bool) -> core::result::Result<bool, oso_core::motion::Edge>
+pub fn oso_core::editor::Editor::scroll_view(&mut self, oso_core::window::WindowId, isize) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::replace_answer(&mut self, oso_core::editor::ReplaceAnswer)
 impl oso_core::editor::Editor
@@ -8831,7 +8834,6 @@ pub fn oso_core::window::Screen::preedit(&self) -> core::option::Option<(oso_cor
 pub fn oso_core::window::Screen::preedit_on(&self, &oso_core::window::ScreenRow) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn oso_core::window::Screen::row_of(&self, oso_core::display_map::DisplayPoint) -> core::option::Option<usize>
 pub fn oso_core::window::Screen::rows(&self) -> &[oso_core::window::ScreenRow]
-pub fn oso_core::window::Screen::show_lines(&mut self, &oso_core::display_map::DisplaySnapshot, oso_core::window::ViewTop, oso_core::window::ViewSize, u32)
 pub fn oso_core::window::Screen::span(&self) -> core::ops::range::Range<usize>
 pub fn oso_core::window::Screen::top(&self) -> usize
 impl oso_core::window::Screen
@@ -8843,6 +8845,9 @@ pub fn oso_core::window::Screen::shown_end(&self, &oso_core::window::ScreenRow) 
 pub fn oso_core::window::Screen::text_end(&self, &oso_core::window::ScreenRow) -> usize
 impl oso_core::window::Screen
 pub fn oso_core::window::Screen::row_at(&self, u32) -> core::option::Option<usize>
+impl oso_core::window::Screen
+pub fn oso_core::window::Screen::show_lines(&mut self, &oso_core::display_map::DisplaySnapshot, oso_core::window::ViewTop, oso_core::window::ViewSize, u32)
+pub fn oso_core::window::Screen::vscroll(&self) -> u32
 impl core::default::Default for oso_core::window::Screen
 pub fn oso_core::window::Screen::default() -> oso_core::window::Screen
 impl core::fmt::Debug for oso_core::window::Screen
@@ -8969,6 +8974,8 @@ impl oso_core::window::Window
 pub fn oso_core::window::Window::places(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::buffer::BufferId, &oso_core::window::Place)>
 impl oso_core::window::Window
 pub fn oso_core::window::Window::set_top(&mut self, usize, &oso_core::display_map::DisplaySnapshot) -> bool
+impl oso_core::window::Window
+pub fn oso_core::window::Window::vscroll(&self) -> u32
 impl core::fmt::Debug for oso_core::window::Window
 pub fn oso_core::window::Window::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::window::WindowId(_)

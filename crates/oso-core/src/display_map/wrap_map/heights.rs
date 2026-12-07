@@ -10,10 +10,6 @@
 //!   blocks in logical pixels (ADR 0246's PR 5), and rows at one scale (its PR 6).
 //! - A `y` is a row as the screen counts them (`ys.rs`); a `px` is a pixel from the buffer's
 //!   first row's top.
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "ADR 0246's PR 3 scrolls by them")
-)]
 
 use std::cmp::Ordering;
 
@@ -137,6 +133,7 @@ impl WrapSnapshot {
 
     /// The height of row `y` in pixels, clamped to the last. O(1) with no blocks, else
     /// O(log n).
+    #[cfg(test)]
     pub(crate) fn height_of(&self, y: usize, heights: RowHeights) -> u32 {
         let height = self.height_with(y, heights.weights());
         // A weight is a `u32` height.

@@ -120,7 +120,9 @@ fn rows_from_a_top_after_a_block_and_the_cursors_place_count_its_rows() {
     for wraps in [false, true] {
         let (mut window, display) = make(text, &[(0, 3), (1, 1)], (4, 10), wraps, 6);
         assert_eq!(
-            window.cursor_place(&display, None).map(|place| place.0),
+            window
+                .cursor_place((&display, RowHeights::default()), None)
+                .map(|place| place.0),
             None
         );
         // l1, the block's row below it, l2 and l3.
@@ -138,7 +140,9 @@ fn rows_from_a_top_after_a_block_and_the_cursors_place_count_its_rows() {
             ],
             "wraps {wraps}"
         );
-        let place = window.cursor_place(&display, None).map(|place| place.0);
+        let place = window
+            .cursor_place((&display, RowHeights::default()), None)
+            .map(|place| place.0);
         assert_eq!(place, Some(2), "l2's row, after the block's");
     }
 }
@@ -163,7 +167,7 @@ fn a_preedit_on_a_line_with_a_block_keeps_the_block_below_its_rows() {
     assert_eq!(window.caret_row(&display, &preedit), Some(1));
     assert_eq!(
         window
-            .cursor_place(&display, Some(&preedit))
+            .cursor_place((&display, RowHeights::default()), Some(&preedit))
             .map(|place| place.0),
         Some(1)
     );
@@ -172,7 +176,7 @@ fn a_preedit_on_a_line_with_a_block_keeps_the_block_below_its_rows() {
     assert_eq!(window.caret_row(&display, &preedit), Some(5));
     assert_eq!(
         window
-            .cursor_place(&display, Some(&preedit))
+            .cursor_place((&display, RowHeights::default()), Some(&preedit))
             .map(|place| place.0),
         Some(5)
     );

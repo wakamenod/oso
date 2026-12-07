@@ -131,9 +131,9 @@ impl Editor {
             let middle = window::recenter_top(row, window.size(), Recenter::Middle);
             window.set_top(middle, &display);
         }
-        crate::editor::view::follow_in(&mut window, &display, None);
+        crate::editor::view::follow_in(&mut window, (&display, self.row_heights()), None);
         while window.realize_view(&display) {
-            crate::editor::view::follow_in(&mut window, &display, None);
+            crate::editor::view::follow_in(&mut window, (&display, self.row_heights()), None);
         }
         Some(StandIn {
             prompt,

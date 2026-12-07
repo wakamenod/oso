@@ -137,20 +137,26 @@ fn the_top_never_rests_in_a_block() {
 }
 
 #[test]
-fn a_block_taller_than_the_window_shows_its_top_and_scrolls_whole() {
+fn a_block_taller_than_the_window_is_scrolled_into_by_its_vscroll() {
     let (mut editor, id) = editor_with(&lines());
     editor.set_view_size(ViewSize::new(4, 20));
     editor.set_blocks(id, 0..11, &[block(1, 10)]);
     at(&mut editor, 3);
     editor.follow_cursor();
     assert_eq!(rows(&editor).0, 0);
-    // C-n onto l2, eleven rows down: the view follows to it, past the block, not into it.
+    // C-n onto l2, eleven rows down: the view follows by the fewest pixels, into l1's block,
+    // with l2 its last row (ADR 0246); rows here are a pixel each.
     next_line(&mut editor, 1);
     let (top, cursor, _) = rows(&editor);
-    assert_eq!((top, cursor), (12, 12));
+    assert_eq!((top, cursor, editor.window().vscroll()), (1, 12, 8));
+    // C-p onto l1, whose block's rows show: it counts as in view, as point on an Emacs image
+    // line scrolled into.
     next_line(&mut editor, -1);
     let (top, cursor, _) = rows(&editor);
-    assert_eq!((top, cursor), (1, 1));
+    assert_eq!((top, cursor, editor.window().vscroll()), (1, 1, 8));
+    next_line(&mut editor, -1);
+    let (top, cursor, _) = rows(&editor);
+    assert_eq!((top, cursor, editor.window().vscroll()), (0, 0, 0));
 }
 
 #[test]
