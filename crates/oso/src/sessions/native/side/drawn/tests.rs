@@ -94,7 +94,7 @@ fn each_exchange_shows_its_question_and_its_answer_or_note_and_the_one_in_flight
         ]
     );
     assert_eq!(
-        in_look(&drawn, Highlight::SessionAlert),
+        in_look(&drawn, Highlight::SessionFailed),
         ["Failed: Session is shutting down"]
     );
     assert_eq!(

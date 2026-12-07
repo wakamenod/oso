@@ -75,7 +75,7 @@ impl Status {
     fn face(self) -> Face {
         match self {
             Self::Pending => Face::Target,
-            Self::InProgress => Face::Waiting,
+            Self::InProgress => Face::Working,
             Self::Completed => Face::Dim,
         }
     }

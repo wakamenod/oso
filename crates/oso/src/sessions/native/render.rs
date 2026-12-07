@@ -88,6 +88,8 @@ pub enum Face {
     Error,
     /// A call that waits for the person.
     Waiting,
+    /// A to-do item under way (ADR 0165), in a working session's colour.
+    Working,
     /// Of a reply, by its Markdown.
     Reply(Style),
     /// A permission card's frame and title, and a request's title and line: oso's words alone,

@@ -156,9 +156,9 @@ pub enum Face {
     /// The current hunk's bar at the left edge of a review's two panes' gutters (ADR 0201),
     /// on the gutter's background.
     DiffCurrentMark,
-    /// A session's mark that needs the person (ADR 0131): needs input or failed, in red.
+    /// What needs the person (ADR 0131, as amended): a needs-input mark, in amber.
     SessionAlert,
-    /// The modeline's `● REC` while a dictation records (ADR 0175), in the alert's red.
+    /// The modeline's `● REC` while a dictation records (ADR 0175), in a failed session's red.
     Dictation,
     /// The fill behind a dictation's text while Claude fixes it (ADR 0175, step 2): a faint
     /// tint of its own, behind the text, which keeps its colour.
@@ -169,14 +169,20 @@ pub enum Face {
     /// The card's frame and what oso says in it, and the band behind its title row.
     CardTitle,
     /// A waiting session's mark and name on the lit beat of its blink (ADR 0140, as amended):
-    /// in the text's background colour, on a fill in the alert's red, as inverse video.
+    /// in the text's background colour, on a fill in the alert's amber, as inverse video.
     SessionAlertLit,
-    /// A working session's mark, in amber.
+    /// A working session's mark, in green.
     SessionWorking,
-    /// The mark of a session done or ready for review, in green.
+    /// A done session's mark, in blue.
     SessionDone,
-    /// What `*Spaces*` says quietly: idle and stopped marks, places, reasons, and the rows
-    /// of sessions run outside oso.
+    /// A failed session's mark, and what went wrong, in red.
+    SessionFailed,
+    /// The mark of a session ready for review, in purple.
+    SessionReview,
+    /// An idle session's mark, in brown.
+    SessionIdle,
+    /// What `*Spaces*` says quietly: stopped marks, places, reasons, and the rows of sessions
+    /// run outside oso.
     SessionQuiet,
     /// The name of the worktree whose space is in front, in an accent of its own.
     SessionFront,

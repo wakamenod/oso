@@ -835,7 +835,7 @@ pub(crate) mod tests {
             Face::ReviewDecided => &[(Face::DiffFileHeader, LABEL)],
             // A session's marks and quiet text, on the list's background and on the band of the
             // row at point, and the modeline's counts of those that need the person or are done
-            // (ADR 0131).
+            // (ADR 0131, as amended), and the session switches' rows on a float.
             // ADR 0140 adds the pane's bands: a space's row, the front worktree's (the current
             // line's colour) and the row at point while the pane is selected.
             Face::SessionAlert | Face::SessionDone | Face::Dictation => &[
@@ -847,6 +847,17 @@ pub(crate) mod tests {
                 (Face::SessionFrontTint, LABEL),
                 (Face::SessionShown, LABEL),
                 (Face::SessionPoint, LABEL),
+                (Face::Float, LABEL),
+            ],
+            // The marks no modeline count is drawn in.
+            Face::SessionFailed | Face::SessionReview | Face::SessionIdle => &[
+                (Face::Text, LABEL),
+                (Face::CurrentLine, LABEL),
+                (Face::SessionHeader, LABEL),
+                (Face::SessionFrontTint, LABEL),
+                (Face::SessionShown, LABEL),
+                (Face::SessionPoint, LABEL),
+                (Face::Float, LABEL),
             ],
             // A waiting row's lit beat: its glyphs on their own fill, as a key's on its chip.
             Face::SessionAlertLit => &[(Face::SessionAlertLit, LABEL)],
@@ -865,8 +876,8 @@ pub(crate) mod tests {
                 (Face::CardTitle, LABEL),
                 (Face::Float, LABEL),
             ],
-            // The to-do strip's item under way too, on a float's background (ADR 0165): 6.69 in
-            // dusk, as the author chose the amber.
+            // The to-do strip's item under way too, on a float's background (ADR 0165), in the
+            // working mark's green since ADR 0131's amendment.
             Face::SessionWorking => &[
                 (Face::Text, LABEL),
                 (Face::CurrentLine, LABEL),
@@ -1897,6 +1908,31 @@ pub(crate) mod tests {
     /// What only a native session's rows are drawn in (ADR 0165), a tool's name, a prompt's mark
     /// and a running mark, is in no colour a reply's text has: not its Markdown's, nor a fence's
     /// code's. And its bands are told apart from a change's.
+    /// Each of a session's seven states is told from the others by its mark's colour alone
+    /// (ADR 0131, as amended), in every theme. `pairs` holds each to a label's contrast on the
+    /// rows it is drawn on.
+    #[test]
+    fn a_sessions_states_are_told_apart_by_colour() {
+        let marks = [
+            Face::SessionAlert,
+            Face::SessionWorking,
+            Face::SessionDone,
+            Face::SessionFailed,
+            Face::SessionReview,
+            Face::SessionIdle,
+            Face::SessionQuiet,
+        ];
+        for theme in &themes() {
+            let name = theme.name();
+            for (at, a) in marks.iter().enumerate() {
+                for b in &marks[at + 1..] {
+                    let apart = distance(theme.foreground(*a), theme.foreground(*b));
+                    assert!(apart >= 0.05, "{name}: {a:?} and {b:?} {apart:.3}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_native_sessions_rows_are_told_from_a_replys_text() {
         for theme in &themes() {
@@ -1930,6 +1966,7 @@ pub(crate) mod tests {
                 Face::SessionQuiet,
                 Face::SessionAlert,
                 Face::SessionWorking,
+                Face::SessionFailed,
                 Face::CardTitle,
                 Face::DiffAdded,
                 Face::DiffRemoved,

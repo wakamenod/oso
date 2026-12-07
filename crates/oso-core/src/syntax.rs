@@ -85,8 +85,8 @@ pub enum Highlight {
     /// What says a hunk was accepted, rejected or viewed, and a file's count of them (ADR 0122,
     /// step 5).
     Decided,
-    /// A session's mark that needs the person: needs input or failed (ADR 0131). Only the
-    /// host's `*Spaces*` gives these; no parser does.
+    /// What needs the person: a session's needs-input mark (ADR 0131, as amended), and words
+    /// and signs that wait on the person. Only the host gives these; no parser does.
     SessionAlert,
     /// A waiting session's mark and name on the lit beat of its blink, drawn inverse on a fill
     /// in the alert's colour (ADR 0140, as amended): only the host's `*Spaces*` gives these.
@@ -101,12 +101,18 @@ pub enum Highlight {
     RequestBody,
     /// The chosen row of enghi's task list (ADR 0191, E3): only the host gives it.
     EnghiCurrent,
-    /// A working session's mark.
+    /// Work under way: a working session's mark, and what is still running.
     SessionWorking,
-    /// The mark of a session done or ready for review.
+    /// A done session's mark.
     SessionDone,
-    /// What is said quietly in `*Spaces*`: an idle or stopped session's mark, a place, a
-    /// reason, and a whole row of a session run outside oso.
+    /// A failed session's mark, and what went wrong (ADR 0131, as amended).
+    SessionFailed,
+    /// The mark of a session ready for review (ADR 0131, as amended).
+    SessionReview,
+    /// An idle session's mark (ADR 0131, as amended).
+    SessionIdle,
+    /// What is said quietly in `*Spaces*`: a stopped session's mark, a place, a reason, and a
+    /// whole row of a session run outside oso.
     SessionQuiet,
     /// The name of the worktree whose space is in front.
     SessionFront,

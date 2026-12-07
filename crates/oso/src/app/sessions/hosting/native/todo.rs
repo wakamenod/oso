@@ -198,7 +198,7 @@ mod tests {
         let id = strip_buffer(&mut editor, "s");
         let shown = Strip {
             text: "▸ Tasks (0/1)  [/] go".into(),
-            faces: vec![(17..20, Face::Waiting), (21..23, Face::Waiting)],
+            faces: vec![(17..20, Face::Working), (21..23, Face::Working)],
         };
         write(&mut editor, id, &shown);
         let buffer = editor.buffer(id).unwrap();

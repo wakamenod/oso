@@ -112,6 +112,9 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::SessionAlert
         | Face::SessionWorking
         | Face::SessionDone
+        | Face::SessionFailed
+        | Face::SessionReview
+        | Face::SessionIdle
         | Face::SessionQuiet
         | Face::SessionFront => (session(face), BgMain),
         // The spaces pane's levels (ADR 0140): a space's name as a heading, a repository's in a
@@ -129,10 +132,10 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::SessionPoint => (FgMain, BgSelected),
         Face::SessionPointBar => (Azure, Azure),
         // A waiting row's mark and name on the lit beat of its blink (ADR 0140, as amended):
-        // inverse video of the alert's red, the text's background on a fill of it.
-        Face::SessionAlertLit => (BgMain, Terminal(9)),
-        // The modeline's `● REC` (ADR 0175) in the alert's red, as a session's that needs the
-        // person, so that the person sees the microphone is on.
+        // inverse video of the alert's amber, the text's background on a fill of it.
+        Face::SessionAlertLit => (BgMain, Warning),
+        // The modeline's `● REC` (ADR 0175) in a failed session's red, so that the person sees
+        // the microphone is on.
         Face::Dictation => (Terminal(9), BgMain),
         // A dictation's text while Claude fixes it (step 2): a fill no other face uses.
         Face::DictationProvisional => (FgMain, BgProvisional),
@@ -290,14 +293,19 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
     }
 }
 
-/// A session's state's colour (ADR 0131): red, amber or green, and quiet in a prompt's dim
-/// colour, each on the text's background; the space in front's name in the hue of an agent's
-/// comment, which no state uses (Azure falls short on dusk's band).
+/// A session's state's colour (ADR 0131, as amended), by what it means: amber for what needs
+/// the person, green for work under way, red for a failure, purple for work to review, blue for
+/// work done, brown for an idle session, and quiet in a prompt's dim colour, each on the text's
+/// background; the space in front's name in the hue of an agent's comment, which no state uses
+/// (Azure falls short on dusk's band).
 fn session(face: Face) -> Name {
     match face {
-        Face::SessionAlert => Name::Terminal(9),
-        Face::SessionWorking => Name::Warning,
-        Face::SessionDone => Name::Terminal(10),
+        Face::SessionAlert => Name::Warning,
+        Face::SessionWorking => Name::Terminal(10),
+        Face::SessionDone => Name::FgInfo,
+        Face::SessionFailed => Name::Terminal(9),
+        Face::SessionReview => Name::FgReview,
+        Face::SessionIdle => Name::FgIdle,
         Face::SessionFront => Name::FgCommentAgent,
         _ => Name::FgPrompt,
     }

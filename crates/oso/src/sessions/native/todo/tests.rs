@@ -189,7 +189,7 @@ fn the_folded_strip_fences_claudes_text_and_keeps_its_keys() {
     assert!(strip.text.ends_with("  C-c C-t list"));
     // The mark and the item as one, the keys in a face of their own, the head as plain text.
     assert_eq!(
-        in_face(&strip, Face::Waiting),
+        in_face(&strip, Face::Working),
         ["[/]", "Run the auth tests"]
     );
     assert_eq!(in_face(&strip, Face::Prompt), ["C-c C-t list"]);
@@ -243,7 +243,7 @@ fn the_opened_strip_shows_six_rows_at_most_around_the_work() {
         "▾ Tasks (1/3)               C-c C-t fold\n    [x] Item 1\n    [/] Item 2\n    [ ] Item 3"
     );
     assert_eq!(in_face(&strip, Face::Dim), ["[x]", "Item 1"]);
-    assert_eq!(in_face(&strip, Face::Waiting), ["[/]", "Item 2"]);
+    assert_eq!(in_face(&strip, Face::Working), ["[/]", "Item 2"]);
     assert_eq!(in_face(&strip, Face::Target), ["[ ]", "Item 3"]);
     assert_eq!(in_face(&strip, Face::Prompt), ["C-c C-t fold"]);
     // Five items fill it.
@@ -324,7 +324,7 @@ fn fits(strip: &Strip, width: usize) -> bool {
         at += 1;
     }
     let fenced = (strip.faces.iter())
-        .filter(|(_, face)| matches!(face, Face::Target | Face::Waiting | Face::Dim))
+        .filter(|(_, face)| matches!(face, Face::Target | Face::Working | Face::Dim))
         .all(|(range, _)| starts.contains(&range.start) && starts.contains(&range.end));
     rows && fenced
 }
@@ -393,13 +393,13 @@ fn an_item_in_osos_words_is_after_its_mark_and_before_the_keys() {
         ] {
             let head = strip.text.lines().next().unwrap();
             assert!(head[4..].starts_with("Tasks (0/1)"), "{width}: {head}");
-            let item = in_face(&strip, Face::Waiting);
+            let item = in_face(&strip, Face::Working);
             assert_eq!(item[0], "[/]", "{width}");
             let shown = in_face(&strip, Face::Prompt);
             if shown.contains(&keys) {
                 let last = head.trim_end().len() - keys.len();
                 let claudes = (strip.faces.iter())
-                    .filter(|(_, face)| *face == Face::Waiting)
+                    .filter(|(_, face)| *face == Face::Working)
                     .all(|(range, _)| range.end + APART <= last || range.start > head.len());
                 assert!(claudes, "{width}: {head}");
             }

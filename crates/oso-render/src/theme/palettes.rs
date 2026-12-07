@@ -42,8 +42,15 @@ pub(super) enum Name {
     Azure,
     /// A completion's count and label.
     Teal,
-    /// Information a language server reports (ADR 0138), a blue read on the modelines too.
+    /// Information a language server reports (ADR 0138), a blue read on the modelines too, and
+    /// a done session's mark (ADR 0131, as amended).
     FgInfo,
+    /// The mark of a session ready for review (ADR 0131, as amended): a muted purple, apart
+    /// from the space in front's name and a repository's blue.
+    FgReview,
+    /// An idle session's mark (ADR 0131, as amended): a muted brown, redder than the warning's
+    /// amber and greyer than an escape's orange.
+    FgIdle,
     Hairline,
     Border,
     Shadow,
@@ -238,6 +245,8 @@ pub(super) fn dark(name: Name) -> Color {
         Slate => rgb(0x9fabd2),
         Azure => rgb(0x6cc4ff),
         FgInfo => rgb(0x6cc4ff),
+        FgReview => rgb(0xc08cec),
+        FgIdle => rgb(0xcc9278),
         Teal => rgb(0x5ad6ae),
         FgWhitespace => rgb(0x9aa0b8),
         BgTrailing => rgb(0x3a1b22),
@@ -358,6 +367,8 @@ pub(super) fn light(name: Name) -> Color {
         Slate => rgb(0x46507a),
         Azure => rgb(0x0058b0),
         FgInfo => rgb(0x004c99),
+        FgReview => rgb(0x6243b0),
+        FgIdle => rgb(0x70403a),
         Teal => rgb(0x006b52),
         FgWhitespace => rgb(0x5f6577),
         BgTrailing => rgb(0xf5d6d6),
@@ -479,6 +490,8 @@ pub(super) fn dusk(name: Name) -> Color {
         Slate => rgb(0xaeb8de),
         Azure => rgb(0x4fc3ff),
         FgInfo => rgb(0xa8dcff),
+        FgReview => rgb(0xd4bdfd),
+        FgIdle => rgb(0xe3c0b4),
         Teal => rgb(0x5fd7af),
         FgWhitespace => rgb(0xa3a7bd),
         BgTrailing => rgb(0x5d3a46),
