@@ -6,6 +6,7 @@
 use oso_core::command::{ArgSpec, Args, BufferPurpose, Command, CommandError, Ctx, Reach};
 use oso_core::editor::KillRefused;
 use oso_core::minibuffer;
+use oso_core::window::Window;
 
 /// How many cells of a buffer's name a question shows, so that its own words always do.
 const NAME_CELLS: usize = 40;
@@ -62,8 +63,8 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "quit-window",
-        doc: "Leave the buffer in this window, showing the one shown before it.\n\nThe buffer stays, buried: `C-x b` lists it last of those no window shows. A directory listing binds it to `q`.",
-        args: ArgSpec::None,
+        doc: "Leave the buffer in this window, showing the one shown before it.\n\nA window split off to show the buffer, as dired's `o` splits one, is deleted, and a window that showed another buffer first shows it again; then the window selected before is selected again. The buffer stays, buried: `C-x b` lists it last of those no window shows. With a prefix argument, kill it instead, asking first if it has unsaved text. A directory listing binds it to `q`.",
+        args: ArgSpec::Count,
         reach: Reach::Person,
         run: quit_window,
         state: None,
@@ -170,10 +171,18 @@ fn walk(ctx: &mut Ctx<'_>, count: isize) -> Result<(), CommandError> {
     Ok(())
 }
 
-fn quit_window(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+/// `q`: deletes or puts back the window as a display's record says, or shows the buffer
+/// before, burying the one left; with `C-u`, kills it by `C-x k`'s rules (ADR 0245).
+fn quit_window(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
-    ctx.editor.quit_window();
+    // The tree's window, which `q` acts on from the side window too (ADR 0121).
+    let tree = ctx.editor.tree_window();
+    let here = (ctx.editor.window_by_id(tree)).map_or(ctx.editor.window().buffer(), Window::buffer);
+    let left = ctx.editor.quit_window().unwrap_or(here);
     ctx.request_redraw();
+    if args.prefix().is_some() {
+        return kill(ctx, left, false);
+    }
     Ok(())
 }
 
@@ -181,7 +190,8 @@ fn quit_window(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 mod tests {
     use crate::commands::tests::{editor, run};
     use oso_core::buffer::Buffer;
-    use oso_core::command::Args;
+    use oso_core::buffer::Replacement;
+    use oso_core::command::{Args, Prefix};
 
     #[test]
     fn it_walks_back_and_forward_and_says_when_there_is_nothing_else() {
@@ -199,5 +209,68 @@ mod tests {
         assert_eq!(editor.current().1.name(), "test");
         run(&mut editor, "next-buffer", Args::NONE).0.unwrap();
         assert_eq!(editor.current().1.name(), "other");
+    }
+
+    fn universal() -> Args {
+        Args::with_prefix(Some(Prefix::Universal(4)))
+    }
+
+    #[test]
+    fn quit_window_with_a_prefix_kills_the_buffer_it_leaves() {
+        let mut editor = editor("abc");
+        let other = editor.add_buffer(Buffer::from_text("other", "x"));
+        editor.show(other);
+        run(&mut editor, "quit-window", universal()).0.unwrap();
+        assert_eq!(editor.current().1.name(), "test");
+        assert!(editor.buffer(other).is_none(), "killed");
+        // Without one, the buffer stays, buried.
+        let other = editor.add_buffer(Buffer::from_text("other", "x"));
+        editor.show(other);
+        run(&mut editor, "quit-window", Args::NONE).0.unwrap();
+        assert!(editor.buffer(other).is_some());
+    }
+
+    #[test]
+    fn quit_window_with_a_prefix_asks_before_it_kills_unsaved_text() {
+        let mut editor = editor("abc");
+        let other = editor.add_buffer(Buffer::from_text("other", "x"));
+        editor.show(other);
+        let edit = Replacement {
+            range: 0..0,
+            text: "y",
+        };
+        editor.apply_edits(other, &[edit]).unwrap();
+        run(&mut editor, "quit-window", universal()).0.unwrap();
+        let tree = editor.window_by_id(editor.tree_window()).unwrap();
+        assert_ne!(tree.buffer(), other, "the window is quit first");
+        assert!(editor.buffer(other).is_some(), "kept until the answer");
+        assert_eq!(editor.kill_asked(), Some(other));
+        assert!(editor.prompt().is_some(), "asked");
+    }
+
+    #[test]
+    fn quit_window_with_a_prefix_keeps_an_internal_buffer() {
+        let mut editor = editor("abc");
+        let messages = editor.buffer_named("*Messages*").unwrap();
+        editor.show(messages);
+        let (result, _) = run(&mut editor, "quit-window", universal());
+        assert_eq!(result, Err("*Messages* is kept".to_owned()));
+        assert!(editor.buffer(messages).is_some());
+        assert_eq!(editor.current().1.name(), "test", "quit all the same");
+    }
+
+    #[test]
+    fn quit_window_with_a_prefix_kills_a_lone_buffer_too() {
+        let mut editor = editor("abc");
+        let only = editor.window().buffer();
+        let scratch = editor.buffer_named("*scratch*");
+        if let Some(scratch) = scratch {
+            editor.kill_buffer(scratch);
+        }
+        run(&mut editor, "quit-window", universal()).0.unwrap();
+        assert!(
+            editor.buffer(only).is_none(),
+            "killed, as Emacs's `C-u q` kills it"
+        );
     }
 }

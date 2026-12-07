@@ -53,6 +53,7 @@ impl App {
                     return self.editor.message("Nothing to follow here");
                 };
                 if act == OutlineAct::FollowAndQuit {
+                    // Deletes the window `o` split off, and selects the PDF's again (ADR 0245).
                     self.editor.quit_window();
                 }
                 let Some(pdf_window) = self.pdf_window(&outline, true) else {
@@ -75,6 +76,8 @@ impl App {
                 self.move_to_entry(window, line, depth);
             }
             OutlineAct::QuitAndKill => {
+                // As `C-u q` (ADR 0245): the window goes or shows what it did before, then the
+                // outline the key was typed in is killed, whatever the window shows now.
                 self.editor.quit_window();
                 self.editor.kill_buffer(buffer);
                 if let Some(pdf_window) = self.pdf_window(&outline, false) {

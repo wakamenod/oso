@@ -457,3 +457,64 @@ fn c_o_shows_a_row_in_another_window_and_stays_in_the_listing() {
         state["cursor"]["row"] == row_of(&parent, "listed")
     });
 }
+
+/// The window `q` leaves selected, and how many windows there are, once it settles.
+fn after_q(app: &mut App, what: &str, count: usize, shows: &Value) -> Value {
+    let shows = shows.clone();
+    app.wait_for(what, move |state| {
+        let (buffers, selected) = windows(state);
+        buffers.len() == count && buffers[selected] == shows
+    })
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn q_deletes_the_window_o_or_c_o_split_off_and_puts_back_one_c_o_reused() {
+    let scratch = Scratch::new("dired-quit-window");
+    let notes = scratch.write("listed/notes.md", b"agenda\n");
+    scratch.write("listed/one/a.md", b"a\n");
+    scratch.write("listed/two/b.md", b"b\n");
+    let name = "listed/".to_owned();
+    let mut app = App::start(Some(&notes), scratch.path());
+    app.wait_until_ready();
+    app.send_keys("C-x 1 C-x C-j");
+    let state = listed(&mut app, &name, "two");
+    let listing = state["buffer"]["id"].clone();
+    let shown = rows(&mut app);
+
+    // `o` splits a window off for `one/` and selects it; `q` there deletes it (ADR 0245).
+    go_to_row(&mut app, row_of(&shown, "one"));
+    app.send_keys("o");
+    listed(&mut app, "one/", "a.md");
+    assert_eq!(windows(&app.state()).0.len(), 2);
+    app.send_keys("q");
+    let state = after_q(&mut app, "the split window gone", 1, &listing);
+    assert_eq!(state["buffer"]["name"], name.as_str());
+
+    // `C-o` twice: the window split off for `one/` is reused for `two/`.
+    app.send_keys("C-o");
+    let state = app.wait_for("one/ beside", |state| windows(state).0.len() == 2);
+    let (buffers, selected) = windows(&state);
+    assert_eq!(buffers[selected], listing);
+    let one = buffers[1 - selected].clone();
+    go_to_row(&mut app, row_of(&shown, "two"));
+    app.send_keys("C-o");
+    let state = app.wait_for("two/ beside", |state| {
+        let (buffers, selected) = windows(state);
+        buffers.len() == 2 && buffers[1 - selected] != one
+    });
+    assert_eq!(windows(&state).0[windows(&state).1], listing);
+
+    // The first `q` there shows `one/` again and selects the listing; the second deletes it.
+    app.send_keys("C-x o");
+    listed(&mut app, "two/", "b.md");
+    app.send_keys("q");
+    let state = after_q(&mut app, "one/ again, the listing selected", 2, &listing);
+    let (buffers, selected) = windows(&state);
+    assert_eq!(buffers[1 - selected], one);
+    app.send_keys("C-x o");
+    listed(&mut app, "one/", "a.md");
+    app.send_keys("q");
+    let state = after_q(&mut app, "the window gone", 1, &listing);
+    assert_eq!(state["buffer"]["name"], name.as_str());
+}

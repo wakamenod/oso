@@ -188,6 +188,8 @@ impl Editor {
         // What the command before changed of a dictation's span was not the person's, unless
         // it was seen to be (ADR 0175, step 3).
         self.dictation_command_begins();
+        // A display's record that still waits for its buffer is settled (ADR 0245).
+        self.settle_displays();
     }
 
     /// Marks that the command has ended, so that messages reach `*Messages*` and the log

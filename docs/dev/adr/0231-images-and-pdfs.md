@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built, in part (2026-12-06)
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built, in part (2026-12-06); amended by 0245
 - Date: 2026-12-06
 
 ## Context
@@ -1062,6 +1062,10 @@ viewer. Search stays step 6.
     oso's `quit-window` does (ADR 0171): it shows the buffer it showed before, here the PDF,
     and stays. Emacs deletes a window `display-buffer` split off; oso's `quit-window` deletes
     none, for every buffer, so the outline follows it.
+  - **Quitting, since [ADR 0245](0245-q-deletes-a-window-made-for-display.md)**
+    (2026-12-07): `q`, `M-RET` and `C-c C-q` delete the outline's window when `o` split it
+    off, and select the PDF's window again, as pdf-tools' do in Emacs. When `o` reused a
+    window, that window shows its buffer before again. `C-c C-q` then kills the outline.
   - **`M-g l`** (`pdf-view-goto-label`) reads "Goto label: ", completing the selected PDF's
     labels from a host list kept to that PDF, empty for any other buffer. Each label is listed
     once, at its first page, with that page from 1 beside it, where pdf-tools shows none. It

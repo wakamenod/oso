@@ -15,7 +15,8 @@ impl Editor {
     /// first, as `C-x o` goes to it from the side window; from a docked window, the
     /// window after its host, never the host, as the tree's commands act on the host (ADR
     /// 0170). With none, a new window split below the tree's ([`Editor::split_window`]). The
-    /// window either way, selected if `select`, else the selection stays.
+    /// window either way, selected if `select`, else the selection stays. The window keeps a
+    /// record of the display, made or reused, for `q` ([`Editor::note_display`], ADR 0245).
     ///
     /// # Errors
     ///
@@ -26,16 +27,18 @@ impl Editor {
         take: impl Fn(&Self, &Window) -> bool,
         select: bool,
     ) -> Result<WindowId, TooSmall> {
+        let here = self.tiled_id();
         match self.window_beside(take) {
             Some(id) => {
+                self.note_display_by(id, false, here);
                 if select {
                     self.select_window(id);
                 }
                 Ok(id)
             }
             None => {
-                let here = self.tiled_id();
                 let below = self.split_window(Way::Down, select)?;
+                self.note_display_by(below, true, here);
                 // A split from a docked window or the side window selects the tree's.
                 if !select && self.tiled_id() != here {
                     self.select_window(here);

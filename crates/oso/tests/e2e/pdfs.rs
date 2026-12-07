@@ -7,7 +7,8 @@
 //! previous one's bottom at its top, and turn it; and (step 5c-2) walk the window's history of
 //! pages, keep a place in a register and show it again, and open the file again, after an exit,
 //! on the page and fit it showed last; and (step 5d-1) show the outline in a buffer of its own,
-//! go to an entry's page from it, go to a page by its label, and say when a PDF has no outline.
+//! go to an entry's page from it, go to a page by its label, and say when a PDF has no outline;
+//! `M-RET` deletes the outline's window (ADR 0245).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a page is fitted, and the helper's drawing are in unit tests.
@@ -466,6 +467,21 @@ fn pdf_outline_lists_the_entries_goes_to_their_pages_and_m_g_l_goes_to_a_label()
     app.send_keys("1 RET");
     wait_for_page(&mut app, "P3/3");
     wait_for_colour(&mut app, GREEN, &[RED, BLUE]);
+
+    // `M-RET` on `Chapter` shows its page and deletes the outline's window, which `o` split
+    // off, leaving the PDF's selected (ADR 0245).
+    app.send_keys("C-x o");
+    app.wait_for("the outline selected", |state| {
+        state["buffer"]["name"] == "*Outline outlined.pdf*"
+    });
+    app.send_keys("M-RET");
+    wait_for_page(&mut app, "P2/3");
+    let state = app.wait_for("one window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|windows| windows.len() == 1)
+    });
+    assert_eq!(state["buffer"]["name"], "outlined.pdf");
 
     app.open_file(&plain);
     app.wait_for("the plain PDF", |state| {

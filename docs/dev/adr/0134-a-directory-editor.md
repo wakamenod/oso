@@ -1,6 +1,6 @@
 # 0134. A directory editor
 
-- Status: Accepted, amended by 0141 and 0171
+- Status: Accepted, amended by 0141, 0171 and 0245
 - Date: 2026-11-15
 
 ## Context
