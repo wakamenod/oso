@@ -214,7 +214,7 @@ proptest! {
         row in 1usize..40,
     ) {
         // Pixels a row of text; a block's row is as tall as the block.
-        let weights = Weights { row };
+        let weights = Weights { row, scaled: row };
         let mut text = text;
         let mut rope = Rope::from(text.as_str());
         let mut map = DisplayMap::new(&rope, TabWidth::new(4));

@@ -1,5 +1,5 @@
-//! How a window's rows are laid out: the cells each holds, and whether the rows a line goes on in
-//! are indented.
+//! How a window's rows are laid out: the cells each holds, on a line drawn at a scale too
+//! (ADR 0246), and whether the rows a line goes on in are indented.
 //!
 //! Must not depend on: the tree of rows, windows or the renderer.
 
@@ -11,12 +11,40 @@ use crate::display_map::{DisplaySnapshot, LinePrefix};
 /// cluster and the mark's column after it (ADR 0165).
 pub(super) const INDENTING_COLUMNS: usize = MIN_COLUMNS + 5;
 
+/// A window's width in its cells, and in the cells of a line drawn at a scale, which are wider
+/// (ADR 0246): as many of those as fit its pixels, `floor(columns × cell width / scaled cell
+/// width)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Columns {
+    pub(crate) base: usize,
+    pub(crate) scaled: usize,
+}
+
+impl From<usize> for Columns {
+    fn from(columns: usize) -> Self {
+        Self::uniform(columns)
+    }
+}
+
+impl Columns {
+    /// `columns` cells, a scaled line's as many, as where scaled cells are as wide.
+    pub(crate) fn uniform(columns: usize) -> Self {
+        Self {
+            base: columns,
+            scaled: columns,
+        }
+    }
+}
+
 /// How a window's rows are laid out.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Fit {
     /// The cells a row holds, its indent among them and the mark's column aside; `usize::MAX`
     /// when nothing wraps.
     pub(super) width: usize,
+    /// Those of a row of a line drawn at a scale, in its own cells; `usize::MAX` when nothing
+    /// wraps.
+    pub(super) scaled: usize,
     /// Whether the rows a line goes on in are indented, by what `indent.rs` says.
     pub(super) indents: bool,
 }
@@ -25,20 +53,50 @@ impl Fit {
     /// Nothing wraps.
     pub(super) const UNWRAPPED: Self = Self {
         width: usize::MAX,
+        scaled: usize::MAX,
         indents: false,
     };
 
-    /// The layout in a window `columns` wide.
-    pub(super) fn new(columns: usize, indents: bool) -> Self {
+    /// The layout in a window `columns` wide. Whether rows wrap its own cells say; a scaled
+    /// line's rows hold at least [`MIN_COLUMNS`] less the mark's of its cells, which a window
+    /// narrower than a few more cells cuts at its edge.
+    pub(super) fn new(columns: impl Into<Columns>, indents: bool) -> Self {
+        let columns = columns.into();
         let least = match indents {
             true => INDENTING_COLUMNS,
             false => MIN_COLUMNS,
         };
-        let width = match columns < least {
-            true => usize::MAX,
-            false => columns - 1,
-        };
-        Self { width, indents }
+        if columns.base < least {
+            return Self {
+                indents,
+                ..Self::UNWRAPPED
+            };
+        }
+        Self {
+            width: columns.base - 1,
+            scaled: columns.scaled.max(MIN_COLUMNS) - 1,
+            indents,
+        }
+    }
+
+    /// The layout of a line drawn at a scale if `scaled`: its rows hold the scaled width.
+    pub(super) fn at(self, scaled: bool) -> Self {
+        match scaled {
+            true => Self {
+                width: self.scaled,
+                ..self
+            },
+            false => self,
+        }
+    }
+
+    /// The layout of display line `line` of `display`, [`Fit::at`] its scale. O(1) where scaled
+    /// rows hold as many cells or none is scaled, else O(log n).
+    pub(super) fn of_line(self, display: &DisplaySnapshot, line: usize) -> Self {
+        match self.scaled != self.width && display.line_scaled(line) {
+            true => self.at(true),
+            false => self,
+        }
     }
 
     pub(super) fn wraps(self) -> bool {
@@ -51,17 +109,18 @@ impl Fit {
     /// as the prefix of the rows it goes on in (ADR 0165); elsewhere the line's own (ADR 0237),
     /// each at most half a row where rows wrap, so that text keeps room.
     pub(super) fn prefix(self, display: &DisplaySnapshot, line: usize) -> LinePrefix {
-        if self.indents {
+        let fit = self.of_line(display, line);
+        if fit.indents {
             return LinePrefix {
                 first: 0,
-                rest: self.indent(display, line),
+                rest: fit.indent(display, line),
             };
         }
         let prefix = display.line_prefix(line);
-        if !self.wraps() || prefix == LinePrefix::default() {
+        if !fit.wraps() || prefix == LinePrefix::default() {
             return prefix;
         }
-        let most = self.most();
+        let most = fit.most();
         LinePrefix {
             first: prefix.first.min(most),
             rest: prefix.rest.min(most),
@@ -75,7 +134,7 @@ impl Fit {
         }
         let first = display.first_line_prefix(line);
         if self.wraps() {
-            first.min(self.most())
+            first.min(self.of_line(display, line).most())
         } else {
             first
         }

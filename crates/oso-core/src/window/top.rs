@@ -134,7 +134,7 @@ impl Window {
         heights: RowHeights,
     ) -> (usize, usize) {
         let rows = self.rows(display);
-        if !rows.has_blocks() {
+        if !rows.has_tall_rows() {
             return (rows.row_of(self.scroll.start), self.size.rows);
         }
         let (first, _, count) = self

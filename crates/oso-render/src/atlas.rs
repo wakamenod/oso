@@ -405,7 +405,8 @@ impl GlyphAtlas {
 
     /// The cached glyph for `key`, rasterizing it on first use if
     /// `budget` allows. `None` if it draws nothing, or must wait for a
-    /// later frame. Call [`Self::flush`] before drawing.
+    /// later frame. Call [`Self::flush`] before drawing. `system` is the one that shaped it:
+    /// the scaled line's for a scaled key (ADR 0246).
     pub(crate) fn get(
         &mut self,
         device: &wgpu::Device,
@@ -420,9 +421,10 @@ impl GlyphAtlas {
         if !budget.take() {
             return None;
         }
+        // A scaled line's glyph or mark comes with the scaled system (ADR 0246).
         let bitmap = match key {
-            GlyphRef::Font(key) => system.rasterize(key),
-            GlyphRef::Sprite(sprite, cells) => {
+            GlyphRef::Font(key) | GlyphRef::ScaledFont(key) => system.rasterize(key),
+            GlyphRef::Sprite(sprite, cells) | GlyphRef::ScaledSprite(sprite, cells) => {
                 sprite_bitmap(&mut self.sprites, system.metrics(), sprite, cells)
             }
         };

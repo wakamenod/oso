@@ -1118,6 +1118,8 @@ mod row_px_tests;
 #[cfg(test)]
 mod save_tests;
 #[cfg(test)]
+mod scaled_tests;
+#[cfg(test)]
 mod starts_tests;
 #[cfg(test)]
 mod test_buffers;

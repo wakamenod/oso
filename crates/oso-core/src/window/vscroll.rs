@@ -1,5 +1,5 @@
 //! Scrolling over rows of mixed heights (ADR 0246, PR 3): the rules of `window.rs` in pixels,
-//! for a window whose rows have blocks among them, and `vscroll`, how far into a unit taller
+//! for a window whose rows have blocks or scaled lines among them (its tall rows), and `vscroll`, how far into a unit taller
 //! than the window its top is.
 //!
 //! Must not depend on: `editor`, `command` or anything that draws.
@@ -12,7 +12,8 @@
 //!   a top: in a tall unit exactly there; else a unit's top, whole, as Emacs scrolls a line with
 //!   `pixel-scroll` off, and a block the view would stop in goes past when the view moves down,
 //!   and to its line when it moves up (ADR 0250).
-//! - A buffer with no blocks never comes here: the row rules count it as before.
+//! - A buffer with no blocks and no scaled lines never comes here: the row rules count it as
+//!   before.
 
 use super::{CONTEXT_LINES, Recenter, Rows};
 use crate::display_map::wrap_map::RowHeights;

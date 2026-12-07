@@ -50,6 +50,7 @@ mod line_prefixes;
 mod opened;
 mod preedit;
 mod prefixed;
+mod scaled;
 pub mod tab_map;
 pub mod wrap_map;
 

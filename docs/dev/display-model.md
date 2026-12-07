@@ -235,6 +235,15 @@ from the screen, the input method's place and the floats at point the cursor's r
 (its PR 4, `Screen::span_px`, `Window::cursor_px`, `FloatRegions::shift`). A block's row is as
 tall as the block (its PR 5), so a screen with blocks may hold more rows than its window has
 cells, or fewer: what reads it by its region's rows takes them from `Screen::in_view`.
+A line can be drawn at a scale (its PR 6): the heading index says which (a display line whose
+first buffer line is a level-1 heading, while a mode turns it on), a view row of such a line
+carries a flag the summary counts, and its rows are a scaled cell tall and wrap at
+`floor(columns × cell width / scaled cell width)` of its own cells. Its columns count those
+cells; `C-n` and `C-p` carry a goal across lines of the two kinds by its pixels
+(`Goal::Scaled`), a click finds its cell by the pixel across, and the renderer shapes its rows
+with a second text system at the scale. Blocks and scaled lines are a window's tall rows: what
+pixel scrolling and the screen's pixel paths take, `Rows::has_tall_rows`, is false for a
+buffer with neither.
 
 ## Soft wrap and motion
 

@@ -2,7 +2,8 @@
 //! wrap mark on those that continue and the lines under their links, the cursor box's cells and a preedit's underlines on each
 //! row it takes (ADR 0069, ADR 0100, ADR 0104), its text faded where a server says it is
 //! unnecessary (ADR 0138), and where a mark drawn as an image spills into a space (ADR 0231).
-//! Each row is drawn at the pixel top and height its screen gives it (ADR 0246).
+//! Each row is drawn at the pixel top and height its screen gives it, and a scaled line's in
+//! its own cells, shaped and rasterized by the scaled text system (ADR 0246).
 //!
 //! Must not depend on: `capture`, `paint` or a font backend.
 
@@ -10,11 +11,12 @@ use std::ops::Range;
 
 use oso_core::frame::{self, CellRect, PixelRect};
 use oso_core::motion;
-use oso_platform::text::{CellMetrics, TextSystem};
+use oso_platform::text::CellMetrics;
 
 use super::bands::fills_cells;
 use super::boxes::{Line, row_lines};
 use super::boxes::{fill_cursor, outline_others};
+use super::highlight::RowCells;
 use super::image_pane::draw_row_pictures;
 use super::labels::draw_labels;
 use super::marks::draw_marks;
@@ -24,8 +26,7 @@ use super::{Covered, Draws, Fade, GlyphSource, RowFaces, line_width};
 use crate::grid::PlacedGlyph;
 use crate::pane::{CursorStyle, Face, Pane, PaneContent, Rules, TextView};
 use crate::rows::{Rows, ShapedRow};
-use crate::sprite::GlyphRef;
-use crate::text::Layout;
+use crate::text::{Layout, TextSystems};
 use oso_core::window::ScreenRow;
 
 /// A text pane's fills, text, pictures, cursors and labels, over what `draw_behind` drew.
@@ -34,7 +35,7 @@ pub(super) fn draw_text_pane<G: GlyphSource>(
     (pane, view): (&Pane<'_>, &TextView<'_>),
     (unscrolled, cursor, hollow, held): (&Layout, Option<CellRect>, bool, usize),
     (metrics, rows): (CellMetrics, &mut Rows),
-    (system, glyphs): (&mut dyn TextSystem, &mut G),
+    (systems, glyphs): (&mut TextSystems<'_>, &mut G),
 ) {
     draw_fills(draws, (view, pane), (unscrolled, cursor), metrics);
     draws.cursor_box = cursor.filter(|_| !hollow);
@@ -45,7 +46,7 @@ pub(super) fn draw_text_pane<G: GlyphSource>(
         // Glyphs take the box's color only where the box is.
         layout = layout.with_cursor(cells);
     }
-    draw_text(draws, view, pane, &layout, rows, system, glyphs);
+    draw_text(draws, view, pane, &layout, rows, systems, glyphs);
     draw_row_pictures(draws, view, unscrolled);
     draws.cursor_box = None;
     draws.held -= held;
@@ -63,7 +64,7 @@ pub(super) fn draw_text_pane<G: GlyphSource>(
     }
     // Over all of it, the cursor box too, and over the rest of the layer (ADR 0116).
     let on = (pane, unscrolled, view.screen);
-    draw_labels(draws, view.labels, on, system, glyphs);
+    draw_labels(draws, view.labels, on, &mut *systems.base, glyphs);
 }
 
 /// The frame's cells under the cursor box of `view` in `region`, if it shows.
@@ -115,11 +116,11 @@ pub(super) fn underline_preedit(
         let Some(shown) = screen.preedit_on(row) else {
             continue;
         };
-        // Each row underlines the part of the preedit it shows.
+        // Each row underlines the part of the preedit it shows, placed before it is indented.
         let row_layout = layout
+            .on_screen_row(screen, row)
             .indented(screen.lead(row))
-            .with_left(screen.origin(row))
-            .on_screen_row(screen, row);
+            .with_left(screen.origin(row));
         let mut underline = |columns: Range<usize>, thickness: f32| {
             let (start, end) = (columns.start.max(shown.start), columns.end.min(shown.end));
             if start >= end {
@@ -186,18 +187,18 @@ fn begin_rows(rows: &mut Rows, view: &TextView) {
 
 /// Draws a window's view of a buffer in `layout`: the rows any pixel of which shows, its plain
 /// text in the faces of its highlights (ADR 0111), but where a jump's labels cover it
-/// (ADR 0116).
+/// (ADR 0116), a scaled line's with the scaled text system (ADR 0246).
 pub(super) fn draw_text<G: GlyphSource>(
     draws: &mut Draws,
     view: &TextView,
     pane: &Pane<'_>,
     layout: &Layout,
     rows: &mut Rows,
-    system: &mut dyn TextSystem,
+    systems: &mut TextSystems<'_>,
     glyphs: &mut G,
 ) {
     let display = &view.display;
-    let metrics = system.metrics();
+    let metrics = systems.base.metrics();
     begin_rows(rows, view);
     let screen = view.screen;
     // From the window's left column; 0 while wrapped.
@@ -247,12 +248,14 @@ pub(super) fn draw_text<G: GlyphSource>(
             line,
             (mark, Some(index)),
             (spliced, styles),
-            system,
+            (systems.of(row.scaled), row.scaled),
         );
-        // Its columns count from its first cluster's.
-        let row_layout = layout.indented(indent).with_left(start - shaped_row.base);
-        // Its cells are where its screen places it (ADR 0246).
-        let row_layout = row_layout.on_screen_row(view.screen, row);
+        // Its cells are where its screen places it, a scaled line's its own (ADR 0246), and
+        // its columns count from its first cluster's.
+        let row_layout = layout.on_screen_row(view.screen, row);
+        let row_layout = row_layout
+            .indented(indent)
+            .with_left(start - shaped_row.base);
         let frame_row = row_layout.frame_cell(index, 0)[0];
         let faces = (view.highlights)
             .map(|highlights| RowFaces::new(highlights, &shaped_row.clusters, &plain, frame_row));
@@ -264,17 +267,9 @@ pub(super) fn draw_text<G: GlyphSource>(
                 .map(|cells| cells.column as i64..(cells.column + cells.columns) as i64),
         });
         let faces = (faces, Covered::on(view.labels, frame_row), fade);
-        let lines = [
-            (shaped_row.underlines(), Line::Under, Face::SessionLink),
-            (shaped_row.strikes(), Line::Through, Face::OrgStrike),
-        ];
-        for (runs, kind, face) in lines {
-            if !runs.is_empty() {
-                let row = (&row_layout, index);
-                let on = (plain.on(frame_row), metrics);
-                row_lines(draws, row, runs, on, (kind, face));
-            }
-        }
+        let on = (plain.on(frame_row), metrics);
+        draw_row_lines(draws, (&row_layout, index), shaped_row, on);
+        let system = systems.of(row.scaled);
         if !draws.row((&row_layout, index), shaped_row, faces, system, glyphs) {
             break;
         }
@@ -284,6 +279,25 @@ pub(super) fn draw_text<G: GlyphSource>(
     if let (Some(first), Some(last)) = (shown.first(), shown.last()) {
         let near = first.line.saturating_sub(shown.len())..=last.line.saturating_add(shown.len());
         rows.evict(shown.len(), near);
+    }
+}
+
+/// Draws the underlines of `shaped`'s links and the strikes of its Org text, behind its glyphs,
+/// as [`row_lines`] does.
+fn draw_row_lines(
+    draws: &mut Draws,
+    row: (&Layout, usize),
+    shaped: &ShapedRow,
+    on: (RowCells<'_>, CellMetrics),
+) {
+    let lines = [
+        (shaped.underlines(), Line::Under, Face::SessionLink),
+        (shaped.strikes(), Line::Through, Face::OrgStrike),
+    ];
+    for (runs, kind, face) in lines {
+        if !runs.is_empty() {
+            row_lines(draws, row, runs, on, (kind, face));
+        }
     }
 }
 
@@ -302,7 +316,7 @@ impl Draws {
         (columns, shaped): (&Range<usize>, &ShapedRow),
         (faces, covered): (&mut Option<RowFaces<'_>>, &mut Covered<'_>),
     ) {
-        let GlyphRef::Sprite(sprite, room) = glyph.key else {
+        let Some((_, room)) = glyph.key.sprite() else {
             return;
         };
         if room <= glyph.cells {
@@ -333,7 +347,7 @@ impl Draws {
         if shows && !cursor && same_ground() && !covered.any(&spill) {
             glyph.cells = room;
         } else {
-            glyph.key = GlyphRef::Sprite(sprite, glyph.cells);
+            glyph.key = glyph.key.with_cells(glyph.cells);
         }
     }
 }

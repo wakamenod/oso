@@ -12,6 +12,9 @@
 //!   `rows`. A 10 MB line costs what a screen of it does.
 
 mod place;
+mod systems;
+
+pub(crate) use systems::TextSystems;
 
 use std::ops::Range;
 
@@ -157,6 +160,11 @@ pub(crate) struct Layout {
     ruled_above: bool,
     /// The pixel top and height of the row drawn, once placed by its screen (ADR 0246).
     placed: Option<[f32; 2]>,
+    /// A scaled line's cells where it draws a window's rows or its gutter's, none where every
+    /// row is in the base cells, and where its row's columns count from once placed on one
+    /// (ADR 0246).
+    scaled: Option<CellMetrics>,
+    across: Option<place::Across>,
 }
 
 impl Layout {
@@ -174,6 +182,8 @@ impl Layout {
             keeps_band_below: false,
             ruled_above: false,
             placed: None,
+            scaled: None,
+            across: None,
         }
     }
 

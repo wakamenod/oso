@@ -9,6 +9,7 @@ use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
 
+use super::fit::Columns;
 use super::{Fit, WrapSnapshot};
 use crate::display_map::DisplaySnapshot;
 use crate::rope::RopeEdit;
@@ -227,7 +228,7 @@ pub(super) enum Work {
     /// Rewraps stale ranges, apart and in order.
     Ranges(Vec<Range<usize>>),
     /// Wraps everything for a window this many columns wide.
-    Columns(usize),
+    Columns(Columns),
 }
 
 /// Work for the app to run off the UI thread. It stops early, giving no report, once a newer

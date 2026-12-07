@@ -474,15 +474,23 @@ fn walk_backward(
 /// Past the last line the cursor goes to the end of the buffer, and before
 /// the first to its start, as Emacs's `next-line` does, and the edge is
 /// reported. The goal is kept for the next vertical move.
+///
+/// On a line drawn at a scale (ADR 0246), whose cells are wider, the goal is
+/// [`Goal::Scaled`], and it lands on a line of the other kind on the cell under
+/// its pixels, as Emacs's `line-move-visual` does: `widths` are a cell's width
+/// and a scaled cell's, in pixels.
 pub fn move_lines(
     display: &DisplaySnapshot,
     selection: &mut Selection,
     n: isize,
+    widths: [u32; 2],
 ) -> Result<(), Edge> {
     let point = display.offset_to_display_point(selection.cursor);
     let goal = selection.goal.unwrap_or_else(|| {
         if point.column > 0 && selection.cursor == line_end(display, point.row) {
             Goal::LineEnd
+        } else if display.line_scaled(point.row) {
+            Goal::Scaled(point.column)
         } else {
             Goal::Column(point.column)
         }
@@ -500,11 +508,25 @@ pub fn move_lines(
     }
     selection.cursor = match goal {
         Goal::LineEnd => line_end(display, target),
-        Goal::Column(column) => {
+        goal => {
+            let column = goal_column(goal, display.line_scaled(target), widths);
             display.display_point_to_offset(DisplayPoint::new(target, column), Bias::Left)
         }
     };
     Ok(())
+}
+
+/// The column `goal` aims at on a line drawn at a scale if `scaled`, whose cells `widths`
+/// says are wider (ADR 0246): its own on a line of its kind, else the cell under its pixels.
+/// [`Goal::LineEnd`] aims past every column.
+pub(crate) fn goal_column(goal: Goal, scaled: bool, [base, wide]: [u32; 2]) -> usize {
+    let (base, wide) = (base.max(1) as usize, wide.max(1) as usize);
+    match (goal, scaled) {
+        (Goal::LineEnd, _) => usize::MAX,
+        (Goal::Column(column), false) | (Goal::Scaled(column), true) => column,
+        (Goal::Column(column), true) => column.saturating_mul(base) / wide,
+        (Goal::Scaled(column), false) => column.saturating_mul(wide) / base,
+    }
 }
 
 /// Moves `selection` to the start of its line, after moving `n - 1` lines
@@ -743,11 +765,11 @@ mod tests {
         // Column 4: after "ab日" on line 0; inside "日本" on line 1.
         let d = display("ab日cd\n日本語\nx\nabcdefgh");
         let mut s = Selection::at(5); // "c", column 4
-        move_lines(&d, &mut s, 1).unwrap();
+        move_lines(&d, &mut s, 1, [1, 1]).unwrap();
         assert_eq!(d.offset_to_display_point(s.cursor), DisplayPoint::new(1, 4));
-        move_lines(&d, &mut s, 1).unwrap();
+        move_lines(&d, &mut s, 1, [1, 1]).unwrap();
         assert_eq!(d.offset_to_display_point(s.cursor), DisplayPoint::new(2, 1));
-        move_lines(&d, &mut s, 1).unwrap();
+        move_lines(&d, &mut s, 1, [1, 1]).unwrap();
         assert_eq!(d.offset_to_display_point(s.cursor), DisplayPoint::new(3, 4));
         assert_eq!(s.goal, Some(Goal::Column(4)));
     }
@@ -756,7 +778,7 @@ mod tests {
     fn a_goal_inside_a_wide_character_lands_at_its_start() {
         let d = display("abc\n日本");
         let mut s = Selection::at(1); // column 1
-        move_lines(&d, &mut s, 1).unwrap();
+        move_lines(&d, &mut s, 1, [1, 1]).unwrap();
         assert_eq!(d.offset_to_display_point(s.cursor), DisplayPoint::new(1, 0));
     }
 
@@ -764,10 +786,10 @@ mod tests {
     fn line_motion_from_a_line_end_tracks_line_ends() {
         let d = display("abc\nabcdef\nab");
         let mut s = Selection::at(3);
-        move_lines(&d, &mut s, 1).unwrap();
+        move_lines(&d, &mut s, 1, [1, 1]).unwrap();
         assert_eq!(s.cursor, line_end(&d, 1));
         assert_eq!(s.goal, Some(Goal::LineEnd));
-        move_lines(&d, &mut s, 1).unwrap();
+        move_lines(&d, &mut s, 1, [1, 1]).unwrap();
         assert_eq!(s.cursor, line_end(&d, 2));
     }
 
@@ -775,21 +797,21 @@ mod tests {
     fn line_motion_past_the_edges_goes_to_the_buffer_ends() {
         let d = display("abc\nde");
         let mut s = Selection::at(5);
-        assert_eq!(move_lines(&d, &mut s, 1), Err(Edge::End));
+        assert_eq!(move_lines(&d, &mut s, 1, [1, 1]), Err(Edge::End));
         assert_eq!(s.cursor, 6);
         let mut s = Selection::at(2);
-        assert_eq!(move_lines(&d, &mut s, -1), Err(Edge::Start));
+        assert_eq!(move_lines(&d, &mut s, -1, [1, 1]), Err(Edge::Start));
         assert_eq!(s.cursor, 0);
         let mut s = Selection::at(2);
-        assert_eq!(move_lines(&d, &mut s, isize::MIN), Err(Edge::Start));
-        assert_eq!(move_lines(&d, &mut s, isize::MAX), Err(Edge::End));
+        assert_eq!(move_lines(&d, &mut s, isize::MIN, [1, 1]), Err(Edge::Start));
+        assert_eq!(move_lines(&d, &mut s, isize::MAX, [1, 1]), Err(Edge::End));
     }
 
     #[test]
     fn line_motion_to_the_first_line_is_not_past_the_edge() {
         let d = display("abc\nde");
         let mut s = Selection::at(5);
-        assert_eq!(move_lines(&d, &mut s, -1), Ok(()));
+        assert_eq!(move_lines(&d, &mut s, -1, [1, 1]), Ok(()));
         assert_eq!(s.cursor, 1);
     }
 
@@ -976,7 +998,7 @@ mod tests {
             let d = display(&text);
             let all = stops(&d);
             let mut s = Selection::at(all[start % all.len()]);
-            let _ = move_lines(&d, &mut s, n);
+            let _ = move_lines(&d, &mut s, n, [1, 1]);
             prop_assert!(all.contains(&s.cursor));
         }
     }

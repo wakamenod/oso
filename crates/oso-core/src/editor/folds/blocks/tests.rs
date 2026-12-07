@@ -45,7 +45,7 @@ fn next_line(editor: &mut Editor, n: isize) {
     let display = editor.current().1.display();
     let window = editor.current_mut().0;
     let _ = window.selections.update(|selection| {
-        let _ = motion::move_lines(&display, selection, n);
+        let _ = motion::move_lines(&display, selection, n, [1, 1]);
         Ok::<(), ()>(())
     });
     editor.follow_cursor();

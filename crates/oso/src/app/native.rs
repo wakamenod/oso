@@ -155,18 +155,19 @@ impl Window {
     }
 
     /// Sets up the renderer for this window, `width` x `height` pixels, drawing text
-    /// with `text_system`.
+    /// with `text_system`, and a scaled line's with `scaled` (ADR 0246).
     pub(super) fn start_renderer(
         &self,
         width: u32,
         height: u32,
-        text_system: Box<dyn TextSystem>,
+        (text_system, scaled): (Box<dyn TextSystem>, Box<dyn TextSystem>),
     ) -> RenderState {
         pollster::block_on(RenderState::new(
             Arc::new(self.0.render_target()),
             width,
             height,
             text_system,
+            scaled,
         ))
     }
 

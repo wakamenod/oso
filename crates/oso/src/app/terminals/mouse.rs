@@ -414,7 +414,7 @@ impl App {
         let inside = grid
             .zip(text)
             .and_then(|(grid, text)| text_place(grid, text, at));
-        let moved = inside.is_some_and(|(y, column)| self.editor.click_point(window, y, column));
+        let moved = inside.is_some_and(|(y, x)| self.editor.click_point(window, y, x));
         if !selected {
             self.editor.select_window(window);
             self.start_released();
@@ -555,15 +555,19 @@ fn term_button(button: MouseButton) -> Button {
 }
 
 /// Where the pointer `at` is in a window's text area `text` on `grid`: its pixel down from the
-/// area's top, by which a click finds its row (ADR 0246), and its cell's column from the area's
-/// left. `None` above the area, left of it, or in the frame's margins.
-fn text_place(grid: PixelGrid, text: CellRect, at: Position) -> Option<(u32, usize)> {
+/// area's top, by which a click finds its row, and across from its left, by which it finds its
+/// cell, a scaled line's wider (ADR 0246). `None` above the area, left of it, or in the frame's
+/// margins.
+fn text_place(grid: PixelGrid, text: CellRect, at: Position) -> Option<(u32, u32)> {
     let (row, column) = grid.cell_at(at.x, at.y)?;
     row.checked_sub(text.row)?;
-    let column = column.checked_sub(text.column)?;
-    let [_, top] = grid.cell(i64::try_from(text.row).ok()?, 0);
-    let y = whole(at.y - f64::from(top));
-    Some((u32::try_from(y).unwrap_or(u32::MAX), column))
+    column.checked_sub(text.column)?;
+    let [left, top] = grid.cell(
+        i64::try_from(text.row).ok()?,
+        i64::try_from(text.column).ok()?,
+    );
+    let px = |value: f64| u32::try_from(whole(value)).unwrap_or(u32::MAX);
+    Some((px(at.y - f64::from(top)), px(at.x - f64::from(left))))
 }
 
 /// `value` rounded down to a whole number, 0 for one below 0 or not finite.

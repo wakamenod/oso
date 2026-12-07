@@ -22,11 +22,16 @@ pub(super) fn add_places(text: &mut Value, screen: &Screen, entries: usize) {
 }
 
 /// Where the frame's cells are on the surface, in physical pixels: the first cell's top-left
-/// corner and a cell's size, or null before the window opens.
+/// corner, a cell's size and a scaled line's cell's (ADR 0246), or null before the window
+/// opens.
 pub fn grid_state(grid: Option<PixelGrid>) -> Value {
     grid.map_or(Value::Null, |grid| {
         let ([x, y], [right, bottom]) = (grid.cell(0, 0), grid.cell(1, 1));
-        json!({ "origin": [x, y], "cell": [right - x, bottom - y] })
+        json!({
+            "origin": [x, y],
+            "cell": [right - x, bottom - y],
+            "scaled": grid.scaled_cell(),
+        })
     })
 }
 
@@ -67,8 +72,12 @@ mod tests {
 
     #[test]
     fn the_grid_is_its_first_cells_corner_and_a_cells_size() {
-        let grid = PixelGrid::new(9.0, 18.0);
-        let expected = json!({ "origin": [8.0, 8.0], "cell": [9.0, 18.0] });
+        let grid = PixelGrid::new(9.0, 18.0).with_scaled(11.0, 22.0);
+        let expected = json!({
+            "origin": [8.0, 8.0],
+            "cell": [9.0, 18.0],
+            "scaled": [11.0, 22.0],
+        });
         assert_eq!(grid_state(Some(grid)), expected);
         assert_eq!(grid_state(None), Value::Null);
     }

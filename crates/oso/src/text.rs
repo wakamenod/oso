@@ -12,6 +12,10 @@ pub const FONT_FAMILIES: &[&str] = &["SF Mono", "Menlo"];
 /// The font size in points, until configuration exists (ADR 0019).
 pub const FONT_SIZE_PT: f32 = 13.0;
 
+/// How much larger a scaled line's font is than the base font: Org's level-1 headings
+/// (ADR 0246, PR 6).
+pub const HEADING_SCALE: f64 = 1.2;
+
 /// Loads the default font for a window at `scale` physical pixels per
 /// point. Where text cannot be drawn (no backend on this OS, or no font),
 /// the grid still exists and nothing is drawn on it.
@@ -40,4 +44,11 @@ pub fn load(scale: f64) -> Box<dyn TextSystem> {
             Box::new(NullTextSystem::new(FONT_SIZE_PT, scale))
         }
     }
+}
+
+/// The base font and a scaled line's, [`HEADING_SCALE`] times as large, for a window at
+/// `scale` (ADR 0246): the renderer draws a scaled line's rows with the second, the same font
+/// at a scale that many times larger.
+pub fn load_both(scale: f64) -> (Box<dyn TextSystem>, Box<dyn TextSystem>) {
+    (load(scale), load(scale * HEADING_SCALE))
 }

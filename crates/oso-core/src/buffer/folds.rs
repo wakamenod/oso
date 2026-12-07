@@ -51,6 +51,15 @@ impl Buffer {
         self.display.set_prefix_rule(&text, rule);
     }
 
+    /// Draws its level-1 headings at the scale, or no longer (ADR 0246). Whether it changed;
+    /// the editor brings the windows along ([`Editor::set_scaled_lines`]).
+    ///
+    /// [`Editor::set_scaled_lines`]: crate::editor::Editor::set_scaled_lines
+    pub(crate) fn set_scaled(&mut self, on: bool) -> bool {
+        let text = self.text().clone();
+        self.display.set_scaled(&text, on)
+    }
+
     /// Whether its stars and bullets are drawn as glyphs (ADR 0240).
     pub(crate) fn glyphs(&self) -> bool {
         self.display.glyphs()

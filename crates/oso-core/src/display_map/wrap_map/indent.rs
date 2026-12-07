@@ -84,6 +84,7 @@ impl<'a> LineIndent<'a> {
         Self {
             fit: Fit {
                 width,
+                scaled: width,
                 indents: false,
             },
             of: None,

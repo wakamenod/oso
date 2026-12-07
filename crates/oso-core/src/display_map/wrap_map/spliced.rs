@@ -88,7 +88,7 @@ impl WrapSnapshot {
             }
         };
         let (mut row_start, mut column) = (from, start.column);
-        let indent = LineIndent::of(self.fit, display, at.row);
+        let indent = LineIndent::of(self.fit.of_line(display, at.row), display, at.row);
         for row in Rows::new(clusters, indent, line_end) {
             out.push(SplicedRow {
                 start: in_buffer(row_start),
@@ -121,13 +121,19 @@ impl WrapSnapshot {
         let mut at = from;
         while at < own {
             let (start, end, _) = self.row_span(display, row);
-            if column(end).saturating_sub(column(start)) > self.fit.width.saturating_add(1) {
+            let width = self.fit.of_line(display, at_line(display, start)).width;
+            if column(end).saturating_sub(column(start)) > width.saturating_add(1) {
                 return own;
             }
             (row, at) = (row + 1, end);
         }
         from
     }
+}
+
+/// The display line of `offset`.
+fn at_line(display: &DisplaySnapshot, offset: usize) -> usize {
+    display.offset_to_display_point(offset).row
 }
 
 #[cfg(test)]

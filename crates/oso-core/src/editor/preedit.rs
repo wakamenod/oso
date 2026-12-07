@@ -5,7 +5,8 @@
 
 use super::Editor;
 use crate::display_map::Preedit;
-use crate::frame::{CellRect, PixelGrid, PixelRect};
+use crate::display_map::wrap_map::RowHeights;
+use crate::frame::{PixelGrid, PixelRect};
 use crate::motion;
 
 impl Editor {
@@ -23,21 +24,24 @@ impl Editor {
         let point = window.cursor_point(&display);
         let cells = motion::cursor_cells(&display, point);
         // With a preedit, its start: the cursor's cell with the preedit laid out (ADR 0104).
-        let place = window.cursor_px((&display, self.row_heights()), self.preedit.as_ref())?;
+        let heights = self.row_heights();
+        let place = window.cursor_px((&display, heights), self.preedit.as_ref())?;
         let region = self.selected_region();
+        // In its row's cells, a scaled line's wider (ADR 0246).
+        let (columns, width) = row_cells(grid, region.columns, place.scaled, heights);
         let start = point.column.max(place.origin);
-        let shown_end = (place.origin.saturating_add(region.columns)).saturating_sub(place.lead);
+        let shown_end = (place.origin.saturating_add(columns)).saturating_sub(place.lead);
         let end = (point.column.saturating_add(cells.max(1))).min(shown_end);
         if place.row >= region.rows || start >= end {
             return None;
         }
-        let cells = grid.rect(CellRect {
-            row: region.row,
-            column: region.column + place.lead + (start - place.origin),
-            rows: 1,
-            columns: end - start,
-        });
-        Some(on_row(cells, (place.top, place.height), grid.rect(region)))
+        let area = grid.rect(region);
+        let cells = PixelRect {
+            x: area.x + (place.lead + start - place.origin) as f32 * width,
+            width: (end - start) as f32 * width,
+            ..area
+        };
+        Some(on_row(cells, (place.top, place.height), area))
     }
 
     /// Where the composition is drawn, for the input method (ADR 0077): the rectangle of its
@@ -64,29 +68,27 @@ impl Editor {
         // Where it starts as its line is laid out with it in (ADR 0104). A preedit that wraps
         // keeps one rectangle, its start's, for now.
         let region = self.selected_region();
+        let heights = self.row_heights();
         let place = window
-            .cursor_px((&display, self.row_heights()), Some(preedit))
+            .cursor_px((&display, heights), Some(preedit))
             .filter(|place| place.row < region.rows)?;
+        // In its row's cells, a scaled line's wider (ADR 0246).
+        let (columns, width) = row_cells(grid, region.columns, place.scaled, heights);
         // Left of the text area when its start is scrolled off; past a line's prefix.
-        let column =
-            (region.column + place.lead) as i64 + point.column as i64 - place.origin as i64;
-        let [x, _] = grid.cell(region.row as i64, column);
+        let column = place.lead as i64 + point.column as i64 - place.origin as i64;
         let area = grid.rect(region);
+        let x = area.x + column as f32 * width;
         let row = on_row(PixelRect { x, ..area }, (place.top, place.height), area);
-        preedit.char_positions(grid.cell_width(), out);
+        preedit.char_positions(width, out);
         if out.is_empty() {
             return None;
         }
-        let [left, _] = grid.cell(0, region.column as i64);
-        let [right, _] = grid.cell(0, (region.column + region.columns) as i64);
+        let (left, right) = (area.x, area.x + columns as f32 * width);
         for position in out.iter_mut() {
             *position = position.clamp(left - x, right - x);
         }
         // Its first cell, on its row.
-        Some(PixelRect {
-            width: grid.cell_width(),
-            ..row
-        })
+        Some(PixelRect { width, ..row })
     }
 
     /// What an input method is composing in the selected window's text: none in isearch, whose
@@ -152,5 +154,14 @@ fn on_row(cells: PixelRect, (top, height): (i64, u32), area: PixelRect) -> Pixel
         y: start.min(end),
         height: (end - start).max(0.0),
         ..cells
+    }
+}
+
+/// The cells a row of a text area `columns` wide holds, and a cell's width in pixels: a scaled
+/// line's if `scaled`, as many as fit the area's pixels (ADR 0246).
+fn row_cells(grid: PixelGrid, columns: usize, scaled: bool, heights: RowHeights) -> (usize, f32) {
+    match scaled {
+        true => (heights.columns(columns).scaled, grid.scaled_cell()[0]),
+        false => (columns, grid.cell_width()),
     }
 }

@@ -150,6 +150,7 @@ impl App {
         if self.editor.window().buffer() != answer {
             return false;
         }
+        let widths = self.editor.cell_widths();
         let (window, buffer) = self.editor.current_mut();
         let display = buffer.display();
         // Rows as `move_lines` moves by: a long line that wraps is several.
@@ -166,7 +167,7 @@ impl App {
         }
         let _ = window
             .selections
-            .update(|selection| move_lines(&display, selection, by));
+            .update(|selection| move_lines(&display, selection, by, widths));
         self.editor.follow_cursor();
         true
     }

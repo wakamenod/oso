@@ -210,7 +210,7 @@ pub(super) fn draw_labels<G: GlyphSource>(
         let Some(fill) = layout.cells_px(screen, *cells) else {
             continue;
         };
-        let on_row = layout.on_index(screen, row);
+        let on_row = layout.on_index_cells(screen, row);
         if !draws.fill_over(fill, span.face) {
             return;
         }

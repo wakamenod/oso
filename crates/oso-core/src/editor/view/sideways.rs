@@ -17,6 +17,7 @@ impl Editor {
         let Some(index) = self.tiled_window_index(id) else {
             return false;
         };
+        let heights = self.row_heights();
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
         if window.rows(&display).wrapped() {
@@ -35,6 +36,9 @@ impl Editor {
             .saturating_add(columns.unsigned_abs())
             .saturating_add(size.columns);
         let mut widest = 0;
+        // A scaled line's row holds fewer of its wider cells, so it needs as many more columns
+        // of the view's to show its end (ADR 0246).
+        let fewer = size.columns - heights.columns(size.columns).scaled.min(size.columns);
         if columns > 0 {
             let rows = window.rows(&display);
             for row in top..top.saturating_add(size.rows) {
@@ -44,7 +48,12 @@ impl Editor {
                     true => display.offset_to_display_point(rows.start(row)).row,
                     false => row,
                 };
-                widest = widest.max(display.row_cells(line));
+                let cells = display.row_cells(line);
+                let cells = match display.line_scaled(line) {
+                    true => cells.saturating_add(fewer),
+                    false => cells,
+                };
+                widest = widest.max(cells);
                 if widest >= wanted {
                     break;
                 }

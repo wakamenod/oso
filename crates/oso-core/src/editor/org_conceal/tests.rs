@@ -205,14 +205,15 @@ fn a_line_motion_lands_by_the_line_it_reaches_as_typed() {
     // The cursor after `[[t][d]]` on the first line, column 8 as typed.
     let (mut editor, id) = opened("[[t][d]] x\n[[t][d]] y\n", true);
     move_to(&mut editor, 8);
-    let step = |display: &DisplaySnapshot, s: &mut Selection| motion::move_lines(display, s, 1);
+    let step =
+        |display: &DisplaySnapshot, s: &mut Selection| motion::move_lines(display, s, 1, [1, 1]);
     editor.begin_command();
     editor.show_landing_lines_as_typed(step);
     let (window, buffer) = editor.current_mut();
     let display = buffer.display();
     let _ = window
         .selections
-        .update(|s| motion::move_lines(&display, s, 1));
+        .update(|s| motion::move_lines(&display, s, 1, [1, 1]));
     editor.end_command();
     // Column 8 of the second line as typed, not as concealed.
     assert_eq!(editor.window().selections.primary().cursor, 19);

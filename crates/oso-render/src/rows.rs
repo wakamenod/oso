@@ -41,6 +41,8 @@
 //! - A terminal's grid rows are kept by their index, and reused while their generation
 //!   and their columns hold, without reading them (ADR 0120). The caller reads a row into
 //!   [`RowInput`] when it changes.
+//! - A scaled line's row (ADR 0246) is shaped by the scaled font's text system, placed in its
+//!   wider cells, and its glyphs keyed as scaled; a row kept at the other scale is shaped again.
 
 use std::collections::HashMap;
 use std::ops::{Range, RangeInclusive};
@@ -80,6 +82,8 @@ pub(crate) struct ShapedRow {
     revision: u64,
     /// Whether it was read with a preedit, which the revision says nothing of.
     spliced: bool,
+    /// Whether it was shaped as a scaled line's (ADR 0246), by the scaled text system.
+    scaled: bool,
     /// The column of its line where it draws the wrap mark, if it continues.
     mark: Option<usize>,
     /// The frame it was last drawn in, which keeps it from eviction.
@@ -310,7 +314,7 @@ impl Rows {
                 boxes: &mut self.boxes,
             });
             self.revision = generation;
-            self.keep(key, 0..columns, system, false);
+            self.keep(key, 0..columns, (system, false), false);
         }
         let frame = self.frame;
         let shaped = self.rows.entry(key).or_default();
@@ -362,7 +366,7 @@ impl Rows {
             (line, columns),
             (None, None),
             (preedit, None),
-            system,
+            (system, false),
         )
     }
 
@@ -372,14 +376,15 @@ impl Rows {
     /// `columns`, and while the revision holds, it is reused if its columns and its mark are
     /// as they were. A row with no entry takes the one its place on the screen, `slot`, had
     /// in the last frame, and is compared with it. A `preedit` goes in at its column, and its
-    /// text is in the styles `styles` gives it, if its view has any.
+    /// text is in the styles `styles` gives it, if its view has any. `system` shapes it, a
+    /// scaled line's if `scaled` (ADR 0246); a row kept at the other scale is shaped again.
     pub(crate) fn view_row(
         &mut self,
         display: &DisplaySnapshot,
         (line, columns): (usize, Range<usize>),
         (mark, slot): (Option<usize>, Option<usize>),
         (preedit, styles): (Option<(usize, &Preedit)>, Option<&Highlights>),
-        system: &mut dyn TextSystem,
+        (system, scaled): (&mut dyn TextSystem, bool),
     ) -> &ShapedRow {
         let key = (line, columns.start);
         if let Some(slot) = slot {
@@ -391,6 +396,7 @@ impl Rows {
                 shaped.revision == revision
                     && shaped.columns == columns
                     && shaped.mark == mark
+                    && shaped.scaled == scaled
                     && !shaped.spliced
                     && !shaped.moved
                     && looks::same(styles, &shaped.clusters, shaped.looks.as_deref())
@@ -408,7 +414,7 @@ impl Rows {
         if let Some(highlights) = styles.filter(|_| preedit.is_none()) {
             self.put_looks(highlights);
         }
-        let shaped = self.keep(key, columns, system, false);
+        let shaped = self.keep(key, columns, (system, scaled), false);
         shaped.spliced = preedit.is_some();
         shaped.mark = mark;
         shaped
@@ -426,7 +432,7 @@ impl Rows {
         system: &mut dyn TextSystem,
     ) -> &ShapedRow {
         self.read_line(spans, marks, end);
-        self.keep((row, 0), 0..end, system, true)
+        self.keep((row, 0), 0..end, (system, false), true)
     }
 
     /// Notes the keys this frame draws, before it draws them, so that a row takes the entry of
@@ -463,12 +469,13 @@ impl Rows {
     /// Makes what was just read the shaped `row`, shaping it unless the cache
     /// already has the same input. A short line of one piece, such as a line number, is a
     /// piece kept by its text too, so a scroll that moves numbers to other rows shapes only
-    /// the new one, and a number that changes face shapes nothing (ADR 0105).
+    /// the new one, and a number that changes face shapes nothing (ADR 0105). A scaled line's
+    /// row is shaped by `system`, the scaled one, and placed in its cells (ADR 0246).
     fn keep(
         &mut self,
         key: (usize, usize),
         columns: Range<usize>,
-        system: &mut dyn TextSystem,
+        (system, scaled): (&mut dyn TextSystem, bool),
         line: bool,
     ) -> &mut ShapedRow {
         let kept_whole = line && self.text.len() <= KEPT_PIECE_BYTES;
@@ -482,10 +489,11 @@ impl Rows {
             || shaped.breaks != self.breaks
             || shaped.styles() != self.looks.styles
             || shaped.sprites != self.sprites_at
+            || shaped.scaled != scaled
         {
             self.shaped += 1;
             shape_pieces(
-                system,
+                (&mut *system, scaled),
                 &self.text,
                 (&self.breaks, &self.looks.styles),
                 &mut self.pieces,
@@ -503,6 +511,13 @@ impl Rows {
                 &self.sprites_at,
                 &mut shaped.glyphs,
             );
+            if scaled {
+                shaped
+                    .glyphs
+                    .iter_mut()
+                    .for_each(|g| g.key = g.key.scaled());
+            }
+            shaped.scaled = scaled;
             shaped.text.clone_from(&self.text);
             shaped.graphemes.clone_from(&self.graphemes);
             shaped.breaks.clone_from(&self.breaks);
@@ -569,6 +584,9 @@ fn space_after(text: &str, graphemes: &[Grapheme], index: usize) -> bool {
         && next.cells == 1
         && text.get(next.byte as usize..end) == Some(" ")
 }
+
+#[cfg(test)]
+mod scaled_tests;
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -706,10 +724,7 @@ pub(crate) mod tests {
     /// Each glyph's column, and its mark if it is one.
     fn sprites_of(row: &ShapedRow) -> Vec<(usize, Option<Sprite>)> {
         (row.glyphs.iter())
-            .map(|g| match g.key {
-                GlyphRef::Sprite(sprite, _) => (g.column, Some(sprite)),
-                GlyphRef::Font(_) => (g.column, None),
-            })
+            .map(|g| (g.column, g.key.sprite().map(|(sprite, _)| sprite)))
             .collect()
     }
 
@@ -913,9 +928,9 @@ pub(crate) mod tests {
         let drawn: Vec<_> = shaped
             .glyphs
             .iter()
-            .filter_map(|glyph| match glyph.key {
-                GlyphRef::Sprite(sprite, room) => Some((glyph.column, sprite, room, glyph.face)),
-                GlyphRef::Font(_) => None,
+            .filter_map(|glyph| {
+                let (sprite, room) = glyph.key.sprite()?;
+                Some((glyph.column, sprite, room, glyph.face))
             })
             .collect();
         assert_eq!(
@@ -1027,7 +1042,7 @@ pub(crate) mod tests {
             (2, 0..3),
             (Some(3), None),
             (None, None),
-            &mut system,
+            (&mut system, false),
         );
         assert_eq!(
             system.shaped[system.shaped.len() - 2..],
@@ -1039,10 +1054,16 @@ pub(crate) mod tests {
             (2, 0..3),
             (Some(3), None),
             (None, None),
-            &mut system,
+            (&mut system, false),
         );
         assert_eq!(rows.shaped_count(), shaped, "from the cache");
-        rows.view_row(&display, (2, 0..3), (None, None), (None, None), &mut system);
+        rows.view_row(
+            &display,
+            (2, 0..3),
+            (None, None),
+            (None, None),
+            (&mut system, false),
+        );
         assert_eq!(
             rows.shaped_count(),
             shaped + 1,
@@ -1068,7 +1089,7 @@ pub(crate) mod tests {
                     (line, 0..128),
                     (None, Some(place)),
                     (None, None),
-                    &mut system,
+                    (&mut system, false),
                 );
                 shown(row).into_iter().map(|(c, _)| c).collect()
             })
@@ -1114,7 +1135,7 @@ pub(crate) mod tests {
                 (0, columns),
                 (None, Some(0)),
                 (None, None),
-                &mut system,
+                (&mut system, false),
             );
             shown(row).into_iter().map(|(c, _)| c).collect()
         };

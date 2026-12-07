@@ -42,7 +42,7 @@ impl Editor {
         let before = (window.scroll(), window.vscroll());
         // The rows the wheel reaches, wrapped first if provisional (ADR 0103).
         realize_lines(window, &display, rows);
-        if window.rows(&display).has_blocks() {
+        if window.rows(&display).has_tall_rows() {
             let next = window
                 .px_rows(&display, heights)
                 .wheel(window.top_px(&display, heights), rows);
@@ -108,7 +108,7 @@ impl Editor {
 
     fn scroll_screen_at(&mut self, index: usize, forward: bool) -> Result<bool, Edge> {
         let rows = self.windows[index].size().rows;
-        if self.has_blocks(index) {
+        if self.has_tall_rows(index) {
             let lines = isize::try_from(rows).unwrap_or(isize::MAX);
             let lines = if forward { lines } else { -lines };
             return self.scroll_px_at(index, lines, |px, at| px.screen(at, forward));
@@ -150,7 +150,7 @@ impl Editor {
         index: usize,
         lines: isize,
     ) -> Result<bool, Edge> {
-        if self.has_blocks(index) {
+        if self.has_tall_rows(index) {
             return self.scroll_px_at(index, lines, |px, at| px.lines(at, lines));
         }
         let (window, buffer) = self.window_mut(index);
@@ -194,11 +194,11 @@ impl Editor {
         Ok(moved)
     }
 
-    /// Whether the rows of the window at `index` have blocks among them, so that it scrolls by
-    /// pixels (ADR 0246).
-    pub(in crate::editor) fn has_blocks(&self, index: usize) -> bool {
+    /// Whether the rows of the window at `index` are of more than one height, a block's or a
+    /// scaled line's among them, so that it scrolls by pixels (ADR 0246).
+    pub(in crate::editor) fn has_tall_rows(&self, index: usize) -> bool {
         let window = &self.windows[index];
-        window.rows(&self.shown(window).display()).has_blocks()
+        window.rows(&self.shown(window).display()).has_tall_rows()
     }
 
     /// Scrolls the selected window so that its primary cursor's view row is where `target`
@@ -224,7 +224,7 @@ impl Editor {
         let cursor = window.selections.primary().cursor;
         window.realize(&display, cursor, window.size().rows);
         let row = window.cursor_row(&display);
-        let moved = if window.rows(&display).has_blocks() {
+        let moved = if window.rows(&display).has_tall_rows() {
             let top = window.px_rows(&display, heights).recenter(row, target);
             window.set_top_px(top, &display, heights)
         } else {

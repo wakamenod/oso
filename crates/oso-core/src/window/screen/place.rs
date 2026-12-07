@@ -15,14 +15,14 @@ use crate::motion;
 
 impl Screen {
     /// Gives each row its top and height: a block's row keeps the block's, the others a row of
-    /// text's.
+    /// text's, a scaled line's taller (ADR 0246).
     pub(super) fn place(&mut self) {
-        let text = self.heights.text_row();
+        let heights = self.heights;
         let mut top = 0_u32;
         for row in &mut self.rows {
             row.top = top;
             if row.block.is_none() {
-                row.height = text;
+                row.height = heights.row(row.scaled);
             }
             top = top.saturating_add(row.height);
         }
@@ -82,6 +82,8 @@ pub(crate) struct CursorPx {
     /// window, and its height, as [`Screen::span_px`] gives them for the screen's row.
     pub(crate) top: i64,
     pub(crate) height: u32,
+    /// Whether its line is drawn at a scale, whose cells are wider (ADR 0246).
+    pub(crate) scaled: bool,
 }
 
 impl Window {
@@ -95,29 +97,30 @@ impl Window {
         preedit: Option<&Preedit>,
     ) -> Option<CursorPx> {
         let (row, origin, lead) = self.cursor_place((display, heights), preedit)?;
-        let text = i64::from(heights.text_row());
+        let cursor = self.selections.primary().cursor.min(display.len());
+        let line = display.offset_to_display_point(cursor).row;
+        let scaled = display.line_scaled(line);
+        let text = i64::from(heights.row(scaled));
         let rows = self.rows(display);
-        let top = if rows.has_blocks() {
+        let top = if rows.has_tall_rows() {
             let (first, above, _) = self
                 .px_rows(display, heights)
                 .shown(self.top_px(display, heights));
-            let cursor = self.selections.primary().cursor.min(display.len());
-            let line = display.offset_to_display_point(cursor).row;
             let line_row = rows.row_of(motion::line_start(display, line)).max(first);
-            // The cursor's row among its line's, those before it rows of text.
+            // The cursor's row among its line's, those before it rows of text at its scale.
             let within = row.checked_sub(line_row - first)?;
             let px = |y| rows.top(y, heights) as i64;
             px(line_row) - px(first) + within as i64 * text - i64::from(above)
         } else {
             row as i64 * text
         };
-        let height = heights.text_row();
         Some(CursorPx {
             row,
             origin,
             lead,
             top,
-            height,
+            height: heights.row(scaled),
+            scaled,
         })
     }
 }

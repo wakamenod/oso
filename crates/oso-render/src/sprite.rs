@@ -135,11 +135,17 @@ pub struct Sprites<'a> {
     pub marks: &'a [usize],
 }
 
-/// What a placed glyph draws: a font's glyph, or a mark as wide as `cells` cells.
+/// What a placed glyph draws: a font's glyph, or a mark as wide as `cells` cells, each at the
+/// base size or on a scaled line (ADR 0246). A scaled line's glyph comes from the scaled
+/// font's text system, whose keys may equal the base's, and a scaled mark is as large as its
+/// wider cells, so the atlas keeps each apart from the base one and rasterizes it with the
+/// scaled system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum GlyphRef {
     Font(GlyphKey),
     Sprite(Sprite, u32),
+    ScaledFont(GlyphKey),
+    ScaledSprite(Sprite, u32),
 }
 
 impl GlyphRef {
@@ -147,8 +153,36 @@ impl GlyphRef {
     #[cfg(test)]
     pub(crate) fn font(self) -> GlyphKey {
         match self {
-            Self::Font(key) => key,
-            Self::Sprite(..) => panic!("a mark, not a font's glyph"),
+            Self::Font(key) | Self::ScaledFont(key) => key,
+            Self::Sprite(..) | Self::ScaledSprite(..) => panic!("a mark, not a font's glyph"),
+        }
+    }
+
+    /// The same on a scaled line (ADR 0246).
+    pub(crate) fn scaled(self) -> Self {
+        match self {
+            Self::Font(key) => Self::ScaledFont(key),
+            Self::Sprite(sprite, cells) => Self::ScaledSprite(sprite, cells),
+            scaled => scaled,
+        }
+    }
+
+    /// The mark it draws and the cells it is as wide as, if it is a mark.
+    pub(crate) fn sprite(self) -> Option<(Sprite, u32)> {
+        match self {
+            Self::Sprite(sprite, cells) | Self::ScaledSprite(sprite, cells) => {
+                Some((sprite, cells))
+            }
+            Self::Font(_) | Self::ScaledFont(_) => None,
+        }
+    }
+
+    /// The same mark, at the same size, as wide as `cells` cells; a font's glyph as it is.
+    pub(crate) fn with_cells(self, cells: u32) -> Self {
+        match self {
+            Self::Sprite(sprite, _) => Self::Sprite(sprite, cells),
+            Self::ScaledSprite(sprite, _) => Self::ScaledSprite(sprite, cells),
+            font => font,
         }
     }
 }

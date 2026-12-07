@@ -181,6 +181,7 @@ impl Editor {
     /// [`CursorError::NoMark`] or [`CursorError::TooMany`], and nothing changes.
     pub fn edit_lines(&mut self) -> Result<(), CursorError> {
         self.drop_cursor_search();
+        let widths = self.cell_widths();
         let (window, buffer) = self.current();
         let primary = *window.selections.primary();
         let mark = primary.mark.ok_or(CursorError::NoMark)?;
@@ -190,19 +191,24 @@ impl Editor {
         if rows.clone().count() > MAX_CURSORS {
             return Err(CursorError::TooMany);
         }
-        let goal = primary.goal.unwrap_or(Goal::Column(at.column));
-        let parts: Vec<Selection> =
-            rows.clone()
-                .map(|row| Selection {
-                    cursor: match goal {
-                        Goal::Column(column) => display
-                            .display_point_to_offset(DisplayPoint::new(row, column), Bias::Left),
-                        Goal::LineEnd => motion::line_end(&display, row),
-                    },
-                    mark: None,
-                    goal: Some(goal),
-                })
-                .collect();
+        let goal = primary.goal.unwrap_or(match display.line_scaled(at.row) {
+            true => Goal::Scaled(at.column),
+            false => Goal::Column(at.column),
+        });
+        let parts: Vec<Selection> = rows
+            .clone()
+            .map(|row| Selection {
+                cursor: match goal {
+                    Goal::LineEnd => motion::line_end(&display, row),
+                    goal => {
+                        let column = motion::goal_column(goal, display.line_scaled(row), widths);
+                        display.display_point_to_offset(DisplayPoint::new(row, column), Bias::Left)
+                    }
+                },
+                mark: None,
+                goal: Some(goal),
+            })
+            .collect();
         let ring = *window.selections.mark_ring();
         let primary = at.row - rows.start();
         let Some(set) = SelectionSet::from_parts(parts, primary) else {

@@ -285,10 +285,10 @@ fn row_columns(
         return from..end.column;
     }
     // Past a line's last row, or a row with no mark, which draws to the edge.
-    if screen.mark(row).is_none() {
+    let Some(width) = screen.mark(row) else {
         return from..usize::MAX;
-    }
-    let mark = (screen.origin(row).saturating_add(screen.width())).saturating_sub(screen.lead(row));
+    };
+    let mark = (screen.origin(row).saturating_add(width)).saturating_sub(screen.lead(row));
     // The next row starts past the mark's column when a space hangs in it.
     let hanging = row.end_column > mark && from <= mark;
     from..mark + usize::from(hanging)

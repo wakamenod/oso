@@ -42,6 +42,7 @@ impl Screen {
             block: Some(ScreenBlock { key: block.key }),
             top: 0,
             height,
+            scaled: false,
         });
     }
 }

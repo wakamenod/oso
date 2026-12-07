@@ -6,21 +6,27 @@
 //!   a [`RowHeights`]'s base while seeking, so a new font size rebuilds no window's rows.
 //! - A block is one row as tall as its own physical pixels (its PR 5), which the summary sums
 //!   apart: a mode sets its blocks again when the scale factor changes.
-//! - Rows at one scale (its PR 6) will be one more count and one more term in [`Weights::px`].
+//! - Rows of lines drawn at the scale (its PR 6) are counted too, and weighed by the scaled
+//!   cell's height: one more count and one more term in [`Weights::px`]. That fits one scale.
 //! - A `y` is a row as the screen counts them (`ys.rs`); a `px` is a pixel from the buffer's
 //!   first row's top.
 
 use std::cmp::Ordering;
 
+use super::fit::Columns;
 use super::ys::Ys;
 use super::{AtY, Row, Start, WrapItem, WrapSnapshot, WrapSummary};
 use crate::sum_tree::{Bias, SeekTarget};
 
 /// The heights of a window's rows of text in whole physical pixels (ADR 0246): a base row's,
-/// the font's cell height. A block's row is as tall as the block.
+/// the font's cell height, and a scaled line's row's, the scaled font's. A block's row is as
+/// tall as the block. Beside them, a cell's width and a scaled cell's, which say how many of
+/// its cells a scaled line's row holds and where a pixel across it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct RowHeights {
     base: u32,
+    scaled: u32,
+    widths: [u32; 2],
 }
 
 impl Default for RowHeights {
@@ -31,9 +37,63 @@ impl Default for RowHeights {
 }
 
 impl RowHeights {
-    /// Rows `base` pixels tall, at least 1.
+    /// Rows `base` pixels tall, at least 1, a scaled line's too.
     pub(crate) fn new(base: u32) -> Self {
-        Self { base: base.max(1) }
+        Self::with_scaled(base, base)
+    }
+
+    /// Rows `base` pixels tall, and a scaled line's `scaled`, each at least 1, in cells a
+    /// pixel wide.
+    pub(crate) fn with_scaled(base: u32, scaled: u32) -> Self {
+        Self::of_cells([1, base], [1, scaled])
+    }
+
+    /// The rows of cells `base` pixels wide and tall, and a scaled line's of cells `scaled`,
+    /// each at least 1.
+    pub(crate) fn of_cells(base: [u32; 2], scaled: [u32; 2]) -> Self {
+        Self {
+            base: base[1].max(1),
+            scaled: scaled[1].max(1),
+            widths: [base[0].max(1), scaled[0].max(1)],
+        }
+    }
+
+    /// A cell's width in pixels, a scaled line's if `scaled`.
+    pub(crate) fn cell_width(self, scaled: bool) -> u32 {
+        self.widths[usize::from(scaled)]
+    }
+
+    /// A text area `columns` cells wide, in its cells and in a scaled line's: as many as fit
+    /// its pixels, `floor(columns × cell width / scaled cell width)` (ADR 0246).
+    pub(crate) fn columns(self, columns: usize) -> Columns {
+        let [base, scaled] = self.widths.map(|width| width as usize);
+        Columns {
+            base: columns,
+            scaled: columns.saturating_mul(base) / scaled,
+        }
+    }
+
+    /// The base cells under the left edge of `cells` cells of a row, a scaled line's if
+    /// `scaled`: where across the frame's grid a float at a scaled cell starts (ADR 0246).
+    pub(crate) fn base_cells(self, cells: usize, scaled: bool) -> usize {
+        match scaled {
+            true => cells.saturating_mul(self.widths[1] as usize) / self.widths[0] as usize,
+            false => cells,
+        }
+    }
+
+    /// The cell column of a row that holds pixel `x` from its left, a scaled line's if
+    /// `scaled`.
+    pub(crate) fn column_at(self, x: u32, scaled: bool) -> usize {
+        (x / self.cell_width(scaled)) as usize
+    }
+
+    /// The height of a row of text in pixels, of a scaled line's if `scaled`.
+    pub(crate) fn row(self, scaled: bool) -> u32 {
+        match scaled {
+            true => self.scaled,
+            false => self.base,
+        }
     }
 
     /// A base row's height in pixels.
@@ -63,20 +123,30 @@ impl RowHeights {
     fn weights(self) -> Weights {
         Weights {
             row: self.base as usize,
+            scaled: self.scaled as usize,
         }
     }
 }
 
-/// Pixels a row of text.
+/// Pixels a row of text, and a row of a scaled line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Weights {
     pub(super) row: usize,
+    pub(super) scaled: usize,
 }
 
 impl Weights {
-    /// The pixels of the rows before `start`, the blocks' among them.
+    /// The pixels of the rows before `start`, the blocks' and scaled lines' among them.
     fn px(self, start: &Start) -> usize {
-        start.rows * self.row + start.block_px
+        (start.rows - start.scaled) * self.row + start.scaled * self.scaled + start.block_px
+    }
+
+    /// The pixels of `row`, a row of text.
+    fn of(self, row: Row) -> usize {
+        match row.scaled() {
+            true => self.scaled,
+            false => self.row,
+        }
     }
 }
 
@@ -120,13 +190,43 @@ impl WrapSnapshot {
     }
 
     pub(super) fn px_count_with(&self, weights: Weights) -> usize {
-        self.row_count() * weights.row + self.tree.summary().block_px
+        let scaled = self.scaled_rows();
+        (self.row_count() - scaled) * weights.row
+            + scaled * weights.scaled
+            + self.tree.summary().block_px
+    }
+
+    /// The rows of lines drawn at a scale. O(1).
+    pub(crate) fn scaled_rows(&self) -> usize {
+        self.tree.summary().scaled
+    }
+
+    /// Whether rows are of more than one height: blocks or scaled lines are among them. O(1).
+    pub(crate) fn has_tall_rows(&self) -> bool {
+        self.block_rows() > 0 || self.scaled_rows() > 0
     }
 
     pub(super) fn height_with(&self, y: usize, weights: Weights) -> usize {
         match self.at_y(y) {
+            AtY::Text(row) if self.row_scaled(row) => weights.scaled,
             AtY::Text(_) => weights.row,
             AtY::Block { row } => self.block_px_below(row),
+        }
+    }
+
+    /// Whether view row `row` is of a line drawn at a scale. O(1) with none, else O(log n).
+    pub(crate) fn row_scaled(&self, row: usize) -> bool {
+        if self.scaled_rows() == 0 {
+            return false;
+        }
+        let mut cursor = self.tree.cursor::<(super::ViewRows, Start)>();
+        cursor.seek(&super::ViewRows(row), Bias::Right);
+        let start = cursor.start().1;
+        match cursor.item() {
+            Some(WrapItem::Rows(rows)) => {
+                rows.get(row - start.rows).is_some_and(|row| row.scaled())
+            }
+            _ => false,
         }
     }
 
@@ -147,7 +247,7 @@ impl WrapSnapshot {
         if y >= self.y_count() {
             return self.px_count_with(weights);
         }
-        if self.block_rows() == 0 {
+        if !self.has_tall_rows() {
             return y * weights.row;
         }
         let mut cursor = self.tree.cursor::<(Ys, Start)>();
@@ -159,11 +259,11 @@ impl WrapSnapshot {
             // Lines, each one row, none with a block.
             return px + (y - at) * weights.row;
         };
-        for row in rows.iter() {
+        for &row in rows.iter() {
             if y == at {
                 break;
             }
-            px += weights.row;
+            px += weights.of(row);
             at += 1;
             if row.below > 0 {
                 if y == at {
@@ -183,7 +283,7 @@ impl WrapSnapshot {
             let height = self.height_with(last, weights);
             return (last, offset(height - 1));
         }
-        if self.block_rows() == 0 {
+        if !self.has_tall_rows() {
             return (px / weights.row, offset(px % weights.row));
         }
         let mut cursor = self.tree.cursor::<Start>();
@@ -195,11 +295,12 @@ impl WrapSnapshot {
             let into = px - top;
             return (y + into / weights.row, offset(into % weights.row));
         };
-        for row in rows.iter() {
-            if px < top + weights.row {
+        for &row in rows.iter() {
+            let height = weights.of(row);
+            if px < top + height {
                 return (y, offset(px - top));
             }
-            top += weights.row;
+            top += height;
             y += 1;
             let block = usize::from(row.below);
             if px < top + block {

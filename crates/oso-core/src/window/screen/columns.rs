@@ -1,6 +1,6 @@
 //! Where a [`Screen`]'s row draws its line's columns (ADR 0104): the column at the text area's
 //! left edge, the blank cells before it (a line's prefix, ADR 0237), the columns it draws and
-//! the mark's.
+//! the mark's. A scaled line's row counts them all in its own cells, fewer to a row (ADR 0246).
 //!
 //! Must not depend on: `editor`, `command` or anything that draws.
 
@@ -9,6 +9,23 @@ use std::ops::Range;
 use super::{Screen, ScreenRow};
 
 impl Screen {
+    /// The cells `row` holds across the text area: its columns, or as many of a scaled line's
+    /// wider cells as fit its pixels (ADR 0246).
+    pub fn row_columns(&self, row: &ScreenRow) -> usize {
+        match row.scaled {
+            true => self.scaled_columns,
+            false => self.columns,
+        }
+    }
+
+    /// The cells a wrapped `row`'s text takes, as [`Screen::width`], in its own cells.
+    fn row_width(&self, row: &ScreenRow) -> usize {
+        match row.scaled {
+            true => self.scaled_width,
+            false => self.width,
+        }
+    }
+
     /// The column of `row`'s line drawn at the text area's left edge, after its [lead](Self::lead);
     /// on an indented row, the one that would be, before its first.
     pub fn origin(&self, row: &ScreenRow) -> usize {
@@ -29,7 +46,7 @@ impl Screen {
     /// The column of `row`'s line past the last one the text area holds.
     pub fn shown_end(&self, row: &ScreenRow) -> usize {
         self.origin(row)
-            .saturating_add(self.columns)
+            .saturating_add(self.row_columns(row))
             .saturating_sub(self.lead(row))
     }
 
@@ -39,10 +56,11 @@ impl Screen {
     /// from, draws to the window's edge with no mark, as a row that does not wrap (ADR 0104).
     fn marked(&self, row: &ScreenRow) -> bool {
         let cells = (row.end_column.saturating_sub(row.column)).saturating_add(row.indent);
+        let width = self.row_width(row);
         row.continues
-            && self.width < self.columns
-            && (cells <= self.width
-                || (cells == self.width + 1
+            && width < self.row_columns(row)
+            && (cells <= width
+                || (cells == width + 1
                     && self.hanging.binary_search(&(row.line, row.column)).is_ok()))
     }
 
@@ -51,9 +69,9 @@ impl Screen {
     /// column after, or than the window's edge on one without.
     pub fn drawn(&self, row: &ScreenRow) -> Range<usize> {
         let cells = if self.marked(row) {
-            self.width
+            self.row_width(row)
         } else {
-            self.columns
+            self.row_columns(row)
         };
         let start = row.column.saturating_add(self.left);
         let end = self
@@ -77,6 +95,6 @@ impl Screen {
     /// The text area's column of `row`'s mark, if it draws one: the line's column there is
     /// `origin + mark - lead`.
     pub fn mark(&self, row: &ScreenRow) -> Option<usize> {
-        self.marked(row).then_some(self.width)
+        self.marked(row).then(|| self.row_width(row))
     }
 }

@@ -18,7 +18,7 @@ use super::follow::clip_selections;
 use crate::buffer::{Buffer, BufferId};
 use crate::display_map::DisplaySnapshot;
 use crate::display_map::wrap_map::WrapMap;
-use crate::frame::{self, CellRect, FrameSize, WindowRegions};
+use crate::frame::{self, CellRect, FrameLayout, FrameSize, WindowRegions};
 use crate::minibuffer::PromptId;
 use crate::selection::MarkActive;
 use crate::window::{Place, Window, WindowId};
@@ -226,7 +226,7 @@ impl Editor {
         let shown = self.buffer(buffer)?;
         let display = shown.display();
         let revision = shown.revision();
-        wrap_as(&mut window, shown);
+        wrap_as(&mut window, shown, &self.frame);
         if let Some(Place {
             mut selections,
             scroll,
@@ -279,15 +279,20 @@ impl Editor {
 }
 
 /// Wraps `window`'s rows of `shown` as a window that shows it would, at its width.
-fn wrap_as(window: &mut Window, shown: &Buffer) {
-    wrap_as_display(window, shown, &shown.display());
+fn wrap_as(window: &mut Window, shown: &Buffer, frame: &FrameLayout) {
+    wrap_as_display(window, (shown, &shown.display()), frame);
 }
 
 /// Wraps `window`'s rows of `display`, `shown`'s text or one made from it, as a window that
-/// shows `shown` would, at its width.
-fn wrap_as_display(window: &mut Window, shown: &Buffer, display: &DisplaySnapshot) {
+/// shows `shown` would, at its width, in `frame`'s cells.
+fn wrap_as_display(
+    window: &mut Window,
+    (shown, display): (&Buffer, &DisplaySnapshot),
+    frame: &FrameLayout,
+) {
     let columns = window.size().columns;
     if shown.wraps() && columns > 0 {
+        let columns = frame.row_heights().columns(columns);
         let mut wrap = WrapMap::provisional(display, columns, shown.is_native_session());
         wrap.refill();
         window.set_wrap(Some(wrap), display, display.revision());
