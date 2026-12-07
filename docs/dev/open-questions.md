@@ -538,8 +538,8 @@ item notes when it must be settled.
   (`C-c C-o`, which would be `Person` and follow `browser_show`'s rules), `:tangle yes` with a
   fixed extension table, `:comments`, and whether `[org] startup-folded` is needed.
 - PDF on Linux and Windows: pdfium, a pure-Rust renderer (hayro) or the person's `mutool` or
-  `pdftoppm`; and the image helper's sandboxes there, landlock and seccomp, a job object and an
-  AppContainer ([ADR 0231](adr/0231-images-and-pdfs.md)).
+  `pdftoppm` ([ADR 0231](adr/0231-images-and-pdfs.md)). The image helper's sandboxes there are
+  [ADR 0251](adr/0251-the-view-helpers-sandboxes-on-linux-and-windows.md)'s.
 - PDF annotations (the author's `h`, `t`, `D`), links (`f`, `F`), selecting text with the mouse,
   and the modeline's marks as images after a screenshot review
   ([ADR 0231](adr/0231-images-and-pdfs.md)).
