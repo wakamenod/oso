@@ -486,4 +486,5 @@ Each is one PR. Images turn on for a system only in that system's last PR.
   `BCryptGenRandom` for the system's preferred generator, in chunks of at most `u32::MAX`
   bytes, and a status other than success is an error that names it (the coordinator,
   2026-12-08). The workspace turns on windows-sys's `Win32_Security_Cryptography` for it; no
-  crate is added.
+  crate is added. So `C-c C-d`'s draft-request id and a hosted session's id now work on
+  Windows too: ADR 0127 has an erratum for it.

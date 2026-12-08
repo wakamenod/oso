@@ -833,6 +833,9 @@ last 200 lines; (6) one pull request.
   source is a file), kept with the message buffer; a new request replaces it. Where oso has no
   source of random bytes yet, Windows, `C-c C-d` says so and pastes nothing, as a hosted
   session cannot get its own id there either.
+  - Erratum (2026-12-08, ADR 0251 step 9c-2, the coordinator's choice): Windows has random
+    bytes now, from `BCryptGenRandom`, so there `C-c C-d` makes its id and pastes, and a
+    hosted session gets its own id. Only a system other than Unix and Windows still refuses.
 - **`draft_set`** (a session tool, `Change`, no question, counted by the loop guard) takes
   `kind` (`commit` only), `id` and `text` (at most 16 KiB). It writes only the message whose
   newest request named the id, from the session the request was pasted into, in that message's
