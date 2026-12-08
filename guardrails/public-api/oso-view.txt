@@ -96,7 +96,7 @@ impl core::marker::Copy for oso_view::client::Bounds
 impl core::marker::StructuralPartialEq for oso_view::client::Bounds
 pub struct oso_view::client::Job
 pub oso_view::client::Job::ask: oso_view::client::Ask
-pub oso_view::client::Job::file: std::os::fd::owned::OwnedFd
+pub oso_view::client::Job::file: std::fs::File
 pub oso_view::client::Job::slot: u64
 impl core::fmt::Debug for oso_view::client::Job
 pub fn oso_view::client::Job::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

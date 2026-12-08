@@ -1,13 +1,12 @@
-//! Reading the file oso passed, by its descriptor: the helper never opens a path (ADR 0231).
-//! Its size and times come from `fstat` ([`stat_open`]), as Linux's sandbox refuses the
-//! standard library's `statx` (ADR 0251).
+//! Reading the file oso passed, by its descriptor or handle: the helper never opens a path
+//! (ADR 0231). Its size and times come from [`stat_open`]: `fstat`, as Linux's sandbox refuses
+//! the standard library's `statx`, and on Windows the handle's own information (ADR 0251).
 //!
 //! Must not depend on: `decode`, `serve` or a decoder; it only reads bytes.
 
 use std::fs::File;
 use std::hash::{DefaultHasher, Hasher};
 use std::io::{Read, Seek, SeekFrom};
-use std::os::unix::fs::FileExt;
 
 use oso_platform::file_meta::stat_open;
 use oso_view::limits::MAX_IMAGE_FILE;
@@ -49,13 +48,13 @@ pub(crate) fn identity(file: &File) -> Option<Identity> {
     })
 }
 
-/// A hash of the first [`HEAD`] bytes of `file`, read at their offsets, so that the
-/// descriptor's own offset does not move.
+/// A hash of the first [`HEAD`] bytes of `file`, read at their offsets. On Unix the
+/// descriptor's own offset does not move; on Windows it does, and [`read`] seeks to the start.
 fn head(file: &File) -> Option<u64> {
     let mut bytes = vec![0u8; HEAD];
     let mut filled = 0;
     while filled < HEAD {
-        match file.read_at(&mut bytes[filled..], filled as u64) {
+        match read_at(file, &mut bytes[filled..], filled as u64) {
             Ok(0) => break,
             Ok(read) => filled += read,
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
@@ -65,6 +64,18 @@ fn head(file: &File) -> Option<u64> {
     let mut hasher = DefaultHasher::new();
     hasher.write(&bytes[..filled]);
     Some(hasher.finish())
+}
+
+/// Reads from `file` at `offset` into `buf`.
+#[cfg(unix)]
+fn read_at(file: &File, buf: &mut [u8], offset: u64) -> std::io::Result<usize> {
+    std::os::unix::fs::FileExt::read_at(file, buf, offset)
+}
+
+/// Reads from `file` at `offset` into `buf`.
+#[cfg(windows)]
+fn read_at(file: &File, buf: &mut [u8], offset: u64) -> std::io::Result<usize> {
+    std::os::windows::fs::FileExt::seek_read(file, buf, offset)
 }
 
 /// The whole of `file`, from its start, if it is at most [`MAX_IMAGE_FILE`] bytes. A file that
@@ -86,7 +97,7 @@ pub(crate) fn read(mut file: File) -> Result<Vec<u8>, Unread> {
     Ok(bytes)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::io::Write;
 

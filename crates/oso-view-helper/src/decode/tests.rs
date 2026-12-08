@@ -4,7 +4,6 @@
 //! Must not depend on: `serve`.
 
 use std::io::Cursor;
-use std::os::fd::OwnedFd;
 use std::time::{Duration, Instant};
 
 use image::codecs::gif::GifEncoder;
@@ -19,8 +18,8 @@ use crate::picture::demultiply;
 /// `zlib.compress(b"\0" * (64 << 20), 9)`: its header needs 5 bytes of it.
 const ZLIB_BOMB: &[u8] = include_bytes!("../../tests/fixtures/zlib-bomb.png");
 
-/// A descriptor of a file holding `bytes`, already unlinked.
-fn fd(bytes: &[u8]) -> OwnedFd {
+/// A file holding `bytes`, already unlinked.
+fn fd(bytes: &[u8]) -> std::fs::File {
     let mut name = [0u8; 8];
     oso_platform::random::fill(&mut name).unwrap();
     let name: String = name.iter().map(|byte| format!("{byte:02x}")).collect();
@@ -28,7 +27,7 @@ fn fd(bytes: &[u8]) -> OwnedFd {
     std::fs::write(&path, bytes).unwrap();
     let file = std::fs::File::open(&path).unwrap();
     std::fs::remove_file(&path).unwrap();
-    file.into()
+    file
 }
 
 fn png(image: &RgbaImage) -> Vec<u8> {
@@ -303,7 +302,7 @@ fn an_animation_played_forward_decodes_each_frame_once() {
     let bytes = gif(4);
     let file = fd(&bytes);
     // One file, sent again for each request as oso sends it.
-    let again = || OwnedFd::from(std::fs::File::from(file.try_clone().unwrap()));
+    let again = || file.try_clone().unwrap();
     let mut kept = None;
     let mut out = map();
     for frame in 0..4 {
@@ -360,7 +359,7 @@ fn another_file_is_not_served_from_the_kept_animation_and_lets_go_of_it() {
 #[test]
 fn a_file_changed_in_place_is_read_anew() {
     let path = std::env::temp_dir().join(format!("oso-view-changed-{}", std::process::id()));
-    let open = || OwnedFd::from(std::fs::File::open(&path).unwrap());
+    let open = || std::fs::File::open(&path).unwrap();
     let mut kept = None;
     let mut out = map();
     std::fs::write(&path, gif(3)).unwrap();

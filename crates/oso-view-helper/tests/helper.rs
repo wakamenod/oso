@@ -1,30 +1,37 @@
-//! The helper as oso starts it (ADR 0231): a child with one end of a control stream's pair at
-//! its descriptor 3. Without that channel, or without its sandbox, it stops before reading any
-//! request; on macOS, and on Linux on x86_64 and aarch64 (ADR 0251), it answers requests inside
-//! the sandbox until oso closes the channel. The PDF role's are in `pdf` (step 5), macOS's.
+//! The helper as oso starts it (ADR 0231): on Unix, a child with one end of a control stream's
+//! pair at its descriptor 3. Without that channel, or without its sandbox, it stops before
+//! reading any request; on macOS, and on Linux on x86_64 and aarch64 (ADR 0251), it answers
+//! requests inside the sandbox until oso closes the channel. The PDF role's are in `pdf`
+//! (step 5), macOS's, and Windows' in `windows`, where oso starts it in its sandbox (ADR 0251).
 //!
 //! Must not depend on: anything but the crates' public items.
 
-#![cfg(unix)]
-
+#[cfg(unix)]
 use std::os::fd::{AsFd, BorrowedFd};
 
+#[cfg(unix)]
 use oso_platform::process::{Child, Executable, PassedFd, Sink, Source, Spawn, spawn};
 
 /// Exit codes `serve` gives.
+#[cfg(unix)]
 const NO_CHANNEL: i32 = 2;
 
 // Under `helper/`, not beside this file, where Cargo would take it for a test of its own.
 #[cfg(target_os = "macos")]
 #[path = "helper/pdf.rs"]
 mod pdf;
+#[cfg(windows)]
+#[path = "helper/windows.rs"]
+mod windows;
 
 /// Starts the helper, with `channel` as its descriptor 3 if given.
+#[cfg(unix)]
 fn start(channel: Option<BorrowedFd<'_>>) -> Child {
     start_as(&[], channel)
 }
 
 /// Starts the helper with `args`, with `channel` as its descriptor 3 if given.
+#[cfg(unix)]
 fn start_as(args: &[std::ffi::OsString], channel: Option<BorrowedFd<'_>>) -> Child {
     let helper = Executable::absolute(env!("CARGO_BIN_EXE_oso-view-helper")).unwrap();
     spawn(&Spawn {
@@ -46,6 +53,7 @@ fn start_as(args: &[std::ffi::OsString], channel: Option<BorrowedFd<'_>>) -> Chi
     .unwrap()
 }
 
+#[cfg(unix)]
 #[test]
 fn without_a_socket_at_descriptor_3_it_stops_at_once() {
     let mut child = start(None);
@@ -60,13 +68,16 @@ fn without_a_socket_at_descriptor_3_it_stops_at_once() {
 }
 
 /// Where oso has no sandbox, the helper decodes nothing.
-#[cfg(not(any(
-    target_os = "macos",
-    all(
-        target_os = "linux",
-        any(target_arch = "x86_64", target_arch = "aarch64")
-    )
-)))]
+#[cfg(all(
+    unix,
+    not(any(
+        target_os = "macos",
+        all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        )
+    ))
+))]
 #[test]
 fn without_a_sandbox_it_stops_before_any_request() {
     use oso_platform::control::ControlStream;
@@ -207,7 +218,7 @@ pub(crate) mod in_its_sandbox {
         };
         viewer.ask(Job {
             slot: 7,
-            file: file(&png),
+            file: file(&png).into(),
             ask: Ask::Probe,
         });
         let info = Answer::Info {
@@ -220,7 +231,7 @@ pub(crate) mod in_its_sandbox {
         assert_eq!(next(), (7, info));
         viewer.ask(Job {
             slot: 7,
-            file: file(&png),
+            file: file(&png).into(),
             ask: Ask::Decode {
                 max_width: 100,
                 max_height: 100,
