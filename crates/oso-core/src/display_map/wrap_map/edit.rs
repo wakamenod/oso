@@ -248,7 +248,9 @@ impl WrapSnapshot {
     /// or, where a line is drawn at a scale in `before` or `display`, the first old line start at
     /// or after it that `now` puts at a line's start in `display` too, as the old rows of a line
     /// whose scale changed, or that a fold joined to one, are of the wrong width and weight
-    /// (ADR 0246). A line that starts there after the edit kept its text, so its scale.
+    /// (ADR 0246). A line that starts there after the edit kept its text, so its scale. A fold
+    /// that hides the line break before it joins it to the line above even where the edit
+    /// ends at it, as the fold ends where another fold of that line's text starts.
     fn join_boundary(
         &self,
         (before, display): (&DisplaySnapshot, &DisplaySnapshot),
@@ -265,7 +267,7 @@ impl WrapSnapshot {
         while join < end {
             let point = before.offset_to_display_point(join);
             let at = now(join);
-            if point.column == 0 && (at >= len || display.offset_to_display_point(at).column == 0) {
+            if point.column == 0 && (at >= len || starts_line(display, at)) {
                 return join;
             }
             // The next line's start, past the end after the last line.
@@ -557,4 +559,12 @@ impl WrapSnapshot {
 pub(super) enum Fresh {
     Row(Row),
     Lines(u32, usize),
+}
+
+/// Whether a line of `display` starts at `at`. Column 0 alone does not say so: an offset a fold
+/// hides reads as its fold's start, which may be a line's, as where a fold that ends there
+/// meets the next one (ADR 0229). O(log n).
+fn starts_line(display: &DisplaySnapshot, at: usize) -> bool {
+    let point = display.offset_to_display_point(at);
+    point.column == 0 && display.display_point_to_offset(point, Bias::Left) == at
 }
