@@ -10,7 +10,9 @@ use std::time::Duration;
 use oso_platform::privacy::PrivateDir;
 use serde_json::{Value, json};
 
+use super::super::favicons::hosts::{Handed, IconFile};
 use super::super::names::note_title;
+use crate::carry::icons::IconEntry;
 
 /// The file's name in `browser/`.
 const FILE: &str = "pages";
@@ -69,6 +71,8 @@ pub(super) enum Job {
     Now(Vec<Saved>),
     /// Answer once what was handed over before is written.
     Flush(SyncSender<()>),
+    /// The hosts `browser/icons` keeps and their icons, written with the pages (ADR 0253).
+    Icons(Handed),
 }
 
 /// What the thread says back, for `*Messages*`.
@@ -126,14 +130,17 @@ fn decoded(name: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// The thread: reads the file and says what it read, then writes the newest pages [`QUIET`]
-/// after a change, or at once when asked, until the app is gone.
+/// The thread: reads the file and `browser/icons` and says what it read, then writes the
+/// newest pages and icons [`QUIET`] after a change, or at once when asked, until the app is
+/// gone.
 pub(super) fn run(
     directory: &Path,
-    found: &Sender<Read>,
+    (found, icons_found): (&Sender<Read>, &Sender<Vec<IconEntry>>),
     jobs: &Receiver<Job>,
     tell: &Sender<Said>,
 ) {
+    let (icons, read_icons) = IconFile::read(directory);
+    let _ = icons_found.send(read_icons);
     let readable = match read(directory) {
         Ok(pages) => {
             let _ = found.send((pages, true));
@@ -148,10 +155,11 @@ pub(super) fn run(
     let mut writer = Writer {
         readable,
         left_out: 0,
+        icons,
     };
     let mut waiting: Option<Vec<Saved>> = None;
     loop {
-        let job = if waiting.is_some() {
+        let job = if waiting.is_some() || writer.icons.dirty() {
             match jobs.recv_timeout(QUIET) {
                 Ok(job) => Some(job),
                 Err(RecvTimeoutError::Timeout) => None,
@@ -173,6 +181,7 @@ pub(super) fn run(
                 writer.write(directory, &mut waiting, tell);
                 let _ = done.send(());
             }
+            Some(Job::Icons(handed)) => writer.icons.hand(handed),
             None => writer.write(directory, &mut waiting, tell),
         }
     }
@@ -185,11 +194,14 @@ struct Writer {
     readable: bool,
     /// How many pages the last write left out.
     left_out: usize,
+    /// `browser/icons`, written in the same passes.
+    icons: IconFile,
 }
 
 impl Writer {
     /// Writes the pages `waiting`, if any, and says what `*Messages*` is to.
     fn write(&mut self, directory: &Path, waiting: &mut Option<Vec<Saved>>, tell: &Sender<Said>) {
+        self.icons.write(directory);
         let Some(pages) = waiting.take() else {
             return;
         };

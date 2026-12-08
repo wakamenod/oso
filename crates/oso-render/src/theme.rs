@@ -168,6 +168,8 @@ pub struct Theme {
     panel: PanelStyle,
     text: TextGamma,
     terminal: TerminalPalette,
+    /// A float's background in sRGB bytes, for the host's pictures drawn on it (ADR 0253).
+    float_background: [u8; 3],
 }
 
 impl Theme {
@@ -183,6 +185,12 @@ impl Theme {
     /// Its colours as a terminal's engine is given them (ADR 0120).
     pub fn terminal_palette(&self) -> TerminalPalette {
         self.terminal
+    }
+
+    /// A float's background, in sRGB bytes: what the list of pages' icons are measured against
+    /// (ADR 0253, "Icons").
+    pub fn float_background(&self) -> [u8; 3] {
+        self.float_background
     }
 
     /// The colour of `face`'s coverage glyphs.
@@ -255,6 +263,7 @@ impl Theme {
             },
             text: source.text,
             terminal,
+            float_background: bytes(Face::Float, |(_, bg)| bg),
         }
     }
 }
@@ -1335,6 +1344,17 @@ pub(crate) mod tests {
                 ("light", Kind::Light),
                 ("dusk", Kind::Dark)
             ]
+        );
+    }
+
+    /// A float's background, as the host measures the lists' icons against it (ADR 0253), is
+    /// the palette's, in sRGB bytes.
+    #[test]
+    fn a_float_s_background_is_given_in_srgb_bytes() {
+        let backgrounds: Vec<_> = themes().iter().map(Theme::float_background).collect();
+        assert_eq!(
+            backgrounds,
+            [[0x18, 0x1a, 0x22], [0xef, 0xf0, 0xf5], [0x47, 0x49, 0x59]]
         );
     }
 

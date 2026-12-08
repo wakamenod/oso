@@ -180,6 +180,9 @@ impl App {
     /// none.
     pub(in crate::app) fn page_list_icons(&self, icons: &mut Vec<Option<PaneImage>>) {
         icons.clear();
+        if self.bookmark_list_icons(icons) {
+            return;
+        }
         if let Some(list) = &self.browser.page_list
             && self.editor.buffer_float() == Some(list.buffer)
         {
@@ -292,7 +295,7 @@ impl App {
                     address: without_userinfo(address),
                     whose,
                     shown,
-                    icon: page.icon.image.clone().map(Icon),
+                    icon: self.row_icon(page).map(Icon),
                     group: all.then(|| {
                         sides
                             .get(group)

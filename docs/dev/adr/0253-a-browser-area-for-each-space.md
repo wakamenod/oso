@@ -316,8 +316,13 @@ only, beside `C-c t`, `C-c a` and `C-c j` (Q1):
 +pub oso_core::editor::FloatRefused::NotPage
 ```
 
-No new public item in `oso-render`, `oso-browser` or `oso-platform`. No new crate, crate edge or
-dependency.
+`oso-render` (PR 5, the list's background the icons are measured against):
+
+```
++pub fn oso_render::theme::Theme::float_background(&self) -> [u8; 3]
+```
+
+No new public item in `oso-browser` or `oso-platform`. No new crate, crate edge or dependency.
 
 `oso` (crate-internal): `sessions/spaces/areas.rs` (each side's area and share, the swaps), page
 owners in `app/browser/pages.rs` and `carry/`, `app/browser/saved_pages.rs` (`browser/pages`),
@@ -640,6 +645,46 @@ as decided, with these points:
   address is the history's `MAX_ADDRESS`.
 - **Measured:** nothing; the list writes only the rows shown, and `D` sends one line to the
   thread.
+
+### PR 5 (2026-12-08)
+
+The icons (`app/browser/favicons.rs`, `favicons/plate.rs`, `favicons/hosts.rs`,
+`favicons/carry.rs`, `carry/format/icons.rs`), as decided, with these points:
+
+- **The measure** is taken once, when an icon comes: of the pixels at least half opaque, their
+  colour taken out of the premultiplied pixel, how many fall in each of 128 steps of
+  `ln(L + 0.05)`. A ratio is a distance of those logarithms, so a theme change decides again
+  from the steps alone, within 1.2% of the ratio, and bakes only the icons whose plate
+  changed, each as a new version of its picture.
+- **The plate** is the icon's longer side and an eighth of it on each side, the icon at its own
+  pixels in its middle, with no scaling, its corners rounded at a sixth of the side:
+  `#c8cad0` on a dark theme, `#50525a` on a light one. The list's background is the float's,
+  which `oso-render` now gives (`Theme::float_background`, the one public item PR 5 adds).
+- **The cache** (`HostIcons`, its own type in `favicons/hosts.rs`) is owned by `SavedPages`,
+  not by `Browser`, as `app/browser.rs` was at its line limit and PR 6 needed its last lines. A
+  host's key is its host with its port when the address gives one other than its scheme's;
+  only a name of three labels or more has parents, never an IP address or `localhost`, and a
+  parent keeps the port. A page's own icon still goes on the page, at most 128, and a row
+  shows it first.
+- **The restart** carries the icons at 32 pixels a side, as the file keeps them, not at 64: the
+  state is one line of at most 1 MiB, so the icons take at most 512 KiB, and no more than the
+  room the rest of the state leaves (`carry::room`), added last. The carried pages' hosts go
+  first, then the others, the most recently used first: about 90. The rest come again with
+  their pages. An entry that is not whole is left out, never the restart.
+- **`browser/icons`** is read by `browser/pages`' thread at its start and handed to the UI
+  thread on a channel of its own, taken whenever it comes, so it fills the cache even when a
+  restart's state is taken instead of `browser/pages`; an icon already in memory stays. The
+  UI thread hands the thread the hosts to keep, those of the pages `browser/pages` keeps and
+  then of the bookmarks, with their parents, once both files are read and after a change to
+  either or a new icon (`Job::Icons`), with the icons memory has of them. The thread holds the
+  file's icons itself, so a host that left the cache of 256 stays on disk while a saved page or
+  a bookmark names it, and brings an icon down to 32 pixels only once. A file it could not read
+  is replaced at the next write.
+- **`*Bookmarks*`** draws a row's icon as `*Pages*` does: the row leaves its letter's cells
+  blank for the picture, and `page_list_icons` gives its float's pictures while it is in front.
+  It is written again when an icon comes or the theme changes.
+- **Measured:** nothing; a measure reads at most 4,096 pixels once, and a theme change reads
+  128 steps an icon, for at most 384 icons.
 
 ### PR 6 (2026-12-08)
 

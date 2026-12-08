@@ -1739,6 +1739,11 @@ pages are never closed this way.
 Your pages are kept over a quit: after `C-x C-c` and a start, each space's pages and spaces
 off's are in their lists again, and in `C-x b`, with their titles, drawn quiet as they have not
 loaded. A start loads none and the browser areas are empty; `RET` on one in the list loads it.
+Each row shows its page's icon, or, for a page that has none yet, the icon of its site, or of
+the site it belongs to (`github.com` for `docs.github.com`), else its site's first letter. An
+icon that would hardly show on the list's background, such as a black one on a dark theme, is
+drawn on a small light grey square, or a dark grey one on a light theme. Sites' icons come
+along over `oso-restart`, and those of your saved pages' and bookmarks' sites over a quit.
 A page keeps its address without what follows `#`, and without its query when a part of it is
 named as a sign-in code or a key (`code`, `token`, `key`, `sig` and the like), so such a page
 opens again at its path. An agent's page, a file's page (`W`) and a page opened from a session's
@@ -1789,8 +1794,8 @@ holds a sign-in code or a signature, such as `code=` or `X-Amz-Signature=`. An a
 file's page from `W`, a page opened from a session's reply that is withheld from agents, and an
 address that is not `http:` or `https:` or holds a user or a password are not bookmarked.
 
-`C-c w b` shows your bookmarks in a float, the newest first, a row each with its host's letter,
-its title and its address. They are the same in every space. `RET` opens the chosen bookmark in
+`C-c w b` shows your bookmarks in a float, the newest first, a row each with its site's icon,
+as in the list of pages, or its first letter, its title and its address. They are the same in every space. `RET` opens the chosen bookmark in
 this space's browser area, or goes to this space's page that shows it already. `k` asks, then
 deletes it. `n` and `p` choose, `g` writes the list again and `q` closes it, as in the list of
 pages.

@@ -51,6 +51,7 @@ pub const MAX_ITEMS: usize =
 pub const MAX_FRAME_SIDE: u32 = 8192;
 
 mod agent_restarts;
+pub mod icons;
 mod listing;
 mod page;
 mod selections;
@@ -98,6 +99,8 @@ pub struct State {
     pub area: Option<super::area::AreaEntry>,
     /// The other sides' browser areas, by the side's key, taken out of the frame (ADR 0253).
     pub areas: Vec<(String, super::area::AreaEntry)>,
+    /// The hosts' icons the list of pages draws (ADR 0253, "Icons").
+    pub icons: Vec<icons::IconEntry>,
     /// The native sessions it resumes once the instance before has gone (ADR 0165, part 4c).
     pub native_resumes: Vec<super::natives::NativeResume>,
     /// The conversations turned off for Remote Control, or all where it says so (ADR 0189).
@@ -297,6 +300,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
         reviews,
         area: super::area::parse(state, entries),
         areas: super::area::parse_away(state, entries),
+        icons: icons::parse(state),
         native_resumes: super::natives::parse(state),
         native_remote_off: super::natives::parse_turned_off(state),
         float_at: super::look::parse_float_at(state),

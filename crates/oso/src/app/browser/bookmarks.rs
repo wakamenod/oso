@@ -155,6 +155,19 @@ impl Bookmarks {
             .collect()
     }
 
+    /// The count of the bookmarks' changes, once the file is read: when the hosts whose icons
+    /// `browser/icons` keeps may have changed (ADR 0253, "Icons").
+    pub(super) fn read_changes(&mut self) -> Option<u64> {
+        self.ready().then_some(self.changes)
+    }
+
+    /// The bookmarks' addresses, the newest first.
+    pub(super) fn addresses(&self) -> impl Iterator<Item = &str> {
+        (self.lines.iter())
+            .filter(|line| !line.deleted)
+            .map(|line| line.address.as_str())
+    }
+
     /// Puts `line` in place of what its address had, here and on disk: false if the file is
     /// one the thread could not read, which it leaves as it is.
     fn put(&mut self, line: Line) -> bool {

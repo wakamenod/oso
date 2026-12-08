@@ -115,6 +115,9 @@ impl App {
             .map(|(side, area)| (side.key().to_owned(), area))
             .collect();
         carry::area::add_away(&mut state, &away);
+        // The hosts' icons, last, in the room the rest leaves (ADR 0253, "Icons").
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.carry_icons(&mut state);
         Ok((state, exported))
     }
 

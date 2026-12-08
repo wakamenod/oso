@@ -80,6 +80,8 @@ use pieces::{Exported, Item, MAX_CARRIED};
 pub use format::PageEntry;
 #[cfg(feature = "dev")]
 pub(crate) use format::goal_state;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub use format::icons;
 pub use format::{ListingEntry, MAX_ITEMS, State, parse};
 #[cfg(test)]
 use format::{MAX_BUFFERS, MAX_FRAME_SIDE, MAX_SELECTIONS};
@@ -284,6 +286,12 @@ pub fn fits(state: &Value) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// The bytes `state` may still grow by and fit in the line that carries it.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub fn room(state: &Value) -> usize {
+    MAX_STATE.saturating_sub(state.to_string().len())
 }
 
 /// Every window of the tree as the state keeps it, in the tree's order, and the selected one's

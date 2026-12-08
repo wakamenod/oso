@@ -455,6 +455,18 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   start the read is taken once the spaces are recalled and no restart's state may come, each
   saved page made a page buffer with no browser as a carried page is; a restart's import takes
   its pages instead (`saved_pages_give_way`). A page with no browser is a quiet row in the list.
+  The lists' icons (`app/browser/favicons.rs`, ADR 0253, "Icons") are a page's own, else its
+  host's or a parent host's from `favicons/hosts.rs`' `HostIcons`, which `SavedPages` owns, as
+  `app/browser.rs` has no room: by host, at most 256, the least recently used going first. Each
+  icon is measured once when it comes (`favicons/plate.rs`, a histogram of its opaque pixels'
+  luminance) and drawn on a plate where most of it would not read on the float's background
+  (`oso_render::theme::Theme::float_background`); `sync_icons`, after `sync_saved_pages`' pass,
+  draws them again when the theme changes, and hands the pages' thread the hosts the saved pages
+  and bookmarks name with their icons, which it writes to `browser/icons` in the same passes as
+  `browser/pages` and reads with it at a start, giving the cache what it read on a channel of
+  its own. A restart carries the icons as the state's `icons` (`favicons/carry.rs`,
+  `carry/format/icons.rs`), at 32 pixels a side and at most 512 KiB, the carried pages' hosts
+  first.
   A page's Edit menu keys (`M-c`, `C-w`, `M-v`, `M-a`, `M-z`, `M-Z`) are oso's in a field or
   not (`dispatch::page::edit_key`): oso has no Edit menu, which Chromium on macOS runs them
   through, so the page buffer's keymap asks the host, which does them with `Cef::edit` in the

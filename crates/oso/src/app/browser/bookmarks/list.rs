@@ -23,10 +23,11 @@ use oso_core::frame::FloatPlace;
 use oso_core::minibuffer::PromptId;
 use oso_core::selection::SelectionSet;
 use oso_core::syntax::{Highlight, Highlights};
+use oso_render::PaneImage;
 
 use super::super::super::App;
 use super::super::names::one_line;
-use super::super::page_list::rows::{cells, icon_letter, padded};
+use super::super::page_list::rows::{Icon, cells, icon_letter, padded};
 use super::super::pages::Page;
 use super::{Bookmark, NOT_KEPT};
 use crate::commands::browser::bookmarks::DELETE_YES;
@@ -62,8 +63,10 @@ pub(super) struct BookmarkList {
     top: usize,
     /// What was written last, to write nothing when it is the same.
     drawn: Option<Drawn>,
-    /// The bookmarks' changes and the float's size it was last written at.
-    written_at: Option<(u64, (usize, usize))>,
+    /// The bookmarks' changes, the icons' stamp and the float's size it was last written at.
+    written_at: Option<(u64, u64, (usize, usize))>,
+    /// The icons of the lines written, from the first (ADR 0253, "Icons").
+    icons: Vec<Option<Icon>>,
 }
 
 /// The bookmark `k` asked to delete.
@@ -121,6 +124,7 @@ impl App {
             top: 0,
             drawn: None,
             written_at: None,
+            icons: Vec::new(),
         });
         self.draw_bookmark_list(&rows);
     }
@@ -210,7 +214,9 @@ impl App {
             return self.close_bookmark_list();
         }
         // Up to 2,000 rows are measured for their columns: only after a change.
-        let now = float_size(&self.editor).map(|size| (self.browser.bookmarks.changes, size));
+        let stamp = self.browser.saved.icons.stamp();
+        let now =
+            float_size(&self.editor).map(|size| (self.browser.bookmarks.changes, stamp, size));
         if now.is_some() && list.written_at == now {
             // The cursor stays on the chosen row, as in `*Pages*`.
             let (buffer, at) = (list.buffer, list.drawn.as_ref().map(|drawn| drawn.cursor));
@@ -268,6 +274,26 @@ impl App {
         }
     }
 
+    /// The icons of `*Bookmarks*`' lines, from its first, into `icons`, if it is the float:
+    /// whether it is.
+    pub(in crate::app::browser) fn bookmark_list_icons(
+        &self,
+        icons: &mut Vec<Option<PaneImage>>,
+    ) -> bool {
+        let Some(list) = &self.browser.bookmarks.list else {
+            return false;
+        };
+        if self.editor.buffer_float() != Some(list.buffer) {
+            return false;
+        }
+        icons.extend(
+            list.icons
+                .iter()
+                .map(|icon| icon.as_ref().map(|icon| icon.0.clone())),
+        );
+        true
+    }
+
     /// Closes the list's float, if it shows, and takes its buffer away.
     fn close_bookmark_list(&mut self) {
         let Some(list) = self.browser.bookmarks.list.take() else {
@@ -292,9 +318,18 @@ impl App {
         list.chosen = rows.get(at).map(|row| row.address.clone());
         let shown = height.saturating_sub(FIXED).max(1);
         list.top = scrolled(list.top.min(rows.len().saturating_sub(1)), at, shown);
-        let drawn = draw(rows, at, list.top, (columns, shown));
+        let top = list.top;
+        let icons: Vec<Option<Icon>> = (rows[top.min(rows.len())..].iter().take(shown))
+            .map(|row| self.address_icon(&row.address).map(Icon))
+            .collect();
+        let drawn = draw(rows, at, top, (columns, shown), &icons);
+        let stamp = self.browser.saved.icons.stamp();
+        let Some(list) = &mut self.browser.bookmarks.list else {
+            return;
+        };
         let buffer = list.buffer;
-        list.written_at = Some((self.browser.bookmarks.changes, (columns, height)));
+        list.icons = icons;
+        list.written_at = Some((self.browser.bookmarks.changes, stamp, (columns, height)));
         if list.drawn.as_ref() != Some(&drawn) {
             write(&mut self.editor, buffer, &drawn);
         }
@@ -343,8 +378,15 @@ fn scrolled(top: usize, chosen: usize, shown: usize) -> usize {
     }
 }
 
-/// `rows`, `shown` of them from `top`, with `chosen` marked, in `columns`, then the keys.
-fn draw(rows: &[Bookmark], chosen: usize, top: usize, (columns, shown): (usize, usize)) -> Drawn {
+/// `rows`, `shown` of them from `top`, with `chosen` marked, in `columns`, then the keys; a
+/// row whose line has a picture in `icons` leaves its icon's cells blank for it.
+fn draw(
+    rows: &[Bookmark],
+    chosen: usize,
+    top: usize,
+    (columns, shown): (usize, usize),
+    icons: &[Option<Icon>],
+) -> Drawn {
     let mut out = Drawn::default();
     let (title_width, address_width) = widths(rows, columns);
     for (line, at) in (top..rows.len()).take(shown).enumerate() {
@@ -356,12 +398,16 @@ fn draw(rows: &[Bookmark], chosen: usize, top: usize, (columns, shown): (usize, 
         if at == chosen {
             out.cursor = start;
         }
-        piece(
-            &mut out,
-            icon_letter(&row.address).encode_utf8(&mut [0; 4]),
-            Some(Look::Strong),
-        );
-        piece(&mut out, &" ".repeat(ICON), None);
+        if icons.get(line).is_some_and(Option::is_some) {
+            piece(&mut out, &" ".repeat(ICON + 1), None);
+        } else {
+            piece(
+                &mut out,
+                icon_letter(&row.address).encode_utf8(&mut [0; 4]),
+                Some(Look::Strong),
+            );
+            piece(&mut out, &" ".repeat(ICON), None);
+        }
         piece(&mut out, &padded(&one_line(&row.title), title_width), None);
         piece(&mut out, &" ".repeat(GAP), None);
         piece(
