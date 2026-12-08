@@ -567,3 +567,42 @@ Each side's area and width (`sessions/spaces/areas.rs`, `app/browser/area_file.r
   another window, or `M-x browser-list-pages`, to list its pages.
 - **Measured:** nothing; the lists are built as before, once more for the sides, and a close
   walks the pages once.
+
+### PR 3 (2026-12-08)
+
+`browser/pages` (`app/browser/saved_pages.rs`, its file, lines and thread in
+`saved_pages/file.rs`), as decided, with these points:
+
+- **What changed, found by a pass:** after each event `sync_saved_pages` compares each page's
+  stamp, its buffer, its count of address and title changes, a hash of its owners' keys and
+  whether a window shows it, with the last pass's, in place and with no allocation while nothing
+  changed; no mark is set where pages open, close, load, retitle or change owners. On a change,
+  the kept pages, the most recently used first, go to the thread, unless they are what it was
+  handed last. A page is used when it is made, shows again, or its address or title changes; a
+  saved page keeps the file's time until then. An owner swapped for another in one event
+  changes the hash, so it is seen.
+- **The writes:** 1 s after the last hand-over; at once after a space's close
+  (`close_space_pages` asks, with the killed pages already left out); and in `flush_records`,
+  after the history's, waited for within the same `FLUSH_WAIT`. The cap is the thread's: at most
+  500 lines and 1 MiB, the pages used least recently left out, and `*Messages*` says the count
+  each time it changes. Nothing is handed over before the read is taken, so a page opened before
+  it came does not replace the file; such a page, or a restart's, is written once the read is
+  taken.
+- **The start:** the read is taken after an event once the spaces are recalled
+  (`Spaces::recalled`) and no restart's state may still come (`App::restart_may_come`: the pair
+  not yet read, or the import not yet over). Each saved page is a page buffer named as a page of
+  its address, the least recently used made first, owned by its sides that are open; a page left
+  with none is dropped and logged. A restart's import calls `saved_pages_give_way`: a read not
+  taken is dropped, and pages already made from the file that no browser or window showed are
+  killed, as `oso dev`'s `import-state` may come after the read was taken.
+- **What an address keeps:** the history's rule (`history::entry`, now `pub(super)`), then the
+  query is dropped whole when a parameter's name, split on `&` and `;` and with its `%XX`s
+  decoded, is a credential's. The calendar's page is to be left out where the kept pages are
+  chosen (`saved_of`), in PR 6.
+- **An unreadable file** (over 1 MiB, not the person's, not a regular file) is logged and left
+  until the first write, which `*Messages*` tells ("browser/pages could not be read, so it now
+  holds this instance's pages only").
+- **The lists:** `Row::quiet`, set for a page with no browser, draws its title in the quiet face
+  as its address already was.
+- **Measured:** nothing; the pass costs a compare a page after each event, and a hand-over
+  clones the kept pages' addresses and titles, at most 500.

@@ -467,6 +467,17 @@ features beyond the browser (T11).
   site's title loses its control, bidi and invisible characters. Only a load that ended puts an
   address there, and the address prompt gives what is typed unless the person moves to a row, so
   a row a site made never stands in for it. The agent channel never reads it.
+- The pages kept over a quit (ADR 0253), `browser/pages` in oso's state directory, are private
+  (`0600`, in a private directory) and hold the person's `http:` and `https:` pages' addresses,
+  titles, sides and when each was used last: never an address with a user or a password, nor
+  its fragment, and without its query when a parameter is named as a credential (`code`,
+  `state`, `token`, `key`, `sig`, `session` and the like, or a name starting `x-amz-`,
+  `x-goog-` or `oauth_`), as a token in a query would otherwise sit on disk. Agents' pages,
+  file pages and pages opened from text withheld from agents are never written. A start loads
+  none of them, so nothing reaches a saved address, a private one included, until the person
+  picks it. A file over 1 MiB or not the person's is not read, and is replaced only on a change.
+  The agent channel never reads it, and the page buffers made from it are withheld from agents
+  as every person's page is.
 - The messages the person sent from native composers
   ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), "The composer's history, as amended")
   are kept in `prompt-history` in oso's state directory, private (`0600`), in clear text, so as

@@ -194,7 +194,7 @@ impl History {
 /// The entry for a visit of `address`, called `title`, at `time`, if it is one kept: without
 /// its fragment, which may hold a token, and never one with a user or a password, whose host
 /// a row's start could hide.
-fn entry(address: &str, title: &str, time: u64) -> Option<Entry> {
+pub(super) fn entry(address: &str, title: &str, time: u64) -> Option<Entry> {
     let address = address.split_once('#').map_or(address, |(kept, _)| kept);
     let lower = address.get(..8).map(str::to_ascii_lowercase);
     let rest = match lower.as_deref() {

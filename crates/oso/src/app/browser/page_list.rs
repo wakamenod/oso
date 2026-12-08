@@ -294,6 +294,7 @@ impl App {
                             .map_or_else(|| "other".to_owned(), |side| self.side_name(side))
                     }),
                     also,
+                    quiet: page.id.is_none(),
                 }
             })
             .collect()

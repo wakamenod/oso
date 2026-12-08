@@ -78,6 +78,8 @@ pub(super) struct Row {
     pub(super) group: Option<String>,
     /// In the list of every page, the names of its other sides.
     pub(super) also: Vec<String>,
+    /// The page has no browser, saved or discarded while hidden: its row is quiet (ADR 0253).
+    pub(super) quiet: bool,
 }
 
 /// A page's icon: a site's pixels, told apart by the picture's id and version, never shown
@@ -185,7 +187,8 @@ pub(super) fn draw(rows: &[Row], chosen: usize, top: usize, size: Size) -> Drawn
             );
             out.piece(&" ".repeat(ICON), None);
         }
-        out.piece(&padded(&one_line(&row.title), widths.title), None);
+        let title = row.quiet.then_some(Look::Quiet);
+        out.piece(&padded(&one_line(&row.title), widths.title), title);
         out.piece(&" ".repeat(GAP), None);
         out.piece(
             &padded(&one_line(&row.address), widths.address),
