@@ -102,6 +102,8 @@ impl App {
         for buffer in &alone {
             self.editor.kill_buffer(*buffer);
         }
+        // Its pages leave `browser/pages` at once (ADR 0253).
+        self.save_pages_now();
         alone.len()
     }
 

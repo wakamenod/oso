@@ -247,6 +247,8 @@ impl App {
             (self.recent.jobs.as_ref()).is_some_and(|jobs| jobs.send(Job::Flush(done)).is_ok());
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         let browser_history = self.browser_history_flush();
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        let saved_pages = self.browser_saved_pages_flush();
         // Both write at once; the sessions' wait is within the same second.
         self.flush_sessions();
         let left = FLUSH_WAIT.saturating_sub(started.elapsed());
@@ -277,6 +279,14 @@ impl App {
             written.recv_timeout(left).is_err()
         }) {
             log::warn!("the browser's history was not written within {FLUSH_WAIT:?}");
+        }
+        // The pages kept over a quit, in the same second (ADR 0253).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if saved_pages.is_some_and(|written| {
+            let left = FLUSH_WAIT.saturating_sub(started.elapsed());
+            written.recv_timeout(left).is_err()
+        }) {
+            log::warn!("the browser's saved pages were not written within {FLUSH_WAIT:?}");
         }
     }
 }

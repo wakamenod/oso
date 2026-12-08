@@ -447,6 +447,14 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   space's close (`App::archive_space`) takes the space from every page's owners and kills the
   pages left with none, and its notices say how many. A restart carries each page's owners as
   `owners` in its entry (`carry/format/page.rs`).
+  The person's pages are kept over a quit in `browser/pages` (`app/browser/saved_pages.rs`, the
+  file and its thread in `saved_pages/file.rs`): after each event `sync_saved_pages` compares
+  each page's stamp (its changes, its owners' hash, whether it shows) with the last pass's, and
+  hands the thread the kept pages when one changed, which writes them 1 s after the last, at
+  once after a space's close, and within `flush_records`' second at an exit or a restart. At a
+  start the read is taken once the spaces are recalled and no restart's state may come, each
+  saved page made a page buffer with no browser as a carried page is; a restart's import takes
+  its pages instead (`saved_pages_give_way`). A page with no browser is a quiet row in the list.
   A page's Edit menu keys (`M-c`, `C-w`, `M-v`, `M-a`, `M-z`, `M-Z`) are oso's in a field or
   not (`dispatch::page::edit_key`): oso has no Edit menu, which Chromium on macOS runs them
   through, so the page buffer's keymap asks the host, which does them with `Cef::edit` in the

@@ -195,6 +195,12 @@ impl App {
         self.restart_going() || self.restart.taking_over
     }
 
+    /// Whether a restart's state may still come to this instance, or a restart holds it.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(in crate::app) fn restart_may_come(&self) -> bool {
+        self.restart.coming.is_some() || self.restart_holds()
+    }
+
     /// Starts the agent channel if it was asked for while a restart held it off.
     fn start_the_channel_held_off(&mut self) {
         match self.restart.channel_wanted.take() {

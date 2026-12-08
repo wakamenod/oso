@@ -1735,6 +1735,15 @@ on another space's page makes it this space's too, and `k` there closes the page
 Closing a space closes the pages only it had, and the echo area says how many; spaces off's
 pages are never closed this way.
 
+Your pages are kept over a quit: after `C-x C-c` and a start, each space's pages and spaces
+off's are in their lists again, and in `C-x b`, with their titles, drawn quiet as they have not
+loaded. A start loads none and the browser areas are empty; `RET` on one in the list loads it.
+A page keeps its address without what follows `#`, and without its query when a part of it is
+named as a sign-in code or a key (`code`, `token`, `key`, `sig` and the like), so such a page
+opens again at its path. An agent's page, a file's page (`W`) and a page opened from a session's
+reply that agents may not read are not kept. At most 500 pages are kept, the ones used last;
+`*Messages*` says how many were left out.
+
 Pages load with the extensions `[browser] extensions` lists: `["ublock-origin-lite"]` unless
 `config.toml` says, and `"1password"` may join it. `M-x browser-extension` opens an extension's
 popup or settings. uBlock Origin Lite filters with its default lists only: oso leaves the
@@ -1800,11 +1809,12 @@ agent reads them, and nothing is sent anywhere.
   back, the recent files):
   `~/Library/Application Support/oso` on macOS, `$XDG_STATE_HOME/oso` or `~/.local/state/oso` on
   Linux.
+- The web pages kept over a quit: `browser/pages` in that state directory, readable by you only.
+- Your bookmarks: `browser/bookmarks` in the state directory above.
 - Images you attach to a session with `C-c C-y`: `~/Library/Caches/oso/images` on macOS,
   `$XDG_CACHE_HOME/oso/images` or `~/.cache/oso/images` on Linux, one directory a session. They
   go when you archive the session, or after a week; a session an agent archived keeps them
   until the week ends.
-- Your bookmarks: `browser/bookmarks` in the state directory above.
 
 ## Update
 

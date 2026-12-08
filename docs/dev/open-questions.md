@@ -485,6 +485,12 @@ item notes when it must be settled.
 
 ## Later
 
+- The browser's history (`browser/history`, ADR 0206, B4a) keeps a query that may hold a token
+  (an OAuth `code`, a signed download's `X-Amz-Signature`). `browser/pages` leaves such a query
+  out when a parameter is named as a credential
+  ([ADR 0253](adr/0253-a-browser-area-for-each-space.md), "Tokens in an address",
+  `saved_pages::file::saved_address`). Decide whether the history takes the same rule, and what
+  then becomes of the entries it holds already.
 - A filter for `*Pages*` and `*Bookmarks*` ([ADR 0253](adr/0253-a-browser-area-for-each-space.md)):
   `C-s` in either is the global isearch over the rows written, and the list puts the cursor back
   on its chosen row after each event, so it chooses nothing. A filter as one types, over every

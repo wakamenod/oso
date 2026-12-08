@@ -60,6 +60,7 @@ mod profile;
 mod pump;
 mod questions;
 mod refusals;
+mod saved_pages;
 mod shots;
 mod start;
 mod submit;
@@ -145,6 +146,8 @@ pub(super) struct Browser {
     quoted: bool,
     /// The addresses the person's pages showed (B4a).
     history: history::History,
+    /// The person's pages, kept over a quit (ADR 0253).
+    saved: saved_pages::SavedPages,
     /// The page whose address prompt is open, for `browser-go`'s answer (B4a).
     reading_for: Option<oso_core::buffer::BufferId>,
     /// Link hints that are up, or on their way (B4b).
@@ -193,6 +196,7 @@ impl Browser {
             engine: Rc::default(),
             quoted: false,
             history: history::History::start(directory.clone()),
+            saved: saved_pages::SavedPages::start(directory.clone()),
             reading_for: None,
             hinting: None,
             finding: None,
@@ -390,6 +394,7 @@ impl App {
         self.sync_submission();
         self.sync_questions();
         self.settle_page_list();
+        self.sync_saved_pages();
         self.settle_bookmark_list();
     }
 
