@@ -3727,6 +3727,8 @@ impl core::fmt::Debug for oso_core::editor::AskedVisit
 pub fn oso_core::editor::AskedVisit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::AskedVisit
 pub struct oso_core::editor::BrowserArea
+impl oso_core::editor::BrowserArea
+pub fn oso_core::editor::BrowserArea::layout(&self) -> core::option::Option<oso_core::editor::AreaLayout>
 impl core::default::Default for oso_core::editor::BrowserArea
 pub fn oso_core::editor::BrowserArea::default() -> oso_core::editor::BrowserArea
 impl core::fmt::Debug for oso_core::editor::BrowserArea

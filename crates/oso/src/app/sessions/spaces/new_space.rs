@@ -53,11 +53,13 @@ impl App {
         let scratch = scratch(&mut self.editor);
         // Entered for the first time, it shows `*scratch*` alone, until its orchestrator. With
         // no space in front, the frame's tree is no space's and the new one would take it
-        // whole: `*scratch*` alone takes its place first.
+        // whole: `*scratch*` alone takes its place first. Its browser area stays no space's
+        // (ADR 0253).
         self.watch.spaces_mut().showed(at, None, Some(scratch));
         if self.watch.spaces().current().is_none() {
             let tree = self.editor.window_tree_showing(&[scratch]);
             let _ = self.editor.swap_window_tree(tree);
+            self.watch.spaces_mut().set_aside_area(&mut self.editor);
         }
         self.enter_space(at);
         let Some(id) = self.watch.spaces().stored(at).map(|s| s.id.clone()) else {

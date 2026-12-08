@@ -59,19 +59,20 @@ top rows take clicks as any other row does
   area's only one, the windows outside left alone (ADR 0234, amended 2026-12-07); a new page
   still goes below them all, across the area's width. A killed page's windows there close. A frame too narrow for its 24
   columns gives it none, and the echo area says so when a page opens.
-- `C-c t w` (`window-toggle-side-windows`, `[x]` on the toggles menu while the area shows) hides
+- `M-x window-toggle-side-windows` (`C-c w q` from ADR 0253's PR 2) hides
   the area, keeping its windows, pages and rows, and shows them again as they were, the
   selection staying; hiding it from inside selects the window selected last outside. With
   nothing kept it shows the page buffer shown last, or says `No page to show`. On a page in the
   area, in a field or not, `C-S-h` widens it and `C-S-l` narrows it by 3 columns, as do `C-x }`
   and `C-x {` in it; on a page outside it they say `Not in the browser area`. The width is
-  remembered as a share of the frame in `oso/browser-area` in the state directory, for both
-  spaces modes and the next start; a resize of the frame keeps the share. The area keeps its 24
+  remembered as a share of the frame in `oso/browser-area` in the state directory, for each
+  space and spaces off, and the next start (a space that never set one takes the last set);
+  a resize of the frame keeps the share. The area keeps its 24
   columns and the tree its narrowest. Agents can neither toggle the area nor change its width.
-- Spaces on and off (`C-c t s`) each keep their own browser area, its pages, rows and whether
-  it is hidden; a mode's is empty the first time. `oso-restart` and `oso dev`'s handoff carry the
-  front mode's area as it was, but a file page's window (`W`), whose page is not carried; a
-  quit forgets it, but its width.
+- Each space, spaces off and no space keep their own browser area (ADR 0253), its pages, rows
+  and whether it is hidden; a side's is empty the first time, and a closed space's goes with
+  it. `oso-restart` and `oso dev`'s handoff carry every side's area as it was, but a file page's
+  window (`W`), whose page is not carried; a quit forgets them, but their widths.
 - A frame splits into windows stacked (`C-x 2`) or side by side (`C-x 3`), and the new window
   below or at the right is selected; `C-x 0` deletes the selected one, `C-x 1` the others, and `C-x o` selects the next. `C-x +` balances them, and
   `C-x ^`, `C-x }` and `C-x {` resize ([ADR 0112](adr/0112-window-splits.md)).
@@ -539,8 +540,7 @@ planned.
   the jump does not bind. The input method is off while a menu is open, and the agent
   channel waits (`the person is in a menu`). `M-x open-menu` opens any menu by name.
 - Built-in menus, each with heads only for commands oso has:
-  - `toggles` on `C-c t`: the browser area (`w`, ADR 0234), whitespace (`W`), whitespace
-    cleanup (`C`), the cursor flash, truncation, line
+  - `toggles` on `C-c t`: whitespace (`w`), whitespace cleanup (`W`), the cursor flash, truncation, line
     numbers, the current line's band, highlighting, the theme pair, whose note names the
     theme drawn now, and spaces (`s`, [ADR 0194](adr/0194-spaces-on-and-off.md)). Each toggle shows `[x]` or `[ ]`, and every head closes the menu.
   - `windows`: the arrows resize the window by 3 and stay, `=` balances and stays, `-` and `/`

@@ -8,8 +8,9 @@
 //! window trees alone.
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{BrowserArea, Editor, WindowTree};
+use oso_core::editor::{Editor, WindowTree};
 
+use super::AreaSide;
 use super::kept::Kept;
 use super::{Refused, SpaceId, Spaces};
 
@@ -43,8 +44,6 @@ pub(super) struct Switch {
     /// front. Neither, after a start with spaces off: the spaces side gets a tree when it
     /// comes on.
     unspaced: Option<Away>,
-    /// The browser area of the side out of the frame (ADR 0234), empty until it has been in.
-    area: BrowserArea,
 }
 
 impl Spaces {
@@ -108,6 +107,7 @@ impl Spaces {
                 return Err(Refused);
             }
         };
+        let left = self.area_side();
         let front = self.current.take();
         match front.and_then(|at| self.spaces.get_mut(at)) {
             Some(space) => {
@@ -120,8 +120,9 @@ impl Spaces {
             }
         }
         self.kept = kept;
-        self.switch.area = editor.swap_area(std::mem::take(&mut self.switch.area));
         self.switch.side = Side::Plain;
+        // Each side keeps its own browser area (ADR 0253).
+        self.swap_areas(editor, left, AreaSide::Plain);
         Ok(())
     }
 
@@ -175,7 +176,6 @@ impl Spaces {
             kept: plain_kept,
         });
         self.switch.back = None;
-        self.switch.area = editor.swap_area(std::mem::take(&mut self.switch.area));
         self.switch.side = Side::Spaces;
         if let Some(at) = back {
             self.entries += 1;
@@ -184,6 +184,7 @@ impl Spaces {
             space.stamp = self.entries;
             self.current = Some(at);
         }
+        self.swap_areas(editor, AreaSide::Plain, self.area_side());
         Ok(())
     }
 

@@ -411,6 +411,11 @@ features beyond the browser (T11).
   name may hold secrets, or that the recent files would not keep, is never written, and the
   file read back is judged by its names again. The agent channel neither reads it nor opens a
   file from it.
+- The browser area's widths (ADRs 0234, 0253), `oso/browser-area` in oso's state directory,
+  are private (`0600`, in a `0700` directory) and hold a width for each space's id, spaces off
+  and the last set, never a page or its address. It is read on its own thread only as a
+  regular file of this user's with one name, at most 16 KiB and 300 lines; a line that is not
+  a known side and a width is left out.
 - A picture's bytes are decoded only by the view helper, in its sandbox, from the descriptor
   oso opened. On macOS that is `pure-computation`. On Linux, on x86_64 and aarch64, it is a
   seccomp allowlist ([ADR 0251](adr/0251-the-view-helpers-sandboxes-on-linux-and-windows.md)):
