@@ -230,6 +230,8 @@ impl App {
         if let Some(buffer) = self.editor.buffer_mut(id) {
             buffer.withhold_from_agents();
         }
+        // Its long lines wrap at the float's width, not past its edge (ADR 0193).
+        self.editor.set_wraps(id, true);
         self.hosting.natives.side.buffers.insert(key, id);
         Some(id)
     }

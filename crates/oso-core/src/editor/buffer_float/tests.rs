@@ -13,7 +13,7 @@ use crate::minibuffer::Kind;
 use crate::selection::SelectionSet;
 
 /// jejeje's results' place: at most 100 columns and 75%, 30 rows and 60%.
-const RESULTS: FloatPlace = FloatPlace::Centred {
+pub(super) const RESULTS: FloatPlace = FloatPlace::Centred {
     columns: Bound {
         max: 100,
         share: Percent::new(75),
@@ -28,7 +28,7 @@ const RESULTS: FloatPlace = FloatPlace::Centred {
 
 /// An editor of 42 rows by 200 columns on a file's buffer, and an internal buffer holding
 /// `text`, in no window yet.
-fn editor_with(text: &str) -> (Editor, BufferId) {
+pub(super) fn editor_with(text: &str) -> (Editor, BufferId) {
     let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", "fn main() {}\n"));
     editor.set_frame_size(FrameSize {
         rows: 42,

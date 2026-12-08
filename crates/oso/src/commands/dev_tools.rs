@@ -45,7 +45,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "dev-buffer-float",
-        doc: "Show `*dev-float*`, a stand-in buffer of numbered lines, in a float that shows a buffer.\n\nFor the end-to-end flows of ADR 0193. Centred, at most 100 columns and 75%, 30 rows and 60%, written once it shows and followed at its end, as jejeje's results; with a prefix argument, at the completion float's place with 28 rows, written first, as enghi's list. While it shows `*dev-float*`, it adds 40 lines at the end instead, as an owner writing it would.",
+        doc: "Show `*dev-float*`, a stand-in buffer of numbered lines, then a long line and a long line of wide characters, which wrap, in a float that shows a buffer.\n\nFor the end-to-end flows of ADR 0193. Centred, at most 100 columns and 75%, 30 rows and 60%, written once it shows and followed at its end, as jejeje's results; with a prefix argument, at the completion float's place with 28 rows, written first, as enghi's list. While it shows `*dev-float*`, it adds 40 lines at the end instead, as an owner writing it would.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: dev_buffer_float,
@@ -68,6 +68,17 @@ fn dev_lines(start: usize) -> String {
         .collect()
 }
 
+/// The stand-in's first lines, then a long line and a long line of wide characters, each
+/// wider than any float, so that a check sees them wrap inside it (ADR 0193).
+fn dev_first_lines() -> String {
+    let ascii = "the quick brown fox jumps over the lazy dog ".repeat(8);
+    let wide = "\u{3042}\u{3044}\u{3046}\u{3048}\u{304a}".repeat(30);
+    format!(
+        "{}dev float line long: {ascii}\ndev float line wide: {wide}\n",
+        dev_lines(0)
+    )
+}
+
 fn dev_buffer_float(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let editor = &mut *ctx.editor;
     // While it shows, more comes at its end.
@@ -85,6 +96,8 @@ fn dev_buffer_float(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
         return Ok(());
     }
     let id = editor.add_internal_buffer(DEV_FLOAT, Mode::Fundamental);
+    // As the floats of prose do, its long lines wrap at the float's width (ADR 0193).
+    editor.set_wraps(id, true);
     // As jejeje's results, written once it shows, so that it follows them; with an argument as
     // enghi's list, written first, its cursor at the top.
     let (place, before) = if args.raw().is_some() {
@@ -105,13 +118,13 @@ fn dev_buffer_float(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
         (place, false)
     };
     if before {
-        editor.set_internal_text(id, &dev_lines(0));
+        editor.set_internal_text(id, &dev_first_lines());
     }
     editor
         .open_buffer_float(id, place)
         .map_err(|why| CommandError::new(why.to_string()))?;
     if !before {
-        editor.set_internal_text(id, &dev_lines(0));
+        editor.set_internal_text(id, &dev_first_lines());
     }
     ctx.request_redraw();
     Ok(())
@@ -149,5 +162,16 @@ mod tests {
                 command: "dev-panic"
             }
         );
+    }
+
+    #[test]
+    fn dev_buffer_float_s_stand_in_wraps_as_the_floats_of_prose_do() {
+        let mut editor = editor("text");
+        let registry = registry();
+        let id = registry.lookup("dev-buffer-float").unwrap();
+        let mut ctx = Ctx::new(&mut editor);
+        registry.execute(id, &mut ctx, Args::NONE).unwrap();
+        let shown = editor.buffer_float().unwrap();
+        assert!(editor.buffer(shown).unwrap().wraps());
     }
 }
