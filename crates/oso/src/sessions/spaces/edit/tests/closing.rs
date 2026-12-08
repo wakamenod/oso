@@ -156,3 +156,20 @@ fn a_refused_close_names_the_session_and_its_space() {
         "Session w1 of space Fix login is working or needs input; the space stays open"
     );
 }
+
+#[test]
+fn the_last_space_closed_is_not_taken_in_front_again() {
+    let mut editor = editor();
+    let mut spaces = recalled(1);
+    spaces
+        .new_space(&named("a"), Member::at(Path::new("/a")), 1, &no_session)
+        .unwrap();
+    spaces.adopt(0);
+    spaces.archive(&mut editor, 0, 2).unwrap();
+    assert_eq!(spaces.current(), None);
+    // As the host adopts the first session's space once none is in front.
+    spaces.adopt(0);
+    assert_eq!(spaces.current(), None, "a closed space is never in front");
+    spaces.enter(&mut editor, 0).unwrap();
+    assert_eq!(spaces.current(), None);
+}

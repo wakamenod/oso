@@ -459,13 +459,15 @@ impl Spaces {
 
     /// Space `at` is the one whose tree is in the frame, as it is: oso's first space. The trees
     /// kept behind the frame's before there was a space, a zoom's and the review layout's, are
-    /// the space's. Nothing while spaces are off.
+    /// the space's. Nothing while spaces are off, or for a closed space: the host adopts the
+    /// first session's space once none is in front, which a close of the last one leaves.
     pub fn adopt(&mut self, at: usize) {
         // While spaces are off the frame's tree is no space's (ADR 0194).
         if self.is_off() {
             return;
         }
-        if let Some(space) = self.spaces.get_mut(at) {
+        // A closed space is never in front: the last one closed leaves none (ADR 0136, P4).
+        if let Some(space) = self.spaces.get_mut(at).filter(|space| space.is_open()) {
             space.entered = true;
             self.entries += 1;
             space.stamp = self.entries;
