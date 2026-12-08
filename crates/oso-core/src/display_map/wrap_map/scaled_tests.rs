@@ -126,6 +126,48 @@ fn a_folded_heading_stays_scaled() {
     assert_eq!(display.scaled_lines_from(0).count(), 2);
 }
 
+/// A fold that hides a line break and ends where a fold of a heading's bullet starts joins the
+/// heading to the line above: with a command's budget spent, its old scaled row does not stay,
+/// though the offset where the folds meet reads as a line's start.
+#[test]
+fn a_fold_that_joins_a_folded_heading_to_the_line_above_keeps_no_scaled_row_when_spent() {
+    let text = "a\n* b\nc";
+    let (_, mut map) = scaled_map(text);
+    assert!(map.fold(2..3, " ▼"), "the heading's bullet");
+    let before = map.snapshot();
+    assert!(before.line_scaled(1), "a heading whose bullet is folded");
+    let wrap = WrapSnapshot::unwrapped(&before);
+    assert!(map.fold(0..2, " ▼"), "the line above and its break");
+    let display = map.snapshot();
+    assert_eq!(
+        display.every_fold().len(),
+        2,
+        "the folds meet at 2 and stay two"
+    );
+    assert!(!display.line_scaled(0));
+    let edit = crate::rope::RopeEdit {
+        old: 0..2,
+        new: 0..2,
+    };
+    let mut budget = 0;
+    let (spent, stale) = wrap.edited_within(&before, &display, &edit, &mut budget);
+    assert_eq!(spent.scaled_rows(), 0, "{:?}", shape(&spent, &display));
+    assert_eq!(
+        stale,
+        Some(0..6),
+        "stale up to the line after the joined one"
+    );
+    let weights = Weights {
+        row: 10,
+        scaled: 12,
+    };
+    check(&spent, &display, weights).unwrap();
+    assert_eq!(
+        shape(&wrap.edited(&before, &display, &edit), &display),
+        reference(&display, None)
+    );
+}
+
 /// One change to a text or its folds.
 #[derive(Clone, Debug)]
 enum Change {
