@@ -1785,6 +1785,11 @@ area as you left it, hidden or not, or none if it never had a page. Each keeps i
 which oso remembers for the next start; a space that never set one takes the width you set
 last. Closing a space takes its area with it.
 
+A page a session shows you while you are in another space goes to the area of the session's
+space, not to the one in front: what you see does not change, and the echo area says the site
+and the space, such as "Opened example.com in space docs". The page loads meanwhile, and is
+shown there when you go back.
+
 ### Bookmarks
 
 `D` on a page bookmarks it: its address and title go first in your bookmarks, and the echo area

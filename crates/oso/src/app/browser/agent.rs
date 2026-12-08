@@ -53,7 +53,7 @@ pub(super) const MOST_PAGES: usize = 4;
 const MOST_PART: usize = 64 << 10;
 
 /// The size an agent's page is made at, in pixels, when no window's text gives one.
-const SIZE: [u32; 4] = [0, 0, 1280, 800];
+pub(super) const SIZE: [u32; 4] = [0, 0, 1280, 800];
 
 /// The most refusals kept for each page, the newest last.
 const MOST_REFUSED: usize = 8;
