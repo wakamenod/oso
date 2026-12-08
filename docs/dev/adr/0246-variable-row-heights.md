@@ -383,9 +383,9 @@ mode turning a scale on, so nothing changes on screen; and 6b, Org's level-1 hea
   `(rows - scaled) × base + scaled × scaled height + blocks' pixels`. A line whose scale changed
   wraps again from its start; a run of whole lines never holds a scaled one, and provisional
   rows count a scaled line's row at once, as they do a block's. Past a command's budget, while
-  any line is scaled, provisional rows join the old ones only where a line starts before and
-  after the edit, so that no old row of a line whose scale changed, or that a fold joined to a
-  heading, is kept.
+  any line is scaled, provisional rows start at the start of an edited line whose scale changed,
+  and join the old ones only where a line starts before and after the edit, so that no old row
+  of a line whose scale changed, or that a fold joined to a heading, is kept.
 - **Tall rows:** blocks and scaled lines both make a window's rows tall
   (`Rows::has_tall_rows`): pixel scrolling, the screen's pixel paths and `shown_bytes` take
   them; a buffer with neither keeps the uniform path. A window on a buffer that does not wrap

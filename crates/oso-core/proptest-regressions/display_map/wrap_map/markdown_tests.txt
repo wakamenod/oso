@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 73aa3801155f3d32593c9fbc119dc26d0fae0644e8cb755aaed4e89d7e6a67f1 # shrinks to lines = ["~~~~", "~~~~", "~~~~", "Title aaa bbb ccc", "===", "text", "===", "text"], edits = [(12649696688839523483, 0, "\n")], columns = Some(Columns { base: 10, scaled: 6 }), budget = 0
