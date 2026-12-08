@@ -54,6 +54,7 @@ mod other;
 mod owners;
 mod page_list;
 mod pages;
+mod pixels;
 mod popups;
 mod probe;
 mod profile;
@@ -82,6 +83,7 @@ use super::browser_update::{
 
 pub(super) use ending::CLOSE_LIMIT;
 use pages::Page;
+use pixels::{points, whole_pixels};
 pub(super) use start::Loaded;
 
 /// How the echo area says what a page or Brave opens: `Shown`, as the browser's own commands
@@ -563,50 +565,5 @@ impl App {
     /// once it has.
     pub(super) fn browser_history_flush(&mut self) -> Option<std::sync::mpsc::Receiver<()>> {
         self.browser.history.flush()
-    }
-}
-
-/// A length in pixels as whole pixels, none if below zero.
-fn whole_pixels(length: f32) -> u32 {
-    // Lengths of a window's text fit in `u32` with room to spare.
-    let whole = length.max(0.0).round();
-    if whole >= 4_294_967_295.0 {
-        u32::MAX
-    } else {
-        // Checked above: whole, not negative and below `u32::MAX`.
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "checked above"
-        )]
-        let whole = whole as u32;
-        whole
-    }
-}
-
-/// `pixels` in points at `scale`.
-fn points(pixels: u32, scale: f64) -> u32 {
-    let points = (f64::from(pixels) / scale.max(1.0)).round();
-    // Fewer points than pixels, so it fits.
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "not more than `pixels`, not negative"
-    )]
-    let points = points as u32;
-    points
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{points, whole_pixels};
-
-    #[test]
-    fn pixels_are_whole_and_points_are_scaled() {
-        assert_eq!(whole_pixels(-3.0), 0);
-        assert_eq!(whole_pixels(12.6), 13);
-        assert_eq!(whole_pixels(f32::MAX), u32::MAX);
-        assert_eq!(points(1600, 2.0), 800);
-        assert_eq!(points(801, 1.0), 801);
     }
 }
