@@ -1,6 +1,6 @@
 //! A float that shows a buffer (ADR 0193): a window of its own over the tiled ones, showing
-//! one internal buffer its owner writes, or the floating terminal (ADR 0202), at a place and a
-//! size the owner gives.
+//! one internal buffer its owner writes, the floating terminal (ADR 0202), or a web page's
+//! buffer, as the calendar's (ADR 0253), at a place and a size the owner gives.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's window; the host's keys and
 //! commands open and close it, and its owner writes its buffer as any internal buffer's.
@@ -12,6 +12,8 @@
 //!   that may hold secrets; the agent channel never reads the one it shows. A terminal shows
 //!   only through [`Editor::open_terminal_float`], under a terminal's own rules: what it reads
 //!   and withholds is the terminal's, and a password prompt in it keeps it open (ADR 0202).
+//!   A page shows only through [`Editor::open_page_float`]: its buffer is withheld already,
+//!   and the host puts the page's view over the float's text (ADR 0253).
 //! - Its place and size are fixed from the moment it opens ([`FloatPlace`]): they follow the
 //!   frame, never the text.
 //! - While a prompt, isearch, a jump or query-replace is open it is hidden, and it comes back as
@@ -48,6 +50,8 @@ pub enum FloatRefused {
     Secret,
     /// [`Editor::open_terminal_float`] was given a buffer that is not a terminal's (ADR 0202).
     NotTerminal,
+    /// [`Editor::open_page_float`] was given a buffer that is not a web page's (ADR 0253).
+    NotPage,
 }
 
 impl fmt::Display for FloatRefused {
@@ -57,6 +61,7 @@ impl fmt::Display for FloatRefused {
             Self::NotInternal => "Only an internal buffer shows in a float",
             Self::Secret => "A buffer that may hold secrets shows in no float",
             Self::NotTerminal => "Only a terminal shows in the floating terminal",
+            Self::NotPage => "Only a web page shows in a page's float",
         })
     }
 }
@@ -74,8 +79,19 @@ pub(super) struct BufferFloat {
     /// The buffer's revision when it was last fitted, and whether its cursor was at the end.
     revision: u64,
     at_end: bool,
-    /// It shows a terminal (ADR 0202), which a password prompt does not close.
-    terminal: bool,
+    /// What kind of buffer it shows.
+    shows: Shows,
+}
+
+/// What kind of buffer the buffer float shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shows {
+    /// An internal buffer its owner writes.
+    Internal,
+    /// A terminal (ADR 0202), which a password prompt does not close.
+    Terminal,
+    /// A web page's buffer (ADR 0253), withheld from agents from the start.
+    Page,
 }
 
 impl BufferFloat {
@@ -124,7 +140,7 @@ impl Editor {
         if let Some(shown) = self.buffer_mut(buffer) {
             shown.withhold_from_agents();
         }
-        self.open_float(buffer, place, false);
+        self.open_float(buffer, place, Shows::Internal);
         Ok(())
     }
 
@@ -150,12 +166,38 @@ impl Editor {
         if !shown.is_terminal() {
             return Err(FloatRefused::NotTerminal);
         }
-        self.open_float(buffer, place, true);
+        self.open_float(buffer, place, Shows::Terminal);
+        Ok(())
+    }
+
+    /// Shows the web page `buffer` in the buffer float at `place`, as the calendar shows
+    /// (ADR 0253), in place of any float open, as [`Editor::open_buffer_float`] shows a buffer,
+    /// and selected unless a prompt or a search is open. The host puts the page's view over the
+    /// float's text and gives the page its keys. Nothing about the buffer changes: a page's
+    /// buffer is withheld from agents from the start. Opened again at another place, it moves
+    /// at once.
+    ///
+    /// # Errors
+    ///
+    /// [`FloatRefused::NoBuffer`] for a buffer that is gone, and [`FloatRefused::NotPage`] for
+    /// one that is not a web page's.
+    pub fn open_page_float(
+        &mut self,
+        buffer: BufferId,
+        place: FloatPlace,
+    ) -> Result<(), FloatRefused> {
+        let Some(shown) = self.buffer(buffer) else {
+            return Err(FloatRefused::NoBuffer);
+        };
+        if !shown.is_page() {
+            return Err(FloatRefused::NotPage);
+        }
+        self.open_float(buffer, place, Shows::Page);
         Ok(())
     }
 
     /// Opens the float on `buffer`, which the caller checked, in place of any open.
-    fn open_float(&mut self, buffer: BufferId, place: FloatPlace, terminal: bool) {
+    fn open_float(&mut self, buffer: BufferId, place: FloatPlace, shows: Shows) {
         let Some(shown) = self.buffer(buffer) else {
             return;
         };
@@ -180,7 +222,7 @@ impl Editor {
             place,
             revision,
             at_end: len == 0,
-            terminal,
+            shows,
         });
         // A prompt open over the tiled window now closes onto the float.
         if let Some(outermost) = self.prompts.first_mut() {
@@ -383,7 +425,7 @@ impl Editor {
         };
         let Some(buffer) = self
             .buffer(float.buffer)
-            .filter(|buffer| float.terminal || !buffer.is_secret())
+            .filter(|buffer| float.shows == Shows::Terminal || !buffer.is_secret())
             .filter(|_| self.windows[index].buffer() == float.buffer)
         else {
             self.close_buffer_float();

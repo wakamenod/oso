@@ -138,6 +138,8 @@ const TABLES: &[&[Command]] = &[
     browser::answers::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::bookmarks::COMMANDS,
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser::calendar::COMMANDS,
     calendar::COMMANDS,
     case::COMMANDS,
     comment::COMMANDS,
@@ -1038,12 +1040,13 @@ mod tests {
         "browser-show-site-forget-host",
     ];
 
-    /// The bookmarks are the person's addresses (ADR 0253).
+    /// The bookmarks are the person's addresses, and the calendar their schedule (ADR 0253).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    const BROWSER_BOOKMARKS: [&str; 3] = [
+    const BROWSER_BOOKMARKS: [&str; 4] = [
         "browser-bookmark-page",
         "browser-list-bookmarks",
         "browser-bookmark-delete-confirmed",
+        "browser-calendar",
     ];
 
     /// The commands the agent channel refuses (ADR 0085). A change here is a change to what an
