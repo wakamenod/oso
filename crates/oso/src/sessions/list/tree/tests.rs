@@ -224,7 +224,8 @@ fn the_session_shown_has_its_own_band_and_its_name_in_the_fronts_colour() {
     list.set_shown(Some(Key::Hosted(2)), &entries);
     let rendered = list.render(&entries, 44, Instant::now());
     let rows: Vec<&str> = rendered.text.lines().collect();
-    let row = (rows.iter().position(|r| r.starts_with("     └ ⚠ pane-c3")))
+    // Its first cell holds the open mark (ADR 0254).
+    let row = (rows.iter().position(|r| r.starts_with("→    └ ⚠ pane-c3")))
         .unwrap_or_else(|| panic!("{rows:?}"));
     let its: Vec<usize> = (0..rendered.lines.len())
         .filter(|&at| rendered.lines[at] == Line::Session(Key::Hosted(2)))

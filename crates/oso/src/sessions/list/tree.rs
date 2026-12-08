@@ -12,6 +12,7 @@
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
 mod choose;
+mod order;
 mod shown;
 mod space;
 mod worktree;

@@ -7,7 +7,8 @@
 //! orchestrator, by `space-orchestrator-start` or as a successor, starts natively there too
 //! (part O-3). A space entered for the first time shows the session of its own it showed last,
 //! beside its file with the session's window selected, and the space left keeps its windows
-//! (ADR 0136, as amended); `space-session-switch` lists the
+//! (ADR 0136, as amended); `space-switch` shows a space's orchestrator, else its first
+//! session, marked open in `*Spaces*` (ADR 0254); `space-session-switch` lists the
 //! space in front's sessions alone and both switches the one shown last first, each as
 //! `*Spaces*` calls it.
 //! The space and its sessions are a record written before oso starts, in the flow's own state
@@ -26,7 +27,7 @@ use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 use super::super::super::git_agent::echo;
 use super::super::super::git_status::{has, rows_until};
 use super::super::super::harness::{App, emergency_dir};
-use super::super::super::spaces::{PrivateRoot, switch_space, trust_restricted};
+use super::super::super::spaces::{PrivateRoot, list, switch_space, trust_restricted};
 use super::super::super::worktrees::{asks, keys};
 use super::switch::{args, flag, flow, screen, switch_back};
 use super::{Flow, in_composer, joined, remote_control_off, text};
@@ -586,6 +587,55 @@ fn a_first_entry_shows_its_file_beside_its_session_and_selects_the_sessions_wind
     assert_eq!(entered["buffer"]["name"], "*claude: other*", "{entered}");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
+}
+
+/// `space-switch` shows the space's orchestrator, whichever session it showed last, else the
+/// first session its rows list, the space in front's too, in place of the file its window
+/// showed; and `*Spaces*` marks the session the tree's window shows with `→` in its row's first
+/// cell (ADR 0254).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_space_switch_shows_its_orchestrator_else_its_first_session_marked_open() {
+    let (flow, _root) = two_spaces("native-space-jump");
+    let file = flow.scratch.path().join("other").join("other.md");
+    fs::write(&file, "other\n").unwrap();
+    let mut app = with_both_spaces(&flow);
+    enter_space(&mut app);
+    app.wait_for("the orchestrator", |state| {
+        state["buffer"]["name"] == "*claude: fix-login*"
+    });
+    select(&mut app, "*claude: helper*");
+    // A space of no orchestrator: its first session.
+    switch_space(&mut app, "other");
+    app.wait_for("its first session", |state| {
+        state["buffer"]["name"] == "*claude: other*"
+    });
+    // A file in its window: the space in front, switched to again, shows its first session.
+    app.open_file(&fs::canonicalize(&file).unwrap());
+    app.wait_for("the file", |state| state["buffer"]["name"] == "other.md");
+    switch_space(&mut app, "other");
+    app.wait_for("its first session again, marked open", |state| {
+        state["buffer"]["name"] == "*claude: other*"
+            && open_row(state).is_some_and(|row| row.contains("other"))
+    });
+    // Back: its orchestrator, though the helper was shown last, and the mark on its row alone.
+    switch_space(&mut app, "fix-login");
+    let back = app.wait_for("the orchestrator again, marked open", |state| {
+        state["buffer"]["name"] == "*claude: fix-login*"
+            && open_row(state).is_some_and(|row| row.contains("fix-login"))
+    });
+    let marked = list(&back).lines().filter(|row| row.contains('→')).count();
+    assert_eq!(marked, 1, "{}", list(&back));
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
+/// The row of `*Spaces*` that has the open mark in its first cell (ADR 0254).
+fn open_row(state: &serde_json::Value) -> Option<String> {
+    list(state)
+        .lines()
+        .find(|row| row.starts_with('→'))
+        .map(str::to_owned)
 }
 
 #[test]

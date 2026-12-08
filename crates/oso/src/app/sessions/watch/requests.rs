@@ -2,11 +2,13 @@
 //! session (in its space, Q2), spaces and zoom, a live explain, and a stop that asks first
 //! while a session works or needs input (Q8); and step 5's sends and message follows, in
 //! `sending`; and a native session's buffer's keys (ADR 0165), carried out in `hosting`; and
-//! spaces off and on (ADR 0194), in `on_off`. The question is the host's, as only the app
+//! spaces off and on (ADR 0194), in `on_off`; and a space's switch to its orchestrator or first
+//! session (ADR 0254), in `jump`. The question is the host's, as only the app
 //! knows a session's state.
 //!
 //! Must not depend on: how a frame is drawn, or key presses.
 
+mod jump;
 pub(super) mod on_off;
 
 use std::path::Path;
@@ -77,8 +79,9 @@ impl App {
                 |state| matches!(state, State::Done | State::ReadyForReview),
                 "is done",
             ),
+            // Its orchestrator, else its first session, as its row's `RET` (ADR 0254).
             SessionRequest::Space(name) => match self.watch.spaces.named(&name) {
-                Some(at) => self.enter_space(at),
+                Some(at) => self.jump_to_space(at),
                 None => self.editor.message(format!("No space {name}")),
             },
             SessionRequest::Zoom => match self.watch.spaces.zoom(&mut self.editor) {
@@ -369,14 +372,11 @@ impl App {
             }
             // A space's row enters it on `RET` (ADR 0136, step 2, Q2); a closed one's reopens it
             // (Q3).
-            // Its orchestrator when it has one (ADR 0136, step 3), else the space entered.
+            // Its orchestrator when it has one (ADR 0136, step 3), else its first session that
+            // can be shown, else the space entered (ADR 0254).
             Line::Space(id) if action == RowAction::Show => {
-                let Some(at) = self.watch.spaces.find(&id) else {
-                    return;
-                };
-                match self.orchestrator_of(at) {
-                    Some(key) => self.show_session(key),
-                    None => self.enter_space(at),
+                if let Some(at) = self.watch.spaces.find(&id) {
+                    self.jump_to_space(at);
                 }
                 return;
             }

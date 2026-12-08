@@ -26,9 +26,10 @@ fn list(state: &Value) -> String {
         .to_owned()
 }
 
-/// A row past its indent and the guides that hang a session from its worktree (ADR 0140).
+/// A row past its indent, the open mark of the session shown (ADR 0254) and the guides that
+/// hang a session from its worktree (ADR 0140).
 fn bare(row: &str) -> &str {
-    row.trim_start_matches([' ', '│', '├', '└'])
+    row.trim_start_matches([' ', '→', '│', '├', '└'])
 }
 
 /// Whether the list has a row that starts, past its indent and guides, with `start`.
@@ -206,7 +207,7 @@ fn line_of(state: &Value, wanted: impl Fn(&str) -> bool) -> usize {
 /// A row of a session called `name`, hung from its worktree's on a guide (ADR 0140).
 fn session_row(name: &str) -> impl Fn(&str) -> bool + '_ {
     move |row: &str| {
-        row.trim_start().starts_with(['├', '└'])
+        row.trim_start_matches([' ', '→']).starts_with(['├', '└'])
             && bare(row)
                 .split_once(' ')
                 .is_some_and(|(_, rest)| rest.starts_with(name))

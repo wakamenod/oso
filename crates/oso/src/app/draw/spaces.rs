@@ -1,6 +1,7 @@
 //! The bands of `*Spaces*` in the side window (ADR 0140): a section's row on its band, the
 //! front worktree's rows on their tint, the session shown's on a band of its own, and, only while the pane is selected, the row at point
-//! on the point's band with a bar in its first cell. The pane not selected draws no band for
+//! on the point's band with a bar in its first cell, but on the session shown's row, whose first
+//! cell holds the open mark (ADR 0254). The pane not selected draws no band for
 //! point, so that whether it has the person's keys shows. On the lit beat of the blink, a
 //! waiting row's mark and name, and a roll-up's mark, are on a fill of their own (ADR 0140, as
 //! amended).
@@ -57,6 +58,8 @@ impl SpacesFills {
             return;
         };
         let text = regions.text;
+        // The frame row of the open mark: the first of the session shown's rows (ADR 0254).
+        let mut open_at = None;
         for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
             // A block's rows below a line hold no text and take no band (ADR 0250).
             if row.block.is_some() {
@@ -71,14 +74,20 @@ impl SpacesFills {
             }
             if bands.shown.binary_search(&row.line).is_ok() {
                 push_row(&mut self.shown, text, at);
+                if bands.shown.first() == Some(&row.line) && row.column == 0 {
+                    open_at = Some(at);
+                }
             }
             push_lit(&mut self.lit, &bands.lit, (row, at), text);
         }
         if editor.tiled().0.id() == id {
-            let first = band.first().map(|rect| CellRect {
-                columns: 1,
-                ..*rect
-            });
+            // The open mark keeps its cell: point's band shows the row is point's (ADR 0254).
+            let first = (band.first())
+                .filter(|rect| Some(rect.row) != open_at)
+                .map(|rect| CellRect {
+                    columns: 1,
+                    ..*rect
+                });
             self.bar.extend(first);
             self.point.append(band);
         }
@@ -177,6 +186,17 @@ mod tests {
             [1]
         );
         assert_eq!(fills.tint.iter().map(|r| r.row).collect::<Vec<_>>(), [3]);
+        assert_eq!(fills.shown.iter().map(|r| r.row).collect::<Vec<_>>(), [3]);
+    }
+
+    /// On the session shown's row, the open mark keeps its first cell: point's band alone
+    /// marks it, with no bar (ADR 0254).
+    #[test]
+    fn on_the_session_shown_point_has_its_band_and_no_bar() {
+        let (editor, side, bands) = shown(3);
+        let (fills, _) = filled(&editor, side, &bands);
+        assert_eq!(fills.point.iter().map(|r| r.row).collect::<Vec<_>>(), [3]);
+        assert!(fills.bar.is_empty(), "{:?}", fills.bar);
         assert_eq!(fills.shown.iter().map(|r| r.row).collect::<Vec<_>>(), [3]);
     }
 

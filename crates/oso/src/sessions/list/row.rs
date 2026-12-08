@@ -1,4 +1,5 @@
-//! A session's row of `*Spaces*` (ADR 0131, ADR 0140): its indent and guides, its mark, its
+//! A session's row of `*Spaces*` (ADR 0131, ADR 0140): the open mark of the session the tree's
+//! window shows (ADR 0254), its indent and guides, its mark, its
 //! label cut in the middle, its place where there is room, and its age at the right edge; and
 //! a second line, its reason, for a session that needs input or failed, or did not resume, or
 //! has nested sessions that need input, or whose state may be old.
@@ -11,8 +12,8 @@ use std::time::Instant;
 use oso_core::syntax::Highlight;
 
 use super::{
-    Beat, Entry, Key, Line, PLACE_FROM, Rendered, SPINNER, age, cells, cut, cut_middle, face, mark,
-    pad, shown_age, unmarked,
+    Beat, Entry, Key, Line, OPEN_MARK, PLACE_FROM, Rendered, SPINNER, age, cells, cut, cut_middle,
+    face, mark, pad, shown_age, unmarked,
 };
 use crate::sessions::screen::UNREAD;
 use crate::sessions::state::State;
@@ -72,7 +73,9 @@ impl<'e> Row<'e> {
             None => mark(entry.state),
         };
         let label = self.label.unwrap_or(&entry.name);
-        let head = format!("{}{mark} ", self.indent);
+        let showing = self.beat.shown == Some(entry.key);
+        let indent = self.open_indent(showing);
+        let head = format!("{indent}{mark} ");
         let remote = if entry.remote { REMOTE } else { "" };
         let before = cells(&head) + cells(remote);
         let age = shown_age(age(entry.since, now), width, before, label);
@@ -85,19 +88,11 @@ impl<'e> Row<'e> {
         // Its mark and name, which a blink's lit beat draws inverse (ADR 0140, as amended):
         // counted in cells only then, as a row is not counted twice for nothing.
         let blink = self.beat.blinks(entry);
-        let named = self.indent.len()..text.len();
-        let named_cells = (blink == Some(true)).then(|| cells(self.indent)..cells(&text));
+        let named = indent.len()..text.len();
+        let named_cells = (blink == Some(true)).then(|| cells(&indent)..cells(&text));
         let left = room.saturating_sub(cells(&name) + 2);
         let mut place = None;
-        // Under its worktree in the tree, only the mark of a start without asking.
-        let shown: Option<std::borrow::Cow<'_, str>> = if let Some(tag) = self.tag {
-            Some(tag.into())
-        } else if self.place {
-            Some(self.place().into())
-        } else {
-            entry.unasked.then_some(UNASKED.into())
-        };
-        if let Some(shown) = shown.filter(|_| left >= PLACE_FROM) {
+        if let Some(shown) = self.after_label().filter(|_| left >= PLACE_FROM) {
             text.push_str("  ");
             let start = text.len();
             text.push_str(&cut_middle(unmarked(&shown), left));
@@ -105,8 +100,7 @@ impl<'e> Row<'e> {
         }
         let text = pad(&text, width.saturating_sub(cells(&age))) + &age;
         let age_at = text.len() - age.len()..text.len();
-        let at = self.indent.len();
-        let showing = self.beat.shown == Some(entry.key);
+        let at = indent.len();
         // A session run outside oso is quiet throughout: oso can mention it, never show it.
         let spans = if external {
             vec![(0..text.len(), Highlight::SessionQuiet)]
@@ -114,7 +108,10 @@ impl<'e> Row<'e> {
             // The guides quiet, where there are any: a span over blanks would cost a tick for
             // nothing.
             let guided = self.indent.trim_start().len();
-            let mut spans = Vec::with_capacity(5);
+            let mut spans = Vec::with_capacity(6);
+            if indent.starts_with(OPEN_MARK) {
+                spans.push((0..OPEN_MARK.len_utf8(), Highlight::SessionFront));
+            }
             if guided > 0 {
                 spans.push((at - guided..at, Highlight::SessionQuiet));
             }
@@ -149,6 +146,27 @@ impl<'e> Row<'e> {
         self.reason(out, width, line);
         if showing {
             out.bands.shown.extend(first..out.lines.len());
+        }
+    }
+
+    /// What it shows after its label: its tag, else its place; under its worktree in the tree,
+    /// only the mark of a start without asking.
+    fn after_label(&self) -> Option<std::borrow::Cow<'e, str>> {
+        if let Some(tag) = self.tag {
+            Some(tag.into())
+        } else if self.place {
+            Some(self.place().into())
+        } else {
+            self.entry.unasked.then_some(UNASKED.into())
+        }
+    }
+
+    /// Its indent, with the open mark in its first cell when it is the session the tree's window
+    /// shows (ADR 0254).
+    fn open_indent(&self, showing: bool) -> std::borrow::Cow<'e, str> {
+        match self.indent.strip_prefix(' ') {
+            Some(rest) if showing => format!("{OPEN_MARK}{rest}").into(),
+            _ => self.indent.into(),
         }
     }
 

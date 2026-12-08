@@ -121,11 +121,7 @@ impl List {
         width: usize,
         now: Instant,
     ) {
-        let mut shown: Vec<usize> = (0..project.worktrees.len()).collect();
-        shown.sort_by_key(|&w| {
-            let worktree = &project.worktrees[w];
-            (!worktree.primary, std::cmp::Reverse(worktree.made))
-        });
+        let shown = worktree_order(project);
         let quiet_since = self
             .tree
             .wall
@@ -220,4 +216,14 @@ fn roll(sessions: &[&Entry]) -> Option<(String, Highlight)> {
         };
         (format!("{} {n}", mark(top.state)), shown)
     })
+}
+
+/// The order of `project`'s worktrees, by index: the main checkout first, then the newest made.
+pub(super) fn worktree_order(project: &Project) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..project.worktrees.len()).collect();
+    order.sort_by_key(|&w| {
+        let worktree = &project.worktrees[w];
+        (!worktree.primary, std::cmp::Reverse(worktree.made))
+    });
+    order
 }
