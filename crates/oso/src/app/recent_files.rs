@@ -240,6 +240,8 @@ impl App {
         let prompts = self.flush_prompt_history();
         // The PDFs' saved places too (ADR 0231, step 5c-2).
         let places = self.images.flush_places();
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        let bookmarks = self.browser_bookmarks_flush();
         let (done, answer) = mpsc::sync_channel(1);
         let asked =
             (self.recent.jobs.as_ref()).is_some_and(|jobs| jobs.send(Job::Flush(done)).is_ok());
@@ -258,6 +260,14 @@ impl App {
         let left = FLUSH_WAIT.saturating_sub(started.elapsed());
         if places.is_some_and(|written| written.recv_timeout(left).is_err()) {
             log::warn!("the PDFs' places were not written within {FLUSH_WAIT:?}");
+        }
+        // The browser's bookmarks (ADR 0253).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if bookmarks.is_some_and(|written| {
+            let left = FLUSH_WAIT.saturating_sub(started.elapsed());
+            written.recv_timeout(left).is_err()
+        }) {
+            log::warn!("the bookmarks were not written within {FLUSH_WAIT:?}");
         }
         self.wait_review_saves(FLUSH_WAIT.saturating_sub(started.elapsed()));
         // The browser's history, written with the others, in the same second (ADR 0206, B4a).

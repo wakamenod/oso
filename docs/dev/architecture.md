@@ -916,6 +916,11 @@ The UI thread never blocks on I/O or parsing:
   state directory, read on `oso-browser-history` at start and written there 1 s after the last
   change, merging another instance's and keeping the last clear's time, before which no visit
   counts. Exits wait for it with the recent files.
+- The bookmarks (`app/browser/bookmarks.rs`, ADR 0253) are `browser/bookmarks` under the state
+  directory, read on `oso-browser-bookmarks` at the browser's start and written there 1 s after
+  the last change, merging another instance's by each address's latest change, a deletion kept
+  90 days. Exits wait for them with the recent files. `*Bookmarks*` (`bookmarks/list.rs`) shares
+  `*Pages*`'s mode and keys: `page_list_act` hands the acts over while it is the float.
 - What the person sent native sessions is one history (`sessions/prompt_history.rs`, pure), which
   `app/sessions/hosting/native/prompt_history.rs` holds and `oso-prompts` reads, once the configuration's first look
   applied, and writes 1 s after the last send, merging another instance's under a lock

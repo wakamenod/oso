@@ -307,6 +307,7 @@ only, beside `C-c t`, `C-c a` and `C-c j` (Q1):
 +pub oso_core::editor::BrowserRequest::ListPages::all: bool
 +pub oso_core::editor::BrowserRequest::Bookmark(oso_core::buffer::BufferId)
 +pub oso_core::editor::BrowserRequest::ListBookmarks
++pub oso_core::editor::BrowserRequest::BookmarkDeleteConfirmed
 +pub oso_core::editor::BrowserRequest::Calendar
 +pub fn oso_core::editor::Editor::close_page_windows(&mut self, oso_core::buffer::BufferId) -> bool
 +pub fn oso_core::editor::Editor::open_page_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
@@ -567,3 +568,30 @@ Each side's area and width (`sessions/spaces/areas.rs`, `app/browser/area_file.r
   another window, or `M-x browser-list-pages`, to list its pages.
 - **Measured:** nothing; the lists are built as before, once more for the sides, and a close
   walks the pages once.
+
+### PR 4 (2026-12-08)
+
+The bookmarks (`app/browser/bookmarks.rs`, `bookmarks/list.rs`, `commands/browser/bookmarks.rs`),
+as decided, with these points:
+
+- **The file:** a deletion's line is `{"address": …, "deleted": <Unix seconds>}`; `added` is in
+  Unix seconds too. Each address is kept once, at its latest change; on a tie between two
+  instances, the writer's own wins. The 2,000 count bookmarks only; deletions are bounded by
+  their 90 days and the 2 MiB. A time past now in the file is taken as now. A page bookmarked
+  again while it has no title yet keeps the title it had.
+- **The list in memory** takes another instance's additions only at the next start; its writes
+  merge them on disk, so none is lost.
+- **`k`'s question** has its own `y` command, `browser-bookmark-delete-confirmed`, which asks
+  the host through `BrowserRequest::BookmarkDeleteConfirmed`, as the lend question's
+  `LendConfirmed` does: a public item the first list lacked. The question and the echo of `D`
+  and of a deletion are withheld from agents, as they name a page's title. The question asked
+  is dropped once it is no longer open, so a later `y` deletes nothing.
+- **The shared keys:** `page_list_act` hands each act to `*Bookmarks*` while it is the float;
+  `*Pages*` and `*Bookmarks*` replace each other's float. `RET` goes to a page of the side in
+  front that shows the address, its fragment aside, by `go_to_page`, else opens it as
+  `browser-open` does, which also sends a `[browser] brave_sites` host to Brave.
+- **`C-s`** is the global isearch in both lists, which chooses nothing; a filter is in the open
+  questions.
+- **The row's icon** is its host's letter until PR 5.
+- **Measured:** nothing; the list writes only the rows shown, and `D` sends one line to the
+  thread.

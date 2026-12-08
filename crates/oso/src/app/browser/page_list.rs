@@ -29,7 +29,7 @@ use oso_render::PaneImage;
 use super::super::App;
 use super::names::without_userinfo;
 
-mod rows;
+pub(super) mod rows;
 
 use rows::{Drawn, Icon, Look, Row, Shown, Size, Whose, draw, lines_of, rows_shown, scrolled};
 
@@ -99,6 +99,9 @@ impl App {
 
     /// What a key of `*Pages*` asked.
     pub(super) fn page_list_act(&mut self, act: PageListAct) {
+        if self.bookmark_list_act(act) {
+            return;
+        }
         let Some(list) = &self.browser.page_list else {
             return;
         };
@@ -202,7 +205,7 @@ impl App {
     /// Goes to the page buffer `buffer`: nothing if the window beneath shows it, else the
     /// window whose text its view covers, else another that shows it, else it shows in the
     /// browser area (ADR 0253, Q9), selected, or in the selected window if it cannot.
-    fn go_to_page(&mut self, buffer: BufferId) {
+    pub(super) fn go_to_page(&mut self, buffer: BufferId) {
         if self.editor.tiled().0.buffer() == buffer {
             return;
         }

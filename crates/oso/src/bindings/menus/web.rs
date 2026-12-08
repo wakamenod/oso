@@ -1,6 +1,6 @@
 //! The web menu (ADR 0253), on `C-c w` in a build with the browser only: the side's list of
-//! pages, opening an address or a search, and hiding or showing the side's browser area. The
-//! bookmarks (`b`) and the calendar (`c`) come with their commands.
+//! pages, opening an address or a search, the bookmarks, and hiding or showing the side's
+//! browser area. The calendar (`c`) comes with its command.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; menus are data.
 
@@ -16,6 +16,7 @@ pub(super) const WEB: BuiltInMenu = BuiltInMenu {
             &[
                 exit("t", "browser-list-pages", "pages"),
                 exit("w", "browser-open", "open or search"),
+                exit("b", "browser-list-bookmarks", "bookmarks"),
             ],
         ),
         (

@@ -1693,6 +1693,7 @@ In a build with oso's browser, `C-c w` opens the web menu:
 | `C-c w t` | The list of this space's pages; with `C-u`, every page |
 | `C-c w w` | Open a web page in a buffer, from an address or words to search for |
 | `C-c w q` | Hide this space's browser area, or show it again as it was |
+| `C-c w b` | Your bookmarks |
 
 Outside a field you type in, a page takes these keys, as Vimium names them; in a field every
 letter is the page's.
@@ -1711,6 +1712,7 @@ letter is the page's.
 | `&` | Open the page in Brave |
 | `a` | Lend the page to an agent, or end its loan |
 | `T`, `C-c t` | The list of this space's pages, as `C-c w t` |
+| `D` | Bookmark the page |
 | `C-q` | Send the next key to the page as it is |
 | `M-c` `M-v` `C-w` `M-a` `M-z` `M-Z` | Copy, paste, cut, select all, undo, redo, in a field or not |
 
@@ -1768,6 +1770,24 @@ area as you left it, hidden or not, or none if it never had a page. Each keeps i
 which oso remembers for the next start; a space that never set one takes the width you set
 last. Closing a space takes its area with it.
 
+### Bookmarks
+
+`D` on a page bookmarks it: its address and title go first in your bookmarks, and the echo area
+says "Bookmarked" and the title. A page bookmarked already takes its new title and goes first
+again. The part of the address after `#` is left out. An agent's page, a file's page from `W`, a
+page opened from a session's reply that is withheld from agents, and an address that is not
+`http:` or `https:` or holds a user or a password are not bookmarked.
+
+`C-c w b` shows your bookmarks in a float, the newest first, a row each with its host's letter,
+its title and its address. They are the same in every space. `RET` opens the chosen bookmark in
+this space's browser area, or goes to this space's page that shows it already. `k` asks, then
+deletes it. `n` and `p` choose, `g` writes the list again and `q` closes it, as in the list of
+pages.
+
+oso keeps them in `browser/bookmarks` in its state directory, readable by you alone, at most
+2,000. Two oso instances keep each other's bookmarks: one deleted in either stays deleted. No
+agent reads them, and nothing is sent anywhere.
+
 ## Where things live
 
 - The program: `~/.local/bin/oso`. On macOS that is a link into the app,
@@ -1784,6 +1804,7 @@ last. Closing a space takes its area with it.
   `$XDG_CACHE_HOME/oso/images` or `~/.cache/oso/images` on Linux, one directory a session. They
   go when you archive the session, or after a week; a session an agent archived keeps them
   until the week ends.
+- Your bookmarks: `browser/bookmarks` in the state directory above.
 
 ## Update
 

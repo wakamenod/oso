@@ -104,7 +104,8 @@ fn a_jump_from_the_jumps_menu_closes_it_and_takes_the_jumps_action_keys() {
 }
 
 /// `C-c w` opens the web menu, whose `t` lists the side's pages, with `C-u` before the menu or
-/// before its head every page; on a page, `C-c t` lists them in place of the toggles (ADR 0253).
+/// before its head every page; on a page, `C-c t` lists them in place of the toggles, `D`
+/// bookmarks it, and `C-c w b` lists the bookmarks (ADR 0253).
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 #[test]
 fn c_c_w_opens_the_web_menu_and_c_u_reaches_its_list() {
@@ -134,5 +135,16 @@ fn c_c_w_opens_the_web_menu_and_c_u_reaches_its_list() {
     assert_eq!(
         editor.take_browser_requests(),
         [BrowserRequest::ListPages { all: false }]
+    );
+    // `D` on a page bookmarks it, and `C-c w b` lists the bookmarks.
+    send(&mut d, &mut editor, "D");
+    send(&mut d, &mut editor, "C-c w b");
+    assert_eq!(d.menu_name(), None);
+    assert_eq!(
+        editor.take_browser_requests(),
+        [
+            BrowserRequest::Bookmark(page),
+            BrowserRequest::ListBookmarks
+        ]
     );
 }
