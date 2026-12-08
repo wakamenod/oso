@@ -66,6 +66,16 @@ pub fn page_text_keymap(registry: &Registry) -> Keymap {
     }
 }
 
+/// A page's float's own keys, as the calendar's (ADR 0253), below the page buffer's: `C-g`
+/// hides it, and `C-c w` is the web menu, whose `c` hides it too; any other of oso's keys hides
+/// it and acts beneath. `C-g` alone in a build without the browser, which has no page.
+pub fn page_float_keymap(registry: &Registry) -> Keymap {
+    let mut keymap =
+        Keymap::from_table(registry, &[("C-g", "buffer-float-close")]).unwrap_or_default();
+    super::bind_menus(&mut keymap, registry, super::menus::BROWSER_MENU_KEYS);
+    keymap
+}
+
 /// The list of the open pages' own keymap, above the float's (ADR 0206). Empty in a build
 /// without the browser, and for a registry without its commands.
 pub fn page_list_keymap(registry: &Registry) -> Keymap {

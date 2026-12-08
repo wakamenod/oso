@@ -21,6 +21,11 @@ impl Configuration {
         &self.in_force.browser_search
     }
 
+    /// `[browser] calendar`: the address `browser-calendar` shows (ADR 0253).
+    pub(in crate::app) fn browser_calendar(&self) -> &str {
+        &self.in_force.browser_calendar
+    }
+
     /// `[browser] brave_sites`: the hosts that open in Brave, not in oso (ADR 0206, B4f).
     pub(in crate::app) fn brave_sites(&self) -> &[String] {
         &self.in_force.brave_sites

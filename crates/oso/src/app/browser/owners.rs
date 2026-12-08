@@ -113,7 +113,12 @@ impl App {
         let front = self.front_side();
         let mut engine = self.browser.engine.borrow_mut();
         for page in engine.pages.iter_mut() {
-            if page.agent.is_none() && page.file.is_none() && page.owners.is_empty() {
+            // The calendar's page is no side's (ADR 0253).
+            if page.agent.is_none()
+                && page.file.is_none()
+                && page.owners.is_empty()
+                && !page.calendar
+            {
                 page.owners.push(front.clone());
             }
         }

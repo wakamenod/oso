@@ -2,7 +2,8 @@
 //! signing"), how many hidden pages stay open (ADR 0206, "Pages", B2b), the search engine
 //! words typed for an address go to (B4a), which of oso's extensions load (B5), the sites
 //! that open in Brave rather than in oso (B4f), the sites the agent's pages may load (B6a),
-//! and whether CEF starts ahead of the first page ("Starting ahead"). Read in every
+//! whether CEF starts ahead of the first page ("Starting ahead"), and the calendar's address
+//! (ADR 0253). Read in every
 //! build, so that one file serves builds with and without the `browser` feature; only a build
 //! with it acts on it.
 //!
@@ -38,6 +39,8 @@ pub struct Browser {
     /// `start`: whether CEF starts ahead of the first page, once oso has had no input for a
     /// while; unless it says, it does for a person who uses the browser.
     pub start: Option<BrowserStart>,
+    /// `calendar`: the address `browser-calendar` shows, `https://` (ADR 0253).
+    pub calendar: Option<String>,
 }
 
 /// `[browser] start` (ADR 0206, "Starting ahead").
@@ -81,6 +84,12 @@ pub const SEARCH: &str = "https://search.brave.com/search?q=%s";
 /// The longest `search` taken, in bytes.
 const MOST_SEARCH: usize = 2048;
 
+/// The calendar unless `calendar` says: Google Calendar (the author's choice, ADR 0253).
+pub const CALENDAR: &str = "https://calendar.google.com/";
+
+/// The longest `calendar` taken, in bytes.
+const MOST_CALENDAR: usize = 2048;
+
 /// The most `brave_sites`, or `agent_sites`, taken; past them, the rest are skipped.
 pub const MOST_BRAVE_SITES: usize = 256;
 
@@ -110,6 +119,7 @@ pub(super) fn browser(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Browse
                 browser.agent_sites = sites(value, found, "agent_sites").or(browser.agent_sites);
             }
             "start" => browser.start = start(value, found).or(browser.start),
+            "calendar" => browser.calendar = calendar(value, found).or(browser.calendar),
             other => unknown(found, name.span().start, other, "[browser]"),
         }
     }
@@ -161,6 +171,30 @@ fn search(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<String> {
         format_args!(
             "[browser] search takes an https:// address with %s once where the words go, not {taken}"
         ),
+    );
+    None
+}
+
+/// `calendar`'s value: an `https://` address of printable ASCII, at most [`MOST_CALENDAR`]
+/// bytes.
+fn calendar(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<String> {
+    let taken = match value.get_ref() {
+        DeValue::String(text) => {
+            let text: &str = text.as_ref();
+            let fits = text.len() <= MOST_CALENDAR
+                && text.len() > "https://".len()
+                && text.starts_with("https://")
+                && text.bytes().all(|b| b.is_ascii_graphic());
+            if fits {
+                return Some(text.to_owned());
+            }
+            quoted(cut(text)).to_string()
+        }
+        other => type_name(other).to_owned(),
+    };
+    found.at(
+        value.span().start,
+        format_args!("[browser] calendar takes an https:// address, not {taken}"),
     );
     None
 }
@@ -482,6 +516,35 @@ mod tests {
         let (browser, said) = parsed("[browser]\nstart = true\n");
         assert_eq!(browser.start, None);
         assert!(said.contains("not true or false"), "{said}");
+    }
+
+    #[test]
+    fn calendar_is_an_https_address_of_printable_ascii_up_to_2048_bytes() {
+        let long = format!("https://example.com/{}", "a".repeat(2048 - 20));
+        for given in [
+            "https://calendar.example.com/",
+            "https://127.0.0.1:8123/c.html",
+            &long,
+        ] {
+            let (browser, said) = parsed(&format!("[browser]\ncalendar = \"{given}\"\n"));
+            assert_eq!(browser.calendar.as_deref(), Some(given), "{said}");
+        }
+        let too_long = format!("{long}a");
+        for bad in [
+            "\"http://calendar.example.com/\"".to_owned(),
+            "\"https://\"".to_owned(),
+            "\"https://a b/\"".to_owned(),
+            "\"https://例え.jp/\"".to_owned(),
+            format!("\"{too_long}\""),
+            "3".to_owned(),
+        ] {
+            let (browser, said) = parsed(&format!("[browser]\ncalendar = {bad}\n"));
+            assert_eq!(browser.calendar, None, "{bad}");
+            assert!(
+                said.contains("[browser] calendar takes an https:// address, not"),
+                "{bad}: {said}"
+            );
+        }
     }
 
     #[test]

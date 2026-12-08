@@ -716,6 +716,13 @@ mod org_reveal_tests;
 mod org_tab_level_tests;
 #[cfg(test)]
 mod org_tests;
+#[cfg(all(
+    test,
+    feature = "browser",
+    target_os = "macos",
+    target_arch = "aarch64"
+))]
+mod page_float_tests;
 #[cfg(test)]
 mod pair_tests;
 #[cfg(test)]

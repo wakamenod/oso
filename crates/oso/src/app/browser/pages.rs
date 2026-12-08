@@ -88,6 +88,8 @@ pub(super) struct Page {
     pub(super) file: Option<String>,
     /// The sides whose page it is (ADR 0253), first the first; none for an agent's.
     pub(super) owners: Vec<crate::sessions::spaces::AreaSide>,
+    /// The calendar's page (ADR 0253): no side's, in no list, never discarded while hidden.
+    pub(super) calendar: bool,
 }
 
 impl Page {
@@ -118,6 +120,7 @@ impl Page {
             icon: super::favicons::PageIcon::default(),
             file: None,
             owners: Vec::new(),
+            calendar: false,
         }
     }
 
@@ -292,15 +295,17 @@ impl App {
         }
     }
 
-    /// The window whose text `buffer`'s view covers, and that text in pixels: `keeps`, the
-    /// window that has the view, while it shows the buffer; otherwise the selected window if it
-    /// shows it, else the first that does.
+    /// The window whose text `buffer`'s view covers, and that text in pixels: the buffer float
+    /// if it shows the buffer; else `keeps`, the window that has the view, while it shows the
+    /// buffer; otherwise the selected window if it shows it, else the first that does.
     fn page_place(&self, buffer: BufferId, keeps: Option<WindowId>) -> Option<Place> {
         let shows = |window: &&oso_core::window::Window| window.buffer() == buffer;
         let kept = keeps
             .and_then(|id| self.editor.window_by_id(id))
             .filter(shows);
-        let window = (kept.into_iter())
+        // The buffer float in front takes it first (ADR 0253).
+        let window = (self.page_float_window(buffer).into_iter())
+            .chain(kept)
             .chain(std::iter::once(self.editor.window()))
             .chain(self.editor.windows())
             .find(shows)?
@@ -318,7 +323,8 @@ impl App {
             return;
         };
         let pages = engine.pages.iter().map(|page| Hidden {
-            open: page.id.is_some() && !page.closing && !page.gone,
+            // The calendar's page stays open, to show at once (ADR 0253).
+            open: page.id.is_some() && !page.closing && !page.gone && !page.calendar,
             shown: page.place.is_some(),
             since: page.hidden_since,
         });
@@ -333,11 +339,15 @@ impl App {
         }
     }
 
-    /// `window`'s text in pixels, from the window's top left, if it shows.
+    /// `window`'s text in pixels, from the window's top left, if it shows: a tiled window's,
+    /// or the buffer float's (ADR 0253).
     pub(super) fn page_frame(&self, window: WindowId) -> Option<[u32; 4]> {
-        let regions = self.editor.frame().regions(window)?;
+        let text = match self.editor.frame().regions(window) {
+            Some(regions) => regions.text,
+            None => self.page_float_text(window)?,
+        };
         let grid = self.view.as_ref()?.render_state.pixel_grid();
-        let rect = grid.rect(regions.text);
+        let rect = grid.rect(text);
         Some([rect.x, rect.y, rect.width, rect.height].map(whole_pixels))
     }
 
@@ -650,6 +660,7 @@ mod tests {
             icon: super::super::favicons::PageIcon::default(),
             file: None,
             owners: Vec::new(),
+            calendar: false,
         }
     }
 

@@ -486,6 +486,12 @@ features beyond the browser (T11).
   page or one opened from withheld text. A file it could not read is never replaced. The agent
   channel never reads it, `*Bookmarks*` is withheld from agents, and so are the echo of `D`
   and `k`'s question, which name a title. Nothing is sent anywhere.
+- The calendar (ADR 0253, "The calendar") is a page at `[browser] calendar`'s `https://`
+  address, Google Calendar by default. The person signs in to it in the page, once, in oso's
+  own browser profile, whose cookies stay there; oso reads no other browser's data, cookies or
+  profile, and imports none. Its page is withheld from agents as every person's page is,
+  `browser_show` cannot reach it, lending it is refused as it holds the person's schedule, and
+  it is never saved to `browser/pages`. A host on `[browser] brave_sites` is refused.
 - The messages the person sent from native composers
   ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), "The composer's history, as amended")
   are kept in `prompt-history` in oso's state directory, private (`0600`), in clear text, so as

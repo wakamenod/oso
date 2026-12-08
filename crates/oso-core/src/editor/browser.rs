@@ -125,6 +125,9 @@ pub enum BrowserRequest {
     ListBookmarks,
     /// The person said yes to the host's question whether to delete the bookmark it named.
     BookmarkDeleteConfirmed,
+    /// Show the calendar's page in the buffer float, or hide it while it shows there
+    /// (`browser-calendar`, ADR 0253).
+    Calendar,
 }
 
 /// What [`BrowserRequest::PageList`] does in the list of the open pages.

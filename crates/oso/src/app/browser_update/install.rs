@@ -254,6 +254,7 @@ impl App {
                 | BrowserRequest::Bookmark(_)
                 | BrowserRequest::ListBookmarks
                 | BrowserRequest::BookmarkDeleteConfirmed
+                | BrowserRequest::Calendar
                 | BrowserRequest::QuoteNext => {}
             }
         }

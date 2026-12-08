@@ -244,6 +244,8 @@ impl App {
         let front = &sides[0];
         let mut pages: Vec<(usize, &super::pages::Page)> = (engine.pages.iter())
             .filter(|page| !page.gone && self.editor.buffer(page.buffer).is_some())
+            // The calendar's page is in no list (ADR 0253).
+            .filter(|page| !page.calendar)
             .filter_map(|page| {
                 let group = (sides.iter()).position(|side| self.side_lists(page, side));
                 match (all, group) {

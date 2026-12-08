@@ -238,6 +238,9 @@ pub struct InForce {
     /// `[browser] search`: the search engine's address, with `%s` where the words go (ADR
     /// 0206, B4a). Read when an address is opened, so that a change applies at once.
     pub browser_search: String,
+    /// `[browser] calendar`: the address `browser-calendar` shows (ADR 0253). Read when the
+    /// calendar's page is made, so that a change applies to the next one.
+    pub browser_calendar: String,
     /// `[browser] extensions`: the extensions to load (ADR 0206, B5). Read when the browser
     /// starts and at each check for updates, so that a change applies from the next.
     pub browser_extensions: Vec<String>,
@@ -301,6 +304,7 @@ impl InForce {
             browser_daily_check: true,
             hidden_pages: HIDDEN_PAGES,
             browser_search: super::browser::SEARCH.to_owned(),
+            browser_calendar: super::browser::CALENDAR.to_owned(),
             browser_extensions: (super::browser::DEFAULT_EXTENSIONS.iter())
                 .map(|&name| name.to_owned())
                 .collect(),
@@ -372,6 +376,8 @@ impl InForce {
                 .hidden_pages
                 .unwrap_or(compiled.hidden_pages),
             browser_search: (settings.browser.search.clone()).unwrap_or(compiled.browser_search),
+            browser_calendar: (settings.browser.calendar.clone())
+                .unwrap_or(compiled.browser_calendar),
             browser_extensions: (settings.browser.extensions.clone())
                 .unwrap_or(compiled.browser_extensions),
             brave_sites: (settings.browser.brave_sites.clone()).unwrap_or(compiled.brave_sites),
@@ -577,6 +583,7 @@ mod tests {
                 browser_daily_check: true,
                 hidden_pages: HIDDEN_PAGES,
                 browser_search: crate::config::browser::SEARCH.to_owned(),
+                browser_calendar: crate::config::browser::CALENDAR.to_owned(),
                 browser_extensions: vec!["ublock-origin-lite".to_owned()],
                 brave_sites: Vec::new(),
                 agent_sites: Vec::new(),
@@ -602,6 +609,7 @@ mod tests {
     }
 
     #[test]
+    #[expect(clippy::too_many_lines, reason = "one line for each value in force")]
     fn what_the_file_gives_is_in_force() {
         let settings = Settings {
             theme: ThemeSetting {
@@ -678,6 +686,7 @@ mod tests {
                 browser_daily_check: true,
                 hidden_pages: HIDDEN_PAGES,
                 browser_search: crate::config::browser::SEARCH.to_owned(),
+                browser_calendar: crate::config::browser::CALENDAR.to_owned(),
                 browser_extensions: vec!["ublock-origin-lite".to_owned()],
                 brave_sites: Vec::new(),
                 agent_sites: Vec::new(),

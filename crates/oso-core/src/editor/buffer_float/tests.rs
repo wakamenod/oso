@@ -489,3 +489,71 @@ fn the_floating_terminal_opened_again_elsewhere_moves_and_keeps_the_window_benea
 fn top_view(regions: &crate::frame::FloatRegions) -> ViewSize {
     ViewSize::new(regions.inner.rows, regions.inner.columns)
 }
+
+#[test]
+fn only_a_page_shows_in_a_page_s_float() {
+    let (mut editor, id) = editor_with("passed\n");
+    assert_eq!(
+        editor.open_page_float(id, PAGE_CENTRE),
+        Err(FloatRefused::NotPage)
+    );
+    let terminal = editor.add_terminal_buffer("*float-terminal*");
+    assert_eq!(
+        editor.open_page_float(terminal, PAGE_CENTRE),
+        Err(FloatRefused::NotPage)
+    );
+    let page = editor.add_page_buffer("*web: calendar.example*");
+    editor.kill_buffer(page);
+    assert_eq!(
+        editor.open_page_float(page, PAGE_CENTRE),
+        Err(FloatRefused::NoBuffer)
+    );
+    assert_eq!(editor.buffer_float(), None);
+    assert_eq!(
+        FloatRefused::NotPage.to_string(),
+        "Only a web page shows in a page's float"
+    );
+}
+
+#[test]
+fn a_page_s_float_is_selected_centred_and_hides_under_a_prompt() {
+    let (mut editor, _) = editor_with("");
+    let tiled = editor.window().id();
+    let page = editor.add_page_buffer("*web: calendar.example*");
+    editor.open_page_float(page, PAGE_CENTRE).unwrap();
+    assert_eq!(editor.buffer_float(), Some(page));
+    assert_eq!(editor.current().0.buffer(), page);
+    assert_eq!(editor.tiled().0.id(), tiled);
+    // It stays after a command.
+    editor.follow_cursor();
+    assert_eq!(editor.buffer_float(), Some(page));
+    // 40 text rows by 200 columns: 62% of each, centred.
+    let regions = editor.buffer_float_layout().unwrap();
+    assert_eq!((regions.inner.rows, regions.inner.columns), (24, 124));
+    // A prompt hides it, and it comes back once the prompt closes.
+    editor
+        .open_prompt("Ask: ", Kind::Text { history: None })
+        .unwrap();
+    assert!(editor.buffer_float_layout().is_none());
+    assert_eq!(editor.quit(), Quit::Prompt);
+    assert!(editor.buffer_float_layout().is_some());
+    assert_eq!(editor.window().buffer(), page);
+    editor.close_buffer_float();
+    assert_eq!(editor.window().id(), tiled);
+    // Its buffer stays, as the calendar's does while hidden.
+    assert!(editor.buffer(page).is_some());
+}
+
+/// The calendar's place (ADR 0253): the floating terminal's size, centred.
+const PAGE_CENTRE: FloatPlace = FloatPlace::Centred {
+    columns: Bound {
+        max: usize::MAX,
+        share: Percent::new(62),
+        least: 100,
+    },
+    rows: Bound {
+        max: usize::MAX,
+        share: Percent::new(62),
+        least: 0,
+    },
+};

@@ -39,6 +39,7 @@ mod ahead;
 mod area_file;
 mod bookmarks;
 mod brave;
+mod calendar;
 mod carried;
 mod downloads;
 mod ending;
@@ -381,6 +382,7 @@ impl App {
                 BrowserRequest::Bookmark(buffer) => self.bookmark_page(buffer),
                 BrowserRequest::ListBookmarks => self.list_bookmarks(),
                 BrowserRequest::BookmarkDeleteConfirmed => self.bookmark_delete_confirmed(),
+                BrowserRequest::Calendar => self.toggle_calendar(),
                 BrowserRequest::PageList(act) => self.page_list_act(act),
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion

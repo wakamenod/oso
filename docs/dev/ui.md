@@ -219,6 +219,12 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   `M-v` and `DEL` scroll it, and any other key, or a press of the mouse, closes it and acts
   beneath. The wheel over it scrolls it. A prompt, isearch or a menu hides it, and it comes
   back as it was.
+- **The calendar** (`C-c w c`, [ADR 0253](adr/0253-a-browser-area-for-each-space.md)) is a web
+  page in such a float, at the floating terminal's place and size, centred: 62% of the frame's
+  columns, at least 100, and 62% of its rows. The page's view covers the float's text, and the
+  pages beneath show their snapshots, as under any float; a prompt or a menu hides the view
+  with the float. Its keys are the page's, then `C-g`, which hides it, and the web menu on
+  `C-c w`, whose `c` hides it too; any other of oso's keys hides it and acts beneath.
 - **enghi's task list** (`C-c n p`, [ADR 0191](adr/0191-local-tools-and-services.md), E3) is
   such a float, 28 rows at the completion float's place: the last action's result, a tab line
   with each list's count, 15 rows with `›` on the chosen one (lit as a chosen candidate) and
@@ -546,7 +552,8 @@ planned.
     On a page buffer `C-c t` is the list of the side's pages instead (ADR 0253).
   - `web` on `C-c w`, in a build with the browser only ([ADR 0253](adr/0253-a-browser-area-for-each-space.md)):
     the side's pages (`t`, every page with `C-u`), an address or a search (`w`), the bookmarks
-    (`b`), and the side's area hidden or shown (`q`). `C-c b` is free.
+    (`b`), the calendar in a float (`c`), and the side's area hidden or shown (`q`). `C-c b` is
+    free.
   - `windows`: the arrows resize the window by 3 and stay, `=` balances and stays, `-` and `/`
     split, `d` kills a buffer, `0` deletes the window and `O` the others, `b` switches buffer,
     `,` and `.` go to the previous and next buffer and stay, `f` finds a project's file and `F`

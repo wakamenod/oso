@@ -90,6 +90,8 @@ impl App {
             match (engine.pages.iter()).find(|page| page.buffer == buffer && !page.gone) {
                 None => Err("This page is not open"),
                 Some(page) if page.agent.is_some() => Err("An agent's own page is not lent"),
+                // It holds the person's schedule (ADR 0253).
+                Some(page) if page.calendar => Err("The calendar is not lent"),
                 Some(page) if page.id.is_none() => {
                     Err("The page has not opened: lend it once it has")
                 }

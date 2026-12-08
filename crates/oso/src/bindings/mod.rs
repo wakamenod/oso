@@ -7,7 +7,7 @@
 //! `dispatch`, which each build it (ADR 0132).
 
 mod agent_sessions;
-mod browser;
+pub(crate) mod browser;
 pub use browser::{
     hints_keymap, page_find_keymap, page_keymap, page_list_keymap, page_text_keymap,
 };

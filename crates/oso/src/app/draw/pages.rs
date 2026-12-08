@@ -379,4 +379,49 @@ mod tests {
         covered(&editor, &pages, &list, &mut found);
         assert!(found.is_empty());
     }
+
+    #[test]
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    fn a_page_s_float_covers_the_page_beneath_never_its_own() {
+        let mut editor = Editor::default();
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 40,
+            columns: 200,
+        });
+        let beneath = editor.add_page_buffer("*web: example.com*");
+        editor.show(beneath);
+        let tiled = editor.window().id();
+        let text = editor.frame().regions(tiled).unwrap().text;
+        let calendar = editor.add_page_buffer("*web: calendar.example*");
+        let centre = oso_core::frame::Bound {
+            max: usize::MAX,
+            share: oso_core::frame::Percent::new(62),
+            least: 0,
+        };
+        let place = oso_core::frame::FloatPlace::Centred {
+            columns: centre,
+            rows: centre,
+        };
+        editor.open_page_float(calendar, place).unwrap();
+        let float = editor.window().id();
+        let inner = editor.buffer_float_layout().unwrap().inner;
+        let pages = [
+            PageDrawn {
+                window: tiled,
+                shows: PageShows::Shot(None),
+            },
+            PageDrawn {
+                window: float,
+                shows: PageShows::Live,
+            },
+        ];
+        let mut list = vec![
+            pane(pane_id(tiled, Part::Text), text, Layer::TILED),
+            pane(PaneId(1), inner, Layer::FLOAT),
+        ];
+        show_shots(&editor, &pages, &mut list);
+        let mut found = Vec::new();
+        covered(&editor, &pages, &list, &mut found);
+        assert_eq!(found, [tiled], "the float's own page keeps its view");
+    }
 }
