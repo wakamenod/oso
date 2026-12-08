@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 use oso_core::editor::Editor;
 
+use super::super::history::MAX_ADDRESS;
 use super::*;
 
 /// A fresh private directory for one test, removed when dropped.
@@ -63,10 +64,10 @@ fn addresses(lines: &[Line]) -> Vec<(&str, bool)> {
 #[test]
 fn only_web_addresses_of_printable_ascii_without_a_user_are_kept_without_a_fragment() {
     assert_eq!(
-        kept_address("https://example.com/a?b=c#token=abc").as_deref(),
+        saved_address("https://example.com/a?b=c#token=abc").as_deref(),
         Some("https://example.com/a?b=c")
     );
-    assert!(kept_address("HTTP://127.0.0.1:8000/").is_some());
+    assert!(saved_address("HTTP://127.0.0.1:8000/").is_some());
     let long = format!("https://example.com/{}", "a".repeat(MAX_ADDRESS));
     for left in [
         "data:text/html,<p>hi</p>",
@@ -80,8 +81,34 @@ fn only_web_addresses_of_printable_ascii_without_a_user_are_kept_without_a_fragm
         "https://a@example.com/",
         long.as_str(),
     ] {
-        assert!(kept_address(left).is_none(), "{left}");
+        assert!(saved_address(left).is_none(), "{left}");
     }
+}
+
+#[test]
+fn a_query_with_a_credential_s_name_is_left_out_as_browser_pages_leaves_it() {
+    let mut bookmarks = Bookmarks::default();
+    for (address, kept) in [
+        (
+            "https://example.com/callback?code=abc&state=xyz",
+            "https://example.com/callback",
+        ),
+        (
+            "https://bucket.example/file.zip?X-Amz-Signature=ff00&X-Amz-Expires=60",
+            "https://bucket.example/file.zip",
+        ),
+        (
+            "https://example.com/search?q=rust",
+            "https://example.com/search?q=rust",
+        ),
+    ] {
+        assert_eq!(bookmarks.add(address, "T"), Some(true));
+        assert_eq!(bookmarks.bookmarks()[0].address, kept, "{address}");
+    }
+    // A line written before the rule loses its query when it is read.
+    let line =
+        serde_json::json!({"address": "https://example.com/?token=t", "title": "", "added": 1});
+    assert_eq!(parse_line(&line).unwrap().address, "https://example.com/");
 }
 
 #[test]

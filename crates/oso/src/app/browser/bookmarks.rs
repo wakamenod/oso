@@ -7,9 +7,11 @@
 //! Must not depend on: key presses, how a frame is drawn, or CEF; the pages give the address and
 //! title.
 //!
-//! - Only `http:` and `https:` addresses of printable ASCII, of at most [`MAX_ADDRESS`] bytes,
-//!   with no user or password, are kept, without their fragment, as the history keeps them. A
-//!   title is a site's text, kept as the modeline shows it, at most 256 bytes.
+//! - Only `http:` and `https:` addresses of printable ASCII, of at most
+//!   [`MAX_ADDRESS`](super::history::MAX_ADDRESS) bytes, with no user or password, are kept,
+//!   without their fragment, as the history keeps them, and without their query when a parameter
+//!   is named as a credential, as `browser/pages` keeps them ([`saved_address`]). A title is a
+//!   site's text, kept as the modeline shows it, at most 256 bytes.
 //! - Each address once, at its latest change: an addition or a deletion. A deletion is kept for
 //!   [`TOMBSTONE_AGE`], so that another instance's write does not bring the bookmark back. At
 //!   most [`MAX_BOOKMARKS`], and at most [`MAX_BYTES`] on disk.
@@ -34,6 +36,7 @@ use serde_json::{Value, json};
 
 use super::super::App;
 use super::names::{note_title, one_line};
+use super::saved_pages::file::saved_address;
 
 /// The file's name in `browser/`.
 const FILE: &str = "bookmarks";
@@ -41,8 +44,6 @@ const FILE: &str = "bookmarks";
 const PART: &str = "bookmarks.part";
 /// The most bookmarks kept (ADR 0253).
 const MAX_BOOKMARKS: usize = 2_000;
-/// The longest address kept, in bytes, as the history's.
-const MAX_ADDRESS: usize = 2048;
 /// The most bytes read or written of the file.
 const MAX_BYTES: u64 = 2 << 20;
 /// How long a deletion is kept (ADR 0253).
@@ -169,7 +170,7 @@ impl Bookmarks {
     /// Bookmarks `address`, called `title`, first, if it is an address kept; whether it was,
     /// and whether the file may be written.
     fn add(&mut self, address: &str, title: &str) -> Option<bool> {
-        let address = kept_address(address)?;
+        let address = saved_address(address)?;
         self.take_read();
         let mut title = note_title(title);
         // A page with no title yet keeps the one bookmarked before.
@@ -258,22 +259,6 @@ impl App {
     pub(in crate::app) fn browser_bookmarks_flush(&mut self) -> Option<Receiver<()>> {
         self.browser.bookmarks.flush()
     }
-}
-
-/// `address` as a bookmark keeps it, if it is one kept: without its fragment, which may hold a
-/// token, and never one with a user or a password, whose host a row's start could hide.
-fn kept_address(address: &str) -> Option<String> {
-    let address = address.split_once('#').map_or(address, |(kept, _)| kept);
-    let lower = address.get(..8).map(str::to_ascii_lowercase);
-    let rest = match lower.as_deref() {
-        Some(start) if start.starts_with("http://") => address.get(7..)?,
-        Some("https://") => address.get(8..)?,
-        _ => return None,
-    };
-    let authority = rest.split(['/', '?', '\\']).next()?;
-    let plain = address.bytes().all(|b| b.is_ascii_graphic());
-    let fits = plain && !authority.is_empty() && !authority.contains('@');
-    (fits && address.len() <= MAX_ADDRESS).then(|| address.to_owned())
 }
 
 /// Puts `line` in `lines` in place of its address's, at its place by time, the newest first.
@@ -404,7 +389,7 @@ fn parse(bytes: &[u8], now: u64) -> Vec<Line> {
 
 /// The change a line's value holds, if it is one kept.
 fn parse_line(value: &Value) -> Option<Line> {
-    let address = kept_address(value.get("address")?.as_str()?)?;
+    let address = saved_address(value.get("address")?.as_str()?)?;
     if let Some(time) = value.get("deleted").and_then(Value::as_u64) {
         return Some(Line {
             address,

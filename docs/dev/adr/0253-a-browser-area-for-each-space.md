@@ -229,7 +229,9 @@ only, beside `C-c t`, `C-c a` and `C-c j` (Q1):
   says "Bookmarked TITLE".
 - **Refused:** an agent's page, a file page (`W`), a page opened from withheld text (ADR 0198,
   as the history leaves those out), and an address that is not `http:` or `https:`, has a user
-  or a password, or is over 2 KiB. The fragment is dropped, as the history drops it (Q10).
+  or a password, or is over 2 KiB. The fragment is dropped, as the history drops it (Q10), and
+  the query when a parameter is named as a credential, as `browser/pages` drops it ("Tokens in
+  an address").
 - **The file:** `browser/bookmarks` under the state directory, mode `0600`, one JSON object a
   line: `address`, `title` (as the modeline shows it, at most 256 bytes) and `added`, a Unix
   time. At most 2,000 bookmarks and 2 MiB. A thread reads it at the browser's start, as the
@@ -632,5 +634,9 @@ as decided, with these points:
 - **`C-s`** is the global isearch in both lists, which chooses nothing; a filter is in the open
   questions.
 - **The row's icon** is its host's letter until PR 5.
+- **A credential's query** is dropped by PR 3's rule, `saved_pages::file::saved_address`, which
+  the bookmarks call (`saved_pages::file` is now `pub(super)`), also on a line read from the
+  file, so a bookmark made before the rule loses such a query at the next start. The longest
+  address is the history's `MAX_ADDRESS`.
 - **Measured:** nothing; the list writes only the rows shown, and `D` sends one line to the
   thread.

@@ -1783,9 +1783,10 @@ last. Closing a space takes its area with it.
 
 `D` on a page bookmarks it: its address and title go first in your bookmarks, and the echo area
 says "Bookmarked" and the title. A page bookmarked already takes its new title and goes first
-again. The part of the address after `#` is left out. An agent's page, a file's page from `W`, a
-page opened from a session's reply that is withheld from agents, and an address that is not
-`http:` or `https:` or holds a user or a password are not bookmarked.
+again. The part of the address after `#` is left out, and so is the part after `?` when it
+holds a sign-in code or a signature, such as `code=` or `X-Amz-Signature=`. An agent's page, a
+file's page from `W`, a page opened from a session's reply that is withheld from agents, and an
+address that is not `http:` or `https:` or holds a user or a password are not bookmarked.
 
 `C-c w b` shows your bookmarks in a float, the newest first, a row each with its host's letter,
 its title and its address. They are the same in every space. `RET` opens the chosen bookmark in

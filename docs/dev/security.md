@@ -481,7 +481,8 @@ features beyond the browser (T11).
 - The bookmarks (ADR 0253, "Bookmarks"), `browser/bookmarks` in oso's state directory, are
   private (`0600`) and hold the `http:` and `https:` addresses the person bookmarked with `D`,
   their titles and when, and a deleted address with when, for 90 days: at most 2,000 and 2 MiB,
-  never an address with a user or a password, nor its fragment, nor an agent's page, a file's
+  never an address with a user or a password, nor its fragment, nor its query when a parameter
+  is named as a credential (the rule of `browser/pages` above), nor an agent's page, a file's
   page or one opened from withheld text. A file it could not read is never replaced. The agent
   channel never reads it, `*Bookmarks*` is withheld from agents, and so are the echo of `D`
   and `k`'s question, which name a title. Nothing is sent anywhere.

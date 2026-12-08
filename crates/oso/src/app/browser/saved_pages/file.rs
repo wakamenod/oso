@@ -85,7 +85,7 @@ pub(super) type Read = (Vec<Saved>, bool);
 
 /// `address` as the file keeps it, if it keeps it: as the history keeps an address, and
 /// without its query when a parameter there is named as a credential.
-pub(super) fn saved_address(address: &str) -> Option<String> {
+pub(in crate::app::browser) fn saved_address(address: &str) -> Option<String> {
     let kept = super::super::history::entry(address, "", 0)?.address;
     match kept.split_once('?') {
         Some((path, query)) if query.split(['&', ';']).any(credential) => Some(path.to_owned()),
