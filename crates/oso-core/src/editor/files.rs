@@ -409,60 +409,6 @@ impl Editor {
         )))
     }
 
-    /// What `RET`, or `M-RET` with `typed`, gives in a prompt that reads a path, if the innermost
-    /// one does: a selected directory is gone into, a selected file gives its whole path, and
-    /// what is typed gives the path it names as it is, as it does when selected for naming a
-    /// directory, which `C-x C-f` then lists (ADR 0141).
-    pub(super) fn submit_path(&mut self, typed: bool) -> Option<Result<(), PromptError>> {
-        if !self.reads_path() {
-            return None;
-        }
-        let on_input = self
-            .prompt()
-            .and_then(crate::minibuffer::Prompt::candidates)
-            .is_some_and(crate::complete::Candidates::on_input);
-        // A path typed with `/` at its end names a directory, which `C-x C-w` writes into.
-        let slash = self
-            .prompts
-            .last()
-            .and_then(|prompt| self.buffer(prompt.buffer))
-            .is_some_and(|buffer| buffer.text().to_string().ends_with('/'));
-        let wants_directory = self.file_list.wants_directory;
-        // What is typed is given, not the selected row: `M-RET`, the input selected, or a
-        // directory typed for a prompt that wants one.
-        let as_typed = typed || on_input || (wants_directory && slash);
-        if !as_typed && let Some((found, shown)) = self.selected_file() {
-            let looked = self.file_list.looks.get(&found.path);
-            if found.directory || looked.is_some_and(|looked| looked.directory) {
-                return Some(self.insert_completion());
-            }
-            if wants_directory {
-                self.prompt_says(format!("Not a directory: {shown}"));
-                return Some(Err(PromptError::Invalid));
-            }
-            // A look that found 2 GiB or more makes the command ask at once (ADR 0087).
-            let bytes = looked.map_or(0, |looked| looked.bytes);
-            let path = path::expanded(&found.path);
-            if bytes >= crate::load::LARGE {
-                self.remember_large(path.clone(), bytes);
-            }
-            return Some(self.give_answer(path.display().to_string()));
-        }
-        let path = self.typed_file()?;
-        // What is typed for a prompt that wants a directory is given only if what its listings
-        // and looks say of it allows that.
-        if wants_directory && let Some(refused) = self.not_a_directory(&path, slash) {
-            self.prompt_says(refused);
-            return Some(Err(PromptError::Invalid));
-        }
-        let path = path::answered(path, wants_directory);
-        let mut answer = path.display().to_string();
-        if slash && !answer.ends_with('/') {
-            answer.push('/');
-        }
-        Some(self.give_answer(answer))
-    }
-
     /// The directory oso started in, which a buffer that stands nowhere else stands in
     /// ([`Editor::default_directory`]).
     pub fn start_directory(&self) -> &Path {
@@ -597,6 +543,7 @@ fn row(found: &Found, looked: &Looked) -> Candidate {
 }
 
 mod directory;
+mod submit;
 
 #[cfg(test)]
 mod tests;

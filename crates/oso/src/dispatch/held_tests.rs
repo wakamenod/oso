@@ -212,7 +212,8 @@ fn ret_on_a_link_in_a_directory_prompt_waits_for_its_look_past_other_results() {
         }];
         editor.file_listed(directory, Some(names.into()), false);
     }
-    send(&mut d, &mut editor, "l n RET");
+    // A prefix, so that `RET` goes into the row: a name typed whole is given (ADR 0252).
+    send(&mut d, &mut editor, "l RET");
     assert!(d.holds_for_completion());
     // A result that is not the look ends no wait.
     d.run_held_completion(&mut editor);
@@ -233,4 +234,34 @@ fn ret_on_a_link_in_a_directory_prompt_waits_for_its_look_past_other_results() {
     assert_eq!(prompt.label(), "Search in directory:", "gone into");
     let text = editor.buffer(prompt.buffer()).unwrap().text().to_string();
     assert_eq!(text, "~/src/oso/ln/");
+}
+
+#[test]
+fn a_link_named_whole_in_a_directory_prompt_waits_for_its_look_then_is_given() {
+    use oso_core::editor::Looked;
+    let (mut d, mut editor) = in_oso(None);
+    send(&mut d, &mut editor, "C-u M-s r");
+    for directory in editor.take_file_requests() {
+        let names = [Name {
+            name: "ln".to_owned(),
+            kind: NameKind::Link,
+        }];
+        editor.file_listed(directory, Some(names.into()), false);
+    }
+    send(&mut d, &mut editor, "l n RET");
+    assert!(d.holds_for_completion());
+    editor.take_file_looks();
+    let looked = Looked {
+        annotation: String::new(),
+        bytes: 0,
+        directory: true,
+    };
+    editor.file_looked(
+        std::path::Path::new("/home/me/src/oso"),
+        vec![("ln".to_owned(), looked)],
+    );
+    d.run_held_completion(&mut editor);
+    assert!(!d.holds_for_completion());
+    // Given as the directory to search, not gone into (ADR 0252).
+    assert_eq!(editor.prompt().unwrap().label(), "Search ln:");
 }

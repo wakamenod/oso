@@ -273,6 +273,11 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - `TAB` puts the selected path in the answer. `RET` on a row enters a directory and opens a file,
   or the typed path when nothing matches (`(New file)`). `M-RET`, or `C-p` from the first row, takes
   the text as typed.
+- A name typed whole after the last `/`, byte for byte, with no row moved to since, is what `RET`
+  gives, as Emacs's `read-file-name` gives what is typed
+  ([ADR 0252](adr/0252-ret-gives-a-name-typed-whole.md)): `C-x C-f sub RET` lists `sub/` at once,
+  and `.` and `..` give the directory and the one above it, not the first dot file's row. A
+  prefix (`su`), `C-n` or `C-p` then `RET`, or `TAB` still go into a directory's row.
 - A file already open shows its buffer. A file of 2 GiB or more asks
   `big.iso is 3.2 GiB, all held in memory; open it? (y or n)`.
 - `C-x C-w` writes the buffer under a new path, asking before it writes over a file, and the buffer
@@ -299,7 +304,7 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - `C-u C-x p f` asks `Find file in directory:` first, with `C-x C-f`'s completion from the
   buffer's directory, and lists that directory as a project, named after its last component.
   It lists only directories and links, as Emacs's `read-directory-name` does: `RET` on a row
-  goes into it, and on a link that leads elsewhere says `Not a directory: <path>`. What is typed
+  goes into it, or gives it when its name is typed whole (ADR 0252), and on a link that leads elsewhere says `Not a directory: <path>`. What is typed
   is given once the listings that decide it have come, `RET` and `M-RET` waiting until then:
   `Not a directory`, `No such directory` or `Cannot read directory` when they say so. The home
   directory, one that holds it, `/` and a path with `..` in it are refused.
@@ -406,7 +411,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
     of the file is read. A file gone, swapped for a link or no longer a regular file says
     `not read`.
 - `C-u`'s `Search in directory:` and `Find file in directory:` list only directories and links,
-  as Emacs's `read-directory-name` does. `RET` on a row goes into it. What is typed is given only
+  as Emacs's `read-directory-name` does. `RET` on a row goes into it, or gives it when its name
+  is typed whole (ADR 0252). What is typed is given only
   once a listing says it is a directory, or a look says a link leads to one: otherwise the prompt
   stays open and says `Not a directory`, `No such directory` or `Cannot read directory`. `RET` and
   `M-RET` typed before that listing or look has come wait for it.

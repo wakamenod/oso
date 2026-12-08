@@ -479,3 +479,99 @@ fn a_file_named_with_dot_dot_is_given_with_none_as_find_file_expands_it() {
         Path::new("/home/me/new.md")
     );
 }
+
+/// An editor with a prompt for a path, or a directory with `directory`, open at `/r/`, which
+/// holds `entries`.
+fn prompt_in_r(entries: &[(&str, NameKind)], directory: bool) -> Editor {
+    let mut editor = Editor::default();
+    let base = PathBuf::from("/");
+    if directory {
+        editor.open_directory_prompt("Dired:", "file", "/r/", base)
+    } else {
+        editor.open_file_prompt("Find file:", "file", "/r/", base)
+    }
+    .unwrap();
+    editor.take_file_requests();
+    editor.file_listed(PathBuf::from("/r"), names(entries), false);
+    editor
+}
+
+#[test]
+fn a_directory_named_whole_is_given_at_once_and_a_prefix_still_goes_into_it() {
+    // As Emacs's `read-file-name` gives what is typed (ADR 0252): `C-x C-f` lists it.
+    use NameKind::{Directory as D, File as F};
+    let entries = [("sub", D), ("subway.md", F)];
+    for directory in [false, true] {
+        let mut editor = prompt_in_r(&entries, directory);
+        typing(&mut editor, "sub");
+        editor.submit_prompt().unwrap();
+        assert_eq!(
+            answered(&mut editor),
+            "/r/sub/",
+            "directory prompt: {directory}"
+        );
+    }
+    // A prefix of its name selects it, and `RET` goes into it, as before.
+    let mut editor = prompt_in_r(&entries, false);
+    typing(&mut editor, "su");
+    let candidates = editor.prompt().unwrap().candidates().unwrap();
+    assert_eq!(
+        candidates.selected_candidate().map(|c| c.text()),
+        Some("sub/")
+    );
+    editor.submit_prompt().unwrap();
+    assert!(editor.prompt().is_some());
+    assert_eq!(answer(&editor), "/r/sub/");
+}
+
+#[test]
+fn a_row_moved_to_is_gone_into_though_the_name_is_typed_whole() {
+    use NameKind::{Directory as D, File as F};
+    let mut editor = prompt_in_r(&[("sub", D), ("subway.md", F)], false);
+    typing(&mut editor, "sub");
+    editor.move_completion(1).unwrap();
+    editor.move_completion(-1).unwrap();
+    let candidates = editor.prompt().unwrap().candidates().unwrap();
+    assert_eq!(
+        candidates.selected_candidate().map(|c| c.text()),
+        Some("sub/")
+    );
+    editor.submit_prompt().unwrap();
+    assert!(editor.prompt().is_some(), "gone into");
+    assert_eq!(answer(&editor), "/r/sub/");
+}
+
+#[test]
+fn a_name_typed_whole_names_its_row_byte_for_byte() {
+    use NameKind::{Directory as D, File as F};
+    // The directory beside a file of its name and more is given, not the file.
+    let mut editor = prompt_in_r(&[("notes.md", F), ("notes", D)], false);
+    typing(&mut editor, "notes");
+    editor.submit_prompt().unwrap();
+    assert_eq!(answered(&mut editor), "/r/notes/");
+    // The typed case decides: on a file system that ignores case, `Sub` still names no row
+    // `sub/`, and is given as typed, which the file system finds.
+    let mut editor = prompt_in_r(&[("sub", D)], false);
+    typing(&mut editor, "Sub");
+    editor.submit_prompt().unwrap();
+    assert_eq!(answered(&mut editor), "/r/Sub");
+}
+
+#[test]
+fn dot_and_dot_dot_give_the_directory_and_the_one_above() {
+    use NameKind::{Directory as D, File as F};
+    let entries = [(".git", D), (".env.example", F), ("a.md", F)];
+    for (typed, given) in [(".", "/r/"), ("..", "/")] {
+        let mut editor = prompt_in_r(&entries, false);
+        typing(&mut editor, typed);
+        editor.submit_prompt().unwrap();
+        assert_eq!(answered(&mut editor), given, "{typed}");
+    }
+    // A prompt for a directory gives it unexpanded, which the host cleans, as before.
+    let mut editor = prompt_in_r(&entries, true);
+    typing(&mut editor, ".");
+    editor.submit_prompt().unwrap();
+    let text = answered(&mut editor);
+    assert!(text.ends_with('/'), "{text}");
+    assert_eq!(Path::new(&text), Path::new("/r"));
+}

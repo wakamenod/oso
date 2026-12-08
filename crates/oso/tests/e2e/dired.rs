@@ -2,8 +2,8 @@
 //! directory on the lister's threads, `RET` and `^` moving between directories in one buffer,
 //! opening a file, the watcher's refresh, `s` and `(`, a listing that may hold secrets, a
 //! listing over a restart, `C-x C-f` listing a directory (ADR 0141), `C-o` showing a row in
-//! another window, each listing's own order, `C-u s` reading its switches, and `j` and `<`
-//! scrolling to a row out of view.
+//! another window, each listing's own order, `C-u s` reading its switches, `j` and `<`
+//! scrolling to a row out of view, and a directory's name or `.` typed whole given by one `RET`.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The rows' text,
 //! their order and the platform's listing have their own tests.
@@ -361,6 +361,7 @@ fn c_x_c_f_ret_lists_the_buffers_directory_and_a_directory_typed() {
     let scratch = Scratch::new("dired-find-file");
     let notes = scratch.write("notes.md", b"agenda\n");
     scratch.write("sub/plan.md", b"budget\n");
+    scratch.write("sub/.hidden", b"dot\n");
     let name = format!("{}/", scratch.path().file_name().unwrap().to_string_lossy());
     let mut app = App::start(Some(&notes), scratch.path());
     app.wait_until_ready();
@@ -380,6 +381,34 @@ fn c_x_c_f_ret_lists_the_buffers_directory_and_a_directory_typed() {
         .map(|buffer| &buffer["name"])
         .collect();
     assert!(!names.iter().any(|name| *name == "sub"), "{names:?}");
+
+    // A directory's name typed whole is given at once by `RET`, not gone into (ADR 0252).
+    app.send_keys("^");
+    listed(&mut app, &name, "notes.md");
+    app.send_keys("C-x C-f");
+    app.wait_for("the prompt's listing", prompt_listed);
+    app.send_keys(&typing("sub"));
+    app.wait_for("sub/ matched", |state| {
+        state["prompts"][0]["completion"]["rows"][0] == "sub/"
+    });
+    app.send_keys("RET");
+    let state = listed(&mut app, "sub/", "plan.md");
+    assert_eq!(state["prompts"], json!([]), "one RET");
+
+    // `.` gives the directory, not the first dot file's row.
+    app.send_keys("C-x C-f");
+    app.wait_for("the prompt's listing", prompt_listed);
+    app.send_keys(".");
+    app.wait_for(".hidden matched", |state| {
+        state["prompts"][0]["completion"]["rows"][0] == ".hidden"
+    });
+    app.send_keys("RET");
+    let state = app.wait_for("the prompt closed", |state| state["prompts"] == json!([]));
+    assert_eq!(state["buffer"]["name"], "sub/", "{state}");
+    let names: Vec<&Value> = (state["buffers"].as_array().expect("buffers").iter())
+        .map(|buffer| &buffer["name"])
+        .collect();
+    assert!(!names.iter().any(|name| *name == ".hidden"), "{names:?}");
 }
 
 /// The buffer each window shows, in the frame's order, and which window is selected. A
@@ -563,6 +592,19 @@ fn j_and_angle_brackets_scroll_to_a_row_out_of_view() {
     assert!(top(&state) > 0, "{state}");
     assert_eq!(state["echo"], "Mark set", "{state}");
     assert_eq!(state["cursor"]["mark"]["row"], 0, "{state}");
+
+    // A directory's name typed whole goes to its row at the first `RET` (ADR 0252).
+    app.send_keys("j");
+    app.wait_for("the goto prompt", |state| {
+        state["prompts"][0]["prompt"] == "Goto file:"
+    });
+    app.send_keys(&typing("sub"));
+    app.wait_for("sub/ matched", |state| {
+        state["prompts"][0]["completion"]["rows"][0] == "sub/"
+    });
+    app.send_keys("RET");
+    let state = drawn_on_row(&mut app, "point on sub", row_of(&shown, "sub"));
+    assert_eq!(state["prompts"], json!([]), "one RET");
 
     // `<` from the end to the directory row above the view: the view goes back up to it.
     app.send_keys("M->");
