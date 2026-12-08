@@ -278,7 +278,7 @@ impl App {
             Wants::Open { page, host } => (page, host),
             Wants::Show { host, brave, keep } => {
                 let how = super::show::Shown::answered(brave, keep);
-                return self.agent_shown(asked.address, &host, how, asked.reply);
+                return self.agent_shown(asked.connection, asked.address, &host, how, asked.reply);
             }
         };
         match &host {

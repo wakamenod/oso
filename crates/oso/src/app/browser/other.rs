@@ -180,7 +180,7 @@ impl App {
 
     /// Whether a page here is still to open `address`: not if it is not one a link's page
     /// opens, which the echo area says, nor if its site is for Brave, which this starts.
-    fn left_for_a_page(&mut self, address: &str, echo: Echo) -> bool {
+    pub(super) fn left_for_a_page(&mut self, address: &str, echo: Echo) -> bool {
         let fits = address.len() <= super::history::MAX_ADDRESS;
         let web = address.starts_with("http://") || address.starts_with("https://");
         if !fits || !web || !super::address::page_address(address) {

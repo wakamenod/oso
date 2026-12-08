@@ -24,6 +24,7 @@ use oso_core::window::WindowId;
 use oso_platform::window::ChildView;
 
 use super::super::App;
+use super::background::{Hidden, hidden_past};
 use super::names::{page_name, scheme_of, shown_text, without_userinfo};
 use super::{Phase, points, whole_pixels};
 
@@ -90,6 +91,8 @@ pub(super) struct Page {
     pub(super) owners: Vec<crate::sessions::spaces::AreaSide>,
     /// The calendar's page (ADR 0253): no side's, in no list, never discarded while hidden.
     pub(super) calendar: bool,
+    /// Opened by a session in its space's area away, and not shown since (`background`).
+    pub(super) unseen: bool,
 }
 
 impl Page {
@@ -121,6 +124,7 @@ impl Page {
             file: None,
             owners: Vec::new(),
             calendar: false,
+            unseen: false,
         }
     }
 
@@ -206,6 +210,7 @@ impl App {
         self.start_browser_for_pages();
         self.sync_brave_sites();
         self.place_pages();
+        self.open_unseen_pages();
         self.open_agent_browsers();
         self.keep_popup_spare();
         self.sync_page_focus();
@@ -322,9 +327,11 @@ impl App {
         let Some(cef) = &engine.cef else {
             return;
         };
-        let pages = engine.pages.iter().map(|page| Hidden {
-            // The calendar's page stays open, to show at once (ADR 0253).
-            open: page.id.is_some() && !page.closing && !page.gone && !page.calendar,
+        let kept = super::background::kept_unseen(&engine.pages);
+        let pages = engine.pages.iter().zip(kept).map(|(page, kept)| Hidden {
+            // The calendar's page stays open, to show at once, and one a session opened away
+            // until first seen (ADR 0253).
+            open: page.id.is_some() && !page.closing && !page.gone && !page.calendar && !kept,
             shown: page.place.is_some(),
             since: page.hidden_since,
         });
@@ -537,30 +544,6 @@ impl App {
     }
 }
 
-/// What [`hidden_past`] reads of a page.
-#[derive(Clone, Copy)]
-struct Hidden {
-    /// Its browser is open, and neither closing nor its buffer killed.
-    open: bool,
-    /// A window shows its buffer.
-    shown: bool,
-    /// Since when it is shown in no window.
-    since: Option<Instant>,
-}
-
-/// The indexes of the pages to close so that no more than `most` stay open in no window: those
-/// hidden longest. A page a window shows is never one, whatever its `since` says, so a page
-/// that opens again when shown is not closed again.
-fn hidden_past(pages: impl Iterator<Item = Hidden>, most: usize) -> Vec<usize> {
-    let mut hidden: Vec<(Instant, usize)> = (pages.enumerate())
-        .filter(|(_, page)| page.open && !page.shown)
-        .filter_map(|(at, page)| Some((page.since?, at)))
-        .collect();
-    hidden.sort_unstable();
-    let past = hidden.len().saturating_sub(most);
-    hidden[..past].iter().map(|(_, at)| *at).collect()
-}
-
 /// What a page's buffer says: its title, its address without its user, how it goes, given what `state` says of
 /// the browser, if it does not run, and, when it shows in more windows than one, that the
 /// page shows in another.
@@ -600,7 +583,8 @@ mod tests {
 
     use std::time::{Duration, Instant};
 
-    use super::{Hidden, Page, hidden_past, placeholder};
+    use super::super::background::{Hidden, hidden_past};
+    use super::{Page, placeholder};
     use crate::app::browser::names::shown_text;
 
     #[test]
@@ -661,6 +645,7 @@ mod tests {
             file: None,
             owners: Vec::new(),
             calendar: false,
+            unseen: false,
         }
     }
 

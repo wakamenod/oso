@@ -201,3 +201,63 @@ fn a_side_s_key_is_read_back() {
     assert_eq!(AreaSide::parse("PLAIN"), None);
     assert_eq!(AreaSide::parse("07"), None);
 }
+
+#[test]
+fn a_page_placed_in_a_space_away_shows_when_it_is_entered() {
+    let mut editor = editor();
+    let mut spaces = Spaces::default();
+    let one = add(&mut spaces, "/src/one");
+    let two = add(&mut spaces, "/src/two");
+    spaces.adopt(one);
+    page(&mut editor, "*web: a*");
+    let side_one = spaces.area_side();
+    spaces.enter(&mut editor, two).unwrap();
+    let side_two = spaces.area_side();
+    let before = editor.window().id();
+
+    // Two never had an area, one had: each takes the page, and the frame stays two's.
+    let b = editor.add_page_buffer("*web: b*");
+    assert!(spaces.place_page_away(&mut editor, side_one, b).is_some());
+    assert!(!editor.area_shown());
+    assert_eq!(editor.window().id(), before);
+    // The side in front is placed in the frame's area, not here.
+    let c = editor.add_page_buffer("*web: c*");
+    assert!(spaces.place_page_away(&mut editor, side_two, c).is_none());
+
+    spaces.enter(&mut editor, one).unwrap();
+    assert_eq!(area(&editor), ["*web: a*", "*web: b*"]);
+}
+
+#[test]
+fn a_page_placed_in_a_side_with_no_area_makes_it_one() {
+    let mut editor = editor();
+    let mut spaces = Spaces::default();
+    let one = add(&mut spaces, "/src/one");
+    let two = add(&mut spaces, "/src/two");
+    spaces.adopt(one);
+    let side_two = AreaSide::Space(spaces.get(two).unwrap().id().clone());
+    let b = editor.add_page_buffer("*web: b*");
+    assert!(spaces.place_page_away(&mut editor, side_two, b).is_some());
+    assert!(!editor.area_shown());
+    spaces.enter(&mut editor, two).unwrap();
+    assert_eq!(area(&editor), ["*web: b*"]);
+}
+
+#[test]
+fn a_space_is_away_only_while_open_not_in_front_and_with_spaces_on() {
+    let mut editor = editor();
+    let scratch = editor.add_buffer(Buffer::new(SCRATCH));
+    let mut spaces = Spaces::default();
+    let one = add(&mut spaces, "/src/one");
+    let two = add(&mut spaces, "/src/two");
+    let three = add(&mut spaces, "/src/three");
+    spaces.adopt(one);
+    let side = |spaces: &Spaces, at: usize| AreaSide::Space(spaces.get(at).unwrap().id().clone());
+    assert_eq!(spaces.away_side(one), None, "in front");
+    assert_eq!(spaces.away_side(two), Some(side(&spaces, two)));
+    spaces.archive(&mut editor, three, 1).unwrap();
+    assert_eq!(spaces.away_side(three), None, "closed");
+    assert_eq!(spaces.away_side(9), None, "no such space");
+    spaces.turn_off(&mut editor, scratch).unwrap();
+    assert_eq!(spaces.away_side(two), None, "spaces off");
+}

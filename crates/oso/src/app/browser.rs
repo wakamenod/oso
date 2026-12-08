@@ -37,6 +37,7 @@ mod address;
 mod agent;
 mod ahead;
 mod area_file;
+mod background;
 mod bookmarks;
 mod brave;
 mod calendar;

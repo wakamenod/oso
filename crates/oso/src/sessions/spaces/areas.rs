@@ -15,7 +15,8 @@
 
 use std::collections::HashMap;
 
-use oso_core::editor::{AreaLayout, BrowserArea, Editor};
+use oso_core::buffer::BufferId;
+use oso_core::editor::{AreaLayout, BrowserArea, Editor, Placed};
 
 use super::{SpaceId, Spaces};
 
@@ -107,6 +108,52 @@ impl Spaces {
         } else {
             self.areas.away.remove(&from);
         }
+    }
+
+    /// Space `at`'s side while it is away: open, with spaces on and another side in front, as
+    /// a page its hosted session shows goes there (ADR 0253). None when the page goes to the
+    /// side in front.
+    #[cfg_attr(
+        not(any(
+            test,
+            all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+        )),
+        expect(dead_code, reason = "only a build with the browser shows pages")
+    )]
+    pub fn away_side(&self, at: usize) -> Option<AreaSide> {
+        if self.is_off() {
+            return None;
+        }
+        let space = self.spaces.get(at).filter(|space| space.is_open())?;
+        let side = AreaSide::Space(space.stored.id.clone());
+        (self.area_side() != side).then_some(side)
+    }
+
+    /// Shows page `buffer` in `side`'s area, out of the frame, as a page a hosted session shows
+    /// goes to its space while another side is in front (ADR 0253): the frame stays as it is.
+    /// Nothing for the side in front, whose area is the frame's.
+    #[cfg_attr(
+        not(any(
+            test,
+            all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+        )),
+        expect(dead_code, reason = "only a build with the browser shows pages")
+    )]
+    pub fn place_page_away(
+        &mut self,
+        editor: &mut Editor,
+        side: AreaSide,
+        buffer: BufferId,
+    ) -> Option<Placed> {
+        if self.area_side() == side {
+            return None;
+        }
+        let area = self.areas.away.entry(side).or_default();
+        let placed = editor.place_page_away(area, buffer);
+        if area.layout().is_none() {
+            self.areas.away.retain(|_, area| area.layout().is_some());
+        }
+        placed
     }
 
     /// Space `at`'s own area, kept out of the frame, as it is entered with none in front and

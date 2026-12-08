@@ -4240,6 +4240,7 @@ pub fn oso_core::editor::Editor::split_area_window(&mut self, oso_core::frame::W
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::area_layout(&self) -> core::option::Option<oso_core::editor::AreaLayout>
 pub fn oso_core::editor::Editor::close_page_windows(&mut self, oso_core::buffer::BufferId) -> bool
+pub fn oso_core::editor::Editor::place_page_away(&mut self, &mut oso_core::editor::BrowserArea, oso_core::buffer::BufferId) -> core::option::Option<oso_core::editor::Placed>
 pub fn oso_core::editor::Editor::set_area_layout(&mut self, &oso_core::editor::AreaLayout) -> alloc::vec::Vec<oso_core::window::WindowId>
 pub fn oso_core::editor::Editor::swap_area(&mut self, oso_core::editor::BrowserArea) -> oso_core::editor::BrowserArea
 impl oso_core::editor::Editor

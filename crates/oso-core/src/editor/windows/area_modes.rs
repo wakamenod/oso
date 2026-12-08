@@ -12,7 +12,7 @@
 //!   order, their tiling, the selected one, and whether it was hidden. A layout whose tiling
 //!   does not hold exactly its pages stacks them, their rows shared evenly.
 
-use super::Stack;
+use super::{Placed, Stack};
 use crate::buffer::{Buffer, BufferId};
 use crate::editor::Editor;
 use crate::frame::{Splits, Tiling, Way};
@@ -99,6 +99,61 @@ impl Editor {
         }
         self.lay_out(self.frame.size());
         old
+    }
+
+    /// Shows the page buffer `buffer` in `area`, another side's area out of the frame, as
+    /// [`Editor::place_page`] shows one in the frame's: in a new window below its others, the
+    /// rows shared evenly, or, with no room for one more, in its window used least recently. The
+    /// area shows when it comes back in, hidden before or not (ADR 0253, a page a session
+    /// shows). The frame, its windows, the selection and isearch are left as they are. Nothing
+    /// for a buffer that is not a page's or does not exist.
+    pub fn place_page_away(&mut self, area: &mut BrowserArea, buffer: BufferId) -> Option<Placed> {
+        if !self.buffer(buffer).is_some_and(Buffer::is_page) {
+            return None;
+        }
+        let rows = self.frame.echo.row;
+        let full = (area.stack.as_ref())
+            .filter(|stack| !stack.splits.fits_below(rows))
+            .and_then(Stack::least_used);
+        let placed = match (full, &mut area.stack) {
+            (Some(window), Some(stack)) => {
+                let kept = stack.kept.iter_mut().find(|kept| kept.id() == window)?;
+                let replaced = kept.buffer();
+                *kept = Window::new(window, buffer);
+                Placed::Reused { window, replaced }
+            }
+            (_, stack) => {
+                let window = self.new_window(buffer);
+                let id = window.id();
+                match stack {
+                    Some(stack) => {
+                        stack.splits.push_below(id);
+                        stack.kept.push(window);
+                    }
+                    None => {
+                        *stack = Some(Stack {
+                            splits: Splits::new(id),
+                            kept: vec![window],
+                            uses: Vec::new(),
+                            hidden: false,
+                        });
+                    }
+                }
+                Placed::New(id)
+            }
+        };
+        self.area.clock += 1;
+        let now = self.area.clock;
+        if let Some(stack) = &mut area.stack {
+            // An area out of the frame keeps its windows aside; `hidden` says whether it shows
+            // when it comes back.
+            stack.hidden = false;
+            match stack.uses.iter_mut().find(|(id, _)| *id == placed.window()) {
+                Some(use_) => use_.1 = now,
+                None => stack.uses.push((placed.window(), now)),
+            }
+        }
+        Some(placed)
     }
 
     /// The kept windows of a hidden area whose pages are gone leave it; an area left with
@@ -230,3 +285,7 @@ impl Editor {
         ids
     }
 }
+
+#[cfg(test)]
+#[path = "area_away_tests.rs"]
+mod tests;

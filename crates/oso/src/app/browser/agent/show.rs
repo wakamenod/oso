@@ -114,7 +114,7 @@ impl App {
                     return;
                 }
                 self.browser.agent.shown_unasked = Some(now);
-                self.agent_shown(address, &host, Shown::Unasked, reply);
+                self.agent_shown(connection, address, &host, Shown::Unasked, reply);
             }
         }
     }
@@ -133,20 +133,28 @@ impl App {
     }
 
     /// The person said `y` to showing `address`, of `host`, or let agents show `host` before:
-    /// it opens as their page, or in Brave.
+    /// it opens as their page, or in Brave. The page goes to the area of `connection`'s
+    /// session's space while that space is away (ADR 0253), else to the side in front.
     pub(super) fn agent_shown(
         &mut self,
+        connection: Connection,
         address: String,
         host: &str,
         how: Shown,
         reply: Sender<Reply>,
     ) {
         let brave = how == Shown::InBrave;
-        let opened = if brave {
-            self.sent_to_brave(&address)
+        let away = if brave {
+            None
         } else {
+            self.session_space_away(connection)
+        };
+        let opened = match (brave, away.clone()) {
+            (true, _) => self.sent_to_brave(&address),
+            // In its space's area, the front left as it is.
+            (false, Some((side, at))) => self.open_page_in_space(address, side, at),
             // A person's page, named as theirs are, the echo area naming its host.
-            self.open_page_in_area(address, Echo::Shown, None)
+            (false, None) => self.open_page_in_area(address, Echo::Shown, None),
         };
         if !opened {
             self.agent_log(&format!("browser_show: {host} did not open"));
@@ -170,6 +178,13 @@ impl App {
             Shown::InBrave => " in Brave",
             Shown::Unasked => ", unasked, as they let agents show it",
             Shown::Keep | Shown::Once => "",
+        };
+        let place = match away {
+            Some((_, at)) => {
+                let space = super::super::names::one_line(&self.space_label(at));
+                format!("{place} in space {space}")
+            }
+            None => place.to_owned(),
         };
         self.agent_log(&format!("browser_show: {host} shown to the person{place}"));
         self.editor.browser_log(&format!(

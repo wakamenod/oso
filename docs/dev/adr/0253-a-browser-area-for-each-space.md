@@ -72,7 +72,8 @@ What oso has today, read on main at 69bdaa1ab:
 - **A page belongs to sides, not to windows:** a person's page has a set of owners. A page
   opened by the person or an agent goes to the area in front and is owned by the side in front:
   `F`, `RET` on a link, `W` in dired, `browser-open`, `browser_show` after the person's `y`, an
-  address in a native session's reply, `o` on a pull request's row. A page's new window
+  address in a native session's reply, `o` on a pull request's row; except a page a hosted
+  session shows while its space is away ("A page a session shows"). A page's new window
   (B4e-2) is owned by the side that owns its opener and is in front, else by its opener's first
   owner.
 - **Closing a window does not drop the page:** `C-x 0` on an area window leaves the page in its
@@ -80,6 +81,27 @@ What oso has today, read on main at 69bdaa1ab:
 - **Agents' pages** (B6a) are listed in the space of the session they belong to, when oso hosts
   it and it has a space; else only in the list of every page (Q7).
 - **The calendar's page** (below) is no side's: it is in no list.
+
+### A page a session shows
+
+The author's decision (2026-12-09, through the orchestrator): a session in space A keeps
+working while the person is in space B, and the page it shows must not land in B.
+
+- **`browser_show`, asked or unasked, from a session oso hosts whose space is open and not in
+  front,** with spaces on, opens the page in that space's area, owned by that space alone,
+  placed as a new page is placed there: below its pages, or in place of the one used least
+  recently when it has no room for one more; a hidden area shows. The front space's screen does
+  not change: no window, selection or area of it moves. The echo area says "Opened HOST in
+  space NAME", the host only, never the page's title, the space by the name the person sees.
+- **It loads at once,** in a hidden view, and is not discarded past `[browser] hidden_pages`
+  until it is first shown, at most 8 such pages; past them, the oldest are discarded as any
+  hidden page is, to load again when shown.
+- **Going to the space** shows it, as the space's area comes back with it.
+- **As before:** a session whose space is in front, a session with no open space or not hosted
+  by oso, and spaces off: the area in front and the side in front. The `y` question shows in the
+  frame whatever space is in front, unchanged; where the page goes is decided when it opens.
+- **Pages the person opens** (`F`, `RET` on a link or in a reply, `W`, `browser-open`, `o` on a
+  pull request's row) still go to the side in front.
 
 ### The width and whether it shows
 
@@ -314,6 +336,7 @@ only, beside `C-c t`, `C-c a` and `C-c j` (Q1):
 +pub fn oso_core::editor::Editor::close_page_windows(&mut self, oso_core::buffer::BufferId) -> bool
 +pub fn oso_core::editor::Editor::open_page_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
 +pub oso_core::editor::FloatRefused::NotPage
++pub fn oso_core::editor::Editor::place_page_away(&mut self, &mut oso_core::editor::BrowserArea, oso_core::buffer::BufferId) -> core::option::Option<oso_core::editor::Placed>
 ```
 
 `oso-render` (PR 5, the list's background the icons are measured against):
@@ -399,6 +422,9 @@ Each PR updates `docs/user/daily-use.md` and this ADR's "As built".
   its notice gives their count (PR 2).
 - **[ADR 0117](0117-menus.md):** a new built-in menu, `web`, bound to `C-c w` in a build with
   the browser.
+- **ADR 0206,** "An agent shows the person a page": a hosted session's `browser_show` opens in
+  its space's area, in the background, when that space is not in front ("A page a session
+  shows", 2026-12-09).
 
 ## Consequences
 
@@ -726,3 +752,31 @@ points:
   rule gives 188 columns, 62% of them 116, so 928 CSS pixels, near the 940 the decision
   guessed; a larger font makes it narrower. The week view at that width is the author's to
   judge.
+
+### Follow-up: a session's page in its space (2026-12-09)
+
+"A page a session shows", as decided, with these points:
+
+- **Which opens:** only `browser_show`'s (`agent_shown`, after `y` or unasked), which now takes
+  the caller's connection. An address in a native session's reply and `o` on a pull request's
+  row are the person's keys, so they stay with the side in front.
+- **The side:** `Spaces::away_side`, the session's space (`by_connection`,
+  `space_of_session`) while it is open, spaces are on and another side is in front, decided when
+  the page opens, after `y`.
+- **The placing:** `Spaces::place_page_away` hands the side's area out of the frame, a new one
+  if it had none, to `Editor::place_page_away`, which places the page in it as
+  `Editor::place_page` would in the frame's: its windows are kept aside, as an area out of the
+  frame keeps them, and the area is marked shown. A window reused there is given a new
+  `Window` for the page. Nothing in the frame changes and nothing is laid out.
+- **The loading** (`app/browser/background.rs`): `Page::unseen`, set for such a page and cleared
+  once a window shows it. After the pages are placed, an unseen page with no browser gets one in
+  a hidden child view the size of the front area's first window, else of the selected window,
+  else 1280 by 800 pixels, and CEF is told it is hidden. `discard_hidden_pages` leaves out the
+  newest 8 unseen pages (`kept_unseen`). `pages.rs` was at its 600 lines: `hidden_past`, which
+  picks the hidden pages to close, moved there as it was.
+- **The logs:** `*Agent*` and the browser's log add " in space NAME" to "HOST shown to the
+  person"; the agent's reply is unchanged.
+- **Not carried:** `unseen` does not survive a restart or a quit; such a page is carried, or
+  saved, as any page with its owners, and loads when shown.
+- **Measured:** nothing; two more passes over the pages after each event, short ones, as
+  pages are few.
