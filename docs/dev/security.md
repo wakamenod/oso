@@ -486,6 +486,15 @@ features beyond the browser (T11).
   page or one opened from withheld text. A file it could not read is never replaced. The agent
   channel never reads it, `*Bookmarks*` is withheld from agents, and so are the echo of `D`
   and `k`'s question, which name a title. Nothing is sent anywhere.
+- The hosts' icons (ADR 0253, "Icons"), `browser/icons` in oso's state directory, are private
+  (`0600`) and hold sites' pixels by host: only the hosts that a saved page or a bookmark names,
+  and their parents, at most 600 and 4 MiB, each icon at most 32 pixels a side, so the file
+  names no host those two files do not. A host neither names any more leaves it at the next
+  write. Its lines are read as sites' pixels: a host of the characters a host has, sides of 1 to
+  32, pixels of exactly that size, each colour at most its alpha; a line that is not whole is
+  left out. A file over 4 MiB or not the person's is not read. Agents' pages fetch no icon, so
+  add none. The icons also go in a restart's state, which goes only over the restart's pair or
+  the dev socket, and the agent channel never reads them.
 - The messages the person sent from native composers
   ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), "The composer's history, as amended")
   are kept in `prompt-history` in oso's state directory, private (`0600`), in clear text, so as

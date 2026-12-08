@@ -22,7 +22,7 @@ fn a_row_shows_its_host_s_letter_its_title_and_its_address_then_the_keys() {
         row("Docs", "https://docs.rs/regex"),
         row("Local", "http://127.0.0.1:8765/a"),
     ];
-    let drawn = draw(&rows, 1, 0, (60, 4));
+    let drawn = draw(&rows, 1, 0, (60, 4), &[]);
     let lines: Vec<&str> = drawn.text.split('\n').collect();
     assert_eq!(lines[0], "D  Docs   https://docs.rs/regex");
     assert_eq!(lines[1], "1  Local  http://127.0.0.1:8765/a");
@@ -39,7 +39,7 @@ fn a_title_loses_its_controls_and_bidi_and_is_cut_to_its_column() {
         "Evil\u{202e}title\nwith a very long tail that goes on",
         "https://example.com/a/very/long/path/indeed",
     )];
-    let drawn = draw(&rows, 0, 0, (40, 1));
+    let drawn = draw(&rows, 0, 0, (40, 1), &[]);
     let first = drawn.text.split('\n').next().unwrap();
     assert!(!first.contains('\u{202e}') && !first.contains('\n'));
     assert!(first.contains('…'), "{first}");
@@ -52,7 +52,7 @@ fn only_the_rows_that_fit_are_written_and_the_chosen_one_stays_in_view() {
     let rows: Vec<Bookmark> = (0..30)
         .map(|n| row(&format!("T{n}"), &format!("https://e.example/{n}")))
         .collect();
-    let drawn = draw(&rows, 12, 10, (60, 3));
+    let drawn = draw(&rows, 12, 10, (60, 3), &[]);
     let lines: Vec<&str> = drawn.text.split('\n').collect();
     assert_eq!(lines.len(), 5, "three rows, a blank and the keys");
     assert!(lines[0].contains("T10") && lines[2].contains("T12"));
@@ -86,4 +86,24 @@ fn ret_goes_to_a_person_s_page_of_the_side_that_shows_the_address() {
         Some(pages[3].buffer)
     );
     assert_eq!(showing(&pages, "https://c.example/", listed), None);
+}
+
+#[test]
+fn a_row_with_a_picture_leaves_its_letter_s_cells_blank_for_it() {
+    let rows = [
+        row("Docs", "https://docs.rs/regex"),
+        row("Local", "http://127.0.0.1:8765/a"),
+    ];
+    let picture = super::Icon(oso_render::PaneImage {
+        id: 1,
+        version: 1,
+        keep: false,
+        width: 1,
+        height: 1,
+        pixels: vec![0, 0, 0, 255].into(),
+    });
+    let drawn = draw(&rows, 0, 0, (60, 4), &[Some(picture), None]);
+    let lines: Vec<&str> = drawn.text.split('\n').collect();
+    assert_eq!(lines[0], "   Docs   https://docs.rs/regex");
+    assert_eq!(lines[1], "1  Local  http://127.0.0.1:8765/a");
 }

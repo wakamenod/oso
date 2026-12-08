@@ -328,6 +328,9 @@ impl App {
         // A page carried with no side is the side in front's (ADR 0253).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.own_unowned_pages();
+        // The hosts' icons, for the carried pages' rows (ADR 0253, "Icons").
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.take_carried_icons(state.icons);
         // The restart's pages are taken instead of `browser/pages` (ADR 0253).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.saved_pages_give_way();

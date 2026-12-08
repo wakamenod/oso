@@ -159,8 +159,9 @@ fn started(directory: &std::path::Path) -> (Read, Sender<Job>, mpsc::Receiver<Sa
     let (found, read) = mpsc::channel();
     let (jobs, waiting) = mpsc::channel();
     let (tell, said) = mpsc::channel();
+    let (icons_found, _) = mpsc::channel();
     let directory = directory.to_owned();
-    thread::spawn(move || run(&directory, &found, &waiting, &tell));
+    thread::spawn(move || run(&directory, (&found, &icons_found), &waiting, &tell));
     (read.recv().unwrap(), jobs, said)
 }
 
@@ -246,4 +247,48 @@ fn the_count_left_out_is_said_when_it_changes() {
     jobs.send(Job::Pages(pages)).unwrap();
     flush(&jobs);
     assert!(said.try_recv().is_err(), "the same count is said once");
+}
+
+#[test]
+fn the_icons_are_read_at_the_start_and_written_with_the_pages() {
+    use super::super::super::favicons::hosts::{Handed, Icon};
+
+    let scratch = Scratch::new();
+    let dir = scratch.0.clone();
+    let line = r#"{"host":"old.example","width":1,"height":1,"rgba":"AQID/w=="}"#;
+    fs::write(dir.join("icons"), format!("{line}\n")).unwrap();
+    let (found, read) = mpsc::channel();
+    let (icons_found, icons_read) = mpsc::channel();
+    let (jobs, waiting) = mpsc::channel();
+    let (tell, _said) = mpsc::channel();
+    let at = dir.clone();
+    thread::spawn(move || run(&at, (&found, &icons_found), &waiting, &tell));
+    let _: Read = read.recv().unwrap();
+    let given: Vec<String> = (icons_read.recv().unwrap().into_iter())
+        .map(|icon| icon.host)
+        .collect();
+    assert_eq!(given, ["old.example"]);
+    let pixels: std::sync::Arc<[u8]> = vec![5u8, 5, 5, 255].into();
+    let icon = Icon {
+        width: 1,
+        height: 1,
+        pixels,
+    };
+    jobs.send(Job::Icons(Handed {
+        needed: vec!["new.example".to_owned(), "old.example".to_owned()],
+        icons: vec![("new.example".to_owned(), icon)],
+    }))
+    .unwrap();
+    flush(&jobs);
+    let written = fs::read_to_string(dir.join("icons")).unwrap();
+    let hosts: Vec<String> = (written.lines())
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter_map(|line| line["host"].as_str().map(str::to_owned))
+        .collect();
+    assert_eq!(hosts, ["new.example", "old.example"]);
+    let mode = fs::metadata(dir.join("icons"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
 }

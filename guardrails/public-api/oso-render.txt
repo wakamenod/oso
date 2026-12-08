@@ -28,6 +28,7 @@ impl core::marker::Copy for oso_render::theme::TerminalPalette
 impl core::marker::StructuralPartialEq for oso_render::theme::TerminalPalette
 pub struct oso_render::theme::Theme
 impl oso_render::theme::Theme
+pub fn oso_render::theme::Theme::float_background(&self) -> [u8; 3]
 pub fn oso_render::theme::Theme::kind(&self) -> oso_render::theme::Kind
 pub fn oso_render::theme::Theme::name(&self) -> &'static str
 pub fn oso_render::theme::Theme::terminal_palette(&self) -> oso_render::theme::TerminalPalette

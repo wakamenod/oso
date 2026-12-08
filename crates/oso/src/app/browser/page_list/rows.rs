@@ -85,7 +85,7 @@ pub(super) struct Row {
 /// A page's icon: a site's pixels, told apart by the picture's id and version, never shown
 /// in a debug print.
 #[derive(Clone)]
-pub(super) struct Icon(pub(super) PaneImage);
+pub(in crate::app::browser) struct Icon(pub(in crate::app::browser) PaneImage);
 
 impl PartialEq for Icon {
     fn eq(&self, other: &Self) -> bool {

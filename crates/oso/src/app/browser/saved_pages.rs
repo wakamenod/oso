@@ -25,6 +25,8 @@
 //!   while nothing changed, and hands the thread the kept pages when one did.
 //! - Never shown to agents: no command of the agent channel reads the file; the page buffers
 //!   made from it are withheld from agents as every person's page is.
+//! - The hosts' icons (`favicons::hosts`) are kept here too, and `browser/icons` is read and
+//!   written by the same thread, in the same passes (ADR 0253, "Icons").
 
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
@@ -35,6 +37,7 @@ use std::thread;
 use oso_core::buffer::BufferId;
 
 use super::super::App;
+use super::favicons::hosts::{Handed, HostIcons};
 use super::names::{note_title, page_name};
 use super::pages::Page;
 use crate::sessions::spaces::{AreaSide, SpaceId};
@@ -74,6 +77,10 @@ pub(super) struct SavedPages {
     last: Option<Vec<Saved>>,
     jobs: Option<Sender<Job>>,
     said: Option<Receiver<Said>>,
+    /// The hosts' icons, in memory (ADR 0253, "Icons").
+    pub(super) icons: HostIcons,
+    /// Counts the passes that found a page changed, for the icons' hand-over.
+    pub(super) generation: u64,
 }
 
 impl SavedPages {
@@ -86,14 +93,16 @@ impl SavedPages {
         let (found, read) = mpsc::channel();
         let (jobs, waiting) = mpsc::channel();
         let (tell, said) = mpsc::channel();
+        let (icons_found, icons_read) = mpsc::channel();
         let spawned = thread::Builder::new()
             .name("oso-browser-pages".into())
-            .spawn(move || run(&directory, &found, &waiting, &tell));
+            .spawn(move || run(&directory, (&found, &icons_found), &waiting, &tell));
         match spawned {
             Ok(_) => Self {
                 read: Some(read),
                 jobs: Some(jobs),
                 said: Some(said),
+                icons: HostIcons::reading(icons_read),
                 ..Self::default()
             },
             Err(e) => {
@@ -141,6 +150,18 @@ impl SavedPages {
         self.dirty = true;
         self.now = true;
     }
+
+    /// Whether there is a thread to write the files.
+    pub(super) fn writes(&self) -> bool {
+        self.jobs.is_some()
+    }
+
+    /// Hands the thread the hosts' icons `browser/icons` is to keep.
+    pub(super) fn send_icons(&self, handed: Handed) {
+        if let Some(jobs) = &self.jobs {
+            let _ = jobs.send(Job::Icons(handed));
+        }
+    }
 }
 
 impl App {
@@ -164,6 +185,7 @@ impl App {
             self.stamp_pages();
             self.hand_saved_pages();
         }
+        self.sync_icons();
     }
 
     /// A space's close asks for its pages to leave the file at once.
@@ -181,6 +203,7 @@ impl App {
             self.stamp_pages();
             self.hand_saved_pages();
         }
+        self.sync_icons();
         let (done, answer) = mpsc::sync_channel(1);
         let jobs = self.browser.saved.jobs.as_ref()?;
         jobs.send(Job::Flush(done)).ok().map(|()| answer)
@@ -271,7 +294,21 @@ impl App {
         let engine = self.browser.engine.borrow();
         if self.browser.saved.restamp(&engine.pages, now_s()) {
             self.browser.saved.dirty = true;
+            self.browser.saved.generation += 1;
         }
+    }
+
+    /// The addresses of the pages the file keeps, the most recently used first, once its read
+    /// is taken: whose hosts' icons `browser/icons` keeps.
+    pub(super) fn saved_addresses(&self) -> Option<Vec<String>> {
+        if self.browser.saved.read.is_some() {
+            return None;
+        }
+        let engine = self.browser.engine.borrow();
+        let live = (engine.pages.iter())
+            .filter(|page| !page.gone && self.editor.buffer(page.buffer).is_some());
+        let kept = kept_pages(live, &self.browser.saved.used);
+        Some(kept.into_iter().map(|saved| saved.address).collect())
     }
 
     /// Hands the thread the pages kept, the most recently used first, if one changed since
