@@ -111,8 +111,9 @@ pub enum BrowserRequest {
     /// End the find under way where it is, its match selected: the prompt gave `typed`
     /// (`RET`).
     FindDone(String),
-    /// Show the list of the open pages, `*Pages*`, in a buffer float (`browser-list-pages`).
-    ListPages,
+    /// Show the list of the open pages, `*Pages*`, in a buffer float (`browser-list-pages`):
+    /// the side in front's (ADR 0253), or with `all` every page, grouped by its sides.
+    ListPages { all: bool },
     /// Do `act` in that list, while its float shows.
     PageList(PageListAct),
 }

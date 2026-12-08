@@ -50,6 +50,7 @@ mod history;
 mod input;
 mod names;
 mod other;
+mod owners;
 mod page_list;
 mod pages;
 mod popups;
@@ -360,7 +361,7 @@ impl App {
                 | BrowserRequest::ForgetAgentSite(_)
                 | BrowserRequest::ShowSitesPrompt
                 | BrowserRequest::ForgetShowSite(_) => self.agent_sites_request(request),
-                BrowserRequest::ListPages => self.list_pages(),
+                BrowserRequest::ListPages { all } => self.list_pages(all),
                 BrowserRequest::PageList(act) => self.page_list_act(act),
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion

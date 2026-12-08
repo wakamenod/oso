@@ -386,8 +386,9 @@ mod tests {
         let editor = Editor::with_buffer(Buffer::from_text("test", "text"));
         let items = dispatcher.command_candidates(&editor);
         let open = items.iter().find(|item| item.text() == "browser-open");
-        assert_eq!(open.map(Candidate::binding), Some("C-c w"));
-        assert_eq!(dispatcher.where_is(&editor, "browser-open"), "C-c w");
+        // Through the web menu (ADR 0253).
+        assert_eq!(open.map(Candidate::binding), Some("C-c w w"));
+        assert_eq!(dispatcher.where_is(&editor, "browser-open"), "C-c w w");
     }
 
     #[test]

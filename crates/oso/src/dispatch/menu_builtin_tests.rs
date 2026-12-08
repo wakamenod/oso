@@ -102,3 +102,37 @@ fn a_jump_from_the_jumps_menu_closes_it_and_takes_the_jumps_action_keys() {
     assert!(echo(&editor).ends_with("[kill line]"), "{}", echo(&editor));
     send(&mut d, &mut editor, "C-g");
 }
+
+/// `C-c w` opens the web menu, whose `t` lists the side's pages, with `C-u` before the menu or
+/// before its head every page; on a page, `C-c t` lists them in place of the toggles (ADR 0253).
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+#[test]
+fn c_c_w_opens_the_web_menu_and_c_u_reaches_its_list() {
+    use oso_core::editor::BrowserRequest;
+
+    let (mut d, mut editor) = at("abc", &[0]);
+    send(&mut d, &mut editor, "C-c w");
+    assert_eq!(d.menu_name(), Some("web"));
+    send(&mut d, &mut editor, "t");
+    assert_eq!(d.menu_name(), None);
+    for keys in ["C-u C-c w t", "C-c w C-u t"] {
+        send(&mut d, &mut editor, keys);
+        assert_eq!(d.menu_name(), None, "{keys}");
+    }
+    assert_eq!(
+        editor.take_browser_requests(),
+        [
+            BrowserRequest::ListPages { all: false },
+            BrowserRequest::ListPages { all: true },
+            BrowserRequest::ListPages { all: true },
+        ]
+    );
+    let page = editor.add_page_buffer("*web: a*");
+    editor.show(page);
+    send(&mut d, &mut editor, "C-c t");
+    assert_eq!(d.menu_name(), None, "no toggles on a page");
+    assert_eq!(
+        editor.take_browser_requests(),
+        [BrowserRequest::ListPages { all: false }]
+    );
+}

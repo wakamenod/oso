@@ -8,6 +8,8 @@
 //!   as a prompt's label takes them, and each is cut with `…` to its column by the cells oso
 //!   draws.
 //! - Only the rows that fit are written, so a list of 100 pages costs what one of 17 does.
+//! - The list of every page (ADR 0253, `C-u`) writes a line naming each group of rows, a
+//!   side's, before its first row shown; a row names its page's other sides after its marks.
 
 use std::ops::Range;
 
@@ -72,6 +74,10 @@ pub(super) struct Row {
     pub(super) shown: Shown,
     /// The page's icon, drawn over the row's first cells, in place of its letter.
     pub(super) icon: Option<Icon>,
+    /// In the list of every page, the group it is listed in: its side's name.
+    pub(super) group: Option<String>,
+    /// In the list of every page, the names of its other sides.
+    pub(super) also: Vec<String>,
 }
 
 /// A page's icon: a site's pixels, told apart by the picture's id and version, never shown
@@ -118,15 +124,54 @@ pub(super) struct Drawn {
     pub(super) cursor: usize,
 }
 
+/// How many page rows a float of `size` shows of `rows`: its rows but the fixed ones and a
+/// line for each group's name.
+pub(super) fn rows_shown(rows: &[Row], size: Size) -> usize {
+    let mut groups: Vec<&str> = rows.iter().filter_map(|row| row.group.as_deref()).collect();
+    groups.dedup();
+    size.rows.saturating_sub(FIXED + groups.len()).max(1)
+}
+
+/// The lines `shown` rows of `rows` from `top` take: each a row's index, or none for a line
+/// naming the group of the row after it.
+pub(super) fn lines_of(rows: &[Row], top: usize, shown: usize) -> Vec<Option<usize>> {
+    let mut lines = Vec::new();
+    let mut group = None;
+    for (at, row) in rows.iter().enumerate().skip(top).take(shown) {
+        if row.group.is_some() && row.group.as_deref() != group {
+            lines.push(None);
+        }
+        group = row.group.as_deref();
+        lines.push(Some(at));
+    }
+    lines
+}
+
 /// `rows`, from `top`, with `chosen` marked, in a float of `size`.
 pub(super) fn draw(rows: &[Row], chosen: usize, top: usize, size: Size) -> Drawn {
     let mut out = Out::default();
-    let shown = size.rows.saturating_sub(FIXED).max(1);
+    let shown = rows_shown(rows, size);
     let widths = Widths::of(rows, size.columns);
-    for (at, row) in rows.iter().enumerate().skip(top).take(shown) {
-        if at > top {
+    for (line, at) in lines_of(rows, top, shown).into_iter().enumerate() {
+        if line > 0 {
             out.text.push('\n');
         }
+        let Some(at) = at else {
+            let name = rows
+                .get(line_row(rows, top, line))
+                .and_then(|row| row.group.as_deref());
+            out.piece(
+                &padded(&one_line(name.unwrap_or("")), size.columns),
+                Some(Look::Key),
+            );
+            let kept = out.text.trim_end().len();
+            out.text.truncate(kept);
+            if let Some((range, _)) = out.looks.last_mut() {
+                range.end = range.end.min(kept);
+            }
+            continue;
+        };
+        let row = &rows[at];
         let start = out.text.len();
         if at == chosen {
             out.cursor = start;
@@ -167,6 +212,12 @@ pub(super) fn draw(rows: &[Row], chosen: usize, top: usize, size: Size) -> Drawn
         out.piece(does, Some(Look::Quiet));
     }
     out.into_drawn()
+}
+
+/// The row a group's line at `line` names: the one on the line after it.
+fn line_row(rows: &[Row], top: usize, line: usize) -> usize {
+    let shown = lines_of(rows, top, usize::MAX);
+    shown.get(line + 1).copied().flatten().unwrap_or(top)
 }
 
 /// The columns' widths in cells: the title's, the address's and the marks', in `columns`.
@@ -211,7 +262,11 @@ fn mark(row: &Row) -> String {
         Shown::Elsewhere => Some("shown"),
         Shown::Nowhere => None,
     };
-    [whose, shown]
+    let also = (!row.also.is_empty()).then(|| {
+        let names: Vec<String> = row.also.iter().map(|name| one_line(name)).collect();
+        format!("also {}", names.join(", "))
+    });
+    [whose.map(str::to_owned), shown.map(str::to_owned), also]
         .into_iter()
         .flatten()
         .collect::<Vec<_>>()

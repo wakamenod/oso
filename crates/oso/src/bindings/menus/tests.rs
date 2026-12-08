@@ -13,7 +13,10 @@ use oso_core::keymap::Binding;
 use oso_core::menu::{Definition, HeadAction, Open, Stay};
 use oso_core::minibuffer::cells_of;
 
-use super::{BUILT_IN, MENU_KEYS, THEME_LABEL, THEME_NOTE_CELLS, built_in_menus, describe_toggles};
+use super::{
+    BROWSER_MENU_KEYS, MENU_KEYS, THEME_LABEL, THEME_NOTE_CELLS, built_in_menus, describe_toggles,
+    every_built_in,
+};
 use crate::commands::agent_sessions::{ARCHIVE_LABEL, PIN_LABEL, agents_menu};
 use crate::{bindings, commands};
 
@@ -25,8 +28,8 @@ fn built_in<'m>(menus: &'m oso_core::menu::Menus, name: &str) -> &'m Arc<Definit
 fn every_head_of_the_tables_is_there_with_the_default_commands() {
     let registry = commands::registry();
     let menus = built_in_menus(&registry);
-    assert_eq!(menus.len(), BUILT_IN.len());
-    for menu in BUILT_IN {
+    assert_eq!(menus.len(), every_built_in().count());
+    for menu in every_built_in() {
         let definition = built_in(&menus, menu.name);
         assert_eq!(definition.title(), menu.title);
         let heads: Vec<_> = menu.groups.iter().flat_map(|(_, heads)| *heads).collect();
@@ -65,7 +68,7 @@ fn their_ids_follow_the_tables_whatever_the_registry_has() {
     // A registry without their commands, as some tests bring, keeps the menus and their ids,
     // with no command's heads; switches and heads that open a menu need no command.
     let empty = built_in_menus(&Registry::new());
-    for (index, menu) in BUILT_IN.iter().enumerate() {
+    for (index, menu) in every_built_in().enumerate() {
         let id = full.lookup(menu.name).unwrap();
         assert_eq!(empty.lookup(menu.name), Some(id));
         assert_eq!(full.iter().nth(index).map(|(id, _)| id), Some(id));
@@ -83,7 +86,7 @@ fn the_default_keys_open_their_built_in_menus() {
     let registry = commands::registry();
     let keymap = bindings::global_keymap(&registry);
     let menus = built_in_menus(&registry);
-    for (keys, name) in MENU_KEYS {
+    for (keys, name) in MENU_KEYS.iter().chain(BROWSER_MENU_KEYS) {
         let keys: KeySequence = keys.parse().unwrap();
         assert_eq!(
             keymap.lookup(&keys.0),
@@ -94,8 +97,8 @@ fn the_default_keys_open_their_built_in_menus() {
     keymap.menu_bindings(|keys, id| bound.push((keys.to_vec(), id)));
     assert_eq!(
         bound.len(),
-        MENU_KEYS.len(),
-        "only the toggles, the Agents and the jejeje menus have a key"
+        MENU_KEYS.len() + BROWSER_MENU_KEYS.len(),
+        "only the toggles, the Agents, the jejeje and the web menus have a key"
     );
 }
 
@@ -151,7 +154,7 @@ fn the_theme_note_names_the_theme_in_the_same_width_for_every_theme() {
 fn no_head_names_a_dev_command() {
     // Dev commands are named `dev-…` (`commands/dev_tools.rs`), and a menu a release build
     // ships must not differ in a dev build.
-    for menu in BUILT_IN {
+    for menu in every_built_in() {
         for (_, heads) in menu.groups {
             for head in *heads {
                 assert!(!head.command.starts_with("dev-"), "{}", head.command);

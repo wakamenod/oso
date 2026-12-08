@@ -534,3 +534,20 @@ fn a_layout_with_a_buffer_that_is_no_page_s_shares_the_rows_of_the_pages_left() 
 
 #[path = "area_split_tests.rs"]
 mod split;
+
+#[test]
+fn a_page_s_windows_close_and_the_page_stays() {
+    let mut editor = editor(40, 200);
+    let a = placed(&mut editor, "a");
+    let b = placed(&mut editor, "b");
+    let a_page = editor.window_by_id(a).unwrap().buffer();
+    let b_page = editor.window_by_id(b).unwrap().buffer();
+    assert!(editor.close_page_windows(a_page));
+    assert_eq!(editor.area_windows(), [b]);
+    assert!(editor.buffer(a_page).is_some(), "the page stays");
+    assert!(!editor.close_page_windows(a_page), "none shows it");
+    // Hidden, its kept windows close too; the last one takes the area.
+    editor.set_area_shown(false);
+    assert!(editor.close_page_windows(b_page));
+    assert!(editor.area_layout().is_none());
+}

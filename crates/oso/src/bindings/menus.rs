@@ -15,6 +15,8 @@ use oso_core::menu::{Describe, Menus};
 use crate::commands::agent_sessions::{ARCHIVE_LABEL, PIN_LABEL, agents_menu};
 
 mod vcs;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+mod web;
 
 /// The keys bound to built-in menus in the default global keymap, as `(keys, menu)`: the
 /// toggles (ADR 0117, Q25), the Agents menu (ADR 0143) and jejeje's, bound only once `je` is
@@ -112,8 +114,7 @@ const THEME_NOTE_CELLS: usize = 5;
 
 /// The toggles: the visual aids, line numbers, truncation, highlighting, the theme pair,
 /// whitespace cleanup, and spaces (ADR 0194). Each toggling command has a `state`, so its head
-/// shows `[x]` or `[ ]`. The browser area is each space's (ADR 0253), hidden with `M-x window-toggle-side-windows`
-/// until `C-c w q` (its PR 2).
+/// shows `[x]` or `[ ]`. The browser area is each space's (ADR 0253), hidden with `C-c w q`.
 const TOGGLES: BuiltInMenu = BuiltInMenu {
     name: "toggles",
     title: "Toggles",
@@ -442,6 +443,30 @@ const BUILT_IN: [&BuiltInMenu; 18] = [
     &JEJEJE,
 ];
 
+/// The built-in menus of a build with the browser (ADR 0253), after the others, so that the
+/// others' ids are the same in every build.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+const BROWSER_BUILT_IN: &[&BuiltInMenu] = &[&web::WEB];
+#[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+const BROWSER_BUILT_IN: &[&BuiltInMenu] = &[];
+
+/// Every built-in menu of this build, in the order their ids are given.
+fn every_built_in() -> impl Iterator<Item = &'static BuiltInMenu> {
+    BUILT_IN.iter().chain(BROWSER_BUILT_IN).copied()
+}
+
+/// The keys bound to the browser's built-in menu in the default global keymap: the web menu
+/// (ADR 0253); none in a build without the browser.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub const BROWSER_MENU_KEYS: &[(&str, &str)] = &[("C-c w", "web")];
+#[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+pub const BROWSER_MENU_KEYS: &[(&str, &str)] = &[];
+
+/// Every key bound to a built-in menu in the default global keymap of this build.
+pub fn default_menu_keys() -> Vec<(&'static str, &'static str)> {
+    [MENU_KEYS, BROWSER_MENU_KEYS].concat()
+}
+
 /// The built-in menus over the commands in `registry`. A head whose command `registry` lacks is
 /// left out, as in tests that bring their own commands; with the default commands every head is
 /// there, which a test checks.
@@ -452,7 +477,7 @@ const BUILT_IN: [&BuiltInMenu; 18] = [
 /// cannot ship.
 pub fn built_in_menus(registry: &Registry) -> Menus {
     let mut menus = Menus::new();
-    for menu in BUILT_IN {
+    for menu in every_built_in() {
         let id = menus
             .id(menu.name)
             .unwrap_or_else(|e| panic!("menu {}: {e}", menu.name));

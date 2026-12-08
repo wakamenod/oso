@@ -1684,9 +1684,16 @@ directory below.
 
 ## Web pages
 
-In a build with oso's browser, `C-c w` opens a web page in a buffer, from an address or words to
-search for. Outside a field you type in, a page takes these keys, as Vimium names them; in a
-field every letter is the page's.
+In a build with oso's browser, `C-c w` opens the web menu:
+
+| Key | What it does |
+|---|---|
+| `C-c w t` | The list of this space's pages; with `C-u`, every page |
+| `C-c w w` | Open a web page in a buffer, from an address or words to search for |
+| `C-c w q` | Hide this space's browser area, or show it again as it was |
+
+Outside a field you type in, a page takes these keys, as Vimium names them; in a field every
+letter is the page's.
 
 | Key | What it does |
 |---|---|
@@ -1701,7 +1708,7 @@ field every letter is the page's.
 | `w` | Copy the page's address |
 | `&` | Open the page in Brave |
 | `a` | Lend the page to an agent, or end its loan |
-| `T` | The list of the open pages, as `C-c b` |
+| `T`, `C-c t` | The list of this space's pages, as `C-c w t` |
 | `C-q` | Send the next key to the page as it is |
 | `M-c` `M-v` `C-w` `M-a` `M-z` `M-Z` | Copy, paste, cut, select all, undo, redo, in a field or not |
 
@@ -1710,11 +1717,19 @@ that scrolls on its own, or the whole page. A site's own keys on these letters, 
 GitHub's `j` and `k`, reach it after `C-q`. `C-x`, `M-x`, `C-c`, `C-g`, `C-u` and `C-h` are
 always oso's.
 
-`C-c b`, or `T` on a page, lists the open pages in a float, a row each with its title and its
-address, the most recently used first. `RET` goes to the chosen page: to the window that shows
-it, or else into the window you were in. `n` and `p` choose, `k` closes the chosen page, `g`
-writes the list again and `q` closes it. Pages an agent opened come last, marked `agent`; a page
-you lent is marked `lent`, and a page shown in your window or another one `here` or `shown`.
+A page belongs to the space you opened it in, or to spaces off. `C-c w t`, or `T` or `C-c t`
+on a page, lists this space's pages in a float, a row each with its title and its address, the
+most recently used first. `RET` goes to the chosen page: to the window that shows it, or else
+into the browser area. `n` and `p` choose, `k` takes the chosen page off this space's list, and
+closes it once no other space has it, `g` writes the list again and `q` closes it. Pages an
+agent of this space opened come last, marked `agent`; a page you lent is marked `lent`, and a
+page shown in your window or another one `here` or `shown`.
+
+`C-u C-c w t` lists every page, under a line naming its space: this one first, then each open
+space, `spaces off` and `no space`. A page of more than one says `also` and the others. `RET`
+on another space's page makes it this space's too, and `k` there closes the page everywhere.
+Closing a space closes the pages only it had, and the echo area says how many; spaces off's
+pages are never closed this way.
 
 Pages load with the extensions `[browser] extensions` lists: `["ublock-origin-lite"]` unless
 `config.toml` says, and `"1password"` may join it. `M-x browser-extension` opens an extension's
@@ -1731,20 +1746,20 @@ only when a page asks for it, and `"ahead"` starts it ahead even if you have not
 
 Pages open in the browser area at the frame's right, two fifths of the frame wide at first, and
 nothing else on the screen changes. A link's page, from `F`, a page's text or a session's reply,
-and a page an agent shows you open there with your cursor staying where it was; `C-c w` and a
+and a page an agent shows you open there with your cursor staying where it was; `C-c w w` and a
 page's new window select theirs. Each new page goes below the last, the pages sharing the rows;
 when no more fit, the page you used least recently gives its window, and the echo area says so.
 
 | Key | What it does |
 |---|---|
-| `M-x window-toggle-side-windows` | Hide the area, or show it again as it was |
+| `C-c w q` | Hide the area, or show it again as it was |
 | `C-S-h` / `C-S-l` | On a page in the area: make it 3 columns wider / narrower |
 | `C-x }` / `C-x {` | The same, in an area window |
 | `C-x 0` | Close the page's window; on the last one, hide the area |
 
 The area holds pages only: `C-x b` or `C-x C-f` of a file there shows it at the left instead.
 `C-x 1` at the left keeps the area, and `C-x 1`, `C-x 2` and `C-x 3` in it act inside the area.
-Hidden pages stay in `C-x b` and `C-c b`.
+Hidden pages stay in `C-x b` and `C-c w t`.
 
 Each space has its own area, and so does spaces off: going to another space shows that space's
 area as you left it, hidden or not, or none if it never had a page. Each keeps its own width,

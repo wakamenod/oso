@@ -9,7 +9,7 @@ use oso_core::editor::Editor;
 
 use oso_render::PaneImage;
 
-use super::{Icon, Look, Row, Shown, Size, Whose, draw, scrolled};
+use super::{Icon, Look, Row, Shown, Size, Whose, draw, lines_of, rows_shown, scrolled};
 
 /// A buffer's id, the `n`th of a new editor's.
 fn id(n: u64) -> BufferId {
@@ -29,6 +29,17 @@ fn row(n: u64, title: &str, address: &str) -> Row {
         whose: Whose::Person,
         shown: Shown::Nowhere,
         icon: None,
+        group: None,
+        also: Vec::new(),
+    }
+}
+
+/// A row of the list of every page, in `group`, also of `also`.
+fn grouped(n: u64, title: &str, group: &str, also: &[&str]) -> Row {
+    Row {
+        group: Some(group.into()),
+        also: also.iter().map(|name| (*name).to_owned()).collect(),
+        ..row(n, title, "http://127.0.0.1/")
     }
 }
 
@@ -141,4 +152,38 @@ fn a_row_with_an_icon_leaves_its_cells_blank_for_it() {
     let lines = lines(&drawn.text);
     assert_eq!(lines[0], "   Docs     https://docs.rs/regex");
     assert_eq!(lines[1], "E  Example  https://example.com/");
+}
+
+#[test]
+fn every_page_s_list_names_each_group_once_and_a_page_s_other_sides() {
+    let rows = [
+        grouped(1, "A", "fix login", &[]),
+        grouped(2, "B", "fix login", &["spaces off"]),
+        grouped(3, "C", "spaces off", &[]),
+    ];
+    let size = Size {
+        columns: 60,
+        rows: 8,
+    };
+    assert_eq!(
+        rows_shown(&rows, size),
+        4,
+        "a line for each of the two groups"
+    );
+    assert_eq!(
+        lines_of(&rows, 0, 4),
+        [None, Some(0), Some(1), None, Some(2)]
+    );
+    let drawn = draw(&rows, 2, 0, size);
+    let written = lines(&drawn.text);
+    assert_eq!(written[0], "fix login");
+    assert!(written[1].starts_with("1  A"), "{}", written[1]);
+    assert!(written[2].ends_with("also spaces off"), "{}", written[2]);
+    assert_eq!(written[3], "spaces off");
+    assert!(written[4].starts_with("1  C"), "{}", written[4]);
+    assert_eq!(drawn.cursor, drawn.text.find("1  C").unwrap());
+    // Scrolled past a group's first row, its name is written again at the top.
+    assert_eq!(lines_of(&rows, 1, 4), [None, Some(1), None, Some(2)]);
+    let drawn = draw(&rows, 2, 1, size);
+    assert_eq!(lines(&drawn.text)[0], "fix login");
 }

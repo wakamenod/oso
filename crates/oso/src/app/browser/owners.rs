@@ -1,0 +1,146 @@
+//! Whose each page is (ADR 0253, "Whose a page and an area are"): a person's page belongs to
+//! sides, each open space, spaces off and no space, not to windows. The side in front owns what
+//! the person opens; a page's new window goes with its opener's side; a space's close takes it
+//! from every page's owners, and a page left with none closes.
+//!
+//! Must not depend on: CEF or the threads; the pages' owners and the editor only.
+//!
+//! - An agent's page (B6a) is no side's: it is listed in the space of the session it belongs
+//!   to, looked up when asked, so that it follows a session moved to another space (ADR 0151),
+//!   and in no space's once that session is gone or archived. Its connection ends it.
+//! - Spaces off's and no space's pages are never closed by a close: only a space closes.
+
+use oso_browser::PageId;
+use oso_core::buffer::BufferId;
+
+use super::super::App;
+use super::pages::Page;
+use crate::sessions::spaces::{AreaSide, SpaceId};
+
+impl App {
+    /// The side in front, which owns what the person opens now.
+    pub(super) fn front_side(&self) -> AreaSide {
+        self.watch.spaces().area_side()
+    }
+
+    /// The owners of a new window of page `opener`'s (B4e-2): the side in front if it owns the
+    /// opener, else the opener's first owner, else the side in front.
+    pub(super) fn popup_owners(&self, opener: PageId) -> Vec<AreaSide> {
+        let front = self.front_side();
+        let engine = self.browser.engine.borrow();
+        let owners = (engine.pages.iter())
+            .find(|page| page.id == Some(opener) && !page.gone)
+            .map_or(&[][..], |page| page.owners.as_slice());
+        popup_owners_of(owners, front)
+    }
+
+    /// The space whose list shows agent page `page`: its session's, while that session is
+    /// hosted here and its space open.
+    pub(super) fn agent_page_space(&self, page: &Page) -> Option<SpaceId> {
+        let connection = page.agent?;
+        let session = self.hosting.table().by_connection(connection)?;
+        let at = self.space_of_session(session)?;
+        let space = self
+            .watch
+            .spaces()
+            .get(at)
+            .filter(|space| space.is_open())?;
+        Some(space.id().clone())
+    }
+
+    /// Whether `side`'s list shows `page`: a person's page `side` owns, or an agent's of the
+    /// space `side` is.
+    pub(super) fn side_lists(&self, page: &Page, side: &AreaSide) -> bool {
+        if page.agent.is_some() {
+            let AreaSide::Space(id) = side else {
+                return false;
+            };
+            return self.agent_page_space(page).as_ref() == Some(id);
+        }
+        page.owners.contains(side)
+    }
+
+    /// `side` owns page `buffer` too, as `RET` on another side's page in the list of every
+    /// page does. Nothing for an agent's page.
+    pub(super) fn own_page(&self, buffer: BufferId, side: AreaSide) {
+        let mut engine = self.browser.engine.borrow_mut();
+        if let Some(page) = (engine.pages.iter_mut())
+            .find(|page| page.buffer == buffer && !page.gone && page.agent.is_none())
+            && !page.owners.contains(&side)
+        {
+            page.owners.push(side);
+        }
+    }
+
+    /// Takes page `buffer` from `side`'s list, as `k` there does: its windows in the frame's
+    /// area close, and once no side owns it, it closes, as a kill of its buffer does. An
+    /// agent's page closes.
+    pub(super) fn disown_page(&mut self, buffer: BufferId, side: &AreaSide) {
+        let left = {
+            let mut engine = self.browser.engine.borrow_mut();
+            let Some(page) = (engine.pages.iter_mut()).find(|page| page.buffer == buffer) else {
+                return;
+            };
+            page.owners.retain(|owner| owner != side);
+            page.agent.is_none() && !page.owners.is_empty()
+        };
+        if left {
+            self.editor.close_page_windows(buffer);
+        } else {
+            self.editor.kill_buffer(buffer);
+        }
+    }
+
+    /// Takes space `id` from every page's owners, as its close does (ADR 0253): each person's
+    /// page it alone owned closes, as a kill of its buffer does, open, hidden or discarded.
+    /// How many closed.
+    pub(in crate::app) fn close_space_pages(&mut self, id: &SpaceId) -> usize {
+        let alone = {
+            let mut engine = self.browser.engine.borrow_mut();
+            without_side(&mut engine.pages, &AreaSide::Space(id.clone()))
+        };
+        for buffer in &alone {
+            self.editor.kill_buffer(*buffer);
+        }
+        alone.len()
+    }
+
+    /// Owns each person's page that no side owns by the side in front, as a restart from an
+    /// instance that kept no owners leaves them.
+    pub(in crate::app) fn own_unowned_pages(&self) {
+        let front = self.front_side();
+        let mut engine = self.browser.engine.borrow_mut();
+        for page in engine.pages.iter_mut() {
+            if page.agent.is_none() && page.file.is_none() && page.owners.is_empty() {
+                page.owners.push(front.clone());
+            }
+        }
+    }
+}
+
+/// The owners of a new window of a page that `owners` own, with `front` in front: `front` if
+/// it owns the opener or none does, else the opener's first.
+fn popup_owners_of(owners: &[AreaSide], front: AreaSide) -> Vec<AreaSide> {
+    match owners.first() {
+        Some(first) if !owners.contains(&front) => vec![first.clone()],
+        _ => vec![front],
+    }
+}
+
+/// Takes `side` from the owners of each of `pages`: the buffers of the person's pages it alone
+/// owned, which close.
+fn without_side(pages: &mut [Page], side: &AreaSide) -> Vec<BufferId> {
+    let mut alone = Vec::new();
+    for page in pages.iter_mut().filter(|page| !page.gone) {
+        let before = page.owners.len();
+        page.owners.retain(|owner| owner != side);
+        if page.owners.len() < before && page.owners.is_empty() && page.agent.is_none() {
+            alone.push(page.buffer);
+        }
+    }
+    alone
+}
+
+#[cfg(test)]
+#[path = "owners_tests.rs"]
+mod tests;

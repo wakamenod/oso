@@ -440,7 +440,13 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   frame and swaps them as a space switch, `spaces-mode` and a space's close swap the trees),
   and `oso/browser-area` holds a line a side. A restart carries the front side's as `area` in
   the state and the others' as `areas`, each with its side's key (`carry/area.rs`,
-  `Editor::area_layout` and `Editor::set_area_layout`).
+  `Editor::area_layout` and `Editor::set_area_layout`). A person's page is owned by sides
+  (`Page::owners`, `app/browser/owners.rs`): the side in front when it opens, its opener's for a
+  new window; an agent's page by none, listed in its session's space as the list is built. The
+  list of pages (`page_list.rs`) shows the front side's, or with `C-u` every page by side; a
+  space's close (`App::archive_space`) takes the space from every page's owners and kills the
+  pages left with none, and its notices say how many. A restart carries each page's owners as
+  `owners` in its entry (`carry/format/page.rs`).
   A page's Edit menu keys (`M-c`, `C-w`, `M-v`, `M-a`, `M-z`, `M-Z`) are oso's in a field or
   not (`dispatch::page::edit_key`): oso has no Edit menu, which Chromium on macOS runs them
   through, so the page buffer's keymap asks the host, which does them with `Cef::edit` in the

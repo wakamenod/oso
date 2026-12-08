@@ -44,10 +44,16 @@ fn a_background_shell_keeps_a_space_open() {
 #[test]
 fn what_is_said_names_the_caller_and_the_space_quoted() {
     assert_eq!(
-        closed_said("orch", "fix-login", false),
+        closed_said("orch", "fix-login", false, 0),
         "session \"orch\" closed space \"fix-login\"; space-reopen opens it again"
     );
-    let after = closed_said("orch", "fix-login", true);
+    // The web pages only it had close with it (ADR 0253).
+    assert_eq!(
+        closed_said("orch", "fix-login", false, 3),
+        "session \"orch\" closed space \"fix-login\"; 3 web pages only it had are closed; space-reopen opens it again"
+    );
+    assert!(closed_said("o", "f", true, 1).contains("; 1 web page only it had is closed;"));
+    let after = closed_said("orch", "fix-login", true, 0);
     assert!(after.contains("after its turn"), "{after}");
     let waits = close_waits_said("orch\u{202e}", "fix");
     assert!(waits.contains("\\u{202e}"), "{waits}");

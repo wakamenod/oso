@@ -1,8 +1,10 @@
-//! The list of the open web pages (ADR 0206, "The list of pages"): `browser-list-pages`
-//! (`C-c b`, and `T` on a page) shows `*Pages*` in a buffer float at the completion's place, a
-//! row a page buffer, with a stand-in for its icon, its title and its address, without its user
-//! and password; `RET` goes to the chosen page, `k` closes it, `g` writes the list again, and `q`
-//! closes the float.
+//! The list of the open web pages (ADR 0206, "The list of pages", as amended by ADR 0253):
+//! `browser-list-pages` (`C-c w t`, and `T` and `C-c t` on a page) shows `*Pages*` in a buffer
+//! float at the completion's place, the side in front's pages, or with `C-u` every page grouped
+//! by side, a row a page buffer, with a stand-in for its icon, its title and its address,
+//! without its user and password; `RET` goes to the chosen page, which the side then owns, `k`
+//! takes it from the side's list or in every page's closes it, `g` writes the list again, and
+//! `q` closes the float.
 //!
 //! Must not depend on: CEF or the threads; the pages and the editor in, the buffer's text out.
 //!
@@ -29,7 +31,9 @@ use super::names::without_userinfo;
 
 mod rows;
 
-use rows::{Drawn, FIXED, Icon, Look, Row, Shown, Size, Whose, draw, scrolled};
+use rows::{Drawn, Icon, Look, Row, Shown, Size, Whose, draw, lines_of, rows_shown, scrolled};
+
+use crate::sessions::spaces::AreaSide;
 
 /// `*Pages*`'s name.
 const NAME: &str = "*Pages*";
@@ -48,15 +52,22 @@ pub(super) struct PageList {
     drawn: Option<Drawn>,
     /// The icons of the lines written, from the first.
     icons: Vec<Option<Icon>>,
+    /// Every page's, grouped by side (ADR 0253, `C-u`), not the side in front's alone.
+    all: bool,
 }
 
 impl App {
-    /// `browser-list-pages`: shows `*Pages*` in its float, the page before the one beneath
-    /// chosen, as `C-x b` offers the buffer before.
-    pub(super) fn list_pages(&mut self) {
-        let rows = self.page_rows();
+    /// `browser-list-pages`: shows `*Pages*` in its float, the side in front's pages or with
+    /// `all` every page (ADR 0253), the page before the one beneath chosen, as `C-x b` offers
+    /// the buffer before.
+    pub(super) fn list_pages(&mut self, all: bool) {
+        let rows = self.page_rows(all);
         if rows.is_empty() {
-            return self.editor.message("No web pages are open");
+            return self.editor.message(if all {
+                "No web pages are open"
+            } else {
+                "No web pages here: C-u C-c w t lists every one"
+            });
         }
         if let Some(list) = self.browser.page_list.take() {
             self.editor.close_buffer_float();
@@ -81,6 +92,7 @@ impl App {
             top: 0,
             drawn: None,
             icons: Vec::new(),
+            all,
         });
         self.draw_page_list(&rows);
     }
@@ -93,7 +105,8 @@ impl App {
         if self.editor.buffer_float() != Some(list.buffer) {
             return;
         }
-        let rows = self.page_rows();
+        let all = list.all;
+        let rows = self.page_rows(all);
         let at = chosen_index(&rows, list.chosen);
         let chosen = at.and_then(|at| rows.get(at)).map(|row| row.buffer);
         match act {
@@ -111,6 +124,8 @@ impl App {
             PageListAct::Visit => {
                 if let Some(buffer) = chosen {
                     self.close_page_list();
+                    // Another side's page becomes this one's too (ADR 0253, Q16).
+                    self.own_page(buffer, self.front_side());
                     self.go_to_page(buffer);
                 }
             }
@@ -118,8 +133,13 @@ impl App {
                 let (Some(at), Some(buffer)) = (at, chosen) else {
                     return;
                 };
-                self.editor.kill_buffer(buffer);
-                let rows = self.page_rows();
+                // The side's list loses it; the list of every page closes it (ADR 0253).
+                if all {
+                    self.editor.kill_buffer(buffer);
+                } else {
+                    self.disown_page(buffer, &self.front_side());
+                }
+                let rows = self.page_rows(all);
                 if rows.is_empty() {
                     self.close_page_list();
                     return self.editor.message("No web pages are open");
@@ -133,7 +153,7 @@ impl App {
                 if let Some(list) = &mut self.browser.page_list {
                     list.drawn = None;
                 }
-                let rows = self.page_rows();
+                let rows = self.page_rows(all);
                 self.draw_page_list(&rows);
             }
         }
@@ -149,7 +169,7 @@ impl App {
         if self.editor.buffer_float() != Some(list.buffer) {
             return self.close_page_list();
         }
-        let rows = self.page_rows();
+        let rows = self.page_rows(list.all);
         self.draw_page_list(&rows);
     }
 
@@ -181,7 +201,7 @@ impl App {
 
     /// Goes to the page buffer `buffer`: nothing if the window beneath shows it, else the
     /// window whose text its view covers, else another that shows it, else it shows in the
-    /// selected window.
+    /// browser area (ADR 0253, Q9), selected, or in the selected window if it cannot.
     fn go_to_page(&mut self, buffer: BufferId) {
         if self.editor.tiled().0.buffer() == buffer {
             return;
@@ -201,20 +221,34 @@ impl App {
                     .find(|window| window.buffer() == buffer)
                     .map(oso_core::window::Window::id)
             });
-        match showing {
-            Some(id) => self.editor.select_window(id),
+        if let Some(id) = showing {
+            return self.editor.select_window(id);
+        }
+        let mut echo = super::Echo::Shown;
+        match self.place_in_area(buffer, &mut echo) {
+            Some((window, _)) => self.editor.select_window(window),
             None => self.editor.show(buffer),
         }
     }
 
-    /// The rows of the open pages: the person's, the most recently used first, then the
-    /// agents'.
-    fn page_rows(&self) -> Vec<Row> {
+    /// The rows of the open pages the side in front lists, or with `all` of every page, grouped
+    /// by side (ADR 0253): the person's, the most recently used first, then the agents'.
+    fn page_rows(&self, all: bool) -> Vec<Row> {
         let engine = self.browser.engine.borrow();
         let beneath = self.editor.tiled().0.id();
         let order = self.editor.buffers_by_recency();
-        let mut pages: Vec<&super::pages::Page> = (engine.pages.iter())
+        let sides = self.sides_in_order();
+        let front = &sides[0];
+        let mut pages: Vec<(usize, &super::pages::Page)> = (engine.pages.iter())
             .filter(|page| !page.gone && self.editor.buffer(page.buffer).is_some())
+            .filter_map(|page| {
+                let group = (sides.iter()).position(|side| self.side_lists(page, side));
+                match (all, group) {
+                    (false, Some(0)) => Some((0, page)),
+                    (false, _) => None,
+                    (true, group) => Some((group.unwrap_or(sides.len()), page)),
+                }
+            })
             .collect();
         let rank = |page: &super::pages::Page| {
             order
@@ -222,9 +256,9 @@ impl App {
                 .position(|id| *id == page.buffer)
                 .unwrap_or(usize::MAX)
         };
-        pages.sort_by_key(|page| (page.agent.is_some(), rank(page)));
+        pages.sort_by_key(|(group, page)| (*group, page.agent.is_some(), rank(page)));
         (pages.into_iter())
-            .map(|page| {
+            .map(|(group, page)| {
                 let (address, title) = page.carried();
                 let windows: Vec<_> = (self.editor.windows())
                     .filter(|window| window.buffer() == page.buffer)
@@ -242,6 +276,11 @@ impl App {
                     (None, Some(_)) => Whose::Lent,
                     (None, None) => Whose::Person,
                 };
+                let also = (page.owners.iter())
+                    .filter(|owner| all && sides.get(group) != Some(*owner))
+                    .filter(|owner| *owner != front || group != 0)
+                    .map(|owner| self.side_name(owner))
+                    .collect();
                 Row {
                     buffer: page.buffer,
                     title: title.to_owned(),
@@ -249,9 +288,44 @@ impl App {
                     whose,
                     shown,
                     icon: page.icon.image.clone().map(Icon),
+                    group: all.then(|| {
+                        sides
+                            .get(group)
+                            .map_or_else(|| "other".to_owned(), |side| self.side_name(side))
+                    }),
+                    also,
                 }
             })
             .collect()
+    }
+
+    /// The sides a list groups pages by, the side in front first, then each open space, spaces
+    /// off and no space.
+    fn sides_in_order(&self) -> Vec<AreaSide> {
+        let spaces = self.watch.spaces();
+        let front = spaces.area_side();
+        let mut sides = vec![front.clone()];
+        let open = (spaces.iter())
+            .filter(|space| space.is_open())
+            .map(|space| AreaSide::Space(space.id().clone()));
+        sides.extend(open.chain([AreaSide::Plain, AreaSide::NoSpace]));
+        let mut seen = Vec::new();
+        sides.retain(|side| {
+            let first = !seen.contains(side);
+            seen.push(side.clone());
+            first
+        });
+        sides
+    }
+
+    /// The name the person sees of `side`: a space's, or `spaces off` or `no space`.
+    fn side_name(&self, side: &AreaSide) -> String {
+        match side {
+            AreaSide::Plain => "spaces off".to_owned(),
+            AreaSide::NoSpace => "no space".to_owned(),
+            AreaSide::Space(id) => (self.watch.spaces().find(id))
+                .map_or_else(|| "a closed space".to_owned(), |at| self.space_label(at)),
+        }
     }
 
     /// Writes `rows` into `*Pages*` at its float's size, unless that is what was written last;
@@ -265,12 +339,16 @@ impl App {
         };
         let at = chosen_index(rows, list.chosen).unwrap_or(0);
         list.chosen = rows.get(at).map(|row| row.buffer);
-        let shown = size.rows.saturating_sub(FIXED).max(1);
+        let shown = rows_shown(rows, size);
         list.top = scrolled(list.top.min(rows.len().saturating_sub(1)), at, shown);
         let drawn = draw(rows, at, list.top, size);
         list.icons.clear();
-        let lines = rows.iter().skip(list.top).take(shown);
-        list.icons.extend(lines.map(|row| row.icon.clone()));
+        let lines = lines_of(rows, list.top, shown);
+        list.icons.extend(
+            lines
+                .into_iter()
+                .map(|row| row.and_then(|at| rows[at].icon.clone())),
+        );
         let buffer = list.buffer;
         if list.drawn.as_ref() != Some(&drawn) {
             write(&mut self.editor, buffer, &drawn);

@@ -140,7 +140,7 @@ pub fn global_keymap(registry: &Registry) -> Keymap {
     keymap.set_text_command(typing);
     // The built-in menus' keys, by the ids `built_in_menus` gives them, which every set built
     // from them keeps (ADR 0117).
-    bind_menus(&mut keymap, registry, menus::MENU_KEYS);
+    bind_menus(&mut keymap, registry, &menus::default_menu_keys());
     keymap
 }
 

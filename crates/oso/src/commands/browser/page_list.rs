@@ -29,7 +29,7 @@ pub const KEYS: &[(&str, &str)] = &[
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "browser-list-pages",
-        doc: "Show the open web pages in a float, a row each: a mark for its icon, its title and its address, the most recently used first, then the agents' pages, marked agent.\n\nA page lent to an agent is marked lent, one shown in the selected window here, and one shown in another window shown. RET goes to the chosen page: to the window that shows it, else it shows in the selected window. k closes the chosen page, g writes the list again, n and p choose, and q closes the float. C-c b, and T on a page.",
+        doc: "Show the web pages of the space in front, or of spaces off, in a float, a row each: a mark for its icon, its title and its address, the most recently used first, then the agents' pages of the space, marked agent. With C-u, every page, grouped: the space in front's first, then each open space's, spaces off's and no space's, each group under its name; a page of more than one is listed once, with its others after it.\n\nA page lent to an agent is marked lent, one shown in the selected window here, and one shown in another window shown. RET goes to the chosen page: to the window that shows it, else it shows in the browser area; a page of another space becomes this one's too. k takes the chosen page from this space's list, and closes it once no space has it; in the C-u list it closes it everywhere. g writes the list again, n and p choose, and q closes the float. C-c w t, and T and C-c t on a page.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: list,
@@ -77,9 +77,11 @@ pub const COMMANDS: &[Command] = &[
     },
 ];
 
-fn list(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+fn list(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     super::super::not_in_prompt(ctx)?;
-    ctx.editor.request_browser(BrowserRequest::ListPages);
+    let all = args.raw().is_some();
+    ctx.editor
+        .request_browser(BrowserRequest::ListPages { all });
     ctx.request_redraw();
     Ok(())
 }
@@ -126,7 +128,16 @@ mod tests {
     fn the_list_is_asked_for_from_any_buffer() {
         let mut editor = editor("text");
         assert_eq!(run(&mut editor, "browser-list-pages", Args::NONE).0, Ok(()));
-        assert_eq!(editor.take_browser_requests(), [BrowserRequest::ListPages]);
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::ListPages { all: false }]
+        );
+        let all = Args::with_prefix(Some(oso_core::command::Prefix::Universal(1)));
+        assert_eq!(run(&mut editor, "browser-list-pages", all).0, Ok(()));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::ListPages { all: true }]
+        );
     }
 
     #[test]

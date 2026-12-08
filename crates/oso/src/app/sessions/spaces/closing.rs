@@ -9,6 +9,7 @@ use super::printable;
 use crate::app::App;
 use crate::sessions::spaces::edit::{NotNamed, kept_open, sessions_to_stop};
 use crate::sessions::spaces::stored::now_ms;
+use crate::sessions::tools::close::pages_said;
 use crate::sessions::worker::SessionKey;
 
 impl App {
@@ -51,30 +52,41 @@ impl App {
             }
         };
         let name = self.space_label(at);
-        if !self.archive_space(at, idle, false) {
+        let Some(pages) = self.archive_space(at, idle, false) else {
             return self.editor.message(PROMPT_OPEN.to_owned());
-        }
-        self.editor
-            .message(format!("Space {name} closed; space-reopen opens it again"));
+        };
+        self.editor.message(format!(
+            "Space {name} closed{}; space-reopen opens it again",
+            pages_said(pages)
+        ));
     }
 
     /// Archives open space `at` and stops `idle`, those of its sessions that run, checked
-    /// already, `quietly` as an agent's close does (ADR 0219) or as `k` does: whether it was
-    /// archived, which it is not while a prompt is open.
+    /// already, `quietly` as an agent's close does (ADR 0219) or as `k` does, and closes the
+    /// web pages only it had (ADR 0253): how many, once archived; none while a prompt is open,
+    /// which archives nothing.
     pub(in crate::app) fn archive_space(
         &mut self,
         at: usize,
         idle: Vec<SessionKey>,
         quietly: bool,
-    ) -> bool {
+    ) -> Option<usize> {
+        let id = self.watch.spaces().get(at)?.id().clone();
         if self
             .watch
             .spaces_mut()
             .archive(&mut self.editor, at, now_ms())
             .is_err()
         {
-            return false;
+            return None;
         }
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        let pages = self.close_space_pages(&id);
+        #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+        let pages = {
+            let _ = id;
+            0
+        };
         for key in idle {
             if quietly {
                 self.stop_quietly(key);
@@ -85,6 +97,6 @@ impl App {
         // Nothing starts in it any more: no successor, and no orchestrator after its directory.
         self.forget_space_starts(at);
         self.sessions_touched();
-        true
+        Some(pages)
     }
 }

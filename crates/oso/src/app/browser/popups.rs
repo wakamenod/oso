@@ -84,7 +84,8 @@ impl App {
         let host = opened_from(&address, self.host_of_page(opener));
         // A new window of a page opened from withheld text is withheld too (ADR 0198).
         let withheld = self.page_withheld(opener);
-        let buffer = self.adopt_page_buffer(address, (id, spare), withheld);
+        let owners = self.popup_owners(opener);
+        let buffer = self.adopt_page_buffer(address, (id, spare), withheld, owners);
         let mut echo = if withheld {
             Echo::Withheld
         } else {
