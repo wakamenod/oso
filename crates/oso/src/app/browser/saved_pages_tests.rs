@@ -121,3 +121,17 @@ fn a_saved_page_keeps_the_sides_still_open() {
     assert!(kept_owners(&keys(&[&b]), open).is_empty());
     assert!(kept_owners(&["nonsense".to_owned()], open).is_empty());
 }
+
+#[test]
+fn the_calendar_s_page_is_never_kept() {
+    let mut editor = Editor::default();
+    let mut calendar = page(
+        &mut editor,
+        "https://calendar.example/",
+        vec![AreaSide::Plain],
+    );
+    calendar.calendar = true;
+    assert_eq!(saved_of(&calendar, 1), None);
+    calendar.calendar = false;
+    assert!(saved_of(&calendar, 1).is_some());
+}

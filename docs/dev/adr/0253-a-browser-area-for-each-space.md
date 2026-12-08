@@ -685,3 +685,44 @@ The icons (`app/browser/favicons.rs`, `favicons/plate.rs`, `favicons/hosts.rs`,
   It is written again when an icon comes or the theme changes.
 - **Measured:** nothing; a measure reads at most 4,096 pixels once, and a theme change reads
   128 steps an icon, for at most 384 icons.
+
+### PR 6 (2026-12-08)
+
+The calendar (`app/browser/calendar.rs`, `commands/browser/calendar.rs`), as decided, with these
+points:
+
+- **The float's kind:** `BufferFloat` records what it shows, an internal buffer, a terminal or a
+  page, in place of its `terminal` flag. A page's float closes when its buffer may hold secrets,
+  as an internal buffer's does; a page buffer is withheld from agents but not secret, so it
+  never does. No public item beyond the ADR's list.
+- **Its keys:** in `Keymaps::active` a page in the float has the page keymap as its major and
+  `page_float` as its own: `C-g` (`buffer-float-close`) and the web menu on `C-c w`, so that
+  `C-c w c` hides it rather than hiding it and showing it again beneath, and `C-c w t`, `w`,
+  `b` and `q` work from it. Every other key oso takes from the page closes it and acts beneath
+  (`float_unbound`); the keys oso leaves to the page never reach oso, as in a tiled window.
+- **The one page:** `calendar.rs` makes it itself, not through `open_page_buffer`, which gives
+  a page the side in front; it is found by `Page::calendar`. `own_unowned_pages` leaves it
+  without owners after a restart, `page_rows` lists it nowhere, `saved_of` keeps it out of
+  `browser/pages`, `discard_hidden_pages` never counts it, and `lend_or_end` refuses it ("The
+  calendar is not lent").
+- **Its view:** `page_frame` falls back, for a window with no tiled regions, to the buffer
+  float's text while the float is the selected window and no menu is open, so a prompt or a menu
+  hides the view with the float. `draw/pages.rs`'s `covered` already skipped a window with no
+  tiled regions, so the float never hides its own page: a test says so, with no code.
+  `page_place` gives the view to the float first, before the window that had it: with the page
+  also in a tiled window (`C-x b`), the view stayed there and the float said "Shown in another
+  window", which the in-app check found.
+- **Its place** is `FloatAt::Centre`'s, the floating terminal's: `FloatPlace::Centred` centres
+  on `FrameLayout::tiled`, the frame's full width, browser area included.
+- **Refused:** an address that is not `https://` with a host, or longer than the history's
+  `MAX_ADDRESS`, and a host on `[browser] brave_sites`, which the echo area says; nothing goes
+  to Brave. A changed `[browser] calendar` applies once the calendar's buffer is killed, as the
+  page is made once; a carried calendar page keeps its address.
+- **`app/browser.rs`** was at 599 of its 600 lines: `whole_pixels` and `points` moved, as they
+  were, to `app/browser/pixels.rs`.
+- **Measured:** on a page at `127.0.0.1` in the float, at an 800-point frame (99 columns of
+  8 points), the page read 744 by 336 CSS pixels: the float's least 100 columns are more than
+  the frame holds, so it takes the frame less its edges, 93 columns. At 1512 points the same
+  rule gives 188 columns, 62% of them 116, so 928 CSS pixels, near the 940 the decision
+  guessed; a larger font makes it narrower. The week view at that width is the author's to
+  judge.

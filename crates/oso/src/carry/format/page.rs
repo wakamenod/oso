@@ -1,6 +1,7 @@
 //! A web page's buffer as a restart carries it (ADR 0206, B2c): its name, the address its page
-//! showed, its title, whether it is withheld from agents (ADR 0198) and its sides' keys
-//! (ADR 0253), which the new instance puts back, to load when the buffer is shown.
+//! showed, its title, whether it is withheld from agents (ADR 0198), its sides' keys and
+//! whether it is the calendar's (ADR 0253), which the new instance puts back, to load when the
+//! buffer is shown.
 //! Nothing else of a page is carried: its history, its scroll and its forms stay behind.
 //!
 //! Must not depend on: `app`; this only reads the state.
@@ -29,6 +30,8 @@ pub struct PageEntry {
     /// left them out. A key of more than [`MOST_KEY`] bytes, or past the first [`MOST_OWNERS`],
     /// is left out.
     pub owners: Vec<String>,
+    /// The calendar's page (ADR 0253): false when an instance before this one left it out.
+    pub calendar: bool,
 }
 
 /// The page `entry`, a buffer's, holds, if any.
@@ -62,6 +65,11 @@ pub(super) fn parse(entry: &Map<String, Value>) -> Result<Option<PageEntry>, Str
                     .collect()
             })
             .unwrap_or_default(),
+        calendar: match page.get("calendar") {
+            None => false,
+            Some(Value::Bool(calendar)) => *calendar,
+            Some(_) => return Err("a page's calendar is not a boolean".into()),
+        },
     }))
 }
 
@@ -86,7 +94,22 @@ mod tests {
                 title: "X".into(),
                 withheld: false,
                 owners: Vec::new(),
+                calendar: false,
             }))
+        );
+        // The calendar's (ADR 0253).
+        assert_eq!(
+            read(entry(
+                json!({ "name": "*web*", "address": "https://x/", "title": "", "calendar": true })
+            ))
+            .map(|page| page.map(|page| page.calendar)),
+            Ok(Some(true))
+        );
+        assert!(
+            read(entry(
+                json!({ "name": "*web*", "address": "https://x/", "title": "", "calendar": "yes" })
+            ))
+            .is_err()
         );
         // Its sides' keys (ADR 0253): a key too long, or one not a string, is left out.
         let long = "a".repeat(65);

@@ -11,6 +11,7 @@
 
 pub(crate) mod answers;
 pub(crate) mod bookmarks;
+pub(crate) mod calendar;
 pub(crate) mod find;
 pub(crate) mod page;
 pub(crate) mod page_list;

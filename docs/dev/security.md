@@ -495,6 +495,12 @@ features beyond the browser (T11).
   left out. A file over 4 MiB or not the person's is not read. Agents' pages fetch no icon, so
   add none. The icons also go in a restart's state, which goes only over the restart's pair or
   the dev socket, and the agent channel never reads them.
+- The calendar (ADR 0253, "The calendar") is a page at `[browser] calendar`'s `https://`
+  address, Google Calendar by default. The person signs in to it in the page, once, in oso's
+  own browser profile, whose cookies stay there; oso reads no other browser's data, cookies or
+  profile, and imports none. Its page is withheld from agents as every person's page is,
+  `browser_show` cannot reach it, lending it is refused as it holds the person's schedule, and
+  it is never saved to `browser/pages`. A host on `[browser] brave_sites` is refused.
 - The messages the person sent from native composers
   ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), "The composer's history, as amended")
   are kept in `prompt-history` in oso's state directory, private (`0600`), in clear text, so as

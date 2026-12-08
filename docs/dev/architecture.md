@@ -941,6 +941,12 @@ The UI thread never blocks on I/O or parsing:
   the last change, merging another instance's by each address's latest change, a deletion kept
   90 days. Exits wait for them with the recent files. `*Bookmarks*` (`bookmarks/list.rs`) shares
   `*Pages*`'s mode and keys: `page_list_act` hands the acts over while it is the float.
+- The calendar (`app/browser/calendar.rs`, ADR 0253) is one page, `Page::calendar`, made by the
+  host with no owner, so in no list and never in `browser/pages`, and never discarded while
+  hidden. `Editor::open_page_float` shows it in the buffer float; `page_frame` puts its view over
+  the float's text, which is in no tiled window, so a float never hides its own page. The
+  person signs in to it in oso's own browser profile; a restart carries it as a page marked
+  `"calendar"`.
 - What the person sent native sessions is one history (`sessions/prompt_history.rs`, pure), which
   `app/sessions/hosting/native/prompt_history.rs` holds and `oso-prompts` reads, once the configuration's first look
   applied, and writes 1 s after the last send, merging another instance's under a lock

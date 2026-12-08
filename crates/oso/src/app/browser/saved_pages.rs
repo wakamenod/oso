@@ -356,7 +356,12 @@ fn kept_pages<'a>(
 /// file page nor one withheld from agents, owned by a side, at an address kept.
 // The calendar's page (ADR 0253, PR 6) is to be left out here too.
 fn saved_of(page: &Page, used: u64) -> Option<Saved> {
-    if page.agent.is_some() || page.file.is_some() || page.withheld || page.owners.is_empty() {
+    if page.agent.is_some()
+        || page.file.is_some()
+        || page.withheld
+        || page.calendar
+        || page.owners.is_empty()
+    {
         return None;
     }
     let (address, title) = page.carried();

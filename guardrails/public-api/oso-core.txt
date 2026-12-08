@@ -1709,6 +1709,7 @@ pub oso_core::editor::BrowserRequest::AgentSitesPrompt
 pub oso_core::editor::BrowserRequest::Back(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::Bookmark(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::BookmarkDeleteConfirmed
+pub oso_core::editor::BrowserRequest::Calendar
 pub oso_core::editor::BrowserRequest::ClearHistory
 pub oso_core::editor::BrowserRequest::CopyAddress(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::Edit
@@ -2011,6 +2012,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::FloatAsk
 pub enum oso_core::editor::FloatRefused
 pub oso_core::editor::FloatRefused::NoBuffer
 pub oso_core::editor::FloatRefused::NotInternal
+pub oso_core::editor::FloatRefused::NotPage
 pub oso_core::editor::FloatRefused::NotTerminal
 pub oso_core::editor::FloatRefused::Secret
 impl core::clone::Clone for oso_core::editor::FloatRefused
@@ -4215,6 +4217,7 @@ pub fn oso_core::editor::Editor::buffer_float_layout(&self) -> core::option::Opt
 pub fn oso_core::editor::Editor::buffer_float_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::close_buffer_float(&mut self)
 pub fn oso_core::editor::Editor::open_buffer_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
+pub fn oso_core::editor::Editor::open_page_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
 pub fn oso_core::editor::Editor::open_terminal_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
 pub fn oso_core::editor::Editor::scroll_buffer_float(&mut self, isize) -> bool
 impl oso_core::editor::Editor

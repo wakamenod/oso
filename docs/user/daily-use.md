@@ -1694,6 +1694,7 @@ In a build with oso's browser, `C-c w` opens the web menu:
 | `C-c w w` | Open a web page in a buffer, from an address or words to search for |
 | `C-c w q` | Hide this space's browser area, or show it again as it was |
 | `C-c w b` | Your bookmarks |
+| `C-c w c` | Your calendar in a float, or hide it |
 
 Outside a field you type in, a page takes these keys, as Vimium names them; in a field every
 letter is the page's.
@@ -1802,6 +1803,26 @@ pages.
 oso keeps them in `browser/bookmarks` in its state directory, readable by you alone, at most
 2,000. Two oso instances keep each other's bookmarks: one deleted in either stays deleted. No
 agent reads them, and nothing is sent anywhere.
+
+### The calendar
+
+`C-c w c` shows your calendar in a float over the middle of the frame, as wide as the floating
+terminal: 62% of the frame's columns, at least 100, and 62% of its rows. The pages beneath show
+a still picture of themselves while it is up. `C-c w c` again, or `C-g`, hides it; any other of
+oso's keys, such as `C-x b` or `M-x`, hides it and does what it does beneath. In the float the
+page takes a page's keys, as in the table above.
+
+The calendar is one page, Google Calendar unless `[browser] calendar` in `config.toml` gives
+another `https://` address. It is no space's: it is in no list of pages and not kept over a
+quit, but it stays open while hidden, so that it shows at once, and `C-x b` reaches it. After
+`oso-restart` it is hidden and loads when you show it again. A host on `[browser] brave_sites`
+is refused. A changed address applies once you kill the calendar's buffer and press `C-c w c`
+again.
+
+You sign in once, in the page itself; the sign-in stays in oso's own browser profile. oso reads
+no other browser's cookies or passwords. Google may ask for a password, from 1Password for
+instance, or a security key: a passkey that needs Bluetooth is refused. No agent sees the
+calendar, and `a` does not lend it.
 
 ## Where things live
 
