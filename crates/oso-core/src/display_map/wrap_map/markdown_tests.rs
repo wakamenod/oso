@@ -96,6 +96,44 @@ fn an_underline_typed_scales_the_line_over_it_in_the_same_edit() {
     }
 }
 
+#[test]
+fn a_spent_edit_that_unscales_a_heading_past_its_first_row_weighs_the_row_kept() {
+    // A break typed in the setext heading's last row: its text is no longer over the
+    // underline. With the budget spent, the line's first row, which a kept row would hold,
+    // is no longer scaled.
+    let columns = Some(Columns {
+        base: 10,
+        scaled: 6,
+    });
+    let text = "~~~~\n~~~~\n~~~~\nTitle aaa bbb ccc\n===\ntext\n===\ntext";
+    let (mut rope, mut map) = markdown_map(text);
+    let before = map.snapshot();
+    assert!(before.line_scaled(3));
+    let wrap = wrap_of(&before, columns);
+    let at = text.find("bb ccc").unwrap_or_default();
+    assert!(
+        wrap.row_of(&before, at) > wrap.row_of(&before, at - 10),
+        "past its first row"
+    );
+    let edit = rope.replace(at..at, "\n");
+    let rescaled = map.sync_replaced(&rope, &edit, at..at, 1, EditKind::Spliced);
+    assert!(rescaled.is_empty(), "the edit's own line");
+    let after = map.snapshot();
+    assert!(!after.line_scaled(3), "no longer over the underline");
+    assert!(after.line_scaled(4));
+    let (spent, stale) = wrap.edited_within(&before, &after, &edit, &mut 0);
+    assert!(
+        stale.is_some_and(|stale| stale.start <= at - 10),
+        "from the line's start"
+    );
+    let weights = Weights {
+        row: 10,
+        scaled: 12,
+    };
+    let tops = check(&spent, &after, weights).map_err(|error| error.to_string());
+    assert_eq!(tops, Ok(vec![0, 10, 20, 30, 40, 52, 62, 74, 84]));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
 

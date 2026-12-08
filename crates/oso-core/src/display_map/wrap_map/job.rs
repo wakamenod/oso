@@ -11,8 +11,9 @@ use std::sync::{Arc, Weak};
 
 use super::fit::Columns;
 use super::{Fit, WrapSnapshot};
-use crate::display_map::DisplaySnapshot;
+use crate::display_map::{DisplayPoint, DisplaySnapshot};
 use crate::rope::RopeEdit;
+use crate::sum_tree::Bias;
 
 /// What a command's rewraps may read on the UI thread, in bytes of rows, each splice
 /// charged [`SPLICE_COST`] more: about 4 ms in ASCII and 5.5 in CJK (ADR 0102).
@@ -381,6 +382,8 @@ impl Hulls {
         // Each place in the offsets `before` has, with how much longer it made the text.
         let mut places: Vec<(usize, usize, isize)> = Vec::with_capacity(self.0.len());
         let mut lower: isize = 0;
+        // A join may read from its line's start, where the line's scale changed (ADR 0246).
+        let scaling = wrap.scaled_rows() > 0 || display.has_scaled_lines();
         for hull in &self.0 {
             let back = |at: usize| at.checked_add_signed(-lower).unwrap_or(0);
             let start = back(hull.start);
@@ -389,9 +392,16 @@ impl Hulls {
                 .unwrap_or(0)
                 .max(start);
             lower += hull.delta;
-            // The first row a join here reads: the row before the one that holds it.
+            // The first row a join here reads: the row before the one that holds it, or its
+            // line's first.
             let row = wrap.row_of(before, start).saturating_sub(1);
-            let first = wrap.row_span(before, row).0;
+            let mut first = wrap.row_span(before, row).0;
+            if scaling {
+                let line = before.offset_to_display_point(start).row;
+                let line_start =
+                    before.display_point_to_offset(DisplayPoint::new(line, 0), Bias::Left);
+                first = first.min(line_start);
+            }
             match places.last_mut() {
                 Some(last) if wrap.old_boundary(before, last.1) >= first => {
                     last.1 = last.1.max(end);

@@ -127,8 +127,9 @@ impl WrapSnapshot {
     /// The rows after edits of `old`, rows that `before` showed, which changed its length by
     /// `delta` and made `display`, with a command's budget spent: the old rows around them
     /// stay, and the rows from the one that held their start to the first old boundary past
-    /// their end are provisional, read by no rule. Returns them and the stale range, from the
-    /// row before, which kinsoku may change too, in `display`'s offsets.
+    /// their end are provisional, read by no rule; from their line's start where that line's
+    /// scale changed ([`Self::spent_from`]). Returns them and the stale range, from the row
+    /// before, which kinsoku may change too, in `display`'s offsets.
     ///
     /// What precedes `old` in these rows reads as in `before`, and in `display` it lies `base`
     /// further on, as other edits there, not yet followed, may have moved it.
@@ -142,13 +143,14 @@ impl WrapSnapshot {
         if old_end == 0 || display.len() == 0 {
             return self.filled(display, &mut 0);
         }
-        let row = self.outside_placeholder(self.row_of(before, old.start.min(old_end)));
+        let now = |at: usize| at.checked_add_signed(base).unwrap_or(0);
+        let start = self.spent_from((before, display), old.start.min(old_end), now);
+        let row = self.outside_placeholder(self.row_of(before, start));
         let from = self.row_span(before, row).0;
         let stale_from = match row.checked_sub(1).map(|row| self.row_span(before, row)) {
             Some((start, _, true)) => start,
             _ => from,
         };
-        let now = |at: usize| at.checked_add_signed(base).unwrap_or(0);
         let moved = |at: usize| now(at.checked_add_signed(delta).unwrap_or(0));
         let join = self.join_boundary((before, display), old.end.min(old_end), moved);
         let join_now = now(join.checked_add_signed(delta).unwrap_or(0)).max(now(from));
@@ -162,6 +164,29 @@ impl WrapSnapshot {
             fit: self.fit,
         };
         (wrap, Some(now(stale_from)..join_now))
+    }
+
+    /// Where [`Self::spent`]'s provisional rows for an edit at `at` of `before` start: the row
+    /// that holds `at`, or the first of its line where the line, at `now(at)` in `display`, is
+    /// drawn at a scale and its rows here are not, or the other way, as every row of that line
+    /// kept would be of the wrong weight (ADR 0246). O(1) with no scaled line, else O(log n).
+    fn spent_from(
+        &self,
+        (before, display): (&DisplaySnapshot, &DisplaySnapshot),
+        at: usize,
+        now: impl Fn(usize) -> usize,
+    ) -> usize {
+        if self.scaled_rows() == 0 && !display.has_scaled_lines() {
+            return at;
+        }
+        let line = display
+            .offset_to_display_point(now(at).min(display.len()))
+            .row;
+        if self.row_scaled(self.row_of(before, at)) == display.line_scaled(line) {
+            return at;
+        }
+        let point = before.offset_to_display_point(at);
+        before.display_point_to_offset(DisplayPoint::new(point.row, 0), Bias::Left)
     }
 
     /// The rows of `display` where these, of an empty buffer, have no bytes to place a splice by,
