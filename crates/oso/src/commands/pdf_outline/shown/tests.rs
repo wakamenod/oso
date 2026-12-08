@@ -9,7 +9,7 @@ use super::{
     show_children, show_subtree, toggle_children, up_heading,
 };
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use super::open_path;
 
 /// `A`, `A1`, `A1x`, `A2`, `B`, `B1`, `C`: each line's depth.
@@ -78,7 +78,7 @@ fn q_keeps_the_top_levels_and_shows_their_lines_again() {
 }
 
 #[test]
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn the_path_to_a_hidden_line_shows_the_children_of_each_line_above_it() {
     let mut shown = all();
     hide_sublevels(&DEPTHS, &mut shown, 1);

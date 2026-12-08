@@ -276,5 +276,6 @@ fn write(directory: &Path, entries: &[Entry]) -> io::Result<()> {
     crate::sessions::record::replace_file(&directory, FILE, PART, &text)
 }
 
-#[cfg(test)]
+// Its tests check modes and links, which Windows has not; PDFs are macOS's anyway.
+#[cfg(all(test, unix))]
 mod tests;
