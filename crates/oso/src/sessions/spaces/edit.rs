@@ -2,7 +2,8 @@
 //! repositories, its display name, its directory once made, and archiving and reopening it.
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain changes to the spaces, with the
-//! frame's tree changed only through [`Spaces::enter`], as a switch does.
+//! frame's tree changed only through [`Spaces::enter`], as a switch does, and its browser area
+//! swapped with the tree's (ADR 0253) as a space in front is closed.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -216,13 +217,19 @@ impl Spaces {
                 Some(to) => self.enter(editor, to)?,
                 None => {
                     // The frame keeps the tree, which is no space's now: entered again, the
-                    // space shows its last buffers.
+                    // space shows its last buffers. Its area leaves for no space's (ADR 0253).
+                    let left = self.area_side();
                     self.current = None;
                     self.kept = std::mem::take(&mut self.spaces[at].kept);
                     self.spaces[at].entered = false;
+                    self.swap_areas(editor, left, self.area_side());
                 }
             }
         }
+        // Closing a space deletes its pages (ADR 0253): its area goes, and the host closes the
+        // pages only it had.
+        let id = self.spaces[at].stored.id.clone();
+        self.drop_area(&id);
         let stored = &mut self.spaces[at].stored;
         stored.archived = true;
         stored.changed = now;

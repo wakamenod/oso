@@ -1,6 +1,6 @@
 # 0253. A browser area for each space
 
-- Status: Proposed; questions answered (the author and the orchestrator, 2026-12-08)
+- Status: Accepted (the author, 2026-12-08, through the orchestrator)
 - Date: 2026-12-08
 
 ## Context
@@ -385,6 +385,9 @@ Each PR updates `docs/user/daily-use.md` and this ADR's "As built".
   `C-c b` gone, and `k` drops a page from the side; its icons get a plate and a host's icon.
 - **[ADR 0194](0194-spaces-on-and-off.md),** "Two sides": each space has its own area, as amended
   by 0234 for the modes.
+- **[ADR 0219](0219-agents-close-spaces.md):** "Closing is reversible" no longer holds for a
+  space's pages: an agent's `space_close` deletes the pages only that space had, for good, and
+  its notice gives their count (PR 2).
 - **[ADR 0117](0117-menus.md):** a new built-in menu, `web`, bound to `C-c w` in a build with
   the browser.
 
@@ -484,3 +487,40 @@ Each with the recommendation first. **(seen)** marks those that change what the 
   the first instance, the second saving none.
 - **Q20 (seen).** A page with no browser in the lists: (a) its row in the quiet face; (b) as any
   row; (c) as any row with a `saved` mark.
+
+## As built
+
+### PR 1 (2026-12-08)
+
+Each side's area and width (`sessions/spaces/areas.rs`, `app/browser/area_file.rs`,
+`carry/area.rs`), as decided, with these points:
+
+- **`AreaSide`** (`Space(id)`, `Plain`, `NoSpace`) names a side; its key is the space's id,
+  `plain` or `none`. `Spaces::area_side` is the side in front. The areas out of the frame are
+  kept by side in `Spaces`, not on each `Space`, as `spaces.rs` had no room (its candidates moved
+  to `spaces/candidates.rs`).
+- **The swaps:** `Spaces::enter`, `turn_off`, `turn_on` and `archive` swap the frame's area for
+  the side coming in front; a swap between two sides with no window costs nothing, and a side
+  left with no window keeps none from before. A space adopted with none in front takes the
+  frame's area with no swap, as `adopt` takes no editor; one entered so (`enter`) shows its own
+  area instead while the frame's is empty, and gives it up, logged, while not. `space-new`
+  with no space in front sets the frame's area aside as no space's, as it sets the tree aside,
+  so the new space starts with none.
+- **A close** drops the space's area (`Spaces::drop_area`); its pages stay buffers until PR 2
+  closes those only it had.
+- **The widths:** the host sets the side's width in the editor after the event that brought the
+  side in front, and takes a change the person made as the side's. A width read late, once the
+  area showed, gives the sides not in front theirs and leaves the frame's, so nothing jumps.
+  Nothing is written before the read is taken. A space's line is dropped once the spaces are
+  recalled and none of them is it.
+- **A restart** carries the other sides' areas as `areas`, each with its `side`; the width is
+  not carried, as `oso/browser-area` holds it. The new instance lays each out in the frame's
+  empty area and takes it out (`Spaces::keep_carried_area`), before the front side's. One for the
+  side the new instance has in front is kept too, as a space adopted while the record was read
+  gives way to the restart's front one (`adopt_instead`, with no swap); one for a space recalled
+  as closed is left out, logged. The sides' lists are cut short by spaces' entries first: spaces
+  off and no space sort before them. The other sides' windows together are at most 1024.
+- **Measured:** nothing yet. A switch with both areas showing lays the frame out three times, and
+  the width's change a fourth; a follow-up may set the width inside the swap.
+- **The toggles menu:** `w` is whitespace and `W` its cleanup again. `window-toggle-side-windows`
+  has no key until PR 2's `C-c w q`; `M-x` reaches it.
