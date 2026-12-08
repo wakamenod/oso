@@ -130,6 +130,11 @@ Approved on 2026-11-29, through the orchestrator, with the public items `FloatPl
   press of the mouse while it shows closes it.
 - While it shows, it holds the command's wrap budget first, as the selected tiled window does
   otherwise (ADR 0112).
+- It wraps as its buffer does, which is off by default (ADR 0100), so an owner whose text is
+  prose turns wrapping on for its buffer: `*btw*`, `*usage*`, jejeje's results and the dev
+  stand-in do, and their long lines wrap at the float's width rather than run past its edge.
+  `set_wraps` brings the float's window along as it does a tiled one's. The lists that cut
+  their rows to one line (the open pages, bookmarks, enghi's tasks) leave it off.
 - However the owner writes the buffer, new text takes a cursor that was at the end to the new
   end. The only write an owner has today, `set_internal_text`, replaces the whole text, so
   jejeje's results, which stream large output (ADR 0191, step 3), need an append that splices

@@ -112,6 +112,8 @@ impl App {
             Some(id) if self.editor.buffer(id).is_some() => id,
             _ => {
                 let id = self.editor.add_internal_buffer(NAME, Mode::Usage);
+                // Its long lines wrap at the float's width, not past its edge (ADR 0193).
+                self.editor.set_wraps(id, true);
                 self.hosting.natives.usage.buffer = Some(id);
                 self.hosting.natives.usage.drawn = false;
                 self.write_usage(&note(ASKING));

@@ -52,7 +52,9 @@ impl Editor {
             return false;
         }
         buffer.set_wraps(wraps);
-        for index in 0..self.tiled_count() {
+        // The buffer float's window too, at its own width (ADR 0193).
+        let float = self.buffer_float_index();
+        for index in (0..self.tiled_count()).chain(float) {
             if self.windows[index].buffer() == id {
                 self.follow_window(index);
             }

@@ -183,7 +183,12 @@ impl App {
             .filter(|&id| self.editor.buffer(id).is_some())
         {
             Some(id) => id,
-            None => self.editor.add_internal_buffer(RESULTS, Mode::Jejeje),
+            None => {
+                let id = self.editor.add_internal_buffer(RESULTS, Mode::Jejeje);
+                // Its long lines wrap at the float's width, not past its edge (ADR 0193).
+                self.editor.set_wraps(id, true);
+                id
+            }
         };
         self.jejeje.results = Some(id);
         self.jejeje.runs += 1;

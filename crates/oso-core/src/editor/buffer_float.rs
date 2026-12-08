@@ -449,3 +449,5 @@ impl Editor {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wrap_tests;
