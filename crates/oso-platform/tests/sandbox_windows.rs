@@ -2,7 +2,8 @@
 //! itself with `spawn_sandboxed`, as oso starts the view helper, and the child tries that one
 //! thing. It reads what to try from its standard input, a pipe, and reports by its exit code,
 //! as its standard output goes to the test harness's lines. One child each, so that what one
-//! tries cannot help another.
+//! tries cannot help another. One more child reads back each check `sandbox::enter` makes and
+//! writes one line for each, so that each is a row.
 //!
 //! Must not depend on: anything but the crate's public items and the system's calls a child
 //! needs to know it is in an AppContainer.
@@ -43,6 +44,12 @@ struct Places {
     temp: PathBuf,
     /// A file beside the executable, which the ACE does not reach.
     sibling: PathBuf,
+    /// A file beside the executable that only ALL APPLICATION PACKAGES may read: a plain
+    /// AppContainer reads it, a less privileged one does not.
+    packages: PathBuf,
+    /// A file beside it that only ALL RESTRICTED APPLICATION PACKAGES may read, which a less
+    /// privileged AppContainer reads: the control that shows an ACE for a package SID works.
+    restricted: PathBuf,
     /// The person's profile.
     profile: PathBuf,
     /// The test's executable.
@@ -57,10 +64,18 @@ impl Places {
         std::fs::write(&temp, b"temp").unwrap();
         let sibling = exe.with_file_name(format!("oso-sandbox-sibling-{id}.txt"));
         std::fs::write(&sibling, b"sibling").unwrap();
+        let packages = exe.with_file_name(format!("oso-sandbox-packages-{id}.txt"));
+        std::fs::write(&packages, b"packages").unwrap();
+        for_one_sid_alone(&packages, ALL_APP_PACKAGES);
+        let restricted = exe.with_file_name(format!("oso-sandbox-restricted-{id}.txt"));
+        std::fs::write(&restricted, b"restricted").unwrap();
+        for_one_sid_alone(&restricted, ALL_RESTRICTED_APP_PACKAGES);
         let profile = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap();
         Self {
             temp,
             sibling,
+            packages,
+            restricted,
             profile,
             exe,
         }
@@ -71,7 +86,131 @@ impl Drop for Places {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.temp);
         let _ = std::fs::remove_file(&self.sibling);
+        let _ = std::fs::remove_file(&self.packages);
+        let _ = std::fs::remove_file(&self.restricted);
     }
+}
+
+/// ALL APPLICATION PACKAGES, which a less privileged AppContainer is not among.
+const ALL_APP_PACKAGES: &str = "S-1-15-2-1";
+/// ALL RESTRICTED APPLICATION PACKAGES, which every AppContainer is among.
+const ALL_RESTRICTED_APP_PACKAGES: &str = "S-1-15-2-2";
+
+/// Leaves `path` readable through the SID `sid_text` alone among package SIDs: its DACL is two
+/// ACEs, read for this process's user and read for that SID, neither inherited, and protected
+/// from its directory's. An AppContainer's access is what both its user and its package SIDs
+/// are granted, so the user's ACE passes the first check and the package SID decides. Its
+/// owner keeps what an owner always has, and the directory lets this process remove it.
+fn for_one_sid_alone(path: &Path, sid_text: &str) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{ERROR_SUCCESS, LocalFree};
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSidToSidW, EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE,
+        SE_FILE_OBJECT, SetEntriesInAclW, SetNamedSecurityInfoW, TRUSTEE_IS_SID, TRUSTEE_IS_USER,
+        TRUSTEE_IS_WELL_KNOWN_GROUP, TRUSTEE_W,
+    };
+    use windows_sys::Win32::Security::{
+        ACL, DACL_SECURITY_INFORMATION, NO_INHERITANCE, PROTECTED_DACL_SECURITY_INFORMATION, PSID,
+    };
+    use windows_sys::Win32::Storage::FileSystem::FILE_GENERIC_READ;
+
+    let wide = |text: &std::ffi::OsStr| -> Vec<u16> { text.encode_wide().chain([0]).collect() };
+    let mut sid: PSID = std::ptr::null_mut();
+    let name = wide(sid_text.as_ref());
+    // SAFETY: `name` is NUL-terminated and outlives the call; `sid` is a local the call sets
+    // to a SID it allocated, freed below.
+    let converted = unsafe { ConvertStringSidToSidW(name.as_ptr(), &raw mut sid) };
+    assert_ne!(converted, 0);
+    let user = current_user();
+    let read_for = |sid: PSID, kind| EXPLICIT_ACCESS_W {
+        grfAccessPermissions: FILE_GENERIC_READ,
+        grfAccessMode: GRANT_ACCESS,
+        grfInheritance: NO_INHERITANCE,
+        Trustee: TRUSTEE_W {
+            pMultipleTrustee: std::ptr::null_mut(),
+            MultipleTrusteeOperation: NO_MULTIPLE_TRUSTEE,
+            TrusteeForm: TRUSTEE_IS_SID,
+            TrusteeType: kind,
+            ptstrName: sid.cast(),
+        },
+    };
+    let access = [
+        read_for(user.sid(), TRUSTEE_IS_USER),
+        read_for(sid, TRUSTEE_IS_WELL_KNOWN_GROUP),
+    ];
+    let mut acl: *mut ACL = std::ptr::null_mut();
+    // SAFETY: `access` names the user's SID, inside `user`, which lives to the end, and `sid`,
+    // valid until freed below; no old ACL, so the new one holds those two ACEs alone, which the
+    // call allocates into `acl`, a local, freed below.
+    let made = unsafe { SetEntriesInAclW(2, access.as_ptr(), std::ptr::null(), &raw mut acl) };
+    assert_eq!(made, ERROR_SUCCESS);
+    let path = wide(path.as_os_str());
+    // SAFETY: `path` is NUL-terminated, and `acl` a valid ACL; only the DACL is set, and it is
+    // protected, so nothing is inherited.
+    let set = unsafe {
+        SetNamedSecurityInfoW(
+            path.as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            acl,
+            std::ptr::null(),
+        )
+    };
+    // SAFETY: both were allocated by the system for this caller, and are freed once.
+    unsafe {
+        LocalFree(acl.cast());
+        LocalFree(sid);
+    }
+    assert_eq!(set, ERROR_SUCCESS);
+}
+
+/// This process's token's user, `TOKEN_USER`, in words, so that it is aligned.
+struct CurrentUser(Vec<u64>);
+
+impl CurrentUser {
+    /// The user's SID, which points inside the words and lives as long as they do.
+    fn sid(&self) -> windows_sys::Win32::Security::PSID {
+        // SAFETY: the words hold a `TOKEN_USER` the system wrote, aligned, and at least its
+        // size (checked in `current_user`).
+        unsafe {
+            (*self
+                .0
+                .as_ptr()
+                .cast::<windows_sys::Win32::Security::TOKEN_USER>())
+            .User
+            .Sid
+        }
+    }
+}
+
+/// This process's token's user, read with `TokenUser`, so that no name is resolved.
+fn current_user() -> CurrentUser {
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    let mut raw = std::ptr::null_mut();
+    // SAFETY: the current process's pseudo handle is always valid; `raw` is a local.
+    let opened = unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut raw) };
+    assert_ne!(opened, 0);
+    // SAFETY: `OpenProcessToken` just opened `raw` for this caller.
+    let token = unsafe { OwnedHandle::from_raw_handle(raw) };
+    let mut words = vec![0u64; 64];
+    let mut size = 0u32;
+    // SAFETY: the token is open, and the call writes at most 512 bytes into `words`.
+    let done = unsafe {
+        GetTokenInformation(
+            token.as_raw_handle(),
+            TokenUser,
+            words.as_mut_ptr().cast(),
+            512,
+            &raw mut size,
+        )
+    };
+    assert_ne!(done, 0);
+    assert!(size as usize >= size_of::<TOKEN_USER>());
+    CurrentUser(words)
 }
 
 /// One test, so that nothing else starts a child meanwhile. First two children start at once,
@@ -86,6 +225,7 @@ fn the_sandbox_stops_what_it_must_and_lets_through_what_it_was_given() {
     each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads(&mut report);
     a_file_sent_reads_and_an_inheritable_handle_does_not_reach_it(&mut report);
     the_loopback_is_closed(&mut report);
+    each_check_reads_as_passed_in_the_sandbox(&mut report);
     report.check();
 }
 
@@ -127,6 +267,8 @@ impl Report {
 struct Ran {
     ended: Ended,
     said: String,
+    /// What it wrote to its standard output, the harness's words among it.
+    words: String,
 }
 
 fn two_children_start_at_once(report: &mut Report) {
@@ -148,6 +290,7 @@ fn two_children_start_at_once(report: &mut Report) {
                 one.join().unwrap_or_else(|_| Ran {
                     ended: Ended::Otherwise,
                     said: "its thread panicked".into(),
+                    words: String::new(),
                 })
             })
             .collect()
@@ -166,10 +309,16 @@ fn each_thing_the_sandbox_stops_is_refused_and_what_it_was_given_reads(report: &
     let path = |p: &Path| p.to_string_lossy().into_owned();
     let system = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap();
     let local = std::env::var("LOCALAPPDATA").unwrap();
-    let tries: [(&str, String, Ended); 8] = [
+    let tries: [(&str, String, Ended); 10] = [
         ("read", path(&places.temp), Ended::Code(REFUSED)),
         ("list", path(&places.profile), Ended::Code(REFUSED)),
         ("read", path(&places.sibling), Ended::Code(REFUSED)),
+        // Readable through ALL APPLICATION PACKAGES alone: a less privileged AppContainer, as
+        // the helper's, is not among them; a plain one is.
+        ("read", path(&places.packages), Ended::Code(REFUSED)),
+        // Readable through ALL RESTRICTED APPLICATION PACKAGES alone, which every AppContainer
+        // is among: the ACE works, so the refusal above is the container's.
+        ("read", path(&places.restricted), Ended::Code(WENT_THROUGH)),
         ("write", path(&places.exe), Ended::Code(REFUSED)),
         (
             "spawn",
@@ -225,6 +374,53 @@ fn the_loopback_is_closed(report: &mut Report) {
     report.add("the loopback", ran, Ended::Code(REFUSED));
 }
 
+/// Each check `sandbox::enter` makes, read back inside the sandbox, one row each: a policy bit
+/// written wrong shows as a failing row, not a silent pass. Then `enter` itself.
+fn each_check_reads_as_passed_in_the_sandbox(report: &mut Report) {
+    let ran = run_child("checks", None);
+    let rows: Vec<(String, bool)> = ran
+        .words
+        .lines()
+        .filter_map(|line| {
+            // The harness's own words may start the line, as its "test sandboxed_child ...".
+            let (_, rest) = line.split_once("check\t")?;
+            let (name, passed) = rest.trim_end().split_once('\t')?;
+            Some((name.to_owned(), passed == "true"))
+        })
+        .collect();
+    // The token's security attributes, or where reading them stopped, word for word.
+    let attributes: String = ran
+        .words
+        .lines()
+        .find_map(|line| {
+            line.split_once("attributes\t")
+                .map(|(_, rest)| rest.trim_end())
+        })
+        .unwrap_or("none written")
+        .to_owned();
+    if rows.is_empty() {
+        report.add("the checks, read back", ran, Ended::Code(WENT_THROUGH));
+        return;
+    }
+    for (name, passed) in rows {
+        let more = if name.starts_with("less privileged") {
+            format!("; the token's attributes: {attributes}")
+        } else {
+            String::new()
+        };
+        let read = Ran {
+            ended: Ended::Code(if passed { WENT_THROUGH } else { REFUSED }),
+            said: format!(
+                "{name}: read back as {}{more}",
+                if passed { "passed" } else { "failed" }
+            ),
+            words: String::new(),
+        };
+        report.add(format!("check: {name}"), read, Ended::Code(WENT_THROUGH));
+    }
+    report.add("sandbox::enter", ran, Ended::Code(WENT_THROUGH));
+}
+
 /// Starts a child, sends it `line`, or what `late` makes of the started child followed by
 /// `line`'s second part, and says how it ended.
 fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ran {
@@ -248,6 +444,7 @@ fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ran {
             return Ran {
                 ended: Ended::Otherwise,
                 said: format!("not started: {error}"),
+                words: String::new(),
             };
         }
     };
@@ -261,15 +458,15 @@ fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ran {
     let mut harness = Vec::new();
     let _ = { pipe.from_child }.read_to_end(&mut harness);
     let code = child.wait().unwrap().code();
-    let words = String::from_utf8_lossy(&harness);
-    let words = words.trim();
+    let words = String::from_utf8_lossy(&harness).into_owned();
+    let trimmed = words.trim();
     let said = format!(
         "exit code {}; harness: {}",
         code.map_or_else(|| "none".to_owned(), |code| format!("{code:#x}")),
-        if words.is_empty() {
+        if trimmed.is_empty() {
             "nothing on stdout (its stderr goes to NUL)"
         } else {
-            words
+            trimmed
         },
     );
     let ended = match code {
@@ -277,7 +474,7 @@ fn run_child(line: &str, late: Option<&dyn Fn(&Sandboxed) -> String>) -> Ran {
         Some(INVALID_HANDLE) => Ended::BadHandle,
         _ => Ended::Otherwise,
     };
-    Ran { ended, said }
+    Ran { ended, said, words }
 }
 
 /// Makes `file`'s handle inheritable, as a careless spawn would leave it.
@@ -331,9 +528,25 @@ fn sandboxed_child() {
     if !in_app_container() {
         return;
     }
-    let (input, _output) = helper_pipe::from_std_streams().unwrap();
+    let (input, mut output) = helper_pipe::from_std_streams().unwrap();
     let mut line = String::new();
     BufReader::new(input).read_line(&mut line).unwrap();
+    if line.trim_end() == "checks" {
+        for (name, passed) in oso_platform::sandbox::checks() {
+            let _ = writeln!(output, "check\t{name}\t{passed}");
+        }
+        let _ = writeln!(
+            output,
+            "attributes\t{:?}",
+            oso_platform::sandbox::token_attributes()
+        );
+        let entered = oso_platform::sandbox::enter(oso_platform::sandbox::Profile::PureComputation);
+        std::process::exit(if entered.is_ok() {
+            WENT_THROUGH
+        } else {
+            REFUSED
+        });
+    }
     let mut parts = line.trim_end().split('\t');
     let (what, arg, rest) = (
         parts.next().unwrap_or_default(),

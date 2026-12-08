@@ -59,8 +59,8 @@ fn viewer(script: &str, starts: &Path, bounds: Bounds) -> (Viewer, mpsc::Receive
     (Viewer::start(sh, args, bounds, wake).unwrap(), woken)
 }
 
-fn null() -> OwnedFd {
-    std::fs::File::open("/dev/null").unwrap().into()
+fn null() -> std::fs::File {
+    std::fs::File::open("/dev/null").unwrap()
 }
 
 fn probe(slot: u64) -> Job {
@@ -193,7 +193,7 @@ fn a_new_request_replaces_one_waiting_in_its_slot_and_closes_its_file() {
     let (mut reader, writer) = std::io::pipe().unwrap();
     viewer.ask(Job {
         slot: 1,
-        file: writer.into(),
+        file: OwnedFd::from(writer).into(),
         ask: Ask::Probe,
     });
     viewer.ask(probe(1));

@@ -13,6 +13,8 @@
 //! else the open space entered last that holds the repository; else a new space of that one
 //! repository.
 
+mod areas;
+mod candidates;
 pub mod dir;
 pub mod edit;
 pub mod first;
@@ -31,12 +33,12 @@ pub mod summary;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use oso_core::buffer::BufferId;
-use oso_core::complete::Candidate;
 use oso_core::editor::{Editor, WindowTree};
 
+pub use areas::AreaSide;
+pub use candidates::candidate;
 use kept::Kept;
 pub use stored::{Member, SpaceId, Stored};
 use stored::{same, skeleton, slug, unique, unique_display};
@@ -143,6 +145,8 @@ pub struct Spaces {
     known: HashSet<SpaceId>,
     /// Whether spaces are off, and the side of the switch out of the frame (ADR 0194).
     switch: plain::Switch,
+    /// The browser areas of the sides out of the frame (ADR 0253).
+    areas: areas::Areas,
     /// A space changed since the file was last written.
     unsaved: bool,
     /// The `spaces` file could not be read: a session joins a space in this instance only.
@@ -185,6 +189,7 @@ impl Spaces {
         self.asked = false;
         self.recalled = true;
         self.unsaved |= migrated;
+        self.forget_closed_areas();
     }
 
     /// Notes whether the `spaces` file could be read.
@@ -488,6 +493,7 @@ impl Spaces {
         }
         let Some(from) = self.current else {
             self.adopt(at);
+            self.adopt_area(editor, at);
             return Ok(());
         };
         if from == at || at >= self.spaces.len() {
@@ -520,11 +526,13 @@ impl Spaces {
                 self.spaces[at].kept = kept;
             }
         }
+        let left = self.area_side();
         self.entries += 1;
         let space = &mut self.spaces[at];
         space.entered = true;
         space.stamp = self.entries;
         self.current = Some(at);
+        self.swap_areas(editor, left, self.area_side());
         Ok(())
     }
 
@@ -555,41 +563,6 @@ impl Spaces {
     pub fn zoom(&mut self, editor: &mut Editor) -> Result<(Zoom, Option<WindowTree>), Refused> {
         kept::zoom(editor, self.kept_mut())
     }
-
-    /// The candidates of `space-switch`: each open space as the person sees it called, the one
-    /// in front last, with its slug where that differs, and its description, else its
-    /// repositories' names, as the annotation.
-    pub fn candidates(&self) -> Arc<[Candidate]> {
-        let front = self
-            .current
-            .and_then(|at| self.spaces.get(at))
-            .map(Space::id);
-        let mut order: Vec<&Space> = self.spaces.iter().filter(|s| s.is_open()).collect();
-        order.sort_by(|a, b| {
-            let last = |space: &Space| Some(space.id()) == front;
-            (last(a), a.label()).cmp(&(last(b), b.label()))
-        });
-        order.into_iter().map(candidate).collect()
-    }
-}
-
-/// `space` as a candidate of a prompt over spaces: as the person sees it called, with its slug
-/// where that differs, and its description, else its repositories' names.
-pub fn candidate(space: &Space) -> Candidate {
-    let stored = &space.stored;
-    // Directory names are any text: cleaned as the list's untrusted fields are.
-    let about = if stored.description.is_empty() {
-        let names: Vec<String> = stored.members.iter().map(Member::name).collect();
-        crate::sessions::recap::clean(&names.join(", "))
-    } else {
-        crate::sessions::recap::clean(&stored.description)
-    };
-    let about = if stored.display.is_empty() {
-        about
-    } else {
-        format!("{} · {about}", stored.name)
-    };
-    Candidate::new(space.label(), "", about)
 }
 
 #[cfg(test)]

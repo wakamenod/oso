@@ -7,7 +7,7 @@
 //! Must not depend on: the views, the cache or the editor; it takes requests and wakes the UI
 //! thread.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -17,7 +17,7 @@ use oso_view::client::{Ask, Bounds, Job};
 use super::super::super::{UserEvent, Waker};
 use super::{Images, NotAsked};
 
-/// The view helper's executable, beside oso's.
+/// The view helper's executable, beside oso's, without the system's suffix.
 const HELPER: &str = "oso-view-helper";
 
 /// A request for the opener's thread: open `path` and ask the viewer `ask` of it, the PDF
@@ -47,11 +47,31 @@ pub(super) fn launch(pdf: bool) -> (Vec<std::ffi::OsString>, Bounds) {
 /// The helper beside oso's executable, where links lead.
 fn helper() -> Option<oso_platform::process::Executable> {
     let oso = std::env::current_exe().ok()?.canonicalize().ok()?;
-    let path = oso.with_file_name(HELPER);
+    let path = helper_beside(&oso)?;
     std::fs::metadata(&path)
         .ok()
         .filter(std::fs::Metadata::is_file)?;
     oso_platform::process::Executable::absolute(path).ok()
+}
+
+/// Where the helper is beside `oso`, a canonical path: [`HELPER`] with the system's suffix,
+/// `.exe` on Windows. Windows' canonical paths are verbatim, `\\?\C:\…`, which starting a
+/// process does not reliably take, so a drive's loses the prefix. A share's, `\\?\UNC\…`, is
+/// refused, so oso starts no helper from a share rather than guess its plain spelling.
+fn helper_beside(oso: &Path) -> Option<PathBuf> {
+    let name = format!("{HELPER}{}", std::env::consts::EXE_SUFFIX);
+    let beside = oso.with_file_name(name);
+    let Some(text) = beside.to_str() else {
+        return Some(beside);
+    };
+    if text.starts_with(r"\\?\UNC\") {
+        return None;
+    }
+    Some(match text.strip_prefix(r"\\?\") {
+        Some(plain) if plain.as_bytes().get(1) == Some(&b':') => PathBuf::from(plain),
+        Some(_) => return None,
+        None => beside,
+    })
 }
 
 /// The opener's thread: finds and starts the helper of each role at its first request, then
@@ -73,7 +93,7 @@ fn open_files(queue: &mpsc::Receiver<Open>, shared: &SharedViewer, waker: &Waker
         match oso_platform::file_meta::open_for_reading(&open.path) {
             Ok(Some((file, _))) => viewer.ask(Job {
                 slot: open.slot,
-                file: file.into(),
+                file,
                 ask: open.ask,
             }),
             Ok(None) | Err(_) => {
@@ -116,5 +136,38 @@ impl Images {
         self.opener
             .as_ref()
             .is_some_and(|opener| opener.send(open).is_ok())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::helper_beside;
+
+    #[test]
+    fn the_helper_is_beside_oso_with_the_systems_suffix() {
+        let suffix = std::env::consts::EXE_SUFFIX;
+        assert_eq!(
+            helper_beside(Path::new("/opt/oso/bin/oso")),
+            Some(format!("/opt/oso/bin/oso-view-helper{suffix}").into())
+        );
+    }
+
+    /// A verbatim drive path loses its prefix; a share's, or any other verbatim one, gives none.
+    /// Only Windows reads `\` as a separator.
+    #[cfg(windows)]
+    #[test]
+    fn a_verbatim_drive_path_loses_its_prefix_and_a_share_is_refused() {
+        let suffix = std::env::consts::EXE_SUFFIX;
+        assert_eq!(
+            helper_beside(Path::new(r"\\?\C:\oso\oso.exe")),
+            Some(format!(r"C:\oso\oso-view-helper{suffix}").into())
+        );
+        assert_eq!(
+            helper_beside(Path::new(r"\\?\UNC\host\share\oso.exe")),
+            None
+        );
+        assert_eq!(helper_beside(Path::new(r"\\?\GLOBALROOT\x\oso.exe")), None);
     }
 }

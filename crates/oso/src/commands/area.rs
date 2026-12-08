@@ -26,7 +26,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "browser-area-wider",
-        doc: "Make the browser area 3 columns wider, N times, from a page in it.\n\nThe width is remembered as a share of the frame, for both spaces modes and the next start.",
+        doc: "Make the browser area 3 columns wider, N times, from a page in it.\n\nThe width is remembered as a share of the frame, for the space in front, or spaces off, and the next start; a space that never set one takes the width set last.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: wider,
@@ -34,7 +34,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "browser-area-narrower",
-        doc: "Make the browser area 3 columns narrower, N times, from a page in it.\n\nThe width is remembered as a share of the frame, for both spaces modes and the next start.",
+        doc: "Make the browser area 3 columns narrower, N times, from a page in it.\n\nThe width is remembered as a share of the frame, for the space in front, or spaces off, and the next start; a space that never set one takes the width set last.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: narrower,

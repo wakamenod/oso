@@ -283,7 +283,7 @@ fn the_client_gets_a_pdf_s_outline_and_labels() {
     let next = |ask| {
         viewer.ask(Job {
             slot: 1,
-            file: file(&two_pages()),
+            file: file(&two_pages()).into(),
             ask,
         });
         woken.recv_timeout(Duration::from_secs(20)).unwrap();

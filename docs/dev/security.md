@@ -411,12 +411,44 @@ features beyond the browser (T11).
   name may hold secrets, or that the recent files would not keep, is never written, and the
   file read back is judged by its names again. The agent channel neither reads it nor opens a
   file from it.
+- The browser area's widths (ADRs 0234, 0253), `oso/browser-area` in oso's state directory,
+  are private (`0600`, in a `0700` directory) and hold a width for each space's id, spaces off
+  and the last set, never a page or its address. It is read on its own thread only as a
+  regular file of this user's with one name, at most 16 KiB and 300 lines; a line that is not
+  a known side and a width is left out.
 - A picture's bytes are decoded only by the view helper, in its sandbox, from the descriptor
   oso opened. On macOS that is `pure-computation`. On Linux, on x86_64 and aarch64, it is a
   seccomp allowlist ([ADR 0251](adr/0251-the-view-helpers-sandboxes-on-linux-and-windows.md)):
   the descriptors it holds and memory, never executable. A call that names a path gets an error;
-  any other call off the list ends the process. Where neither sandbox can be had, no helper
-  starts and no picture is decoded.
+  any other call off the list ends the process. On Windows, on x86_64 and aarch64, oso starts it
+  in a less privileged AppContainer with no capability, in a job, with mitigations, and the
+  helper checks each of them before it reads a byte. The file is duplicated into it read-only,
+  and the shared memory only to read and write, for the pixels. Where no sandbox can be had, no
+  helper starts and no picture is decoded.
+- **The view helper on Windows, from source.** Windows has no install yet. oso looks for
+  `oso-view-helper.exe` beside its own `oso.exe` (a `\\?\C:\` path loses its prefix; a share's,
+  `\\?\UNC\`, is refused, and then no helper starts). Build it in a cargo invocation of its own,
+  so that its decoders never reach oso's build: `cargo build --release -p oso-view-helper
+  --features oso-view-helper/helper`, and put it beside `oso.exe`. Two things stay after it
+  has run (ADR 0251):
+  - the AppContainer profile `oso.view-helper`: its registry mapping under
+    `HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppContainer`
+    and its folder, `%LOCALAPPDATA%\Packages\oso.view-helper`;
+  - one allow ACE, read and execute, for the container's SID on `oso-view-helper.exe` itself.
+    It goes when the file does.
+
+  To remove the profile, with no oso running, in PowerShell:
+
+  ```powershell
+  Add-Type -Namespace Oso -Name Profile -MemberDefinition @'
+  [DllImport("userenv.dll", CharSet = CharSet.Unicode)]
+  public static extern int DeleteAppContainerProfile(string name);
+  '@
+  [Oso.Profile]::DeleteAppContainerProfile("oso.view-helper")
+  ```
+
+  It prints `0` when it is gone. Not run: neither CI nor the author has run this snippet yet;
+  oso makes the profile again at its next picture.
 - A PDF's outline titles and page labels (ADR 0231, step 5d) are the file's text, read by the
   view helper in its sandbox and checked again as they come back, within its limits. An
   outline buffer shows each title with its control characters as blanks and its invisible

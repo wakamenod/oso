@@ -24,7 +24,12 @@ memory object on macOS, a sealed `memfd` on Linux, a section backed by the page 
 mitigations, in a job, and `helper_pipe` holds its two pipes and duplicates a file or the
 section into it. oso's side maps it read-only and only copies
 out of it; the helper's alone writes. `sandbox` shuts the calling process into the system's
-sandbox, on macOS and on Linux on x86_64 and aarch64 (ADR 0251); elsewhere it fails, and nothing that needed it runs (ADR 0231). With the
+sandbox, on macOS and on Linux on x86_64 and aarch64 (ADR 0251); on Windows, on those two, it
+only checks the sandbox oso started the helper in (`sandbox/windows.rs`: the token, the job, each mitigation,
+each by name in `sandbox::checks`, and the token's attributes in `sandbox::token_attributes`);
+elsewhere it fails, and nothing that needed it runs (ADR 0231).
+`file_meta::stat_open` asks a file by its descriptor or handle alone, and `helper_pipe::take_file`
+and `take_section` take what oso duplicated into the helper. With the
 `view-decoders` feature, which only `oso-view-helper` turns on, on macOS, `image_io` reads a
 picture's size from its header and draws it through ImageIO, for HEIC, HEIF and TIFF; it runs in
 the helper's sandbox, never in oso's process. Process spawning lives in `process`, and pseudo-terminals in
@@ -35,7 +40,7 @@ to ask a passphrase on (ADR 0127, step 2). On macOS and Linux `process/unix.rs` 
 with `posix_spawn`, which gets only the descriptors its file actions name; a terminal's child on
 macOS still forks, through `pty/unix.rs`'s hook (ADR 0137). `notify` asks for the person's attention for agent
 sessions (ADR 0121). `random` reads the system's random bytes, for ids such as a hosted
-session's (ADR 0121). `host` gives the machine's name, for a terminal's OSC 7 directory
+session's (ADR 0121): `/dev/urandom` on Unix, `BCryptGenRandom` on Windows. `host` gives the machine's name, for a terminal's OSC 7 directory
 (ADR 0141). `thread_time` gives the CPU time the calling thread has run, which the syntax
 worker's time limits are measured in (ADR 0172). `window` holds the window layer's
 events, which the tip crate's winit adapter builds too, and on macOS the window system itself, in `window/appkit/`

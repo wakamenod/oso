@@ -110,8 +110,10 @@ const THEME_LABEL: &str = "theme";
 /// closes the menu. A test keeps it in step with the renderer's themes.
 const THEME_NOTE_CELLS: usize = 5;
 
-/// The toggles: the browser area (ADR 0234), the visual aids, line numbers, truncation,
-/// highlighting, the theme pair, whitespace cleanup, and spaces (ADR 0194). Each toggling command has a `state`, so its head shows `[x]` or `[ ]`.
+/// The toggles: the visual aids, line numbers, truncation, highlighting, the theme pair,
+/// whitespace cleanup, and spaces (ADR 0194). Each toggling command has a `state`, so its head
+/// shows `[x]` or `[ ]`. The browser area is each space's (ADR 0253), hidden with `M-x window-toggle-side-windows`
+/// until `C-c w q` (its PR 2).
 const TOGGLES: BuiltInMenu = BuiltInMenu {
     name: "toggles",
     title: "Toggles",
@@ -119,10 +121,10 @@ const TOGGLES: BuiltInMenu = BuiltInMenu {
         (
             "Basic",
             &[
-                // `w` as the author asked, whitespace and its cleanup a key over (ADR 0234).
-                exit("w", "window-toggle-side-windows", "browser area"),
-                exit("W", "global-whitespace-mode", "whitespace"),
-                exit("C", "delete-trailing-whitespace", "whitespace cleanup"),
+                // As the author's Emacs hydra: `w` and `W` again since the browser area left
+                // (ADR 0253).
+                exit("w", "global-whitespace-mode", "whitespace"),
+                exit("W", "delete-trailing-whitespace", "whitespace cleanup"),
                 exit("b", "beacon-mode", "cursor flash"),
             ],
         ),

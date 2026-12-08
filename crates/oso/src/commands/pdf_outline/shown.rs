@@ -75,7 +75,7 @@ pub(super) fn hide_sublevels(depths: &[u8], shown: &mut [bool], levels: usize) {
 
 /// Shows `line`, as pdf-tools' `.` does before it goes there: for each line above it that was
 /// hidden, from `line` up to the first that showed, the children of the line above that one.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub(super) fn open_path(depths: &[u8], shown: &mut [bool], line: usize) {
     let was = shown.to_vec();
     let mut at = line;

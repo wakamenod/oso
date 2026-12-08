@@ -8,7 +8,6 @@
 //! Must not depend on: `serve`; it answers one request and knows nothing of the channel.
 
 use std::fs::File;
-use std::os::fd::OwnedFd;
 
 use oso_view::limits::{self, MAX_IMAGE_FILE};
 use oso_view::message::{Format, Refusal, Reply};
@@ -26,8 +25,7 @@ pub(crate) fn warm_up() {
 
 /// The answer to `Probe`: the file's format, size and frames. The animation `kept` is let go
 /// of unless it is this file's.
-pub(crate) fn probe(id: u64, fd: OwnedFd, kept: &mut Option<Animation>) -> Reply {
-    let file = File::from(fd);
+pub(crate) fn probe(id: u64, file: File, kept: &mut Option<Animation>) -> Reply {
     keep_only(kept, file::identity(&file));
     let (bytes, format) = match read(file) {
         Ok(read) => read,
@@ -52,12 +50,11 @@ pub(crate) fn probe(id: u64, fd: OwnedFd, kept: &mut Option<Animation>) -> Reply
 /// `kept` while it is the same file's, and an animation read anew is kept in its place.
 pub(crate) fn decode(
     id: u64,
-    fd: OwnedFd,
+    file: File,
     (max_width, max_height, frame): (u32, u32, u32),
     out: &mut [u8],
     kept: &mut Option<Animation>,
 ) -> Reply {
-    let file = File::from(fd);
     let identity = file::identity(&file);
     let asked = (max_width, max_height, frame);
     keep_only(kept, identity);

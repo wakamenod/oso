@@ -1,6 +1,7 @@
 # 0251. The view helper's sandboxes on Linux and Windows
 
-- Status: Accepted (the author, 2026-12-07); steps 9b and 9c-1 as built (2026-12-07)
+- Status: Accepted (the author, 2026-12-07); steps 9b and 9c-1 as built (2026-12-07); steps
+  9c-2 and 9c-3 as built (2026-12-08)
 - Date: 2026-12-07
 
 ## Context
@@ -400,3 +401,112 @@ Each is one PR. Images turn on for a system only in that system's last PR.
     `STATUS_INVALID_HANDLE`, which the stand-in counts as refused. A wrong value from oso ends
     the helper the same way, so it fails closed.
 
+
+## Step 9c-2, as built
+
+- **Images stay off on Windows.** oso's images host is still Unix-only, and
+  `sandbox::SUPPORTED` stays false there until 9c-3, when oso starts the helper (the
+  coordinator, 2026-12-08). Everything else the helper and the client need is built, and CI
+  runs the real helper in the real sandbox.
+- **`sandbox::enter` on Windows** shuts nothing in and checks, failing closed
+  (`sandbox/windows.rs`):
+  - the token is an AppContainer's, less privileged (LPAC), with no capability. LPAC and the
+    capabilities go beyond the decision's list (the coordinator, 2026-12-08), as CI showed the
+    helper runs so;
+  - LPAC is read from the token's security attribute `WIN://NOALLAPPPKG`
+    (`TokenSecurityAttributes`), which is what Windows marks it with, compared without case.
+    On CI's Windows, `TokenIsLessPrivilegedAppContainer` failed with `ERROR_INVALID_PARAMETER`
+    (87) and wrote nothing, so `enter` refused an LPAC helper (CI, 2026-12-08). The
+    attributes' buffer holds pointers into itself; each pointer and length is checked to lie
+    inside it, aligned, before it is read, and a missing attribute or a buffer that does not
+    read so fails;
+  - the buffer is the kernel's `TOKEN_SECURITY_ATTRIBUTES_INFORMATION` with
+    `TOKEN_SECURITY_ATTRIBUTE_V1`s (`ntseapi.h`), declared in `sandbox/windows.rs` with the
+    bindings' `UNICODE_STRING`, as the bindings leave them out, and their sizes and offsets are
+    pinned for 64 and 32 bits. Each name is counted in bytes, not ended by a NUL, and read by
+    its length: even, at most its maximum and 512 bytes. It was first read as
+    `CLAIM_SECURITY_ATTRIBUTES_INFORMATION`, whose header is alike but whose attribute names
+    its name with a bare pointer, 32 bytes to the kernel's 40 on x64: the first name's
+    "pointer" was its length and lay outside the buffer, so the check failed closed (CI,
+    2026-12-08);
+  - the process is in a job, whose own limits have one active process, kill on close, death on
+    an unhandled exception, a process memory limit and every UI restriction;
+  - each mitigation is on, read back with `GetProcessMitigationPolicy`.
+
+  The policies' structures come from the bindings. Their flags are bit fields, which the
+  bindings leave out, so each bit is written from `winnt.h`, as the creation flags are from
+  `winbase.h`. Two things show a wrong one:
+  - unit tests: each creation flag is "always on" in a field of its own, and outside the
+    sandbox each mitigation reads as off, so no check passes by reading nothing;
+  - the stand-in: a child, started as the helper is, reads each check back and reports one row
+    for each, so a wrong bit is a failing row in CI.
+
+  The stand-in also proves LPAC by what it does: a file readable through ALL APPLICATION
+  PACKAGES (`S-1-15-2-1`) is refused to it, and one readable through ALL RESTRICTED
+  APPLICATION PACKAGES (`S-1-15-2-2`), the control, reads. An AppContainer's access is what
+  both its user and its package SIDs are granted, so each file has two ACEs, read for the
+  user's SID (from `TokenUser`, no name resolved) and read for its package SID, set with
+  `SetEntriesInAclW` and `SetNamedSecurityInfoW`, protected from its directory's. With the
+  package SID's ACE alone, both were refused (CI, 2026-12-08), which proved nothing.
+
+  `sandbox::checks` gives each check by name, for the stand-in, and on Windows
+  `sandbox::token_attributes` the token's security attributes' names, or which step of reading
+  them stopped, for diagnosis and for the LPAC check, through the same bounds.
+  `Profile::Fonts` fails on Windows: no PDFs there.
+- **The channel's frame.** The messages are unchanged, and so is the protocol's version. On
+  Windows a request's bytes are followed by the value of its handle in the helper, eight bytes,
+  little endian; a reply by nothing. oso duplicates the section or the file just before it
+  sends: `SharedMap::send_to`, or `helper_pipe::send_file` with read access alone.
+- **Taking a handle.** The helper takes each value as the request's kind says: the section for
+  the first message (`helper_pipe::take_section`, which refuses a null or pseudo handle), a
+  disk file, checked, for any other (`take_file`). That is `oso-view`'s one `unsafe` block, in
+  the Windows channel (the coordinator, 2026-12-08). `oso-view-helper` has
+  `#![deny(unsafe_code)]`.
+- **`Job::file` is a `std::fs::File`** on every system, not an `OwnedFd` (the coordinator,
+  2026-12-08).
+- **The file's identity.** `file_meta::stat_open` on Windows asks the handle alone
+  (`GetFileInformationByHandle`): the volume's serial number for the device, the file's index
+  for the inode, its size and when it was last written. The helper reads at an offset with
+  `seek_read`, which moves the handle's offset; reading a whole file seeks to its start first.
+- **The client.** The helper's start and its sends are in `client/helper.rs`, one version per
+  system. On Windows it starts the helper with `spawn_sandboxed`, its job's memory limit at
+  `Bounds::memory`; the rest of the client is the same on every system.
+- **Tests on Windows** (`oso-view-helper/tests/helper/windows.rs`, from `helper.rs`, so no
+  test target is added):
+  - without pipes the helper stops with exit 2, and with pipes but no sandbox with exit 3;
+  - through the client, it gives a picture's size and pixels;
+  - in its sandbox it answers requests until the channel closes, refuses another protocol
+    version with exit 5 and a second mapping with exit 4, and answers every format and the
+    crafted files.
+
+  The helper's in-process tests run there too. The client's own tests use shell stand-ins,
+  so they stay Unix-only.
+- **Random bytes on Windows.** `random::fill` was a stub there that refused, and the helper's
+  tests name their files with it, so they could not run (CI, 2026-12-08). It now asks
+  `BCryptGenRandom` for the system's preferred generator, in chunks of at most `u32::MAX`
+  bytes, and a status other than success is an error that names it (the coordinator,
+  2026-12-08). The workspace turns on windows-sys's `Win32_Security_Cryptography` for it; no
+  crate is added. So `C-c C-d`'s draft-request id and a hosted session's id now work on
+  Windows too: ADR 0127 has an erratum for it.
+
+## Step 9c-3, as built
+
+- **Images on Windows.** `sandbox::SUPPORTED` holds on Windows on x86_64 and aarch64, as on
+  Linux (the coordinator, 2026-12-08); CI proves x86_64 only. oso's images host, the PDF
+  commands it calls and the thumbnails' ids build on Unix and Windows; `images/none.rs` is left
+  for a system with neither. PDFs stay macOS's: off it, a PDF's view says so before any helper
+  is asked (ADR 0249).
+- **Finding the helper.** oso looks for `oso-view-helper` with the system's suffix, `.exe` on
+  Windows, beside its own canonical path. Windows' canonical paths are verbatim: a drive's,
+  `\\?\C:\`, loses the prefix, which starting a process does not reliably take, and a share's,
+  `\\?\UNC\`, or any other verbatim one, is refused, so no helper starts from a share rather
+  than a guess at its plain spelling (the coordinator, 2026-12-08).
+- **No Windows install (the coordinator, 2026-12-08).** Windows has none yet, and the person's
+  docs still say it is not supported. Packaging is the rule only: the helper, built in a cargo
+  invocation of its own with `oso-view-helper/helper`, sits beside `oso.exe`. `docs/dev/security.md`
+  says so, with what persists, the profile and the executable's ACE, and a PowerShell snippet
+  that removes the profile through `DeleteAppContainerProfile`, marked as not run.
+- **Proof.** CI's `windows-latest` builds the host and runs its unit tests, among them the
+  helper's path; the helper's own Windows tests start it through the client in its sandbox and
+  get pixels back. What no CI job shows is oso itself opening a picture on Windows end to end:
+  Windows has no e2e and no control socket.

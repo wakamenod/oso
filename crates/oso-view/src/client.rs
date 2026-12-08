@@ -23,23 +23,22 @@
 //! - Dropping the [`Viewer`] ends its thread and the helper within a slice, without waiting.
 
 use std::ffi::OsString;
+use std::fs::File;
 use std::io;
-use std::os::fd::{AsFd, OwnedFd};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use oso_platform::control::ControlStream;
-use oso_platform::process::{Child, Executable, PassedFd, Sink, Source, Spawn, spawn};
-use oso_platform::shared_map::SharedMap;
+use oso_platform::process::Executable;
 
 use crate::channel::Channel;
 use crate::limits;
 use crate::message::{Format, OutlineEntry, PROTOCOL_VERSION, PageText, Refusal, Reply, Request};
 
 use check::checked;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use check::premultiply;
+use helper::Helper;
 
 /// Called on the viewer's thread each time an answer is ready to [`Viewer::take`].
 pub type Wake = Box<dyn Fn() + Send>;
@@ -107,7 +106,7 @@ pub enum Ask {
 #[derive(Debug)]
 pub struct Job {
     pub slot: u64,
-    pub file: OwnedFd,
+    pub file: File,
     pub ask: Ask,
 }
 
@@ -252,24 +251,6 @@ enum Life {
     },
 }
 
-/// A helper that is ready: its process, the channel to it, the mapping it writes, and the
-/// replies its reader thread has read.
-struct Helper {
-    child: Child,
-    channel: Channel,
-    map: SharedMap,
-    replies: Receiver<io::Result<Reply>>,
-}
-
-impl Drop for Helper {
-    /// Killed and reaped: no helper outlives the one oso holds. Neither does anything once
-    /// it has been waited for.
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
 /// How a helper's turn ended early.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Ended {
@@ -387,48 +368,14 @@ impl Worker {
 
     /// A new helper, given the mapping and ready for requests.
     fn start_helper(&self) -> Result<Helper, Ended> {
-        let map = SharedMap::create(limits::MAP_LEN).map_err(|_| Ended::NotStarted)?;
-        let (ours, theirs) = ControlStream::pair().map_err(|_| Ended::NotStarted)?;
-        let reader = ours.try_clone().map_err(|_| Ended::NotStarted)?;
-        let child = spawn(&Spawn {
-            executable: &self.program,
-            args: &self.args,
-            cwd: None,
-            project: None,
-            inherit: &[],
-            stdin: Source::Closed,
-            stdout: Sink::Null,
-            stderr: Sink::Null,
-            own_process_group: false,
-            own_session: false,
-            set: &[],
-            terminal: None,
-            pass_fd: Some(PassedFd::new(theirs.as_fd())),
-            args_logged: true,
-        })
-        .map_err(|_| Ended::NotStarted)?;
-        drop(theirs);
-        let (sender, replies) = mpsc::channel();
-        let mut helper = Helper {
-            child,
-            channel: Channel::new(ours),
-            map,
-            replies,
-        };
-        std::thread::Builder::new()
-            .name("oso-view-replies".into())
-            .spawn(move || read_replies(&Channel::new(reader), &sender))
-            .map_err(|_| Ended::NotStarted)?;
+        let mut helper =
+            Helper::start(&self.program, &self.args, self.bounds).map_err(|_| Ended::NotStarted)?;
         let map_len = u32::try_from(limits::MAP_LEN).map_err(|_| Ended::NotStarted)?;
         let hello = Request::Hello {
             version: PROTOCOL_VERSION,
             map_len,
         };
-        if helper
-            .channel
-            .send_request(&hello, helper.map.as_fd())
-            .is_err()
-        {
+        if helper.send_hello(&hello).is_err() {
             return Err(ending(&mut helper));
         }
         match self.await_reply(&mut helper)? {
@@ -458,11 +405,7 @@ impl Worker {
             Ask::Labels => Request::Labels { id },
             Ask::Text { page } => Request::Text { id, page },
         };
-        if helper
-            .channel
-            .send_request(&request, job.file.as_fd())
-            .is_err()
-        {
+        if helper.send(&request, &job.file).is_err() {
             return Err(ending(helper));
         }
         let reply = self.await_reply(helper)?;
@@ -535,5 +478,6 @@ fn answer_for(ended: Ended) -> Answer {
 }
 
 mod check;
-#[cfg(test)]
+mod helper;
+#[cfg(all(test, unix))]
 mod tests;

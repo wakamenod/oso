@@ -489,7 +489,34 @@ fn environment_block(environment: &[(OsString, OsString)]) -> io::Result<Vec<u16
 mod tests {
     use std::ffi::OsString;
 
-    use super::{command_line, environment_block};
+    use super::{
+        EXTENSION_POINT_DISABLE, IMAGE_LOAD_NO_LOW_LABEL, IMAGE_LOAD_NO_REMOTE, MITIGATIONS,
+        PROHIBIT_DYNAMIC_CODE, STRICT_HANDLE_CHECKS, WIN32K_SYSTEM_CALL_DISABLE, command_line,
+        environment_block,
+    };
+
+    /// `winbase.h` gives each policy a field of four bits, whose low two say "always on" as 1.
+    /// So each value is 1 at the start of a field of its own: the field's number, as
+    /// `winbase.h` counts them, times four. The helper reads each one back in its sandbox, so
+    /// a wrong one is a failing row in CI, not a silent pass.
+    #[test]
+    fn each_mitigation_is_always_on_in_its_own_field() {
+        let fields = [
+            (STRICT_HANDLE_CHECKS, 6),
+            (WIN32K_SYSTEM_CALL_DISABLE, 7),
+            (EXTENSION_POINT_DISABLE, 8),
+            (PROHIBIT_DYNAMIC_CODE, 9),
+            (IMAGE_LOAD_NO_REMOTE, 13),
+            (IMAGE_LOAD_NO_LOW_LABEL, 14),
+        ];
+        let mut all = 0;
+        for (value, field) in fields {
+            assert_eq!(value, 1 << (field * 4), "field {field}");
+            assert_eq!(all & value, 0, "field {field} twice");
+            all |= value;
+        }
+        assert_eq!(all, MITIGATIONS);
+    }
 
     fn line(args: &[&str]) -> String {
         let args: Vec<OsString> = args.iter().map(OsString::from).collect();

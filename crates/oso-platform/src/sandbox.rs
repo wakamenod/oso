@@ -14,6 +14,10 @@
 //!   and times are then asked of a file by its descriptor alone, with
 //!   [`file_meta::stat_open`](crate::file_meta::stat_open): the standard library's `metadata`
 //!   asks `statx`, which the filter refuses. [`Profile::Fonts`] is not there, as PDFs are not.
+//! - On Windows a process cannot shut itself in: `process::spawn_sandboxed` starts the helper
+//!   in an AppContainer, with mitigations, in a job. There [`enter`] changes nothing and only
+//!   checks all of it (`windows`), each check by name in [`checks`]; it fails if any does not
+//!   pass. [`Profile::Fonts`] is not there, as PDFs are not.
 //! - Elsewhere there is no sandbox yet (ADR 0251), and [`enter`] fails. A caller fails closed:
 //!   what needed the sandbox does not run.
 
@@ -30,15 +34,19 @@ mod filter;
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 mod linux;
+#[cfg(windows)]
+mod windows;
 
 use std::io;
 
 /// Whether [`enter`] can shut this process in on this system, with
-/// [`Profile::PureComputation`].
+/// [`Profile::PureComputation`]: whether oso starts the view helper here. On Windows oso starts
+/// it in its sandbox and [`enter`] checks that sandbox (ADR 0251, step 9c-3). Linux and Windows
+/// count on x86_64 and aarch64, the architectures their sandboxes are written and built for.
 pub const SUPPORTED: bool = cfg!(any(
     target_os = "macos",
     all(
-        target_os = "linux",
+        any(target_os = "linux", target_os = "windows"),
         any(target_arch = "x86_64", target_arch = "aarch64")
     )
 ));
@@ -77,6 +85,25 @@ pub const FONTS_PROFILE: &str = r#"(version 1)
 /// must then not go on with what needed the sandbox.
 pub fn enter(profile: Profile) -> io::Result<()> {
     imp::enter(profile)
+}
+
+/// Each of Windows' checks by name, and whether this process passes it, as [`enter`] reads
+/// them: the token, the job and each mitigation.
+#[cfg(windows)]
+pub fn checks() -> Vec<(&'static str, bool)> {
+    windows::checks()
+}
+
+/// The names of this process's token's security attributes on Windows, where [`enter`] looks
+/// for the one that marks a less privileged AppContainer; or where reading them stopped. Every
+/// pointer in what the system wrote is checked to lie inside it first.
+///
+/// # Errors
+///
+/// If the token gives none, or what it gives does not read so: which step stopped.
+#[cfg(windows)]
+pub fn token_attributes() -> Result<Vec<String>, &'static str> {
+    windows::token_attributes()
 }
 
 #[cfg(target_os = "macos")]
@@ -149,12 +176,30 @@ mod imp {
     }
 }
 
+#[cfg(windows)]
+mod imp {
+    use std::io;
+
+    use super::Profile;
+
+    pub(super) fn enter(profile: Profile) -> io::Result<()> {
+        match profile {
+            Profile::PureComputation => super::windows::enter(),
+            Profile::Fonts => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "PDFs have no sandbox on Windows",
+            )),
+        }
+    }
+}
+
 #[cfg(not(any(
     target_os = "macos",
     all(
         target_os = "linux",
         any(target_arch = "x86_64", target_arch = "aarch64")
-    )
+    ),
+    windows
 )))]
 mod imp {
     use std::io;
@@ -176,13 +221,23 @@ mod tests {
     #[cfg(not(any(
         target_os = "macos",
         all(
-            target_os = "linux",
+            any(target_os = "linux", target_os = "windows"),
             any(target_arch = "x86_64", target_arch = "aarch64")
         )
     )))]
     #[test]
     fn there_is_no_sandbox_here_and_entering_fails() {
         const { assert!(!super::SUPPORTED) };
+        assert!(super::enter(super::Profile::PureComputation).is_err());
+        assert!(super::enter(super::Profile::Fonts).is_err());
+    }
+
+    /// On Windows oso starts the helper in its sandbox, and this process, a test's, is not in
+    /// one: entering checks, and refuses.
+    #[cfg(all(windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
+    #[test]
+    fn on_windows_the_helper_is_started_and_entering_outside_its_sandbox_fails() {
+        const { assert!(super::SUPPORTED) };
         assert!(super::enter(super::Profile::PureComputation).is_err());
         assert!(super::enter(super::Profile::Fonts).is_err());
     }

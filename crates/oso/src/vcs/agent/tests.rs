@@ -116,7 +116,7 @@ fn lines_shaped_like_secrets_are_left_out_of_a_fix_request_and_counted() {
     assert!(!plain.contains("left out"), "{plain}");
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
 fn an_id_is_eight_hex_digits_and_they_differ() {
     let (one, two) = (super::request_id().unwrap(), super::request_id().unwrap());
@@ -125,11 +125,11 @@ fn an_id_is_eight_hex_digits_and_they_differ() {
     assert_ne!(one, two);
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 #[test]
 fn an_id_is_refused_with_why_where_oso_has_no_random_bytes() {
     let why = super::request_id().unwrap_err();
-    assert!(why.contains("only on Unix yet"), "{why}");
+    assert!(why.contains("not on this system yet"), "{why}");
 }
 
 #[test]
