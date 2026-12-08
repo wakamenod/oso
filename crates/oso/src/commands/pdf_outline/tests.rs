@@ -145,7 +145,7 @@ fn the_end_is_the_last_entry_that_shows_and_the_mark_is_set() {
 }
 
 #[test]
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn a_long_outline_shows_its_top_level_and_a_short_one_all_of_it() {
     let rows_of_frame = editor("text").frame().size().rows;
     let long: Vec<String> = (0..rows_of_frame * 2)
@@ -174,7 +174,7 @@ fn a_long_outline_shows_its_top_level_and_a_short_one_all_of_it() {
 }
 
 #[test]
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn the_entry_dot_goes_to_shows_with_the_children_of_each_entry_above_it() {
     let (mut editor, id) = outline(TEXT);
     ok(&mut editor, "outline-hide-sublevels", number(1));

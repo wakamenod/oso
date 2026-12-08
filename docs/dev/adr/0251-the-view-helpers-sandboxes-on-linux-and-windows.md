@@ -1,7 +1,7 @@
 # 0251. The view helper's sandboxes on Linux and Windows
 
-- Status: Accepted (the author, 2026-12-07); steps 9b and 9c-1 as built (2026-12-07); step
-  9c-2 as built (2026-12-08)
+- Status: Accepted (the author, 2026-12-07); steps 9b and 9c-1 as built (2026-12-07); steps
+  9c-2 and 9c-3 as built (2026-12-08)
 - Date: 2026-12-07
 
 ## Context
@@ -488,3 +488,25 @@ Each is one PR. Images turn on for a system only in that system's last PR.
   2026-12-08). The workspace turns on windows-sys's `Win32_Security_Cryptography` for it; no
   crate is added. So `C-c C-d`'s draft-request id and a hosted session's id now work on
   Windows too: ADR 0127 has an erratum for it.
+
+## Step 9c-3, as built
+
+- **Images on Windows.** `sandbox::SUPPORTED` holds on Windows on x86_64 and aarch64, as on
+  Linux (the coordinator, 2026-12-08); CI proves x86_64 only. oso's images host, the PDF
+  commands it calls and the thumbnails' ids build on Unix and Windows; `images/none.rs` is left
+  for a system with neither. PDFs stay macOS's: off it, a PDF's view says so before any helper
+  is asked (ADR 0249).
+- **Finding the helper.** oso looks for `oso-view-helper` with the system's suffix, `.exe` on
+  Windows, beside its own canonical path. Windows' canonical paths are verbatim: a drive's,
+  `\\?\C:\`, loses the prefix, which starting a process does not reliably take, and a share's,
+  `\\?\UNC\`, or any other verbatim one, is refused, so no helper starts from a share rather
+  than a guess at its plain spelling (the coordinator, 2026-12-08).
+- **No Windows install (the coordinator, 2026-12-08).** Windows has none yet, and the person's
+  docs still say it is not supported. Packaging is the rule only: the helper, built in a cargo
+  invocation of its own with `oso-view-helper/helper`, sits beside `oso.exe`. `docs/dev/security.md`
+  says so, with what persists, the profile and the executable's ACE, and a PowerShell snippet
+  that removes the profile through `DeleteAppContainerProfile`, marked as not run.
+- **Proof.** CI's `windows-latest` builds the host and runs its unit tests, among them the
+  helper's path; the helper's own Windows tests start it through the client in its sandbox and
+  get pixels back. What no CI job shows is oso itself opening a picture on Windows end to end:
+  Windows has no e2e and no control socket.

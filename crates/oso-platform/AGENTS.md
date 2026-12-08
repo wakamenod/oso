@@ -24,8 +24,8 @@ memory object on macOS, a sealed `memfd` on Linux, a section backed by the page 
 mitigations, in a job, and `helper_pipe` holds its two pipes and duplicates a file or the
 section into it. oso's side maps it read-only and only copies
 out of it; the helper's alone writes. `sandbox` shuts the calling process into the system's
-sandbox, on macOS and on Linux on x86_64 and aarch64 (ADR 0251); on Windows it only checks the
-sandbox oso started the helper in (`sandbox/windows.rs`: the token, the job, each mitigation,
+sandbox, on macOS and on Linux on x86_64 and aarch64 (ADR 0251); on Windows, on those two, it
+only checks the sandbox oso started the helper in (`sandbox/windows.rs`: the token, the job, each mitigation,
 each by name in `sandbox::checks`, and the token's attributes in `sandbox::token_attributes`);
 elsewhere it fails, and nothing that needed it runs (ADR 0231).
 `file_meta::stat_open` asks a file by its descriptor or handle alone, and `helper_pipe::take_file`

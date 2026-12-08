@@ -40,13 +40,13 @@ mod windows;
 use std::io;
 
 /// Whether [`enter`] can shut this process in on this system, with
-/// [`Profile::PureComputation`]: whether oso starts the view helper here. On Windows [`enter`]
-/// already checks the sandbox oso starts the helper in, but this stays false until oso starts
-/// it there (ADR 0251, step 9c-3).
+/// [`Profile::PureComputation`]: whether oso starts the view helper here. On Windows oso starts
+/// it in its sandbox and [`enter`] checks that sandbox (ADR 0251, step 9c-3). Linux and Windows
+/// count on x86_64 and aarch64, the architectures their sandboxes are written and built for.
 pub const SUPPORTED: bool = cfg!(any(
     target_os = "macos",
     all(
-        target_os = "linux",
+        any(target_os = "linux", target_os = "windows"),
         any(target_arch = "x86_64", target_arch = "aarch64")
     )
 ));
@@ -221,13 +221,23 @@ mod tests {
     #[cfg(not(any(
         target_os = "macos",
         all(
-            target_os = "linux",
+            any(target_os = "linux", target_os = "windows"),
             any(target_arch = "x86_64", target_arch = "aarch64")
         )
     )))]
     #[test]
     fn there_is_no_sandbox_here_and_entering_fails() {
         const { assert!(!super::SUPPORTED) };
+        assert!(super::enter(super::Profile::PureComputation).is_err());
+        assert!(super::enter(super::Profile::Fonts).is_err());
+    }
+
+    /// On Windows oso starts the helper in its sandbox, and this process, a test's, is not in
+    /// one: entering checks, and refuses.
+    #[cfg(all(windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
+    #[test]
+    fn on_windows_the_helper_is_started_and_entering_outside_its_sandbox_fails() {
+        const { assert!(super::SUPPORTED) };
         assert!(super::enter(super::Profile::PureComputation).is_err());
         assert!(super::enter(super::Profile::Fonts).is_err());
     }

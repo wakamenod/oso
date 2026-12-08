@@ -213,7 +213,7 @@ fn go(ctx: &mut Ctx<'_>, line: usize, mark: bool) {
 
 /// Shows only the top level of outline buffer `id` if it is longer than one and a half frames,
 /// as pdf-tools' outline opens, and every line otherwise; the folds it had go.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub(crate) fn fold_long(editor: &mut Editor, id: BufferId) {
     let Some(buffer) = editor.buffer(id) else {
         return;
@@ -230,7 +230,7 @@ pub(crate) fn fold_long(editor: &mut Editor, id: BufferId) {
 
 /// Shows `line` of outline buffer `id`, as pdf-tools' `.` does before it goes there: the
 /// children of each hidden entry above it.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub(crate) fn open_to(editor: &mut Editor, id: BufferId, line: usize) {
     let Some(buffer) = editor.buffer(id) else {
         return;

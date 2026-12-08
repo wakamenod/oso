@@ -116,8 +116,11 @@ impl Dispatcher {
     /// A PDF's search reads its string in `prompt`, or none does (ADR 0231, step 6b): its
     /// prompt gets the search's `C-s` and `C-r`.
     #[cfg_attr(
-        not(unix),
-        expect(dead_code, reason = "the images host, which searches PDFs, is Unix's")
+        not(any(unix, windows)),
+        expect(
+            dead_code,
+            reason = "the images host, which searches PDFs, is Unix's and Windows'"
+        )
     )]
     pub(crate) fn set_pdf_search(&mut self, prompt: Option<oso_core::minibuffer::PromptId>) {
         self.keymaps.pdf_searching = prompt;

@@ -25,7 +25,7 @@ pub(in crate::app) enum ImageShows {
     /// The picture, decoded for the window, how it shows there, the matches marked on it, and
     /// how a PDF's page is coloured again (ADR 0231, step 5e-2).
     #[cfg_attr(
-        not(unix),
+        not(any(unix, windows)),
         expect(
             dead_code,
             reason = "no picture is decoded where the helper has no client"

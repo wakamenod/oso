@@ -1,6 +1,6 @@
-//! Pictures where oso has no client of the view helper yet, Windows (ADR 0231): each tiled
-//! window that shows an image-mode or pdf-view-mode buffer says that they are not shown there,
-//! and agents learn only its kind and mode.
+//! Pictures where oso has no client of the view helper, a system other than Unix and Windows
+//! (ADR 0231, ADR 0251): each tiled window that shows an image-mode or pdf-view-mode buffer says
+//! that they are not shown there, and agents learn only its kind and mode.
 //!
 //! Must not depend on: the view helper or its client, which this system does not build.
 
