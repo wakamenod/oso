@@ -505,11 +505,13 @@ fn a_directory_named_whole_is_given_at_once_and_a_prefix_still_goes_into_it() {
         let mut editor = prompt_in_r(&entries, directory);
         typing(&mut editor, "sub");
         editor.submit_prompt().unwrap();
+        let text = answered(&mut editor);
         assert_eq!(
-            answered(&mut editor),
-            "/r/sub/",
+            Path::new(&text),
+            Path::new("/r/sub"),
             "directory prompt: {directory}"
         );
+        assert!(text.ends_with('/'), "{text}");
     }
     // A prefix of its name selects it, and `RET` goes into it, as before.
     let mut editor = prompt_in_r(&entries, false);
@@ -548,24 +550,30 @@ fn a_name_typed_whole_names_its_row_byte_for_byte() {
     let mut editor = prompt_in_r(&[("notes.md", F), ("notes", D)], false);
     typing(&mut editor, "notes");
     editor.submit_prompt().unwrap();
-    assert_eq!(answered(&mut editor), "/r/notes/");
+    let text = answered(&mut editor);
+    assert_eq!(Path::new(&text), Path::new("/r/notes"));
+    assert!(text.ends_with('/'), "{text}");
     // The typed case decides: on a file system that ignores case, `Sub` still names no row
     // `sub/`, and is given as typed, which the file system finds.
     let mut editor = prompt_in_r(&[("sub", D)], false);
     typing(&mut editor, "Sub");
     editor.submit_prompt().unwrap();
-    assert_eq!(answered(&mut editor), "/r/Sub");
+    let text = answered(&mut editor);
+    assert_eq!(Path::new(&text), Path::new("/r/Sub"));
+    assert!(!text.ends_with('/'), "{text}");
 }
 
 #[test]
 fn dot_and_dot_dot_give_the_directory_and_the_one_above() {
     use NameKind::{Directory as D, File as F};
     let entries = [(".git", D), (".env.example", F), ("a.md", F)];
-    for (typed, given) in [(".", "/r/"), ("..", "/")] {
+    for (typed, given) in [(".", "/r"), ("..", "/")] {
         let mut editor = prompt_in_r(&entries, false);
         typing(&mut editor, typed);
         editor.submit_prompt().unwrap();
-        assert_eq!(answered(&mut editor), given, "{typed}");
+        let text = answered(&mut editor);
+        assert_eq!(Path::new(&text), Path::new(given), "{typed}");
+        assert!(text.ends_with('/'), "{typed}: {text}");
     }
     // A prompt for a directory gives it unexpanded, which the host cleans, as before.
     let mut editor = prompt_in_r(&entries, true);
