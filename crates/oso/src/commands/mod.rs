@@ -136,6 +136,8 @@ const TABLES: &[&[Command]] = &[
     browser::page_list::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::answers::COMMANDS,
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser::bookmarks::COMMANDS,
     calendar::COMMANDS,
     case::COMMANDS,
     comment::COMMANDS,
@@ -1036,6 +1038,14 @@ mod tests {
         "browser-show-site-forget-host",
     ];
 
+    /// The bookmarks are the person's addresses (ADR 0253).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    const BROWSER_BOOKMARKS: [&str; 3] = [
+        "browser-bookmark-page",
+        "browser-list-bookmarks",
+        "browser-bookmark-delete-confirmed",
+    ];
+
     /// The commands the agent channel refuses (ADR 0085). A change here is a change to what an
     /// agent may do in a person's editor, so it shows in review.
     #[test]
@@ -1122,7 +1132,7 @@ mod tests {
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         expected.extend(BROWSER_FIND);
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        expected.extend(BROWSER_SITES);
+        expected.extend(BROWSER_SITES.into_iter().chain(BROWSER_BOOKMARKS));
         expected.sort_unstable();
         assert_eq!(person, expected);
     }

@@ -6,6 +6,7 @@
 //! page (B4a). `f` and `F` label its links for link hints (B4b), whose own keys follow while
 //! they are up. `t` reads its text into a buffer of its own (B4c), whose `RET` follows a link
 //! mark. `&` opens it in Brave (B4f). `a` lends the page to an agent, or ends its loan (B6c).
+//! `D` bookmarks it (ADR 0253, whose commands are in [`super::bookmarks`]).
 //! `/` and `C-s` find a string in it as it is typed, `C-r` backward, `C-s` and `C-r` in a field
 //! too ("Find in a page", whose commands are in [`super::find`]).
 //! The Edit menu's items have the Mac's keys, Command being Meta, in a field or not: `M-c`
@@ -67,6 +68,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("T", "browser-list-pages"),
     // The side's pages, in place of the toggles, on any page (ADR 0253).
     ("C-c t", "browser-list-pages"),
+    ("D", "browser-bookmark-page"),
     ("/", "browser-find"),
     ("C-s", "browser-find"),
     ("C-r", "browser-find-backward"),

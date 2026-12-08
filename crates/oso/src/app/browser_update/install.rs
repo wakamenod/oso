@@ -251,6 +251,9 @@ impl App {
                 | BrowserRequest::ForgetShowSite(_)
                 | BrowserRequest::ListPages { .. }
                 | BrowserRequest::PageList(_)
+                | BrowserRequest::Bookmark(_)
+                | BrowserRequest::ListBookmarks
+                | BrowserRequest::BookmarkDeleteConfirmed
                 | BrowserRequest::QuoteNext => {}
             }
         }

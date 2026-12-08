@@ -39,7 +39,7 @@ use super::names::{note_title, page_name};
 use super::pages::Page;
 use crate::sessions::spaces::{AreaSide, SpaceId};
 
-mod file;
+pub(super) mod file;
 
 use file::{Job, MAX_PAGES, Read, Said, Saved, run, saved_address};
 

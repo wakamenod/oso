@@ -37,6 +37,7 @@ mod address;
 mod agent;
 mod ahead;
 mod area_file;
+mod bookmarks;
 mod brave;
 mod carried;
 mod downloads;
@@ -178,6 +179,8 @@ pub(super) struct Browser {
     ahead: ahead::Ahead,
     /// The browser area's width, remembered on disk (ADR 0234).
     area_file: area_file::AreaFile,
+    /// The person's bookmarks, and `*Bookmarks*` while it shows (ADR 0253).
+    bookmarks: bookmarks::Bookmarks,
 }
 
 impl Browser {
@@ -214,6 +217,13 @@ impl Browser {
                 (!cfg!(test))
                     .then(oso_platform::privacy::state_dir)
                     .flatten(),
+            ),
+            // Never a test's either.
+            bookmarks: bookmarks::Bookmarks::start(
+                (!cfg!(test))
+                    .then(oso_platform::privacy::state_dir)
+                    .flatten()
+                    .map(|state| state.join("browser")),
             ),
         }
     }
@@ -366,6 +376,9 @@ impl App {
                 | BrowserRequest::ShowSitesPrompt
                 | BrowserRequest::ForgetShowSite(_) => self.agent_sites_request(request),
                 BrowserRequest::ListPages { all } => self.list_pages(all),
+                BrowserRequest::Bookmark(buffer) => self.bookmark_page(buffer),
+                BrowserRequest::ListBookmarks => self.list_bookmarks(),
+                BrowserRequest::BookmarkDeleteConfirmed => self.bookmark_delete_confirmed(),
                 BrowserRequest::PageList(act) => self.page_list_act(act),
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion
@@ -382,6 +395,7 @@ impl App {
         self.sync_questions();
         self.settle_page_list();
         self.sync_saved_pages();
+        self.settle_bookmark_list();
     }
 
     /// Loads CEF if a page waits for it and nothing holds it back. Says nothing: each page's

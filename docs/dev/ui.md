@@ -545,8 +545,8 @@ planned.
     theme drawn now, and spaces (`s`, [ADR 0194](adr/0194-spaces-on-and-off.md)). Each toggle shows `[x]` or `[ ]`, and every head closes the menu.
     On a page buffer `C-c t` is the list of the side's pages instead (ADR 0253).
   - `web` on `C-c w`, in a build with the browser only ([ADR 0253](adr/0253-a-browser-area-for-each-space.md)):
-    the side's pages (`t`, every page with `C-u`), an address or a search (`w`), and the side's
-    area hidden or shown (`q`). `C-c b` is free.
+    the side's pages (`t`, every page with `C-u`), an address or a search (`w`), the bookmarks
+    (`b`), and the side's area hidden or shown (`q`). `C-c b` is free.
   - `windows`: the arrows resize the window by 3 and stay, `=` balances and stays, `-` and `/`
     split, `d` kills a buffer, `0` deletes the window and `O` the others, `b` switches buffer,
     `,` and `.` go to the previous and next buffer and stay, `f` finds a project's file and `F`

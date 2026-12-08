@@ -491,6 +491,10 @@ item notes when it must be settled.
   ([ADR 0253](adr/0253-a-browser-area-for-each-space.md), "Tokens in an address",
   `saved_pages::file::saved_address`). Decide whether the history takes the same rule, and what
   then becomes of the entries it holds already.
+- A filter for `*Pages*` and `*Bookmarks*` ([ADR 0253](adr/0253-a-browser-area-for-each-space.md)):
+  `C-s` in either is the global isearch over the rows written, and the list puts the cursor back
+  on its chosen row after each event, so it chooses nothing. A filter as one types, over every
+  row, not only those shown, would make `C-s` find a bookmark among 2,000.
 - A review's reject (ADR 0122, step 5) saves the text it put back with `[save]
   trim-whitespace` on, so trailing whitespace the file had is cleaned from the lines it reverted
   and the file is not quite what the review read; `[save] indent` does not run there

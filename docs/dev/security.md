@@ -478,6 +478,14 @@ features beyond the browser (T11).
   picks it. A file over 1 MiB or not the person's is not read, and is replaced only on a change.
   The agent channel never reads it, and the page buffers made from it are withheld from agents
   as every person's page is.
+- The bookmarks (ADR 0253, "Bookmarks"), `browser/bookmarks` in oso's state directory, are
+  private (`0600`) and hold the `http:` and `https:` addresses the person bookmarked with `D`,
+  their titles and when, and a deleted address with when, for 90 days: at most 2,000 and 2 MiB,
+  never an address with a user or a password, nor its fragment, nor its query when a parameter
+  is named as a credential (the rule of `browser/pages` above), nor an agent's page, a file's
+  page or one opened from withheld text. A file it could not read is never replaced. The agent
+  channel never reads it, `*Bookmarks*` is withheld from agents, and so are the echo of `D`
+  and `k`'s question, which name a title. Nothing is sent anywhere.
 - The messages the person sent from native composers
   ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), "The composer's history, as amended")
   are kept in `prompt-history` in oso's state directory, private (`0600`), in clear text, so as

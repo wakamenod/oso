@@ -278,7 +278,7 @@ fn mark(row: &Row) -> String {
 
 /// The letter that stands in for a page's icon: its host's first letter or digit, in capitals,
 /// or `·` for an address with none.
-fn icon_letter(address: &str) -> char {
+pub(in crate::app::browser) fn icon_letter(address: &str) -> char {
     host_of(address)
         .and_then(|host| host.chars().find(char::is_ascii_alphanumeric))
         .map_or('·', |c| c.to_ascii_uppercase())
@@ -288,7 +288,7 @@ fn icon_letter(address: &str) -> char {
 ///
 /// One pass, which stops at the first cluster past `width`: a long title costs what its first
 /// cells do.
-fn padded(text: &str, width: usize) -> String {
+pub(in crate::app::browser) fn padded(text: &str, width: usize) -> String {
     let mut out = String::new();
     let mut used = 0;
     // Where the text would be cut for the `…`, and the cells before it.
@@ -315,7 +315,7 @@ fn padded(text: &str, width: usize) -> String {
 }
 
 /// The cells `text` takes as oso draws it.
-fn cells(text: &str) -> usize {
+pub(in crate::app::browser) fn cells(text: &str) -> usize {
     text_clusters(text, 0).map(|cluster| cluster.cells).sum()
 }
 

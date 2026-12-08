@@ -1707,6 +1707,8 @@ pub oso_core::editor::BrowserRequest::AddressPrompt
 pub oso_core::editor::BrowserRequest::AddressPrompt::page: core::option::Option<oso_core::buffer::BufferId>
 pub oso_core::editor::BrowserRequest::AgentSitesPrompt
 pub oso_core::editor::BrowserRequest::Back(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::Bookmark(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::BookmarkDeleteConfirmed
 pub oso_core::editor::BrowserRequest::ClearHistory
 pub oso_core::editor::BrowserRequest::CopyAddress(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::Edit
@@ -1741,6 +1743,7 @@ pub oso_core::editor::BrowserRequest::InstallQuestion
 pub oso_core::editor::BrowserRequest::Lend(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::LendConfirmed
 pub oso_core::editor::BrowserRequest::LendTo(alloc::string::String)
+pub oso_core::editor::BrowserRequest::ListBookmarks
 pub oso_core::editor::BrowserRequest::ListPages
 pub oso_core::editor::BrowserRequest::ListPages::all: bool
 pub oso_core::editor::BrowserRequest::Open(alloc::string::String)

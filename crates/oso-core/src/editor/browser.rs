@@ -6,7 +6,8 @@
 //! find in it and the steps of the find, its updater to look for a new CEF build
 //! now rather than at its next daily check, and, for installing a build (step B7b), the
 //! question, its answer, and a rollback; an extension's page to choose and open (B5); and the
-//! list of the open pages, with what its keys do.
+//! list of the open pages, with what its keys do; and a page to bookmark, the bookmarks' list,
+//! and a deletion the person agreed to (ADR 0253).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the
 //! host maps a page buffer's id to its page, fetches and verifies off the UI thread.
@@ -116,6 +117,14 @@ pub enum BrowserRequest {
     ListPages { all: bool },
     /// Do `act` in that list, while its float shows.
     PageList(PageListAct),
+    /// Add the page buffer's page to the bookmarks, or move it first with its title
+    /// (`browser-bookmark-page`, ADR 0253).
+    Bookmark(BufferId),
+    /// Show the bookmarks, `*Bookmarks*`, in a buffer float (`browser-list-bookmarks`), with the
+    /// list of pages' keys.
+    ListBookmarks,
+    /// The person said yes to the host's question whether to delete the bookmark it named.
+    BookmarkDeleteConfirmed,
 }
 
 /// What [`BrowserRequest::PageList`] does in the list of the open pages.
