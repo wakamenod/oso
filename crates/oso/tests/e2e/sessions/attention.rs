@@ -213,9 +213,14 @@ fn spins(app: &mut App) {
             .as_str()
             .unwrap_or_default()
             .to_owned();
-        // The session's row, past the guide that hangs it from its worktree's (ADR 0140).
+        // The session's row, past the guide that hangs it from its worktree's (ADR 0140) and
+        // the open mark of the session shown (ADR 0254).
         list.lines()
-            .filter_map(|row| row.trim_start_matches([' ', '│', '├', '└']).chars().next())
+            .filter_map(|row| {
+                row.trim_start_matches([' ', '→', '│', '├', '└'])
+                    .chars()
+                    .next()
+            })
             .find(|c| SPINNER.contains(*c))
     };
     let first = app.wait_for("a spinning mark", |state| mark(state).is_some());
@@ -236,7 +241,7 @@ fn stop_asks_first(app: &mut App) {
     let working = |state: &Value| {
         let rows: Vec<&str> = sessions(state)["list"].as_str()?.lines().collect();
         rows.iter().rposition(|row| {
-            row.trim_start_matches([' ', '│', '├', '└'])
+            row.trim_start_matches([' ', '→', '│', '├', '└'])
                 .chars()
                 .next()
                 .is_some_and(|c| SPINNER.contains(c))

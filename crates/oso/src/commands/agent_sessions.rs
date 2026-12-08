@@ -31,7 +31,7 @@ pub use composer::{
     COMMANDS as COMPOSER_COMMANDS, EFFORT_LIST, MODEL_LIST, SLASH_LIST, composer_argument,
 };
 pub use list::COMMANDS as LIST_COMMANDS;
-pub use list::{FOLDS, GUIDES, ROW_MARKS, SESSION_RENAME_TO, row_mark};
+pub use list::{FOLDS, GUIDES, OPEN_MARK, ROW_MARKS, SESSION_RENAME_TO, row_mark};
 pub use mode::{ARCHIVE_LABEL, COMMANDS as MODE_COMMANDS, PIN_LABEL, SESSION_HELP, agents_menu};
 pub use native::{COMMANDS as NATIVE_COMMANDS, REMOTE_CONFIRMED, VISIT_PICK};
 pub use pulls::{COMMANDS as PULL_COMMANDS, KEYS as PULL_KEYS};
@@ -250,7 +250,9 @@ Each session reads as `*Spaces*` calls it, after its state's mark, with its stat
         name: "space-switch",
         doc: "Switch to a space, read with completion: the workplace of an issue, with its repositories, sessions and its own windows.
 
-The windows of the space left are kept for when it is shown again. A space shown the first time shows the session of its own shown last and the file of its places shown last side by side, the session's selected, or `*scratch*` alone with neither.",
+The windows of the space left are kept for when it is shown again. A space shown the first time shows the session of its own shown last and the file of its places shown last side by side, the session's selected, or `*scratch*` alone with neither.
+
+Then it shows the space's orchestrator, else the first session its rows in `*Spaces*` list that has a buffer, in the window that shows it, else in the selected window; the space in front's too.",
         args: ArgSpec::Listed {
             list: SPACES_LIST,
             prompt: "Space:",

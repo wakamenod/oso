@@ -2170,7 +2170,11 @@ a switch made with its command stands until that setting changes in the file
   `agent-restarts-ask` and `agent-restarts-allow` hold across restarts
   ([ADR 0230](adr/0230-agents-restart-oso-after-an-install.md)).
 - A space is a project with its sessions, and keeps its own windows. `C-c a j` (`space-switch`)
-  switches to another; showing a session of another space switches to it first. A space
+  switches to another and shows its orchestrator, else the first session its rows in `*Spaces*`
+  list, the space in front's too; `RET` on a space's row does the same
+  ([ADR 0254](adr/0254-a-space-switch-shows-its-orchestrator-and-the-open-sessions-mark.md)).
+  In `*Spaces*`, `→` in the first cell marks the row of the session the tree's window shows.
+  Showing a session of another space switches to it first. A space
   entered for the first time shows its last file and its last session side by side; one
   `space-new` just made shows `*scratch*` alone until its orchestrator starts there
   ([ADR 0159](adr/0159-space-new-starts-the-orchestrator-and-display-names.md)).

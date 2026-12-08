@@ -726,6 +726,14 @@ pub(super) fn list(state: &Value) -> String {
         .to_owned()
 }
 
+/// `row` with the open mark of the session shown read as the blank it stands in (ADR 0254).
+pub(super) fn open_blank(row: &str) -> String {
+    match row.strip_prefix('→') {
+        Some(rest) => format!(" {rest}"),
+        None => row.to_owned(),
+    }
+}
+
 /// The line of the list that starts with `start`, indent and all.
 pub(super) fn line_starting(state: &Value, start: &str) -> Option<usize> {
     list(state).lines().position(|row| row.starts_with(start))
@@ -819,7 +827,7 @@ fn the_pane_shows_spaces_their_repositories_worktrees_and_sessions() {
                 .any(|row| row.starts_with("    ") && row.contains("main  primary"))
             && list(state)
                 .lines()
-                .any(|row| row.starts_with("      ") && row.contains("repo"))
+                .any(|row| open_blank(row).starts_with("      ") && row.contains("repo"))
     });
     assert!(
         line_starting(&state, "   ▾ repo/") < line_starting(&state, "   ▾ other/"),
@@ -929,7 +937,7 @@ fn the_orchestrator_starts_in_the_spaces_directory_with_its_trusted_repositories
         space(state, "fix-login").is_some_and(|s| s["orchestrator"].is_string())
             && list(state)
                 .lines()
-                .any(|row| row.starts_with("  ") && row.contains("orchestrator"))
+                .any(|row| open_blank(row).starts_with("  ") && row.contains("orchestrator"))
     });
     assert!(
         line_starting(&state, " ▾ Fix login ").is_some(),

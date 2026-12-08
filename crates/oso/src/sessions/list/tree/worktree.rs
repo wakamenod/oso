@@ -244,7 +244,7 @@ pub(super) fn names(worktree: &Worktree) -> (String, Option<String>) {
 
 /// `sessions` as families: each top-level one in order, oso's own first, with the sessions
 /// nested under it among them. One whose chain of parents runs in a circle stays at the top.
-fn families<'e>(sessions: &[&'e Entry]) -> Vec<(&'e Entry, Vec<&'e Entry>)> {
+pub(super) fn families<'e>(sessions: &[&'e Entry]) -> Vec<(&'e Entry, Vec<&'e Entry>)> {
     let by_key: HashMap<Key, &Entry> = sessions.iter().map(|e| (e.key, *e)).collect();
     let top = |entry: &'e Entry| -> Key {
         let mut at = entry;

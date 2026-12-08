@@ -29,7 +29,7 @@ pub const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦'
 pub use crate::commands::agent_sessions::ROW_MARKS as MARKS;
 
 /// What a row of the list may have before its mark: the guides of a session's row (ADR 0140).
-pub use crate::commands::agent_sessions::GUIDES;
+pub use crate::commands::agent_sessions::{GUIDES, OPEN_MARK};
 
 /// The fewest cells a place is shown in after a name; with less room it is left out.
 const PLACE_FROM: usize = 6;
@@ -553,6 +553,8 @@ pub use tree::{ClosedSpace, Project, SpaceInput, SpaceRows, Tree, Worktree, spac
 
 #[cfg(test)]
 mod marks_tests;
+#[cfg(test)]
+mod open_tests;
 #[cfg(test)]
 mod remote_tests;
 #[cfg(test)]

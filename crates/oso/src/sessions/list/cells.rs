@@ -6,7 +6,7 @@
 use oso_core::display_map::cell::{Clusters, classify};
 
 use super::row::REMOTE;
-use super::{GUIDES, MARKS};
+use super::{GUIDES, MARKS, OPEN_MARK};
 
 /// How many cells `text` takes as oso draws it, cluster by cluster, so that an emoji sequence
 /// counts as the one glyph it is drawn as (ADR 0159). Clusters of two pieces joined in a row
@@ -66,12 +66,13 @@ fn char_cells(c: char) -> usize {
 }
 
 /// `text` without what it begins with that could pass for a row's start: blanks, the guides
-/// that hang a session's row (ADR 0140), marks and characters that take no cell. Every rule that
+/// that hang a session's row (ADR 0140), the open mark (ADR 0254), marks and characters that take no cell. Every rule that
 /// reads a row from the list's text skips blanks and guides, then reads a mark.
 pub fn unmarked(text: &str) -> &str {
     text.trim_start_matches(|c: char| {
         c.is_whitespace()
             || GUIDES.contains(c)
+            || c == OPEN_MARK
             || MARKS.contains(c)
             || REMOTE.contains(c)
             || char_cells(c) == 0

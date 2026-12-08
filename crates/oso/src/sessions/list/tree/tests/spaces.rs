@@ -183,6 +183,18 @@ fn the_session_shown_opens_its_rows_and_a_new_front_folds_the_others_again() {
     assert!(at(&text, "   ▾ b/").is_some(), "{text:?}");
     assert!(at(&text, "     ▾ x").is_some(), "{text:?}");
     assert!(text.iter().any(|row| row.contains("└ ■ c")), "{text:?}");
+    // Its row alone has the open mark in its first cell (ADR 0254), read past as a blank.
+    let open: Vec<&String> = text.iter().filter(|row| row.contains('→')).collect();
+    assert_eq!(open.len(), 1, "{text:?}");
+    assert!(
+        open[0].starts_with("→ ") && open[0].contains("└ ■ c"),
+        "{open:?}"
+    );
+    let plain = open[0].replacen('→', " ", 1);
+    assert_eq!(
+        crate::commands::agent_sessions::row_mark(open[0].chars()),
+        crate::commands::agent_sessions::row_mark(plain.chars()),
+    );
     // Folded again by hand while it stays shown, it stays folded.
     list.fold(&Line::Space(other.clone()));
     list.set_shown(Some(Key::Hosted(2)), &entries);

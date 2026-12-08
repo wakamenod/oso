@@ -25,8 +25,12 @@ pub const ROW_MARKS: &str = "▾▸⚠✗▶◆●○■⠋⠙⠹⠸⠼⠴⠦⠧
 /// The guides that hang a session's row from its worktree's (ADR 0140), before its mark.
 pub const GUIDES: &str = "│├└";
 
-/// What `?` says in `*Spaces*` (ADR 0131, ADR 0140): the marks, then the keys.
-pub const LEGEND: &str = "⚠ needs input  ✗ failed  ▶ working  ◆ ready for review  ● done  ○ idle  ■ stopped · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  </> width  k stop  A archive  R rename  e explain  o open PR  y copy PR link";
+/// The mark in the first cell of the row of the session the tree's window shows (ADR 0254):
+/// rows are read past it as past a blank.
+pub const OPEN_MARK: char = '→';
+
+/// What `?` says in `*Spaces*` (ADR 0131, ADR 0140, ADR 0254): the marks, then the keys.
+pub const LEGEND: &str = "⚠ needs input  ✗ failed  ▶ working  ◆ ready for review  ● done  ○ idle  ■ stopped  → open · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  </> width  k stop  A archive  R rename  e explain  o open PR  y copy PR link";
 
 /// How many columns `<` and `>` take from or give to the pane, once each (ADR 0131).
 pub const PANE_STEP: isize = 4;
@@ -36,11 +40,11 @@ pub const PANE_STEP: isize = 4;
 pub const FOLDS: [char; 2] = ['▾', '▸'];
 
 /// The row `line`, a line of the list's text, begins, if it begins one: its indent in cells
-/// past its guides, and its mark (ADR 0140). The one rule the keys and the mouse read rows by.
+/// past its guides and the open mark (ADR 0254), and its mark (ADR 0140). The one rule the keys and the mouse read rows by.
 pub fn row_mark(line: impl IntoIterator<Item = char>) -> Option<(usize, char)> {
     let mut indent = 0;
     let first = line.into_iter().find(|c| {
-        let lead = *c == ' ' || GUIDES.contains(*c);
+        let lead = *c == ' ' || *c == OPEN_MARK || GUIDES.contains(*c);
         indent += usize::from(lead);
         !lead
     });
