@@ -1,6 +1,6 @@
 # 0252. `RET` gives a name typed whole
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-08
 
 ## Context
@@ -77,7 +77,7 @@ add a prompt kind to `oso-core`'s API for one rare case.
 ## Changes to accepted ADRs
 
 Each passage stays in its ADR as written; what holds now follows it. The status of each ADR
-named gains `amended by 0252` once this ADR is accepted.
+named gains `amended by 0252`.
 
 - [ADR 0087](0087-finding-files-writing-under-a-new-name-and-large-files.md), "**`RET` on a
   directory enters it,** as `TAB` does": still so for a row selected by a prefix or moved to. A

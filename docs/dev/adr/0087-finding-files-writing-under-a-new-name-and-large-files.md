@@ -1,6 +1,6 @@
 # 0087. Finding files, writing under a new name, and large files
 
-- Status: Accepted, amended by 0094, 0096, 0106, 0141 and 0158
+- Status: Accepted, amended by 0094, 0096, 0106, 0141, 0158 and 0252
 - Date: 2026-11-08
 
 ## Context

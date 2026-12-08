@@ -1,6 +1,6 @@
 # 0141. The directory a buffer stands in
 
-- Status: Accepted
+- Status: Accepted, amended by 0252
 - Date: 2026-11-16
 
 ## Context
