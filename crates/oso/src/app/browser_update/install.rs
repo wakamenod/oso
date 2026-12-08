@@ -249,7 +249,7 @@ impl App {
                 | BrowserRequest::ForgetAgentSite(_)
                 | BrowserRequest::ShowSitesPrompt
                 | BrowserRequest::ForgetShowSite(_)
-                | BrowserRequest::ListPages
+                | BrowserRequest::ListPages { .. }
                 | BrowserRequest::PageList(_)
                 | BrowserRequest::QuoteNext => {}
             }

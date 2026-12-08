@@ -1,5 +1,6 @@
 //! The page buffers an `oso-restart` carries (ADR 0206, B2c, the author's V4): each as its
-//! buffer's name, its page's address and its title, and whether it is withheld (ADR 0198), added to the state's buffers once the
+//! buffer's name, its page's address and its title, whether it is withheld (ADR 0198), and
+//! its sides (ADR 0253), added to the state's buffers once the
 //! state is exported, and made again in the new instance, where a page loads when its buffer is
 //! shown, once the instance before has gone. Nothing else of a page is carried, and the state
 //! goes only over the restart's pair or the dev socket, never to disk.
@@ -12,6 +13,7 @@ use serde_json::{Value, json};
 use super::super::App;
 use super::pages::Page;
 use crate::carry::PageEntry;
+use crate::sessions::spaces::AreaSide;
 
 impl App {
     /// Adds each page buffer to the exported `state`'s buffers: to the stand-in a window that
@@ -26,11 +28,13 @@ impl App {
                 .filter_map(|page| {
                     let name = self.editor.buffer(page.buffer)?.name();
                     let (address, title) = page.carried();
+                    let owners: Vec<&str> = page.owners.iter().map(AreaSide::key).collect();
                     let entry = json!({
                         "name": name,
                         "address": address,
                         "title": title,
                         "withheld": page.withheld,
+                        "owners": owners,
                     });
                     Some((page.buffer, entry))
                 })
@@ -65,6 +69,11 @@ impl App {
         added.push(buffer);
         let mut page = Page::new(buffer, entry.address, entry.title);
         page.withheld = entry.withheld;
+        // Its sides (ADR 0253); one that names none is left out, and a page with none left is
+        // the side in front's once the restart's windows are in.
+        page.owners = (entry.owners.iter())
+            .filter_map(|key| AreaSide::parse(key))
+            .collect();
         self.browser.engine.borrow_mut().pages.push(page);
         Some(buffer)
     }

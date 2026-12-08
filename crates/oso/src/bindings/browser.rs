@@ -1,5 +1,5 @@
-//! The web browser's keymaps (ADR 0206): its global keys, `C-c w` for `browser-open` and `C-c b`
-//! for `browser-list-pages`, a page buffer's own keys (B3a), link hints' while they are up
+//! The web browser's keymaps (ADR 0206): no global key, as the web menu on `C-c w` holds them
+//! (ADR 0253), a page buffer's own keys (B3a), link hints' while they are up
 //! (B4b), a page's find's prompt's ("Find in a page"), a page's text's (B4c), and the list of the open pages'. Each is in a build with the
 //! browser only, or empty without it.
 //!
@@ -8,11 +8,10 @@
 use oso_core::command::Registry;
 use oso_core::keymap::Keymap;
 
-/// The global keys: `browser-open`, so that the first page opens from any buffer, and `M-x`
-/// lists it there too, as it lists no command bound only in a keymap not active; and
-/// `browser-list-pages`, to go to a page from any buffer.
+/// The global keys: none, as the web menu on `C-c w` holds `browser-open` and
+/// `browser-list-pages` (ADR 0253), and `C-c b` is free again.
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-pub const BINDINGS: &[(&str, &str)] = &[("C-c w", "browser-open"), ("C-c b", "browser-list-pages")];
+pub const BINDINGS: &[(&str, &str)] = &[];
 
 /// The keymap of a page's link hints while they are up, in place of the others, with its text
 /// command (ADR 0206, B4b). Empty in a build without the browser, and for a registry without

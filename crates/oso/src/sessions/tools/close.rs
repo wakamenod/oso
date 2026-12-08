@@ -58,14 +58,26 @@ pub fn registry_keeps_open(name: &str, space: &str, not: NotIdle) -> String {
     )
 }
 
-/// What the echo area says of a space agent `caller` closed, `after` its own turn ended.
-pub fn closed_said(caller: &str, space: &str, after: bool) -> String {
+/// What the echo area says of a space agent `caller` closed, `after` its own turn ended, and of
+/// the `pages` only it had, which closed with it (ADR 0253).
+pub fn closed_said(caller: &str, space: &str, after: bool, pages: usize) -> String {
     let when = if after { " after its turn" } else { "" };
     format!(
-        "session {} closed space {}{when}; space-reopen opens it again",
+        "session {} closed space {}{when}{}; space-reopen opens it again",
         quoted(caller),
-        quoted(space)
+        quoted(space),
+        pages_said(pages)
     )
+}
+
+/// What a space's close adds of the web pages it closed, `pages`, those only it had
+/// (ADR 0253): nothing for none.
+pub fn pages_said(pages: usize) -> String {
+    match pages {
+        0 => String::new(),
+        1 => "; 1 web page only it had is closed".to_owned(),
+        n => format!("; {n} web pages only it had are closed"),
+    }
 }
 
 /// What the echo area says when agent `caller`, a session of `space`, asks to close it: it

@@ -227,17 +227,17 @@ impl App {
         let gone = self.hosting.tools.closes.deferred.remove(at);
         let keys: Vec<SessionKey> = look.sessions.iter().map(|&(key, _)| key).collect();
         let label = self.space_label(space);
-        if !self.archive_space(space, keys, true) {
+        let Some(pages) = self.archive_space(space, keys, true) else {
             // A prompt opened since: it waits on.
             let mut gone = gone;
             gone.next_look = Some(now + LOOK_AGAIN);
             self.hosting.tools.closes.deferred.push(gone);
             self.wake_after(LOOK_AGAIN);
             return;
-        }
+        };
         self.editor.message(format!(
             "Agent: {}",
-            closed_said(&gone.caller_name, &label, true)
+            closed_said(&gone.caller_name, &label, true, pages)
         ));
         self.agent_log("space_close: closed after the caller's turn");
     }

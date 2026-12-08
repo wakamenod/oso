@@ -86,6 +86,8 @@ pub(super) struct Page {
     /// A file page's allowed address (ADR 0206, "A listed file in a page: `W`"): every browser
     /// of it is made the file page's way, and a restart carries it not.
     pub(super) file: Option<String>,
+    /// The sides whose page it is (ADR 0253), first the first; none for an agent's.
+    pub(super) owners: Vec<crate::sessions::spaces::AreaSide>,
 }
 
 impl Page {
@@ -115,6 +117,7 @@ impl Page {
             withheld: false,
             icon: super::favicons::PageIcon::default(),
             file: None,
+            owners: Vec::new(),
         }
     }
 
@@ -159,12 +162,14 @@ impl App {
     }
 
     /// A new page buffer for a page CEF made already, `id` in `view`, at `address`, as a new
-    /// window of a page's (B4e-2), shown in no window yet; `withheld` if its opener was.
+    /// window of a page's (B4e-2), shown in no window yet; `withheld` if its opener was, and
+    /// `owners`' (ADR 0253).
     pub(super) fn adopt_page_buffer(
         &mut self,
         address: String,
         (id, view): (PageId, ChildView),
         withheld: bool,
+        owners: Vec<crate::sessions::spaces::AreaSide>,
     ) -> BufferId {
         let buffer = self
             .editor
@@ -173,18 +178,20 @@ impl App {
         page.id = Some(id);
         page.view = Some(view);
         page.withheld = withheld;
+        page.owners = owners;
         self.browser.engine.borrow_mut().pages.push(page);
         buffer
     }
 
     /// A new page buffer for `address`, which the caller checked, shown in no window yet,
-    /// `withheld` if it was read in text withheld from agents.
+    /// `withheld` if it was read in text withheld from agents; the side in front's (ADR 0253).
     pub(super) fn open_page_buffer(&mut self, address: String, withheld: bool) -> BufferId {
         let buffer = self
             .editor
             .add_page_buffer(&self.page_buffer_name(&address, withheld));
         let mut page = Page::new(buffer, address, String::new());
         page.withheld = withheld;
+        page.owners = vec![self.front_side()];
         self.browser.engine.borrow_mut().pages.push(page);
         buffer
     }
@@ -254,7 +261,9 @@ impl App {
                 continue;
             };
             match (place, page.place) {
-                (Some((_, frame)), Some((_, before))) if frame == before => {}
+                // The same window at the same pixels; another window at the same pixels, as
+                // another side's area window has, takes the view (ADR 0253).
+                (Some(now), Some(before)) if now == before => {}
                 (Some((window, frame)), before) => {
                     let [x, y, width, height] = frame;
                     view.set_frame(x, y, width, height);
@@ -640,6 +649,7 @@ mod tests {
             withheld: false,
             icon: super::super::favicons::PageIcon::default(),
             file: None,
+            owners: Vec::new(),
         }
     }
 

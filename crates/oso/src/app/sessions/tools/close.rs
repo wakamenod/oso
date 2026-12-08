@@ -344,12 +344,12 @@ impl App {
         let stopped: Vec<String> = (keys.iter())
             .filter_map(|&key| self.hosting.table().get(key).map(|s| s.name.clone()))
             .collect();
-        if !self.archive_space(at, keys, true) {
+        let Some(pages) = self.archive_space(at, keys, true) else {
             return pending.answer(Err("the person is busy; try again".into()));
-        }
+        };
         self.editor.message(format!(
             "Agent: {}",
-            closed_said(&caller_name, &label, false)
+            closed_said(&caller_name, &label, false, pages)
         ));
         self.agent_log("space_close: closed");
         pending.answer(Ok(json!({

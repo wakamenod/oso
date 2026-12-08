@@ -308,6 +308,7 @@ only, beside `C-c t`, `C-c a` and `C-c j` (Q1):
 +pub oso_core::editor::BrowserRequest::Bookmark(oso_core::buffer::BufferId)
 +pub oso_core::editor::BrowserRequest::ListBookmarks
 +pub oso_core::editor::BrowserRequest::Calendar
++pub fn oso_core::editor::Editor::close_page_windows(&mut self, oso_core::buffer::BufferId) -> bool
 +pub fn oso_core::editor::Editor::open_page_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
 +pub oso_core::editor::FloatRefused::NotPage
 ```
@@ -524,3 +525,45 @@ Each side's area and width (`sessions/spaces/areas.rs`, `app/browser/area_file.r
   the width's change a fourth; a follow-up may set the width inside the swap.
 - **The toggles menu:** `w` is whitespace and `W` its cleanup again. `window-toggle-side-windows`
   has no key until PR 2's `C-c w q`; `M-x` reaches it.
+
+### PR 2 (2026-12-08)
+
+- **Owners:** `Page::owners`, a list of sides, first the first (`app/browser/owners.rs`). A page
+  made by `open_page_buffer`, the one place a person's page is made, is the side in front's; a
+  page's new window takes its opener's by `popup_owners_of`; an agent's page has none. An
+  agent's page is listed in the space of its session, looked up when the list is built
+  (`by_connection`, `space_of_session`, an open space only); once that session is gone or
+  archived, or its connection is not a hosted session's, it is in the `C-u` list alone, under
+  `other`.
+- **A close** (`App::archive_space`) takes the space from every page's owners and kills the
+  person's pages left with none (`without_side`), and gives their count, which `space-close`'s
+  echo and ADR 0219's notices, now and after the caller's turn, say (`pages_said`). Spaces off's
+  and no space's pages are never closed so. `archive_space` gives the count where it gave a
+  bool.
+- **The lists:** `BrowserRequest::ListPages { all }`, `all` from `C-u`. The side's list shows
+  the pages it owns and its space's agents' pages; `C-u`'s groups them by the first side that
+  lists each, in the order the ADR gives, a group's line before its first row shown (and again
+  at the top when scrolled into it), each row naming its other sides after `also`. A group's
+  line takes a row's room, so the float shows that many fewer rows. `RET` adds the side in front
+  to the page's owners, then goes to it; with no window showing it, it is placed in the area
+  (`place_in_area`) and selected, which is where a new page goes rather than the area window
+  selected last (Q9). `k` in the side's list takes the side from the page's owners and closes
+  its windows in the frame's area (`Editor::close_page_windows`, a public item the ADR's list
+  lacked), and kills it once none is left; `k` in the `C-u` list kills it.
+- **A restart** carries each page's owners as `owners`, keys in the page's entry
+  (`carry/format/page.rs`, at most 64 of at most 64 bytes); a key that names no side is left
+  out, and a page left with none is the side in front's once the windows are in
+  (`own_unowned_pages`).
+- **Keys:** the `web` menu (`bindings/menus/web.rs`), only in a build with the browser, after
+  the other built-in menus so that their ids are the same in every build
+  (`BROWSER_BUILT_IN`), bound to `C-c w` (`BROWSER_MENU_KEYS`); `C-c b` and the old `C-c w` go;
+  the page keymap binds `C-c t` to `browser-list-pages`. `C-u` reaches a head through the menu
+  as ADR 0117 has it, before the menu's key or before the head.
+- **A page in two sides' areas:** a page's view moves to the front side's window that shows
+  it even when that window has the same pixels as the away side's window it left
+  (`place_pages`, which compared the pixels only), as `RET` from the `C-u` list makes common;
+  before, it stayed with the away window, and the front one drew it dimmed as shown elsewhere.
+- **In a terminal's buffer** `C-c w` stays the terminal's, as decided; a session's space needs
+  another window, or `M-x browser-list-pages`, to list its pages.
+- **Measured:** nothing; the lists are built as before, once more for the sides, and a close
+  walks the pages once.

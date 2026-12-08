@@ -1,5 +1,6 @@
 //! A web page's buffer as a restart carries it (ADR 0206, B2c): its name, the address its page
-//! showed, its title and whether it is withheld from agents (ADR 0198), which the new instance puts back, to load when the buffer is shown.
+//! showed, its title, whether it is withheld from agents (ADR 0198) and its sides' keys
+//! (ADR 0253), which the new instance puts back, to load when the buffer is shown.
 //! Nothing else of a page is carried: its history, its scroll and its forms stay behind.
 //!
 //! Must not depend on: `app`; this only reads the state.
@@ -11,6 +12,9 @@ use serde_json::{Map, Value};
 const MOST_NAME: usize = 1024;
 const MOST_ADDRESS: usize = 3 * 4096;
 const MOST_TITLE: usize = 3 * 512;
+/// The most sides a page entry names, and the longest key of one: a space's id is 32 bytes.
+const MOST_OWNERS: usize = 64;
+const MOST_KEY: usize = 64;
 
 /// A web page's buffer to put back.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,6 +25,10 @@ pub struct PageEntry {
     /// Opened from text withheld from agents: false when an instance before this one left it
     /// out.
     pub withheld: bool,
+    /// The keys of the sides whose page it is (ADR 0253): none when an instance before this one
+    /// left them out. A key of more than [`MOST_KEY`] bytes, or past the first [`MOST_OWNERS`],
+    /// is left out.
+    pub owners: Vec<String>,
 }
 
 /// The page `entry`, a buffer's, holds, if any.
@@ -45,6 +53,15 @@ pub(super) fn parse(entry: &Map<String, Value>) -> Result<Option<PageEntry>, Str
             Some(Value::Bool(withheld)) => *withheld,
             Some(_) => return Err("a page's withheld is not a boolean".into()),
         },
+        owners: (page.get("owners").and_then(Value::as_array))
+            .map(|owners| {
+                (owners.iter().take(MOST_OWNERS))
+                    .filter_map(Value::as_str)
+                    .filter(|key| key.len() <= MOST_KEY)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default(),
     }))
 }
 
@@ -68,7 +85,18 @@ mod tests {
                 address: "https://x/".into(),
                 title: "X".into(),
                 withheld: false,
+                owners: Vec::new(),
             }))
+        );
+        // Its sides' keys (ADR 0253): a key too long, or one not a string, is left out.
+        let long = "a".repeat(65);
+        assert_eq!(
+            read(entry(json!({
+                "name": "*web*", "address": "http://x/", "title": "",
+                "owners": ["plain", long, 7, "0123"],
+            })))
+            .map(|page| page.map(|page| page.owners)),
+            Ok(Some(vec!["plain".to_owned(), "0123".to_owned()]))
         );
         // Withheld, as a page from a native session's reply is (ADR 0198).
         assert_eq!(

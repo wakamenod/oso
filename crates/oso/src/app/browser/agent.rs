@@ -235,6 +235,8 @@ impl App {
                 let buffer = self.open_page_buffer(address.clone(), false);
                 if let Some(page) = self.browser.engine.borrow_mut().pages.last_mut() {
                     page.agent = Some(connection);
+                    // No side's: its session's space lists it (ADR 0253).
+                    page.owners.clear();
                 }
                 buffer
             }

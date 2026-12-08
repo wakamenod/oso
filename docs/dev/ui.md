@@ -59,7 +59,7 @@ top rows take clicks as any other row does
   area's only one, the windows outside left alone (ADR 0234, amended 2026-12-07); a new page
   still goes below them all, across the area's width. A killed page's windows there close. A frame too narrow for its 24
   columns gives it none, and the echo area says so when a page opens.
-- `M-x window-toggle-side-windows` (`C-c w q` from ADR 0253's PR 2) hides
+- `C-c w q` (`window-toggle-side-windows`, in the web menu, ADR 0253) hides
   the area, keeping its windows, pages and rows, and shows them again as they were, the
   selection staying; hiding it from inside selects the window selected last outside. With
   nothing kept it shows the page buffer shown last, or says `No page to show`. On a page in the
@@ -543,6 +543,10 @@ planned.
   - `toggles` on `C-c t`: whitespace (`w`), whitespace cleanup (`W`), the cursor flash, truncation, line
     numbers, the current line's band, highlighting, the theme pair, whose note names the
     theme drawn now, and spaces (`s`, [ADR 0194](adr/0194-spaces-on-and-off.md)). Each toggle shows `[x]` or `[ ]`, and every head closes the menu.
+    On a page buffer `C-c t` is the list of the side's pages instead (ADR 0253).
+  - `web` on `C-c w`, in a build with the browser only ([ADR 0253](adr/0253-a-browser-area-for-each-space.md)):
+    the side's pages (`t`, every page with `C-u`), an address or a search (`w`), and the side's
+    area hidden or shown (`q`). `C-c b` is free.
   - `windows`: the arrows resize the window by 3 and stay, `=` balances and stays, `-` and `/`
     split, `d` kills a buffer, `0` deletes the window and `O` the others, `b` switches buffer,
     `,` and `.` go to the previous and next buffer and stay, `f` finds a project's file and `F`

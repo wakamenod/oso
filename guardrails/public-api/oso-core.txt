@@ -1742,6 +1742,7 @@ pub oso_core::editor::BrowserRequest::Lend(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::LendConfirmed
 pub oso_core::editor::BrowserRequest::LendTo(alloc::string::String)
 pub oso_core::editor::BrowserRequest::ListPages
+pub oso_core::editor::BrowserRequest::ListPages::all: bool
 pub oso_core::editor::BrowserRequest::Open(alloc::string::String)
 pub oso_core::editor::BrowserRequest::OpenInBrave(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::PageAnswer
@@ -4232,6 +4233,7 @@ pub fn oso_core::editor::Editor::set_area_shown(&mut self, bool) -> bool
 pub fn oso_core::editor::Editor::split_area_window(&mut self, oso_core::frame::Way, bool) -> core::result::Result<oso_core::window::WindowId, oso_core::frame::TooSmall>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::area_layout(&self) -> core::option::Option<oso_core::editor::AreaLayout>
+pub fn oso_core::editor::Editor::close_page_windows(&mut self, oso_core::buffer::BufferId) -> bool
 pub fn oso_core::editor::Editor::set_area_layout(&mut self, &oso_core::editor::AreaLayout) -> alloc::vec::Vec<oso_core::window::WindowId>
 pub fn oso_core::editor::Editor::swap_area(&mut self, oso_core::editor::BrowserArea) -> oso_core::editor::BrowserArea
 impl oso_core::editor::Editor

@@ -65,6 +65,8 @@ pub const KEYS: &[(&str, &str)] = &[
     ("t", "browser-page-text"),
     ("a", "browser-lend-page"),
     ("T", "browser-list-pages"),
+    // The side's pages, in place of the toggles, on any page (ADR 0253).
+    ("C-c t", "browser-list-pages"),
     ("/", "browser-find"),
     ("C-s", "browser-find"),
     ("C-r", "browser-find-backward"),

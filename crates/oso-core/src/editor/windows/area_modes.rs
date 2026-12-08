@@ -126,6 +126,29 @@ impl Editor {
         }
     }
 
+    /// Closes the browser area's windows that show page `buffer`, which stays, as a page taken
+    /// from the side's list does (ADR 0253): the others take their rows, and an area left with
+    /// none is gone. Whether any closed.
+    pub fn close_page_windows(&mut self, buffer: BufferId) -> bool {
+        let shows = |editor: &Self| {
+            (editor.area.stack.as_ref()).is_some_and(|stack| {
+                stack.kept.iter().any(|window| window.buffer() == buffer)
+                    || (!stack.hidden
+                        && stack.splits.iter().any(|id| {
+                            editor
+                                .window_by_id(id)
+                                .is_some_and(|w| w.buffer() == buffer)
+                        }))
+            })
+        };
+        if !shows(self) {
+            return false;
+        }
+        self.isearch_exit();
+        self.area_forget(buffer);
+        true
+    }
+
     /// The browser area as a restart hands it over, if it has a window.
     pub fn area_layout(&self) -> Option<AreaLayout> {
         let stack = self.area.stack.as_ref()?;

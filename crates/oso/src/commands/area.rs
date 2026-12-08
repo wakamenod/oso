@@ -18,7 +18,7 @@ const STEP: isize = 3;
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "window-toggle-side-windows",
-        doc: "Hide the browser area, or show it again as it was.\n\nHidden, the area keeps its windows, their pages and rows, and the pages stay in the buffer list. With no window to show again, it shows the page buffer shown last. A link or an agent's page shows it again too.",
+        doc: "Hide the browser area, or show it again as it was.\n\nHidden, the area keeps its windows, their pages and rows, and the pages stay in the buffer list. With no window to show again, it shows the page buffer shown last. A link or an agent's page shows it again too. Each space, and spaces off, keeps its own area (ADR 0253). C-c w q.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: toggle_area,
