@@ -1,0 +1,486 @@
+# 0253. A browser area for each space
+
+- Status: Proposed; questions answered (the author and the orchestrator, 2026-12-08)
+- Date: 2026-12-08
+
+## Context
+
+[ADR 0234](0234-a-browser-area-at-the-frames-right.md) put web pages in an area at the frame's
+right. It has one area for each spaces mode ([ADR 0194](0194-spaces-on-and-off.md)): spaces on
+and plain each keep theirs, and a space switch leaves the area as it is. Its width is one share,
+written to `oso/browser-area`, common to both modes. `C-c t w` (`window-toggle-side-windows`)
+hides and shows it. The list of pages ([ADR 0206](0206-a-browser-in-a-pane-through-cef.md),
+"The list of pages") shows every open page, on `C-c b` and `T` on a page, and `C-c w` is
+`browser-open` ("`C-c w` for `browser-open`").
+
+On 2026-12-08 the author asked, through the orchestrator, for:
+
+1. **No `C-c t w`.** The browser area is managed for each space, plus one for spaces off. With a
+   page open in space A, going to space B shows B's own area, or none if B never showed one.
+   Spaces off has its own too.
+2. **The list of pages for each space:** only the pages opened in that space, or with spaces off.
+3. **`C-c w` a prefix:** `C-c w t` the list of pages, and `C-c t` too inside the area; with
+   `C-u`, the pages of every space and of spaces off, each marked with its space, and a page
+   picked there that the current space does not have is added to it. `C-c w w` searches the
+   web. `C-c w b` lists bookmarks, which `D` on a page adds. `C-c w c` shows Google Calendar in
+   a float, wide enough to see all of it. `C-c w q` hides the area, and whether it is hidden is
+   the space's.
+4. **The area's width kept for each space.**
+5. **Icons in the list:** a dark icon on the dark background cannot be seen, and a page whose
+   icon has not been fetched shows none, where an icon already fetched for its domain could
+   show.
+6. **Pages kept over a quit** (added the same day): each space's pages, and spaces off's,
+   survive `C-x C-c` and a cold start, not only `oso-restart`. A start loads no page: the lists
+   show the saved pages, and one picked opens then, as a carried page does today. A page keeps
+   its address, its title and its owners; its icon through the hosts' icons.
+
+What oso has today, read on main at 69bdaa1ab:
+
+- `oso_core::editor::BrowserArea` is an area out of the frame, and `Editor::swap_area` swaps it
+  with the frame's, keeping its windows, pages, rows, use order and whether it was hidden. The
+  host keeps one, the away mode's, in `sessions::spaces::plain::Switch`.
+- `Editor::area_share` and `Editor::set_area_share` are the frame's one share.
+  `app/browser/area_file.rs` reads `oso/browser-area` once, on a thread, and writes the newest
+  share after a change.
+- A space keeps its tree out of the frame in `sessions::spaces::Space::tree`;
+  `Spaces::enter` swaps it in. `Spaces::archive` (`space-close`, and `space_close`, which any
+  hosted agent may call unasked, [ADR 0219](0219-agents-close-spaces.md)) is reversible:
+  `space-reopen` opens the space again.
+- A restart carries the front mode's area (`carry/area.rs`, `AreaLayout`) and every person's
+  page as its name, address and title (B2c). A quit forgets pages and areas.
+- `app/browser/pages.rs` puts each page's view over the text of the tiled window that shows it
+  (`page_frame` reads `FrameLayout::regions`, which knows tiled windows only). A float over a
+  page hides its view and draws its snapshot (B3c).
+- Icons (`app/browser/favicons.rs`) are kept on their pages, in memory, at most 128, and read
+  from Chromium's HTTP cache only ("An icon fetched once"). A page not shown since a restart, or
+  discarded while hidden, has no browser, so no icon, and its row shows its host's letter.
+- `oso_core::editor::Editor::open_terminal_float` shows a terminal in the buffer float
+  ([ADR 0202](0202-the-floating-terminal-as-the-authors-popterm.md)), the one float that shows a
+  buffer that is not internal.
+
+## Decision
+
+### Whose a page and an area are
+
+- **Every side has its own area:** each open space, and **spaces off** (plain). With
+  spaces on and no space in front (before the first space), the frame's area is **no space**'s,
+  and the space adopted first takes it, as it takes the frame's tree (`Spaces::adopt`).
+- **A space switch swaps the area** as it swaps the tree: the space left keeps its area, its
+  windows, pages, rows and whether it was hidden, and the space entered shows its own, or none
+  if it never had one. `spaces-mode` swaps as today. A zoom and the review layout still leave
+  the area alone.
+- **A page belongs to sides, not to windows:** a person's page has a set of owners. A page
+  opened by the person or an agent goes to the area in front and is owned by the side in front:
+  `F`, `RET` on a link, `W` in dired, `browser-open`, `browser_show` after the person's `y`, an
+  address in a native session's reply, `o` on a pull request's row. A page's new window
+  (B4e-2) is owned by the side that owns its opener and is in front, else by its opener's first
+  owner.
+- **Closing a window does not drop the page:** `C-x 0` on an area window leaves the page in its
+  side's list; `k` in the list or `C-x k` does (below).
+- **Agents' pages** (B6a) are listed in the space of the session they belong to, when oso hosts
+  it and it has a space; else only in the list of every page (Q7).
+- **The calendar's page** (below) is no side's: it is in no list.
+
+### The width and whether it shows
+
+- **Each side keeps its own share** of the frame's columns, its own hidden or shown, and its own
+  windows. On a swap the host sets the frame's share to the side's (`Editor::set_area_share`).
+- **A side that never set a width** takes the share the person set last anywhere, else 2/5 (Q4).
+- **`oso/browser-area` keeps a share for each side:** one line each, a key and a share in
+  ten-thousandths: a space's id (32 hex digits) or `plain`, and a `last` line for the newest
+  share set anywhere. One side a line, at most 300 lines and 16 KiB; a line it cannot
+  read is left out. A file of one number, as today's, is read as `last`. It is read once at the
+  browser's start, on its thread, and written whole after each change, through its `.part`, as
+  now. A space's line stays while the space is in `oso/spaces`, closed ones too, and goes once
+  `oso/spaces` no longer names it. A no-space area uses `plain`'s share.
+- **What a quit keeps:** the shares, and the pages with their owners ("Pages kept over a quit").
+  A quit forgets the areas' windows and whether an area was hidden, as it forgets every layout:
+  after a start each side's area is empty until a page is opened or picked (Q17).
+
+### Closing and reopening a space
+
+The author's decision (2026-12-08, through the orchestrator):
+
+- **Closing a space deletes its pages:** `space-close`, `A` in `*Spaces*` and an agent's
+  `space_close` drop the space from every page's owners. A page left with no owner closes, as a
+  kill of its buffer does, whether it was open, hidden, discarded or only saved; a page another
+  side owns stays, in that side's list and area. The space's area goes with it, and its pages
+  leave `browser/pages` at the next write, which the close asks for at once.
+- **Spaces off's and no space's pages** are never deleted this way.
+- **Closing the space in front** takes its area out of the frame with its tree; the frame then
+  shows the next space's area, or no space's when none is left (P4 of ADR 0136).
+- **`space-reopen`** gives back a space with an empty area and no pages. The space's line in
+  `oso/browser-area`, its width, stays while `oso/spaces` names the space, so a reopened space
+  keeps its width.
+- **What this means with ADR 0219:** an agent that closes a space, which it may do unasked,
+  closes the person's pages of that space. The close is refused while a session of the space
+  works, as before; nothing about pages refuses it.
+- **The person is told first** (the orchestrator, 2026-12-08): before an agent's `space_close`
+  closes the pages that only that space had, ADR 0219's notice of the close (the echo area,
+  `*Messages*` and `*Agent*`) says how many pages go with it: "SESSION closed space NAME; 3 web
+  pages only it had are closed". With none, the notice is as before. The person's own
+  `space-close` says the same in the echo area.
+
+### Restarts
+
+- **`oso-restart` and `oso dev`'s handoff carry every side's area:** the restart's state gains
+  an optional `areas` field, a list of `{ "side": "<space id>" | "plain" | "none", "layout": …,
+  "share": … }`, each layout as ADR 0234's `area` is written, the front side's included; `area`
+  is still written for an instance from before. A side whose space the new instance does not
+  know is dropped and logged. The state's version is unchanged.
+- **A carried page keeps its owners:** a page entry gains an optional `"owners"` list of the same
+  keys. An instance from before ignores both fields; a page carried without owners is owned by
+  the side in front once taken.
+- This carries the away sides' areas, which ADR 0234 did not, but not their trees: an area is a
+  few page names, and pages are carried already. The trees stay ADR 0194's follow-up.
+- A restart still carries pages in memory, as B2c does, withheld pages included; the file below
+  is for a quit and a cold start, and the new instance writes it again from what it took.
+
+### Pages kept over a quit
+
+- **The file:** `browser/pages` under the state directory, beside `browser/history`, mode
+  `0600`, in the private directory the history's rules ask for. One JSON object a line, the most
+  recently used first: `address`, `title` (as the modeline shows it, at most 256 bytes),
+  `owners` (each a space's id, `plain` or `none`) and `used`, a Unix time. No icon: icons go
+  through the hosts' icons ("Icons").
+- **What is saved:** the person's pages whose address is `http:` or `https:`, printable ASCII,
+  at most 2 KiB, with no user or password, without its fragment, as the history keeps them.
+- **What is not:** an agent's page (B6a), a file page (`W`), an extension's page, `data:` and
+  `about:blank`, a page opened from text withheld from agents (ADR 0198, as the history leaves
+  them out), the calendar's page (its address is the configuration's), and a page no side owns.
+  A page lent to an agent is saved; the loan is not.
+- **Tokens in an address:** a fragment is dropped, as the history drops it. A query may carry a
+  token too (an OAuth `code`, a signed download's `X-Amz-Signature`, a sign-in link's `token`):
+  an address whose query has a parameter named as a credential is saved without its query, so
+  the page reopens at its path (Q18). The names, matched whole and without regard to case:
+  `code`, `state`, `token`, `access_token`, `id_token`, `refresh_token`, `auth`, `key`,
+  `api_key`, `apikey`, `password`, `pass`, `secret`, `sig`, `signature`, `session`, `sid`,
+  `ticket`, and any starting `x-amz-`, `x-goog-` or `oauth_`. The history keeps such queries
+  today; the same rule for it is a follow-up for the open questions once this is accepted.
+- **Private addresses** (`localhost`, `127.0.0.1`, a LAN's) are saved as the history saves them:
+  a saved page loads only when picked, so nothing reaches them at a start.
+- **When it is written:** on a thread of its own, 1 s after the last change (a page opened,
+  closed, loaded at another address, retitled, or an owner added or dropped), whole, through
+  `pages.part`; and before an exit or a restart, with the history's write, waited for within the
+  same second. The UI thread never waits on it. Last writer wins: two instances on one state
+  directory are not merged, as a closed page cannot be told from one the other never had (Q19).
+- **At a start:** a thread reads it once, as the history; nothing loads. Each saved page becomes
+  a page buffer with no browser, under its name, as a carried page does (B2c), owned as saved;
+  it loads when first shown. A restart's state, when there is one, is taken instead of the file.
+  A build without the browser reads nothing.
+- **A closed space's pages** are not saved: the close deletes them ("Closing and reopening a
+  space"). A saved page whose owners are all spaces that `oso/spaces` names as closed, or no
+  longer names, as a file written by another instance may hold, is dropped when read.
+- **The cap:** at most 500 pages and 1 MiB; past it, the pages used least recently are left
+  out, and `*Messages*` says how many. A file over 1 MiB, or not this user's, is not read, and
+  not replaced until a change, which says so.
+- **In the lists:** a page with no browser, saved or discarded while hidden, has a row as any
+  other, its title and address, drawn in the quiet face, its icon its host's if one is kept
+  (Q20). `C-u C-c w t` lists them under their sides as the others.
+- **Privacy:** no command of the agent channel reads the file; the page buffers made from it are
+  withheld from agents as every person's page is.
+
+### Keys
+
+`C-c w` becomes a built-in menu, `web` ([ADR 0117](0117-menus.md)), in a build with the browser
+only, beside `C-c t`, `C-c a` and `C-c j` (Q1):
+
+| Key | Command | What |
+|---|---|---|
+| `C-c w t` | `browser-list-pages` | the side's pages; with `C-u`, every page |
+| `C-c w w` | `browser-open` | an address or words to search for (Q2) |
+| `C-c w b` | `browser-list-bookmarks` | the bookmarks |
+| `C-c w c` | `browser-calendar` | the calendar in a float, and hides it |
+| `C-c w q` | `window-toggle-side-windows` | hides the side's area; shows it while hidden (Q3) |
+
+- **`C-c t w` goes:** the toggles menu loses its "browser area" head. Whitespace goes back to
+  `w` and its cleanup to `W`, as the author's Emacs hydra has them, and `C` is free again (Q5).
+- **`C-c b` goes:** the list is `C-c w t` (Q6).
+- **On a page:** `T` stays the list of pages; `C-c t` is the list of pages too, in the page
+  keymap, so on any page buffer, in the area or the tree: the toggles menu opens from any other
+  buffer or with `M-x open-menu` (Q8). `D` adds a bookmark. `O` stays `browser-open`.
+- **The prefix argument** goes through the menu to its head, as ADR 0117 says: `C-u C-c w t` and
+  `C-c w C-u t` both list every page.
+- **In a terminal's buffer** `C-c w` is the terminal's, as every global `C-c` key but `C-c a`
+  (ADR 0143).
+- All are `Person`, as the browser's commands are.
+
+### The list of pages
+
+- **`C-c w t`** lists the pages the side in front owns, the person's then the agents', as now,
+  each row marked `here` or `shown` as now. A row's marks are its own: the side's other pages
+  in a hidden area are listed all the same.
+- **`C-u C-c w t`** lists every page, grouped: the side in front first, then each open space by
+  the name the person sees, then `spaces off` and `no space`; a page with
+  more than one owner is listed once, in its first group, with its other owners after its
+  address. Each group starts with a line naming it.
+- **`RET`** on a page the side owns goes to it: the area window that shows it, else it shows in
+  the area window selected last, which is selected, and a hidden area shows (Q9). On a page the
+  side does not own (`C-u`), the side owns it too, and then the same (Q16).
+- **`k`** drops the chosen page from the side in front's list and closes its windows in that
+  side's area; once no side owns it, the page closes, as a kill of its buffer does. In the
+  `C-u` list, `k` closes the page everywhere. `C-x k` closes it everywhere, as now.
+- The list stays withheld from agents, as `*Pages*` is.
+
+### Bookmarks
+
+- **`D` on a page** (`browser-bookmark-page`) adds its address and title to the bookmarks, the
+  newest first. An address already there gets the page's title and moves first. The echo area
+  says "Bookmarked TITLE".
+- **Refused:** an agent's page, a file page (`W`), a page opened from withheld text (ADR 0198,
+  as the history leaves those out), and an address that is not `http:` or `https:`, has a user
+  or a password, or is over 2 KiB. The fragment is dropped, as the history drops it (Q10).
+- **The file:** `browser/bookmarks` under the state directory, mode `0600`, one JSON object a
+  line: `address`, `title` (as the modeline shows it, at most 256 bytes) and `added`, a Unix
+  time. At most 2,000 bookmarks and 2 MiB. A thread reads it at the browser's start, as the
+  history; a write goes whole through `bookmarks.part` 1 s after the last change, reading the
+  file first and merging another instance's additions. A deletion is kept as a line with
+  `deleted` for 90 days, so another instance's write does not bring it back. A file it could
+  not read is never replaced; a change then says so.
+- **`C-c w b`** shows `*Bookmarks*` in a buffer float at the completion's place, as `*Pages*`:
+  a row a bookmark, its icon, title and address, the newest first. It shares `*Pages*`'s mode
+  and keys (`Mode::PageList`): `RET` opens the bookmark in the side in front's area, or goes to a
+  page of that side that shows the address already; `k` asks "Delete bookmark TITLE? (y or n)"
+  and deletes it; `n`, `p`, `g`, `q` and `C-s` as in `*Pages*`. Bookmarks are the person's, the
+  same in every side (Q11).
+- **Privacy:** no command of the agent channel reads the file, `*Bookmarks*` is withheld from
+  agents, and the float's rows go through `names::one_line`, as `*Pages*`'s. Nothing is sent
+  anywhere: the file is read and written on this machine only.
+
+### The calendar
+
+- **`C-c w c`** (`browser-calendar`) shows the calendar's page in the buffer float, selected,
+  and hides it again. The address is `[browser] calendar` in `config.toml`, an `https://`
+  address of printable ASCII, at most 2048 bytes, `https://calendar.google.com/` by default.
+  Its host in `[browser] brave_sites` is refused, as for any page.
+- **Its size:** the floating terminal's (ADR 0202), centred on the frame: 62% of its columns,
+  at least 100, and 62% of its rows, kept as any buffer float from the edges (Q12, the author's
+  answer (b)). On a 14-inch MacBook's full-screen frame (1512 points wide) that is about 940
+  CSS pixels, which PR 6's check measures against Google Calendar's week view; if the seven days
+  do not fit, the check says so and the share goes back to the author. The page's view covers
+  the float's text; the pages beneath show their snapshots, as under any float.
+- **One calendar page,** `*web: calendar.google.com*`, owned by no side and in no list of pages.
+  It stays open while hidden and is never discarded past `[browser] hidden_pages`, so that it
+  shows at once (Q13). `C-x b` reaches its buffer, and shown in a window it follows the area's
+  rules, as any page.
+- **Its keys** are a page's. Any of oso's keys that the page keymap does not bind hides the float
+  and acts beneath, as for the floating terminal (ADR 0202); `C-g` hides it.
+- **Sign-in:** in oso's own browser profile, by the person in the page, once; its cookies stay
+  in that profile (ADR 0206's Q2). oso reads no other browser's data, cookies or profile, and
+  imports none. Google's sign-in falls back from FedCM to its redirect flow ("FedCM"); a passkey
+  that asks for Bluetooth is refused as ADR 0206 says, so a password through 1Password, or a
+  security key, signs in.
+- **Over a restart** the float closes, as every float does, and the page is carried as a page,
+  marked as the calendar's (an optional `"calendar": true`), to load when next shown.
+- **Agents:** the page is withheld from them, as every person's page is; `browser_show` cannot
+  name it, and lending it (`a`, B6c) is refused, as it holds the person's schedule.
+
+### Icons
+
+- **Contrast:** when an icon comes, the host measures it once against the list's background:
+  if more than 60% of its opaque pixels have a contrast ratio under 1.5:1 with the background,
+  it is drawn on a plate, a square with rounded corners in a light grey on a dark theme, a dark
+  grey on a light one, the icon inset by an eighth of its side (Q14). The plate is baked into the
+  picture the list draws (`PaneImage`), so `oso-render` changes nothing; a theme change bakes
+  again from the kept icon. At most 64 pixels a side, so a measure is at most 4,096 pixels.
+- **An icon for each host:** the host keeps the icons of the person's pages by host, in memory,
+  at most 256 hosts, the one used least recently dropped first (about 4 MiB). A page with no icon
+  of its own shows its host's, else its parent host's, label by label down to two labels
+  (`docs.github.com`, then `github.com`). An agent's page adds none, as it fetches none.
+- **Carried over a restart:** the icons by host go in the restart's state, so carried pages,
+  which have no browser until shown, show their icons at once.
+- **Kept over a quit, for the hosts that need them** (Q15): `browser/icons` under the state
+  directory, mode `0600`, keeps the icon of each host a saved page or a bookmark names, and of
+  no other: one JSON object a line, `host`, `width`, `height` and `rgba` (base64), brought down
+  to 32 pixels a side, at most 4 KiB of pixels each, 600 hosts and 4 MiB. It is written with
+  `browser/pages`, on its thread, and read with it at a start; a host no saved page or bookmark
+  names any more leaves it at the next write. The plate is baked again from it, not stored.
+
+### Public API
+
+`oso-core` (all in `editor`):
+
+```
++pub fn oso_core::editor::BrowserArea::layout(&self) -> core::option::Option<oso_core::editor::AreaLayout>
+-pub oso_core::editor::BrowserRequest::ListPages
++pub oso_core::editor::BrowserRequest::ListPages
++pub oso_core::editor::BrowserRequest::ListPages::all: bool
++pub oso_core::editor::BrowserRequest::Bookmark(oso_core::buffer::BufferId)
++pub oso_core::editor::BrowserRequest::ListBookmarks
++pub oso_core::editor::BrowserRequest::Calendar
++pub fn oso_core::editor::Editor::open_page_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
++pub oso_core::editor::FloatRefused::NotPage
+```
+
+No new public item in `oso-render`, `oso-browser` or `oso-platform`. No new crate, crate edge or
+dependency.
+
+`oso` (crate-internal): `sessions/spaces/areas.rs` (each side's area and share, the swaps), page
+owners in `app/browser/pages.rs` and `carry/`, `app/browser/saved_pages.rs` (`browser/pages`),
+`app/browser/bookmarks.rs` and its list, `app/browser/calendar.rs`, the icon plate, host cache
+and `browser/icons` in `app/browser/favicons/`, and the `web` menu in `bindings/menus.rs`.
+
+### Pull requests
+
+1. **An area for each space** (`oso-core`, `oso`): `BrowserArea::layout`; `sessions/spaces/areas.rs`
+   holds each side's area and share, swapped on `enter`, `adopt`, `archive`, `turn_on` and
+   `turn_off` (`plain::Switch::area` moves there); `oso/browser-area`'s lines; `areas` over a
+   restart; `C-c t w` off the toggles menu and whitespace back to `w`/`W`. `spaces.rs` is at
+   596 lines, so the space's area is kept in `areas.rs` by id, not on `Space`. Unit tests with
+   page buffers made by `add_page_buffer`, which needs no CEF.
+2. **Pages for each side and the `web` menu** (`oso-core`, `oso`): page owners and their carry,
+   a space's close deleting its pages, the side's list and `C-u`'s, `RET` and `k`, the `web`
+   menu with `t`, `w` and `q`, `C-c t` on a page, `C-c b` gone, the manual.
+3. **Pages kept over a quit** (`oso`): `browser/pages`, its rules and writes, the page buffers
+   made at a start, the quiet rows.
+4. **Bookmarks** (`oso-core`, `oso`): `D`, `browser/bookmarks`, `*Bookmarks*`, `C-c w b`.
+5. **Icons** (`oso`): the plate, the hosts' icons, their carry, and `browser/icons`.
+6. **The calendar** (`oso-core`, `oso`): `Editor::open_page_float`, a page's view over the float,
+   the float exempt from hiding its own page, `[browser] calendar`, `C-c w c`.
+
+Each PR updates `docs/user/daily-use.md` and this ADR's "As built".
+
+### Checks
+
+- **No new e2e flow:** the e2e builds have no browser, so no page and no area (ADR 0234, PR 4's
+  erratum). `just e2e` runs for PR 1 (the space switch and the restart handoff), PR 2 (keys)
+  and PR 3 (what a start reads). The spaces' switch, owners, a close's deletion, the files'
+  lines, the credential names, the caps, the carry, bookmarks' merge, the plate's measure and
+  the host fallback are unit tests.
+- **Checked in the app** (`just dev-bundle`, a scratch `OSO_STATE_DIR` (0700) and
+  `XDG_CONFIG_HOME`, `[browser] update = "off"`, pages on 127.0.0.1, keys over the dev socket),
+  each frame kept in the scratchpad:
+  - PR 1: two spaces, a page in A's area at a width set with `C-S-h`; B shows no area; back in
+    A the area and its width; spaces off shows its own (none), then a page there; `C-c t` shows
+    no "browser area" head; `oso-restart` brings back A's and B's areas.
+  - PR 2: `C-c w` shows the menu; `C-c w t` in A lists A's pages only; `C-u C-c w t` lists both
+    spaces with their names; `RET` on B's page in A adds it to A's list; `k` in A leaves it in B;
+    `C-c t` on a page lists pages; `C-c w q` hides and shows A's area while B's stays.
+  - PR 2 also: `space-close` of B with a page only B has and one A has too: the first closes,
+    the second stays in A's list; spaces off's pages stay.
+  - PR 3: pages in A, B and spaces off, one with `?code=` in its address; `C-x C-c`, a start:
+    the server on 127.0.0.1 logs no request, `C-c w t` lists each side's pages quiet, `RET`
+    loads one; the `code` page reopens at its path; `browser/pages` is `0600`.
+  - PR 4: `D` on two pages, `C-c w b` lists them; `k` asks and deletes; the file is `0600`;
+    after a quit and a start the list is the same.
+  - PR 5: a black icon and a white icon on 127.0.0.1 in a dark and a light theme, plated where
+    they should be; a second page of the same host, not yet shown after a restart, shows the
+    host's icon; after a quit and a start, saved pages show their hosts' icons.
+  - PR 6: a page on 127.0.0.1 set as `[browser] calendar`: `C-c w c` shows it centred at 62%,
+    the pages beneath as snapshots; `C-c w c` and `C-g` hide it. The frame at 1512 points wide,
+    a 14-inch MacBook's: the test page logs its `innerWidth`, and the frame says whether it
+    reaches the width Google Calendar's week view needs for seven days. The author signs in to
+    Google once, by hand, to check the real calendar; no check signs in.
+
+## Changes to accepted ADRs
+
+- **[ADR 0234](0234-a-browser-area-at-the-frames-right.md):** "One area for each spaces mode"
+  becomes one for each side (each space, spaces off, no space); "A space switch … leave the
+  area as it is" now swaps it; "One share serves both spaces modes" becomes one a side;
+  `oso/browser-area` holds a share a side; "Toggling: `C-c t w`" moves to `C-c w q`, and the
+  toggles' whitespace keys go back to `w` and `W`; "The other mode's area is not carried" now
+  is.
+- **[ADR 0206](0206-a-browser-in-a-pane-through-cef.md):** "`C-c w` for `browser-open`" becomes
+  `C-c w w` in the `web` menu; "The list of pages" lists a side's pages, on `C-c w t`, with
+  `C-c b` gone, and `k` drops a page from the side; its icons get a plate and a host's icon.
+- **[ADR 0194](0194-spaces-on-and-off.md),** "Two sides": each space has its own area, as amended
+  by 0234 for the modes.
+- **[ADR 0117](0117-menus.md):** a new built-in menu, `web`, bound to `C-c w` in a build with
+  the browser.
+
+## Consequences
+
+- Each space's web pages stay with its work: a space's pull requests and docs do not show in
+  another's area, and its list holds only them.
+- A space switch swaps one more thing; it costs what the area's windows cost, a handful.
+- `oso/browser-area` grows from one line to one a space. The restart's state grows by the away
+  areas, the owners and the icons by host (at most about 4 MiB of icons).
+- A space's close deletes its pages, an agent's `space_close` too; a page another side owns
+  stays.
+- The calendar is one more live page, kept open while hidden.
+- `C-c t` on a page is the list of pages, so the toggles menu needs another buffer there.
+- `browser/` gains three files: `pages` (the saved pages, addresses on disk, as the history
+  has them, with credential queries left out), `bookmarks` and `icons` (only the hosts those
+  two name). A start makes a page buffer for each saved page, with no browser: up to 500
+  buffers, which `C-x b` lists.
+
+## Alternatives considered
+
+- **A page owned by the window that shows it, not by sides:** `C-x 0` would drop a page from its
+  space's list, and a hidden area's pages would be in no list.
+- **Closing a space keeps its pages for `space-reopen`:** the first draft's choice, as closing
+  is reversible and an agent may close a space unasked (ADR 0219); the author chose deletion.
+- **The shares in `oso/spaces`:** the sessions worker writes that file, and spaces off has no
+  record there.
+- **Saved pages in `oso/spaces`:** the same, and a page may have more than one owner.
+- **Saved pages as entries with no buffer until picked:** `C-x b` would not reach them, and the
+  lists would need two kinds of row; a page buffer with no browser is what a restart makes now.
+- **Merging two instances' `browser/pages`, as the history merges:** a page one closed cannot be
+  told from one the other never had, so closed pages would come back.
+- **Never saving a query:** a search's results page and most sites' pages need theirs.
+- **`C-c w` as a prefix keymap with no menu:** works, but `C-c t`, `C-c a` and `C-c j` are menus,
+  which show their keys.
+- **The plate behind every icon:** most icons read on either background, and a plate behind
+  each makes the list heavier; only those that need it get one.
+- **An eTLD+1 rule for the host's icon:** needs the public suffix list, a dependency; parents
+  down to two labels cover a site's subdomains, and the list shows the address beside the icon.
+- **Icons on disk for every host:** Chromium's own icon database is deleted at each start and
+  end ("Chromium's own records"); oso keeps only bookmarked hosts' icons.
+- **A completion prompt for the bookmarks:** it filters as one types but draws no icons;
+  `*Bookmarks*` takes `C-s`.
+
+## Questions
+
+Each with the recommendation first. **(seen)** marks those that change what the person sees.
+
+### The answers (2026-12-08, through the orchestrator)
+
+- **The author:** Q7 (a), Q11 (a), Q12 **(b)**, the calendar at 62%, checked against the week
+  view on a 14-inch screen, and Q14 (a).
+- **The orchestrator:** every other question (a). Q2 (a) as `browser-open` already sends what
+  is not an address to the search engine (B4a); Q8 (a) as a page shown outside the area is the
+  same buffer. And: an agent's `space_close` tells the person how many pages it closes ("Closing
+  and reopening a space").
+
+### The questions as asked
+
+- **Q1 (seen).** `C-c w`: (a) a built-in menu that shows its keys, as `C-c t`; (b) a plain
+  prefix, no menu.
+- **Q2 (seen).** `C-c w w`: (a) `browser-open`, an address or words, as `C-c w` is now; (b) a
+  new `browser-search` that always searches, `browser-open` on `C-c w o`.
+- **Q3 (seen).** `C-c w q`: (a) hides the side's area and, pressed while hidden, shows it again,
+  keeping the name `window-toggle-side-windows`; (b) only hides; a page opened or `RET` in the
+  list shows it.
+- **Q4 (seen).** A side's first width: (a) the share set last anywhere; (b) 2/5 always.
+- **Q5 (seen).** The toggles menu without `w`: (a) whitespace back to `w`, cleanup to `W`, as
+  the Emacs hydra; (b) leave `W` and `C`, `w` free.
+- **Q6 (seen).** `C-c b`: (a) unbound, the list only on `C-c w t` and `T`; (b) kept as well.
+- **Q7 (seen).** Agents' pages: (a) in their session's space's list, else only with `C-u`;
+  (b) only with `C-u`; (c) in every side's list, as now.
+- **Q8 (seen).** `C-c t` as the list of pages: (a) on any page buffer, the area's or the
+  tree's; (b) only in an area window, the toggles menu in a page in the tree.
+- **Q9 (seen).** `RET` on a page not shown: (a) in the area window selected last, which is
+  selected; (b) a new window at the area's bottom, as a new page; (c) the selected window, as
+  now.
+- **Q10.** A bookmark's fragment: (a) dropped, as the history drops it; (b) kept, as the person
+  chose the address.
+- **Q11 (seen).** Bookmarks: (a) one list for all sides; (b) one a side.
+- **Q12 (seen).** The calendar's float: (a) 96% × 94% of the frame, over the area too; (b) the
+  floating terminal's 62%; (c) over the tree only, beside the area.
+- **Q13.** The calendar while hidden: (a) kept open, never discarded, so it shows at once (one
+  renderer more); (b) discarded as any hidden page, loading again when shown.
+- **Q14 (seen).** Icons' contrast: (a) a plate only for an icon that needs it, measured; (b) a
+  plate behind every icon; (c) an outline of the opposite colour around dark icons.
+- **Q15.** Icons kept: (a) by host in memory, carried over a restart, and on disk only for the
+  hosts saved pages and bookmarks name; (b) in memory and over a restart only, a letter after a
+  quit; (c) on disk for every host the person visits.
+- **Q16 (seen).** A page shared from another side with `C-u`: (a) both sides own it, its live
+  view in whichever area is in front; (b) it moves to the current side.
+- **Q17 (seen).** After a start: (a) every area empty, saved pages only in the lists; (b) each
+  side's area shows its most recent saved page, unloaded until the side is in front.
+- **Q18.** A query that may hold a token: (a) the query left out when a parameter has a
+  credential's name; (b) kept, as the history keeps it; (c) never any query.
+- **Q19.** Two instances on one state directory: (a) the last write wins; (b) the file locked by
+  the first instance, the second saving none.
+- **Q20 (seen).** A page with no browser in the lists: (a) its row in the quiet face; (b) as any
+  row; (c) as any row with a `saved` mark.
