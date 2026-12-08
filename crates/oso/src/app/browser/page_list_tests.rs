@@ -31,6 +31,7 @@ fn row(n: u64, title: &str, address: &str) -> Row {
         icon: None,
         group: None,
         also: Vec::new(),
+        quiet: false,
     }
 }
 
@@ -68,6 +69,24 @@ fn a_row_shows_an_icon_s_letter_the_title_and_the_address() {
     let second = drawn.text.find("1  Example").unwrap();
     assert_eq!(drawn.cursor, second);
     assert!(drawn.looks.contains(&(second..second + 1, Look::Icon)));
+}
+
+#[test]
+fn a_page_with_no_browser_has_a_quiet_title() {
+    let mut rows = [
+        row(1, "Saved", "https://a.example/"),
+        row(2, "Open", "https://b.example/"),
+    ];
+    rows[0].quiet = true;
+    let drawn = draw(&rows, 0, 0, SIZE);
+    let title_look = |title: &str| {
+        let at = drawn.text.find(title).unwrap();
+        (drawn.looks.iter())
+            .find(|(range, _)| range.start == at)
+            .map(|(_, look)| *look)
+    };
+    assert_eq!(title_look("Saved"), Some(Look::Quiet));
+    assert_eq!(title_look("Open"), None);
 }
 
 #[test]

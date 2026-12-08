@@ -485,6 +485,12 @@ item notes when it must be settled.
 
 ## Later
 
+- The browser's history (`browser/history`, ADR 0206, B4a) keeps a query that may hold a token
+  (an OAuth `code`, a signed download's `X-Amz-Signature`). `browser/pages` leaves such a query
+  out when a parameter is named as a credential
+  ([ADR 0253](adr/0253-a-browser-area-for-each-space.md), "Tokens in an address",
+  `saved_pages::file::saved_address`). Decide whether the history takes the same rule, and what
+  then becomes of the entries it holds already.
 - A review's reject (ADR 0122, step 5) saves the text it put back with `[save]
   trim-whitespace` on, so trailing whitespace the file had is cleaned from the lines it reverted
   and the file is not quite what the review read; `[save] indent` does not run there

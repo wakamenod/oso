@@ -68,7 +68,7 @@ pub(super) struct Page {
     origin: Option<String>,
     /// Counts the changes of its address and title, so that its modeline's line is made again
     /// only when what it is made of changed.
-    changes: u64,
+    pub(super) changes: u64,
     /// What its modeline's line was last made of.
     noted: Option<notes::Noted>,
     /// Its snapshot, and whether its view is hidden for a float over it (B3c).
