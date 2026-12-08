@@ -28,14 +28,14 @@ mod edit;
 pub use edit::MAX_CROSSINGS;
 pub use modes::FONT_LOCK;
 // Only the images host, on Unix, lists the labels and builds outlines.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub use pdf_occur::{PDF_OCCUR_ANSWER, PDF_OCCUR_HISTORY};
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub(crate) use pdf_outline::{fold_long as fold_long_outline, open_to as open_outline_to};
 pub use pdf_search::PDF_SEARCH_KEYS;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub use pdf_search::{PDF_SEARCH_ANSWER, PDF_SEARCH_HISTORY};
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub use pdfs::PDF_LABELS;
 pub use projects::PROJECTS_LIST;
 pub use view::TRUNCATE_LINES;

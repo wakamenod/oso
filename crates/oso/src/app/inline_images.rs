@@ -44,7 +44,7 @@ const MARKDOWN_WIDTH: f32 = 700.0;
 /// What is known of an inline image's picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    not(unix),
+    not(any(unix, windows)),
     expect(
         dead_code,
         reason = "no picture is read where the view helper has no client yet"

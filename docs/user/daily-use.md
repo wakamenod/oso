@@ -8,7 +8,9 @@ sessions and other long-lived programs in the installed oso, not in `oso dev`.
 
 ## Prerequisites
 
-macOS or Linux. Windows is not supported yet.
+macOS or Linux. Windows is not supported yet; building oso there from source, pictures need the
+view helper beside it, and what that leaves behind is in
+[the security notes](../dev/security.md).
 
 - The Rust toolchain from `rust-toolchain.toml`, `just`, and a C compiler for the syntax
   grammars (the Xcode Command Line Tools on macOS).
