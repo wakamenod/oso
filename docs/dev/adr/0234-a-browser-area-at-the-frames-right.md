@@ -1,7 +1,7 @@
 # 0234. A browser area at the frame's right
 
-- Status: Accepted (the author, 2026-12-06); amended 2026-12-07 (splits in the area, see
-  "Amendment (2026-12-07)")
+- Status: Accepted (the author, 2026-12-06), amended by 0253; amended 2026-12-07 (splits in the
+  area, see "Amendment (2026-12-07)")
 - Date: 2026-12-06
 
 ## Context

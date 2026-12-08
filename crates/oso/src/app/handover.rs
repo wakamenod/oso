@@ -97,10 +97,6 @@ impl App {
         // What a native session's queue holds is lost by a restart: it is refused instead.
         self.refuse_unsent_queues()?;
         let reviews = self.reviews_to_hand_over();
-        #[cfg_attr(
-            not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")),
-            expect(unused_mut, reason = "only the browser adds to the state")
-        )]
         let (mut state, exported) = carry::export(
             &self.editor,
             self.dispatcher.pending_to_carry(),
@@ -113,6 +109,12 @@ impl App {
         // The page buffers, as their addresses and titles (ADR 0206, B2c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.carry_pages(&mut state);
+        // The other sides' browser areas, whose pages are carried now (ADR 0253).
+        let away: Vec<(String, oso_core::editor::AreaLayout)> = (self.watch.spaces().away_areas())
+            .into_iter()
+            .map(|(side, area)| (side.key().to_owned(), area))
+            .collect();
+        carry::area::add_away(&mut state, &away);
         Ok((state, exported))
     }
 

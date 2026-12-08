@@ -1,6 +1,6 @@
 # 0117. Menus
 
-- Status: Accepted, amended by 0143, 0154, 0160 and 0182
+- Status: Accepted, amended by 0143, 0154, 0160, 0182 and 0253
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-13

@@ -1,14 +1,16 @@
-//! The browser area of each spaces mode, and its layout as data for a restart (ADR 0234).
+//! The browser area of each side, each space, spaces off and no space (ADRs 0234, 0253), and
+//! its layout as data for a restart.
 //!
 //! Must not depend on: `command`, `keymap`, the host's window or the browser; the host keeps
-//! the other mode's area, and reads and writes a restart's state.
+//! the other sides' areas, sets each side's share, and reads and writes a restart's state.
 //!
-//! - **A mode switch** takes the area out of the frame with the tree, hidden or not, and puts
-//!   the other mode's in ([`Editor::swap_area`]); the share is the frame's, common to both.
-//!   A page killed while its mode was away leaves its windows when the area comes back.
-//! - **A restart** carries the front mode's area as an [`AreaLayout`]: its pages in its
-//!   windows' order, their tiling, the selected one, and whether it was hidden. A layout whose
-//!   tiling does not hold exactly its pages stacks them, their rows shared evenly.
+//! - **A side's switch** takes the area out of the frame with the tree, hidden or not, and puts
+//!   the other side's in ([`Editor::swap_area`]); the share is the frame's, which the host sets
+//!   for the side in front. A page killed while its side was away leaves its windows when the
+//!   area comes back.
+//! - **A restart** carries each side's area as an [`AreaLayout`]: its pages in its windows'
+//!   order, their tiling, the selected one, and whether it was hidden. A layout whose tiling
+//!   does not hold exactly its pages stacks them, their rows shared evenly.
 
 use super::Stack;
 use crate::buffer::{Buffer, BufferId};
@@ -16,8 +18,8 @@ use crate::editor::Editor;
 use crate::frame::{Splits, Tiling, Way};
 use crate::window::{Window, WindowId};
 
-/// One spaces mode's browser area while the other mode's is in the frame: its windows, their
-/// pages, rows and uses, and whether it was hidden. Empty at first.
+/// One side's browser area while another side's is in the frame: its windows, their pages, rows
+/// and uses, and whether it was hidden. Empty at first.
 #[derive(Default)]
 pub struct BrowserArea {
     stack: Option<Stack>,
@@ -31,6 +33,28 @@ impl std::fmt::Debug for BrowserArea {
         f.debug_struct("BrowserArea")
             .field("windows", &windows)
             .finish()
+    }
+}
+
+impl BrowserArea {
+    /// This area's layout as a restart hands it over, if it has a window (ADR 0253): its pages
+    /// in its windows' order, their tiling, and whether it was hidden; none is selected, as an
+    /// area out of the frame holds no selection.
+    pub fn layout(&self) -> Option<AreaLayout> {
+        let stack = self.stack.as_ref()?;
+        let pages: Option<Vec<BufferId>> = (stack.splits.iter())
+            .map(|id| {
+                (stack.kept.iter())
+                    .find(|window| window.id() == id)
+                    .map(Window::buffer)
+            })
+            .collect();
+        Some(AreaLayout {
+            pages: pages?,
+            tiling: stack.splits.tiling(),
+            selected: None,
+            hidden: stack.hidden,
+        })
     }
 }
 
@@ -49,8 +73,8 @@ pub struct AreaLayout {
 }
 
 impl Editor {
-    /// Takes the browser area out of the frame and puts `area` in, as a spaces mode switch
-    /// does: each keeps its windows, pages, rows and whether it is hidden, and the one put in
+    /// Takes the browser area out of the frame and puts `area` in, as a switch of sides (a
+    /// space's or spaces mode's) does: each keeps its windows, pages, rows and whether it is hidden, and the one put in
     /// shows if it showed. A window of the area put in whose page was killed meanwhile is left
     /// out. The selection leaves the area for the tree's window selected last. Ends isearch.
     pub fn swap_area(&mut self, area: BrowserArea) -> BrowserArea {

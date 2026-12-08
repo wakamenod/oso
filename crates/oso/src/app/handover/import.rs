@@ -317,6 +317,11 @@ impl App {
         let ids = self.take_windows(named, state.windows);
         // Before its keys, which were typed there (ADR 0165, part 4c-2).
         self.native_windows_carried(&state.native_windows, &ids, selected);
+        // The other sides' first, each laid out in the frame's empty area and taken out
+        // (ADR 0253), then the front side's.
+        for (side, area) in state.areas {
+            self.keep_carried_area(named, &side, area);
+        }
         if let Some(area) = state.area {
             self.take_area(named, area);
         }
@@ -337,15 +342,17 @@ impl App {
     /// `named`; a window on a buffer that is no page's here, such as a page not carried, is
     /// left out by the editor (ADR 0234).
     fn take_area(&mut self, named: &[BufferId], area: carry::area::AreaEntry) {
-        let pages = (area.windows.iter())
-            .filter_map(|at| at.and_then(|at| named.get(at).copied()))
-            .collect();
-        self.editor.set_area_layout(&oso_core::editor::AreaLayout {
-            pages,
-            tiling: area.layout,
-            selected: area.selected,
-            hidden: area.hidden,
-        });
+        self.editor.set_area_layout(&area_layout(named, area));
+    }
+
+    /// Keeps the browser area of the side `key` names out of the frame, as the state says
+    /// (ADR 0253); nothing for a key that names no side.
+    fn keep_carried_area(&mut self, named: &[BufferId], key: &str, area: carry::area::AreaEntry) {
+        let Some(side) = crate::sessions::spaces::AreaSide::parse(key) else {
+            return log::warn!("a browser area of no side is not taken over");
+        };
+        let layout = area_layout(named, area);
+        (self.watch.spaces_mut()).keep_carried_area(&mut self.editor, side, &layout);
     }
 
     /// Splits the frame as the state's layout says, shows each window's buffer, keeps each
@@ -431,6 +438,20 @@ fn split(text: &Rope, lengths: &[usize]) -> Result<Vec<Rope>, String> {
             Ok(part)
         })
         .collect()
+}
+
+/// `area`'s layout, each window on its page buffer of `named`; a window on a buffer that is no
+/// page's here, such as a page not carried, is left out by the editor (ADR 0234).
+fn area_layout(named: &[BufferId], area: carry::area::AreaEntry) -> oso_core::editor::AreaLayout {
+    let pages = (area.windows.iter())
+        .filter_map(|at| at.and_then(|at| named.get(at).copied()))
+        .collect();
+    oso_core::editor::AreaLayout {
+        pages,
+        tiling: area.layout,
+        selected: area.selected,
+        hidden: area.hidden,
+    }
 }
 
 #[cfg(test)]

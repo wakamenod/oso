@@ -5,13 +5,15 @@
 //!
 //! Must not depend on: `app`; this only writes and reads the state.
 //!
-//! - The other mode's area is not carried, as the side away's tree is not (ADR 0194).
+//! - The other sides' areas (ADR 0253) go as `areas`, each with its side's key, the space's id,
+//!   `plain` or `none`, which the host reads; they hold no selection. An instance from before
+//!   ignores them.
 //! - It never refuses a restart: a state without it, or with one this build cannot read, brings
 //!   no area, and its pages come back as buffers no window shows.
 //! - A window whose buffer the state does not have is left out, as is one whose page was not
 //!   carried, and those left share the rows evenly.
 
-use oso_core::editor::Editor;
+use oso_core::editor::{AreaLayout, Editor};
 use oso_core::frame::Tiling;
 use serde_json::{Map, Value, json};
 
@@ -30,16 +32,73 @@ pub struct AreaEntry {
     pub hidden: bool,
 }
 
-/// The front mode's browser area as the state keeps it, if it has a window.
+/// The most areas of other sides read: a space's each, and spaces off's and no space's.
+const MAX_AWAY: usize = 300;
+
+/// The most windows the other sides' areas have together: past it the rest are left out, so
+/// that a restart's state cannot make the new instance lay out windows without end.
+const MAX_AWAY_WINDOWS: usize = 4 * MAX_WINDOWS;
+
+/// The front side's browser area as the state keeps it, if it has a window.
 pub(super) fn state(editor: &Editor) -> Option<Value> {
-    let area = editor.area_layout()?;
+    editor.area_layout().map(|area| layout_value(&area))
+}
+
+/// `area` as the state keeps it.
+fn layout_value(area: &AreaLayout) -> Value {
     let windows: Vec<u64> = area.pages.iter().map(|page| page.get()).collect();
-    Some(json!({
+    json!({
         "windows": windows,
         "layout": layout_state(&area.tiling, &mut 0),
         "selected": area.selected,
         "hidden": area.hidden,
-    }))
+    })
+}
+
+/// Adds the other sides' areas to `state`, each with its side's key (ADR 0253); nothing when
+/// there are none. Their pages are among the state's buffers once the pages are carried.
+pub fn add_away(state: &mut Value, away: &[(String, AreaLayout)]) {
+    let areas: Vec<Value> = (away.iter().take(MAX_AWAY))
+        .map(|(side, area)| {
+            let mut value = layout_value(area);
+            value["side"] = json!(side);
+            value
+        })
+        .collect();
+    if !areas.is_empty() {
+        state["areas"] = Value::Array(areas);
+    }
+}
+
+/// The other sides' areas `state` carries, by their sides' keys: each this build can read, the
+/// others left out and logged.
+pub(super) fn parse_away(
+    state: &Map<String, Value>,
+    buffers: &[Value],
+) -> Vec<(String, AreaEntry)> {
+    let Some(areas) = state.get("areas").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut skipped = 0_usize;
+    let mut room = MAX_AWAY_WINDOWS;
+    let read = (areas.iter().take(MAX_AWAY))
+        .filter_map(|area| {
+            let side = area
+                .get("side")
+                .and_then(Value::as_str)
+                .filter(|side| side.len() <= 64);
+            let windows = (area.get("windows").and_then(Value::as_array)).map_or(0, Vec::len);
+            let fits = windows <= room;
+            room = room.saturating_sub(windows);
+            let read = side.filter(|_| fits).zip(parse_area(area, buffers).ok());
+            skipped += usize::from(read.is_none());
+            read.map(|(side, area)| (side.to_owned(), area))
+        })
+        .collect();
+    if skipped > 0 {
+        log::warn!("{skipped} browser areas of other sides are not taken over");
+    }
+    read
 }
 
 /// The browser area `state` carries, with `buffers` its buffers as written, if it carries one
@@ -95,6 +154,7 @@ fn parse_area(area: &Value, buffers: &[Value]) -> Result<AreaEntry, String> {
 
 #[cfg(test)]
 mod tests {
+    use oso_core::editor::AreaLayout;
     use oso_core::frame::{Tiling, Way};
     use serde_json::json;
 
@@ -155,6 +215,56 @@ mod tests {
         }
         let state = json!({ "buffers": [] });
         assert_eq!(parse(state.as_object().unwrap(), &buffers()), None, "none");
+    }
+
+    #[test]
+    fn the_other_sides_areas_go_with_their_sides_and_a_bad_one_is_left_out() {
+        let mut editor =
+            oso_core::editor::Editor::with_buffer(oso_core::buffer::Buffer::from_text("t", ""));
+        let page = editor.add_page_buffer("one.example");
+        let area = AreaLayout {
+            pages: vec![page],
+            tiling: Tiling::Window,
+            selected: None,
+            hidden: true,
+        };
+        let mut state = json!({});
+        super::add_away(&mut state, &[]);
+        assert!(state.get("areas").is_none(), "none with none");
+        super::add_away(&mut state, &[("plain".into(), area)]);
+        let mut areas = state["areas"].clone();
+        let list = areas.as_array_mut().unwrap();
+        list.push(json!({ "side": "x", "windows": [] }));
+        list.push(json!({ "windows": [3], "layout": { "window": 0 } }));
+        let buffers = vec![
+            json!({ "id": 3, "path": null }),
+            json!({ "id": page.get(), "path": null }),
+        ];
+        let read = super::parse_away(json!({ "areas": areas }).as_object().unwrap(), &buffers);
+        let entry = AreaEntry {
+            windows: vec![Some(1)],
+            layout: Tiling::Window,
+            selected: None,
+            hidden: true,
+        };
+        assert_eq!(read, [("plain".to_owned(), entry)]);
+        assert!(super::parse_away(json!({}).as_object().unwrap(), &buffers).is_empty());
+    }
+
+    #[test]
+    fn the_other_sides_windows_together_stop_at_their_most() {
+        let full = |side: String| {
+            let children: Vec<_> = (0..super::MAX_WINDOWS)
+                .map(|window| json!({ "weight": 1, "window": window }))
+                .collect();
+            json!({ "side": side, "windows": vec![3; super::MAX_WINDOWS], "layout": { "down": children } })
+        };
+        let areas: Vec<_> = (0..5).map(|n| full(format!("{n:032x}"))).collect();
+        let buffers = vec![json!({ "id": 3, "path": null })];
+        let read = super::parse_away(json!({ "areas": areas }).as_object().unwrap(), &buffers);
+        let windows: usize = read.iter().map(|(_, area)| area.windows.len()).sum();
+        assert_eq!(read.len(), 4, "the fifth is past the most");
+        assert_eq!(windows, super::MAX_AWAY_WINDOWS);
     }
 
     #[test]

@@ -391,6 +391,47 @@ fn a_mode_switch_takes_the_area_out_and_puts_it_back_as_it_was() {
     assert_eq!(editor.area_windows(), [a, b]);
 }
 
+/// An area out of the frame gives its layout for a restart, as the frame's does (ADR 0253),
+/// with no selection; laid out again and taken out, it gives the same.
+#[test]
+fn an_area_out_of_the_frame_gives_its_layout() {
+    let mut editor = editor(40, 200);
+    assert_eq!(super::BrowserArea::default().layout(), None, "empty");
+    let a = placed(&mut editor, "*web: a*");
+    let b = placed(&mut editor, "*web: b*");
+    editor.select_window(b);
+    let pages: Vec<BufferId> = [a, b]
+        .iter()
+        .map(|&id| editor.window_by_id(id).unwrap().buffer())
+        .collect();
+    let shown = editor.area_layout().unwrap();
+    let away = editor.swap_area(super::BrowserArea::default());
+    let layout = away.layout().unwrap();
+    assert_eq!(layout.pages, pages);
+    assert_eq!(layout.tiling, shown.tiling);
+    assert_eq!((layout.selected, layout.hidden), (None, false));
+    // A hidden one says so, and a restart lays it out again and takes it out as it was.
+    editor.swap_area(away);
+    editor.set_area_shown(false);
+    let hidden = editor.swap_area(super::BrowserArea::default());
+    let layout = hidden.layout().unwrap();
+    assert!(layout.hidden);
+    let mut again = Editor::with_buffer(Buffer::from_text("t", ""));
+    again.set_frame_size(FrameSize {
+        rows: 40,
+        columns: 200,
+    });
+    let pages: Vec<BufferId> = ["*web: a*", "*web: b*"]
+        .iter()
+        .map(|name| page(&mut again, name))
+        .collect();
+    let taken = super::AreaLayout { pages, ..layout };
+    assert_eq!(again.set_area_layout(&taken).len(), 2);
+    let out = again.swap_area(super::BrowserArea::default());
+    assert_eq!(out.layout(), Some(taken));
+    assert!(!again.area_shown());
+}
+
 #[test]
 fn a_page_killed_while_its_mode_was_away_leaves_the_area() {
     let mut editor = editor(40, 200);
