@@ -26,8 +26,14 @@ use crate::sessions::worker::SessionKey;
 use crate::sessions::worktree::checks::{self, Held, Looked};
 use crate::sessions::worktree::jobs::{Report, Trust};
 
-/// The most sessions one reply of `session_list` gives.
+mod rows;
+use rows::{page, short_row};
+
+/// The most sessions one reply of `session_list` or `space_status` gives.
 const PAGE: usize = 256;
+/// The most bytes of session rows, as JSON, one reply of `session_list` or `space_status` gives,
+/// past its first row: an agent reads the whole reply.
+const PAGE_BYTES: usize = 32 * 1024;
 /// The most worktree listings one caller runs a minute, and at once.
 const LISTINGS_A_MINUTE: usize = 6;
 /// How long a listing gathers before its reply goes with the rows so far, or a removal runs
@@ -78,7 +84,8 @@ impl App {
 
     /// `session_list`: every hosted session for a session's agent (the author's choice), only
     /// its space's for a space's orchestrator (ADR 0136, Q7), only the selected window's
-    /// project's for another, from `offset`.
+    /// project's for another, from `offset`, a page at most; with `next_offset` where the next
+    /// page starts, if one is left.
     pub(super) fn session_list(&self, caller: Option<&Caller>, offset: usize) -> Reply {
         let within = match caller {
             Some(_) => None,
@@ -86,7 +93,7 @@ impl App {
         };
         let now = (Instant::now(), now_ms());
         let you = caller.map(|caller| &caller.id);
-        let mut seen = self
+        let seen = self
             .hosting
             .table
             .all()
@@ -97,18 +104,19 @@ impl App {
                     .is_none_or(|root| s.directory.starts_with(root))
             })
             .filter(|s| self.caller_sees(caller, s))
-            .skip(offset);
-        let sessions: Vec<Value> = seen
-            .by_ref()
-            .take(PAGE)
-            .map(|session| self.session_json(session, caller, now))
-            .collect();
-        let more = seen.next().is_some();
-        Ok(json!({
+            .enumerate()
+            .skip(offset)
+            .map(|(at, session)| (at, self.session_json(session, caller, now)));
+        let (sessions, next) = page(seen, PAGE, PAGE_BYTES);
+        let mut reply = json!({
             "you": you.map(SessionId::as_str),
             "sessions": sessions,
-            "more": more,
-        }))
+            "more": next.is_some(),
+        });
+        if let Some(next) = next {
+            reply["next_offset"] = json!(next);
+        }
+        Ok(reply)
     }
 
     /// `session_state`: one session, by its id or its name.
@@ -122,8 +130,10 @@ impl App {
     }
 
     /// `space_status`: the caller's issue space, its repositories with their trust, where its
-    /// instructions are kept, and its sessions as `session_list` gives them (ADR 0136, step 4).
-    /// The instructions are named by their path: the UI thread reads no file.
+    /// instructions are kept (ADR 0136, step 4), and a page of its sessions that are not
+    /// archived, each in a short row, with how many are archived ("Session rows in
+    /// `space_status`, as amended"). The instructions are named by their path: the UI thread
+    /// reads no file.
     pub(super) fn space_status(&self, caller: Option<&Caller>) -> Reply {
         let caller = caller.ok_or("space_status is only for a session oso started")?;
         let spaces = self.watch.spaces();
@@ -149,12 +159,17 @@ impl App {
         let orchestrator = (stored.orchestrator.as_ref())
             .map(|id| table.iter().find(|s| &s.id == id).map(|s| s.name.clone()));
         let now = (Instant::now(), now_ms());
-        let mut theirs = (table.iter()).filter(|s| self.session_in_space(s, &space.id));
-        let sessions: Vec<Value> = (theirs.by_ref())
-            .take(PAGE)
-            .map(|session| self.session_json(session, Some(caller), now))
-            .collect();
-        let more = theirs.next().is_some();
+        // Counted in `session_list`'s order, which for a scoped caller holds the same sessions,
+        // archived ones too: its `next_offset` continues there.
+        let theirs = || {
+            (table.iter())
+                .filter(|s| self.session_in_space(s, &space.id))
+                .enumerate()
+        };
+        let archived = theirs().filter(|(_, s)| s.archived).count();
+        let shown_rows = (theirs().filter(|(_, s)| !s.archived))
+            .map(|(at, session)| (at, short_row(self.session_json(session, Some(caller), now))));
+        let (sessions, next) = page(shown_rows, PAGE, PAGE_BYTES);
         let instructions = self.hosting.state_directory().map(|state| {
             let file =
                 crate::sessions::spaces::probe::instructions_path(&state, stored.id.as_str());
@@ -175,7 +190,10 @@ impl App {
             "repositories": repositories,
             "instructions_file": instructions,
             "sessions": sessions,
-            "more_sessions": more,
+            "archived": archived,
+            "more_sessions": next.is_some(),
+            // A worker's `session_list` holds more than its space: no offset of it continues.
+            "next_offset": next.filter(|_| caller.scoped()),
         }))
     }
 

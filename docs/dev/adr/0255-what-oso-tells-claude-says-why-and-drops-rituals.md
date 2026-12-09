@@ -82,10 +82,10 @@ give its reason.
 
 ### The tools' descriptions
 
-- **`space_status`:** "Call it before each new task." goes. The description says it lists at
-  most 256 sessions, with `more_sessions` when there are more. Its run-on sentence is split. The
-  reply's shape is unchanged here, and a later change may add a new continuation marker to the
-  description.
+- **`space_status`:** "Call it before each new task." goes, and its run-on sentence is split.
+  Its sessions' clause is the one the short rows brought (ADR 0136, step 4, as amended by
+  #990): the sessions that are not archived, a short row each, the count of archived ones, and
+  `session_list` going on at `next_offset`.
 - **The browser's `PAGES` paragraph** is said whole only in `browser_open` and `browser_pages`,
   as every page starts in one of them:
   - `browser_text`, `browser_tree` and `browser_screenshot` end with its last sentence alone
@@ -119,7 +119,8 @@ give its reason.
 
 ### Not changed
 
-- The `space_status` and `session_list` replies. Their size is another change's.
+- The `space_status` and `session_list` replies, whose size the short rows' change (#990)
+  settled.
 - Reviewers' permissions. A reviewer's "must not edit, commit or push" is still enforced only by
   its brief (`sessions/command.rs` gives a terminal session no permission option).
 - The one-shot system prompts (space naming, a capture's tidy, a dictation's fix) and the
