@@ -1,6 +1,6 @@
 # 0048. Permission prompts depend on the mode
 
-- Status: Accepted
+- Status: Accepted, amended by 0256
 - Date: 2026-11-04
 
 ## Context

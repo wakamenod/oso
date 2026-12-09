@@ -46,7 +46,9 @@ The setup is recorded in
 ### Permissions and hooks
 
 - A hook (`.claude/hooks/gated-edit.sh`) asks for human approval before edits
-  to the files listed in `AGENTS.md`, except in auto mode
+  to the protected files listed in `AGENTS.md` (`.claude/hooks/gated-paths.sh`
+  holds the same list, [ADR 0256](adr/0256-one-protected-file-list-and-a-command-match-for-git-commit.md)),
+  except in auto mode
   ([ADR 0043](adr/0043-no-edit-approval-in-auto-mode.md),
   [ADR 0048](adr/0048-permission-prompts-by-mode.md)).
 - `.claude/settings.json` asks before `cargo add`, `remove`, `update` or
@@ -55,6 +57,9 @@ The setup is recorded in
   `just ci` and a gitleaks scan of staged, unstaged and untracked changes.
   Block the commit if either fails, and, outside auto mode, ask the human if
   the commit touches a file that needs approval. The hook fails closed.
+  `.claude/hooks/git-commit.awk` finds `git commit` run as a command, not
+  named in text, and falls back to a loose match on nested code; its tests
+  are in `git-commit-test.sh` (ADR 0256).
 - Post-edit hook (`.claude/hooks/fmt-rs.sh`): run `cargo fmt` after a `.rs`
   file is edited, and nothing heavier.
 - Both hooks check the checkout Claude is working in, so they work in
