@@ -60,6 +60,11 @@ It also gains a block at its end, "Reviews of a worker's change", with these rul
 - **Keeping its own context small:** take summaries, not whole reports, and keep decisions in
   `handoff.md`.
 
+*As amended by [ADR 0255](0255-what-oso-tells-claude-says-why-and-drops-rituals.md):* the
+rules above hold, worded with their reasons; "They are workers, not orchestrators." and the
+examples of viewpoints are gone, the triage says what the person gets, and keeping the context
+small is the editing rule's reason.
+
 The text stays in English and within ADR 0136's 4 KiB bound, which oso checks as it is built;
 with these lines it is about 2 KiB. A running orchestrator gets the new text at its next resume
 or replacement, as the command line is built again then.

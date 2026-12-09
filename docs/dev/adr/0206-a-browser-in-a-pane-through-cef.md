@@ -2602,6 +2602,10 @@ that told the person it had "opened" a pull request it could not show was the re
   `oso mcp`'s instructions say to show the person a page, or open a link they ask for, with
   `browser_show`, never `open` or another browser, and `browser_show`'s description says it is
   the tool for a link the person asks to open: the person wants such a link in oso's browser.
+  *As amended by [ADR 0255](0255-what-oso-tells-claude-says-why-and-drops-rituals.md):* each
+  description says the routing once, and the paragraph on whose pages are whose ends only
+  `browser_open`'s and `browser_pages`'; the reading tools end with its last sentence, and
+  `browser_click` and `browser_type` with what a lent page allows.
 - **What may be shown** (`app/browser/agent/show.rs`): an `https:` address, or `http:` on the
   person's own machine, with no user or password and a host of plain ASCII
   (`oso_browser::agent_host`), all of it printable ASCII with no space or backslash, its host

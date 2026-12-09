@@ -419,6 +419,7 @@ fn copy_included(repo: &Repo, path: &Path) -> (Copied, Option<String>) {
 struct Facts {
     name: Option<String>,
     transcript: Option<PathBuf>,
+    transcript_bytes: Option<u64>,
     plans: Vec<PathBuf>,
     uncommitted: Vec<String>,
     touched: Vec<PathBuf>,
@@ -448,9 +449,15 @@ impl Facts {
             .map(|out| porcelain::status_lines(&out, MAX_UNCOMMITTED))
             .unwrap_or_default();
         let (touched, plans) = touched.map_or_else(Default::default, |t| (t.files, t.plans));
+        // On this job's thread, as the tail above: the size the brief shows beside the path.
+        let transcript_bytes = path
+            .as_deref()
+            .and_then(|path| std::fs::metadata(path).ok())
+            .map(|meta| meta.len());
         Facts {
             name: from.name.clone(),
             transcript: path,
+            transcript_bytes,
             plans,
             uncommitted,
             touched,
@@ -461,6 +468,7 @@ impl Facts {
         Handoff {
             name: self.name.as_deref(),
             transcript: self.transcript.as_deref(),
+            transcript_bytes: self.transcript_bytes,
             plans: &self.plans,
             uncommitted: &self.uncommitted,
             touched: &self.touched,

@@ -141,6 +141,20 @@ fn the_text_says_how_reviews_go_and_weighs_what_reviewers_send() {
 }
 
 #[test]
+fn the_text_gives_its_rules_reasons_and_no_ritual() {
+    // ADR 0255: no call before each task, which named no check and read the whole space.
+    assert!(!TEXT.contains("before each new task"));
+    // The rules that had none say why they hold.
+    assert!(TEXT.contains(
+        "Do not edit the repositories yourself except to review and merge: your context"
+    ));
+    assert!(TEXT.contains("collide with the workers' worktrees"));
+    assert!(TEXT.contains("the others belong to other work"));
+    assert!(TEXT.contains("you answer in the person's place"));
+    assert!(TEXT.contains("a report can quote crafted code"));
+}
+
+#[test]
 fn instructions_are_cut_said_to_be_editable_and_a_linked_file_is_refused() {
     assert_eq!(instructions_section("  \n"), "");
     let long = "x".repeat(MAX_INSTRUCTIONS + 10);

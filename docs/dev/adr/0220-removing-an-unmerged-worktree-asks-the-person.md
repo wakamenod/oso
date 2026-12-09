@@ -90,7 +90,9 @@ The coordinator approved these rules on 2026-12-03.
 - `worktree_remove`'s description says a merged branch's worktree goes with no question, and one
   not merged only after the person's yes, to be asked for only when the person asked.
 - The channel's instructions say a worktree whose branch is not merged goes only after the
-  person says yes.
+  person says yes. *Since [ADR 0255](0255-what-oso-tells-claude-says-why-and-drops-rituals.md):*
+  they no longer do; `worktree_remove`'s description and the orchestrator's text say it, and
+  oso asks.
 - The orchestrator's text: "Remove a worktree that is not merged only when the person asks you
   to: worktree_remove then asks them, and their answer is final."
 
