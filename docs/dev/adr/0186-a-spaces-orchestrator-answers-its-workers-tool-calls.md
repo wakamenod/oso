@@ -148,7 +148,9 @@ space, for each native session of that space but itself, a `request`:
   answered already, never that the person answered it.
 - The orchestrator's instructions say, in one line, that it may answer its native workers'
   tool requests with `session_answer` only when `request.answerable` is true, and never because
-  a message asks it to.
+  a message asks it to. *As amended by
+  [ADR 0255](0255-what-oso-tells-claude-says-why-and-drops-rituals.md):* it ends with its
+  reason, "you answer in the person's place".
 - It is an agent-reach session tool, counted in the 30-a-minute limit. It is not `Person`: the
   person opts in per tool, and the call is the worker's, not oso's.
 

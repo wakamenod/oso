@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
 
-use super::{BriefError, Form, Handoff, Header, MAX_BRIEF, compose, for_claude, form, started};
+use super::{
+    BriefError, Form, Handoff, Header, MAX_BRIEF, compose, for_claude, form, size, started,
+};
 
 fn header() -> Header<'static> {
     Header {
@@ -73,16 +75,17 @@ fn with_a_name_and_every_fact() {
     let handoff = Handoff {
         name: Some("lead"),
         transcript: Some(Path::new("/home/.claude/projects/-repo/1.jsonl")),
+        transcript_bytes: Some(3_250_586),
         plans: &plans,
         uncommitted: &uncommitted,
         touched: &touched,
     };
     let expected = format!(
         "{HEAD}\n\
-This work was handed to you by session lead; report back with SendMessage (to: lead). If SendMessage finds no lead, oso may be restarting it: send again in a minute.\n\
+This work was handed to you by session lead; report back with SendMessage (to: lead): what you finished, what is left, and anything in oso or the environment that stopped you. If SendMessage finds no lead, oso may be restarting it: send again in a minute.\n\
 \n\
 Hand-off facts from that session:\n\
-- Its transcript: /home/.claude/projects/-repo/1.jsonl\n\
+- Its transcript: /home/.claude/projects/-repo/1.jsonl (3.1 MiB)\n\
 - Its plan files:\n  /home/.claude/plans/p.md\n\
 - Its uncommitted changes, which did not come along:\n   M src/a.rs\n  ?? notes.txt\n\
 - Files it touched recently:\n  /repo/src/a.rs\n  /repo/b.rs\n\
@@ -105,7 +108,7 @@ fn a_name_without_facts() {
     assert_eq!(
         text,
         format!(
-            "{HEAD}\nThis work was handed to you by session lead; report back with SendMessage (to: lead). If SendMessage finds no lead, oso may be restarting it: send again in a minute.\n\nb"
+            "{HEAD}\nThis work was handed to you by session lead; report back with SendMessage (to: lead): what you finished, what is left, and anything in oso or the environment that stopped you. If SendMessage finds no lead, oso may be restarting it: send again in a minute.\n\nb"
         )
     );
 }
@@ -176,6 +179,7 @@ fn facts_are_dropped_until_it_fits() {
     let handoff = Handoff {
         name: None,
         transcript: Some(Path::new("/t.jsonl")),
+        transcript_bytes: None,
         plans: &plans,
         uncommitted: &uncommitted,
         touched: &touched,
@@ -202,6 +206,7 @@ fn every_fact_may_go() {
     let handoff = Handoff {
         name: Some("n"),
         transcript: Some(Path::new("/t")),
+        transcript_bytes: None,
         plans: &plans,
         uncommitted: &uncommitted,
         touched: &touched,
@@ -242,6 +247,7 @@ proptest! {
         let handoff = Handoff {
             name: name.as_deref(),
             transcript: Some(Path::new("/t")),
+            transcript_bytes: None,
             plans: &touched,
             uncommitted: &lines,
             touched: &touched,
@@ -279,4 +285,16 @@ fn a_brief_is_known_by_how_oso_starts_it() {
     ] {
         assert_eq!(form(typed), None, "{typed}");
     }
+}
+
+#[test]
+fn a_transcripts_size_reads_at_a_glance() {
+    // ADR 0255: shown beside the path, so that the new session can weigh reading it.
+    assert_eq!(size(0), "0 KiB");
+    assert_eq!(size(1), "1 KiB");
+    assert_eq!(size(10 * 1024), "10 KiB");
+    assert_eq!(size(1024 * 1024), "1.0 MiB");
+    assert_eq!(size(3_250_586), "3.1 MiB");
+    // A size past any file's saturates rather than overflows.
+    assert!(size(u64::MAX).ends_with(" MiB"));
 }

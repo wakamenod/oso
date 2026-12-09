@@ -60,6 +60,9 @@ pub struct Handoff<'a> {
     pub name: Option<&'a str>,
     /// Its transcript.
     pub transcript: Option<&'a Path>,
+    /// Its transcript's size in bytes, shown beside it so that the new session can weigh
+    /// reading it (ADR 0255); none when it could not be read.
+    pub transcript_bytes: Option<u64>,
     /// Its plan files.
     pub plans: &'a [PathBuf],
     /// `git status --porcelain` lines of its directory.
@@ -170,9 +173,12 @@ impl Facts {
     fn new(handoff: &Handoff<'_>) -> Self {
         let paths = |paths: &[PathBuf]| paths.iter().map(|p| shown_path(p)).collect();
         Self {
-            transcript: handoff
-                .transcript
-                .map(|path| format!("- Its transcript: {}", shown_path(path))),
+            transcript: handoff.transcript.map(|path| {
+                let weight = handoff
+                    .transcript_bytes
+                    .map_or(String::new(), |bytes| format!(" ({})", size(bytes)));
+                format!("- Its transcript: {}{weight}", shown_path(path))
+            }),
             sections: [
                 Section::new("- Its plan files:", paths(handoff.plans)),
                 Section::new(
@@ -256,7 +262,8 @@ pub fn compose(
     if let Some(name) = handoff.and_then(|handoff| handoff.name) {
         let name = clean(name);
         head.push_str(&format!(
-            "\nThis work was handed to you by session {name}; report back with SendMessage (to: {name}). \
+            "\nThis work was handed to you by session {name}; report back with SendMessage (to: {name}): \
+             what you finished, what is left, and anything in oso or the environment that stopped you. \
              If SendMessage finds no {name}, oso may be restarting it: send again in a minute."
         ));
     }
@@ -334,6 +341,20 @@ pub fn reads_line(reads: &[PathBuf]) -> Option<String> {
         "{READS}{} (added to your working directories).",
         shown.join(", ")
     ))
+}
+
+/// `bytes` as a size for the prompt: whole KiB below a MiB, rounded up, else MiB with one
+/// decimal.
+fn size(bytes: u64) -> String {
+    const KIB: u64 = 1024;
+    const MIB: u64 = KIB * KIB;
+    if bytes < MIB {
+        format!("{} KiB", bytes.div_ceil(KIB))
+    } else {
+        // Tenths of a MiB, in integers: no float for a count of bytes.
+        let tenths = bytes.saturating_mul(10).saturating_add(MIB / 2) / MIB;
+        format!("{}.{} MiB", tenths / 10, tenths % 10)
+    }
 }
 
 /// A path as text for the prompt.

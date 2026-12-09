@@ -121,6 +121,8 @@ its own.
   sessions, and Claude Code's `SendMessage` to a name with no live session fails, visibly to
   the sender. The worker brief's report-back line goes on: "If SendMessage finds no NAME, oso
   may be restarting it: send again in a minute."
+  *As amended by [ADR 0255](0255-what-oso-tells-claude-says-why-and-drops-rituals.md):* the
+  line before it says what a report holds; this sentence is unchanged.
 
 ## Changes to accepted ADRs
 

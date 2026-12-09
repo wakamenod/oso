@@ -199,6 +199,10 @@ space's orchestrator and its workers.
   - "Message only the sessions `space_status` lists."
   - "Keep `handoff.md` in this directory current at each decision: the goal, what is done, what
     each session is doing, what waits for the person. A successor starts from it."
+  *As amended by [ADR 0255](0255-what-oso-tells-claude-says-why-and-drops-rituals.md):* no call
+  of `space_status` before each task; the editing rule, the messaging rule and the
+  `session_answer` line give their reasons, and `handoff.md` is said once. The current text is
+  `TEXT` in `sessions/spaces/orchestrator.rs`.
 - **The space's header:** the name, the title, the issue reference, the instructions, and each
   member repository's name and path, under ADR 0121's untrusted-text line for the title and
   reference. A change of members after the start reaches the orchestrator through `space_status`

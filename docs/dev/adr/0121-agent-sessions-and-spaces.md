@@ -354,7 +354,10 @@ fetched.
   - "You are in a git worktree of REPO at PATH, on branch B from BASE. This work was handed to you by
     session NAME; report back with SendMessage (to: NAME)." The report-back line appears only when
     the starting session is live and has a name. It goes on "If SendMessage finds no NAME, oso
-    may be restarting it: send again in a minute." (ADR 0176, part O-2).
+    may be restarting it: send again in a minute." (ADR 0176, part O-2). *As amended by
+    [ADR 0255](0255-what-oso-tells-claude-says-why-and-drops-rituals.md):* the report-back line
+    says what a report holds, "what you finished, what is left, and anything in oso or the
+    environment that stopped you", and the transcript's path is followed by its size.
   - The starting session's transcript path, its plan files if any, and `git status --porcelain` of
     its uncommitted changes, which did not come along.
   - The files it touched, read from its transcript on the worker, when the transcript parses; else
