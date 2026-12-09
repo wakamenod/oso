@@ -1,6 +1,6 @@
 # 0136. Issue spaces
 
-- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185, 0194, 0204, 0219, 0221, 0222, 0223, 0243 and 0254, and by 0231 (the rows' marks drawn as icons); "A chosen space is closed, as amended" (2026-11-24); "A first entry, as amended" (2026-11-30); "Session switches, as amended" (2026-11-30)
+- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185, 0194, 0204, 0219, 0221, 0222, 0223, 0243 and 0254, and by 0231 (the rows' marks drawn as icons); "A chosen space is closed, as amended" (2026-11-24); "A first entry, as amended" (2026-11-30); "Session switches, as amended" (2026-11-30); "Session rows in `space_status`, as amended" (2026-12-09)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-15
@@ -965,6 +965,31 @@ author wanted to pick from the space in front's alone.
   mark at the annotation's start, which needs nothing in `oso-core` but takes the annotation's
   colour; a mark with its `Highlight`, which `complete`'s layer does not allow, and with a new
   type of its own for the face, one more public item for what the mark already says.
+
+## Session rows in `space_status`, as amended
+
+Amended on 2026-12-09, the author's choice from a review of the agents' prompts, through the
+space's orchestrator. `space_status` gave every session of the space, archived ones too, up to
+256, each in `session_list`'s full row; an orchestrator's reply reached 108,030 characters,
+about 27k tokens, more than an agent reads.
+
+- **Archived sessions are counted, not listed:** `archived` says how many the space has.
+- **Each other session has a short row:** `id`, `name`, `state` and `directory`; `request`
+  when the orchestrator is listed one (ADR 0186) and it is not null; `stale` when its state may
+  be old (ADR 0121, "A scrolled-back terminal's state, as amended"); and `messaging_name` only
+  when it is not the session's name (ADR 0155). `session_state` and `session_list` keep the
+  full row.
+- **A reply holds a page:** at most 256 rows and 32 KiB of rows as JSON, but always its first,
+  so that a row with a long request still goes. `more_sessions` says whether any is left, and
+  `next_offset` is where `session_list` goes on, counted in its order, archived sessions
+  included. Only a caller that sees its space's sessions alone in `session_list`, an
+  orchestrator current or former, is given it; a worker's `session_list` holds more than its
+  space, so `next_offset` is null for it.
+- **Built** in `app/sessions/tools/reads/rows.rs`: `short_row` makes the short row from
+  `session_json`'s, so both say the same state and request; `page` cuts both tools' rows,
+  counting each row's bytes without writing it out (`json_len`).
+- **Rejected:** a `space` argument on `session_list` so that a worker could go on too, one more
+  argument for a space a worker rarely fills past one page.
 
 ## Consequences
 
