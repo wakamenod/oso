@@ -9,7 +9,8 @@
   agent's brief, as amended" (2026-11-22); "A start's model, as amended" (2026-11-27); "A brief
   that a secret was yanked into, as amended" (2026-11-28); "A bridge slot is kept for its first
   process, as amended" (2026-11-29, twice); the permission slot by 0195 (2026-11-29); "A
-  scrolled-back terminal's state, as amended" (2026-11-29)
+  scrolled-back terminal's state, as amended" (2026-11-29); "A page of `session_list`, as
+  amended" (2026-12-09)
 - Date: 2026-11-12
 
 ## Context
@@ -2150,6 +2151,16 @@ float.
 - **The residual** is recorded in `security.md`, T3: characters within those scripts that look
   alike (カ and 力, ロ and 口, ニ and 二, ー and 一), so that a name can pass for another name
   written in them, never for an ASCII one.
+
+## A page of `session_list`, as amended
+
+Amended on 2026-12-09, the author's choice from a review of the agents' prompts, through a
+space's orchestrator, with ADR 0136's "Session rows in `space_status`, as amended". A reply of
+`session_list` held up to 256 full rows, too long for an agent to read.
+
+- **A page is at most 256 rows and 32 KiB of rows as JSON,** but always its first row.
+- **`next_offset`** comes beside `more` when it is true: the `offset` of the next page. The
+  reply is otherwise as before, so a caller that reads `more` alone still works.
 
 ## Consequences
 
