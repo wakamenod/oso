@@ -599,8 +599,9 @@ snapshots-pending:
 # keychain, only the bundle test signs, ad hoc, stand-in programs in a temporary directory, the
 # dist build's tag check fetches from a temporary repository, and the dists index is written to
 # temporary files
-# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index and the dist setup's checks
+# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index, the dist setup's checks and the pre-commit hook's match for git commit
 script-tests:
+    bash .claude/hooks/git-commit-test.sh
     bash packaging/macos/app-bundle-test.sh
     bash packaging/macos/developer-id-test.sh
     bash packaging/macos/dist-build-test.sh

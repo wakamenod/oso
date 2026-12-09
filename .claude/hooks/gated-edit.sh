@@ -25,6 +25,13 @@ path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty') ||
 cwd=$(printf '%s' "$input" | jq -r '.cwd // empty')
 root=$(git -C "${cwd:-.}" rev-parse --show-toplevel 2>/dev/null) || root=
 relative=${path#"$root"/}
+# A file in a worktree of this checkout counts by its path in that worktree.
+case $relative in
+    .claude/worktrees/*/*)
+        relative=${relative#.claude/worktrees/}
+        relative=${relative#*/}
+        ;;
+esac
 
 . "$(dirname "$0")/gated-paths.sh" || ask "cannot read the list of gated files"
 printf '%s\n' "$relative" | grep -Eq "$gated_paths"

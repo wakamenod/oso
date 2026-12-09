@@ -37,19 +37,31 @@ else
         sed -n 's/.*"permission_mode"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
 fi
 
-# Match loosely, so global options (`git -c k=v commit`), quoting and line
-# continuations are still caught. grep exits 1 on no match.
-printf '%s' "$cmd" | grep -Eq 'git.*commit'
-case $? in
-    0) ;;
-    1) exit 0 ;;
-    *) block "grep failed" ;;
+# git-commit.awk finds a `git commit` run as a command, not one only named in
+# text, and falls back to a loose match on nested code. Without jq, `cmd` is
+# raw JSON, so match loosely. Either way: none, commit or elsewhere.
+if command -v jq >/dev/null 2>&1; then
+    match=$(printf '%s' "$cmd" | awk -f "$(dirname "$0")/git-commit.awk") ||
+        block "git-commit.awk failed"
+else
+    # grep exits 1 on no match.
+    printf '%s' "$cmd" | grep -Eq 'git.*commit'
+    case $? in
+        0) match=commit ;;
+        1) match=none ;;
+        *) block "grep failed" ;;
+    esac
+    printf '%s' "$cmd" | grep -Eq 'git[[:space:]]+-C[^;&|]*commit' &&
+        match=elsewhere
+fi
+case $match in
+    none) exit 0 ;;
+    commit) ;;
+    # The checks below run in Claude's working directory, which these would
+    # bypass.
+    elsewhere) block "run git commit from the checkout itself, not with git -C, --git-dir, --work-tree or after cd" ;;
+    *) block "git-commit.awk printed '$match'" ;;
 esac
-
-# The checks below run in Claude's working directory, which `git -C` would
-# bypass.
-printf '%s' "$cmd" | grep -Eq 'git[[:space:]]+-C[^;&|]*commit' &&
-    block "run git commit from the checkout itself, not with git -C"
 
 # `cwd` follows Claude into a worktree, while $CLAUDE_PROJECT_DIR stays where
 # the session started.
