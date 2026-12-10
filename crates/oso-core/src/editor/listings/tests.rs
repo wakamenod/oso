@@ -235,12 +235,43 @@ fn a_mark_changes_one_character_and_its_faces_and_moves_no_cursor() {
 #[test]
 fn a_name_starts_at_its_column_or_at_a_short_lines_end() {
     let record = Listing {
+        header_lines: 1,
         name_column: 8,
+        rows: 3,
         ..Listing::default()
     };
     let text = Rope::from(TEXT);
     assert_eq!(record.name_start(&text, 3), TEXT.find("notes").unwrap());
     assert_eq!(record.name_start(&text, 99), TEXT.len());
+    let short = Rope::from("  /tmp/d:\n  drwx\n");
+    assert_eq!(record.name_start(&short, 1), "  /tmp/d:\n  drwx".len());
+}
+
+#[test]
+fn the_header_has_no_name_and_point_goes_to_its_start() {
+    // As dired's `dired-move-to-filename` leaves point at the start of a line with no file.
+    let record = Listing {
+        header_lines: 1,
+        name_column: 3,
+        rows: 3,
+        ..Listing::default()
+    };
+    assert_eq!(record.name_start(&Rope::from(TEXT), 0), 0);
+}
+
+#[test]
+fn a_window_on_the_header_stays_there_over_a_new_listing() {
+    let mut editor = Editor::default();
+    let id = editor.add_listing(PathBuf::from("/tmp/d"));
+    editor.show(id);
+    let window = editor.window().id();
+    let text = || decode_all(TEXT.as_bytes(), Default::default());
+    editor.set_listing_text(id, text(), shown("/tmp/d", 3, Vec::new()));
+    assert_eq!(editor.listing_points(id), vec![(window, 3)]);
+    // The host found the header line for it, as `g` and the watcher do.
+    editor.set_listing_text(id, text(), shown("/tmp/d", 3, vec![(window, 0)]));
+    assert_eq!(editor.window().selections.primary().cursor, 0);
+    assert_eq!(editor.listing_points(id), vec![(window, 0)]);
 }
 
 #[test]

@@ -84,7 +84,10 @@ pub(super) enum Chosen<'a> {
 
 /// The rows `chosen` names in `listing`, each once: the marked ones, or with none those at the
 /// lines named, or the flagged ones.
-fn chosen_rows<'a>(listing: &'a super::Listing, chosen: Chosen<'_>) -> Vec<&'a crate::dired::Row> {
+pub(super) fn chosen_rows<'a>(
+    listing: &'a super::Listing,
+    chosen: Chosen<'_>,
+) -> Vec<&'a crate::dired::Row> {
     let rows: Vec<&crate::dired::Row> = match chosen {
         Chosen::MarkedOr(lines) if listing.marked.is_empty() => lines
             .iter()
@@ -139,7 +142,8 @@ impl App {
             .collect();
         if names.is_empty() {
             return self.editor.message(match chosen {
-                Chosen::MarkedOr(_) => "No file on this line",
+                // As dired's `dired-get-marked-files` refuses, on the header or `.` too.
+                Chosen::MarkedOr(_) => "No files specified",
                 Chosen::Flagged => "(No deletions requested)",
             });
         }

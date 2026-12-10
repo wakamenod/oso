@@ -412,29 +412,10 @@ impl App {
         let Some(listing) = self.dired.by_buffer.get(&buffer) else {
             return;
         };
-        let rows: Vec<&Row> = lines
-            .iter()
-            .filter_map(|line| listing.row_at(*line))
-            .filter(|row| row.name != "." && row.name != "..")
-            .collect();
-        if rows.is_empty() {
-            return self.editor.message("No file on this line");
-        }
-        // Copied as text, a name that is not UTF-8 would name another file, and a line break in
-        // one would read as two.
-        let mut names = Vec::with_capacity(rows.len());
-        for row in rows {
-            let name = if absolute {
-                listing.directory.join(&row.name).into_os_string()
-            } else {
-                row.name.clone()
-            };
-            match name.into_string() {
-                Ok(name) if !name.contains(['\n', '\r']) => names.push(name),
-                _ => return self.editor.message("A name is not plain text; not copied"),
-            }
-        }
-        let text = names.join(" ");
+        let text = match names_to_copy(listing, lines, absolute) {
+            Ok(text) => text,
+            Err(why) => return self.editor.message(why),
+        };
         let secret = self
             .editor
             .buffer(buffer)
@@ -445,6 +426,52 @@ impl App {
             self.editor.message(text);
         }
     }
+}
+
+/// What `w` copies from `listing`: the names of the rows at `lines`, or their absolute paths,
+/// separated by spaces. With no row there but the header, the directory's absolute path ending
+/// in `/`, whatever `absolute` says, as dired's `w` on a directory's header line copies it.
+fn names_to_copy(
+    listing: &Listing,
+    lines: &[usize],
+    absolute: bool,
+) -> Result<String, &'static str> {
+    let rows: Vec<&Row> = lines
+        .iter()
+        .filter_map(|line| listing.row_at(*line))
+        .filter(|row| row.name != "." && row.name != "..")
+        .collect();
+    let on_header = lines.iter().any(|line| *line < listing.header_lines);
+    let names: Vec<OsString> = if rows.is_empty() && on_header {
+        let mut directory = listing.directory.clone().into_os_string();
+        if !directory.as_encoded_bytes().ends_with(b"/") {
+            directory.push("/");
+        }
+        vec![directory]
+    } else {
+        (rows.iter())
+            .map(|row| {
+                if absolute {
+                    listing.directory.join(&row.name).into_os_string()
+                } else {
+                    row.name.clone()
+                }
+            })
+            .collect()
+    };
+    if names.is_empty() {
+        return Err("No file on this line");
+    }
+    // Copied as text, a name that is not UTF-8 would name another file, and a line break in one
+    // would read as two.
+    let mut texts = Vec::with_capacity(names.len());
+    for name in names {
+        match name.into_string() {
+            Ok(name) if !name.contains(['\n', '\r']) => texts.push(name),
+            _ => return Err("A name is not plain text; not copied"),
+        }
+    }
+    Ok(texts.join(" "))
 }
 
 /// `directory` made absolute from `start` and cleaned by its words: `.` dropped and `..` taking

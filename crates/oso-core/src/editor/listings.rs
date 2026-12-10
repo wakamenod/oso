@@ -91,11 +91,20 @@ pub struct Listing {
 }
 
 impl Listing {
-    /// Where the name of the row at `line` of `text` starts, or the line's end if it is shorter,
-    /// as a header or a note line is.
+    /// Where the name of the row at `line` of `text` starts, or the line's end if it is shorter.
+    /// A line that is no row, as the header is, has no name: its start, where dired's
+    /// `dired-move-to-filename` leaves point on a line with no file.
     pub fn name_start(&self, text: &Rope, line: usize) -> usize {
         let line = line.min(text.max_point().row);
+        if !self.is_row(line) {
+            return text.line_start(line);
+        }
         text.line_start(line) + self.name_column.min(text.line_len(line))
+    }
+
+    /// Whether `line` is one of the rows, not the header above them.
+    fn is_row(&self, line: usize) -> bool {
+        (self.header_lines..self.header_lines + self.rows).contains(&line)
     }
 
     /// What the modeline says after the mode: the order, and how many rows are marked and
