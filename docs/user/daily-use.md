@@ -1555,8 +1555,9 @@ Both share your configuration file and your per-user state, so a change to
 ## A translucent window while you work elsewhere
 
 On macOS, while oso's window is not the one you are using, its background turns translucent, so
-the desktop and the windows behind it show through. Click the window, or switch to it, and it is
-opaque again before the next frame. Set how much shows in `config.toml`:
+the desktop and the windows behind it show through, and its text dims, so the window reads as not
+in use. Click the window, or switch to it, and it is opaque and bright again before the next
+frame. Set how much shows in `config.toml`:
 
 ```toml
 [ui]
@@ -1564,7 +1565,12 @@ opaque again before the next frame. Set how much shows in `config.toml`:
 unfocused_translucency = 0.4  # the default
 ```
 
-Only the background fades: text, pictures, PDF pages and web pages stay opaque, and so do the
+The same setting dims the text: each letter's colour goes part of the way toward the background
+behind it, 0.3 of the way at the default and 0.45 at 0.9, so text stays readable. All of oso's
+text dims, in windows, terminals, the modeline, the echo area, the selection and floats. The text
+stays opaque: what is behind never shows through a letter.
+
+Only the background turns translucent: text, pictures, PDF pages and web pages stay opaque, and so do the
 modeline, the selection and anything that floats over the frame, such as completion, menus,
 popups and prompts. The dividers between windows fade with it. A terminal fades where its cells
 have the default background. Cells a program colours, inverse cells and selected cells stay

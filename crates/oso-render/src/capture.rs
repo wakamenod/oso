@@ -118,13 +118,45 @@ impl Layout {
     }
 }
 
+/// Which frame a capture draws (ADR 0257).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Drawn {
+    /// Opaque and undimmed, whatever the window's focus: the dev screenshot, the e2e images
+    /// and the benchmarks see the same frame focused or not.
+    Opaque,
+    /// As the window presents it: translucent and its text dimmed while unfocused.
+    AsPresented,
+}
+
+impl Drawn {
+    /// The background's alpha the frame is drawn at, which its text's dimming follows.
+    fn alpha(self, presented: f32) -> f32 {
+        match self {
+            Self::Opaque => 1.0,
+            Self::AsPresented => presented,
+        }
+    }
+}
+
 impl RenderState {
     /// Draws the current frame again into an offscreen texture of the
     /// surface's size and format, and submits a copy of it to a buffer.
     /// This does not wait for the GPU; call [`Capture::wait`] on another
     /// thread for the pixels.
     /// Every glyph of the frame is rasterized, so the image is complete.
+    /// The frame is opaque and its text undimmed, whatever the window's focus (ADR 0257, ADR 0260).
     pub fn capture(&mut self, panes: &[Pane<'_>]) -> Result<Capture, CaptureError> {
+        self.capture_drawn(panes, Drawn::Opaque)
+    }
+
+    /// As [`Self::capture`], but the frame as the window presents it: while unfocused, its
+    /// background translucent and premultiplied, and its text dimmed (ADR 0260). For a flow
+    /// that checks what the person sees.
+    pub fn capture_as_presented(&mut self, panes: &[Pane<'_>]) -> Result<Capture, CaptureError> {
+        self.capture_drawn(panes, Drawn::AsPresented)
+    }
+
+    fn capture_drawn(&mut self, panes: &[Pane<'_>], drawn: Drawn) -> Result<Capture, CaptureError> {
         let (width, height) = (self.config.width, self.config.height);
         let format = self.config.format;
         let layout = Layout::new(format, width, height)
@@ -158,9 +190,8 @@ impl RenderState {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("capture"),
             });
-        // Always opaque, whatever the window's focus: the dev screenshot, the e2e images and
-        // the benchmarks see the same frame focused or not (ADR 0257).
-        self.prepare_frame(panes, &mut RasterBudget::unlimited(), 1.0);
+        let alpha = drawn.alpha(self.background_alpha);
+        self.prepare_frame(panes, &mut RasterBudget::unlimited(), alpha);
         self.painter.encode(&mut encoder, &view);
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
@@ -251,8 +282,24 @@ impl RenderState {
 
 #[cfg(test)]
 mod tests {
-    use super::Layout;
+    use super::{Drawn, Layout};
+    use crate::theme::unfocused_dim;
     use wgpu::TextureFormat as F;
+
+    #[test]
+    fn a_capture_is_opaque_and_undimmed_while_unfocused_unless_asked_as_presented() {
+        // The window unfocused at the default translucency, 0.4.
+        let presented = 0.6;
+        assert_eq!(Drawn::Opaque.alpha(presented), 1.0, "opaque");
+        assert_eq!(
+            unfocused_dim(Drawn::Opaque.alpha(presented)),
+            0.0,
+            "undimmed"
+        );
+        assert_eq!(Drawn::AsPresented.alpha(presented), presented);
+        assert!(unfocused_dim(Drawn::AsPresented.alpha(presented)) > 0.0);
+        assert_eq!(unfocused_dim(Drawn::AsPresented.alpha(1.0)), 0.0, "focused");
+    }
 
     #[test]
     fn rows_are_padded_to_the_copy_alignment() {

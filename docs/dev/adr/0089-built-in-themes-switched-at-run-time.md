@@ -1,6 +1,6 @@
 # 0089. Built-in themes, switched at run time
 
-- Status: Accepted, amended by 0097, 0108, 0111, 0165 and 0201
+- Status: Accepted, amended by 0097, 0108, 0111, 0165, 0201 and 0260
 - Date: 2026-11-08
 
 ## Context

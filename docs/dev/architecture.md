@@ -762,8 +762,11 @@ The surface is opaque, except while the window is unfocused with `[ui] unfocused
 above 0 ([ADR 0257](adr/0257-a-translucent-background-while-unfocused.md)). Then the app makes
 the window not opaque with a clear background, the surface is configured again in a mode that is
 not opaque, and the frame is cleared with the `Face::Text` background premultiplied at the
-alpha, so only the background shows what is behind. Focus makes all three opaque again before the
-next frame. A screenshot always clears at alpha 1.
+alpha, so only the background shows what is behind. Every glyph's colour is mixed toward its
+paper in sRGB by a dimming that follows the alpha, through the text shader's uniforms
+([ADR 0260](adr/0260-text-dims-while-unfocused.md)). Focus makes all three opaque again, and the text
+undimmed, before the next frame. A screenshot always clears at alpha 1 and dims nothing, unless
+it asks for the frame as presented.
 
 Surface errors are mapped to typed recovery actions: an outdated surface is
 reconfigured, a lost one is recreated, a timeout retries the frame, and an
@@ -1597,8 +1600,8 @@ Full details are in [`security.md`](security.md).
     user events, through the app's `Waker`, and replies return over a channel. Keys from the
     socket take the same path as keys from the window.
   - `screenshot` renders the frame again offscreen (`oso-render`, `dev`
-    feature). Readback, PNG encoding and the file write run on a background
-    thread.
+    feature), opaque and undimmed unless it asks `as_presented` (ADR 0260). Readback, PNG
+    encoding and the file write run on a background thread.
   - `run-command` runs a command through the same registry as keys.
     `get-state` copies only what the selected window shows, and `get-text`
     works from an O(1) snapshot on a background thread, checking its limit

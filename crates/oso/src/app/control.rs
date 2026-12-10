@@ -117,8 +117,8 @@ impl App {
                 self.dev_show(op)
             }
             op @ dev::UiOp::SetBlocks { .. } => self.dev_show(op),
-            dev::UiOp::Screenshot => {
-                self.take_screenshot(reply);
+            dev::UiOp::Screenshot { as_presented } => {
+                self.take_screenshot(as_presented, reply);
                 return None;
             }
             dev::UiOp::DevMessage(text) => self.dev_message(text),
@@ -425,9 +425,9 @@ impl App {
         timings
     }
 
-    /// Submits a capture of the frame. A background thread finishes it and
-    /// replies, unless it is refused here.
-    fn take_screenshot(&mut self, reply: std::sync::mpsc::Sender<dev::Reply>) {
+    /// Submits a capture of the frame, opaque and undimmed unless `as_presented` (ADR 0260). A
+    /// background thread finishes it and replies, unless it is refused here.
+    fn take_screenshot(&mut self, as_presented: bool, reply: std::sync::mpsc::Sender<dev::Reply>) {
         if let Err(message) = dev::screenshot_allowed(&self.editor) {
             let _ = reply.send(Err(message));
             return;
@@ -477,7 +477,13 @@ impl App {
                 open_menu.as_ref(),
                 &statuses,
                 cells,
-                |panes| render_state.capture(panes),
+                |panes| {
+                    if as_presented {
+                        render_state.capture_as_presented(panes)
+                    } else {
+                        render_state.capture(panes)
+                    }
+                },
             )
         });
         log::debug!(
