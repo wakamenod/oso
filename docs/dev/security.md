@@ -1462,7 +1462,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - A question it opens starts with `Agent:`, is answered by the person, and takes no answer
     until 500 ms pass with no key. Its kills never reach the OS clipboard, and its text enters
     no prompt history.
-  - Screenshots, the dev socket's restart handoff, timings and hot reload stay dev-only. A
+  - A picture of the window ([ADR 0259](adr/0259-a-picture-of-osos-window-for-agents.md))
+    draws only the gutter and text area of the windows whose buffers `text` gives; every
+    other pixel (other windows, a web page's, modelines, dividers, the echo area, and every
+    float, with a cell's margin) is painted over on its own thread before encoding, by a list
+    of what may show, so a new kind of pane is hidden until decided. It is refused while a
+    buffer that may hold secrets is shown or around one, while a prompt is open, during a
+    composition and while kills are listed; one at a time, at most two a second. Pixels
+    never reach `*Agent*` or the disk.
+  - The dev socket's screenshots, restart handoff, timings and hot reload stay dev-only. A
     release build's handoff runs only from the person's `oso-restart`, or a hosted session's
     `restart` tool that the person's `y` or `[sessions] agents_restart_without_asking` allows
     ([ADR 0230](adr/0230-agents-restart-oso-after-an-install.md): without asking only from a

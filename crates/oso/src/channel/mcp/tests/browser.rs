@@ -23,6 +23,7 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "state",
             "text",
             "diagnostics",
+            "screenshot",
             "commands",
             "session_list",
             "session_state",
@@ -110,20 +111,26 @@ fn browser_tools_become_the_channels_methods_of_their_names() {
 
 #[test]
 fn a_screenshot_is_an_image_beside_its_text() {
-    let result = super::super::browser_tools::result(
-        "browser_screenshot",
-        json!({ "page": 3, "image": "AAAA" }),
-    );
+    let result =
+        super::super::tools::result("browser_screenshot", json!({ "page": 3, "image": "AAAA" }));
     assert_eq!(result["content"][0]["type"], "image");
     assert_eq!(result["content"][0]["data"], "AAAA");
     assert_eq!(result["content"][0]["mimeType"], "image/jpeg");
     assert_eq!(result["content"][1]["text"], r#"{"page":3}"#);
-    let text = super::super::browser_tools::result("browser_screenshot", json!({ "page": 3 }));
+    let text = super::super::tools::result("browser_screenshot", json!({ "page": 3 }));
     assert_eq!(text["content"].as_array().map(Vec::len), Some(1));
     assert_eq!(text["content"][0]["type"], "text");
     // Only a screenshot's image is one.
-    let other = super::super::browser_tools::result("state", json!({ "image": "AAAA" }));
+    let other = super::super::tools::result("state", json!({ "image": "AAAA" }));
     assert_eq!(other["content"][0]["type"], "text");
+}
+
+#[test]
+fn a_picture_of_osos_window_is_a_png_beside_its_text() {
+    let result = super::super::tools::result("screenshot", json!({ "width": 4, "image": "AAAA" }));
+    assert_eq!(result["content"][0]["type"], "image");
+    assert_eq!(result["content"][0]["mimeType"], "image/png");
+    assert_eq!(result["content"][1]["text"], r#"{"width":4}"#);
 }
 
 #[test]

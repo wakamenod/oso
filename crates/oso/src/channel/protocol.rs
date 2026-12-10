@@ -19,6 +19,9 @@
 //!   `{"region": true}` the selected window's region.
 //! - `diagnostics`: `{"buffer": 3, "project": true}` gives the language servers' diagnostics
 //!   of a buffer, the selected one by default, or of its whole project (ADR 0138, step 11).
+//! - `picture`: `{"window": 2}` gives a PNG of the window as the person sees it, all but the
+//!   windows the agent may read painted over, or of one window alone (ADR 0259). The dev
+//!   socket's `screenshot` is not this.
 //! - The session methods, one for each session tool (ADR 0121), in [`sessions`].
 //! - The browser methods, one for each browser tool (ADR 0206, B6a), in [`browser`].
 //! - `permission`: a native session's bridge asks the person about a call (ADR 0165, step 2), in
@@ -59,7 +62,7 @@ pub const MAX_ROWS: usize = 2000;
 /// The methods, and the ones the dev socket has, which the channel must never answer. A
 /// unit test checks that no name is in both.
 #[cfg(test)]
-pub const METHODS: [&str; 10] = [
+pub const METHODS: [&str; 11] = [
     "version",
     "state",
     "commands",
@@ -68,6 +71,7 @@ pub const METHODS: [&str; 10] = [
     "open",
     "text",
     "diagnostics",
+    "picture",
     "move_wait",
     "permission",
 ];
@@ -119,6 +123,10 @@ pub enum Op {
     Text(TextOf),
     /// The language servers' diagnostics of a buffer or its project (ADR 0138, step 11).
     Diagnostics(DiagnosticsOf),
+    /// A picture of the window, or of the tiled window of this id alone (ADR 0259).
+    Picture {
+        window: Option<u64>,
+    },
     /// A session tool's call (ADR 0121).
     Session(sessions::Call),
     /// A browser tool's call (ADR 0206, B6a).
@@ -203,6 +211,7 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
         "diagnostics" => Method::Ui(Op::Diagnostics(
             parse_diagnostics(&parts.params).map_err(bad)?,
         )),
+        "picture" => Method::Ui(parse_picture(&parts.params).map_err(bad)?),
         other => match (
             sessions::parse(other, &parts.params),
             browser::parse(other, &parts.params),
@@ -320,6 +329,20 @@ fn parse_open(params: &Map<String, Value>) -> Result<Op, String> {
         ),
     };
     Ok(Op::Open { path, line })
+}
+
+/// The parameters of `picture`: the window, if one alone.
+fn parse_picture(params: &Map<String, Value>) -> Result<Op, String> {
+    only(params, "picture", &["window"])?;
+    let window = match params.get("window") {
+        None | Some(Value::Null) => None,
+        Some(window) => Some(
+            window
+                .as_u64()
+                .ok_or("picture's \"window\" must be a window's id from state")?,
+        ),
+    };
+    Ok(Op::Picture { window })
 }
 
 /// The parameters of `text`.
@@ -573,6 +596,23 @@ mod tests {
         assert!(error(&text(json!({}))).contains("\"buffer\""));
         assert!(error(&text(json!({ "buffer": 1, "rows": MAX_ROWS + 1 }))).contains("at most"));
         assert!(error(&text(json!({ "region": true, "buffer": 1 }))).contains("nothing else"));
+    }
+
+    #[test]
+    fn picture_takes_a_window_or_nothing() {
+        let picture = |params: Value| json!({ "method": "picture", "params": params }).to_string();
+        assert_eq!(op(&picture(json!({}))), Op::Picture { window: None });
+        assert_eq!(
+            op(&picture(json!({ "window": null }))),
+            Op::Picture { window: None }
+        );
+        assert_eq!(
+            op(&picture(json!({ "window": 4 }))),
+            Op::Picture { window: Some(4) }
+        );
+        assert!(error(&picture(json!({ "window": -1 }))).contains("window's id"));
+        assert!(error(&picture(json!({ "window": "4" }))).contains("window's id"));
+        assert!(error(&picture(json!({ "buffer": 1 }))).contains("no parameter"));
     }
 
     /// The channel answers none of the dev socket's methods, whatever the build.

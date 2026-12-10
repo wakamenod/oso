@@ -27,6 +27,7 @@ use oso_platform::control::Peer;
 mod admit;
 mod browser;
 mod open;
+mod picture;
 mod rows;
 pub(super) mod sites;
 pub(super) use open::{
@@ -113,6 +114,8 @@ pub(super) struct Agent {
     saving: Vec<saving::Saving>,
     /// The request whose reply waits for the undo or the redo its command began (ADR 0119).
     undoing: Option<undoing::Waiting>,
+    /// The pictures of the window taken: one at a time, at most two a second (ADR 0259).
+    pictures: channel::picture::Pace,
 }
 
 #[derive(Debug)]
@@ -284,6 +287,7 @@ impl App {
                         self.agent_open(connection, path, line, false, reply)
                     }
                     Op::Diagnostics(of) => self.agent_diagnostics(of, reply),
+                    Op::Picture { window } => self.agent_picture(window, reply),
                     // Each replies when it can: at once, after a job, or after the person's
                     // answer and what it started (ADR 0121, step 6).
                     Op::Session(call) => self.session_tool(connection, call, reply),
@@ -426,6 +430,7 @@ impl App {
             // Answered where they come in, as they reply later.
             Op::Text(_)
             | Op::Diagnostics(_)
+            | Op::Picture { .. }
             | Op::Browser(_)
             | Op::Open { .. }
             | Op::Run { .. }

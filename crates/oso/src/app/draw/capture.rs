@@ -7,7 +7,7 @@
 //! loads, no terminal snapshots, no gutter fit.
 
 use oso_core::frame::PixelRect;
-use oso_render::{Capture, RenderState};
+use oso_render::{Capture, CaptureError, Pane, RenderState};
 
 use super::{App, Cells, View, statuses_into, with_frame};
 
@@ -27,23 +27,52 @@ impl View {
     }
 }
 
+/// Why a frame was not captured.
+#[derive(Debug)]
+pub(in crate::app) enum NotCaptured {
+    /// There is no window, or no surface, yet.
+    NoWindow,
+    /// The renderer refused it, or the GPU did.
+    Capture(CaptureError),
+}
+
+impl std::fmt::Display for NotCaptured {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NoWindow => write!(f, "there is no window yet"),
+            Self::Capture(e) => write!(f, "{e}"),
+        }
+    }
+}
+
 impl App {
     /// Draws the frame the window shows again, offscreen, and submits a copy of the pixels
     /// `rect` touches, or of all of them for `None`. Only the GPU submission happens here: wait
     /// on the [`Capture`] away from the UI thread. The window's own cells are left as they are.
     /// The frame is opaque and its text undimmed whatever the window's focus, or drawn as the
     /// window presents it if `as_presented` (ADR 0257, ADR 0260).
-    #[cfg_attr(
-        not(feature = "dev"),
-        expect(dead_code, reason = "the channel's picture calls it (ADR 0259, PR C)")
-    )]
+    #[cfg(feature = "dev")]
     pub(in crate::app) fn capture_frame(
         &mut self,
         rect: Option<PixelRect>,
         as_presented: bool,
     ) -> Result<Capture, String> {
+        self.capture_frame_with(rect, as_presented, |_| ())
+            .map(|(capture, ())| capture)
+            .map_err(|e| e.to_string())
+    }
+
+    /// As [`Self::capture_frame`], with what `look` makes of the frame's panes, which it sees
+    /// before the capture: the pane list is the window's own, so the painter keeps what it
+    /// cached of each pane (ADR 0259).
+    pub(in crate::app) fn capture_frame_with<T>(
+        &mut self,
+        rect: Option<PixelRect>,
+        as_presented: bool,
+        look: impl FnOnce(&[Pane<'_>]) -> T,
+    ) -> Result<(Capture, T), NotCaptured> {
         if self.view.is_none() {
-            return Err("there is no window yet".into());
+            return Err(NotCaptured::NoWindow);
         }
         let cells = &mut Cells::default();
         // Marks as the window draws them (ADR 0231); the flash's beat is left out.
@@ -63,7 +92,7 @@ impl App {
         statuses_into(&self.editor, &mut statuses);
         let open_menu = self.dispatcher.menu();
         let Some(view) = self.view.as_mut() else {
-            return Err("there is no window yet".into());
+            return Err(NotCaptured::NoWindow);
         };
         let shown = (
             &self.editor,
@@ -73,13 +102,15 @@ impl App {
         );
         view.with_thumbs_lent(cells, |render_state, cells| {
             with_frame(shown, open_menu.as_ref(), &statuses, cells, |panes| {
-                if as_presented {
+                let seen = look(panes);
+                let capture = if as_presented {
                     render_state.capture_as_presented(panes, rect)
                 } else {
                     render_state.capture(panes, rect)
-                }
+                };
+                capture.map(|capture| (capture, seen))
             })
         })
-        .map_err(|e| e.to_string())
+        .map_err(NotCaptured::Capture)
     }
 }

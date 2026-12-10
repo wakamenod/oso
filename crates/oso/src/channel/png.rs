@@ -27,10 +27,6 @@ pub fn encode(image: &Image) -> Vec<u8> {
 
 /// Encodes `width` x `height` pixels in 8-bit RGB, rows top to bottom with no padding, as a
 /// PNG file.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the channel's picture calls it (ADR 0259, PR C)")
-)]
 pub fn encode_rgb(width: u32, height: u32, rgb: &[u8]) -> Vec<u8> {
     encode_pixels([width, height], rgb, RGB)
 }
