@@ -11,7 +11,7 @@ use std::ops::Range;
 use std::sync::mpsc;
 use std::thread;
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{Buffer, BufferId};
 use oso_core::editor::Editor;
 use oso_core::rope::Rope;
 use serde_json::json;
@@ -181,13 +181,8 @@ fn terminal_rows(
     rows: usize,
 ) -> Result<TextJob, String> {
     let buffer = editor.buffer(id).ok_or("no buffer with that id")?;
-    if !buffer.agent_reads() {
-        return Err(TERMINAL.into());
-    }
-    // The buffer's verdict is the one record of a password prompt, set from the snapshot
-    // the rows came with.
-    if buffer.is_secret() {
-        return Err(ECHO_OFF.into());
+    if let Some(why) = terminal_refusal(buffer) {
+        return Err(why.into());
     }
     let ask = ScreenAsk {
         start_row,
@@ -202,17 +197,45 @@ fn terminal_rows(
     })
 }
 
-fn snapshot(editor: &Editor, id: BufferId, what: What) -> Result<TextJob, String> {
-    let buffer = editor.buffer(id).ok_or("no buffer with that id")?;
+/// Why `text` refuses `buffer`'s rows, if it does: a terminal's by its own rules, any other's
+/// by a file's. A picture of the window draws a buffer's window only where this is `None`
+/// (ADR 0259); `text` refuses a picture's or a PDF's text besides, which a picture draws.
+pub fn refusal(buffer: &Buffer) -> Option<&'static str> {
+    if buffer.is_terminal() {
+        terminal_refusal(buffer)
+    } else {
+        file_refusal(buffer)
+    }
+}
+
+/// Why a terminal's rows are refused: only where the person let agents read it, and never
+/// while its program reads a password (ADR 0120, Q16, Q17).
+fn terminal_refusal(buffer: &Buffer) -> Option<&'static str> {
+    if !buffer.agent_reads() {
+        return Some(TERMINAL);
+    }
+    // The buffer's verdict is the one record of a password prompt, set from the snapshot
+    // the rows came with.
+    buffer.is_secret().then_some(ECHO_OFF)
+}
+
+/// Why a buffer's text is refused: one that may hold secrets, one withheld from agents, and one
+/// the channel is still opening.
+fn file_refusal(buffer: &Buffer) -> Option<&'static str> {
     if buffer.is_secret() {
-        return Err(WITHHELD.into());
+        return Some(WITHHELD);
     }
     if buffer.withheld_from_agents() {
-        return Err(PERSONS.into());
+        return Some(PERSONS);
     }
     // Nothing of a file the channel is still opening: its open may yet refuse it (ADR 0094).
-    if buffer.agent_pending() {
-        return Err(OPENING.into());
+    buffer.agent_pending().then_some(OPENING)
+}
+
+fn snapshot(editor: &Editor, id: BufferId, what: What) -> Result<TextJob, String> {
+    let buffer = editor.buffer(id).ok_or("no buffer with that id")?;
+    if let Some(why) = file_refusal(buffer) {
+        return Err(why.into());
     }
     Ok(TextJob {
         buffer: id.get(),

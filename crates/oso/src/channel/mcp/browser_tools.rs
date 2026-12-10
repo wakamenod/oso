@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 
 use super::super::protocol::browser::METHODS;
-use super::tools::{tool, tool_result};
+use super::tools::tool;
 
 /// The channel's method of the browser tool `name`, which is named the same, and the arguments
 /// it takes; `None` if `name` is no browser tool.
@@ -158,28 +158,6 @@ pub(super) fn acting() -> Vec<Value> {
             false,
         ),
     ]
-}
-
-/// The result of the tool `name` from the channel's `result`: as text, or for
-/// `browser_screenshot`, its picture as an image, with the rest as text beside it.
-pub(super) fn result(name: &str, mut result: Value) -> Value {
-    if name != "browser_screenshot" {
-        return tool_result(&result.to_string(), false);
-    }
-    let image = result
-        .as_object_mut()
-        .and_then(|fields| fields.remove("image"))
-        .and_then(|image| image.as_str().map(str::to_owned));
-    let mut tool = tool_result(&result.to_string(), false);
-    if let Some(image) = image
-        && let Some(content) = tool["content"].as_array_mut()
-    {
-        content.insert(
-            0,
-            json!({ "type": "image", "data": image, "mimeType": "image/jpeg" }),
-        );
-    }
-    tool
 }
 
 /// The `offset` property.

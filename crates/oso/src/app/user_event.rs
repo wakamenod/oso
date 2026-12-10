@@ -119,6 +119,9 @@ pub enum UserEvent {
     AgentDeadline,
     /// The agent channel started, or could not, off the UI thread.
     AgentStarted(std::io::Result<crate::channel::Channel>),
+    /// A picture of the window the agent channel took has ended, with its row for `*Agent*`
+    /// (ADR 0259).
+    AgentPicture(String),
     /// Something from a connection of the sessions' socket (ADR 0165, step 2): a bridge's claim,
     /// or its end (ADR 0195).
     SessionSocket(crate::channel::Request),

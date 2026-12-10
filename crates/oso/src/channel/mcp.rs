@@ -276,7 +276,7 @@ impl Bridge {
                 if moving::agreed(name, &result) {
                     self.moved = Some(id.clone());
                 }
-                Some(browser_tools::result(name, result))
+                Some(tools::result(name, result))
             }
             Err(Failed::Cancelled) => None,
             Err(failed) => Some(tool_result(&failed.message(), true)),

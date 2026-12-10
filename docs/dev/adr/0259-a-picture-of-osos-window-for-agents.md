@@ -219,6 +219,44 @@ nothing, and what they show is in the echo area or a float, which are painted ov
   gives it; a terminal not allowed and a withheld buffer side by side are painted over to the
   last pixel; a prompt the person opened refuses; a minimized window still gives a picture.
 
+## As built
+
+### The capture (PR B, 2026-12-11)
+
+- `RenderState::capture` and `capture_as_presented` (ADR 0260) both take the rectangle to
+  copy; one off the surface is refused (`CaptureError::Outside`). `App::capture_frame`
+  (`app/draw/capture.rs`) is the one composition the dev socket's `screenshot` and the
+  picture share.
+
+### The picture (PR C, 2026-12-11)
+
+- `channel/picture.rs` plans, covers, paints over, scales and encodes; `text::refusal` is the
+  rule for a window's buffer, `text`'s own without its refusal of a picture's or a PDF's
+  bytes. `App::capture_frame_with` hands the plan the frame's own pane list for the floats.
+- Past two pictures in a second the reply is "wait: at most 2 pictures a second; try again
+  in a moment". `window` naming a web page's window is refused with "the window shows a web
+  page, which pictures leave out; browser_screenshot shows your own".
+- What is painted over is a flat grey (`#404040`). `windows` gives each window's `rect` in
+  the picture, clipped to it, or null for one outside it.
+- The picture's thread wakes the UI (`UserEvent::AgentPicture`) before it replies, so the
+  agent's next picture finds this one ended; the UI then writes the `*Agent*` row, the
+  window if given and the size sent, or why it was refused.
+- The end-to-end flow covers a file drawn, a terminal not allowed and a list only the person
+  reads painted over, one window alone, `text`'s reasons, and a prompt.
+- **A minimized window is untested end to end:** the dev socket has no way to minimize one,
+  and none was added. The picture takes the surface's size as last configured
+  (`RenderState::surface_size`); that `configure` ignores a zero size has no unit test, as it
+  needs a GPU. What the picture does with the size it is given is unit-tested: the plan's
+  areas and copy within the surface (`channel/picture/tests.rs`,
+  `only_windows_whose_text_the_agent_may_read_are_drawn`,
+  `one_window_is_its_area_alone_or_text_s_reason`) and the copy clamped to it
+  (`oso-render`'s `a_rectangle_stops_at_the_surface`).
+- **Measured** (2026-12-11, this MacBook, debug build, the e2e flow): a 792 x 560 copy, sent
+  unscaled as a 5 KB PNG, took 28 ms to read back and 44 ms in all, off the UI thread. The
+  scaled path, measured on the CPU alone in a release build on a synthetic 3,072 x 1,728 frame
+  with rows of text: painting over 3 to 5 ms, then scaling to 1,280 x 720 and encoding a
+  185 KB PNG, 34 to 46 ms in all.
+
 ## Changes to accepted ADRs
 
 - [ADR 0085](0085-agent-channel-and-oso-mcp.md), "What the channel can do": "Screenshots, the

@@ -1,19 +1,20 @@
-//! Reads the PNG files `screenshot` writes, and tells what they show apart from
-//! the background (ADR 0049).
+//! Reads the PNG files `screenshot` writes, and the RGB ones the agent channel's `picture`
+//! gives (ADR 0259), and tells what they show apart from the background (ADR 0049).
 //!
 //! Must not depend on: the app or the socket; it turns a file into pixels. It
-//! reads what a dev build's encoder writes and refuses anything else.
+//! reads what oso's encoder writes and refuses anything else.
 
 use std::fs;
 use std::path::Path;
 
 const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
 
-/// Bit depth 8, color type 6 (RGBA), default compression and filter methods,
-/// no interlace.
-const IHDR_TAIL: [u8; 5] = [8, 6, 0, 0, 0];
+/// Bit depth 8, color type 6 (RGBA) or 2 (RGB), default compression and filter
+/// methods, no interlace.
+const IHDR_RGBA: [u8; 5] = [8, 6, 0, 0, 0];
+const IHDR_RGB: [u8; 5] = [8, 2, 0, 0, 0];
 
-/// An image in 8-bit RGBA, rows top to bottom.
+/// An image in 8-bit RGBA, rows top to bottom. An RGB file's pixels are opaque.
 pub struct Png {
     pub width: u32,
     pub height: u32,
@@ -37,11 +38,13 @@ impl Png {
         Self::parse(&bytes)
     }
 
-    fn parse(bytes: &[u8]) -> Result<Self, String> {
+    /// Reads a file's bytes.
+    pub fn parse(bytes: &[u8]) -> Result<Self, String> {
         let mut rest = bytes
             .strip_prefix(&SIGNATURE)
             .ok_or("it has no PNG signature")?;
         let mut size = None;
+        let mut channels = 4;
         let mut compressed = Vec::new();
         loop {
             let Chunk {
@@ -53,9 +56,11 @@ impl Png {
             match &kind {
                 b"IHDR" => {
                     let (sides, tail) = data.split_at_checked(8).ok_or("a short IHDR")?;
-                    if tail != IHDR_TAIL {
-                        return Err(format!("not 8-bit RGBA: {tail:?}"));
-                    }
+                    channels = match tail {
+                        tail if tail == IHDR_RGBA => 4,
+                        tail if tail == IHDR_RGB => 3,
+                        _ => return Err(format!("not 8-bit RGBA or RGB: {tail:?}")),
+                    };
                     let side = |at: usize| {
                         u32::from_be_bytes([sides[at], sides[at + 1], sides[at + 2], sides[at + 3]])
                     };
@@ -72,7 +77,7 @@ impl Png {
         Ok(Self {
             width,
             height,
-            rgba: unfilter(&raw, width, height)?,
+            rgba: unfilter(&raw, width, height, channels)?,
         })
     }
 
@@ -176,8 +181,8 @@ fn next_chunk(bytes: &[u8]) -> Result<Chunk<'_>, String> {
 
 /// The pixels of `raw`, whose rows each start with their filter type. The
 /// encoder only uses type 0, which leaves them as they are.
-fn unfilter(raw: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
-    let row = width as usize * 4;
+fn unfilter(raw: &[u8], width: u32, height: u32, channels: usize) -> Result<Vec<u8>, String> {
+    let row = width as usize * channels;
     if width == 0 || height == 0 {
         return Err("an empty image".to_owned());
     }
@@ -187,13 +192,19 @@ fn unfilter(raw: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
             raw.len()
         ));
     }
-    let mut rgba = Vec::with_capacity(row * height as usize);
+    let mut rgba = Vec::with_capacity(width as usize * 4 * height as usize);
     for line in raw.chunks_exact(row + 1) {
         let (filter, pixels) = line.split_first().ok_or("an empty row")?;
         if *filter != 0 {
             return Err(format!("a row with filter type {filter}"));
         }
-        rgba.extend_from_slice(pixels);
+        if channels == 4 {
+            rgba.extend_from_slice(pixels);
+        } else {
+            for pixel in pixels.chunks_exact(3) {
+                rgba.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]);
+            }
+        }
     }
     Ok(rgba)
 }

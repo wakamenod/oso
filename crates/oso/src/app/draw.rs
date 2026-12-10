@@ -41,6 +41,7 @@ mod thumbs;
 mod tiled;
 mod transcript;
 
+pub(super) use capture::NotCaptured;
 pub(super) use images::{ImageDrawn, ImageShows};
 pub(super) use pages::PageDrawn;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
