@@ -23,7 +23,7 @@ const NOT_COVERED: &[(&str, usize, &str)] = &[
         "the body of a `proptest!` invocation, which rustfmt does not format",
     ),
     (
-        "crates/oso-render/src/lib.rs",
+        "crates/oso-render/src/surface.rs",
         1,
         "patterns after `|` inside parentheses sit with the first one",
     ),

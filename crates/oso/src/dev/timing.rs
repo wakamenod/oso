@@ -56,14 +56,24 @@ impl SecretWatch {
 /// its own time went.
 #[derive(Debug, Clone, Copy)]
 pub struct FrameSpans {
-    /// When the app began the frame, and so took in what the loads had, and when it
-    /// handed the frame to the renderer.
+    /// When the app began the frame, and so asked for its drawable and then took in what the
+    /// loads had, and when it handed the frame to the renderer.
     pub started: Instant,
     pub rendering: Instant,
-    /// From `rendering`: prepared on the CPU, given its drawable, and presented.
-    pub prepared: Duration,
+    /// From `started`: how long the surface took to give the drawable (ADR 0258).
     pub acquired: Duration,
+    /// From `rendering`: prepared on the CPU, and presented.
+    pub prepared: Duration,
     pub presented: Duration,
+}
+
+impl FrameSpans {
+    /// Taking in the loads and the status before rendering, without the wait for the drawable.
+    fn taking_in(&self) -> Duration {
+        self.rendering
+            .saturating_duration_since(self.started)
+            .saturating_sub(self.acquired)
+    }
 }
 
 /// The app's timings. The app owns one and updates it on the UI thread.
@@ -277,7 +287,7 @@ impl Timings {
         if let Some(frame) = spans
             && self.ui_frame_us.len() < MAX_KEY_SAMPLES
         {
-            let ui = frame.rendering.saturating_duration_since(frame.started) + frame.prepared;
+            let ui = frame.taking_in() + frame.prepared;
             self.ui_frame_us.push(micros_u32(ui));
         }
         for (received, handled) in self.waiting_keys.drain(..) {
@@ -287,10 +297,10 @@ impl Timings {
                     self.key_spans_us.push([
                         micros_u32(handled.saturating_duration_since(received)),
                         micros_u32(frame.started.saturating_duration_since(handled)),
-                        micros_u32(frame.rendering.saturating_duration_since(frame.started)),
+                        micros_u32(frame.taking_in()),
                         micros_u32(frame.prepared),
-                        micros_u32(frame.acquired.saturating_sub(frame.prepared)),
-                        micros_u32(frame.presented.saturating_sub(frame.acquired)),
+                        micros_u32(frame.acquired),
+                        micros_u32(frame.presented.saturating_sub(frame.prepared)),
                     ]);
                 }
             } else {
@@ -426,10 +436,10 @@ mod tests {
         let started = Instant::now();
         let spans = FrameSpans {
             started,
-            rendering: started + Duration::from_micros(300),
+            rendering: started + Duration::from_micros(1300),
+            acquired: Duration::from_micros(1000),
             prepared: Duration::from_micros(400),
-            acquired: Duration::from_micros(1400),
-            presented: Duration::from_micros(1500),
+            presented: Duration::from_micros(500),
         };
         timings.frame_spans(spans);
         timings.frame_presented(true, false);
