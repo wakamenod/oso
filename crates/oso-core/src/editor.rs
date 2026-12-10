@@ -95,6 +95,7 @@ mod save;
 mod screen;
 mod servers;
 mod sessions;
+mod shell_command;
 mod starts;
 mod status;
 mod switch;
@@ -150,6 +151,7 @@ pub use org_visibility::{
     ORG_OUTLINE_LIMIT, OrgCall, OrgCommand, OrgDone, OrgEdit, OrgOutlineRequest, OrgPrefix,
 };
 pub use pairs::NoPair;
+pub use shell_command::{MAX_ASYNC_OUTPUT, PlacesLost, ShellCommandRequest, ShellPlaces};
 pub use tangle::TangleRequest;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).
 pub use project_list::ProjectScanRequest;
@@ -391,6 +393,8 @@ pub struct Editor {
     hidden_commands: Arc<[&'static str]>,
     /// What commands asked of jejeje (ADR 0191).
     jejeje_requests: Vec<JejejeRequest>,
+    /// Shell commands' requests and the buffers they run in (ADR 0261).
+    shells: shell_command::Shells,
     /// What commands asked of enghi (ADR 0191).
     enghi_requests: Vec<EnghiRequest>,
     /// What browser commands asked of the host (ADR 0206), in order.
@@ -516,6 +520,7 @@ impl Editor {
             git: git::Statuses::default(),
             hidden_commands: Arc::new([]),
             jejeje_requests: Vec::new(),
+            shells: shell_command::Shells::default(),
             enghi_requests: Vec::new(),
             browser_requests: Vec::new(),
             tangle_requests: Vec::new(),
@@ -557,15 +562,6 @@ impl Editor {
         self.buffers
             .iter_mut()
             .find_map(|(other, buffer)| (*other == id).then_some(buffer))
-    }
-
-    /// Every buffer of the user's, in the order they were added. This leaves out
-    /// internal buffers, which hold no work to save, hand over or count at an exit.
-    pub fn buffers(&self) -> impl Iterator<Item = (BufferId, &Buffer)> {
-        self.buffers
-            .iter()
-            .filter(|(_, buffer)| !buffer.is_internal())
-            .map(|(id, buffer)| (*id, buffer))
     }
 
     /// The selected window.

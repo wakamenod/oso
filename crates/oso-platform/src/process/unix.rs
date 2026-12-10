@@ -325,6 +325,8 @@ enum Stream {
     Inherit,
     Null,
     Piped,
+    /// A copy of the child's standard output (`Sink::Stdout`), which is placed before.
+    Stdout,
 }
 
 impl From<Source> for Stream {
@@ -342,6 +344,7 @@ impl From<Sink> for Stream {
             Sink::Inherit => Self::Inherit,
             Sink::Piped => Self::Piped,
             Sink::Null => Self::Null,
+            Sink::Stdout => Self::Stdout,
         }
     }
 }
@@ -365,6 +368,8 @@ impl Stream {
     ) -> io::Result<()> {
         match self {
             Self::Inherit => actions.inherit(target),
+            // Standard output was placed first, so this copies it, pipe and all.
+            Self::Stdout => actions.dup2(libc::STDOUT_FILENO, target),
             Self::Null => {
                 let flags = if target == libc::STDIN_FILENO {
                     libc::O_RDONLY

@@ -247,6 +247,8 @@ impl App {
         self.quit_servers();
         // git's runs end with oso, a hook and what it started too (ADR 0127, Q7).
         self.end_git_runs();
+        // So do shell commands, and what they started (ADR 0261).
+        self.end_shell_commands();
         // A dictation that records gets a stop, waiting at most 300 ms for it to have gone
         // (ADR 0175).
         self.leave_dictation();

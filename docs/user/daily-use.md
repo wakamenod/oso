@@ -1108,6 +1108,30 @@ columns, and 62% high.
 - The buffer is `*float-terminal*`. `C-x b` shows it in a window; `M-x terminal` never switches
   to it.
 
+## Shell commands
+
+`M-!` runs a shell command, as Emacs's `shell-command` does, from any buffer: a file, a dired
+listing, `*scratch*`. The prompt names the directory it runs in, `Shell command in ~/src/oso: `,
+which is the buffer's (a terminal's is the one it started in). It runs as `$SHELL -c COMMAND`,
+your `[terminal] shell` if you set one, with no input and no terminal, its errors mixed with its
+output in the order written.
+
+- oso keeps working while it runs. The echo area counts the seconds, and `C-g` stops it once
+  nothing else takes the `C-g`; a second `C-g` kills it at once.
+- One line of output is said in the echo area, with `(exit N)` after it if it failed. Longer
+  output is shown in `*Shell Command Output*` in another window, where `q` closes the window.
+- `C-u M-!` puts the output in at each cursor instead, in one undo step, and refuses a read-only
+  buffer.
+- `M-&`, or a command that ends in `&`, runs in the background: its output streams into
+  `*Async Shell Command*`, shown in another window, which says how it ended. `C-c C-c` there
+  interrupts it, and `C-x k` asks before ending it. Another `M-&` while one runs there asks
+  whether to use a new buffer. At most 8 run at once.
+- When a command ends, a dired listing of its directory is listed again.
+- `C-x C-c` and `oso-restart` name the commands that run, and end them. A command that asks for
+  a password fails at once, as there is no terminal to ask on: run it in `M-x terminal`.
+- Agents never run a shell command through oso, nor read its output buffers.
+- Not on Windows yet.
+
 ## Claude Code in a plain terminal
 
 `M-x terminal` opens a terminal with your shell.

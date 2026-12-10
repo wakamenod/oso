@@ -312,6 +312,35 @@ fn the_output_of_both_streams_is_read_at_once() {
 }
 
 #[test]
+fn standard_error_joins_standard_output_in_the_order_written() {
+    // ADR 0261: one pipe, so the lines interleave as the child wrote them.
+    let sh = sh();
+    let args = ["-c".into(), "echo a; echo b >&2; echo c; echo d >&2".into()];
+    let child = spawn(&Spawn {
+        stdout: Sink::Piped,
+        stderr: Sink::Stdout,
+        ..request(&sh, &args)
+    })
+    .unwrap();
+    assert!(child.stderr.is_none());
+    let (text, status) = output_of(child);
+    assert!(status.success());
+    assert_eq!(text, "a\nb\nc\nd\n");
+}
+
+#[test]
+fn standard_output_cannot_follow_itself() {
+    let sh = sh();
+    let args = ["-c".into(), "true".into()];
+    let refused = spawn(&Spawn {
+        stdout: Sink::Stdout,
+        ..request(&sh, &args)
+    })
+    .unwrap_err();
+    assert_eq!(refused.kind(), io::ErrorKind::InvalidInput);
+}
+
+#[test]
 fn a_program_that_asks_for_no_terminal_still_has_the_slave_as_its_controlling_one() {
     // A shell may take a terminal as its own, which `sleep` never does: only the start makes
     // the slave its controlling terminal (on macOS a child's own `TIOCSCTTY`, ADR 0137). The

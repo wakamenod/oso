@@ -486,6 +486,7 @@ pub enum oso_platform::process::Sink
 pub oso_platform::process::Sink::Inherit
 pub oso_platform::process::Sink::Null
 pub oso_platform::process::Sink::Piped
+pub oso_platform::process::Sink::Stdout
 impl core::clone::Clone for oso_platform::process::Sink
 pub fn oso_platform::process::Sink::clone(&self) -> oso_platform::process::Sink
 impl core::cmp::Eq for oso_platform::process::Sink

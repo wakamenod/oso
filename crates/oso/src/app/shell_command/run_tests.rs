@@ -1,0 +1,133 @@
+//! Tests of a shell command's thread (ADR 0261), with the system's `/bin/sh`.
+//!
+//! Must not depend on: the UI thread or the editor; it runs real commands with `/bin/sh`.
+
+use std::path::PathBuf;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use super::{Control, MAX_PIECE, MAX_SYNC_OUTPUT, Shared, ShellEvent, Start, run};
+use crate::app::shell_command::text::End;
+use crate::terminal::shell;
+
+fn start(command: &str, streamed: bool) -> Start {
+    Start {
+        run: 7,
+        command: command.to_owned(),
+        directory: std::env::temp_dir().canonicalize().unwrap(),
+        project: None,
+        settings: shell::Settings {
+            shell: Some(PathBuf::from("/bin/sh")),
+            ..shell::Settings::default()
+        },
+        streamed,
+    }
+}
+
+/// Runs `start` with `control` sent after `after`, if any: the output, how it ended, and how
+/// many pieces and ticks came.
+fn ran(start: &Start, control: Option<(Duration, Control)>) -> (String, End, usize, usize) {
+    let (sent, events) = mpsc::channel();
+    let (controls, taken) = mpsc::channel();
+    let shared = Shared::default();
+    std::thread::scope(|scope| {
+        let shared = &shared;
+        scope.spawn(move || run(start, &taken, shared, &|event| sent.send(event).is_ok()));
+        if let Some((after, control)) = control {
+            std::thread::sleep(after);
+            controls.send(control).unwrap();
+        }
+        let (mut text, mut pieces, mut ticks) = (String::new(), 0, 0);
+        loop {
+            match events
+                .recv_timeout(Duration::from_secs(20))
+                .expect("an event")
+            {
+                ShellEvent::Output { run, text: piece } => {
+                    assert_eq!(run, 7);
+                    assert!(piece.len() <= MAX_PIECE);
+                    text.push_str(&piece);
+                    pieces += 1;
+                    shared
+                        .in_flight
+                        .fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+                }
+                ShellEvent::Tick { .. } => ticks += 1,
+                ShellEvent::Ended {
+                    run,
+                    end,
+                    text: rest,
+                } => {
+                    assert_eq!(run, 7);
+                    text.push_str(&rest);
+                    break (text, end, pieces, ticks);
+                }
+            }
+        }
+    })
+}
+
+#[test]
+fn standard_error_joins_standard_output_and_the_exit_code_is_told() {
+    let (text, end, pieces, _) = ran(&start("echo out; echo err >&2; exit 3", false), None);
+    assert_eq!(text, "out\nerr\n");
+    assert_eq!(end, End::Code(3));
+    assert_eq!(pieces, 0, "M-!'s output comes whole at its end");
+}
+
+#[test]
+fn it_runs_in_its_directory_with_no_terminal_and_no_input() {
+    let start = start("pwd; echo \"$TERM\"; cat; echo \"read $?\"; tty", false);
+    let (text, end, _, _) = ran(&start, None);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[0], start.directory.to_str().unwrap());
+    assert_eq!(lines[1], "dumb");
+    assert_eq!(lines[2], "read 0");
+    assert_eq!(lines[3], "not a tty");
+    assert_eq!(end, End::Code(1));
+}
+
+#[test]
+fn m_and_streams_its_output_in_pieces() {
+    let (text, end, pieces, ticks) = ran(&start("echo a; sleep 0.2; echo b", true), None);
+    assert_eq!(text, "a\nb\n");
+    assert_eq!(end, End::Code(0));
+    assert!(pieces >= 1);
+    assert_eq!(ticks, 0, "only M-! counts the seconds");
+}
+
+#[test]
+fn a_stop_ends_the_group_and_says_so() {
+    let begun = Instant::now();
+    let control = Some((Duration::from_millis(300), Control::Stop));
+    let (_, end, _, _) = ran(&start("sleep 30 & sleep 30", false), control);
+    assert_eq!(end, End::Stopped);
+    assert!(begun.elapsed() < Duration::from_secs(10));
+}
+
+#[test]
+fn a_program_left_in_the_background_does_not_hold_the_end() {
+    let begun = Instant::now();
+    let (text, end, _, _) = ran(&start("sleep 5 & echo done", false), None);
+    assert_eq!(text, "done\n");
+    assert_eq!(end, End::Code(0));
+    assert!(begun.elapsed() < Duration::from_secs(4));
+}
+
+#[test]
+fn m_bang_s_output_past_its_limit_stops_it_and_keeps_the_start() {
+    let (text, end, _, _) = ran(&start("yes", false), None);
+    assert_eq!(end, End::Cut);
+    let kept = text.len();
+    assert!(kept <= MAX_SYNC_OUTPUT + 2, "{kept}");
+    assert!(kept >= MAX_SYNC_OUTPUT - 2, "{kept}");
+    assert!(text.starts_with("y\ny\n"));
+}
+
+#[test]
+fn a_shell_that_cannot_start_says_why() {
+    let mut start = start("true", false);
+    start.directory = PathBuf::from("/no/such/directory/here");
+    let (_, end, _, _) = ran(&start, None);
+    assert!(matches!(end, End::Failed(_)), "{end:?}");
+}

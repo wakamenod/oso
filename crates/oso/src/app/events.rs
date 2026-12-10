@@ -55,6 +55,8 @@ impl App {
         self.sync_jejeje();
         // What commands asked of enghi (ADR 0191).
         self.sync_enghi();
+        // What `M-!`, `M-&` and their keys asked, and commands whose buffer went (ADR 0261).
+        self.sync_shell_commands();
         // What the tangle commands asked (ADR 0228).
         self.sync_tangle();
         // What image-mode's keys asked of its views (ADR 0231).
@@ -119,6 +121,7 @@ impl App {
             UserEvent::TranscriptVisit(done) => self.transcript_visit_done(done),
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
             UserEvent::Jejeje(done) => self.jejeje_done(done),
+            UserEvent::Shell(event) => self.shell_event(event),
             UserEvent::Enghi(done) => self.enghi_done(done),
             UserEvent::Tangle(done) => self.tangle_done(event_loop, done),
             UserEvent::OrgOutline(read) => self.org_outline_read(*read),

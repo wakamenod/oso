@@ -1,6 +1,7 @@
 # 0120. The terminal
 
-- Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173, 0183, 0202 and 0203;
+- Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173, 0183, 0202, 0203
+  and 0261;
   0121's "A scrolled-back terminal's state, as amended" (2026-11-29); "The archive's CPU, as
   amended" (2026-12-06)
 - Date: 2026-11-12
@@ -396,7 +397,8 @@ these hold:
   the shell. Some commands can never be listed, and a config naming one is reported and that name
   dropped, as ADR 0108 reports a wrong name: those that trust or untrust a project, start or stop the
   agent channel, allow an agent to read a terminal, or send keys or text to a terminal. An unknown
-  name is reported the same way.
+  name is reported the same way. *Amended by [ADR 0261](0261-shell-command-and-async-shell-command.md):
+  `shell-command`, `async-shell-command` and `shell-command-interrupt` can never be listed either.*
 - **The argument is one checked string:** at most 1 KiB of UTF-8, with no control, bidi or invisible
   characters. It goes to the command's first argument only when that reads a string, a file or a
   directory; a path is absolute, or relative to the terminal's directory. A command that reads

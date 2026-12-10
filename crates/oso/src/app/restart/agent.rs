@@ -59,23 +59,25 @@ impl App {
     }
 
     /// What the restart would end that `oso-restart` asks about: the native sessions with
-    /// background work, which agreeing to it agrees to end, and, named with git's runs, what
-    /// the question says of them (ADR 0127, Q7; ADR 0165, part 4b).
+    /// background work, which agreeing to it agrees to end, and, named with git's runs and shell
+    /// commands, what the question says of them (ADR 0127, Q7; ADR 0165, part 4b; ADR 0261).
     pub(in crate::app) fn restart_would_end(&self) -> (Vec<BufferId>, Option<String>) {
         let runs: Vec<BufferId> = self.editor.git_runs().collect();
         let background: Vec<BufferId> = self.editor.background_sessions().collect();
         let names = |ids: &[BufferId]| crate::commands::session::names(&self.editor, ids);
-        let said = match (runs.is_empty(), background.is_empty()) {
-            (true, true) => None,
-            (false, true) => Some(format!("git's runs in {}", names(&runs))),
-            (true, false) => Some(format!("background work in {}", names(&background))),
-            (false, false) => Some(format!(
-                "git's runs in {}, and background work in {}",
-                names(&runs),
-                names(&background)
-            )),
-        };
-        (background, said)
+        // A shell command ends too: its pipe has no screen to carry (ADR 0261).
+        let shells: Vec<BufferId> = self.editor.shell_runs().collect();
+        let mut said = Vec::new();
+        if !runs.is_empty() {
+            said.push(format!("git's runs in {}", names(&runs)));
+        }
+        if !shells.is_empty() {
+            said.push(format!("shell commands in {}", names(&shells)));
+        }
+        if !background.is_empty() {
+            said.push(format!("background work in {}", names(&background)));
+        }
+        (background, (!said.is_empty()).then(|| said.join(", and ")))
     }
 
     /// What a restart would wait for now, named, if anything: the native sessions in a turn,

@@ -277,6 +277,7 @@ impl Editor {
             | Mode::GitPrMessage
             | Mode::ReviewMessage
             | Mode::GitLog
+            | Mode::ShellOutput
             | Mode::Jejeje
             | Mode::Usage
             | Mode::SideQuestion

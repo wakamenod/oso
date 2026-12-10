@@ -118,6 +118,7 @@ impl Table {
             | Mode::GitIssue
             | Mode::GitCommit
             | Mode::GitLog
+            | Mode::ShellOutput
             | Mode::Jejeje
             | Mode::Usage
             | Mode::SideQuestion

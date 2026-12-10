@@ -304,20 +304,33 @@ impl Editor {
         let Some(buffer) = self.buffer(id) else {
             return;
         };
-        if !is_git_log(buffer) || text.is_empty() {
+        if !is_git_log(buffer) {
+            return;
+        }
+        self.append_keeping_last(id, text, MAX_GIT_LOG);
+    }
+
+    /// Adds `text` at the end of the internal buffer `id`, taking out the oldest lines past
+    /// `max` bytes, as a log keeps its end: git's (ADR 0127) and a shell command's (ADR 0261).
+    /// Cursors at the end stay at the end.
+    pub(super) fn append_keeping_last(&mut self, id: BufferId, text: &str, max: usize) {
+        let Some(buffer) = self.buffer(id) else {
+            return;
+        };
+        if text.is_empty() {
             return;
         }
         let rope = buffer.text();
         let len = rope.len();
         // A text past the whole keeps its last lines alone.
-        let text = if text.len() > MAX_GIT_LOG {
-            let from = text.ceil_char_boundary(text.len() - MAX_GIT_LOG);
+        let text = if text.len() > max {
+            let from = text.ceil_char_boundary(text.len() - max);
             let from = text[from..].find('\n').map_or(from, |at| from + at + 1);
             &text[from..]
         } else {
             text
         };
-        let over = (len + text.len()).saturating_sub(MAX_GIT_LOG);
+        let over = (len + text.len()).saturating_sub(max);
         let oldest = if over == 0 {
             0
         } else if over >= len {

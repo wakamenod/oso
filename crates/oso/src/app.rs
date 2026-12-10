@@ -56,6 +56,7 @@ mod saves;
 mod searches;
 mod servers;
 mod sessions;
+mod shell_command;
 mod shown_theme;
 mod slices;
 mod starts;
@@ -150,6 +151,8 @@ pub struct App {
     dictations: dictation::Dictations,
     /// jejeje: whether `je` was found, and its thread (ADR 0191).
     jejeje: jejeje::Jejeje,
+    /// The shell commands `M-!` and `M-&` run (ADR 0261).
+    shells: shell_command::Shells,
     /// enghi's thread (ADR 0191).
     enghi: enghi::Enghi,
     /// Org's tangle: its thread, its question and the files that tangle unasked (ADR 0228).
@@ -334,6 +337,7 @@ impl App {
             clipboard,
             dictations: dictation::Dictations::default(),
             jejeje: jejeje::Jejeje::default(),
+            shells: shell_command::Shells::default(),
             enghi: enghi::Enghi::default(),
             searcher: searches::Searcher::default(),
             migemo_reader: migemo::MigemoReader::default(),
