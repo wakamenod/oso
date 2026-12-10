@@ -14,13 +14,13 @@ use oso_core::editor::{ListingRequest, RowKind};
 use oso_core::rope::Rope;
 use oso_core::selection::Selection;
 
-use super::{listing, move_rows};
+use super::{listing, move_rows, move_rows_off_header};
 
 /// The mark commands.
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "dired-mark",
-        doc: "In a listing, mark the row at point and move down, or the next rows with a count, or the rows the region covers.\n\nA mark is a `*` before the row; `.` and `..` are never marked. Marks stay over a new listing of the directory.",
+        doc: "In a listing, mark the row at point and move down, or the next rows with a count, or the rows the region covers. On the header, the directory's path, it marks every row and point stays, as dired does on a directory's header line.\n\nA mark is a `*` before the row; `.` and `..` are never marked. Marks stay over a new listing of the directory.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: mark,
@@ -28,7 +28,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "dired-unmark",
-        doc: "In a listing, unmark the row at point and move down, or the next rows with a count, or the rows the region covers.",
+        doc: "In a listing, unmark the row at point and move down, or the next rows with a count, or the rows the region covers. On the header, the directory's path, it unmarks every row and point stays.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: unmark,
@@ -60,7 +60,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "dired-flag-file-deletion",
-        doc: "In a listing, flag the row at point for deletion and move down, or the next rows with a count, or the rows the region covers.\n\nA flag is a `D` before the row, which `x` deletes. A marked row becomes flagged, and `m` marks a flagged one; `.` and `..` are never flagged.",
+        doc: "In a listing, flag the row at point for deletion and move down, or the next rows with a count, or the rows the region covers. On the header, the directory's path, it flags every row and point stays, as dired does.\n\nA flag is a `D` before the row, which `x` deletes. A marked row becomes flagged, and `m` marks a flagged one; `.` and `..` are never flagged.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: flag,
@@ -150,12 +150,26 @@ pub const KEYS: &[(&str, &str)] = &[
 /// The lines a mark command means: those the region covers while it is shown, else `count`
 /// rows from each cursor's, down, or up for a negative count. Whether the region gave them.
 pub(super) fn marked_lines(ctx: &Ctx<'_>, count: isize) -> (Vec<usize>, bool) {
+    lines_meant(ctx, count, false)
+}
+
+/// As [`marked_lines`], but a cursor on the header, with no region shown, means every row
+/// whatever the count, as dired's `m`, `u` and `d` on a directory's header line act on all its
+/// files (`dired-mark-subdir-files`); the host leaves out `.` and `..`.
+fn lines_meant(ctx: &Ctx<'_>, count: isize, header_means_all: bool) -> (Vec<usize>, bool) {
     let (window, buffer) = ctx.editor.current();
     let text = buffer.text();
+    let rows = (ctx.editor.listing(window.buffer()))
+        .map(|record| record.header_lines..record.header_lines + record.rows)
+        .filter(|_| header_means_all);
     let mut lines = Vec::new();
     let region = window.selections.mark_active().is_active();
     for selection in window.selections.iter() {
         let at = text.offset_to_point(selection.cursor).row;
+        if let Some(rows) = rows.clone().filter(|rows| !region && at < rows.start) {
+            lines.extend(rows);
+            continue;
+        }
         match selection.mark.filter(|_| region) {
             Some(mark) => {
                 let (start, end) = (selection.cursor.min(mark), selection.cursor.max(mark));
@@ -186,14 +200,15 @@ pub(super) fn marked_lines(ctx: &Ctx<'_>, count: isize) -> (Vec<usize>, bool) {
     (lines, region)
 }
 
-/// Marks or unmarks the lines meant, then moves past them unless the region gave them.
+/// Marks or unmarks the lines meant, then moves past them unless the region gave them. A
+/// cursor on the header means every row and stays there.
 fn set_marks(ctx: &mut Ctx<'_>, count: isize, on: bool) -> Result<(), CommandError> {
     let buffer = listing(ctx)?;
-    let (lines, region) = marked_lines(ctx, count);
+    let (lines, region) = lines_meant(ctx, count, true);
     ctx.editor
         .request_listing(ListingRequest::Mark { buffer, lines, on });
     if !region {
-        move_rows(ctx, count)?;
+        move_rows_off_header(ctx, count)?;
     }
     ctx.request_redraw();
     Ok(())
@@ -232,15 +247,16 @@ fn unmark_all(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// Flags the lines meant for deletion, then moves past them unless the region gave them.
+/// Flags the lines meant for deletion, then moves past them unless the region gave them. A
+/// cursor on the header means every row and stays there.
 fn flag(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let buffer = listing(ctx)?;
     let count = args.count();
-    let (lines, region) = marked_lines(ctx, count);
+    let (lines, region) = lines_meant(ctx, count, true);
     ctx.editor
         .request_listing(ListingRequest::Flag { buffer, lines });
     if !region {
-        move_rows(ctx, count)?;
+        move_rows_off_header(ctx, count)?;
     }
     ctx.request_redraw();
     Ok(())

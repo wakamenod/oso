@@ -102,7 +102,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "dired-previous-line",
-        doc: "In a listing, move up a row, or a count of rows, to the start of its name.\n\nWith Shift, as `S-<up>`, it selects, as `previous-line` does.",
+        doc: "In a listing, move up a row, or a count of rows, to the start of its name.\n\nFrom the first row it goes up onto the header, the directory's path, to its start, and stops at the buffer's start, as dired moves by lines. With Shift, as `S-<up>`, it selects, as `previous-line` does.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: previous_line,
@@ -142,7 +142,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "dired-copy-filename-as-kill",
-        doc: "In a listing, copy the names of the rows at the cursors to the kill ring and the clipboard, separated by spaces.\n\nWith a prefix argument of 0, their absolute paths.",
+        doc: "In a listing, copy the names of the rows at the cursors to the kill ring and the clipboard, separated by spaces.\n\nWith a prefix argument of 0, their absolute paths. On the header, the directory's path, it copies the directory's absolute path, as dired does.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: copy_filename_as_kill,
@@ -355,8 +355,20 @@ fn goto_file(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// Moves every cursor `n` rows, to the start of the row's name, staying on the rows.
+/// Moves every cursor `n` lines, to the start of the row's name, as dired's `dired-next-line`
+/// moves by lines: up onto the header, to its start, and no further than the buffer's start;
+/// down no further than the last row.
 pub(super) fn move_rows(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
+    move_lines(ctx, n, false)
+}
+
+/// As [`move_rows`], but a cursor on the header stays there, as dired's `m` on a directory's
+/// header line marks its files and leaves point on it.
+pub(super) fn move_rows_off_header(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
+    move_lines(ctx, n, true)
+}
+
+fn move_lines(ctx: &mut Ctx<'_>, n: isize, header_stays: bool) -> Result<(), CommandError> {
     let buffer = any_listing(ctx)?;
     let Some(record) = ctx.editor.listing(buffer).cloned() else {
         return Ok(());
@@ -370,7 +382,10 @@ pub(super) fn move_rows(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError>
     let text = shown.text().clone();
     let update = window.selections.update(|selection: &mut Selection| {
         let row = text.offset_to_point(selection.cursor).row;
-        let line = row.saturating_add_signed(n).clamp(first, last);
+        if header_stays && row < first {
+            return Ok(());
+        }
+        let line = row.saturating_add_signed(n).min(last);
         selection.cursor = record.name_start(&text, line);
         selection.goal = None;
         Ok::<(), ()>(())

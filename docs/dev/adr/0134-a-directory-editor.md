@@ -158,7 +158,8 @@ A mock at 80 columns, with details shown:
 - **Refresh (Q6):** while a listing is shown, the watcher also `stat`s its directory once a second
   and on focus; a change of the directory's modification time or identity lists it again.
   `g` lists it again at once, and so does every operation oso makes in it. A new listing keeps
-  point on the same name (or the row where it was) and keeps marks on names that remain.
+  point on the same name (or the row where it was), or on the header (see "The header line,
+  after step 1b"), and keeps marks on names that remain.
 - **`q`** puts the window back to the buffer it showed before, leaving the listing.
 
 ### Marks and operations
@@ -222,7 +223,7 @@ A mock at 80 columns, with details shown:
 | `C-c C-c` | `wdired-finish-edit` | while the names are edited: renames and points links again; added after step 1b |
 | `W` | `browse-url-of-dired-file` | an HTML file in oso's browser, as ADR 0206's "A listed file in a page: `W`" says; added after step 1b |
 | `^` | `dired-up-directory` | point on the directory left |
-| `n` / `p` | `dired-next-line` / `dired-previous-line` | to the name's column |
+| `n` / `p` | `dired-next-line` / `dired-previous-line` | to the name's column; up onto the header's start, as "The header line, after step 1b" says |
 | `j` | `dired-goto-file` | to a row by its name, read from the listing's directory; added after step 1b |
 | `g` | `revert-buffer` | lists again |
 | `q` | `quit-window` | |
@@ -334,6 +335,8 @@ Later steps, listed and not designed here; each is proposed when it is next:
 - File-type icons once oso has a font setting.
 - More marks (`% m`, `* /`), `d` and `x`, `M` (mode), `S` (link), a preview as dirvish's.
 - Deleting to the system's trash, if the author wants it later.
+- The header's path as links: `RET` or a click on a component lists that directory, as Emacs
+  29's `dired-make-directory-clickable` does (see "The header line, after step 1b").
 
 ## Questions
 
@@ -727,6 +730,36 @@ undo and giving them back; (2) `C-c C-c`, the renames and links' targets.
 - **After** the thread ran, whatever it came to, the editing ends with no undo (Q3) and the
   listing is listed again from the disk, as Emacs reverts it; the buffers of files renamed
   follow them, as after `R`.
+
+## The header line, after step 1b
+
+The author asked for this on 2026-12-11: in Emacs, point reaches the header line, and in oso it
+could not. Before, `p` stopped at the first row, and a new listing put a point on the header onto
+the first entry. This matches `dired.el` as of Emacs 31, checked against its source and in a
+batch Emacs:
+
+- **Motion.** The header is a line like any other. `p`, `C-p` and `<up>` go up from the first row
+  onto it, to its start, and stop at the buffer's start, as `dired-next-line` moves by lines and
+  `dired-move-to-filename` leaves point at the start of a line with no file. `n` goes from it to
+  the first row's name. `M-<` goes there too. Rows keep their rules: down stops at the last row.
+- **A new listing** (`g`, the watcher, an operation) keeps a point on the header there, as
+  dired's revert does. A restart carries the line, as before.
+- **On the header,** as dired's commands do there:
+  - `RET`, `f`, `e`, `o` and `C-o` say `No file on this line`, as `W` already did.
+  - `m`, `u` and `d` mark, unmark or flag every row but `.` and `..`, whatever the count, and
+    point stays (`dired-mark-subdir-files`). A region still means the rows it covers.
+  - `DEL` from the first row goes up onto the header and unmarks nothing.
+  - `w` copies the directory's absolute path, ending in `/`, whatever the prefix, as
+    `dired-copy-filename-as-kill` copies `dired-get-subdir`.
+  - `C`, `R` and `D` with no row marked say `No files specified`, as `dired-get-marked-files`
+    does. This message replaces `No file on this line` on `.` and `..` too. oso still reads the
+    target first, as it did before this change. Emacs refuses before it asks.
+  - `^`, `g`, `s`, `(`, `+`, `j`, `>` and `<` behave as on any row. `>` from the header goes to
+    `.`'s row.
+- **Not built here:** since Emacs 29, each directory in the header's path is a link
+  (`dired-make-directory-clickable`, on by default). `RET` or a click on a component lists that
+  directory. Since Emacs 31, the base name lists the listing again. This is listed as a later
+  step.
 
 ## Consequences
 

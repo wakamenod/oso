@@ -299,3 +299,104 @@ fn j_and_angle_brackets_scroll_to_a_row_out_of_view() {
     editor.show(other);
     assert_eq!(move_cursors(&mut editor, id, |_, _| Some(0)), None);
 }
+
+#[test]
+fn a_new_listing_keeps_each_window_on_its_name_or_on_the_header() {
+    let row = |name: &str| Row {
+        name: name.into(),
+        enters: false,
+        modified: None,
+        len: 0,
+        face: None,
+        name_len: name.len(),
+        target_len: None,
+    };
+    let rows = |names: &[&str]| -> Vec<Row> { names.iter().map(|name| row(name)).collect() };
+    let old = rows(&[".", "..", "b.md", "c.md"]);
+    let new = rows(&[".", "..", "a.md", "b.md"]);
+    let window = oso_core::editor::Editor::default().window().id();
+    let sort = crate::dired::Sort::default();
+    let kept = |line: usize, old_header: usize, header: usize| {
+        super::show::kept_lines(&[(window, line)], (&old, old_header), (&new, header), sort)
+    };
+    // The header stays the header, as dired's revert keeps point there.
+    assert_eq!(kept(0, 1, 1), vec![(window, 0)]);
+    // A row keeps its name, found again; one whose name is gone keeps none.
+    assert_eq!(kept(3, 1, 1), vec![(window, 4)]);
+    assert_eq!(kept(4, 1, 1), vec![]);
+    // A header that lost a note line keeps point on its last line; one that grew one, on the
+    // line it was on.
+    assert_eq!(kept(1, 2, 1), vec![(window, 0)]);
+    assert_eq!(kept(0, 1, 2), vec![(window, 0)]);
+}
+
+/// The app's record of a listing of `/tmp/d` showing `names` under a one-line header.
+fn shown_listing(names: &[&str]) -> super::Listing {
+    let rows: Vec<Row> = (names.iter())
+        .map(|name| Row {
+            name: (*name).into(),
+            enters: false,
+            modified: None,
+            len: 0,
+            face: None,
+            name_len: name.len(),
+            target_len: None,
+        })
+        .collect();
+    super::Listing {
+        directory: PathBuf::from("/tmp/d"),
+        options: crate::dired::Options::default(),
+        generation: 0,
+        rows: rows.into(),
+        rows_of: PathBuf::from("/tmp/d"),
+        header_lines: 1,
+        point: None,
+        line: None,
+        stamp: None,
+        seen: None,
+        identity: None,
+        real: None,
+        whole: true,
+        marked: std::sync::Arc::default(),
+        flagged: std::sync::Arc::default(),
+        remarks: Vec::new(),
+        listed_after_editing: false,
+    }
+}
+
+#[test]
+fn w_on_the_header_copies_the_directory_as_dired_does() {
+    let listing = shown_listing(&[".", "..", "a.md", "b.md"]);
+    let copied = |lines: &[usize], absolute| super::names_to_copy(&listing, lines, absolute);
+    // Ending in the platform's separator, and joined with it.
+    let directory = format!("/tmp/d{}", std::path::MAIN_SEPARATOR);
+    let a_md = Path::new("/tmp/d").join("a.md").display().to_string();
+    assert_eq!(copied(&[0], false), Ok(directory.clone()));
+    assert_eq!(copied(&[0], true), Ok(directory));
+    assert_eq!(copied(&[3, 4], false), Ok("a.md b.md".to_owned()));
+    assert_eq!(copied(&[3], true), Ok(a_md));
+    // A row's name wins over the header among several cursors; `.` names nothing to copy.
+    assert_eq!(copied(&[0, 3], false), Ok("a.md".to_owned()));
+    assert_eq!(copied(&[1], false), Err("No file on this line"));
+    let mut root = shown_listing(&[".", ".."]);
+    root.directory = PathBuf::from("/");
+    assert_eq!(super::names_to_copy(&root, &[0], false), Ok("/".to_owned()));
+}
+
+#[test]
+fn the_header_names_no_row_for_ret_or_an_operation() {
+    let listing = shown_listing(&[".", "..", "a.md"]);
+    // `RET`, `o`, `C-o` and `W` find no row there, and say `No file on this line`.
+    assert!(listing.row_at(0).is_none());
+    assert_eq!(
+        listing.row_at(3).map(|row| row.name.clone()),
+        Some("a.md".into())
+    );
+    // `C`, `R` and `D` with nothing marked act on none, and say `No files specified`.
+    let chosen = |lines: &[usize]| {
+        super::ops::chosen_rows(&listing, super::ops::Chosen::MarkedOr(lines)).len()
+    };
+    assert_eq!(chosen(&[0]), 0);
+    assert_eq!(chosen(&[1]), 0);
+    assert_eq!(chosen(&[3]), 1);
+}

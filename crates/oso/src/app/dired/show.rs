@@ -1,6 +1,6 @@
 //! The directory editor's listings as they come back (ADR 0134): each one shown if it is the
 //! newest for its buffer, now or once the editor's text may change, with each window's point
-//! kept on its name; and the watcher's looks at shown listings' directories.
+//! kept on its name, or on the header; and the watcher's looks at shown listings' directories.
 //!
 //! Must not depend on: key presses or how a frame is drawn. What a listing replaces, and one no
 //! longer wanted, is freed off the UI thread, and no name is looked for row by row but the one a
@@ -11,9 +11,10 @@ use std::sync::Arc;
 
 use oso_core::buffer::{BufferId, FileStamp};
 use oso_core::editor::{Listing as Record, ListingShown};
+use oso_core::window::WindowId;
 
 use super::App;
-use crate::dired::{self, Answer};
+use crate::dired::{self, Answer, Row};
 
 impl App {
     /// A lister's thread built a listing: shows it if it is the newest for its buffer, now or
@@ -94,15 +95,16 @@ impl App {
         let first = header + built.rows.len().min(2);
         let last = (header + built.rows.len()).saturating_sub(1);
         let line = asked.unwrap_or(first).min(last.max(header));
-        let lines: Vec<_> = points
-            .iter()
-            .filter(|_| asked.is_none())
-            .filter_map(|(window, line)| {
-                let old = old_rows.get(line.checked_sub(old_header)?)?;
-                let index = dired::position(&built.rows, sort, old)?;
-                Some((*window, header + index))
-            })
-            .collect();
+        let lines = if asked.is_none() {
+            kept_lines(
+                &points,
+                (&old_rows, old_header),
+                (&built.rows, header),
+                sort,
+            )
+        } else {
+            Vec::new()
+        };
         let said = (built.remarked.as_ref()).and_then(|remarked| remarked.said.clone());
         let record = record_of(listing, &built);
         let stale = built.done && whole_listing_in(listing, built.remarked, built.stamp);
@@ -175,6 +177,29 @@ impl App {
             self.list_again(id);
         }
     }
+}
+
+/// The line each window of `points` keeps in a new listing of the same directory, from the
+/// rows and header lines shown before, `old`, to those shown now, `new`: the row of the name it
+/// was on, found by what the rows are ordered by, or the header line it was on, as dired's
+/// revert keeps point on the header. A window on a name gone keeps none.
+pub(super) fn kept_lines(
+    points: &[(WindowId, usize)],
+    (old_rows, old_header): (&[Row], usize),
+    (rows, header): (&[Row], usize),
+    sort: dired::Sort,
+) -> Vec<(WindowId, usize)> {
+    points
+        .iter()
+        .filter_map(|(window, line)| {
+            if *line < old_header {
+                return Some((*window, (*line).min(header.saturating_sub(1))));
+            }
+            let old = old_rows.get(line - old_header)?;
+            let index = dired::position(rows, sort, old)?;
+            Some((*window, header + index))
+        })
+        .collect()
 }
 
 /// What the editor is told of `listing` as `built` shows it.

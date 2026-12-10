@@ -11,10 +11,10 @@ use oso_core::syntax::Highlights;
 
 use crate::commands::tests::{cursor, editor, run};
 
-const TEXT: &str = "  ~/d/:\n  drwx  .\n  drwx  ..\n  -rw-  a.md\n  -rw-  b.md\n";
+pub(super) const TEXT: &str = "  ~/d/:\n  drwx  .\n  drwx  ..\n  -rw-  a.md\n  -rw-  b.md\n";
 
 /// An editor showing a listing of `/tmp/d` with four rows, point on `a.md`.
-fn listed() -> (Editor, oso_core::buffer::BufferId) {
+pub(super) fn listed() -> (Editor, oso_core::buffer::BufferId) {
     listed_text(TEXT, 4)
 }
 
@@ -47,19 +47,20 @@ fn listed_text(text: &str, rows: usize) -> (Editor, oso_core::buffer::BufferId) 
 }
 
 #[test]
-fn n_and_p_move_by_rows_to_the_names_and_stay_on_them() {
+fn n_and_p_move_by_rows_to_the_names_and_stay_in_the_listing() {
     let (mut editor, _) = listed();
     let (result, _) = run(&mut editor, "dired-next-line", Args::NONE);
     assert!(result.is_ok());
     assert_eq!(cursor(&editor), TEXT.find("b.md").unwrap());
     let _ = run(&mut editor, "dired-next-line", Args::NONE);
     assert_eq!(cursor(&editor), TEXT.find("b.md").unwrap());
+    // Up past the first row, to the header's start, and no further: dired moves by lines.
     let _ = run(
         &mut editor,
         "dired-previous-line",
         Args::with_prefix(Some(oso_core::command::Prefix::Number(9))),
     );
-    assert_eq!(cursor(&editor), TEXT.find(".\n").unwrap());
+    assert_eq!(cursor(&editor), 0);
 }
 
 #[test]
@@ -278,7 +279,7 @@ fn the_operations_are_the_persons() {
 }
 
 /// Runs `name` with `answer` read in its prompt, and what it said if it failed.
-fn answered(editor: &mut Editor, name: &str, answer: &str) -> Result<(), String> {
+pub(super) fn answered(editor: &mut Editor, name: &str, answer: &str) -> Result<(), String> {
     use oso_core::command::{Ctx, ExecuteError, Invocation};
     let registry = crate::commands::registry();
     let id = registry.lookup(name).unwrap();
@@ -347,7 +348,7 @@ fn echo(editor: &Editor) -> String {
     status.echo
 }
 
-fn at(editor: &mut Editor, offset: usize) {
+pub(super) fn at(editor: &mut Editor, offset: usize) {
     let window = editor.current_mut().0;
     let _ = window
         .selections
@@ -507,3 +508,5 @@ fn dired_s_other_keys_are_bound_in_a_listing() {
         assert!(super::MARK_KEYS.contains(&pair), "{pair:?}");
     }
 }
+
+mod header;
