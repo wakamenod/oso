@@ -430,7 +430,8 @@ impl App {
 
 /// What `w` copies from `listing`: the names of the rows at `lines`, or their absolute paths,
 /// separated by spaces. With no row there but the header, the directory's absolute path ending
-/// in `/`, whatever `absolute` says, as dired's `w` on a directory's header line copies it.
+/// in a separator (`/`, on Windows `\`), whatever `absolute` says, as dired's `w` on a
+/// directory's header line copies it.
 fn names_to_copy(
     listing: &Listing,
     lines: &[usize],
@@ -444,8 +445,9 @@ fn names_to_copy(
     let on_header = lines.iter().any(|line| *line < listing.header_lines);
     let names: Vec<OsString> = if rows.is_empty() && on_header {
         let mut directory = listing.directory.clone().into_os_string();
-        if !directory.as_encoded_bytes().ends_with(b"/") {
-            directory.push("/");
+        let ends = directory.as_encoded_bytes().last().copied();
+        if !ends.is_some_and(|byte| std::path::is_separator(char::from(byte))) {
+            directory.push(std::path::MAIN_SEPARATOR_STR);
         }
         vec![directory]
     } else {

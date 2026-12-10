@@ -368,10 +368,13 @@ fn shown_listing(names: &[&str]) -> super::Listing {
 fn w_on_the_header_copies_the_directory_as_dired_does() {
     let listing = shown_listing(&[".", "..", "a.md", "b.md"]);
     let copied = |lines: &[usize], absolute| super::names_to_copy(&listing, lines, absolute);
-    assert_eq!(copied(&[0], false), Ok("/tmp/d/".to_owned()));
-    assert_eq!(copied(&[0], true), Ok("/tmp/d/".to_owned()));
+    // Ending in the platform's separator, and joined with it.
+    let directory = format!("/tmp/d{}", std::path::MAIN_SEPARATOR);
+    let a_md = Path::new("/tmp/d").join("a.md").display().to_string();
+    assert_eq!(copied(&[0], false), Ok(directory.clone()));
+    assert_eq!(copied(&[0], true), Ok(directory));
     assert_eq!(copied(&[3, 4], false), Ok("a.md b.md".to_owned()));
-    assert_eq!(copied(&[3], true), Ok("/tmp/d/a.md".to_owned()));
+    assert_eq!(copied(&[3], true), Ok(a_md));
     // A row's name wins over the header among several cursors; `.` names nothing to copy.
     assert_eq!(copied(&[0, 3], false), Ok("a.md".to_owned()));
     assert_eq!(copied(&[1], false), Err("No file on this line"));
