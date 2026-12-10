@@ -121,10 +121,10 @@ impl Git {
 
 impl Long {
     /// The long run of `child`, started in a process group of its own with its output piped, and
-    /// its input piped if `input` is: `gh`'s too (ADR 0127, step 5a).
+    /// its input piped if `input` is: `gh`'s too (ADR 0127, step 5a), and a shell command's,
+    /// whose standard error joins its standard output (ADR 0261).
     pub(crate) fn adopt(mut child: Child, input: Option<Vec<u8>>) -> Result<Long, GitError> {
-        let streams = (child.stdout.take(), child.stderr.take());
-        let (Some(stdout), Some(stderr)) = streams else {
+        let (Some(stdout), stderr) = (child.stdout.take(), child.stderr.take()) else {
             end_now(&mut child);
             return Err(GitError::Unexpected("no output streams"));
         };
@@ -135,7 +135,11 @@ impl Long {
             return Err(e);
         }
         let (sent, pieces) = mpsc::sync_channel(PIECES);
-        let started = reader(stdout, sent.clone()).and_then(|()| reader(stderr, sent));
+        let open = 1 + u8::from(stderr.is_some());
+        let started = reader(stdout, sent.clone()).and_then(|()| match stderr {
+            Some(stderr) => reader(stderr, sent),
+            None => Ok(()),
+        });
         if let Err(e) = started {
             end_now(&mut child);
             return Err(GitError::Io(e));
@@ -143,7 +147,7 @@ impl Long {
         Ok(Long {
             child: Arc::new(Mutex::new(child)),
             pieces,
-            open: 2,
+            open,
             stopping: None,
             killed: false,
             exited: None,
@@ -298,6 +302,24 @@ impl Long {
         if self.stopping.is_none() && self.exited.is_none() {
             self.stopping = Some(Instant::now());
             let _ = locked(&self.child).signal_group(Signal::Terminate);
+        }
+    }
+
+    /// Ends the run's group at once with `SIGKILL`, as a second `C-g` on a shell command does
+    /// (ADR 0261): a stop with no grace.
+    pub(crate) fn kill(&mut self) {
+        if self.exited.is_none() {
+            self.stopping.get_or_insert_with(Instant::now);
+            self.killed = true;
+            let _ = locked(&self.child).signal_group(Signal::Kill);
+        }
+    }
+
+    /// Sends the run's group `SIGINT`, as a terminal's `C-c` would: a shell command's `C-c C-c`
+    /// (ADR 0261). The run may go on.
+    pub(crate) fn interrupt(&mut self) {
+        if self.exited.is_none() {
+            let _ = locked(&self.child).signal_group(Signal::Interrupt);
         }
     }
 

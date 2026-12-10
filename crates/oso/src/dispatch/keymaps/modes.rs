@@ -52,6 +52,8 @@ pub(super) struct Modes {
     git_log: Keymap,
     /// `*jejeje*`'s own keys, above the float's (ADR 0191).
     jejeje: Keymap,
+    /// A shell command's output buffer's own keys, above the global ones (ADR 0261).
+    shell_output: Keymap,
     /// `*usage*`'s own keys, above the float's (ADR 0208).
     usage: Keymap,
     /// `*btw: NAME*`'s own keys, above the float's (ADR 0239).
@@ -126,7 +128,10 @@ impl Modes {
             git: bindings::git_status_keymap(registry),
             git_commit: bindings::git_commit_keymap(registry),
             git_log: bindings::git_log_keymap(registry),
-            jejeje: bindings::jejeje_keymap(registry),
+            // `t` runs the test again (ADR 0191). Empty for a registry without its command.
+            jejeje: Keymap::from_table(registry, bindings::jejeje::KEYS).unwrap_or_default(),
+            shell_output: Keymap::from_table(registry, bindings::shell_command::OUTPUT)
+                .unwrap_or_default(),
             usage: bindings::usage_keymap(registry),
             side_question: bindings::side_question_keymap(registry),
             conversations: bindings::conversation_keymaps(registry),
@@ -162,7 +167,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 49] {
+    pub(super) fn all(&self) -> [&Keymap; 50] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -179,6 +184,7 @@ impl Modes {
             git_commit,
             git_log,
             jejeje,
+            shell_output,
             usage,
             side_question,
             conversations: [searching, conversation],
@@ -229,6 +235,7 @@ impl Modes {
             git_commit,
             git_log,
             jejeje,
+            shell_output,
             usage,
             side_question,
             searching,
@@ -306,6 +313,7 @@ impl Modes {
             Mode::GitStatus => Some(&self.git),
             Mode::GitCommit => Some(&self.git_commit),
             Mode::GitLog => Some(&self.git_log),
+            Mode::ShellOutput => Some(&self.shell_output),
             Mode::Jejeje => Some(&self.jejeje),
             Mode::Usage => Some(&self.usage),
             Mode::SideQuestion => Some(&self.side_question),

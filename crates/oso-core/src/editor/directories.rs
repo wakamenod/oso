@@ -34,6 +34,15 @@ impl Editor {
             .unwrap_or_else(|| self.start_directory.clone())
     }
 
+    /// The directory a process started from the buffer `id` runs in: the one it stands in, as
+    /// [`Editor::default_directory`] says, but from a terminal the one it started in, never
+    /// what its program said, so that no program's output chooses where a process runs
+    /// (ADR 0141, Q3; ADR 0261).
+    pub fn process_directory(&self, id: BufferId) -> PathBuf {
+        self.own_directory(id)
+            .unwrap_or_else(|| self.start_directory.clone())
+    }
+
     /// Gives the buffer `id` the directory it stands in where no file, listing or project says
     /// one: the one a terminal started in, a session's, the place of the side pane's row at
     /// point (ADR 0141). Nothing happens to a buffer not there.

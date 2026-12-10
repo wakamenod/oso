@@ -206,6 +206,10 @@ pub enum Mode {
     /// `*jejeje*`, what `je test` and `je info` wrote, which oso writes and a buffer float shows
     /// (ADR 0191, ADR 0193): `t` runs the test again.
     Jejeje,
+    /// `*Shell Command Output*` and `*Async Shell Command*`, what a shell command `M-!` or `M-&`
+    /// ran wrote, which oso writes (ADR 0261): `q` quits the window, `C-c C-c` interrupts the
+    /// command that runs.
+    ShellOutput,
     /// `*usage*`, Claude Code's plan usage as a CLI's `get_usage` answers it, which oso writes
     /// and a buffer float shows (ADR 0208): `g` asks again, `b` turns the breakdown on or off.
     Usage,
@@ -370,6 +374,7 @@ impl Mode {
             Self::GitIssue => "Git Issue",
             Self::GitCommit => "Git Commit",
             Self::GitLog => "Git Log",
+            Self::ShellOutput => "Shell Output",
             Self::GitDiscarded => "Git Discarded",
             Self::Conversation => "Conversation",
             Self::RenamePreview => "Rename",
@@ -478,6 +483,7 @@ impl Mode {
             | Self::GitIssue
             | Self::GitCommit
             | Self::GitLog
+            | Self::ShellOutput
             | Self::Jejeje
             | Self::Usage
             | Self::SideQuestion
@@ -569,6 +575,7 @@ impl Mode {
             | Self::GitIssueList
             | Self::GitIssue
             | Self::GitLog
+            | Self::ShellOutput
             | Self::Jejeje
             | Self::Usage
             | Self::SideQuestion

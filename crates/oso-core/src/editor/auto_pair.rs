@@ -119,6 +119,7 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::GitIssueList
         | Mode::GitIssue
         | Mode::GitLog
+        | Mode::ShellOutput
         | Mode::GitDiscarded
         | Mode::Conversation
         | Mode::RenamePreview

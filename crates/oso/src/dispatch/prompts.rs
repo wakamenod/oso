@@ -286,6 +286,8 @@ impl Dispatcher {
             _ => return self.execute(editor, id, args, invocation, Step::MayJoin),
         };
         let (prompt, kind) = kind;
+        let label =
+            (self.registry.get(id)).and_then(|c| crate::commands::prompt_label(editor, c.name));
         // `M-x` completes over the commands, and runs the one named in its place (ADR 0076).
         let runs_answer = matches!(spec, Some(ArgSpec::Command { .. }));
         // `open-menu` completes over the menus, and opens the one named in its place (ADR 0117).
@@ -320,7 +322,7 @@ impl Dispatcher {
                 };
                 editor.open_completion_as(prompt, history, items, style)
             }
-            _ => editor.open_prompt(prompt, kind),
+            _ => editor.open_prompt(label.unwrap_or_else(|| prompt.to_owned()), kind),
         };
         match opened {
             Ok(prompt) => {

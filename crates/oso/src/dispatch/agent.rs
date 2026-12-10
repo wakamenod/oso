@@ -475,6 +475,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::GitPrMessage
         | Mode::ReviewMessage
         | Mode::GitLog
+        | Mode::ShellOutput
         | Mode::Jejeje
         | Mode::Usage
         | Mode::SideQuestion
