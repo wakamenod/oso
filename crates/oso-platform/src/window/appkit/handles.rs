@@ -63,7 +63,7 @@ impl Control {
     /// second call gives the same.
     pub fn open_window(&self, title: &str) -> Window {
         let state = self.state;
-        state.window.get_or_init(|| {
+        let (_, view, _) = state.window.get_or_init(|| {
             let mtm = state.mtm;
             let frame = NSRect::new(NSPoint::new(0.0, 0.0), FIRST_SIZE);
             let window = title_bar::new_window(mtm, frame, &NSString::from_str(title));
@@ -79,6 +79,8 @@ impl Control {
             state.requests.borrow_mut().push(Request::Visible(true));
             (window, view, delegate)
         });
+        // Once the window is in the state, so that its screen is read.
+        state.start_refreshes(view);
         // As AppKit has them now, whatever notices came before.
         state.read_focus_for_secure_input();
         // The app reads both when it opens the window, so only later changes are reported.
@@ -114,6 +116,17 @@ impl Window {
     /// Asks for a frame, drawn before the loop next waits.
     pub fn request_redraw(&self) {
         self.state.redraw.set(true);
+    }
+
+    /// A frame was presented: the next is drawn at the display's next refresh (ADR 0258).
+    pub fn frame_presented(&self) {
+        self.state.refresh.presented();
+    }
+
+    /// The surface was configured again, which waits for the GPU's queue: the next frame may
+    /// be drawn at once (ADR 0258).
+    pub fn surface_configured(&self) {
+        self.state.refresh.refreshed();
     }
 
     /// The renderer skipped a frame because the window was hidden by others: it is drawn once

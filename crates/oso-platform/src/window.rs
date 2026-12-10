@@ -9,18 +9,21 @@
 //! None of the types that can hold what the person types has `Debug` (ADR 0028).
 //!
 //! On macOS, oso's own layer is the window system: `run` drives a `Handler` (ADR 0070,
-//! stage 3). Windows and Linux are on winit, in the tip crate, until stage 4.
+//! stage 3). Windows and Linux are on winit, in the tip crate, until stage 4. Both pace
+//! frames by the display with the same [`FrameGate`] (ADR 0258).
 
 use std::ops::{BitOr, Range};
 
 #[cfg(target_os = "macos")]
 mod appkit;
+mod pace;
 #[cfg(target_os = "macos")]
 mod utf16;
 #[cfg(all(target_os = "macos", feature = "browser"))]
 pub use appkit::{ChildView, Pump, hide_foreign_window};
 #[cfg(target_os = "macos")]
 pub use appkit::{Control, RenderTarget, Waker, Window, run};
+pub use pace::{DEFAULT_REFRESH, FrameGate, Refreshes, refresh_interval};
 
 /// What the window reports, as the app sees it.
 pub enum Event<'a> {

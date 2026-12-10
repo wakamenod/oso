@@ -29,6 +29,7 @@ mod posted;
 #[cfg(feature = "browser")]
 mod pump;
 mod quit;
+mod refresh;
 mod runloop;
 mod secure;
 mod size;
@@ -246,6 +247,8 @@ struct State {
     panic: RefCell<Option<Box<dyn Any + Send>>>,
     /// A live resize, whose steps are drawn at once (ADR 0077).
     live_resize: Cell<gate::LiveResize>,
+    /// The display's refreshes, and the gate they open for frames (ADR 0258).
+    refresh: refresh::Refresh,
     /// An event AppKit dispatched (a key, the modifiers, the wheel) is being handled.
     in_event: Cell<bool>,
     /// The input source, as the handler was told of it and as oso chose it (ADR 0106).
@@ -283,6 +286,7 @@ impl State {
             hidden_frame: Cell::new(gate::HiddenFrame::default()),
             panic: RefCell::new(None),
             live_resize: Cell::new(gate::LiveResize::default()),
+            refresh: refresh::Refresh::default(),
             in_event: Cell::new(false),
             input: RefCell::new(input_source::Tracker::default()),
             notice_refused: Cell::new(false),
@@ -512,41 +516,6 @@ impl State {
         self.ime.borrow().allowed()
     }
 
-    /// Changes what secure input depends on, then makes the calls that asks for. The state
-    /// each call hopes for is stored before it, so that a notice coming during one reads it as
-    /// it will be.
-    fn update_secure(&self, change: impl FnOnce(&mut gate::SecureInput)) {
-        let mut secure = self.secure.get();
-        change(&mut secure);
-        let mtm = self.mtm;
-        secure.settle(|step, hoped| {
-            self.secure.set(hoped);
-            let accepted = match step {
-                gate::SecureStep::Enable => secure::enable(mtm),
-                gate::SecureStep::Disable => secure::disable(mtm),
-            };
-            if !accepted {
-                log::warn!("the system refused a change of secure input; asking again later");
-            }
-            accepted
-        });
-        self.secure.set(secure);
-    }
-
-    /// Reads whether oso is the active app and its window has the keyboard from AppKit, so that
-    /// a notice missed cannot leave secure input wrong.
-    fn read_focus_for_secure_input(&self) {
-        let active = NSApplication::sharedApplication(self.mtm).isActive();
-        let key = self
-            .window
-            .get()
-            .is_some_and(|(window, _, _)| window.isKeyWindow());
-        self.update_secure(|secure| {
-            secure.set_active(active);
-            secure.set_key(key);
-        });
-    }
-
     fn update_ime(&self, change: impl FnOnce(&mut gate::ImeGate)) {
         change(&mut self.ime.borrow_mut());
     }
@@ -557,7 +526,7 @@ impl State {
     }
 
     /// The loop is about to wait: the handler hears it, then a frame is drawn if one was asked
-    /// for, and the timer is set for the deadline.
+    /// for and the frame gate is open (ADR 0258), and the timer is set for the deadline.
     fn before_waiting(&'static self) {
         // A run loop nested in the handler: the wait after the handler returns comes later.
         if self.dispatch.try_borrow().is_err() {
@@ -571,8 +540,12 @@ impl State {
         // there is none.
         self.update_secure(|_| {});
         let look_again = self.check_hidden_frame();
-        if self.redraw.take() && self.window.get().is_some() {
-            self.deliver(Delivery::Window(Event::RedrawRequested));
+        // Otherwise the frame waits for the display's next refresh, from what is new by then.
+        if self.redraw.get() && self.refresh.may_draw() {
+            self.redraw.set(false);
+            if self.window.get().is_some() {
+                self.deliver(Delivery::Window(Event::RedrawRequested));
+            }
         }
         // The frame is presented, so the key that asked is not held (ADR 0158).
         self.settle_ascii();
@@ -580,15 +553,18 @@ impl State {
         let Some(hooks) = self.hooks.get() else {
             return;
         };
-        if self.redraw.get() {
+        // A frame owed while the gate is shut comes with the refresh, or at the gate's own
+        // deadline if none does.
+        let paced = self.redraw.get().then(|| self.refresh.opens_at()).flatten();
+        if self.redraw.get() && paced.is_none() {
             // The frame asked for another: go round once more instead of waiting. A wake-up
             // alone, as no other thread sent anything.
             hooks.wake.wake_up();
         }
-        let wake = match (self.deadline.get(), look_again) {
-            (Some(deadline), Some(again)) => Some(deadline.min(again)),
-            (deadline, again) => deadline.or(again),
-        };
+        let wake = [self.deadline.get(), look_again, paced]
+            .into_iter()
+            .flatten()
+            .min();
         hooks.wake_at(wake);
     }
 }

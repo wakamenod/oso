@@ -748,12 +748,13 @@ A frame is drawn at once when none was presented since the display's last refres
 otherwise the request waits, and everything asked for meanwhile goes into one frame drawn
 at the next refresh, from the state then. At most one frame waits to be shown, so acquiring
 a drawable does not wait, and the UI thread handles input between refreshes. `FrameGate`
-in `oso-platform` holds the rule for both window layers. The refresh comes from a
-`CADisplayLink` on macOS 14 and later, and elsewhere from a frame clock, a timer at the
-display's refresh rate, run only while a frame is owed. If no refresh comes within two
-intervals of a present, the gate opens anyway. A frame acquires its drawable first and is
-built after, so a frame the surface cannot take is never built. Live resize steps are drawn
-at once, outside the gate ([ADR 0086](adr/0086-frames-during-a-live-resize.md)). The
+in `oso-platform` holds the rule for both window layers; the app tells its window when a
+frame was presented, and when the surface was configured again, which opens the gate. The
+refresh comes from a `CADisplayLink` on macOS 14 and later, and elsewhere from a frame
+clock, a timer at the display's refresh rate, run only while a frame is owed. If no refresh
+comes within two intervals of a present, the gate opens anyway. A frame acquires its
+drawable first and is built after, so a frame the surface cannot take is never built. Live
+resize steps are drawn at once, outside the gate ([ADR 0086](adr/0086-frames-during-a-live-resize.md)). The
 third drawable is headroom for a frame whose GPU work runs past the refresh. The adapter is
 requested with low power preference, which keeps dual-GPU machines on the
 integrated GPU.

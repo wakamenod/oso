@@ -360,6 +360,14 @@ impl View {
         }
     }
 
+    /// Tells the window if a frame was presented since `before` frames were: the next waits
+    /// for the display's next refresh (ADR 0258).
+    fn note_present(&self, before: u64) {
+        if self.render_state.presented_frames() > before {
+            self.window.frame_presented();
+        }
+    }
+
     /// Requests a redraw if the renderer asked for one.
     pub(super) fn redraw_if(&self, redraw: Redraw) {
         match redraw {
@@ -398,6 +406,9 @@ impl App {
     pub(super) fn resize(&mut self, width: u32, height: u32) {
         if let Some(view) = &mut self.view {
             let redraw = view.render_state.resize(width, height);
+            if redraw == Redraw::Needed {
+                view.window.surface_configured();
+            }
             view.redraw_if(redraw);
             self.update_frame_size();
         }
@@ -455,8 +466,7 @@ impl App {
             return;
         };
         take_theme(view, &self.editor, &self.terminals);
-        let window = &view.window;
-        let window_size = || window.inner_size();
+        let window_size = || view.window.inner_size();
         statuses_into(&self.editor, &mut self.statuses);
         let presented = view.render_state.presented_frames();
         let fits = view.render_state.frame_size() == self.editor.frame().size();
@@ -485,6 +495,7 @@ impl App {
             Some(Err(e)) => Err(e),
             None => return,
         };
+        view.note_present(presented);
         // Recovering from a surface error can configure it to a new size before
         // `Resized` says so, and panes stop at their regions, so the editor catches
         // up now.

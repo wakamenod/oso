@@ -184,6 +184,21 @@ impl Window {
         self.0.request_redraw();
     }
 
+    /// A frame was presented: the next is drawn at the display's next refresh (ADR 0258).
+    pub(super) fn frame_presented(&self) {
+        self.0.frame_presented();
+    }
+
+    /// The surface was configured again: the next frame may be drawn at once (ADR 0258).
+    pub(super) fn surface_configured(&self) {
+        self.0.surface_configured();
+    }
+
+    /// oso's own layer draws a frame owed at the display's refresh by itself (ADR 0258).
+    pub(super) fn pace_frames(&self) -> Option<Instant> {
+        None
+    }
+
     /// A frame skipped because the window was hidden: drawn once it is visible again.
     pub(super) fn redraw_when_visible(&self) {
         self.0.redraw_when_visible();

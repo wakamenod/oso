@@ -27,6 +27,8 @@ impl App {
         let translucent = view.render_state.background_alpha() < 1.0;
         if translucent != was {
             view.window.set_translucent(translucent);
+            // In another alpha mode.
+            view.window.surface_configured();
         }
         view.redraw_if(redraw);
     }
