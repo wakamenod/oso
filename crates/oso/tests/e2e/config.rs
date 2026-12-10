@@ -30,7 +30,7 @@ pub(super) fn set_mode(path: &Path, mode: u32) {
 }
 
 /// A scratch directory only this user can change, holding a configuration file with `text`.
-fn with_config(test: &str, text: &[u8]) -> (Scratch, std::path::PathBuf) {
+pub(super) fn with_config(test: &str, text: &[u8]) -> (Scratch, std::path::PathBuf) {
     let scratch = Scratch::new(test);
     set_mode(scratch.path(), 0o700);
     let config = scratch.write("config.toml", text);
@@ -39,7 +39,7 @@ fn with_config(test: &str, text: &[u8]) -> (Scratch, std::path::PathBuf) {
 }
 
 /// Replaces `path` with `text` as most editors do: a new file renamed over it.
-fn replace(path: &Path, text: &str) {
+pub(super) fn replace(path: &Path, text: &str) {
     let new = path.with_extension("new");
     fs::write(&new, text).expect("the scratch directory is writable");
     set_mode(&new, 0o644);

@@ -141,6 +141,16 @@ impl Window {
             .push(Request::PointerMotion(wanted));
     }
 
+    /// Whether the window shows what is behind it: not opaque, with a clear background, so
+    /// that the translucent clear the renderer draws while unfocused composites with the
+    /// desktop (ADR 0257). `false` makes it opaque again, with the system's background.
+    pub fn set_translucent(&self, translucent: bool) {
+        self.state
+            .requests
+            .borrow_mut()
+            .push(Request::Translucent(translucent));
+    }
+
     /// Asks for the person's attention, without taking the keyboard from another app.
     pub fn request_attention(&self) {
         self.state.requests.borrow_mut().push(Request::Attention);

@@ -92,12 +92,18 @@ impl Configuration {
         &self.in_force.terminal
     }
 
-    /// `[git]` in force, for the next run of git with hooks (ADR 0127, step 1b).
     /// `[ui] marks`: whether oso's marks draw as images (ADR 0231).
     pub(super) fn marks_as_images(&self) -> bool {
         self.in_force.marks_as_images
     }
 
+    /// `[ui] unfocused_translucency`: how translucent the background is while the window is
+    /// unfocused, from 0, off, to 0.9 (ADR 0257).
+    pub(super) fn unfocused_translucency(&self) -> f32 {
+        f32::from(self.in_force.unfocused_translucency) / 100.0
+    }
+
+    /// `[git]` in force, for the next run of git with hooks (ADR 0127, step 1b).
     pub(super) fn git(&self) -> &crate::config::GitSettings {
         &self.in_force.git
     }
@@ -319,6 +325,8 @@ impl App {
             for later in self.apply_settings(&settings, look) {
                 outcome.say_later(later);
             }
+            // A new strength applies at once while unfocused (ADR 0257).
+            self.apply_translucency();
         }
         for note in outcome.notes {
             self.editor.note(note);

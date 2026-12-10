@@ -382,6 +382,8 @@ impl App {
             // At once: it costs under 1 µs and does not slow the first frame.
             self.sync_ime(event_loop);
             self.sync_secure_input();
+            // A focus change before the window opened found no view to apply to (ADR 0257).
+            self.apply_translucency();
             self.update_frame_size();
             // Content that loaded while the window opened shows in the
             // first frame.

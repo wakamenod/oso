@@ -1552,6 +1552,24 @@ The installed oso has no dev features: `oso dev` and `oso ctl` work only in a de
 Both share your configuration file and your per-user state, so a change to
 `config.toml` reaches both.
 
+## A translucent window while you work elsewhere
+
+On macOS, while oso's window is not the one you are using, its background turns translucent, so
+the desktop and the windows behind it show through. Click the window, or switch to it, and it is
+opaque again before the next frame. Set how much shows in `config.toml`:
+
+```toml
+[ui]
+# From 0, off, to 0.9: the background's alpha is 1 minus this while unfocused.
+unfocused_translucency = 0.4  # the default
+```
+
+Only the background fades: text, pictures, PDF pages and web pages stay opaque, and so do the
+modeline, the selection and anything that floats over the frame, such as completion, menus,
+popups and prompts. A terminal keeps its own background for now. A change to the setting
+applies at once, even while the window is unfocused. Linux and Windows builds ignore it: the
+window stays opaque there.
+
 ## Recent files
 
 `C-x C-r` opens a file you visited recently, the most recent first, as Emacs's `recentf-open`

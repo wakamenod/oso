@@ -131,6 +131,7 @@ impl App {
             dev::UiOp::WindowFocus => {
                 self.terminals.focused = true;
                 self.note_window_in_front(true);
+                self.apply_translucency();
                 self.window_gained_focus();
                 Ok(json!({ "focused": true }))
             }
@@ -354,6 +355,7 @@ impl App {
     fn dev_focus(&mut self, focused: bool) -> serde_json::Value {
         self.terminals.focused = focused;
         self.note_window_in_front(focused);
+        self.apply_translucency();
         json!({ "focused": focused })
     }
 

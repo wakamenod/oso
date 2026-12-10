@@ -747,6 +747,13 @@ frame waited for the compositor on the UI thread. The adapter is
 requested with low power preference, which keeps dual-GPU machines on the
 integrated GPU.
 
+The surface is opaque, except while the window is unfocused with `[ui] unfocused_translucency`
+above 0 ([ADR 0257](adr/0257-a-translucent-background-while-unfocused.md)). Then the app makes
+the window not opaque with a clear background, the surface is configured again in a mode that is
+not opaque, and the frame is cleared with the `Face::Text` background premultiplied at the
+alpha, so only the background shows what is behind. Focus makes all three opaque again before the
+next frame. A screenshot always clears at alpha 1.
+
 Surface errors are mapped to typed recovery actions: an outdated surface is
 reconfigured, a lost one is recreated, a timeout retries the frame, and an
 occluded window skips it until it is visible again: the renderer says the frame is owed, and

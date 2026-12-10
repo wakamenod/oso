@@ -45,7 +45,7 @@ use std::time::Instant;
 use objc2::exception;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2_app_kit::{NSApplication, NSRequestUserAttentionType, NSWindow};
+use objc2_app_kit::{NSApplication, NSColor, NSRequestUserAttentionType, NSWindow};
 use objc2_foundation::{
     MainThreadMarker, NSDictionary, NSNumber, NSPoint, NSSize, NSString, NSUserDefaults,
 };
@@ -192,6 +192,9 @@ enum Request {
     AsciiInput(bool),
     /// Whether the pointer's moves with no button held are reported (ADR 0120, step 4b-2).
     PointerMotion(bool),
+    /// Whether the window shows what is behind it where oso draws a translucent background:
+    /// while unfocused, with `[ui] unfocused_translucency` above 0 (ADR 0257).
+    Translucent(bool),
 }
 
 /// An event that came while the handler ran. Only those that keep what the app knows of the
@@ -469,6 +472,20 @@ impl State {
             }
             Request::DiscardComposition => view.discard_marked(),
             Request::PointerMotion(wanted) => window.setAcceptsMouseMovedEvents(wanted),
+            Request::Translucent(translucent) => {
+                // All three go together: a window composites what is behind it only when it
+                // is not opaque and its background is clear, or the frame paints grey under
+                // the layer. The layer's own opacity follows the surface's alpha mode.
+                window.setOpaque(!translucent);
+                let color = if translucent {
+                    NSColor::clearColor()
+                } else {
+                    NSColor::windowBackgroundColor()
+                };
+                window.setBackgroundColor(Some(&color));
+                // The shadow follows the new alpha.
+                window.invalidateShadow();
+            }
             // Answered above, with or without a window.
             Request::AnswerQuit(_) | Request::AsciiInput(_) => {}
         }
