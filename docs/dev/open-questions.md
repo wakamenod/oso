@@ -563,3 +563,9 @@ item notes when it must be settled.
   ([ADR 0022](adr/0022-text-buffer-and-file-loading.md)).
 - `C-m` and `C-[` as `RET` and `ESC` in oso's own keymaps, as Emacs reads them. `C-i`, and all
   three in a terminal, are decided in [ADR 0214](adr/0214-case-commands-and-c-i-as-tab.md).
+- Typing during a terminal flood waits for the next refresh, about 18 ms at p99 at 60 Hz
+  ([ADR 0258](adr/0258-frames-paced-by-the-display.md)). Drawing frames that only output asked
+  for late in the refresh would leave the gate open for a key; it needs a prediction of the
+  frame's cost. On Windows and Linux the frame clock is not in phase with the display, and
+  present feedback (DXGI's waitable object, Vulkan's present wait) would replace it once wgpu
+  exposes one.
