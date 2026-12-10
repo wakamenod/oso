@@ -741,9 +741,20 @@ batch of events ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)
 The surface presents with `Fifo` and a frame latency of 2, which gives it three
 drawables ([ADR 0124](adr/0124-three-drawables.md)). Fifo is always
 supported and never tears, and on-demand drawing means it costs nothing while
-idle. The third drawable lets a key that draws twice, its own frame and then a
-worker's result, leave the next key's frame a free drawable, where with two that
-frame waited for the compositor on the UI thread. The adapter is
+idle.
+
+Frames are paced by the display ([ADR 0258](adr/0258-frames-paced-by-the-display.md)).
+A frame is drawn at once when none was presented since the display's last refresh;
+otherwise the request waits, and everything asked for meanwhile goes into one frame drawn
+at the next refresh, from the state then. At most one frame waits to be shown, so acquiring
+a drawable does not wait, and the UI thread handles input between refreshes. `FrameGate`
+in `oso-platform` holds the rule for both window layers. The refresh comes from a
+`CADisplayLink` on macOS 14 and later, and elsewhere from a frame clock, a timer at the
+display's refresh rate, run only while a frame is owed. If no refresh comes within two
+intervals of a present, the gate opens anyway. A frame acquires its drawable first and is
+built after, so a frame the surface cannot take is never built. Live resize steps are drawn
+at once, outside the gate ([ADR 0086](adr/0086-frames-during-a-live-resize.md)). The
+third drawable is headroom for a frame whose GPU work runs past the refresh. The adapter is
 requested with low power preference, which keeps dual-GPU machines on the
 integrated GPU.
 

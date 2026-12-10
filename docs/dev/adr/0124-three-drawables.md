@@ -1,6 +1,6 @@
 # 0124. Three drawables
 
-- Status: Accepted
+- Status: Accepted, amended by 0258
 - Date: 2026-11-13
 
 ## Context
