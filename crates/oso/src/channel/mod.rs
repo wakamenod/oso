@@ -9,6 +9,7 @@
 
 pub mod diagnostics;
 pub mod mcp;
+pub mod png;
 pub mod protocol;
 pub mod question;
 pub mod server;

@@ -119,8 +119,7 @@ impl RasterBudget {
         }
     }
 
-    /// Every glyph, for a frame that must be complete (a screenshot).
-    #[cfg(feature = "dev")]
+    /// Every glyph, for a frame that must be complete (a capture).
     pub(crate) fn unlimited() -> Self {
         Self {
             left: None,
