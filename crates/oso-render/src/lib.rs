@@ -5,7 +5,6 @@
 //! requests redraws when told to through [`Redraw`].
 
 mod atlas;
-#[cfg(feature = "dev")]
 mod capture;
 mod cells;
 mod grid;
@@ -21,7 +20,8 @@ mod text;
 pub mod theme;
 use atlas::RasterBudget;
 #[cfg(feature = "dev")]
-pub use capture::{Capture, CaptureError, GpuInfo, Image};
+pub use capture::GpuInfo;
+pub use capture::{Capture, CaptureError, Image};
 use paint::Painter;
 pub use pane::{
     Bands, CursorStyle, Face, FlashFill, GridCell, GridColor, GridCursor, GridCursorShape, GridRow,

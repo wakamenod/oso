@@ -1,8 +1,9 @@
-//! Frame capture for the dev control socket's `screenshot` (ADR 0016), and
-//! the GPU in use, for benchmarks (ADR 0046). Dev builds only.
+//! Frame capture, of the whole surface or a rectangle of it: for the dev control socket's
+//! `screenshot` (ADR 0016) and the agent channel's `picture` (ADR 0259), in every build; and
+//! the GPU in use, for benchmarks (ADR 0046), in dev builds only.
 //!
-//! Must not depend on: winit, PNG encoding or the control socket; it hands
-//! back raw pixels, and the tip crate does the rest.
+//! Must not depend on: winit, PNG encoding, the control socket or the channel; it hands back
+//! raw pixels, and the tip crate does the rest.
 //!
 //! The UI thread only records and submits the copy. Waiting for the GPU and
 //! reading the pixels back happen in [`Capture::wait`], on another thread.
@@ -10,6 +11,8 @@
 use std::fmt;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
+
+use oso_core::frame::PixelRect;
 
 use crate::atlas::RasterBudget;
 use crate::{Pane, RenderState};
@@ -51,6 +54,8 @@ pub enum CaptureError {
     UnsupportedFormat(String),
     /// The GPU did not finish in time, or reported an error.
     Gpu(String),
+    /// The rectangle to copy has no pixel on the surface.
+    Outside,
 }
 
 impl fmt::Display for CaptureError {
@@ -60,6 +65,7 @@ impl fmt::Display for CaptureError {
                 write!(f, "cannot capture the surface format {format}")
             }
             Self::Gpu(e) => write!(f, "capture failed on the GPU: {e}"),
+            Self::Outside => write!(f, "the rectangle to capture is off the window"),
         }
     }
 }
@@ -138,33 +144,68 @@ impl Drawn {
     }
 }
 
+/// The whole pixels of a surface of `width` x `height` that `rect` touches, as an origin and a
+/// size; all of them for `None`. `None` back when it touches none.
+fn copy_box(rect: Option<PixelRect>, width: u32, height: u32) -> Option<([u32; 2], [u32; 2])> {
+    let Some(rect) = rect else {
+        return (width > 0 && height > 0).then_some(([0, 0], [width, height]));
+    };
+    // Outward to whole pixels, then into the surface. The casts saturate, and NaN goes to 0.
+    let clamp = |at: f32, most: u32| (at.max(0.0) as u32).min(most);
+    let (left, top) = (clamp(rect.x.floor(), width), clamp(rect.y.floor(), height));
+    let right = clamp((rect.x + rect.width).ceil(), width);
+    let bottom = clamp((rect.y + rect.height).ceil(), height);
+    (right > left && bottom > top).then_some(([left, top], [right - left, bottom - top]))
+}
+
 impl RenderState {
     /// Draws the current frame again into an offscreen texture of the
-    /// surface's size and format, and submits a copy of it to a buffer.
+    /// surface's size and format, and submits a copy of the pixels `rect` touches, or of all
+    /// of them for `None`, to a buffer. It never takes the surface's drawable (ADR 0258).
     /// This does not wait for the GPU; call [`Capture::wait`] on another
     /// thread for the pixels.
     /// Every glyph of the frame is rasterized, so the image is complete.
     /// The frame is opaque and its text undimmed, whatever the window's focus (ADR 0257, ADR 0260).
-    pub fn capture(&mut self, panes: &[Pane<'_>]) -> Result<Capture, CaptureError> {
-        self.capture_drawn(panes, Drawn::Opaque)
+    pub fn capture(
+        &mut self,
+        panes: &[Pane<'_>],
+        rect: Option<PixelRect>,
+    ) -> Result<Capture, CaptureError> {
+        self.capture_drawn(panes, rect, Drawn::Opaque)
     }
 
     /// As [`Self::capture`], but the frame as the window presents it: while unfocused, its
     /// background translucent and premultiplied, and its text dimmed (ADR 0260). For a flow
     /// that checks what the person sees.
-    pub fn capture_as_presented(&mut self, panes: &[Pane<'_>]) -> Result<Capture, CaptureError> {
-        self.capture_drawn(panes, Drawn::AsPresented)
+    pub fn capture_as_presented(
+        &mut self,
+        panes: &[Pane<'_>],
+        rect: Option<PixelRect>,
+    ) -> Result<Capture, CaptureError> {
+        self.capture_drawn(panes, rect, Drawn::AsPresented)
     }
 
-    fn capture_drawn(&mut self, panes: &[Pane<'_>], drawn: Drawn) -> Result<Capture, CaptureError> {
+    fn capture_drawn(
+        &mut self,
+        panes: &[Pane<'_>],
+        rect: Option<PixelRect>,
+        drawn: Drawn,
+    ) -> Result<Capture, CaptureError> {
         let (width, height) = (self.config.width, self.config.height);
         let format = self.config.format;
-        let layout = Layout::new(format, width, height)
+        let ([x, y], [copy_width, copy_height]) =
+            copy_box(rect, width, height).ok_or(CaptureError::Outside)?;
+        let layout = Layout::new(format, copy_width, copy_height)
             .ok_or_else(|| CaptureError::UnsupportedFormat(format!("{format:?}")))?;
 
         let size = wgpu::Extent3d {
             width,
             height,
+            depth_or_array_layers: 1,
+        };
+        let copied = wgpu::Extent3d {
+            width: copy_width,
+            height: copy_height,
             depth_or_array_layers: 1,
         };
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
@@ -197,7 +238,7 @@ impl RenderState {
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,
                 mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
+                origin: wgpu::Origin3d { x, y, z: 0 },
                 aspect: wgpu::TextureAspect::All,
             },
             wgpu::TexelCopyBufferInfo {
@@ -205,10 +246,10 @@ impl RenderState {
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(layout.padded_row),
-                    rows_per_image: Some(height),
+                    rows_per_image: Some(copy_height),
                 },
             },
-            size,
+            copied,
         );
         self.queue.submit(std::iter::once(encoder.finish()));
 
@@ -255,6 +296,7 @@ impl Capture {
 }
 
 /// The GPU in use, for benchmarks to tell hardware from software rendering.
+#[cfg(feature = "dev")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GpuInfo {
     /// The adapter's name.
@@ -264,6 +306,7 @@ pub struct GpuInfo {
     pub kind: &'static str,
 }
 
+#[cfg(feature = "dev")]
 impl RenderState {
     /// The GPU in use.
     pub fn gpu_info(&self) -> GpuInfo {
@@ -282,9 +325,53 @@ impl RenderState {
 
 #[cfg(test)]
 mod tests {
-    use super::{Drawn, Layout};
+    use super::{Drawn, Layout, copy_box};
     use crate::theme::unfocused_dim;
+    use oso_core::frame::PixelRect;
     use wgpu::TextureFormat as F;
+
+    fn rect(x: f32, y: f32, width: f32, height: f32) -> Option<PixelRect> {
+        Some(PixelRect {
+            x,
+            y,
+            width,
+            height,
+        })
+    }
+
+    #[test]
+    fn no_rectangle_copies_the_whole_surface() {
+        assert_eq!(copy_box(None, 30, 20), Some(([0, 0], [30, 20])));
+        assert_eq!(copy_box(None, 0, 0), None);
+    }
+
+    #[test]
+    fn a_rectangle_takes_every_pixel_it_touches() {
+        assert_eq!(
+            copy_box(rect(2.5, 3.0, 4.0, 1.25), 30, 20),
+            Some(([2, 3], [5, 2]))
+        );
+        assert_eq!(
+            copy_box(rect(10.0, 5.0, 8.0, 4.0), 30, 20),
+            Some(([10, 5], [8, 4]))
+        );
+    }
+
+    #[test]
+    fn a_rectangle_stops_at_the_surface() {
+        assert_eq!(
+            copy_box(rect(-4.0, 15.0, 40.0, 10.0), 30, 20),
+            Some(([0, 15], [30, 5]))
+        );
+    }
+
+    #[test]
+    fn a_rectangle_off_the_surface_or_empty_copies_nothing() {
+        assert_eq!(copy_box(rect(30.0, 0.0, 5.0, 5.0), 30, 20), None);
+        assert_eq!(copy_box(rect(-9.0, 0.0, 5.0, 5.0), 30, 20), None);
+        assert_eq!(copy_box(rect(3.0, 3.0, 0.0, 5.0), 30, 20), None);
+        assert_eq!(copy_box(rect(f32::NAN, 0.0, 5.0, 5.0), 30, 20), None);
+    }
 
     #[test]
     fn a_capture_is_opaque_and_undimmed_while_unfocused_unless_asked_as_presented() {

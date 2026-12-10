@@ -149,9 +149,11 @@ tree-sitter-elisp = "=1.7.2"
 # in `patches/` (see `[patch.crates-io]`).
 tree-sitter-lua = "=0.5.0"
 
-# Dev-only (the `dev` features, ADR 0016). Release builds never contain them.
-# Deflate for screenshot PNGs. Pure Rust, forbids `unsafe`.
+# Deflate for the PNG of a picture of the window, for the agent channel (ADR 0259) and the
+# dev socket's screenshot. Pure Rust, forbids `unsafe`.
 miniz_oxide = "0.9"
+
+# Dev-only (the `dev` features, ADR 0016). Release builds never contain them.
 # Peer credentials and the effective user ID for the control socket.
 libc = "0.2"
 

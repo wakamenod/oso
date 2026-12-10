@@ -9,7 +9,6 @@
 mod build_errors;
 pub mod ctl;
 pub mod fds;
-mod png;
 mod protocol;
 mod restart;
 mod server;
@@ -180,7 +179,7 @@ impl DevState {
 
 fn write_screenshot(capture: Capture, dir: &ControlDir, name: &str) -> Reply {
     let image = capture.wait().map_err(|e| e.to_string())?;
-    let png = png::encode(&image);
+    let png = crate::channel::png::encode(&image);
     let path = dir
         .write_private_file(name, &png)
         .map_err(|e| e.to_string())?;

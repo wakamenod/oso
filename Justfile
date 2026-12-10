@@ -649,8 +649,9 @@ release-safety:
     # so it cannot pass vacuously. The release side checks what `just
     # release` builds: the whole workspace, with features unified.
     set -euo pipefail
-    # serde_json ships for the agent channel (ADR 0085).
-    dev_crates="miniz_oxide"
+    # serde_json ships for the agent channel (ADR 0085), and miniz_oxide for its picture of
+    # the window (ADR 0259). No crate is dev-only now; one that becomes so is listed here.
+    dev_crates=""
     # Dev method names too: with serde_json shipping, they show that no dev method got into
     # the agent channel (ADR 0085). `oso dev`'s supervisor has a marker of its own, as
     # spawning ships (ADR 0120). The restart's dev methods stay out though its code ships for

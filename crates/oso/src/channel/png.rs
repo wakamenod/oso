@@ -1,36 +1,57 @@
-//! A minimal PNG encoder for screenshots: 8-bit RGBA, one IDAT chunk,
+//! A minimal PNG encoder for pictures of the window: 8-bit RGBA for the dev socket's
+//! `screenshot` (ADR 0016) or RGB for the channel's `picture` (ADR 0259), one IDAT chunk,
 //! deflate through `miniz_oxide`.
 //!
-//! Must not depend on: the socket or the protocol; it turns one image into
-//! bytes.
+//! Must not depend on: a socket or a protocol; it turns one image into bytes.
 
 use oso_render::Image;
 
 const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
 
-/// Bit depth 8, color type 6 (RGBA), default compression and filter
-/// methods, no interlace.
-const IHDR_TAIL: [u8; 5] = [8, 6, 0, 0, 0];
+/// PNG's color types for RGB and RGBA.
+const RGB: u8 = 2;
+const RGBA: u8 = 6;
 
 /// The deflate level: fast enough for a full frame, and flat editor colors
 /// compress well anyway.
 const LEVEL: u8 = 6;
 
-/// Encodes `image` as a PNG file.
+/// Encodes `image` as a PNG file, in RGBA.
+#[cfg_attr(
+    not(any(feature = "dev", test)),
+    expect(dead_code, reason = "the dev socket's screenshot calls it")
+)]
 pub fn encode(image: &Image) -> Vec<u8> {
-    let row = image.width as usize * 4;
+    encode_pixels([image.width, image.height], &image.rgba, RGBA)
+}
+
+/// Encodes `width` x `height` pixels in 8-bit RGB, rows top to bottom with no padding, as a
+/// PNG file.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the channel's picture calls it (ADR 0259, PR C)")
+)]
+pub fn encode_rgb(width: u32, height: u32, rgb: &[u8]) -> Vec<u8> {
+    encode_pixels([width, height], rgb, RGB)
+}
+
+/// Encodes pixels of `color_type`, RGB or RGBA, as a PNG file.
+fn encode_pixels([width, height]: [u32; 2], pixels: &[u8], color_type: u8) -> Vec<u8> {
+    let channels = if color_type == RGB { 3 } else { 4 };
+    let row = width as usize * channels;
     // Each row starts with its filter type; 0 leaves the bytes as they are.
-    let mut raw = Vec::with_capacity((row + 1) * image.height as usize);
-    for pixels in image.rgba.chunks_exact(row.max(1)) {
+    let mut raw = Vec::with_capacity((row + 1) * height as usize);
+    for pixels in pixels.chunks_exact(row.max(1)) {
         raw.push(0);
         raw.extend_from_slice(pixels);
     }
     let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&raw, LEVEL);
 
     let mut ihdr = Vec::with_capacity(13);
-    ihdr.extend_from_slice(&image.width.to_be_bytes());
-    ihdr.extend_from_slice(&image.height.to_be_bytes());
-    ihdr.extend_from_slice(&IHDR_TAIL);
+    ihdr.extend_from_slice(&width.to_be_bytes());
+    ihdr.extend_from_slice(&height.to_be_bytes());
+    // Bit depth 8, the color type, default compression and filter methods, no interlace.
+    ihdr.extend_from_slice(&[8, color_type, 0, 0, 0]);
 
     let mut png = Vec::with_capacity(compressed.len() + 64);
     png.extend_from_slice(&SIGNATURE);
@@ -81,7 +102,7 @@ fn crc32_update(mut crc: u32, bytes: &[u8]) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{SIGNATURE, crc32_update, encode};
+    use super::{SIGNATURE, crc32_update, encode, encode_rgb};
     use oso_render::Image;
 
     fn crc32(bytes: &[u8]) -> u32 {
@@ -135,6 +156,23 @@ mod tests {
         }
         assert_eq!(raw, expected);
         assert!(chunks[2].1.is_empty());
+    }
+
+    #[test]
+    fn encodes_rgb_with_three_bytes_a_pixel() {
+        let rgb: Vec<u8> = (0..18).collect();
+        let chunks = chunks(&encode_rgb(2, 3, &rgb));
+        let ihdr = &chunks[0].1;
+        assert_eq!(ihdr[..4], 2u32.to_be_bytes());
+        assert_eq!(ihdr[4..8], 3u32.to_be_bytes());
+        assert_eq!(ihdr[8..], [8, 2, 0, 0, 0]);
+        let raw = miniz_oxide::inflate::decompress_to_vec_zlib(&chunks[1].1).unwrap();
+        let mut expected = Vec::new();
+        for row in rgb.chunks(6) {
+            expected.push(0);
+            expected.extend_from_slice(row);
+        }
+        assert_eq!(raw, expected);
     }
 
     #[test]

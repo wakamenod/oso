@@ -33,7 +33,9 @@ ignore.workspace = true
 # The rules that tell a hosted session's state from its screen (ADR 0121), the only engine
 # allowed (ADR 0010). oso-core's version and features, so the tree gains no crate.
 regex = { version = "1.12.4", default-features = false, features = ["std", "unicode-case", "unicode-perl", "unicode-gencat", "perf"] }
-miniz_oxide = { workspace = true, optional = true }
+# Deflate for the PNG of a picture of the window: the agent channel's `picture` (ADR 0259) and
+# the dev socket's `screenshot`. It forbids `unsafe`.
+miniz_oxide.workspace = true
 
 # The browser in a pane, through CEF (ADR 0206), on macOS only and only with the `browser`
 # feature.
@@ -52,7 +54,7 @@ proptest.workspace = true
 # Dev-only tooling: the control socket, `oso ctl` and the timings benchmarks
 # read (ADR 0016, ADR 0023, ADR 0046).
 # Never a default feature. CI checks that release builds contain none of it.
-dev = ["dep:miniz_oxide", "oso-platform/dev", "oso-render/dev"]
+dev = ["oso-platform/dev", "oso-render/dev"]
 
 # A browser in a pane, through CEF (ADR 0206). Off by default; CI and `just e2e` never load CEF.
 # Nothing of CEF is touched until the first page opens.

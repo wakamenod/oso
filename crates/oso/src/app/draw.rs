@@ -28,6 +28,7 @@ use crate::terminal::hosted::Terminals;
 use crate::text;
 
 mod around;
+mod capture;
 mod card;
 mod chip;
 mod echo;

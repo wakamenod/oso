@@ -1599,9 +1599,10 @@ Full details are in [`security.md`](security.md).
   - Background threads read and parse requests. They reach the UI thread as
     user events, through the app's `Waker`, and replies return over a channel. Keys from the
     socket take the same path as keys from the window.
-  - `screenshot` renders the frame again offscreen (`oso-render`, `dev`
-    feature), opaque and undimmed unless it asks `as_presented` (ADR 0260). Readback, PNG
-    encoding and the file write run on a background thread.
+  - `screenshot` renders the frame again offscreen (`App::capture_frame`, in every build
+    for the channel's `picture`, ADR 0259), opaque and undimmed unless it asks
+    `as_presented` (ADR 0260). Readback, PNG encoding (`channel/png.rs`) and the file write
+    run on a background thread.
   - `run-command` runs a command through the same registry as keys.
     `get-state` copies only what the selected window shows, and `get-text`
     works from an O(1) snapshot on a background thread, checking its limit

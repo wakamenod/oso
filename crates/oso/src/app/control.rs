@@ -14,7 +14,6 @@ use oso_core::editor::Editor;
 use oso_core::minibuffer::PromptId;
 
 use super::App;
-use super::draw::with_frame;
 use super::sessions::Typing;
 use super::shell::Loop;
 use crate::dev;
@@ -432,68 +431,25 @@ impl App {
             let _ = reply.send(Err(message));
             return;
         }
-        // What a web page's window shows, as the window's frame has it (ADR 0206, B3c).
-        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        let (pages, icons) = {
-            let mut pages = Vec::new();
-            self.page_draws(&mut pages);
-            let mut icons = Vec::new();
-            self.page_list_icons(&mut icons);
-            (pages, icons)
-        };
-        // What the windows that show pictures draw, as the window's frame has them (ADR 0231).
-        let mut images = Vec::new();
-        if let Some(view) = &self.view {
-            let grid = view.render_state.pixel_grid();
-            self.image_draws(grid, &mut images);
-        }
-        // Only the GPU submission happens here; the rest runs on a
-        // background thread, which replies.
-        let (Some(view), Some(dev)) = (self.view.as_mut(), self.dev.as_mut()) else {
-            let _ = reply.send(Err("there is no window yet".into()));
+        if self.dev.is_none() {
+            let _ = reply.send(Err("there is no dev socket".into()));
             return;
-        };
-        let started = Instant::now();
-        let mut statuses = Vec::new();
-        super::draw::statuses_into(&self.editor, &mut statuses);
-        let cells = &mut super::draw::Cells::default();
-        // Marks as the window draws them (ADR 0231); the flash's beat is left out.
-        cells.looks.marks_as_text = !self.configuration.marks_as_images();
-        cells.images = images;
-        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        {
-            cells.pages = pages;
-            *cells.float_icons() = icons;
         }
-        let open_menu = self.dispatcher.menu();
-        let capture = view.with_thumbs_lent(cells, |render_state, cells| {
-            with_frame(
-                (
-                    &self.editor,
-                    &self.terminals.map,
-                    self.watch.pane_bands(),
-                    Some(&self.hosting.natives),
-                ),
-                open_menu.as_ref(),
-                &statuses,
-                cells,
-                |panes| {
-                    if as_presented {
-                        render_state.capture_as_presented(panes)
-                    } else {
-                        render_state.capture(panes)
-                    }
-                },
-            )
-        });
+        // Only the GPU submission happens here; the rest runs on a background thread, which
+        // replies.
+        let started = Instant::now();
+        let capture = self.capture_frame(None, as_presented);
         log::debug!(
             "screenshot submitted on the UI thread in {:?}",
             started.elapsed()
         );
+        let Some(dev) = self.dev.as_mut() else {
+            return;
+        };
         match capture {
             Ok(capture) => dev.finish_screenshot(capture, reply),
             Err(e) => {
-                let _ = reply.send(Err(e.to_string()));
+                let _ = reply.send(Err(e));
             }
         }
     }

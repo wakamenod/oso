@@ -141,23 +141,6 @@ pub(super) fn show<'a>(
     }
 }
 
-#[cfg(feature = "dev")]
-impl super::View {
-    /// Runs `capture` with the renderer and `cells`, lending `cells` the thumbnails the window's
-    /// frame has while it runs: a screenshot's frame, built from cells of its own, shows them as
-    /// the window does.
-    pub(in crate::app) fn with_thumbs_lent<R>(
-        &mut self,
-        cells: &mut super::Cells,
-        capture: impl FnOnce(&mut oso_render::RenderState, &mut super::Cells) -> R,
-    ) -> R {
-        std::mem::swap(&mut self.cells.thumbs, &mut cells.thumbs);
-        let result = capture(&mut self.render_state, cells);
-        std::mem::swap(&mut self.cells.thumbs, &mut cells.thumbs);
-        result
-    }
-}
-
 impl App {
     /// Before a frame: fits the transcripts' thumbnails and the inline images of Org and
     /// Markdown buffers (ADR 0246, PR 8), sets their blocks, and gives the frame
