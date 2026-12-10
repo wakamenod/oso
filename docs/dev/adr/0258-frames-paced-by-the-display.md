@@ -146,6 +146,8 @@ they are until the author has seen the numbers.
   a key that comes mid-refresh finds the gate open: lower p99 during a flood, but needs a
   prediction of the frame's cost and of the next refresh. Not needed for the target; it can
   follow if the flood's p99 matters.
-- **A render thread**: considered and not chosen. The measurements showed little to gain over
-  pacing, since the UI thread's own work is 1.5 to 4 ms a frame, and it would bring
-  synchronisation bugs.
+- **A render thread**: deferred, not rejected. The measurements show little to gain over
+  pacing, since the UI thread's own work is 1.5 to 4 ms a frame; its cost is the
+  synchronisation between the threads. It is considered again once pacing has landed and is
+  measured again, if on a 120 Hz display ordinary editing still goes over the frame budget
+  (8.3 ms), or input still stalls 16 ms or more.

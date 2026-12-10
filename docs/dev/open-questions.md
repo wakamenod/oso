@@ -569,3 +569,6 @@ item notes when it must be settled.
   frame's cost. On Windows and Linux the frame clock is not in phase with the display, and
   present feedback (DXGI's waitable object, Vulkan's present wait) would replace it once wgpu
   exposes one.
+- A render thread is deferred ([ADR 0258](adr/0258-frames-paced-by-the-display.md)).
+  Measure again once pacing has landed, and reconsider it if on a 120 Hz display ordinary
+  editing still goes over the frame budget (8.3 ms), or input still stalls 16 ms or more.
