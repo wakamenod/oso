@@ -639,6 +639,7 @@ pub fn oso_render::RenderState::set_theme(&mut self, &str) -> core::option::Opti
 pub fn oso_render::RenderState::surface_size(&self) -> (u32, u32)
 impl oso_render::RenderState
 pub fn oso_render::RenderState::capture(&mut self, &[oso_render::Pane<'_>]) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
+pub fn oso_render::RenderState::capture_as_presented(&mut self, &[oso_render::Pane<'_>]) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
 impl oso_render::RenderState
 pub fn oso_render::RenderState::gpu_info(&self) -> oso_render::GpuInfo
 pub struct oso_render::RowPicture<'a>

@@ -25,7 +25,10 @@ methods:
                     the selected window's visible text
   get-text START ROWS
                     whole rows of the selected window's buffer, up to a limit
-  screenshot        writes a PNG of the current frame and prints its path
+  screenshot [presented]
+                    writes a PNG of the current frame and prints its path; with
+                    presented, as the window shows it, translucent (premultiplied)
+                    and dimmed while unfocused
   send-keys KEYS    sends keys in Emacs notation, such as \"C-x C-f\" or \"<right>\"
   take-timings      key latencies since the last call, startup and load times
   open-file PATH    visits a file in the selected window; nothing in it runs
@@ -215,6 +218,11 @@ fn parse_params(
             let path = positional.next().ok_or("open-file needs PATH")?;
             Some(json!({ "path": path }))
         }
+        "screenshot" => match positional.next().as_deref() {
+            None => None,
+            Some("presented") => Some(json!({ "as_presented": true })),
+            Some(other) => return Err(format!("screenshot takes presented, not {other:?}")),
+        },
         "exit" => positional
             .next()
             .map(|generation| {
@@ -521,6 +529,17 @@ mod tests {
         let parsed = parse(&["wheel", r#"{"lines":[0,-1]}"#]).unwrap().unwrap();
         assert_eq!(parsed.params, Some(json!({ "lines": [0, -1] })));
         assert_eq!(parse(&["wheel"]), Err("wheel needs JSON".into()));
+    }
+
+    #[test]
+    fn a_screenshot_is_opaque_unless_asked_as_presented() {
+        let params = |args: &[&str]| parse(args).unwrap().unwrap().params;
+        assert_eq!(params(&["screenshot"]), None);
+        assert_eq!(
+            params(&["screenshot", "presented"]),
+            Some(json!({ "as_presented": true }))
+        );
+        assert!(parse(&["screenshot", "x"]).unwrap_err().contains("\"x\""));
     }
 
     #[test]

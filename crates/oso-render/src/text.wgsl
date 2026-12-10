@@ -4,8 +4,9 @@
 struct Uniforms {
     // Maps pixel coordinates to wgpu NDC (see shape.rs).
     ortho: mat4x4<f32>,
-    // x: the strength of the theme's text gamma, 0 to 1 (ADR 0089).
-    gamma: vec4<f32>,
+    // x: the strength of the theme's text gamma, 0 to 1 (ADR 0089). y: how far text is mixed
+    // toward its paper in sRGB while the window is unfocused, 0 to 1 (ADR 0260).
+    look: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
@@ -24,9 +25,10 @@ struct Instance {
     @location(3) color: vec4<f32>,
     // 0: coverage, 1: color.
     @location(4) kind: u32,
-    // The luminance of the glyph's face's background. A fill under the glyph, such as the
-    // region, may differ from it a little, and the correction with it.
-    @location(5) paper: f32,
+    // The glyph's face's background in linear RGB, which the correction is against and dimmed
+    // text is mixed toward. A fill under the glyph, such as the region, may differ from it a
+    // little, and the correction with it.
+    @location(5) paper: vec3<f32>,
 }
 
 struct VertexOutput {
@@ -37,6 +39,8 @@ struct VertexOutput {
     // The ink's and the paper's luminance, and both in sRGB: the same for the whole glyph,
     // so they are worked out once, here.
     @location(3) @interpolate(flat) gamma: vec4<f32>,
+    // The paper in sRGB, for a colour glyph's dimming.
+    @location(4) @interpolate(flat) paper: vec3<f32>,
 }
 
 // An sRGB value in linear light, and back.
@@ -46,6 +50,20 @@ fn decode(v: f32) -> f32 {
 
 fn encode(v: f32) -> f32 {
     return select(1.055 * pow(v, 1.0 / 2.4) - 0.055, v * 12.92, v <= 0.0031308);
+}
+
+fn encode3(v: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(encode(v.x), encode(v.y), encode(v.z));
+}
+
+fn decode3(v: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(decode(v.x), decode(v.y), decode(v.z));
+}
+
+// `ink` mixed `dim` of the way toward `paper` (sRGB), in sRGB, back in linear light. As
+// theme.rs's unfocused_ink.
+fn unfocused_ink(ink: vec3<f32>, paper: vec3<f32>, dim: f32) -> vec3<f32> {
+    return decode3(mix(encode3(ink), paper, dim));
 }
 
 @vertex
@@ -58,12 +76,21 @@ fn vs_main(@builtin(vertex_index) index: u32, instance: Instance) -> VertexOutpu
     out.uv = instance.uv + offset;
     out.color = instance.color;
     out.kind = instance.kind;
-    let ink = dot(instance.color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-    out.gamma = vec4<f32>(ink, instance.paper, 0.0, 0.0);
+    // A uniform: while focused, nothing is dimmed and nothing is encoded.
+    let dim = uniforms.look.y;
+    if dim > 0.0 {
+        out.paper = encode3(instance.paper);
+        out.color = vec4<f32>(unfocused_ink(instance.color.rgb, out.paper, dim), instance.color.a);
+    }
+    // WCAG's relative luminance, as theme.rs's luminance.
+    let weights = vec3<f32>(0.2126, 0.7152, 0.0722);
+    let ink = dot(out.color.rgb, weights);
+    let paper = dot(instance.paper, weights);
+    out.gamma = vec4<f32>(ink, paper, 0.0, 0.0);
     // Nothing to encode while the correction is off.
-    if uniforms.gamma.x > 0.0 {
+    if uniforms.look.x > 0.0 {
         out.gamma.z = encode(ink);
-        out.gamma.w = encode(instance.paper);
+        out.gamma.w = encode(paper);
     }
     return out;
 }
@@ -89,10 +116,15 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // and no filtering is needed.
     let texel = vec2<i32>(floor(in.uv));
     if in.kind == 1u {
-        return textureLoad(color_atlas, texel, 0);
+        let color = textureLoad(color_atlas, texel, 0);
+        let dim = uniforms.look.y;
+        if dim > 0.0 && color.a > 0.0 {
+            return vec4<f32>(unfocused_ink(color.rgb / color.a, in.paper, dim) * color.a, color.a);
+        }
+        return color;
     }
     let sample = textureLoad(coverage_atlas, texel, 0).r;
-    let coverage = corrected(sample, in.gamma, uniforms.gamma.x) * in.color.a;
+    let coverage = corrected(sample, in.gamma, uniforms.look.x) * in.color.a;
     // Premultiplied output.
     return vec4<f32>(in.color.rgb * coverage, coverage);
 }

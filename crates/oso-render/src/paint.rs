@@ -13,7 +13,7 @@ use crate::scene::{GlyphSource, Limits, Scene};
 use crate::shape::{MAX_RECTS, ShapeRenderer};
 use crate::sprite::GlyphRef;
 use crate::text::{TextRenderer, TextSystems};
-use crate::theme::Theme;
+use crate::theme::{Theme, unfocused_dim};
 
 /// The real atlas, with what it needs to add a glyph this frame.
 struct Atlas<'a> {
@@ -44,6 +44,8 @@ pub(crate) struct Painter {
     image: ImageRenderer,
     text: TextRenderer,
     scene: Scene,
+    /// How far the text's uniforms dim it now, as [`unfocused_dim`] gives it.
+    dim: f32,
 }
 
 impl Painter {
@@ -67,6 +69,7 @@ impl Painter {
             image,
             text,
             scene,
+            dim: 0.0,
         }
     }
 
@@ -79,7 +82,7 @@ impl Painter {
 
     /// Draws from the next frame on in `theme` (ADR 0089). Shaped rows and glyphs stay.
     pub(crate) fn set_theme(&mut self, queue: &wgpu::Queue, theme: Theme) {
-        self.text.set_gamma(queue, theme.text());
+        self.text.set_look(queue, theme.text(), self.dim);
         self.scene.set_theme(theme);
     }
 
@@ -91,7 +94,8 @@ impl Painter {
 
     /// Shapes, rasterizes and uploads what one frame of `panes` draws, with at
     /// most `budget` new glyphs, a scaled line's rows with the scaled text system (ADR 0246).
-    /// `alpha` is the background's, which [`Self::encode`] clears at (ADR 0257).
+    /// `alpha` is the background's, which [`Self::encode`] clears at, and the text is dimmed by
+    /// it (ADR 0257, ADR 0260).
     pub(crate) fn prepare(
         &mut self,
         (device, queue): (&wgpu::Device, &wgpu::Queue),
@@ -101,6 +105,11 @@ impl Painter {
         alpha: f32,
     ) {
         self.scene.set_default_alpha(alpha);
+        let dim = unfocused_dim(alpha);
+        if dim != self.dim {
+            self.dim = dim;
+            self.text.set_look(queue, self.scene.theme().text(), dim);
+        }
         let rasterized = self.text.atlas.rasterized();
         let shaped = self.scene.shaped_count();
         let started = std::time::Instant::now();
@@ -316,8 +325,20 @@ mod tests {
         (width, height, format): (u32, u32, wgpu::TextureFormat),
         alpha: f32,
     ) -> Vec<u8> {
-        let (device, queue) = gpu();
+        let (device, _) = gpu();
         let mut painter = Painter::new(device, format, width as f32, height as f32, theme);
+        render_with(&mut painter, panes, system, (width, height, format), alpha)
+    }
+
+    /// As [`render_at`], with `painter`, which keeps what earlier frames left in it.
+    fn render_with(
+        painter: &mut Painter,
+        panes: &[Pane<'_>],
+        system: &mut dyn TextSystem,
+        (width, height, format): (u32, u32, wgpu::TextureFormat),
+        alpha: f32,
+    ) -> Vec<u8> {
+        let (device, queue) = gpu();
         // Frames until every glyph is rasterized, as the app draws them.
         for _ in 0..64 {
             let mut budget = RasterBudget::new(64);
@@ -484,7 +505,7 @@ mod tests {
 
     #[test]
     #[ignore = "needs a GPU"]
-    fn glyphs_and_fills_of_their_own_stay_opaque_on_a_translucent_background() {
+    fn glyphs_and_fills_of_their_own_stay_opaque_and_glyphs_dim_on_a_translucent_background() {
         let word = [Span {
             text: "xx",
             face: Face::Text,
@@ -499,7 +520,8 @@ mod tests {
             0.6,
         );
         assert_eq!(alpha(&pixels, 22, 38), 255, "a glyph's core");
-        assert_is(&pixels, (22, 38), INK(), "a glyph's core");
+        let dimmed = crate::theme::unfocused_ink(INK(), PAPER(), unfocused_dim(0.6));
+        assert_is(&pixels, (22, 38), dimmed, "a glyph's core, dimmed");
         assert_eq!(alpha(&pixels, 22, 78), 255, "the region's fill");
         let a = i32::from(alpha(&pixels, 52, 38));
         assert!((a - 153).abs() <= 1, "the background past the glyphs: {a}");
@@ -522,6 +544,7 @@ mod tests {
             1.0,
         );
         assert!(pixels.chunks_exact(4).all(|pixel| pixel[3] == 255));
+        assert_is(&pixels, (22, 38), INK(), "a glyph's core, undimmed");
     }
 
     #[test]

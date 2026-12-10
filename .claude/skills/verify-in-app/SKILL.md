@@ -68,6 +68,7 @@ echo $! > "$SCRATCH/oso.pid"
 ./target/debug/oso ctl get-text 100 20               # 20 whole rows from row 100
 ./target/debug/oso ctl show-buffer 0                 # a buffer, by its id in get-state
 ./target/debug/oso ctl screenshot                    # prints {"result": {"path": ...}}
+./target/debug/oso ctl screenshot presented          # as the window shows it: unfocused, translucent and dimmed (ADR 0260)
 ```
 
 - Each command prints one JSON response. Exit status 0 is a result, 1 an

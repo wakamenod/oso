@@ -1,6 +1,6 @@
 # 0257. A translucent background while the window is unfocused
 
-- Status: Accepted
+- Status: Accepted, amended by 0260
 - Date: 2026-12-10
 
 ## Context

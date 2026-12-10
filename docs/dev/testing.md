@@ -493,7 +493,11 @@ the dev control socket ([ADR 0023](adr/0023-control-socket-protocol-and-restart.
   until it is judged ([ADR 0060](adr/0060-timings-while-a-secret-buffer-is-shown.md)). The load
   times are of the first file judged ordinary, and its first screen counts only if no such
   buffer is shown then ([ADR 0078](adr/0078-load-times-and-log-lines-around-a-secret-buffer.md)).
-- `screenshot` writes a PNG of the current frame and returns its path.
+- `screenshot` writes a PNG of the current frame and returns its path: opaque and undimmed,
+  whatever the window's focus. With `{"as_presented": true}` it is the frame as the window
+  presents it, translucent and its text dimmed while unfocused (ADR 0260). Its translucent
+  pixels are premultiplied, as the window server takes them, so a viewer shows them darker than
+  the window does; opaque pixels, text among them, are exact.
 
 The transport and protocol themselves are tested without a window or GPU
 (`oso-platform` control tests, the server tests in the tip crate), and so are
