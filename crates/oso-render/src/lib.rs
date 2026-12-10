@@ -16,6 +16,7 @@ mod rows;
 mod scene;
 mod shape;
 mod sprite;
+mod surface;
 mod text;
 pub mod theme;
 use atlas::RasterBudget;
@@ -29,6 +30,7 @@ pub use pane::{
     TextView,
 };
 pub use sprite::{Sprite, Sprites};
+pub use surface::{Acquired, Drawable};
 use text::TextSystems;
 use theme::{Theme, themes};
 
@@ -58,58 +60,8 @@ pub(crate) fn platform_backend() -> wgpu::Backends {
     }
 }
 
-/// What to do after asking the surface for the next texture.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SurfaceAction {
-    /// Draw and present the frame.
-    Draw,
-    /// Draw and present the frame, then configure the surface again.
-    DrawThenReconfigure,
-    /// Configure the surface again and retry the frame.
-    Reconfigure,
-    /// Create the surface again, configure it and retry the frame.
-    Recreate,
-    /// Skip this frame and retry it.
-    Retry,
-    /// Skip this frame. A later event requests the next one.
-    Skip,
-    /// Skip this frame and report an error.
-    Fail,
-}
-
 /// Frames retried in a row before giving up until the next event.
-const MAX_RETRIES: u8 = 3;
-
-/// Counts one more frame that failed to draw. Returns the new count and
-/// whether to request another redraw at once.
-///
-/// Under `ControlFlow::Wait` a retry that never succeeds would redraw as fast
-/// as the event loop runs, so retries stop after `MAX_RETRIES`. The next
-/// event (input, resize, visibility) starts a new attempt.
-pub(crate) fn count_failed_frame(failed_frames: u8) -> (u8, bool) {
-    let failed_frames = failed_frames.saturating_add(1);
-    (failed_frames, failed_frames <= MAX_RETRIES)
-}
-
-/// Maps the result of `Surface::get_current_texture` to the recovery that
-/// wgpu documents for it. `None` means there is no surface, because creating
-/// it again failed, so it is created again.
-pub(crate) fn surface_action(status: Option<&wgpu::CurrentSurfaceTexture>) -> SurfaceAction {
-    use wgpu::CurrentSurfaceTexture as S;
-    let Some(status) = status else {
-        return SurfaceAction::Recreate;
-    };
-    match status {
-        S::Success(_) => SurfaceAction::Draw,
-        S::Suboptimal(_) => SurfaceAction::DrawThenReconfigure,
-        S::Outdated => SurfaceAction::Reconfigure,
-        S::Lost => SurfaceAction::Recreate,
-        S::Timeout => SurfaceAction::Retry,
-        // The caller is told the frame is owed once the window is visible again.
-        S::Occluded => SurfaceAction::Skip,
-        S::Validation => SurfaceAction::Fail,
-    }
-}
+pub(crate) const MAX_RETRIES: u8 = 3;
 
 /// The surface's alpha mode for a background at `alpha`, of the `modes` it offers (ADR 0257).
 /// Below 1 one that is not opaque: `PostMultiplied`, Metal's, which Core Animation still reads
@@ -217,15 +169,16 @@ pub struct RenderState {
     last_frame: FrameTimes,
 }
 
-/// Where a presented frame's time went, each from its start (dev builds only).
+/// Where a presented frame's time went (dev builds only).
 #[cfg(feature = "dev")]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FrameTimes {
-    /// The CPU work: shaping, rasterizing and building quads.
-    pub prepared: std::time::Duration,
-    /// The next drawable had come back from the surface, which may wait for the display.
+    /// How long the surface took to give the drawable, which may wait for the display.
     pub acquired: std::time::Duration,
-    /// The frame was encoded, submitted and presented.
+    /// From the start of [`RenderState::draw`]: the CPU work, shaping, rasterizing and
+    /// building quads, was done.
+    pub prepared: std::time::Duration,
+    /// From the start of [`RenderState::draw`]: the frame was encoded, submitted and presented.
     pub presented: std::time::Duration,
 }
 
@@ -453,133 +406,6 @@ impl RenderState {
         true
     }
 
-    /// Recovers from a surface that gave no texture, and asks for a redraw
-    /// to retry the frame unless retries are exhausted. `window_size` is as
-    /// in [`Self::render`].
-    fn recover(
-        &mut self,
-        action: SurfaceAction,
-        window_size: &dyn Fn() -> (u32, u32),
-    ) -> Result<Redraw, RenderError> {
-        match action {
-            SurfaceAction::Reconfigure => {
-                let (width, height) = window_size();
-                self.configure(width, height);
-            }
-            SurfaceAction::Recreate => {
-                // Drop the old surface first. DXGI allows one swapchain per
-                // window and Vulkan fails with NATIVE_WINDOW_IN_USE, and the
-                // failed configure would panic in wgpu's default error handler.
-                self.surface = None;
-                let surface = self
-                    .instance
-                    .create_surface(self.target.clone())
-                    .map_err(|e| RenderError::RecreateSurface(e.to_string()))?;
-                surface.configure(&self.device, &self.config);
-                self.surface = Some(surface);
-            }
-            SurfaceAction::Retry => {}
-            SurfaceAction::Fail => return Err(RenderError::SurfaceValidation),
-            SurfaceAction::Skip => return Ok(Redraw::WhenVisible),
-            SurfaceAction::Draw | SurfaceAction::DrawThenReconfigure => {
-                return Ok(Redraw::NotNeeded);
-            }
-        }
-        let retry;
-        (self.failed_frames, retry) = count_failed_frame(self.failed_frames);
-        if retry {
-            Ok(Redraw::Needed)
-        } else if self.failed_frames == MAX_RETRIES + 1 {
-            Err(RenderError::RetriesExhausted)
-        } else {
-            Ok(Redraw::NotNeeded)
-        }
-    }
-
-    /// Renders a single frame of `panes`.
-    ///
-    /// `window_size` returns the window's current size in physical pixels.
-    /// It is called only when the surface must be configured again, since
-    /// asking the window can be a blocking round trip (for example to the X
-    /// server).
-    ///
-    /// Returns [`Redraw::Needed`] when glyphs were left for the next frame
-    /// to rasterize.
-    pub fn render(
-        &mut self,
-        panes: &[Pane<'_>],
-        window_size: &dyn Fn() -> (u32, u32),
-    ) -> Result<Redraw, RenderError> {
-        // The CPU work (shaping, rasterizing, building quads) comes first,
-        // so it overlaps the wait for a drawable instead of adding to it.
-        let started = std::time::Instant::now();
-        let mut budget = RasterBudget::new(GLYPHS_PER_FRAME);
-        self.prepare_frame(panes, &mut budget, self.background_alpha);
-        let prepared = started.elapsed();
-        log::trace!("frame prepared in {prepared:?}");
-
-        // Acquire the next surface texture, or recover as wgpu documents.
-        let current = self
-            .surface
-            .as_ref()
-            .map(wgpu::Surface::get_current_texture);
-        let acquired = started.elapsed();
-        let action = surface_action(current.as_ref());
-        let output = match current {
-            Some(
-                wgpu::CurrentSurfaceTexture::Success(tex)
-                | wgpu::CurrentSurfaceTexture::Suboptimal(tex),
-            ) => tex,
-            other => {
-                log::debug!("no surface texture: {other:?}");
-                return self.recover(action, window_size);
-            }
-        };
-        let target = output
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-
-        self.painter.encode(&mut encoder, &target);
-
-        self.queue.submit(std::iter::once(encoder.finish()));
-        output.present();
-        let presented = started.elapsed();
-        log::trace!("frame presented {presented:?} after it started");
-        #[cfg(feature = "dev")]
-        {
-            self.last_frame = FrameTimes {
-                prepared,
-                acquired,
-                presented,
-            };
-        }
-        #[cfg(not(feature = "dev"))]
-        let _ = (prepared, acquired);
-
-        self.failed_frames = 0;
-        self.presented += 1;
-
-        // Configure only after presenting: no surface texture may be alive.
-        // Only a size change is fixed here; reconfiguring with the same size
-        // would cost a GPU wait on every frame without clearing the status.
-        if action == SurfaceAction::DrawThenReconfigure {
-            let (width, height) = window_size();
-            if width != self.config.width || height != self.config.height {
-                self.configure(width, height);
-            }
-        }
-
-        Ok(if budget.exhausted {
-            Redraw::Needed
-        } else {
-            Redraw::NotNeeded
-        })
-    }
-
     /// Shapes, rasterizes and uploads what one frame of `panes` draws, with at
     /// most `budget` new glyphs, its background at `alpha` (ADR 0257). Touches the queue, not
     /// the surface.
@@ -595,12 +421,8 @@ impl RenderState {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        MAX_RETRIES, SurfaceAction, alpha_mode_for, count_failed_frame, platform_backend,
-        surface_action,
-    };
+    use super::{alpha_mode_for, platform_backend};
     use wgpu::CompositeAlphaMode as M;
-    use wgpu::CurrentSurfaceTexture as S;
 
     // --- The background's alpha mode (ADR 0257) ---
 
@@ -632,61 +454,6 @@ mod tests {
             Some(M::Opaque)
         );
         assert_eq!(alpha_mode_for(1.0, &[M::Inherit]), Some(M::Inherit));
-    }
-
-    // --- Surface status mapping ---
-    // `Success` and `Suboptimal` carry a texture and need a GPU to construct.
-
-    #[test]
-    fn outdated_reconfigures() {
-        assert_eq!(
-            surface_action(Some(&S::Outdated)),
-            SurfaceAction::Reconfigure
-        );
-    }
-
-    #[test]
-    fn missing_surface_is_created_again() {
-        assert_eq!(surface_action(None), SurfaceAction::Recreate);
-    }
-
-    #[test]
-    fn lost_recreates_the_surface() {
-        assert_eq!(surface_action(Some(&S::Lost)), SurfaceAction::Recreate);
-    }
-
-    #[test]
-    fn timeout_retries_the_frame() {
-        assert_eq!(surface_action(Some(&S::Timeout)), SurfaceAction::Retry);
-    }
-
-    #[test]
-    fn occluded_skips_the_frame() {
-        assert_eq!(surface_action(Some(&S::Occluded)), SurfaceAction::Skip);
-    }
-
-    #[test]
-    fn validation_fails_the_frame() {
-        assert_eq!(surface_action(Some(&S::Validation)), SurfaceAction::Fail);
-    }
-
-    // --- Retry limit ---
-
-    #[test]
-    fn retries_stop_after_the_limit() {
-        let mut failed = 0;
-        let mut retries = 0;
-        for _ in 0..100 {
-            let retry;
-            (failed, retry) = count_failed_frame(failed);
-            retries += u32::from(retry);
-        }
-        assert_eq!(retries, u32::from(MAX_RETRIES));
-    }
-
-    #[test]
-    fn failed_frame_count_saturates() {
-        assert_eq!(count_failed_frame(u8::MAX), (u8::MAX, false));
     }
 
     // --- Backend selection ---

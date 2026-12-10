@@ -41,6 +41,11 @@ pub fn oso_render::theme::Theme::fmt(&self, &mut core::fmt::Formatter<'_>) -> co
 impl core::marker::Copy for oso_render::theme::Theme
 impl core::marker::StructuralPartialEq for oso_render::theme::Theme
 pub fn oso_render::theme::themes() -> alloc::vec::Vec<oso_render::theme::Theme>
+pub enum oso_render::Acquired
+pub oso_render::Acquired::NotNow(oso_render::Redraw)
+pub oso_render::Acquired::Ready(oso_render::Drawable)
+impl core::fmt::Debug for oso_render::Acquired
+pub fn oso_render::Acquired::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum oso_render::CaptureError
 pub oso_render::CaptureError::Gpu(alloc::string::String)
 pub oso_render::CaptureError::UnsupportedFormat(alloc::string::String)
@@ -416,6 +421,9 @@ impl core::marker::StructuralPartialEq for oso_render::Bands
 pub struct oso_render::Capture
 impl oso_render::Capture
 pub fn oso_render::Capture::wait(self) -> core::result::Result<oso_render::Image, oso_render::CaptureError>
+pub struct oso_render::Drawable
+impl core::fmt::Debug for oso_render::Drawable
+pub fn oso_render::Drawable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_render::FlashFill
 pub oso_render::FlashFill::cells: oso_core::frame::CellRect
 pub oso_render::FlashFill::strength: f32
@@ -614,6 +622,9 @@ pub oso_render::Panel::marked: core::option::Option<oso_core::frame::CellRect>
 pub oso_render::Panel::selected: core::option::Option<oso_core::frame::CellRect>
 pub struct oso_render::RenderState
 impl oso_render::RenderState
+pub fn oso_render::RenderState::acquire(&mut self, &dyn core::ops::function::Fn() -> (u32, u32)) -> core::result::Result<oso_render::Acquired, oso_render::RenderError>
+pub fn oso_render::RenderState::draw(&mut self, oso_render::Drawable, &[oso_render::Pane<'_>], &dyn core::ops::function::Fn() -> (u32, u32)) -> oso_render::Redraw
+impl oso_render::RenderState
 pub fn oso_render::RenderState::background_alpha(&self) -> f32
 pub fn oso_render::RenderState::cell_metrics(&self) -> oso_platform::text::CellMetrics
 pub fn oso_render::RenderState::frame_size(&self) -> oso_core::frame::FrameSize
@@ -621,7 +632,6 @@ pub fn oso_render::RenderState::last_frame_times(&self) -> oso_render::FrameTime
 pub async fn oso_render::RenderState::new(alloc::sync::Arc<dyn wgpu::api::surface::DisplayAndWindowHandle>, u32, u32, alloc::boxed::Box<dyn oso_platform::text::TextSystem>, alloc::boxed::Box<dyn oso_platform::text::TextSystem>) -> Self
 pub fn oso_render::RenderState::pixel_grid(&self) -> oso_core::frame::PixelGrid
 pub fn oso_render::RenderState::presented_frames(&self) -> u64
-pub fn oso_render::RenderState::render(&mut self, &[oso_render::Pane<'_>], &dyn core::ops::function::Fn() -> (u32, u32)) -> core::result::Result<oso_render::Redraw, oso_render::RenderError>
 pub fn oso_render::RenderState::resize(&mut self, u32, u32) -> oso_render::Redraw
 pub fn oso_render::RenderState::set_background_alpha(&mut self, f32) -> oso_render::Redraw
 pub fn oso_render::RenderState::set_text_system(&mut self, alloc::boxed::Box<dyn oso_platform::text::TextSystem>, alloc::boxed::Box<dyn oso_platform::text::TextSystem>) -> oso_render::Redraw

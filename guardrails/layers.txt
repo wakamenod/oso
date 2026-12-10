@@ -65,7 +65,9 @@ file_meta random host thread_time helper_pipe
 library signature image keychain sandbox image_io pdf
 
 [oso-render]
-capture
+# `surface` acquires a frame's drawable before the frame is built, and draws into it
+# (ADR 0258).
+capture surface
 crate
 paint
 scene
