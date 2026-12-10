@@ -1566,9 +1566,10 @@ unfocused_translucency = 0.4  # the default
 
 Only the background fades: text, pictures, PDF pages and web pages stay opaque, and so do the
 modeline, the selection and anything that floats over the frame, such as completion, menus,
-popups and prompts. A terminal keeps its own background for now. A change to the setting
-applies at once, even while the window is unfocused. Linux and Windows builds ignore it: the
-window stays opaque there.
+popups and prompts. The dividers between windows fade with it. A terminal fades where its cells
+have the default background. Cells a program colours, inverse cells and selected cells stay
+opaque, and so does a terminal in a float. A change to the setting applies at once, even while
+the window is unfocused. Linux and Windows builds ignore it: the window stays opaque there.
 
 ## Recent files
 
