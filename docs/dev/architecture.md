@@ -1629,6 +1629,10 @@ Full details are in [`security.md`](security.md).
     (`channel/protocol/sessions.rs`, ADR 0121), over the JSON Lines framing in
     `channel::wire`, which the dev socket shares, and no dev method. A session tool that asks
     the person holds its reply until they answer (`channel/server/held.rs`).
+  - A picture of the window for agents (`picture`, the tool `screenshot`) is decided in
+    [ADR 0259](adr/0259-a-picture-of-osos-window-for-agents.md) and not built yet: the frame
+    drawn offscreen as for the dev socket's `screenshot`, with everything but the windows whose
+    text `text` gives painted over off the UI thread.
   - The same server serves `<pid>-session.sock` (`channel::start_sessions`,
     `server::Policy::Sessions`) while a native session runs or starts
     ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), step 2): only a native

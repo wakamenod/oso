@@ -572,3 +572,10 @@ item notes when it must be settled.
 - A render thread is deferred ([ADR 0258](adr/0258-frames-paced-by-the-display.md)).
   Measure again once pacing has landed, and reconsider it if on a 120 Hz display ordinary
   editing still goes over the frame budget (8.3 ms), or input still stalls 16 ms or more.
+- An agent's picture of a buffer no window shows, drawn offscreen at a size it gives
+  ([ADR 0259](adr/0259-a-picture-of-osos-window-for-agents.md)): it needs a window the frame
+  does not lay out, a capture at a size other than the surface's, and highlighting for rows
+  nobody has shown. A later ADR.
+- Modelines in an agent's picture ([ADR 0259](adr/0259-a-picture-of-osos-window-for-agents.md)):
+  painted over, as ADR 0206 keeps the modeline off the channel. Adding them would need a check
+  for each segment (a page's title, the sessions' counts).
