@@ -81,6 +81,7 @@ mod secure;
 mod session_tools;
 mod sessions;
 mod sessions_tree;
+mod shell_command;
 mod space_add_dir;
 mod space_close;
 mod space_handover;

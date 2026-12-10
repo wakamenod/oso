@@ -24,18 +24,25 @@ fn restart(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     // 0165, part 4b). A terminal's session is carried, its work running on.
     let runs: Vec<_> = ctx.editor.git_runs().collect();
     let background: Vec<_> = ctx.editor.background_sessions().collect();
-    if !(ctx.confirmed() || runs.is_empty() && background.is_empty()) {
+    // A shell command's pipe has no screen to carry: it ends too (ADR 0261).
+    let shells: Vec<_> = ctx.editor.shell_runs().collect();
+    if !(ctx.confirmed() || runs.is_empty() && background.is_empty() && shells.is_empty()) {
         let names = |ids: &[_]| super::session::names(ctx.editor, ids);
-        let what = match (runs.is_empty(), background.is_empty()) {
-            (false, true) => format!("git runs in {}", names(&runs)),
-            (true, _) => format!("background work runs in {}", names(&background)),
-            (false, false) => format!(
-                "git runs in {}, and background work in {}",
-                names(&runs),
-                names(&background)
-            ),
-        };
-        let question = format!("{what}; restart anyway?");
+        let mut what = Vec::new();
+        if !runs.is_empty() {
+            what.push(format!("git runs in {}", names(&runs)));
+        }
+        if !shells.is_empty() {
+            what.push(format!("a shell command runs in {}", names(&shells)));
+        }
+        if !background.is_empty() {
+            what.push(if what.is_empty() {
+                format!("background work runs in {}", names(&background))
+            } else {
+                format!("background work in {}", names(&background))
+            });
+        }
+        let question = format!("{}; restart anyway?", what.join(", and "));
         return super::session::ask(ctx, question, "oso-restart", ["restart", "stay"]);
     }
     ctx.editor

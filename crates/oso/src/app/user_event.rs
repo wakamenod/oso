@@ -8,8 +8,8 @@ use oso_core::buffer::BufferId;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 use super::browser;
 use super::{
-    clipboard, dictation, enghi, images, jejeje, migemo, org, reviews, servers, sessions, syntax,
-    terminals, vcs,
+    clipboard, dictation, enghi, images, jejeje, migemo, org, reviews, servers, sessions,
+    shell_command, syntax, terminals, vcs,
 };
 #[cfg(feature = "dev")]
 use crate::dev;
@@ -49,6 +49,8 @@ pub enum UserEvent {
     DictationLog(Option<String>, u64),
     /// jejeje's thread looked for `je` or carried out a command's request (ADR 0191).
     Jejeje(jejeje::Done),
+    /// A shell command's thread has output, a second gone, or its end (ADR 0261).
+    Shell(shell_command::ShellEvent),
     /// enghi's thread carried out a command's request (ADR 0191).
     Enghi(enghi::Done),
     /// The tangle's thread planned or wrote, or the Org files that tangle unasked were read

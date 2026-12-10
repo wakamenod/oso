@@ -208,6 +208,15 @@ impl Editor {
         }
     }
 
+    /// Every buffer of the user's, in the order they were added. This leaves out
+    /// internal buffers, which hold no work to save, hand over or count at an exit.
+    pub fn buffers(&self) -> impl Iterator<Item = (BufferId, &Buffer)> {
+        self.buffers
+            .iter()
+            .filter(|(_, buffer)| !buffer.is_internal())
+            .map(|(id, buffer)| (*id, buffer))
+    }
+
     /// The buffer a person may go to that is named `name`, as [`Editor::buffers_by_recency`]
     /// lists them.
     pub fn buffer_named(&self, name: &str) -> Option<BufferId> {
@@ -569,6 +578,7 @@ pub(super) fn kept_as_users(buffer: &Buffer) -> bool {
         Mode::Tangle,
         Mode::PdfOutline,
         Mode::PdfOccur,
+        Mode::ShellOutput,
     ];
     super::listings::is_listing(buffer)
         || super::git::is_git_status(buffer)

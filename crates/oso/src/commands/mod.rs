@@ -79,6 +79,7 @@ mod save;
 mod scroll;
 pub(crate) mod session;
 mod sexp;
+pub(crate) mod shell_command;
 pub mod side_question;
 mod terminal;
 mod text_motion;
@@ -207,6 +208,7 @@ const TABLES: &[&[Command]] = &[
     save::COMMANDS,
     scroll::COMMANDS,
     session::COMMANDS,
+    shell_command::COMMANDS,
     agent_sessions::COMMANDS,
     agent_sessions::LIST_COMMANDS,
     agent_sessions::MODE_COMMANDS,
@@ -270,6 +272,12 @@ fn refuse_secret_answer(ctx: &Ctx<'_>, why: &'static str) -> Result<(), CommandE
 /// filter (ADR 0122, step 6b), or a listing's `ls` switches (ADR 0134).
 pub(crate) fn prompt_text(editor: &oso_core::editor::Editor, name: &str) -> Option<String> {
     review::prompt_text(editor, name).or_else(|| dired::prompt_text(editor, name))
+}
+
+/// The label of the prompt the command `name` opens, where it says more than the command's
+/// own: `M-!`'s and `M-&`'s name the directory the command runs in (ADR 0261).
+pub(crate) fn prompt_label(editor: &oso_core::editor::Editor, name: &str) -> Option<String> {
+    shell_command::prompt_label(editor, name)
 }
 
 /// `place` as the person reads it in a question or a message: under `home` as `~`, and only its
@@ -380,6 +388,11 @@ mod tests {
 
     /// The commands, beside query-replace's, that need a person at the keyboard (ADR 0085).
     const PERSON: &[&str] = &[
+        // A shell command runs whatever the person typed (ADR 0261).
+        "async-shell-command",
+        "async-shell-command-new-buffer",
+        "shell-command",
+        "shell-command-interrupt",
         // Who may drive the editor.
         "agent-channel-allow",
         "agent-channel-start",

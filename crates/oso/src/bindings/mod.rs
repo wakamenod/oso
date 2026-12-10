@@ -29,7 +29,7 @@ pub use help::help_keymap;
 pub(crate) mod images;
 mod indent;
 mod isearch;
-mod jejeje;
+pub(crate) mod jejeje;
 mod jump;
 mod kill;
 mod lines;
@@ -55,6 +55,7 @@ mod scroll;
 mod session;
 mod session_help;
 mod sexp;
+pub(crate) mod shell_command;
 mod side_question;
 mod terminal;
 mod text_motion;
@@ -110,6 +111,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     scroll::BINDINGS,
     session::BINDINGS,
     sexp::BINDINGS,
+    shell_command::BINDINGS,
     terminal::BINDINGS,
     text_motion::BINDINGS,
     theme::BINDINGS,
@@ -310,12 +312,6 @@ pub fn git_commit_keymap(registry: &Registry) -> Keymap {
 /// its commands.
 pub fn git_log_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, vcs::LOG).unwrap_or_default()
-}
-
-/// `*jejeje*`'s own keymap, above the global one in it: `t` runs the test again (ADR 0191).
-/// Empty for a registry without its command.
-pub fn jejeje_keymap(registry: &Registry) -> Keymap {
-    Keymap::from_table(registry, jejeje::KEYS).unwrap_or_default()
 }
 
 /// `*usage*`'s own keymap, above the float's (ADR 0208). Empty for a registry without its

@@ -1,0 +1,293 @@
+//! A shell command's thread, `oso-shell` (ADR 0261): it finds the person's shell, starts
+//! `SHELL -c COMMAND` through `oso_platform::process`, reads what it writes and waits for it,
+//! and tells the UI thread through the waker.
+//!
+//! Must not depend on: the editor or the UI thread.
+//!
+//! - The command runs in a session of its own, with no controlling terminal, its standard
+//!   input closed and its standard error joined to its standard output. It is git's long run
+//!   (`git::Long`): a stop sends its group `SIGTERM`, then `SIGKILL` after `git::GRACE`, and
+//!   once the shell has ended what it left in the background is read for 200 ms, then left
+//!   running.
+//! - `M-&`'s output goes on in pieces of at most [`MAX_PIECE`] bytes, at most every [`TICK`],
+//!   and at most [`IN_FLIGHT`] wait for the UI thread: past that the thread stops reading, and
+//!   the command waits on its pipe. `M-!`'s is kept, the first [`MAX_SYNC_OUTPUT`] bytes of
+//!   it, and given whole at its end, with a tick each second meanwhile.
+//! - Its argument is never logged: the spawn's log line gives only how many there are.
+
+use std::ffi::{OsStr, OsString};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use oso_platform::process::{self, Sink, Source, Spawn};
+
+use super::text::{Decoder, End};
+use crate::app::{UserEvent, Waker};
+use crate::git::{Ender, Long, Next};
+use crate::terminal::hosted::find_shell;
+use crate::terminal::shell;
+
+/// How often output goes on, and the thread looks at what the UI thread asked.
+const TICK: Duration = Duration::from_millis(30);
+/// The most bytes of output in one piece handed on.
+pub(super) const MAX_PIECE: usize = 64 * 1024;
+/// The most pieces handed on and not yet taken by the UI thread.
+pub(super) const IN_FLIGHT: usize = 16;
+/// The most bytes of output an `M-!` keeps: past it, the command is stopped.
+#[cfg(not(test))]
+pub(super) const MAX_SYNC_OUTPUT: usize = 32 * 1024 * 1024;
+/// The most bytes of output an `M-!` keeps in a test, which need not read 32 MiB.
+#[cfg(test)]
+pub(super) const MAX_SYNC_OUTPUT: usize = 256 * 1024;
+
+/// What the UI thread asks of a command that runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Control {
+    /// `SIGTERM` to its group, then `SIGKILL` after the grace.
+    Stop,
+    /// `SIGKILL` to its group at once.
+    Kill,
+    /// `SIGINT` to its group.
+    Interrupt,
+}
+
+/// What a command's thread tells the UI thread.
+#[derive(Debug)]
+pub(crate) enum ShellEvent {
+    /// `M-&`'s output since the last piece.
+    Output { run: u64, text: String },
+    /// `M-!` has run for `seconds`.
+    Tick { run: u64, seconds: u64 },
+    /// It ended: how, and the output not given yet, `M-!`'s whole.
+    Ended { run: u64, end: End, text: String },
+}
+
+/// What a command's thread is given.
+pub(super) struct Start {
+    pub run: u64,
+    pub command: String,
+    pub directory: PathBuf,
+    pub project: Option<PathBuf>,
+    pub settings: shell::Settings,
+    /// `M-&`'s, whose output goes on as it comes.
+    pub streamed: bool,
+}
+
+/// What the UI thread and a command's thread share.
+#[derive(Default)]
+pub(super) struct Shared {
+    /// What ends its group as oso quits, once it started.
+    ender: Mutex<Option<Ender>>,
+    /// oso quits: end it at once, if it starts after all.
+    ending: AtomicBool,
+    /// The pieces handed on and not yet taken.
+    pub(super) in_flight: AtomicUsize,
+}
+
+impl Shared {
+    /// Ends the command's group, `SIGTERM` then `SIGKILL` at once, waiting for nothing; a
+    /// command that has not started yet is ended as it starts.
+    pub(super) fn end(&self) {
+        let ender = self.ender.lock().unwrap_or_else(PoisonError::into_inner);
+        self.ending.store(true, Ordering::SeqCst);
+        if let Some(ender) = ender.as_ref() {
+            ender.end();
+        }
+    }
+}
+
+/// What a command's thread tells with: `false` once nothing takes it.
+pub(super) type Send<'a> = &'a dyn Fn(ShellEvent) -> bool;
+
+/// Runs `start` to its end, as `controls` ask, telling `send`.
+pub(super) fn run(start: &Start, controls: &Receiver<Control>, shared: &Shared, send: Send<'_>) {
+    let run = start.run;
+    let mut long = match spawn(start) {
+        Ok(long) => long,
+        Err(why) => {
+            send(ShellEvent::Ended {
+                run,
+                end: End::Failed(why),
+                text: String::new(),
+            });
+            return;
+        }
+    };
+    {
+        let mut ender = shared.ender.lock().unwrap_or_else(PoisonError::into_inner);
+        *ender = Some(long.ender());
+        if shared.ending.load(Ordering::SeqCst) {
+            long.kill();
+        }
+    }
+    let (status, mut text, cut) = read(&mut long, start, controls, shared, send);
+    // What waits goes first, a piece at a time, so that no piece is past the limit.
+    while start.streamed && text.len() > MAX_PIECE {
+        send_piece(run, &mut text, shared, send);
+    }
+    let end = match status {
+        Err(why) => End::Failed(why),
+        Ok(_) if cut => End::Cut,
+        Ok(_) if long.stopped() => End::Stopped,
+        Ok(status) => ended(status),
+    };
+    send(ShellEvent::Ended { run, end, text });
+}
+
+/// Reads what `long` writes until it ends, as `controls` ask: how it ended, the output not
+/// handed on yet, and whether `M-!`'s passed its limit.
+fn read(
+    long: &mut Long,
+    start: &Start,
+    controls: &Receiver<Control>,
+    shared: &Shared,
+    send: Send<'_>,
+) -> (Result<std::process::ExitStatus, String>, String, bool) {
+    let run = start.run;
+    let started = Instant::now();
+    let mut ticked = 0;
+    let mut decoder = Decoder::default();
+    let mut text = String::new();
+    let mut kept = 0usize;
+    let mut cut = false;
+    let mut last_sent = Instant::now();
+    let status = loop {
+        match controls.try_recv() {
+            Ok(Control::Stop) => long.stop(),
+            Ok(Control::Kill) => long.kill(),
+            Ok(Control::Interrupt) => long.interrupt(),
+            Err(TryRecvError::Empty | TryRecvError::Disconnected) => {}
+        }
+        let seconds = started.elapsed().as_secs();
+        if !start.streamed && seconds > ticked {
+            ticked = seconds;
+            send(ShellEvent::Tick { run, seconds });
+        }
+        if start.streamed {
+            if !text.is_empty() && last_sent.elapsed() >= TICK {
+                send_piece(run, &mut text, shared, send);
+                last_sent = Instant::now();
+            }
+            // The UI thread is behind: the command waits on its pipe.
+            if shared.in_flight.load(Ordering::SeqCst) >= IN_FLIGHT || text.len() >= MAX_PIECE {
+                std::thread::sleep(TICK);
+                continue;
+            }
+        }
+        match long.next(TICK) {
+            Ok(Next::Out(piece)) if !cut => {
+                let room = if start.streamed {
+                    piece.len()
+                } else {
+                    MAX_SYNC_OUTPUT.saturating_sub(kept).min(piece.len())
+                };
+                kept += room;
+                text.push_str(&decoder.feed(&piece[..room]));
+                if room < piece.len() {
+                    cut = true;
+                    long.stop();
+                }
+            }
+            Ok(Next::Out(_) | Next::Quiet) => {}
+            Ok(Next::Ended(status)) => break Ok(status),
+            Err(e) => break Err(e.to_string()),
+        }
+    };
+    text.push_str(&decoder.finish());
+    (status, text, cut)
+}
+
+/// Hands on the front of `text`, at most [`MAX_PIECE`] bytes of it.
+fn send_piece(run: u64, text: &mut String, shared: &Shared, send: Send<'_>) {
+    let at = text.floor_char_boundary(MAX_PIECE.min(text.len()));
+    let rest = text.split_off(at);
+    let piece = std::mem::replace(text, rest);
+    shared.in_flight.fetch_add(1, Ordering::SeqCst);
+    if !send(ShellEvent::Output { run, text: piece }) {
+        shared.in_flight.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Finds the shell and starts the command, or says why it could not.
+fn spawn(start: &Start) -> Result<Long, String> {
+    let found = find_shell(&start.settings).map_err(|e| format!("no shell: {e}"))?;
+    let args = [OsString::from("-c"), OsString::from(&start.command)];
+    let inherit = shell::inherit(&start.settings.env);
+    let inherit: Vec<&str> = inherit.iter().map(String::as_str).collect();
+    let set = [
+        ("SHELL", found.path.as_os_str()),
+        ("TERM", OsStr::new("dumb")),
+    ];
+    let child = process::spawn(&Spawn {
+        executable: &found.executable,
+        args: &args,
+        cwd: Some(&start.directory),
+        project: start.project.as_deref(),
+        inherit: &inherit,
+        stdin: Source::Closed,
+        stdout: Sink::Piped,
+        stderr: Sink::Stdout,
+        own_process_group: false,
+        own_session: true,
+        set: &set,
+        terminal: None,
+        pass_fd: None,
+        // The person's command.
+        args_logged: false,
+    })
+    .map_err(|e| e.to_string())?;
+    Long::adopt(child, None).map_err(|e| e.to_string())
+}
+
+/// How `status` says the command ended.
+fn ended(status: std::process::ExitStatus) -> End {
+    if let Some(code) = status.code() {
+        return End::Code(code);
+    }
+    match signal_of(status) {
+        Some(signal) => End::Signal(super::text::signal_name(signal)),
+        None => End::Failed("it ended in a way not told".to_owned()),
+    }
+}
+
+/// The signal that ended a command, on Unix.
+#[cfg(unix)]
+fn signal_of(status: std::process::ExitStatus) -> Option<i32> {
+    use std::os::unix::process::ExitStatusExt;
+    status.signal()
+}
+
+/// No signal ends a command elsewhere.
+#[cfg(not(unix))]
+fn signal_of(_: std::process::ExitStatus) -> Option<i32> {
+    None
+}
+
+/// Starts `start`'s thread, which tells `waker`; what the UI thread keeps of it.
+///
+/// # Errors
+///
+/// If no thread could be started.
+pub(super) fn start(
+    start: Start,
+    waker: Waker,
+) -> std::io::Result<(mpsc::Sender<Control>, Arc<Shared>)> {
+    let (controls, taken) = mpsc::channel();
+    let shared = Arc::new(Shared::default());
+    let theirs = Arc::clone(&shared);
+    std::thread::Builder::new()
+        .name("oso-shell".into())
+        .spawn(move || {
+            run(&start, &taken, &theirs, &|event| {
+                waker.send(UserEvent::Shell(event))
+            });
+        })?;
+    Ok((controls, shared))
+}
+
+#[cfg(all(test, unix))]
+#[path = "run_tests.rs"]
+mod tests;

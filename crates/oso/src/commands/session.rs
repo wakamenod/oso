@@ -72,6 +72,16 @@ fn keyboard_quit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
             let buffer = window.buffer();
             ctx.editor.request_git(GitRequest::Stop { buffer });
         }
+        // Else it stops an `M-!` that runs, which the host says (ADR 0261).
+        let output = ctx
+            .editor
+            .shell_output_named(super::shell_command::OUTPUT_NAME);
+        if output.is_some_and(|output| ctx.editor.shell_runs().any(|id| id == output)) {
+            ctx.editor
+                .request_shell_command(oso_core::editor::ShellCommandRequest::Stop);
+            ctx.request_redraw();
+            return Ok(());
+        }
     }
     // With nothing else to do, it cancels an exit that waits for the terminals (ADR 0133).
     if quit == Quit::Nothing && ctx.editor.quit_when_idle() {
@@ -101,6 +111,22 @@ fn keyboard_quit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// What quitting says of the shell commands that run in `shells`, which end with oso as
+/// Emacs's processes do (ADR 0261).
+fn shells_running(editor: &Editor, shells: &[BufferId]) -> Option<String> {
+    match shells.len() {
+        0 => None,
+        1 => Some(format!(
+            "1 shell command running in {}",
+            names(editor, shells)
+        )),
+        n => Some(format!(
+            "{n} shell commands running in {}",
+            names(editor, shells)
+        )),
+    }
+}
+
 fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     // An exit that waited for the terminals asks again, and waits again only on `w`; a
     // restart that waited for the native sessions is cancelled (ADR 0165, part 4b).
@@ -108,6 +134,7 @@ fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandE
     ctx.editor.set_restart_when_idle(false);
     let (turns, jobs) = busy(ctx.editor);
     let runs: Vec<BufferId> = ctx.editor.git_runs().collect();
+    let shells: Vec<BufferId> = ctx.editor.shell_runs().collect();
     // Comments of the person's not sent yet are lost with the editor when their review could
     // not be saved, and a draft always (ADR 0122, step 6), and work and programs in terminals
     // end with it (ADR 0120,
@@ -137,7 +164,8 @@ fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandE
     if !runs.is_empty() {
         lost.push(format!("git runs in {}", names(ctx.editor, &runs)));
     }
-    let work = !turns.is_empty() || !jobs.is_empty() || !runs.is_empty();
+    lost.extend(shells_running(ctx.editor, &shells));
+    let work = !turns.is_empty() || !jobs.is_empty() || !runs.is_empty() || !shells.is_empty();
     let more = if work { " more" } else { "" };
     // Native turns are named but are no running terminal: the busy terminals, not the turns,
     // are the running terminals named already.

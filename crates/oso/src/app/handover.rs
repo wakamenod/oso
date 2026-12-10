@@ -220,6 +220,15 @@ impl App {
             );
         }
         self.refuse_unsent_queues()?;
+        // A pipe has no screen to carry: a shell command would end with this instance
+        // (ADR 0261).
+        let shells = self.shell_commands_running();
+        if !shells.is_empty() {
+            let names = crate::commands::session::names(&self.editor, &shells);
+            return Err(format!(
+                "cannot hand over: a shell command runs in {names}; C-c C-c or C-x k there stops it"
+            ));
+        }
         let answer = carry::check(&self.editor, terminals)?;
         if terminals {
             let running: Vec<BufferId> = self.editor.running_terminals().collect();

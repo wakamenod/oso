@@ -11,6 +11,8 @@
 //!   API token, stays behind.
 //! - Standard input is closed, unless the caller pipes it ([`Source::Piped`]) or the child
 //!   runs in a terminal ([`pty`]).
+//! - On Unix, standard error may join standard output's pipe ([`Sink::Stdout`]), so that the
+//!   two read as one stream in the order written: a shell command's (ADR 0261).
 //! - A caller can ask for a process group of its own, so that Ctrl-C leaves it, and then end
 //!   the group, with what the child started in it ([`Child::signal_group`]).
 //! - Every spawn is logged, with the names of the variables but not their
@@ -166,6 +168,10 @@ pub enum Sink {
     Piped,
     /// Thrown away.
     Null,
+    /// Goes where the child's standard output goes, into the same pipe, so that the two
+    /// streams keep the order they were written in, as Emacs's `shell-command` reads them
+    /// (ADR 0261). Only for standard error, and only on Unix: [`spawn`] refuses it elsewhere.
+    Stdout,
 }
 
 impl From<Sink> for Stdio {
@@ -173,7 +179,8 @@ impl From<Sink> for Stdio {
         match sink {
             Sink::Inherit => Self::inherit(),
             Sink::Piped => Self::piped(),
-            Sink::Null => Self::null(),
+            // `check` refuses it where it reaches here: never in a spawn.
+            Sink::Null | Sink::Stdout => Self::null(),
         }
     }
 }
@@ -364,6 +371,14 @@ fn check(request: &Spawn<'_>) -> io::Result<()> {
     {
         return invalid(
             "a child in a terminal has the terminal as its streams and its own session".into(),
+        );
+    }
+    if request.stdout == Sink::Stdout {
+        return invalid("standard output cannot go where standard output goes".into());
+    }
+    if request.stderr == Sink::Stdout && (cfg!(not(unix)) || request.terminal.is_some()) {
+        return invalid(
+            "standard error joins standard output only on Unix, outside a terminal".into(),
         );
     }
     if request.own_session && request.own_process_group {
