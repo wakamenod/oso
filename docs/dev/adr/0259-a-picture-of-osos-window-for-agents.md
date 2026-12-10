@@ -1,6 +1,6 @@
 # 0259. A picture of oso's window for agents
 
-- Status: Accepted
+- Status: Accepted, amended by 0263
 - Date: 2026-12-10
 
 ## Context
