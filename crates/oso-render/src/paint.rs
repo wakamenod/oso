@@ -91,14 +91,16 @@ impl Painter {
 
     /// Shapes, rasterizes and uploads what one frame of `panes` draws, with at
     /// most `budget` new glyphs, a scaled line's rows with the scaled text system (ADR 0246).
+    /// `alpha` is the background's, which [`Self::encode`] clears at (ADR 0257).
     pub(crate) fn prepare(
         &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
         mut systems: TextSystems<'_>,
         panes: &[Pane<'_>],
         budget: &mut RasterBudget,
+        alpha: f32,
     ) {
+        self.scene.set_default_alpha(alpha);
         let rasterized = self.text.atlas.rasterized();
         let shaped = self.scene.shaped_count();
         let started = std::time::Instant::now();
@@ -125,14 +127,10 @@ impl Painter {
             .prepare(device, queue, self.scene.rects(), shapes);
     }
 
-    /// Records the prepared frame into `view`, its background at `alpha`: below 1 only for a
-    /// presented frame while the window is unfocused (ADR 0257).
-    pub(crate) fn encode(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        alpha: f32,
-    ) {
+    /// Records the prepared frame into `view`, its background at the alpha it was prepared at:
+    /// below 1 only for a presented frame while the window is unfocused (ADR 0257).
+    pub(crate) fn encode(&self, encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView) {
+        let alpha = self.scene.default_alpha();
         let wgpu::Color { r, g, b, a } =
             clear_color(self.scene.theme().background(Face::Text), alpha);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -196,6 +194,7 @@ mod tests {
 
     mod images;
     mod rules;
+    mod translucent;
 
     const WIDTH: u32 = 128;
     const HEIGHT: u32 = 128;
@@ -327,7 +326,7 @@ mod tests {
                 base: &mut *system,
                 scaled: &mut NullTextSystem::new(12.0, 1.0),
             };
-            painter.prepare(device, queue, systems, panes, &mut budget);
+            painter.prepare((device, queue), systems, panes, &mut budget, alpha);
             if !budget.exhausted {
                 break;
             }
@@ -357,7 +356,7 @@ mod tests {
         });
         let mut encoder = device.create_command_encoder(&Default::default());
         let view = texture.create_view(&Default::default());
-        painter.encode(&mut encoder, &view, alpha);
+        painter.encode(&mut encoder, &view);
         encoder.copy_texture_to_buffer(
             texture.as_image_copy(),
             wgpu::TexelCopyBufferInfo {

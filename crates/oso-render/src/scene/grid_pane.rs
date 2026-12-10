@@ -248,9 +248,10 @@ pub(super) fn draw_grid<G: GlyphSource>(
 ) {
     let region = pane.region;
     let layout = &unscrolled.with_bands(pane.bands);
-    // What no row covers, and a cell of the default background, shows the text's.
+    // What no row covers, and a cell of the default background, shows the text's: in a tiled
+    // pane, the clear's while it is translucent (ADR 0257).
     if pane.background != Some(Face::Text) {
-        draws.fill(layout.frame_cells(region), Face::Text);
+        draws.fill_unless_clear(layout.frame_cells(region), Face::Text, pane.layer);
     }
     let cursor = cursor_of(view, region);
     let block = cursor

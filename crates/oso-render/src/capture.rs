@@ -158,10 +158,10 @@ impl RenderState {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("capture"),
             });
-        self.prepare_frame(panes, &mut RasterBudget::unlimited());
         // Always opaque, whatever the window's focus: the dev screenshot, the e2e images and
         // the benchmarks see the same frame focused or not (ADR 0257).
-        self.painter.encode(&mut encoder, &view, 1.0);
+        self.prepare_frame(panes, &mut RasterBudget::unlimited(), 1.0);
+        self.painter.encode(&mut encoder, &view);
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,

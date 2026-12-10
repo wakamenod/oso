@@ -11,7 +11,7 @@ use oso_platform::text::CellMetrics;
 
 use super::boxes::through;
 use super::{Draws, line_width};
-use crate::pane::{Face, Pane, Rules};
+use crate::pane::{Face, Layer, Pane, Rules};
 use crate::text::Layout;
 
 /// How much of a pane each of its `rules` takes, above and below, in whole pixels.
@@ -54,10 +54,11 @@ pub(super) fn draw_rules(
 }
 
 /// Draws a thin line along the middle of `region` in `layout`, in the middle one of `faces`, with the
-/// first one's background over it and the last one's under it.
+/// first one's background over it and the last one's under it. A half in the default background
+/// fades with it in a tiled `layer` (ADR 0257).
 pub(super) fn draw_rule(
     draws: &mut Draws,
-    layout: &Layout,
+    (layout, layer): (&Layout, Layer),
     region: CellRect,
     [above, ink, below]: [Face; 3],
     metrics: CellMetrics,
@@ -76,8 +77,8 @@ pub(super) fn draw_rule(
         height: rect.y + rect.height - end,
         ..rect
     };
-    draws.fill(Some(over), above);
-    draws.fill(Some(under), below);
+    draws.fill_unless_clear(Some(over), above, layer);
+    draws.fill_unless_clear(Some(under), below, layer);
     let ink = draws.theme.foreground(ink);
     draws.fill_color(Some(line), ink);
 }

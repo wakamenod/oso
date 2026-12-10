@@ -514,7 +514,7 @@ impl RenderState {
         // so it overlaps the wait for a drawable instead of adding to it.
         let started = std::time::Instant::now();
         let mut budget = RasterBudget::new(GLYPHS_PER_FRAME);
-        self.prepare_frame(panes, &mut budget);
+        self.prepare_frame(panes, &mut budget, self.background_alpha);
         let prepared = started.elapsed();
         log::trace!("frame prepared in {prepared:?}");
 
@@ -543,8 +543,7 @@ impl RenderState {
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
 
-        self.painter
-            .encode(&mut encoder, &target, self.background_alpha);
+        self.painter.encode(&mut encoder, &target);
 
         self.queue.submit(std::iter::once(encoder.finish()));
         output.present();
@@ -582,14 +581,15 @@ impl RenderState {
     }
 
     /// Shapes, rasterizes and uploads what one frame of `panes` draws, with at
-    /// most `budget` new glyphs. Touches the queue, not the surface.
-    fn prepare_frame(&mut self, panes: &[Pane<'_>], budget: &mut RasterBudget) {
+    /// most `budget` new glyphs, its background at `alpha` (ADR 0257). Touches the queue, not
+    /// the surface.
+    fn prepare_frame(&mut self, panes: &[Pane<'_>], budget: &mut RasterBudget, alpha: f32) {
         let systems = TextSystems {
             base: &mut *self.text_system,
             scaled: &mut *self.scaled_system,
         };
-        self.painter
-            .prepare(&self.device, &self.queue, systems, panes, budget);
+        let gpu = (&self.device, &self.queue);
+        self.painter.prepare(gpu, systems, panes, budget, alpha);
     }
 }
 

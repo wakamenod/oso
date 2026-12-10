@@ -91,6 +91,8 @@ mod starts;
 mod starts_wait;
 mod tangle;
 mod terminal;
+// Only macOS makes the window translucent until a winit build is checked (ADR 0257).
+#[cfg(target_os = "macos")]
 mod translucency;
 mod undo;
 mod usage;

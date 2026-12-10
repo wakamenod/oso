@@ -98,7 +98,8 @@ socket. The author looked at the window on their main display.
   one value the scene holds (`Scene::default_alpha`), not through the theme's
   colours:
   - Rows that only stand for the default background fade: dividers,
-    footers, rule half rows and the page line.
+    footers, rule half rows and the page line. (As built: the page line
+    stays opaque.)
   - Terminals fade (the author's answer): the grid's default-background fill
     takes the alpha, and so do cells with the default background. A cell with
     an explicit colour, inverse or selected stays opaque.
@@ -142,6 +143,7 @@ socket. The author looked at the window on their main display.
   replaces what is under it, with the premultiplied clear's value. Blended
   over the translucent clear, it would add its alpha to the clear's. Drawn this
   way, it still hides a neighbour's overhanging glyph, as it does today.
+  (As built: such a fill is not drawn at all, with the same result.)
 
 ## Alternatives considered
 
@@ -172,3 +174,45 @@ Answered on 2026-12-10.
 3. **Floats** (completion, menus, popups, hover, prompts, buffer floats, the
    calendar): they stay opaque.
 4. **Terminals:** they fade, for the default-background cells only.
+
+## As built
+
+### PR 2 (2026-12-10)
+
+The fills that stand for the default background fade, terminals included, with these points:
+
+- **Skipped, not replaced.** While the frame's alpha is below 1, a `Face::Text` fill in
+  `Layer::TILED` is not drawn (`Draws::fill_unless_clear`, in `scene/fills.rs`). Consequences
+  names a replacing pipeline instead. The clear under the fill has exactly the colour and
+  alpha the fill would show. The result is the same, as such a fill could hide only the clear:
+  - the tiled layer is the first one drawn;
+  - within a layer, rectangles draw before waves, rounded boxes, pictures and text, so a fill
+    never hid a glyph's overhang;
+  - a pane's rectangles are cut to its region, and the panes of a layer never overlap.
+
+  Blended at the alpha instead, a fill would add its alpha to the clear's and show as a
+  darker, more opaque band. Nothing new is drawn, so there is no second pipeline.
+- **Which fills.** The fills are the terminal grid's whole-pane fill, a pane's `Face::Text`
+  background (the dividers and session footers) and the `Face::Text` half of a composer's
+  rule. Every other face, every float layer and a float's terminal keep their fills.
+- **A terminal's preedit cover stays opaque.** It shows only while composing, and so only
+  while focused.
+- **The page line stays opaque.** "Shown in another window." is in `Layer(1)`, over the top
+  row of the page's picture. Skipped, it would show the opaque picture, not the clear, so it
+  stays opaque like the picture.
+- **The alpha.** `Scene::set_default_alpha` holds it for the next build. `render` passes the
+  background's alpha and `capture` passes 1. `Painter::encode` clears at the scene's alpha, so
+  the clear and the fills cannot disagree, and captures and e2e images are unchanged by
+  construction.
+- **Dim.** A dimmed terminal cell mixes its rgb with the background's and keeps its own
+  alpha.
+- **Known and accepted.** In the dark and dusk themes, the blame age bands resolve to the
+  same colour as the background, through faces of their own. They stay opaque row fills.
+- **Checks.** Scene tests cover each fill at 0.6 and 1, and pixel tests check them at 0.6:
+  the clear's alpha and colour on a default cell, past a terminal's rows and on a divider,
+  and 255 on a cell with its own colour, a glyph, a float's body and a float's terminal. The
+  `translucency` e2e flow adds a terminal beside a window. Its screenshot stays opaque and
+  byte-equal, focused or not.
+- **The flows run on macOS only.** Elsewhere the window stays opaque and `background_alpha`
+  stays 1, as Decision says, so `translucency` is built for macOS alone until a winit build is
+  checked.

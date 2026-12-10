@@ -294,7 +294,7 @@ pub(crate) fn ink(cell: &GridCell, theme: &Theme, decode: &Decode) -> Ink {
     }
     if cell.style.contains(GridStyle::DIM) {
         let under = bg.unwrap_or(text_bg);
-        fg = [0, 1, 2, 3].map(|i| (fg[i] + under[i]) / 2.0);
+        fg = dimmed(fg, under);
     }
     // The selection reads as the region does, so its colours are the theme's checked pair.
     if cell.style.contains(GridStyle::SELECTED) {
@@ -306,6 +306,13 @@ pub(crate) fn ink(cell: &GridCell, theme: &Theme, decode: &Decode) -> Ink {
         bg,
         underline: color(cell.underline_color, fg),
     }
+}
+
+/// `fg` halfway to `under`, in linear light: its rgb only. A glyph keeps its own alpha, so a
+/// background's never reaches it (ADR 0257).
+fn dimmed(fg: [f32; 4], under: [f32; 4]) -> [f32; 4] {
+    let [r, g, b] = [0, 1, 2].map(|i| (fg[i] + under[i]) / 2.0);
+    [r, g, b, fg[3]]
 }
 
 #[cfg(test)]
@@ -409,7 +416,16 @@ mod tests {
         for i in 0..3 {
             assert!((dim.fg[i] - (text.0[i] + text.1[i]) / 2.0).abs() < 1e-6);
         }
+        assert_eq!(dim.fg[3], 1.0);
         assert_eq!(Decode::default().rgb([0, 128, 255])[2], 1.0);
+    }
+
+    #[test]
+    fn dim_mixes_the_colour_but_never_the_alpha() {
+        let dim = dimmed([1.0, 0.5, 0.0, 1.0], [0.0, 0.5, 1.0, 0.6]);
+        assert_eq!(dim, [0.5, 0.5, 0.5, 1.0]);
+        let faint = dimmed([1.0, 1.0, 1.0, 0.8], [0.0, 0.0, 0.0, 1.0]);
+        assert_eq!(faint[3], 0.8);
     }
 
     #[test]

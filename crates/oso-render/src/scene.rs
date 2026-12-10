@@ -38,6 +38,7 @@ use crate::theme::Theme;
 
 mod bands;
 mod boxes;
+mod fills;
 mod grid_pane;
 mod highlight;
 mod image_pane;
@@ -116,6 +117,8 @@ struct Draws {
     over: Over,
     /// sRGB bytes in linear light, for a terminal's cells of true colour (ADR 0120).
     decode: Decode,
+    /// The alpha of the default background, the clear's: below 1 only while unfocused.
+    default_alpha: f32,
 }
 
 impl Draws {
@@ -127,43 +130,6 @@ impl Draws {
     /// Whether one more quad fits.
     fn room_for_quad(&self) -> bool {
         self.quads.len() + self.over.quads.len() < self.limits.quads
-    }
-
-    /// The rectangle that fills `rect` in `face`'s background.
-    fn filled(&self, rect: PixelRect, face: Face) -> Rect {
-        Rect {
-            position: [rect.x, rect.y],
-            size: [rect.width, rect.height],
-            color: self.theme.background(face),
-        }
-    }
-
-    /// Fills `rect`, if it shows and there is room.
-    fn fill(&mut self, rect: Option<PixelRect>, face: Face) {
-        if let Some(rect) = rect.filter(|_| self.room_for_rect()) {
-            self.rects.push(self.filled(rect, face));
-        }
-    }
-
-    /// Fills `rect` in `color`, linear, if it shows and there is room.
-    fn fill_color(&mut self, rect: Option<PixelRect>, color: [f32; 4]) {
-        if let Some(rect) = rect.filter(|_| self.room_for_rect()) {
-            self.rects.push(Rect {
-                position: [rect.x, rect.y],
-                size: [rect.width, rect.height],
-                color,
-            });
-        }
-    }
-
-    /// Fills `rect` in `face`'s background at `strength`, from 1 down to 0, over what is
-    /// behind it, if it shows and there is room.
-    fn fill_faded(&mut self, rect: Option<PixelRect>, face: Face, strength: f32) {
-        let start = self.rects.len();
-        self.fill(rect, face);
-        if let Some(rect) = self.rects.get_mut(start) {
-            rect.color[3] *= strength.clamp(0.0, 1.0);
-        }
     }
 
     /// Adds what `row` shows, its plain text in what `faces` says, but the glyphs a label in
@@ -272,6 +238,7 @@ impl Scene {
                 keys: Keys::default(),
                 over: Over::default(),
                 decode: Decode::default(),
+                default_alpha: 1.0,
             },
             layers: Vec::new(),
         }
@@ -280,6 +247,16 @@ impl Scene {
     /// Draws the next frame in `theme`'s colours. Nothing is shaped or rasterized again.
     pub(crate) fn set_theme(&mut self, theme: Theme) {
         self.draws.theme = theme;
+    }
+
+    /// Draws the next frame's default background at `alpha`, as the clear is (ADR 0257).
+    pub(crate) fn set_default_alpha(&mut self, alpha: f32) {
+        self.draws.default_alpha = alpha;
+    }
+
+    /// The default background's alpha the frame was built at, which the clear must take.
+    pub(crate) fn default_alpha(&self) -> f32 {
+        self.draws.default_alpha
     }
 
     pub(crate) fn theme(&self) -> &Theme {
@@ -529,7 +506,7 @@ fn draw_pane<G: GlyphSource>(
 /// its rules, but a view's, which its fills are drawn around.
 fn draw_behind(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: CellMetrics) {
     if let Some(face) = pane.background {
-        draws.fill(layout.frame_cells(pane.region), face);
+        draws.fill_unless_clear(layout.frame_cells(pane.region), face, pane.layer);
     }
     draw_panel(draws, pane, metrics);
     if !matches!(&pane.content, PaneContent::Text(_)) {
@@ -546,7 +523,8 @@ fn draw_shapes(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: Cel
         }
         PaneContent::Icons(icons) => draw_icons(draws, icons, layout, pane.region),
         PaneContent::Rule { ink, above, below } => {
-            draw_rule(draws, layout, pane.region, [above, ink, below], metrics);
+            let faces = [above, ink, below];
+            draw_rule(draws, (layout, pane.layer), pane.region, faces, metrics);
         }
         PaneContent::Text(_)
         | PaneContent::Lines(_)
@@ -579,6 +557,9 @@ fn held_rects(pane: &Pane<'_>, cursor: Option<CellRect>, hollow: bool) -> usize 
 
 #[cfg(test)]
 mod placed_tests;
+
+#[cfg(test)]
+mod translucent_tests;
 
 #[cfg(test)]
 mod tests {
