@@ -1,5 +1,5 @@
 //! The tests of `[ui]` in [`parse`](super::parse): `marks`' two values, and what is reported of
-//! a bad one (ADR 0231).
+//! a bad one (ADR 0231); `unfocused_translucency`'s range (ADR 0257).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
@@ -11,9 +11,21 @@ fn ui_marks_are_images_or_text() {
     let f = Fixture::new();
     let loaded = f.parse("[ui]\nmarks = \"text\"\n");
     assert!(loaded.problems.is_empty());
-    assert_eq!(loaded.settings.ui, Ui { marks: Some(false) });
+    assert_eq!(
+        loaded.settings.ui,
+        Ui {
+            marks: Some(false),
+            ..Ui::default()
+        }
+    );
     let loaded = f.parse("[ui]\nmarks = \"images\"\n");
-    assert_eq!(loaded.settings.ui, Ui { marks: Some(true) });
+    assert_eq!(
+        loaded.settings.ui,
+        Ui {
+            marks: Some(true),
+            ..Ui::default()
+        }
+    );
     let loaded = f.parse("[ui]\nmarks = \"icons\"\nsize = 2\n");
     assert_eq!(
         messages(&loaded),
@@ -23,4 +35,68 @@ fn ui_marks_are_images_or_text() {
         ]
     );
     assert_eq!(loaded.settings.ui, Ui::default());
+}
+
+/// `[ui] unfocused_translucency` as parsed from `value`, with the problems reported.
+fn translucency(value: &str) -> (Option<u8>, Vec<String>) {
+    let f = Fixture::new();
+    let loaded = f.parse(&format!("[ui]\nunfocused_translucency = {value}\n"));
+    (loaded.settings.ui.unfocused_translucency, messages(&loaded))
+}
+
+#[test]
+fn ui_unfocused_translucency_is_absent_by_default() {
+    let f = Fixture::new();
+    assert_eq!(f.parse("[ui]\n").settings.ui.unfocused_translucency, None);
+}
+
+#[test]
+fn ui_unfocused_translucency_takes_numbers_from_0_to_0_9() {
+    let none: Vec<String> = Vec::new();
+    assert_eq!(translucency("0.0"), (Some(0), none.clone()));
+    assert_eq!(translucency("0.4"), (Some(40), none.clone()));
+    assert_eq!(translucency("0.9"), (Some(90), none.clone()));
+    // A whole number is a number too.
+    assert_eq!(translucency("0"), (Some(0), none));
+}
+
+#[test]
+fn ui_unfocused_translucency_out_of_range_is_reported_and_clamped() {
+    assert_eq!(
+        translucency("-0.1"),
+        (
+            Some(0),
+            vec![
+                "2:26: [ui] unfocused_translucency takes a number from 0 to 0.9, not -0.1; clamped"
+                    .to_owned()
+            ]
+        )
+    );
+    assert_eq!(
+        translucency("1.5"),
+        (
+            Some(90),
+            vec![
+                "2:26: [ui] unfocused_translucency takes a number from 0 to 0.9, not 1.5; clamped"
+                    .to_owned()
+            ]
+        )
+    );
+}
+
+#[test]
+fn ui_unfocused_translucency_of_another_type_is_reported_and_ignored() {
+    assert_eq!(
+        translucency("\"x\""),
+        (
+            None,
+            vec![
+                "2:26: [ui] unfocused_translucency takes a number from 0 to 0.9, not a string"
+                    .to_owned()
+            ]
+        )
+    );
+    let (value, problems) = translucency("nan");
+    assert_eq!(value, None);
+    assert_eq!(problems.len(), 1, "{problems:?}");
 }

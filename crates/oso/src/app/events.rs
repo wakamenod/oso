@@ -277,6 +277,8 @@ impl App {
         if let Some(focused) = focus_after(&event) {
             self.terminals.focused = focused;
             self.note_window_in_front(focused);
+            // Before the next frame, so that focus draws opaque at once (ADR 0257).
+            self.apply_translucency();
         }
         if let Event::Occluded(hidden) = event {
             self.note_window_hidden(hidden);

@@ -62,6 +62,7 @@ mod starts;
 mod syntax;
 mod terminals;
 mod theme_file;
+mod translucency;
 mod trims;
 mod user_event;
 mod utc_offset;

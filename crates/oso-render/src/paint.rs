@@ -125,9 +125,16 @@ impl Painter {
             .prepare(device, queue, self.scene.rects(), shapes);
     }
 
-    /// Records the prepared frame into `view`.
-    pub(crate) fn encode(&self, encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView) {
-        let [r, g, b, a] = self.scene.theme().background(Face::Text).map(f64::from);
+    /// Records the prepared frame into `view`, its background at `alpha`: below 1 only for a
+    /// presented frame while the window is unfocused (ADR 0257).
+    pub(crate) fn encode(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        alpha: f32,
+    ) {
+        let wgpu::Color { r, g, b, a } =
+            clear_color(self.scene.theme().background(Face::Text), alpha);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Panes"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -135,7 +142,7 @@ impl Painter {
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    // Clear with the editor background color.
+                    // Clear with the editor background color, premultiplied.
                     load: wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a }),
                     store: wgpu::StoreOp::Store,
                 },
@@ -152,6 +159,20 @@ impl Painter {
             self.image.render(&mut pass, layer.images.clone());
             self.text.render(&mut pass, layer.quads.clone());
         }
+    }
+}
+
+/// The clear's colour: `background` with its alpha times `alpha`, premultiplied, as Core
+/// Animation composites a layer that is not opaque (ADR 0257). The values are linear, as the
+/// surface's format is sRGB. At `alpha` 1 an opaque background is unchanged.
+fn clear_color(background: [f32; 4], alpha: f32) -> wgpu::Color {
+    let [r, g, b, own] = background.map(f64::from);
+    let a = own * f64::from(alpha.clamp(0.0, 1.0));
+    wgpu::Color {
+        r: r * a,
+        g: g * a,
+        b: b * a,
+        a,
     }
 }
 
@@ -283,7 +304,18 @@ mod tests {
         panes: &[Pane<'_>],
         system: &mut dyn TextSystem,
         theme: Theme,
+        target: (u32, u32, wgpu::TextureFormat),
+    ) -> Vec<u8> {
+        render_at(panes, system, theme, target, 1.0)
+    }
+
+    /// As [`render`], with the background at `alpha` (ADR 0257).
+    fn render_at(
+        panes: &[Pane<'_>],
+        system: &mut dyn TextSystem,
+        theme: Theme,
         (width, height, format): (u32, u32, wgpu::TextureFormat),
+        alpha: f32,
     ) -> Vec<u8> {
         let (device, queue) = gpu();
         let mut painter = Painter::new(device, format, width as f32, height as f32, theme);
@@ -325,7 +357,7 @@ mod tests {
         });
         let mut encoder = device.create_command_encoder(&Default::default());
         let view = texture.create_view(&Default::default());
-        painter.encode(&mut encoder, &view);
+        painter.encode(&mut encoder, &view, alpha);
         encoder.copy_texture_to_buffer(
             texture.as_image_copy(),
             wgpu::TexelCopyBufferInfo {
@@ -392,6 +424,106 @@ mod tests {
 
     const INK: fn() -> [f32; 4] = || theme().foreground(Face::Text);
     const PAPER: fn() -> [f32; 4] = || theme().background(Face::Text);
+
+    fn alpha(pixels: &[u8], x: u32, y: u32) -> u8 {
+        pixels[((y * WIDTH + x) * 4 + 3) as usize]
+    }
+
+    // --- A translucent background (ADR 0257) ---
+
+    #[test]
+    fn the_clear_is_the_background_premultiplied_at_the_alpha() {
+        let paper = [0.5, 0.25, 0.125, 1.0];
+        let clear = clear_color(paper, 0.6);
+        let close = |got: f64, want: f64| (got - want).abs() < 1e-6;
+        assert!(close(clear.r, 0.3), "{clear:?}");
+        assert!(close(clear.g, 0.15), "{clear:?}");
+        assert!(close(clear.b, 0.075), "{clear:?}");
+        assert!(close(clear.a, 0.6), "{clear:?}");
+    }
+
+    #[test]
+    fn at_alpha_one_the_clear_is_the_background_as_before() {
+        let paper = [0.5, 0.25, 0.125, 1.0];
+        let clear = clear_color(paper, 1.0);
+        assert_eq!([clear.r, clear.g, clear.b, clear.a], paper.map(f64::from));
+        // Out of range is clamped.
+        assert_eq!(clear_color(paper, 1.5), clear);
+        assert_eq!(clear_color(paper, -1.0).a, 0.0);
+    }
+
+    /// A pane of text with no fill, on the clear, and one filled in the region's face.
+    fn text_and_region<'a>(lines: &'a [&'a [Span<'a>]]) -> [Pane<'a>; 2] {
+        [
+            pane(0, (1, 1, 1, 4), 0, None, lines),
+            pane(1, (3, 1, 1, 4), 0, Some(Face::Region), &[]),
+        ]
+    }
+
+    #[test]
+    #[ignore = "needs a GPU"]
+    fn a_translucent_background_reads_back_premultiplied() {
+        let pixels = render_at(
+            &[],
+            &mut Blocks(255),
+            theme(),
+            (WIDTH, HEIGHT, wgpu::TextureFormat::Rgba8Unorm),
+            0.6,
+        );
+        let paper = PAPER();
+        for (x, y) in [(0, 0), (64, 64), (127, 127)] {
+            let a = i32::from(alpha(&pixels, x, y));
+            assert!((a - 153).abs() <= 1, "alpha at ({x}, {y}): {a}");
+            let want = eight_bit([paper[0] * 0.6, 0.0, 0.0, 1.0]);
+            let got = i32::from(red(&pixels, x, y));
+            assert!(
+                (got - want).abs() <= 1,
+                "red at ({x}, {y}): {got}, not {want}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "needs a GPU"]
+    fn glyphs_and_fills_of_their_own_stay_opaque_on_a_translucent_background() {
+        let word = [Span {
+            text: "xx",
+            face: Face::Text,
+        }];
+        let lines: [&[Span<'_>]; 1] = [&word];
+        let target = (WIDTH, HEIGHT, wgpu::TextureFormat::Rgba8Unorm);
+        let pixels = render_at(
+            &text_and_region(&lines),
+            &mut Blocks(255),
+            theme(),
+            target,
+            0.6,
+        );
+        assert_eq!(alpha(&pixels, 22, 38), 255, "a glyph's core");
+        assert_is(&pixels, (22, 38), INK(), "a glyph's core");
+        assert_eq!(alpha(&pixels, 22, 78), 255, "the region's fill");
+        let a = i32::from(alpha(&pixels, 52, 38));
+        assert!((a - 153).abs() <= 1, "the background past the glyphs: {a}");
+    }
+
+    #[test]
+    #[ignore = "needs a GPU"]
+    fn at_alpha_one_every_pixel_is_opaque_as_captures_draw() {
+        let word = [Span {
+            text: "xx",
+            face: Face::Text,
+        }];
+        let lines: [&[Span<'_>]; 1] = [&word];
+        let target = (WIDTH, HEIGHT, wgpu::TextureFormat::Rgba8Unorm);
+        let pixels = render_at(
+            &text_and_region(&lines),
+            &mut Blocks(255),
+            theme(),
+            target,
+            1.0,
+        );
+        assert!(pixels.chunks_exact(4).all(|pixel| pixel[3] == 255));
+    }
 
     #[test]
     #[ignore = "needs a GPU"]

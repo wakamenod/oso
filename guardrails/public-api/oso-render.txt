@@ -614,8 +614,7 @@ pub oso_render::Panel::marked: core::option::Option<oso_core::frame::CellRect>
 pub oso_render::Panel::selected: core::option::Option<oso_core::frame::CellRect>
 pub struct oso_render::RenderState
 impl oso_render::RenderState
-pub fn oso_render::RenderState::capture(&mut self, &[oso_render::Pane<'_>]) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
-impl oso_render::RenderState
+pub fn oso_render::RenderState::background_alpha(&self) -> f32
 pub fn oso_render::RenderState::cell_metrics(&self) -> oso_platform::text::CellMetrics
 pub fn oso_render::RenderState::frame_size(&self) -> oso_core::frame::FrameSize
 pub fn oso_render::RenderState::last_frame_times(&self) -> oso_render::FrameTimes
@@ -624,9 +623,12 @@ pub fn oso_render::RenderState::pixel_grid(&self) -> oso_core::frame::PixelGrid
 pub fn oso_render::RenderState::presented_frames(&self) -> u64
 pub fn oso_render::RenderState::render(&mut self, &[oso_render::Pane<'_>], &dyn core::ops::function::Fn() -> (u32, u32)) -> core::result::Result<oso_render::Redraw, oso_render::RenderError>
 pub fn oso_render::RenderState::resize(&mut self, u32, u32) -> oso_render::Redraw
+pub fn oso_render::RenderState::set_background_alpha(&mut self, f32) -> oso_render::Redraw
 pub fn oso_render::RenderState::set_text_system(&mut self, alloc::boxed::Box<dyn oso_platform::text::TextSystem>, alloc::boxed::Box<dyn oso_platform::text::TextSystem>) -> oso_render::Redraw
 pub fn oso_render::RenderState::set_theme(&mut self, &str) -> core::option::Option<oso_render::Redraw>
 pub fn oso_render::RenderState::surface_size(&self) -> (u32, u32)
+impl oso_render::RenderState
+pub fn oso_render::RenderState::capture(&mut self, &[oso_render::Pane<'_>]) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
 impl oso_render::RenderState
 pub fn oso_render::RenderState::gpu_info(&self) -> oso_render::GpuInfo
 pub struct oso_render::RowPicture<'a>

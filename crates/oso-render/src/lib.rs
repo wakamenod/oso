@@ -34,6 +34,8 @@ use theme::{Theme, themes};
 
 use std::sync::Arc;
 
+use wgpu::CompositeAlphaMode as M;
+
 use oso_core::frame::{FrameSize, PixelGrid};
 use oso_platform::text::{CellMetrics, TextSystem};
 
@@ -109,6 +111,21 @@ pub(crate) fn surface_action(status: Option<&wgpu::CurrentSurfaceTexture>) -> Su
     }
 }
 
+/// The surface's alpha mode for a background at `alpha`, of the `modes` it offers (ADR 0257).
+/// Below 1 one that is not opaque: `PostMultiplied`, Metal's, which Core Animation still reads
+/// as premultiplied, else `PreMultiplied`, else `None`. At 1 `Opaque`, else the first mode.
+pub(crate) fn alpha_mode_for(alpha: f32, modes: &[M]) -> Option<M> {
+    if alpha < 1.0 {
+        [M::PostMultiplied, M::PreMultiplied]
+            .into_iter()
+            .find(|mode| modes.contains(mode))
+    } else {
+        Some(M::Opaque)
+            .filter(|mode| modes.contains(mode))
+            .or(modes.first().copied())
+    }
+}
+
 /// A frame that could not be drawn. None of these are fatal: the frame is
 /// skipped, and the next requested frame tries again.
 #[derive(Debug)]
@@ -139,9 +156,9 @@ impl std::fmt::Display for RenderError {
 impl std::error::Error for RenderError {}
 
 /// Logs the GPU and the surface's setup.
-fn log_setup(info: &wgpu::AdapterInfo, config: &wgpu::SurfaceConfiguration) {
+fn log_setup(info: &wgpu::AdapterInfo, config: &wgpu::SurfaceConfiguration, alphas: &[M]) {
     log::debug!(
-        "wgpu backend {:?}, adapter {:?} ({:?}), present mode {:?}, frame latency {}",
+        "wgpu backend {:?}, adapter {:?} ({:?}), present mode {:?}, frame latency {}, alpha modes {alphas:?}",
         info.backend,
         info.name,
         info.device_type,
@@ -177,6 +194,9 @@ pub struct RenderState {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
+    /// The surface's alpha modes, and the presented frames' background alpha (ADR 0257).
+    alpha_modes: Vec<M>,
+    background_alpha: f32,
     painter: Painter,
     /// The built-in themes, and which one is drawn (ADR 0089).
     themes: Vec<Theme>,
@@ -284,7 +304,7 @@ impl RenderState {
         surface.configure(&device, &config);
 
         let info = adapter.get_info();
-        log_setup(&info, &config);
+        log_setup(&info, &config, &surface_caps.alpha_modes);
 
         // 6. Initialize the shape and text renderers.
         let themes = themes();
@@ -303,6 +323,8 @@ impl RenderState {
             device,
             queue,
             config,
+            alpha_modes: surface_caps.alpha_modes,
+            background_alpha: 1.0,
             painter,
             themes,
             theme: 0,
@@ -378,6 +400,31 @@ impl RenderState {
     /// The size of the surface in physical pixels, as last configured.
     pub fn surface_size(&self) -> (u32, u32) {
         (self.config.width, self.config.height)
+    }
+
+    /// Draws the presented frames' background at `alpha`, clamped to 0..=1, in an alpha mode
+    /// that is not opaque below 1 (ADR 0257); captures draw at 1. A surface with no such mode,
+    /// as the setup's log says, stays at 1. A change of mode configures the surface again.
+    pub fn set_background_alpha(&mut self, alpha: f32) -> Redraw {
+        let alpha = if alpha < 1.0 { alpha.max(0.0) } else { 1.0 };
+        let mode = alpha_mode_for(alpha, &self.alpha_modes);
+        let Some(mode) = mode.filter(|_| alpha != self.background_alpha) else {
+            return Redraw::NotNeeded;
+        };
+        if mode != self.config.alpha_mode {
+            self.config.alpha_mode = mode;
+            // A lost surface created again later takes this config, so the mode holds.
+            if let Some(surface) = &self.surface {
+                surface.configure(&self.device, &self.config);
+            }
+        }
+        self.background_alpha = alpha;
+        Redraw::Needed
+    }
+
+    /// The presented frames' background alpha, as [`Self::set_background_alpha`] left it.
+    pub fn background_alpha(&self) -> f32 {
+        self.background_alpha
     }
 
     /// Reconfigures the surface and updates the orthographic matrix on window
@@ -496,7 +543,8 @@ impl RenderState {
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
 
-        self.painter.encode(&mut encoder, &target);
+        self.painter
+            .encode(&mut encoder, &target, self.background_alpha);
 
         self.queue.submit(std::iter::once(encoder.finish()));
         output.present();
@@ -547,8 +595,44 @@ impl RenderState {
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_RETRIES, SurfaceAction, count_failed_frame, platform_backend, surface_action};
+    use super::{
+        MAX_RETRIES, SurfaceAction, alpha_mode_for, count_failed_frame, platform_backend,
+        surface_action,
+    };
+    use wgpu::CompositeAlphaMode as M;
     use wgpu::CurrentSurfaceTexture as S;
+
+    // --- The background's alpha mode (ADR 0257) ---
+
+    #[test]
+    fn a_translucent_background_takes_post_multiplied_as_metal_offers() {
+        let metal = [M::Opaque, M::PostMultiplied];
+        assert_eq!(alpha_mode_for(0.6, &metal), Some(M::PostMultiplied));
+        assert_eq!(alpha_mode_for(0.0, &metal), Some(M::PostMultiplied));
+    }
+
+    #[test]
+    fn a_translucent_background_falls_back_to_pre_multiplied() {
+        let modes = [M::Opaque, M::PreMultiplied];
+        assert_eq!(alpha_mode_for(0.6, &modes), Some(M::PreMultiplied));
+        let both = [M::PreMultiplied, M::PostMultiplied];
+        assert_eq!(alpha_mode_for(0.6, &both), Some(M::PostMultiplied));
+    }
+
+    #[test]
+    fn an_opaque_only_surface_cannot_be_translucent() {
+        assert_eq!(alpha_mode_for(0.6, &[M::Opaque]), None);
+        assert_eq!(alpha_mode_for(0.6, &[M::Opaque, M::Inherit]), None);
+    }
+
+    #[test]
+    fn an_opaque_background_takes_opaque_or_the_first_mode() {
+        assert_eq!(
+            alpha_mode_for(1.0, &[M::PostMultiplied, M::Opaque]),
+            Some(M::Opaque)
+        );
+        assert_eq!(alpha_mode_for(1.0, &[M::Inherit]), Some(M::Inherit));
+    }
 
     // --- Surface status mapping ---
     // `Success` and `Suboptimal` carry a texture and need a GPU to construct.

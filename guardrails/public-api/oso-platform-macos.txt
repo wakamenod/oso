@@ -1272,6 +1272,7 @@ pub fn oso_platform::window::Window::set_ime_preedit(&self, core::option::Option
 pub fn oso_platform::window::Window::set_outer_position(&self, i32, i32)
 pub fn oso_platform::window::Window::set_pointer_motion(&self, bool)
 pub fn oso_platform::window::Window::set_secure_input(&self, bool)
+pub fn oso_platform::window::Window::set_translucent(&self, bool)
 pub fn oso_platform::window::Window::set_visible(&self, bool)
 impl oso_platform::window::Window
 pub fn oso_platform::window::Window::post_click(&self, u32, u32) -> bool

@@ -91,6 +91,7 @@ mod starts;
 mod starts_wait;
 mod tangle;
 mod terminal;
+mod translucency;
 mod undo;
 mod usage;
 mod windows;

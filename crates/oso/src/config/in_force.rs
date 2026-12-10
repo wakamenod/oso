@@ -173,6 +173,10 @@ pub struct InForce {
     /// `[ui] marks`: whether oso's marks draw as images (ADR 0231). Read each frame, so that a
     /// change applies at once.
     pub marks_as_images: bool,
+    /// `[ui] unfocused_translucency`, in hundredths: how translucent the background is while
+    /// the window is unfocused, 0 for off (ADR 0257). Read at each change of focus, and at once
+    /// after a look while unfocused.
+    pub unfocused_translucency: u8,
     /// Whether the agent channel starts at launch.
     pub agent_channel_start: bool,
     /// What a save cleans of whitespace: nothing, the lines edited since, or the whole buffer
@@ -259,6 +263,10 @@ pub struct InForce {
 /// How many pages shown in no window stay open unless `[browser] hidden_pages` says (ADR 0206).
 pub const HIDDEN_PAGES: usize = 8;
 
+/// `[ui] unfocused_translucency`'s default, in hundredths: a background alpha of 0.6 while
+/// unfocused. 0.25 went unnoticed with a dark theme, 0.5 showed the desktop clearly (ADR 0257).
+pub const UNFOCUSED_TRANSLUCENCY: u8 = 40;
+
 impl InForce {
     /// The compiled-in values, for `themes`, the built-in themes' names, the default first:
     /// the default theme, the first two themes, ADR 0026's aids, no channel, no cleanup and
@@ -272,6 +280,7 @@ impl InForce {
             pair: [first.to_owned(), second.to_owned()],
             aids: VisualAids::default(),
             marks_as_images: true,
+            unfocused_translucency: UNFOCUSED_TRANSLUCENCY,
             agent_channel_start: false,
             trim_whitespace: TrimOnSave::Off,
             indent_on_save: IndentOnSave::Off,
@@ -329,6 +338,8 @@ impl InForce {
                 line_numbers: or(aids.line_numbers, compiled.aids.line_numbers),
             },
             marks_as_images: or(settings.ui.marks, compiled.marks_as_images),
+            unfocused_translucency: (settings.ui.unfocused_translucency)
+                .unwrap_or(compiled.unfocused_translucency),
             agent_channel_start: settings
                 .agent_channel_start
                 .unwrap_or(compiled.agent_channel_start),
@@ -552,6 +563,7 @@ mod tests {
                 pair: ["dusk".to_owned(), "light".to_owned()],
                 aids: VisualAids::default(),
                 marks_as_images: true,
+                unfocused_translucency: 40,
                 agent_channel_start: false,
                 trim_whitespace: TrimOnSave::Off,
                 indent_on_save: IndentOnSave::Off,
@@ -621,7 +633,10 @@ mod tests {
                 line_numbers: Some(true),
                 ..Aids::default()
             },
-            ui: Ui { marks: Some(false) },
+            ui: Ui {
+                marks: Some(false),
+                unfocused_translucency: Some(25),
+            },
             agent_channel_start: Some(true),
             save: Save {
                 trim_whitespace: Some(TrimOnSave::All),
@@ -655,6 +670,7 @@ mod tests {
                     line_numbers: true,
                 },
                 marks_as_images: false,
+                unfocused_translucency: 25,
                 agent_channel_start: true,
                 trim_whitespace: TrimOnSave::All,
                 indent_on_save: IndentOnSave::Edited,

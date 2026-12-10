@@ -229,6 +229,11 @@ impl Window {
         self.0.set_pointer_motion(wanted);
     }
 
+    /// Whether the window shows what is behind its translucent background (ADR 0257).
+    pub(super) fn set_translucent(&self, translucent: bool) {
+        self.0.set_translucent(translucent);
+    }
+
     /// Whether the app wants secure input (ADR 0073).
     pub(super) fn set_secure_input(&self, wanted: bool) {
         self.0.set_secure_input(wanted);
