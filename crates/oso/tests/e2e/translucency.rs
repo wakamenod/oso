@@ -1,16 +1,19 @@
 //! The background while the window is unfocused (ADR 0257): translucent at
 //! `[ui] unfocused_translucency` while unfocused, opaque again on focus, a new strength applied
 //! at once while unfocused, and the dev screenshot opaque and unchanged throughout, a terminal
-//! and the divider beside it too. Focus comes through the dev socket's `focus`, as a real focus
-//! change would.
+//! and the divider beside it too. Its text dims while unfocused (ADR 0260) and comes back on
+//! focus, as a screenshot asked `as_presented` shows. Focus comes through the dev socket's
+//! `focus`, as a real focus change would.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The setting's
-//! range is in the tests of config, the clear's pixels in the renderer's pixel tests.
+//! range is in the tests of config, the clear's and the glyphs' pixels in the renderer's pixel
+//! tests, and the dimming's curve in its unit tests.
 
 use serde_json::json;
 
 use super::config::{replace, with_config};
 use super::harness::App;
+use super::png::Png;
 
 /// A table this oso does not know, so that a look at the file says something.
 const SAID: &str = "[later]\n";
@@ -133,4 +136,66 @@ fn a_terminal_beside_a_window_keeps_screenshots_opaque_and_unchanged() {
     );
     focus(&mut app, true);
     wait_for_alpha(&mut app, 1.0, "opaque again on focus");
+}
+
+/// A screenshot of the frame as the window presents it: translucent and dimmed while unfocused.
+fn presented(app: &mut App) -> Png {
+    let shot = app.call("screenshot", Some(json!({ "as_presented": true })));
+    let path = shot["path"].as_str().expect("a screenshot has a path");
+    Png::read(std::path::Path::new(path)).unwrap_or_else(|e| panic!("the screenshot: {e}"))
+}
+
+/// How far apart two pixels' colours are, summed over red, green and blue.
+fn distance(a: &[u8], b: &[u8]) -> i32 {
+    (0..3)
+        .map(|i| (i32::from(a[i]) - i32::from(b[i])).abs())
+        .sum()
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn text_dims_while_unfocused_and_comes_back_on_focus() {
+    let (scratch, config) =
+        with_config("translucency-dim", b"[ui]\nunfocused_translucency = 0.4\n");
+    // Text away from the cursor, which stays on the first line, so that only glyphs change.
+    let file = scratch.write("dim.txt", b"\n\nMMMMMMMM MMMMMMMM\n");
+    let mut app = App::start_with_config(None, scratch.path(), &config);
+    app.wait_until_ready();
+    app.visual_aids_off();
+    app.open_file(&file);
+    app.wait_for("the file's text", |state| {
+        state["text"]["rows"][2] == "MMMMMMMM MMMMMMMM"
+    });
+    focus(&mut app, false);
+    wait_for_alpha(&mut app, 0.6, "translucent at the file's strength");
+    let opaque = app.screenshot();
+    let shown = presented(&mut app);
+    assert_eq!((shown.width, shown.height), (opaque.width, opaque.height));
+
+    // The background is the clear's, translucent, so a pixel that stays opaque and changes is
+    // a glyph's. The one furthest from the background is a glyph's core.
+    let background = &opaque.rgba[..4];
+    let pixels = || opaque.rgba.chunks_exact(4).zip(shown.rgba.chunks_exact(4));
+    let (was, now) = pixels()
+        .filter(|(was, now)| now[3] == 255 && was != now)
+        .max_by_key(|(was, _)| distance(was, background))
+        .expect("some opaque pixel is dimmed");
+    let (before, after) = (distance(was, background), distance(now, background));
+    assert!(
+        before >= 60 && after * 10 <= before * 8,
+        "a glyph's core {was:?} goes toward the background {background:?}, not to {now:?}"
+    );
+    assert!(
+        pixels().any(|(_, now)| now[3] < 255),
+        "the background shows through"
+    );
+
+    focus(&mut app, true);
+    wait_for_alpha(&mut app, 1.0, "opaque again on focus");
+    let opaque = app.screenshot();
+    let shown = presented(&mut app);
+    assert!(
+        shown.rgba == opaque.rgba,
+        "focused, the window presents what a screenshot shows: no glyph dimmed"
+    );
 }

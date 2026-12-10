@@ -272,6 +272,22 @@ impl Theme {
 /// about VS Code's opacity of 0.67.
 pub(crate) const FADED: f32 = 0.35;
 
+/// How far text is dimmed at the most, as the translucency nears 1: the curve's ceiling.
+const UNFOCUSED_DIM_CEILING: f32 = 0.75;
+/// The translucency at which text is dimmed half [`UNFOCUSED_DIM_CEILING`]: the curve's knee.
+const UNFOCUSED_DIM_KNEE: f32 = 0.6;
+
+/// How far text is mixed toward its background in sRGB, 0 to 1, in a frame whose background is
+/// at `alpha` (ADR 0260). The translucency `t` is
+/// `1 - alpha`, and the dimming `UNFOCUSED_DIM_CEILING * t / (t + UNFOCUSED_DIM_KNEE)`: 0 while opaque, so focused
+/// frames and captures are as before, 0.3 at the default translucency of 0.4 and 0.45 at the
+/// most, 0.9. It rises fast at first, so that the default reads as inactive, then slowly, so
+/// that 0.9 stays readable.
+pub(crate) fn unfocused_dim(alpha: f32) -> f32 {
+    let t = (1.0 - alpha).clamp(0.0, 1.0);
+    UNFOCUSED_DIM_CEILING * t / (t + UNFOCUSED_DIM_KNEE)
+}
+
 /// `face`'s foreground faded toward the text's background in sRGB, [`FADED`] of the way or less,
 /// as far as keeps it at [`FADED_FLOOR`] on the background and the current line's band, in
 /// linear RGB (ADR 0138). A face already near its floor, such as a comment, fades less.
@@ -436,7 +452,7 @@ pub(crate) fn luminance(color: [f32; 4]) -> f32 {
 }
 
 /// WCAG's contrast ratio of two linear colours.
-fn contrast(a: [f32; 4], b: [f32; 4]) -> f32 {
+pub(crate) fn contrast(a: [f32; 4], b: [f32; 4]) -> f32 {
     let (a, b) = (luminance(a) + 0.05, luminance(b) + 0.05);
     a.max(b) / a.min(b)
 }
@@ -452,6 +468,20 @@ pub(crate) fn corrected_coverage(coverage: f32, ink: f32, paper: f32, gamma: Tex
     let native = decode(coverage * encode(ink) + (1.0 - coverage) * encode(paper));
     let wanted = ((native - paper) / (ink - paper)).clamp(0.0, 1.0);
     coverage + (wanted - coverage) * gamma.strength
+}
+
+/// `ink` mixed `dim` of the way toward `paper` in sRGB, both linear, as dimmed text is drawn
+/// while the window is unfocused (ADR 0257). The text shader does the same (`text.wgsl`), and
+/// the tests compare the two.
+#[cfg(test)]
+pub(crate) fn unfocused_ink(ink: [f32; 4], paper: [f32; 4], dim: f32) -> [f32; 4] {
+    let mix = |ink: f32, paper: f32| decode(encode(ink) + (encode(paper) - encode(ink)) * dim);
+    [
+        mix(ink[0], paper[0]),
+        mix(ink[1], paper[1]),
+        mix(ink[2], paper[2]),
+        ink[3],
+    ]
 }
 
 #[cfg(test)]
@@ -2179,5 +2209,75 @@ pub(crate) mod tests {
             let srgb = coverage * encode(ink) + (1.0 - coverage) * encode(paper);
             assert!((encode(linear) - srgb).abs() < 1e-4, "{coverage}");
         }
+    }
+
+    // --- Text dimmed while unfocused (ADR 0260) ---
+
+    /// The dimming at the setting's translucency `t`.
+    fn dim_at(t: f32) -> f32 {
+        unfocused_dim(1.0 - t)
+    }
+
+    #[test]
+    fn opaque_frames_are_not_dimmed() {
+        assert_eq!(unfocused_dim(1.0), 0.0);
+        assert_eq!(unfocused_dim(1.5), 0.0, "out of range is clamped");
+    }
+
+    #[test]
+    fn the_dimming_is_clear_at_the_default_and_bounded_at_the_most() {
+        let close = |got: f32, want: f32| (got - want).abs() < 1e-3;
+        assert!(close(dim_at(0.4), 0.3), "the default: {}", dim_at(0.4));
+        assert!(close(dim_at(0.9), 0.45), "the most: {}", dim_at(0.9));
+        // It rises with the setting, faster first.
+        let steps: Vec<f32> = (0..=9).map(|i| dim_at(i as f32 / 10.0)).collect();
+        for pair in steps.windows(2) {
+            assert!(pair[0] < pair[1], "{steps:?}");
+        }
+        assert!(steps[1] - steps[0] > steps[9] - steps[8], "{steps:?}");
+    }
+
+    #[test]
+    fn dimmed_text_stays_readable_at_the_most_in_every_theme() {
+        for theme in themes() {
+            let (ink, paper) = (theme.foreground(Face::Text), theme.background(Face::Text));
+            let at = |t| contrast(unfocused_ink(ink, paper, dim_at(t)), paper);
+            assert!(
+                at(0.4) < contrast(ink, paper) * 0.7,
+                "{}: {}",
+                theme.name(),
+                at(0.4)
+            );
+            assert!(at(0.4) >= 5.0, "{}: {}", theme.name(), at(0.4));
+            assert!(at(0.9) >= 3.5, "{}: {}", theme.name(), at(0.9));
+        }
+    }
+
+    /// Below ADR 0089's floors while unfocused, but a floor still (ADR 0260): every face drawn on its own
+    /// background at 3:1 or more focused, labels such as line numbers among them.
+    #[test]
+    fn every_face_keeps_a_floor_while_dimmed() {
+        for theme in themes() {
+            for face in FACES {
+                let (ink, paper) = (theme.foreground(face), theme.background(face));
+                if contrast(ink, paper) < 3.0 {
+                    continue;
+                }
+                let at = |t| contrast(unfocused_ink(ink, paper, dim_at(t)), paper);
+                let name = theme.name();
+                assert!(at(0.4) >= 2.3, "{name} {face:?} at 0.4: {:.2}", at(0.4));
+                assert!(at(0.9) >= 1.9, "{name} {face:?} at 0.9: {:.2}", at(0.9));
+            }
+        }
+    }
+
+    #[test]
+    fn dimming_mixes_in_srgb_and_keeps_the_alpha() {
+        let (white, black) = ([1.0, 1.0, 1.0, 0.5], [0.0, 0.0, 0.0, 1.0]);
+        let half = unfocused_ink(white, black, 0.5);
+        // Halfway in sRGB, 0.5, is about 0.214 in linear light.
+        assert!((half[0] - 0.214).abs() < 1e-3, "{half:?}");
+        assert_eq!(half[3], 0.5);
+        assert_eq!(unfocused_ink(white, black, 0.0), white);
     }
 }

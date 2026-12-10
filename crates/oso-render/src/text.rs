@@ -29,7 +29,7 @@ use crate::atlas::{AtlasGlyph, GlyphAtlas};
 use crate::grid::PlacedGlyph;
 use crate::pane::{Bands, Face};
 use crate::shape::Uniforms;
-use crate::theme::{TextGamma, Theme, luminance};
+use crate::theme::{TextGamma, Theme};
 
 /// Columns shaped beyond the visible ones on each side, and the step the
 /// shaped window moves by.
@@ -57,18 +57,18 @@ pub(crate) struct GlyphInstance {
     uv: [f32; 2],
     color: [f32; 4],
     kind: u32,
-    /// The luminance of the glyph's face's background, which text gamma corrects against
-    /// (ADR 0089). A fill under the glyph, such as the region, may differ from it a little.
-    paper: f32,
+    /// The glyph's face's background in linear RGB, which text gamma corrects against
+    /// (ADR 0089) and dimmed text is mixed toward (ADR 0260). A fill under the glyph, such as
+    /// the region, may differ from it a little.
+    paper: [f32; 3],
 }
 
 impl GlyphInstance {
     /// The same in `color`, on `paper`, as a terminal's cell is drawn (ADR 0120).
     pub(crate) fn inked(self, color: [f32; 4], paper: [f32; 4]) -> Self {
-        let paper = luminance(paper);
         Self {
             color,
-            paper,
+            paper: [paper[0], paper[1], paper[2]],
             ..self
         }
     }
@@ -112,7 +112,7 @@ impl GlyphInstance {
         2 => Float32x2,
         3 => Float32x4,
         4 => Uint32,
-        5 => Float32,
+        5 => Float32x3,
     ];
 
     fn desc() -> wgpu::VertexBufferLayout<'static> {
@@ -345,6 +345,7 @@ impl Layout {
         } else {
             glyph.face
         };
+        let paper = theme.background(face);
         Some(GlyphInstance {
             position: [x + cut_x, y + cut_y],
             size: [w, h],
@@ -354,23 +355,24 @@ impl Layout {
                 GlyphFormat::Coverage => 0,
                 GlyphFormat::Color => 1,
             },
-            paper: luminance(theme.background(face)),
+            paper: [paper[0], paper[1], paper[2]],
         })
     }
 }
 
-/// CPU-side mirror of the WGSL `Uniforms` struct: the projection, and the theme's text gamma.
+/// CPU-side mirror of the WGSL `Uniforms` struct: the projection, the theme's text gamma and
+/// how far text is dimmed.
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]
 struct TextUniforms {
     ortho: Uniforms,
-    /// The gamma's strength, then padding.
-    gamma: [f32; 4],
+    /// The gamma's strength, the dimming while unfocused (ADR 0260), then padding.
+    look: [f32; 4],
 }
 
 impl TextUniforms {
-    fn gamma(gamma: TextGamma) -> [f32; 4] {
-        [gamma.strength, 0.0, 0.0, 0.0]
+    fn look(gamma: TextGamma, dim: f32) -> [f32; 4] {
+        [gamma.strength, dim, 0.0, 0.0]
     }
 }
 
@@ -510,7 +512,7 @@ impl TextRenderer {
     ) -> wgpu::Buffer {
         let uniforms = TextUniforms {
             ortho: Uniforms::new(width, height),
-            gamma: TextUniforms::gamma(gamma),
+            look: TextUniforms::look(gamma, 0.0),
         };
         device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Text Uniform Buffer"),
@@ -534,11 +536,12 @@ impl TextRenderer {
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
     }
 
-    /// Corrects text's coverage with `gamma` from the next frame on (ADR 0089).
-    pub(crate) fn set_gamma(&self, queue: &wgpu::Queue, gamma: TextGamma) {
+    /// Corrects text's coverage with `gamma` (ADR 0089), and mixes its colour `dim` of the way
+    /// toward its background in sRGB (ADR 0257), from the next frame on.
+    pub(crate) fn set_look(&self, queue: &wgpu::Queue, gamma: TextGamma, dim: f32) {
         let offset = std::mem::size_of::<Uniforms>() as wgpu::BufferAddress;
-        let gamma = TextUniforms::gamma(gamma);
-        queue.write_buffer(&self.uniform_buffer, offset, bytemuck::bytes_of(&gamma));
+        let look = TextUniforms::look(gamma, dim);
+        queue.write_buffer(&self.uniform_buffer, offset, bytemuck::bytes_of(&look));
     }
 
     /// The most quads a frame may draw.

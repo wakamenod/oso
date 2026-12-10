@@ -75,8 +75,9 @@ pub enum Method {
 pub enum UiOp {
     /// Handle these key presses, in order.
     SendKeys(Vec<KeyPress>),
-    /// Capture the current frame as a PNG.
-    Screenshot,
+    /// Capture the current frame as a PNG: opaque and undimmed, or as the window presents it,
+    /// translucent and dimmed while unfocused (ADR 0260).
+    Screenshot { as_presented: bool },
     /// Report the editor state, with the selected window's visible text.
     GetState,
     /// Report whole rows of the selected window's buffer.
@@ -210,7 +211,7 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
                 method: Method::Version,
             });
         }
-        "screenshot" => UiOp::Screenshot,
+        "screenshot" => parse_screenshot(params).map_err(|m| bad(&id, m))?,
         "get-state" => UiOp::GetState,
         "take-timings" => UiOp::TakeTimings,
         "open-file" => UiOp::OpenFile(parse_path(params).map_err(|m| bad(&id, m))?),
@@ -316,6 +317,14 @@ fn parse_import_text(params: &Map<String, Value>) -> Result<UiOp, String> {
         offset: parse_size(params, "import-text", "offset")?,
         text: text.clone(),
     })))
+}
+
+/// A screenshot, of the frame as the window presents it if `as_presented` (ADR 0260).
+fn parse_screenshot(params: &Map<String, Value>) -> Result<UiOp, String> {
+    let flag = params.get("as_presented").filter(|flag| !flag.is_null());
+    let as_presented = flag.map_or(Some(false), Value::as_bool);
+    let as_presented = as_presented.ok_or("screenshot's \"as_presented\" is a boolean")?;
+    Ok(UiOp::Screenshot { as_presented })
 }
 
 /// A non-negative integer parameter `name` of `method`.
@@ -672,7 +681,19 @@ mod tests {
         );
         assert_eq!(
             parsed(r#"{"id": 2, "method": "screenshot", "params": {}}"#).method,
-            Method::Ui(UiOp::Screenshot)
+            Method::Ui(UiOp::Screenshot {
+                as_presented: false
+            })
+        );
+        assert_eq!(
+            parsed(r#"{"id": 2, "method": "screenshot", "params": {"as_presented": true}}"#).method,
+            Method::Ui(UiOp::Screenshot { as_presented: true })
+        );
+        assert!(
+            parse(r#"{"method": "screenshot", "params": {"as_presented": 1}}"#)
+                .unwrap_err()
+                .message
+                .contains("as_presented")
         );
         assert_eq!(
             parsed(r#"{"id": 3, "method": "get-state", "params": null}"#).method,

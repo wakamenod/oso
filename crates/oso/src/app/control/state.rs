@@ -27,8 +27,8 @@ impl App {
         // Logical pixels to physical ones, for flows that size in logical pixels, as inline
         // images are (ADR 0246, PR 8).
         state["scale"] = json!(self.view.as_ref().map(|v| v.window.scale_factor()));
-        // The presented frames' background alpha, which a screenshot never shows: captures
-        // draw opaque (ADR 0257). In thousandths, as an f32 widened reads 0.6000000238.
+        // The presented frames' background alpha, which a plain screenshot does not show: it
+        // draws opaque, unless asked `as_presented` (ADR 0260). In thousandths, as an f32 widened reads 0.6000000238.
         let alpha = (self.view.as_ref()).map(|v| v.render_state.background_alpha());
         state["background_alpha"] =
             json!(alpha.map(|alpha| (f64::from(alpha) * 1000.0).round() / 1000.0));

@@ -327,7 +327,7 @@ mod tests {
             | UiOp::Restart(crate::carry::Op::ExportState { .. })
             | UiOp::Restart(crate::carry::Op::ImportState(_))
             | UiOp::Exit { .. } => Ok(json!({})),
-            UiOp::Screenshot => return true,
+            UiOp::Screenshot { .. } => return true,
         };
         let _ = request.reply.send(result);
         true
