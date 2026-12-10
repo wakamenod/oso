@@ -213,3 +213,6 @@ The fills that stand for the default background fade, terminals included, with t
   and 255 on a cell with its own colour, a glyph, a float's body and a float's terminal. The
   `translucency` e2e flow adds a terminal beside a window. Its screenshot stays opaque and
   byte-equal, focused or not.
+- **The flows run on macOS only.** Elsewhere the window stays opaque and `background_alpha`
+  stays 1, as Decision says, so `translucency` is built for macOS alone until a winit build is
+  checked.
