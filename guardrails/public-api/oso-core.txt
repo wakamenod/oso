@@ -147,6 +147,7 @@ pub oso_core::buffer::Mode::SessionMove
 pub oso_core::buffer::Mode::Sessions
 pub oso_core::buffer::Mode::ShellOutput
 pub oso_core::buffer::Mode::SideQuestion
+pub oso_core::buffer::Mode::SpaceFinish
 pub oso_core::buffer::Mode::SpacePulls
 pub oso_core::buffer::Mode::Swift
 pub oso_core::buffer::Mode::Tangle
@@ -3487,6 +3488,9 @@ pub oso_core::editor::SpaceRequest::AskRename
 pub oso_core::editor::SpaceRequest::Close(alloc::string::String)
 pub oso_core::editor::SpaceRequest::Confirmed
 pub oso_core::editor::SpaceRequest::Directory
+pub oso_core::editor::SpaceRequest::Finish(core::option::Option<alloc::string::String>)
+pub oso_core::editor::SpaceRequest::FinishGo
+pub oso_core::editor::SpaceRequest::FinishRefresh
 pub oso_core::editor::SpaceRequest::Instructions
 pub oso_core::editor::SpaceRequest::New(alloc::string::String)
 pub oso_core::editor::SpaceRequest::Pull(oso_core::editor::PullAct)

@@ -146,7 +146,7 @@ impl App {
     /// Archives the sessions of space `at` not archived yet: `stopping`, and those that do not
     /// run. Their images go, and their buffers close once they ended and nothing keeps them
     /// (ADR 0275).
-    fn archive_space_sessions(&mut self, at: usize, stopping: &[SessionKey]) {
+    pub(in crate::app) fn archive_space_sessions(&mut self, at: usize, stopping: &[SessionKey]) {
         let keys: Vec<SessionKey> = (self.hosting.table().iter())
             .filter(|s| !s.archived && (!s.runs() || stopping.contains(&s.key)))
             .filter(|s| self.space_of_session(s) == Some(at))

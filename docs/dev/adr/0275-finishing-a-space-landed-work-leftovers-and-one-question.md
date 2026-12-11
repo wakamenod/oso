@@ -460,6 +460,38 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
   `session_archive` and `session_rename` takes `name@space`; `session_list` already gives
   each session's `space`. A native session's SendMessage name stays Claude Code's (choice D).
 
+### Step 5a, as built (2026-12-12)
+
+- **`space-finish`** (`Person`, the space menu's `f`, `C-c a S f`) reaches the host as
+  `SpaceRequest::Finish(None)`, the space in front; the plan's keys as `FinishGo` (`x`, `y`)
+  and `FinishRefresh` (`g`); `q` is `quit-window`. `*finish: SPACE*` is an internal buffer of
+  a new mode, `Mode::SpaceFinish`, as keymaps are chosen by mode alone; it is withheld from the
+  agent channel. A permanent space is refused, naming `sessions-tidy`.
+- **The plan** is read by a listing of each of the space's repositories (`Jobs::list_for_finish`:
+  the person's fetch bound, `Due::Person`, a stop of its own, no `gh` list of open pull
+  requests), kept to the worktrees the space's record holds, and judged by
+  `sessions::spaces::finish`: `x` when every check of a removal holds and nothing is on this
+  machine only, else kept with the first reason. "Not landed" and "commits on no remote" are
+  marked markable, for step 5b. A worktree landed by its pull request is not kept for commits on
+  no remote: a squash merge leaves the branch's commits on no remote-tracking branch, but the
+  pull request keeps them on the host. A repository not trusted leaves its worktrees kept,
+  saying so.
+- **Busy sessions, the author's answer to Q-b:** a busy session of the space is named in the
+  plan and in the question (`Finish space "NAME": stop busy sessions "A" (working), remove 1
+  worktree, archive 5 sessions, close 9 buffers, close the space?`), and the person's `y` stops
+  it with the settled ones, through the stop every close uses; it keeps no worktree. A busy
+  session that holds the person's draft, or one that runs a background shell, is never stopped:
+  the plan lists it as kept running, the question says why, its worktree is kept, and the space
+  stays open. A session that turned busy after the plan was read stops nothing: `g` reads it
+  again.
+- **What `y` does:** the sessions are stopped and archived (step 4a closes their buffers); once
+  they ended, or after 10 seconds, each `x` worktree is removed by the job every removal uses,
+  agreeing to the count of ignored names the plan showed and to no unmerged branch, so a row
+  that changed is kept and said; then the space is closed through `archive_space`, its browser
+  pages with it. The plan's buffer then says what was done and what was kept.
+- **Waits for step 5b:** `m` on a row (Q-c (a): it also turns a default `x` row to kept), `F` on
+  a space's row of `*Spaces*`, and a closed space's `N worktrees kept`.
+
 ## Questions for the author
 
 Each has a recommendation, marked first.

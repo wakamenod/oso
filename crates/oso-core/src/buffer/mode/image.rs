@@ -82,3 +82,18 @@ impl ImageFormat {
             .map(|&(_, format)| format)
     }
 }
+
+/// What the modeline calls image-mode with a picture of `format`, as Emacs's image-mode names
+/// itself, with its `image-type`.
+pub(super) fn name(format: ImageFormat) -> &'static str {
+    match format {
+        ImageFormat::Png => "Image[png]",
+        ImageFormat::Jpeg => "Image[jpeg]",
+        ImageFormat::Gif => "Image[gif]",
+        ImageFormat::Webp => "Image[webp]",
+        ImageFormat::Bmp => "Image[bmp]",
+        ImageFormat::Svg => "Image[svg]",
+        ImageFormat::Heic => "Image[heic]",
+        ImageFormat::Tiff => "Image[tiff]",
+    }
+}

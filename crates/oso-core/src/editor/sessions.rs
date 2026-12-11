@@ -271,6 +271,14 @@ pub enum SpaceRequest {
     Pull(PullAct),
     /// Mark the space in front permanent, or no longer (`space-toggle-permanent`, ADR 0275).
     TogglePermanent,
+    /// Show the plan of the finish of the open space of this name, else of the space in front,
+    /// in `*finish: SPACE*` (`space-finish`, ADR 0275).
+    Finish(Option<String>),
+    /// Ask the person's one question of the plan `*finish: SPACE*` shows (`space-finish-go`,
+    /// its `x` and `y`).
+    FinishGo,
+    /// Read again the plan `*finish: SPACE*` shows (`space-finish-refresh`, its `g`).
+    FinishRefresh,
 }
 
 /// What is done with the pull request at point in `*pulls: SPACE*`, or with the one a row of

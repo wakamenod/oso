@@ -96,6 +96,7 @@ impl Table {
             | Mode::Composer
             | Mode::Worktrees
             | Mode::SpacePulls
+            | Mode::SpaceFinish
             | Mode::PdfOutline
             | Mode::PdfOccur
             | Mode::Help

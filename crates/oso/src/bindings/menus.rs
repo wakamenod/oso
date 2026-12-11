@@ -322,6 +322,7 @@ const SPACE: BuiltInMenu = BuiltInMenu {
             "Open",
             &[
                 exit("c", "space-close", "close\u{2026}"),
+                exit("f", "space-finish", "finish\u{2026}"),
                 exit("R", "space-reopen", "reopen\u{2026}"),
             ],
         ),

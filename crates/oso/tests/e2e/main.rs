@@ -84,6 +84,7 @@ mod sessions_tree;
 mod shell_command;
 mod space_add_dir;
 mod space_close;
+mod space_finish;
 mod space_handover;
 mod space_move;
 mod space_new;

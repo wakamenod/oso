@@ -122,6 +122,9 @@ pub enum Mode {
     /// `*pulls: SPACE*`, the pull requests a space's worktrees opened, which the host writes
     /// (ADR 0243).
     SpacePulls,
+    /// `*finish: SPACE*`, the plan a space's finish carries out once the person says `y`
+    /// (ADR 0275).
+    SpaceFinish,
     /// A review's buffer (ADR 0122).
     Review,
     /// A review's files pane: one row a file (ADR 0122, step 6b).
@@ -355,6 +358,7 @@ impl Mode {
             Self::Composer => "Compose",
             Self::Worktrees => "Worktrees",
             Self::SpacePulls => "Pulls",
+            Self::SpaceFinish => "Finish",
             Self::Review => "Review",
             Self::ReviewFiles => "Review Files",
             Self::ReviewCommits => "Review Commits",
@@ -391,17 +395,7 @@ impl Mode {
             Self::SideQuestion => "Side question",
             Self::PageList => "Pages",
             Self::Tangle => "Tangle",
-            // As Emacs's image-mode names itself, with its `image-type`.
-            Self::Image(format) => match format {
-                ImageFormat::Png => "Image[png]",
-                ImageFormat::Jpeg => "Image[jpeg]",
-                ImageFormat::Gif => "Image[gif]",
-                ImageFormat::Webp => "Image[webp]",
-                ImageFormat::Bmp => "Image[bmp]",
-                ImageFormat::Svg => "Image[svg]",
-                ImageFormat::Heic => "Image[heic]",
-                ImageFormat::Tiff => "Image[tiff]",
-            },
+            Self::Image(format) => image::name(format),
             // As pdf-tools' pdf-view-mode names itself.
             Self::Pdf => "PDFView",
             Self::PdfOutline => "PDF Outline",
@@ -461,6 +455,7 @@ impl Mode {
             | Self::Composer
             | Self::Worktrees
             | Self::SpacePulls
+            | Self::SpaceFinish
             | Self::PdfOutline
             | Self::PdfOccur
             | Self::Help
@@ -556,6 +551,7 @@ impl Mode {
             | Self::CopyView
             | Self::Worktrees
             | Self::SpacePulls
+            | Self::SpaceFinish
             | Self::PdfOutline
             | Self::PdfOccur
             | Self::Help
@@ -597,7 +593,6 @@ impl Mode {
         }
     }
 }
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;

@@ -214,6 +214,7 @@ const TABLES: &[&[Command]] = &[
     agent_sessions::MODE_COMMANDS,
     agent_sessions::NATIVE_COMMANDS,
     agent_sessions::PULL_COMMANDS,
+    agent_sessions::FINISH_COMMANDS,
     agent_sessions::COMPOSER_COMMANDS,
     agent_sessions::CARD_COMMANDS,
     agent_sessions::REQUEST_COMMANDS,
@@ -768,6 +769,10 @@ mod tests {
         "space-pull-open",
         "space-pull-copy-link",
         "space-pull-view",
+        // A space's finish, which fetches, stops sessions and removes worktrees (ADR 0275).
+        "space-finish",
+        "space-finish-go",
+        "space-finish-refresh",
         "sessions-pull-open",
         "sessions-pull-copy-link",
         // Worktree sessions, which run git, gh and a session (ADR 0121).

@@ -9,6 +9,7 @@
 mod add_dir;
 mod agent;
 mod closing;
+mod finish;
 mod handover;
 mod lists;
 mod members;
@@ -110,6 +111,8 @@ pub(in crate::app) struct SpaceWork {
         HashMap<crate::sessions::worker::SessionKey, Vec<crate::sessions::spaces::Member>>,
     /// The gates of native starts under way in spaces' directories (ADR 0176).
     gates: native::SpaceGates,
+    /// A space's finish, its plan read, shown or carried out (ADR 0275).
+    pub(in crate::app) finish: Option<finish::Finishing>,
 }
 
 impl SpaceWork {
@@ -143,6 +146,9 @@ impl App {
             SpaceRequest::PullsRefresh => self.refresh_space_pulls(),
             SpaceRequest::Pull(act) => self.space_pull_act(act),
             SpaceRequest::TogglePermanent => self.toggle_permanent(),
+            SpaceRequest::Finish(name) => self.space_finish(name.as_deref()),
+            SpaceRequest::FinishGo => self.finish_go(),
+            SpaceRequest::FinishRefresh => self.refresh_finish(),
         }
         self.sessions_touched();
         self.request_redraw();

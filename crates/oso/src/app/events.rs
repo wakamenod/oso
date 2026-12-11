@@ -88,6 +88,8 @@ impl App {
         // is taken back natively only now (ADR 0165, part 4d-2), before its native sync.
         self.take_back_due();
         self.sync_native_sessions();
+        // After both: a finish waits for the sessions it stopped to end (ADR 0275).
+        self.sync_finish();
         self.sync_servers();
         self.sync_pane_directory();
         // After what may change what its window shows.

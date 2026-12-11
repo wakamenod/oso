@@ -1,0 +1,176 @@
+//! The plan of a space's finish: which worktrees it removes and why it keeps the others, and
+//! what its text and its question say.
+//!
+//! Must not depend on: git, the app or a window.
+
+use std::path::PathBuf;
+
+use super::{Plan, Row, Running, Sessions, Verdict, judge, row};
+use crate::git::ListedWorktree;
+use crate::sessions::worktree::checks::{Held, Looked};
+use crate::sessions::worktree::leftovers::Leftovers;
+use crate::sessions::worktree::merged::Merged;
+use crate::sessions::worktree::porcelain::Status;
+
+/// A clean linked worktree whose branch landed in `origin/main`, with nothing else in it.
+fn landed() -> Looked {
+    Looked {
+        listed: ListedWorktree {
+            path: PathBuf::from("/r/.claude/worktrees/a"),
+            head: None,
+            branch: Some("a".to_owned()),
+            bare: false,
+            detached: false,
+            locked: false,
+            prunable: false,
+        },
+        linked: Ok(()),
+        status: Some(Status::default()),
+        merged: Some(Merged::Ancestor("origin/main".to_owned())),
+        tip: Some("abc".to_owned()),
+        ahead: None,
+        ignored: Vec::new(),
+        leftovers: Some(Leftovers::default()),
+        external: Vec::new(),
+        registry_untold: None,
+        busy: Vec::new(),
+        shell: Vec::new(),
+        gh_pending: None,
+        removing: false,
+        looked_at: std::time::Instant::now(),
+    }
+}
+
+fn kept(verdict: &Verdict) -> (&str, bool) {
+    match verdict {
+        Verdict::Kept { why, markable } => (why, *markable),
+        Verdict::Remove => panic!("removed"),
+    }
+}
+
+#[test]
+fn a_landed_clean_worktree_is_removed_and_what_only_this_machine_holds_keeps_one() {
+    let held = Held::default();
+    assert_eq!(judge(&landed(), &held, &[], &[]), Verdict::Remove);
+    let mut unpushed = landed();
+    unpushed.leftovers = Some(Leftovers {
+        unpushed: Some(2),
+        ..Leftovers::default()
+    });
+    assert_eq!(
+        kept(&judge(&unpushed, &held, &[], &[])),
+        ("2 commits on no remote", true)
+    );
+    let mut not_landed = landed();
+    not_landed.merged = Some(Merged::No("not merged into origin/main".to_owned()));
+    let verdict = judge(&not_landed, &held, &[], &[]);
+    let (why, markable) = kept(&verdict);
+    assert!(why.starts_with("not landed: "), "{why}");
+    assert!(markable);
+}
+
+#[test]
+fn a_draft_unsaved_buffer_or_changes_keep_a_worktree_and_cannot_be_marked() {
+    let looked = landed();
+    let drafted = judge(&looked, &Held::default(), &["docs".to_owned()], &[]);
+    assert_eq!(kept(&drafted), ("draft in session \"docs\"", false));
+    let unsaved = Held {
+        unsaved: 1,
+        ..Held::default()
+    };
+    assert!(!kept(&judge(&looked, &unsaved, &[], &[])).1);
+    let mut dirty = landed();
+    dirty.status = Some(Status {
+        changed: 1,
+        untracked: 0,
+    });
+    assert!(!kept(&judge(&dirty, &Held::default(), &[], &[])).1);
+}
+
+#[test]
+fn a_busy_session_the_finish_stops_keeps_no_worktree_but_a_shell_does() {
+    let mut looked = landed();
+    looked.busy = vec!["api".to_owned()];
+    let held = Held {
+        busy: vec!["api (screen not read)".to_owned()],
+        ..Held::default()
+    };
+    assert_eq!(
+        judge(&looked, &held, &[], &["api".to_owned()]),
+        Verdict::Remove
+    );
+    assert!(kept(&judge(&looked, &held, &[], &[])).0.contains("busy"));
+    let mut shell = landed();
+    shell.shell = vec!["api".to_owned()];
+    assert!(
+        kept(&judge(&shell, &Held::default(), &[], &["api".to_owned()]))
+            .0
+            .contains("shell")
+    );
+}
+
+#[test]
+fn the_plan_and_its_question_name_what_is_removed_stopped_and_kept() {
+    let mut looked = landed();
+    looked.ignored = vec![PathBuf::from(".env")];
+    let mut plan = Plan {
+        name: "login".to_owned(),
+        rows: vec![
+            row(&looked, &Held::default(), &[], &[]),
+            Row {
+                verdict: Verdict::Kept {
+                    why: "1 commit on no remote".to_owned(),
+                    markable: true,
+                },
+                ..row(&landed(), &Held::default(), &[], &[])
+            },
+        ],
+        sessions: Sessions {
+            archived: vec!["orch".to_owned(), "api".to_owned()],
+            stopped: 1,
+            idle: 0,
+            busy: vec![Running {
+                name: "api".to_owned(),
+                state: "working".to_owned(),
+                kept: None,
+            }],
+            kept: Vec::new(),
+            buffers: 2,
+            kept_buffers: Vec::new(),
+        },
+    };
+    let text = plan.text();
+    assert!(text.contains("  x  /r/.claude/worktrees/a  a  merged (in origin/main)\n       deletes what git ignores: .env\n"), "{text}");
+    assert!(
+        text.contains("  -  /r/.claude/worktrees/a  a  kept: 1 commit on no remote\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("  x  orch, api  1 stopped, 1 busy (stopped first): api (working)\n"),
+        "{text}"
+    );
+    assert!(text.contains("Then the space is closed.\n"), "{text}");
+    assert_eq!(
+        plan.question(),
+        "Finish space \"login\": stop busy sessions \"api\" (working), remove 1 worktree, \
+         archive 2 sessions, close 2 buffers, close the space?"
+    );
+    plan.sessions.busy.clear();
+    plan.sessions.kept = vec![Running {
+        name: "docs".to_owned(),
+        state: "working".to_owned(),
+        kept: Some("holds a draft".to_owned()),
+    }];
+    assert!(
+        plan.text()
+            .contains("  -  docs  kept running: working, holds a draft\n")
+    );
+    assert!(plan.text().contains("Then the space stays open"));
+    assert!(
+        plan.question().ends_with(
+            "and keep the space open, as \"docs\" (working, holds a draft) keeps running?"
+        ),
+        "{}",
+        plan.question()
+    );
+}
