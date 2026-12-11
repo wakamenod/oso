@@ -381,6 +381,21 @@ impl Spaces {
         self.spaces.len() >= record::MAX_SPACES
     }
 
+    /// Marks space `at` as made by an agent's `space_new`, `made_by` (ADR 0265).
+    pub fn set_made_by(&mut self, at: usize, made_by: super::stored::MadeBy) {
+        if let Some(space) = self.spaces.get_mut(at) {
+            space.stored.made_by = Some(made_by);
+            self.unsaved = true;
+        }
+    }
+
+    /// How many open spaces agents made (ADR 0265).
+    pub fn open_made_by_agents(&self) -> usize {
+        (self.spaces.iter())
+            .filter(|space| space.is_open() && space.stored.made_by.is_some())
+            .count()
+    }
+
     /// The candidates of `space-reopen`: each archived space as the person sees it called,
     /// as `space-switch` lists the open ones.
     pub fn archived_candidates(&self) -> Arc<[Candidate]> {

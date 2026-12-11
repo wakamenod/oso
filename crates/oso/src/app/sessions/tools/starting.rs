@@ -112,6 +112,8 @@ impl App {
             // Only the person's `y` carries it out (ADR 0220).
             Plan::Remove(removal) => self.carry_out_remove(pending, *removal),
             Plan::Restart(restarting) => self.carry_out_restart(pending, restarting),
+            // Its echo is said once the space is made (ADR 0265).
+            Plan::NewSpace(making) => self.carry_out_new_space(pending, *making),
             Plan::Start(mut begin, _) => {
                 // As the directories to read stand at the person's `y`.
                 begin.space = self.space_now(begin.space.take());
@@ -298,6 +300,9 @@ impl App {
                 .collect();
                 if !notes.is_empty() {
                     reply["note"] = json!(notes.join("; "));
+                }
+                if pending.tool == rules::space_new::TOOL.name {
+                    self.made_space_reply(key, &mut reply);
                 }
                 Ok(reply)
             }

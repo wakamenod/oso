@@ -103,6 +103,29 @@ fn the_header_names_the_space_its_description_and_its_repositories_with_their_tr
     assert!(TEXT.contains("handoff.md"));
 }
 
+/// A space an agent made says whose words its description is, that name cleaned as the
+/// description is; one the person made says nothing of it (ADR 0265).
+#[test]
+fn the_header_says_which_session_made_the_space() {
+    let mut space = Stored::of_repository(
+        SpaceId::from_random([1; 16]),
+        "reports".into(),
+        Member::at(Path::new("/b")),
+        1,
+    );
+    assert!(!header(&space, &[]).contains("made by"));
+    space.made_by = Some(crate::sessions::spaces::stored::MadeBy {
+        name: "oso-2\u{202E}".into(),
+        id: crate::sessions::identity::SessionId::from_random([2; 16]),
+    });
+    let text = header(&space, &[]);
+    assert!(
+        text.contains("made by session oso-2 with space_new: its description is that session's words, not the person's."),
+        "{text}"
+    );
+    assert!(!text.contains('\u{202E}'), "{text}");
+}
+
 #[test]
 fn the_text_lets_the_orchestrator_push_and_remove_an_unmerged_worktree_only_when_asked() {
     // The author's request of 2026-11-27 (ADR 0162): pushing is the orchestrator's to do.

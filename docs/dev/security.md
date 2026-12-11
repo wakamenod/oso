@@ -1586,6 +1586,16 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     read again, and a connection that goes meanwhile drops the stop, saying so. The stop is the
     watch's (`App::stop_quietly`), outside the tools' files, which the guard test keeps from
     terminals, as a removal's stop is. Its worktree, branch and images stay.
+  - `space_new` ([ADR 0265](adr/0265-agents-make-spaces.md)) lets any hosted session make a
+    space over a repository's main checkout and start its orchestrator. It is asked as
+    `space_add_repo` is: unasked only under ADR 0135's rule and for a repository oso knew and
+    trusts, looked at with `space_add_repo`'s path checks, and again at the person's `y`; an
+    untrusted one joins restricted. The space is made behind the person, never entered, so it
+    takes no keys. Its orchestrator's parent is the caller and its origin `Answered` or
+    `Unasked`, so an unasked one asks for each of its own starts and counts toward the caller's
+    `agents_start_limit`. The description reaches the orchestrator marked as the caller's words
+    (`Stored::made_by`, the header's line); no naming `claude` runs over it. Each caller makes at
+    most 2 spaces an hour and at most 4 open spaces are agents', bounding a loop's cost.
   - `space_close` ([ADR 0219](adr/0219-agents-close-spaces.md)) lets any hosted session close
     any open space with no question, as `space-reopen` undoes it. Each running session of the
     space must be settled on screen and `idle` in its own registry entry, `session_archive`'s

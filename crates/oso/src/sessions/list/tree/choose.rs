@@ -75,6 +75,7 @@ pub fn space_rows(
             projects,
             directory: space.directory.map(Path::to_path_buf),
             orchestrator: None,
+            made_by: None,
         });
     }
     rows

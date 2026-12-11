@@ -2203,7 +2203,10 @@ a switch made with its command stands until that setting changes in the file
   box, and waits while the person types; and the echo area says `Agent: session "X" closed space
   "Y"; space-reopen opens it again`; for the agent's own space, first that it `closes space
   "Y" once its turn ends`, then that it closed it `after its turn`, or why that close was
-  dropped ([ADR 0219](adr/0219-agents-close-spaces.md)).
+  dropped ([ADR 0219](adr/0219-agents-close-spaces.md)). An agent's `space_new` makes one behind
+  the person, the space in front unchanged: the echo area says `Agent: session "X" made space
+  "Y" over repository "/path"; its orchestrator starts`, and its row in `*Spaces*` reads
+  `Y (made by X)` ([ADR 0265](adr/0265-agents-make-spaces.md)).
   `C-c a z` (`space-zoom`) shows the selected window alone, and back. Under `oso dev`, a
   restart keeps only the windows in front: the other spaces' windows go, and a zoomed
   window stays alone.

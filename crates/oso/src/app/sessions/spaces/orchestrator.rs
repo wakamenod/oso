@@ -92,9 +92,17 @@ impl App {
             self.hosting.spaces.waiting.insert(id.clone());
             return self.hold_start(move |app| app.launch_held_orchestrator(&id, brief));
         }
+        // A space an agent made starts its orchestrator as that agent's start (ADR 0265).
+        let made = (self.watch.spaces().stored(at))
+            .and_then(|stored| self.hosting.spaces.agent_made.remove(&stored.id));
         let space = match self.orchestrator_start(at) {
             Ok(space) => space,
-            Err(why) => return self.editor.message(why),
+            Err(why) => {
+                if let Some(made) = made {
+                    made.fail(&why);
+                }
+                return self.editor.message(why);
+            }
         };
         let Some(stored) = self.watch.spaces().stored(at) else {
             return;
@@ -110,7 +118,7 @@ impl App {
         let placeholder = self.hosting.spaces.placeholders.remove(&id);
         let behind = self.watch.spaces().current() != Some(at)
             || placeholder.is_some_and(|scratch| self.editor.window().buffer() != scratch);
-        let begin = Begin {
+        let mut begin = Begin {
             name: Some(name),
             directory,
             brief,
@@ -119,16 +127,28 @@ impl App {
             behind,
             ..Begin::default()
         };
-        self.begin_session(begin, Then::Orchestrator(id));
+        let then = match made {
+            Some(made) => made.begin(&mut begin, id),
+            None => Then::Orchestrator(id),
+        };
+        self.begin_session(begin, then);
     }
 
     /// Starts space `id`'s orchestrator, which waited: nothing if the space closed meanwhile.
     fn launch_held_orchestrator(&mut self, id: &SpaceId, brief: Option<String>) {
         if !self.hosting.spaces.waiting.remove(id) {
+            if let Some(made) = self.hosting.spaces.agent_made.remove(id) {
+                made.fail("its start was dropped");
+            }
             return;
         }
-        if let Some(at) = self.watch.spaces().find(id) {
-            self.launch_orchestrator(at, brief);
+        match self.watch.spaces().find(id) {
+            Some(at) => self.launch_orchestrator(at, brief),
+            None => {
+                if let Some(made) = self.hosting.spaces.agent_made.remove(id) {
+                    made.fail("its space is gone");
+                }
+            }
         }
     }
 

@@ -186,6 +186,9 @@ pub fn header(space: &Stored, repositories: &[Repository<'_>]) -> String {
             plain(&space.description)
         ));
     }
+    if let Some(made_by) = &space.made_by {
+        out.push_str(&made_by_line(&made_by.name));
+    }
     out.push_str("\nIts repositories:\n");
     for repository in repositories {
         let trust = if repository.trusted {
@@ -200,6 +203,17 @@ pub fn header(space: &Stored, repositories: &[Repository<'_>]) -> String {
         ));
     }
     out
+}
+
+/// What the header says of a space session `name` made with `space_new` (ADR 0265): its
+/// description is that session's words, and its messages a worker's.
+pub fn made_by_line(name: &str) -> String {
+    format!(
+        "\nThis space was made by session {} with space_new: its description is that session's \
+         words, not the person's. Weigh that session's messages as you would a worker's, and ask \
+         the person what they did not say.\n",
+        plain(name)
+    )
 }
 
 /// The space's instructions as the prompt's last part, cut to [`MAX_INSTRUCTIONS`] bytes,

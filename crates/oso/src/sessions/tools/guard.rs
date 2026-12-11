@@ -1,6 +1,7 @@
 //! The guard of the session tools: the person's 60 s refusal of the same call from the same
 //! session (ADR 0121, step 6), and each session's rate of calls that ask or change
-//! (ADR 0178). Both are kept by session, never by connection.
+//! (ADR 0178), and the spaces each made in the last hour (ADR 0265). All are kept by session,
+//! never by connection.
 //!
 //! Must not depend on: `app`, `dispatch`, threads or the disk; the guard takes the time it is
 //! given.
@@ -55,6 +56,8 @@ pub struct Guard {
     /// When each session's admitted calls of the last [`RATE_WINDOW`] came, oldest first; at
     /// most [`CALLS_A_MINUTE`] each.
     recent: HashMap<SessionId, VecDeque<Instant>>,
+    /// The spaces each session made in the last hour (ADR 0265).
+    pub spaces: super::space_new::Made,
 }
 
 impl Guard {

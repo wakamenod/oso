@@ -1291,6 +1291,13 @@ The UI thread never blocks on I/O or parsing:
   judged as an archive's stop, and the space closed by `App::archive_space`
   (`app/sessions/spaces/closing.rs`), which `space-close` uses too; a close of the caller's own
   space waits in `Closes` until the caller's turn ends (`close/waiting.rs`).
+  `space_new` ([ADR 0265](adr/0265-agents-make-spaces.md)) is `app/sessions/tools/space_new.rs`,
+  its rules, limits and words `sessions/tools/space_new.rs`': its repository is looked at as
+  `space_add_repo`'s is (`AddLook`'s `NewFirst` and `NewAgain`), the space made by
+  `Spaces::new_space` with ADR 0159's fallback names and `Stored::made_by`, never entered, and
+  its orchestrator started by `launch_orchestrator` as the caller's start, from
+  `SpaceWork::agent_made`, with `Then::MadeOrchestrator` holding the call's reply. `Guard`
+  keeps each caller's spaces of the last hour.
   An orchestrator's `space_add_repo`
   ([ADR 0161](adr/0161-an-orchestrator-adds-a-repository-to-its-space.md)) is
   `app/sessions/tools/add_repo.rs`, its rules `sessions/tools/add_repo.rs`': its looks are

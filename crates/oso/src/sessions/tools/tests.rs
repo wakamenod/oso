@@ -90,6 +90,8 @@ fn the_tools_and_their_reach() {
                 true,
                 false
             ),
+            // As space_add_repo asks, and its orchestrator starts as a start (ADR 0265).
+            ("space_new", Reach::Change, Asks::UnlessAllowed, true, false),
         ]
     );
     let destructive: Vec<_> = TOOLS
@@ -510,7 +512,12 @@ fn an_add_goes_without_asking_only_when_trusted_and_past_no_limit() {
     let starting: Vec<_> = TOOLS.iter().filter(|t| t.starts).map(|t| t.name).collect();
     assert_eq!(
         starting,
-        ["start_worktree_session", "session_start", "session_resume"],
+        [
+            "start_worktree_session",
+            "session_start",
+            "session_resume",
+            "space_new"
+        ],
         "only these count toward agents_start_limit"
     );
 }

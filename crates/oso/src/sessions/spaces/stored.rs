@@ -135,7 +135,21 @@ pub struct Stored {
     /// When it was made and when it last changed, in ms since the epoch.
     pub created: u64,
     pub changed: u64,
+    /// The session whose `space_new` made it, if an agent's did (ADR 0265).
+    pub made_by: Option<MadeBy>,
 }
+
+/// The session that made a space with `space_new`, as the space's record keeps it: its name
+/// then, cleaned and cut as a session's name is, and its id (ADR 0265). The record is one agents
+/// can write: it marks the description as no word of the person's, and grants nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MadeBy {
+    pub name: String,
+    pub id: crate::sessions::identity::SessionId,
+}
+
+/// The longest name of the session that made a space kept, in bytes.
+pub const MAX_MADE_BY: usize = 255;
 
 impl Stored {
     /// A new open space of one repository, `member`, called `name`, as of `now`.
@@ -156,6 +170,7 @@ impl Stored {
             worktrees: Vec::new(),
             created: now,
             changed: now,
+            made_by: None,
         }
     }
 

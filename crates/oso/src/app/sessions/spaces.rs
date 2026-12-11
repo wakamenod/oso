@@ -76,6 +76,10 @@ pub(in crate::app) struct SpaceWork {
     pub(in crate::app) making: HashSet<SpaceId>,
     /// The spaces whose directory is shown once it is made.
     show_directory: HashSet<SpaceId>,
+    /// The spaces agents made whose orchestrator has not started yet, with how it starts and
+    /// the call that waits for it (ADR 0265).
+    pub(in crate::app) agent_made:
+        HashMap<SpaceId, crate::app::sessions::tools::space_new::AgentMade>,
     /// The spaces whose orchestrator starts once their directory is made (step 3).
     pub(in crate::app) start_after: HashSet<SpaceId>,
     /// The spaces whose orchestrator's start waits for the configuration's first look: it is
@@ -288,11 +292,16 @@ impl App {
         let home = oso_platform::privacy::home();
         let root = crate::config::expand(self.configuration.spaces_root(), home.as_deref());
         let Some(root) = root else {
-            return self.editor.message(
-                "[spaces] root starts with ~/, and oso found no home directory".to_owned(),
-            );
+            let why = "[spaces] root starts with ~/, and oso found no home directory";
+            if let Some(made) = self.hosting.spaces.agent_made.remove(&id) {
+                made.fail(why);
+            }
+            return self.editor.message(why.to_owned());
         };
         if self.sessions.is_none() {
+            if let Some(made) = self.hosting.spaces.agent_made.remove(&id) {
+                made.fail("the sessions worker did not start");
+            }
             return;
         }
         let taken = self.session_name_taken();
@@ -365,6 +374,9 @@ impl App {
             Err(why) => {
                 // `o` later is the person's own key, shown where it is pressed.
                 self.hosting.spaces.placeholders.remove(id);
+                if let Some(made) = self.hosting.spaces.agent_made.remove(id) {
+                    made.fail(&printable(&why));
+                }
                 self.editor.message(printable(&why));
             }
         }
