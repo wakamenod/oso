@@ -1,6 +1,6 @@
 # 0142. Attaching the clipboard's image to a session
 
-- Status: Accepted, amended by 0179
+- Status: Accepted, amended by 0179 and 0264
 - Date: 2026-11-16
 
 ## Context

@@ -11,6 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use oso_platform::clipboard::{Image, ImageKind};
 
+use super::strip::tests::fixtures::{cases, clean_gif, clean_jpeg, clean_webp};
 use super::{
     KEEP, delete_file, delete_session, keep_pictures, plain_name, reference, save,
     session_directory, stem, sweep,
@@ -56,10 +57,14 @@ fn at(seconds: u64, millis: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(seconds) + Duration::from_millis(millis)
 }
 
-fn png(bytes: &[u8]) -> Image {
+/// A real PNG, 1 pixel high and as wide as `tag` is long, whose pixels are `tag`'s bytes, so
+/// that two tags make two images.
+fn png(tag: &[u8]) -> Image {
+    let rgb: Vec<u8> = tag.iter().flat_map(|&b| [b, b, b]).collect();
+    let width = u32::try_from(tag.len()).unwrap();
     Image {
         kind: ImageKind::Png,
-        bytes: bytes.to_vec(),
+        bytes: crate::channel::png::encode_rgb(width, 1, &rgb),
     }
 }
 
@@ -170,7 +175,7 @@ fn an_image_is_a_new_private_file_in_a_private_directory() {
     assert_eq!(kept.path, directory.join("20261116-024418-359.png"));
     assert_eq!(kept.reference, format!(" @{} ", kept.path.display()));
     assert!(!kept.converted);
-    assert_eq!(fs::read(&kept.path).unwrap(), b"first");
+    assert_eq!(fs::read(&kept.path).unwrap(), png(b"first").bytes);
     assert_eq!(mode(&kept.path), 0o600);
     assert_eq!(mode(&directory), 0o700);
     assert_eq!(mode(&root), 0o700);
@@ -178,10 +183,10 @@ fn an_image_is_a_new_private_file_in_a_private_directory() {
     // The same millisecond again takes the next name, and never writes over the first.
     let second = save(&root, &id(1), &png(b"second"), now, 0).unwrap();
     assert_eq!(second.path, directory.join("20261116-024418-359-2.png"));
-    assert_eq!(fs::read(&kept.path).unwrap(), b"first");
+    assert_eq!(fs::read(&kept.path).unwrap(), png(b"first").bytes);
     let jpeg = Image {
         kind: ImageKind::Jpeg,
-        bytes: b"j".to_vec(),
+        bytes: clean_jpeg(),
     };
     let third = save(&root, &id(1), &jpeg, now, 0).unwrap();
     assert_eq!(third.path, directory.join("20261116-024418-359.jpg"));
@@ -256,6 +261,146 @@ fn a_tiff_becomes_a_private_png_and_leaves_no_tiff() {
     assert_eq!(
         names(kept.path.parent().unwrap()),
         ["19700101-000000-000.png"]
+    );
+}
+
+/// [`tiny_tiff`] with a description, an artist and a time, which `sips` may carry into its PNG.
+#[cfg(target_os = "macos")]
+fn described_tiff() -> Vec<u8> {
+    const ASCII: u16 = 2;
+    const SHORT: u16 = 3;
+    const LONG: u16 = 4;
+    let description = b"CANARY-DESCRIPTION\0";
+    let artist = b"CANARY-ARTIST\0";
+    let time = b"2026:12:11 09:30:00\0";
+    // The header, 12 entries, the next directory's offset, then the pixel and the texts.
+    let pixel = 8 + 2 + 12 * 12 + 4;
+    let texts = [description.as_slice(), artist, time];
+    let mut at = pixel + 1;
+    let mut offsets = Vec::new();
+    for text in texts {
+        offsets.push(at);
+        at += u32::try_from(text.len()).unwrap();
+    }
+    let entries: [(u16, u16, u32, u32); 12] = [
+        (256, SHORT, 1, 1),
+        (257, SHORT, 1, 1),
+        (258, SHORT, 1, 8),
+        (259, SHORT, 1, 1),
+        (262, SHORT, 1, 1),
+        (270, ASCII, description.len() as u32, offsets[0]),
+        (273, LONG, 1, pixel),
+        (277, SHORT, 1, 1),
+        (278, SHORT, 1, 1),
+        (279, LONG, 1, 1),
+        (306, ASCII, time.len() as u32, offsets[2]),
+        (315, ASCII, artist.len() as u32, offsets[1]),
+    ];
+    let mut tiff = b"II".to_vec();
+    tiff.extend(42u16.to_le_bytes());
+    tiff.extend(8u32.to_le_bytes());
+    tiff.extend(u16::try_from(entries.len()).unwrap().to_le_bytes());
+    for (tag, kind, count, value) in entries {
+        tiff.extend(tag.to_le_bytes());
+        tiff.extend(kind.to_le_bytes());
+        tiff.extend(count.to_le_bytes());
+        tiff.extend(value.to_le_bytes());
+    }
+    tiff.extend(0u32.to_le_bytes());
+    assert_eq!(tiff.len(), pixel as usize);
+    tiff.push(0x80);
+    for text in texts {
+        tiff.extend_from_slice(text);
+    }
+    tiff
+}
+
+/// Whether `needle` is somewhere in `haystack`.
+fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|window| window == needle)
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_tiffs_png_is_stripped_too() {
+    let scratch = Scratch::new("tiffmeta");
+    let root = scratch.root();
+    let tiff = Image {
+        kind: ImageKind::Tiff,
+        bytes: described_tiff(),
+    };
+    let kept = save(&root, &id(6), &tiff, at(0, 0), 0).unwrap();
+    assert!(kept.converted);
+    let png = fs::read(&kept.path).unwrap();
+    assert!(!contains(&png, b"CANARY"));
+    assert!(!contains(&png, b"2026:12:11"));
+    // Nothing more to take out of it, and sips's own file is gone.
+    let again = super::strip::strip(ImageKind::Png, &png).unwrap().to_vec();
+    assert_eq!(again, png);
+    assert_eq!(
+        names(kept.path.parent().unwrap()),
+        ["19700101-000000-000.png"]
+    );
+}
+
+#[test]
+fn an_image_is_kept_without_its_metadata() {
+    let scratch = Scratch::new("strip");
+    let root = scratch.root();
+    for (n, (kind, dirty, stripped)) in cases().into_iter().enumerate() {
+        let image = Image { kind, bytes: dirty };
+        let kept = save(&root, &id(10), &image, at(n as u64, 0), 0).unwrap();
+        assert_eq!(fs::read(&kept.path).unwrap(), stripped, "{kind:?}");
+        assert_eq!(mode(&kept.path), 0o600);
+    }
+    for (kind, bytes) in [
+        (ImageKind::Gif, clean_gif()),
+        (ImageKind::Webp, clean_webp()),
+    ] {
+        let kept = save(
+            &root,
+            &id(10),
+            &Image {
+                kind,
+                bytes: bytes.clone(),
+            },
+            at(9, 0),
+            0,
+        )
+        .unwrap();
+        assert_eq!(fs::read(&kept.path).unwrap(), bytes, "{kind:?}");
+    }
+}
+
+#[test]
+fn an_image_that_cannot_be_stripped_writes_nothing() {
+    let scratch = Scratch::new("refused");
+    let root = scratch.root();
+    let fake = Image {
+        kind: ImageKind::Png,
+        bytes: b"\x89PNG but not one".to_vec(),
+    };
+    let refused = save(&root, &id(11), &fake, at(0, 0), 0).unwrap_err();
+    assert_eq!(
+        refused,
+        "The clipboard's image is not the PNG it claims to be; nothing is attached"
+    );
+    let mut cut = clean_jpeg();
+    cut.truncate(cut.len() - 2);
+    let jpeg = Image {
+        kind: ImageKind::Jpeg,
+        bytes: cut,
+    };
+    let refused = save(&root, &id(11), &jpeg, at(0, 0), 0).unwrap_err();
+    assert_eq!(
+        refused,
+        "The clipboard's JPEG is damaged; nothing is attached"
+    );
+    assert!(
+        !root.join(id(11).as_str()).exists(),
+        "no directory was made"
     );
 }
 
@@ -379,7 +524,7 @@ fn the_keeper_keeps_says_and_removes_in_order() {
         )
         .unwrap();
     let kept = rx.recv_timeout(Duration::from_secs(10)).unwrap().unwrap();
-    assert_eq!(fs::read(&kept.path).unwrap(), b"kept");
+    assert_eq!(fs::read(&kept.path).unwrap(), png(b"kept").bytes);
     keeper.drop_session(root.clone(), id(15));
     // A job after it on the same thread sees it done.
     let (tx, rx) = std::sync::mpsc::channel();

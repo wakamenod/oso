@@ -14,7 +14,9 @@
 //!   the prompt is sent, and base64 in the prompt would sit in the conversation's recording.
 //! - A TIFF is converted to PNG by macOS's `/usr/bin/sips`, in a child process with a time
 //!   limit, so that decoding another app's image never runs in oso's own process, which holds
-//!   every buffer. The other types are copied as they came and never decoded.
+//!   every buffer. The other types, and the PNG a TIFF becomes, are never decoded: [`strip`]
+//!   walks their container and takes out the metadata (where, when and with what the image was
+//!   taken, names, comments, thumbnails), and refuses what it cannot walk (ADR 0264).
 //! - The pictures a native session's messages bring are kept in the same directory, named by
 //!   `wire::images` as `<id>-<n>.<ext>`, and written once: a file of that name is the same
 //!   picture, kept before (ADR 0231, step 8).
@@ -23,34 +25,25 @@
 //! - Nothing is removed through a link: a directory is removed only once it and the way to it
 //!   pass [`PrivateDir::existing`].
 
-use std::ffi::OsString;
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use oso_platform::clipboard::{Image, ImageKind};
 use oso_platform::privacy::PrivateDir;
-use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 
 use super::identity::SessionId;
 use super::native::wire::images::is_kept_name;
 
+mod convert;
+mod strip;
+
 /// How long an image is kept at most: files older than this go when oso starts.
 pub const KEEP: Duration = Duration::from_secs(7 * 24 * 60 * 60);
-
-/// How long `sips` may take to convert a TIFF: it takes a few hundredths of a second for a
-/// screenshot.
-const CONVERT_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// How often a conversion is looked at while it runs.
-const CONVERT_POLL: Duration = Duration::from_millis(10);
-
-/// macOS's image tool, at the one path it ships at.
-const SIPS: &str = "/usr/bin/sips";
 
 /// How many entries a sweep looks at in all, so that directories filled by something else
 /// cost a bounded walk.
@@ -313,6 +306,11 @@ pub fn save(
         .ok_or_else(|| "That session's id cannot name a directory".to_owned())?;
     // Before anything is written: a path the reference cannot hold makes the file useless.
     reference(&directory.join("x.png"))?;
+    // Before anything is written, too: what cannot be stripped is not kept.
+    let stripped = match image.kind {
+        ImageKind::Tiff => None,
+        kind => Some(strip::strip(kind, &image.bytes).map_err(|refused| refused.say(kind))?),
+    };
     let directory =
         PrivateDir::open(directory).map_err(|e| format!("Cannot keep the image: {e}"))?;
     let stem = stem(now, offset);
@@ -323,13 +321,13 @@ pub fn save(
         } else {
             format!("{stem}-{attempt}")
         };
-        let kept = match image.kind {
-            ImageKind::Tiff => keep_converted(directory.path(), &name, &image.bytes),
-            kind => {
+        let kept = match &stripped {
+            None => convert::keep_converted(directory.path(), &name, &image.bytes),
+            Some(stripped) => {
                 let path = directory
                     .path()
-                    .join(format!("{name}.{}", kind.extension()));
-                write_new(&path, &image.bytes).map(|()| (path, false))
+                    .join(format!("{name}.{}", image.kind.extension()));
+                write_new(&path, stripped.pieces()).map(|()| (path, false))
             }
         };
         match kept {
@@ -369,7 +367,7 @@ pub fn keep_pictures(root: &Path, id: &SessionId, files: &[(String, Arc<[u8]>)])
     };
     for (name, bytes) in files.iter().filter(|(name, _)| is_kept_name(name)) {
         let path = directory.path().join(name);
-        match write_new(&path, bytes) {
+        match write_new(&path, [&bytes[..]]) {
             Ok(()) => kept.push(name.clone()),
             // Kept before, unless a link or another kind of file took its name.
             Err(Failed::Taken) => {
@@ -401,108 +399,39 @@ impl From<io::Error> for Failed {
     }
 }
 
-/// `bytes` in a new file at `path`, mode `0600` from the start, made there and never through a
-/// link. A file that could not be written whole is removed.
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), Failed> {
+/// A new file at `path`, mode `0600` from the start, made there and never through a link.
+fn create_new(path: &Path) -> Result<File, Failed> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut file = options.open(path)?;
+    Ok(options.open(path)?)
+}
+
+/// `pieces`, one after another, in a new file at `path` made as [`create_new`] makes it. A file
+/// that could not be written whole is removed.
+fn write_new<'a>(path: &Path, pieces: impl IntoIterator<Item = &'a [u8]>) -> Result<(), Failed> {
+    let file = create_new(path)?;
+    fill(file, path, pieces)
+}
+
+/// Writes `pieces` into `file`, new at `path`, and removes it if they could not all be written.
+fn fill<'a>(
+    file: File,
+    path: &Path,
+    pieces: impl IntoIterator<Item = &'a [u8]>,
+) -> Result<(), Failed> {
+    let mut file = BufWriter::new(file);
     // Not synced: the file is a cache's, read by Claude Code seconds later, and one lost to a
     // power cut costs nothing.
-    if let Err(e) = file.write_all(bytes) {
+    let written = pieces
+        .into_iter()
+        .try_for_each(|piece| file.write_all(piece))
+        .and_then(|()| file.flush());
+    if let Err(e) = written {
+        drop(file);
         let _ = fs::remove_file(path);
         return Err(Failed::Said(format!("Cannot keep the image: {e}")));
-    }
-    Ok(())
-}
-
-/// The TIFF `bytes` as `name.png` in `directory`, through `name.tiff`, which is removed
-/// whatever happens. The PNG's name is taken first, as an empty file of this process's own, so
-/// that `sips` writes over nothing else.
-fn keep_converted(directory: &Path, name: &str, bytes: &[u8]) -> Result<(PathBuf, bool), Failed> {
-    let png = directory.join(format!("{name}.png"));
-    write_new(&png, &[])?;
-    let tiff = directory.join(format!("{name}.tiff"));
-    if let Err(failed) = write_new(&tiff, bytes) {
-        let _ = fs::remove_file(&png);
-        return Err(failed);
-    }
-    let converted = convert(&tiff, &png);
-    let _ = fs::remove_file(&tiff);
-    match converted {
-        Ok(()) => Ok((png, true)),
-        Err(why) => {
-            let _ = fs::remove_file(&png);
-            Err(Failed::Said(why))
-        }
-    }
-}
-
-/// Converts the TIFF at `tiff` to the PNG at `png` with `sips`, in a child process that is
-/// killed after [`CONVERT_TIMEOUT`]. The PNG is made `0600` once it is there.
-fn convert(tiff: &Path, png: &Path) -> Result<(), String> {
-    if !cfg!(target_os = "macos") {
-        return Err(
-            "The clipboard holds only a TIFF, and nothing here converts it to PNG".to_owned(),
-        );
-    }
-    let sips = Executable::absolute(SIPS)
-        .map_err(|e| format!("Cannot convert the TIFF to PNG: {SIPS}: {e}"))?;
-    let args: [OsString; 6] = [
-        "-s".into(),
-        "format".into(),
-        "png".into(),
-        tiff.into(),
-        "--out".into(),
-        png.into(),
-    ];
-    let mut child = spawn(&Spawn {
-        executable: &sips,
-        args: &args,
-        cwd: tiff.parent(),
-        project: None,
-        inherit: &[],
-        stdin: Source::Closed,
-        stdout: Sink::Null,
-        stderr: Sink::Null,
-        own_process_group: false,
-        own_session: false,
-        set: &[],
-        terminal: None,
-        pass_fd: None,
-        args_logged: true,
-    })
-    .map_err(|e| format!("Cannot convert the TIFF to PNG: {e}"))?;
-    let deadline = Instant::now() + CONVERT_TIMEOUT;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() < deadline => thread::sleep(CONVERT_POLL),
-            Ok(None) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err("Converting the TIFF to PNG took too long".to_owned());
-            }
-            Err(e) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(format!("Cannot convert the TIFF to PNG: {e}"));
-            }
-        }
-    };
-    // sips exits 0 having written nothing when it cannot read its input: the file tells.
-    let written =
-        fs::symlink_metadata(png).is_ok_and(|meta| meta.file_type().is_file() && meta.len() > 0);
-    if !status.success() || !written {
-        return Err("Could not convert the TIFF to PNG: sips found no image in it".to_owned());
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(png, fs::Permissions::from_mode(0o600))
-            .map_err(|e| format!("Cannot keep the image: {e}"))?;
     }
     Ok(())
 }

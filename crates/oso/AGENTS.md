@@ -118,7 +118,7 @@ often, so it must rebuild within 2 s.
   them, prompts and replies only, held in memory on `oso-history` (`history`, ADR 0145); no
   agent gets it, and none of it is logged. The only other reader of what was said is a native
   session's start, for its earlier turns (`past`, ADR 0165, part 5a). The clipboard's images a session is given
-  (`images`, ADR 0142) are written, converted by `sips` and removed on one `oso-images` thread,
+  (`images`, ADR 0142) are stripped of their metadata (`images/strip`, ADR 0264), written, converted by `sips` and removed on one `oso-images` thread,
   never the worker's. A native session's stream (ADR 0165) is read, folded into rows and
   rendered by pure functions (`native`); only `native/wire.rs` and its modules touch its JSON,
   a request's parts among them (`wire/request.rs`, shown by `native/request.rs`: its block, its

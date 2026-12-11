@@ -108,7 +108,7 @@ fn the_clipboards_image_goes_into_the_composer_from_it_and_from_the_transcript()
     assert_eq!(joined(&state), "look at");
 
     // At point, not sent, with point after it.
-    let png = [0x89, b'P', b'N', b'G', 1, 2, 3];
+    let png = crate::png::TINY;
     copy_png(&mut app, &png);
     let state = yank(&mut app);
     let first = kept(&flow);
@@ -130,7 +130,7 @@ fn the_clipboards_image_goes_into_the_composer_from_it_and_from_the_transcript()
 
     // From the transcript: into the composer, which is selected, and the echo area says so.
     transcript(&mut app);
-    copy_png(&mut app, &[7]);
+    copy_png(&mut app, &crate::png::TINY);
     let state = yank(&mut app);
     let both = kept(&flow);
     assert_eq!(both.len(), 2, "{both:?}");
@@ -140,7 +140,7 @@ fn the_clipboards_image_goes_into_the_composer_from_it_and_from_the_transcript()
     assert_eq!(joined(&state), format!(" @{} ", second.display()));
     app.send_keys("C-x h C-w");
     // The kill took the image's place on the clipboard.
-    copy_png(&mut app, &[8]);
+    copy_png(&mut app, &crate::png::TINY);
 
     // A composer whose window is too short for it takes it, and the transcript keeps the keys.
     transcript(&mut app);

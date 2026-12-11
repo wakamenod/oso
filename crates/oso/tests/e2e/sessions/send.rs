@@ -392,11 +392,10 @@ fn c_c_c_y_pastes_a_reference_to_the_clipboard_s_image_kept_in_a_private_file() 
     let state = yank_image(&mut app);
     assert_eq!(echo(&state), "No image on the clipboard");
 
-    // A PNG goes as it came, by path, with a space each side and no Enter.
-    let png: Vec<u8> = vec![0x89, b'P', b'N', b'G', 1, 2, 3];
+    // A PNG goes by path, with a space each side and no Enter, without its metadata.
     app.call(
         "clipboard",
-        Some(json!({ "image": "png", "bytes": png.clone() })),
+        Some(json!({ "image": "png", "bytes": crate::png::tiny_with_text() })),
     );
     let state = yank_image(&mut app);
     let cache = if cfg!(target_os = "macos") {
@@ -415,7 +414,7 @@ fn c_c_c_y_pastes_a_reference_to_the_clipboard_s_image_kept_in_a_private_file() 
     let path = std::path::Path::new(path);
     assert!(path.starts_with(&images), "{path:?}");
     assert_eq!(path.extension().unwrap(), "png");
-    assert_eq!(fs::read(path).unwrap(), png);
+    assert_eq!(fs::read(path).unwrap(), crate::png::TINY);
     let mode = |path: &std::path::Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode(path), 0o600);
     assert_eq!(mode(path.parent().unwrap()), 0o700);
