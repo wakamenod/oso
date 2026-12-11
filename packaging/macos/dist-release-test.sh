@@ -196,6 +196,12 @@ EOF
 cat > "$bin/just" <<'EOF'
 #!/bin/bash
 echo "just $*" >> "$FAKE/calls"
+# The self-built CEF to the private repository (ADR 0271): dist-publish-test.sh tests it.
+if [ "$1" = cef-self-publish ]; then
+    [ ! -e "$FAKE/cef-publish.fail" ] || exit 1
+    echo "cef-self.txt in owner/dists lists every self-built CEF in use at $2"
+    exit 0
+fi
 cat "$FAKE/publish.out"
 exit "$(cat "$FAKE/publish.rc")"
 EOF
@@ -313,6 +319,9 @@ check "root reads the tarball from stdin, opened as the user, and no path of the
         && ! grep -qF '$OSO_CEF_TARBALLS' '$fake/calls'"
 check "ssh -t has the terminal as stdin, and no other ssh is made" "[ ! -e '$fake/stdin-errors' ]"
 check "the build runs under caffeinate" "grep -qx 'caffeinate -i -s ssh' '$fake/calls'"
+check "the self-built CEF goes to the private repository after sudo, before the build" \
+    "awk '/^sudo -k/ { s = NR } /^just cef-self-publish $main\$/ { c = NR } /^ssh dist@host dist-2\$/ { b = NR }
+        END { exit !(s && c && b && s < c && c < b) }' '$fake/calls'"
 check "a typed N asks no Go on" "! grep -q 'Go on' '$tmp/out'"
 check "a login key with no passphrase: no ssh-add, and it says so" \
     "! grep -q '^ssh-add' '$fake/calls' && grep -q 'the login key $tmp/login needs no passphrase' '$tmp/out'"
@@ -392,7 +401,7 @@ check "run again: no sudo" "! grep -q '^sudo' '$fake/calls'"
 
 : > "$fake/calls"
 expect "publish alone" 0 "released dist-2: the published zip is the one built" "" release "" 2 publish
-check "publish alone builds nothing" "! grep -q '^ssh ' '$fake/calls'"
+check "publish alone builds nothing" "! grep -q '^ssh \\|^just cef-self-publish' '$fake/calls'"
 echo "$tmp/login-enc" > "$fake/login-key"
 : > "$fake/calls"
 expect "publish alone, a login key with a passphrase" 0 "released dist-2" "" release "" 2 publish
@@ -443,7 +452,7 @@ check "a tarball not its line's: no sudo" "! grep -q '^sudo' '$fake/calls'"
 fresh
 build_out 2 "$main" "$own (self-built, ADR 0266, SHA-256 $sha)" > "$fake/build.out"
 expect "a build that took another tarball" 1 "" "not the commit's line" release yes 2
-check "a build that took another tarball: nothing published" "! grep -q '^just' '$fake/calls'"
+check "a build that took another tarball: the dist is not published" "! grep -q '^just dist-publish' '$fake/calls'"
 
 fresh
 build_out 2 "$commit" "$own (self-built, ADR 0266, SHA-256 $own_sha)" > "$fake/build.out"
@@ -452,6 +461,23 @@ expect "a build of another commit" 1 "" "was built from $commit" release yes 2
 fresh
 echo 1 > "$fake/build.rc"
 expect "a build that failed" 1 "" "the build of dist-2 failed" release yes 2
+
+fresh
+touch "$fake/cef-publish.fail"
+expect "the self-built CEF not published" 1 "" "publishing the self-built CEF failed; nothing is built" \
+    release yes 2
+check "not published: no tag pushed, nothing built" \
+    "! grep -q '^ssh dist@' '$fake/calls' && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
+
+fresh
+self_line "$gone" 1000 "$sha" 2026-12-01 > "$tmp/work/packaging/cef/self-builds.txt"
+git -C "$tmp/work" commit -q -am "expired only"
+git -C "$tmp/work" push -q origin main
+main=$(git -C "$tmp/work" rev-parse HEAD)
+build_out 2 "$main" "$old" > "$fake/build.out"
+expect "no self-built CEF in use" 0 "released dist-2" "" release yes 2
+check "no self-built CEF: nothing installed or published for it" \
+    "! grep -q '^sudo\\|^just cef-self-publish' '$fake/calls'"
 
 fresh
 echo "published dist-2: oso 0.1.0, CEF $own, 1000 bytes, SHA-256 $sha" > "$fake/publish.out"

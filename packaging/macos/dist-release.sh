@@ -20,7 +20,9 @@
 #          `sudo -k` in which the author types their own password. As root, it copies the
 #          tarball into a new folder of root's, checks that copy and the installed one, and
 #          removes tarballs the commit's list no longer names. -k: sudo asks every time and
-#          leaves no ticket on the terminal.
+#          leaves no ticket on the terminal. Then `just cef-self-publish COMMIT` puts the same
+#          tarballs in the private repository for dev installs (ADR 0271), skipping those it
+#          lists already; it asks nothing.
 #       3. The tag, signed in step 1 with `git tag -s` and the author's own key, once
 #          signing-key has found that the key cannot sign without the author: pushed, and read
 #          back from GitHub.
@@ -478,6 +480,9 @@ release() {
             while read -r version name size sha <&3; do
                 install_cef "$version" "$name" "$size" "$sha" "$keep" 3<&-
             done 3<<< "$lines"
+            # The same tarballs to the private repository, for dev installs' updaters
+            # (ADR 0271), before the tag: a dist never carries a CEF they cannot fetch.
+            just cef-self-publish "$commit" || die "publishing the self-built CEF failed; nothing is built"
         else
             echo "the commit lists no self-built CEF in use: the dist takes the CDN's"
         fi

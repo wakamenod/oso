@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-11, through the orchestrator), amended by
   [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (decision 5's step 2, `OSO_DIST_ADMIN`; no `Go on?`, and the login key in ssh-agent for
-  the run); built
+  the run), and by [ADR 0271](0271-dev-installs-fetch-the-self-built-cef.md) (the tarball to the
+  private repository); built
 - Date: 2026-12-11
 
 The author approved the draft with each recommended choice, and answered its two open points:
