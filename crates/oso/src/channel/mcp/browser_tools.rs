@@ -56,7 +56,7 @@ const READS: &str =
 const LENT: &str = "On a page the person lent you, you act as them, at its one site; its password and payment card fields are not yours to fill.";
 
 /// What an act's reply waits for and says (ADR 0276).
-const SETTLES: &str = "It answers once the page settles: after a load it began has ended, once the page has stopped changing (at most 2 s), within 8 s in all; `changed` says what changed (document, address, content, nothing), `settled` whether the page went quiet, `added` the text the page added or showed, a web page's text, and `refused` what the page was refused meanwhile.";
+const SETTLES: &str = "It answers once the page settles: after a load it began has ended, once the page has stopped changing (at most 2 s), within 8 s in all; `changed` says what changed (document, address, content, nothing), `settled` whether the page went quiet, `added` the text the page added or showed, a web page's text, and `refused` what the page was refused meanwhile, as a dialog it opened, dismissed, with its message, a web page's text.";
 
 /// What a tool that takes the read fields says of them (ADR 0276, step 2).
 const READ_FIELDS: &str = "With `view`, `find` or `section` (and `limit`), its reply carries that read of the page too, as browser_read gives it; with none, a reply that brought a new document carries its outline, at most 2 KiB.";
@@ -110,7 +110,7 @@ pub(super) fn acting() -> Vec<Value> {
         tool(
             "browser_open",
             &format!(
-                "Open an address in a new page of yours, at most 4 at once, or in your page `page`, and wait for it to load. To show the person a page, use browser_show instead: they never see these pages. Only https addresses, and http on the person's own machine (localhost, 127.0.0.1), with a plain ASCII host (an IDN in its xn-- form). A site the person did not list in [browser] agent_sites, nor let agents open before, is asked of them first: their y lets agents open that host from now on, their n refuses it for this connection. A link, a redirect or a frame elsewhere is stopped and said: browser_open its address to ask. No script, upload, download or dialog: a page's questions are dismissed. Its reply carries the page's outline, at most 2 KiB, or with `view`, `find` or `section` (and `limit`) that read of the page, as browser_read gives it. {PAGES}"
+                "Open an address in a new page of yours, at most 4 at once, or in your page `page`, and wait for it to load. To show the person a page, use browser_show instead: they never see these pages. Only https addresses, and http on the person's own machine (localhost, 127.0.0.1), with a plain ASCII host (an IDN in its xn-- form). A site the person did not list in [browser] agent_sites, nor let agents open before, is asked of them first: their y lets agents open that host from now on, their n refuses it for this connection. A link, a redirect or a frame elsewhere is stopped and said: browser_open its address to ask. No script, upload, download or dialog: a page's questions are dismissed, and said in browser_pages' `refused`. Its reply carries the page's outline, at most 2 KiB, or with `view`, `find` or `section` (and `limit`) that read of the page, as browser_read gives it. {PAGES}"
             ),
             reads(json!({
                 "address": { "type": "string", "description": "An https address, or http on the person's own machine." },

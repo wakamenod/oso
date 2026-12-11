@@ -13,7 +13,7 @@
 //!   stopped is told (`Event::AgentRefused`).
 //! - A new window, a JavaScript dialog (dismissed: an `alert` is closed, a `confirm` says no, a
 //!   `prompt` gives nothing, and a page is always let go), an authentication, a file chooser and
-//!   a download are refused; permissions are refused as for every page. Nothing of an agent's
+//!   a download are refused; a new window and a dialog are told (`Event::AgentRefused`); permissions are refused as for every page. Nothing of an agent's
 //!   page reaches the person as a question.
 //! - No agent's page is made before CEF says its context is ready.
 //! - Its addresses, titles, loads and closing are told as any page's, by the same handlers.
@@ -41,7 +41,7 @@ use crate::capi::{
 };
 
 /// What oso refused an agent's page (B6a).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AgentRefusal {
     /// Its main frame would have gone to an address not on the agent's list, or to a site that
     /// goes to Brave.
@@ -50,6 +50,10 @@ pub enum AgentRefusal {
     Frame,
     /// It would have opened a new window.
     Popup,
+    /// It opened a JavaScript dialog, which was dismissed (ADR 0276, step 5): its kind and
+    /// message, a site's text, cut to 4096 UTF-16 units; the event's address is the frame's
+    /// origin.
+    Dialog(super::dialogs::Dialog),
 }
 
 /// The hosts that may load over `http:` on the agent's list: the person's own machine's.
@@ -387,25 +391,39 @@ unsafe extern "C" fn get_auth_credentials(
 }
 
 /// Dismissed with no question: CEF closes an `alert`, says no to a `confirm` and gives nothing
-/// to a `prompt`.
+/// to a `prompt`; oso is told what it was.
 unsafe extern "C" fn on_jsdialog(
-    _: *mut _cef_jsdialog_handler_t,
+    this: *mut _cef_jsdialog_handler_t,
     browser: *mut _cef_browser_t,
-    _: *const cef_string_t,
-    _: cef_jsdialog_type_t,
-    _: *const cef_string_t,
-    _: *const cef_string_t,
+    origin: *const cef_string_t,
+    kind: cef_jsdialog_type_t,
+    message: *const cef_string_t,
+    default: *const cef_string_t,
     callback: *mut _cef_jsdialog_callback_t,
     suppress: *mut c_int,
 ) -> c_int {
+    // SAFETY: CEF calls it on the handler `make` made, with the hooks.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    // SAFETY: CEF's strings or null, for the call.
+    let (dialog, origin) = unsafe {
+        (
+            super::dialogs::dialog_of(kind, message, default),
+            cut(origin, ADDRESS_UNITS),
+        )
+    };
     // SAFETY: CEF gives a place for the answer, valid for the call, or null.
     if let Some(suppress) = unsafe { suppress.as_mut() } {
         *suppress = 1;
     }
+    // SAFETY: CEF hands a valid browser or null, with a reference given back below.
+    let page = unsafe { id_of(browser) };
     // SAFETY: each came with a reference, which nothing else uses; CEF runs the callback.
     unsafe { give_back(callback) };
     // SAFETY: as above.
     unsafe { give_back(browser) };
+    if let Some(page) = page {
+        tell(hooks, page, origin, AgentRefusal::Dialog(dialog));
+    }
     0
 }
 

@@ -371,6 +371,7 @@ pub fn oso_browser::update::waiting(&std::path::Path, &std::path::Path) -> core:
 pub fn oso_browser::update::waiting_app(&std::path::Path, &std::path::Path) -> core::option::Option<oso_browser::update::AppBuild>
 pub type oso_browser::update::Identity = (u64, u64)
 pub enum oso_browser::AgentRefusal
+pub oso_browser::AgentRefusal::Dialog(oso_browser::Dialog)
 pub oso_browser::AgentRefusal::Frame
 pub oso_browser::AgentRefusal::MainFrame
 pub oso_browser::AgentRefusal::Popup
@@ -381,7 +382,6 @@ impl core::cmp::PartialEq for oso_browser::AgentRefusal
 pub fn oso_browser::AgentRefusal::eq(&self, &oso_browser::AgentRefusal) -> bool
 impl core::fmt::Debug for oso_browser::AgentRefusal
 pub fn oso_browser::AgentRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for oso_browser::AgentRefusal
 impl core::marker::StructuralPartialEq for oso_browser::AgentRefusal
 pub enum oso_browser::Dialog
 pub oso_browser::Dialog::Alert

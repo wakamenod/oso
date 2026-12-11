@@ -104,6 +104,29 @@ fn hold(hooks: &Hooks, page: PageId, callback: Callback, asked: impl FnOnce(u32)
     }
 }
 
+/// The dialog of `kind` CEF asks, its `message` and `default` cut to [`TEXT_UNITS`].
+///
+/// # Safety
+///
+/// `message` and `default` are CEF's strings or null, for the call.
+pub(super) unsafe fn dialog_of(
+    kind: cef_jsdialog_type_t,
+    message: *const cef_string_t,
+    default: *const cef_string_t,
+) -> Dialog {
+    // SAFETY: the caller's promise.
+    let message = unsafe { cut(message) };
+    match kind {
+        JSDIALOGTYPE_ALERT => Dialog::Alert { message },
+        JSDIALOGTYPE_CONFIRM => Dialog::Confirm { message },
+        _ => {
+            // SAFETY: as above.
+            let default = unsafe { cut(default) };
+            Dialog::Prompt { message, default }
+        }
+    }
+}
+
 /// A site's text CEF gave, cut to [`TEXT_UNITS`].
 ///
 /// # Safety
@@ -154,12 +177,7 @@ unsafe extern "C" fn on_jsdialog(
     // SAFETY: CEF calls it on the handler `make_jsdialog` made, with the hooks.
     let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
     // SAFETY: CEF's strings or null, for the call.
-    let (message, default, origin) = unsafe { (cut(message), cut(default), cut(origin)) };
-    let dialog = match kind {
-        JSDIALOGTYPE_ALERT => Dialog::Alert { message },
-        JSDIALOGTYPE_CONFIRM => Dialog::Confirm { message },
-        _ => Dialog::Prompt { message, default },
-    };
+    let (dialog, origin) = unsafe { (dialog_of(kind, message, default), cut(origin)) };
     // SAFETY: CEF hands a valid browser or null, with a reference given back below.
     let page = unsafe { id_of(browser) };
     // SAFETY: it came with a reference, which nothing else uses.
