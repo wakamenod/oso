@@ -11,7 +11,7 @@
 //! words and the record's field have their own tests.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -32,9 +32,40 @@ fn make(bridge: &mut Bridge, description: &str, repo: &Path, name: Option<&str>)
     bridge.call("space_new", arguments)
 }
 
+/// The directories `args` gives with `--add-dir`, as `--add-dir=PATH` or `--add-dir PATH`,
+/// each by its real path where it has one, so that `/tmp` and `/private/tmp` are one. Other
+/// arguments may name a repository too: the system prompt lists the space's repositories.
+fn added_dirs(args: &[String]) -> Vec<PathBuf> {
+    let real = |path: &str| fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path));
+    let mut dirs = Vec::new();
+    let mut next_is_dir = false;
+    for arg in args {
+        if next_is_dir {
+            dirs.push(real(arg));
+            next_is_dir = false;
+        } else if let Some(dir) = arg.strip_prefix("--add-dir=") {
+            dirs.push(real(dir));
+        } else {
+            next_is_dir = arg == "--add-dir";
+        }
+    }
+    dirs
+}
+
 /// Whether `said` is an error that says `words`.
 fn refused(said: &(Value, bool), words: &str) -> bool {
     said.1 && said.0.to_string().contains(words)
+}
+
+/// What `space_new` refuses before anyone is asked: an orchestrator's call that names no
+/// repository, as it runs in none, and a blank description or one with a line break.
+fn refused_before_asking(bridge: &mut Bridge, other: &Path) {
+    let said = bridge.tool("space_new", json!({ "description": "Reports" }));
+    assert!(refused(&said, "name the repository"), "{said:?}");
+    let blank = json!({ "description": "  ", "repo": other.display().to_string() });
+    assert!(refused(&bridge.tool("space_new", blank), "blank"));
+    let broken = json!({ "description": "a\nb", "repo": other.display().to_string() });
+    assert!(refused(&bridge.tool("space_new", broken), "line break"));
 }
 
 #[test]
@@ -49,13 +80,7 @@ fn an_agent_makes_a_space_behind_the_person() {
     let (mut app, mut bridge, other) = orchestrated(&flow, &spaces);
     let scratch = fs::canonicalize(flow.scratch.path()).unwrap();
 
-    // Refused before anyone is asked: the orchestrator runs in no repository.
-    let said = bridge.tool("space_new", json!({ "description": "Reports" }));
-    assert!(refused(&said, "name the repository"), "{said:?}");
-    let blank = json!({ "description": "  ", "repo": other.display().to_string() });
-    assert!(refused(&bridge.tool("space_new", blank), "blank"));
-    let broken = json!({ "description": "a\nb", "repo": other.display().to_string() });
-    assert!(refused(&bridge.tool("space_new", broken), "line break"));
+    refused_before_asking(&mut bridge, &other);
 
     // One oso does not trust asks, though the configuration allows starts: `n` refuses it,
     // then for a minute without asking.
@@ -92,9 +117,9 @@ fn an_agent_makes_a_space_behind_the_person() {
     assert_eq!(kept["made_by"], "fix-login", "{kept}");
     assert_eq!(kept["description"], description, "{kept}");
     let run = run_in(&flow, &spaces.0.join("reports"));
-    let reports_dir = reports.display().to_string();
+    let reports = fs::canonicalize(&reports).unwrap();
     assert!(
-        !run.args.iter().any(|arg| arg.contains(&reports_dir)),
+        !added_dirs(&run.args).contains(&reports),
         "a restricted repository is given no --add-dir: {:?}",
         run.args
     );
@@ -107,7 +132,12 @@ fn an_agent_makes_a_space_behind_the_person() {
     assert_eq!(made["asked"], false, "{made}");
     assert_eq!(app.state()["prompts"], json!([]), "nothing is asked");
     let slug = made["space"].as_str().unwrap().to_owned();
-    run_in(&flow, &spaces.0.join(&slug));
+    let run = run_in(&flow, &spaces.0.join(&slug));
+    assert!(
+        added_dirs(&run.args).contains(&repo),
+        "a trusted repository is given with --add-dir: {:?}",
+        run.args
+    );
 
     // A third space within the hour is refused.
     let id = make(&mut bridge, "Third", &repo, None);
