@@ -139,6 +139,12 @@ mkdir "$bin"
 # ssh: dist@ is the forced command, which prints $fake/build.out; no other host is reached.
 cat > "$bin/ssh" <<'EOF'
 #!/bin/bash
+# -G: the settings ssh would use, here the login key alone.
+if [ "$1" = -G ]; then
+    echo "hostname 127.0.0.1"
+    [ ! -s "$FAKE/login-key" ] || echo "identityfile $(cat "$FAKE/login-key")"
+    exit 0
+fi
 mode=none
 while [ $# -gt 0 ]; do
     case $1 in -t | -tt) mode=t; shift ;; -n) mode=n; shift ;; -q) shift ;; -*) shift 2 ;; *) break ;; esac
@@ -195,12 +201,26 @@ exit "$(cat "$FAKE/publish.rc")"
 EOF
 chmod +x "$bin"/*
 
-# ssh-add as an agent that holds the keys in $FAKE/agent, or none.
+# ssh-add as an agent that holds the keys in $FAKE/agent (type and blob), none when
+# $FAKE/no-agent is there. -t and -d are noted in calls; -t adds the key, -d removes it.
 cat > "$bin/ssh-add" <<'EOF'
 #!/bin/bash
-[ "$1" = -L ] || exit 2
-[ -s "$FAKE/agent" ] || { echo "The agent has no identities."; exit 1; }
-cat "$FAKE/agent"
+[ ! -e "$FAKE/no-agent" ] || exit 2
+case $1 in
+    -l | -L)
+        [ -s "$FAKE/agent" ] || { echo "The agent has no identities."; exit 1; }
+        cat "$FAKE/agent" ;;
+    -t)
+        echo "ssh-add -t $2 $3" >> "$FAKE/calls"
+        [ ! -e "$FAKE/ssh-add.fail" ] || exit 1
+        cut -d ' ' -f 1,2 "$3.pub" >> "$FAKE/agent" ;;
+    -d)
+        echo "ssh-add -d $2" >> "$FAKE/calls"
+        line=$(cut -d ' ' -f 1,2 "$2")
+        grep -vxF "$line" "$FAKE/agent" > "$FAKE/agent.new" || true
+        mv "$FAKE/agent.new" "$FAKE/agent" ;;
+    *) exit 2 ;;
+esac
 EOF
 chmod +x "$bin/ssh-add"
 
@@ -218,6 +238,10 @@ exec ssh-keygen "\${args[@]}"
 EOF
 chmod +x "$tmp/sign"
 printf 'test@example.com namespaces="git" %s\n' "$(cat "$tmp/key.pub")" > "$tmp/allowed_signers"
+# The login key, apart from the signing key and with no passphrase, as dist-build.md has it;
+# and one with a passphrase, which goes into ssh-agent for the run.
+ssh-keygen -q -t ed25519 -N '' -C login -f "$tmp/login"
+ssh-keygen -q -t ed25519 -N 'a passphrase' -C login -f "$tmp/login-enc"
 cat > "$tmp/gitconfig" <<EOF
 [user]
     name = Test
@@ -246,6 +270,7 @@ fresh() {
     local list_sha=${1:-$own_sha}
     rm -rf "$fake" "$tmp/origin.git" "$tmp/work"
     mkdir -p "$fake/cef"
+    echo "$tmp/login" > "$fake/login-key"
     echo 0 > "$fake/build.rc"
     echo 0 > "$fake/publish.rc"
     printf 'oso-dists 1\n%s\n' "$(dist_line 1)" > "$fake/dists.txt"
@@ -289,21 +314,67 @@ check "root reads the tarball from stdin, opened as the user, and no path of the
 check "ssh -t has the terminal as stdin, and no other ssh is made" "[ ! -e '$fake/stdin-errors' ]"
 check "the build runs under caffeinate" "grep -qx 'caffeinate -i -s ssh' '$fake/calls'"
 check "a typed N asks no Go on" "! grep -q 'Go on' '$tmp/out'"
+check "a login key with no passphrase: no ssh-add, and it says so" \
+    "! grep -q '^ssh-add' '$fake/calls' && grep -q 'the login key $tmp/login needs no passphrase' '$tmp/out'"
+check "the tag is signed first, before sudo asks" \
+    "awk '/^signing dist-2/ { s = NR } /^Type your password, for sudo/ { p = NR } END { exit !(s && p && s < p) }' '$tmp/out'"
 check "the key was checked, not asked about" \
     "grep -q 'with an encrypted key not in ssh-agent' '$tmp/out' && ! grep -q 'Type yes' '$tmp/out'"
 
 fresh
-expect "no N: dist-2 picked, asked, released" 0 "released dist-2" "" release $'y\nyes'
-check "it said which and why" \
+expect "no N: dist-2 picked and released, asking nothing" 0 "released dist-2" "" release ""
+check "it said which and why, in one line" \
     "grep -q 'no N typed: dist-2, one above' '$tmp/out' && grep -q 'dist-2 at commit $main (new)' '$tmp/out'"
-check "and asked before doing anything" \
-    "grep -qF 'Go on? [y/N]' '$tmp/out'"
+check "and asked no Go on" "! grep -q 'Go on' '$tmp/out'"
+
 fresh
-expect "no N, and no at Go on: stops" 1 "dist-2 at commit" "stopped before anything was done" release n
-check "and nothing is done" "! grep -q '^ssh\\|^sudo' '$fake/calls' && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
+echo "$tmp/login-enc" > "$fake/login-key"
+expect "a login key with a passphrase" 0 "released dist-2" "" release "" 2
+check "into the agent once, for an hour, before sudo and the build" \
+    "[ \"\$(grep -c '^ssh-add -t' '$fake/calls')\" = 1 ] \
+        && [ \"\$(grep -m 1 '^ssh-add\\|^sudo\\|^ssh \\|^caffeinate\\|^just' '$fake/calls')\" = 'ssh-add -t 3600 $tmp/login-enc' ]"
+check "and out of it at the end" \
+    "[ \"\$(tail -n 1 '$fake/calls')\" = 'ssh-add -d $tmp/login-enc.pub' ] && [ ! -s '$fake/agent' ]"
+check "after the tag is signed" \
+    "awk '/^signing dist-2/ { s = NR } /^the login key .* into ssh-agent/ { a = NR } END { exit !(s && a && s < a) }' '$tmp/out'"
+
+fresh
+echo "$tmp/login-enc" > "$fake/login-key"
+cut -d ' ' -f 1,2 "$tmp/login-enc.pub" > "$fake/agent"
+expect "the login key in the agent already" 0 "released dist-2" "" release "" 2
+check "is neither added nor removed" "! grep -q '^ssh-add' '$fake/calls' && [ -s '$fake/agent' ]"
+check "and it says so" "grep -q 'the login key $tmp/login-enc is in ssh-agent already' '$tmp/out'"
+
+fresh
+echo "$tmp/login-enc" > "$fake/login-key"
+touch "$fake/no-agent"
+expect "no ssh-agent" 0 "released dist-2" "" release "" 2
+check "goes on, saying ssh asks" "grep -q 'no ssh-agent: ssh asks' '$tmp/out' && ! grep -q '^ssh-add' '$fake/calls'"
+
+fresh
+echo "$tmp/login-enc" > "$fake/login-key"
+echo 1 > "$fake/build.rc"
+expect "a failed build" 1 "" "the build of dist-2 failed" release "" 2
+check "still takes the login key out of the agent" \
+    "grep -qx 'ssh-add -d $tmp/login-enc.pub' '$fake/calls' && [ ! -s '$fake/agent' ]"
+
+fresh
+echo "$tmp/login-enc" > "$fake/login-key"
+touch "$fake/ssh-add.fail"
+expect "a passphrase not given" 1 "" "could not load the login key" release "" 2
+check "stops before sudo, the tag and the build" \
+    "! grep -q '^sudo\\|^ssh ' '$fake/calls' && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
+
+fresh
+echo "$tmp/key-enc" > "$fake/login-key"
+expect "the login key is the signing key" 1 "" "is the signing key, which must never sit in ssh-agent" \
+    release "" 2
+check "the refusal names the steps" "grep -q 'under \"The login key\"' '$tmp/err'"
+check "refused before anything" \
+    "! grep -q '^ssh-add -t\\|^sudo\\|^ssh ' '$fake/calls' && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
 fresh
 git -C "$tmp/work" tag -s -m dist-2 dist-2 "$main" && git -C "$tmp/work" push -q origin dist-2
-expect "no N, dist-2 tagged but not published: resumed" 0 "released dist-2" "" release $'y\nyes'
+expect "no N, dist-2 tagged but not published: resumed" 0 "released dist-2" "" release ""
 check "it said it resumes, and how to publish a dist built already" \
     "grep -q 'resuming dist-2, whose tag' '$tmp/out' && grep -q 'just dist-release 2 publish' '$tmp/out' && grep -q '(resuming)' '$tmp/out'"
 expect "publish with no N" 1 "" "publish needs the N" bash "$script" release publish
@@ -321,7 +392,14 @@ check "run again: no sudo" "! grep -q '^sudo' '$fake/calls'"
 
 : > "$fake/calls"
 expect "publish alone" 0 "released dist-2: the published zip is the one built" "" release "" 2 publish
-check "publish alone builds nothing" "! grep -q '^ssh' '$fake/calls'"
+check "publish alone builds nothing" "! grep -q '^ssh ' '$fake/calls'"
+echo "$tmp/login-enc" > "$fake/login-key"
+: > "$fake/calls"
+expect "publish alone, a login key with a passphrase" 0 "released dist-2" "" release "" 2 publish
+check "publish alone loads the login key too" "grep -qx 'ssh-add -t 3600 $tmp/login-enc' '$fake/calls'"
+echo "$tmp/key-enc" > "$fake/login-key"
+expect "publish alone, the login key is the signing key" 1 "" "is the signing key" release "" 2 publish
+echo "$tmp/login" > "$fake/login-key"
 
 fresh
 cut -d ' ' -f 1,2 "$tmp/key.pub" > "$fake/agent"
@@ -329,8 +407,7 @@ expect "a key loaded in the agent" 1 "" "is loaded in ssh-agent, so it signs wit
 check "a refused key: no tag here" "! git -C '$tmp/work' rev-parse -q --verify refs/tags/dist-2 >/dev/null"
 check "a refused key: no tag on origin" "[ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
 check "a refused key: nothing built" "! grep -q '^ssh dist@' '$fake/calls'"
-fresh
-expect "no N, and Y with a CR and spaces at Go on" 0 "released dist-2" "" release $' Y\r'
+check "a refused key: refused before the login key is loaded" "! grep -q '^ssh-add -t' '$fake/calls'"
 
 # signing-key KEY on its own.
 key() { (cd "$tmp" && PATH="$bin:$PATH" bash "$script" signing-key "$@"); }
@@ -416,7 +493,7 @@ echo yes > "$fake/stdin"
 expect "sudo refused: nothing built" 1 "" "installing CEF $own failed; nothing is built" \
     bash -c "cd '$tmp/work' && PATH='$tmp/bin-refuses:$bin:$PATH' bash '$copy/dist-release.sh' release 2 < '$fake/stdin'"
 check "sudo refused: no tag, no build" \
-    "! grep -q '^ssh' '$fake/calls' && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
+    "! grep -q '^ssh ' '$fake/calls' && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
 
 # --- The settings file (dist-env.sh), parsed by dist_env in a shell of its own: its line,
 # then the settings as they end up.

@@ -415,6 +415,11 @@ guard "and made root's before they are moved into place" \
 guard "the home out of Time Machine before anything is installed" \
     awk '/tmutil addexclusion -p "\$home"/ { t = NR } /install -d -o root -g wheel -m 755 "\$libexec"/ { i = NR }
         END { exit !(t && i && t < i) }' "$here/dist-setup.sh"
+guard "with no Full Disk Access, the sticky exclusion, and a warning if that fails too" \
+    grep -q 'tmutil addexclusion -p "$home" 2>/dev/null || tmutil addexclusion "$home"' "$here/dist-setup.sh"
+guard "the login key from this Mac alone" \
+    grep -qF 'local authorized="restrict,pty,from=\"127.0.0.1\" $login_line"' "$here/dist-setup.sh"
+guard "and never the signing key" grep -q 'the login key is the signing key' "$here/dist-setup.sh"
 guard "the installed folders checked root's, up to /" \
     grep -q 'for t in "$libexec" "$etc" "$toolchain" /Library/LaunchDaemons /etc/ssh; do' "$here/dist-setup.sh"
 guard "clean-home moves through a folder of root's" grep -q 'stage=$(mktemp -d /private/tmp/oso-dist-home' "$here/dist-setup.sh"
