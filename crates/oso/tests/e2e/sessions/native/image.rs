@@ -214,7 +214,7 @@ fn an_image_goes_into_the_composer_while_a_request_waits_and_answers_nothing() {
     let (flow, mut app) = asking("native-image-request");
     asks(&flow, &mut app, "ask", Keyboard::Japanese);
     request(&mut app, "the request");
-    copy_png(&mut app, &[1, 2, 3]);
+    copy_png(&mut app, &crate::png::TINY);
     // From the transcript, the request still waiting.
     let state = yank(&mut app);
     let first = kept(&flow);
@@ -257,7 +257,7 @@ fn a_stopped_sessions_composer_takes_an_image() {
     let mut app = super::resume::spoken_and_stopped(&flow);
     app.send_keys("i");
     app.wait_for("the composer", in_composer);
-    copy_png(&mut app, &[9]);
+    copy_png(&mut app, &crate::png::TINY);
     let state = yank(&mut app);
     let kept = kept(&flow);
     assert_eq!(kept.len(), 1, "{kept:?}");
