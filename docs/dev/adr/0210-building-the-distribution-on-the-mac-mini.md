@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-02); amended by the author on 2026-12-02 (nothing
   shared between builds), by [ADR 0211](0211-publishing-a-dist.md) (`get dist-N`) and by
-  [ADR 0212](0212-a-dist-updates-itself.md) (the build number)
+  [ADR 0212](0212-a-dist-updates-itself.md) (the build number) and by
+  [ADR 0266](0266-shipping-a-cef-we-build-ourselves.md) (a root-owned folder of self-built CEF)
 - Date: 2026-12-02
 
 ## Context

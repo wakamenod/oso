@@ -337,8 +337,9 @@ dist:
     work=$(mktemp -d "$out/.work.XXXXXX")
     trap 'rm -rf "$work"' EXIT
     # CEF first, as it may fail: the newest build serving oso's API version, fetched afresh and
-    # checked against the builds list. No state directory is read, so a `bad` mark decides
-    # nothing here.
+    # checked against the builds list, or a newer self-built one that the checkout's
+    # packaging/cef/self-builds.txt names, taken from OSO_CEF_SELF_DIR (ADR 0266). No state
+    # directory is read, so a `bad` mark decides nothing here.
     framework=$(packaging/macos/browser-bundle.sh fetch "$work/cef")
     # As `OSO_BROWSER=1 just install` builds it: only these two crates, so that no other
     # crate's feature unifies with the browser's, and no dev features.
@@ -365,6 +366,13 @@ dist:
     packaging/macos/app-bundle.sh assemble "$app" "$bin" "$crate" "$work" "$view_helper"
     packaging/macos/browser-bundle.sh assemble "$app" "$helper" "$crate" "$framework"
     cef=$(cat "$app/Contents/Resources/cef-version")
+    # Where that CEF came from, sealed with the bundle: `cdn`, or `self SHA256` (ADR 0266).
+    cp "$work/cef/cef-source" "$app/Contents/Resources/cef-source"
+    case $(cat "$app/Contents/Resources/cef-source") in
+        cdn) ;;
+        self\ *) cef="$cef (self-built, ADR 0266)" ;;
+        *) echo "error: the CEF's source is neither cdn nor self"; exit 1;;
+    esac
     rm -rf "$work/cef"
     # Only a dist holds this: oso's CEF updater then reads the list only, as a Mac running a
     # dist holds no key to sign a new framework with (ADR 0205).
@@ -460,7 +468,8 @@ dev-bundle:
         rm -rf "$framework" "$out/cef-work"
         verified=""
         if [ -n "$cef" ]; then
-            verified=$(packaging/macos/browser-bundle.sh verified "$cef" "$out/cef-work")
+            # `self`: a self-built build of the checkout's list is taken too (ADR 0266).
+            verified=$(packaging/macos/browser-bundle.sh verified "$cef" "$out/cef-work" self)
         fi
         packaging/macos/browser-bundle.sh assemble "$app" "$helper" "$crate" ${verified:+"$verified"}
         rm -rf "$out/cef-work"
@@ -597,12 +606,14 @@ snapshots-pending:
 
 # The packaging scripts' tests, on sample text and throwaway ssh keys: nothing here reads a
 # keychain, only the bundle test signs, ad hoc, stand-in programs in a temporary directory, the
-# dist build's tag check fetches from a temporary repository, and the dists index is written to
-# temporary files
-# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index, the dist setup's checks and the pre-commit hook's match for git commit
+# dist build's tag check fetches from a temporary repository, the dists index is written to
+# temporary files, and the CEF lists' tests and a self-built CEF's choice fetch nothing
+# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index, the dist setup's checks, the CEF lists, a self-built CEF's choice and the pre-commit hook's match for git commit
 script-tests:
     bash .claude/hooks/git-commit-test.sh
     bash packaging/macos/app-bundle-test.sh
+    bash packaging/macos/browser-bundle-test.sh
+    python3 -I -B -m unittest discover -s packaging/cef
     bash packaging/macos/developer-id-test.sh
     bash packaging/macos/dist-build-test.sh
     bash packaging/macos/dist-publish-test.sh

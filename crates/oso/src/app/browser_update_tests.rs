@@ -57,6 +57,34 @@ fn nothing_new_is_said_only_when_asked() {
 }
 
 #[test]
+fn a_self_built_cef_is_named_only_when_asked() {
+    let sha = "0123456789abcdef".repeat(4);
+    let report = Report {
+        kept: Some("160.0.3+g958fac9+chromium-160.0.8195.7".to_owned()),
+        self_built: Some(sha.clone()),
+        whole_app: true,
+        ..Report::default()
+    };
+    assert_eq!(said(&checked(false, report.clone())), []);
+    assert_eq!(
+        said(&checked(true, report)),
+        [
+            (
+                true,
+                "Browser: CEF 160.0.3+g958fac9+chromium-160.0.8195.7 is the newest build for this oso"
+                    .to_owned()
+            ),
+            (
+                false,
+                format!(
+                    "Browser: this oso's CEF was built by oso's maintainers, not taken from Spotify's CDN (ADR 0266); its tarball's SHA-256 is {sha}"
+                )
+            ),
+        ]
+    );
+}
+
+#[test]
 fn a_failure_goes_to_the_echo_area_only_when_asked() {
     let failed = |asked| Checked {
         asked,
@@ -77,6 +105,7 @@ fn a_build_fetched_a_failure_and_a_build_left_behind_are_said() {
         failed: Some("the build was refused".to_owned()),
         broken_lines: 2,
         whole_app: false,
+        self_built: None,
     };
     let lines = said(&checked(false, report.clone()));
     let louds: Vec<bool> = lines.iter().map(|(loud, _)| *loud).collect();

@@ -282,6 +282,7 @@ pub oso_browser::update::Report::broken_lines: usize
 pub oso_browser::update::Report::failed: core::option::Option<alloc::string::String>
 pub oso_browser::update::Report::fetched: core::option::Option<alloc::string::String>
 pub oso_browser::update::Report::kept: core::option::Option<alloc::string::String>
+pub oso_browser::update::Report::self_built: core::option::Option<alloc::string::String>
 pub oso_browser::update::Report::whole_app: bool
 impl core::clone::Clone for oso_browser::update::Report
 pub fn oso_browser::update::Report::clone(&self) -> oso_browser::update::Report

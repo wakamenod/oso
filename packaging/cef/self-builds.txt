@@ -1,0 +1,10 @@
+# CEF builds made by oso's maintainers, not by Spotify's CDN (ADR 0266). Only `just dist`
+# reads this file, from the checkout of the dist-N tag it builds; the in-app updater and the
+# daily workflow never do. The format is in README.md, "Self-built builds".
+#
+# self VERSION API_MIN API_LAST FILE SIZE SHA256 BUILT EXPIRES
+#
+# CEF branch 8195, commit 958fac9a, Chromium 160.0.8195.7; its record is
+# self-built/160.0.2+g958fac9+chromium-160.0.8195.7.md. Made by
+#   python3 -I packaging/cef/list.py self <tarball> --built 2026-12-11T05:17:54Z
+self 160.0.2+g958fac9+chromium-160.0.8195.7 13300 15800 cef_binary_160.0.2+g958fac9+chromium-160.0.8195.7_macosarm64_minimal.tar.bz2 143729714 76160fa44b473f65193dc5a607b0aa73c74322739ddefbec8ee0f7cd4c0eee47 2026-12-11T05:17:54Z 2027-01-10

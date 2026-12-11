@@ -207,6 +207,7 @@ fn the_newest_build_is_fetched_verified_and_kept_pending() {
             failed: None,
             broken_lines: 0,
             whole_app: false,
+            self_built: None,
         }
     );
     // Only cef/ is left in browser/: the work directory is gone.
@@ -505,6 +506,13 @@ fn a_distribution_only_reads_the_list_and_is_never_asked_to_install() {
     assert_eq!(report.fetched.as_deref(), Some(NEW));
     let app = bundle(&scratch.0, OLD, true);
     assert!(is_distribution(&app));
+    // Made from a self-built CEF (ADR 0266): the report names its SHA-256.
+    let sha = "0123456789abcdef".repeat(4);
+    fs::write(
+        app.join("Contents/Resources/cef-source"),
+        format!("self {sha}\n"),
+    )
+    .unwrap();
     // Only the list is served: fetching a build would fail, and say so.
     let list_only = Served(vec![(LIST.to_owned(), list.into_bytes())]);
     let report = check_with(&list_only, &browser, now(), Some(&app)).unwrap();
@@ -518,6 +526,7 @@ fn a_distribution_only_reads_the_list_and_is_never_asked_to_install() {
             failed: None,
             broken_lines: 0,
             whole_app: true,
+            self_built: Some(sha),
         }
     );
     assert_eq!(names(&browser.join("cef")), [NEW]);
