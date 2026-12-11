@@ -19,6 +19,9 @@
 //! - `browser_click`: `{"page": 12, "ref": 5}` clicks the node the tree named `[ref=5]` (B6b).
 //! - `browser_type`: `{"page": 12, "ref": 7, "text": "serde", "enter": true}` fills a field
 //!   with `text`, then sends its form if `enter`, which is optional.
+//! - `browser_fill`: `{"page": 12, "fields": [{"ref": 7, "text": "Ada"}, …], "click": 9}`
+//!   fills 1 to 20 fields, all or none, then clicks `click` or, with `"enter": true`, sends the
+//!   last field's form; neither is needed (ADR 0276, step 3).
 //! - `browser_scroll`: `{"page": 12, "ref": 9}` brings a node into view, or `{"page": 12,
 //!   "direction": "up"}` scrolls the page, down unless it says up.
 //! - `browser_screenshot`: `{"page": 12}`, a JPEG of what the page shows.
@@ -29,7 +32,7 @@ use super::only;
 use super::sessions::Hold;
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 9] = [
+pub const METHODS: [&str; 10] = [
     "browser_open",
     "browser_show",
     "browser_pages",
@@ -39,10 +42,16 @@ pub const METHODS: [&str; 9] = [
     "browser_type",
     "browser_scroll",
     "browser_screenshot",
+    "browser_fill",
 ];
 
 /// The most characters an agent types into a field at once, as the script takes.
 pub const MAX_TYPED_CHARS: usize = 4096;
+
+/// The most fields `browser_fill` fills at once, and the most bytes of all their texts, within
+/// the channel's line.
+pub const MOST_FIELDS: usize = 20;
+pub const MOST_FILLED_BYTES: usize = 16 << 10;
 
 /// The longest address taken, in bytes, as the person's address prompt takes.
 pub const MAX_ADDRESS: usize = 4096;
@@ -139,6 +148,15 @@ pub enum Call {
         enter: bool,
         read: Option<Ask>,
     },
+    /// Fills each of `fields`, a node's reference and its text, only if every one can be, then
+    /// clicks the node `click`, or sends the last field's form if `enter`.
+    Fill {
+        page: u64,
+        fields: Vec<(usize, String)>,
+        click: Option<usize>,
+        enter: bool,
+        read: Option<Ask>,
+    },
     /// Brings the node `reference` into view, or with none scrolls the page, `down` or up.
     Scroll {
         page: u64,
@@ -161,6 +179,7 @@ impl Call {
             Self::Close { .. } => "browser_close",
             Self::Click { .. } => "browser_click",
             Self::Type { .. } => "browser_type",
+            Self::Fill { .. } => "browser_fill",
             Self::Scroll { .. } => "browser_scroll",
             Self::Screenshot { .. } => "browser_screenshot",
         }
@@ -185,6 +204,7 @@ impl Call {
                 | Self::Close { .. }
                 | Self::Click { .. }
                 | Self::Type { .. }
+                | Self::Fill { .. }
                 | Self::Scroll { .. }
         )
     }
@@ -251,6 +271,7 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
             })
         }),
         "browser_type" => parse_type(params, method),
+        "browser_fill" => parse_fill(params, method),
         "browser_scroll" => parse_scroll(params, method),
         "browser_screenshot" => only(params, method, &["page"]).and_then(|()| {
             Ok(Call::Screenshot {
@@ -293,6 +314,76 @@ fn parse_type(params: &Map<String, Value>, method: &str) -> Result<Call, String>
             enter,
             read: ask(params, method)?,
         })
+    })
+}
+
+/// The parameters of `browser_fill`: 1 to [`MOST_FIELDS`] fields, each `{"ref", "text"}` and
+/// named once, their texts of at most [`MAX_TYPED_CHARS`] characters each and
+/// [`MOST_FILLED_BYTES`] in all; at most one of `click` and `enter`.
+fn parse_fill(params: &Map<String, Value>, method: &str) -> Result<Call, String> {
+    only(
+        params,
+        method,
+        &[
+            "page", "fields", "click", "enter", "view", "find", "section", "limit",
+        ],
+    )?;
+    let wrong = || {
+        format!("{method} needs \"fields\", 1 to {MOST_FIELDS} of {{\"ref\": n, \"text\": \"…\"}}")
+    };
+    let listed = match params.get("fields") {
+        Some(Value::Array(listed)) if (1..=MOST_FIELDS).contains(&listed.len()) => listed,
+        _ => return Err(wrong()),
+    };
+    let mut fields: Vec<(usize, String)> = Vec::with_capacity(listed.len());
+    for field in listed {
+        let Value::Object(field) = field else {
+            return Err(wrong());
+        };
+        only(field, method, &["ref", "text"])?;
+        let reference = reference(field, method)?.ok_or_else(wrong)?;
+        let text = match field.get("text") {
+            Some(Value::String(text)) if text.chars().count() <= MAX_TYPED_CHARS => text.clone(),
+            Some(Value::String(_)) => {
+                return Err(format!(
+                    "{method} types at most {MAX_TYPED_CHARS} characters in a field"
+                ));
+            }
+            _ => return Err(wrong()),
+        };
+        if fields.iter().any(|(named, _)| *named == reference) {
+            return Err(format!("{method} names each field once"));
+        }
+        fields.push((reference, text));
+    }
+    if fields.iter().map(|(_, text)| text.len()).sum::<usize>() > MOST_FILLED_BYTES {
+        return Err(format!(
+            "{method} types at most {MOST_FILLED_BYTES} bytes in all its fields"
+        ));
+    }
+    let click = match params.get("click") {
+        None | Some(Value::Null) => None,
+        Some(click) => Some(
+            (click.as_u64())
+                .filter(|&n| n >= 1)
+                .and_then(|n| usize::try_from(n).ok())
+                .ok_or_else(|| format!("{method}'s \"click\" is a node's [ref=n] from a read"))?,
+        ),
+    };
+    let enter = match params.get("enter") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(enter)) => *enter,
+        Some(_) => return Err(format!("{method}'s \"enter\" must be true or false")),
+    };
+    if click.is_some() && enter {
+        return Err(format!("{method} takes \"click\" or \"enter\", not both"));
+    }
+    Ok(Call::Fill {
+        page: page(params, method)?,
+        fields,
+        click,
+        enter,
+        read: ask(params, method)?,
     })
 }
 
@@ -449,8 +540,8 @@ mod tests {
     use serde_json::{Map, Value, json};
 
     use super::{
-        Ask, Call, DEFAULT_LIMIT, Hold, MAX_ADDRESS, MAX_TYPED_CHARS, METHODS, MOST_FIND_CHARS,
-        MOST_FIND_WORDS, MOST_LIMIT, View, What, parse,
+        Ask, Call, DEFAULT_LIMIT, Hold, MAX_ADDRESS, MAX_TYPED_CHARS, METHODS, MOST_FIELDS,
+        MOST_FILLED_BYTES, MOST_FIND_CHARS, MOST_FIND_WORDS, MOST_LIMIT, View, What, parse,
     };
 
     fn params(value: Value) -> Map<String, Value> {
@@ -617,6 +708,86 @@ mod tests {
             )
             .is_ok()
         );
+    }
+
+    #[test]
+    fn a_fill_reads_its_fields_and_then_a_click_or_enter() {
+        let fill = call(
+            "browser_fill",
+            json!({
+                "page": 3,
+                "fields": [{"ref": 7, "text": "Ada"}, {"ref": 8, "text": ""}],
+                "click": 9,
+                "view": "outline",
+            }),
+        );
+        assert_eq!(
+            fill,
+            Ok(Call::Fill {
+                page: 3,
+                fields: vec![(7, "Ada".into()), (8, String::new())],
+                click: Some(9),
+                enter: false,
+                read: Some(Ask {
+                    what: What::View(View::Outline),
+                    limit: DEFAULT_LIMIT
+                }),
+            })
+        );
+        assert_eq!(fill.as_ref().map(Call::method), Ok(METHODS[9]));
+        assert!(fill.unwrap().changes());
+        assert!(matches!(
+            call(
+                "browser_fill",
+                json!({"page": 3, "fields": [{"ref": 7, "text": "Ada"}], "find": "total"}),
+            ),
+            Ok(Call::Fill {
+                read: Some(Ask {
+                    what: What::Find(_),
+                    ..
+                }),
+                ..
+            })
+        ));
+        let enter = call(
+            "browser_fill",
+            json!({"page": 3, "fields": [{"ref": 7, "text": "Ada"}], "enter": true}),
+        );
+        assert!(matches!(
+            enter,
+            Ok(Call::Fill {
+                enter: true,
+                click: None,
+                ..
+            })
+        ));
+        let most: Vec<Value> = (1..=MOST_FIELDS)
+            .map(|n| json!({"ref": n, "text": "x".repeat(MOST_FILLED_BYTES / MOST_FIELDS)}))
+            .collect();
+        assert!(call("browser_fill", json!({"page": 3, "fields": most})).is_ok());
+        let field = |text: String| json!({"ref": 1, "text": text});
+        for value in [
+            json!({"page": 3}),
+            json!({"page": 3, "fields": []}),
+            json!({"page": 3, "fields": (0..=MOST_FIELDS).map(|n| json!({"ref": n + 1, "text": ""})).collect::<Vec<_>>()}),
+            json!({"page": 3, "fields": [{"ref": 1}]}),
+            json!({"page": 3, "fields": [{"ref": 0, "text": ""}]}),
+            json!({"page": 3, "fields": [{"ref": 1, "text": "", "value": "x"}]}),
+            json!({"page": 3, "fields": [field("x".repeat(MAX_TYPED_CHARS + 1))]}),
+            json!({"page": 3, "fields": [{"ref": 1, "text": "a"}, {"ref": 1, "text": "b"}]}),
+            json!({"page": 3, "fields": [field(String::new())], "click": 2, "enter": true}),
+            json!({"page": 3, "fields": [field(String::new())], "click": 0}),
+            json!({"page": 3, "fields": [field(String::new())], "enter": "yes"}),
+            json!({"page": 3, "fields": [field(String::new())], "limit": 2048}),
+            json!({"page": 3, "fields": "x"}),
+        ] {
+            assert!(call("browser_fill", value.clone()).is_err(), "{value}");
+        }
+        // All the texts, past the most bytes, are refused though each is short enough.
+        let many: Vec<Value> = (1..=5)
+            .map(|n| json!({"ref": n, "text": "x".repeat(MAX_TYPED_CHARS)}))
+            .collect();
+        assert!(call("browser_fill", json!({"page": 3, "fields": many})).is_err());
     }
 
     #[test]

@@ -32,6 +32,7 @@ use oso_core::buffer::BufferId;
 use serde_json::{Value, json};
 
 use super::super::world::{Answered, Calls, carries, nonce, value};
+use super::filling::{Fill, REFUSALS};
 use super::lending::GUARD;
 use super::settling::{self, Settle};
 use super::{NO_PAGE, WAIT, fence};
@@ -64,14 +65,18 @@ pub(in crate::app) enum Act {
         down: bool,
     },
     Shot,
+    Fill(Box<Fill>),
 }
 
 impl Act {
-    /// The node it is done on, if any.
-    fn node(&self) -> Option<i64> {
-        match *self {
-            Self::Click(node) | Self::Type { node, .. } | Self::ScrollTo(node) => Some(node),
-            Self::ScrollPage { .. } | Self::Shot => None,
+    /// The nodes it is done on, in order.
+    fn nodes(&self) -> &[i64] {
+        match self {
+            Self::Click(node) | Self::Type { node, .. } | Self::ScrollTo(node) => {
+                std::slice::from_ref(node)
+            }
+            Self::Fill(fill) => &fill.nodes,
+            Self::ScrollPage { .. } | Self::Shot => &[],
         }
     }
 }
@@ -104,10 +109,11 @@ pub(in crate::app) struct Acting {
     pub(super) buffer: BufferId,
     pub(super) act: Act,
     pub(super) word: String,
+    /// The object of each node it is done on, in its world, once resolved.
+    objects: Vec<String>,
     /// The last of its own steps sent, `None` while its world is made.
     pub(super) step: Option<Step>,
     pub(super) reply: Sender<Reply>,
-    object: String,
     /// The clip a picture is taken at: width, height and scale.
     clip: (f64, f64, f64),
     /// The page is one the person lent (B6c).
@@ -147,7 +153,7 @@ impl App {
                     word: nonce(),
                     step: None,
                     reply,
-                    object: String::new(),
+                    objects: Vec::new(),
                     clip: (0.0, 0.0, 1.0),
                     lent,
                     since: Instant::now(),
@@ -201,6 +207,14 @@ impl App {
             return Err("the page is being acted on already: try again in a moment");
         }
         let act = match (act, reference) {
+            (Act::Fill(mut fill), None) => {
+                let named: Vec<usize> = fill.named().collect();
+                for reference in named {
+                    fill.nodes
+                        .push(self.agent_tree_node(buffer, &address, reference)?);
+                }
+                Act::Fill(fill)
+            }
             (act, None) => act,
             (act, Some(reference)) => {
                 let node = self.agent_tree_node(buffer, &address, reference)?;
@@ -220,11 +234,14 @@ impl App {
     /// Sends the request of `step` for the act at `at`, awaiting its answer.
     pub(super) fn act_send(&mut self, at: usize, step: Step) {
         let acting = &self.browser.agent.acting[at];
-        let (page, word, object) = (
+        let (page, word, objects) = (
             acting.calls.page(),
             acting.word.clone(),
-            acting.object.clone(),
+            acting.objects.clone(),
         );
+        let (object, others) = objects
+            .split_first()
+            .unwrap_or((const { &String::new() }, &[]));
         let context = acting.calls.context().unwrap_or(0);
         let (act, clip) = (acting.act.clone(), acting.clip);
         let guarded = acting.lent;
@@ -232,10 +249,7 @@ impl App {
         if guarded && matches!(step, Step::Act | Step::Submit) && act != Act::Shot {
             self.guard_lent(page, Instant::now() + WAIT + GUARD);
         }
-        let call_on = |call| Request::CallOn {
-            object: &object,
-            call,
-        };
+        let call_on = |call| Request::CallOn { object, call };
         let request = match (step, &act) {
             (Step::Settle, _) => Request::Evaluate {
                 context,
@@ -247,9 +261,17 @@ impl App {
                 },
             },
             (Step::Resolve, act) => Request::ResolveNode {
-                node: act.node().unwrap_or(0),
+                node: act.nodes().get(objects.len()).copied().unwrap_or(0),
                 context,
             },
+            (Step::Act, Act::Fill(fill)) => call_on(Script::AgentFillAll {
+                texts: &fill.texts,
+                others,
+                guarded,
+                click: fill.click.is_some(),
+                enter: fill.enter,
+                nonce: &word,
+            }),
             (Step::Act, Act::Click(_)) => call_on(Script::AgentClick { nonce: &word }),
             (Step::Act, Act::Type { text, .. }) => call_on(Script::AgentFill {
                 text,
@@ -360,8 +382,12 @@ impl App {
                 .and_then(Value::as_str)
                 .filter(|object| !object.is_empty() && object.len() <= MOST_OBJECT)
                 .map(|object| {
-                    acting.object = object.to_owned();
-                    Step::Act
+                    acting.objects.push(object.to_owned());
+                    if acting.objects.len() < acting.act.nodes().len() {
+                        Step::Resolve
+                    } else {
+                        Step::Act
+                    }
                 }),
             Step::Act | Step::Submit | Step::Viewport => {
                 return self.act_done(at, step, answer);
@@ -398,34 +424,13 @@ impl App {
                 None => self.act_failed(at, "the page could not be pictured"),
             };
         }
-        let refused = [
-            ("gone", "the node is gone: read the page's tree again"),
-            (
-                "hidden",
-                "the node is not shown: it has no size on the page",
-            ),
-            (
-                "covered",
-                "something else covers the node's middle: scroll, or read the tree again",
-            ),
-            ("notField", "the node is no field one types in"),
-            (
-                "guarded",
-                "the person lent this page: a password or a payment card field is theirs to fill",
-            ),
-            (
-                "frame",
-                "the node holds another document, which an act here does not reach",
-            ),
-            (
-                "noOption",
-                "the select has no option of that value or label",
-            ),
-        ];
-        if let Some((_, why)) = refused.iter().find(|(name, _)| flag(name)) {
+        if let Some((_, why)) = REFUSALS.iter().find(|(name, _)| flag(name)) {
             return self.act_failed(at, why);
         }
         let act = self.browser.agent.acting[at].act.clone();
+        if let Act::Fill(fill) = &act {
+            return self.fill_done(at, fill, said);
+        }
         // Never sent after a load: the world it would go to is the document's before.
         let loaded = (self.browser.agent.acting[at].settle).is_some_and(|settle| settle.loaded);
         if step == Step::Act
@@ -519,7 +524,7 @@ pub(super) fn done_of(step: Step, act: &Act) -> &'static str {
 /// The step after an act's world is known.
 fn after_world(act: &Act) -> Step {
     match act {
-        Act::Click(_) | Act::Type { .. } | Act::ScrollTo(_) => Step::Resolve,
+        Act::Click(_) | Act::Type { .. } | Act::ScrollTo(_) | Act::Fill(_) => Step::Resolve,
         Act::ScrollPage { .. } => Step::Act,
         Act::Shot => Step::Viewport,
     }

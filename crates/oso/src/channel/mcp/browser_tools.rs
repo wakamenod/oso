@@ -5,7 +5,9 @@
 
 use serde_json::{Value, json};
 
-use super::super::protocol::browser::{LEAST_LIMIT, METHODS, MOST_FIND_CHARS, MOST_LIMIT};
+use super::super::protocol::browser::{
+    LEAST_LIMIT, METHODS, MOST_FIELDS, MOST_FIND_CHARS, MOST_LIMIT,
+};
 use super::tools::tool;
 
 /// The channel's method of the browser tool `name`, which is named the same, and the arguments
@@ -20,6 +22,9 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
         "browser_click" => &["page", "ref", "view", "find", "section", "limit"],
         "browser_type" => &[
             "page", "ref", "text", "enter", "view", "find", "section", "limit",
+        ],
+        "browser_fill" => &[
+            "page", "fields", "click", "enter", "view", "find", "section", "limit",
         ],
         "browser_scroll" => &[
             "page",
@@ -150,6 +155,7 @@ pub(super) fn acting() -> Vec<Value> {
             false,
             false,
         ),
+        fill(),
         tool(
             "browser_scroll",
             &format!(
@@ -182,6 +188,35 @@ fn reads(mut properties: Value) -> Value {
     properties["section"] = section();
     properties["limit"] = limit();
     properties
+}
+
+/// `browser_fill` (ADR 0276, step 3).
+fn fill() -> Value {
+    tool(
+        "browser_fill",
+        &format!(
+            "Fill several fields of your page `page` at once: `fields`, 1 to 20 of {{ref, text}}, each text at most 4,096 characters and all at most 16 KiB, as browser_type puts one; then click the node `click`, or with `enter` send the last field's form. Every field is checked before any is filled: if one is gone, no field, a select with no such option, or on a lent page a password or payment card field, none is filled, nothing is clicked, and the error names each by its ref. The reply's `fields` says for each whether it `kept` what you put in it once the page settled (null after a new document), never its value. {SETTLES} {READ_FIELDS} {LENT} {READS}"
+        ),
+        reads(json!({
+            "page": page(),
+            "fields": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": MOST_FIELDS,
+                "items": {
+                    "type": "object",
+                    "properties": { "ref": reference(), "text": { "type": "string" } },
+                    "required": ["ref", "text"],
+                    "additionalProperties": false,
+                },
+            },
+            "click": reference(),
+            "enter": { "type": "boolean" },
+        })),
+        &["page", "fields"],
+        false,
+        false,
+    )
 }
 
 /// The `offset` property.

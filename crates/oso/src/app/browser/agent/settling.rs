@@ -23,9 +23,11 @@ use serde_json::{Value, json};
 use super::super::world::{carries, value};
 use super::acting::{Act, Step, done_of};
 use super::fence;
+use super::filling::kept_fields;
 use super::lending::GUARD;
 use super::reading::OUTLINE;
 use crate::app::App;
+use crate::channel::protocol::browser::MOST_FIELDS;
 use crate::channel::server::ANSWER_WITHIN;
 
 /// How long the page must not change, once it has, for it to have settled, in milliseconds.
@@ -58,6 +60,8 @@ struct Settled {
     added: String,
     /// The time origin of the document it watched.
     origin: Option<f64>,
+    /// After a fill, whether each field still held its text.
+    kept: Option<Vec<bool>>,
 }
 
 /// When the reply of an act asked at `since` is due.
@@ -228,6 +232,11 @@ impl App {
             fields["changed"] = json!(changed);
             fields["settled"] = json!(settled.as_ref().is_some_and(|s| s.quiet) && !loading);
             fields["refused"] = json!(self.agent_refused_since(buffer, acting.refused_from));
+            // A new document's fields are not the ones filled.
+            let kept = settled.as_ref().and_then(|s| s.kept.as_deref());
+            if let Some(listed) = kept_fields(&acting.act, kept.filter(|_| !document)) {
+                fields["fields"] = listed;
+            }
             // A new document's text is its outline's, below.
             if let Some(settled) = settled.filter(|s| !s.added.is_empty() && !document) {
                 fields["added"] =
@@ -283,11 +292,17 @@ fn settled_of(said: &Value) -> Option<Settled> {
     if cut || added.chars().nth(MOST_ADDED).is_some() {
         text.push('…');
     }
+    let kept = said.get("kept").and_then(Value::as_array).and_then(|kept| {
+        (kept.iter().take(MOST_FIELDS))
+            .map(Value::as_bool)
+            .collect::<Option<Vec<bool>>>()
+    });
     Some(Settled {
         quiet,
         records,
         added: text,
         origin: origin_of(said),
+        kept,
     })
 }
 
@@ -328,6 +343,7 @@ mod tests {
                 records: 3,
                 added: "Results: 2".into(),
                 origin: None,
+                kept: None,
             })
         );
         let long = "あ".repeat(MOST_ADDED + 5);
@@ -337,6 +353,10 @@ mod tests {
         assert!(settled.added.ends_with('…'));
         let cut = json!({"quiet": true, "records": 1, "added": "a", "cut": true});
         assert_eq!(settled_of(&cut).unwrap().added, "a…");
+        let kept = json!({"quiet": true, "records": 1, "added": "", "kept": [true, false]});
+        assert_eq!(settled_of(&kept).unwrap().kept, Some(vec![true, false]));
+        let crafted = json!({"quiet": true, "records": 1, "added": "", "kept": [true, "x"]});
+        assert_eq!(settled_of(&crafted).unwrap().kept, None);
         for crafted in [
             json!({"quiet": "yes", "records": 1, "added": ""}),
             json!({"quiet": true, "records": -1, "added": ""}),
@@ -372,6 +392,7 @@ mod tests {
             records,
             added: String::new(),
             origin: None,
+            kept: None,
         };
         assert_eq!(changed(true, true, Some(&quiet(4))), "document");
         assert_eq!(changed(true, false, None), "document");

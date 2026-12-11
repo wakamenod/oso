@@ -383,6 +383,43 @@ acts that read (see "The tools' descriptions").
   served in 10 s answered at 9.01 s with `unread`; `browser_text`, `browser_tree`, an unknown
   view and a `limit` alone were refused.
 
+## Step 3, as built
+
+- **`browser_fill`** (`Change`) takes `page`, `fields` (1 to 20 of `{ref, text}`, each ref once,
+  each text at most 4,096 characters, all at most 16 KiB), at most one of `click` (a ref) and
+  `enter`, and the read fields (`view`, `find` or `section`, and `limit`). Its reply waits and
+  summarises as step 1's, and carries a read as step 2's and step 4's.
+- **One fixed act**, `fillAll` in `agent.js` (`scripts::Call::AgentFillAll`), is called on the
+  first field through `Runtime.callFunctionOn`. The texts go as a JSON argument, and the other
+  fields' elements and the node to click as object arguments of oso's isolated world, each
+  resolved first (`DOM.resolveNode`). Nothing the agent sends goes in the function. It checks
+  every field as `fill` does (gone, no field, a frame, a select with no such option, read-only
+  or disabled, and on a lent page a password or payment card field), and the node to click as
+  `click` does (gone, a frame, hidden, covered). If any fails, it sets nothing. The agent is told
+  "no field was filled", with each refused field or click target named by its ref and why.
+  `fill` and `fillAll` share the check and the setting (`unfillable`, `put`).
+- **Then** the node to click is clicked, or the last field's form is sent as `browser_type`'s
+  `enter` sends it, in the same call.
+- **`kept`**: `settle` says, for each field the last `fillAll` filled, whether it still holds
+  what was put there: an input's or a text area's value, a select's chosen option by value or
+  label, or an editable element's text. The reply's `fields` gives each ref and its `kept`,
+  `null` after a new document, never a value.
+- **`*Browser log*`** gets one row: `browser_fill 3 fields (3, 15, 11 characters), filled and
+  clicked`.
+- **Code** (`app/browser/agent/filling.rs`): the act's answer, the refusals by ref, the log
+  row and the reply's `fields`. The refusals of every act are one table there.
+- **Checked in the app** (as step 2's check, with a form page): five fields filled at once
+  answered in 0.52 s with `kept` true, but false for a field whose page upper-cased it on
+  `change`. A select with no such option, and a read-only field, each refused the batch by
+  their refs, and a read after showed the first field's old value. A fill then a click answered
+  `filled and clicked` with the text it showed (0.15 s). A fill with `enter`, and a fill then a
+  click on the form's button, each came as `document` at `/done` with its outline and `kept`
+  null. A password field filled on the agent's own page. A ref named twice, and 21 fields, were
+  refused. On a page the person lent through the dev socket (`browser-open`, then
+  `browser-lend-page` and `y`), a batch of a name and a password, and one of a name and a card
+  number, were each refused as the person's to fill, by the field's ref. A name alone then
+  filled, `kept` true. `*Browser log*` had one row per fill, with character counts only.
+
 ## Step 4, as built
 
 - **The read fields** are `view`, `find` and `section`, one of them, and `limit`, on

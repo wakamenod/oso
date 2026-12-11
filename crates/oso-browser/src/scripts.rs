@@ -80,6 +80,23 @@ pub enum Call<'a> {
         guarded: bool,
         nonce: &'a str,
     },
+    /// Fill several fields at once (ADR 0276, step 3): `texts[0]` in the field the call is made
+    /// on, then the rest in `others`, objects of the same world, in order; only if every one
+    /// can take its text, as [`Call::AgentFill`] checks it, `guarded` as there. Then, if
+    /// `click`, click the last of `others`, checked first as [`Call::AgentClick`] checks it;
+    /// or, if `enter`, send the last field's form as [`Call::AgentSubmit`]. At most 20 fields.
+    /// Answers `{"nonce": …, "filled": n, "origin": …}`, with `"clicked"`, `"submitted"` or
+    /// `"entered"` true, or `{"nonce": …, "failed": [[index, why], …]}` and nothing filled,
+    /// `why` a refusal's name, the element to click at the index past the fields. The next
+    /// [`Call::AgentSettle`] says whether each field kept its text.
+    AgentFillAll {
+        texts: &'a [String],
+        others: &'a [String],
+        guarded: bool,
+        click: bool,
+        enter: bool,
+        nonce: &'a str,
+    },
     /// Send the form of the element the call is made on, or tell it Enter if it has none;
     /// answers `{"nonce": …, "submitted": true}` or `"entered"`, or `"gone"`.
     AgentSubmit { nonce: &'a str },
@@ -98,7 +115,9 @@ pub enum Call<'a> {
     /// awaits. Answers `{"nonce": …, "quiet": bool, "records": n, "added": <text>, "cut":
     /// bool, "origin": …}`, `added` the text of what the page added or showed, at most 1,000
     /// characters, `origin` the document's `performance.timeOrigin`, which every act's answer
-    /// carries too, so that a new document is told from a script's route.
+    /// carries too, so that a new document is told from a script's route; after an
+    /// [`Call::AgentFillAll`] in the same document, `"kept": [bool, …]`, whether each field
+    /// still holds its text.
     AgentSettle {
         quiet: u32,
         first: u32,
@@ -253,6 +272,7 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
         ),
         Call::AgentClick { .. }
         | Call::AgentFill { .. }
+        | Call::AgentFillAll { .. }
         | Call::AgentSubmit { .. }
         | Call::AgentScroll { .. } => (AGENT, "constructor".to_owned()),
     };
@@ -283,6 +303,36 @@ pub(crate) fn on_element(call: &Call<'_>) -> Option<(String, String)> {
         ),
         Call::AgentSubmit { nonce } => (AGENT, "submit", vec![json_string(nonce)]),
         Call::AgentScroll { nonce } => (AGENT, "scroll", vec![json_string(nonce)]),
+        Call::AgentFillAll {
+            texts,
+            others,
+            guarded,
+            click,
+            enter,
+            nonce,
+        } => {
+            let texts: Vec<String> = texts.iter().map(|text| json_string(text)).collect();
+            let values = [
+                format!("[{}]", texts.join(",")),
+                guarded.to_string(),
+                click.to_string(),
+                enter.to_string(),
+                json_string(nonce),
+            ];
+            let mut arguments = json_arguments(&values);
+            arguments.pop();
+            for other in others {
+                arguments.push_str(r#",{"objectId":"#);
+                arguments.push_str(&json_string(other));
+                arguments.push('}');
+            }
+            arguments.push(']');
+            let function = format!(
+                "function(...given) {{ return ({}).fillAll(this, ...given); }}",
+                AGENT.trim_end().trim_end_matches(';')
+            );
+            return Some((function, arguments));
+        }
         _ => return None,
     };
     let function = format!(
@@ -420,6 +470,34 @@ mod tests {
         ] {
             assert!(on_element(&call).is_some(), "{call:?}");
         }
+    }
+
+    #[test]
+    fn a_fill_of_several_fields_gives_its_texts_and_elements_only_as_arguments() {
+        let texts = ["\"); fetch('//x'); (\"".to_owned(), "b".to_owned()];
+        let others = ["o\"2".to_owned(), "o3".to_owned()];
+        let call = Call::AgentFillAll {
+            texts: &texts,
+            others: &others,
+            guarded: true,
+            click: true,
+            enter: false,
+            nonce: "n",
+        };
+        let (function, arguments) = on_element(&call).unwrap();
+        assert!(function.contains("osoAgent") && function.ends_with(".fillAll(this, ...given); }"));
+        assert!(!function.contains("fetch"), "{function}");
+        assert_eq!(
+            arguments,
+            r#"[{"value":["\"); fetch('//x'); (\"","b"]},{"value":true},{"value":true},{"value":false},{"value":"n"},{"objectId":"o\"2"},{"objectId":"o3"}]"#
+        );
+        #[cfg(feature = "browser")]
+        {
+            let parsed: serde_json::Value = serde_json::from_str(&arguments).unwrap();
+            assert_eq!(parsed[0]["value"][0], texts[0].as_str());
+            assert_eq!(parsed[5]["objectId"], "o\"2");
+        }
+        assert!(!awaited(&call));
     }
 
     #[test]

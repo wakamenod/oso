@@ -60,6 +60,13 @@ pub oso_browser::scripts::Call::AgentFill
 pub oso_browser::scripts::Call::AgentFill::guarded: bool
 pub oso_browser::scripts::Call::AgentFill::nonce: &'a str
 pub oso_browser::scripts::Call::AgentFill::text: &'a str
+pub oso_browser::scripts::Call::AgentFillAll
+pub oso_browser::scripts::Call::AgentFillAll::click: bool
+pub oso_browser::scripts::Call::AgentFillAll::enter: bool
+pub oso_browser::scripts::Call::AgentFillAll::guarded: bool
+pub oso_browser::scripts::Call::AgentFillAll::nonce: &'a str
+pub oso_browser::scripts::Call::AgentFillAll::others: &'a [alloc::string::String]
+pub oso_browser::scripts::Call::AgentFillAll::texts: &'a [alloc::string::String]
 pub oso_browser::scripts::Call::AgentScroll
 pub oso_browser::scripts::Call::AgentScroll::nonce: &'a str
 pub oso_browser::scripts::Call::AgentScrollPage
