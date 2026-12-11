@@ -440,3 +440,6 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
   a fake host that plays every command, read and the clock), all in the CEF list's
   `unittest` run; `nightly/nightly-test.sh` (the launcher against a temporary origin, and the
   plist through `plutil`) in `just script-tests`. Nothing is loaded into launchd.
+- **On one Mac (ADR 0272):** the CEF build Mac also builds the dists, as the `dist` user. The
+  job's pull requests say that `just dist-release`, with no N, installs the tarball into
+  `/usr/local/oso-dist/cef` there, or removes it after a removal; nothing goes over ssh.

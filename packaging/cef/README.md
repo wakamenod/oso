@@ -112,8 +112,8 @@ On the CEF build Mac, a launchd user agent runs `nightly/` at 02:00
   of one target it stops building that target until the target changes or
   `~/cef-build/nightly/failures` is removed.
 
-After the merge, `just dist-release N` puts the tarball on the dist build Mac and makes the
-dist.
+After the merge, `just dist-release` installs the tarball into `/usr/local/oso-dist/cef` for
+the dist user, on this same Mac (ADR 0272), and makes the dist.
 
 ## Tests
 

@@ -791,7 +791,7 @@ class Job:
         else:
             lines.append("- [ ] (Recommended) A dev bundle loads it: `just cef-unpack` and `just dev-bundle`.")
         lines += ["- [ ] Merge by hand: the orchestrator does not merge `cef-self` pull requests.",
-                  "", "After the merge: `just dist-release N`.",
+                  "", "After the merge: `just dist-release`.",
                   "", "🤖 Opened by the nightly job of ADR 0267."]
         return "\n".join(lines) + "\n"
 
@@ -890,7 +890,7 @@ class Job:
         body = (f"The CDN has a build of CEF at least as new as the self-built {version}, so "
                 "`just dist` takes the CDN's (ADR 0266, decision 6). This removes its line and "
                 "record. After the merge, the next `just dist-release` removes its tarball from "
-                "the dist build Mac.\n\n- [ ] Merge by hand.\n\n🤖 Opened by the nightly job of ADR 0267.\n")
+                "`/usr/local/oso-dist/cef`.\n\n- [ ] Merge by hand.\n\n🤖 Opened by the nightly job of ADR 0267.\n")
         message = f"{title}\n\nThe CDN has a build as new; `just dist` takes it.\n"
         return self.push_and_open(gh, slug, branch, title, body, message)
 
