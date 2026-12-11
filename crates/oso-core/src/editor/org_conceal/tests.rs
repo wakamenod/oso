@@ -367,8 +367,18 @@ fn org_text() -> impl Strategy<Value = String> {
     .prop_map(|pieces| pieces.concat())
 }
 
+/// A property test's number of cases: `default`, or `PROPTEST_CASES` if it is set, so that a
+/// longer run can be asked for.
+fn cases(default: u32) -> ProptestConfig {
+    if std::env::var_os("PROPTEST_CASES").is_some() {
+        ProptestConfig::default()
+    } else {
+        ProptestConfig::with_cases(default)
+    }
+}
+
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(128))]
+    #![proptest_config(cases(128))]
 
     #[test]
     fn after_edits_and_moves_it_shows_what_a_reading_from_scratch_shows(
@@ -412,6 +422,33 @@ fn an_edit_under_a_fold_reaches_scaled_rows_that_do_not_wrap() {
     let rows = editor.current().0.wrap_map().expect("rows of scaled lines");
     assert_eq!(rows.snapshot().len(), len);
     let incremental = shown(&editor, id);
+    editor.conceal_whole(id);
+    assert_eq!(incremental, shown(&editor, id));
+}
+
+/// An edit at the start of a line whose span closed one from the line before, that leaves the
+/// line no longer joining, reads that line before again: its marker, no longer closed, shows.
+#[test]
+fn an_edit_that_breaks_a_span_from_the_line_before_shows_its_marker_again() {
+    let (mut editor, id) = opened("*\n#+end_src\n", true);
+    edit(
+        &mut editor,
+        id,
+        0..1,
+        "**[[t][d]]****[[t][d]]\n| \n* H \n#+begin_src\n* *",
+    );
+    edit(
+        &mut editor,
+        id,
+        50..53,
+        "\n| *\n#+end_src\n[[t][d]] *\n#+end_src\n/[[t][d]]\n[[u]]/\n#+end_src\n*\n|  ",
+    );
+    // `/[[t][d]]` and `[[u]]/` are one span, its markers hidden.
+    assert_eq!(&shown(&editor, id)[10..12], ["d", "u"]);
+    // A blank line between them ends it: the first `/` shows again.
+    edit(&mut editor, id, 96..96, "\n| ");
+    let incremental = shown(&editor, id);
+    assert_eq!(&incremental[10..13], ["/d", "", "| u/"]);
     editor.conceal_whole(id);
     assert_eq!(incremental, shown(&editor, id));
 }
