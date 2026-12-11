@@ -120,7 +120,7 @@ impl App {
 
     /// Whether session `key` holds the person's draft: in a terminal's input box, or one
     /// scrolled back, which may hide it; in a native composer or answer.
-    fn holds_draft(&self, key: SessionKey) -> bool {
+    pub(in crate::app) fn holds_draft(&self, key: SessionKey) -> bool {
         if let Some(drafts) = self.hosting.natives.draft_buffers(key) {
             return drafts
                 .into_iter()

@@ -31,7 +31,7 @@ impl Jobs {
     pub fn list(&self, token: u64, trust: Trust, snapshot: Snapshot) {
         let number = self.listing.fetch_add(1, Ordering::SeqCst) + 1;
         let newest = Arc::clone(&self.listing);
-        self.list_while(token, (trust, true), snapshot, move || {
+        self.list_while(token, (trust, true, Due::Person), snapshot, move || {
             newest.load(Ordering::SeqCst) == number
         });
     }
@@ -46,22 +46,39 @@ impl Jobs {
         stop: Arc<AtomicBool>,
     ) {
         // An agent's listing asks `gh` for no open pull request (ADR 0127, step 5b-2).
-        self.list_while(token, (trust, false), snapshot, move || {
+        self.list_while(
+            token,
+            (trust, false, Due::Background),
+            snapshot,
+            move || !stop.load(Ordering::SeqCst),
+        );
+    }
+
+    /// Lists as [`Self::list`] does, for a space's finish (ADR 0275), until `stop` is set,
+    /// fetching as the person's listing may: no listing stops it, and it stops none. It asks
+    /// `gh` for no open pull request.
+    pub fn list_for_finish(
+        &self,
+        token: u64,
+        trust: Trust,
+        snapshot: Snapshot,
+        stop: Arc<AtomicBool>,
+    ) {
+        self.list_while(token, (trust, false, Due::Person), snapshot, move || {
             !stop.load(Ordering::SeqCst)
         });
     }
 
-    /// A listing that goes on while `live` says so, and says when it ended.
+    /// A listing that goes on while `live` says so, and says when it ended. The person's
+    /// listing and a finish's may fetch once a minute, an agent's once in five (ADR 0275).
     fn list_while(
         &self,
         token: u64,
-        (trust, pulls): (Trust, bool),
+        (trust, pulls, due): (Trust, bool, Due),
         snapshot: Snapshot,
         live: impl Fn() -> bool + Send + 'static,
     ) {
         let reading = self.reading();
-        // The person's listing may fetch once a minute, an agent's once in five (ADR 0275).
-        let due = if pulls { Due::Person } else { Due::Background };
         let registry = self.registry.clone();
         let removals = self.removals.clone();
         self.on_repo(

@@ -236,6 +236,10 @@ impl App {
             };
             self.session_work_merged(&keys, looked_at);
         }
+        // A space's finish's listings and removals (ADR 0275).
+        let Some(report) = self.finish_report(report) else {
+            return self.request_redraw();
+        };
         // A job an agent's session tool asked for (ADR 0121, step 6).
         // Its handlers ask for a frame only when they show something.
         let Some(report) = self.session_tool_report(report) else {

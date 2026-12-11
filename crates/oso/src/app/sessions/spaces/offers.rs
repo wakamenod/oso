@@ -44,6 +44,7 @@ impl App {
         self.hosting.spaces.replace_asked = None;
         self.hosting.spaces.close_asked = None;
         self.forget_tidy_asked();
+        self.forget_finish_asked();
         self.forget_review_offer();
         self.editor.ask(question, "space-confirm")
     }
@@ -114,7 +115,7 @@ impl App {
     /// (ADR 0163), a replacement's, or a permanent space's close (ADR 0275), while kept; with
     /// nothing kept, it does nothing.
     pub(in crate::app) fn space_confirmed(&mut self) {
-        if self.review_ask_confirmed() || self.tidy_confirmed() {
+        if self.review_ask_confirmed() || self.tidy_confirmed() || self.finish_confirmed() {
             return;
         }
         if self.hosting.spaces.replace_asked.is_some() {

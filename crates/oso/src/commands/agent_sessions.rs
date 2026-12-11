@@ -17,6 +17,7 @@
 
 mod card;
 mod composer;
+mod finish;
 mod list;
 mod mode;
 mod native;
@@ -30,6 +31,7 @@ pub use card::{CARD_NOTE, COMMANDS as CARD_COMMANDS, PLAN_CONFIRMED};
 pub use composer::{
     COMMANDS as COMPOSER_COMMANDS, EFFORT_LIST, MODEL_LIST, SLASH_LIST, composer_argument,
 };
+pub use finish::{COMMANDS as FINISH_COMMANDS, KEYS as FINISH_KEYS};
 pub use list::COMMANDS as LIST_COMMANDS;
 /// What `?` says in `*Spaces*`, for the test that holds it to the pane's keymap.
 #[cfg(test)]
