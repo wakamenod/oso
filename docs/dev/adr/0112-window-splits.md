@@ -1,6 +1,6 @@
 # 0112. Window splits
 
-- Status: Accepted, amended by 0122, 0160, 0165, 0170, 0171, 0183, 0235 and 0245
+- Status: Accepted, amended by 0122, 0160, 0165, 0170, 0171, 0183, 0235, 0245 and 0280
 - Date: 2026-11-12
 
 ## Context

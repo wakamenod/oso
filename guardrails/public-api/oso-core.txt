@@ -2663,6 +2663,22 @@ impl core::fmt::Debug for oso_core::editor::NativeAction
 pub fn oso_core::editor::NativeAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::NativeAction
 impl core::marker::StructuralPartialEq for oso_core::editor::NativeAction
+pub enum oso_core::editor::NoLayout
+pub oso_core::editor::NoLayout::NoFurther
+pub oso_core::editor::NoLayout::NotAfterUndo
+pub oso_core::editor::NoLayout::Prompt
+impl core::clone::Clone for oso_core::editor::NoLayout
+pub fn oso_core::editor::NoLayout::clone(&self) -> oso_core::editor::NoLayout
+impl core::cmp::Eq for oso_core::editor::NoLayout
+impl core::cmp::PartialEq for oso_core::editor::NoLayout
+pub fn oso_core::editor::NoLayout::eq(&self, &oso_core::editor::NoLayout) -> bool
+impl core::error::Error for oso_core::editor::NoLayout
+impl core::fmt::Debug for oso_core::editor::NoLayout
+pub fn oso_core::editor::NoLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_core::editor::NoLayout
+pub fn oso_core::editor::NoLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::NoLayout
+impl core::marker::StructuralPartialEq for oso_core::editor::NoLayout
 pub enum oso_core::editor::NoPair
 pub oso_core::editor::NoPair::NoBuffer
 pub oso_core::editor::NoPair::Paired
@@ -4978,6 +4994,9 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::take_conversation_preview_request(&mut self) -> core::option::Option<oso_core::editor::ConversationPreviewRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::windmove_swap_states(&mut self, oso_core::frame::Side) -> core::result::Result<(), oso_core::editor::NoWindow>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::winner_redo(&mut self) -> core::result::Result<(), oso_core::editor::NoLayout>
+pub fn oso_core::editor::Editor::winner_undo(&mut self) -> core::result::Result<(usize, usize), oso_core::editor::NoLayout>
 impl core::default::Default for oso_core::editor::Editor
 pub fn oso_core::editor::Editor::default() -> Self
 pub struct oso_core::editor::Elsewhere

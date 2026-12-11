@@ -149,7 +149,6 @@ impl Splits {
     }
 
     /// Every pair, as its windows in order.
-    #[cfg(test)]
     pub(crate) fn pairs(&self) -> Vec<[WindowId; 2]> {
         let mut pairs = Vec::new();
         self.root.pairs(&mut pairs);
@@ -228,17 +227,13 @@ impl Node {
         }
     }
 
-    /// Panics on a pair that is not two windows, which the tree never makes.
-    #[cfg(test)]
+    /// A pair that is not two windows, which the tree never makes, is left out.
     fn pairs(&self, out: &mut Vec<[WindowId; 2]>) {
         if let Self::Run(run) = self {
-            if run.pair {
-                let [first, second] = run.children.as_slice() else {
-                    panic!("a pair of {} children", run.children.len());
-                };
-                let (Self::Window(a), Self::Window(b)) = (&first.node, &second.node) else {
-                    panic!("a pair holds a run");
-                };
+            if run.pair
+                && let [first, second] = run.children.as_slice()
+                && let (Self::Window(a), Self::Window(b)) = (&first.node, &second.node)
+            {
                 out.push([*a, *b]);
             }
             run.children.iter().for_each(|c| c.node.pairs(out));

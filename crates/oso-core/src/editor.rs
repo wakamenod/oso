@@ -176,7 +176,7 @@ use trim::TRIM_ON_THE_UI_THREAD;
 pub use trim::{TrimId, TrimJob, TrimOutcome, TrimReport};
 pub use walks::{NotInProject, WalkEnd, WalkRequest};
 pub use windows::{
-    AreaLayout, AreaShare, BrowserArea, CannotResize, NoWindow, Placed, PopUp, SoleWindow,
+    AreaLayout, AreaShare, BrowserArea, CannotResize, NoLayout, NoWindow, Placed, PopUp, SoleWindow,
 };
 pub use yank_pop::YankPopError;
 
@@ -231,6 +231,7 @@ pub struct Editor {
     moved_windows: Vec<WindowId>,
     /// The pairs of tiled windows that scroll together (ADR 0122).
     pairs: Vec<pairs::Pair>,
+    layouts: windows::Layouts,
     undo_scope: Option<UndoScope>,
     /// An undo or a redo under way, a slice at a time (ADR 0119).
     crossing: crossing::Crossings,
@@ -436,6 +437,7 @@ impl Editor {
             wrap_pool: crate::display_map::wrap_map::COMMAND_BUDGET,
             moved_windows: Vec::new(),
             pairs: Vec::new(),
+            layouts: windows::Layouts::default(),
             undo_scope: None,
             crossing: crossing::Crossings::default(),
             join_ready: false,

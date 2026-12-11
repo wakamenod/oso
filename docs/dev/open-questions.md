@@ -408,7 +408,8 @@ item notes when it must be settled.
     [ADR 0247](adr/0247-help-in-another-window.md));
   - after ADR 0247's help in another window: `C-h e` in another window, `*Git keys*` through
     the display, and the other `describe-*` commands;
-  - undoing a change of layout, as Emacs's `winner-mode`;
+  - undoing a change of layout, as Emacs's `winner-mode`: decided in
+    [ADR 0280](adr/0280-layout-undo-for-each-space.md); its commands and keys are step 2;
   - repeating `C-x o` and the resize keys with their last key alone, as Emacs's `repeat-mode`;
   - drags on dividers and modelines, with mouse focus (a click selects a window since ADR 0120's
     step 4b-2);

@@ -13,7 +13,7 @@
 use std::fmt;
 
 use crate::buffer::BufferId;
-use crate::editor::{Editor, pairs::Pair};
+use crate::editor::{Editor, pairs::Pair, windows::Layouts};
 use crate::frame::{Splits, Tiling};
 use crate::window::{Window, WindowId};
 
@@ -27,6 +27,9 @@ pub struct WindowTree {
     /// Its windows in the order they were selected, the most recent first.
     recent: Vec<WindowId>,
     pairs: Vec<Pair>,
+    /// The layouts it has been in, for `winner-undo` (ADR 0280), boxed to keep a swap's
+    /// result small.
+    layouts: Box<Layouts>,
 }
 
 impl fmt::Debug for WindowTree {
@@ -82,6 +85,8 @@ impl Editor {
         if !self.prompts.is_empty() {
             return Err(tree);
         }
+        // Its layouts go with it, a run of undos ended (ADR 0280).
+        self.settle_layouts();
         self.isearch_exit();
         self.replace_abandon();
         self.jump_end();
@@ -114,6 +119,7 @@ impl Editor {
             windows: out,
             recent,
             pairs: std::mem::take(&mut self.pairs),
+            layouts: Box::new(std::mem::replace(&mut self.layouts, *tree.layouts)),
         };
         self.windows = tree.windows;
         self.windows.extend(kept);
@@ -180,6 +186,7 @@ impl Editor {
                     windows: vec![window],
                     recent: vec![id],
                     pairs: Vec::new(),
+                    layouts: Box::default(),
                 }
             }
             [left, right] if exist => {
@@ -190,6 +197,7 @@ impl Editor {
                     windows: vec![left, right],
                     recent: ids.to_vec(),
                     pairs: Vec::new(),
+                    layouts: Box::default(),
                 }
             }
             _ => self.lone_window_tree(),
@@ -212,6 +220,7 @@ impl Editor {
             windows: vec![window],
             recent: vec![id],
             pairs: Vec::new(),
+            layouts: Box::default(),
         }
     }
 
@@ -219,7 +228,7 @@ impl Editor {
     /// kill moves a window: to the user's buffer it showed before, or the most recent other one
     /// it may fall back to (ADR 0171), or `*scratch*`. Forgets its places in killed buffers.
     /// Returns whether it moved.
-    fn settle_buffer(&mut self, index: usize) -> bool {
+    pub(in crate::editor) fn settle_buffer(&mut self, index: usize) -> bool {
         let shown = self.windows[index].buffer();
         let dead = self.buffer(shown).is_none();
         let back = dead.then(|| self.kill_fallback(index, shown));
@@ -247,7 +256,7 @@ impl Editor {
 
     /// Clips the cursors and the view of the window at `index`, just put back, to the text as
     /// it is now, and wraps it again where its buffer changed.
-    fn settle_view(&mut self, index: usize) {
+    pub(in crate::editor) fn settle_view(&mut self, index: usize) {
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
         let mut selections = std::mem::take(&mut window.selections);
