@@ -53,7 +53,11 @@ const LINUX: [(&str, Threshold); 34] = [
     ("syntax_prepare_p99_ms", gate(3.0, 2.0)),
     ("indent_ret_p99_ms", gate(3.0, 2.0)),
     ("startup_ms", gate(2.25, 55.0)),
-    ("open_first_screen_ms", gate(2.25, 4.75)),
+    // The runner has no display: a first screen drawn in stages waits one frame clock
+    // interval after each present, which a display would have spent in its queue (ADR 0258).
+    // The floor takes one 60 Hz interval more, the wait the runner cannot absorb: not a
+    // spread measured over 6 runs (ADR 0046). A clock in phase is an open question.
+    ("open_first_screen_ms", gate(2.25, 21.5)),
     ("open_full_load_ms", gate(3.0, 370.0)),
     ("big_load_ms", gate(3.0, 3750.0)),
     ("big_keys_p99_ms", gate(5.0, 2.5)),

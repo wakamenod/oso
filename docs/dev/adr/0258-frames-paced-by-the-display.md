@@ -113,8 +113,18 @@ measurements of the gate as decided above.
   from the person or the dev socket; the mouse and scrolling are not.
 - **That frame takes the next refresh's turn**: the gate it went through stays shut for one
   refresh more, so the next frame, a key's or not, waits for two refreshes (signalled), or
-  two intervals after the earlier present (frame clock). Frames still come at most one a
-  refresh on average, so a flood with typing cannot fill the drawable queue again.
+  one interval after itself (frame clock). Frames still come at most one a refresh on
+  average on a display that signals, so a flood with typing cannot fill the drawable queue
+  again.
+- **On the frame clock the interval starts again from the key's frame**: the clock has no
+  refresh to borrow, and counting two intervals from the frame before the key left a
+  worker's frame for that key owed for up to two intervals, so the next key waited behind
+  it. On Linux CI (Xvfb, lavapipe) that put 4 to 7 ms on `file_prompt_type_p99_ms`,
+  `syntax_type_p99_ms` and the language server's typing at p99, with keys every 25 to
+  41 ms; a model of the gate gives 7.0 ms at p99, and 0.5 with the interval started again.
+  The cost: a flood with typing on the frame clock draws about one frame more for each key
+  (59 to 73 a second in the model, at about 30 keys a second). On a display, `Fifo`
+  absorbs one queued frame, and ADR 0262's drain and the back-off below catch a backlog.
 - **Keys after keys pace as before**: a frame that showed a key shuts the gate for the next
   key, and for a worker's frame after it.
 - **A key's early frame that waited for its drawable stops early key frames for a second**:

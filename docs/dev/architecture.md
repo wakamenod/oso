@@ -749,9 +749,9 @@ otherwise the request waits, and everything asked for meanwhile goes into one fr
 at the next refresh, from the state then. At most one frame waits to be shown, so acquiring
 a drawable does not wait, and the UI thread handles input between refreshes. A key's
 frame does not wait behind a frame that was not a key's (a worker's result, a load, a
-terminal's output): it is drawn at once and takes the next refresh's turn, unless one so
-drawn lately waited for its drawable. A frame whose
-acquire waited a quarter of a refresh or more shows one queued past its refresh, and the
+terminal's output): it is drawn at once and takes the next refresh's turn (on the frame
+clock, the interval starts again from it), unless one so drawn lately waited for its
+drawable. A frame whose acquire waited a quarter of a refresh or more shows one queued past its refresh, and the
 gate waits one refresh more, which drains it
 ([ADR 0262](adr/0262-a-frame-queued-past-its-refresh-is-drained.md)). `FrameGate` in
 `oso-platform` holds the rule for both window layers; the app tells its window when a frame

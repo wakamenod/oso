@@ -574,6 +574,13 @@ item notes when it must be settled.
   Measure again once pacing has landed, and reconsider it if ordinary editing still goes over
   the frame budget, or input still stalls 16 ms or more, on the display oso is used on: at
   100 Hz, a budget of 10 ms, not a 120 Hz panel's 8.3 ms.
+- A frame clock in phase ([ADR 0258](adr/0258-frames-paced-by-the-display.md)): the clock
+  opens a full interval after each present, where a display opens at its next refresh, half
+  an interval later on average. A first screen drawn in stages waits that long for each
+  stage where no display queues behind, as on Linux CI (`open_first_screen_ms` 7.2 to
+  21.8 ms, the review's first screens alike), and its gate's floor was widened by one
+  interval for it. Opening at the next tick of a clock of fixed phase would halve the wait;
+  it needs measuring with the key rule, on the runners and on a display.
 - Perf to the screen: the benchmarks stop at the present, so a wait the gate of
   [ADR 0258](adr/0258-frames-paced-by-the-display.md) moves out of the drawable queue shows
   as latency, and one in the queue does not. `MTLDrawable`'s `presentedTime` gives when a

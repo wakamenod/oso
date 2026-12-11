@@ -40,8 +40,9 @@ below. It lands with ADR 0258's amendment on a key's frame, in the same pull req
   refresh, which drains the frame queued past its refresh. A shorter wait is ordinary, as
   on the Mac mini (under 2 ms at p99 at 60 Hz), and changes nothing.
 - **Whoever drew**: a key's frame drawn early (ADR 0258, as amended) goes through the same
-  drain. It has already taken the next refresh's turn, so after such a wait it waits for
-  three refreshes: one refresh more than it would have, as for any other frame.
+  drain. On a display that signals it has already taken the next refresh's turn, so after
+  such a wait it waits for three refreshes: one refresh more than it would have, as for any
+  other frame. On the frame clock its interval starts again from it, so it waits two.
 - On the frame clock the gate opens two intervals after such a present; the safety wake of a
   display link comes one interval after that, as before.
 - Configuring the surface again still opens the gate at once, whatever was owed: it waits

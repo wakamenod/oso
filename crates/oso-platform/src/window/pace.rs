@@ -2,10 +2,11 @@
 //! since the display's last refresh, and otherwise at the next refresh, so that at most one
 //! frame waits to be shown and acquiring a drawable does not wait. A key's frame does not wait
 //! behind a frame that was not a key's: it is drawn at once and takes the next refresh's turn,
-//! so frames still come at most one a refresh. If such a frame waited for its drawable, none
-//! was free and drawing early cannot show sooner: keys wait at the gate for a second. A frame whose drawable kept it waiting shows
-//! frames queued past their refresh: the gate waits one refresh more, which drains one (ADR
-//! 0262).
+//! so frames still come at most one a refresh; on the frame clock, which has no refresh to
+//! borrow, the interval starts again from it. If such a frame waited for its drawable, none
+//! was free and drawing early cannot show sooner: keys wait at the gate for a second. A frame
+//! whose drawable kept it waiting shows frames queued past their refresh: the gate waits one
+//! refresh more, which drains one (ADR 0262).
 //!
 //! Must not depend on: an OS binding or a clock of its own. The window layers tell it when a
 //! frame was presented, when the display refreshed and when a key asked for a frame, and give
@@ -41,8 +42,9 @@ pub struct FrameGate {
     interval: Duration,
     /// When the frame that shut the gate was presented, if it is shut.
     presented: Option<Instant>,
-    /// How many refreshes the gate waits for: one, one more after a key's frame drawn early,
-    /// and one more again after a frame that waited for its drawable.
+    /// How many refreshes the gate waits for: one, one more after a key's frame drawn early
+    /// on a display that signals, and one more again after a frame that waited for its
+    /// drawable.
     turns: u32,
     /// Whether the frame that shut the gate showed a key.
     by_key: bool,
@@ -86,7 +88,15 @@ impl FrameGate {
         let shut = self.opens_at().is_some_and(|at| now < at);
         let waited_long = waited >= self.interval / 4;
         if shut && self.key_skips(now) {
-            self.turns = 2;
+            match self.refreshes {
+                // The refresh it took is the next one, so the next frame waits for two.
+                Refreshes::Signalled => self.turns = 2,
+                // The clock has no refresh to borrow: its interval starts again from here.
+                Refreshes::Clocked => {
+                    self.presented = Some(now);
+                    self.turns = 1;
+                }
+            }
             if waited_long {
                 self.early_off_until = Some(now + EARLY_BACK_OFF);
             }
@@ -255,17 +265,20 @@ mod tests {
     }
 
     #[test]
-    fn a_clocked_keys_frame_drawn_early_takes_the_next_interval() {
+    fn a_clocked_keys_frame_drawn_early_restarts_the_interval() {
         let start = Instant::now();
         let mut gate = FrameGate::new(Refreshes::Clocked, MS * 10);
         gate.presented(start, Duration::ZERO);
         gate.key();
         assert!(gate.may_draw(at(start, 3)));
         gate.presented(at(start, 3), Duration::ZERO);
-        assert!(!gate.may_draw(at(start, 19)));
-        assert!(gate.may_draw(at(start, 20)));
-        gate.presented(at(start, 20), Duration::ZERO);
-        assert_eq!(gate.opens_at(), Some(at(start, 30)), "one turn again");
+        // A worker's frame for that key waits one interval from the key's frame, not two
+        // from the frame before it.
+        assert_eq!(gate.opens_at(), Some(at(start, 13)));
+        assert!(!gate.may_draw(at(start, 12)));
+        assert!(gate.may_draw(at(start, 13)));
+        gate.presented(at(start, 13), Duration::ZERO);
+        assert_eq!(gate.opens_at(), Some(at(start, 23)), "one turn again");
     }
 
     #[test]
