@@ -9,20 +9,37 @@ use crate::editor::messages::CUT;
 /// Adds `name` to `out`, ended by [`CUT`] if it would take more than `cells` cells.
 /// A cluster stays whole.
 pub(super) fn push_cut(out: &mut String, name: &str, cells: usize) {
+    push_cut_from(out, out.len(), name, cells);
+}
+
+/// Adds `name` to `out`, then cuts what `out` holds from the byte `start` on to `cells` cells,
+/// as [`keep_start_from`] does.
+pub(super) fn push_cut_from(out: &mut String, start: usize, name: &str, cells: usize) {
+    out.push_str(name);
+    keep_start_from(out, start, cells);
+}
+
+/// Cuts the end of what `out` holds from the byte `start` on and puts [`CUT`] there if it takes
+/// more than `cells` cells, so that its start shows; a cluster stays whole. It is measured as one
+/// span, as it is drawn: a mark at a text's start joins a space before it in the same span, and
+/// what the mark's cluster then holds can take other cells than the text alone would.
+pub(super) fn keep_start_from(out: &mut String, start: usize, cells: usize) {
     let mut used = 0;
     let mut keep = 0;
-    for cluster in text_clusters(name, 0) {
+    let cut = text_clusters(&out[start..], 0).find_map(|cluster| {
         used += cluster.cells;
         if used > cells {
-            out.push_str(&name[..keep]);
-            out.push(CUT);
-            return;
+            return Some(keep);
         }
         if used < cells {
             keep = cluster.offset + cluster.text.len();
         }
+        None
+    });
+    if let Some(keep) = cut {
+        out.truncate(start + keep);
+        out.push(CUT);
     }
-    out.push_str(name);
 }
 
 /// Cuts the start of `out` and puts [`CUT`] there if it takes more than `cells` cells, so that

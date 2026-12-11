@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 58d4d17308277dddbc3f8f3512f193b246645ca8d56379ed2a22645ff0c9e630 # shrinks to columns = 62, title = " ", path = "/", loading = None, origin = "例.jp"
+cc 244d92eba4cd1d953c27430d2baad321db21cde25d3dc8cc83c21ad5d5e332b8 # shrinks to columns = 143, title = "\u{1611e}\u{180b}", path = "/aaa0a0aaaa0aa0a00a0a0aaa0aaaaaa0000aaa0", loading = None, origin = "-0-a---a0a0-aa00a-a0a--aa0a-aaa0-a-aa-0-0-a0--0aa-a-a0"
