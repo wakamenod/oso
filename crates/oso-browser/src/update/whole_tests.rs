@@ -10,15 +10,12 @@ use std::path::PathBuf;
 
 use oso_platform::keychain::Secret;
 
-use super::answer::day_of;
 use super::stand_ins::{
     CEF, LOCATION, OLDER_CEF, Passes, REPO, Server, build, index_line, now, own, scratch, token,
     zipped,
 };
-use super::{
-    AppError, Verify, check_with, dist_number, is_assets_address, is_repository, parse_headers,
-    plist_string,
-};
+use super::{AppError, Verify, check_with, dist_number, plist_string};
+use crate::update::repository::{day_of, is_assets_address, is_repository, parse_headers};
 
 #[test]
 fn a_dist_number_is_its_bundle_version_with_the_distribution_mark() {

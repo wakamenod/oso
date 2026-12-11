@@ -1,22 +1,18 @@
 //! A dist updating itself as a whole app (ADR 0212), step 2: fetching and verifying a newer
 //! dist, which then waits; installing it is step 3's. Only a dist runs it: a bundle that holds
 //! the `distribution` mark, whose `CFBundleVersion` is its build number and whose signature
-//! names a team. The token and the private repository come from one generic password in the person's
-//! keychain ([`TOKEN_SERVICE`]: its account is `OWNER/NAME`, its password the token). The token
-//! goes to `api.github.com` alone, in curl's configuration on its standard input. The index is
-//! read through the contents API, with no redirect; the zip's address is the one redirect a
-//! release asset answers with, taken only to `release-assets.githubusercontent.com`, and
-//! fetched without the token. The zip must be the index line's size and SHA-256; it is unpacked
-//! by `/usr/bin/tar` into a new private directory and walked as a framework is; the app must be
-//! signed strictly, with its nested code, by this process's own team as oso, notarized, taken by
-//! `spctl` as a notarized Developer ID, its Mach-Os with exactly ADR 0206's Developer ID
-//! entitlements; and its `Info.plist` and `cef-version` must say what the index line says, with
-//! a number above this install's and a CEF not older. A build that passes waits in
-//! `browser/dist/<N>/`.
+//! names a team. The token and the private repository come from one generic password in the
+//! person's keychain ([`TOKEN_SERVICE`]: its account is `OWNER/NAME`, its password the token),
+//! read, and sent, by `repository`, as the index and the zip are fetched. The zip must be the
+//! index line's size and SHA-256; it is unpacked by `/usr/bin/tar` into a new private directory
+//! and walked as a framework is; the app must be signed strictly, with its nested code, by this
+//! process's own team as oso, notarized, taken by `spctl` as a notarized Developer ID, its
+//! Mach-Os with exactly ADR 0206's Developer ID entitlements; and its `Info.plist` and
+//! `cef-version` must say what the index line says, with a number above this install's and a
+//! CEF not older. A build that passes waits in `browser/dist/<N>/`.
 //!
 //! Must not depend on: `trial`; only `stage` touches `oso.app.new`, and nothing here `oso.app`.
 
-mod answer;
 mod index;
 mod kept;
 mod stage;
@@ -29,38 +25,21 @@ use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use oso_platform::keychain::{self, Secret};
+use oso_platform::keychain::Secret;
 use oso_platform::signature::{self, Signer};
 
 use super::list::Version;
+use super::repository::{self, Asset, Curl, Get, TOKEN_SERVICE};
 use super::sign::{self, IDENTIFIER};
 use super::store::Store;
 use super::{install, unpack};
-use crate::fetching::{Ended, TAR, hex, run, run_said, tar_arguments};
+use crate::fetching::{Ended, TAR, run, run_said, tar_arguments};
 
-use answer::{
-    ASSETS, Answer, days_since_epoch, is_assets_address, is_repository, is_token, parse_headers,
-    request,
-};
 use index::Line;
 use kept::{keep, number, plist_string, prune, read_bad, read_limited, read_plist, waiting_in};
 
-/// The keychain item's service: its account names the private repository, `OWNER/NAME`, and
-/// its password is the token.
-pub const TOKEN_SERVICE: &str = "io.github.wakamenod.oso.dists";
-
-/// GitHub's API, the one host the token goes to.
-const API: &str = "https://api.github.com";
-/// How long fetching the index, or the asset's redirect, may take.
-const SMALL_SECONDS: u32 = 60;
-/// The most the asset's answer, a redirect, may hold.
-const REDIRECT_LIMIT: u64 = 64 << 10;
 /// How long fetching the zip may take.
 const ZIP_SECONDS: u32 = 1800;
-/// The most of an answer's headers read.
-const HEADERS_LIMIT: u64 = 64 << 10;
-/// From how many days before the token expires oso says so.
-const WARN_DAYS: i64 = 14;
 /// The most bytes in the unpacked app, and in what tar writes: a dist is about 400 MB.
 const MOST_BYTES: u64 = 2 << 30;
 /// How long tar, or spctl, may take.
@@ -105,8 +84,7 @@ pub struct AppReport {
     pub waiting: Option<AppBuild>,
     /// Whether the waiting dist was verified by this check.
     pub fetched: bool,
-    /// How many days are left before the token expires, as GitHub said, once at most
-    /// [`WARN_DAYS`].
+    /// How many days are left before the token expires, as GitHub said, once at most 14.
     pub token_days: Option<i64>,
     /// Why fetching or verifying the newest dist failed, after the index was read.
     pub failed: Option<String>,
@@ -153,40 +131,6 @@ pub(super) struct Own {
     pub(super) number: u32,
     pub(super) team: String,
     pub(super) cef: Option<Version>,
-}
-
-/// Fetches a request: curl, or a stand-in in the tests.
-pub(super) trait Get {
-    /// Fetches what `config` (a curl configuration) asks into `into`, at most `limit` bytes in
-    /// `seconds`, with the answer's headers in `headers`.
-    ///
-    /// # Errors
-    ///
-    /// Why not, in words for the person.
-    fn get(
-        &self,
-        config: &Secret,
-        limit: u64,
-        seconds: u32,
-        into: &Path,
-        headers: &Path,
-    ) -> Result<(), String>;
-}
-
-/// `/usr/bin/curl`.
-struct Curl;
-
-impl Get for Curl {
-    fn get(
-        &self,
-        config: &Secret,
-        limit: u64,
-        seconds: u32,
-        into: &Path,
-        headers: &Path,
-    ) -> Result<(), String> {
-        crate::fetching::fetch_configured(config.expose(), limit, seconds, into, headers)
-    }
 }
 
 /// Checks that an unpacked app is signed as a newer dist must be: the real checks, or a
@@ -243,7 +187,7 @@ impl Verify for Signed {
 /// verify is said in [`AppReport::failed`].
 pub fn check_app(browser: &Path, app: &Path, now: SystemTime) -> Result<AppReport, AppError> {
     let own = own(app)?;
-    let item = keychain::generic_password(TOKEN_SERVICE)
+    let item = repository::token_item()
         .map_err(|e| AppError::Keychain(e.to_string()))?
         .ok_or(AppError::NoToken)?;
     check_with(
@@ -323,15 +267,7 @@ pub(super) fn check_with(
     token: &Secret,
     now: SystemTime,
 ) -> Result<AppReport, AppError> {
-    if !is_repository(repository) {
-        return Err(AppError::Keychain(
-            "its account is not a repository, as OWNER/NAME".to_owned(),
-        ));
-    }
-    let token = std::str::from_utf8(token.expose())
-        .ok()
-        .filter(|t| is_token(t))
-        .ok_or_else(|| AppError::Keychain("its password is not a token".to_owned()))?;
+    let token = repository::access(repository, token).map_err(AppError::Keychain)?;
     let store = Store::open(browser).map_err(AppError::State)?;
     let _lock = store
         .lock()
@@ -349,32 +285,19 @@ pub(super) fn check_with(
         ..AppReport::default()
     };
 
-    let index = work.path().join("dists.txt");
-    let headers = work.path().join("index-headers");
-    let config = request(
-        &format!("{API}/repos/{repository}/contents/dists.txt"),
-        Some("application/vnd.github.raw"),
-        Some(token),
-    );
-    let fetched = get.get(&config, index::LIMIT, SMALL_SECONDS, &index, &headers);
-    let answer = read_headers(&headers);
-    if let Err(why) = fetched {
-        return Err(AppError::Index(match answer.status {
-            Some(401 | 403) => {
-                "GitHub refused the token: it may have expired, or lost access to the repository"
-                    .to_owned()
-            }
-            Some(404) => {
-                "GitHub has no dists.txt in the repository the keychain item names, or the token cannot read it".to_owned()
-            }
-            _ => why,
-        }));
-    }
-    report.token_days = answer
-        .expires
-        .map(|day| day - days_since_epoch(now))
-        .filter(|left| *left <= WARN_DAYS);
-    let text = read_limited(&index, index::LIMIT).map_err(|e| AppError::Index(e.to_string()))?;
+    let fetched = repository::fetch_file(
+        get,
+        work.path(),
+        repository,
+        token,
+        "dists.txt",
+        index::LIMIT,
+        now,
+    )
+    .map_err(AppError::Index)?;
+    report.token_days = fetched.token_days;
+    let text =
+        read_limited(&fetched.path, index::LIMIT).map_err(|e| AppError::Index(e.to_string()))?;
     let lines = index::parse(&text).map_err(AppError::Index)?;
     let newest = lines.last();
     report.newest = newest.map(AppBuild::from);
@@ -411,45 +334,23 @@ fn fetch(
     token: &str,
     line: &Line,
 ) -> Result<PathBuf, String> {
-    let redirect = work.join("redirect");
-    let headers = work.join("asset-headers");
-    let config = request(
-        &format!("{API}/repos/{repository}/releases/assets/{}", line.asset),
-        Some("application/octet-stream"),
-        Some(token),
-    );
-    get.get(&config, REDIRECT_LIMIT, SMALL_SECONDS, &redirect, &headers)?;
-    let answer = read_headers(&headers);
-    if answer.status != Some(302) {
-        return Err("GitHub did not answer the asset with a redirect".to_owned());
-    }
-    let address = answer
-        .location
-        .as_deref()
-        .filter(|a| is_assets_address(a))
-        .ok_or_else(|| format!("GitHub redirected the asset somewhere other than {ASSETS}"))?;
-    // The address is signed for this download and needs no token; none of the first request's
-    // headers go with it.
     let zip = work.join("dist.zip");
-    get.get(
-        &request(address, None, None),
-        line.size,
+    let asset = line.asset.to_string();
+    repository::fetch_asset(
+        get,
+        work,
+        repository,
+        token,
+        &Asset {
+            id: &asset,
+            size: line.size,
+            sha256: &line.sha256,
+            what: "the zip",
+            of: "the index's",
+        },
         ZIP_SECONDS,
         &zip,
-        &work.join("zip-headers"),
     )?;
-    let size = fs::symlink_metadata(&zip).map_err(|e| e.to_string())?.len();
-    if size != line.size {
-        return Err(format!(
-            "the zip holds {size} bytes, not the index's {}",
-            line.size
-        ));
-    }
-    let sum =
-        signature::file_sha256(&zip).map_err(|e| format!("the zip could not be read: {e}"))?;
-    if hex(&sum) != line.sha256 {
-        return Err("the zip's SHA-256 is not the index's".to_owned());
-    }
     let unpacked = work.join("unpacked");
     fs::DirBuilder::new()
         .mode(0o700)
@@ -533,14 +434,6 @@ pub(super) fn check_app_bundle(
         .create(&checks)
         .map_err(|e| e.to_string())?;
     verify.verify(app, &own.team, &checks)
-}
-
-/// The headers curl wrote to `path`.
-fn read_headers(path: &Path) -> Answer {
-    let Ok(bytes) = read_limited(path, HEADERS_LIMIT) else {
-        return Answer::default();
-    };
-    parse_headers(&String::from_utf8_lossy(&bytes))
 }
 
 #[cfg(test)]

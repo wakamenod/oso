@@ -151,7 +151,7 @@ fn a_service_s_pages_and_addresses_open_only_from_their_one_caller() {
 }
 
 #[test]
-fn only_the_dist_check_reads_the_person_s_keychain() {
+fn only_the_private_repository_module_reads_the_person_s_keychain() {
     let workspace = Workspace::current();
     let files = workspace.rust_sources();
     assert_none(&keychain::problems(&files));
