@@ -334,7 +334,8 @@ fn an_open_fence_is_found_by_its_marks() {
 }
 
 /// Pieces of Rust and Markdown that a random text is made of: no string or comment runs over
-/// lines, which a range could start inside of and parse cleanly as something else (ADR 0278).
+/// lines, nor a Rust block whose lines have no indent, which a range could start inside of and
+/// parse cleanly as something else (ADR 0278). A stray `}` is kept: its error is in both trees.
 fn pieces(language: Language) -> &'static [&'static str] {
     match language {
         Language::Rust => &[
@@ -343,7 +344,7 @@ fn pieces(language: Language) -> &'static [&'static str] {
             "struct S {\n    x: i32,\n}\n",
             "// a comment\n",
             "let s = \"text\";\n",
-            "impl S {\n",
+            "impl S {\n    fn g(&self) {}\n}\n",
             "}\n",
             "#[derive(Debug)]\n",
             "    x.y(z);\n",
@@ -366,8 +367,8 @@ proptest! {
     #![proptest_config(cases(16))]
 
     /// Whatever the text and the screen, the whole parse leaves the highlights a fresh
-    /// document's, and what was coloured early, in texts with no string or comment over lines,
-    /// is coloured so at the end.
+    /// document's, and what was coloured early, in texts with no string, comment or unindented
+    /// block over lines, is coloured so at the end.
     #[test]
     fn the_first_screen_is_never_coloured_otherwise_and_always_painted_over(
         markdown in any::<bool>(),
