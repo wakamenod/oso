@@ -252,9 +252,10 @@ impl core::marker::Copy for oso_term::Cell
 impl core::marker::StructuralPartialEq for oso_term::Cell
 pub struct oso_term::Copied
 pub oso_term::Copied::ask: u64
-pub oso_term::Copied::colors: alloc::vec::Vec<(core::ops::range::Range<usize>, u8)>
+pub oso_term::Copied::columns: u16
 pub oso_term::Copied::cursor: core::option::Option<oso_term::Place>
 pub oso_term::Copied::cut: usize
+pub oso_term::Copied::looks: alloc::vec::Vec<(core::ops::range::Range<usize>, oso_term::Look)>
 pub oso_term::Copied::prompts: alloc::vec::Vec<oso_term::Place>
 pub oso_term::Copied::region: core::option::Option<[oso_term::Place; 2]>
 pub oso_term::Copied::text: alloc::string::String
@@ -296,6 +297,23 @@ pub oso_term::Exported::started: core::option::Option<std::time::SystemTime>
 pub oso_term::Exported::state: alloc::vec::Vec<u8>
 impl core::fmt::Debug for oso_term::Exported
 pub fn oso_term::Exported::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_term::Look
+pub oso_term::Look::attrs: oso_term::Attrs
+pub oso_term::Look::bg: oso_term::Color
+pub oso_term::Look::fg: oso_term::Color
+pub oso_term::Look::underline: oso_term::Underline
+pub oso_term::Look::underline_color: oso_term::Color
+impl core::clone::Clone for oso_term::Look
+pub fn oso_term::Look::clone(&self) -> oso_term::Look
+impl core::cmp::Eq for oso_term::Look
+impl core::cmp::PartialEq for oso_term::Look
+pub fn oso_term::Look::eq(&self, &oso_term::Look) -> bool
+impl core::default::Default for oso_term::Look
+pub fn oso_term::Look::default() -> oso_term::Look
+impl core::fmt::Debug for oso_term::Look
+pub fn oso_term::Look::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_term::Look
+impl core::marker::StructuralPartialEq for oso_term::Look
 pub struct oso_term::Modes
 pub oso_term::Modes::alternate_screen: bool
 pub oso_term::Modes::alternate_scroll: bool

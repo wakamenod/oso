@@ -729,6 +729,7 @@ pub oso_render::TextView::fills: &'a [(oso_render::Face, &'a [oso_core::frame::C
 pub oso_render::TextView::flash: core::option::Option<oso_render::FlashFill>
 pub oso_render::TextView::highlights: core::option::Option<&'a oso_core::syntax::highlights::Highlights>
 pub oso_render::TextView::labels: &'a [(oso_core::frame::CellRect, oso_render::Span<'a>)]
+pub oso_render::TextView::looks: &'a [(oso_core::frame::CellRect, oso_render::GridCell)]
 pub oso_render::TextView::marks: oso_render::TextMarks<'a>
 pub oso_render::TextView::others: &'a [oso_core::frame::CellRect]
 pub oso_render::TextView::pictures: &'a [oso_render::RowPicture<'a>]

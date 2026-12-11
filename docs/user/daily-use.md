@@ -1080,7 +1080,8 @@ meanwhile, oso resumes nothing; use `session-adopt` once it has stopped.
 ## Copying from a terminal
 
 `C-c C-t` in a terminal freezes its screen and scrollback into a read-only copy, shown in its
-place, as ghostel's copy mode does; the program keeps running meanwhile.
+place, as ghostel's copy mode does; the program keeps running meanwhile. The copy looks as the
+terminal did, in its colors and at its width, and its modeline says `Copy`.
 
 - Every text command works there: `C-s`, `M-s l`, `M-j`, the mark and `M-w`, which copies the
   region and goes back. `q`, `C-g`, `C-c C-t` or `C-c C-j` goes back; a typed key or `RET` goes

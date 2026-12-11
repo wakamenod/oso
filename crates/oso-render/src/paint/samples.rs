@@ -111,6 +111,7 @@ fn text_pane<'a>(
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         }),
     }
 }
@@ -382,6 +383,7 @@ fn split_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         })
     };
     let active: [&[Span<'_>]; 1] = [&[
@@ -395,39 +397,38 @@ fn split_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
         span("4:10  Rust  UTF-8 LF", Face::ModelineInactive),
     ]];
     let echo: [&[Span<'_>]; 1] = [&[span("Mark set", Face::Text)]];
-    let pane = tiled_pane;
     let panes = [
-        pane(
+        tiled_pane(
             0,
             cells(0, 0, TEXT_ROWS, half - 1),
             Some(Face::Text),
             view(CursorStyle::Box, &fills[..]),
         ),
-        pane(
+        tiled_pane(
             1,
             cells(0, half, TEXT_ROWS, half),
             Some(Face::Text),
             view(CursorStyle::Hollow, &[]),
         ),
-        pane(
+        tiled_pane(
             2,
             cells(0, half - 1, TEXT_ROWS + 1, 1),
             Some(Face::Text),
             PaneContent::Divider,
         ),
-        pane(
+        tiled_pane(
             3,
             cells(TEXT_ROWS, 0, 1, half - 1),
             Some(Face::Modeline),
             PaneContent::Lines(&active),
         ),
-        pane(
+        tiled_pane(
             4,
             cells(TEXT_ROWS, half, 1, half),
             Some(Face::ModelineInactive),
             PaneContent::Lines(&inactive),
         ),
-        pane(
+        tiled_pane(
             5,
             cells(TEXT_ROWS + 1, 0, 1, COLUMNS),
             None,

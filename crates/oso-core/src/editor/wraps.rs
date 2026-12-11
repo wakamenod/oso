@@ -126,7 +126,7 @@ impl Editor {
         }
         let unspent = match (wraps, window.wrap_map().is_some()) {
             (true, false) => {
-                let mut wrap = WrapMap::provisional(&display, columns, buffer.is_native_session());
+                let mut wrap = WrapMap::provisional(&display, columns, buffer.wrap_rule());
                 wrap.take_budget();
                 wrap.give_budget(budget);
                 window.set_wrap(Some(wrap), &display, revision);
@@ -381,16 +381,16 @@ impl Editor {
             .filter(|(_, region)| region.rows > 0 && region.columns > 0)
             .and_then(|((id, start), region)| {
                 let buffer = self.buffer(id).filter(|buffer| buffer.wraps())?;
-                let indents = buffer.is_native_session();
+                let rule = buffer.wrap_rule();
                 Some((
                     id,
                     start,
                     region,
                     buffer.display(),
-                    (buffer.revision(), indents),
+                    (buffer.revision(), rule),
                 ))
             });
-        let Some((id, start, region, display, (revision, indents))) = wanted else {
+        let Some((id, start, region, display, (revision, rule))) = wanted else {
             self.preview_wrap = None;
             return;
         };
@@ -404,7 +404,7 @@ impl Editor {
             wrap: WrapMap::provisional(
                 &display,
                 self.frame.row_heights().columns(region.columns),
-                indents,
+                rule,
             ),
         });
         kept.wrap.refill();

@@ -1,5 +1,4 @@
-//! Tests of the faces plain text takes from its highlights: which glyphs take them, where
-//! they give way to the fills, and that a report or text that moves shapes nothing again.
+//! Tests of the faces plain text takes from its highlights, where fills win, and what reshapes.
 //!
 //! Must not depend on: `capture`, `paint` or a font backend; a fake text system shapes.
 
@@ -14,7 +13,7 @@ use oso_platform::text::{
     CellMetrics, FontId, FontStyle, GlyphBitmap, GlyphId, GlyphKey, ShapedGlyph, TextSystem,
 };
 
-use crate::pane::{CursorStyle, Face, FlashFill, PaneContent, TextView};
+use crate::pane::{CursorStyle, Face, FlashFill, PaneContent, TextMarks, TextView};
 use crate::rows::tests::Recorder;
 use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, build_in, id, pane, rect, screen_of, theme};
@@ -58,10 +57,11 @@ fn view<'a>(buffer: &Buffer, revision: u64, look: Look<'a>) -> PaneContent<'a> {
         whitespace: look.whitespace,
         flash: look.flash,
         highlights: look.highlights,
-        marks: crate::pane::TextMarks::NONE,
+        marks: TextMarks::NONE,
         styled: look.styled,
         sprites: Default::default(),
         pictures: &[],
+        looks: &[],
     })
 }
 

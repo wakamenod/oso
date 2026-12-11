@@ -23,9 +23,10 @@ use oso_core::key::KeyPress;
 use oso_core::load::{Reloaded, decode_all};
 use oso_core::rope::Rope;
 use oso_core::selection::{MarkActive, Selection, SelectionSet};
-use oso_core::syntax::{Highlight, Highlights};
 use oso_core::window::{Scroll, WindowId};
 use oso_term::{Copied, Place, ScreenCell};
+
+use crate::terminal::colors::{CopyLooks, LookRun, look_runs};
 
 use super::super::{App, UserEvent};
 
@@ -71,8 +72,10 @@ pub(crate) struct Built {
     mark: Option<usize>,
     /// Where each prompt's input starts.
     prompts: Vec<usize>,
-    /// The text's colors, as its highlights; none with no color.
-    highlights: Option<Highlights>,
+    /// The terminal's columns, where the copy's rows break (ADR 0268, step 2).
+    columns: usize,
+    /// The text's looks, as its terminal draws them (ADR 0268, step 2).
+    looks: Vec<LookRun>,
     /// The scrollback's rows left out to keep within the bound.
     cut: usize,
     /// What the echo area says of where point went, when it did not go where asked.
@@ -200,7 +203,8 @@ impl App {
             point,
             mark,
             prompts,
-            highlights,
+            columns,
+            looks,
             cut,
             note,
         } = built;
@@ -223,12 +227,24 @@ impl App {
         self.editor.set_wraps(copy, true);
         let left = self.editor.set_internal_reloaded(copy, text);
         self.freer.free(left);
-        // The terminal's colors (ADR 0203, step 3), where it has any.
-        if let Some(highlights) = highlights {
-            let before = self.editor.set_internal_highlights(copy, highlights);
-            self.freer.free(before);
+        // The terminal's looks (ADR 0268, step 2), which its terminal keeps while it shows.
+        if let Some(hosted) = self.terminals.map.get_mut(terminal) {
+            let before = std::mem::replace(
+                &mut hosted.copy_looks,
+                CopyLooks {
+                    buffer: Some(copy),
+                    runs: looks,
+                },
+            );
+            self.freer.free(before.runs);
         }
-        self.editor.set_copy_marks(copy, CopyMarks { prompts });
+        // Its rows break at the terminal's columns, and its modeline is the terminal's.
+        let marks = CopyMarks {
+            prompts,
+            columns,
+            terminal: Some(terminal),
+        };
+        self.editor.set_copy_marks(copy, marks);
         if float {
             self.show_copy_in_float(copy);
         } else {
@@ -272,17 +288,7 @@ impl App {
         else {
             return;
         };
-        let Some(copying) = self.terminals.copies.by_terminal.remove(&terminal) else {
-            return;
-        };
-        if self.editor.buffer(terminal).is_some() {
-            if copying.float {
-                self.show_float_again(terminal, copy, window);
-            } else {
-                self.editor.show_in(window, terminal);
-            }
-        }
-        self.drop_copy(terminal, copy);
+        self.leave_copy(terminal, copy, window);
         if !keys.is_empty() && self.editor.buffer(terminal).is_some() {
             self.dispatcher
                 .send_keys_to(&mut self.editor, terminal, keys);
@@ -291,6 +297,32 @@ impl App {
             }
         }
         self.request_redraw();
+    }
+
+    /// Something is sent to `terminal`'s program, as a session's command sends it from its
+    /// copy: copy mode is left first, as a typed key leaves it (ADR 0268, step 2).
+    pub(super) fn leave_copy_of(&mut self, terminal: BufferId) {
+        let shown = (self.terminals.copies.by_terminal.get(&terminal))
+            .and_then(|copying| Some((copying.buffer?, copying.window)));
+        if let Some((copy, window)) = shown {
+            self.leave_copy(terminal, copy, window);
+        }
+    }
+
+    /// `terminal` shows again where its copy `copy` showed in `window`, and the copy goes.
+    fn leave_copy(&mut self, terminal: BufferId, copy: BufferId, window: WindowId) {
+        let Some(copying) = self.terminals.copies.by_terminal.remove(&terminal) else {
+            return;
+        };
+        let shows = (self.editor.window_by_id(window)).is_some_and(|w| w.buffer() == copy);
+        if self.editor.buffer(terminal).is_some() {
+            if copying.float {
+                self.show_float_again(terminal, copy, window);
+            } else if shows {
+                self.editor.show_in(window, terminal);
+            }
+        }
+        self.drop_copy(terminal, copy);
     }
 
     /// After each event: goes back from a copy whose search `C-s` opened was given up, drops
@@ -342,7 +374,12 @@ impl App {
         if let Some(buffer) = self.editor.remove_internal_buffer(copy) {
             self.freer.free(buffer);
         }
-        if let Some(handle) = (self.terminals.map.get(terminal)).and_then(|h| h.terminal.as_ref()) {
+        let Some(hosted) = self.terminals.map.get_mut(terminal) else {
+            return;
+        };
+        let looks = std::mem::take(&mut hosted.copy_looks);
+        self.freer.free(looks.runs);
+        if let Some(handle) = hosted.terminal.as_ref() {
             handle.scroll(oso_term::Scroll::Bottom);
         }
     }
@@ -389,7 +426,8 @@ fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
         cut,
         region,
         prompts,
-        colors,
+        looks,
+        columns,
     } = copied;
     let starts: Vec<usize> = std::iter::once(0)
         .chain(text.match_indices('\n').map(|(at, _)| at + 1))
@@ -422,14 +460,7 @@ fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
             }
         }
     };
-    let highlights = (!colors.is_empty()).then(|| {
-        let mut highlights = Highlights::new(text.len());
-        for (range, color) in colors {
-            let len = range.len();
-            highlights.replace(range, [(len, Some(Highlight::Terminal(color)))]);
-        }
-        highlights
-    });
+    let looks = look_runs(&text, &looks);
     let text = decode_all(text.as_bytes(), TabWidth::default()).compared_with(&Rope::new());
     Built {
         terminal,
@@ -439,7 +470,8 @@ fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
         point,
         mark,
         prompts,
-        highlights,
+        columns: usize::from(columns),
+        looks,
         cut,
         note,
     }
@@ -504,19 +536,31 @@ mod tests {
         assert_eq!((built.point, built.mark), (6, Some(1)));
     }
 
-    /// The terminal's colors are the copy's highlights, the rest of the text plain.
+    /// The terminal's looks are the copy's runs, a line feed that ends a run apart, as its
+    /// background goes on to the row's end.
     #[test]
-    fn the_colors_are_the_copy_s_highlights() {
-        use oso_core::syntax::Highlight;
-        let mut colored = copied("ab red", at(0, 0), None);
-        colored.colors = vec![(3..6, 1)];
-        let built = build(id(), colored, 5, CopyAt::Cursor);
-        let highlights = built.highlights.expect("highlights");
-        assert_eq!(highlights.len(), 6);
-        assert_eq!(highlights.at(0), None);
-        assert_eq!(highlights.at(4), Some(Highlight::Terminal(1)));
+    fn the_looks_are_the_copy_s_runs_and_a_line_s_end_goes_on() {
+        use oso_render::{Face, GridColor};
+        use oso_term::{Color, Look};
+        let mut looked = copied("ab red\nbar\nx", at(0, 0), None);
+        let red = Look {
+            fg: Color::Indexed(1),
+            ..Look::default()
+        };
+        let blue = Look {
+            bg: Color::Indexed(4),
+            ..Look::default()
+        };
+        looked.looks = vec![(3..6, red), (7..11, blue)];
+        let built = build(id(), looked, 5, CopyAt::Cursor);
+        let runs: Vec<_> = (built.looks.iter())
+            .map(|run| (run.range(), run.to_end))
+            .collect();
+        assert_eq!(runs, [(3..6, false), (7..10, false), (10..11, true)]);
+        let fg = built.looks[0].look.fg;
+        assert_eq!(fg, GridColor::Face(Face::TerminalColor1));
         let plain = build(id(), copied("ab", at(0, 0), None), 5, CopyAt::Cursor);
-        assert!(plain.highlights.is_none(), "none with no color");
+        assert!(plain.looks.is_empty(), "none with no look");
     }
 
     /// `C-c M-p` in a terminal: point at the last prompt's input before the cursor, or at the

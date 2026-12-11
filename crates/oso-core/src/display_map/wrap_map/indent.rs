@@ -26,7 +26,7 @@ impl Fit {
     /// The last column whose cluster [`Fit::indent`] reads: an edit at it or before it may
     /// change the indent of its line. `None` where no row is indented.
     pub(super) fn reach(self) -> Option<usize> {
-        (self.indents && self.wraps()).then(|| self.most())
+        (self.indents() && self.wraps()).then(|| self.most())
     }
 
     /// The most cells a row is indented by: half the width, and what leaves room for the
@@ -85,11 +85,16 @@ impl<'a> LineIndent<'a> {
             fit: Fit {
                 width,
                 scaled: width,
-                indents: false,
+                rule: super::fit::WrapRule::Words,
             },
             of: None,
             known: None,
         }
+    }
+
+    /// Whether a row breaks where the next cluster does not fit (ADR 0268).
+    pub(super) fn at_column(&self) -> bool {
+        self.fit.at_column()
     }
 
     /// The cells a row holds, its prefix among them.

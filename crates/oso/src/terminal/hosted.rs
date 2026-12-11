@@ -18,6 +18,7 @@ use oso_platform::process::pty::Size;
 use oso_platform::process::{self, Executable};
 use oso_term::{End, Palette, Start, Terminal};
 
+use super::colors::{CopyLooks, LookRun};
 use super::grid::Grid;
 use super::route::{Input, ToProgram};
 use super::shell::{self, Settings};
@@ -81,6 +82,8 @@ pub(crate) struct Hosted {
     /// Its terminal was asked for the live screen's rows while scrolled back, as a hosted
     /// session's is (ADR 0121, Q6 as amended); a terminal installed again is asked again.
     pub live_asked: bool,
+    /// Its copy's looks, while its copy shows (ADR 0268, step 2).
+    pub copy_looks: CopyLooks,
 }
 
 impl Hosted {
@@ -108,6 +111,7 @@ impl Hosted {
             note_stale: false,
             noted: Marks::default(),
             waiting: Vec::new(),
+            copy_looks: CopyLooks::default(),
             live_asked: false,
         }
     }
@@ -241,6 +245,13 @@ impl Terminals {
         let hosted = self.add_shell(buffer);
         hosted.float = true;
         hosted
+    }
+
+    /// The looks of the copy `copy` of a terminal, while it shows (ADR 0268, step 2).
+    pub(crate) fn copy_looks(&self, copy: BufferId) -> Option<&[LookRun]> {
+        (self.map.values())
+            .find(|hosted| hosted.copy_looks.buffer == Some(copy))
+            .map(|hosted| &hosted.copy_looks.runs[..])
     }
 
     /// The floating terminal's buffer, while it has one (ADR 0202).

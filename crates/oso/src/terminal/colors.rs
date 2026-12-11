@@ -4,9 +4,12 @@
 //!
 //! Must not depend on: `app`; this only converts.
 
+use std::ops::Range;
+
+use oso_core::buffer::BufferId;
 use oso_render::theme::TerminalPalette;
-use oso_render::{Face, GridColor, GridStyle};
-use oso_term::{Attrs, Cell, Color, Palette, Rgb, Underline};
+use oso_render::{Face, GridCell, GridColor, GridStyle};
+use oso_term::{Attrs, Cell, Color, Look, Palette, Rgb, Underline};
 
 /// The faces of the 16 named colours, by number.
 const FACES: [Face; 16] = [
@@ -85,6 +88,76 @@ pub(crate) fn style(cell: &Cell) -> GridStyle {
         Underline::Single | Underline::Curly | Underline::Dotted | Underline::Dashed => {
             style.with(GridStyle::UNDERLINE)
         }
+    }
+}
+
+/// A run of a terminal's copy's text in one look (ADR 0268, step 2), as a byte range of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LookRun {
+    pub start: usize,
+    pub end: usize,
+    pub look: GridCell,
+    /// It is a line feed whose background runs to the row's end (ADR 0268, S2-2).
+    pub to_end: bool,
+}
+
+impl LookRun {
+    pub(crate) fn range(&self) -> Range<usize> {
+        self.start..self.end
+    }
+}
+
+/// The looks of a terminal's copy, which the terminal keeps while it shows.
+#[derive(Debug, Default)]
+pub(crate) struct CopyLooks {
+    pub buffer: Option<BufferId>,
+    pub runs: Vec<LookRun>,
+}
+
+/// The runs of `looks`, byte ranges of `text`, as oso-render draws them, a run that ends in a
+/// line feed with that line feed apart, as the row's end takes its background.
+pub(crate) fn look_runs(text: &str, looks: &[(Range<usize>, Look)]) -> Vec<LookRun> {
+    let mut runs = Vec::with_capacity(looks.len());
+    for (range, look) in looks {
+        let look = grid_look(look);
+        let ends = range.end > range.start && text.as_bytes().get(range.end - 1) == Some(&b'\n');
+        let end = if ends { range.end - 1 } else { range.end };
+        if range.start < end {
+            runs.push(LookRun {
+                start: range.start,
+                end,
+                look,
+                to_end: false,
+            });
+        }
+        if ends {
+            runs.push(LookRun {
+                start: end,
+                end: range.end,
+                look,
+                to_end: true,
+            });
+        }
+    }
+    runs
+}
+
+/// `look` as oso-render draws a cell of it; its `ch` is not looked at.
+fn grid_look(look: &Look) -> GridCell {
+    let cell = Cell {
+        ch: ' ',
+        fg: look.fg,
+        bg: look.bg,
+        underline_color: look.underline_color,
+        underline: look.underline,
+        attrs: look.attrs,
+    };
+    GridCell {
+        ch: ' ',
+        fg: color(cell.fg),
+        bg: color(cell.bg),
+        underline_color: color(cell.underline_color),
+        style: style(&cell),
     }
 }
 

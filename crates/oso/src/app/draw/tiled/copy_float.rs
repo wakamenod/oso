@@ -12,11 +12,16 @@ use oso_render::Span;
 
 use super::{Behind, WindowCells, labels_of};
 use crate::sessions::list::SpaceBands;
+use crate::terminal::hosted::Terminals;
 
 /// Fills in what the buffer float's window draws into `cells` while it shows a terminal's
 /// copy, or its region alone while it shows another buffer of text, and empties them
 /// otherwise: for a terminal or a page, which draw their own.
-pub(in crate::app::draw) fn fill(editor: &Editor, bands: &SpaceBands, cells: &mut WindowCells) {
+pub(in crate::app::draw) fn fill(
+    editor: &Editor,
+    hosted: (&SpaceBands, &Terminals),
+    cells: &mut WindowCells,
+) {
     let (window, buffer) = editor.current();
     if editor.buffer_float_layout().is_none() || buffer.is_terminal() || buffer.is_page() {
         if !cells.screen.rows().is_empty() || !cells.region.is_empty() {
@@ -25,7 +30,7 @@ pub(in crate::app::draw) fn fill(editor: &Editor, bands: &SpaceBands, cells: &mu
         return;
     }
     if buffer.mode() == Mode::TerminalCopy {
-        cells.fill(editor, bands, window.id());
+        cells.fill(editor, hosted, window.id());
         return;
     }
     // A drag's region (ADR 0269), from the rows the float shows.

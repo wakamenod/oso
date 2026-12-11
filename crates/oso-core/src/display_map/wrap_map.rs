@@ -44,8 +44,8 @@ use std::fmt;
 use std::sync::Arc;
 
 use self::builder::Builder;
-pub(crate) use self::fit::Columns;
 use self::fit::Fit;
+pub(crate) use self::fit::{Columns, WrapRule};
 pub(crate) use self::heights::RowHeights;
 pub(crate) use self::job::SPLICES_READ;
 pub use self::job::{COMMAND_BUDGET, Splice, WrapJob, WrapReport};
@@ -315,13 +315,19 @@ impl WrapSnapshot {
     /// The view rows of `display` in a window `columns` cells wide: each row holds one
     /// column less, for the mark. O(n), so a large buffer is wrapped off the UI thread.
     pub fn new(display: &DisplaySnapshot, columns: usize) -> Self {
-        Self::with_fit(display, Fit::new(Columns::uniform(columns), false))
+        Self::with_fit(
+            display,
+            Fit::new(Columns::uniform(columns), WrapRule::Words),
+        )
     }
 
     /// [`WrapSnapshot::new`] of a buffer whose rows are indented (`indent.rs`).
     #[cfg(test)]
     pub(crate) fn indenting(display: &DisplaySnapshot, columns: usize) -> Self {
-        Self::with_fit(display, Fit::new(Columns::uniform(columns), true))
+        Self::with_fit(
+            display,
+            Fit::new(Columns::uniform(columns), WrapRule::Indented),
+        )
     }
 
     /// The view rows of `display` with nothing wrapped: one per logical line.
@@ -361,7 +367,7 @@ impl WrapSnapshot {
     /// fit from its bytes.
     #[cfg(test)]
     fn scanned(display: &DisplaySnapshot, columns: usize) -> Self {
-        let fit = Fit::new(Columns::uniform(columns), false);
+        let fit = Fit::new(Columns::uniform(columns), WrapRule::Words);
         let mut builder = Builder::new(true);
         let mut stream = RowStream::new(display, 0, fit);
         stream.plain = false;
@@ -549,7 +555,7 @@ impl WrapSnapshot {
 /// How many view rows `display` takes from its start in a window `columns` wide, as its wrap
 /// breaks them, counting no more than `most`: it reads only those rows.
 pub(crate) fn rows_at_most(display: &DisplaySnapshot, columns: usize, most: usize) -> usize {
-    let fit = Fit::new(Columns::uniform(columns), false);
+    let fit = Fit::new(Columns::uniform(columns), WrapRule::Words);
     RowStream::new(display, 0, fit).take(most).count().max(1)
 }
 

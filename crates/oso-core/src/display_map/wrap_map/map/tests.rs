@@ -6,6 +6,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::display_map::wrap_map::WrapRule;
 use crate::display_map::{DisplayMap, TabWidth};
 use crate::rope::Rope;
 
@@ -35,7 +36,12 @@ impl Window {
     fn provisional(text: &str, columns: usize, indents: bool) -> Self {
         let rope = Rope::from(text);
         let map = DisplayMap::new(&rope, TabWidth::new(4));
-        let wrap = WrapMap::provisional(&map.snapshot(), columns, indents);
+        let rule = if indents {
+            WrapRule::Indented
+        } else {
+            WrapRule::Words
+        };
+        let wrap = WrapMap::provisional(&map.snapshot(), columns, rule);
         Self { rope, map, wrap }
     }
 
@@ -75,8 +81,8 @@ impl Window {
 
     fn fresh(&self, columns: usize) -> Vec<(usize, usize, bool)> {
         let display = self.map.snapshot();
-        let indents = self.wrap.snapshot().fit.indents;
-        let fresh = WrapSnapshot::with_fit(&display, Fit::new(columns, indents));
+        let rule = self.wrap.snapshot().fit.rule;
+        let fresh = WrapSnapshot::with_fit(&display, Fit::new(columns, rule));
         shape(&fresh, &display)
     }
 }

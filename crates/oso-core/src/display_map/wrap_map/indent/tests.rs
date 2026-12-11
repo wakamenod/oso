@@ -5,7 +5,7 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::display_map::wrap_map::WrapSnapshot;
+use crate::display_map::wrap_map::{WrapRule, WrapSnapshot};
 use crate::display_map::{DisplayMap, TabWidth};
 use crate::rope::Rope;
 use crate::sum_tree::Bias;
@@ -16,7 +16,7 @@ fn display(text: &str) -> DisplaySnapshot {
 
 /// The indent of `line` in a window `columns` wide.
 fn indent(line: &str, columns: usize) -> usize {
-    Fit::new(columns, true).indent(&display(line), 0)
+    Fit::new(columns, WrapRule::Indented).indent(&display(line), 0)
 }
 
 #[test]
@@ -74,9 +74,12 @@ fn an_indent_is_at_most_half_a_row_and_never_less_than_a_nested_rows() {
         assert_eq!(indent("text", columns), 2, "{columns}");
     }
     // Narrower, nothing wraps, so no row goes on.
-    assert!(!Fit::new(14, true).wraps());
-    assert!(Fit::new(14, false).wraps());
-    assert_eq!(Fit::new(101, false).indent(&display("  - text"), 0), 0);
+    assert!(!Fit::new(14, WrapRule::Indented).wraps());
+    assert!(Fit::new(14, WrapRule::Words).wraps());
+    assert_eq!(
+        Fit::new(101, WrapRule::Words).indent(&display("  - text"), 0),
+        0
+    );
 }
 
 #[test]
@@ -226,6 +229,6 @@ proptest! {
     ) {
         let display = display(&format!("{prefix}{text}"));
         let least = prefix.chars().count().max(2);
-        prop_assert!(Fit::new(columns, true).indent(&display, 0) >= least);
+        prop_assert!(Fit::new(columns, WrapRule::Indented).indent(&display, 0) >= least);
     }
 }

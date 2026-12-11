@@ -143,11 +143,11 @@ impl Editor {
     }
 
     /// The columns of `window`'s gutter with line numbers on, whatever the visual aids say, as
-    /// `consult-goto-line` shows them while it reads (ADR 0233); a terminal, a web page and a
-    /// picture have none.
+    /// `consult-goto-line` shows them while it reads (ADR 0233); a terminal, its copy, a web page
+    /// and a picture have none.
     pub(super) fn numbered_gutter_columns(&self, window: &Window) -> usize {
         let shown = self.shown(window);
-        if shown.is_terminal() || shown.is_page() || shown.is_viewed() {
+        if shown.drawn_as_terminal() || shown.is_page() || shown.is_viewed() {
             return self.gutter_columns(window);
         }
         let numbers = columns_for(shown.text().line_count());
@@ -171,11 +171,11 @@ impl Editor {
         let own = if let Some((_, numbering, most)) = self.review_numbering(window.buffer()) {
             review_columns(numbering, most)
         } else {
-            // A terminal's grid has no lines of the buffer's to number (ADR 0120), nor has a
-            // web page (ADR 0206) or a picture (ADR 0231).
+            // A terminal's grid has no lines of the buffer's to number (ADR 0120), nor its copy
+            // (ADR 0268), a web page (ADR 0206) or a picture (ADR 0231).
             let shown = self.shown(window);
             if !self.aids.line_numbers
-                || shown.is_terminal()
+                || shown.drawn_as_terminal()
                 || shown.is_page()
                 || shown.is_viewed()
             {

@@ -97,6 +97,9 @@ pub(super) struct Keymaps {
     /// The user's keys from `[keys.session]`, above `session` in a session's terminal
     /// (ADR 0132, step 2). Empty without any, and then not a layer.
     pub(super) user_session: Keymap,
+    /// Session mode's keys alone, as the minor mode's of a session's terminal's copy, over copy
+    /// mode's (ADR 0268, step 2).
+    pub(super) copy_session: Keymap,
     /// The `lsp` minor mode's keys, above the major mode's in a buffer a language server
     /// follows (ADR 0138, Keys in buffers a server follows).
     pub(super) lsp: Keymap,
@@ -147,6 +150,7 @@ impl Keymaps {
             session_help: SessionHelp::new(modes.session(), registry),
             modes,
             user_session: Keymap::new(),
+            copy_session: bindings::agent_sessions::copy_session_keymap(registry),
             lsp: bindings::lsp_keymap(registry),
         }
     }
@@ -185,6 +189,7 @@ impl Keymaps {
             terminal_float,
             page_float,
             user_session,
+            copy_session,
             lsp,
             modes,
             session_help: _,
@@ -212,6 +217,7 @@ impl Keymaps {
             terminal_float,
             page_float,
             user_session,
+            copy_session,
             lsp,
         ]
         .into_iter()
@@ -230,6 +236,8 @@ impl Keymaps {
             &self.user_session
         } else if copy_in_float(editor) {
             &self.terminal_float
+        } else if copy_of_session(editor) {
+            &self.copy_session
         } else {
             &self.lsp
         };
@@ -322,7 +330,7 @@ impl Keymaps {
         let minor_on = if buffer.hosts_session() {
             !self.user_session.is_empty()
         } else {
-            copy_float || lsp_on(buffer)
+            copy_float || copy_of_session(editor) || lsp_on(buffer)
         };
         let minor_len = usize::from(minor_on && editor.prompt().is_none());
         let minor: &[&Keymap] = match prefix {
@@ -398,6 +406,14 @@ impl Keymaps {
 /// Whether the buffer float shows, and shows the floating terminal's copy (ADR 0268).
 fn copy_in_float(editor: &Editor) -> bool {
     editor.buffer_float_layout().is_some() && editor.current().1.mode() == Mode::TerminalCopy
+}
+
+/// Whether the selected buffer is the copy of a terminal that hosts a session (ADR 0268).
+fn copy_of_session(editor: &Editor) -> bool {
+    let marks = (editor.current().1.copy_marks()).and_then(|marks| marks.terminal);
+    marks
+        .and_then(|terminal| editor.buffer(terminal))
+        .is_some_and(|terminal| terminal.hosts_session())
 }
 
 /// Whether a key nothing binds closes the buffer float: it shows, and not the floating

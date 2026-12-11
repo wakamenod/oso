@@ -294,7 +294,7 @@ fn wrap_as_display(
     let columns = window.size().columns;
     if shown.wraps() && columns > 0 {
         let columns = frame.row_heights().columns(columns);
-        let mut wrap = WrapMap::provisional(display, columns, shown.is_native_session());
+        let mut wrap = WrapMap::provisional(display, columns, shown.wrap_rule());
         wrap.refill();
         window.set_wrap(Some(wrap), display, display.revision());
     }

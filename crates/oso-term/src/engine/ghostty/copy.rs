@@ -2,7 +2,7 @@
 //! and its active area's, read from the bottom up in blocks of rows until the bound, then
 //! joined into logical lines by each row's soft wrap, with where the view's first row, the
 //! cursor, a region's cells and each prompt's input (OSC 133) stand in them, and the text's
-//! foreground colors, as the 16 of the theme (step 3). The rows are read as the formatter's VT
+//! looks, as its cells had them (ADR 0268, step 2). The rows are read as the formatter's VT
 //! text, whose SGR sequences `sgr` reads. It runs on the terminal's thread, between reads.
 //!
 //! Must not depend on: the policy or the thread. This file is safe code over `raw`.
@@ -11,22 +11,26 @@ mod sgr;
 
 use super::raw::Vt;
 use super::raw::screen::ScreenReader;
+use super::{ffi, layout};
 use std::ops::Range;
 
-use crate::snapshot::{Copied, Place, ScreenCell};
-use sgr::Ink;
+use oso_core::minibuffer::cells_of;
+
+use crate::snapshot::{Color, Copied, Look, Place, Rgb, ScreenCell};
 
 /// Rows formatted at once. Each format walks the library's pages to its selection, so a read
 /// takes a format a block, not one a row.
 const BLOCK_ROWS: u32 = 64;
 
-/// One row as read: its text, its spaces kept, its runs of color, and whether it goes on in
+/// One row as read: its text, its spaces kept, its runs of a look, and whether it goes on in
 /// the next row.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Read {
     text: String,
-    inks: Vec<(Range<usize>, Ink)>,
+    inks: Vec<(Range<usize>, Look)>,
     wrapped: bool,
+    /// The background an erase left in the row's last cell, which runs to its end.
+    erased: Option<Look>,
 }
 
 /// The most VT bytes of the cells before one cell: a row's at the largest grid.
@@ -58,17 +62,20 @@ fn read(vt: &Vt, max: usize, view_top: usize, region: Option<[ScreenCell; 2]>) -
     let (kept, mut rows) = rows_from_the_bottom(&mut reader, total, max)?;
     let mut prompted = Vec::new();
     let mut goes_on = Vec::with_capacity(rows.len());
+    let (columns, active_rows) = vt.library_size();
     for (y, row) in (kept..).zip(rows.iter_mut()) {
         // A row the library cannot say of ends its line, as an unwrapped row does.
         let marks = reader.row_marks(y).unwrap_or_default();
         row.wrapped = marks.wrapped;
+        if !row.wrapped {
+            row.erased = (columns.checked_sub(1)).and_then(|last| erased(&reader, last, y));
+        }
         goes_on.push(marks.continuation);
         if marks.prompt {
             prompted.push(y);
         }
     }
-    let joined = join(&rows);
-    let (columns, active_rows) = vt.library_size();
+    let joined = join(&rows, columns);
     let skip = prompted.len().saturating_sub(PROMPTS_MAX);
     let inputs: Vec<(u32, u16)> = (prompted[skip..].iter())
         .map(|&y| input_of(&mut reader, &rows, &goes_on, (y, kept), columns))
@@ -117,7 +124,29 @@ fn read(vt: &Vt, max: usize, view_top: usize, region: Option<[ScreenCell; 2]>) -
         cut: usize::try_from(kept).unwrap_or(usize::MAX),
         region,
         prompts,
-        colors: joined.colors,
+        looks: joined.looks,
+        columns,
+    })
+}
+
+/// The background an erase left in cell `x` of row `y`, if it holds one: a cell with no
+/// character and a background alone, as the library keeps what `EL` and `ED` clear in a
+/// background (ADR 0268, S2-2).
+fn erased(reader: &ScreenReader<'_>, x: u16, y: u32) -> Option<Look> {
+    let packed = reader.cell(x, y)?;
+    let byte = |field| layout::get(packed, field) as u8;
+    let bg = match layout::get(packed, layout::CONTENT_TAG) as i32 {
+        ffi::CELL_CONTENT_BG_COLOR_PALETTE => Color::Indexed(byte(layout::PALETTE_INDEX)),
+        ffi::CELL_CONTENT_BG_COLOR_RGB => Color::Rgb(Rgb {
+            r: byte(layout::RED),
+            g: byte(layout::GREEN),
+            b: byte(layout::BLUE),
+        }),
+        _ => return None,
+    };
+    Some(Look {
+        bg,
+        ..Look::default()
     })
 }
 
@@ -194,7 +223,7 @@ fn cost(rows: &[Read]) -> usize {
     rows.iter().map(|row| row.text.len() + 1).sum()
 }
 
-/// A block's VT text as its `rows` rows: one a line, with its runs of color, a line feed's
+/// A block's VT text as its `rows` rows: one a line, with its runs of a look, a line feed's
 /// carriage return dropped, and the blank rows at its end, which leave no line, made empty.
 fn split(bytes: &[u8], rows: u32) -> Vec<Read> {
     let rows = usize::try_from(rows).unwrap_or(usize::MAX);
@@ -227,6 +256,7 @@ fn split(bytes: &[u8], rows: u32) -> Vec<Read> {
                 text: String::from_utf8_lossy(line).into_owned(),
                 inks,
                 wrapped: false,
+                erased: None,
             });
             start = end + 1;
         }
@@ -235,58 +265,10 @@ fn split(bytes: &[u8], rows: u32) -> Vec<Read> {
     read
 }
 
-/// The theme's color of the 16 that `ink` is, or is nearest to; `None` for the default.
-fn ansi(ink: Ink) -> Option<u8> {
-    let rgb = match ink {
-        Ink::Default => return None,
-        Ink::Palette(n) if n < 16 => return Some(n),
-        Ink::Palette(n) if n < 232 => {
-            // The 6 × 6 × 6 cube's levels.
-            let level = |v: u8| if v == 0 { 0 } else { 55 + 40 * v };
-            let n = n - 16;
-            (level(n / 36), level((n / 6) % 6), level(n % 6))
-        }
-        Ink::Palette(n) => {
-            let grey = 8 + 10 * (n - 232);
-            (grey, grey, grey)
-        }
-        Ink::Rgb(r, g, b) => (r, g, b),
-    };
-    nearest(rgb)
-}
-
-/// xterm's 16 colors, by which a color of the 256 or a true color is told as one of them.
-const XTERM_16: [(u8, u8, u8); 16] = [
-    (0, 0, 0),
-    (205, 0, 0),
-    (0, 205, 0),
-    (205, 205, 0),
-    (0, 0, 238),
-    (205, 0, 205),
-    (0, 205, 205),
-    (229, 229, 229),
-    (127, 127, 127),
-    (255, 0, 0),
-    (0, 255, 0),
-    (255, 255, 0),
-    (92, 92, 255),
-    (255, 0, 255),
-    (0, 255, 255),
-    (255, 255, 255),
-];
-
-fn nearest((r, g, b): (u8, u8, u8)) -> Option<u8> {
-    let distance = |(x, y, z): (u8, u8, u8)| {
-        let d = |a: u8, b: u8| (i32::from(a) - i32::from(b)).pow(2);
-        d(r, x) + d(g, y) + d(b, z)
-    };
-    (0u8..16).min_by_key(|&n| distance(XTERM_16[usize::from(n)]))
-}
-
-/// The rows as logical lines, where each row starts in them, and their runs of the 16 colors.
+/// The rows as logical lines, where each row starts in them, and their runs of a look.
 struct Joined {
     text: String,
-    colors: Vec<(Range<usize>, u8)>,
+    looks: Vec<(Range<usize>, Look)>,
     /// Where each line starts in `text`.
     lines: Vec<usize>,
     /// Where each row starts, as a place.
@@ -294,12 +276,14 @@ struct Joined {
 }
 
 /// The rows joined into logical lines: a wrapped row's next row goes on its line, each line's
-/// trailing spaces are dropped, and blank lines at the end go.
-fn join(rows: &[Read]) -> Joined {
+/// trailing spaces are dropped, and blank lines at the end go. A line whose last row ends in a
+/// background ends in a line feed of it, which runs to the row's end (ADR 0268, S2-2): an
+/// erase's, or the last dropped space's if the row's cells reach the terminal's `columns`.
+fn join(rows: &[Read], columns: u16) -> Joined {
     let mut text = String::new();
     let mut lines: Vec<usize> = vec![0];
     let mut starts: Vec<Place> = Vec::with_capacity(rows.len());
-    let mut colors: Vec<(Range<usize>, u8)> = Vec::new();
+    let mut looks: Vec<(Range<usize>, Look)> = Vec::new();
     for (index, row) in rows.iter().enumerate() {
         let line_start = lines.last().copied().unwrap_or(0);
         starts.push(Place {
@@ -307,23 +291,28 @@ fn join(rows: &[Read]) -> Joined {
             byte: text.len() - line_start,
         });
         let base = text.len();
-        for (range, ink) in &row.inks {
-            let Some(color) = ansi(*ink) else { continue };
+        // A row's first run joins the one before it over a soft wrap, never over a line feed.
+        for (at, (range, look)) in row.inks.iter().enumerate() {
             let range = base + range.start..base + range.end;
-            match colors.last_mut() {
-                Some((last, was)) if *was == color && last.end == range.start => {
-                    last.end = range.end;
-                }
-                _ => colors.push((range, color)),
-            }
+            push(&mut looks, range, *look, at > 0 || base > line_start);
         }
         text.push_str(&row.text);
         let last = index + 1 == rows.len();
         if !row.wrapped || last {
-            let kept = text.trim_end_matches(' ').len();
-            text.truncate(kept.max(line_start));
-            clip(&mut colors, text.len());
+            let kept = text.trim_end_matches(' ').len().max(line_start);
+            // The look of the last space dropped, which the line's end takes if it is the row's.
+            let to_the_end = cells_of(&row.text) >= usize::from(columns);
+            let end = (kept < text.len() && to_the_end)
+                .then(|| look_at(&looks, text.len() - 1))
+                .flatten()
+                .and_then(Look::extended)
+                .or(row.erased);
+            text.truncate(kept);
+            clip(&mut looks, text.len());
             if !last {
+                if let Some(end) = end {
+                    push(&mut looks, text.len()..text.len() + 1, end, true);
+                }
                 text.push('\n');
                 lines.push(text.len());
             }
@@ -333,20 +322,37 @@ fn join(rows: &[Read]) -> Joined {
     let kept = text.trim_end_matches('\n').len();
     text.truncate(kept);
     lines.retain(|&start| start <= text.len());
-    clip(&mut colors, text.len());
+    clip(&mut looks, text.len());
     Joined {
         text,
-        colors,
+        looks,
         lines,
         starts,
     }
 }
 
+/// Adds the run of `look` over `range` after the others, joined to the last if it goes on it
+/// and `joins` lets it: a run that starts a line joins none.
+fn push(looks: &mut Vec<(Range<usize>, Look)>, range: Range<usize>, look: Look, joins: bool) {
+    match looks.last_mut() {
+        Some((last, was)) if joins && *was == look && last.end == range.start => {
+            last.end = range.end
+        }
+        _ => looks.push((range, look)),
+    }
+}
+
+/// The look of byte `at`, which the last run holds if any does.
+fn look_at(looks: &[(Range<usize>, Look)], at: usize) -> Option<Look> {
+    let (range, look) = looks.last()?;
+    range.contains(&at).then_some(*look)
+}
+
 /// Cuts the runs at `len`, where the text now ends, dropping those past it.
-fn clip(colors: &mut Vec<(Range<usize>, u8)>, len: usize) {
-    while let Some((range, _)) = colors.last_mut() {
+fn clip(looks: &mut Vec<(Range<usize>, Look)>, len: usize) {
+    while let Some((range, _)) = looks.last_mut() {
         if range.start >= len {
-            colors.pop();
+            looks.pop();
             continue;
         }
         range.end = range.end.min(len);
@@ -401,7 +407,7 @@ mod tests {
             row("", false),
             row("$ ", false),
         ];
-        let joined = join(&rows);
+        let joined = join(&rows, 80);
         assert_eq!(joined.text, "hello world\n\n$");
         assert_eq!(
             joined.at(1, 0),
@@ -418,20 +424,20 @@ mod tests {
     #[test]
     fn blank_lines_at_the_end_go_and_places_there_come_back_to_the_end() {
         let rows = [row("a", false), row("", false), row("   ", false)];
-        let joined = join(&rows);
+        let joined = join(&rows, 80);
         assert_eq!(joined.text, "a");
         assert_eq!(joined.at(2, 0), Some(Place { line: 0, byte: 1 }));
     }
 
     #[test]
     fn a_place_never_falls_inside_a_character() {
-        let joined = join(&[row("日本", false)]);
+        let joined = join(&[row("日本", false)], 80);
         assert_eq!(joined.at(0, 4), Some(Place { line: 0, byte: 3 }));
     }
 
     #[test]
     fn nothing_read_is_an_empty_copy() {
-        let joined = join(&[]);
+        let joined = join(&[], 80);
         assert_eq!(joined.text, "");
         assert_eq!(joined.at(0, 0), None);
     }
@@ -598,31 +604,39 @@ mod engine_tests {
         );
     }
 
-    /// The text's foreground colors come as runs of the 16, joined across a soft wrap and cut
-    /// where a line's trailing spaces go; a color of the 256 and a true color are the nearest.
+    /// The text's looks come as runs, joined across a soft wrap and cut where a line's
+    /// trailing spaces go; a background on those spaces goes on to the line's end.
     #[test]
-    fn colors_are_runs_of_the_sixteen() {
+    fn looks_are_runs_joined_over_a_wrap_and_a_background_runs_to_the_end() {
+        use crate::snapshot::{Color, Look, Rgb};
         let mut engine = engine(6, 4, 100);
-        engine
-            .feed(b"a\x1b[31mredred x\x1b[0m\r\n\x1b[38;5;196mhot\x1b[38;2;0;0;250mb \x1b[0m\r\n");
-        let copied = engine.copy(usize::MAX, None);
-        assert_eq!(copied.text, "aredred x\nhotb");
-        assert_eq!(
-            copied.colors,
-            [(1..9, 1), (10..13, 9), (13..14, 4)],
-            "red over the wrap; 196 as bright red; a blue true color as blue, its space gone"
+        engine.feed(
+            b"a\x1b[31mredred x\x1b[0m\r\n\x1b[38;5;196mhot\x1b[38;2;0;0;250mb \x1b[0m\r\n\
+              \x1b[44mbar   \x1b[0m\r\n\x1b[44mbg  \x1b[0m\r\nend",
         );
-    }
-
-    #[test]
-    fn the_256_and_true_colors_go_to_the_nearest_of_the_sixteen() {
-        use super::{Ink, ansi};
-        assert_eq!(ansi(Ink::Default), None);
-        assert_eq!(ansi(Ink::Palette(3)), Some(3));
-        assert_eq!(ansi(Ink::Palette(16)), Some(0), "the cube's black");
-        assert_eq!(ansi(Ink::Palette(231)), Some(15), "the cube's white");
-        assert_eq!(ansi(Ink::Palette(244)), Some(8), "a grey");
-        assert_eq!(ansi(Ink::Rgb(0, 200, 0)), Some(2));
+        let copied = engine.copy(usize::MAX, None);
+        assert_eq!(copied.text, "aredred x\nhotb\nbar\nbg\nend");
+        assert_eq!(copied.columns, 6);
+        let fg = |fg| Look {
+            fg,
+            ..Look::default()
+        };
+        let blue = Look {
+            bg: Color::Indexed(4),
+            ..Look::default()
+        };
+        assert_eq!(
+            copied.looks,
+            [
+                (1..9, fg(Color::Indexed(1))),
+                (10..13, fg(Color::Indexed(196))),
+                (13..14, fg(Color::Rgb(Rgb { r: 0, g: 0, b: 250 }))),
+                (15..19, blue),
+                (19..21, blue),
+            ],
+            "red over the wrap; the space after b gone with no background; bar's to its end, \
+             bg's, short of it, not"
+        );
     }
 
     /// Copy mode's read of 10,000 lines of 200 columns on this machine (ADR 0203's budget is a
@@ -662,5 +676,34 @@ mod engine_tests {
                 times[4]
             );
         }
+    }
+
+    /// What an erase leaves in a background runs to the row's end: the cells have no text, so
+    /// the line feed takes it, in that background alone (ADR 0268, S2-2).
+    #[test]
+    fn an_erase_s_background_runs_to_the_row_s_end() {
+        use crate::snapshot::{Attrs, Color, Look, Rgb};
+        let mut engine = engine(8, 4, 100);
+        engine.feed(
+            b"\x1b[42;30;1mbar\x1b[K\x1b[0m\r\n\x1b[48;2;1;2;3mx\x1b[K\x1b[0m\r\nplain\x1b[K\r\nend",
+        );
+        let copied = engine.copy(usize::MAX, None);
+        assert_eq!(copied.text, "bar\nx\nplain\nend");
+        let bar = Look {
+            fg: Color::Indexed(0),
+            bg: Color::Indexed(2),
+            attrs: Attrs::BOLD,
+            ..Look::default()
+        };
+        let bg = |bg| Look {
+            bg,
+            ..Look::default()
+        };
+        let rgb = Color::Rgb(Rgb { r: 1, g: 2, b: 3 });
+        assert_eq!(
+            copied.looks,
+            [(0..3, bar), (3..4, bg(Color::Indexed(2))), (4..6, bg(rgb)),],
+            "x's run goes on over its line feed; plain's line has no background"
+        );
     }
 }

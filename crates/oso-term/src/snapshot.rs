@@ -73,10 +73,41 @@ pub struct Copied {
     /// Where each prompt's input starts, past the prompt's own characters, oldest first, as
     /// OSC 133 marks them: at most the newest 1000.
     pub prompts: Vec<Place>,
-    /// The text's foreground colors other than the default, as byte ranges of `text` in order,
-    /// each one of the 16 colors of the theme, 0 to 15: a color of the 256 or a true color as
-    /// the one of xterm's 16 nearest it (ADR 0203, step 3).
-    pub colors: Vec<(Range<usize>, u8)>,
+    /// The text's looks other than the default, as byte ranges of `text` in order, as the
+    /// terminal's cells had them (ADR 0268, step 2). A line feed with a look ends a line whose
+    /// trailing spaces had a background: that background runs to the row's end.
+    pub looks: Vec<(Range<usize>, Look)>,
+    /// The terminal's columns when it was read, where the copy's rows break.
+    pub columns: u16,
+}
+
+/// What a run of a copy's text looks like, as its cells had it: a [`Cell`] but its character.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Look {
+    pub fg: Color,
+    pub bg: Color,
+    pub underline_color: Color,
+    pub underline: Underline,
+    pub attrs: Attrs,
+}
+
+impl Look {
+    /// The look of a line's end after it: its background alone, or `None` for the default.
+    /// Inverse keeps its foreground, which it draws as the background.
+    pub(crate) fn extended(self) -> Option<Look> {
+        let inverse = self.attrs.contains(Attrs::INVERSE);
+        let look = Look {
+            bg: self.bg,
+            fg: if inverse { self.fg } else { Color::Default },
+            attrs: if inverse {
+                Attrs::INVERSE
+            } else {
+                Attrs::default()
+            },
+            ..Look::default()
+        };
+        (look != Look::default()).then_some(look)
+    }
 }
 
 /// A cell of the whole screen in use: its row, 0 the oldest the scrollback keeps, and its
@@ -226,6 +257,10 @@ impl Attrs {
 
     pub(crate) fn with(self, other: Attrs) -> Attrs {
         Attrs(self.0 | other.0)
+    }
+
+    pub(crate) fn without(self, other: Attrs) -> Attrs {
+        Attrs(self.0 & !other.0)
     }
 }
 

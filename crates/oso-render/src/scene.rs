@@ -44,6 +44,7 @@ mod highlight;
 mod image_pane;
 mod labels;
 mod lines;
+mod looks;
 mod marks;
 mod panel;
 mod recolour;
@@ -121,6 +122,15 @@ struct Draws {
     default_alpha: f32,
 }
 
+/// What a row's glyphs are drawn in besides their faces: its highlights, the labels over it,
+/// where it is faded, and a terminal's copy's looks on it.
+type RowLooks<'a> = (
+    Option<RowFaces<'a>>,
+    Covered<'a>,
+    Option<Fade<'a>>,
+    Option<looks::Tint<'a>>,
+);
+
 impl Draws {
     /// Whether one more rectangle fits, besides those held back.
     fn room_for_rect(&self) -> bool {
@@ -138,7 +148,7 @@ impl Draws {
         &mut self,
         (layout, row): (&Layout, usize),
         shaped: &ShapedRow,
-        (mut faces, mut covered, mut fade): (Option<RowFaces<'_>>, Covered<'_>, Option<Fade<'_>>),
+        (mut faces, mut covered, mut fade, mut tint): RowLooks<'_>,
         system: &mut dyn TextSystem,
         glyphs: &mut G,
     ) -> bool {
@@ -198,6 +208,16 @@ impl Draws {
                 if text && fade.as_mut().is_some_and(|fade| fade.covers(&cells)) {
                     let face = glyph.face;
                     quad = quad.inked(self.theme.faded(face), self.theme.background(face));
+                }
+                // A terminal's copy's look (ADR 0268), where the theme draws nothing over it.
+                match tint
+                    .as_mut()
+                    .filter(|_| text)
+                    .and_then(|t| t.ink(&cells, self))
+                {
+                    Some(Some(ink)) => quad = quad.inked(ink.fg, ink.paper(&self.theme)),
+                    Some(None) => continue,
+                    None => {}
                 }
                 self.quads.push(quad);
             }
@@ -678,6 +698,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         })
     }
 
@@ -805,6 +826,7 @@ mod tests {
                     styled: false,
                     sprites: Default::default(),
                     pictures: &[],
+                    looks: &[],
                 })
             };
             let mut panes = [pane(0, region, 0, content)];
@@ -905,6 +927,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 2, 4), 0, content)];
         let (mut scene, mut atlas) = (Scene::new(LIMITS, theme()), FakeAtlas::default());
@@ -1287,6 +1310,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 3), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1329,6 +1353,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 3), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1372,6 +1397,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 3), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1461,6 +1487,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 120), 0, content)];
         let limits = Limits {
@@ -1502,6 +1529,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let panes = [pane(0, rect(1, 1, 1, 3), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1540,6 +1568,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 2, 8), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1581,6 +1610,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 12), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1617,6 +1647,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let mut panes = [pane(0, rect(1, 1, 2, 8), 0, content)];
         panes[0].background = Some(Face::Text);
@@ -1673,6 +1704,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 10), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1720,6 +1752,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                looks: &[],
             })
         };
         let mut scene = Scene::new(LIMITS, theme());
@@ -1779,6 +1812,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let mut scene = Scene::new(LIMITS, theme());
         let system = build(
@@ -1838,6 +1872,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let mut scene = Scene::new(LIMITS, theme());
         let panes = [pane(0, rect(0, 0, 3, 21), 0, content)];
@@ -1881,6 +1916,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let panes = [pane(0, rect(0, 0, rows, columns), 0, content)];
         build(scene, &panes, &mut FakeAtlas::default());
@@ -1952,6 +1988,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                looks: &[],
             });
             let panes = [pane(0, rect(0, 0, 40, 20), 0, content)];
             let before = scene.shaped_count();
@@ -2002,6 +2039,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                looks: &[],
             });
             let panes = [pane(0, rect(0, 0, 40, 20), 0, content)];
             let before = scene.shaped_count();
@@ -2047,6 +2085,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                looks: &[],
             });
             let panes = [pane(0, rect(0, 0, 20, 40), 0, content)];
             let before = scene.shaped_count();
@@ -2086,6 +2125,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                looks: &[],
             })
         };
         let mut scene = Scene::new(LIMITS, theme());
@@ -2133,6 +2173,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let mut scene = Scene::new(LIMITS, theme());
         build(
@@ -2175,6 +2216,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                looks: &[],
             })
         };
         let panes = |first, second_id| {
@@ -2344,6 +2386,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            looks: &[],
         });
         let mut panes = [pane(0, rect(0, 0, 2, 200), 0, content)];
         panes[0].background = Some(Face::Modeline);
