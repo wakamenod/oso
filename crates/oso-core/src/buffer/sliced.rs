@@ -446,10 +446,10 @@ impl Run {
         };
         // A character is at most four bytes, so a piece always holds one.
         let end = source.clip_offset(piece.put + budget.piece.max(4), Bias::Left);
-        let mut put = String::with_capacity(end.saturating_sub(piece.put));
-        put.extend(source.chunks_in_range(piece.put..end));
+        // Its chunks are shared, not copied (ADR 0277).
+        let put = source.slice(piece.put..end);
         let at = start + piece.put;
-        let edit = text.replace(at..at, &put);
+        let edit = text.graft(at..at, &put);
         sync(text, display, (&edit, at..at, put.len()), wraps);
         piece.rebuilt = piece.rebuilt.min(edit.new.start);
         piece.after = piece.after.max(edit.new.end.saturating_sub(at + put.len()));

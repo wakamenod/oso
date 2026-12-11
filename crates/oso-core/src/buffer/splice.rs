@@ -39,7 +39,8 @@ impl SpliceText for Option<Rope> {
 
     fn replace_in(&self, rope: &mut Rope, range: Range<usize>) -> RopeEdit {
         match self {
-            Some(text) => rope.replace(range, &text.to_string()),
+            // Its chunks are shared, not copied (ADR 0277).
+            Some(text) => rope.graft(range, text),
             None => rope.replace(range, ""),
         }
     }

@@ -179,16 +179,14 @@ item notes when it must be settled.
   dropped groups to the background thread above.
 - Recovering a large emergency copy ([ADR 0064](adr/0064-recovering-an-emergency-copy.md)) is O(1) to stage, but what it replaces is freed on
   the UI thread, about 13 ms per GB for the display map, and at the first edit after it a file over 64 MiB frees its old rope and loses the
-  undo. Undo and redo each read the whole text back, at about 0.7 ms per MB, with a second copy held for a moment, up to a copy just
-  under 2 GiB. Keeping a whole-text state in the undo group would make crossing O(1). Decide with the next two items.
-- Undoing a kill puts its text back at about 0.7 ms per MB (63 ms for 89 MB) on the UI
-  thread, and for a moment holds several copies of it, since the slice is copied, split
-  into chunks and measured again. Running out of memory aborts with no emergency save.
-  Redoing takes 1.4 ms. Sharing the slice's chunks with the rope, and keeping display items
-  with the undo group, would make it O(log n). Decide before M2-14. `rope.rs` is at its
-  size limit, so sharing needs room there.
-  [ADR 0119](adr/0119-undoing-large-steps-in-slices.md) puts such text back in 1 MiB slices
-  over turns of the loop, so it no longer blocks; the copy itself stays.
+  undo. Undo and redo each put the whole text back: the rope shares its chunks since
+  [ADR 0277](adr/0277-undoing-a-kill-grafts-its-chunks-back.md), but the display map measures it again. Keeping a whole-text state in the undo group would make crossing O(1). Decide with the next two items.
+- Undoing a kill grafts its chunks back into the rope
+  ([ADR 0277](adr/0277-undoing-a-kill-grafts-its-chunks-back.md)) and holds no copy of
+  them, but the display map still measures the text again: about 31 ms for 89 MB (48 ms before), in 1 MiB
+  slices over turns of the loop ([ADR 0119](adr/0119-undoing-large-steps-in-slices.md)).
+  Keeping display items with the undo group, in each layer of the display map, would make it
+  O(log n).
 - Typing at 1000 cursors, which took 17 to 26 ms a key at p99, takes about 3 ms on 100 MB and
   3.3 to 4.7 ms on a 10 MB line of minified JSON since M2-21 edits a leaf in place and clips only
   what is near an edit, in every window (`text_perf -- cursors`,

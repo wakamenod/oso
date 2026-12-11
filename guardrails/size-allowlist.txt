@@ -6,5 +6,4 @@
 # its entry must be removed once the file is back under the limit. Adding an
 # entry, or raising one, is a structural change and needs an ADR.
 
-crates/oso-core/src/rope.rs 775
 crates/oso-core/src/sum_tree.rs 816

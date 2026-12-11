@@ -1092,6 +1092,8 @@ mod jump_tests;
 #[cfg(test)]
 mod key_time_tests;
 #[cfg(test)]
+mod kill_undo_tests;
+#[cfg(test)]
 mod migemo_costs;
 #[cfg(test)]
 mod migemo_dictionary_costs;

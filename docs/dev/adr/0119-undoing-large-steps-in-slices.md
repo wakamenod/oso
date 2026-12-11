@@ -1,6 +1,6 @@
 # 0119. Undoing large steps in slices
 
-- Status: Accepted
+- Status: Accepted, amended by 0277
 - Date: 2026-11-12
 
 ## Context

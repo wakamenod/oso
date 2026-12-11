@@ -7,6 +7,10 @@ use super::super::splice::tests::{apply_in_slices, plain};
 use super::*;
 use crate::display_map::TabWidth;
 use crate::display_map::tests::check_against;
+use crate::rope::tests::{
+    cases, check_against as rope_check_against, floor_boundary, text_strategy,
+};
+use proptest::prelude::*;
 
 #[test]
 fn ranges_added_join_those_they_meet() {
@@ -194,4 +198,37 @@ fn batches_past_a_run_s_splices_join_into_several_runs_that_give_the_same_text()
         );
     }
     assert_eq!(rope.to_string(), one_by_one.to_string());
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: cases(), ..ProptestConfig::default() })]
+
+    /// A kill put back a slice and a piece at a time, as an undo crosses it, is the text
+    /// again, with the rope's invariants and a display that matches it, and what it gives
+    /// back kills it again (ADR 0119, ADR 0277).
+    #[test]
+    fn a_kill_put_back_in_pieces_is_the_text_again(
+        text in text_strategy(150),
+        (a, b) in (0usize..1200, 0usize..1200),
+        work in 1usize..3000,
+        piece in 1usize..600,
+    ) {
+        let (start, end) = (floor_boundary(&text, a.min(b)), floor_boundary(&text, a.max(b)));
+        let mut rope = Rope::from(text.as_str());
+        let killed = rope.slice(start..end);
+        rope.delete(start..end);
+        let after = rope.to_string();
+        let mut display = DisplayMap::new(&rope, TabWidth::new(4));
+        let group: Vec<Batch> = vec![vec![Splice {
+            start,
+            len: 0,
+            text: (!killed.is_empty()).then_some(killed),
+        }]];
+        let (_, redo, _) = apply_in_slices(&group, &mut rope, &mut display, None, (work, piece));
+        rope_check_against(&rope, &text);
+        check_against(&display.snapshot(), &text, TabWidth::new(4));
+        apply_in_slices(&redo, &mut rope, &mut display, None, (work, piece));
+        rope_check_against(&rope, &after);
+        check_against(&display.snapshot(), &after, TabWidth::new(4));
+    }
 }
