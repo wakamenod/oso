@@ -293,6 +293,29 @@ Built 2026-12-12, uncommitted at the time of writing.
 - **Public API:** exactly the approved items: `NoLayout` (`NoFurther`, `NotAfterUndo`,
   `Prompt`), `Editor::winner_undo` and `Editor::winner_redo`.
 
+## Step 2, as built
+
+Built 2026-12-12.
+
+- **`winner-undo` and `winner-redo`** are in `commands/windows.rs`, with `Reach::Look`. They
+  refuse in a prompt with "Not in the minibuffer". On success they say "Winner undo (N / M)" and
+  "Winner undid undo", and each failure says the message `NoLayout` gives.
+- **The keys are in two keymaps.** `C-c <left>` and `C-c <right>` are global
+  (`bindings/windows.rs`), and they are also bound in the terminal's keymap
+  (`bindings/terminal.rs`, `TERMINAL`), which a session's terminal shares.
+  - The global binding alone did not reach a terminal. In semi-char mode, a `C-c` key that the
+    terminal's keymap does not bind goes to the program (ADR 0120), so "In semi-char mode oso
+    keeps the `C-c` prefix" above was not enough.
+  - With the rows, the keys work there, as Emacs's `winner-mode` keys work over a terminal's
+    `C-c`. `C-q C-c <left>` still sends them to the program.
+- **Over a page**, `C-c` is already oso's, so the global binding reaches it. A buffer float that
+  shows hides first, and the undo acts beneath it.
+- **Tests:**
+  - the commands through the registry (`commands/windows/tests.rs`);
+  - the keys through the dispatcher in a file's buffer, in a terminal, over a page and under a
+    float (`dispatch/winner_tests.rs`; the page and float tests only with the `browser` feature).
+- **Docs:** `docs/user/daily-use.md` gains a paragraph, and `open-questions.md` drops the item.
+
 ## Alternatives considered
 
 - **One history for the frame,** as Emacs's per-frame ring. A space switch would put another

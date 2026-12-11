@@ -299,6 +299,15 @@ have none; bind them in your configuration:
 The Spaces pane, a session's docked windows, the browser area's windows and a review's two panes
 are never swapped: oso says there is no window that way, as Emacs does at the frame's edge.
 
+`C-c <left>` (`winner-undo`) undoes a change of the window layout, as Emacs's `winner-mode`
+does: a split, `C-x 0`, `C-x 1`, a resize, or another buffer in a window. Each press goes one
+layout further back, and says how far ("Winner undo (2 / 5)"). `C-c <right>` (`winner-redo`),
+straight after, puts back the layout from before the undos. Windows come back with their
+cursors, and a window whose buffer you killed since stays out. Each space keeps its own layouts,
+and so do a zoom and a review's layout. Moving the cursor or selecting another window is no
+change. The layouts are not kept over a quit or a restart. The keys work in a terminal too; to
+send them to its program, type `C-q C-c <left>`.
+
 ### The mouse
 
 A click on a window's text moves the cursor there. A drag selects the text from where you

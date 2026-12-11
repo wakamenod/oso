@@ -776,6 +776,8 @@ mod undo_tests;
 #[cfg(test)]
 mod user_tests;
 #[cfg(test)]
+mod winner_tests;
+#[cfg(test)]
 mod worktree_tests;
 #[cfg(test)]
 mod wrap_tests;

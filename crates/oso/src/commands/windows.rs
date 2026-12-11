@@ -1,5 +1,5 @@
-//! Commands that split, delete, select and resize the tiled windows (ADR 0112). They change
-//! no text or file, and each refuses inside a prompt, whose window is not in the tree. An agent runs none of them while a native session's request is in
+//! Commands that split, delete, select and resize the tiled windows (ADR 0112), and undo and
+//! redo a change of their layout (ADR 0280). They change no text or file, and each refuses inside a prompt, whose window is not in the tree. An agent runs none of them while a native session's request is in
 //! sight (ADR 0182).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
@@ -173,6 +173,22 @@ pub const COMMANDS: &[Command] = &[
         run: windmove_swap_states_down,
         state: None,
     },
+    Command {
+        name: "winner-undo",
+        doc: "Go back to the window layout before the last change, a step for each repeat.\n\nA layout is how the windows are split, their sizes and the buffer each shows; each space, a zoom and the review layout keep their own. Windows that were deleted come back with their cursors and places; one on a buffer killed since stays out. As Emacs's winner-undo.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: winner_undo,
+        state: None,
+    },
+    Command {
+        name: "winner-redo",
+        doc: "Cancel the winner-undo just before, putting back the window layout from before it.\n\nOnly straight after winner-undo: after any other command, winner-undo goes back to that layout instead. As Emacs's winner-redo.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: winner_redo,
+        state: None,
+    },
 ];
 
 /// Splits the selected window, inside the browser area while one of its windows is selected
@@ -340,6 +356,29 @@ fn windmove_swap_states_up(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandErro
 
 fn windmove_swap_states_down(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     windmove_swap_states(ctx, Side::Down)
+}
+
+/// `winner-undo` (ADR 0280): says how far back it is, as Emacs's does.
+fn winner_undo(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    not_in_prompt(ctx)?;
+    let (back, of) = ctx
+        .editor
+        .winner_undo()
+        .map_err(|error| CommandError::new(error.to_string()))?;
+    ctx.editor.message(format!("Winner undo ({back} / {of})"));
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// `winner-redo` (ADR 0280).
+fn winner_redo(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    not_in_prompt(ctx)?;
+    ctx.editor
+        .winner_redo()
+        .map_err(|error| CommandError::new(error.to_string()))?;
+    ctx.editor.message("Winner undid undo");
+    ctx.request_redraw();
+    Ok(())
 }
 
 #[cfg(test)]
