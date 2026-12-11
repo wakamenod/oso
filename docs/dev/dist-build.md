@@ -370,9 +370,10 @@ use.
    expired, it puts the tarball on this Mac as in "A self-built CEF" below, unless it is there
    with its SHA-256 already: checked on your Mac, copied with `scp`, then one `ssh -t` in which
    you type the admin password for `sudo`. Tarballs the list no longer names are removed.
-3. It signs `dist-N` with your key. Your key should ask you to confirm (a touch, Touch ID or
-   your agent's prompt); the recipe then asks whether it did, and if you do not type `yes` it
-   deletes the tag before it is pushed. Then it pushes the tag and reads it back.
+3. It signs `dist-N` with your key, after checking that the key cannot sign without you: a
+   security key (`sk-*`), which asks for a touch, or an encrypted key file that is not in
+   ssh-agent, which asks for its passphrase. Any other key stops it before signing, saying
+   why. Then it pushes the tag and reads it back.
 4. `ssh -t dist@HOST dist-N`: type the keychain password as in step 5. It checks that the
    build names the commit and, for a self-built CEF, that line's SHA-256.
 5. `just dist-publish N`, as in step 6, whose SHA-256 must be the build's.
