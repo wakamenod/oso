@@ -21,12 +21,14 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete};
+#[cfg(test)]
+use unicode_segmentation::GraphemeCursor;
 
 use crate::sum_tree::{Bias, Cursor, Dimension, Item, SumTree, Summary};
 
 mod compare;
 mod count;
+mod edit;
 mod lines;
 mod utf16;
 
@@ -180,7 +182,7 @@ impl From<&str> for Rope {
     /// Builds a balanced rope in O(n).
     fn from(text: &str) -> Self {
         Self {
-            tree: SplitChunks::new(text).map(chunk).collect(),
+            tree: edit::SplitChunks::new(text).map(chunk).collect(),
         }
     }
 }
@@ -479,19 +481,6 @@ impl Rope {
         }
     }
 
-    /// The chunks before `offset`, nearest first. `offset` must be a chunk
-    /// boundary.
-    fn chunks_before(&self, offset: usize) -> impl Iterator<Item = &str> + '_ {
-        let mut cursor = self.tree.cursor::<usize>();
-        cursor.seek(&offset, Bias::Right);
-        std::iter::from_fn(move || {
-            if *cursor.start() == 0 || !cursor.prev() {
-                return None;
-            }
-            cursor.item().map(Chunk::as_str)
-        })
-    }
-
     /// Inserts `text` at `offset`. O(log n + text length).
     pub fn insert(&mut self, offset: usize, text: &str) -> RopeEdit {
         self.replace(offset..offset, text)
@@ -511,111 +500,10 @@ impl Rope {
     /// Replaces the text in `range` with `text`. O(log n + text length).
     ///
     /// The range is clamped as in [`Rope::slice`]. The returned edit gives
-    /// the replaced chunks, for display layers to follow.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "predates the 80-line limit (ADR 0038); split it when it next changes"
-    )]
+    /// the replaced chunks, for display layers to follow. The work is in
+    /// `rope/edit.rs`, beside grafting (ADR 0277).
     pub fn replace(&mut self, range: Range<usize>, text: &str) -> RopeEdit {
-        let (start, end) = self.clip_range(range);
-        if start == end && text.is_empty() {
-            return RopeEdit {
-                old: start..start,
-                new: start..start,
-            };
-        }
-
-        // Rebuild the chunks that the edit touches: from the chunk that ends
-        // at or contains `start` to the chunk that contains `end`.
-        let mut cursor = self.tree.cursor::<usize>();
-        cursor.seek(&start, Bias::Left);
-        let mut window_start = *cursor.start();
-        cursor.seek(&end, Bias::Right);
-        let mut window_end = cursor.end();
-
-        let mut core = String::with_capacity(window_end - window_start + text.len());
-        core.extend(self.chunks_in_range(window_start..start));
-        core.push_str(text);
-        core.extend(self.chunks_in_range(end..window_end));
-
-        // The edit may join grapheme clusters across the window's edges, for
-        // example a combining mark inserted after a chunk that ends in its
-        // base letter. Take in neighbors until both edges are boundaries:
-        // first on the right, then on the left, so that an emptied window is
-        // checked where its neighbors now meet.
-        let mut suffix: Vec<&str> = Vec::new();
-        for _ in 0..MAX_BOUNDARY_CHUNKS {
-            let mut cursor = self.tree.cursor::<usize>();
-            cursor.seek(&window_end, Bias::Right);
-            let Some(next) = cursor.item().map(Chunk::as_str) else {
-                break;
-            };
-            let edge =
-                window_start + core.len() + suffix.iter().map(|text| text.len()).sum::<usize>();
-            let before = suffix
-                .iter()
-                .rev()
-                .copied()
-                .chain(std::iter::once(core.as_str()))
-                .chain(self.chunks_before(window_start));
-            if is_grapheme_boundary(edge, next, before) {
-                break;
-            }
-            suffix.push(next);
-            window_end += next.len();
-        }
-        let mut prefix: Vec<&str> = Vec::new();
-        for _ in 0..MAX_BOUNDARY_CHUNKS {
-            let after = prefix
-                .last()
-                .copied()
-                .into_iter()
-                .chain(std::iter::once(core.as_str()))
-                .chain(suffix.iter().copied())
-                .find(|text| !text.is_empty())
-                .unwrap_or_default();
-            let mut before = self.chunks_before(window_start);
-            let Some(previous) = before.next() else {
-                break;
-            };
-            if is_grapheme_boundary(window_start, after, std::iter::once(previous).chain(before)) {
-                break;
-            }
-            prefix.push(previous);
-            window_start -= previous.len();
-        }
-        // Keep chunks from shrinking under repeated small edits.
-        let len = prefix
-            .iter()
-            .chain(&suffix)
-            .map(|text| text.len())
-            .sum::<usize>()
-            + core.len();
-        if len < MAX_CHUNK_BYTES / 2 {
-            let mut cursor = self.tree.cursor::<usize>();
-            cursor.seek(&window_end, Bias::Right);
-            if let Some(next) = cursor.item() {
-                suffix.push(next.as_str());
-                window_end += next.as_str().len();
-            } else if let Some(previous) = self.chunks_before(window_start).next() {
-                prefix.push(previous);
-                window_start -= previous.len();
-            }
-        }
-
-        let mut middle = String::with_capacity(len + MAX_CHUNK_BYTES);
-        middle.extend(prefix.iter().rev().copied());
-        middle.push_str(&core);
-        middle.extend(suffix.iter().copied());
-
-        self.tree.replace_items(
-            window_start..window_end,
-            SplitChunks::new(&middle).map(chunk).collect(),
-        );
-        RopeEdit {
-            old: window_start..window_end,
-            new: window_start..window_start + middle.len(),
-        }
+        self.replace_text(range, text)
     }
 
     /// Checks the chunk invariants and the tree's. Test-only.
@@ -642,108 +530,6 @@ impl Rope {
             );
         }
     }
-}
-
-/// Whether `offset` is a grapheme cluster boundary in the text formed by
-/// the chunks in `before` (nearest first, ending at `offset`) followed by
-/// `after`. Looks back at most `MAX_BOUNDARY_CHUNKS` chunks, and treats a
-/// longer context as a boundary.
-fn is_grapheme_boundary<'a>(
-    offset: usize,
-    after: &str,
-    before: impl Iterator<Item = &'a str>,
-) -> bool {
-    if offset == 0 || after.is_empty() {
-        return true;
-    }
-    let mut cursor = GraphemeCursor::new(offset, offset + after.len(), true);
-    let mut context_start = offset;
-    let mut before = before
-        .filter(|text| !text.is_empty())
-        .take(MAX_BOUNDARY_CHUNKS);
-    loop {
-        match cursor.is_boundary(after, offset) {
-            Ok(is_boundary) => return is_boundary,
-            Err(GraphemeIncomplete::PreContext(end)) if end == context_start => {
-                let Some(previous) = before.next() else {
-                    return true;
-                };
-                let Some(start) = context_start.checked_sub(previous.len()) else {
-                    return true;
-                };
-                cursor.provide_context(previous, start);
-                context_start = start;
-            }
-            Err(_) => return true,
-        }
-    }
-}
-
-/// Splits text into chunks of at most `MAX_CHUNK_BYTES`, as even in size as
-/// grapheme cluster boundaries allow.
-struct SplitChunks<'a> {
-    text: &'a str,
-    position: usize,
-    target: usize,
-}
-
-impl<'a> SplitChunks<'a> {
-    fn new(text: &'a str) -> Self {
-        let count = text.len().div_ceil(MAX_CHUNK_BYTES).max(1);
-        Self {
-            text,
-            position: 0,
-            target: text.len().div_ceil(count),
-        }
-    }
-}
-
-impl<'a> Iterator for SplitChunks<'a> {
-    type Item = &'a str;
-
-    fn next(&mut self) -> Option<&'a str> {
-        let (text, start) = (self.text, self.position);
-        if start >= text.len() {
-            return None;
-        }
-        let end = if text.len() - start <= MAX_CHUNK_BYTES {
-            text.len()
-        } else {
-            chunk_end(text, start, self.target)
-        };
-        self.position = end;
-        Some(&text[start..end])
-    }
-}
-
-/// Where the chunk that starts at `start` ends: the last grapheme cluster
-/// boundary at most `target` bytes on, or failing that the first one within
-/// `MAX_CHUNK_BYTES`, or failing that a character boundary.
-fn chunk_end(text: &str, start: usize, target: usize) -> usize {
-    let limit = text.floor_char_boundary(start + MAX_CHUNK_BYTES);
-    let want = text.floor_char_boundary(start + target.min(MAX_CHUNK_BYTES));
-    // Look only at a window around the chunk, so that a long cluster or run
-    // of flags costs O(chunk) per chunk, not O(text). A boundary the window
-    // cannot decide counts as none.
-    let from = text.floor_char_boundary(start.saturating_sub(MAX_CHUNK_BYTES));
-    let to = text.ceil_char_boundary((limit + 4).min(text.len()));
-    let window = &text[from..to];
-    let at = |offset| GraphemeCursor::new(offset, text.len(), true);
-    if at(want).is_boundary(window, from) == Ok(true) {
-        return want;
-    }
-    if let Ok(Some(previous)) = at(want).prev_boundary(window, from)
-        && previous > start
-    {
-        return previous;
-    }
-    if let Ok(Some(next)) = at(want).next_boundary(window, from)
-        && next <= limit
-    {
-        return next;
-    }
-    // One cluster longer than a chunk: split it between characters.
-    limit
 }
 
 /// Iterates over a rope's text in chunks. See [`Rope::chunks_in_range`].
@@ -827,6 +613,14 @@ pub(crate) mod tests {
             .prop_map(|atoms| atoms.concat())
     }
 
+    /// The cases a property test of grafting runs (ADR 0277): `PROPTEST_CASES` if set, or 256.
+    pub(crate) fn cases() -> u32 {
+        std::env::var("PROPTEST_CASES")
+            .ok()
+            .and_then(|cases| cases.parse().ok())
+            .unwrap_or(256)
+    }
+
     /// Whether `text` has a grapheme cluster longer than a chunk.
     pub(crate) fn has_long_cluster(text: &str) -> bool {
         use unicode_segmentation::UnicodeSegmentation;
@@ -876,7 +670,7 @@ pub(crate) mod tests {
         lines
     }
 
-    fn check_against(rope: &Rope, text: &str) {
+    pub(crate) fn check_against(rope: &Rope, text: &str) {
         rope.check_invariants();
         assert_eq!(rope.to_string(), text);
         assert_eq!(rope.len(), text.len());
