@@ -20,6 +20,7 @@ use std::time::Instant;
 
 use super::facts::RepoFacts;
 use super::git::{MAX_LISTING, Repo, run, said};
+use super::leftovers::Leftovers;
 use super::merged::{self, Local, Merged};
 use super::porcelain::{self, Status};
 use crate::git::ListedWorktree;
@@ -160,6 +161,9 @@ pub struct Looked {
     pub ahead: Option<String>,
     /// What git ignores in it, which a removal deletes: directories end with `/`.
     pub ignored: Vec<PathBuf>,
+    /// What it holds on this machine only besides its files (ADR 0275, section 3), once a
+    /// listing read it; a removal does not.
+    pub leftovers: Option<Leftovers>,
     /// Sessions oso did not start that run in it, by name or process id.
     pub external: Vec<String>,
     /// Why Claude Code's registry could not be read in full, or could not place a session, if
@@ -292,8 +296,8 @@ pub enum Removal {
 /// How far [`look`] goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Depth {
-    /// Every fact but what git ignores, and no `gh`, for a row of `worktree-list`: `gh` is
-    /// asked after every row, as [`Looked::gh_pending`] says.
+    /// Every fact, and no `gh`, for a row of `worktree-list`: `gh` is asked after every row,
+    /// as [`Looked::gh_pending`] says.
     Local,
     /// In ADR 0121's order, stopping at the first check that fails, for a removal.
     UntilRefused,
@@ -318,6 +322,7 @@ pub fn look(
         tip: None,
         ahead: None,
         ignored: Vec::new(),
+        leftovers: None,
         external: Vec::new(),
         registry_untold: None,
         busy: held.busy.clone(),
@@ -339,10 +344,8 @@ pub fn look(
         looked.status = run(git, &args, MAX_LISTING)
             .ok()
             .map(|out| porcelain::status(&out));
-        // What a removal deletes is named only in its question.
-        if depth == Depth::UntilRefused {
-            looked.ignored = ignored(git);
-        }
+        // What a removal deletes: named in its question, and among a row's leftovers.
+        looked.ignored = ignored(git);
     }
     looked.external = facts.external_in(&looked.listed.path);
     looked.registry_untold = facts.registry_untold;
@@ -558,6 +561,7 @@ mod tests {
             tip: None,
             ahead: None,
             ignored: Vec::new(),
+            leftovers: None,
             external: Vec::new(),
             registry_untold: None,
             busy: Vec::new(),

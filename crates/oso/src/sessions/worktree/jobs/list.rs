@@ -1,6 +1,7 @@
 //! A repository's worktrees listed for `*Worktrees*` (ADR 0121, `worktree-list`): every row
-//! looked at without `gh` first, then, for the person's listing, the repository's open pull
-//! requests (ADR 0127, step 5b-2), then what `gh` says of the rows whose merge it alone can tell.
+//! looked at without `gh` first, with what it holds on this machine only (ADR 0275, section
+//! 3), then, for the person's listing, the repository's open pull requests (ADR 0127, step
+//! 5b-2), then what `gh` says of the rows whose merge it alone can tell.
 //! Once the rows are out, the main lines are fetched if that is due (ADR 0275: the person's
 //! listing once a minute, an agent's once in five), and each row not landed is judged again.
 //! A newer listing of the person's stops an older one between rows; an agent's runs until it is
@@ -18,6 +19,7 @@ use super::super::checks::{self, Depth};
 use super::super::facts::RepoFacts;
 use super::super::git::Repo;
 use super::super::landing::Due;
+use super::super::leftovers;
 use super::super::merged::{self, Merged};
 use super::reading::Reading;
 use super::{Jobs, Report, Snapshot, Trust, remove};
@@ -132,6 +134,8 @@ fn list(
     });
     let gh = Gh::find(repo.main());
     let facts = reading.facts(repo, &snapshot.hosted, registry);
+    // The stash is the repository's: read once for every row (ADR 0275, section 3).
+    let stashes = leftovers::stashes(repo);
     let mut open = Vec::new();
     for listed in linked {
         if !live() {
@@ -140,6 +144,7 @@ fn list(
         let held = snapshot.held(&listed.path, (&facts.hosted_idle, &facts.hosted_shell));
         let mut looked = checks::look(repo, gh.as_ref(), &facts, listed, &held, Depth::Local);
         looked.removing = removals.running_at(&looked.listed.path);
+        looked.leftovers = Some(leftovers::read(repo, &facts, &looked.listed, &stashes));
         let landed = looked.merged.as_ref().is_some_and(Merged::is_landed);
         if let (Some(tip), Some(branch), false) = (&looked.tip, &looked.listed.branch, landed) {
             open.push(Open {

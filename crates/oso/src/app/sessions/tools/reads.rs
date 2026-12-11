@@ -23,11 +23,12 @@ use crate::sessions::hosted::{Hosted, Run};
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::worker::SessionKey;
-use crate::sessions::worktree::checks::{self, Held, Looked};
 use crate::sessions::worktree::jobs::{Report, Trust};
 
 mod rows;
+mod worktree_row;
 use rows::{page, short_row};
+use worktree_row::{ListedRow, worktree_row_json};
 
 /// The most sessions one reply of `session_list` or `space_status` gives.
 const PAGE: usize = 256;
@@ -57,19 +58,6 @@ pub(in crate::app) struct Listing {
     /// Whether a hosted session asks: its `worktree_remove` asks the person about a worktree
     /// that holds a session outside its own space (ADR 0221).
     hosted: bool,
-}
-
-#[derive(Debug)]
-struct ListedRow {
-    looked: Looked,
-    held: Held,
-    sessions: Vec<String>,
-    /// For a hosted session's listing, how many sessions outside its own space are in it: its
-    /// `worktree_remove` asks the person (ADR 0221).
-    others: usize,
-    /// For a hosted session's listing, how many of its sessions hold text in their input box:
-    /// its `worktree_remove` asks the person too (ADR 0248).
-    drafted: usize,
 }
 
 impl App {
@@ -520,79 +508,6 @@ fn reached<'a>(
         .filter(|(_, space)| *space == Some(own))
         .map(|(key, _)| key)
         .collect()
-}
-
-/// Why `row`'s removal asks the person besides its branch, in words, if it does: the sessions
-/// of other spaces in it, and its sessions with text in their input box, counted and never
-/// quoted (ADR 0248).
-fn others_in_it(row: &ListedRow) -> Option<String> {
-    let others = match row.others {
-        0 => None,
-        1 => Some("1 session of another space is in it".to_owned()),
-        n => Some(format!("{n} sessions of other spaces are in it")),
-    };
-    let drafted = match row.drafted {
-        0 => None,
-        1 => Some("1 session in it has text in its input box".to_owned()),
-        n => Some(format!("{n} sessions in it have text in their input box")),
-    };
-    match (others, drafted) {
-        (Some(others), Some(drafted)) => Some(format!("{others}, and {drafted}")),
-        (others, drafted) => others.or(drafted),
-    }
-}
-
-fn worktree_row_json(row: &ListedRow, cut: bool, scoped: bool) -> Value {
-    let looked = &row.looked;
-    let path: &Path = &looked.listed.path;
-    let (merged, landed, how) = match (&looked.merged, &looked.gh_pending) {
-        (Some(m), _) => (Some(m.is_merged()), Some(m.is_landed()), m.how()),
-        (None, Some(_)) if cut => (None, None, "unknown: gh was still asked".to_owned()),
-        (None, _) => (None, None, "unknown".to_owned()),
-    };
-    let removable = checks::removable(looked, &row.held);
-    let besides = others_in_it(row);
-    json!({
-        "path": shown(path),
-        "branch": looked.listed.branch,
-        "detached": looked.listed.detached,
-        "uncommitted": looked.status.map(|status| status.changed),
-        "untracked": looked.status.map(|status| status.untracked),
-        "merged": merged,
-        "landed": landed, // in a landing branch, not only an integration one (ADR 0275)
-        "merged_how": how,
-        "sessions": row.sessions,
-        "other_sessions": looked.external,
-        "unsaved_buffers": row.held.unsaved,
-        "removable": removable == Ok(checks::Removal::Merged) && besides.is_none(),
-        // Its branch is not merged, sessions of other spaces are in it, or text is in a
-        // session's input box: worktree_remove asks the person (ADR 0220, 0221, 0248).
-        "asks_person": matches!(removable, Ok(checks::Removal::Unmerged(_)))
-            || (removable.is_ok() && besides.is_some()),
-        // An orchestrator's listing names no session outside its space (Q7), and quotes no
-        // draft.
-        "kept_because": match (removable, besides) {
-            (Ok(checks::Removal::Merged), None) => None,
-            (Ok(checks::Removal::Merged), Some(besides)) => {
-                Some(format!("{besides}: worktree_remove asks the person"))
-            }
-            (Ok(checks::Removal::Unmerged(unmerged)), None) => Some(format!(
-                "its branch {}: worktree_remove asks the person",
-                unmerged.words
-            )),
-            (Ok(checks::Removal::Unmerged(unmerged)), Some(besides)) => Some(format!(
-                "its branch {}, and {besides}: worktree_remove asks the person",
-                unmerged.words,
-            )),
-            (Err(checks::Check::Busy(_)), _) if scoped => {
-                Some("a session in it is busy".to_owned())
-            }
-            (Err(checks::Check::Shell(_)), _) if scoped => {
-                Some("a session in it still runs a background shell".to_owned())
-            }
-            (Err(check), _) => Some(check.why()),
-        },
-    })
 }
 
 #[cfg(test)]

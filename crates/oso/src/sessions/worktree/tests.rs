@@ -524,10 +524,8 @@ fn a_rows_look_leaves_gh_for_later_and_skips_it_for_a_branch_never_pushed() {
         "{:?}",
         row.merged
     );
-    assert!(
-        row.ignored.is_empty(),
-        "a row does not list what git ignores"
-    );
+    // What git ignores is among a row's leftovers (ADR 0275, section 3).
+    assert_eq!(row.ignored, [PathBuf::from(".env")]);
     let row = look(&local.path);
     assert_eq!(row.gh_pending, None);
     assert!(
@@ -539,6 +537,7 @@ fn a_rows_look_leaves_gh_for_later_and_skips_it_for_a_branch_never_pushed() {
 
 mod jobs;
 mod landed;
+mod leftovers;
 mod prepare;
 mod pulls;
 mod registry;

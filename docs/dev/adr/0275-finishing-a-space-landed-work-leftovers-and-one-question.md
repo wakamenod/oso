@@ -166,6 +166,18 @@ in trusted repositories, and moving a space's directory on a delete. Sizes: **S*
   commits. But a finish (section 4) never removes a worktree with commits on no remote unless
   the person marks it in the plan, and a space deletion (section 7) is refused while the space
   holds any worktree.
+- **As built, step 2 (2026-12-11):** `sessions::worktree::leftovers` reads them on a listing's
+  job, through the git runner every worktree job uses: the stash once per listing (`git stash
+  list`, at most 1,000 entries, counted by the branch the subject names), then for each row
+  `git rev-list --count HEAD --not --remotes` by the commit id git listed (not run when the
+  repository has no remote, so a whole history is never walked) and the branch's upstream from
+  the `for-each-ref` the facts already read (`RepoFacts::upstreams`). A listing now reads what
+  git ignores too, as a removal does. They are kept on the row (`Looked::leftovers`,
+  `Looked::ignored`) for the finish plan. `*Worktrees*` gives a row an `on this machine only:`
+  line when anything is left, at most three ignored names and a count of the rest, and says
+  `No remote` once under its heading. `worktree_list` gives the four fields as counts and flags;
+  no ignored file's name goes over the agent channel. `*Spaces*`' `?` waits for the finish
+  (step 5).
 
 ### 4. `space-finish`: one plan, one question (L, the tool M)
 

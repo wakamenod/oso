@@ -41,6 +41,8 @@ pub struct RepoFacts {
     /// Local branches with a remote-tracking branch of the same name on some remote, or an
     /// upstream: their work went to a remote, so a pull request may hold it.
     pub pushed: HashSet<String>,
+    /// Local branches with an upstream, by short name (ADR 0275, section 3).
+    pub upstreams: HashSet<String>,
     /// The first remote whose address names a GitHub repository `gh` is asked about, `origin`
     /// first, and that repository.
     pub github: Option<(String, GhRepo)>,
@@ -81,9 +83,12 @@ impl RepoFacts {
                 Err(why) => (Err(why), HashSet::new(), HashSet::new()),
             }
         };
-        if !remotes.is_empty() {
-            pushed.extend(with_upstream(repo));
-        }
+        let upstreams: HashSet<String> = if remotes.is_empty() {
+            HashSet::new()
+        } else {
+            with_upstream(repo).into_iter().collect()
+        };
+        pushed.extend(upstreams.iter().cloned());
         let github = super::git::github_of(repo, &remotes, gh_host);
         let (listing, untold) = match registry {
             Some(dir) => {
@@ -102,6 +107,7 @@ impl RepoFacts {
             landing,
             fetch_failed: None,
             pushed,
+            upstreams,
             github,
             external: found.external.into_iter().map(Outside::new).collect(),
             registry_untold: untold.or(found.placeless.then_some(REGISTRY_PLACELESS)),
@@ -620,6 +626,7 @@ mod tests {
                 landing: HashSet::new(),
                 fetch_failed: None,
                 pushed: HashSet::new(),
+                upstreams: HashSet::new(),
                 github: None,
                 external: vec![Outside::new((directory, "other".to_owned()))],
                 registry_untold: None,
