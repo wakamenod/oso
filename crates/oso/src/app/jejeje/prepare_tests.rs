@@ -196,7 +196,7 @@ mod jobs {
         let listed = listed(&je, Duration::from_secs(10)).unwrap();
         assert_eq!(
             fs::read_to_string(&args).unwrap(),
-            "contests --limit 5000 atcoder\n"
+            "contests --limit 20000 atcoder\n"
         );
         // Its colours taken out and its other controls written out, as `*jejeje*` shows them.
         let row = "ABC 300\\u{1b}]8;;x\\u{7}  [abc300]";
@@ -209,6 +209,41 @@ mod jobs {
         );
         assert_eq!(listed.rows.len(), 1);
         assert_eq!(listed.rows[0].text(), row);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_long_list_keeps_every_contest_up_to_the_cap() {
+        use super::super::MAX_CONTESTS;
+        use crate::app::jejeje::results::MAX_SHOWN;
+        let dir = scratch("contests-long");
+        // As AtCoder's Daily Training lines are, about 118 bytes each, newest first: far past a
+        // run's 1 MiB, which held about 8,900 of them.
+        let id = |n: usize| format!("adt_all_{n:08}_1");
+        let mut text = String::from("Fetching contest list for atcoder...\n");
+        for n in 0..MAX_CONTESTS + 10 {
+            text.push_str(&format!(
+                "{} \u{2014} AtCoder Daily Training ALL {n:08} 18:00start (https://atcoder.jp/contests/{})\n",
+                id(n),
+                id(n)
+            ));
+        }
+        assert!(text.len() > 2 * MAX_SHOWN, "{}", text.len());
+        let listing = dir.join("listing");
+        fs::write(&listing, &text).unwrap();
+        let je = stand_in(&dir, &format!("cat '{}'", listing.display()));
+        let listed = listed(&je, Duration::from_secs(20)).unwrap();
+        assert_eq!(listed.rows.len(), MAX_CONTESTS);
+        assert_eq!(listed.queries.len(), MAX_CONTESTS);
+        let url = |n: usize| format!("https://atcoder.jp/contests/{}", id(n));
+        assert_eq!(listed.queries[0].1, url(0));
+        assert_eq!(listed.queries[MAX_CONTESTS - 1].1, url(MAX_CONTESTS - 1));
+        assert!(
+            listed
+                .rows
+                .iter()
+                .all(|row| !row.text().contains("output cut"))
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 

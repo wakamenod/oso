@@ -334,13 +334,18 @@ Approved on 2026-11-29 by the author, through the orchestrator, with the public 
 - **A thread of their own,** `oso-jejeje-prepare`, runs `je contests` and `je prepare`, so that
   a test or a look never waits for the network, nor they for a test. A job stopped before its
   turn starts nothing.
-- **`je contests --limit 5000 JUDGE`** runs from the home directory as J1's runs do, 30 s, and
-  ends with its group as J2's runs do. Its output is cleaned and capped as `*jejeje*`'s (1 MiB,
-  2000 characters a line), collected whole with no tick between pieces, and read as
-  `<id> — <name> (<url>)` lines, the last bracket the address: an id of ASCII letters, digits,
-  `_`, `-` and `.` with no `..`, a name, an `http(s)` address with no space or `)`, each id
-  once, at most 5000. Any other line is left out. The rows are made on the thread. When it
-  fails or lists none, the echo area says why and the text prompt opens.
+- **`je contests --limit 20000 JUDGE`** runs from the home directory as J1's runs do, 30 s, and
+  ends with its group as J2's runs do. Its output is cleaned and capped as `*jejeje*`'s, but at
+  4 MiB, not a run's 1 MiB (2000 characters a line), collected whole with no tick between
+  pieces, and read as `<id> — <name> (<url>)` lines, the last bracket the address: an id of
+  ASCII letters, digits, `_`, `-` and `.` with no `..`, a name, an `http(s)` address with no
+  space or `)`, each id once, at most 20,000. Any other line is left out. The rows are made on
+  the thread. When it fails or lists none, the echo area says why and the text prompt opens.
+- **20,000 contests** (2026-12-11, the author's ask): the cap was 5000, and AtCoder's Daily
+  Training and AWC contests, about 5,300 of its 6,800, filled the 5000 newest, so nothing before
+  March 2024 was listed. It is 20,000 now, and the output's room went from 1 MiB to 4 MiB with
+  it, as a line is about 118 bytes and 1 MiB held about 8,900. A list past 5000 is matched on
+  the completion worker, not the UI thread (ADR 0096).
 - **What `je prepare` is given:** a contest's address if it is a judge's `https` page (J1's
   check), else its id; typed text, one trimmed line of printable characters, at most 2048. It
   comes after `--`, so that `-V` or `--help` is a query, not an option. The spawn's log line
