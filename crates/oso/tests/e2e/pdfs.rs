@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::harness::{App, Scratch};
-use super::png::Png;
+use super::png::{PICTURE_LEVELS, Png, near};
 
 /// The first page's one colour, sRGB.
 const RED: [u8; 3] = [255, 0, 0];
@@ -139,12 +139,9 @@ fn pdf_of(
     out
 }
 
-/// How many of the screenshot's pixels are `colour`, within a few levels.
+/// How many of the screenshot's pixels are `colour`, within [`PICTURE_LEVELS`].
 fn count(shot: &Png, colour: [u8; 3]) -> usize {
-    shot.rgba
-        .chunks_exact(4)
-        .filter(|pixel| (0..3).all(|at| pixel[at].abs_diff(colour[at]) <= 8))
-        .count()
+    shot.count(colour)
 }
 
 /// What `state` says of the PDF's buffer: its `pdf`, once its page shows.
@@ -208,7 +205,7 @@ fn a_pdf_opens_read_only_and_its_first_page_is_drawn_fitted_to_the_window() {
 fn across(shot: &Png, colour: [u8; 3]) -> (f64, usize) {
     let (mut x, mut n) = (0.0, 0);
     for (at, pixel) in shot.rgba.chunks_exact(4).enumerate() {
-        if (0..3).all(|channel| pixel[channel].abs_diff(colour[channel]) <= 8) {
+        if near(pixel, colour, PICTURE_LEVELS) {
             x += f64::from(at as u32 % shot.width);
             n += 1;
         }

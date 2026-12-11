@@ -492,6 +492,9 @@ item notes when it must be settled.
 
 ## Later
 
+- The picture flows' tolerance (`PICTURE_LEVELS` in `crates/oso/tests/e2e/png.rs`, 8 levels)
+  was measured only on macOS, where a solid picture is drawn exact: 0 levels. Measure Linux's
+  lavapipe from a CI run with `Png::stray`, then tighten the tolerance to what both show.
 - The nightly CEF job ([ADR 0267](adr/0267-a-nightly-self-built-cef-and-a-one-command-release.md),
   decision 7) runs in the account that also runs agent sessions. The author decided that a
   separate macOS user for the build, run by a LaunchDaemon with `UserName`, comes before a

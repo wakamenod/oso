@@ -16,3 +16,7 @@ edit-c-slash-undoes 0030 text
 ; folded heading, the hidden text with it.
 edit-c-k-at-a-lines-start 0074 text
 fold-org-c-k-at-a-folded-headings-start 0074 text
+
+; `C-e` goes as mwim does (ADR 0229, 5), which stops first at the code's end, before trailing
+; blanks; `emacs -Q` has no mwim, and its `C-e` goes to the fold's start after them.
+fold-org-c-e-before-trailing-blanks 0229 point

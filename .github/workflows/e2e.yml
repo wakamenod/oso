@@ -100,12 +100,24 @@ jobs:
           name: debug
           path: target/debug/ghostty-vt-cache
       - name: End-to-end tests
+        env:
+          # A failed flow copies its last screenshots here, named after the test (ADR 0049).
+          OSO_E2E_ARTIFACTS: ${{ runner.temp }}/e2e-screenshots
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             xvfb-run -a -s '-screen 0 1280x800x24' just e2e
           else
             just e2e
           fi
+      # They show only oso's own window, drawn from synthetic files.
+      - name: Keep a failed flow's screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: e2e-screenshots-${{ matrix.os }}
+          path: ${{ runner.temp }}/e2e-screenshots
+          if-no-files-found: ignore
+          retention-days: 7
       # Panes in real pixels (ADR 0061). The glyphs come from a fake text system,
       # so Linux asserts the same as macOS. No display is needed.
       - name: Pixel tests

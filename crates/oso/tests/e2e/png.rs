@@ -34,6 +34,24 @@ pub fn tiny_with_text() -> Vec<u8> {
     [&TINY[..33], &TEXT, &TINY[33..]].concat()
 }
 
+/// How far, in levels of 255, each channel of a picture oso draws may stray from the colour
+/// in its file: [`near`] with this is what the picture flows count as the colour (ADR 0049).
+/// Measured on 2026-12-11 on macOS with Metal: 0, every pixel of a solid picture, its edges
+/// too, drawn at its own size (the BMP flows) or fitted (the PDF flow). Linux's lavapipe is
+/// not measured yet, and 8 is the margin for it until a CI run measures it with
+/// [`Png::stray`]. The tests below show that one level more is refused.
+pub const PICTURE_LEVELS: u8 = 8;
+
+/// Whether `pixel`'s red, green and blue are each within `levels` of `colour`'s. Its alpha
+/// is not read.
+pub fn near(pixel: &[u8], colour: [u8; 3], levels: u8) -> bool {
+    pixel
+        .iter()
+        .zip(colour)
+        .all(|(channel, wanted)| channel.abs_diff(wanted) <= levels)
+        && pixel.len() >= 3
+}
+
 /// An image in 8-bit RGBA, rows top to bottom. An RGB file's pixels are opaque.
 pub struct Png {
     pub width: u32,
@@ -99,6 +117,25 @@ impl Png {
             height,
             rgba: unfilter(&raw, width, height, channels)?,
         })
+    }
+
+    /// How many pixels are `colour`, within [`PICTURE_LEVELS`].
+    pub fn count(&self, colour: [u8; 3]) -> usize {
+        self.rgba
+            .chunks_exact(4)
+            .filter(|pixel| near(pixel, colour, PICTURE_LEVELS))
+            .count()
+    }
+
+    /// The most any channel strays from `colour` among the pixels within `loose` levels of it:
+    /// what a tolerance for `colour` has to cover, to measure one. 0 if none is that close.
+    pub fn stray(&self, colour: [u8; 3], loose: u8) -> u8 {
+        self.rgba
+            .chunks_exact(4)
+            .filter(|pixel| near(pixel, colour, loose))
+            .flat_map(|pixel| pixel.iter().zip(colour).map(|(at, want)| at.abs_diff(want)))
+            .max()
+            .unwrap_or(0)
     }
 
     /// How many pixels in `columns` of `rows` differ from the background, the bottom right
@@ -227,4 +264,190 @@ fn unfilter(raw: &[u8], width: u32, height: u32, channels: usize) -> Result<Vec<
         }
     }
     Ok(rgba)
+}
+
+/// The helpers must see the smallest change they are meant to see, and refuse what they cannot
+/// read, or a flow that passes proves nothing (ADR 0050). These need no window.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BLACK: [u8; 4] = [0, 0, 0, 255];
+
+    /// A `width` by `height` picture of `background`, with `pixels` set at `(x, y)`.
+    fn picture(width: u32, height: u32, pixels: &[(u32, u32, [u8; 4])]) -> Png {
+        let mut rgba = BLACK.repeat((width * height) as usize);
+        for &(x, y, pixel) in pixels {
+            let at = ((y * width + x) * 4) as usize;
+            rgba[at..at + 4].copy_from_slice(&pixel);
+        }
+        Png {
+            width,
+            height,
+            rgba,
+        }
+    }
+
+    /// The bytes of a PNG file of `rows`, `channels` bytes a pixel, each row with filter type
+    /// `filter`, as oso's encoder writes one (it writes type 0). The CRCs are left as zeros,
+    /// which the reader does not check.
+    fn encode(width: u32, rows: &[Vec<u8>], channels: u8, filter: u8) -> Vec<u8> {
+        let chunk = |kind: &[u8; 4], data: &[u8]| {
+            let length = u32::try_from(data.len()).unwrap().to_be_bytes();
+            [&length[..], kind, data, &[0; 4]].concat()
+        };
+        let height = u32::try_from(rows.len()).unwrap();
+        let colour_type = if channels == 4 { 6 } else { 2 };
+        let header = [
+            &width.to_be_bytes()[..],
+            &height.to_be_bytes(),
+            &[8, colour_type, 0, 0, 0],
+        ]
+        .concat();
+        let raw: Vec<u8> = rows
+            .iter()
+            .flat_map(|row| std::iter::once(filter).chain(row.iter().copied()))
+            .collect();
+        let data = miniz_oxide::deflate::compress_to_vec_zlib(&raw, 6);
+        [
+            &SIGNATURE[..],
+            &chunk(b"IHDR", &header),
+            &chunk(b"IDAT", &data),
+            &chunk(b"IEND", &[]),
+        ]
+        .concat()
+    }
+
+    #[test]
+    fn near_takes_the_tolerance_and_refuses_one_level_more_in_any_channel() {
+        let colour = [200, 100, 50];
+        let level = PICTURE_LEVELS;
+        assert!(near(
+            &[200 + level, 100 - level, 50 + level, 0],
+            colour,
+            level
+        ));
+        for channel in 0..3 {
+            let mut up = [200, 100, 50, 255];
+            up[channel] += level + 1;
+            assert!(!near(&up, colour, level), "channel {channel}, up");
+            let mut down = [200, 100, 50, 255];
+            down[channel] -= level + 1;
+            assert!(!near(&down, colour, level), "channel {channel}, down");
+        }
+        assert!(!near(&[200, 100], colour, level), "a short pixel");
+    }
+
+    #[test]
+    fn count_and_stray_see_a_pixel_one_level_past_the_tolerance() {
+        let red = [200, 0, 0];
+        let level = PICTURE_LEVELS;
+        let shot = picture(
+            4,
+            1,
+            &[
+                (0, 0, [200, 0, 0, 255]),
+                (1, 0, [200 - level, 0, 0, 255]),
+                (2, 0, [200 - level - 1, 0, 0, 255]),
+            ],
+        );
+        assert_eq!(shot.count(red), 2);
+        assert_eq!(shot.stray(red, 32), level + 1);
+        assert_eq!(shot.stray(red, level), level);
+        assert_eq!(picture(2, 2, &[]).stray(red, 32), 0, "none near");
+    }
+
+    #[test]
+    fn drawn_in_sees_one_pixel_one_level_off_and_only_where_it_looks() {
+        // The bottom right corner is the background.
+        let blank = picture(8, 4, &[]);
+        assert_eq!(blank.drawn_in(0..8, 0..4), 0);
+        let one = picture(8, 4, &[(3, 1, [0, 0, 1, 255])]);
+        assert_eq!(one.drawn_in(0..8, 0..4), 1);
+        assert_eq!(one.drawn_in(4..8, 0..4), 0, "left of its columns");
+        assert_eq!(one.drawn_in(0..8, 2..4), 0, "above its rows");
+        assert_eq!(
+            one.drawn_in(0..100, 0..100),
+            1,
+            "ranges past the edges are cut"
+        );
+    }
+
+    #[test]
+    fn differs_in_sees_one_channel_one_level_off_in_its_rows() {
+        let before = picture(8, 4, &[]);
+        assert_eq!(before.differs_in(&picture(8, 4, &[]), 0..4), 0);
+        for channel in 0..4 {
+            let mut pixel = BLACK;
+            pixel[channel] ^= 1;
+            let after = picture(8, 4, &[(5, 2, pixel)]);
+            assert_eq!(after.differs_in(&before, 0..4), 1, "channel {channel}");
+            assert_eq!(after.differs_in(&before, 0..2), 0, "outside its rows");
+        }
+    }
+
+    #[test]
+    fn foreground_holds_the_top_rows_and_stops_at_an_empty_one() {
+        assert_eq!(picture(8, 6, &[]).foreground(), None);
+        let grey = [9, 9, 9, 255];
+        let text = picture(8, 6, &[(2, 1, grey), (5, 2, grey), (1, 5, grey)]);
+        // The pixel below the empty rows, as a modeline would be, is left out.
+        assert_eq!(
+            text.foreground(),
+            Some(Foreground {
+                pixels: 2,
+                left: 2,
+                top: 1,
+                width: 4,
+                height: 2,
+            })
+        );
+        let one_more = picture(
+            8,
+            6,
+            &[(2, 1, grey), (5, 2, grey), (6, 2, grey), (1, 5, grey)],
+        );
+        assert_eq!(one_more.foreground().map(|found| found.pixels), Some(3));
+    }
+
+    #[test]
+    fn a_file_reads_back_as_written_in_rgba_and_rgb() {
+        let rgba = vec![
+            vec![1, 2, 3, 4, 5, 6, 7, 8],
+            vec![9, 10, 11, 12, 13, 14, 15, 16],
+        ];
+        let png = Png::parse(&encode(2, &rgba, 4, 0)).unwrap();
+        assert_eq!((png.width, png.height), (2, 2));
+        assert_eq!(png.rgba, rgba.concat());
+        let rgb = vec![vec![1, 2, 3, 4, 5, 6]];
+        let png = Png::parse(&encode(2, &rgb, 3, 0)).unwrap();
+        assert_eq!(png.rgba, [1, 2, 3, 255, 4, 5, 6, 255]);
+    }
+
+    #[test]
+    fn what_the_reader_cannot_read_is_refused() {
+        let rows = vec![vec![1, 2, 3, 4]];
+        let good = encode(1, &rows, 4, 0);
+        assert!(Png::parse(&good).is_ok(), "the file the others change");
+        assert_eq!(
+            Png::parse(&encode(1, &rows, 4, 1)).err().as_deref(),
+            Some("a row with filter type 1"),
+        );
+        assert!(
+            Png::parse(&encode(2, &rows, 4, 0)).is_err(),
+            "too few pixels"
+        );
+        assert!(Png::parse(&good[..good.len() - 6]).is_err(), "cut off");
+        assert!(Png::parse(&good[1..]).is_err(), "no signature");
+        let mut sixteen_bits = good.clone();
+        sixteen_bits[24] = 16;
+        assert!(Png::parse(&sixteen_bits).is_err(), "16 bits a channel");
+        // A text chunk after the header, which oso's encoder never writes.
+        let text = [&[0, 0, 0, 1][..], b"tEXt", b"x", &[0; 4]].concat();
+        let with_text = [&good[..33], &text, &good[33..]].concat();
+        assert!(
+            Png::parse(&with_text).is_err(),
+            "a chunk oso does not write"
+        );
+    }
 }

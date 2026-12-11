@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use super::harness::{App, Scratch};
 use super::images::{PICTURES, bmp};
-use super::png::Png;
+use super::png::{PICTURE_LEVELS, Png, near};
 
 /// The red picture's size, in pixels: enlarged in Org, at its own size in Markdown. Both
 /// pictures are short, so that the file's lines and blocks all show in the window.
@@ -61,11 +61,15 @@ fn height_at((width, height): (u32, u32), shown_width: f64) -> u64 {
     (f64::from(height) * shown_width / f64::from(width)).floor() as u64
 }
 
-/// The widest row of `colour` in `shot`, and how many rows have it, within a few levels.
+/// The widest row of `colour` in `shot`, and how many rows have it, within
+/// [`PICTURE_LEVELS`].
 fn extent(shot: &Png, colour: [u8; 3]) -> (usize, usize) {
-    let near = |pixel: &[u8]| (0..3).all(|at| pixel[at].abs_diff(colour[at]) <= 8);
     let rows = (shot.rgba.chunks_exact(shot.width as usize * 4))
-        .map(|row| row.chunks_exact(4).filter(|pixel| near(pixel)).count())
+        .map(|row| {
+            row.chunks_exact(4)
+                .filter(|pixel| near(pixel, colour, PICTURE_LEVELS))
+                .count()
+        })
         .filter(|count| *count > 0);
     rows.fold((0, 0), |(widest, rows), count| {
         (widest.max(count), rows + 1)

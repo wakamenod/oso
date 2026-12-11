@@ -130,6 +130,15 @@ keys TAB C-e
 | * B
 |
 
+probe fold-org-c-e-before-trailing-blanks
+adr 0229
+file notes.org
+keys TAB C-e
+| -!-* A  
+| body1
+| * B
+|
+
 probe fold-org-c-e-from-the-folds-end
 adr 0229
 file notes.org
