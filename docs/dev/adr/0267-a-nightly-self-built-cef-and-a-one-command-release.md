@@ -1,7 +1,8 @@
 # 0267. A nightly self-built CEF and a one-command release
 
 - Status: Accepted (the author, 2026-12-11, through the orchestrator), amended by
-  [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (decision 5's step 2, `OSO_DIST_ADMIN`); decision 5 built
+  [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (decision 5's step 2, `OSO_DIST_ADMIN`; no `Go on?`, and the login key in ssh-agent for
+  the run); decision 5 built
 - Date: 2026-12-11
 
 The author approved the draft with each recommended choice, and answered its two open points:

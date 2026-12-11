@@ -289,11 +289,12 @@ dist-publish n:
     packaging/macos/dist-publish.sh publish "$1"
 
 # The author's one command after a merge (ADR 0267, ADR 0272): dist-N from main, in order: the
-# self-built CEF the commit lists into /usr/local/oso-dist/cef (one `sudo -k`, the author's own
-# password), the tag signed with the author's key, `ssh -t OSO_DIST_HOST dist-N` under
-# caffeinate (the keychain password), and dist-publish, checking the SHA-256 at each hop. With
-# no N it picks one, says why and asks; `just dist-release N publish` starts at the publish, for
-# a dist-N built already. No password or key is stored or passed.
+# tag signed with the author's key (the first prompt), a login key with a passphrase into
+# ssh-agent for the run, the self-built CEF the commit lists into /usr/local/oso-dist/cef (one
+# `sudo -k`, the author's own password), the tag pushed, `ssh -t OSO_DIST_HOST dist-N` under
+# caffeinate (the keychain password), and dist-publish, checking the SHA-256 at each hop. Every
+# prompt comes near the start. With no N it picks one and says why; `just dist-release N publish` starts at the
+# publish, for a dist-N built already. No password or key is stored or passed.
 # Build, sign and publish dist-N from main in one go: CEF install, signed tag, build, publish
 [positional-arguments]
 dist-release *args:

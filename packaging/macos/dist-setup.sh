@@ -456,6 +456,9 @@ setup() {
     local signer_line login_line
     signer_line=$(read_key "$signer_file" "the key that signs your dist-N tags")
     login_line=$(read_key "$login_file" "the key you log in to $user with")
+    [ "$(cut -d ' ' -f 1,2 <<< "$login_line")" != "$(cut -d ' ' -f 1,2 <<< "$signer_line")" ] \
+        || die "the login key is the signing key: make a login key of its own, with no passphrase" \
+            "(docs/dev/dist-build.md, \"The login key\")"
     printf '%s namespaces="git" %s\n' "$signer" "$signer_line" > "$work/allowed_signers"
     chmod 644 "$work/allowed_signers"
 
@@ -531,7 +534,8 @@ setup() {
     # The plan.
     local channel components
     read -r channel components < <(toolchain_wanted)
-    local authorized="restrict,pty $login_line"
+    # Keys alone, a terminal, from this Mac alone; sshd_config forces the command.
+    local authorized="restrict,pty,from=\"127.0.0.1\" $login_line"
     printf '%s\n' "$authorized" > "$work/authorized_keys"
     sed "s|@USER@|$user|g" "$here/dist-sshd_config" > "$work/sshd_config"
     sed "s|@PORT@|$port|g" "$here/dist-sshd.plist" > "$work/plist"
@@ -593,9 +597,13 @@ setup() {
     fi
     [ -d "$home" ] || die "$user has no home at $home"
     chmod 700 "$home"
-    # Before the key is made there, so that no backup holds it or the keychain.
-    tmutil isexcluded "$home" 2>/dev/null | grep -q '^\[Excluded\]' \
-        || tmutil addexclusion -p "$home" || die "could not exclude $home from Time Machine"
+    # Before the key is made there, so that no backup holds it or the keychain. A fixed-path
+    # exclusion (-p) needs Full Disk Access for the terminal; without it, the sticky one, kept
+    # in the folder's own attributes, does as well for a home that is never moved.
+    if ! tmutil isexcluded "$home" 2>/dev/null | grep -q '^\[Excluded\]'; then
+        tmutil addexclusion -p "$home" 2>/dev/null || tmutil addexclusion "$home" \
+            || echo "warning: $home is not kept out of Time Machine; before the keychain step, run: sudo tmutil addexclusion $home" >&2
+    fi
     [ "$(dscl . -read "/Users/$user" UserShell | awk '{ print $2 }')" = /bin/sh ] \
         || dscl . -create "/Users/$user" UserShell /bin/sh
 
@@ -691,12 +699,14 @@ setup() {
     (cd / && sudo -u "$user" /bin/sh -c "RUSTUP_HOME=$toolchain/rustup $toolchain/cargo/bin/rustc +$channel --version") \
         || die "$user cannot run the toolchain"
 
-    local host_key
+    # shellcheck disable=SC2088 # printed for the admin's ~/.ssh/config, where ssh expands it
+    local host_key identity="~/.ssh/LOGIN_KEY   # the private half of the login key"
     host_key=$(cut -d ' ' -f 1,2 "$etc/ssh_host_ed25519_key.pub")
+    [[ "$login_file" != *.pub ]] || identity=${login_file%.pub}
     echo "Set up. Now, as yourself (not root):"
     echo "  1. In ~/.ssh/config:"
     printf '       %s\n' "Host oso-dist" "    HostName 127.0.0.1" "    Port $port" "    User $user" \
-        "    IdentityFile ~/.ssh/LOGIN_KEY   # the private half of the login key" \
+        "    IdentityFile $identity" \
         "    IdentitiesOnly yes" "    HostKeyAlias oso-dist" \
         "    UserKnownHostsFile ~/.ssh/known_hosts.oso-dist" "    StrictHostKeyChecking yes"
     echo "  2. The one line of ~/.ssh/known_hosts.oso-dist:"

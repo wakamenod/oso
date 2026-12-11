@@ -343,6 +343,28 @@ decisions, and what it found:
     path the author's user can change. `csr` makes its request file anew (`set -C`), and
     `clean-home` moves files through a folder of root's, the last move made as the admin.
     Printed commands name the root-owned clone, never the author's checkout.
+- **After the first dist built here** (dist-4, the author, 2026-12-11, through the
+  orchestrator):
+  - `tmutil addexclusion -p` needs Full Disk Access for the terminal. Without it the setup
+    makes the sticky exclusion, kept in the home's own attributes, and warns if that fails
+    too.
+  - The publish's ssh asked for the login key's passphrase some minutes in, unwatched, and
+    the build's sshd closed the connection (`LoginGraceTime`). So `just dist-release` now
+    asks everything near the start: it drops 0267 decision 5's `Go on? [y/N]` for the line
+    that names N and the commit, checks the signing key before anything is done, and puts
+    the login key into ssh-agent for an hour (`ssh-add -t`), taking it out on every exit. The
+    signing key stays out of the agent (0267's rule).
+  - The first setup used one key to log in and to sign. The author decided (2026-12-11,
+    through the orchestrator) to split them: a login key of its own, with no passphrase,
+    which `authorized_keys` limits to `restrict,pty,from="127.0.0.1"` on top of the forced
+    command, `AllowUsers dist@127.0.0.1` and the loopback socket. It can start the build of a
+    tag the author signed, which still waits for the keychain password, or take a finished
+    zip; code running as the author could read it, as it could any key of that user, and do
+    no more. `just dist-release` refuses a login key that is the signing key, naming the
+    switch in dist-build.md ("The login key"), and signs the tag before the `sudo` and the
+    build, so a normal release asks for two things at its start: the signing key's touch or
+    passphrase and the keychain password, with `sudo` between them only for a new CEF. A
+    login key with a passphrase still works: it goes into ssh-agent for the run.
 - **Not tried, as the author runs every admin step:** the setup as root, the daemon under
   launchd, Apple's sshd with `UsePAM` from this plist, the keychain steps, and a build with the
   Command Line Tools alone.

@@ -3,11 +3,17 @@
 # (ADR 0267, decision 5). `just dist-release N` runs it from the checkout, on the author's Mac.
 #
 #   dist-release.sh release [N [publish]]
-#       In order, stopping at the first mismatch:
+#       In order, stopping at the first mismatch, with every prompt in the first minute or so:
 #       1. Preflight: N above dists.txt's last; the commit is origin/main's (or, when the
 #          tag dist-N exists already, its commit); the self-built CEF lines of that commit's
 #          packaging/cef/self-builds.txt that have not expired, read with `git show`. With no
-#          N, it picks one (see pick-n), says which and why, and asks before going on.
+#          N, it picks one (see pick-n) and says which and why, in one line, asking nothing.
+#          Before anything else: the login key (the first IdentityFile `ssh -G OSO_DIST_HOST`
+#          names) must not be the signing key. Then the signing key is checked (signing-key)
+#          and the tag signed here, its touch or passphrase asked first. A login key with no
+#          passphrase, as dist-build.md has it, needs nothing more; one with a passphrase goes
+#          into ssh-agent for an hour (`ssh-add -t`), unless the agent holds it, and is removed
+#          (`ssh-add -d`) however this ends, so that no ssh asks mid-way and times out.
 #       2. Each such tarball into /usr/local/oso-dist/cef on this Mac, which builds the dist
 #          too (ADR 0272), unless it is there with its SHA-256: checked here
 #          (OSO_CEF_TARBALLS, ~/cef-build/dist by default), then installed root-owned by one
@@ -15,15 +21,18 @@
 #          tarball into a new folder of root's, checks that copy and the installed one, and
 #          removes tarballs the commit's list no longer names. -k: sudo asks every time and
 #          leaves no ticket on the terminal.
-#       3. The tag: `git tag -s` with the author's own key, once signing-key has found that the
-#          key cannot sign without the author. Then pushed, and read back from GitHub.
+#       3. The tag, signed in step 1 with `git tag -s` and the author's own key, once
+#          signing-key has found that the key cannot sign without the author: pushed, and read
+#          back from GitHub.
 #       4. `ssh -t OSO_DIST_HOST dist-N`, under caffeinate so the Mac does not sleep on power
 #          (sleep locks the keychain): the author types the keychain password. Its output
 #          must name the commit and, for a self-built CEF, that line's SHA-256.
 #       5. `just dist-publish N`, whose SHA-256 must be step 4's.
 #       With `publish`, it starts at step 5, for a dist-N the dist user built already. Run
 #       again with the same N, it skips what is done (the tarball installed, the tag pushed).
-#       No password or key is stored or passed: each is typed at the prompt that asks for it.
+#       No password or key is stored or passed: each is typed at the prompt that asks for it
+#       (the signing key's, ssh-add's for a login key with a passphrase, sudo's, and the
+#       keychain's, at the build's start).
 #       The output of steps 4 and 5 is kept in target/dist-release/.
 #   dist-release.sh self-lines FILE TODAY
 #       The lines of the self-built list FILE that have not expired on TODAY (YYYY-MM-DD), as
@@ -35,6 +44,9 @@
 #       `key::` and a public key), cannot sign without the author: a security key's (`sk-*`),
 #       which asks for a touch itself, or a file key that is encrypted and not loaded in
 #       ssh-agent, which needs its passphrase. Prints which; anything else stops, with why.
+#   dist-release.sh login-key HOST
+#       The login key's private file for HOST: the first IdentityFile of `ssh -G HOST` that is
+#       there with its .pub beside it.
 #   dist-release.sh pick-n TAGS LAST
 #       The N to release when none is typed, from TAGS (the output of `git ls-remote --tags
 #       origin 'dist-*'`) and LAST (dists.txt's last N): `N resuming` when the highest
@@ -229,10 +241,10 @@ ls -l "$dir"'
 }
 
 # Step 3: dist-N signed, pushed and read back, at `commit`.
-tag() {
-    local n=$1 commit=$2 local_id remote object kind
-    remote=$(git ls-remote origin "refs/tags/dist-$n" | cut -f 1)
-    if [ -n "$remote" ]; then
+# Signs dist-N here, unless GitHub or this checkout has it: the first thing that asks.
+sign_tag() {
+    local n=$1 commit=$2 kind
+    if [ -n "$(git ls-remote origin "refs/tags/dist-$n")" ]; then
         git fetch -q origin "refs/tags/dist-$n:refs/tags/dist-$n" \
             || die "could not fetch the tag dist-$n"
     elif ! git rev-parse -q --verify "refs/tags/dist-$n" >/dev/null; then
@@ -242,10 +254,17 @@ tag() {
         echo "signing dist-$n at $commit with $kind"
         git tag -s -m "dist-$n" "dist-$n" "$commit" || die "could not sign dist-$n"
     fi
+}
+
+# Checks dist-N, signed by sign_tag, pushes it unless GitHub has it, and reads it back.
+tag() {
+    local n=$1 commit=$2 local_id remote object
+    remote=$(git ls-remote origin "refs/tags/dist-$n" | cut -f 1)
     object=$(git cat-file -p "refs/tags/dist-$n")
     grep -qx "object $commit" <<< "$object" && grep -qx 'type commit' <<< "$object" \
         && grep -qx "tag dist-$n" <<< "$object" \
-        || die "the tag dist-$n is not an annotated tag of $commit named dist-$n"
+        || die "the tag dist-$n is not an annotated tag of $commit named dist-$n; if it is an" \
+            "old one here that GitHub does not have, remove it (git tag -d dist-$n)"
     grep -qx -- '-----BEGIN SSH SIGNATURE-----' <<< "$object" || die "the tag dist-$n is not signed"
     if [ -n "$(git config gpg.ssh.allowedSignersFile || true)" ]; then
         git verify-tag "dist-$n" 2>/dev/null || die "the tag dist-$n does not verify"
@@ -259,19 +278,42 @@ tag() {
     echo "dist-$n is signed and on GitHub, at $commit"
 }
 
-# One line from the terminal into `raw`, and into `answer` without CRs or surrounding
-# whitespace, in lower case: a terminal another program has just changed may send "y\r".
-ask() {
-    raw=""
-    IFS= read -r raw || true
-    answer=$(printf '%s' "$raw" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
-        | tr '[:upper:]' '[:lower:]')
-}
-
 # Whether the key `key` (git's user.signingkey) cannot sign without the author: see the
 # comment at the top. It replaces asking the author whether the key asked (ADR 0267).
 signing_key() {
     local key=$1 public="" private="" type blob
+    key_halves "$key"
+    read -r type blob _ <<< "$public"
+    [[ "$type" =~ ^(sk-)?(ssh|ecdsa)-[A-Za-z0-9@.-]+$ ]] && [[ "$blob" =~ ^[A-Za-z0-9+/]+=*$ ]] \
+        || die "the signing key $key is not an ssh public key"
+    if [[ "$type" = sk-* ]]; then
+        echo "a security key ($type): it asks for a touch itself"
+        return
+    fi
+    # An agent signs with no passphrase: the key must not be in it. No agent, or an empty one,
+    # lists nothing.
+    if in_agent "$type" "$blob"; then
+        die "the signing key $key is loaded in ssh-agent, so it signs without you; remove it" \
+            "(ssh-add -d) or sign with a security key (ADR 0267)"
+    fi
+    [ -n "$private" ] || die "the signing key $key names no private key file, so only an agent" \
+        "could sign with it (ADR 0267)"
+    [ -f "$private" ] && [ -r "$private" ] || die "cannot read the signing key's private key $private"
+    if ssh-keygen -y -P "" -f "$private" >/dev/null 2>&1; then
+        die "the signing key $private is not encrypted, so it signs without you; give it a" \
+            "passphrase (ssh-keygen -p -f $private) (ADR 0267)"
+    fi
+    echo "an encrypted key not in ssh-agent ($type): it asks for its passphrase"
+}
+
+# Whether ssh-agent holds the public key `type blob`.
+in_agent() {
+    ssh-add -L 2>/dev/null | awk -v t="$1" -v b="$2" '$1 == t && $2 == b { f = 1 } END { exit !f }'
+}
+
+# Sets `public` (its line) and `private` (its file, or empty) from git's user.signingkey.
+key_halves() {
+    local key=$1
     case $key in
         "") die "git's user.signingkey is not set" ;;
         key::*) public=${key#key::} ;;
@@ -287,27 +329,60 @@ signing_key() {
                 public=$(cat "$key.pub" 2>/dev/null) || die "cannot read $key.pub, the signing key's public half"
             fi ;;
     esac
-    read -r type blob _ <<< "$public"
-    [[ "$type" =~ ^(sk-)?(ssh|ecdsa)-[A-Za-z0-9@.-]+$ ]] && [[ "$blob" =~ ^[A-Za-z0-9+/]+=*$ ]] \
-        || die "the signing key $key is not an ssh public key"
-    if [[ "$type" = sk-* ]]; then
-        echo "a security key ($type): it asks for a touch itself"
+}
+
+# The login key's private file for `host`: the first IdentityFile `ssh -G` names that is there
+# with its .pub beside it (ssh-add -d removes it by that .pub, asking nothing).
+login_key() {
+    local host=$1 file
+    while read -r file; do
+        # shellcheck disable=SC2088 # a literal ~/ from ssh -G, expanded here
+        case $file in "~/"*) file=$HOME/${file#"~/"} ;; esac
+        if [ -f "$file" ] && [ -f "$file.pub" ]; then
+            echo "$file"
+            return
+        fi
+    done < <(ssh -G "$host" 2>/dev/null | awk '$1 == "identityfile" { print $2 }')
+    return 1
+}
+
+# Refuses a login key that is the signing key (`sign_type sign_blob`); with `check`, nothing
+# more. Otherwise a login key with a passphrase goes into ssh-agent for the run, unless the
+# agent holds it, with the trap that removes it; one with none needs nothing.
+agent_key=""
+load_login_key() {
+    local host=$1 sign_type=$2 sign_blob=$3 only=${4:-} file type blob rc=0
+    if ! file=$(login_key "$host"); then
+        [ -n "$only" ] || echo "no IdentityFile with its .pub for $host: ssh asks for the login key as it does"
         return
     fi
-    # An agent signs with no passphrase: the key must not be in it. No agent, or an empty one,
-    # lists nothing.
-    if ssh-add -L 2>/dev/null | awk -v t="$type" -v b="$blob" '$1 == t && $2 == b { f = 1 } END { exit !f }'; then
-        die "the signing key $key is loaded in ssh-agent, so it signs without you; remove it" \
-            "(ssh-add -d) or sign with a security key (ADR 0267)"
+    read -r type blob _ < "$file.pub"
+    if [ "$type" = "$sign_type" ] && [ "$blob" = "$sign_blob" ]; then
+        die "the login key $file is the signing key, which must never sit in ssh-agent: make a" \
+            "login key of its own, with no passphrase, as docs/dev/dist-build.md says under" \
+            "\"The login key\" (ssh-keygen, one sudo line for dist's authorized_keys, and" \
+            "IdentityFile in ~/.ssh/config)"
     fi
-    [ -n "$private" ] || die "the signing key $key names no private key file, so only an agent" \
-        "could sign with it (ADR 0267)"
-    [ -f "$private" ] && [ -r "$private" ] || die "cannot read the signing key's private key $private"
-    if ssh-keygen -y -P "" -f "$private" >/dev/null 2>&1; then
-        die "the signing key $private is not encrypted, so it signs without you; give it a" \
-            "passphrase (ssh-keygen -p -f $private) (ADR 0267)"
+    # `check`: that alone, before the tag is signed.
+    [ -z "$only" ] || return 0
+    if [[ "$type" = sk-* ]] || ssh-keygen -y -P "" -f "$file" >/dev/null 2>&1; then
+        echo "the login key $file needs no passphrase: ssh asks nothing"
+        return
     fi
-    echo "an encrypted key not in ssh-agent ($type): it asks for its passphrase"
+    ssh-add -l >/dev/null 2>&1 || rc=$?
+    if [ "$rc" = 2 ]; then
+        echo "no ssh-agent: ssh asks for the login key's passphrase at each step"
+        return
+    fi
+    if in_agent "$type" "$blob"; then
+        echo "the login key $file is in ssh-agent already"
+        return
+    fi
+    echo "the login key $file into ssh-agent for an hour, removed when this ends:"
+    agent_key=$file.pub
+    trap 'ssh-add -d "$agent_key" >/dev/null 2>&1 || true' EXIT
+    trap 'exit 130' INT TERM HUP
+    ssh-add -t 3600 "$file" || die "could not load the login key $file into ssh-agent"
 }
 
 # The N to release when none is typed: see the comment at the top.
@@ -326,7 +401,7 @@ pick_n() {
 release() {
     local n=${1:-} from=${2:-} host=${OSO_DIST_HOST:-} repo=${OSO_DIST_REPOSITORY:-}
     local work commit index last lines keep="" line built published
-    local result b_commit b_sum b_cef b_source p_sum picked="" how answer raw
+    local result b_commit b_sum b_cef b_source p_sum picked="" how
     [ -z "$n" ] || number "$n"
     case "$from" in "" | publish) ;; *) die "the step to start from is 'publish' or none" ;; esac
     [[ "$host" =~ $login_re ]] || die "OSO_DIST_HOST is not set as dist@oso-dist (USER@HOST)"
@@ -354,8 +429,8 @@ release() {
             read -r n picked < <(pick_n "$work/tags" "$last")
             if [ "$picked" = resuming ]; then
                 echo "no N typed: resuming dist-$n, whose tag is on GitHub but not in dists.txt" \
-                    "(last dist-$last). If the dist user built it already, stop here and run" \
-                    "just dist-release $n publish"
+                    "(last dist-$last). If the dist user built it already, the build refuses it:" \
+                    "then run just dist-release $n publish"
             else
                 echo "no N typed: dist-$n, one above dists.txt's last (dist-$last) and every dist tag"
             fi
@@ -374,14 +449,23 @@ release() {
         how=new
         [ -z "$(git ls-remote origin "refs/tags/dist-$n")" ] || how=resuming
         echo "dist-$n at commit $commit ($how)"
-        if [ -n "$picked" ]; then
-            printf 'Go on? [y/N] '
-            ask
-            case "$answer" in y | yes) ;; *) die "stopped before anything was done (read $(printf '%q' "$raw"))" ;; esac
-        fi
 
         built=$work/dist-$n.build.log
+    fi
 
+    # The keys, before anything is done, every prompt here: the login key apart from the
+    # signing key, the tag signed (its touch or passphrase), then a login key with a
+    # passphrase into ssh-agent for the run.
+    local sign_key sign_type="" sign_blob=""
+    sign_key=$(git config user.signingkey || true)
+    if [ -n "$sign_key" ]; then
+        read -r sign_type sign_blob _ < <(key_halves "$sign_key" 2>/dev/null && printf '%s\n' "$public" || true)
+    fi
+    load_login_key "$host" "$sign_type" "$sign_blob" check
+    [ "$from" = publish ] || sign_tag "$n" "$commit"
+    load_login_key "$host" "$sign_type" "$sign_blob"
+
+    if [ "$from" != publish ]; then
         # 2. The self-built CEF, if the commit lists one.
         lines=""
         if git cat-file -e "$commit:packaging/cef/self-builds.txt" 2>/dev/null; then
@@ -442,6 +526,7 @@ case "$command:$#" in
         release "$@" ;;
     pick-n:2) pick_n "$@" ;;
     signing-key:1) signing_key "$@" ;;
+    login-key:1) login_key "$@" ;;
     self-lines:2) self_lines "$@" ;;
     last-n:1) last_n "$@" ;;
     build-result:2) build_result "$@" ;;
