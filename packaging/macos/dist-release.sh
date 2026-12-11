@@ -2,11 +2,12 @@
 # The author's one command after a merge: a dist from main, built, signed and published
 # (ADR 0267, decision 5). `just dist-release N` runs it from the checkout, on the author's Mac.
 #
-#   dist-release.sh release N [publish]
+#   dist-release.sh release [N [publish]]
 #       In order, stopping at the first mismatch:
-#       1. Preflight: N one above dists.txt's last; the commit is origin/main's (or, when the
+#       1. Preflight: N above dists.txt's last; the commit is origin/main's (or, when the
 #          tag dist-N exists already, its commit); the self-built CEF lines of that commit's
-#          packaging/cef/self-builds.txt that have not expired, read with `git show`.
+#          packaging/cef/self-builds.txt that have not expired, read with `git show`. With no
+#          N, it picks one (see pick-n), says which and why, and asks before going on.
 #       2. Each such tarball onto the dist build Mac, unless it is there with its SHA-256:
 #          checked here (OSO_CEF_TARBALLS, ~/cef-build/dist by default), copied with scp to a
 #          new private directory of OSO_DIST_ADMIN's, then installed root-owned into
@@ -28,6 +29,11 @@
 #       `version file size sha256`, each checked as browser-bundle.sh checks them.
 #   dist-release.sh last-n FILE
 #       The highest N of a dists.txt (an empty file: 0).
+#   dist-release.sh pick-n TAGS LAST
+#       The N to release when none is typed, from TAGS (the output of `git ls-remote --tags
+#       origin 'dist-*'`) and LAST (dists.txt's last N): `N resuming` when the highest
+#       dist-<number> tag is above LAST (pushed, but never published), else `N new`, one above
+#       both. Other tags are ignored.
 #   dist-release.sh build-result FILE N
 #       From the output of `ssh -t dist@HOST dist-N` in FILE: `commit zip-sha256 cef-version
 #       cdn|SHA256`.
@@ -240,11 +246,24 @@ tag() {
     echo "dist-$n is signed and on GitHub, at $commit"
 }
 
+# The N to release when none is typed: see the comment at the top.
+pick_n() {
+    local tags=$1 last=$2 top
+    top=$(sed -n 's#^[0-9a-f]\{40\}[[:space:]]refs/tags/dist-\([1-9][0-9]\{0,8\}\)$#\1#p' "$tags" \
+        | sort -n | tail -n 1)
+    top=${top:-0}
+    if [ "$top" -gt "$last" ]; then
+        echo "$top resuming"
+    else
+        echo "$((last + 1)) new"
+    fi
+}
+
 release() {
-    local n=$1 from=${2:-} host=${OSO_DIST_HOST:-} repo=${OSO_DIST_REPOSITORY:-}
+    local n=${1:-} from=${2:-} host=${OSO_DIST_HOST:-} repo=${OSO_DIST_REPOSITORY:-}
     local admin=${OSO_DIST_ADMIN:-} work commit index last lines keep="" line built published
-    local result b_commit b_sum b_cef b_source p_sum
-    number "$n"
+    local result b_commit b_sum b_cef b_source p_sum picked="" how answer
+    [ -z "$n" ] || number "$n"
     case "$from" in "" | publish) ;; *) die "the step to start from is 'publish' or none" ;; esac
     [[ "$host" =~ $login_re ]] || die "OSO_DIST_HOST is not set as dist@HOST"
     [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
@@ -252,8 +271,6 @@ release() {
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "run it from oso's checkout"
     work=target/dist-release
     mkdir -p "$work"
-    built=$work/dist-$n.build.log
-    published=$work/dist-$n.publish.log
 
     if [ "$from" != publish ]; then
         # 1. Preflight.
@@ -268,6 +285,17 @@ release() {
         last=0
         [ ! -s "$index" ] || last=$(last_n "$index")
         rm -f "$index" "$index.err"
+        if [ -z "$n" ]; then
+            git ls-remote --tags origin 'dist-*' > "$work/tags" || die "could not list origin's tags"
+            read -r n picked < <(pick_n "$work/tags" "$last")
+            if [ "$picked" = resuming ]; then
+                echo "no N typed: resuming dist-$n, whose tag is on GitHub but not in dists.txt" \
+                    "(last dist-$last). If the dist build Mac built it already, stop here and run" \
+                    "just dist-release $n publish"
+            else
+                echo "no N typed: dist-$n, one above dists.txt's last (dist-$last) and every dist tag"
+            fi
+        fi
         # Above the last, as dist-publish.sh and dist-build.sh ask: a build that was never
         # published, or a failed one, uses up its N.
         [ "$n" -gt "$last" ] || die "dists.txt's last is dist-$last, so N must be above it, not $n"
@@ -279,7 +307,16 @@ release() {
             commit=$(git rev-parse "refs/remotes/origin/main^{commit}")
         fi
         [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "no commit to build"
-        echo "dist-$n: commit $commit"
+        how=new
+        [ -z "$(git ls-remote origin "refs/tags/dist-$n")" ] || how=resuming
+        echo "dist-$n at commit $commit ($how)"
+        if [ -n "$picked" ]; then
+            printf 'Go on? [y/N] '
+            read -r answer || answer=""
+            case "$answer" in y | Y | yes) ;; *) die "stopped before anything was done" ;; esac
+        fi
+
+        built=$work/dist-$n.build.log
 
         # 2. The self-built CEF, if the commit lists one.
         lines=""
@@ -319,6 +356,7 @@ release() {
     fi
 
     # 5. The publish.
+    built=$work/dist-$n.build.log published=$work/dist-$n.publish.log
     just dist-publish "$n" | tee "$published" || die "publishing dist-$n failed; see $published"
     p_sum=$(publish_result "$published" "$n")
     if [ -f "$built" ]; then
@@ -334,7 +372,10 @@ release() {
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command:$#" in
-    release:1 | release:2) release "$@" ;;
+    release:0 | release:1 | release:2)
+        [ "${1:-}" != publish ] || die "publish needs the N of the dist built: release N publish"
+        release "$@" ;;
+    pick-n:2) pick_n "$@" ;;
     self-lines:2) self_lines "$@" ;;
     last-n:1) last_n "$@" ;;
     build-result:2) build_result "$@" ;;

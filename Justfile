@@ -290,11 +290,12 @@ dist-publish n:
 # The author's one command after a merge (ADR 0267): dist-N from main, in order: the self-built
 # CEF the commit lists onto the dist build Mac (OSO_DIST_ADMIN types the admin password), the
 # tag signed with the author's key, `ssh -t OSO_DIST_HOST dist-N` (the keychain password), and
-# dist-publish, checking the SHA-256 at each hop. `just dist-release N publish` starts at the
-# publish, for a dist-N built already. No password or key is stored or passed.
+# dist-publish, checking the SHA-256 at each hop. With no N it picks one, says why and asks;
+# `just dist-release N publish` starts at the publish, for a dist-N built already. No password
+# or key is stored or passed.
 # Build, sign and publish dist-N from main in one go: CEF install, signed tag, build, publish
 [positional-arguments]
-dist-release n *from:
+dist-release *args:
     packaging/macos/dist-release.sh release "$@"
 
 # For Macs without the author's key: oso.app with the browser and the newest CEF of the builds
