@@ -36,6 +36,7 @@ use crate::terminal::hosted::Terminals;
 
 mod behind;
 mod composer;
+pub(super) mod copy_float;
 pub(super) mod footer;
 mod ids;
 mod labels;
@@ -49,7 +50,7 @@ pub(in crate::app) use looks::Looks;
 use looks::sprites;
 pub(in crate::app) use modeline::{statuses_into, tiled_status};
 
-use behind::Behind;
+pub(super) use behind::Behind;
 use composer::{rule_panes, rules_of};
 pub(super) use ids::{Part, pane_id};
 use labels::{label_runs, labels_of};

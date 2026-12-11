@@ -12,7 +12,7 @@
 //! from the configuration goes in here too, once no prefix key waits for the one before
 //! (`user`).
 
-use oso_core::buffer::{Buffer, ServerMark};
+use oso_core::buffer::{Buffer, Mode, ServerMark};
 use oso_core::command::{CommandId, Prefix, Registry};
 use oso_core::editor::Editor;
 use oso_core::key::KeyPress;
@@ -223,10 +223,13 @@ impl Keymaps {
     /// set it makes active is one slice, the layer of `C-x TAB` first among the minor modes
     /// while it is open (ADR 0115). The minor mode keys are the user's session keys in a
     /// session's terminal and the `lsp` layer's elsewhere: a session's terminal is never a
-    /// buffer a server follows, so the two share a place.
+    /// buffer a server follows, so the two share a place. In the float's terminal's copy, which
+    /// neither is, they are the floating terminal's keys (ADR 0268).
     pub(super) fn reading(&self, editor: &Editor) -> [&Keymap; 5] {
         let minor = if editor.current().1.hosts_session() {
             &self.user_session
+        } else if copy_in_float(editor) {
+            &self.terminal_float
         } else {
             &self.lsp
         };
@@ -298,8 +301,10 @@ impl Keymaps {
         let buffer = editor.current().1;
         // A buffer float's mode keys, then its own, and no other: any other key closes it
         // (ADR 0193). The floating terminal's are its own (ADR 0202), and so are a page's
-        // (ADR 0253).
-        if editor.buffer_float_layout().is_some() {
+        // (ADR 0253). The floating terminal's copy takes a tiled window's, with the floating
+        // terminal's as its minor mode's (ADR 0268).
+        let copy_float = copy_in_float(editor);
+        if editor.buffer_float_layout().is_some() && !copy_float {
             let own = if buffer.is_terminal() {
                 &self.terminal_float
             } else if buffer.is_page() {
@@ -317,7 +322,7 @@ impl Keymaps {
         let minor_on = if buffer.hosts_session() {
             !self.user_session.is_empty()
         } else {
-            lsp_on(buffer)
+            copy_float || lsp_on(buffer)
         };
         let minor_len = usize::from(minor_on && editor.prompt().is_none());
         let minor: &[&Keymap] = match prefix {
@@ -388,6 +393,17 @@ impl Keymaps {
     pub(super) fn composer(&self) -> &Keymap {
         self.modes.composer()
     }
+}
+
+/// Whether the buffer float shows, and shows the floating terminal's copy (ADR 0268).
+fn copy_in_float(editor: &Editor) -> bool {
+    editor.buffer_float_layout().is_some() && editor.current().1.mode() == Mode::TerminalCopy
+}
+
+/// Whether a key nothing binds closes the buffer float: it shows, and not the floating
+/// terminal's copy, which takes a tiled window's keys (ADR 0193, ADR 0268).
+pub(super) fn float_closes_unbound(editor: &Editor) -> bool {
+    editor.buffer_float_layout().is_some() && !copy_in_float(editor)
 }
 
 /// Whether the `lsp` layer is on in `buffer`: a server follows it, open with it, as the

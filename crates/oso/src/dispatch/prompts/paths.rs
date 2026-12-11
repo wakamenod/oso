@@ -390,7 +390,8 @@ impl Dispatcher {
         if let Some(refused) = refused_in_a_prompt(editor) {
             return refused;
         }
-        if editor.tiled().1.is_terminal() {
+        // The selected window's: the floating terminal's copy's in the float (ADR 0268).
+        if editor.current().1.is_terminal() {
             editor.message("A terminal's lines are searched with C-s, in copy mode");
             return (redraw(), Ok(()));
         }

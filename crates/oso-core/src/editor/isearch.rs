@@ -421,7 +421,8 @@ impl Editor {
             scroll,
             tail: _,
         } = self.native_place(state.buffer, state.begin);
-        let index = self.tiled_index();
+        // The tiled window's, or the float's that shows a terminal's copy (ADR 0268).
+        let index = self.keys_window_index();
         let (window, buffer) = self.window_mut(index);
         if window.buffer() == state.buffer {
             let display = buffer.display();

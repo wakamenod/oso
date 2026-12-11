@@ -3,7 +3,8 @@
 //! work; the program's output goes on meanwhile and shows once `q` goes back; a typed key goes
 //! back and reaches the program; and the agent channel reads the copy only while the person
 //! lets it read the terminal. `C-SPC` enters it with the mark set, `C-c M-p` at the prompt
-//! before, by OSC 133's marks, and from the floating terminal the copy shows beneath it.
+//! before, by OSC 133's marks, and from the floating terminal the copy shows in the float, where
+//! isearch, the region and `M-w` work, and the window beneath stays as it was (ADR 0268).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the read, the
 //! join of soft-wrapped rows and the keys have their own tests.
@@ -182,7 +183,7 @@ fn copy_mode_moves_between_prompts_and_marks_with_c_spc() {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn the_floating_terminal_s_copy_shows_beneath_it_and_it_comes_back() {
+fn the_floating_terminal_s_copy_shows_in_the_float_and_it_comes_back() {
     let (_scratch, mut app) = start("terminal-copy-float");
     app.send_keys("C-`");
     app.wait_for("the floating terminal's prompt", |state| {
@@ -191,23 +192,32 @@ fn the_floating_terminal_s_copy_shows_beneath_it_and_it_comes_back() {
     type_line(&mut app, "echo in-the-float");
     wait_for_row(&mut app, "in-the-float");
     app.send_keys("C-c C-t");
-    let state = app.wait_for("the copy beneath", |state| {
-        name(state) == "*float-terminal* (copy)"
+    let state = app.wait_for("the copy in the float", |state| {
+        state["float"]["buffer"] == "*float-terminal* (copy)"
     });
-    assert_eq!(state["float"], Value::Null, "the float hides");
-    assert!(
-        shown(&state)
-            .iter()
-            .any(|row| row.ends_with("in-the-float")),
-        "{:?}",
-        shown(&state)
+    assert_eq!(state["float"]["shown"], true, "the float stays");
+    assert_eq!(
+        name(&state),
+        "*scratch*",
+        "the window beneath is not touched"
     );
-    app.send_keys("q");
-    let state = app.wait_for("the float again", |state| state["float"]["shown"] == true);
+    // isearch, the region and `M-w` in the float: the output's line, and back to the terminal.
+    app.send_keys("C-r i n - t h e - f l o a t RET C-a C-SPC C-e M-w");
+    let state = app.wait_for("the float's terminal again", |state| {
+        state["float"]["buffer"] == "*float-terminal*" && state["float"]["shown"] == true
+    });
+    assert_eq!(newest_kill(&state), json!(["in-the-float"]));
     let buffers = state["buffers"].to_string();
     assert!(!buffers.contains("(copy)"), "{buffers}");
+    // `` C-` `` in the copy hides the float and leaves copy mode.
+    app.send_keys("C-c C-t");
+    app.wait_for("the copy in the float", |state| {
+        state["float"]["buffer"] == "*float-terminal* (copy)"
+    });
     app.send_keys("C-`");
     let state = app.wait_for("the float hidden", |state| state["float"].is_null());
+    let buffers = state["buffers"].to_string();
+    assert!(!buffers.contains("(copy)"), "{buffers}");
     assert_eq!(
         name(&state),
         "*scratch*",

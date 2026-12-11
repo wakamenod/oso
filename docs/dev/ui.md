@@ -1572,8 +1572,12 @@ step 3):
   with the cells dragged over as the region; a click enters nothing. In the copy, `C-a` goes to a
   prompt's input on its line, else the line's start, and `C-c M-p` and `C-c M-n` between
   prompts, where the shell marks them with OSC 133 (else the echo area says it marks none). From
-  the floating terminal, the float hides and the copy shows in the window beneath; going back
-  shows the float again.
+  the floating terminal, the copy shows in the float, in the terminal's place, at its place and
+  size, and the window beneath is not touched; going back shows the terminal there again
+  ([ADR 0268](adr/0268-terminal-copy-mode-in-the-float-and-with-the-terminals-look.md)). There
+  the float takes a tiled window's keys, with `` C-` `` and `C-M-p` over them; isearch and jumps
+  run in it, and a prompt hides it until it closes. `` C-` ``, a press outside it, or a command
+  that shows another buffer beneath or selects another window hides it and drops the copy.
 - Keys are encoded on the terminal's thread against the program's modes, in xterm's forms, or
   the kitty keyboard protocol's once the program pushes it, so `S-RET` reaches a program that
   reads it. `M-` is sent as Alt, with an `ESC` before the key. `C-i`, `C-m` and `C-[` are sent

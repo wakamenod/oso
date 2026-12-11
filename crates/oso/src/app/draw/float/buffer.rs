@@ -1,7 +1,9 @@
 //! A float that shows a buffer (ADR 0193): a completion float's panel, framed, filled with the
 //! text's background and padded by a column at each side, and the buffer's rows in it, with
 //! their highlights and the window's cursor, as the selected window's. The floating terminal
-//! (ADR 0202) has the same panel, and its terminal's grid in it, as a tiled window draws one.
+//! (ADR 0202) has the same panel, and its terminal's grid in it, as a tiled window draws one;
+//! its copy, the text with its region, isearch's matches and a jump's labels, as a tiled window
+//! draws them (ADR 0268).
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
@@ -12,23 +14,27 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows, Panel, Rules,
+    Bands, CursorStyle, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows, Panel, Rules, Span,
     TextMarks, TextView,
 };
 
 use crate::app::draw::LIST_ICON_CELLS;
-use crate::app::draw::tiled::{Grids, grid};
+use crate::app::draw::tiled::{Behind, Grids, grid};
+
+/// What the floating terminal's copy draws behind its glyphs, and its jump's labels, while the
+/// float shows it (ADR 0268); empty otherwise.
+pub(in crate::app::draw) type CopyDrawn<'a> = (&'a Behind<'a>, &'a [(CellRect, Span<'a>)]);
 
 /// The base of its panes, a range of its own past the description's at point.
 const BUFFER_FLOAT_PANES: u32 = 1 << 25;
 
 /// Adds the buffer float's panes to `list`, if it shows and `menu_shown` is false: its panel
 /// over the tiled panes, and its window's rows as `screen` holds them, or a terminal's grid
-/// from `grids`.
+/// from `grids`; a terminal's copy with what `copy` draws behind and over it.
 pub(in crate::app::draw) fn buffer_float_panes<'a>(
     editor: &'a Editor,
     (screen, grids, menu_shown): (&'a Screen, &Grids<'a>, bool),
-    icons: &'a [Option<PaneImage>],
+    (icons, copy): (&'a [Option<PaneImage>], CopyDrawn<'a>),
     list: &mut Vec<Pane<'a>>,
 ) {
     // A menu hides it, as a prompt does (ADR 0193).
@@ -61,6 +67,12 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
     }
     let display = buffer.display();
     let cursor = window.cursor_point(&display);
+    // A terminal's copy draws as a tiled window does (ADR 0268).
+    let (fills, labels): (&[_], &[_]) = if buffer.mode() == Mode::TerminalCopy {
+        (&copy.0.fills[..], copy.1)
+    } else {
+        (&[], &[])
+    };
     let view = TextView {
         display,
         buffer: window.buffer(),
@@ -74,8 +86,8 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         },
         others: &[],
         preedit: None,
-        fills: &[],
-        labels: &[],
+        fills,
+        labels,
         whitespace: false,
         flash: None,
         highlights: buffer.highlights(),
