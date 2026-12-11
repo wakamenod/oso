@@ -1097,6 +1097,10 @@ columns, and 62% high.
   until oso quits, `oso-restart` included.
 - Another key of oso's, such as `C-x b` or `M-x`, hides the float and does what it does in the
   window beneath. A click outside it hides it too.
+- Copy mode (`C-c C-t`, `C-s` or `C-SPC`) stays in the float: the copy shows there in the
+  terminal's place, and every text command works in it, isearch and `M-j` among them. Going
+  back shows the terminal there again. `` C-` ``, a click outside it, or a key that shows another
+  buffer or window leaves copy mode and hides the float. The window beneath is not touched.
 - When its shell exits, its buffer goes, and the echo area says how it ended. The next `` C-` ``
   starts another.
 - `C-~` shows it and types `cd` to the directory of the buffer you were in, quoted, and `RET`

@@ -334,6 +334,7 @@ fn digits(n: usize) -> usize {
 
 impl Editor {
     /// Opens a prompt that searches the lines of the buffer the tiled window shows (ADR 0154),
+    /// or the float's terminal's copy while keys act in it (ADR 0268),
     /// whose input is kept in the history `history`. It asks for the search of every line at
     /// once, and for one with each input that changes ([`Editor::take_line_search_request`]),
     /// whose rows come to [`Editor::lines_found`].
@@ -346,7 +347,7 @@ impl Editor {
         if self.project_search.prompt.is_some() {
             return Err(PromptError::Invalid);
         }
-        let (window, _) = self.tiled();
+        let window = &self.windows[self.keys_window_index()];
         let (buffer, from) = (window.buffer(), window.selections.primary().cursor);
         // The selected row's match shows in the window behind the float (ADR 0233).
         let style = CompletionStyle {

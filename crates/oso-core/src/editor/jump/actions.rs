@@ -74,7 +74,7 @@ impl Editor {
         };
         self.add_cursor_in(index, offset)
             .map_err(JumpActionError::Cursor)?;
-        if candidate.window != self.tiled_id() {
+        if candidate.window != self.keys_window_id() {
             self.select_window(candidate.window);
         }
         Ok(())

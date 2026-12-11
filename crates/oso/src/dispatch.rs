@@ -531,7 +531,7 @@ impl Dispatcher {
             Resolution::Unbound(_) if editor.jump().is_some() => return self.jump_unbound(editor),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             Resolution::Unbound(_) if self.keymaps.hinting => return self.hints_unbound(editor),
-            Resolution::Unbound(keys) if editor.buffer_float_layout().is_some() => {
+            Resolution::Unbound(keys) if keymaps::float_closes_unbound(editor) => {
                 let keys = keys.to_vec();
                 return self.float_unbound(editor, keys);
             }

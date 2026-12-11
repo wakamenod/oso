@@ -25,7 +25,7 @@ const UNDERLINES: usize = 3;
 
 /// What a window draws behind its glyphs: its fills, and its diagnostics' wavy lines.
 pub(in crate::app::draw) struct Behind<'a> {
-    pub(super) fills: [(Face, &'a [CellRect]); FILLS],
+    pub(in crate::app::draw) fills: [(Face, &'a [CellRect]); FILLS],
     pub(super) underlines: [(Face, &'a [CellRect]); UNDERLINES],
 }
 

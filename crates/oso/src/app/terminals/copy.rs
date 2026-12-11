@@ -3,10 +3,11 @@
 //! and the copy, `NAME (copy)`, read-only, is shown in the terminal's window, at the line the
 //! view showed: point at the cursor, with the mark there for `C-SPC`, at the prompt before for
 //! `C-c M-p`, or a mouse drag's cells as the region; with `C-s`, `consult-line` opens over it,
-//! and giving that up goes back to the terminal (step 4). From the floating terminal the float hides
-//! and the copy shows in the window beneath. Leaving it shows the terminal again at its bottom,
-//! or the float again, drops the copy off the UI thread, and sends the key that left, if one
-//! did. Its text has the terminal's foreground colors, as the theme's 16 (step 3). Its program
+//! and giving that up goes back to the terminal (step 4). From the floating terminal the copy
+//! shows in the same float, at its place and size, and the window beneath is not touched (ADR
+//! 0268). Leaving it shows the terminal again at its bottom, where the copy showed, drops the
+//! copy off the UI thread, and sends the key that left, if one did; hiding the float leaves it
+//! too. Its text has the terminal's foreground colors, as the theme's 16 (step 3). Its program
 //! keeps running meanwhile. The copy follows its terminal for the agent
 //! channel: withheld unless the person let agents read the terminal, and while its program
 //! reads a password.
@@ -28,6 +29,8 @@ use oso_term::{Copied, Place, ScreenCell};
 
 use super::super::{App, UserEvent};
 
+mod float;
+
 /// What the echo area says on entering a copy.
 const ENTERED: &str =
     "Copy mode: q or a typed key goes back to the terminal; M-w copies the region";
@@ -44,12 +47,12 @@ pub(in crate::app) struct Copies {
 struct Copying {
     ask: u64,
     at: CopyAt,
-    /// The window it was asked in, which shows the copy once it is built.
+    /// The window it was asked in, which shows the copy once it is built: the float's, for the
+    /// floating terminal's.
     window: WindowId,
-    /// What that window shows until then: the terminal, or under the floating terminal the
-    /// buffer beneath, which it shows again once the copy goes.
+    /// What that window shows until then: the terminal.
     shows: BufferId,
-    /// It was the floating terminal's, which shows again once the copy goes.
+    /// It is the floating terminal's, in the float (ADR 0268).
     float: bool,
     /// The copy's buffer, once it shows.
     buffer: Option<BufferId>,
@@ -88,13 +91,10 @@ impl std::fmt::Debug for Built {
 
 impl App {
     /// `C-c C-t`, `C-SPC` or `C-c M-p` in a terminal: asks its thread for the screen and the
-    /// scrollback. From the floating terminal, the float hides and the copy will show beneath.
+    /// scrollback. From the floating terminal, the copy will show in the float (ADR 0268).
     pub(super) fn copy_asked(&mut self, at: CopyAt) {
         let (window, terminal, float) = match self.float_shown() {
-            Some((_, float)) => {
-                self.editor.close_buffer_float();
-                (self.editor.tiled().0.id(), float, true)
-            }
+            Some((window, float)) => (window, float, true),
             None => {
                 let window = self.editor.tiled().0;
                 (window.id(), window.buffer(), false)
@@ -114,12 +114,14 @@ impl App {
             row: spot.line,
             column: spot.column,
         };
+        // In the floating terminal, the copy shows in the float (ADR 0268).
+        let float = self.float_shown().is_some_and(|(shown, _)| shown == window);
         self.ask_copy(
             window,
             terminal,
             CopyAt::Cursor,
             Some([cell(from), cell(to)]),
-            false,
+            float,
         );
     }
 
@@ -188,7 +190,7 @@ impl App {
     }
 
     /// A copy is built: it shows in the window it was asked in, if that still shows what it
-    /// showed; else it goes.
+    /// showed, the float's in the float's place; else it goes.
     pub(in crate::app) fn copy_built(&mut self, built: Built) {
         let Built {
             terminal,
@@ -212,9 +214,6 @@ impl App {
         let name = (self.editor.buffer(terminal)).map(|b| format!("{} (copy)", b.name()));
         let (true, Some(name)) = (shows, name) else {
             self.terminals.copies.by_terminal.remove(&terminal);
-            if float {
-                self.show_float_again(terminal);
-            }
             return self.freer.free(text);
         };
         // The drag's cells are the region from now on.
@@ -230,7 +229,11 @@ impl App {
             self.freer.free(before);
         }
         self.editor.set_copy_marks(copy, CopyMarks { prompts });
-        self.editor.show_in(window, copy);
+        if float {
+            self.show_copy_in_float(copy);
+        } else {
+            self.editor.show_in(window, copy);
+        }
         self.editor.restore_positions_in(
             window,
             selections(point, mark),
@@ -257,10 +260,11 @@ impl App {
     }
 
     /// `q`, `M-w` or a typed key in a copy: its terminal shows again at its bottom where the
-    /// copy showed, or the floating terminal again over the buffer beneath, the copy goes, and
+    /// copy showed, in the float for the floating terminal's (ADR 0268), the copy goes, and
     /// `keys` go to the program.
     pub(super) fn copy_left(&mut self, keys: Vec<KeyPress>) {
-        let window = self.editor.tiled().0;
+        // The window keys went to: the float's, while it shows the floating terminal's copy.
+        let window = self.editor.current().0;
         let (window, copy) = (window.id(), window.buffer());
         let Some(terminal) = (self.terminals.copies.by_terminal.iter())
             .find(|(_, copying)| copying.buffer == Some(copy))
@@ -271,23 +275,14 @@ impl App {
         let Some(copying) = self.terminals.copies.by_terminal.remove(&terminal) else {
             return;
         };
-        let back = if copying.float {
-            copying.shows
-        } else {
-            terminal
-        };
-        if self.editor.buffer(back).is_some() {
-            self.editor.show_in(window, back);
+        if self.editor.buffer(terminal).is_some() {
+            if copying.float {
+                self.show_float_again(terminal, copy, window);
+            } else {
+                self.editor.show_in(window, terminal);
+            }
         }
-        if let Some(buffer) = self.editor.remove_internal_buffer(copy) {
-            self.freer.free(buffer);
-        }
-        if copying.float {
-            self.show_float_again(terminal);
-        }
-        if let Some(handle) = (self.terminals.map.get(terminal)).and_then(|h| h.terminal.as_ref()) {
-            handle.scroll(oso_term::Scroll::Bottom);
-        }
+        self.drop_copy(terminal, copy);
         if !keys.is_empty() && self.editor.buffer(terminal).is_some() {
             self.dispatcher
                 .send_keys_to(&mut self.editor, terminal, keys);
@@ -298,11 +293,13 @@ impl App {
         self.request_redraw();
     }
 
-    /// After each event: goes back from a copy whose search `C-s` opened was given up, forgets
-    /// copies whose buffer went, and keeps each copy as readable to the agent channel as its
-    /// terminal is.
+    /// After each event: goes back from a copy whose search `C-s` opened was given up, drops
+    /// the floating terminal's copy once the float no longer shows it (ADR 0268), forgets copies
+    /// whose buffer went, and keeps each copy as readable to the agent channel as its terminal
+    /// is.
     pub(super) fn sync_copies(&mut self) {
         self.after_searches();
+        self.drop_hidden_float_copy();
         let editor = &self.editor;
         (self.terminals.copies.by_terminal).retain(|_, copying| {
             copying
@@ -325,7 +322,8 @@ impl App {
         if self.editor.prompt().is_some() {
             return;
         }
-        let shown = self.editor.tiled().0.buffer();
+        // The selected window's: the float's, for the floating terminal's copy (ADR 0268).
+        let shown = self.editor.current().0.buffer();
         let mut leave = false;
         for copying in self.terminals.copies.by_terminal.values_mut() {
             if copying.searching {
@@ -338,10 +336,14 @@ impl App {
         }
     }
 
-    /// Shows the floating terminal `terminal` again, if it is still the floating terminal.
-    fn show_float_again(&mut self, terminal: BufferId) {
-        if self.terminals.map.float() == Some(terminal) && self.editor.buffer(terminal).is_some() {
-            self.show_float(terminal);
+    /// Drops the copy `copy` of `terminal`, off the UI thread, and takes the terminal's view
+    /// to its bottom.
+    fn drop_copy(&mut self, terminal: BufferId, copy: BufferId) {
+        if let Some(buffer) = self.editor.remove_internal_buffer(copy) {
+            self.freer.free(buffer);
+        }
+        if let Some(handle) = (self.terminals.map.get(terminal)).and_then(|h| h.terminal.as_ref()) {
+            handle.scroll(oso_term::Scroll::Bottom);
         }
     }
 }

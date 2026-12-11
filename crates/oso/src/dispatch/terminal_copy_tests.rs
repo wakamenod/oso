@@ -213,3 +213,56 @@ fn a_search_given_up_is_told_to_the_host_and_one_answered_is_not() {
     send(&mut dispatcher, &mut editor, "t w o RET");
     assert!(dispatcher.take_given_up().is_empty());
 }
+
+/// The floating terminal's copy in the float takes a tiled window's keys, with the floating
+/// terminal's as its minor mode's (ADR 0268): motion, the mark and isearch act in it, and a key
+/// nothing binds leaves it open, where any other float closes; `` C-` `` asks to hide the float,
+/// and `q` goes back.
+#[test]
+fn the_float_s_copy_takes_a_tiled_window_s_keys_and_the_floating_terminal_s() {
+    use oso_core::editor::FloatAsk;
+    use oso_core::frame::{Bound, FloatPlace, Percent};
+    let share = Bound {
+        max: usize::MAX,
+        share: Percent::new(62),
+        least: 0,
+    };
+    let place = FloatPlace::Centred {
+        columns: share,
+        rows: share,
+    };
+    let mut editor = Editor::default();
+    editor.set_view_size(ViewSize::new(30, 120));
+    let terminal = editor.add_terminal_buffer("*float-terminal*");
+    editor.open_terminal_float(terminal, place).unwrap();
+    let copy = editor.add_internal_buffer("*float-terminal* (copy)", Mode::TerminalCopy);
+    editor.set_internal_text(copy, "one\ntwo three");
+    editor.show_in_terminal_float(copy, place).unwrap();
+    let mut dispatcher = Dispatcher::new();
+    send(&mut dispatcher, &mut editor, "C-n C-SPC M-f");
+    assert!(copy_asks(&mut dispatcher, &mut editor).is_empty());
+    assert_eq!(editor.buffer_float(), Some(copy));
+    let selection = *editor.window().selections.primary();
+    assert_eq!((selection.mark, selection.cursor), (Some(4), 7));
+    send(&mut dispatcher, &mut editor, "C-s t h r RET");
+    assert_eq!(editor.window().selections.primary().cursor, 11);
+    assert!(
+        editor.buffer_float_layout().is_some(),
+        "isearch in it keeps it shown"
+    );
+    send(&mut dispatcher, &mut editor, "C-c C-z");
+    assert!(
+        editor.buffer_float_layout().is_some(),
+        "an unbound key leaves it open"
+    );
+    send(&mut dispatcher, &mut editor, "C-`");
+    assert_eq!(
+        copy_asks(&mut dispatcher, &mut editor),
+        [TerminalRequest::Float(FloatAsk::Toggle)]
+    );
+    send(&mut dispatcher, &mut editor, "q");
+    assert_eq!(
+        copy_asks(&mut dispatcher, &mut editor),
+        [TerminalRequest::LeaveCopyMode { keys: Vec::new() }]
+    );
+}

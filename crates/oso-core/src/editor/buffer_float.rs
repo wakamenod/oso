@@ -13,7 +13,9 @@
 //!   only through [`Editor::open_terminal_float`], under a terminal's own rules: what it reads
 //!   and withholds is the terminal's, and a password prompt in it keeps it open (ADR 0202).
 //!   A page shows only through [`Editor::open_page_float`]: its buffer is withheld already,
-//!   and the host puts the page's view over the float's text (ADR 0253).
+//!   and the host puts the page's view over the float's text (ADR 0253). The floating
+//!   terminal's copy shows only through [`Editor::show_in_terminal_float`], in its terminal's
+//!   place, and takes the keys a tiled window does (ADR 0268, in `copy`).
 //! - Its place and size are fixed from the moment it opens ([`FloatPlace`]): they follow the
 //!   frame, never the text.
 //! - While a prompt, isearch, a jump or query-replace is open it is hidden, and it comes back as
@@ -81,6 +83,8 @@ pub(super) struct BufferFloat {
     at_end: bool,
     /// What kind of buffer it shows.
     shows: Shows,
+    /// What the window beneath showed when it last took a terminal's copy (ADR 0268).
+    beneath_shows: Option<BufferId>,
 }
 
 /// What kind of buffer the buffer float shows.
@@ -92,6 +96,9 @@ enum Shows {
     Terminal,
     /// A web page's buffer (ADR 0253), withheld from agents from the start.
     Page,
+    /// The floating terminal's copy (ADR 0268), which keys and text commands act in, and which
+    /// follows its terminal for agents and a password prompt, as the host keeps it.
+    TerminalCopy,
 }
 
 impl BufferFloat {
@@ -207,6 +214,9 @@ impl Editor {
         self.close_hover();
         self.close_completion_popup();
         let beneath = self.tiled_id();
+        let beneath_shows = self
+            .window_by_id(beneath)
+            .map(crate::window::Window::buffer);
         let mut window = self.new_window(buffer);
         let id = window.id();
         window.set_size(Self::float_view(&buffer_float_regions(&self.frame, place)));
@@ -223,6 +233,7 @@ impl Editor {
             revision,
             at_end: len == 0,
             shows,
+            beneath_shows,
         });
         // A prompt open over the tiled window now closes onto the float.
         if let Some(outermost) = self.prompts.first_mut() {
@@ -415,9 +426,10 @@ impl Editor {
     }
 
     /// Brings the buffer float in step after a command or a write, before the selected window
-    /// follows its cursor: it closes once its buffer is gone or, but for a terminal's (ADR 0202),
-    /// may hold secrets, is selected again once nothing hides it, and its cursor goes to the end
-    /// of new text if it was at the end before.
+    /// follows its cursor: it closes once its buffer is gone or, but for a terminal's (ADR 0202)
+    /// or its copy's (ADR 0268), may hold secrets, or once a command left a terminal's copy in
+    /// it; it is selected again once nothing hides it, and its cursor goes to the end of new
+    /// text if it was at the end before.
     pub(super) fn fit_buffer_float(&mut self) {
         let (Some(float), Some(index)) = (self.buffer_float, self.buffer_float_index()) else {
             self.buffer_float = None;
@@ -425,8 +437,11 @@ impl Editor {
         };
         let Some(buffer) = self
             .buffer(float.buffer)
-            .filter(|buffer| float.shows == Shows::Terminal || !buffer.is_secret())
+            .filter(|buffer| {
+                matches!(float.shows, Shows::Terminal | Shows::TerminalCopy) || !buffer.is_secret()
+            })
             .filter(|_| self.windows[index].buffer() == float.buffer)
+            .filter(|_| !self.left_copy_float(&float, index))
         else {
             self.close_buffer_float();
             return;
@@ -447,6 +462,7 @@ impl Editor {
     }
 }
 
+mod copy;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

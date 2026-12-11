@@ -29,7 +29,7 @@ pub(super) mod popup;
 mod preview;
 mod row;
 
-pub(super) use buffer::buffer_float_panes;
+pub(super) use buffer::{CopyDrawn, buffer_float_panes};
 pub(super) use hover::hover_panes;
 
 use calendar::Calendar;

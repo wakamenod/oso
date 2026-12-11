@@ -1,6 +1,6 @@
 # 0203. Terminal copy mode, as the author's ghostel
 
-- Status: Accepted (the author, 2026-11-30, through the orchestrator); steps 1 to 4 built
+- Status: Accepted (the author, 2026-11-30, through the orchestrator); steps 1 to 4 built; amended by 0268
 - Date: 2026-11-30
 
 ## Context

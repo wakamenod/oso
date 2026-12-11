@@ -68,6 +68,9 @@ pub(super) struct Cells {
     preview_matches: MatchCells,
     /// Room for the spans and rows each frame lists, empty between frames.
     room: tiled::Room,
+    /// Room for the jump's labels in the floating terminal's copy (ADR 0268), empty between
+    /// frames.
+    copy_labels: Vec<(CellRect, oso_render::Span<'static>)>,
     panes: Vec<Pane<'static>>,
     /// An open menu's float, worked out again only when it changes (ADR 0117).
     menu: menu::MenuCells,
@@ -109,6 +112,9 @@ struct Beneath {
     hover_named: Vec<CellRect>,
     /// A float that shows a buffer (ADR 0193).
     buffer_float: Screen,
+    /// What it draws behind and over its text while it shows the floating terminal's copy
+    /// (ADR 0268).
+    copy_float: tiled::WindowCells,
     /// The pictures of its lines, from its first, which the host gives: the open web pages'
     /// icons (ADR 0206). Empty for a float with none.
     icons: Vec<Option<PaneImage>>,
@@ -162,6 +168,7 @@ pub(super) fn with_frame<R>(
 ) -> R {
     let menu_shown = cells.menu.update(editor, open_menu);
     tiled::fill(editor, bands, &mut cells.windows);
+    tiled::copy_float::fill(editor, bands, &mut cells.beneath.copy_float);
     editor.prompt_screen(&mut cells.answer);
     fill_float_screens(editor, cells);
     let empty = Status::default();
@@ -212,7 +219,16 @@ pub(super) fn with_frame<R>(
         (Face::SearchCurrent, &cells.preview_matches.current[..]),
         (Face::SearchMatch, &cells.preview_matches.others[..]),
     ];
-    floats_beneath_prompt(editor, &cells.beneath, &drawn, menu_shown, &mut list);
+    let mut copy_labels = reuse(std::mem::take(&mut cells.copy_labels));
+    let copy_behind = tiled::copy_float::drawn(&cells.beneath.copy_float, &mut copy_labels);
+    let copy_float = (&copy_behind, &copy_labels[..]);
+    floats_beneath_prompt(
+        editor,
+        &cells.beneath,
+        (&drawn, copy_float),
+        menu_shown,
+        &mut list,
+    );
     if let (Some(parts), Some(lines)) = (&float, &lines) {
         let screens = float::Screens {
             answer: &cells.answer,
@@ -239,6 +255,7 @@ pub(super) fn with_frame<R>(
     }
     let result = pages::then_draw(editor, (&cells.pages, &mut cells.covered), &list, draw);
     cells.panes = reuse(list);
+    cells.copy_labels = reuse(copy_labels);
     (cells.grid_rows, cells.grids) = (reuse(grid_rows), grids);
     let menu_room = menu::lines_back(menu_room, menu_lines);
     cells
@@ -261,13 +278,13 @@ pub(super) fn with_frame<R>(
 fn floats_beneath_prompt<'a>(
     editor: &'a Editor,
     beneath: &'a Beneath,
-    drawn: &tiled::Drawn<'a>,
+    (drawn, copy_float): (&tiled::Drawn<'a>, float::CopyDrawn<'a>),
     menu_shown: bool,
     list: &mut Vec<Pane<'a>>,
 ) {
     float::hover_panes(editor, (&beneath.hover, &beneath.hover_named), list);
     let shown = (&beneath.buffer_float, &drawn.terminals, menu_shown);
-    float::buffer_float_panes(editor, shown, &beneath.icons, list);
+    float::buffer_float_panes(editor, shown, (&beneath.icons, copy_float), list);
 }
 
 /// What a frame's first footer says, for the dev socket (ADR 0170).

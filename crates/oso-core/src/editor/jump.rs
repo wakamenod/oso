@@ -343,10 +343,12 @@ impl Editor {
     }
 
     /// What each window a jump looks at shows, into `views`: the selected window, then, unless
-    /// `selected_only`, the others with cells, in the tree's order.
+    /// `selected_only`, the others with cells, in the tree's order. In the float's terminal's
+    /// copy, that window alone (ADR 0268).
     fn jump_views(&self, selected_only: bool, views: &mut Vec<Shown>) {
         views.clear();
-        let selected = self.tiled_id();
+        let selected = self.keys_window_id();
+        let selected_only = selected_only || selected != self.tiled_id();
         let others = self.frame().windows().iter().filter_map(|(id, regions)| {
             (!selected_only && regions.has_cells() && *id != selected).then_some(*id)
         });
@@ -395,7 +397,7 @@ impl Editor {
     /// Selects `candidate`'s window if it is another, and gives that window's index and where
     /// the target is, as [`Editor::target_in`] does.
     fn jump_target(&mut self, candidate: &Candidate) -> Option<(usize, usize)> {
-        if candidate.window != self.tiled_id() {
+        if candidate.window != self.keys_window_id() {
             self.select_window(candidate.window);
         }
         self.target_in(candidate)

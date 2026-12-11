@@ -137,10 +137,12 @@ impl App {
 
     /// `` C-` ``, `C-~` and ``C-M-` ``: hides the floating terminal wherever it shows, as each
     /// of popterm's keys does, or shows it where `shows` says, starting its shell the first
-    /// time, and with `cd` types its `cd`.
+    /// time, and with `cd` types its `cd`. Hiding the float while it shows the terminal's copy
+    /// leaves copy mode (ADR 0268).
     fn float_toggle(&mut self, shows: Shows, cd: bool) {
         let float = self.terminals.map.float();
-        if float.is_some() && self.editor.buffer_float() == float {
+        let copy = self.float_copy_shown().is_some();
+        if float.is_some() && (self.editor.buffer_float() == float || copy) {
             self.editor.close_buffer_float();
             return;
         }
@@ -208,10 +210,16 @@ impl App {
     }
 
     /// `C-M-p`: the next place, where the float moves at once if it holds the floating
-    /// terminal. The PTY keeps its size, as each place's is the same.
+    /// terminal, or its copy (ADR 0268). The PTY keeps its size, as each place's is the same.
     fn float_cycle_position(&mut self) {
         let at = self.terminals.float_at.next();
         self.terminals.float_at = at;
+        if let Some((copy, _)) = self.float_copy_shown() {
+            if let Err(refused) = self.editor.show_in_terminal_float(copy, at.place()) {
+                self.editor.message(refused.to_string());
+            }
+            return;
+        }
         match self.terminals.map.float() {
             Some(id) if self.editor.buffer_float() == Some(id) => {
                 self.show_float(id);
