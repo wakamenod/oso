@@ -315,16 +315,11 @@ fn described_tiff() -> Vec<u8> {
     tiff
 }
 
-/// Whether `needle` is somewhere in `haystack`.
-fn contains(haystack: &[u8], needle: &[u8]) -> bool {
-    haystack
-        .windows(needle.len())
-        .any(|window| window == needle)
-}
-
 #[cfg(target_os = "macos")]
 #[test]
 fn a_tiffs_png_is_stripped_too() {
+    use super::strip::tests::fixtures::contains;
+
     let scratch = Scratch::new("tiffmeta");
     let root = scratch.root();
     let tiff = Image {
