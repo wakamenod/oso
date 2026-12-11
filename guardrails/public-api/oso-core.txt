@@ -7291,6 +7291,7 @@ pub fn oso_core::motion::move_line_end(&oso_core::display_map::DisplaySnapshot, 
 pub fn oso_core::motion::move_line_start(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize)
 pub fn oso_core::motion::move_lines(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, [u32; 2]) -> core::result::Result<(), oso_core::motion::Edge>
 pub fn oso_core::motion::next_cluster(&oso_core::display_map::DisplaySnapshot, usize) -> core::option::Option<usize>
+pub fn oso_core::motion::out_of_folds(&oso_core::display_map::DisplaySnapshot, usize, usize) -> usize
 pub fn oso_core::motion::paragraph_bounds(&oso_core::display_map::DisplaySnapshot, usize, bool, &mut oso_core::motion::WalkBudget) -> core::ops::range::Range<usize>
 pub fn oso_core::motion::prev_cluster(&oso_core::display_map::DisplaySnapshot, usize) -> core::option::Option<usize>
 pub fn oso_core::motion::toggle_line_end(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, oso_core::motion::MwimLines, core::option::Option<&oso_core::syntax::Highlights>, &mut oso_core::motion::WalkBudget)

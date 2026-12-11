@@ -201,11 +201,13 @@ fn backward_char(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 }
 
 /// Moves every cursor by `n` words. A count that reads too much leaves them where
-/// it got to and signals. The buffer's edge does not, as in Emacs.
+/// it got to and signals. The buffer's edge does not, as in Emacs. A cursor that would stop
+/// inside a fold goes to its edge, as Emacs's point adjustment takes it (ADR 0229, 5).
 fn move_words(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
     let mut budget = WalkBudget::for_cursors(ctx.editor.window().selections.len());
     move_cursors(ctx, |display, s| {
-        s.move_to(word::move_words(display, s.cursor, n, &mut budget));
+        let to = word::move_words(display, s.cursor, n, &mut budget);
+        s.move_to(motion::out_of_folds(display, s.cursor, to));
         Ok(())
     })?;
     budget_left(budget)

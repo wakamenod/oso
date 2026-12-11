@@ -519,6 +519,30 @@ mod tests {
         DisplayMap::new(&Rope::from(text), TabWidth::default()).snapshot()
     }
 
+    /// `M-f` and `M-b` read words through hidden text; the command then takes a stop inside a
+    /// fold to its edge, as Emacs's point adjustment does (ADR 0229, 5; Emacs 32 and Org
+    /// 9.8.10, the `fold-org-m-*` Emacs probes of the oso crate).
+    #[test]
+    fn a_word_stop_inside_a_fold_goes_to_its_edge() {
+        let mut map = DisplayMap::new(&Rope::from("* A\nbody1\nbody2\n* B\n"), TabWidth::default());
+        assert!(map.fold(3..15, "..."));
+        let d = map.snapshot();
+        let words = |from: usize, n: isize| {
+            let to = move_words(&d, from, n, &mut WalkBudget::new());
+            motion::out_of_folds(&d, from, to)
+        };
+        // The words themselves end inside the fold.
+        assert_eq!(move_words(&d, 3, 1, &mut WalkBudget::new()), 9);
+        // From the fold's start, on to its end; from before it, back to its start.
+        assert_eq!(words(3, 1), 15);
+        assert_eq!(words(0, 2), 3);
+        // A stop on the fold's end is no inside.
+        assert_eq!(words(0, 3), 15);
+        // From after the fold, back to its end.
+        assert_eq!(words(16, -1), 15);
+        assert_eq!(words(16, -2), 15);
+    }
+
     /// The pieces forward motion from the start makes of `text`: what lies between
     /// its stops.
     fn forward_pieces(text: &str) -> Vec<&str> {

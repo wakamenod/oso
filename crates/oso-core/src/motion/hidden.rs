@@ -50,7 +50,7 @@ pub(crate) fn cluster_text_start(display: &DisplaySnapshot, cluster: &DisplayClu
 /// one another making one run, to the run's edge. Point that came from outside the run goes
 /// back to the edge it came from; point that was at its edge goes on to the edge it moved
 /// towards. `to` itself outside any run. O(log f) plus the folds in the run.
-pub(crate) fn out_of_folds(display: &DisplaySnapshot, from: usize, to: usize) -> usize {
+pub fn out_of_folds(display: &DisplaySnapshot, from: usize, to: usize) -> usize {
     let Some(run) = display.hidden_run(to, false).filter(|run| run.start < to) else {
         return to;
     };
