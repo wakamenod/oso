@@ -129,8 +129,11 @@ fn the_header_says_which_session_made_the_space() {
 #[test]
 fn the_text_lets_the_orchestrator_push_and_remove_an_unmerged_worktree_only_when_asked() {
     // The author's request of 2026-11-27 (ADR 0162): pushing is the orchestrator's to do.
-    // A worktree not merged goes only when the person asks, and oso asks them (ADR 0220).
-    assert!(TEXT.contains("- Remove a worktree that is not merged only when the person asks you"));
+    // A worktree whose work has not landed goes only when the person asks, and oso asks them
+    // (ADR 0220, ADR 0275).
+    assert!(
+        TEXT.contains("- Remove a worktree whose work has not landed only when the person asks")
+    );
     assert!(!TEXT.contains("permission prompt"));
     assert!(!TEXT.contains("Never approve"));
     // Reviewers still must not push.

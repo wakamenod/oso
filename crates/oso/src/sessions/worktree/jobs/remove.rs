@@ -342,7 +342,7 @@ impl Jobs {
         asked: Asked,
     ) {
         let failed_path = path.clone();
-        let gh_host = self.gh_host.clone();
+        let reading = self.reading();
         let registry = self.registry.clone();
         let report_later = Arc::clone(&self.send);
         // Entered now, so that a stop finds it while it waits for a thread.
@@ -362,7 +362,7 @@ impl Jobs {
                 let ready = resolved.and_then(|()| {
                     let checked = check(
                         repo,
-                        gh_host.as_deref(),
+                        &reading,
                         registry.as_deref(),
                         (&path, &snapshot),
                         send,

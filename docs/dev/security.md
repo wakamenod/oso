@@ -1676,12 +1676,25 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     steps: a project no longer trusted, or whose root is no longer the directory that was
     trusted, runs no git.
   - Every git run has no hook and no file system monitor of the repository's, as a review's
-    has, `git worktree add` included. It fetches nothing and is killed after 10 s, except a
+    has, `git worktree add` included. It is killed after 10 s, except a landed judgment's fetch
+    and a
     removal's `git worktree remove`: it runs only after every check held, has no time limit,
     and only the person's `worktree-remove-stop` stops it, after a warning, as a kill leaves
     the worktree half removed. Neither an agent nor revoking the project's trust ends it. It
     runs in a session of its own with no controlling terminal, so what it starts cannot wait
     on the terminal oso was started from.
+  - A landed judgment (ADR 0275) fetches a trusted repository's main lines and landing
+    branches only, each by a refspec oso builds from a plain branch name into its own
+    `refs/remotes/R/B`, with the review fetch's git (`Git::for_fetch`: the empty hooks
+    directory, the proxies, the SSH agent, no controlling terminal, `GIT_TERMINAL_PROMPT=0`),
+    no tags, submodules, `FETCH_HEAD`, gc or commit graph, and stopped after 30 s. It never
+    prunes and never writes a local branch. It runs for the person's `*Worktrees*` at most once
+    a minute, and for an agent's `worktree_list` or a removal of work not yet landed at most once
+    in five minutes per repository, never on a timer. What it reaches is what the repository's
+    own config names for its remote (a credential helper, `core.sshCommand`), as the person's
+    own `git fetch` there does; only a trusted repository is fetched. A failure shows git's own
+    last line, never a `remote:` one. The landing branches come only from the person's
+    `config.toml`, never from a repository or an agent.
     While it runs, its worktree is held: a second removal of it, its checks and a session
     started in it are refused, and at most 4 removals run at once.
   - A linked worktree is run in only once its claim and the main repository's record of it

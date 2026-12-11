@@ -1,6 +1,6 @@
 # 0220. Removing an unmerged worktree asks the person
 
-- Status: Accepted, amended by 0221, 0222 and 0248
+- Status: Accepted, amended by 0221, 0222, 0248 and 0275
 - Date: 2026-12-03
 
 ## Context

@@ -37,6 +37,7 @@ use crate::sessions::state::State;
 use crate::sessions::worktree::checks::{Held, HostedSession};
 use crate::sessions::worktree::create::Handover;
 use crate::sessions::worktree::jobs::{Checked, Jobs, Report, Snapshot, Trust};
+use crate::sessions::worktree::landing::Landing;
 use crate::sessions::worktree::list::{Row, RowText, Shown};
 pub(super) use removal::{archived_note, sessions_counted};
 
@@ -122,11 +123,13 @@ impl App {
         self.request_redraw();
     }
 
-    /// The jobs, made with the first one.
+    /// The jobs, made with the first one, given the landing settings in force now (ADR 0275).
     pub(in crate::app) fn worktree_jobs(&mut self) -> Jobs {
         let waker = Mutex::new(self.waker.clone());
         let state = self.hosting.directory.clone();
-        self.hosting
+        let landing = landing_settings(self.configuration.git());
+        let jobs = self
+            .hosting
             .worktrees
             .jobs
             .get_or_insert_with(|| {
@@ -139,7 +142,9 @@ impl App {
                         .send(UserEvent::Worktree(Box::new(report)));
                 })
             })
-            .clone()
+            .clone();
+        jobs.set_landing(landing);
+        jobs
     }
 
     pub(in crate::app) fn worktree_token(&mut self) -> u64 {
@@ -350,6 +355,21 @@ impl App {
         let spaces = self.watch.spaces();
         let at = spaces.holding(path)?;
         spaces.get(at).map(|space| space.name().to_owned())
+    }
+}
+
+/// The landing settings `[git]` gives (ADR 0275), `~/` expanded; a root that cannot be is left
+/// out.
+fn landing_settings(git: &crate::config::GitSettings) -> Landing {
+    let home = oso_platform::privacy::home();
+    Landing {
+        default: git.landing.clone(),
+        repositories: (git.repositories.iter())
+            .filter_map(|repo| {
+                let root = crate::config::expand(&repo.root, home.as_deref())?;
+                Some((root, repo.landing.clone()))
+            })
+            .collect(),
     }
 }
 

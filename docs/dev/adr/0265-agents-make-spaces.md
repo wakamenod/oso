@@ -1,6 +1,6 @@
 # 0265. Agents make spaces
 
-- Status: Accepted
+- Status: Accepted, amended by 0275
 - Date: 2026-12-11
 
 ## Context

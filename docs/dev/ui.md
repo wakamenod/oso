@@ -1805,9 +1805,10 @@ a switch made with its command stands until that setting changes in the file
   - a branch is checked out, and its tip can be read.
 
   It then asks, naming what git ignores there and will delete with it, such as `target/`. When
-  the branch is not merged, into a remote's main branch or through a merged pull request that
-  `gh` knows of, the question begins with what only the branch holds ("Branch "B" has 2 commits
-  not merged into "origin/main"", or "has no commits of its own") and the sessions ready for review
+  the branch has not landed (ADR 0275), in a landing branch or through a merged pull request
+  that `gh` knows of, the question begins with what only the branch holds ("Branch "B" has 2 commits
+  not merged into "origin/main"", "is merged into "origin/develop" (pull request #12) but not yet in
+  "origin/main"", or "has no commits of its own") and the sessions ready for review
   that `y` stops and archives, then "Keep the branch and remove worktree P?" (ADR 0220). `y`
   runs every check again before it removes the worktree, and refuses a branch whose tip moved
   since the question. It never uses `--force`, and the branch

@@ -9,7 +9,7 @@
 //!   no hook and no file system monitor of the repository's (the author's choice, ADR 0121
 //!   step 4), `GIT_TERMINAL_PROMPT=0`, output bounded, killed after 10 s; a removal's
 //!   `git worktree remove` alone runs with no time limit (`checks::remove`). Nothing here
-//!   fetches.
+//!   fetches: a landed judgment's fetch is [`super::landing`]'s.
 //! - A linked worktree is run in only once its claim and the main repository's record of it
 //!   are checked, and then with `GIT_DIR` and `GIT_WORK_TREE` given, so git looks for no
 //!   repository of its own.
@@ -34,9 +34,10 @@ pub const MAX_LISTING: usize = 4 * 1024 * 1024;
 pub const MAX_NAMES: usize = 10_000;
 /// How many merged pull requests of a branch `gh` is asked for.
 const MERGED_ASKED: &str = "30";
-/// The fields of a branch's merged pull requests: what the merged test reads, and what a
-/// space's record keeps of one (ADR 0243).
-const MERGED_FIELDS: &str = "number,headRefOid,baseRefName,title,createdAt,mergedAt";
+/// The fields of a branch's merged pull requests: what the merged test reads, with the merge
+/// commit a landed judgment follows (ADR 0275), and what a space's record keeps of one (ADR
+/// 0243).
+const MERGED_FIELDS: &str = "number,headRefOid,baseRefName,mergeCommit,title,createdAt,mergedAt";
 /// What `gh` exits with when it is not logged in.
 const GH_NOT_LOGGED_IN: i32 = 4;
 /// Why `gh` gave no answer when it is not logged in.
@@ -182,6 +183,8 @@ pub struct MergedPr {
     /// When it was made and merged, in seconds since 1970.
     pub created: Option<u64>,
     pub merged_at: Option<u64>,
+    /// The commit its merge made in the base branch, a squash's or a merge's, if `gh` gave one.
+    pub merge: Option<String>,
 }
 
 /// The merged pull requests whose head is `branch` in `repo`, `gh` run in `cwd`, an empty
@@ -350,6 +353,12 @@ pub fn parse_merged(json: &[u8]) -> Option<Vec<MergedPr>> {
                         .unwrap_or_default(),
                     created: at("createdAt"),
                     merged_at: at("mergedAt"),
+                    merge: item
+                        .get("mergeCommit")
+                        .and_then(|commit| commit.get("oid"))
+                        .and_then(Value::as_str)
+                        .filter(|oid| oid.len() == 40 && oid.bytes().all(|b| b.is_ascii_hexdigit()))
+                        .map(str::to_owned),
                 })
             })
             .collect(),
@@ -424,6 +433,7 @@ mod tests {
                 title: String::new(),
                 created: None,
                 merged_at: None,
+                merge: None,
             }])
         );
         let full = br#"[{"number":3,"headRefOid":"d","baseRefName":"main","title":"Fix",

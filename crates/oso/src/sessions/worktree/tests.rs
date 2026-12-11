@@ -112,7 +112,7 @@ impl Scratch {
     /// empty registry.
     fn facts(&self) -> RepoFacts {
         let registry = self.dir.join("registry");
-        RepoFacts::gather(&self.repo(), None, &[], Some(&registry))
+        RepoFacts::gather(&self.repo(), (None, None), &[], Some(&registry))
     }
 
     /// The listed worktree at `path`.
@@ -375,7 +375,7 @@ fn a_sessions_work_is_merged_only_when_committed_on_a_merged_branch() {
         crate::git::Id::parse(out.trim_ascii_end()).unwrap()
     };
     let committed = tree_of("HEAD");
-    let judge = |tree: &crate::git::Id| merged::work_merged(&s.repo(), &made.path, tree);
+    let judge = |tree: &crate::git::Id| merged::work_merged(&s.repo(), &made.path, tree, None);
     let says = |tree: &crate::git::Id, what: &str| {
         let found = judge(tree);
         assert!(
@@ -402,7 +402,7 @@ fn a_sessions_work_is_merged_only_when_committed_on_a_merged_branch() {
     // A snapshot that is not the checked-out tree holds work not yet in it: edited, staged or
     // untracked files.
     says(&tree_of("HEAD~1"), "not committed");
-    let elsewhere = merged::work_merged(&s.repo(), &s.dir, &committed);
+    let elsewhere = merged::work_merged(&s.repo(), &s.dir, &committed, None);
     assert!(
         matches!(&elsewhere, Merged::No(said) if said.contains("not a worktree")),
         "{elsewhere:?}"
@@ -538,6 +538,7 @@ fn a_rows_look_leaves_gh_for_later_and_skips_it_for_a_branch_never_pushed() {
 }
 
 mod jobs;
+mod landed;
 mod prepare;
 mod pulls;
 mod registry;

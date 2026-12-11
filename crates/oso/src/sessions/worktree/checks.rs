@@ -192,31 +192,34 @@ impl Looked {
         self.clean() && self.merged.as_ref().is_some_and(Merged::is_merged)
     }
 
-    /// Its branch, when it is checked out, its tip was read and it is not known to be merged:
-    /// what a removal takes only after the person's `y` (ADR 0220), with `review` the sessions
-    /// ready for review in it.
+    /// Its branch, when it is checked out, its tip was read and it is not known to have
+    /// landed: what a removal takes only after the person's `y` (ADR 0220, ADR 0275), with
+    /// `review` the sessions ready for review in it.
     pub fn unmerged(&self, review: &[String]) -> Option<Unmerged> {
-        let Some(Merged::No(why)) = &self.merged else {
-            return None;
+        let words = match &self.merged {
+            Some(Merged::No(why)) => format!("is {why}"),
+            Some(Merged::Integrated(integrated)) => integrated.question_words(),
+            _ => return None,
         };
         Some(Unmerged {
             branch: self.listed.branch.clone()?,
             tip: self.tip.clone()?,
-            words: self.ahead.clone().unwrap_or_else(|| format!("is {why}")),
+            words: self.ahead.clone().unwrap_or(words),
             review: review.to_vec(),
         })
     }
 }
 
-/// A branch not known to be merged, whose worktree a removal takes only after the person's `y`
-/// (ADR 0220). The branch is kept.
+/// A branch not known to have landed, merged into an integration branch or not, whose worktree
+/// a removal takes only after the person's `y` (ADR 0220, ADR 0275). The branch is kept.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unmerged {
     pub branch: String,
     /// Its tip when the question was asked: a removal after the `y` refuses another.
     pub tip: String,
     /// What it holds that no main line does, after its name: "has 3 commits not merged into
-    /// origin/main", "has no commits of its own", or why it is not known to be merged.
+    /// origin/main", "has no commits of its own", "is merged into "origin/develop" but not yet
+    /// in "origin/main"", or why it is not known to be merged.
     pub words: String,
     /// The sessions in its worktree ready for review, by name, which the removal stops and
     /// archives.
@@ -280,9 +283,9 @@ const MAX_NAMED: usize = 5;
 /// What a removal takes once no check refuses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Removal {
-    /// Its branch is merged: no question is about it.
+    /// Its branch landed (ADR 0275): no question is about it.
     Merged,
-    /// Its branch is not known to be merged: only the person's `y` removes it (ADR 0220).
+    /// Its branch is not known to have landed: only the person's `y` removes it (ADR 0220).
     Unmerged(Unmerged),
 }
 
@@ -351,16 +354,17 @@ pub fn look(
             Some(tip) if depth == Depth::Local => {
                 let merged = match merged::locally(repo, facts, branch, &tip, gh.is_some()) {
                     Local::Done(merged) => merged,
-                    Local::AskGh => {
+                    Local::AskGh { meanwhile } => {
                         looked.gh_pending = Some(tip.clone());
-                        Merged::No("not known yet: gh is being asked".to_owned())
+                        meanwhile
                     }
                 };
                 looked.tip = Some(tip);
                 merged
             }
             Some(tip) => {
-                let merged = merged::merged(repo, gh, facts, branch, &tip);
+                let merged = merged::merged(repo, gh, facts, branch, &tip)
+                    .noted(facts.fetch_failed.as_deref());
                 // What the person's question names of it.
                 if let Merged::No(why) = &merged {
                     looked.ahead = Some(merged::unmerged_words(repo, facts, branch, &tip, why));
@@ -372,7 +376,11 @@ pub fn look(
         },
         _ => Merged::No("not merged: no branch is checked out".to_owned()),
     };
-    looked.merged = Some(merged);
+    // A removal's judgment is noted where it is made, before its question's words.
+    looked.merged = Some(match depth {
+        Depth::Local => merged.noted(facts.fetch_failed.as_deref()),
+        Depth::UntilRefused => merged,
+    });
     looked
 }
 
@@ -464,8 +472,8 @@ pub fn held_refusal(held: &Held) -> Option<Check> {
     (!held.shell.is_empty()).then(|| Check::Shell(held.shell.clone()))
 }
 
-/// Whether every check holds: each fact was read, and none refuses. A branch not known to be
-/// merged is [`Removal::Unmerged`], naming the sessions ready for review that `held` holds.
+/// Whether every check holds: each fact was read, and none refuses. A branch not known to have
+/// landed is [`Removal::Unmerged`], naming the sessions ready for review that `held` holds.
 pub fn removable(looked: &Looked, held: &Held) -> Result<Removal, Check> {
     if let Some(check) = first(looked, held) {
         return Err(check);
@@ -475,7 +483,7 @@ pub fn removable(looked: &Looked, held: &Held) -> Result<Removal, Check> {
             "its changes cannot be read, so it is not known to be clean".to_owned(),
         ));
     }
-    if looked.merged.as_ref().is_some_and(Merged::is_merged) {
+    if looked.merged.as_ref().is_some_and(Merged::is_landed) {
         return Ok(Removal::Merged);
     }
     looked

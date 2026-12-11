@@ -1,19 +1,27 @@
-//! Whether a worktree's branch is merged, the fifth check before `worktree-remove` (ADR 0121),
-//! which asks the person when it is not (ADR 0220), naming what only the branch holds:
-//! by ancestry against the remotes' main branches as they were last fetched, else by a merged
-//! pull request `gh` knows of, which covers squash merges. Nothing is fetched.
+//! Whether a worktree's branch is merged, and whether it landed, the fifth check before
+//! `worktree-remove` (ADR 0121), which asks the person when it has not landed (ADR 0220, ADR
+//! 0275), naming what only the branch holds: by ancestry against the remotes' main branches
+//! as they were last fetched, else by a merged pull request `gh` knows of, which covers squash
+//! merges. The jobs fetch the main lines first when it is due ([`super::landing`]).
 //!
 //! Must not depend on: `app`, `dispatch` or the UI thread; this runs on a worktree
 //! job's thread.
 //!
 //! - **Ancestry:** the branch's reflog shows a commit made on it, and its tip is in
-//!   `refs/remotes/R/main`, `master`, `develop`, or the branch `refs/remotes/R/HEAD` points to,
-//!   for any remote R. A branch with no commit of its own is not merged (the author's choice).
+//!   `refs/remotes/R/main`, `master`, `develop`, a landing branch, or the branch
+//!   `refs/remotes/R/HEAD` points to, for any remote R. A branch with no commit of its own is
+//!   not merged (the author's choice).
 //! - **A pull request:** asked only for a branch whose work went to a remote (a remote branch
 //!   of its name, or an upstream): `gh pr list --head BRANCH --state merged` for the first
 //!   remote whose address names a GitHub repository, `origin` first. One merged into such a
 //!   branch whose head commit is the tip, or a commit here that the tip leads to. With nothing
 //!   fetched a squash's merge commit never holds the tip, so what was merged is told by its head.
+//! - **Landed** (ADR 0275): the work is in a landing branch ([`RepoFacts::landing`]). Merged
+//!   into another main line, an integration branch such as `develop`, it is merged but not
+//!   landed ([`Merged::Integrated`]) until one of: its pull request's merge commit is in a
+//!   landing branch; or a merged pull request from that integration branch into a landing
+//!   branch has a head the work leads to, which covers a squash of the integration branch
+//!   ([`Merged::Promoted`]).
 //! - No remote, a branch never pushed, or no `gh` when ancestry is not enough: not merged,
 //!   saying which.
 //! - **A session's work** at a turn's end ([`work_merged`]): its review snapshot is the tree of
@@ -27,26 +35,97 @@ use super::facts::{MAIN_BRANCHES, RepoFacts, main_lines};
 use super::git::{MAX_LISTING, MAX_NAMES, MergedPr, Repo, merged_pulls, run};
 use super::porcelain;
 use crate::git::Gh;
+use crate::git::GhRepo;
 use crate::git::MAX_SHORT;
 use crate::git::{Id, trim_line};
 
 /// The most bytes of a branch's reflog read.
 const MAX_REFLOG: usize = 1024 * 1024;
 
-/// Whether a branch is merged, and how that was found.
+/// Whether a branch is merged and landed, and how that was found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Merged {
-    /// Its tip is in this remote branch, such as `origin/main`.
+    /// Landed: its tip is in this landing branch, such as `origin/main`.
     Ancestor(String),
-    /// This merged pull request merged its tip.
+    /// Landed: this merged pull request merged its tip into a landing branch.
     PullRequest(Box<MergedPr>),
+    /// Landed: merged into an integration branch, which a later merge brought into a landing
+    /// branch.
+    Promoted(Box<Promoted>),
+    /// Merged into an integration branch, and not known to have landed.
+    Integrated(Box<Integrated>),
     /// Not merged, or not known to be, and why.
     No(String),
 }
 
+/// Work merged into an integration branch that has since landed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Promoted {
+    /// The pull request that merged it into the integration branch, if one did.
+    pub pull: Option<MergedPr>,
+    /// The integration branch, by its short name, such as `origin/develop`.
+    pub into: String,
+    /// The pull request that brought the integration branch into a landing branch, when that
+    /// is how it was found; `None` when its merge commit is in a landing branch.
+    pub by: Option<u64>,
+}
+
+/// Work merged into an integration branch and not known to have landed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Integrated {
+    /// The integration branch, by its short name, such as `origin/develop`.
+    pub into: String,
+    /// The pull request that merged it there, if one did.
+    pub pull: Option<MergedPr>,
+    /// The landing branch it is not yet in, such as `origin/main`, if there is one.
+    pub landing: Option<String>,
+    /// Why whether it landed is not known, if it is not: no `gh`, a failed fetch.
+    pub note: Option<String>,
+}
+
 impl Merged {
+    /// Whether it is merged, landed or not: what a session's review asks (ADR 0121, "Merged
+    /// work is not ready for review, as amended").
     pub fn is_merged(&self) -> bool {
         !matches!(self, Self::No(_))
+    }
+
+    /// Whether it landed: what a removal with no question needs (ADR 0275).
+    pub fn is_landed(&self) -> bool {
+        matches!(
+            self,
+            Self::Ancestor(_) | Self::PullRequest(_) | Self::Promoted(_)
+        )
+    }
+
+    /// The pull request that merged it, landed or not, if one is known.
+    pub fn pull(&self) -> Option<&MergedPr> {
+        match self {
+            Self::PullRequest(pull) => Some(pull),
+            Self::Promoted(promoted) => promoted.pull.as_ref(),
+            Self::Integrated(integrated) => integrated.pull.as_ref(),
+            Self::Ancestor(_) | Self::No(_) => None,
+        }
+    }
+
+    /// The same, with `note`, such as why a fetch failed, added to a judgment that it has not
+    /// landed.
+    #[must_use]
+    pub fn noted(self, note: Option<&str>) -> Merged {
+        let Some(note) = note else {
+            return self;
+        };
+        match self {
+            Self::Integrated(mut integrated) => {
+                integrated.note = Some(match integrated.note.take() {
+                    Some(was) => format!("{was}; {note}"),
+                    None => note.to_owned(),
+                });
+                Self::Integrated(integrated)
+            }
+            Self::No(why) => Self::No(format!("{why} ({note})")),
+            landed => landed,
+        }
     }
 
     /// How it was found, for a person.
@@ -54,8 +133,59 @@ impl Merged {
         match self {
             Self::Ancestor(remote) => format!("merged (in {remote})"),
             Self::PullRequest(pull) => format!("merged (pull request #{})", pull.number),
+            Self::Promoted(promoted) => {
+                let merged = match &promoted.pull {
+                    Some(pull) => format!("pull request #{} into {}", pull.number, promoted.into),
+                    None => format!("in {}", promoted.into),
+                };
+                match promoted.by {
+                    Some(by) => format!("merged ({merged}), landed by pull request #{by}"),
+                    None => format!("merged ({merged}), landed"),
+                }
+            }
+            Self::Integrated(integrated) => integrated.said(),
             Self::No(why) => why.clone(),
         }
+    }
+}
+
+impl Integrated {
+    /// What it is, for a person: "merged into origin/develop (pull request #12), not yet in
+    /// origin/main", and why that is not known for sure.
+    pub fn said(&self) -> String {
+        let mut said = format!("merged into {}", self.into);
+        if let Some(pull) = &self.pull {
+            said.push_str(&format!(" (pull request #{})", pull.number));
+        }
+        match &self.landing {
+            Some(landing) => said.push_str(&format!(", not yet in {landing}")),
+            None => said.push_str(", not in a landing branch"),
+        }
+        if let Some(note) = &self.note {
+            said.push_str(&format!(" ({note})"));
+        }
+        said
+    }
+
+    /// What a removal's question says of the branch, after its name: `is merged into
+    /// "origin/develop" (pull request #12) but not yet in "origin/main"`. Names are quoted; a
+    /// note that is not plain ASCII is left out, as it may carry what a remote said.
+    pub fn question_words(&self) -> String {
+        let quoted = crate::sessions::tools::quoted;
+        let mut words = format!("is merged into {}", quoted(&self.into));
+        if let Some(pull) = &self.pull {
+            words.push_str(&format!(" (pull request #{})", pull.number));
+        }
+        match &self.landing {
+            Some(landing) => words.push_str(&format!(" but not yet in {}", quoted(landing))),
+            None => words.push_str(" but not in a landing branch"),
+        }
+        if let Some(note) = &self.note
+            && note.bytes().all(|b| b == b' ' || b.is_ascii_graphic())
+        {
+            words.push_str(&format!(" ({note})"));
+        }
+        words
     }
 }
 
@@ -64,8 +194,9 @@ impl Merged {
 pub enum Local {
     /// That is the answer.
     Done(Merged),
-    /// Only a merged pull request can tell, and `gh` is there to ask.
-    AskGh,
+    /// Only a merged pull request can tell, and `gh` is there to ask; `meanwhile` is what
+    /// ancestry says until it answers.
+    AskGh { meanwhile: Merged },
 }
 
 /// Whether `branch`, whose tip is the commit `tip`, is merged in `repo`, asking `gh` when it
@@ -73,7 +204,7 @@ pub enum Local {
 pub fn merged(repo: &Repo, gh: Option<&Gh>, facts: &RepoFacts, branch: &str, tip: &str) -> Merged {
     match locally(repo, facts, branch, tip, gh.is_some()) {
         Local::Done(merged) => merged,
-        Local::AskGh => match gh {
+        Local::AskGh { .. } => match gh {
             Some(gh) => by_pull_request(repo, gh, facts, branch, tip),
             None => Merged::No("not known: gh is not found".to_owned()),
         },
@@ -87,25 +218,49 @@ pub fn locally(repo: &Repo, facts: &RepoFacts, branch: &str, tip: &str, have_gh:
     if facts.remotes.is_empty() {
         return no("not merged: the repository has no remote");
     }
-    let mains = match &facts.mains {
-        Ok(mains) => mains,
-        Err(why) => return Local::Done(Merged::No(format!("not known: {why}"))),
-    };
-    if made_a_commit(repo, branch)
-        && let Some(remote) = containing(repo, tip, mains)
-    {
-        return Local::Done(Merged::Ancestor(remote));
+    if let Err(why) = &facts.mains {
+        return Local::Done(Merged::No(format!("not known: {why}")));
     }
+    let made = made_a_commit(repo, branch);
+    if made && let Some(line) = containing(repo, tip, &facts.landing_for(branch)) {
+        return Local::Done(Merged::Ancestor(line));
+    }
+    // In an integration branch: merged, and landed only if a later merge brought it on.
+    let integrated = made
+        .then(|| containing(repo, tip, &facts.integration(branch)))
+        .flatten()
+        .map(|into| integrated(facts, into, None));
     if !facts.pushed.contains(branch) {
-        return no("not merged: never pushed");
+        return Local::Done(
+            integrated.unwrap_or_else(|| Merged::No("not merged: never pushed".into())),
+        );
     }
     if facts.github.is_none() {
-        return no("not merged, as far as the remotes show");
+        return Local::Done(
+            integrated
+                .unwrap_or_else(|| Merged::No("not merged, as far as the remotes show".to_owned())),
+        );
     }
     if !have_gh {
-        return no("not merged, as far as the remotes show; gh is not found");
+        return Local::Done(match integrated {
+            Some(integrated) => integrated.noted(Some("gh is not found")),
+            None => Merged::No("not merged, as far as the remotes show; gh is not found".into()),
+        });
     }
-    Local::AskGh
+    Local::AskGh {
+        meanwhile: integrated
+            .unwrap_or_else(|| Merged::No("not known yet: gh is being asked".to_owned())),
+    }
+}
+
+/// Merged into the integration branch `into`, by `pull` if one is known, not known landed.
+fn integrated(facts: &RepoFacts, into: String, pull: Option<MergedPr>) -> Merged {
+    Merged::Integrated(Box::new(Integrated {
+        into,
+        pull,
+        landing: facts.first_landing(),
+        note: None,
+    }))
 }
 
 /// Whether the work of a session at `dir`, a worktree of `repo`, is merged, at a turn's end
@@ -116,7 +271,7 @@ pub fn locally(repo: &Repo, facts: &RepoFacts, branch: &str, tip: &str, have_gh:
 /// a commit made on it, and its tip in a remote's main line. `gh` is never asked here: a
 /// listing or a removal asks it. The cheap refusals come first, and only the main lines are
 /// read of the remotes, as nothing else can change an answer without `gh`.
-pub fn work_merged(repo: &Repo, dir: &Path, tree: &Id) -> Merged {
+pub fn work_merged(repo: &Repo, dir: &Path, tree: &Id, landing: Option<&[String]>) -> Merged {
     let no = |why: &str| Merged::No(why.to_owned());
     let listed = match repo.worktrees() {
         Ok(listed) => listed,
@@ -141,7 +296,7 @@ pub fn work_merged(repo: &Repo, dir: &Path, tree: &Id) -> Merged {
     if remotes.is_empty() {
         return no("not merged: the repository has no remote");
     }
-    let mut mains = match main_lines(repo) {
+    let mut mains = match main_lines(repo, landing) {
         Ok(mains) => mains,
         Err(why) => return Merged::No(format!("not known: {why}")),
     };
@@ -270,11 +425,15 @@ fn containing(repo: &Repo, tip: &str, mains: &HashSet<String>) -> Option<String>
 }
 
 /// Whether `gh` knows of a merged pull request that merged `tip`, for the GitHub repository
-/// of `facts`.
+/// of `facts`, and whether that work landed (ADR 0275): a pull request into a landing branch;
+/// else one into an integration branch whose merge commit is in a landing branch, or that a
+/// later pull request from the integration branch into a landing branch brought on. A branch
+/// in an integration branch by ancestry is asked about the same way.
 pub fn by_pull_request(repo: &Repo, gh: &Gh, facts: &RepoFacts, branch: &str, tip: &str) -> Merged {
     let Some((remote, github)) = &facts.github else {
         return Merged::No("not merged, as far as the remotes show".to_owned());
     };
+    let landing = facts.landing_of(remote);
     let bases: HashSet<String> = facts
         .mains
         .iter()
@@ -282,19 +441,98 @@ pub fn by_pull_request(repo: &Repo, gh: &Gh, facts: &RepoFacts, branch: &str, ti
         .filter_map(|name| name.strip_prefix(&format!("refs/remotes/{remote}/")))
         .map(str::to_owned)
         .chain(MAIN_BRANCHES.map(str::to_owned))
+        .chain(landing.iter().cloned())
         .collect();
+    let by_ancestry = made_a_commit(repo, branch)
+        .then(|| containing(repo, tip, &facts.integration(branch)))
+        .flatten();
     let pulls = match merged_pulls(gh, github, branch, repo.hooks()) {
         Ok(pulls) => pulls,
-        Err(why) => return Merged::No(format!("not known: {why}")),
+        Err(why) => {
+            let why = format!("not known: {why}");
+            return match by_ancestry {
+                Some(into) => integrated(facts, into, None).noted(Some(&why)),
+                None => Merged::No(why),
+            };
+        }
     };
-    pulls
-        .iter()
+    let holding: Vec<&MergedPr> = (pulls.iter())
         .filter(|pull| bases.contains(&pull.base))
-        .find(|pull| pull.head == tip || leads_to(repo, tip, &pull.head))
-        .map_or_else(
-            || Merged::No("not merged: no merged pull request holds its tip".to_owned()),
-            |pull| Merged::PullRequest(Box::new(pull.clone())),
-        )
+        .filter(|pull| pull.head == tip || leads_to(repo, tip, &pull.head))
+        .collect();
+    if let Some(pull) = holding.iter().find(|pull| landing.contains(&pull.base)) {
+        return Merged::PullRequest(Box::new((*pull).clone()));
+    }
+    let promoting = Promoting {
+        repo,
+        gh,
+        github,
+        landing: &landing,
+    };
+    for pull in &holding {
+        let into = format!("{remote}/{}", pull.base);
+        if let Some(merge) = pull.merge.as_deref().filter(|m| full_id(m))
+            && containing(repo, merge, &facts.landing).is_some()
+        {
+            return promoted(Some(pull), into, None);
+        }
+        let carried = pull.merge.as_deref().filter(|m| full_id(m)).unwrap_or(tip);
+        if let Some(by) = promoting.by(&pull.base, carried) {
+            return promoted(Some(pull), into, Some(by));
+        }
+    }
+    if let Some(pull) = holding.first() {
+        let into = format!("{remote}/{}", pull.base);
+        return integrated(facts, into, Some((*pull).clone()));
+    }
+    if let Some(into) = by_ancestry {
+        let base = into.strip_prefix(&format!("{remote}/")).unwrap_or(&into);
+        if let Some(by) = promoting.by(base, tip) {
+            return promoted(None, into, Some(by));
+        }
+        return integrated(facts, into, None);
+    }
+    Merged::No("not merged: no merged pull request holds its tip".to_owned())
+}
+
+/// Landed through the integration branch `into`, merged there by `pull` if one did, brought
+/// on by pull request `by` if that is how it was found.
+fn promoted(pull: Option<&&MergedPr>, into: String, by: Option<u64>) -> Merged {
+    Merged::Promoted(Box::new(Promoted {
+        pull: pull.map(|pull| (**pull).clone()),
+        into,
+        by,
+    }))
+}
+
+/// What asks `gh` whether an integration branch was brought into a landing branch.
+struct Promoting<'a> {
+    repo: &'a Repo,
+    gh: &'a Gh,
+    github: &'a GhRepo,
+    /// The landing branches, by their names on the remote `github` is.
+    landing: &'a HashSet<String>,
+}
+
+impl Promoting<'_> {
+    /// The number of a merged pull request from `base`, an integration branch, into a landing
+    /// branch whose head `commit` leads to, if `gh` knows one: `commit` landed with it, by a
+    /// merge or a squash. Its head must be a commit here, as a fetch of `base` brings.
+    fn by(&self, base: &str, commit: &str) -> Option<u64> {
+        if self.landing.contains(base) {
+            return None;
+        }
+        let pulls = merged_pulls(self.gh, self.github, base, self.repo.hooks()).ok()?;
+        (pulls.iter())
+            .filter(|pull| self.landing.contains(&pull.base))
+            .find(|pull| pull.head == commit || leads_to(self.repo, commit, &pull.head))
+            .map(|pull| pull.number)
+    }
+}
+
+/// Whether `id` is a full commit id.
+fn full_id(id: &str) -> bool {
+    id.len() >= 40 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// Whether `tip` is an ancestor of `head`, a commit this repository has.

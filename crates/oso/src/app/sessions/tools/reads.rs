@@ -545,10 +545,10 @@ fn others_in_it(row: &ListedRow) -> Option<String> {
 fn worktree_row_json(row: &ListedRow, cut: bool, scoped: bool) -> Value {
     let looked = &row.looked;
     let path: &Path = &looked.listed.path;
-    let (merged, how) = match (&looked.merged, &looked.gh_pending) {
-        (Some(merged), _) => (Some(merged.is_merged()), merged.how()),
-        (None, Some(_)) if cut => (None, "unknown: gh was still asked".to_owned()),
-        (None, _) => (None, "unknown".to_owned()),
+    let (merged, landed, how) = match (&looked.merged, &looked.gh_pending) {
+        (Some(m), _) => (Some(m.is_merged()), Some(m.is_landed()), m.how()),
+        (None, Some(_)) if cut => (None, None, "unknown: gh was still asked".to_owned()),
+        (None, _) => (None, None, "unknown".to_owned()),
     };
     let removable = checks::removable(looked, &row.held);
     let besides = others_in_it(row);
@@ -559,6 +559,7 @@ fn worktree_row_json(row: &ListedRow, cut: bool, scoped: bool) -> Value {
         "uncommitted": looked.status.map(|status| status.changed),
         "untracked": looked.status.map(|status| status.untracked),
         "merged": merged,
+        "landed": landed, // in a landing branch, not only an integration one (ADR 0275)
         "merged_how": how,
         "sessions": row.sessions,
         "other_sessions": looked.external,

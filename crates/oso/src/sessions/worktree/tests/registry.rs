@@ -18,7 +18,7 @@ use crate::sessions::registry::MAX_FILES;
 
 /// The first check of a removal of `path` that refuses, with the registry at `registry`.
 fn refusal(s: &Scratch, path: &Path, registry: Option<&Path>) -> Option<Check> {
-    let facts = RepoFacts::gather(&s.repo(), None, &[], registry);
+    let facts = RepoFacts::gather(&s.repo(), (None, None), &[], registry);
     let looked = checks::look(
         &s.repo(),
         None,
