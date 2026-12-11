@@ -362,7 +362,12 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   (`config/browser.rs`) is `"off"`, and when `browser-update-check` (`commands/browser.rs`) asks
   through the editor. The check takes `browser/lock` under the state directory, starts
   `/usr/bin/curl` and `/usr/bin/tar` through `oso-platform::process` with fixed arguments and
-  bounds, and keeps a verified build in `browser/cef/<version>/`; then it asks the Chrome Web
+  bounds, and keeps a verified build in `browser/cef/<version>/`. A dev install first tries the
+  self-built build that the `packaging/cef/self-builds.txt` compiled into it names, when it is
+  newer than every CDN build: from the private repository of dists, with the same token, read
+  only when there is such a build to fetch and, in the daily check, only in a Developer-ID
+  build (`oso_browser::update`'s `self_list` and `self_fetch`,
+  [ADR 0271](adr/0271-dev-installs-fetch-the-self-built-cef.md)); then it asks the Chrome Web
   Store for new versions of the extensions `[browser] extensions` lists
   (`app/browser_update/extensions.rs`, `oso_browser::extensions::check`, B5a) and keeps those
   that verify in `browser/extensions/`; the UI thread says what it found in `*Messages*`. In a

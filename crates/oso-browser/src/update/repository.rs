@@ -21,10 +21,9 @@ use oso_platform::signature;
 
 use crate::fetching::hex;
 
-#[cfg(test)]
-pub(super) use answer::day_of;
-use answer::{ASSETS, days_since_epoch, is_token, request};
+use answer::{ASSETS, is_token, request};
 pub(super) use answer::{Answer, is_assets_address, is_repository, parse_headers};
+pub(super) use answer::{day_of, days_since_epoch};
 
 /// The keychain item's service: its account names the private repository, `OWNER/NAME`, and
 /// its password is the token.
