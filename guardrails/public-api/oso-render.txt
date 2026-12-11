@@ -442,8 +442,13 @@ impl core::marker::Copy for oso_render::FlashFill
 impl core::marker::StructuralPartialEq for oso_render::FlashFill
 pub struct oso_render::FrameTimes
 pub oso_render::FrameTimes::acquired: core::time::Duration
+pub oso_render::FrameTimes::bytes_uploaded: u64
+pub oso_render::FrameTimes::glyphs_rasterized: u64
 pub oso_render::FrameTimes::prepared: core::time::Duration
 pub oso_render::FrameTimes::presented: core::time::Duration
+pub oso_render::FrameTimes::rows_reused: u64
+pub oso_render::FrameTimes::rows_shaped: u64
+pub oso_render::FrameTimes::scene: core::time::Duration
 impl core::clone::Clone for oso_render::FrameTimes
 pub fn oso_render::FrameTimes::clone(&self) -> oso_render::FrameTimes
 impl core::cmp::Eq for oso_render::FrameTimes

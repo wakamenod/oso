@@ -29,7 +29,7 @@ use oso_platform::text::{CellMetrics, TextSystem};
 use crate::atlas::AtlasGlyph;
 use crate::cells::Decode;
 use crate::image::ImageDraw;
-use crate::pane::{CursorStyle, Face, Pane, PaneContent, PaneId, Span};
+use crate::pane::{CursorStyle, Face, Pane, PaneContent, Span};
 use crate::rows::{Rows, ShapedRow};
 use crate::shape::{MAX_ROUNDED, Rect, Rounded, Wave};
 use crate::sprite::GlyphRef;
@@ -49,6 +49,7 @@ mod marks;
 mod panel;
 mod recolour;
 mod rules;
+mod shaping;
 mod text_pane;
 
 use boxes::{draw_divider, fill_cursor, line_width, outline, pane_cursor};
@@ -60,6 +61,8 @@ use lines::{draw_line_pane, draw_lines};
 use marks::{Fade, draw_signs};
 
 use rules::{between, draw_rule, draw_rules};
+pub(crate) use shaping::RowWork;
+use shaping::Shaping;
 use text_pane::{draw_text_pane, preedit_lines};
 
 /// Where a frame's glyphs come from, as an atlas gives them.
@@ -229,11 +232,8 @@ impl Draws {
 /// A frame's rectangles and quads, built from its panes, and each pane's shaped
 /// rows. Everything is reused across frames.
 pub(crate) struct Scene {
-    /// By pane. A frame's list is short, so a search costs less than a map.
-    rows: Vec<(PaneId, Rows)>,
-    /// The peeks' rows (ADR 0263), by pane, swapped in for a peek's build so the window's
-    /// stay as they were. Kept, as the window's are, for the panes of the last peek.
-    peek_rows: Vec<(PaneId, Rows)>,
+    /// Each pane's shaped rows, and the peeks'.
+    shaping: Shaping,
     /// The panes of this frame from the back, as indices into its list.
     order: Vec<usize>,
     draws: Draws,
@@ -244,8 +244,7 @@ pub(crate) struct Scene {
 impl Scene {
     pub(crate) fn new(limits: Limits, theme: Theme) -> Self {
         Self {
-            rows: Vec::new(),
-            peek_rows: Vec::new(),
+            shaping: Shaping::default(),
             order: Vec::new(),
             draws: Draws {
                 limits,
@@ -289,21 +288,25 @@ impl Scene {
 
     /// Forgets every pane's shaping, for when the font changes.
     pub(crate) fn invalidate(&mut self) {
-        for (_, rows) in self.rows.iter_mut().chain(&mut self.peek_rows) {
-            rows.invalidate();
-        }
+        self.shaping.invalidate();
         self.draws.keys.clear();
     }
 
     /// Swaps the window's shaped rows for the peeks', or back (ADR 0263): a peek builds with
     /// rows of its own, so the window's next frame shapes nothing a peek drew.
     pub(crate) fn swap_rows(&mut self) {
-        std::mem::swap(&mut self.rows, &mut self.peek_rows);
+        self.shaping.swap();
     }
 
-    /// Rows shaped so far by the panes still here, for logs.
+    /// Rows shaped so far by the panes still here, for tests.
+    #[cfg(test)]
     pub(crate) fn shaped_count(&self) -> u64 {
-        self.rows.iter().map(|(_, rows)| rows.shaped_count()).sum()
+        self.shaping.shaped_count()
+    }
+
+    /// The rows the last build shaped and reused.
+    pub(crate) fn row_work(&self) -> RowWork {
+        self.shaping.work()
     }
 
     pub(crate) fn rects(&self) -> &[Rect] {
@@ -358,8 +361,7 @@ impl Scene {
         self.order.clear();
         self.order.extend(0..panes.len());
         self.order.sort_by_key(|&index| panes[index].layer);
-        self.rows
-            .retain(|(id, _)| panes.iter().any(|pane| pane.id == *id));
+        self.shaping.begin(panes);
         let metrics = systems.metrics();
         // A frame that fills the atlas clears it and is built once more, so a
         // full atlas never leaves glyphs invisible for good.
@@ -407,8 +409,10 @@ impl Scene {
                     quads: quads..quads,
                 });
             }
-            let rows = rows_of(&mut self.rows, pane.id);
-            draw_pane(&mut self.draws, pane, metrics, rows, systems, glyphs);
+            let draws = &mut self.draws;
+            (self.shaping).draw(pane.id, |rows| {
+                draw_pane(draws, pane, metrics, rows, systems, glyphs);
+            });
             if let Some(layer) = self.layers.last_mut() {
                 layer.rects.end = self.draws.rects.len() as u32;
                 layer.rounded.end = self.draws.rounded.len() as u32;
@@ -431,18 +435,6 @@ fn overlap(a: CellRect, b: CellRect) -> bool {
             && start_b < start_a.saturating_add(len_a)
     };
     along(a.row, a.rows, b.row, b.rows) && along(a.column, a.columns, b.column, b.columns)
-}
-
-/// The rows of pane `id`, new ones if it has none.
-fn rows_of(rows: &mut Vec<(PaneId, Rows)>, id: PaneId) -> &mut Rows {
-    let index = match rows.iter().position(|(pane, _)| *pane == id) {
-        Some(index) => index,
-        None => {
-            rows.push((id, Rows::default()));
-            rows.len() - 1
-        }
-    };
-    &mut rows[index].1
 }
 
 /// Draws `pane` in the base cells `metrics`, a window's scaled lines in `scaled` (ADR 0246).
@@ -597,7 +589,7 @@ mod translucent_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pane::{Bands, FlashFill, Layer, Masked, PaneRows, Panel, TextView};
+    use crate::pane::{Bands, FlashFill, Layer, Masked, PaneId, PaneRows, Panel, TextView};
     use crate::rows::tests::Recorder;
     use oso_core::buffer::{Buffer, BufferId};
     use oso_core::display_map::{DisplayPoint, DisplaySnapshot};
@@ -1940,6 +1932,8 @@ mod tests {
             8,
             "every row at first"
         );
+        let counted = |shaped, reused| RowWork { shaped, reused };
+        assert_eq!(scene.row_work(), counted(8, 0));
         for typed in 0..3 {
             editor.begin_undo_group();
             let edit = oso_core::buffer::Replacement {
@@ -1953,6 +1947,7 @@ mod tests {
                 1,
                 "the first row only"
             );
+            assert_eq!(scene.row_work(), counted(1, 7), "the frame's counts");
         }
     }
 
@@ -2094,7 +2089,7 @@ mod tests {
         };
         for step in 0..60 {
             frame(step * 64, &mut scene);
-            assert!(scene.rows[0].1.len() <= 6 * 20 + 64);
+            assert!(scene.shaping.rows[0].1.len() <= 6 * 20 + 64);
         }
         assert_eq!(
             frame(59 * 64, &mut scene),
@@ -2250,7 +2245,7 @@ mod tests {
         let without = [pane(1, rect(1, 0, 1, 10), 0, PaneContent::Lines(&text))];
         let system = build(&mut scene, &without, &mut atlas);
         assert!(system.shaped.is_empty(), "pane 1 kept its rows");
-        assert_eq!(scene.rows.len(), 1);
+        assert_eq!(scene.shaping.rows.len(), 1);
         // Back in the list, the pane starts over.
         let system = build(&mut scene, &with, &mut atlas);
         assert_eq!(system.shaped.len(), 1);

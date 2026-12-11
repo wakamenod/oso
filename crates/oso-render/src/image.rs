@@ -169,13 +169,14 @@ impl ImageRenderer {
 
     /// Uploads what `draws` needs that the GPU does not hold yet, keeps of what no draw needs
     /// only the most recently drawn up to [`KEPT_UNDRAWN`], and writes the instances. The scene
-    /// keeps at most [`MAX_IMAGES`] pictures and [`MAX_MARKS`] marks.
+    /// keeps at most [`MAX_IMAGES`] pictures and [`MAX_MARKS`] marks. Returns the bytes written.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         draws: &[ImageDraw],
-    ) {
+    ) -> u64 {
+        let mut bytes = 0;
         for kept in &mut self.kept {
             kept.used = false;
         }
@@ -201,6 +202,7 @@ impl ImageRenderer {
             let at = match self.kept.iter().position(same) {
                 Some(at) => at,
                 None => {
+                    bytes += length;
                     self.kept.push(self.upload(device, queue, image));
                     self.kept.len() - 1
                 }
@@ -210,9 +212,11 @@ impl ImageRenderer {
             self.drawn.push(Some(at));
             instances.push(draw.instance);
         }
-        if !instances.is_empty() {
-            queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&instances));
+        let written: &[u8] = bytemuck::cast_slice(&instances);
+        if !written.is_empty() {
+            queue.write_buffer(&self.instances, 0, written);
         }
+        bytes += written.len() as u64;
         // What no picture of this frame uses goes past what is kept; the indices of those that
         // stay move down.
         let stays = stays(self.kept.iter().map(|kept| Stay {
@@ -232,6 +236,7 @@ impl ImageRenderer {
         }
         let mut stays = stays.into_iter();
         self.kept.retain(|_| stays.next().unwrap_or(false));
+        bytes
     }
 
     /// A texture holding `image`, and its bind group.

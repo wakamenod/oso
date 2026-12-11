@@ -182,6 +182,15 @@ pub struct FrameTimes {
     pub prepared: std::time::Duration,
     /// From the start of [`RenderState::draw`]: the frame was encoded, submitted and presented.
     pub presented: std::time::Duration,
+    /// Within `prepared`: how long the scene took to build, shaping and rasterizing included.
+    pub scene: std::time::Duration,
+    /// Rows the frame shaped, and rows it drew as they were shaped before.
+    pub rows_shaped: u64,
+    pub rows_reused: u64,
+    /// Glyphs the frame rasterized.
+    pub glyphs_rasterized: u64,
+    /// Bytes the frame wrote to the GPU: glyphs, pictures and instances.
+    pub bytes_uploaded: u64,
 }
 
 impl RenderState {
@@ -417,14 +426,19 @@ impl RenderState {
 
     /// Shapes, rasterizes and uploads what one frame of `panes` draws, with at
     /// most `budget` new glyphs, its background at `alpha` (ADR 0257). Touches the queue, not
-    /// the surface.
-    fn prepare_frame(&mut self, panes: &[Pane<'_>], budget: &mut RasterBudget, alpha: f32) {
+    /// the surface. Returns what it did.
+    fn prepare_frame(
+        &mut self,
+        panes: &[Pane<'_>],
+        budget: &mut RasterBudget,
+        alpha: f32,
+    ) -> paint::FrameWork {
         let systems = TextSystems {
             base: &mut *self.text_system,
             scaled: &mut *self.scaled_system,
         };
         let gpu = (&self.device, &self.queue);
-        self.painter.prepare(gpu, systems, panes, budget, alpha);
+        self.painter.prepare(gpu, systems, panes, budget, alpha)
     }
 }
 

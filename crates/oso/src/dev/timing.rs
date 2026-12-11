@@ -65,6 +65,33 @@ pub struct FrameSpans {
     /// From `rendering`: prepared on the CPU, and presented.
     pub prepared: Duration,
     pub presented: Duration,
+    /// What the renderer did for it.
+    pub work: FrameWork,
+}
+
+/// What the renderer did for a frame: how long its scene took to build, the rows it shaped and
+/// those it reused, the glyphs it rasterized and the bytes it wrote to the GPU.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FrameWork {
+    pub scene: Duration,
+    pub rows_shaped: u64,
+    pub rows_reused: u64,
+    pub glyphs: u64,
+    pub bytes: u64,
+}
+
+impl FrameWork {
+    /// As `frame_work` reports it: the scene's time in microseconds, then the counts.
+    fn sample(&self) -> [u32; 5] {
+        let count = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+        [
+            micros_u32(self.scene),
+            count(self.rows_shaped),
+            count(self.rows_reused),
+            count(self.glyphs),
+            count(self.bytes),
+        ]
+    }
 }
 
 impl FrameSpans {
@@ -102,6 +129,8 @@ pub struct Timings {
     /// The UI thread's time on each presented frame, in microseconds: to the renderer's start,
     /// then its preparing. For the sessions benchmark (ADR 0121). Taken by `take`.
     ui_frame_us: Vec<u32>,
+    /// What the renderer did for each presented frame, beside `ui_frame_us`. Taken by `take`.
+    frame_work: Vec<[u32; 5]>,
     /// How many agent sessions the modeline counts as needing input, as of the last frame.
     needs_input: u16,
     /// That count went up since the last frame presented.
@@ -191,6 +220,7 @@ impl Timings {
             review_text: None,
             review_frames: Vec::new(),
             ui_frame_us: Vec::new(),
+            frame_work: Vec::new(),
             needs_input: 0,
             needs_input_rose: false,
             needs_input_frames: Vec::new(),
@@ -289,6 +319,7 @@ impl Timings {
         {
             let ui = frame.taking_in() + frame.prepared;
             self.ui_frame_us.push(micros_u32(ui));
+            self.frame_work.push(frame.work.sample());
         }
         for (received, handled) in self.waiting_keys.drain(..) {
             if self.key_latency_us.len() < MAX_KEY_SAMPLES {
@@ -351,6 +382,7 @@ impl Timings {
             },
             "review_frames": reviews,
             "ui_frame_us": std::mem::take(&mut self.ui_frame_us),
+            "frame_work": std::mem::take(&mut self.frame_work),
             "needs_input_frames": std::mem::take(&mut self.needs_input_frames),
         })
     }
@@ -372,7 +404,7 @@ fn unix_now() -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use super::{FrameSpans, HandledKey, MAX_KEY_SAMPLES, Timings};
+    use super::{FrameSpans, FrameWork, HandledKey, MAX_KEY_SAMPLES, Timings};
     use serde_json::{Value, json};
     use std::time::{Duration, Instant};
 
@@ -427,6 +459,42 @@ mod tests {
         assert!(samples[0].as_u64().unwrap() >= 2000, "{samples:?}");
     }
 
+    /// Each presented frame says what the renderer did for it, and a withheld one says nothing
+    /// (ADR 0060).
+    #[test]
+    fn a_frame_says_what_the_renderer_did_and_a_withheld_frame_says_nothing() {
+        let mut timings = timings();
+        let started = Instant::now();
+        let spans = FrameSpans {
+            started,
+            rendering: started,
+            acquired: Duration::ZERO,
+            prepared: Duration::from_micros(900),
+            presented: Duration::from_micros(1000),
+            work: FrameWork {
+                scene: Duration::from_micros(700),
+                rows_shaped: 36,
+                rows_reused: 4,
+                glyphs: 120,
+                bytes: 1 << 40,
+            },
+        };
+        timings.frame_spans(spans);
+        timings.frame_presented(true, false);
+        timings.frame_presented(true, false);
+        let taken = timings.take();
+        let max = u64::from(u32::MAX);
+        assert_eq!(
+            taken["frame_work"],
+            json!([[700, 36, 4, 120, max]]),
+            "one frame told its spans; a count past u32 saturates"
+        );
+        assert_eq!(timings.take()["frame_work"], json!([]), "taken");
+        timings.frame_spans(spans);
+        timings.frame_presented(true, true);
+        assert_eq!(timings.take()["frame_work"], json!([]));
+    }
+
     #[test]
     fn a_sampled_key_says_where_its_time_went_and_a_withheld_frame_says_nothing() {
         let mut timings = timings();
@@ -440,6 +508,7 @@ mod tests {
             acquired: Duration::from_micros(1000),
             prepared: Duration::from_micros(400),
             presented: Duration::from_micros(500),
+            work: FrameWork::default(),
         };
         timings.frame_spans(spans);
         timings.frame_presented(true, false);

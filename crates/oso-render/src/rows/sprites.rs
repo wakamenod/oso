@@ -1,0 +1,56 @@
+//! Marks drawn as images in a row (ADR 0231): each in place of its grapheme's glyphs.
+//!
+//! Must not depend on: the GPU or `text`.
+
+use crate::grid::{Grapheme, PlacedGlyph};
+use crate::sprite::{GlyphRef, Sprite};
+
+/// Puts each mark of `sprites`, a grapheme's index and its mark, in place of the glyphs of its
+/// grapheme in `glyphs`: one glyph over the grapheme's cells. A mark's grapheme is a piece of
+/// its own, so its glyphs are those at its column. `glyphs` stay sorted by column.
+///
+/// A mark that [spills](Sprite::spills) followed by a plain space in `text` has room for one
+/// cell more: drawing lets it spill there, larger, where that cell allows (ADR 0231). It still
+/// takes its own cells.
+pub(super) fn place_sprites(
+    text: &str,
+    graphemes: &[Grapheme],
+    sprites: &[(usize, Sprite)],
+    glyphs: &mut Vec<PlacedGlyph>,
+) {
+    if sprites.is_empty() {
+        return;
+    }
+    for &(index, sprite) in sprites {
+        let Some(grapheme) = graphemes.get(index) else {
+            continue;
+        };
+        glyphs.retain(|glyph| glyph.column != grapheme.column);
+        let cells = grapheme.cells.max(1);
+        let room = cells + u32::from(sprite.spills() && space_after(text, graphemes, index));
+        let at = glyphs.partition_point(|glyph| glyph.column < grapheme.column);
+        glyphs.insert(
+            at,
+            PlacedGlyph {
+                key: GlyphRef::Sprite(sprite, room),
+                column: grapheme.column,
+                cells,
+                offset: [0.0, 0.0],
+                face: grapheme.face,
+            },
+        );
+    }
+}
+
+/// Whether the grapheme after the one at `index` is a plain space in the next cell.
+fn space_after(text: &str, graphemes: &[Grapheme], index: usize) -> bool {
+    let (Some(grapheme), Some(next)) = (graphemes.get(index), graphemes.get(index + 1)) else {
+        return false;
+    };
+    let end = graphemes
+        .get(index + 2)
+        .map_or(text.len(), |after| after.byte as usize);
+    next.column == grapheme.column + grapheme.cells.max(1) as usize
+        && next.cells == 1
+        && text.get(next.byte as usize..end) == Some(" ")
+}

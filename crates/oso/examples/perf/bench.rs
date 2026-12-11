@@ -19,6 +19,7 @@ use crate::files::{self, TempDir};
 use crate::process;
 use crate::report::{Gpu, Report, max, median, percentile};
 
+mod cjk_page;
 mod compose;
 mod conversations;
 mod dired;
@@ -35,7 +36,7 @@ mod syntax;
 mod windows;
 
 use compose::composing;
-use edits::{deleting, extended_command, prompting};
+use edits::{deleting, extended_command, prompting, text_bytes, typed_bytes, typing};
 use startup::startup;
 
 const MB: u64 = 1024 * 1024;
@@ -143,13 +144,14 @@ impl Lcg {
 }
 
 /// Runs only the phase named `phase`, to try one out: `lsp`, the typing with a language server
-/// attached.
+/// attached, or `cjk_page`, the paging through CJK text.
 pub fn run_only(exe: &Path, scale: &Scale, phase: &str) -> Result<Report, String> {
     let mut report = Report::new();
     report.commit = commit();
     match phase {
         "lsp" => lsp::lsp(exe, scale.key_runs, scale.keys, &mut report)?,
-        _ => return Err(format!("--only knows `lsp`, not `{phase}`")),
+        "cjk_page" => cjk_page::cjk_page(exe, scale, &mut report)?,
+        _ => return Err(format!("--only knows `lsp` and `cjk_page`, not `{phase}`")),
     }
     Ok(report)
 }
@@ -182,6 +184,7 @@ pub fn run_all(exe: &Path, scale: &Scale) -> Result<Report, String> {
     sessions::sessions(exe, scale.key_runs, &mut report)?;
     conversations::conversations(exe, scale.key_runs, scale.keys, &mut report)?;
     lsp::lsp(exe, scale.key_runs, scale.keys, &mut report)?;
+    cjk_page::cjk_page(exe, scale, &mut report)?;
 
     log_step("opening a large file");
     let open = dir.file("open.txt");
@@ -325,46 +328,6 @@ fn check_jumps(app: &mut App) -> Result<(), String> {
         return Err(format!("M-< went to {offset}"));
     }
     settle(app).map(|_| ())
-}
-
-/// The bytes `count` keys from `keys` type, with a line break of one byte.
-fn typed_bytes(keys: &[&str], count: usize) -> u64 {
-    let bytes = |key: &&str| {
-        if matches!(*key, "SPC" | "RET") {
-            1
-        } else {
-            key.len()
-        }
-    };
-    keys.iter().cycle().take(count).map(bytes).sum::<usize>() as u64
-}
-
-/// The size of the text.
-fn text_bytes(app: &mut App) -> Result<u64, String> {
-    let state = app.call("get-state", None)?;
-    let bytes = state["buffer"]["bytes"].as_u64();
-    bytes.ok_or("no buffer size in get-state".to_owned())
-}
-
-/// Key press to presented frame while typing `keys`, for `count` keys after a
-/// warm-up for their glyphs. Fails unless each key drew a frame and the text grew
-/// by what they type, so that it cannot go on measuring keys that have stopped
-/// typing.
-fn typing(app: &mut App, keys: &[&str], count: usize, rng: &mut Lcg) -> Result<Vec<f64>, String> {
-    paced_keys(app, keys, keys.len() * 2, rng)?;
-    let before = text_bytes(app)?;
-    let samples = paced_keys(app, keys, count, rng)?;
-    let after = text_bytes(app)?;
-    let typed = typed_bytes(keys, count);
-    if after != before + typed {
-        return Err(format!(
-            "{count} keys should type {typed} bytes, and took the text from {before} to {after}"
-        ));
-    }
-    if samples.len() != count {
-        return Err(format!("{count} typed keys drew {} frames", samples.len()));
-    }
-    Ok(samples)
 }
 
 /// Key press to presented frame on a screen of mixed text, in new processes.
