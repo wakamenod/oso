@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Publishes a dist the Mac mini built, from the author's own Mac (ADR 0211).
+# Publishes a dist the dist user built, as the author's own user on the same Mac (ADR 0211,
+# ADR 0272).
 #
 #   dist-publish.sh publish N
-#       Takes dist-N's zip from the Mac mini (`ssh HOST get dist-N`), checks it again here,
+#       Takes dist-N's zip from the dist user (`ssh oso-dist get dist-N`), checks it again here,
 #       and publishes it to the private repository with the author's own `gh` login: a draft
 #       release dist-N with the zip, the line added to dists.txt, then the release made
-#       public. OSO_DIST_HOST names the ssh destination (dist@HOST) and OSO_DIST_REPOSITORY
+#       public. OSO_DIST_HOST names the ssh destination (dist@oso-dist) and OSO_DIST_REPOSITORY
 #       the private repository (OWNER/DISTS); neither is in this repository. Each the
 #       environment leaves unset or empty is taken from ~/.config/oso/dist.env (dist-env.sh).
 #   dist-publish.sh index-add INDEX LINE
@@ -82,7 +83,7 @@ publish() {
     local zip size sum read index_sha release assets asset_id asset_name asset_size asset_digest line
     [[ "$n" =~ ^[1-9][0-9]{0,8}$ ]] || die "N is a number from 1, with no leading zero"
     [ "$(uname -s)" = Darwin ] || die "just dist-publish runs on macOS"
-    [ -n "$host" ] || die "set OSO_DIST_HOST to the Mac mini's dist user, as dist@HOST"
+    [ -n "$host" ] || die "set OSO_DIST_HOST to the dist user's ssh destination, as dist@oso-dist"
     [[ "$repo" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] \
         || die "set OSO_DIST_REPOSITORY to the private repository, as OWNER/NAME"
     command -v gh >/dev/null || die "needs gh, logged in"
@@ -92,17 +93,17 @@ publish() {
     trap "rm -rf '$work'" EXIT
 
     # The zip, and nothing else, held to the largest size the index allows.
-    echo "taking dist-$n's zip from the Mac mini"
+    echo "taking dist-$n's zip from the dist user"
     # The login key may ask for its passphrase, which ssh reads from the terminal, not from
     # stdin (-n): BatchMode, which forbids asking, only when no one is at a terminal.
     local batch=no
     [ -t 0 ] || batch=yes
     (ulimit -f $((most_zip / 1024 + 1)); ssh -n -T -o BatchMode=$batch "$host" "get dist-$n" \
-        > "$work/download.zip") || die "could not take dist-$n from the Mac mini"
+        > "$work/download.zip") || die "could not take dist-$n from the dist user"
     size=$(wc -c < "$work/download.zip" | tr -d ' ')
     [ "$size" -gt 0 ] && [ "$size" -le "$most_zip" ] || die "the zip is empty or too large"
 
-    # Checked again here, apart from the Mac that made it. A `._` entry would land as a file in
+    # Checked again here, as another user than the one that made it (ADR 0272). A `._` entry would land as a file in
     # the sealed app, and fail below as a broken seal: said here as what it is.
     "$(dirname "${BASH_SOURCE[0]}")/app-bundle.sh" check-zip "$work/download.zip"
     mkdir "$work/unpacked"

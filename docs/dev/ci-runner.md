@@ -24,9 +24,10 @@ asked for before, so a branch that has not merged `main` since still runs both j
 one after the other. Never give `oso-mac-2` the label `oso`: two e2e runs at once would take
 the focus from each other.
 
-The same Mac also builds dists, as a user of its own that holds the Developer ID key
-([dist-build.md](dist-build.md), ADR 0210). The runners' user never runs anything as that
-user, nor holds its key.
+Dists are no longer built on this Mac: they are built on the author's own Mac
+([dist-build.md](dist-build.md), ADR 0272). Until the first dist built there is published, the
+`dist` user set up here by ADR 0210 stays as it was; the runners' user never runs anything as
+that user, nor holds its key.
 
 This page sets them up, keeps them running and removes them. The author does all of it by
 hand. No step is run by CI or by an agent.

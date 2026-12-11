@@ -8,18 +8,20 @@
 #          tag dist-N exists already, its commit); the self-built CEF lines of that commit's
 #          packaging/cef/self-builds.txt that have not expired, read with `git show`. With no
 #          N, it picks one (see pick-n), says which and why, and asks before going on.
-#       2. Each such tarball onto the dist build Mac, unless it is there with its SHA-256:
-#          checked here (OSO_CEF_TARBALLS, ~/cef-build/dist by default), copied with scp to a
-#          new private directory of OSO_DIST_ADMIN's, then installed root-owned into
-#          /usr/local/oso-dist/cef by one `ssh -t` in which the author types the admin
-#          password for sudo. The staged and the installed copies are checked; tarballs the
-#          commit's list no longer names are removed.
+#       2. Each such tarball into /usr/local/oso-dist/cef on this Mac, which builds the dist
+#          too (ADR 0272), unless it is there with its SHA-256: checked here
+#          (OSO_CEF_TARBALLS, ~/cef-build/dist by default), then installed root-owned by one
+#          `sudo -k` in which the author types their own password. As root, it copies the
+#          tarball into a new folder of root's, checks that copy and the installed one, and
+#          removes tarballs the commit's list no longer names. -k: sudo asks every time and
+#          leaves no ticket on the terminal.
 #       3. The tag: `git tag -s` with the author's own key, once signing-key has found that the
 #          key cannot sign without the author. Then pushed, and read back from GitHub.
-#       4. `ssh -t OSO_DIST_HOST dist-N`: the author types the keychain password. Its output
+#       4. `ssh -t OSO_DIST_HOST dist-N`, under caffeinate so the Mac does not sleep on power
+#          (sleep locks the keychain): the author types the keychain password. Its output
 #          must name the commit and, for a self-built CEF, that line's SHA-256.
 #       5. `just dist-publish N`, whose SHA-256 must be step 4's.
-#       With `publish`, it starts at step 5, for a dist-N the dist build Mac built already. Run
+#       With `publish`, it starts at step 5, for a dist-N the dist user built already. Run
 #       again with the same N, it skips what is done (the tarball installed, the tag pushed).
 #       No password or key is stored or passed: each is typed at the prompt that asks for it.
 #       The output of steps 4 and 5 is kept in target/dist-release/.
@@ -39,14 +41,14 @@
 #       dist-<number> tag is above LAST (pushed, but never published), else `N new`, one above
 #       both. Other tags are ignored.
 #   dist-release.sh build-result FILE N
-#       From the output of `ssh -t dist@HOST dist-N` in FILE: `commit zip-sha256 cef-version
+#       From the output of `ssh -t oso-dist dist-N` in FILE: `commit zip-sha256 cef-version
 #       cdn|SHA256`.
 #   dist-release.sh publish-result FILE N
 #       From the output of `just dist-publish N` in FILE: the zip's SHA-256.
 #
-# OSO_DIST_HOST (dist@HOST) and OSO_DIST_REPOSITORY (OWNER/DISTS) are dist-publish.sh's;
-# OSO_DIST_ADMIN (ADMIN@HOST) is the dist build Mac's admin, needed only to install a tarball.
-# None of them is in this repository. Each the environment leaves unset or empty is taken from
+# OSO_DIST_HOST (dist@oso-dist, the Host of ~/.ssh/config that reaches the build's own sshd on
+# 127.0.0.1) and OSO_DIST_REPOSITORY (OWNER/DISTS) are dist-publish.sh's. Neither is in this
+# repository. Each the environment leaves unset or empty is taken from
 # ~/.config/oso/dist.env, if there (dist-env.sh).
 set -euo pipefail
 
@@ -157,14 +159,15 @@ sha_of() {
     echo "${sum%% *}"
 }
 
-# Step 2 for one tarball: on the dist build Mac with its SHA-256, or put there.
+# Step 2 for one tarball: in cef_dir with its SHA-256, or put there as root's.
 install_cef() {
-    local admin=$1 version=$2 name=$3 size=$4 sha=$5 keep=$6 have local_dir staging script
-    have=$(ssh -n "$admin" "if [ -f '$cef_dir/$name' ]; then shasum -a 256 '$cef_dir/$name'; fi") \
-        || die "could not reach $admin to look for CEF $version"
-    if [ "${have%% *}" = "$sha" ]; then
-        echo "the dist build Mac holds CEF $version with its SHA-256 already"
-        return
+    local version=$1 name=$2 size=$3 sha=$4 keep=$5 have local_dir script
+    if [ -f "$cef_dir/$name" ]; then
+        have=$(sha_of "$cef_dir/$name")
+        if [ "$have" = "$sha" ]; then
+            echo "this Mac holds CEF $version with its SHA-256 already"
+            return
+        fi
     fi
     local_dir=${OSO_CEF_TARBALLS:-$HOME/cef-build/dist}
     [ -f "$local_dir/$name" ] && [ ! -L "$local_dir/$name" ] \
@@ -174,27 +177,33 @@ install_cef() {
     [ "$(sha_of "$local_dir/$name")" = "$sha" ] \
         || die "$name here does not have the SHA-256 of its line"
     echo "CEF $version here matches its line: $size bytes, SHA-256 $sha"
-    staging=$(ssh -n "$admin" "mktemp -d /tmp/oso-cef.XXXXXX") || die "could not make a folder on $admin"
-    [[ "$staging" =~ ^/tmp/oso-cef\.[A-Za-z0-9]{6}$ ]] || die "the staging folder's name does not fit"
-    scp -q "$local_dir/$name" "$admin:$staging/$name" || die "could not copy $name to $admin"
-    # Run by the admin's shell as one argument of bash -c, so it holds no single quote; its
-    # arguments are checked names and hashes. sudo asks for the admin password on the terminal.
+    # Run by root as one argument of bash -c; its arguments are checked names, sizes and
+    # hashes. Root reads the tarball from its standard input, opened here as this user, so it
+    # opens no path this user can change, reads at most one byte past the size, checks its own
+    # copy, so a change to the file here after the check above is caught, and installs it.
+    # shellcheck disable=SC2016 # expanded by root's bash, not here
     script='set -eu
-dir=$1 staging=$2 name=$3 sha=$4
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+dir=$1 name=$2 size=$3 sha=$4
 shift 4
-have=$(shasum -a 256 "$staging/$name" | cut -d " " -f 1)
-if [ "$have" != "$sha" ]; then
-    rm -rf "$staging"
-    echo "error: the copy on this Mac has the SHA-256 $have, not $sha" >&2
+staging=$(mktemp -d /private/tmp/oso-cef.XXXXXX)
+trap "rm -rf \"$staging\"" EXIT
+head -c $((size + 1)) > "$staging/$name"
+have=$(stat -f %z "$staging/$name")
+if [ "$have" != "$size" ]; then
+    echo "error: the copy as root has $have bytes, not $size" >&2
     exit 1
 fi
-echo "Type the admin password, to install $name as root:"
-sudo /usr/bin/install -d -o root -g wheel -m 755 "$dir"
-sudo /usr/bin/install -o root -g wheel -m 644 "$staging/$name" "$dir/$name"
-rm -rf "$staging"
+have=$(shasum -a 256 "$staging/$name" | cut -d " " -f 1)
+if [ "$have" != "$sha" ]; then
+    echo "error: the copy as root has the SHA-256 $have, not $sha" >&2
+    exit 1
+fi
+install -d -o root -g wheel -m 755 "$dir"
+install -o root -g wheel -m 644 "$staging/$name" "$dir/$name"
 have=$(shasum -a 256 "$dir/$name" | cut -d " " -f 1)
 if [ "$have" != "$sha" ]; then
-    sudo /bin/rm -f "$dir/$name"
+    rm -f "$dir/$name"
     echo "error: the installed copy has the SHA-256 $have, not $sha; it is removed" >&2
     exit 1
 fi
@@ -205,17 +214,18 @@ for old in "$dir"/cef_binary_*_macosarm64_minimal.tar.bz2; do
         if [ "$k" = "${old##*/}" ]; then kept=1; fi
     done
     if [ "$kept" = 0 ]; then
-        sudo /bin/rm -f "$old"
+        rm -f "$old"
         echo "removed ${old##*/}, which the list no longer names"
     fi
 done
 ls -l "$dir"'
-    # shellcheck disable=SC2086 # `keep` is checked file names, one argument each.
-    ssh -t "$admin" "/bin/bash -c '$script' oso-cef-install '$cef_dir' '$staging' '$name' '$sha' $keep" \
-        || die "installing CEF $version on $admin failed; nothing is built"
-    have=$(ssh -n "$admin" "shasum -a 256 '$cef_dir/$name'") || die "could not read $name back"
-    [ "${have%% *}" = "$sha" ] || die "$cef_dir/$name on $admin does not have its SHA-256"
-    echo "installed CEF $version on the dist build Mac: SHA-256 $sha"
+    echo "Type your password, for sudo to install $name as root:"
+    # shellcheck disable=SC2086,SC2024 # `keep` is checked file names, one argument each; the
+    # tarball is opened as this user on purpose.
+    /usr/bin/sudo -k /bin/bash -c "$script" oso-cef-install "$cef_dir" "$name" "$size" "$sha" \
+        $keep < "$local_dir/$name" || die "installing CEF $version failed; nothing is built"
+    [ "$(sha_of "$cef_dir/$name")" = "$sha" ] || die "$cef_dir/$name does not have its SHA-256"
+    echo "installed CEF $version in $cef_dir: SHA-256 $sha"
 }
 
 # Step 3: dist-N signed, pushed and read back, at `commit`.
@@ -227,7 +237,7 @@ tag() {
             || die "could not fetch the tag dist-$n"
     elif ! git rev-parse -q --verify "refs/tags/dist-$n" >/dev/null; then
         [ "$(git config gpg.format || true)" = ssh ] \
-            || die "git's gpg.format is not ssh: the dist build Mac checks ssh signatures alone"
+            || die "git's gpg.format is not ssh: the dist build checks ssh signatures alone"
         kind=$(signing_key "$(git config user.signingkey || true)")
         echo "signing dist-$n at $commit with $kind"
         git tag -s -m "dist-$n" "dist-$n" "$commit" || die "could not sign dist-$n"
@@ -315,11 +325,11 @@ pick_n() {
 
 release() {
     local n=${1:-} from=${2:-} host=${OSO_DIST_HOST:-} repo=${OSO_DIST_REPOSITORY:-}
-    local admin=${OSO_DIST_ADMIN:-} work commit index last lines keep="" line built published
+    local work commit index last lines keep="" line built published
     local result b_commit b_sum b_cef b_source p_sum picked="" how answer raw
     [ -z "$n" ] || number "$n"
     case "$from" in "" | publish) ;; *) die "the step to start from is 'publish' or none" ;; esac
-    [[ "$host" =~ $login_re ]] || die "OSO_DIST_HOST is not set as dist@HOST"
+    [[ "$host" =~ $login_re ]] || die "OSO_DIST_HOST is not set as dist@oso-dist (USER@HOST)"
     [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
         || die "OSO_DIST_REPOSITORY is not set as OWNER/NAME"
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "run it from oso's checkout"
@@ -344,7 +354,7 @@ release() {
             read -r n picked < <(pick_n "$work/tags" "$last")
             if [ "$picked" = resuming ]; then
                 echo "no N typed: resuming dist-$n, whose tag is on GitHub but not in dists.txt" \
-                    "(last dist-$last). If the dist build Mac built it already, stop here and run" \
+                    "(last dist-$last). If the dist user built it already, stop here and run" \
                     "just dist-release $n publish"
             else
                 echo "no N typed: dist-$n, one above dists.txt's last (dist-$last) and every dist tag"
@@ -377,14 +387,12 @@ release() {
         if git cat-file -e "$commit:packaging/cef/self-builds.txt" 2>/dev/null; then
             git show "$commit:packaging/cef/self-builds.txt" > "$work/self-builds.txt"
             lines=$(self_lines "$work/self-builds.txt" "$(date -u +%F)")
-            keep=$(self_names "$work/self-builds.txt" | sed "s/.*/'&'/" | tr '\n' ' ')
+            keep=$(self_names "$work/self-builds.txt" | tr '\n' ' ')
         fi
         if [ -n "$lines" ]; then
-            [[ "$admin" =~ $login_re ]] || die "OSO_DIST_ADMIN is not set as ADMIN@HOST"
-            # The list on fd 3, so that stdin stays the terminal: sudo asks for the admin
-            # password through `ssh -t`, and a non-tty ssh would read the list's next lines.
+            # The list on fd 3, so that stdin stays the terminal, where sudo asks.
             while read -r version name size sha <&3; do
-                install_cef "$admin" "$version" "$name" "$size" "$sha" "$keep" 3<&-
+                install_cef "$version" "$name" "$size" "$sha" "$keep" 3<&-
             done 3<<< "$lines"
         else
             echo "the commit lists no self-built CEF in use: the dist takes the CDN's"
@@ -394,8 +402,10 @@ release() {
         tag "$n" "$commit"
 
         # 4. The build.
-        echo "building dist-$n on $host; type the dist user's keychain password when asked"
-        ssh -t "$host" "dist-$n" | tee "$built" || die "the build of dist-$n failed; see $built"
+        echo "building dist-$n as $host; type the dist user's keychain password when asked"
+        # caffeinate: a Mac that sleeps mid-build locks the keychain, and the build fails.
+        caffeinate -i -s ssh -t "$host" "dist-$n" | tee "$built" \
+            || die "the build of dist-$n failed; see $built"
         result=$(build_result "$built" "$n")
         read -r b_commit b_sum b_cef b_source <<< "$result"
         [ "$b_commit" = "$commit" ] || die "dist-$n was built from $b_commit, not $commit"

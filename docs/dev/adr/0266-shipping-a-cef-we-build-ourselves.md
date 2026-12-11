@@ -1,6 +1,7 @@
 # 0266. Shipping a CEF we build ourselves
 
-- Status: Accepted (the author, 2026-12-11, through the orchestrator), amended by 0267
+- Status: Accepted (the author, 2026-12-11, through the orchestrator), amended by 0267 and by
+  [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (a local `sudo install`)
 - Date: 2026-12-11
 
 The author approved the draft with each recommended choice.

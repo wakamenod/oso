@@ -1,7 +1,8 @@
 # 0211. Publishing a dist
 
 - Status: Accepted (the author, 2026-12-02); amended by
-  [ADR 0212](0212-a-dist-updates-itself.md) (the build number)
+  [ADR 0212](0212-a-dist-updates-itself.md) (the build number) and by
+  [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (the zip from the same Mac, as another user)
 - Date: 2026-12-02
 
 ## Context

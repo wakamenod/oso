@@ -10,7 +10,7 @@
 # `~/` expanded. Only the keys of dist_env_keys are taken, each once. It must be a regular
 # file of the user's, mode 600 or 644. Anything else stops the script with why.
 
-dist_env_keys="OSO_DIST_HOST OSO_DIST_REPOSITORY OSO_DIST_ADMIN OSO_CEF_TARBALLS SSH_SK_PROVIDER"
+dist_env_keys="OSO_DIST_HOST OSO_DIST_REPOSITORY OSO_CEF_TARBALLS SSH_SK_PROVIDER"
 
 dist_env() {
     local config file line n=0 key value owner mode k from said="" taken=" "
@@ -36,6 +36,9 @@ dist_env() {
             [[ "$line" =~ $line_re ]] \
                 || die "$file, line $n: not KEY=VALUE (no quotes, no spaces around the value)"
             key=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+            # The admin of the Mac mini's build, gone with it (ADR 0272).
+            [ "$key" != OSO_DIST_ADMIN ] \
+                || die "$file, line $n: OSO_DIST_ADMIN is no longer used (ADR 0272): remove the line"
             case " $dist_env_keys " in
                 *" $key "*) ;;
                 *) die "$file, line $n: $key is not one of $dist_env_keys" ;;

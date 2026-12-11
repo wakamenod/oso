@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The dist build's own sshd (ADR 0272): launchd listens on 127.0.0.1 alone, at the port
+  dist-setup.sh writes for @PORT@, with no Bonjour, and runs Apple's sshd in inetd mode for each
+  connection, with the dist build's configuration alone. Remote Login stays off. dist-setup.sh
+  installs it as /Library/LaunchDaemons/io.github.wakamenod.oso.dist-sshd.plist, root's.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>io.github.wakamenod.oso.dist-sshd</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/sbin/sshd</string>
+        <string>-i</string>
+        <string>-f</string>
+        <string>/usr/local/etc/oso-dist/sshd_config</string>
+    </array>
+    <key>inetdCompatibility</key>
+    <dict>
+        <key>Wait</key>
+        <false/>
+    </dict>
+    <key>Sockets</key>
+    <dict>
+        <key>Listeners</key>
+        <dict>
+            <key>SockNodeName</key>
+            <string>127.0.0.1</string>
+            <key>SockServiceName</key>
+            <string>@PORT@</string>
+            <key>SockFamily</key>
+            <string>IPv4</string>
+            <key>SockType</key>
+            <string>stream</string>
+        </dict>
+    </dict>
+    <key>StandardErrorPath</key>
+    <string>/dev/null</string>
+</dict>
+</plist>

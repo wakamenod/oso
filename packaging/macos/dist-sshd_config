@@ -1,0 +1,25 @@
+# The dist build's own sshd configuration (ADR 0272), the whole of it: it includes no system
+# file but Apple's choice of algorithms, so neither a macOS update nor Remote Login changes it.
+# dist-setup.sh installs it as /usr/local/etc/oso-dist/sshd_config, root's, with @USER@ the dist
+# user. launchd runs `sshd -i -f` with it for each connection to 127.0.0.1 (dist-sshd.plist).
+HostKey /usr/local/etc/oso-dist/ssh_host_ed25519_key
+Include /etc/ssh/crypto.conf
+UsePAM yes
+AuthenticationMethods publickey
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AllowUsers @USER@@127.0.0.1
+AuthorizedKeysFile /usr/local/etc/oso-dist/authorized_keys
+ForceCommand /usr/local/libexec/oso-dist/dist-build
+DisableForwarding yes
+AllowAgentForwarding no
+AllowTcpForwarding no
+AllowStreamLocalForwarding no
+X11Forwarding no
+PermitTunnel no
+PermitUserRC no
+PermitUserEnvironment no
+MaxAuthTries 2
+LoginGraceTime 20

@@ -4,6 +4,7 @@
   shared between builds), by [ADR 0211](0211-publishing-a-dist.md) (`get dist-N`) and by
   [ADR 0212](0212-a-dist-updates-itself.md) (the build number) and by
   [ADR 0266](0266-shipping-a-cef-we-build-ourselves.md) (a root-owned folder of self-built CEF)
+  and by [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (the author's MacBook instead of the Mac mini)
 - Date: 2026-12-02
 
 ## Context

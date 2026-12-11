@@ -279,20 +279,21 @@ install-devid dir="" app="":
     fi
     OSO_SIGN_IDENTITY="$identity" OSO_BROWSER=1 {{just_executable()}} install "$1" "$2"
 
-# The author's step after the Mac mini built dist-N (ADR 0211): takes its zip over ssh from
-# OSO_DIST_HOST (dist@HOST), checks it again here, and publishes it to the private repository
-# OSO_DIST_REPOSITORY (OWNER/NAME) with the person's own gh login, adding it to dists.txt.
-# Publish dist-N, built on the Mac mini, to the private repository of dists
+# The author's step after the dist user built dist-N (ADR 0211, ADR 0272): takes its zip over
+# ssh from OSO_DIST_HOST (dist@oso-dist, the build's own sshd on 127.0.0.1), checks it again
+# here, and publishes it to the private repository OSO_DIST_REPOSITORY (OWNER/NAME) with the
+# person's own gh login, adding it to dists.txt.
+# Publish dist-N, built by the dist user, to the private repository of dists
 [positional-arguments]
 dist-publish n:
     packaging/macos/dist-publish.sh publish "$1"
 
-# The author's one command after a merge (ADR 0267): dist-N from main, in order: the self-built
-# CEF the commit lists onto the dist build Mac (OSO_DIST_ADMIN types the admin password), the
-# tag signed with the author's key, `ssh -t OSO_DIST_HOST dist-N` (the keychain password), and
-# dist-publish, checking the SHA-256 at each hop. With no N it picks one, says why and asks;
-# `just dist-release N publish` starts at the publish, for a dist-N built already. No password
-# or key is stored or passed.
+# The author's one command after a merge (ADR 0267, ADR 0272): dist-N from main, in order: the
+# self-built CEF the commit lists into /usr/local/oso-dist/cef (one `sudo -k`, the author's own
+# password), the tag signed with the author's key, `ssh -t OSO_DIST_HOST dist-N` under
+# caffeinate (the keychain password), and dist-publish, checking the SHA-256 at each hop. With
+# no N it picks one, says why and asks; `just dist-release N publish` starts at the publish, for
+# a dist-N built already. No password or key is stored or passed.
 # Build, sign and publish dist-N from main in one go: CEF install, signed tag, build, publish
 [positional-arguments]
 dist-release *args:
@@ -302,7 +303,7 @@ dist-release *args:
 # list, signed with the Developer ID that OSO_SIGN_IDENTITY names and a secure timestamp,
 # notarized through the notarytool keychain profile OSO_NOTARY_PROFILE names, stapled and
 # zipped (ADR 0205), with OSO_DIST_NUMBER as its build number (ADR 0212). Only the person runs
-# it, or the Mac mini's dist-build.sh for them: it uses their keychain.
+# it, or the dist user's dist-build.sh for them: it uses their keychain.
 # Make target/dist/oso-VERSION-arm64.zip with the browser from a clean tree, signed with a Developer ID and notarized
 dist:
     #!/usr/bin/env bash
@@ -328,7 +329,7 @@ dist:
         echo "  (\`xcrun notarytool store-credentials\`, with an App Store Connect API key)"
         exit 1
     }
-    # The build number, the N of the dist-N tag the Mac mini builds from: a dist install takes
+    # The build number, the N of the dist-N tag the dist user builds from: a dist install takes
     # only a build whose number is above its own (ADR 0212).
     number="${OSO_DIST_NUMBER:-}"
     [[ "$number" =~ ^[1-9][0-9]{0,8}$ ]] || {
@@ -620,8 +621,8 @@ snapshots-pending:
 # The packaging scripts' tests, on sample text and throwaway ssh keys: nothing here reads a
 # keychain, only the bundle test signs, ad hoc, stand-in programs in a temporary directory, the
 # dist build's tag check fetches from a temporary repository, the dists index is written to
-# temporary files, the one-command release runs against stand-in ssh, scp, sudo, gh and just
-# and a temporary repository, and the CEF lists' tests and a self-built CEF's choice fetch
+# temporary files, the one-command release runs against stand-in ssh, sudo, caffeinate, gh and
+# just and a temporary repository, and the CEF lists' tests and a self-built CEF's choice fetch
 # nothing
 # Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists, a self-built CEF's choice and the pre-commit hook's match for git commit
 script-tests:
