@@ -16,6 +16,7 @@ pub(crate) mod find;
 pub(crate) mod page;
 pub(crate) mod page_list;
 
+use oso_core::buffer::EditError;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::BrowserRequest;
 
@@ -213,7 +214,29 @@ pub const COMMANDS: &[Command] = &[
         run: rollback_confirmed,
         state: None,
     },
+    Command {
+        name: "oso-version",
+        doc: "Show oso's version and the versions of CEF and Chromium it runs, as Emacs's emacs-version.\n\nOne line in the echo area and *Messages*, such as `oso 0.1.0 (dist-3), CEF 160.0.2+g958fac9, Chromium 160.0.8195.7`: the dist's number if this oso is a dist, then the versions the loaded CEF library gives. Before the browser has loaded, it is the CEF that oso.app holds, marked (not loaded), and `CEF not loaded` when oso.app says none. It never loads CEF itself. With a prefix argument (C-u), the line is inserted at point instead.",
+        args: ArgSpec::None,
+        // The agent channel gives a command that reads no argument no prefix either, so from
+        // there it only says the line.
+        reach: Reach::Look,
+        run: version,
+        state: None,
+    },
 ];
+
+/// `oso-version`: asks the host, which knows the bundle and the loaded CEF, for the line; with
+/// a prefix argument, to insert it, refused first in a read-only buffer.
+fn version(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let insert = args.raw().is_some();
+    if insert && let Some(reason) = ctx.editor.current().1.read_only() {
+        return Err(EditError::ReadOnly(reason).into());
+    }
+    ctx.editor
+        .request_browser(BrowserRequest::Version { insert });
+    Ok(())
+}
 
 fn open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor
@@ -408,6 +431,38 @@ mod tests {
             editor.take_browser_requests(),
             [BrowserRequest::Open("rust lifetimes".into())]
         );
+    }
+
+    #[test]
+    fn the_version_is_asked_of_the_host_and_a_prefix_inserts_it() {
+        use oso_core::buffer::Buffer;
+        use oso_core::command::Prefix;
+        use oso_core::editor::Editor;
+
+        let mut editor = editor("text");
+        let (result, effects) = run(&mut editor, "oso-version", Args::NONE);
+        assert_eq!(result, Ok(()));
+        assert!(!effects.redraw, "the host draws once it said it");
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::Version { insert: false }]
+        );
+        for prefix in [Prefix::Universal(4), Prefix::Number(2), Prefix::Negative] {
+            let (result, _) = run(&mut editor, "oso-version", Args::with_prefix(Some(prefix)));
+            assert_eq!(result, Ok(()));
+            assert_eq!(
+                editor.take_browser_requests(),
+                [BrowserRequest::Version { insert: true }]
+            );
+        }
+        // An invalid byte makes a buffer read-only: nothing is asked to go in.
+        let mut editor = Editor::with_buffer(Buffer::from_bytes("t", b"ab\xE9\n"));
+        let universal = Args::with_prefix(Some(Prefix::Universal(4)));
+        let (result, _) = run(&mut editor, "oso-version", universal);
+        assert_eq!(result, Err("Buffer is read-only".to_owned()));
+        assert!(editor.take_browser_requests().is_empty());
+        let (result, _) = run(&mut editor, "oso-version", Args::NONE);
+        assert_eq!(result, Ok(()), "only said: a read-only buffer is no matter");
     }
 
     #[test]

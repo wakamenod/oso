@@ -291,15 +291,20 @@ pub(super) fn mark_bad(browser: &Path, number: u32) -> Result<(), String> {
     kept::mark_bad(&browser.join(DIR), number).map_err(|e| e.to_string())
 }
 
+/// The bundle `app`'s number as a dist (ADR 0212), its `CFBundleVersion`: `None` if it holds
+/// no `distribution` mark or no such number.
+#[must_use]
+pub fn dist_number(app: &Path) -> Option<u32> {
+    if !install::is_distribution(app) {
+        return None;
+    }
+    let plist = read_plist(app).ok()?;
+    plist_string(&plist, "CFBundleVersion").and_then(|n| number(&n))
+}
+
 /// What the bundle `app` is, if it is a dist that updates itself.
 pub(super) fn own(app: &Path) -> Result<Own, AppError> {
-    if !install::is_distribution(app) {
-        return Err(AppError::NotADist);
-    }
-    let plist = read_plist(app).map_err(|_| AppError::NotADist)?;
-    let number = plist_string(&plist, "CFBundleVersion")
-        .and_then(|n| number(&n))
-        .ok_or(AppError::NotADist)?;
+    let number = dist_number(app).ok_or(AppError::NotADist)?;
     let team = signature::own_team()
         .ok()
         .flatten()

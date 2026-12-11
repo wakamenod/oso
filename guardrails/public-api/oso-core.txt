@@ -1765,6 +1765,8 @@ pub oso_core::editor::BrowserRequest::Scroll::page: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::ShowSitesPrompt
 pub oso_core::editor::BrowserRequest::Stop(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::UpdateCheck
+pub oso_core::editor::BrowserRequest::Version
+pub oso_core::editor::BrowserRequest::Version::insert: bool
 impl core::clone::Clone for oso_core::editor::BrowserRequest
 pub fn oso_core::editor::BrowserRequest::clone(&self) -> oso_core::editor::BrowserRequest
 impl core::cmp::Eq for oso_core::editor::BrowserRequest

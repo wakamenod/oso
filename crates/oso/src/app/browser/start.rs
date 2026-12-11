@@ -275,6 +275,7 @@ fn settle(waker: &Waker, trial: Trial, failed: Option<String>) {
                     installed: Some(None),
                     whole_app: None,
                     own: None,
+                    bundle: None,
                 };
                 waker.send(UserEvent::Browser(Told::Install(found)));
             }
@@ -343,8 +344,11 @@ impl App {
                     log::info!("the browser loads {} {}", ready.title, ready.version);
                 }
                 let said = loaded.extensions.said.clone();
+                let version = (loaded.framework.version())
+                    .map(|(cef, chromium)| (cef.to_owned(), chromium.to_owned()));
                 engine.phase = Phase::Loaded(Box::new(loaded));
                 drop(engine);
+                self.note_loaded_version(version);
                 for why in said {
                     if silent {
                         log::warn!("the browser, started ahead: {why}");

@@ -14,7 +14,7 @@ use oso_browser::update::{self, AppBuild, Identity, Step, Waiting};
 use oso_core::editor::BrowserRequest;
 use oso_core::minibuffer::{Kind, PromptId};
 
-use crate::app::browser::Told;
+use crate::app::browser::{Bundle, Told, read_bundle};
 use crate::app::{App, UserEvent};
 use crate::commands::browser::INSTALL_ANSWER;
 
@@ -47,6 +47,8 @@ pub enum Event {
         whole_app: Option<bool>,
         /// At start: this process's executable, read before any swap.
         own: Option<Option<Identity>>,
+        /// At start: what the bundle says of its versions, for `oso-version`.
+        bundle: Option<Bundle>,
     },
     /// The list fetched for the question gave the build waiting, or why not.
     Confirmed(Result<Waiting, String>),
@@ -130,9 +132,13 @@ impl App {
                 installed,
                 whole_app,
                 own,
+                bundle,
             } => {
                 if let Some(own) = own {
                     self.browser.install.own = own;
+                }
+                if let Some(bundle) = bundle {
+                    self.note_bundle(bundle);
                 }
                 if let Some(whole_app) = whole_app {
                     self.browser.install.whole_app = whole_app;
@@ -255,6 +261,7 @@ impl App {
                 | BrowserRequest::ListBookmarks
                 | BrowserRequest::BookmarkDeleteConfirmed
                 | BrowserRequest::Calendar
+                | BrowserRequest::Version { .. }
                 | BrowserRequest::QuoteNext => {}
             }
         }
@@ -555,8 +562,11 @@ pub(super) fn found(browser: &std::path::Path, own: Option<Option<Identity>>) ->
             installed: Some(None),
             whole_app: Some(false),
             own,
+            bundle: None,
         };
     };
+    // At start, before a rollback can change the bundle this process came from.
+    let bundle = own.is_some().then(|| read_bundle(&app));
     let said = own.map_or_else(Vec::new, |own| update::startup(browser, &app, own).said);
     let whole_app = update::is_distribution(&app);
     Event::Found {
@@ -567,6 +577,7 @@ pub(super) fn found(browser: &std::path::Path, own: Option<Option<Identity>>) ->
             .flatten(),
         installed: Some(update::installed_by_oso(browser, &app)),
         whole_app: Some(whole_app),
+        bundle,
         own,
     }
 }
