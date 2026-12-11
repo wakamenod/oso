@@ -1,6 +1,7 @@
 //! The text of `*Worktrees*` (ADR 0121, `worktree-list`): for each linked worktree of a
 //! repository, its path, branch, uncommitted and untracked counts, whether its branch is
-//! merged and how that was found, the sessions in it with their states, the oso buffers in it
+//! merged and how that was found, what it holds on this machine only (ADR 0275, section 3),
+//! the sessions in it with their states, the oso buffers in it
 //! with unsaved changes, its space, and whether `worktree-remove` would take it or why not.
 //!
 //! Must not depend on: `app`, `dispatch` or threads; this is a plain function over
@@ -16,6 +17,9 @@ use crate::git::printable;
 
 /// The longest a field of a row is shown.
 const MAX_FIELD: usize = 120;
+
+/// The heading's line for a repository with no remote (ADR 0275, section 3).
+const NO_REMOTE: &str = "No remote: every commit here is on this machine only.\n";
 
 /// One worktree as the list shows it.
 #[derive(Clone, Debug)]
@@ -50,16 +54,23 @@ pub struct RowText {
     /// Its worktree's path.
     pub path: PathBuf,
     pub lines: Vec<String>,
+    /// Its repository has no remote, which the heading says once.
+    pub no_remote: bool,
 }
 
 /// The text for rows already formatted, each by [`row_lines`], of the repository at `main`,
 /// `pending` more still being looked at.
 pub fn assemble(main: &Path, rows: &[RowText], pending: usize) -> Shown {
     let mut text = format!(
-        "Worktrees of {}    g: list again   D: remove the one at point\n\n",
+        "Worktrees of {}    g: list again   D: remove the one at point\n",
         printable(&main.display().to_string(), MAX_FIELD)
     );
     let mut line = 2;
+    if rows.iter().any(|row| row.no_remote) {
+        text.push_str(NO_REMOTE);
+        line += 1;
+    }
+    text.push('\n');
     let mut starts = Vec::with_capacity(rows.len());
     if rows.is_empty() && pending == 0 {
         text.push_str("No linked worktrees.\n");
@@ -117,6 +128,10 @@ pub fn row_lines(main: &Path, row: &Row) -> RowText {
         .as_ref()
         .map_or_else(|| "merge: not known".to_owned(), |m| m.how());
     lines.push(format!("  {changes}; {}", printable(&merged, MAX_FIELD)));
+    let left = (looked.leftovers.as_ref()).and_then(|left| left.words(&looked.ignored));
+    if let Some(left) = left {
+        lines.push(format!("  on this machine only: {left}"));
+    }
     if let Some(pull) = &row.pull {
         lines.push(format!("  {}", printable(pull, MAX_FIELD)));
     }
@@ -140,6 +155,7 @@ pub fn row_lines(main: &Path, row: &Row) -> RowText {
     RowText {
         path: listed.path.clone(),
         lines,
+        no_remote: looked.leftovers.as_ref().is_some_and(|left| left.no_remote),
     }
 }
 
@@ -160,6 +176,7 @@ mod tests {
     use super::{Row, render, row_at};
     use crate::git::ListedWorktree;
     use crate::sessions::worktree::checks::{Held, Looked};
+    use crate::sessions::worktree::leftovers::Leftovers;
     use crate::sessions::worktree::merged::Merged;
     use crate::sessions::worktree::porcelain::Status;
 
@@ -181,6 +198,7 @@ mod tests {
                 tip: None,
                 ahead: None,
                 ignored: Vec::new(),
+                leftovers: None,
                 external: Vec::new(),
                 registry_untold: None,
                 busy: Vec::new(),
@@ -268,6 +286,55 @@ mod tests {
         assert!(!shown.text.contains('\u{1b}'));
         let without = row("b", Status::default(), Merged::No("not merged".into()));
         assert!(!render(Path::new("/r"), &[without], 0).text.contains("PR #"));
+    }
+
+    #[test]
+    fn a_row_says_what_is_on_this_machine_only_and_the_heading_a_missing_remote() {
+        let mut left = row("a", Status::default(), Merged::No("not merged".into()));
+        left.looked.leftovers = Some(Leftovers {
+            unpushed: Some(2),
+            upstream: Some(false),
+            stashes: 1,
+            no_remote: false,
+        });
+        left.looked.ignored = vec![PathBuf::from(".env")];
+        let shown = render(Path::new("/r"), &[left.clone()], 0);
+        assert!(
+            shown.text.contains(
+                "; not merged\n  on this machine only: 2 commits on no remote (no upstream); \
+                 1 stash; ignored: .env\n"
+            ),
+            "{}",
+            shown.text
+        );
+        assert!(!shown.text.contains("No remote"));
+        assert_eq!(shown.rows[0].0, 2);
+        // Nothing left: no line.
+        let nothing = row("b", Status::default(), Merged::No("not merged".into()));
+        assert!(
+            !render(Path::new("/r"), &[nothing], 0)
+                .text
+                .contains("on this machine")
+        );
+        // No remote: said once, above the rows, which start a line later.
+        let local = Leftovers {
+            no_remote: true,
+            ..Leftovers::default()
+        };
+        let mut first = left.clone();
+        first.looked.leftovers = Some(local.clone());
+        let mut second = row("c", Status::default(), Merged::No("not merged".into()));
+        second.looked.leftovers = Some(local);
+        let shown = render(Path::new("/r"), &[first, second], 0);
+        assert_eq!(shown.text.matches("No remote: every commit").count(), 1);
+        assert!(shown.text.starts_with("Worktrees of /r"), "{}", shown.text);
+        assert_eq!(shown.rows[0].0, 3);
+        assert_eq!(row_at(&shown, 3), Some(Path::new("/r/.claude/worktrees/a")));
+        assert!(
+            shown.text.contains("\n\n.claude/worktrees/a  a\n"),
+            "{}",
+            shown.text
+        );
     }
 
     #[test]

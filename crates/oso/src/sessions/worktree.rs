@@ -18,6 +18,7 @@
 //! - `git`: git and `gh` for a repository and its linked worktrees.
 //! - `facts`: what a job reads of a repository once, for every worktree it looks at.
 //! - `landing`: the branches work lands in, and the fetch that keeps their refs fresh.
+//! - `leftovers`: what a worktree holds on this machine only (ADR 0275, section 3).
 //! - `merged`: whether a branch is merged, and whether it landed (check 5).
 //! - `checks`: what is known of a worktree, and the five checks of a removal.
 //! - `create`: making a worktree for a session.
@@ -34,6 +35,7 @@ pub mod git;
 pub mod include;
 pub mod jobs;
 pub mod landing;
+pub mod leftovers;
 pub mod list;
 pub mod merged;
 pub mod pool;
