@@ -26,6 +26,7 @@ mod lending;
 mod logging;
 mod reading;
 mod remembered;
+mod settling;
 mod show;
 mod start;
 mod tree;
@@ -67,8 +68,10 @@ pub(super) struct AgentWork {
     reading: Vec<reading::Reading>,
     /// The text and the tree last read of each page, while it shows the same address.
     read: Vec<reading::Read>,
-    /// What each page was refused since it last loaded, the newest last.
-    refused: Vec<(BufferId, String)>,
+    /// What each page was refused since it last loaded, the newest last, each with its number
+    /// in the order noted, and the next number.
+    refused: Vec<(BufferId, u64, String)>,
+    noted: u64,
     /// The sites CEF was last told the agent's pages may load.
     sites: Option<Vec<String>>,
     /// Each connection's owner number of its context, and the last given.
@@ -244,7 +247,7 @@ impl App {
         self.browser
             .agent
             .refused
-            .retain(|(page, _)| *page != buffer);
+            .retain(|(page, _, _)| *page != buffer);
         self.agent_logged(buffer, "browser_open", &address);
         // An earlier open of the same page is answered by this one's load.
         if let Some(at) = (self.browser.agent.opening.iter()).position(|open| open.buffer == buffer)
@@ -297,10 +300,7 @@ impl App {
     /// loads, and what it was refused since it last loaded.
     fn agent_page_fields(&self, page: &super::pages::Page) -> Value {
         let (address, title) = page.carried();
-        let refused: Vec<String> = (self.browser.agent.refused.iter())
-            .filter(|(buffer, _)| *buffer == page.buffer)
-            .map(|(_, what)| what.clone())
-            .collect();
+        let refused = self.agent_refused_since(page.buffer, 0);
         json!({
             "page": page.buffer.get(),
             "address": fence::line(address),
@@ -430,7 +430,7 @@ impl App {
     /// Lets go of what waited on, or was read of, agent's pages that are not in `live`.
     fn forget_gone_agent_pages(&mut self, live: &[BufferId]) {
         let work = &mut self.browser.agent;
-        work.refused.retain(|(buffer, _)| live.contains(buffer));
+        work.refused.retain(|(buffer, _, _)| live.contains(buffer));
         let (kept, gone): (Vec<Opening>, Vec<Opening>) = std::mem::take(&mut work.opening)
             .into_iter()
             .partition(|open| live.contains(&open.buffer));
@@ -575,6 +575,8 @@ impl App {
             }
             return;
         }
+        self.agent_acts_loaded(buffer);
+        self.agent_reads_wait_over(Some(buffer), Instant::now());
         let started =
             (self.browser.agent.opening.iter()).any(|open| open.buffer == buffer && open.started);
         if started {

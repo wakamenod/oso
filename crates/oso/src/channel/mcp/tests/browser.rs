@@ -175,3 +175,18 @@ fn whose_pages_are_whose_is_said_once_where_pages_start() {
         }
     }
 }
+
+#[test]
+fn an_act_says_its_reply_waits_for_the_page_to_settle() {
+    // ADR 0276, step 1: click, type and scroll answer once the page settles.
+    for tool in super::super::browser_tools::acting() {
+        let name = tool["name"].as_str().unwrap_or_default().to_owned();
+        let said = tool["description"].as_str().unwrap_or_default();
+        let acts = ["browser_click", "browser_type", "browser_scroll"];
+        assert_eq!(
+            said.contains("answers once the page settles"),
+            acts.contains(&name.as_str()),
+            "{name}"
+        );
+    }
+}

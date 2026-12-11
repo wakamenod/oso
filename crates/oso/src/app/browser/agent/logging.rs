@@ -46,13 +46,32 @@ impl App {
     /// `said`, cleaned, is what the page of `buffer` was refused, for its agent to read in
     /// `browser_pages`: at most [`MOST_REFUSED`] a page, the newest kept.
     pub(super) fn agent_refusal_noted(&mut self, buffer: BufferId, said: &str) {
-        let refused = &mut self.browser.agent.refused;
-        refused.push((buffer, fence::line(said)));
-        if refused.iter().filter(|(page, _)| *page == buffer).count() > MOST_REFUSED
-            && let Some(oldest) = refused.iter().position(|(page, _)| *page == buffer)
+        let work = &mut self.browser.agent;
+        work.refused.push((buffer, work.noted, fence::line(said)));
+        work.noted += 1;
+        let refused = &mut work.refused;
+        if refused
+            .iter()
+            .filter(|(page, _, _)| *page == buffer)
+            .count()
+            > MOST_REFUSED
+            && let Some(oldest) = refused.iter().position(|(page, _, _)| *page == buffer)
         {
             refused.remove(oldest);
         }
+    }
+
+    /// What the page of `buffer` was refused, kept, from the refusal numbered `from` on.
+    pub(super) fn agent_refused_since(&self, buffer: BufferId, from: u64) -> Vec<String> {
+        (self.browser.agent.refused.iter())
+            .filter(|(page, number, _)| *page == buffer && *number >= from)
+            .map(|(_, _, what)| what.clone())
+            .collect()
+    }
+
+    /// The number the page's next refusal will be noted with.
+    pub(super) fn agent_refusals_noted(&self) -> u64 {
+        self.browser.agent.noted
     }
 
     /// What a page was refused (B4d): said once a load in the echo area, but for an agent's

@@ -40,6 +40,9 @@ const READS: &str =
 /// What a tool that acts on a page ends with, as it may act on a page the person lent.
 const LENT: &str = "On a page the person lent you, you act as them, at its one site; its password and payment card fields are not yours to fill.";
 
+/// What an act's reply waits for and says (ADR 0276).
+const SETTLES: &str = "It answers once the page settles: after a load it began has ended, once the page has stopped changing (at most 2 s), within 8 s in all; `changed` says what changed (document, address, content, nothing), `settled` whether the page went quiet, `added` the text the page added or showed, a web page's text, and `refused` what the page was refused meanwhile.";
+
 /// The browser tools that only read.
 pub(super) fn reading() -> Vec<Value> {
     vec![
@@ -56,7 +59,7 @@ pub(super) fn reading() -> Vec<Value> {
         tool(
             "browser_text",
             &format!(
-                "The text of one of your pages as it shows, its links marked [n] and listed at its end, fenced between two lines with a word of oso's, in parts: next_offset says where the next part starts. {READS}"
+                "The text of one of your pages as it shows, its links marked [n] and listed at its end, fenced between two lines with a word of oso's, in parts: next_offset says where the next part starts. A page that loads is read once its load ends. {READS}"
             ),
             json!({ "page": page(), "offset": offset() }),
             &["page"],
@@ -76,7 +79,7 @@ pub(super) fn reading() -> Vec<Value> {
         tool(
             "browser_tree",
             &format!(
-                "The accessibility tree of one of your pages, a row a node: its role, its name, [ref=n] for a node later tools act on, and its state, fenced between two lines with a word of oso's, in parts of rows: next_offset says where the next part starts. {READS}"
+                "The accessibility tree of one of your pages, a row a node: its role, its name, [ref=n] for a node later tools act on, and its state, fenced between two lines with a word of oso's, in parts of rows: next_offset says where the next part starts. A page that loads is read once its load ends. {READS}"
             ),
             json!({ "page": page(), "offset": offset() }),
             &["page"],
@@ -115,7 +118,7 @@ pub(super) fn acting() -> Vec<Value> {
         tool(
             "browser_click",
             &format!(
-                "Click the node `ref` of your page `page`, as its last browser_tree named it: brought into view, and refused if something else covers its middle or the page has loaded since the tree was read. The click is a script's, not a person's: a site that only takes a person's click, and what needs one, as opening a window, writing the clipboard or downloading, does not work. {LENT}"
+                "Click the node `ref` of your page `page`, as its last browser_tree named it: brought into view, and refused if something else covers its middle or the page has loaded since the tree was read. The click is a script's, not a person's: a site that only takes a person's click, and what needs one, as opening a window, writing the clipboard or downloading, does not work. {SETTLES} {LENT}"
             ),
             json!({ "page": page(), "ref": reference() }),
             &["page", "ref"],
@@ -125,7 +128,7 @@ pub(super) fn acting() -> Vec<Value> {
         tool(
             "browser_type",
             &format!(
-                "Put `text`, at most 4,096 characters, in the field `ref` of your page `page` (an input, a text area, an editable element, or a select by an option's value or label), then send its form if `enter`. As a script's, not a person's keys. {LENT}"
+                "Put `text`, at most 4,096 characters, in the field `ref` of your page `page` (an input, a text area, an editable element, or a select by an option's value or label), then send its form if `enter`. As a script's, not a person's keys. {SETTLES} {LENT}"
             ),
             json!({
                 "page": page(),
@@ -139,7 +142,9 @@ pub(super) fn acting() -> Vec<Value> {
         ),
         tool(
             "browser_scroll",
-            "Bring the node `ref` of your page `page` into view, or scroll the page by most of a screen, `direction` \"down\" (the default) or \"up\".",
+            &format!(
+                "Bring the node `ref` of your page `page` into view, or scroll the page by most of a screen, `direction` \"down\" (the default) or \"up\". {SETTLES}"
+            ),
             json!({
                 "page": page(),
                 "ref": reference(),

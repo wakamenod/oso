@@ -16,7 +16,9 @@
 //!   ones on the UI thread, at most [`MOST_SMALL`] (the frame's and the world's as `world`
 //!   reads them); the picture on `oso-agent-shot`, at most
 //!   [`MOST_SHOT`], given back only if its base64 is at most [`MOST_IMAGE`].
-//! - One act a page at a time; a load of the page ends it.
+//! - One act a page at a time. Once its fixed act returned, it waits for the page to settle, and
+//!   follows a load that starts meanwhile to its end (`settling`, ADR 0276); a load before
+//!   then ends it.
 //! - On a page the person lent (B6c), no password or payment card field is filled, and the
 //!   page is guarded from the act's start until [`GUARD`] after its end.
 
@@ -31,6 +33,7 @@ use serde_json::{Value, json};
 
 use super::super::world::{Answered, Calls, carries, nonce, value};
 use super::lending::GUARD;
+use super::settling::{self, Settle};
 use super::{NO_PAGE, WAIT, fence};
 use crate::app::App;
 use crate::channel::{Connection, Reply};
@@ -74,12 +77,14 @@ impl Act {
 
 /// Which of the act's own answers it awaits, once its world is made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Step {
+pub(super) enum Step {
     Resolve,
     Act,
     Submit,
     Viewport,
     Capture,
+    /// The wait for the page to settle (ADR 0276).
+    Settle,
 }
 
 /// The most bytes of the answer to `step` read.
@@ -94,18 +99,26 @@ fn most(step: Step) -> usize {
 /// An act on its way.
 pub(in crate::app) struct Acting {
     /// The calls to the page's world.
-    calls: Calls<Step>,
-    buffer: BufferId,
-    act: Act,
-    word: String,
+    pub(super) calls: Calls<Step>,
+    pub(super) buffer: BufferId,
+    pub(super) act: Act,
+    pub(super) word: String,
     /// The last of its own steps sent, `None` while its world is made.
-    step: Option<Step>,
-    reply: Sender<Reply>,
+    pub(super) step: Option<Step>,
+    pub(super) reply: Sender<Reply>,
     object: String,
     /// The clip a picture is taken at: width, height and scale.
     clip: (f64, f64, f64),
     /// The page is one the person lent (B6c).
-    lent: bool,
+    pub(super) lent: bool,
+    /// When it was asked, the page's address then, and the number of the page's next refusal.
+    pub(super) since: Instant,
+    pub(super) before: String,
+    pub(super) refused_from: u64,
+    /// Its wait, once its fixed act has returned or a load it began has started.
+    pub(super) settle: Option<Settle>,
+    /// The time origin of the document its fixed act was done in, as it answered.
+    pub(super) origin: Option<f64>,
 }
 
 impl App {
@@ -121,6 +134,8 @@ impl App {
             Ok((id, buffer, act, context)) => {
                 let lent = self.lent_buffer(id).is_some();
                 let first = context.map(|_| after_world(&act));
+                let before = self.agent_page_address(buffer);
+                let refused_from = self.agent_refusals_noted();
                 self.browser.agent.acting.push(Acting {
                     calls: Calls::new(id, context, most),
                     buffer,
@@ -131,6 +146,11 @@ impl App {
                     object: String::new(),
                     clip: (0.0, 0.0, 1.0),
                     lent,
+                    since: Instant::now(),
+                    before,
+                    refused_from,
+                    settle: None,
+                    origin: None,
                 });
                 let at = self.browser.agent.acting.len() - 1;
                 match first {
@@ -193,7 +213,7 @@ impl App {
     }
 
     /// Sends the request of `step` for the act at `at`, awaiting its answer.
-    fn act_send(&mut self, at: usize, step: Step) {
+    pub(super) fn act_send(&mut self, at: usize, step: Step) {
         let acting = &self.browser.agent.acting[at];
         let (page, word, object) = (
             acting.calls.page(),
@@ -212,6 +232,15 @@ impl App {
             call,
         };
         let request = match (step, &act) {
+            (Step::Settle, _) => Request::Evaluate {
+                context,
+                call: Script::AgentSettle {
+                    quiet: settling::QUIET_MS,
+                    first: settling::FIRST_MS,
+                    most: settling::MOST_SETTLE_MS,
+                    nonce: &word,
+                },
+            },
             (Step::Resolve, act) => Request::ResolveNode {
                 node: act.node().unwrap_or(0),
                 context,
@@ -249,12 +278,23 @@ impl App {
         self.act_sent(at, sent);
     }
 
-    /// The act at `at` waits for the answer it asked, or, if it could not ask, ends.
+    /// The act at `at` waits for the answer it asked, or, if it could not ask, ends; one that
+    /// waits for its page to settle answers with what it knows.
     fn act_sent(&mut self, at: usize, sent: bool) {
         if sent {
             self.wake_after(WAIT);
         } else {
-            self.act_failed(at, "the page could not be acted on");
+            self.act_unanswered(at, "the page could not be acted on");
+        }
+    }
+
+    /// The act at `at` got no answer it could read: it fails, or, waiting for its page to
+    /// settle, answers with what it knows.
+    fn act_unanswered(&mut self, at: usize, why: &str) {
+        if self.browser.agent.acting[at].settle.is_some() {
+            self.settle_failed(at);
+        } else {
+            self.act_failed(at, why);
         }
     }
 
@@ -280,7 +320,11 @@ impl App {
             Answered::Made(context) => {
                 // The page's world is kept for its next act, until it loads.
                 let acting = &self.browser.agent.acting[at];
-                let (buffer, next) = (acting.buffer, after_world(&acting.act));
+                let next = match acting.settle {
+                    Some(_) => Step::Settle,
+                    None => after_world(&acting.act),
+                };
+                let buffer = acting.buffer;
                 let worlds = &mut self.browser.agent.worlds;
                 worlds.retain(|(world, _)| *world != buffer);
                 worlds.push((buffer, context));
@@ -294,9 +338,9 @@ impl App {
             }
             Answered::Own(step, bytes) => match serde_json::from_slice::<Value>(&bytes) {
                 Ok(answer) => self.act_answered(at, step, &answer),
-                Err(_) => self.act_failed(at, "the page could not be acted on"),
+                Err(_) => self.act_unanswered(at, "the page could not be acted on"),
             },
-            Answered::Failed => self.act_failed(at, "the page could not be acted on"),
+            Answered::Failed => self.act_unanswered(at, "the page could not be acted on"),
         }
         Ok(())
     }
@@ -317,6 +361,7 @@ impl App {
             Step::Act | Step::Submit | Step::Viewport => {
                 return self.act_done(at, step, answer);
             }
+            Step::Settle => return self.settle_answered(at, answer),
             Step::Capture => None,
         };
         match next {
@@ -376,17 +421,16 @@ impl App {
             return self.act_failed(at, why);
         }
         let act = self.browser.agent.acting[at].act.clone();
-        if step == Step::Act && matches!(act, Act::Type { enter: true, .. }) && flag("filled") {
+        // Never sent after a load: the world it would go to is the document's before.
+        let loaded = (self.browser.agent.acting[at].settle).is_some_and(|settle| settle.loaded);
+        if step == Step::Act
+            && matches!(act, Act::Type { enter: true, .. })
+            && flag("filled")
+            && !loaded
+        {
             return self.act_send(at, Step::Submit);
         }
-        let done = match (step, &act) {
-            (Step::Submit, _) => "submitted",
-            (_, Act::Click(_)) => "clicked",
-            (_, Act::Type { .. }) => "filled",
-            _ => "scrolled",
-        };
-        let acting = self.browser.agent.acting.remove(at);
-        self.act_ended(&acting);
+        let done = done_of(step, &act);
         let logged = match &act {
             Act::Type { text, .. } => {
                 format!("browser_type {done} ({} characters)", text.chars().count())
@@ -394,76 +438,76 @@ impl App {
             Act::Click(_) => "browser_click".to_owned(),
             _ => "browser_scroll".to_owned(),
         };
-        self.agent_logged(acting.buffer, &logged, "");
-        let _ = acting
-            .reply
-            .send(self.agent_act_fields(acting.buffer, done));
+        let acting = &mut self.browser.agent.acting[at];
+        acting.origin = settling::origin_of(said);
+        let buffer = acting.buffer;
+        self.agent_logged(buffer, &logged, "");
+        self.act_settle(at, done);
     }
 
     /// What an act's answer says of the page of `buffer`, and what was `done`.
-    fn agent_act_fields(&self, buffer: BufferId, done: &str) -> Reply {
+    pub(super) fn agent_act_fields(&self, buffer: BufferId, done: &str) -> Reply {
         let mut fields = self.agent_fields_of(buffer)?;
         fields["done"] = json!(done);
         Ok(fields)
     }
 
     /// The act at `at` ends, and its agent is told `why`.
-    fn act_failed(&mut self, at: usize, why: &str) {
+    pub(super) fn act_failed(&mut self, at: usize, why: &str) {
         let acting = self.browser.agent.acting.remove(at);
         self.act_ended(&acting);
         let _ = acting.reply.send(Err(why.into()));
     }
 
     /// `acting` ended: a lent page it was done on stays guarded for [`GUARD`] more.
-    fn act_ended(&mut self, acting: &Acting) {
+    pub(super) fn act_ended(&mut self, acting: &Acting) {
         let began = matches!(acting.step, Some(Step::Act | Step::Submit));
         if acting.lent && began && acting.act != Act::Shot {
             self.guard_lent(acting.calls.page(), Instant::now() + GUARD);
         }
     }
 
-    /// Ends the acts whose answer has not come in [`WAIT`].
+    /// Ends the acts whose answer has not come in [`WAIT`], and answers those whose wait for
+    /// their page is past its time.
     pub(super) fn agent_acting_due(&mut self, now: Instant) {
         while let Some(at) = (self.browser.agent.acting.iter())
             .position(|acting| acting.calls.deadline(WAIT).is_some_and(|at| at <= now))
         {
-            self.act_failed(at, "the page did not answer");
+            self.act_unanswered(at, "the page did not answer");
         }
+        self.agent_settling_due(now);
     }
 
-    /// A load of the agent's page `id`, of `buffer`, started: its world goes, and its act ends;
-    /// one whose own click or form began the load has done what it was asked.
-    pub(super) fn agent_acts_load(&mut self, id: PageId, buffer: BufferId) {
-        (self.browser.agent.worlds).retain(|(world, _)| *world != buffer);
-        while let Some(at) =
-            (self.browser.agent.acting.iter()).position(|acting| acting.calls.page() == id)
-        {
-            let acting = &self.browser.agent.acting[at];
-            let moved = matches!(acting.step, Some(Step::Act | Step::Submit))
-                && matches!(acting.act, Act::Click(_) | Act::Type { .. });
-            if moved {
-                let acting = self.browser.agent.acting.remove(at);
-                self.act_ended(&acting);
-                let mut fields = self.agent_act_fields(buffer, "done; the page loads");
-                if let Ok(fields) = &mut fields {
-                    fields["loading"] = json!(true);
-                }
-                self.agent_logged(buffer, "browser act: the page loads", "");
-                let _ = acting.reply.send(fields);
-            } else {
-                self.act_failed(at, "the page loaded again: try again once it has loaded");
-            }
-        }
-    }
-
-    /// Ends the acts of agents' pages not in `live`, and lets their worlds go.
+    /// Ends the acts of agents' pages not in `live`, and lets their worlds go. An act on a page
+    /// still open was on a page whose loan ended, which it is told: a click that left the lent
+    /// site waits for no more of it.
     pub(super) fn agent_acts_gone(&mut self, live: &[BufferId]) {
         (self.browser.agent.worlds).retain(|(world, _)| live.contains(world));
         while let Some(at) =
             (self.browser.agent.acting.iter()).position(|acting| !live.contains(&acting.buffer))
         {
-            self.act_failed(at, "the page closed");
+            let buffer = self.browser.agent.acting[at].buffer;
+            let open = {
+                let engine = self.browser.engine.borrow();
+                (engine.pages.iter()).any(|page| page.buffer == buffer && !page.gone)
+            };
+            let why = if open {
+                "the loan of the page ended: it left the site the person lent, or they ended it"
+            } else {
+                "the page closed"
+            };
+            self.act_failed(at, why);
         }
+    }
+}
+
+/// What an act did, as its reply says: its form `"submitted"` at `step`, else by its kind.
+pub(super) fn done_of(step: Step, act: &Act) -> &'static str {
+    match (step, act) {
+        (Step::Submit, _) => "submitted",
+        (_, Act::Click(_)) => "clicked",
+        (_, Act::Type { .. }) => "filled",
+        _ => "scrolled",
     }
 }
 

@@ -1,0 +1,333 @@
+# 0276. Fewer round trips for an agent's browser
+
+- Status: Accepted (the author, 2026-12-11, through the orchestrator: every question's option (a))
+- Date: 2026-12-11
+
+## Context
+
+An agent drives oso's browser through the `browser_*` tools of the agent channel
+([ADR 0206](0206-a-browser-in-a-pane-through-cef.md), "The agent", B6a to B6c). A read of
+another editor's agent browser tools (2026-12) found that oso takes about two to three times
+the calls on common tasks, and that its reads cost far more tokens. Each call is a model turn:
+time, tokens and a chance to go wrong.
+
+Where the calls go today:
+
+- **An act answers before its effect.** `browser_click`, `browser_type` and `browser_scroll`
+  answer once the fixed act returns (`app/browser/agent/acting.rs`). A click whose load has
+  started answers "done; the page loads" with `loading: true` and nothing of the new page. A
+  click whose load starts a moment later answers `clicked`, and the agent's next read meets a
+  page that is still loading, or a tree that "loaded since". A page that renders its results
+  by script gives an early read nothing. So the agent reads again, often more than once.
+- **An act says nothing of what changed.** The reply has the page's address, title and
+  `loading`. To learn whether a search showed results or a form showed an error, the agent
+  reads the whole text or tree.
+- **Reads are large.** `browser_text` and `browser_tree` give parts of up to 64 KiB
+  (`agent.rs`, `MOST_PART`). The tree is Chromium's whole accessibility tree, every row, while
+  an act needs only the elements one can act on. There is no way to ask for a page's outline,
+  one section, or the lines that hold some words.
+- **One field a call.** A form of three fields and a submit takes four calls, each its own
+  round trip.
+- **Refs live for one read.** A `[ref=n]` indexes the last tree read: each new read of the same
+  page numbers its nodes afresh.
+
+Estimated calls on three tasks, with no retries:
+
+| Task | Today | After steps 1–4 |
+|---|---:|---:|
+| A. Search a site, open the first result, read it | 6 (open, tree, type+enter, tree, click, text); 7–8 when the results render by script | 3 |
+| B. Fill three fields and submit | 6 (open, tree, type ×3, text) | 2 |
+| C. Find a fact (opening hours) on a site of several pages | 4 (open, text, open the link, text) | 2–3 |
+
+What stays as it is (ADR 0206): an agent's pages in a context of their own; the list of sites
+and the person's question for a host off it; synthetic acts only, never `Input.*` events, so no
+act gives user activation; no script, no upload, no download; a page's dialogs dismissed and
+its new windows refused (B6a, B6b); on a lent page, no password or payment card field filled,
+values left out of reads, and the guard around each act (B6c); every site's text fenced
+(`agent/fence.rs`); every act a row in `*Browser log*`; nothing read or shaped on the UI
+thread.
+
+## Decision
+
+Five shapes, in four steps, each its own pull request. Every new tool and field is on the
+agent channel (ADR 0085); the author approved each, as the questions below record.
+
+### 1. An act waits for its effect and says what changed
+
+- **The wait.** After the fixed act returns, its reply waits; it never blocks the UI thread, as
+  `browser_open`'s reply waits today. It waits for:
+  1. a load the act started, if one starts while the page settles (2), until the load ends;
+  2. then the document to settle: no change to the DOM for `QUIET` (150 ms), at most
+     `MOST_SETTLE` (2 s) after the act or after the load's end.
+  The whole wait ends at `ANSWER_WITHIN` (8 s) after the call, as `browser_open`'s does, and
+  answers with what it has: `settled: false`, `loading` as it is. It never waits for the
+  network to go quiet, which a page that polls never does.
+- **How the page is watched.** A new fixed act, `settle`, in the same isolated world as the
+  others (`oso_browser::scripts`, `agent.js`): a `MutationObserver` the page's scripts cannot
+  reach, disconnected when it answers. It answers through one call whose promise the call
+  awaits (`Runtime.callFunctionOn` with `awaitPromise`, a new `devtools::Request` shape), with
+  its own deadline as every call has (`world::Calls`). A load drops the world, as today; the
+  wait then follows the load (`agent_page_loading`) and settles the new document in a new
+  world.
+- **The summary**, added to the act's reply:
+  - `changed`: `"document"` (a new document loaded), `"address"` (the address changed without
+    a load, as a script's route does), `"content"` (the DOM changed), or `"nothing"`.
+  - `settled`: whether the page went quiet within the caps.
+  - `added`: the text of what the page added while it settled, at most 1,000 characters, cut
+    with `…`, fenced as a site's text. Text nodes only: no field's value.
+  - `refused`: what the page was refused while the act and its wait ran, as `browser_pages`'
+    field says it (a frame or a load off the list, a new window).
+  - For a new document with no read asked (step 2), its outline.
+- **Reads wait for a load.** `browser_text` and `browser_tree` (and step 2's reads) of a page
+  that is loading wait for the load to end, within the same 8 s, instead of reading part of a
+  page that is going away.
+- **Unchanged:** one act a page at a time, its wait included; an act on a loading page is
+  refused; a load that begins during a read ends the read; the lent page's guard runs from the
+  act's start to `GUARD` after the fixed act returned, not to the end of the wait, which only
+  watches.
+
+### 2. Reads: views, small parts, and a read inside any call
+
+- **A view** is what a read gives of a page:
+  - `text`: the page's text, as `browser_text` gives it.
+  - `tree`: the whole accessibility tree, as `browser_tree` gives it.
+  - `elements`: the rows of the tree one can act on (links, buttons, fields, options, tabs and
+    the like), each with its ref, role, name and state. A name that several rows share gets the
+    nearest heading or landmark above it, so the agent can tell them apart.
+  - `outline`: the page's headings, with their levels, and its landmarks (main, navigation,
+    search, form), each with its ref.
+  The last two are shaped in Rust from the tree oso already reads (`agent/tree.rs`), off the
+  UI thread; no new script.
+- **Small parts.** A read gives at most `limit` bytes, 8 KiB unless the call says more, at most
+  64 KiB as today; `next_offset` goes on as today.
+- **Refs last for the document.** A node keeps its `[ref=n]` across every read of the same
+  document, whatever the view: oso numbers each DOM node the first time a read names it, and
+  keeps the numbers until the page loads or shows another address. A ref from an act's reply
+  still works after a later read.
+- **A read inside a call.** `browser_open`, `browser_click`, `browser_type`, `browser_scroll`
+  and step 3's `browser_fill` take the read fields (`view`, `limit`, and step 4's `find` and
+  `section`). After the wait of step 1, the reply carries that read beside the summary. With
+  none, a reply that brought a new document carries its outline, at most 2 KiB.
+- **`browser_read`** (`Look`) reads a page with the same fields, and `offset`: one tool for every
+  view. It replaces `browser_text` and `browser_tree`, which go (question Q5).
+
+### 3. Several fields, then one act
+
+- **`browser_fill`** (`Change`): `fields`, a list of `{ref, text}`, 1 to 20; then at most one
+  of `click` (a ref, clicked once all are filled) or `enter` (the last field's form sent, as
+  `browser_type`'s `enter`); and the read fields of step 2. Its reply waits and summarises as
+  step 1.
+- **All or none.** One call of a new fixed act, `fillAll`, takes every field's element and
+  checks each before it sets any: gone, not a field, a select with no such option, a frame,
+  or, on a lent page, a password or payment card field (`guarded`, B6c). If any fails, none is
+  filled and nothing is clicked; the reply names each field that failed and why.
+- **Caps.** Each `text` at most 4,096 characters, as `browser_type`'s; all of them at most
+  16 KiB, within the channel's line.
+- **The reply** says, for each field, `kept`: whether its value is still what was typed once
+  the page settled, which tells a page that reformatted or rejected it. It gives no value back:
+  a lent page's values stay out of every read (B6c).
+- **The guard** of a lent page covers the whole batch, from before the first fill to `GUARD`
+  after the click or the submit.
+- **`*Browser log*`** gets one row for the batch: how many fields, each one's character count,
+  and its click or submit; never what was typed.
+- `browser_type` stays, for one field.
+
+### 4. Find by words, and one section
+
+- **`find`**, a read field: a few words, matched in Rust, ignoring case, over the page's text
+  and over the names of the `elements` view. It gives at most 20 snippets of at most 300
+  characters around each match, the link marks `[n]` kept, and at most 20 matching elements
+  with their refs. A snippet holds the whole phrase where one does, else all the words within
+  it. No regular expression is built from the agent's words.
+- **`section`**, a read field: a heading's text, matched as `find` matches. It gives the rows
+  from that heading to the next of the same or a higher level, as text with the refs of what
+  one can act on in it.
+- Both are fenced as a site's text, in the same `limit`.
+
+### What this does not add
+
+- **No key presses** (Escape, arrows, Tab). B6b refuses `Input.*` events, which give user
+  activation, and a script's key event fails a page's `isTrusted` check. A change would be its
+  own ADR amending B6b.
+- **No dialogs or new windows.** A page's dialogs stay dismissed and its new windows refused
+  (B6a, B6b, B6c). Question Q9 asks only whether the agent should be told of a dismissed
+  dialog.
+- **No script, raw DevTools, upload or download**, and no search words in `browser_open`:
+  B6a's boundary, unchanged.
+- **No back, forward or reload**: `browser_open` with the address covers a reload, and the
+  tasks above need no history.
+- **Refs that survive a re-render** (a node the page replaced, found again by its role and
+  name) wait: the refs of step 2 last for the document, which covers the common case.
+
+### The tools' descriptions
+
+ADR 0255's rules hold: the `PAGES` paragraph is said whole only in `browser_open` and
+`browser_pages`; `browser_read` ends with `READS`; `browser_fill` ends with `LENT`; an act that
+takes a read also ends with `READS`. Each description says its caps and what its reply waits
+for, in a sentence.
+
+## Steps
+
+Each a pull request, checked in the app with a test client of the channel on pages served on
+127.0.0.1, as B6a to B6c were, in a scratch state directory and configuration.
+
+1. **Settling acts** (M). The `settle` act and the awaited call; the wait in a module of its
+   own beside `acting.rs` (`agent/settling.rs`), which is near the 600-line limit; `changed`,
+   `settled`, `added` and `refused` in the acts' replies; reads wait for a load. Fixture pages:
+   a link to a slow page, a form whose submit redirects, results that render by script after
+   a pause, a route changed by `history.pushState`, a page that never stops changing.
+   *New public items:* in oso-browser, the awaited `devtools::Request` shape and
+   `scripts::Call::AgentSettle`; `just public-api` updates the snapshot, a protected file.
+2. **Views and reads inside calls** (M). `browser_read` and its views (`agent/views.rs`); the
+   read fields on `browser_open` and the acts; the outline of a new document; refs for the
+   document; 8 KiB parts; `browser_text` and `browser_tree` go (Q5). Shapes 2, 5 (outline)
+   and 6 of the survey.
+3. **`browser_fill`** (S–M). `fillAll` in `agent.js` and its call over several elements
+   (`Runtime.callFunctionOn` with several object arguments); `agent/filling.rs`. Fixture: a
+   form of twelve fields, one password field and one `cc-number` field, on an own page and on
+   a lent page.
+4. **`find` and `section`** (M). Matching and snippets in Rust (`agent/finding.rs`), with unit
+   tests and a proptest over crafted text; both read fields on every call that reads.
+
+An optional fifth, if Q9 is yes: **a dismissed dialog told** (S): `AgentRefusal::Dialog` in
+oso-browser, its kind and at most 200 characters of its message, fenced, in the page's
+`refused`.
+
+After step 2 the three tasks take 3, 4 and 3 calls; after step 4, 3, 2 and 2–3.
+
+## Questions
+
+Each is a change to the agent channel, the author's to approve. The recommended option first.
+The author's answers (2026-12-11, through the orchestrator): (a) to each, Q1 to Q12; Q12 keeps
+the guard as it is.
+
+- **Q1. Acts wait and summarise** (step 1). `browser_click`, `browser_type` and
+  `browser_scroll` wait as step 1 says and gain `changed`, `settled`, `added` and `refused`;
+  the reply "done; the page loads" goes. (a) Yes. (b) Only when the call asks (`wait: true`).
+- **Q2. How long the wait runs.** (a) Within 8 s, as `browser_open`: a longer load answers
+  `loading: true`, and the next read waits for it. (b) Hold the reply longer (up to 30 s) with a
+  `Hold::Job`.
+- **Q3. Reads wait for a load in progress** (step 1). (a) Yes, within 8 s. (b) No: read what is
+  there.
+- **Q4. `added`** (step 1): the text the page added while it settled, at most 1,000
+  characters, fenced. (a) Yes. (b) Only `changed`, no text.
+- **Q5. One read tool** (step 2). (a) `browser_read` with `view` replaces `browser_text` and
+  `browser_tree`, in the same pull request; nothing outside oso's own tests calls them. (b)
+  Add `browser_read` and keep both. (c) No new tool: `browser_text` and `browser_tree` gain the
+  fields.
+- **Q6. The read fields** `view` (`text`, `tree`, `elements`, `outline`), `limit`, and later
+  `find` and `section`, on `browser_open`, `browser_click`, `browser_type`, `browser_scroll`,
+  `browser_fill` and `browser_read`. (a) Yes. (b) On `browser_read` only.
+- **Q7. Defaults.** (a) Parts of 8 KiB unless `limit` says more (up to 64 KiB); a reply that
+  brought a new document carries its outline (at most 2 KiB) unless it asked another view.
+  (b) Keep 64 KiB parts and no outline unasked.
+- **Q8. Refs for the document** (step 2): a node keeps its number across reads until the page
+  loads or its address changes. (a) Yes. (b) Keep today's: each read numbers afresh.
+- **Q9. A dismissed dialog told** (optional step 5): the dialog stays dismissed; the agent's
+  `refused` says its kind and at most 200 characters of its message, fenced. (a) Yes, after
+  step 4. (b) No.
+- **Q10. `browser_fill`** (step 3): 1 to 20 fields, then one `click` or `enter`; all checked
+  before any is set, so a refused field fills none; each `kept`, no values back; one log row.
+  (a) Yes, a new tool, `browser_type` kept. (b) `browser_type` takes a `fields` list instead.
+- **Q11. `find` and `section`** (step 4): at most 20 snippets of 300 characters and 20
+  elements; a section from its heading to the next of its level. (a) Yes. (b) `find` only.
+- **Q12. The lent page's guard** stays from the act's start to a second after the fixed act
+  returned, not to the end of the wait. (a) Yes: the wait only watches, and a longer guard
+  refuses the person's own acts on their page for longer. (b) Guard until the reply.
+
+## Changes to accepted ADRs
+
+ADR 0206's status names 0276 among its amendments. The passages it changes:
+
+- **"The agent (Q4)", the commands on the agent channel:** `browser_text`, `browser_tree`
+  become `browser_read` (`Look`), with views (Q5 (a)); `browser_fill` (`Change`) joins the acts.
+- **B6a, "What an agent reads":** parts of 8 KiB unless the call asks up to 64 KiB; the
+  `elements` and `outline` views and `find` and `section`; a ref kept for the document.
+- **B6b, "How an act is done":** "a load the act's click or form began answers it as done,
+  with the page loading" becomes step 1's wait and summary.
+- **B6b, "The methods":** the read fields on the acts; `browser_fill`.
+
+ADR 0255's rule for the browser's descriptions is kept and extended to the new tool and the
+acts that read (see "The tools' descriptions").
+
+## Consequences
+
+- Common tasks take about half the calls, and a read costs a few KiB instead of up to 64.
+- An act's reply comes later: up to 2 s after a page that keeps changing, up to 8 s while a
+  load runs. A call the agent made only to act pays that wait; one that would have read next
+  saves a call.
+- An agent no longer needs `browser_tree` before every act: an act's reply and the `elements`
+  view give the refs the next act takes.
+- More of a site's text reaches the agent in an act's reply (`added`, an outline). It is
+  fenced and capped as every read is, and the tools' descriptions say it is a page's text.
+- The isolated world gains an observer for the length of a wait, disconnected when it answers.
+  A page that changes without end costs `MOST_SETTLE` of observing, no more.
+- `browser_text` and `browser_tree` go (if Q5 (a)): an agent that learned them reads the new
+  descriptions, as every session does.
+- New public items in oso-browser (steps 1, 3, and 5 if taken), each in the public API snapshot.
+
+## Alternatives considered
+
+- **Wait for the network to go quiet.** A page that polls or streams never does; a DOM that
+  stops changing is what the agent reads.
+- **A diff of the tree before and after an act.** Two whole trees a call, read and compared, for
+  a reply the agent mostly reads as "what is new"; `changed`, `added` and an outline say that
+  for far less.
+- **Elements found by a script in the isolated world**, as the other editor does. The
+  accessibility tree oso already reads reaches shadow roots and names elements as
+  assistive technology does; filtering it adds no script and keeps one ref space.
+- **Input events for keys, and accepting dialogs.** They give user activation or a page's
+  questions to an agent: B6a and B6b refuse them on purpose. Not part of this ADR.
+- **A script tool or raw DevTools for what the tools lack.** It ends the fixed acts' boundary
+  (B6b); refused as before.
+- **Only bigger caps or longer waits.** They save no calls: the calls come from replies that say
+  too little, not from replies that are too short.
+
+
+## Step 1, as built
+
+- **The watch** (`oso_browser::scripts`, `agent.js`): each act that goes ahead starts a
+  `MutationObserver` in oso's isolated world before it changes the page (a submit after a fill
+  goes on with the fill's), over the DOM's children, text and the attributes `class`, `style`,
+  `hidden` and `open`, leaving out the act's own element's attributes. It keeps at most 200
+  nodes whose text may be new, and stops itself after 10 s if no `settle` ends it.
+- **`settle`** (`scripts::Call::AgentSettle`, the one call `Runtime.evaluate` awaits): the page
+  has settled once it has not changed for 150 ms, or for 500 ms while nothing has changed since
+  the act, as a page that fetches first changes later, and while no element is
+  `aria-busy="true"`; at most 2 s. It answers whether it went quiet, how many changes came, and
+  the text the page added or showed: the visible text of each kept node, the outermost only, an
+  element kept for its attributes only if its text is at most 2,000 characters, `body` and
+  `html` never. oso cuts it again to 1,000 characters.
+- **The wait** (`app/browser/agent/settling.rs`): a load told while an act waits, or found
+  running when `settle` answers, is followed to its end, then the new document settles in a new
+  world. A page that does not answer is answered `changed: "unknown"`, a fifth value beside the
+  four above. A new document's reply has no `added`: its outline is step 2's.
+- **A script's route is no new document.** CEF tells a `history.pushState` as a load. Every
+  fixed act's answer and `settle`'s carry the document's `performance.timeOrigin`; a load after
+  which the document's is the same is a route, answered `changed: "address"` with its `added`.
+  An act whose load starts before its fixed act answered still awaits that answer, and nothing
+  else of the world before the load: after any load, `settle` runs in a world made anew, never
+  in one whose context's id may name another's by then.
+- **`refused`** in an act's reply is only what the page was refused since the act was asked:
+  each refusal now carries a number in the order oso noted it.
+- **Reads** (`agent/reading.rs`) of a page that loads wait for the load's end, at most 5 s
+  (8 s less the 3 s a page's answer is waited for), then read the page at the address it then
+  shows.
+- **The tools' descriptions** of `browser_click`, `browser_type` and `browser_scroll` say when
+  they answer and what they add; `browser_text` and `browser_tree` say that a page that loads is
+  read once its load ends.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.7, a scratch state directory and
+  configuration with `agent_sites = ["127.0.0.1"]`, pages served on 127.0.0.1, `oso mcp` driven
+  by a test client): results shown 400 ms after a click came in 0.56 s as `content` with their
+  text; an error shown by a class came in 0.15 s; an `aria-busy` region held the reply until it
+  was done (1.35 s); a click that changed nothing answered `nothing` in 0.50 s; a
+  `pushState` route answered `address` with the new heading; a form whose POST answered 303 came
+  as `document` at `/done` in 1.03 s; a link to a page served in 1.5 s came as `document` in
+  2.02 s, and a tree read at once named that page; a link to a page served in 10 s answered at
+  8.0 s with `loading: true` and `settled: false`, and a text read then waited 2.0 s for the
+  load and read the new page; a page that never stopped changing answered `settled: false` at
+  2.1 s, for a click and a scroll.
+- **Known limit.** A page that shows what an act asked more than 500 ms after the act, with no
+  change to the DOM before, is answered `changed: "nothing"`: results shown 1.5 s after a click
+  came so, and a read after them found them. oso cannot see a page's own requests from its
+  isolated world; a page that shows a spinner or sets `aria-busy` meanwhile is waited for.
