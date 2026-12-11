@@ -566,6 +566,7 @@ fn answer<'a>(
         styled: false,
         sprites: Default::default(),
         pictures: &[],
+        looks: &[],
     })
 }
 

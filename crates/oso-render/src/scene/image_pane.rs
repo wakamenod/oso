@@ -712,6 +712,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures,
+            looks: &[],
         };
         let panes = [pane(0, rect(0, 0, 6, 20), 0, PaneContent::Text(view))];
         let mut scene = Scene::new(LIMITS, theme());

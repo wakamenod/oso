@@ -40,6 +40,12 @@ impl Buffer {
         self.terminal
     }
 
+    /// Whether it draws as a terminal: a terminal, or a terminal's copy, which takes its look
+    /// (ADR 0268, step 2). Neither has a gutter nor the visual aids.
+    pub(crate) fn drawn_as_terminal(&self) -> bool {
+        self.terminal || self.mode() == Mode::TerminalCopy
+    }
+
     /// Whether a program runs in its terminal, as the host last said. Killing it asks while
     /// one does.
     pub fn is_running(&self) -> bool {

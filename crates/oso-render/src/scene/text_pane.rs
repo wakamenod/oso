@@ -19,6 +19,7 @@ use super::boxes::{fill_cursor, outline_others};
 use super::highlight::RowCells;
 use super::image_pane::draw_row_pictures;
 use super::labels::draw_labels;
+use super::looks::{Tint, draw_look_lines, fill_look_backgrounds};
 use super::marks::draw_marks;
 use super::rules::between;
 use super::rules::draw_rules;
@@ -160,9 +161,11 @@ pub(super) fn draw_fills(
             }
         }
     };
+    fill_look_backgrounds(draws, view, layout);
     fill(draws, behind);
     draw_rules(draws, pane, layout, metrics);
     fill(draws, over);
+    draw_look_lines(draws, view, layout, metrics);
     if let Some(flash) = view.flash {
         let cells = layout.cells_px(screen, flash.cells);
         draws.fill_faded(cells, Face::Flash, flash.strength);
@@ -217,7 +220,7 @@ pub(super) fn draw_text<G: GlyphSource>(
     let mut faded = std::mem::take(&mut draws.faded);
     faded.read_cells(view.marks.faded.iter(), region);
     let styles = view.highlights.filter(|_| view.styled);
-    if view.highlights.is_some() || !faded.is_empty() {
+    if view.highlights.is_some() || !faded.is_empty() || !view.looks.is_empty() {
         plain.read(view, region);
     }
     for (index, row) in shown.iter().enumerate() {
@@ -260,7 +263,8 @@ pub(super) fn draw_text<G: GlyphSource>(
                 .filter(|cells| cells.row as i64 == frame_row)
                 .map(|cells| cells.column as i64..(cells.column + cells.columns) as i64),
         });
-        let faces = (faces, Covered::on(view.labels, frame_row), fade);
+        let tint = Tint::on(view, frame_row, plain.on(frame_row), draws.cursor_box);
+        let faces = (faces, Covered::on(view.labels, frame_row), fade, tint);
         // Links' and struck text's lines as thick as the row's font's (ADR 0246).
         let on = (plain.on(frame_row), row_layout.metrics());
         draw_row_lines(draws, (&row_layout, index), shaped_row, on);

@@ -401,5 +401,6 @@ output costs the UI one snapshot per frame.
   takes its float's size.
 - `C-s` searches on the terminal's thread and scrolls the view back to the match.
   Copy mode (`C-c C-j`) shows a frozen read-only buffer at the same place, drawn as
-  any text view.
+  a text view with the cells' look, its rows broken at the terminal's column
+  ([ADR 0268](adr/0268-terminal-copy-mode-in-the-float-and-with-the-terminals-look.md)).
 - Kitty images are textures placed on cells.

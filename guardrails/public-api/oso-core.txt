@@ -462,7 +462,9 @@ pub fn oso_core::buffer::ContentId::hash<__H: core::hash::Hasher>(&self, &mut __
 impl core::marker::Copy for oso_core::buffer::ContentId
 impl core::marker::StructuralPartialEq for oso_core::buffer::ContentId
 pub struct oso_core::buffer::CopyMarks
+pub oso_core::buffer::CopyMarks::columns: usize
 pub oso_core::buffer::CopyMarks::prompts: alloc::vec::Vec<usize>
+pub oso_core::buffer::CopyMarks::terminal: core::option::Option<oso_core::buffer::BufferId>
 impl core::clone::Clone for oso_core::buffer::CopyMarks
 pub fn oso_core::buffer::CopyMarks::clone(&self) -> oso_core::buffer::CopyMarks
 impl core::cmp::Eq for oso_core::buffer::CopyMarks

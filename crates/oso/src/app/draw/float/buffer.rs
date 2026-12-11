@@ -14,17 +14,21 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows, Panel, Rules, Span,
-    TextMarks, TextView,
+    Bands, CursorStyle, GridCell, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows, Panel,
+    Rules, Span, TextMarks, TextView,
 };
 
 use crate::app::draw::LIST_ICON_CELLS;
 use crate::app::draw::tiled::{Behind, Grids, grid};
 
-/// What the floating terminal's copy draws behind its glyphs, and its jump's labels, while the
-/// float shows it (ADR 0268); a drag's region in another buffer of text (ADR 0269); empty
-/// otherwise.
-pub(in crate::app::draw) type CopyDrawn<'a> = (&'a Behind<'a>, &'a [(CellRect, Span<'a>)]);
+/// What the floating terminal's copy draws behind its glyphs, its jump's labels and its looks,
+/// while the float shows it (ADR 0268); a drag's region in another buffer of text (ADR 0269);
+/// empty otherwise.
+pub(in crate::app::draw) type CopyDrawn<'a> = (
+    &'a Behind<'a>,
+    &'a [(CellRect, Span<'a>)],
+    &'a [(CellRect, GridCell)],
+);
 
 /// The base of its panes, a range of its own past the description's at point.
 const BUFFER_FLOAT_PANES: u32 = 1 << 25;
@@ -70,7 +74,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
     let cursor = window.cursor_point(&display);
     // A terminal's copy draws as a tiled window does (ADR 0268), and another buffer's text
     // the region a drag selected in it (ADR 0269): `copy_float::fill` keeps to each.
-    let (fills, labels) = (&copy.0.fills[..], copy.1);
+    let (fills, labels, looks) = (&copy.0.fills[..], copy.1, copy.2);
     let view = TextView {
         display,
         buffer: window.buffer(),
@@ -93,6 +97,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         marks: TextMarks::NONE,
         sprites: Default::default(),
         pictures: &[],
+        looks,
     };
     list.push(Pane {
         id: PaneId(BUFFER_FLOAT_PANES + 1),

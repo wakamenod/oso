@@ -9,6 +9,7 @@ use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
 
+use super::fit::WrapRule;
 use super::job::{Hulls, MAX_STALE, WHOLE_PAST, Work, command_edits, shifted};
 use super::{COMMAND_BUDGET, Columns, Fit, Splice, WrapJob, WrapReport, WrapSnapshot};
 use crate::display_map::DisplaySnapshot;
@@ -66,16 +67,15 @@ impl WrapMap {
 
     /// The rows of `display` at `columns` before any is wrapped: one a logical line, made in
     /// O(log n), with a job wanted for all of them. The rows near the view are then wrapped
-    /// with [`WrapMap::realize`]. The rows a line goes on in are indented if it `indents`
-    /// (`indent.rs`).
+    /// with [`WrapMap::realize`]. Its rows break as `rule` says.
     pub(crate) fn provisional(
         display: &DisplaySnapshot,
         columns: impl Into<Columns>,
-        indents: bool,
+        rule: WrapRule,
     ) -> Self {
         let columns = columns.into();
         let mut map = Self::with_rows(
-            WrapSnapshot::provisional(display, Fit::new(columns, indents)),
+            WrapSnapshot::provisional(display, Fit::new(columns, rule)),
             columns,
         );
         if map.wrap.wraps() {
@@ -124,7 +124,7 @@ impl WrapMap {
         let columns = self.columns;
         let fresh = match self.unwrapped {
             true => Self::unwrapped(display),
-            false => Self::provisional(display, columns, self.wrap.fit.indents),
+            false => Self::provisional(display, columns, self.wrap.fit.rule),
         };
         self.wrap = fresh.wrap;
         self.unrealized = fresh.unrealized;
@@ -234,7 +234,7 @@ impl WrapMap {
         if columns == self.columns || self.unwrapped {
             return;
         }
-        let (was, fit) = (self.wrap.wraps(), Fit::new(columns, self.wrap.fit.indents));
+        let (was, fit) = (self.wrap.wraps(), Fit::new(columns, self.wrap.fit.rule));
         self.columns = columns;
         if !fit.wraps() || !was {
             self.reset(display);

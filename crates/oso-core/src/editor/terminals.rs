@@ -164,11 +164,25 @@ impl Editor {
     }
 
     /// Keeps `marks` in the terminal's copy `id` (ADR 0203), for copy mode's `C-a` and its
-    /// moves between prompts. Nothing happens to another buffer.
+    /// moves between prompts, and its rows broken at its terminal's columns (ADR 0268). Nothing
+    /// happens to another buffer.
     pub fn set_copy_marks(&mut self, id: BufferId, marks: CopyMarks) {
-        if let Some(buffer) = self.buffer_mut(id) {
-            buffer.set_copy_marks(marks);
+        let Some(buffer) = self.buffer_mut(id) else {
+            return;
+        };
+        buffer.set_copy_marks(marks);
+        if buffer.wraps() {
+            // Its windows' rows break where its rule now says.
+            self.set_wraps(id, false);
+            self.set_wraps(id, true);
         }
+    }
+
+    /// The terminal whose copy `buffer` is, while it is there (ADR 0268).
+    pub(super) fn copied_terminal(&self, buffer: &Buffer) -> Option<&Buffer> {
+        let terminal = buffer.copy_marks()?.terminal?;
+        self.buffer(terminal)
+            .filter(|terminal| terminal.is_terminal())
     }
 
     /// Lets the agent channel read the terminal buffer `id`'s rows, or a native session's

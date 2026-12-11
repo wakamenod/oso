@@ -91,6 +91,10 @@ impl Editor {
         let Some((window, buffer, regions)) = self.window_in_tree(id) else {
             return;
         };
+        // A terminal's copy shows none of the aids (ADR 0268).
+        if buffer.drawn_as_terminal() {
+            return;
+        }
         let display = buffer.display();
         let text = regions.text;
         let selections = window.selections.as_slice();
@@ -138,8 +142,9 @@ impl Editor {
         } else {
             self.selected_in_tree(id)?
         };
-        // A terminal's grid is its program's to mark (ADR 0120).
-        if buffer.is_terminal() {
+        // A terminal's grid is its program's to mark (ADR 0120), and its copy draws as it
+        // (ADR 0268).
+        if buffer.drawn_as_terminal() {
             return None;
         }
         let line = window.cursor_point(&buffer.display()).row;

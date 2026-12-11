@@ -6,7 +6,7 @@
 //! a session's keys run, for `C-c ?`, as `menus` words its toggles: below both `config` and
 //! `dispatch`, which each build it (ADR 0132).
 
-mod agent_sessions;
+pub mod agent_sessions;
 pub(crate) mod browser;
 pub use browser::{
     hints_keymap, page_find_keymap, page_keymap, page_list_keymap, page_text_keymap,

@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::buffer::BufferId;
-use crate::display_map::wrap_map::{RowHeights, WrapMap};
+use crate::display_map::wrap_map::{RowHeights, WrapMap, WrapRule};
 use crate::display_map::{Block, DisplayMap, TabWidth};
 use crate::rope::Rope;
 use crate::selection::SelectionSet;
@@ -223,7 +223,11 @@ fn realizing_the_view_wraps_every_row_of_text_short_blocks_let_show() {
     window.screen_into((&display, None), heights, &mut expected);
     // Not yet wrapped, then the view wrapped as commands do, each with a budget, till nothing
     // in its reach is left: tests' budgets are small.
-    window.set_wrap(Some(WrapMap::provisional(&display, 10, false)), &display, 0);
+    window.set_wrap(
+        Some(WrapMap::provisional(&display, 10, WrapRule::Words)),
+        &display,
+        0,
+    );
     loop {
         window.wrap.as_mut().expect("a wrap").refill();
         if !window.realize_view(&display) {

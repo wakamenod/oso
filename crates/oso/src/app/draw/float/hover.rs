@@ -73,6 +73,7 @@ pub(in crate::app::draw) fn hover_panes<'a>(
         },
         sprites: Default::default(),
         pictures: &[],
+        looks: &[],
     };
     list.push(Pane {
         id: PaneId(HOVER_PANES + 1),

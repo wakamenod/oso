@@ -196,3 +196,33 @@ Two steps, each a pull request of its own.
   and the float is hidden, as it previews behind any prompt (ADR 0233).
 - The float draws the copy's region, isearch's matches and a jump's matches and labels from the
   float's window, as a tiled window draws its own.
+
+## Step 2, as built
+
+- The terminal's thread reads each run's whole look from the formatter's SGR sequences:
+  `Copied::looks`, runs of `oso_term::Look` (a cell's colors, underline and attributes, but its
+  character), in place of `Copied::colors`, and `Copied::columns`, the terminal's width. A
+  palette color stays an index and is resolved as the grid resolves it.
+- A line whose last row ends in a background ends in a line feed of that background (S2-2
+  (a)): the copy's text gets no spaces, and that run is drawn to the text area's right edge.
+  The background is the one an erase (`EL`, `ED`) left in the row's last cell, which the
+  formatter does not write and is read from the cell, or the last dropped space's when the
+  row's cells reach the terminal's width. A background on trailing spaces that stops short of
+  the row's end is dropped with them, as no part of S2-2 keeps it.
+- The host keeps a copy's runs on its terminal (S2-1 (a)), turned into the grid's colors once,
+  and each frame gives the text pane those in view as runs of the frame's cells
+  (`frame::match_cells`). `TextView::looks` draws them: the backgrounds behind the theme's fills,
+  underlines and strikes over them, and the text's colors where no theme fill or cursor box is;
+  a hidden run's glyphs are not drawn.
+- `CopyMarks` holds the terminal's columns and its buffer. Rows break where the next cluster
+  does not fit in a row of that many cells, a wide one whole to the next row, and no space
+  hangs; a window narrower than the terminal breaks at its own width. Such a row may fill the
+  window, which keeps no cell for the wrap mark and then draws none, so a copy as wide as its
+  terminal breaks where the terminal did. The modeline names the
+  terminal and says `Copy` and the terminal's note (S2-3 (a), S2-4 (a)).
+- A copy has no gutter, current line's band, whitespace marks or trailing whitespace's fill.
+- A session's terminal's copy takes session mode's keys over copy mode's; its commands find the
+  copy's terminal as their session. Whatever is sent to a terminal whose copy shows leaves copy
+  mode first, as a typed key does.
+- Widths are the text pane's (S2-5 (a)).
+- `Highlight::Terminal`, which the copy drew its colors with before, is left in place unused.

@@ -5,6 +5,9 @@
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
+use oso_core::command::Registry;
+use oso_core::keymap::Keymap;
+
 /// Session mode's keys, in a terminal's buffer that hosts a session, with the terminal's own
 /// (ADR 0143): `C-c C-<letter>` runs the Agents menu's head of that letter, where the terminal and
 /// Emacs leave `C-<letter>` free, and signs keep their `C-c` keys. The menu's other heads are
@@ -213,3 +216,9 @@ pub const CONVERSATION: &[(&str, &str)] = &[
     ("g", "conversation-revert"),
     ("q", "quit-window"),
 ];
+
+/// Session mode's keys alone, for a session's terminal's copy (ADR 0268, step 2), whose
+/// commands act on its terminal's session. Empty for a registry without their commands.
+pub fn copy_session_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, SESSION).unwrap_or_default()
+}

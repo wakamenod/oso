@@ -86,9 +86,11 @@ pub fn agents_menu(editor: &Editor, open: &Open) -> Notes {
 
 /// The buffer whose session is in front: the selected window's, or, in a window docked under
 /// another buffer, as a native session's composer, card and strip are, that host's (ADR 0170,
-/// "Session commands from a docked window"). A docked buffer shows nowhere else.
+/// "Session commands from a docked window"), or, from a terminal's copy, its terminal
+/// (ADR 0268). A docked buffer shows nowhere else.
 pub(super) fn here(editor: &Editor) -> (BufferId, &Buffer) {
-    let docked = editor.window().docked().map(|(host, _)| host);
+    let copied = (editor.current().1.copy_marks()).and_then(|marks| marks.terminal);
+    let docked = editor.window().docked().map(|(host, _)| host).or(copied);
     match docked.and_then(|host| Some((host, editor.buffer(host)?))) {
         Some(host) => host,
         None => (editor.window().buffer(), editor.current().1),

@@ -167,8 +167,9 @@ pub(super) fn with_frame<R>(
     draw: impl FnOnce(&[Pane<'_>]) -> R,
 ) -> R {
     let menu_shown = cells.menu.update(editor, open_menu);
-    tiled::fill(editor, bands, &mut cells.windows);
-    tiled::copy_float::fill(editor, bands, &mut cells.beneath.copy_float);
+    tiled::fill(editor, (bands, terminals), &mut cells.windows);
+    let hosted = (bands, terminals);
+    tiled::copy_float::fill(editor, hosted, &mut cells.beneath.copy_float);
     editor.prompt_screen(&mut cells.answer);
     fill_float_screens(editor, cells);
     let empty = Status::default();
@@ -221,7 +222,8 @@ pub(super) fn with_frame<R>(
     ];
     let mut copy_labels = reuse(std::mem::take(&mut cells.copy_labels));
     let copy_behind = tiled::copy_float::drawn(&cells.beneath.copy_float, &mut copy_labels);
-    let copy_float = (&copy_behind, &copy_labels[..]);
+    let copy_looks = &cells.beneath.copy_float.copy.cells[..];
+    let copy_float = (&copy_behind, &copy_labels[..], copy_looks);
     floats_beneath_prompt(
         editor,
         &cells.beneath,

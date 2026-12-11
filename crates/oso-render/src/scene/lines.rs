@@ -60,7 +60,7 @@ pub(super) fn draw_lines<G: GlyphSource>(
         let shaped = rows.line(row, (spans, &marks[from..to]), end, system);
         let layout = &layout.on_index(screen, row);
         fill_bands(draws, layout, row, shaped);
-        let looks = (None, Covered::NONE, None);
+        let looks = (None, Covered::NONE, None, None);
         if !draws.row((layout, row), shaped, looks, system, glyphs) {
             break;
         }

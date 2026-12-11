@@ -21,7 +21,7 @@ use std::fmt;
 
 use super::jumps::AskAt;
 use crate::buffer::{Buffer, BufferId, Mode, Replacement};
-use crate::display_map::wrap_map::WrapMap;
+use crate::display_map::wrap_map::{WrapMap, WrapRule};
 use crate::editor::Editor;
 use crate::frame::{self, Anchor, FloatRegions};
 use crate::window::{Rows, Screen, ScreenSource, Scroll, WindowId};
@@ -322,7 +322,7 @@ impl Editor {
                     self.frame
                         .row_heights()
                         .columns(Self::wrap_columns(columns)),
-                    false,
+                    WrapRule::Words,
                 );
                 (revision, columns, wrap)
             });

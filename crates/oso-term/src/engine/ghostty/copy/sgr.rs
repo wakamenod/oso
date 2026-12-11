@@ -1,32 +1,25 @@
-//! The formatter's VT text of copy mode's rows read back (ADR 0203, step 3): its characters,
-//! and where the foreground color its SGR sequences set changes. Every other escape sequence is
-//! dropped. The text is the library's own output for the screen, not a program's.
+//! The formatter's VT text of copy mode's rows read back (ADR 0203, step 3; ADR 0268, step 2):
+//! its characters, and where the look its SGR sequences set changes: the colors, the underline
+//! and the attributes, as a cell holds them. Every other escape sequence is dropped. The text
+//! is the library's own output for the screen, not a program's.
 //!
 //! Must not depend on: the library; this is plain parsing of bytes.
 
 use std::ops::Range;
 
-/// A foreground color as SGR sets it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum Ink {
-    #[default]
-    Default,
-    /// One of the 256 colors of the palette.
-    Palette(u8),
-    Rgb(u8, u8, u8),
-}
+use crate::snapshot::{Attrs, Color, Look, Rgb, Underline};
 
-/// The text with its escapes dropped, and the runs of a color other than the default in it.
+/// The text with its escapes dropped, and the runs of a look other than the default in it.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Inked {
     pub text: Vec<u8>,
-    pub runs: Vec<(Range<usize>, Ink)>,
+    pub runs: Vec<(Range<usize>, Look)>,
 }
 
 /// Reads `bytes` of the formatter's VT text.
 pub(super) fn read(bytes: &[u8]) -> Inked {
     let mut inked = Inked::default();
-    let mut ink = Ink::Default;
+    let mut look = Look::default();
     let mut run_start = 0;
     let mut at = 0;
     while at < bytes.len() {
@@ -38,23 +31,24 @@ pub(super) fn read(bytes: &[u8]) -> Inked {
         let (next, sgr) = escape(bytes, at);
         at = next;
         if let Some(params) = sgr {
-            let inked_now = apply(ink, params);
-            if inked_now != ink {
-                close(&mut inked, ink, run_start);
+            let now = apply(look, params);
+            if now != look {
+                close(&mut inked, look, run_start);
                 run_start = inked.text.len();
-                ink = inked_now;
+                look = now;
             }
         }
     }
-    close(&mut inked, ink, run_start);
+    close(&mut inked, look, run_start);
     inked
 }
 
-/// Ends the run of `ink` from `start` to the text's end, if it is colored and holds a byte.
-fn close(inked: &mut Inked, ink: Ink, start: usize) {
+/// Ends the run of `look` from `start` to the text's end, if it is not the default and holds a
+/// byte.
+fn close(inked: &mut Inked, look: Look, start: usize) {
     let end = inked.text.len();
-    if ink != Ink::Default && end > start {
-        inked.runs.push((start..end, ink));
+    if look != Look::default() && end > start {
+        inked.runs.push((start..end, look));
     }
 }
 
@@ -89,9 +83,10 @@ fn escape(bytes: &[u8], at: usize) -> (usize, Option<&[u8]>) {
     }
 }
 
-/// The foreground color after the SGR `params` from `ink`: their reset, the 16 colors' codes,
-/// `39`, and `38` with `5;N` or `2;R;G;B`, in their `;` and `:` forms.
-fn apply(mut ink: Ink, params: &[u8]) -> Ink {
+/// The look after the SGR `params` from `look`, in their `;` and `:` forms: the reset, the
+/// attributes and their ends, the underline's styles, and the foreground's, background's and
+/// underline's colors.
+fn apply(mut look: Look, params: &[u8]) -> Look {
     // Each parameter, its sub-parameters (`:`) kept together.
     let groups: Vec<Vec<Option<u16>>> = params
         .split(|&byte| byte == b';')
@@ -101,29 +96,57 @@ fn apply(mut ink: Ink, params: &[u8]) -> Ink {
     while i < groups.len() {
         let group = &groups[i];
         let code = group.first().copied().flatten().unwrap_or(0);
+        let attrs = look.attrs;
         match code {
-            0 | 39 => ink = Ink::Default,
-            30..=37 => ink = Ink::Palette(u8::try_from(code - 30).unwrap_or(0)),
-            90..=97 => ink = Ink::Palette(u8::try_from(code - 90 + 8).unwrap_or(0)),
-            38 if group.len() > 1 => {
-                // `38:5:N` or `38:2:[space]:R:G:B`.
-                let rest: Vec<u16> = group[1..].iter().map(|n| n.unwrap_or(0)).collect();
-                if let Some(set) = extended(&rest, true) {
-                    ink = set;
-                }
-            }
-            38 => {
-                // `38;5;N` or `38;2;R;G;B`, from the parameters after it.
-                let rest: Vec<u16> = (groups[i + 1..].iter())
-                    .map(|group| group.first().copied().flatten().unwrap_or(0))
-                    .collect();
-                let taken = match rest.first() {
-                    Some(5) => 2,
-                    Some(2) => 4,
-                    _ => 0,
+            0 => look = Look::default(),
+            1 => look.attrs = attrs.with(Attrs::BOLD),
+            2 => look.attrs = attrs.with(Attrs::DIM),
+            3 => look.attrs = attrs.with(Attrs::ITALIC),
+            4 => look.underline = underline(group.get(1).copied().flatten()),
+            5 | 6 => look.attrs = attrs.with(Attrs::BLINK),
+            7 => look.attrs = attrs.with(Attrs::INVERSE),
+            8 => look.attrs = attrs.with(Attrs::HIDDEN),
+            9 => look.attrs = attrs.with(Attrs::STRIKE),
+            21 => look.underline = Underline::Double,
+            22 => look.attrs = attrs.without(Attrs::BOLD).without(Attrs::DIM),
+            23 => look.attrs = attrs.without(Attrs::ITALIC),
+            24 => look.underline = Underline::None,
+            25 => look.attrs = attrs.without(Attrs::BLINK),
+            27 => look.attrs = attrs.without(Attrs::INVERSE),
+            28 => look.attrs = attrs.without(Attrs::HIDDEN),
+            29 => look.attrs = attrs.without(Attrs::STRIKE),
+            53 => look.attrs = attrs.with(Attrs::OVERLINE),
+            55 => look.attrs = attrs.without(Attrs::OVERLINE),
+            30..=37 => look.fg = palette(code - 30),
+            39 => look.fg = Color::Default,
+            40..=47 => look.bg = palette(code - 40),
+            49 => look.bg = Color::Default,
+            59 => look.underline_color = Color::Default,
+            90..=97 => look.fg = palette(code - 90 + 8),
+            100..=107 => look.bg = palette(code - 100 + 8),
+            38 | 48 | 58 => {
+                let (color, taken) = if group.len() > 1 {
+                    // `38:5:N` or `38:2:[space]:R:G:B`.
+                    let rest: Vec<u16> = group[1..].iter().map(|n| n.unwrap_or(0)).collect();
+                    (extended(&rest, true), 0)
+                } else {
+                    // `38;5;N` or `38;2;R;G;B`, from the parameters after it.
+                    let rest: Vec<u16> = (groups[i + 1..].iter())
+                        .map(|group| group.first().copied().flatten().unwrap_or(0))
+                        .collect();
+                    let taken = match rest.first() {
+                        Some(5) => 2,
+                        Some(2) => 4,
+                        _ => 0,
+                    };
+                    (extended(&rest, false), taken)
                 };
-                if let Some(set) = extended(&rest, false) {
-                    ink = set;
+                if let Some(color) = color {
+                    match code {
+                        38 => look.fg = color,
+                        48 => look.bg = color,
+                        _ => look.underline_color = color,
+                    }
                 }
                 i += taken;
             }
@@ -131,16 +154,40 @@ fn apply(mut ink: Ink, params: &[u8]) -> Ink {
         }
         i += 1;
     }
-    ink
+    look
+}
+
+/// One of the 16 colors, `n` below 16.
+fn palette(n: u16) -> Color {
+    Color::Indexed(u8::try_from(n).unwrap_or(0))
+}
+
+/// The underline `4:N` sets; a bare `4` is a single one.
+fn underline(style: Option<u16>) -> Underline {
+    match style {
+        None | Some(1) => Underline::Single,
+        Some(2) => Underline::Double,
+        Some(3) => Underline::Curly,
+        Some(4) => Underline::Dotted,
+        Some(5) => Underline::Dashed,
+        Some(_) => Underline::None,
+    }
 }
 
 /// `5, N` or `2, R, G, B` (with a color space before R in the `:` form when given there).
-fn extended(rest: &[u16], colon: bool) -> Option<Ink> {
+fn extended(rest: &[u16], colon: bool) -> Option<Color> {
     let byte = |n: u16| u8::try_from(n).ok();
+    let rgb = |r, g, b| {
+        Some(Color::Rgb(Rgb {
+            r: byte(r)?,
+            g: byte(g)?,
+            b: byte(b)?,
+        }))
+    };
     match rest {
-        [5, n, ..] => byte(*n).map(Ink::Palette),
-        [2, _, r, g, b, ..] if colon => Some(Ink::Rgb(byte(*r)?, byte(*g)?, byte(*b)?)),
-        [2, r, g, b, ..] => Some(Ink::Rgb(byte(*r)?, byte(*g)?, byte(*b)?)),
+        [5, n, ..] => byte(*n).map(Color::Indexed),
+        [2, _, r, g, b, ..] if colon => rgb(*r, *g, *b),
+        [2, r, g, b, ..] => rgb(*r, *g, *b),
         _ => None,
     }
 }
@@ -152,44 +199,95 @@ fn number(bytes: &[u8]) -> Option<u16> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Ink, Inked, read};
+    use super::{Inked, read};
+    use crate::snapshot::{Attrs, Color, Look, Rgb, Underline};
 
-    fn inked(bytes: &[u8]) -> (String, Vec<(std::ops::Range<usize>, Ink)>) {
+    fn inked(bytes: &[u8]) -> (String, Vec<(std::ops::Range<usize>, Look)>) {
         let Inked { text, runs } = read(bytes);
         (String::from_utf8(text).unwrap(), runs)
+    }
+
+    fn fg(color: Color) -> Look {
+        Look {
+            fg: color,
+            ..Look::default()
+        }
     }
 
     #[test]
     fn colors_are_read_and_other_escapes_dropped() {
         let (text, runs) = inked(
-            b"\x1b]4;0;rgb:1d/1f/21\x1b\\a\x1b[0m\x1b[38;5;1mred\x1b[0m b\x1b[1m\x1b[38;5;200mx\
+            b"\x1b]4;0;rgb:1d/1f/21\x1b\\a\x1b[0m\x1b[38;5;1mred\x1b[0m b\x1b[38;5;200mx\
               \x1b[38;2;1;2;3my\x1b[0m\r\nplain \x1b[91mz\x1b[39m.",
         );
         assert_eq!(text, "ared bxy\r\nplain z.");
         assert_eq!(
             runs,
             [
-                (1..4, Ink::Palette(1)),
-                (6..7, Ink::Palette(200)),
-                (7..8, Ink::Rgb(1, 2, 3)),
-                (16..17, Ink::Palette(9)),
+                (1..4, fg(Color::Indexed(1))),
+                (6..7, fg(Color::Indexed(200))),
+                (7..8, fg(Color::Rgb(Rgb { r: 1, g: 2, b: 3 }))),
+                (16..17, fg(Color::Indexed(9))),
             ]
         );
     }
 
     #[test]
     fn colon_forms_and_odd_parameters_are_read_or_left() {
+        // `38;9` sets no color and leaves `9`, a strike; `;31` resets, then sets red.
         let (_, runs) = inked(b"\x1b[38:5:3ma\x1b[38:2::9:8:7mb\x1b[38;9mc\x1b[;31md");
+        let rgb = fg(Color::Rgb(Rgb { r: 9, g: 8, b: 7 }));
+        let struck = Look {
+            attrs: Attrs::STRIKE,
+            ..rgb
+        };
         assert_eq!(
             runs,
             [
-                (0..1, Ink::Palette(3)),
-                (1..3, Ink::Rgb(9, 8, 7)),
-                (3..4, Ink::Palette(1)),
+                (0..1, fg(Color::Indexed(3))),
+                (1..2, rgb),
+                (2..3, struck),
+                (3..4, fg(Color::Indexed(1))),
             ]
         );
         // An escape cut short ends the text.
         assert_eq!(inked(b"x\x1b[31").0, "x");
         assert_eq!(inked(b"x\x1b]4;1").0, "x");
+    }
+
+    /// The background, the underline with its style and color, and the attributes are read,
+    /// and each ends at its own code.
+    #[test]
+    fn the_whole_look_is_read_and_each_part_ends_on_its_own() {
+        let (text, runs) = inked(
+            b"\x1b[1;2;7;9;44;4:3;58;2;9;8;7ma\x1b[22;27mb\x1b[24;29;49;103mc\x1b[0;21;8;100md",
+        );
+        assert_eq!(text, "abcd");
+        let curly = Look {
+            bg: Color::Indexed(4),
+            underline: Underline::Curly,
+            underline_color: Color::Rgb(Rgb { r: 9, g: 8, b: 7 }),
+            attrs: Attrs::BOLD
+                .with(Attrs::DIM)
+                .with(Attrs::INVERSE)
+                .with(Attrs::STRIKE),
+            ..Look::default()
+        };
+        let plain_b = Look {
+            attrs: Attrs::STRIKE,
+            ..curly
+        };
+        let c = Look {
+            bg: Color::Indexed(11),
+            underline_color: curly.underline_color,
+            ..Look::default()
+        };
+        let d = Look {
+            bg: Color::Indexed(8),
+            underline: Underline::Double,
+            attrs: Attrs::HIDDEN,
+            ..Look::default()
+        };
+        assert_eq!(runs, [(0..1, curly), (1..2, plain_b), (2..3, c), (3..4, d)]);
     }
 }

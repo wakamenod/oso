@@ -153,6 +153,23 @@ pub(super) fn rows_into<'a>(
     }
 }
 
+/// A gutter's sign column, its first cell if it has `signs`, and the rest, for the numbers.
+pub(super) fn split_gutter(gutter: CellRect, signs: bool) -> (Option<CellRect>, CellRect) {
+    if !signs || gutter.columns == 0 {
+        return (None, gutter);
+    }
+    let column = CellRect {
+        columns: 1,
+        ..gutter
+    };
+    let rest = CellRect {
+        column: gutter.column + 1,
+        columns: gutter.columns - 1,
+        ..gutter
+    };
+    (Some(column), rest)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -129,6 +129,8 @@ impl App {
     }
 
     pub(super) fn terminal_send(&mut self, buffer: BufferId, send: TerminalSend) {
+        // Sent from its copy, as a session's command does: copy mode is left first (ADR 0268).
+        self.leave_copy_of(buffer);
         // What is typed or pasted into a terminal clears its selection.
         self.clear_terminal_selection(buffer);
         // And is typed text at its prompt, for the floating terminal's `cd` (ADR 0202).

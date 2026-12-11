@@ -250,7 +250,8 @@ mod tests {
         // Rows wrapped from an anchor near the cursor, after a row of all the line before it.
         let text = "word ".repeat(200);
         let display = snapshot(&text);
-        let mut map = super::super::WrapMap::provisional(&display, 11, false);
+        let mut map =
+            super::super::WrapMap::provisional(&display, 11, super::super::WrapRule::Words);
         map.realize(&display, 900, 4);
         let wrap = map.snapshot();
         let cursor = 900;

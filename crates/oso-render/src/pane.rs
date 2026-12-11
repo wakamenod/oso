@@ -140,6 +140,12 @@ pub struct TextView<'a> {
     /// Whether its highlights give its text bold, italic and underlines too: a native session's
     /// transcript (ADR 0165). No other view has any, and none looks for them.
     pub styled: bool,
+    /// A terminal's copy's looks (ADR 0268, step 2): runs of the frame's cells, one row each,
+    /// sorted by row and then column and not overlapping, each drawn as a terminal's cell of
+    /// that look is but its `ch`, which is not looked at. The theme's fills draw over their
+    /// backgrounds, and the text on those fills keeps the theme's colours. Empty for any other
+    /// buffer.
+    pub looks: &'a [(CellRect, GridCell)],
     /// What a language server says of the text it shows (ADR 0138).
     pub marks: TextMarks<'a>,
     /// Which of its marks are drawn as images (ADR 0231). A change shapes the rows in view

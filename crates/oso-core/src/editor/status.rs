@@ -21,7 +21,7 @@ use std::ops::Range;
 
 pub(super) use self::cut::keep_end;
 use self::cut::{keep_end_from, push_cut, text_cells};
-use self::state::push_state;
+use self::state::{push_copy_state, push_state};
 use super::Editor;
 use crate::buffer::{Buffer, Mode, ServerMark};
 use crate::diagnostic::{Counts, Severity};
@@ -377,6 +377,25 @@ impl Editor {
         }
     }
 
+    /// Writes what the modeline of window `id`, `window`, says of its `buffer`'s state into
+    /// `out`, with where a native session's note is in it, and the buffer it names: a
+    /// terminal's copy's are its terminal's, `Copy` its mode (ADR 0268).
+    fn push_shown_state<'a>(
+        &'a self,
+        out: &mut String,
+        (id, window): (WindowId, &crate::window::Window),
+        buffer: &'a Buffer,
+    ) -> (Option<Range<usize>>, &'a Buffer) {
+        if let Some(terminal) = self.copied_terminal(buffer) {
+            return (push_copy_state(out, terminal), terminal);
+        }
+        let shown = (window, self.view_note(window.id()));
+        (
+            push_state(out, shown, buffer, self.shows_footer(id)),
+            buffer,
+        )
+    }
+
     /// The status of the window `id`, as `found`, it with the buffer it shows and its regions,
     /// says.
     fn status_of(
@@ -425,8 +444,7 @@ impl Editor {
         }
         warnings_into(buffer, self.docks_hidden(id), &mut status.warnings);
         status.state.clear();
-        let shown = (window, self.view_note(window.id()));
-        let note = push_state(&mut status.state, shown, buffer, self.shows_footer(id));
+        let (note, named) = self.push_shown_state(&mut status.state, (id, window), buffer);
         self.review_status_into(window.buffer(), &mut status.state);
         // `Def` while a keyboard macro is recorded, as Emacs's (ADR 0113).
         if id == tiled && self.macro_recording() {
@@ -465,8 +483,8 @@ impl Editor {
             + status.waits.len()
             + text_cells(&status.state);
         let columns = regions.modeline.columns;
-        let cells = name_cells(status, buffer, note, others, columns);
-        push_name(&mut status.name, buffer, marker, cells);
+        let cells = name_cells(status, named, note, others, columns);
+        push_name(&mut status.name, named, marker, cells);
 
         status.warnings_on_echo_row = regions.modeline.rows == 0 && window.docked().is_none();
         self.echo_into(status);
@@ -647,6 +665,29 @@ mod tests {
         let status = status(&editor);
         assert_eq!(status.name, "%% *terminal*  ");
         assert_eq!(status.state, "Terminal  vim");
+    }
+
+    /// A terminal's copy's modeline is its terminal's, `Copy` in place of its mode (ADR 0268).
+    #[test]
+    fn a_terminal_s_copy_says_its_terminal_s_name_and_note_and_copy() {
+        let mut editor = Editor::default();
+        let terminal = editor.add_terminal_buffer("*terminal*");
+        editor.set_mode_note(terminal, "vim".to_owned());
+        let copy = editor.add_internal_buffer("*terminal* (copy)", Mode::TerminalCopy);
+        editor.show(copy);
+        let own = status(&editor).state;
+        assert_eq!(
+            own, "1:0  Copy  UTF-8 LF",
+            "with no terminal given, a buffer's"
+        );
+        let marks = crate::buffer::CopyMarks {
+            terminal: Some(terminal),
+            ..Default::default()
+        };
+        editor.set_copy_marks(copy, marks);
+        let status = status(&editor);
+        assert_eq!(status.name, "%% *terminal*  ");
+        assert_eq!(status.state, "Copy  vim");
     }
 
     #[test]

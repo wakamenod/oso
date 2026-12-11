@@ -36,6 +36,20 @@ impl Columns {
     }
 }
 
+/// Where a buffer's rows break.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum WrapRule {
+    /// After spaces and between CJK, as `breaks.rs` says (ADR 0100).
+    #[default]
+    Words,
+    /// As words, the rows a line goes on in indented: a native session's transcript
+    /// (ADR 0165).
+    Indented,
+    /// Where the next cluster does not fit in a row of at most this many cells, as a terminal
+    /// wraps: a terminal's copy, at its terminal's columns (ADR 0268, step 2).
+    Column(usize),
+}
+
 /// How a window's rows are laid out.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Fit {
@@ -45,8 +59,9 @@ pub(super) struct Fit {
     /// Those of a row of a line drawn at a scale, in its own cells; `usize::MAX` when nothing
     /// wraps.
     pub(super) scaled: usize,
-    /// Whether the rows a line goes on in are indented, by what `indent.rs` says.
-    pub(super) indents: bool,
+    /// Where its rows break, and whether the rows a line goes on in are indented, by what
+    /// `indent.rs` says.
+    pub(super) rule: WrapRule,
 }
 
 impl Fit {
@@ -54,29 +69,46 @@ impl Fit {
     pub(super) const UNWRAPPED: Self = Self {
         width: usize::MAX,
         scaled: usize::MAX,
-        indents: false,
+        rule: WrapRule::Words,
     };
 
     /// The layout in a window `columns` wide. Whether rows wrap its own cells say; a scaled
     /// line's rows hold at least [`MIN_COLUMNS`] less the mark's of its cells, which a window
     /// narrower than a few more cells cuts at its edge.
-    pub(super) fn new(columns: impl Into<Columns>, indents: bool) -> Self {
+    /// A row at a column holds at most that many cells and at most the window's.
+    pub(super) fn new(columns: impl Into<Columns>, rule: WrapRule) -> Self {
         let columns = columns.into();
-        let least = match indents {
-            true => INDENTING_COLUMNS,
-            false => MIN_COLUMNS,
+        let least = match rule {
+            WrapRule::Indented => INDENTING_COLUMNS,
+            WrapRule::Words | WrapRule::Column(_) => MIN_COLUMNS,
         };
         if columns.base < least {
             return Self {
-                indents,
+                rule,
                 ..Self::UNWRAPPED
             };
         }
+        // A row at a column may fill the window, which then draws it with no mark, as the
+        // terminal drew it; a narrower one keeps the mark's cell.
+        let (most, mark) = match rule {
+            WrapRule::Column(column) => (column.max(1), 0),
+            WrapRule::Words | WrapRule::Indented => (usize::MAX, 1),
+        };
         Self {
-            width: columns.base - 1,
-            scaled: columns.scaled.max(MIN_COLUMNS) - 1,
-            indents,
+            width: (columns.base - mark).min(most),
+            scaled: (columns.scaled.max(MIN_COLUMNS) - mark).min(most),
+            rule,
         }
+    }
+
+    /// Whether the rows a line goes on in are indented (`indent.rs`).
+    pub(super) fn indents(self) -> bool {
+        self.rule == WrapRule::Indented
+    }
+
+    /// Whether a row breaks where the next cluster does not fit, not after a space.
+    pub(super) fn at_column(self) -> bool {
+        matches!(self.rule, WrapRule::Column(_))
     }
 
     /// The layout of a line drawn at a scale if `scaled`: its rows hold the scaled width.
@@ -110,7 +142,7 @@ impl Fit {
     /// each at most half a row where rows wrap, so that text keeps room.
     pub(super) fn prefix(self, display: &DisplaySnapshot, line: usize) -> LinePrefix {
         let fit = self.of_line(display, line);
-        if fit.indents {
+        if fit.indents() {
             return LinePrefix {
                 first: 0,
                 rest: fit.indent(display, line),
@@ -129,7 +161,7 @@ impl Fit {
 
     /// The first of [`Fit::prefix`], read without the line's text: O(log n).
     pub(super) fn first_prefix(self, display: &DisplaySnapshot, line: usize) -> usize {
-        if self.indents {
+        if self.indents() {
             return 0;
         }
         let first = display.first_line_prefix(line);

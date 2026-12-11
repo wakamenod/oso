@@ -37,6 +37,7 @@ use crate::terminal::hosted::Terminals;
 mod behind;
 mod composer;
 pub(super) mod copy_float;
+mod copy_looks;
 pub(super) mod footer;
 mod ids;
 mod labels;
@@ -89,11 +90,12 @@ pub(super) struct WindowCells {
     signs: Vec<Option<Face>>,
     /// The bytes of `*Spaces*`' marks drawn as images, in a window that shows it (ADR 0231).
     marks: Vec<usize>,
+    pub(super) copy: copy_looks::CopyLooks,
 }
 
 impl WindowCells {
     /// Fills in what the window `id` draws now; `bands` are `*Spaces*`' (ADR 0140).
-    fn fill(&mut self, editor: &Editor, bands: &SpaceBands, id: WindowId) {
+    fn fill(&mut self, editor: &Editor, (bands, terms): (&SpaceBands, &Terminals), id: WindowId) {
         // `C-x b` previews behind its float in this window (ADR 0232): its stand-in's rows and
         // gutter alone, with none of the window's own region, matches, bands or diagnostics; a
         // list's place adds its line's band and matches (ADR 0233).
@@ -133,6 +135,7 @@ impl WindowCells {
         editor.gutter_into(id, screen, &mut self.gutter);
         numbers::bands_into(editor, (id, &self.review), &mut self.bands);
         editor.diagnostic_cells(id, screen, &mut self.diagnostics);
+        self.copy.fill((editor, terms), (id, screen));
         self.signs.clear();
         let signs = self.gutter.signs().iter();
         self.signs
@@ -153,11 +156,15 @@ impl WindowCells {
 
 /// Fills in what every tiled window draws, in the tree's order, into `cells`, which keeps a
 /// window's room for the next frame; `bands` are `*Spaces*`' (ADR 0140).
-pub(super) fn fill(editor: &Editor, bands: &SpaceBands, cells: &mut Vec<WindowCells>) {
+pub(super) fn fill(
+    editor: &Editor,
+    hosted: (&SpaceBands, &Terminals),
+    cells: &mut Vec<WindowCells>,
+) {
     let windows = editor.frame().windows();
     cells.resize_with(windows.len(), WindowCells::default);
     for (cells, (id, _)) in cells.iter_mut().zip(windows) {
-        cells.fill(editor, bands, *id);
+        cells.fill(editor, hosted, *id);
     }
 }
 
@@ -439,7 +446,7 @@ fn gutter_panes<'a>(
         }
         let regions = &drawn_regions(editor, *id, regions);
         // The sign column at the gutter's left, while a server follows the buffer (ADR 0138).
-        let (signs, numbers) = split_gutter(regions.gutter, !cells.signs.is_empty());
+        let (signs, numbers) = numbers::split_gutter(regions.gutter, !cells.signs.is_empty());
         if let Some(signs) = signs {
             let content = PaneContent::Signs(&cells.signs);
             let its = (pane_id(*id, Part::Signs), Rules::NONE);
@@ -453,23 +460,6 @@ fn gutter_panes<'a>(
         let background = super::card::dock_face(editor, *id).filter(|_| composer);
         list.push(pane(its, (numbers, &cells.screen), background, content));
     }
-}
-
-/// A gutter's sign column, its first cell if it has `signs`, and the rest, for the numbers.
-fn split_gutter(gutter: CellRect, signs: bool) -> (Option<CellRect>, CellRect) {
-    if !signs || gutter.columns == 0 {
-        return (None, gutter);
-    }
-    let column = CellRect {
-        columns: 1,
-        ..gutter
-    };
-    let rest = CellRect {
-        column: gutter.column + 1,
-        columns: gutter.columns - 1,
-        ..gutter
-    };
-    (Some(column), rest)
 }
 
 /// A window's divider pane, while a window is to its right (ADR 0112).
@@ -545,7 +535,7 @@ fn text<'a>(
             .filter(|_| screen.preedit().is_some()),
         fills,
         labels: drawn.labels.get(labels).unwrap_or_default(),
-        whitespace: editor.visual_aids().whitespace
+        whitespace: (editor.visual_aids().whitespace && buffer.mode() != Mode::TerminalCopy)
             || (drawn.natives.filter(|_| buffer.is_native_session()))
                 .is_some_and(|natives| natives.shows_block(window.buffer())),
         flash,
@@ -562,6 +552,7 @@ fn text<'a>(
         },
         sprites: sprites(drawn.looks.marks_as_text, &cells.marks),
         pictures: &[],
+        looks: &cells.copy.cells,
     })
 }
 

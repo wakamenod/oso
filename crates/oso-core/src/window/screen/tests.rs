@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::buffer::BufferId;
-use crate::display_map::wrap_map::WrapMap;
+use crate::display_map::wrap_map::{WrapMap, WrapRule};
 use crate::display_map::{DisplayMap, TabWidth};
 use crate::rope::Rope;
 use crate::selection::SelectionSet;
@@ -346,7 +346,7 @@ fn rows_not_yet_wrapped_again_show_no_text_before_where_their_line_starts() {
     // Provisional, then wrapped from an anchor, then narrower before its report.
     for columns in [60, 30, 15] {
         window.set_size(ViewSize::new(6, columns));
-        let mut wrap = WrapMap::provisional(&display, columns, true);
+        let mut wrap = WrapMap::provisional(&display, columns, WrapRule::Indented);
         window.set_wrap(Some(wrap.clone()), &display, 0);
         check(&window, columns);
         wrap.refill();

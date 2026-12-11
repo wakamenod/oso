@@ -1,7 +1,8 @@
 //! Where a view row breaks (ADR 0100): after a run of spaces, between CJK clusters, with
 //! basic kinsoku, one space hanging into the mark's column, and a cluster that does not fit
 //! moved to the next row whole. An indented row holds its indent fewer, and no row breaks before
-//! the column the next one stands at (ADR 0165).
+//! the column the next one stands at (ADR 0165). A terminal's copy's row breaks where its next
+//! cluster does not fit, as a terminal's does (ADR 0268).
 //!
 //! Must not depend on: the tree of rows, windows or the renderer. It sees clusters of one
 //! logical line, from a row's start, and says where each row ends.
@@ -218,6 +219,10 @@ impl<'a, I: Iterator<Item = Cluster>> Rows<'a, I> {
     /// The break for a row of `room` cells whose cluster at `overflow` does not fit: how many
     /// clusters it keeps.
     fn break_before(&mut self, overflow: usize, room: usize) -> usize {
+        // At a column, as a terminal wraps: the clusters that fit, and none hangs (ADR 0268).
+        if self.indent.at_column() {
+            return overflow.max(1);
+        }
         let indent = self.indent.get();
         let pending = &self.pending;
         let at = |index: usize| &pending[index];

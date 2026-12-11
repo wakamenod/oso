@@ -442,18 +442,21 @@ impl ScreenReader<'_> {
         low
     }
 
-    /// Whether cell (`x`, `y`) of the whole screen is a prompt's own.
-    fn is_prompt_cell(&self, x: u16, y: u32) -> bool {
-        let Some(at) = self.vt.screen_ref(x, y) else {
-            return false;
-        };
+    /// Cell (`x`, `y`) of the whole screen, packed, `None` if the library has no such cell.
+    pub fn cell(&self, x: u16, y: u32) -> Option<ffi::Cell> {
+        let at = self.vt.screen_ref(x, y)?;
         let mut cell: ffi::Cell = 0;
         // SAFETY: `at` was made just now from the live terminal, unchanged since, and `cell` is
         // a live `GhosttyCell` the library writes on success.
         let got = unsafe { ffi::ghostty_grid_ref_cell(&raw const at, &raw mut cell) };
-        if got != ffi::SUCCESS {
+        (got == ffi::SUCCESS).then_some(cell)
+    }
+
+    /// Whether cell (`x`, `y`) of the whole screen is a prompt's own.
+    fn is_prompt_cell(&self, x: u16, y: u32) -> bool {
+        let Some(cell) = self.cell(x, y) else {
             return false;
-        }
+        };
         let mut semantic: c_int = 0;
         // SAFETY: `cell` is the library's value from the call above, and `semantic` is a live
         // `GhosttyCellSemanticContent`, an `int` enum.

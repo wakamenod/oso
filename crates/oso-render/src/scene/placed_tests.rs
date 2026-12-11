@@ -65,6 +65,7 @@ fn view<'a>(buffer: &Buffer, extra: Extra<'a>) -> PaneContent<'a> {
         styled: false,
         sprites: Default::default(),
         pictures: &[],
+        looks: &[],
     })
 }
 

@@ -145,6 +145,7 @@ fn a_copy_moves_by_its_prompts() {
         copy,
         CopyMarks {
             prompts: vec![2, 11],
+            ..CopyMarks::default()
         },
     );
     let point = |editor: &Editor| editor.window().selections.primary().cursor;
@@ -265,4 +266,31 @@ fn the_float_s_copy_takes_a_tiled_window_s_keys_and_the_floating_terminal_s() {
         copy_asks(&mut dispatcher, &mut editor),
         [TerminalRequest::LeaveCopyMode { keys: Vec::new() }]
     );
+}
+
+/// A session's terminal's copy takes session mode's keys over copy mode's, and they act on its
+/// terminal's session; a plain terminal's copy takes none (ADR 0268, step 2).
+#[test]
+fn a_session_s_copy_takes_session_mode_s_keys_for_its_terminal() {
+    use oso_core::editor::SessionRequest;
+    let (mut dispatcher, mut editor) = in_copy("$ ls\nout");
+    let copy = editor.window().buffer();
+    let terminal = (editor.buffers())
+        .map(|(id, _)| id)
+        .find(|&id| id != copy && editor.buffer(id).is_some_and(|b| b.is_terminal()))
+        .expect("the terminal");
+    let marks = CopyMarks {
+        terminal: Some(terminal),
+        ..CopyMarks::default()
+    };
+    editor.set_copy_marks(copy, marks);
+    send(&mut dispatcher, &mut editor, "C-c C-r");
+    assert!(editor.take_session_requests().is_empty(), "no session yet");
+    editor.set_hosts_session(terminal, true);
+    send(&mut dispatcher, &mut editor, "C-c C-r");
+    assert_eq!(
+        editor.take_session_requests(),
+        [SessionRequest::Resume(terminal)]
+    );
+    assert_eq!(editor.window().buffer(), copy, "the copy still shows");
 }

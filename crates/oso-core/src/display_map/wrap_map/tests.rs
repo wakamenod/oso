@@ -55,6 +55,26 @@ fn a_paragraph_wraps_at_the_width_less_the_marks_column() {
     assert!(wrap.wraps());
 }
 
+/// A terminal's copy breaks where the next cluster does not fit, in a row of its terminal's
+/// columns at most, a wide one whole to the next row, and no space hangs (ADR 0268).
+#[test]
+fn a_terminal_s_copy_breaks_at_its_column_and_a_wide_cluster_goes_whole() {
+    let text = "one two three\nabcd\u{6f22}x\n";
+    let display = display(text);
+    let wrap = WrapSnapshot::with_fit(&display, Fit::new(20, WrapRule::Column(5)));
+    assert_eq!(
+        rows(&wrap, &display, text),
+        ["one t|", "wo th|", "ree\n", "abcd|", "\u{6f22}x\n", ""]
+    );
+    // A window as wide as the terminal or narrower breaks at its own width, with no cell
+    // kept for the mark, as the terminal fills its rows.
+    let narrow = WrapSnapshot::with_fit(&display, Fit::new(MIN_COLUMNS + 1, WrapRule::Column(80)));
+    assert!(narrow.wraps());
+    assert_eq!(narrow.fit.width, MIN_COLUMNS + 1);
+    let words = WrapSnapshot::with_fit(&display, Fit::new(MIN_COLUMNS + 1, WrapRule::Words));
+    assert_eq!(words.fit.width, MIN_COLUMNS);
+}
+
 #[test]
 fn a_window_too_narrow_does_not_wrap() {
     let text = "one two three four";

@@ -12,6 +12,17 @@ use crate::buffer::{Buffer, Mode, Verdict};
 use crate::decode::{FileInfo, LineEnding};
 use crate::window::Window;
 
+/// Writes what the modeline of a copy of `terminal` says of its state into `out`: `Copy` in
+/// place of the terminal's mode, then what the host notes of the terminal (ADR 0268, S2-3).
+pub(super) fn push_copy_state(out: &mut String, terminal: &Buffer) -> Option<Range<usize>> {
+    out.push_str(Mode::TerminalCopy.name());
+    if !terminal.mode_note().is_empty() {
+        out.push_str(GAP);
+        push_cut(out, terminal.mode_note(), NOTE_CELLS);
+    }
+    None
+}
+
 /// Writes what the modeline says of `buffer`'s state into `out`, and where a native session's
 /// note is in it, with what the host notes for the window's PDF; `footer` if the window shows
 /// its footer, which says some of the note itself (ADR 0170).

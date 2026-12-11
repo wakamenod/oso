@@ -166,7 +166,7 @@ fn provisional_rows_count_the_blocks_row() {
     let mut map = DisplayMap::new(&rope, TabWidth::new(4));
     map.set_blocks(0..7, &[block(2, 2), block(6, 1)]);
     let display = map.snapshot();
-    let provisional = WrapSnapshot::provisional(&display, Fit::new(20, false));
+    let provisional = WrapSnapshot::provisional(&display, Fit::new(20, WrapRule::Words));
     assert_eq!(provisional.y_count(), 7 + 2);
     assert_eq!(
         shown(

@@ -54,7 +54,7 @@ pub(super) fn reference(display: &DisplaySnapshot, columns: Option<Columns>) -> 
 
 pub(super) fn wrap_of(display: &DisplaySnapshot, columns: Option<Columns>) -> WrapSnapshot {
     match columns {
-        Some(columns) => WrapSnapshot::with_fit(display, Fit::new(columns, false)),
+        Some(columns) => WrapSnapshot::with_fit(display, Fit::new(columns, WrapRule::Words)),
         None => WrapSnapshot::unwrapped(display),
     }
 }

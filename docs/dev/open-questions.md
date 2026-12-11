@@ -450,6 +450,10 @@ item notes when it must be settled.
 - Reusing a terminal's shaped rows by what they hold, so that a scroll shapes only the rows
   that came, and a path that places a simple cell's glyph without shaping, for a large
   terminal printing without pause ([ADR 0120](adr/0120-the-terminal.md), step 4a as built).
+- A terminal's copy drops a background on trailing spaces that stops short of the row's end,
+  with the spaces; only one that reaches the row's end is drawn
+  ([ADR 0268](adr/0268-terminal-copy-mode-in-the-float-and-with-the-terminals-look.md), step 2
+  as built). Whether to keep such a run's cells without adding spaces to the text.
 - If oso is published with the Claude Code integration, check Anthropic's
   terms for third-party clients that launch the user's own `claude`.
 - Verify that `gix` can be forced to skip `core.fsmonitor`, filters,
