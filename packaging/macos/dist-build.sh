@@ -8,7 +8,10 @@
 #       and the allowed signers are root-owned files in /usr/local/etc/oso-dist, and the Rust
 #       toolchain is root-owned in /usr/local/oso-dist. Everything else a build fetches or
 #       caches (Cargo's home, the vendor directory, Zig's caches, temporary files) is new
-#       in its work directory, so nothing one build leaves is used by the next.
+#       in its work directory, so nothing one build leaves is used by the next. A self-built
+#       CEF's tarball, when the tag's packaging/cef/self-builds.txt names one, is taken from
+#       /usr/local/oso-dist/cef, root-owned too, and checked there against the tag's line
+#       (ADR 0266).
 #   dist-build.sh, with `get dist-N` typed: `ssh dist@HOST get dist-N > FILE`
 #       Writes the zip a build of dist-N left in ~/oso-dist/out/dist-N to its output, and
 #       nothing else, for `just dist-publish` on the author's Mac (ADR 0211). It builds,
@@ -18,6 +21,10 @@
 #       its name, an annotated tag that names itself TAG and points at a commit, an ssh
 #       signature that SIGNERS allows, and N above LAST. Prints the commit's id. Builds
 #       nothing; dist-build-test.sh tests it.
+#   dist-build.sh cef-self-dir DIR
+#       Prints DIR when it is a folder of self-built CEF tarballs that root alone can write,
+#       nothing when it is missing, and refuses otherwise, as the build does with
+#       /usr/local/oso-dist/cef (ADR 0266). dist-build-test.sh tests it.
 #   dist-build.sh dot-names
 #       The names starting with `.` that the dist user's home may hold, one a line: those macOS
 #       and a shell make. Any other stops a build; `dist-setup.sh clean-home` moves them away.
@@ -30,6 +37,8 @@ repository=https://github.com/wakamenod/oso.git
 etc=/usr/local/etc/oso-dist
 # rustup's home and its proxies (cargo, rustc), installed by an admin (docs/dev/dist-build.md).
 toolchain=/usr/local/oso-dist
+# Self-built CEF tarballs, put there by an admin (ADR 0266; docs/dev/dist-build.md).
+cef_self=$toolchain/cef
 
 die() {
     echo "error: $*" >&2
@@ -100,12 +109,29 @@ root_only() {
         || die "$1 must belong to root and be writable by root alone (docs/dev/dist-build.md)"
 }
 
+# The folder of self-built CEF tarballs (ADR 0266), if there is one: a directory, not a link,
+# that root alone can write, holding only such files. Prints it, or nothing when it is missing.
+cef_self_dir() {
+    local dir=$1 file
+    [ -e "$dir" ] || [ -L "$dir" ] || return 0
+    [ -d "$dir" ] && [ ! -L "$dir" ] || die "$dir is not a directory"
+    root_only "$dir"
+    for file in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do
+        [ -e "$file" ] || [ -L "$file" ] || continue
+        [[ "${file##*/}" =~ ^cef_binary_[A-Za-z0-9.+_-]+_macosarm64_minimal\.tar\.bz2$ ]] \
+            && [ -f "$file" ] && [ ! -L "$file" ] \
+            || die "$file is not a CEF tarball; an admin removes it (docs/dev/dist-build.md)"
+        root_only "$file"
+    done
+    echo "$dir"
+}
+
 build() {
     export PATH=$toolchain/cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin
     export RUSTUP_HOME=$toolchain/rustup
     umask 077
     # state, work and keychain stay global: the EXIT trap reads them after build returns.
-    local tag n self identity="" profile="" key value last commit zips
+    local tag n self identity="" profile="" key value last commit zips cef_dir
     [ "$(id -u)" != 0 ] || die "never as root"
     [ -t 0 ] || die "needs a terminal for the keychain's password: ssh -t HOST dist-N"
     tag=${SSH_ORIGINAL_COMMAND:-}
@@ -126,6 +152,7 @@ build() {
     done < "$etc/settings"
     [[ "$identity" =~ ^[0-9A-F]{40}$ ]] || die "$etc/settings: identity is not an upper-case SHA-1"
     [[ "$profile" =~ ^[A-Za-z0-9._-]+$ ]] || die "$etc/settings: profile is not a profile name"
+    cef_dir=$(cef_self_dir "$cef_self")
 
     state=$HOME/oso-dist
     mkdir -p "$state/out"
@@ -169,7 +196,9 @@ build() {
     just ghostty-vt
     echo "Type the dist user's keychain password, to sign and notarize:"
     security unlock-keychain "$keychain"
-    OSO_SIGN_IDENTITY=$identity OSO_NOTARY_PROFILE=$profile OSO_DIST_NUMBER=$n just dist
+    # Set or empty, never the caller's: just dist takes a self-built CEF from it alone.
+    OSO_CEF_SELF_DIR=$cef_dir OSO_SIGN_IDENTITY=$identity OSO_NOTARY_PROFILE=$profile \
+        OSO_DIST_NUMBER=$n just dist
     security lock-keychain "$keychain"
 
     zips=(target/dist/oso-*-arm64.zip)
@@ -206,6 +235,7 @@ case "${1:-}:$#" in
             *) build ;;
         esac ;;
     check-tag:6) shift; check_tag "$@" ;;
+    cef-self-dir:2) shift; cef_self_dir "$@" ;;
     dot-names:1) dot_names ;;
     *) die "usage: see the comment at the top of $0" ;;
 esac

@@ -485,6 +485,9 @@ item notes when it must be settled.
 
 ## Later
 
+- A self-built CEF ([ADR 0266](adr/0266-shipping-a-cef-we-build-ourselves.md)) is rebuildable
+  but not byte-reproducible. Whether a second build, on another Mac, re-checks each one before
+  its first dist is left to the author, build by build.
 - The browser's history (`browser/history`, ADR 0206, B4a) keeps a query that may hold a token
   (an OAuth `code`, a signed download's `X-Amz-Signature`). `browser/pages` leaves such a query
   out when a parameter is named as a credential

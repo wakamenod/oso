@@ -218,5 +218,99 @@ class CheckBuildTest(unittest.TestCase):
             self.check(path, build)
 
 
+class SelfBuildTest(unittest.TestCase):
+    """A self-built build's line (ADR 0266)."""
+
+    BUILT = datetime.datetime(2026, 12, 11, 9, 0, 0, tzinfo=datetime.timezone.utc)
+
+    def setUp(self):
+        self.fixtures = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.fixtures)
+
+    def tarball(self, headers, name=None):
+        path = os.path.join(self.fixtures, name or cef_list.file_name(VERSION))
+        make_tarball(path, VERSION, headers)
+        with open(path, "rb") as f:
+            data = f.read()
+        return path, len(data), hashlib.sha256(data).hexdigest()
+
+    def good(self):
+        return self.tarball(
+            {"include/cef_version.h": VERSION_H, "include/cef_api_versions.h": API_H}
+        )
+
+    def test_writes_one_line(self):
+        path, size, sha256 = self.good()
+        line = cef_list.self_line(path, self.BUILT)
+        self.assertEqual(
+            line.split(" "),
+            [
+                "self",
+                VERSION,
+                "13300",
+                "15800",
+                cef_list.file_name(VERSION),
+                str(size),
+                sha256,
+                "2026-12-11T09:00:00Z",
+                "2027-01-10",
+            ],
+        )
+        self.assertEqual(cef_list.check_self_list(f"# c\n\n{line}\n")[0]["sha256"], sha256)
+
+    def test_takes_an_earlier_expiry(self):
+        path, _, _ = self.good()
+        line = cef_list.self_line(path, self.BUILT, datetime.date(2026, 12, 20))
+        self.assertTrue(line.endswith(" 2026-12-20"))
+
+    def test_refuses_a_late_or_early_expiry(self):
+        path, _, _ = self.good()
+        for expires in (datetime.date(2027, 1, 11), datetime.date(2026, 12, 10)):
+            with self.assertRaises(cef_list.ListError):
+                cef_list.self_line(path, self.BUILT, expires)
+
+    def test_refuses_a_tarball_named_otherwise(self):
+        path, _, _ = self.tarball(
+            {"include/cef_version.h": VERSION_H, "include/cef_api_versions.h": API_H},
+            name="build.tar.bz2",
+        )
+        with self.assertRaises(cef_list.ListError):
+            cef_list.self_line(path, self.BUILT)
+
+    def test_refuses_headers_of_another_version(self):
+        path, _, _ = self.tarball(
+            {
+                "include/cef_version.h": VERSION_H.replace(VERSION, OLDER),
+                "include/cef_api_versions.h": API_H,
+            }
+        )
+        with self.assertRaises(cef_list.ListError):
+            cef_list.self_line(path, self.BUILT)
+
+    def test_refuses_broken_lines_and_two_of_a_version(self):
+        path, _, _ = self.good()
+        line = cef_list.self_line(path, self.BUILT)
+        fields = line.split(" ")
+        broken = [
+            " ".join(["cef", *fields[1:]]),
+            " ".join([*fields[:4], cef_list.file_name(OLDER), *fields[5:]]),
+            " ".join([*fields[:2], "15800", "13300", *fields[4:]]),
+            " ".join([*fields[:5], "0", *fields[6:]]),
+            " ".join([*fields[:6], fields[6].upper(), *fields[7:]]),
+            " ".join([*fields[:8], "2026-02-30"]),
+            line + " ",
+        ]
+        for bad in broken:
+            with self.assertRaises(cef_list.ListError, msg=bad):
+                cef_list.check_self_line(bad)
+        with self.assertRaises(cef_list.ListError):
+            cef_list.check_self_list(f"{line}\n{line}\n")
+
+    def test_the_committed_list_holds_to_the_format(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "self-builds.txt"), encoding="ascii") as f:
+            cef_list.check_self_list(f.read())
+
+
 if __name__ == "__main__":
     unittest.main()

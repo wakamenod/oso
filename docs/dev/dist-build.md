@@ -351,6 +351,58 @@ and an expiry of at most a year. It goes into the work Mac's keychain; how oso r
 with the update that uses it. Make a new one before it expires, and revoke a token you no longer
 use.
 
+## A self-built CEF (as an admin)
+
+While `packaging/cef/self-builds.txt` names a CEF that a maintainer built
+([ADR 0266](adr/0266-shipping-a-cef-we-build-ourselves.md)), `just dist` takes that build's
+tarball from `/usr/local/oso-dist/cef` on this Mac, and from nowhere else; without it the build
+stops. The build checks a copy against the line committed at the tag, so how the file gets here
+does not matter, but only root may write the folder.
+
+`VERSION` below is the line's version, such as `160.0.5+g958fac9+chromium-160.0.8195.7`;
+`ADMIN` is your admin user on this Mac.
+
+**Once, after the pull request that added this step is merged:** the installed command must be
+that commit's. In a clone at that commit, reviewed, on this Mac:
+
+```sh
+sudo install -o root -g wheel -m 755 packaging/macos/dist-build.sh /usr/local/libexec/oso-dist/dist-build
+```
+
+**For each self-built build,** before the first dist that takes it:
+
+1. On the maintainer's Mac, copy the tarball:
+
+   ```sh
+   scp "cef_binary_VERSION_macosarm64_minimal.tar.bz2" ADMIN@HOST:/tmp/
+   ```
+
+2. On this Mac, as the admin, check it against the SHA-256 of its line in
+   `packaging/cef/self-builds.txt`, put it in the folder as root's, and remove the copy in
+   `/tmp`:
+
+   ```sh
+   shasum -a 256 "/tmp/cef_binary_VERSION_macosarm64_minimal.tar.bz2"
+   sudo install -d -o root -g wheel -m 755 /usr/local/oso-dist/cef
+   sudo install -o root -g wheel -m 644 "/tmp/cef_binary_VERSION_macosarm64_minimal.tar.bz2" /usr/local/oso-dist/cef/
+   rm "/tmp/cef_binary_VERSION_macosarm64_minimal.tar.bz2"
+   ls -l /usr/local/oso-dist/cef
+   ```
+
+   The folder may hold only files named `cef_binary_*_macosarm64_minimal.tar.bz2`, each root's
+   and writable by root alone; anything else stops every build.
+
+3. Make the dist as in step 5. Its output says `taking the self-built CEF VERSION`, and its last
+   line names the CEF as self-built.
+
+**Once the CDN has a build as new** and a dist with it is published, the line is removed in a
+pull request, and you remove the tarball (and the folder, when it is empty):
+
+```sh
+sudo rm "/usr/local/oso-dist/cef/cef_binary_VERSION_macosarm64_minimal.tar.bz2"
+sudo rmdir /usr/local/oso-dist/cef
+```
+
 ## Removing it
 
 As an admin: remove `/etc/ssh/sshd_config.d/oso-dist.conf`, `/usr/local/libexec/oso-dist`,

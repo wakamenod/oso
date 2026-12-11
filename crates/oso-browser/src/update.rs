@@ -86,6 +86,10 @@ pub struct Report {
     /// This oso is a distribution (ADR 0205): the check read the list only, fetched no build,
     /// and a newer build needs a newer oso.
     pub whole_app: bool,
+    /// The SHA-256 of the tarball of the CEF this oso's bundle holds, when `just dist` took a
+    /// build oso's maintainers made in place of a CDN one (ADR 0266), so that the person can
+    /// tell which kind they run.
+    pub self_built: Option<String>,
 }
 
 /// Why a check failed, or the chosen build was not kept. Each says so in words for the
@@ -200,6 +204,7 @@ fn check_with(
             (newest.version.to_string(), days)
         });
     report.kept = kept.map(|kept| kept.to_string());
+    report.self_built = app.and_then(install::self_built);
     report.beyond = list::beyond(&entries, api).map(|e| e.version.to_string());
     Ok(report)
 }

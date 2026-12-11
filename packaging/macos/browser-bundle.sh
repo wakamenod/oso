@@ -10,15 +10,27 @@
 #   browser-bundle.sh newest
 #       Prints the newest version directory under the state directory's browser/cef/ that holds
 #       its tarball and is not named in cef/bad, or nothing.
-#   browser-bundle.sh verified CEF_DIR WORK
+#   browser-bundle.sh verified CEF_DIR WORK [self]
 #       Fetches the builds list afresh, copies CEF_DIR's tarball into the new directory WORK,
 #       checks the copy's size and SHA-256 against the list's line for its version, extracts the
 #       framework from the copy only, and prints the framework's path. Refuses on any mismatch.
+#       With `self`, which only `just dev-bundle` passes, a version that the checkout's
+#       packaging/cef/self-builds.txt names is checked against that line instead (ADR 0266).
 #   browser-bundle.sh fetch WORK
 #       For `just dist` (ADR 0205), which reads no state directory: fetches the builds list
 #       afresh into the new directory WORK, takes the newest build that serves oso's API
 #       version, fetches its tarball from the list's address with the list's limits, checks its
-#       size and SHA-256 against its line, extracts the framework, and prints its path.
+#       size and SHA-256 against its line, extracts the framework, and prints its path. When the
+#       checkout's self-builds.txt names a build that serves oso's API version, is newer than
+#       that one and has not expired, it takes that build instead, from OSO_CEF_SELF_DIR alone,
+#       and refuses without it (ADR 0266). It writes WORK/cef-source: `cdn`, or `self SHA256`.
+#   browser-bundle.sh fetch-with WORK LIST SELF_LIST
+#       `fetch` with the builds list LIST and the self-built list SELF_LIST in place of the
+#       fetched list and the checkout's, for browser-bundle-test.sh.
+#   browser-bundle.sh self-choice SELF_LIST API CDN_VERSION TODAY
+#       The self-built build `fetch` would take, as `version file size sha256`, or nothing, with
+#       CDN_VERSION the CDN's newest build serving API, on the day TODAY (YYYY-MM-DD), for
+#       browser-bundle-test.sh.
 #   browser-bundle.sh assemble APP HELPER VERSION [FRAMEWORK]
 #       Puts the two helper apps, made of the executable HELPER, into APP's Contents/Frameworks,
 #       and FRAMEWORK, as `verified` printed it, beside them when given, with the CEF version it
@@ -51,6 +63,11 @@ version_re='[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\+g[0-9a-f]{7,40}\+chromium-[0-9]{
 time_re='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
 # An entry of the list, format 1, as list.py and the workflow check it.
 line_re="^cef ($version_re) ([0-9]{5}) ([0-9]{5}) (https://cef-builds\\.spotifycdn\\.com/[A-Za-z0-9._%-]+\\.tar\\.bz2) ([0-9]{1,9}) ([0-9a-f]{64}) $time_re $time_re\$"
+# The builds oso's maintainers made (ADR 0266), read from the checkout, never fetched: only a
+# dist, built from a dist-N tag the author signed, takes one. A line as list.py's SELF_LINE_RE:
+# version, API range, file name, size, SHA-256, when built, and the last day it may be taken.
+self_list=$here/../cef/self-builds.txt
+self_re="^self ($version_re) ([0-9]{5}) ([0-9]{5}) (cef_binary_[A-Za-z0-9.+_-]+\\.tar\\.bz2) ([0-9]{1,9}) ([0-9a-f]{64}) $time_re ([0-9]{4}-[0-9]{2}-[0-9]{2})\$"
 
 # oso's state directory, as `oso_platform::privacy::state_dir` finds it on macOS.
 state_dir() {
@@ -225,17 +242,74 @@ listed() {
     printf '%s\n%s\n%s %s %s\n' "$all" "$serving" "$address" "$size" "$sha"
 }
 
-# Fails unless the file `tarball` of CEF `version` has `size` bytes and the SHA-256 `sha`.
+# Fails unless the file `tarball` of CEF `version` has `size` bytes and the SHA-256 `sha`
+# that `what` (the builds list by default) gives.
 matches() {
-    local tarball=$1 version=$2 size=$3 sha=$4 have
+    local tarball=$1 version=$2 size=$3 sha=$4 what=${5:-the builds list} have
     have=$(stat -f %z "$tarball")
     [ "$have" = "$size" ] \
-        || die "CEF $version's tarball has $have bytes, not the $size of the builds list, so it is not signed"
+        || die "CEF $version's tarball has $have bytes, not the $size of $what, so it is not signed"
     have=$(shasum -a 256 "$tarball")
     have=${have%% *}
     [ "$have" = "$sha" ] \
-        || die "CEF $version's tarball has the SHA-256 $have, not the builds list's, so it is not signed"
-    echo "CEF $version matches the builds list: $size bytes, SHA-256 $sha" >&2
+        || die "CEF $version's tarball has the SHA-256 $have, not that of $what, so it is not signed"
+    echo "CEF $version matches $what: $size bytes, SHA-256 $sha" >&2
+}
+
+# Whether the version `a` is newer than `b`, as `sort -V` orders them.
+newer_than() {
+    [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" = "$1" ]
+}
+
+# The lines of the self-built list `selfs`, each checked (its format, its file name made from its
+# version, one line a version), or nothing when there is no such file. Refuses otherwise.
+self_lines() {
+    local selfs=$1 line versions=""
+    [ -e "$selfs" ] || [ -L "$selfs" ] || return 0
+    [ -f "$selfs" ] && [ ! -L "$selfs" ] || die "$selfs is not a file"
+    if LC_ALL=C grep -q '[^ -~]' "$selfs"; then
+        die "$selfs holds characters other than printable ASCII"
+    fi
+    while IFS= read -r line; do
+        [ -n "$line" ] && [ "${line#\#}" = "$line" ] || continue
+        [[ "$line" =~ $self_re ]] || die "$selfs has a line not in its format: $line"
+        local version=${BASH_REMATCH[1]} file=${BASH_REMATCH[4]}
+        [ "$file" = "$(dist_of "$version").tar.bz2" ] \
+            || die "$selfs names $file for CEF $version, not its tarball"
+        if grep -qxF -- "$version" <<< "$versions"; then
+            die "$selfs has two lines for CEF $version"
+        fi
+        versions=$(printf '%s\n%s' "$versions" "$version")
+        printf '%s\n' "$line"
+    done < "$selfs"
+}
+
+# The self-built build `fetch` takes (ADR 0266), as `version file size sha256`, or nothing: the
+# newest of `selfs` that serves `api`, if it is newer than `cdn`, the CDN's newest build that
+# does. One the CDN has caught up with is left, with a warning to remove its line; one that
+# would be taken but expired before `today` stops the dist.
+self_choice() {
+    local selfs=$1 api=$2 cdn=$3 today=$4 lines line best="" chosen=""
+    lines=$(self_lines "$selfs")
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        [[ "$line" =~ $self_re ]]
+        [ "${BASH_REMATCH[2]}" -le "$api" ] && [ "$api" -le "${BASH_REMATCH[3]}" ] || continue
+        if [ -z "$best" ] || newer_than "${BASH_REMATCH[1]}" "$best"; then
+            best=${BASH_REMATCH[1]}
+            chosen=$line
+        fi
+    done <<< "$lines"
+    [ -n "$best" ] || return 0
+    if ! newer_than "$best" "$cdn"; then
+        echo "warning: the CDN's CEF $cdn is as new as the self-built $best, so it is taken: remove $best's line from packaging/cef/self-builds.txt (ADR 0266)" >&2
+        return 0
+    fi
+    [[ "$chosen" =~ $self_re ]]
+    if [[ "$today" > "${BASH_REMATCH[7]}" ]]; then
+        die "the self-built CEF $best expired on ${BASH_REMATCH[7]}, and the CDN has nothing as new: remove its line or renew it in a pull request (ADR 0266)"
+    fi
+    printf '%s %s %s %s\n' "$best" "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]}" "${BASH_REMATCH[6]}"
 }
 
 # Warns when `newest`, the newest build of the list or of those serving `api`, is newer than
@@ -249,15 +323,33 @@ warn_newer() {
 }
 
 verified() {
-    local cef=$1 work=$2 version
+    local cef=$1 work=$2 mode=${3:-} version
     version=$(basename "$cef")
     [[ "$version" =~ ^$version_re$ ]] || die "$cef is not named as a CEF version"
+    [ -z "$mode" ] || [ "$mode" = self ] || die "verified takes \`self\` or nothing as its third word"
     [ ! -e "$work" ] || die "$work is there already"
     mkdir -m 700 "$work"
-    local api list dist found serving line size sha
+    local api list dist found serving line size sha own
     api=$(api_version)
-    list=$(fetch_list "$work")
     dist=$(dist_of "$version")
+    # A self-built build (ADR 0266) is checked against the checkout's line, for a dev bundle.
+    own=$(self_lines "$self_list" | awk -v v="$version" '$2 == v')
+    if [ -n "$own" ]; then
+        [ "$mode" = self ] \
+            || die "CEF $version is self-built (ADR 0266): only \`just dev-bundle\` and \`just dist\` take it; mark it bad in browser/cef/bad to install a CDN build"
+        [[ "$own" =~ $self_re ]]
+        [ "${BASH_REMATCH[2]}" -le "$api" ] && [ "$api" -le "${BASH_REMATCH[3]}" ] \
+            || die "the self-built CEF $version serves API versions ${BASH_REMATCH[2]} to ${BASH_REMATCH[3]}, not oso's $api"
+        size=${BASH_REMATCH[5]}
+        sha=${BASH_REMATCH[6]}
+        [ ! -L "$cef/$dist.tar.bz2" ] && [ -f "$cef/$dist.tar.bz2" ] || die "$cef holds no $dist.tar.bz2"
+        cp "$cef/$dist.tar.bz2" "$work/source.tar.bz2"
+        matches "$work/source.tar.bz2" "$version" "$size" "$sha" packaging/cef/self-builds.txt
+        echo "CEF $version is self-built (ADR 0266), for a dev bundle" >&2
+        extract "$work/source.tar.bz2" "$work/x" "$dist"
+        return
+    fi
+    list=$(fetch_list "$work")
     found=$(listed "$list" "$api" "$version")
     serving=$(sed -n 2p <<< "$found")
     line=$(sed -n 3p <<< "$found")
@@ -272,16 +364,40 @@ verified() {
 }
 
 fetch() {
-    local work=$1
+    local work=$1 list
     [ ! -e "$work" ] || die "$work is there already"
     mkdir -m 700 "$work"
-    local api list found all version line address size sha dist
-    api=$(api_version)
     list=$(fetch_list "$work")
+    take "$work" "$list" "$self_list"
+}
+
+# `fetch`'s choice and work in WORK, with the builds list `list` and the self-built list
+# `selfs`: a self-built build from OSO_CEF_SELF_DIR when `self_choice` names one, else the CDN's.
+take() {
+    local work=$1 list=$2 selfs=$3
+    local api found all version line address size sha dist chosen
+    api=$(api_version)
     found=$(listed "$list" "$api")
     all=$(sed -n 1p <<< "$found")
     version=$(sed -n 2p <<< "$found")
     line=$(sed -n 3p <<< "$found")
+    chosen=$(self_choice "$selfs" "$api" "$version" "$(date -u +%F)")
+    if [ -n "$chosen" ]; then
+        local cdn=$version file dir=${OSO_CEF_SELF_DIR:-}
+        read -r version file size sha <<< "$chosen"
+        [ -n "$dir" ] \
+            || die "self-builds.txt names CEF $version, newer than the CDN's $cdn: a dist takes it from OSO_CEF_SELF_DIR alone, which dist-build.sh sets (ADR 0266)"
+        [[ "$dir" = /* ]] && [ ! -L "$dir" ] && [ -d "$dir" ] \
+            || die "OSO_CEF_SELF_DIR is not the absolute path of a directory"
+        [ ! -L "$dir/$file" ] && [ -f "$dir/$file" ] || die "$dir holds no $file"
+        echo "taking the self-built CEF $version ($size bytes), newer than the CDN's $cdn (ADR 0266)" >&2
+        # The copy is what is checked and extracted, so the file cannot change in between.
+        cp "$dir/$file" "$work/source.tar.bz2"
+        matches "$work/source.tar.bz2" "$version" "$size" "$sha" packaging/cef/self-builds.txt
+        printf 'self %s\n' "$sha" > "$work/cef-source"
+        extract "$work/source.tar.bz2" "$work/x" "$(dist_of "$version")"
+        return
+    fi
     read -r address size sha <<< "$line"
     warn_newer "$all" "$version" "which no longer serves oso's API version $api: oso needs a raised pin (ADR 0206)"
     dist=$(dist_of "$version")
@@ -294,6 +410,7 @@ fetch() {
           --output "$work/source.tar.bz2" --url "$address" ) \
         || die "CEF $version could not be fetched from $address"
     matches "$work/source.tar.bz2" "$version" "$size" "$sha"
+    printf 'cdn\n' > "$work/cef-source"
     extract "$work/source.tar.bz2" "$work/x" "$dist"
 }
 
@@ -482,8 +599,13 @@ command=${1:-}
 case "$command:$#" in
     unpack:2) unpack "$@" ;;
     newest:0) newest ;;
-    verified:2) verified "$@" ;;
+    verified:2 | verified:3) verified "$@" ;;
     fetch:1) fetch "$@" ;;
+    fetch-with:3)
+        [ ! -e "$1" ] || die "$1 is there already"
+        mkdir -m 700 "$1"
+        take "$@" ;;
+    self-choice:4) self_choice "$@" ;;
     assemble:3 | assemble:4) assemble "$@" ;;
     sign:3 | sign:4) sign "$@" ;;
     check:1) check "$@" ;;

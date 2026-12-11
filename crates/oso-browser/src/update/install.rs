@@ -33,6 +33,10 @@ use crate::loader::API_VERSION;
 /// Where a bundle says which CEF it holds.
 const CEF_VERSION: &str = "Contents/Resources/cef-version";
 
+/// Where a bundle `just dist` made says where its CEF came from: `cdn`, or `self <sha256>` for
+/// a build oso's maintainers made (ADR 0266).
+const CEF_SOURCE: &str = "Contents/Resources/cef-source";
+
 /// What `just dist`, alone, puts in the bundles it makes (ADR 0205, "`just dist` with the
 /// browser").
 const DISTRIBUTION: &str = "Contents/Resources/distribution";
@@ -106,6 +110,24 @@ pub fn installed_version(app: &Path) -> Option<String> {
         .ok()?;
     let version = Version::parse(text.strip_suffix('\n')?)?;
     Some(version.as_str().to_owned())
+}
+
+/// The SHA-256 of the self-built CEF tarball the bundle `app` was made from, as its
+/// `Contents/Resources/cef-source` says (`self <sha256>`, ADR 0266); `None` for a CDN build
+/// and for a bundle that does not say. It is shown to the person and decides nothing.
+pub(super) fn self_built(app: &Path) -> Option<String> {
+    let mut text = String::new();
+    fs::File::open(app.join(CEF_SOURCE))
+        .ok()?
+        .take(256)
+        .read_to_string(&mut text)
+        .ok()?;
+    let sha = text.strip_suffix('\n')?.strip_prefix("self ")?;
+    let hex = sha.len() == 64
+        && sha
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    hex.then(|| sha.to_owned())
 }
 
 /// Whether the bundle `app` is a distribution, made by `just dist`: it holds

@@ -60,10 +60,43 @@ their place in the file.
 
 `appeared` against Chrome's stable release dates measures CEF's lag behind Chrome.
 
+## Self-built builds
+
+When the CDN has no build with a fix oso needs, a maintainer may build CEF and list it in
+`self-builds.txt` here, on `main`, through a reviewed pull request
+([ADR 0266](../../docs/dev/adr/0266-shipping-a-cef-we-build-ourselves.md)). Only `just dist`
+reads that file, from the checkout of the `dist-N` tag it builds, so the author's signature on
+the tag covers the SHA-256. The daily workflow never writes `main`, and the in-app updater never
+reads the file.
+
+ASCII, one build a line, `#` for a comment:
+
+```
+self version api_min api_last file size sha256 built expires
+```
+
+| Field | Meaning |
+|---|---|
+| `version`, `api_min`, `api_last`, `size`, `sha256` | as in format 1, read from the tarball and its headers |
+| `file` | `cef_binary_<version>_macosarm64_minimal.tar.bz2`, made from the version: a name, not an address |
+| `built` | when the build ended, in UTC to the second |
+| `expires` | the last day `just dist` takes it, `YYYY-MM-DD`, at most 30 days after `built` |
+
+`python3 -I list.py self <tarball> --built <time>` prints the line. Each build also has a
+record of how it was made in `self-built/<version>.md`.
+
+`just dist` takes a self-built build only while it serves oso's API version, is newer than
+every CDN build that does, and has not expired; it takes its tarball from `OSO_CEF_SELF_DIR`,
+which only the dist build Mac's `dist-build.sh` sets, and checks a copy against the line. Once
+the CDN has a build as new, the CDN's is taken and a warning says to remove the line; after
+`expires`, while the CDN has nothing as new, `just dist` stops until a pull request removes or
+renews it.
+
 ## Tests
 
 ```
 python3 -I -B -m unittest discover -s packaging/cef
 ```
 
-They use a made-up index and tarball, and no network. The find job runs them before `list.py`.
+They use a made-up index and tarball, and no network, and check the committed
+`self-builds.txt`. The find job runs them before `list.py`.

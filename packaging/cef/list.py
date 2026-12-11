@@ -8,6 +8,14 @@ compressed stream into memory. The line format is in README.md.
 
 Usage: python3 -I list.py <existing list or /dev/null> [--now <time>]
 Prints the new lines on stdout, newest build first. Run with python3 -I.
+
+A CEF built by oso's maintainers (ADR 0266) is not on that list. For one:
+
+    python3 -I list.py self <tarball> [--built <time>] [--expires <date>]
+
+checks the minimal tarball's name and headers as above, computes its size and SHA-256, and
+prints its line for self-builds.txt, which `just dist` alone reads; `--expires` is at most 30
+days after `--built` (default: now, and 30 days after it).
 """
 
 import argparse
@@ -46,6 +54,19 @@ VERSION_RE = re.compile(
 SHA1_RE = re.compile(r"[0-9a-f]{40}")
 # Spotify's times have up to six digits of fraction and a Z.
 TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z")
+# A self-built build's line (ADR 0266): its file name in place of an address, and the date
+# after which `just dist` refuses it. The same pattern as browser-bundle.sh's self_re.
+SELF_LINE_RE = re.compile(
+    r"self (?P<version>[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\+g[0-9a-f]{7,40}"
+    r"\+chromium-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,5}) "
+    r"(?P<api_min>[0-9]{5}) (?P<api_last>[0-9]{5}) "
+    r"(?P<file>cef_binary_[0-9.]+\+g[0-9a-f]+\+chromium-[0-9.]+_macosarm64_minimal\.tar\.bz2) "
+    r"(?P<size>[0-9]{1,9}) (?P<sha256>[0-9a-f]{64}) "
+    r"(?P<built>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z) "
+    r"(?P<expires>[0-9]{4}-[0-9]{2}-[0-9]{2})"
+)
+# The longest a self-built build may be used after it was built (ADR 0266).
+SELF_MAX_DAYS = 30
 # The same pattern as the workflow's publish job, which checks every line again.
 LINE_RE = re.compile(
     r"cef [0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\+g[0-9a-f]{7,40}"
@@ -264,7 +285,94 @@ def check_build(build, work):
         shutil.rmtree(directory, ignore_errors=True)
 
 
+def check_self_line(line):
+    """Fails unless `line` is a self-builds line (ADR 0266): its format, its file name made from
+    its version, a non-empty API range, a size within the limit, and an expiry date no earlier
+    than the day it was built and at most SELF_MAX_DAYS after it. Returns its fields."""
+    m = SELF_LINE_RE.fullmatch(line)
+    if not m:
+        raise ListError(f"not a self-builds line: {line}")
+    if m["file"] != file_name(m["version"]):
+        raise ListError(f"{m['file']} is not the file name of {m['version']}")
+    if int(m["api_min"]) > int(m["api_last"]):
+        raise ListError(f"API range {m['api_min']}..{m['api_last']} is empty")
+    if not 0 < int(m["size"]) <= BUILD_MAX_BYTES:
+        raise ListError(f"size {m['size']} outside the limit")
+    built = parse_time(m["built"])
+    try:
+        expires = datetime.date.fromisoformat(m["expires"])
+    except ValueError as e:
+        raise ListError(f"unexpected date {m['expires']!r}") from e
+    days = (expires - built.date()).days
+    if not 0 <= days <= SELF_MAX_DAYS:
+        raise ListError(f"expires {days} days after it was built, not 0 to {SELF_MAX_DAYS}")
+    return m.groupdict()
+
+
+def check_self_list(text):
+    """The lines of self-builds.txt, each checked, at most one per version. A comment and an
+    empty line are skipped."""
+    lines, versions = [], set()
+    for line in text.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        fields = check_self_line(line)
+        if fields["version"] in versions:
+            raise ListError(f"{fields['version']} has two lines")
+        versions.add(fields["version"])
+        lines.append(fields)
+    return lines
+
+
+def self_line(path, built, expires=None):
+    """The self-builds line of the self-built minimal tarball at `path` (ADR 0266), built at
+    `built`: its version from its name, checked against its headers, which give its API range;
+    its size and SHA-256; and `expires`, by default SELF_MAX_DAYS after `built`."""
+    name = os.path.basename(path)
+    m = re.fullmatch(rf"cef_binary_(.+)_{PLATFORM}_minimal\.tar\.bz2", name)
+    if not m or not VERSION_RE.fullmatch(m.group(1)):
+        raise ListError(f"{name} is not named cef_binary_<version>_{PLATFORM}_minimal.tar.bz2")
+    version = m.group(1)
+    size = os.path.getsize(path)
+    if not 0 < size <= BUILD_MAX_BYTES:
+        raise ListError(f"{name} has {size} bytes, outside the limit")
+    _, sha256 = hash_file(path)
+    version_h, api_h = read_headers(path, version)
+    low, high = check_headers(version_h, api_h, version)
+    if expires is None:
+        expires = built.date() + datetime.timedelta(days=SELF_MAX_DAYS)
+    line = " ".join(
+        ["self", version, str(low), str(high), name, str(size), sha256, utc_text(built),
+         expires.isoformat()]
+    )
+    check_self_line(line)
+    return line
+
+
+def self_main(argv):
+    parser = argparse.ArgumentParser(description="Prints a self-built build's line (ADR 0266).")
+    parser.add_argument("tarball", help="the minimal distribution's tarball")
+    parser.add_argument("--built", help="when it was built, as 2026-12-11T09:00:00Z (default: now)")
+    parser.add_argument("--expires", help="the last day just dist takes it, as 2027-01-10")
+    args = parser.parse_args(argv)
+    built = parse_time(args.built) if args.built else datetime.datetime.now(datetime.timezone.utc)
+    expires = None
+    if args.expires:
+        try:
+            expires = datetime.date.fromisoformat(args.expires)
+        except ValueError as e:
+            raise ListError(f"unexpected date {args.expires!r}") from e
+    print(self_line(args.tarball, built, expires))
+    return 0
+
+
 def main(argv):
+    if argv[:1] == ["self"]:
+        try:
+            return self_main(argv[1:])
+        except (ListError, OSError, ValueError, EOFError, tarfile.TarError) as e:
+            print(f"failed: {e}", file=sys.stderr)
+            return 1
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("list", help="the list as it is, or /dev/null")
     parser.add_argument("--work", help="where new empty directories go (default: a temporary one)")

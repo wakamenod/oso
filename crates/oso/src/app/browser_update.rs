@@ -238,6 +238,14 @@ fn said(checked: &Checked) -> Vec<(bool, String)> {
             },
         ));
     }
+    if let (true, Some(sha)) = (checked.asked, &report.self_built) {
+        said.push((
+            false,
+            format!(
+                "Browser: this oso's CEF was built by oso's maintainers, not taken from Spotify's CDN (ADR 0266); its tarball's SHA-256 is {sha}"
+            ),
+        ));
+    }
     said
 }
 

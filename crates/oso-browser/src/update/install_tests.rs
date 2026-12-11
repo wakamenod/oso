@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use oso_platform::signature::Signer;
 
 use super::{
-    DISTRIBUTION_SAYS, Step, Waiting, confirm_with, installed_version, stage_with, waiting,
+    DISTRIBUTION_SAYS, Step, Waiting, confirm_with, installed_version, self_built, stage_with,
+    waiting,
 };
 use crate::update::note::{self, State, new_of};
 use crate::update::sign;
@@ -347,4 +348,26 @@ fn a_distribution_stages_nothing() {
     assert_eq!(refused, DISTRIBUTION_SAYS);
     assert_eq!(steps, []);
     assert!(!new_of(&app).exists());
+}
+
+#[test]
+fn a_bundle_says_a_self_built_cef_only_by_its_sha_256() {
+    let scratch = Scratch::new("cef-source");
+    let resources = scratch.0.join("oso.app/Contents/Resources");
+    fs::create_dir_all(&resources).unwrap();
+    let app = scratch.0.join("oso.app");
+    assert_eq!(self_built(&app), None);
+    let sha = "0123456789abcdef".repeat(4);
+    for (text, said) in [
+        (format!("self {sha}\n"), Some(sha.as_str())),
+        ("cdn\n".to_owned(), None),
+        (format!("self {sha}"), None),
+        (format!("self {}\n", sha.to_uppercase()), None),
+        (format!("self {}\n", &sha[1..]), None),
+        (format!("self {sha} x\n"), None),
+        (format!("cdn {sha}\n"), None),
+    ] {
+        fs::write(resources.join("cef-source"), &text).unwrap();
+        assert_eq!(self_built(&app).as_deref(), said, "{text:?}");
+    }
 }

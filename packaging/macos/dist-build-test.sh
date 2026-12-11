@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests dist-build.sh's `check-tag` on a temporary repository, with throwaway ssh keys made
-# here (ADR 0210). Reads no keychain and fetches nothing from the network; `just script-tests`
+# here (ADR 0210), and its `cef-self-dir` (ADR 0266). Reads no keychain and fetches nothing from the network; `just script-tests`
 # runs it, and so `just ci`. The build itself runs only on the Mac mini.
 set -euo pipefail
 
@@ -123,6 +123,31 @@ if [ "$got_status" = 1 ] && [ -z "$got_out" ] && grep -q '^error:' "$tmp/err"; t
 else
     echo "FAIL dot-names from ssh: status $got_status, stdout [$got_out], stderr [$(cat "$tmp/err")]"
     failed=1
+fi
+
+# cef-self-dir (ADR 0266): root-owned folders only, so on macOS, where stat is BSD's and
+# /var/empty is root's and empty. A tarball in a root-owned folder needs root to make here.
+if [ "$(uname -s)" = Darwin ]; then
+    # self_dir NAME STATUS STDOUT STDERR-PART DIR
+    self_dir() {
+        local name=$1 status=$2 out=$3 err=$4 dir=$5 got_out got_status=0
+        got_out=$(bash "$here/dist-build.sh" cef-self-dir "$dir" 2>"$tmp/err") || got_status=$?
+        if [ "$got_status" != "$status" ] || [ "$got_out" != "$out" ] \
+            || [[ "$(cat "$tmp/err")" != *"$err"* ]]; then
+            echo "FAIL cef-self-dir $name: status $got_status, stdout [$got_out], stderr [$(cat "$tmp/err")]"
+            failed=1
+        else
+            echo "ok   cef-self-dir $name"
+        fi
+    }
+    self_dir "missing" 0 "" "" "$tmp/no-cef"
+    self_dir "root's and empty" 0 /var/empty "" /var/empty
+    mkdir "$tmp/cef"
+    self_dir "the person's" 1 "" "must belong to root" "$tmp/cef"
+    ln -s /var/empty "$tmp/cef-link"
+    self_dir "a link" 1 "" "is not a directory" "$tmp/cef-link"
+    : > "$tmp/cef-file"
+    self_dir "a file" 1 "" "is not a directory" "$tmp/cef-file"
 fi
 
 exit "$failed"
