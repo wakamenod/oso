@@ -15,6 +15,7 @@ use oso_platform::keychain::Secret;
 use super::{AppBuild, Get, Own, Verify, check_with};
 use crate::fetching::{Ended, TAR, hex, run};
 use crate::update::list::Version;
+use crate::update::sign;
 
 pub(super) const CEF: &str = "146.0.6+gabcdef0+chromium-146.0.7680.65";
 pub(super) const OLDER_CEF: &str = "145.0.1+gabcdef0+chromium-145.0.7600.1";
@@ -45,6 +46,8 @@ pub(super) fn zipped(dir: &Path, number: &str, version: &str, cef: &str) -> (Pat
     fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
     fs::create_dir_all(app.join("Contents/Resources")).unwrap();
     fs::write(app.join("Contents/MacOS/oso"), b"#!/bin/sh\n").unwrap();
+    // Every oso.app holds the view helper beside oso (ADR 0231).
+    fs::write(app.join(sign::VIEW_HELPER), b"#!/bin/sh\n").unwrap();
     fs::write(
         app.join("Contents/Info.plist"),
         format!(
@@ -150,6 +153,10 @@ impl Verify for Passes {
     fn verify(&self, app: &Path, team: &str, work: &Path) -> Result<(), String> {
         assert_eq!(team, "ABCDE12345");
         assert!(app.join("Contents/Info.plist").is_file());
+        assert!(
+            app.join(sign::VIEW_HELPER).is_file(),
+            "the view helper unpacked"
+        );
         assert!(
             fs::read_dir(work).unwrap().next().is_none(),
             "an empty place to run"

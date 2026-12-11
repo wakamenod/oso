@@ -210,8 +210,8 @@ impl Verify for Signed {
             sha1: [0; 20],
             developer_id: true,
         };
-        sign::check_as(app, developer_id, work, &|path| {
-            signature::check_notarized_by_team(path, team, IDENTIFIER).map_err(|e| e.to_string())
+        sign::check_as(app, developer_id, work, &|path, identifier| {
+            signature::check_notarized_by_team(path, team, identifier).map_err(|e| e.to_string())
         })?;
         let args = ["--assess", "--type", "execute", "-vv"]
             .map(std::ffi::OsString::from)
