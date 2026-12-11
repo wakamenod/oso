@@ -382,3 +382,48 @@ acts that read (see "The tools' descriptions").
   type with `enter` and `view: "outline"` carried `/done`'s outline (1.02 s); a click to a page
   served in 10 s answered at 9.01 s with `unread`; `browser_text`, `browser_tree`, an unknown
   view and a `limit` alone were refused.
+
+## Step 4, as built
+
+- **The read fields** are `view`, `find` and `section`, one of them, and `limit`, on
+  `browser_read`, `browser_open` and the acts. `find` is at most 8 words and `section` at most
+  200 characters. A blank one, two of them, or `limit` alone is refused. The reply's `view`
+  says `find` or `section`, and its field of that name carries the fenced part.
+- **`find`** reads the page's text and its tree, one after the other, and matches on the reading
+  thread (`agent/finding.rs`). The agent's words are lowered and found inside the text's runs
+  between spaces; no pattern is built from them. A place holds the phrase, the words in order
+  in runs one after another, where the text has it; else, the shortest span ending at a run
+  that holds every word, at most 300 characters. One pass over the runs finds either, so
+  4 MB of text takes well under a second in a debug build. Each place is a line of at most 300
+  characters around it, on one line, with `…` where the text goes on. A place the line before
+  shows whole has no line of its own; at most 20 lines. Elements match by their name only, not
+  their role or state, at most 20, each as the `elements` view's row with its ref.
+- **`section`** finds the first heading whose text holds the phrase, else all the words, and
+  gives each row after it until a heading of its level or a higher one. A heading is given as
+  `#` marks, its text and its ref; what one acts on as its `elements` row; any other named row
+  as its text, a repeat of the line before dropped. With no such heading, it says so and gives
+  the outline. It is built from the tree's rows, so on a lent page it gives no value either.
+- **Refs**: both read a tree, and its refs are kept for the document as any tree's are, so a
+  ref `find` or `section` gives can be clicked, and is the one `elements` gives.
+- **Kept for no later call**: a part past the first (`offset`) reads the page again; only a
+  view is kept. A kept view drops the rows the tree was made of, so it holds no more than
+  before.
+- **Code**: `agent/shaping.rs` (new) shapes both answers into the body and gives the fenced
+  part; `reading.rs` keeps the calls and the reading's life.
+- **Checked in the app** (as step 2's check, with a shop page and step 2's list):
+  - `find`:
+    - "total price" gave its places and the link that holds it.
+    - "DOCS" gave that link and a button named "Search docs".
+    - "button" gave nothing, as a role is not matched.
+    - "edit" gave three Edit buttons, each with the row that holds it.
+    - "lorem" gave 632 places, the first part within its 2 KiB limit and `next_offset` set.
+    - `browser_click` with `find` answered `document` with the new page's places.
+  - `section`:
+    - "pricing" gave its heading, the smaller heading inside it and that one's button, with the ref the `elements` view gives.
+    - A heading not on the page gave the outline.
+    - A long section came in parts by `offset`.
+  - Refused: `find` with `view`, `find` with `section`, blank words, and `limit` alone.
+  - On a page the person lent through the dev socket, a marker typed into a field showed in neither the text nor the elements. `find` and `section` gave the fields with no values.
+  - The run found two flaws, fixed with unit tests:
+    - places close together gave lines that went back into the line before;
+    - a form's section said each label's text on its own line before its field's row.
