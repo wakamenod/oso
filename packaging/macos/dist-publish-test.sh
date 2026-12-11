@@ -107,7 +107,7 @@ head -c 65537 /dev/zero | tr '\0' 'x' > "$tmp/huge"
 expect "an index past 64 KiB" 1 "" "the index is past 65536 bytes" "$tmp/huge" "$(line 8)"
 
 # The zip's download: stand-ins for ssh, which records its options and sends no zip, and gh.
-# The publish stops at the unpacking, before anything is published.
+# The publish stops at check-zip, as what ssh sent is no zip: before anything is published.
 if [ "$(uname -s)" = Darwin ]; then
     mkdir "$tmp/bin"
     printf '#!/bin/bash\necho "$*" > "%s/ssh-args"\necho not a zip\n' "$tmp" > "$tmp/bin/ssh"
@@ -121,7 +121,7 @@ if [ "$(uname -s)" = Darwin ]; then
     }
     get_check() {
         runs=$((runs + 1))
-        if [ "$(cat "$tmp/ssh-args" 2>/dev/null)" = "$2" ] && grep -q "the zip does not unpack" "$tmp/get-out"; then
+        if [ "$(cat "$tmp/ssh-args" 2>/dev/null)" = "$2" ] && grep -q "is not a zip zipinfo can list" "$tmp/get-out"; then
             echo "ok   $1"
         else
             echo "FAIL $1: ssh [$(cat "$tmp/ssh-args" 2>/dev/null)], output [$(cat "$tmp/get-out")]"
