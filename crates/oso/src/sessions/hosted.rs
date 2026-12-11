@@ -441,18 +441,15 @@ impl Table {
             .find(|session| session.bridge == Some(connection))
     }
 
-    /// A name for a new session in `directory`, from `base`, unlike every other session's
-    /// there, hosted, remembered or held.
+    /// A name for a new session in `directory`, from `base`, unlike that of every session not
+    /// archived, wherever it runs, and every session's in `directory`, hosted, remembered or
+    /// held (ADR 0275): a name is shared only with an archived session elsewhere.
     fn name_in(&self, directory: &Path, base: &str) -> String {
-        let held = self
-            .pending
-            .iter()
-            .filter(|(_, held_in, _)| held_in == directory)
-            .map(|(.., name)| name.as_str());
+        let held = self.pending.iter().map(|(.., name)| name.as_str());
         let taken = self
             .sessions
             .iter()
-            .filter(|session| session.directory == directory)
+            .filter(|session| !session.archived || session.directory == directory)
             .map(|session| session.name.as_str())
             .chain(held);
         unique_name(base, taken)
@@ -647,7 +644,7 @@ mod tests {
     }
 
     #[test]
-    fn names_differ_within_a_directory() {
+    fn a_start_s_name_is_unlike_any_not_archived_and_any_in_its_directory() {
         let mut table = Table::default();
         let (first, name) = table.reserve(Path::new("/p/oso"), "oso");
         assert_eq!(name, "oso");
@@ -657,10 +654,17 @@ mod tests {
         assert_eq!(table.directory(second), Some(Path::new("/p/oso")));
         table.add(first, new(1)).unwrap();
         assert_eq!(table.directory(first), Some(Path::new("/p/oso")));
-        assert_eq!(table.reserve(Path::new("/q/oso"), "oso").1, "oso");
+        // Elsewhere too, while the first is not archived (ADR 0275).
+        let (third, name) = table.reserve(Path::new("/q/oso"), "oso");
+        assert_eq!(name, "oso-3");
+        table.release(third);
         table.release(second);
         assert_eq!(table.reserve(Path::new("/p/oso"), "oso").1, "oso-2");
         assert!(table.add(second, new(2)).is_none(), "released");
+        // Archived, its name is free elsewhere, never in its own directory.
+        table.get_mut(first).unwrap().archived = true;
+        assert_eq!(table.reserve(Path::new("/q/oso"), "oso").1, "oso");
+        assert_eq!(table.reserve(Path::new("/p/oso"), "oso").1, "oso-3");
     }
 
     #[test]

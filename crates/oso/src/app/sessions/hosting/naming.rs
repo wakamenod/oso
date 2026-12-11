@@ -72,6 +72,25 @@ impl Naming {
 }
 
 impl crate::app::App {
+    /// The name of a new buffer of session `key`, named `name`: `*claude: name@space*` while
+    /// another session oso keeps, archived or of another space, has that name, else
+    /// `*claude: name*` (ADR 0275). A buffer keeps the name it was made with.
+    pub(in crate::app) fn session_buffer_name(&self, key: SessionKey, name: &str) -> String {
+        use crate::sessions::identity::{qualified, same_name};
+        let table = self.hosting.table();
+        let shared = (table.iter()).any(|s| s.key != key && same_name(&s.name, name));
+        let space = shared
+            .then(|| {
+                let at = self.space_of_session(table.get(key)?)?;
+                Some(self.watch.spaces().stored(at)?.name.as_str())
+            })
+            .flatten();
+        match space {
+            Some(space) => super::buffer_name(&qualified(name, space)),
+            None => super::buffer_name(name),
+        }
+    }
+
     /// Every name a session oso knows of answers to, but session `except`'s: each hosted
     /// one's, being started or not, the name each running one was started with or the
     /// registry gives it, and other programs' (ADR 0155). A new space's slug is none of them
