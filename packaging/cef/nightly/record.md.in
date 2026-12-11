@@ -1,0 +1,81 @@
+# CEF $version, self-built
+
+The record [ADR 0266](../../../docs/dev/adr/0266-shipping-a-cef-we-build-ourselves.md)
+asks for, decision 1, written by the nightly job of
+[ADR 0267](../../../docs/dev/adr/0267-a-nightly-self-built-cef-and-a-one-command-release.md).
+Its line is in [`../self-builds.txt`](../self-builds.txt).
+
+## Who and where
+
+- The nightly job on the CEF build Mac (Apple silicon), in its owner's account, started by
+  launchd. No agent session ran it.
+- Started $started UTC; ended $ended UTC.$renewal
+
+## Sources
+
+- CEF: `https://github.com/chromiumembedded/cef.git`, branch `$branch`, commit
+  `$commit` (committed $commit_date).
+- Chromium: tag `$chromium`, as CEF's `CHROMIUM_BUILD_COMPATIBILITY.txt` pins it.
+- depot_tools: commit `$depot_tools`, as the same file pins it, checked out by the job and
+  never updated by itself (`DEPOT_TOOLS_UPDATE=0`).
+- `automate-git.py` from the same CEF commit, with `CEF_ARCHIVE_FORMAT=tar.bz2` and
+  `GN_DEFINES=is_official_build=true`, to fetch: `$automate_args`.
+
+## How it ran
+
+- In a clean environment: only $env_names were set.
+- `automate-git.py` synced and ran the hooks.$version_manager
+- The steps after it, as automate-git runs them: `cef/tools/gclient_hook.py` for gn, then
+  `autoninja -C out/Release_GN_arm64 cefclient cefsimple ceftests` in Chromium's `src`, with
+  the pinned depot_tools first in `PATH`, under `caffeinate`. The minimal distribution came
+  from `make_distrib.py` in `cef/tools`, with `--ninja-build --arm64-build --allow-partial
+  --minimal --no-docs --no-symbols`.
+- A smoke test: `ceftests --gtest_filter=$smoke_filter`: $smoke.
+- Times: $times.
+
+## args.gn (Release_GN_arm64)
+
+```
+$args_gn
+```
+
+One value is left out, as a secret scanner takes it for a key: `alternate_cdm_storage_id_key`,
+the constant `gn_args.py` sets for every official CEF build.
+
+## Toolchain
+
+- macOS $macos.
+- $xcode, macOS SDK $sdk.
+- Metal Toolchain $metal.
+- siso: $siso (automate-git asks gclient for the latest).
+- clang and the other build tools are Chromium's own, fixed by the Chromium tag.
+
+## Outputs
+
+- Minimal distribution: `$file`,
+  $size bytes, SHA-256 `$sha256`. $entries entries; $file_list.
+- `Release/Chromium Embedded Framework.framework/Chromium Embedded Framework`, taken from that
+  tarball: SHA-256 `$framework_sha256`; $archs, `minos` $minos, SDK $framework_sdk.
+- From its headers: `CEF_VERSION` `$version`, `CEF_API_VERSION_MIN` $api_min,
+  `CEF_API_VERSION_LAST` $api_last.
+- API $api's macOS hash: `cef_api_versions.json` at the CEF commit gives `$api_hash`, the same
+  as oso's bindings (`CEF_API_HASH_$api`).
+
+## Not checked by the job
+
+Nothing that opens a window runs at night. For a new major, ADR 0206's checks run in a dev
+bundle before the merge (the input method's context on a page, and `--load-extension`); for a
+new pin on the same major, a dev bundle's load (its loader's `cef_api_hash($api)`) is
+recommended, not required.
+
+## The security fixes
+
+$ancestry
+
+- Fixes on branch $branch after commit `$commit_short` are not in this build.
+
+## Re-checking it
+
+Not byte-reproducible: the tarball holds file times, and a deterministic macOS build of
+Chromium is not something this record counts on. A rebuild from the sources and arguments above
+is compared by its version, API range and hash, and the framework's file list.

@@ -441,6 +441,23 @@ dist:
 cef-unpack tarball sha256:
     packaging/macos/browser-bundle.sh unpack "$1" "$2"
 
+# The nightly self-built CEF (ADR 0267) on the CEF build Mac, for the account that runs it:
+# a launchd user agent at 02:00 that builds CEF when the pin moves and opens a pull request
+# with the author's gh. ROOT keeps the sources and output between builds (some 170 GB).
+# Install the nightly CEF build job as a launchd user agent of this account
+[positional-arguments]
+cef-nightly-install root=(env_var("HOME") / "cef-build"):
+    packaging/cef/nightly/install.sh install "$1"
+
+# Remove the nightly CEF build job's launchd agent; the CEF build folder stays
+cef-nightly-uninstall:
+    packaging/cef/nightly/install.sh uninstall
+
+# One run of the nightly CEF build job now, by hand: no start window and no idle wait (ADR 0267)
+[positional-arguments]
+cef-nightly-run root=(env_var("HOME") / "cef-build"):
+    /bin/bash --noprofile --norc "$HOME/Library/Application Support/oso-cef-nightly/launch.sh" "$1" --anytime
+
 # A bare binary has no bundle for Chromium's sandbox to read (ADR 0206, E2), so a dev build with
 # the browser runs from this one. CEF's framework, some 355 MB, is checked against the builds
 # list, extracted and signed again only when the newest kept is another.
@@ -619,9 +636,9 @@ snapshots-pending:
 # keychain, only the bundle test signs, ad hoc, stand-in programs in a temporary directory, the
 # dist build's tag check fetches from a temporary repository, the dists index is written to
 # temporary files, the one-command release runs against stand-in ssh, scp, sudo, gh and just
-# and a temporary repository, and the CEF lists' tests and a self-built CEF's choice fetch
-# nothing
-# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists, a self-built CEF's choice and the pre-commit hook's match for git commit
+# and a temporary repository, the nightly CEF job runs against a stand-in host and loads
+# nothing into launchd, and the CEF lists' tests and a self-built CEF's choice fetch nothing
+# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists and the nightly CEF job, a self-built CEF's choice and the pre-commit hook's match for git commit
 script-tests:
     bash .claude/hooks/git-commit-test.sh
     bash packaging/macos/app-bundle-test.sh
@@ -631,6 +648,7 @@ script-tests:
     bash packaging/macos/dist-build-test.sh
     bash packaging/macos/dist-publish-test.sh
     bash packaging/macos/dist-release-test.sh
+    bash packaging/cef/nightly/nightly-test.sh
     bash packaging/macos/dist-setup-test.sh
 
 # Rewrite the text-grid snapshots; review the result with `git diff`, like code
