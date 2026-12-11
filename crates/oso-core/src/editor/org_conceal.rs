@@ -212,9 +212,11 @@ impl Editor {
             .collect();
         let lines = text.line_count();
         for range in &dirt {
-            // The lines it touched and the next, which a span from them may reach.
+            // The lines it touched, the next, which a span from them may reach, and the one
+            // before, whose span may have reached into them: `chained` judges the edited line
+            // as it is now, and a line that no longer joins would leave that span hidden.
             let last = row(range.end);
-            spans.push(row(range.start)..(last + 2).min(lines));
+            spans.push(row(range.start).saturating_sub(1)..(last + 2).min(lines));
         }
         spans.sort_by_key(|span| span.start);
         let mut merged: Vec<Range<usize>> = Vec::new();
