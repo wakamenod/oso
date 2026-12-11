@@ -326,3 +326,60 @@ fn a_click_moves_point_to_its_cell_and_on_the_gutter_only_selects() {
     assert_eq!(cursor(&now[1]), 0);
     assert_eq!(cursor(&now[0]), 6);
 }
+
+/// A left drag from `from` to `to`, each a `(row, column)` from the top left of `window`'s
+/// area, with one move between.
+fn drag(app: &mut App, window: &Value, from: (u64, u64), to: (u64, u64)) {
+    let area = &window["area"];
+    let cell = |(row, column): (u64, u64)| {
+        json!({
+            "row": area["row"].as_u64().expect("an area's row") + row,
+            "column": area["column"].as_u64().expect("an area's column") + column,
+        })
+    };
+    app.call("mouse", Some(json!({ "press": "left", "at": cell(from) })));
+    app.call("mouse", Some(json!({ "move": true, "at": cell(to) })));
+    app.call("mouse", Some(json!({ "release": "left", "at": cell(to) })));
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_drag_selects_the_region_from_the_press_and_m_w_copies_it() {
+    let scratch = Scratch::new("windows-drag");
+    let file = scratch.write("notes.txt", b"agenda\nbudget items\nend\n");
+    let mut app = App::start(Some(&file), scratch.path());
+    app.visual_aids_off();
+    app.wait_until_ready();
+    let state = app.state();
+    let window = windows(&state)[0].clone();
+
+    drag(&mut app, &window, (0, 2), (1, 6));
+    let state = app.state();
+    let now = &windows(&state)[0];
+    assert_eq!(now["mark_active"], true, "the region shows");
+    assert_eq!(
+        cursor(now),
+        13,
+        "line 1, column 6: past `agenda` and `budget`"
+    );
+    assert_eq!(
+        now["selections"][0]["mark"]["offset"], 2,
+        "the mark is where the press put point"
+    );
+    assert_eq!(now["selections"].as_array().map(Vec::len), Some(1));
+
+    // Nothing is copied until `M-w`.
+    assert_eq!(state["kill_ring"]["entries"], 0);
+    app.send_keys("M-w");
+    let state = app.state();
+    assert_eq!(
+        state["kill_ring"]["newest"]["pieces"],
+        json!(["enda\nbudget"])
+    );
+
+    // A click without a move hides the region, as before.
+    click(&mut app, &window, 2, 1);
+    let state = app.state();
+    assert_eq!(windows(&state)[0]["mark_active"], false);
+    assert_eq!(cursor(&windows(&state)[0]), 21);
+}

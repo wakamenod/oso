@@ -9,7 +9,8 @@ use oso_platform::window::MouseButton;
 use oso_core::frame::{CellRect, PixelGrid};
 use oso_platform::window::Position;
 
-use super::{Drag, Pointing, PressGoes, route_press, text_place, whole};
+use super::place::{text_place, whole};
+use super::{Drag, Pointing, PressGoes, route_press};
 
 #[test]
 fn the_press_routing_table() {

@@ -414,6 +414,9 @@ item notes when it must be settled.
   - repeating `C-x o` and the resize keys with their last key alone, as Emacs's `repeat-mode`;
   - drags on dividers and modelines, with mouse focus (a click selects a window since ADR 0120's
     step 4b-2);
+  - after ADR 0269's drag: scrolling while a drag goes past a window's edge, Shift-click,
+    double and triple clicks, a click that acts on a list's row, and selecting a description's
+    text with the mouse;
   - one shaped-row cache per buffer shared by its windows, if measuring a buffer shown twice
     says it is needed.
 - Fuzzing targets and how long they run. The `SumTree`, the rope, the

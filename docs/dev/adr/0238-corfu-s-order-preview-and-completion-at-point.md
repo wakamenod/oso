@@ -1,6 +1,6 @@
 # 0238. Corfu's order, preview and completion at point
 
-- Status: Accepted
+- Status: Accepted, amended by 0269
 - Date: 2026-12-06
 
 ## Context

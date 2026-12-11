@@ -30,7 +30,7 @@ use std::fmt;
 use super::Editor;
 use super::follow::Selected;
 use crate::buffer::{BufferId, Replacement};
-use crate::frame::{FloatPlace, FloatRegions, buffer_float_regions};
+use crate::frame::{CellRect, FloatPlace, FloatRegions, WindowRegions, buffer_float_regions};
 use crate::selection::SelectionSet;
 use crate::syntax::{Highlight, Highlights, Splice};
 use crate::window::{Screen, ViewSize, WindowId};
@@ -293,6 +293,33 @@ impl Editor {
         // A search beneath it keeps the window beneath selected; one in it keeps it shown.
         let shown = self.prompts.is_empty() && self.windows[self.selected].id() == float.window;
         shown.then(|| buffer_float_regions(&self.frame, float.place))
+    }
+
+    /// The buffer float's window `id`, the buffer it shows and its regions, its text area
+    /// alone, while it shows an internal buffer its owner writes and is selected: where the
+    /// region a drag selected in it is drawn (ADR 0269). `None` for any other window, and for
+    /// the floating terminal, a page or a terminal's copy, which have their own.
+    pub(in crate::editor) fn float_region_window(
+        &self,
+        id: WindowId,
+    ) -> Option<(
+        &crate::window::Window,
+        &crate::buffer::Buffer,
+        WindowRegions,
+    )> {
+        let float = self.buffer_float.as_ref()?;
+        if float.shows != Shows::Internal || float.window != id {
+            return None;
+        }
+        let text = self.buffer_float_layout()?.inner;
+        let window = self.window_by_id(id)?;
+        let regions = WindowRegions {
+            gutter: CellRect { columns: 0, ..text },
+            text,
+            modeline: CellRect::EMPTY,
+            divider: None,
+        };
+        Some((window, self.shown(window), regions))
     }
 
     /// The rows the buffer float shows, into `out`; none while it is hidden or none is open.

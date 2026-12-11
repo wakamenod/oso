@@ -246,3 +246,56 @@ fn what_the_floating_terminal_s_program_prints_unasked_is_drawn() {
     let state = wait_for_row(&mut app, "printed-21");
     assert_eq!(state["float"]["shown"], true);
 }
+
+/// A left press and release at `at`, a frame cell.
+fn click_at(app: &mut App, at: &Value) {
+    app.call("mouse", Some(json!({ "press": "left", "at": at })));
+    app.call("mouse", Some(json!({ "release": "left", "at": at })));
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_click_or_a_drag_in_the_floating_terminal_keeps_it_and_one_outside_hides_it() {
+    let (_scratch, mut app) = start("terminal-float-mouse");
+    app.visual_aids_off();
+    let state = show_float(&mut app);
+    let area = &state["windows"][0]["area"];
+    let place = |key: &str| area[key].as_u64().expect("an area's place");
+    let size = |key: &str| area[key].as_u64().expect("an area's size");
+    let middle = json!({
+        "row": place("row") + size("rows") / 2,
+        "column": place("column") + size("columns") / 2,
+    });
+    click_at(&mut app, &middle);
+    assert_eq!(
+        app.state()["float"]["shown"],
+        true,
+        "a click in it keeps it"
+    );
+
+    // A drag selects its cells, and its release enters copy mode in the float (ADR 0268),
+    // which `M-w` leaves for the terminal again, in the float still.
+    let right = json!({ "row": middle["row"], "column": middle["column"].as_u64().unwrap() + 4 });
+    app.call("mouse", Some(json!({ "press": "left", "at": middle })));
+    app.call("mouse", Some(json!({ "move": true, "at": right })));
+    app.call("mouse", Some(json!({ "release": "left", "at": right })));
+    app.wait_for("the drag's copy in the float", |state| {
+        state["float"]["buffer"] == "*float-terminal* (copy)" && state["float"]["shown"] == true
+    });
+    app.send_keys("M-w");
+    app.wait_for("the floating terminal again", |state| {
+        state["float"] == json!({ "buffer": NAME, "shown": true })
+    });
+
+    // Keys still go to its program.
+    type_line(&mut app, "echo after-the-mouse");
+    wait_for_row(&mut app, "after-the-mouse");
+
+    let corner = json!({ "row": place("row"), "column": place("column") });
+    click_at(&mut app, &corner);
+    assert_eq!(
+        app.state()["float"],
+        Value::Null,
+        "a press outside hides it"
+    );
+}

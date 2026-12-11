@@ -4402,6 +4402,7 @@ pub fn oso_core::editor::Editor::show_review_panes(&mut self, oso_core::window::
 pub fn oso_core::editor::Editor::show_review_unified(&mut self, oso_core::window::WindowId) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::click_point(&mut self, oso_core::window::WindowId, u32, u32) -> bool
+pub fn oso_core::editor::Editor::drag_point(&mut self, oso_core::window::WindowId, u32, u32) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::close_completion_popup(&mut self)
 pub fn oso_core::editor::Editor::completion_popup(&self) -> core::option::Option<&oso_core::editor::CompletionPopup>

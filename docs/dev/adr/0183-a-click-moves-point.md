@@ -1,6 +1,6 @@
 # 0183. A click moves point
 
-- Status: Accepted
+- Status: Accepted, amended by 0269
 - Date: 2026-11-26
 
 ## Context
