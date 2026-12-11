@@ -647,6 +647,8 @@ mod edit_tests;
 #[cfg(test)]
 mod editorconfig_tests;
 #[cfg(test)]
+mod emacs_probe_tests;
+#[cfg(test)]
 mod emergency_tests;
 #[cfg(test)]
 mod enghi_tests;

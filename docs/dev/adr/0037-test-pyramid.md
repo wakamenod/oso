@@ -1,6 +1,6 @@
 # 0037. Test pyramid
 
-- Status: Accepted
+- Status: Accepted, amended by 0273
 - Date: 2026-11-03
 
 ## Context

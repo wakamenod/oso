@@ -690,6 +690,23 @@ test-time limit=test_budget_s:
         if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning::$message"; else echo "warning: $message"; fi
     fi
 
+# Record what the local Emacs does with the Emacs probes, which `just test` replays (ADR 0273):
+# `emacs -Q --batch` in a scratch home. Not part of `just ci`, which needs no Emacs
+emacs-probes:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir=crates/oso/src/dispatch/emacs_probes
+    command -v emacs >/dev/null || { echo "error: no emacs on PATH"; exit 1; }
+    home=$(mktemp -d)
+    trap 'rm -rf "$home"' EXIT
+    if ! HOME="$home" XDG_CONFIG_HOME="$home" emacs -Q --batch -l "$dir/record.el" "$dir/probes.txt" \
+        > "$home/recorded.json" 2> "$home/messages"; then
+        cat "$home/messages"
+        exit 1
+    fi
+    mv "$home/recorded.json" "$dir/recorded.json"
+    echo "emacs-probes: $(grep -c '"name":' "$dir/recorded.json") probes, $(emacs --version | head -1)"
+
 # Fail if a release build contains dev-only code (ADR 0016, ADR 0032)
 release-safety:
     #!/usr/bin/env bash
