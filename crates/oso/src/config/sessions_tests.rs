@@ -165,6 +165,29 @@ fn waiting_rows_blink_until_blink_is_false() {
 }
 
 #[test]
+fn an_archive_closes_buffers_until_archive_closes_buffers_is_false() {
+    let f = Fixture::new();
+    assert!(
+        !f.parse("[sessions]\n")
+            .settings
+            .sessions
+            .keep_archived_buffers
+    );
+    let loaded = f.parse("[sessions]\narchive_closes_buffers = false\n");
+    assert_eq!(messages(&loaded), Vec::<String>::new());
+    assert!(loaded.settings.sessions.keep_archived_buffers);
+    let loaded = f.parse("[sessions]\narchive_closes_buffers = \"no\"\n");
+    let messages = messages(&loaded);
+    assert!(
+        messages[0]
+            .ends_with("[sessions] archive_closes_buffers takes true or false, not a string"),
+        "{}",
+        messages[0]
+    );
+    assert!(!loaded.settings.sessions.keep_archived_buffers);
+}
+
+#[test]
 fn agents_start_without_asking_and_its_limit() {
     let f = Fixture::new();
     let loaded = f.parse("[sessions]\n");

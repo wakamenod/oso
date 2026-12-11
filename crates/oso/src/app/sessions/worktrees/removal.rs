@@ -189,6 +189,12 @@ impl App {
         let archived = (self.hosting.table).archive_under(path, |key| watch.is_hung_up(key));
         let count = archived.len();
         for id in archived {
+            let key = (self.hosting.table.iter())
+                .find(|s| s.id == id)
+                .map(|s| s.key);
+            if let Some(key) = key {
+                self.archived_buffers_close(key);
+            }
             self.drop_session_images(id);
         }
         if count > 0 {

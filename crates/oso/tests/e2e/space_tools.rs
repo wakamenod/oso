@@ -26,7 +26,8 @@
 //! as the configuration allows, and after `agent-starts-ask` on the person's `y`, `n` refusing
 //! it for a minute (ADR 0179). `space_close` of an unknown space, and of one whose worker's
 //! turn has not ended, holds a draft or runs a background shell, is refused, naming it, and so is one the person
-//! marked permanent (ADR 0275); the orchestrator's
+//! marked permanent (ADR 0275); an archived session's terminal closes once it ended and the
+//! person left it, unless its input box holds a draft (ADR 0275); the orchestrator's
 //! close of its own space is answered at once and closes the space, stopping both sessions and
 //! keeping the worktree, only once the orchestrator's turn ends, with no question (ADR 0219).
 //! `worktree_remove` of a worktree that holds the person's session of the repository's space is
@@ -51,12 +52,12 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::session_tools::{
-    Bridge, DONE, FAKE, IDLE, Run, SUGGESTED, answer, print, registered, run_in, runs, turn,
-    turn_ends_empty,
+    Bridge, DONE, FAKE, IDLE, Run, SUGGESTED, answer, ended_archived, print, registered, run_in,
+    runs, turn, turn_ends_empty,
 };
 use super::sessions::live_elsewhere;
 use super::spaces::{PrivateRoot, answer as reply_with, echo, space, space_menu, trust_restricted};
-use super::worktrees::{DEADLINE, Flow, asks, keys, terminal};
+use super::worktrees::{DEADLINE, Flow, asks, keys, session_archived, terminal};
 
 /// A space of the flow's repository and an untrusted `other` one, made with `C-c a O`, which
 /// starts its orchestrator: the instance, the orchestrator's bridge and `other`.
@@ -898,11 +899,83 @@ fn an_orchestrator_closes_its_own_space_once_its_turn_ends() {
         space(state, "fix-login").is_some_and(|s| s["archived"] == true)
     });
     assert!(echo(&state).contains("after its turn"), "{}", echo(&state));
-    app.wait_for("its sessions stopped", |state| {
-        hung_up(state, "wa") && hung_up(state, "fix-login")
+    app.wait_for("its sessions stopped and archived", |state| {
+        ended_archived(state, "wa") && ended_archived(state, "fix-login")
     });
     assert!(place_w.is_dir(), "its worktree is kept");
     flow.exit_with(0);
+}
+
+/// An archive closes a session's terminal once it ended (ADR 0275): `session-archive` in a
+/// running worker's own buffer leaves it running and its terminal open, and stopped, its
+/// terminal stays while the person is at it. Once they left, it closes, but not while its input
+/// box holds the person's draft.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_archived_sessions_terminal_closes_once_it_ended_unless_it_holds_a_draft() {
+    let spaces = PrivateRoot::new("archive-closes");
+    let config = format!(
+        "agents_start_without_asking = true\nagents_start_limit = 4\n\n[spaces]\nroot = \"{}\"\n",
+        spaces.0.display()
+    );
+    let flow = Flow::with_fake("archive-closes", &config, FAKE);
+    let (mut app, mut bridge, _) = orchestrated(&flow, &spaces);
+    let (_, run_a) = worker(&flow, &mut bridge, "wa", None);
+    let (_, run_b) = worker(&flow, &mut bridge, "wb", None);
+    // `done.txt` leaves a draft at wa's prompt; wb's box ends empty.
+    turn(&mut app, &flow, &run_a, "wa");
+    turn_ends_empty(&mut app, &flow, &run_b, "wb");
+    archive_and_stop(&mut app, "wa");
+    archive_and_stop(&mut app, "wb");
+    show(&mut app, "*claude: fix-login*");
+    app.wait_for("wb's terminal closed", |state| {
+        terminal(state, "*claude: wb*").is_none()
+    });
+    let state = app.state();
+    assert!(
+        terminal(&state, "*claude: wa*").is_some(),
+        "the draft is kept"
+    );
+    assert_eq!(session_archived(&state, "wa"), Some(true));
+    assert_eq!(session_archived(&state, "wb"), Some(true));
+    flow.exit_with(0);
+}
+
+/// Shows the buffer called `name` in the selected window.
+fn show(app: &mut crate::harness::App, name: &str) {
+    let state = app.state();
+    let id = (state["buffers"].as_array().into_iter().flatten())
+        .find(|buffer| buffer["name"] == name)
+        .map(|buffer| buffer["id"].clone())
+        .unwrap_or_else(|| panic!("no buffer {name}"));
+    app.show_buffer(&id);
+    app.wait_for(&format!("{name} shown"), |state| {
+        state["buffer"]["name"] == name
+    });
+}
+
+/// Archives session `name` from its own buffer while it runs, then stops it there, saying yes
+/// if asked: its terminal stays open while shown.
+fn archive_and_stop(app: &mut crate::harness::App, name: &str) {
+    let buffer = format!("*claude: {name}*");
+    show(app, &buffer);
+    app.run_command("session-archive", None).unwrap();
+    app.wait_for("archived, running still", |state| {
+        session_archived(state, name) == Some(true) && !hung_up(state, name)
+    });
+    app.run_command("session-stop", None).unwrap();
+    let state = app.wait_for("stopped, or asked", |state| {
+        hung_up(state, name) || asks(state).is_some()
+    });
+    if asks(&state).is_some() {
+        app.send_keys("y");
+        app.wait_for("stopped", |state| hung_up(state, name));
+    }
+    // A moment for a sweep after the end: shown, it stays open.
+    thread::sleep(Duration::from_millis(300));
+    let state = app.state();
+    assert!(terminal(&state, &buffer).is_some(), "{name} shown, kept");
+    assert_eq!(state["buffer"]["name"], buffer.as_str());
 }
 
 /// The person's `C-c a w` on `branch`, in the space in front: the worktree's place.

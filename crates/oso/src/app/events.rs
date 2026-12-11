@@ -81,6 +81,8 @@ impl App {
         self.sync_reviews();
         self.sync_git(false, true);
         self.gits.by_agent = false;
+        // Before the terminals' and the native sessions': they see the buffers it closed.
+        self.sync_archived_buffers();
         self.sync_terminals();
         // After the terminals: a TUI's end is said as its handle is dropped, and its session
         // is taken back natively only now (ADR 0165, part 4d-2), before its native sync.

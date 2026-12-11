@@ -85,6 +85,9 @@ pub struct Sessions {
     /// `blink = false`: waiting sessions' rows in `*Spaces*` stand still (ADR 0140, as
     /// amended). They blink unless set.
     pub no_blink: bool,
+    /// `archive_closes_buffers = false`: an archived session keeps its buffers (ADR 0275,
+    /// Q6). They close unless set.
+    pub keep_archived_buffers: bool,
     /// `prompt_history = false`: what the person sends native sessions is not kept in a file
     /// (ADR 0165, step 2). It is unless set; off at once, on again from oso's next start.
     pub no_prompt_history: bool,
@@ -326,6 +329,11 @@ pub(super) fn sessions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Sessi
             "blink" => {
                 if let Some(on) = switch(value, "[sessions]", "blink", found) {
                     sessions.no_blink = !on;
+                }
+            }
+            "archive_closes_buffers" => {
+                if let Some(on) = switch(value, "[sessions]", "archive_closes_buffers", found) {
+                    sessions.keep_archived_buffers = !on;
                 }
             }
             // Anything but `true` keeps nothing.

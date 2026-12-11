@@ -3,7 +3,8 @@
 //! set; `bridge`: the connections that hold a session; `naming`: a rename the person was asked
 //! about, and what Claude Code's registry calls oso's running sessions (ADR 0155); `shared`:
 //! the questions asked where another session runs; `session_trusts`: the trust sessions start
-//! under; `open_projects`: what counts as an open buffer of a project; `switch`: `session-switch-mode` (ADR 0165, part 4d). The work that touches files and
+//! under; `open_projects`: what counts as an open buffer of a project; `archived`: an archived
+//! session's buffers closing (ADR 0275); `switch`: `session-switch-mode` (ADR 0165, part 4d). The work that touches files and
 //! processes is on the start thread and the sessions worker; this only decides and carries out.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
@@ -25,6 +26,7 @@ use crate::sessions::start::{self, Kind, NativeOrder, Order, Ready, Report, Runs
 use crate::sessions::worker::SessionKey;
 
 mod adopt;
+mod archived;
 mod begin;
 mod bridge;
 mod carried;
@@ -105,6 +107,8 @@ pub(in crate::app) struct Hosting {
     pub(in crate::app) naming: naming::Naming,
     /// The native sessions (ADR 0165).
     pub(in crate::app) natives: NativeSessions,
+    /// The archived sessions whose buffers close once nothing keeps them (ADR 0275).
+    closing: archived::Closing,
 }
 
 impl Hosting {
@@ -143,6 +147,7 @@ impl Hosting {
     pub(in crate::app) fn new(directory: Option<PathBuf>) -> Self {
         Self {
             table: Table::default(),
+            closing: archived::Closing::default(),
             directory,
             starting: HashMap::new(),
             baselines: HashMap::new(),

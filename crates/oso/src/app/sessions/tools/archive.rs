@@ -287,6 +287,7 @@ impl App {
         };
         session.archived = true;
         let (id, name) = (session.id.as_str().to_owned(), session.name.clone());
+        self.archived_buffers_close(key);
         self.remember_sessions();
         let unasked = stopped && pending.unasked;
         let asked = stopped && !pending.unasked;

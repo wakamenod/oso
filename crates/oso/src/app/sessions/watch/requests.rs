@@ -436,6 +436,8 @@ impl App {
                     && session.archived
                 {
                     self.drop_session_images(session.id.clone());
+                    // Running, it runs on; its buffers close once it ended (ADR 0275).
+                    self.archived_buffers_close(key);
                 }
             }
             RowAction::Resume => match self.hosting.table().get(key).and_then(|s| s.buffer) {
