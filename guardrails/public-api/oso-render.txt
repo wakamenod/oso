@@ -446,6 +446,7 @@ pub oso_render::FrameTimes::bytes_uploaded: u64
 pub oso_render::FrameTimes::glyphs_rasterized: u64
 pub oso_render::FrameTimes::prepared: core::time::Duration
 pub oso_render::FrameTimes::presented: core::time::Duration
+pub oso_render::FrameTimes::rows_restored: u64
 pub oso_render::FrameTimes::rows_reused: u64
 pub oso_render::FrameTimes::rows_shaped: u64
 pub oso_render::FrameTimes::scene: core::time::Duration
@@ -741,6 +742,7 @@ pub oso_render::TextView::pictures: &'a [oso_render::RowPicture<'a>]
 pub oso_render::TextView::preedit: core::option::Option<&'a oso_core::display_map::preedit::Preedit>
 pub oso_render::TextView::revision: u64
 pub oso_render::TextView::screen: &'a oso_core::window::screen::Screen
+pub oso_render::TextView::secret: bool
 pub oso_render::TextView::sprites: oso_render::Sprites<'a>
 pub oso_render::TextView::styled: bool
 pub oso_render::TextView::whitespace: bool

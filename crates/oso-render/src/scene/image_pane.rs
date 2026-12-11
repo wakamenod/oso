@@ -712,6 +712,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures,
+            secret: false,
             looks: &[],
         };
         let panes = [pane(0, rect(0, 0, 6, 20), 0, PaneContent::Text(view))];

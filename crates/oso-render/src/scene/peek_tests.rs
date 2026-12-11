@@ -71,11 +71,10 @@ fn the_peeks_rows_are_kept_for_the_last_peeks_panes_only() {
     build_peek(&mut scene, &peek(&peeked, 7), &mut atlas);
     build_peek(&mut scene, &peek(&peeked, 8), &mut atlas);
     assert_eq!(scene.shaping.peek_rows.len(), 1);
-    assert_eq!(
-        build_peek(&mut scene, &peek(&peeked, 7), &mut atlas).len(),
-        3,
-        "pane 7 left the last peek, and its rows with it"
-    );
+    // Pane 7 left the last peek, and its rows with it, to the store of rows shown before
+    // (ADR 0274), which gives them back unshaped.
+    assert!(build_peek(&mut scene, &peek(&peeked, 7), &mut atlas).is_empty());
+    assert_eq!(scene.row_work().restored, 3);
     assert!(
         scene.shaping.rows.is_empty(),
         "the window's rows had none of it"
@@ -119,4 +118,25 @@ fn a_peek_that_fills_the_atlas_leaves_the_windows_next_frame_drawn_from_the_clea
     for quad in scene.quads() {
         assert_eq!(quad.uv()[0], 1.0, "a glyph from before the clearing");
     }
+}
+
+/// A pane gone lets its rows go to the store of rows shown before, which a font change empties
+/// (ADR 0274).
+#[test]
+fn a_pane_gone_keeps_its_rows_in_the_store_until_the_font_changes() {
+    let (shown, peeked) = buffers();
+    let (mut scene, mut atlas) = (Scene::new(LIMITS, theme()), FakeAtlas::default());
+    let away = [pane(1, rect(0, 0, 3, 10), 0, view(&peeked))];
+    build(&mut scene, &window(&shown), &mut atlas);
+    build(&mut scene, &away, &mut atlas);
+    let back = build(&mut scene, &window(&shown), &mut atlas);
+    assert!(back.shaped.is_empty(), "{:?}", back.shaped);
+    assert_eq!(scene.row_work().restored, 4);
+    build(&mut scene, &away, &mut atlas);
+    scene.invalidate();
+    assert_eq!(
+        build(&mut scene, &window(&shown), &mut atlas).shaped.len(),
+        4
+    );
+    assert_eq!(scene.row_work().restored, 0);
 }

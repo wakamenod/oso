@@ -184,9 +184,11 @@ pub struct FrameTimes {
     pub presented: std::time::Duration,
     /// Within `prepared`: how long the scene took to build, shaping and rasterizing included.
     pub scene: std::time::Duration,
-    /// Rows the frame shaped, and rows it drew as they were shaped before.
+    /// Rows the frame shaped, rows it drew as they were shaped before, and rows it took from
+    /// the store of rows shown before (ADR 0274), none of them shaped.
     pub rows_shaped: u64,
     pub rows_reused: u64,
+    pub rows_restored: u64,
     /// Glyphs the frame rasterized.
     pub glyphs_rasterized: u64,
     /// Bytes the frame wrote to the GPU: glyphs, pictures and instances.

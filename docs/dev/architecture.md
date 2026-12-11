@@ -673,7 +673,11 @@ null text system: the cursor is drawn on the grid, and no text. See
   Scrolling reshapes only rows that come into view, and a 10 MB line costs
   one screen. Only glyphs inside the pane become quads. Each pane has its own
   cache, by a `PaneId` that the caller gives it
-  ([ADR 0061](adr/0061-panes-clipping-and-layers.md)).
+  ([ADR 0061](adr/0061-panes-clipping-and-layers.md)). Behind them all, a store keeps the
+  buffer rows they let go of, evicted, or dropped when the pane shows another buffer or goes,
+  by the shaper's whole input, within 16 MiB, so text the screen has shown before is not shaped
+  again; a buffer that may hold secrets keeps out of it
+  ([ADR 0274](adr/0274-a-store-of-rows-shown-before.md)).
 - **Clipping** is done on the CPU. A glyph's quad is cut to its cluster's cells, its
   row with the bands of [ADR 0052](adr/0052-glyphs-stay-in-their-cells.md), and its
   pane, moving the atlas position along with the corner.

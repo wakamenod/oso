@@ -592,6 +592,7 @@ fn frame_spans(
             scene: times.scene,
             rows_shaped: times.rows_shaped,
             rows_reused: times.rows_reused,
+            rows_restored: times.rows_restored,
             glyphs: times.glyphs_rasterized,
             bytes: times.bytes_uploaded,
         },

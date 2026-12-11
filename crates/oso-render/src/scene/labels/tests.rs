@@ -38,6 +38,7 @@ fn view<'a>(
         styled: false,
         sprites: Default::default(),
         pictures: &[],
+        secret: false,
         looks: &[],
     })
 }

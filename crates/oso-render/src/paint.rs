@@ -1022,6 +1022,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                secret: false,
                 looks: &[],
             }),
             ..pane(0, (0, 0, 3, 6), 0, Some(Face::Text), &[])
@@ -1101,6 +1102,7 @@ mod tests {
                 },
                 sprites: Default::default(),
                 pictures: &[],
+                secret: false,
                 looks: &[],
             }),
             ..pane(0, (0, 0, 1, 10), 0, Some(Face::Text), &[])

@@ -1,7 +1,8 @@
 //! The phase of the key benchmark that pages through CJK text: screens of ideographs paged
 //! through once, as text never shown, then from the top again, as text the screen has shown
 //! before. Each page's renderer work is reported from the frames' counts (`frame_work`): the
-//! scene's time, the rows shaped and reused, the glyphs rasterized and the bytes uploaded.
+//! scene's time, the rows shaped, reused and restored from the store of rows shown before
+//! (ADR 0274), the glyphs rasterized and the bytes uploaded.
 //! Reported only: nothing here is gated.
 //!
 //! Must not depend on: anything but the harness's own pacing, from the module above, and the
@@ -27,6 +28,9 @@ const PER_LINE: usize = 60;
 /// many pages, as real text does.
 const POOL: usize = 4000;
 
+/// The numbers of each pass.
+const PER_PASS: usize = 7;
+
 /// Between pages: long enough that a page's frames, those that rasterize the glyphs left over
 /// by the budget too, are done before the next key.
 const PAGE_PACE: Duration = Duration::from_millis(250);
@@ -35,9 +39,9 @@ const PAGE_PACE: Duration = Duration::from_millis(250);
 #[derive(Default)]
 struct Pass {
     latencies: Vec<f64>,
-    /// Each frame's `frame_work`: the scene's microseconds, rows shaped, rows reused, glyphs
-    /// rasterized and bytes uploaded.
-    frames: Vec<[f64; 5]>,
+    /// Each frame's `frame_work`: the scene's microseconds, rows shaped, reused and restored,
+    /// glyphs rasterized and bytes uploaded.
+    frames: Vec<[f64; 6]>,
 }
 
 impl Pass {
@@ -46,17 +50,24 @@ impl Pass {
         (self.latencies).extend(samples.unwrap_or_default().iter().filter_map(us_to_ms));
         let frames = timings["frame_work"].as_array().map(Vec::as_slice);
         for frame in frames.unwrap_or_default() {
-            let mut work = [0.0; 5];
-            for (number, value) in work.iter_mut().zip(frame.as_array().into_iter().flatten()) {
-                *number = value.as_u64().unwrap_or(0) as f64;
+            let numbers: Vec<f64> = (frame.as_array().into_iter().flatten())
+                .map(|value| value.as_u64().unwrap_or(0) as f64)
+                .collect();
+            let mut work = [0.0; 6];
+            match numbers[..] {
+                // A build from before the store counts no rows restored.
+                [scene, shaped, reused, glyphs, bytes] => {
+                    work = [scene, shaped, reused, 0.0, glyphs, bytes];
+                }
+                _ => work.iter_mut().zip(numbers).for_each(|(into, n)| *into = n),
             }
             self.frames.push(work);
         }
     }
 
     /// Over `pages` pages: the key p99 in milliseconds, then per page the scene's
-    /// milliseconds, rows shaped, rows reused, glyphs rasterized and KiB uploaded.
-    fn numbers(&self, pages: usize) -> [f64; 6] {
+    /// milliseconds, rows shaped, reused and restored, glyphs rasterized and KiB uploaded.
+    fn numbers(&self, pages: usize) -> [f64; PER_PASS] {
         let sum = |index: usize| self.frames.iter().map(|work| work[index]).sum::<f64>();
         let per_page = |index: usize| sum(index) / pages.max(1) as f64;
         [
@@ -65,14 +76,16 @@ impl Pass {
             per_page(1),
             per_page(2),
             per_page(3),
-            per_page(4) / 1024.0,
+            per_page(4),
+            per_page(5) / 1024.0,
         ]
     }
 }
 
 /// Paging down through CJK text for the first time, as `cjk_page_first_*`, and again from the
 /// top, as `cjk_page_back_*`: each pass's key p99, and per page the scene's time, the rows
-/// shaped and reused, the glyphs rasterized and the KiB uploaded. In two new processes at most.
+/// shaped, reused and restored, the glyphs rasterized and the KiB uploaded. In two new processes
+/// at most.
 pub(super) fn cjk_page(exe: &Path, scale: &Scale, report: &mut Report) -> Result<(), String> {
     log_step("paging through CJK text, then again");
     let dir = TempDir::new("cjk-page")
@@ -80,7 +93,7 @@ pub(super) fn cjk_page(exe: &Path, scale: &Scale, report: &mut Report) -> Result
     let path = dir.file("cjk.txt");
     write_cjk(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let pages = (scale.keys / 8).max(2);
-    let mut numbers: [Vec<f64>; 12] = Default::default();
+    let mut numbers: [Vec<f64>; 2 * PER_PASS] = Default::default();
     for _ in 0..scale.key_runs.min(2) {
         let mut app = App::start(exe, Some(&path))?;
         let measured = both_passes(&mut app, pages);
@@ -94,12 +107,14 @@ pub(super) fn cjk_page(exe: &Path, scale: &Scale, report: &mut Report) -> Result
         "cjk_page_first_scene_ms",
         "cjk_page_first_rows_shaped",
         "cjk_page_first_rows_reused",
+        "cjk_page_first_rows_restored",
         "cjk_page_first_glyphs",
         "cjk_page_first_kib",
         "cjk_page_back_p99_ms",
         "cjk_page_back_scene_ms",
         "cjk_page_back_rows_shaped",
         "cjk_page_back_rows_reused",
+        "cjk_page_back_rows_restored",
         "cjk_page_back_glyphs",
         "cjk_page_back_kib",
     ];
@@ -110,7 +125,7 @@ pub(super) fn cjk_page(exe: &Path, scale: &Scale, report: &mut Report) -> Result
 }
 
 /// One process's numbers, in the order [`cjk_page`] names them.
-fn both_passes(app: &mut App, pages: usize) -> Result<[f64; 12], String> {
+fn both_passes(app: &mut App, pages: usize) -> Result<[f64; 2 * PER_PASS], String> {
     app.wait_until("loaded file", LOAD_TIMEOUT, |t| {
         t["load"]["done_us"].is_u64()
     })?;
@@ -129,9 +144,9 @@ fn both_passes(app: &mut App, pages: usize) -> Result<[f64; 12], String> {
     thread::sleep(PAGE_PACE);
     app.timings()?;
     let back = paged(app, pages)?;
-    let mut numbers = [0.0; 12];
-    numbers[..6].copy_from_slice(&first.numbers(pages));
-    numbers[6..].copy_from_slice(&back.numbers(pages));
+    let mut numbers = [0.0; 2 * PER_PASS];
+    numbers[..PER_PASS].copy_from_slice(&first.numbers(pages));
+    numbers[PER_PASS..].copy_from_slice(&back.numbers(pages));
     Ok(numbers)
 }
 

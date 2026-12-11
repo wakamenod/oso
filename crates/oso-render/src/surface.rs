@@ -207,6 +207,7 @@ impl RenderState {
                 scene: work.scene,
                 rows_shaped: work.rows.shaped,
                 rows_reused: work.rows.reused,
+                rows_restored: work.rows.restored,
                 glyphs_rasterized: work.glyphs,
                 bytes_uploaded: work.bytes,
             };

@@ -37,6 +37,7 @@ fn view<'a>(
         marks: TextMarks::NONE,
         sprites: Default::default(),
         pictures: &[],
+        secret: false,
         looks,
     })
 }

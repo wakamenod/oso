@@ -69,25 +69,28 @@ pub struct FrameSpans {
     pub work: FrameWork,
 }
 
-/// What the renderer did for a frame: how long its scene took to build, the rows it shaped and
-/// those it reused, the glyphs it rasterized and the bytes it wrote to the GPU.
+/// What the renderer did for a frame: how long its scene took to build, the rows it shaped, those
+/// it reused and those it took from its store (ADR 0274), the glyphs it rasterized and the bytes
+/// it wrote to the GPU.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FrameWork {
     pub scene: Duration,
     pub rows_shaped: u64,
     pub rows_reused: u64,
+    pub rows_restored: u64,
     pub glyphs: u64,
     pub bytes: u64,
 }
 
 impl FrameWork {
     /// As `frame_work` reports it: the scene's time in microseconds, then the counts.
-    fn sample(&self) -> [u32; 5] {
+    fn sample(&self) -> [u32; 6] {
         let count = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
         [
             micros_u32(self.scene),
             count(self.rows_shaped),
             count(self.rows_reused),
+            count(self.rows_restored),
             count(self.glyphs),
             count(self.bytes),
         ]
@@ -130,7 +133,7 @@ pub struct Timings {
     /// then its preparing. For the sessions benchmark (ADR 0121). Taken by `take`.
     ui_frame_us: Vec<u32>,
     /// What the renderer did for each presented frame, beside `ui_frame_us`. Taken by `take`.
-    frame_work: Vec<[u32; 5]>,
+    frame_work: Vec<[u32; 6]>,
     /// How many agent sessions the modeline counts as needing input, as of the last frame.
     needs_input: u16,
     /// That count went up since the last frame presented.
@@ -475,6 +478,7 @@ mod tests {
                 scene: Duration::from_micros(700),
                 rows_shaped: 36,
                 rows_reused: 4,
+                rows_restored: 2,
                 glyphs: 120,
                 bytes: 1 << 40,
             },
@@ -486,7 +490,7 @@ mod tests {
         let max = u64::from(u32::MAX);
         assert_eq!(
             taken["frame_work"],
-            json!([[700, 36, 4, 120, max]]),
+            json!([[700, 36, 4, 2, 120, max]]),
             "one frame told its spans; a count past u32 saturates"
         );
         assert_eq!(timings.take()["frame_work"], json!([]), "taken");

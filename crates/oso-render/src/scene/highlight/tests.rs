@@ -8,15 +8,14 @@ use oso_core::buffer::Buffer;
 use oso_core::display_map::DisplayPoint;
 use oso_core::frame::CellRect;
 use oso_core::syntax::{Highlight, Highlights};
-use oso_core::window::ViewTop;
 use oso_platform::text::{
     CellMetrics, FontId, FontStyle, GlyphBitmap, GlyphId, GlyphKey, ShapedGlyph, TextSystem,
 };
 
-use crate::pane::{CursorStyle, Face, FlashFill, PaneContent, TextMarks, TextView};
+use crate::pane::{Face, FlashFill, PaneContent, TextView};
 use crate::rows::tests::Recorder;
 use crate::scene::Scene;
-use crate::scene::tests::{FakeAtlas, LIMITS, build, build_in, id, pane, rect, screen_of, theme};
+use crate::scene::tests::{FakeAtlas, LIMITS, build, build_in, pane, rect, text_view, theme};
 
 mod blocks;
 mod scaled;
@@ -44,24 +43,14 @@ struct Look<'a> {
 
 fn view<'a>(buffer: &Buffer, revision: u64, look: Look<'a>) -> PaneContent<'a> {
     PaneContent::Text(TextView {
-        display: buffer.display(),
-        buffer: id(),
         revision,
-        screen: screen_of(&buffer.display(), ViewTop::default()),
         cursor: look.cursor.unwrap_or(DisplayPoint::new(1000, 0)),
-        cursor_style: CursorStyle::Box,
-        others: &[],
-        preedit: None,
         fills: look.fills,
-        labels: &[],
         whitespace: look.whitespace,
         flash: look.flash,
         highlights: look.highlights,
-        marks: TextMarks::NONE,
         styled: look.styled,
-        sprites: Default::default(),
-        pictures: &[],
-        looks: &[],
+        ..text_view(buffer)
     })
 }
 
