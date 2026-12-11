@@ -41,7 +41,7 @@ const TEXTS: &[&str] = &[
 
 /// The roles of what one acts on: a link, a field, a button and their kin, as Chromium names
 /// them, its own names for a select's and a list box's options among them.
-const ACTIONABLE: &[&str] = &[
+pub(super) const ACTIONABLE: &[&str] = &[
     "link",
     "button",
     "textbox",
@@ -117,7 +117,7 @@ impl Entry {
     }
 
     /// `- role "name" [ref=n] properties value="…"`.
-    fn line(&self) -> String {
+    pub(super) fn line(&self) -> String {
         let mut row = format!("- {}", self.role);
         if !self.name.is_empty() {
             row.push_str(&format!(" {:?}", self.name));
@@ -136,7 +136,7 @@ impl Entry {
     }
 
     /// A heading's level, from its `level=n` property.
-    fn level(&self) -> Option<usize> {
+    pub(super) fn level(&self) -> Option<usize> {
         self.properties
             .iter()
             .find_map(|property| property.strip_prefix("level=")?.parse().ok())
@@ -146,6 +146,13 @@ impl Entry {
 /// The rows of `entries` one acts on, each with a reference, flat; those of one role and name
 /// say what holds them.
 pub(super) fn elements(entries: &[Entry]) -> Vec<String> {
+    (named_elements(entries).into_iter())
+        .map(|(_, row)| row)
+        .collect()
+}
+
+/// [`elements`]' rows, each with its element's name, which `find` matches.
+pub(super) fn named_elements(entries: &[Entry]) -> Vec<(&str, String)> {
     let mut holders: Vec<Holder> = Vec::new();
     let mut heading: Option<String> = None;
     let mut found: Vec<(&Entry, Option<String>)> = Vec::new();
@@ -197,7 +204,7 @@ pub(super) fn elements(entries: &[Entry]) -> Vec<String> {
             if let Some(held) = held.as_ref().filter(|_| alike) {
                 row.push_str(&format!(" (in {held})"));
             }
-            row
+            (entry.name.as_str(), row)
         })
         .collect()
 }

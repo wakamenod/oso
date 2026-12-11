@@ -23,12 +23,14 @@
 mod acting;
 mod documents;
 mod fence;
+mod finding;
 mod lending;
 mod logging;
 mod opening;
 mod reading;
 mod remembered;
 mod settling;
+mod shaping;
 mod show;
 mod start;
 mod tree;
@@ -47,7 +49,7 @@ use crate::channel::protocol::browser::{Ask, Call};
 use crate::channel::{Connection, Reply};
 
 pub(super) use lending::Loan;
-pub(super) use reading::Done;
+pub(super) use shaping::Done;
 
 /// The most agent's pages open at once (the author's Q7 (a)).
 pub(super) const MOST_PAGES: usize = 4;

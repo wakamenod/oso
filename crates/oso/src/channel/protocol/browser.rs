@@ -85,10 +85,24 @@ impl View {
     }
 }
 
-/// A read a call asks for: its view, and the most bytes of its part.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The most characters of the words `find` looks for, or of the heading `section` names, and
+/// the most words `find` takes (ADR 0276, step 4).
+pub const MOST_FIND_CHARS: usize = 200;
+pub const MOST_FIND_WORDS: usize = 8;
+
+/// What a read gives: a view, the places that hold some words (`find`), or one section, from
+/// a heading that holds some words to the next of its level (`section`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum What {
+    View(View),
+    Find(String),
+    Section(String),
+}
+
+/// A read a call asks for: what it gives, and the most bytes of its part.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ask {
-    pub view: View,
+    pub what: What,
     pub limit: usize,
 }
 
@@ -179,43 +193,55 @@ impl Call {
 /// The call `method` with `params`, if `method` is one of [`METHODS`].
 pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, String>> {
     Some(match method {
-        "browser_open" => {
-            only(params, method, &["address", "page", "view", "limit"]).and_then(|()| {
-                let address = address(params, method)?;
-                let page = match params.get("page") {
-                    None | Some(Value::Null) => None,
-                    Some(_) => Some(page(params, method)?),
-                };
-                let read = ask(params, method)?;
-                Ok(Call::Open {
-                    address,
-                    page,
-                    read,
-                })
+        "browser_open" => only(
+            params,
+            method,
+            &["address", "page", "view", "find", "section", "limit"],
+        )
+        .and_then(|()| {
+            let address = address(params, method)?;
+            let page = match params.get("page") {
+                None | Some(Value::Null) => None,
+                Some(_) => Some(page(params, method)?),
+            };
+            let read = ask(params, method)?;
+            Ok(Call::Open {
+                address,
+                page,
+                read,
             })
-        }
+        }),
         "browser_show" => only(params, method, &["address"]).and_then(|()| {
             Ok(Call::Show {
                 address: address(params, method)?,
             })
         }),
         "browser_pages" => only(params, method, &[]).map(|()| Call::Pages),
-        "browser_read" => {
-            only(params, method, &["page", "view", "limit", "offset"]).and_then(|()| {
-                Ok(Call::Read {
-                    page: page(params, method)?,
-                    ask: ask(params, method)?
-                        .ok_or_else(|| format!("{method} needs \"view\": {VIEWS}"))?,
-                    offset: offset(params, method)?,
-                })
+        "browser_read" => only(
+            params,
+            method,
+            &["page", "view", "find", "section", "limit", "offset"],
+        )
+        .and_then(|()| {
+            Ok(Call::Read {
+                page: page(params, method)?,
+                ask: ask(params, method)?.ok_or_else(|| {
+                    format!("{method} needs \"view\" ({VIEWS}), \"find\" or \"section\"")
+                })?,
+                offset: offset(params, method)?,
             })
-        }
+        }),
         "browser_close" => only(params, method, &["page"]).and_then(|()| {
             Ok(Call::Close {
                 page: page(params, method)?,
             })
         }),
-        "browser_click" => only(params, method, &["page", "ref", "view", "limit"]).and_then(|()| {
+        "browser_click" => only(
+            params,
+            method,
+            &["page", "ref", "view", "find", "section", "limit"],
+        )
+        .and_then(|()| {
             Ok(Call::Click {
                 page: page(params, method)?,
                 reference: reference(params, method)?.ok_or_else(|| {
@@ -240,7 +266,9 @@ fn parse_type(params: &Map<String, Value>, method: &str) -> Result<Call, String>
     only(
         params,
         method,
-        &["page", "ref", "text", "enter", "view", "limit"],
+        &[
+            "page", "ref", "text", "enter", "view", "find", "section", "limit",
+        ],
     )
     .and_then(|()| {
         let text = match params.get("text") {
@@ -273,7 +301,15 @@ fn parse_scroll(params: &Map<String, Value>, method: &str) -> Result<Call, Strin
     only(
         params,
         method,
-        &["page", "ref", "direction", "view", "limit"],
+        &[
+            "page",
+            "ref",
+            "direction",
+            "view",
+            "find",
+            "section",
+            "limit",
+        ],
     )
     .and_then(|()| {
         let down = match params.get("direction") {
@@ -320,8 +356,8 @@ fn reference(params: &Map<String, Value>, method: &str) -> Result<Option<usize>,
 /// The views a read takes, as a refusal names them.
 const VIEWS: &str = "\"text\", \"tree\", \"elements\" or \"outline\"";
 
-/// The read `params` asks for by `view` and `limit`, if it names a view: `limit` alone is
-/// refused, as it limits nothing.
+/// The read `params` asks for by `view`, `find` or `section`, at most one of them, and
+/// `limit`: `limit` alone is refused, as it limits nothing.
 fn ask(params: &Map<String, Value>, method: &str) -> Result<Option<Ask>, String> {
     let view = match params.get("view") {
         None | Some(Value::Null) => None,
@@ -330,6 +366,8 @@ fn ask(params: &Map<String, Value>, method: &str) -> Result<Option<Ask>, String>
         }
         Some(_) => return Err(format!("{method}'s \"view\" is {VIEWS}")),
     };
+    let find = words(params, method, "find")?;
+    let section = words(params, method, "section")?;
     let limit = match params.get("limit") {
         None | Some(Value::Null) => None,
         Some(limit) => Some(
@@ -342,13 +380,48 @@ fn ask(params: &Map<String, Value>, method: &str) -> Result<Option<Ask>, String>
                 })?,
         ),
     };
-    match (view, limit) {
-        (Some(view), limit) => Ok(Some(Ask {
-            view,
-            limit: limit.unwrap_or(DEFAULT_LIMIT),
-        })),
-        (None, None) => Ok(None),
-        (None, Some(_)) => Err(format!("{method}'s \"limit\" goes with a \"view\"")),
+    let what = match (view, find, section) {
+        (Some(view), None, None) => What::View(view),
+        (None, Some(find), None) => {
+            if find.split_whitespace().count() > MOST_FIND_WORDS {
+                return Err(format!(
+                    "{method}'s \"find\" takes at most {MOST_FIND_WORDS} words"
+                ));
+            }
+            What::Find(find)
+        }
+        (None, None, Some(section)) => What::Section(section),
+        (None, None, None) if limit.is_none() => return Ok(None),
+        (None, None, None) => {
+            return Err(format!(
+                "{method}'s \"limit\" goes with a \"view\", \"find\" or \"section\""
+            ));
+        }
+        _ => {
+            return Err(format!(
+                "{method} takes one of \"view\", \"find\" and \"section\""
+            ));
+        }
+    };
+    Ok(Some(Ask {
+        what,
+        limit: limit.unwrap_or(DEFAULT_LIMIT),
+    }))
+}
+
+/// The words `params` gives as `name`, `find`'s or `section`'s: some letters, at most
+/// [`MOST_FIND_CHARS`] characters.
+fn words(params: &Map<String, Value>, method: &str, name: &str) -> Result<Option<String>, String> {
+    match params.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(words))
+            if !words.trim().is_empty() && words.chars().count() <= MOST_FIND_CHARS =>
+        {
+            Ok(Some(words.clone()))
+        }
+        Some(_) => Err(format!(
+            "{method}'s \"{name}\" is some words, at most {MOST_FIND_CHARS} characters"
+        )),
     }
 }
 
@@ -376,8 +449,8 @@ mod tests {
     use serde_json::{Map, Value, json};
 
     use super::{
-        Ask, Call, DEFAULT_LIMIT, Hold, MAX_ADDRESS, MAX_TYPED_CHARS, METHODS, MOST_LIMIT, View,
-        parse,
+        Ask, Call, DEFAULT_LIMIT, Hold, MAX_ADDRESS, MAX_TYPED_CHARS, METHODS, MOST_FIND_CHARS,
+        MOST_FIND_WORDS, MOST_LIMIT, View, What, parse,
     };
 
     fn params(value: Value) -> Map<String, Value> {
@@ -431,7 +504,7 @@ mod tests {
                 Ok(Call::Read {
                     page: 3,
                     ask: Ask {
-                        view: View::Elements,
+                        what: What::View(View::Elements),
                         limit: 2048
                     },
                     offset: 10
@@ -441,7 +514,7 @@ mod tests {
                     page: 3,
                     reference: 5,
                     read: Some(Ask {
-                        view: View::Outline,
+                        what: What::View(View::Outline),
                         limit: DEFAULT_LIMIT
                     }),
                 }),
@@ -478,7 +551,7 @@ mod tests {
                 address: "https://docs.rs/".into(),
                 page: None,
                 read: Some(Ask {
-                    view: View::Text,
+                    what: What::View(View::Text),
                     limit: MOST_LIMIT
                 }),
             })
@@ -495,6 +568,55 @@ mod tests {
         // ADR 0276, Q5: browser_read took their place.
         assert!(parse("browser_text", &Map::new()).is_none());
         assert!(parse("browser_tree", &Map::new()).is_none());
+    }
+
+    #[test]
+    fn a_read_finds_words_or_one_section_in_place_of_a_view() {
+        assert_eq!(
+            call("browser_read", json!({"page": 2, "find": "total price"})),
+            Ok(Call::Read {
+                page: 2,
+                ask: Ask {
+                    what: What::Find("total price".into()),
+                    limit: DEFAULT_LIMIT
+                },
+                offset: 0,
+            })
+        );
+        assert_eq!(
+            call(
+                "browser_click",
+                json!({"page": 2, "ref": 4, "section": "Pricing", "limit": 1024})
+            ),
+            Ok(Call::Click {
+                page: 2,
+                reference: 4,
+                read: Some(Ask {
+                    what: What::Section("Pricing".into()),
+                    limit: 1024
+                }),
+            })
+        );
+        let refused = [
+            json!({"page": 2, "find": "a", "view": "text"}),
+            json!({"page": 2, "find": "a", "section": "b"}),
+            json!({"page": 2, "find": "   "}),
+            json!({"page": 2, "find": 3}),
+            json!({"page": 2, "section": "x".repeat(MOST_FIND_CHARS + 1)}),
+            json!({"page": 2, "find": "w ".repeat(MOST_FIND_WORDS + 1)}),
+            json!({"page": 2, "limit": 1024}),
+        ];
+        for params in refused {
+            assert!(call("browser_read", params.clone()).is_err(), "{params}");
+        }
+        assert!(call("browser_read", json!({"page": 2})).is_err());
+        assert!(
+            call(
+                "browser_read",
+                json!({"page": 2, "find": "w ".repeat(MOST_FIND_WORDS)})
+            )
+            .is_ok()
+        );
     }
 
     #[test]
@@ -591,7 +713,7 @@ mod tests {
         assert_eq!(show.hold(), Hold::Person);
         assert_eq!(Call::Pages.hold(), Hold::Usual);
         let ask = Ask {
-            view: View::Text,
+            what: What::View(View::Text),
             limit: DEFAULT_LIMIT,
         };
         for reads in [

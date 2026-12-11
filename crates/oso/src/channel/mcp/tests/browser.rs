@@ -220,9 +220,11 @@ fn a_tool_that_reads_inside_its_reply_says_so_and_takes_the_read_fields() {
         ]
         .contains(&name.as_str());
         let properties = &tool["inputSchema"]["properties"];
-        assert_eq!(properties.get("view").is_some(), takes, "{name}");
-        assert_eq!(properties.get("limit").is_some(), takes, "{name}");
         let (_, arguments) = super::super::browser_tools::method(&name).unwrap();
-        assert_eq!(arguments.contains(&"view"), takes, "{name}");
+        // Step 4: `find` and `section` wherever `view` goes.
+        for field in ["view", "find", "section", "limit"] {
+            assert_eq!(properties.get(field).is_some(), takes, "{name} {field}");
+            assert_eq!(arguments.contains(&field), takes, "{name} {field}");
+        }
     }
 }

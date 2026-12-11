@@ -37,6 +37,8 @@ const TYPED: &[&str] = &["textbox", "searchbox", "spinbutton", "combobox"];
 /// stands for.
 #[derive(Debug, Default)]
 pub struct Tree {
+    /// Each row as read, which a section is taken from.
+    pub(super) entries: Vec<Entry>,
     pub(super) rows: Vec<String>,
     pub(super) elements: Vec<String>,
     pub(super) outline: Vec<String>,
@@ -91,6 +93,7 @@ pub(super) fn read(bytes: &[u8], hide_values: bool, refs: Refs) -> Result<Tree, 
         elements: views::elements(&entries),
         outline: views::outline(&entries),
         refs,
+        entries,
     };
     if cut {
         let said = format!("… more than {MOST_ROWS} rows: the rest is left out");
