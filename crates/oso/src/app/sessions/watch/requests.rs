@@ -407,6 +407,18 @@ impl App {
             Line::ClosedSpace(_) if action == RowAction::Archive => {
                 return self.editor.message("RET opens it again");
             }
+            // The plan of its finish (ADR 0275), as `space-finish` shows the one in front's.
+            Line::Space(id) if action == RowAction::Finish => {
+                if let Some(at) = self.watch.spaces.find(&id) {
+                    self.space_finish_at(at);
+                }
+                return;
+            }
+            _ if action == RowAction::Finish => {
+                return self
+                    .editor
+                    .message("F finishes a space: on an open space's row");
+            }
             Line::ClosedSpace(_) | Line::Title => return,
             // A repository's row folds on `RET` too, as its worktrees are what it holds.
             Line::Space(_) | Line::Repository(..) | Line::Worktree(..) => {
@@ -454,6 +466,8 @@ impl App {
             RowAction::Rename => self.ask_session_rename(key),
             // A row's pull request is its worktree's, which a row of `*Spaces*` names.
             RowAction::Pull(_) => self.editor.message("o and y act on a row of *Spaces*"),
+            // A space's row only, which `on_row` takes.
+            RowAction::Finish => {}
         }
     }
 

@@ -492,6 +492,24 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
 - **Waits for step 5b:** `m` on a row (Q-c (a): it also turns a default `x` row to kept), `F` on
   a space's row of `*Spaces*`, and a closed space's `N worktrees kept`.
 
+### Step 5b, as built (2026-12-12)
+
+- **`m`** in the plan (`space-finish-mark`, `SpaceRequest::FinishMark { line }`) turns the
+  worktree on its line: a row marked `x` is kept, and a row kept only as its branch has not
+  landed or holds commits on no remote, or as its repository has no remote, is removed. That is
+  the author's answer to Q-c, (a): `m` also turns a default `x` row to kept. A draft, unsaved
+  buffers, uncommitted files, a busy session of another space or a background shell keep a row
+  whatever is marked. The plan says `marked by you` and `unmarked by you`, and the question
+  `remove N worktrees (M marked by you)`; `g` reads the plan again keeping the marks, each
+  judged again.
+- **A marked row whose branch has not landed** is removed with the person's agreement to its
+  branch, as a removal's question gives it (ADR 0220): the job refuses a branch whose tip moved
+  since, and the clear refuses a session ready for review the plan did not know.
+- **`F` on a space's row** of `*Spaces*` (`sessions-finish`, `RowAction::Finish`) shows its
+  plan, as the space menu's `f` does for the space in front; `?` names it.
+- **A closed space's row** in `Archived spaces` says how many worktrees its record still holds,
+  `2 worktrees kept`, before its title: those its finish or its close kept.
+
 ## Questions for the author
 
 Each has a recommendation, marked first.

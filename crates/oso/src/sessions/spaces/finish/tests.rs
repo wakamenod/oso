@@ -142,7 +142,7 @@ fn the_plan_and_its_question_name_what_is_removed_stopped_and_kept() {
     let text = plan.text();
     assert!(text.contains("  x  /r/.claude/worktrees/a  a  merged (in origin/main)\n       deletes what git ignores: .env\n"), "{text}");
     assert!(
-        text.contains("  -  /r/.claude/worktrees/a  a  kept: 1 commit on no remote\n"),
+        text.contains("  -  /r/.claude/worktrees/a  a  kept: 1 commit on no remote;  m marks it\n"),
         "{text}"
     );
     assert!(
@@ -173,4 +173,74 @@ fn the_plan_and_its_question_name_what_is_removed_stopped_and_kept() {
         "{}",
         plan.question()
     );
+}
+
+#[test]
+fn m_removes_a_markable_kept_row_and_keeps_a_row_marked_x_but_no_other() {
+    let mut landed = row(&landed(), &Held::default(), &[], &[]);
+    assert!(landed.removes() && landed.mark() && !landed.removes());
+    assert_eq!(landed.marked, Some(false));
+    assert!(landed.mark() && landed.removes());
+    assert_eq!(landed.marked, None, "back as it was");
+    let mut unpushed = Row {
+        verdict: Verdict::Kept {
+            why: "1 commit on no remote".to_owned(),
+            markable: true,
+        },
+        ..landed.clone()
+    };
+    assert!(unpushed.mark() && unpushed.removes());
+    let mut drafted = Row {
+        verdict: Verdict::Kept {
+            why: "draft".to_owned(),
+            markable: false,
+        },
+        ..landed.clone()
+    };
+    assert!(!drafted.mark() && !drafted.removes());
+
+    let mut looked = landed_with_ignored();
+    looked.listed.path = PathBuf::from("/r/b");
+    let plan = Plan {
+        name: "s".to_owned(),
+        rows: vec![
+            landed.clone(),
+            row(&looked, &Held::default(), &[], &[]),
+            unpushed.clone(),
+        ],
+        sessions: Sessions::default(),
+    };
+    // The heading, a blank line and "Worktrees" come first; the second row has a second line.
+    assert_eq!(plan.row_at(2), None);
+    assert_eq!(plan.row_at(3), Some(0));
+    assert_eq!(plan.row_at(4), Some(1));
+    assert_eq!(plan.row_at(5), Some(1));
+    assert_eq!(plan.row_at(6), Some(2));
+    assert_eq!(plan.row_at(7), None);
+    let text = plan.text();
+    assert_eq!(
+        text.lines().nth(6),
+        Some("  x  /r/.claude/worktrees/a  a  marked by you: 1 commit on no remote")
+    );
+    assert!(
+        plan.question()
+            .contains("remove 3 worktrees (1 marked by you)"),
+        "{}",
+        plan.question()
+    );
+    unpushed.mark();
+    let plan = Plan {
+        rows: vec![unpushed],
+        ..plan
+    };
+    assert!(
+        plan.text()
+            .contains("kept: 1 commit on no remote;  m marks it")
+    );
+}
+
+fn landed_with_ignored() -> Looked {
+    let mut looked = landed();
+    looked.ignored = vec![PathBuf::from(".env")];
+    looked
 }

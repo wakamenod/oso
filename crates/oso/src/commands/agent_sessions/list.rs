@@ -34,7 +34,7 @@ pub const OPEN_MARK: char = '→';
 /// `[sessions] spinner = false`; a row waiting for the person blinks, unless `[sessions] blink
 /// = false`. Each key is named as the pane's keymap binds it, which a test of its table holds
 /// them to, and `?` itself goes unnamed.
-pub const LEGEND: &str = "⚠ needs input (blinks)  ✗ failed  ⠋ working (▶ when still)  ◆ ready for review  ● done  ○ idle  ■ stopped  → open  ⇄ claude.ai · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  g refresh  </> width  P pin  r resume  k stop  A archive  R rename  e explain  o open PR  y copy PR link";
+pub const LEGEND: &str = "⚠ needs input (blinks)  ✗ failed  ⠋ working (▶ when still)  ◆ ready for review  ● done  ○ idle  ■ stopped  → open  ⇄ claude.ai · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  g refresh  </> width  P pin  r resume  k stop  A archive  F finish  R rename  e explain  o open PR  y copy PR link";
 
 /// How many columns `<` and `>` take from or give to the pane, once each (ADR 0131).
 pub const PANE_STEP: isize = 4;
@@ -166,6 +166,12 @@ pub const COMMANDS: &[Command] = &[
         archive,
     ),
     row(
+        "sessions-finish",
+        "On a space's row, show the plan of its finish in `*finish: SPACE*`, as `space-finish` does for the space in front (`F`).",
+        Reach::Person,
+        finish,
+    ),
+    row(
         "sessions-resume",
         "Resume the stopped session on this row, as `session-resume` does in its buffer.",
         Reach::Person,
@@ -278,6 +284,10 @@ fn pin(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn archive(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     on_row(ctx, RowAction::Archive)
+}
+
+fn finish(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    on_row(ctx, RowAction::Finish)
 }
 
 fn pull_open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

@@ -4,7 +4,10 @@
 //! shows the plan: the landed one marked `x`, naming what its removal deletes, the other kept,
 //! the busy session named. `y` asks once, naming it: `n` does nothing; `y` stops and archives
 //! it, removes the landed worktree and keeps the other, and closes the space (the author's
-//! answer to Q-b of step 5).
+//! answer to Q-b of step 5). `F` on the space's row of `*Spaces*` shows the plan too; `m`
+//! turns the worktree whose commit is on no remote to removed and the landed one to kept (Q-c
+//! (a)); `y` removes the first only, its branch kept, and the closed space's row says that it
+//! kept a worktree (step 5b).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the plan's rows,
 //! its question and its text have their own tests.
@@ -17,7 +20,8 @@ use serde_json::Value;
 
 use super::git_agent::{FAKE, WORKING};
 use super::harness::{App, emergency_dir};
-use super::spaces::{echo, show_readme, space, space_menu};
+use super::sessions_tree::point_at;
+use super::spaces::{echo, line_starting, show_readme, space, space_menu};
 use super::worktrees::{Flow, asks, session_archived, terminal};
 
 /// oso's state directory for an instance started in `cwd`: beside its emergency copies.
@@ -90,11 +94,26 @@ fn text(app: &mut App) -> String {
         .join("\n")
 }
 
+/// [`space_of_two`], and a session of the space's own at work. Gives the instance, both
+/// worktrees and the busy session's name.
+fn space_at_work(flow: &Flow) -> (App, PathBuf, PathBuf, String) {
+    let (mut app, landed, local) = space_of_two(flow);
+    // A session of the space's own, at work.
+    show_readme(&mut app);
+    app.send_keys("C-c a c");
+    let state = app.wait_for("its own session", |state| ours(state).is_some());
+    let busy = ours(&state).unwrap();
+    app.wait_for("idle", |state| is(state, &busy, "idle"));
+    let working = format!("{}\n", WORKING.trim_end());
+    flow.scratch.write("screen", working.as_bytes());
+    app.wait_for("at work", |state| is(state, &busy, "working"));
+    (app, landed, local, busy)
+}
+
 /// A space holding two worktrees, each with an earlier oso's stopped session: `landed`, whose
 /// commit is in origin/main and where git ignores `.env`, and `local`, whose commit is on no
-/// remote; and a session of the space's own at work. Gives the instance, both worktrees and the
-/// busy session's name.
-fn space_at_work(flow: &Flow) -> (App, PathBuf, PathBuf, String) {
+/// remote. Gives the instance and both worktrees.
+fn space_of_two(flow: &Flow) -> (App, PathBuf, PathBuf) {
     // Landed: its commit is in origin/main, and git ignores its `.env`.
     let landed = worktree(flow, "landed");
     flow.git(&landed, &["push", "-q", "origin", "landed:main"]);
@@ -110,29 +129,25 @@ fn space_at_work(flow: &Flow) -> (App, PathBuf, PathBuf, String) {
             && session_archived(state, "landed-work") == Some(false)
             && session_archived(state, "local-work") == Some(false)
     });
-    // A session of the space's own, at work.
-    show_readme(&mut app);
-    app.send_keys("C-c a c");
-    let state = app.wait_for("its own session", |state| ours(state).is_some());
-    let busy = ours(&state).unwrap();
-    app.wait_for("idle", |state| is(state, &busy, "idle"));
-    let working = format!("{}\n", WORKING.trim_end());
-    flow.scratch.write("screen", working.as_bytes());
-    app.wait_for("at work", |state| is(state, &busy, "working"));
-    (app, landed, local, busy)
+    (app, landed, local)
 }
 
 /// `C-c a S f` from the README, then the plan's text once it is read.
 fn plan(app: &mut App) -> String {
     show_readme(app);
     space_menu(app, "f");
+    plan_read(app)
+}
+
+/// The plan's text, once `*finish: repo*` is selected and its plan read.
+fn plan_read(app: &mut App) -> String {
     app.wait_for("the plan read", |state| {
         state["buffer"]["name"] == "*finish: repo*"
     });
     let mut plan = String::new();
     for _ in 0..200 {
         plan = text(app);
-        if plan.contains("Then the space is closed.") {
+        if plan.contains("Then the space ") {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
@@ -209,4 +224,100 @@ fn a_space_s_finish_shows_its_plan_and_y_carries_it_out() {
             .contains("landed")
     );
     flow.exit_with(0);
+}
+
+/// `F` on the space's row of `*Spaces*`, `m` on both worktrees, then `y`: the one marked goes,
+/// the one unmarked stays, and the closed space's row says so (ADR 0275, step 5b).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn f_shows_the_plan_and_m_turns_which_worktrees_a_finish_removes() {
+    let flow = Flow::with_fake("space-finish-marks", "", FAKE);
+    let (mut app, landed, local) = space_of_two(&flow);
+    app.send_keys("C-c a s");
+    let row = |state: &Value| {
+        ["\u{25be}", "\u{25b8}"]
+            .iter()
+            .find_map(|fold| line_starting(state, &format!(" {fold} repo ")))
+    };
+    let state = app.wait_for("the space's row", |state| {
+        state["buffer"]["name"] == "*Spaces*" && row(state).is_some()
+    });
+    point_at(&mut app, row(&state).unwrap());
+    app.send_keys("F");
+    let plan = plan_read(&mut app);
+    let (landed_at, local_at) = (landed.display().to_string(), local.display().to_string());
+    let plan = mark(
+        &mut app,
+        &plan,
+        &format!("  -  {local_at}  local  kept: not landed"),
+        "Marked: it is removed, its branch kept",
+    );
+    assert!(
+        plan.contains(&format!(
+            "  x  {local_at}  local  marked by you: not landed: "
+        )),
+        "{plan}"
+    );
+    let plan = mark(
+        &mut app,
+        &plan,
+        &format!("  x  {landed_at}  landed  "),
+        "Unmarked: it is kept",
+    );
+    assert!(
+        plan.contains(&format!(
+            "  -  {landed_at}  landed  kept: unmarked by you ("
+        )),
+        "{plan}"
+    );
+
+    app.send_keys("y");
+    app.wait_for("the question", |state| {
+        asks(state).is_some_and(|asked| {
+            asked.starts_with(
+                "Finish space \"repo\": remove 1 worktree (1 marked by you), archive 2 sessions",
+            )
+        })
+    });
+    app.send_keys("y");
+    let state = app.wait_for("the space finished", |state| {
+        echo(state).starts_with("Space repo finished: ")
+    });
+    assert_eq!(
+        echo(&state),
+        "Space repo finished: removed 1 worktree, kept 1 worktree; the space is closed"
+    );
+    assert!(!local.exists(), "the marked worktree is removed");
+    assert!(landed.exists(), "the unmarked one is kept");
+    assert!(
+        flow.git(&flow.repo, &["branch", "--list", "local"])
+            .contains("local")
+    );
+
+    closed_row_says(&mut app, "   \u{25a0} repo  1 worktree kept");
+    flow.exit_with(0);
+}
+
+/// Puts point on the plan's line starting with `start` and sends `m`, then gives the plan once
+/// the echo area says `said`.
+fn mark(app: &mut App, plan: &str, start: &str, said: &str) -> String {
+    let line = (plan.lines())
+        .position(|line| line.starts_with(start))
+        .unwrap_or_else(|| panic!("{start}: {plan}"));
+    point_at(app, line);
+    app.send_keys("m");
+    app.wait_for(said, |state| echo(state) == said);
+    text(app)
+}
+
+/// Opens `Archived spaces` in `*Spaces*` and waits for a row starting with `row`.
+fn closed_row_says(app: &mut App, row: &str) {
+    app.send_keys("C-c a s");
+    let heading = " \u{25b8} Archived spaces \u{2500}";
+    let state = app.wait_for("the closed spaces", |state| {
+        line_starting(state, heading).is_some()
+    });
+    point_at(app, line_starting(&state, heading).unwrap());
+    app.send_keys("TAB");
+    app.wait_for(row, |state| line_starting(state, row).is_some());
 }

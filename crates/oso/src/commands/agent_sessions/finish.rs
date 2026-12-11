@@ -17,6 +17,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("x", "space-finish-go"),
     ("y", "space-finish-go"),
     ("g", "space-finish-refresh"),
+    ("m", "space-finish-mark"),
     ("n", "next-line"),
     ("p", "previous-line"),
     ("q", "quit-window"),
@@ -42,6 +43,16 @@ On `y`, the space's sessions are stopped, the busy ones the question named too, 
         args: ArgSpec::None,
         reach: Reach::Person,
         run: space_finish_go,
+        state: None,
+    },
+    Command {
+        name: "space-finish-mark",
+        doc: "In `*finish: SPACE*`, mark the worktree on this line removed, or kept (`m`).
+
+A worktree marked `x` is kept; one kept only as its branch has not landed, or holds commits on no remote, is removed, its branch kept. A draft, unsaved changes, uncommitted files or a busy session keep a worktree whatever is marked. `g` reads the plan again, keeping the marks.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: space_finish_mark,
         state: None,
     },
     Command {
@@ -80,6 +91,11 @@ fn space_finish_refresh(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> 
     in_plan(ctx, SpaceRequest::FinishRefresh)
 }
 
+fn space_finish_mark(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let line = ctx.editor.cursor_line();
+    in_plan(ctx, SpaceRequest::FinishMark { line })
+}
+
 #[cfg(test)]
 mod tests {
     use oso_core::buffer::Mode;
@@ -110,6 +126,7 @@ mod tests {
         for (name, request) in [
             ("space-finish-go", SpaceRequest::FinishGo),
             ("space-finish-refresh", SpaceRequest::FinishRefresh),
+            ("space-finish-mark", SpaceRequest::FinishMark { line: 0 }),
         ] {
             assert_eq!(run(&mut editor, name), Ok(()));
             assert_eq!(
