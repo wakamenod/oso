@@ -1,8 +1,10 @@
 //! The mouse in the app (ADR 0120, step 4b-2; ADR 0112). A press closes a server's description
 //! at point (ADR 0138), and selects the window under it. A left press without Shift on a text
 //! buffer's text also moves point to the cell under it, on the row whose pixels hold it
-//! (ADR 0246), selected or not (ADR 0183); the first
-//! press on a terminal not selected does only select it. `*Spaces*` in the side window takes a
+//! (ADR 0246), selected or not (ADR 0183), and a drag from it selects the region (ADR 0269);
+//! the first press on a terminal not selected does only select it. A press over the buffer
+//! float is its own, acts in it as in a tiled window, and reaches nothing beneath; a press
+//! elsewhere closes it (`float`, ADR 0269). `*Spaces*` in the side window takes a
 //! left press itself (ADR 0131). In the selected window's terminal, a program that asked for
 //! mouse reports gets them,
 //! but never while it reads a password; otherwise, or with Shift held, a drag selects cells,
@@ -16,7 +18,6 @@
 //! text is.
 
 use oso_core::buffer::BufferId;
-use oso_core::frame::{CellRect, PixelGrid};
 use oso_core::window::WindowId;
 use oso_platform::window::{Held, Mouse, MouseAction, MouseButton, Position};
 use oso_term::{Button, Pointer, PointerAction};
@@ -24,6 +25,7 @@ use oso_term::{Button, Pointer, PointerAction};
 use super::super::App;
 use super::super::sessions::Typing;
 use super::reads_a_password;
+use place::{text_place, whole};
 
 /// A cell of a terminal's screen, and the pointer in pixels from the screen's top left:
 /// `(row, column, x, y)`.
@@ -46,6 +48,9 @@ enum Drag {
     Nothing,
     /// oso selects cells of the terminal `buffer`, shown in `window`.
     Select { window: WindowId, buffer: BufferId },
+    /// The press moved point in the text of `window`, a text buffer's; a drag selects the
+    /// region from there (ADR 0269).
+    Text { window: WindowId },
     /// The program in `buffer`, shown in `window`, gets the reports; `last` is where the
     /// last one went, for a release when the drag ends early.
     Report {
@@ -135,14 +140,14 @@ impl App {
     /// A mouse button pressed or released, or the pointer moved. Returns false for a move
     /// that did nothing, after which the event needs no more work.
     pub(in crate::app) fn handle_mouse(&mut self, mouse: Mouse) -> bool {
-        // A press over the floating terminal is its own and reaches nothing beneath it, which
-        // takes no click or drag yet (ADR 0202).
-        if matches!(mouse.action, MouseAction::Press(_))
-            && self.float_shown().is_some()
-            && !self.dispatcher.menu_open()
-            && self.over_buffer_float(mouse.at)
+        // A press over the buffer float is its own and reaches nothing beneath it (ADR 0202,
+        // ADR 0269).
+        if let MouseAction::Press(button) = mouse.action
+            && self.over_shown_float(mouse.at)
         {
             self.person_typed("mouse");
+            self.key_after_composition();
+            self.float_pressed(button, mouse.at, mouse.held);
             return true;
         }
         if !matches!(mouse.action, MouseAction::Moved) {
@@ -173,7 +178,8 @@ impl App {
         }
         self.editor.close_hover();
         // And a float that shows a buffer, as a key of no float's does, and the press then acts
-        // beneath (ADR 0193); one hidden under a prompt or a menu waits for it.
+        // beneath (ADR 0193): a press over it is `float_pressed`'s (ADR 0269). One hidden under
+        // a prompt or a menu waits for it.
         if self.editor.buffer_float_layout().is_some() && !self.dispatcher.menu_open() {
             self.editor.close_buffer_float();
             self.request_redraw();
@@ -181,14 +187,7 @@ impl App {
         // One button at a time: a press during a drag ends it and begins its own, so a
         // release that never came cannot hold a drag on.
         self.end_drag();
-        // A press clears any selection.
-        let mut cleared = false;
-        for (_, hosted) in self.terminals.map.iter_mut() {
-            cleared |= hosted.grid.clear_selection();
-        }
-        if cleared {
-            self.request_redraw();
-        }
+        self.clear_selections();
         let Some((window, in_text)) = self.window_under(at) else {
             return;
         };
@@ -222,9 +221,26 @@ impl App {
             }
             (PressGoes::Point, _) => {
                 self.press_point(window, at);
-                Drag::Nothing
+                Drag::Text { window }
             }
-            (PressGoes::Selection, Some(buffer)) => {
+            (goes, Some(buffer)) => self.terminal_pressed(goes, window, buffer, (button, at, held)),
+            _ => Drag::Nothing,
+        };
+        self.terminals.pointer.begin(button, drag);
+    }
+
+    /// A press of `button` at `at` with `held` on the terminal `buffer` in `window`, that
+    /// `goes` there: the cells it begins to select, or the report its program gets. What the
+    /// drag that follows does.
+    fn terminal_pressed(
+        &mut self,
+        goes: PressGoes,
+        window: WindowId,
+        buffer: BufferId,
+        (button, at, held): (MouseButton, Position, Held),
+    ) -> Drag {
+        match goes {
+            PressGoes::Selection => {
                 if let Some((row, column, ..)) = self.cell_in(window, buffer, at)
                     && let Some(hosted) = self.terminals.map.get_mut(buffer)
                 {
@@ -232,7 +248,7 @@ impl App {
                 }
                 Drag::Select { window, buffer }
             }
-            (PressGoes::Report, Some(buffer)) => {
+            PressGoes::Report => {
                 let cell = self.cell_in(window, buffer, at);
                 self.report(
                     buffer,
@@ -247,8 +263,7 @@ impl App {
                 }
             }
             _ => Drag::Nothing,
-        };
-        self.terminals.pointer.begin(button, drag);
+        }
     }
 
     fn mouse_released(&mut self, button: MouseButton, at: Position, held: Held) {
@@ -275,7 +290,19 @@ impl App {
                     PointerAction::Release(term_button(button)),
                 );
             }
-            Drag::Nothing => {}
+            // The region stays, and nothing is copied (ADR 0269).
+            Drag::Text { .. } | Drag::Nothing => {}
+        }
+    }
+
+    /// A press clears the cells any terminal's drag selected.
+    fn clear_selections(&mut self) {
+        let mut cleared = false;
+        for (_, hosted) in self.terminals.map.iter_mut() {
+            cleared |= hosted.grid.clear_selection();
+        }
+        if cleared {
+            self.request_redraw();
         }
     }
 
@@ -289,6 +316,7 @@ impl App {
         }
         match self.terminals.pointer.pressed {
             Some((_, Drag::Select { window, buffer })) => self.select_to(window, buffer, at),
+            Some((_, Drag::Text { window })) => self.drag_text(window, at),
             Some((button, Drag::Report { window, buffer, .. })) => {
                 let cell = self.cell_in(window, buffer, at);
                 let went =
@@ -326,16 +354,17 @@ impl App {
         }
     }
 
-    /// Whether a drag begun as `drag` may go on: its window is still the one selected, oso
-    /// holds no input, and a program getting reports reads no password. A key may have
-    /// selected another window or opened a prompt while the button was held.
+    /// Whether a drag begun as `drag` may go on: its window is still the one selected, the
+    /// buffer float's while it shows, oso holds no input, and a program getting reports reads
+    /// no password. A key may have selected another window or opened a prompt while the button
+    /// was held.
     fn drag_goes_on(&self, drag: Drag) -> bool {
         let (window, reporting) = match drag {
             Drag::Nothing => return true,
-            Drag::Select { window, .. } => (window, None),
+            Drag::Select { window, .. } | Drag::Text { window } => (window, None),
             Drag::Report { window, buffer, .. } => (window, Some(buffer)),
         };
-        window == self.editor.tiled().0.id()
+        window == self.dragged_window()
             && !self.oso_holds_input()
             && reporting.is_none_or(|buffer| !self.reads_password(buffer))
     }
@@ -554,37 +583,7 @@ fn term_button(button: MouseButton) -> Button {
     }
 }
 
-/// Where the pointer `at` is in a window's text area `text` on `grid`: its pixel down from the
-/// area's top, by which a click finds its row, and across from its left, by which it finds its
-/// cell, a scaled line's wider (ADR 0246). `None` above the area, left of it, or in the frame's
-/// margins.
-fn text_place(grid: PixelGrid, text: CellRect, at: Position) -> Option<(u32, u32)> {
-    let (row, column) = grid.cell_at(at.x, at.y)?;
-    row.checked_sub(text.row)?;
-    column.checked_sub(text.column)?;
-    let [left, top] = grid.cell(
-        i64::try_from(text.row).ok()?,
-        i64::try_from(text.column).ok()?,
-    );
-    let px = |value: f64| u32::try_from(whole(value)).unwrap_or(u32::MAX);
-    Some((px(at.y - f64::from(top)), px(at.x - f64::from(left))))
-}
-
-/// `value` rounded down to a whole number, 0 for one below 0 or not finite.
-fn whole(value: f64) -> usize {
-    if value.is_finite() && value >= 0.0 {
-        // In range by the check, and whole by `floor`: the cast saturates past `usize`.
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "checked above"
-        )]
-        let whole = value.floor() as usize;
-        whole
-    } else {
-        0
-    }
-}
-
+mod float;
+mod place;
 #[cfg(test)]
 mod tests;

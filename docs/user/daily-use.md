@@ -269,6 +269,18 @@ have none; bind them in your configuration:
 The Spaces pane, a session's docked windows, the browser area's windows and a review's two panes
 are never swapped: oso says there is no window that way, as Emacs does at the frame's edge.
 
+### The mouse
+
+A click on a window's text moves the cursor there. A drag selects the text from where you
+pressed, as `C-SPC` there and a move would: the region shows, and `M-w` or `C-w` copies or
+kills it. Nothing is copied by the drag itself. A drag past the window's edge stops at its last
+row or column.
+
+A float that shows a buffer, such as the browser's page list, the calendar, the usage view or
+the side questions, takes the mouse as a window does: a click or a drag in it acts there and
+keeps it open, and the wheel over it scrolls it. A click outside it closes it, and then acts
+where you clicked.
+
 ## Saving
 
 `C-x C-s` adds a final newline if the file lacks one. It can also delete trailing spaces and tabs,
@@ -1101,6 +1113,9 @@ columns, and 62% high.
   terminal's place, and every text command works in it, isearch and `M-j` among them. Going
   back shows the terminal there again. `` C-` ``, a click outside it, or a key that shows another
   buffer or window leaves copy mode and hides the float. The window beneath is not touched.
+- A click, a drag or the wheel in it goes to the terminal, as in a tiled one: to the program if
+  it asks for the mouse, else a drag selects cells, and its release enters copy mode in the float
+  with them as the region.
 - When its shell exits, its buffer goes, and the echo area says how it ended. The next `` C-` ``
   starts another.
 - `C-~` shows it and types `cd` to the directory of the buffer you were in, quoted, and `RET`

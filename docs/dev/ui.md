@@ -84,7 +84,11 @@ top rows take clicks as any other row does
 - The minibuffer and completion float over the whole tiled area, whatever the layout.
 - The wheel scrolls the window under the pointer without selecting it, its gutter and
   modeline included. Over a divider, the echo area or the margins it scrolls the selected
-  window, and over a float the window under it.
+  window, over a prompt's float the window under it, and over a float that shows a buffer the
+  float (ADR 0193).
+- A click on a window's text moves point there (ADR 0183), and a drag selects the region from
+  it (ADR 0269). A float that shows a buffer takes a press over it as a window does and stays
+  open; a press outside it closes it, and then acts beneath.
 
 ### Scrolling and the window's rows
 

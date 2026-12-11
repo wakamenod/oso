@@ -78,3 +78,65 @@ fn a_buffer_float_opened_under_a_prompt_waits_for_it_to_close() {
     app.send_keys("C-g");
     assert_eq!(float(&app.state()), &Value::Null);
 }
+
+/// The cell `(row, column)` cells down and across from the middle of the tiled window's area,
+/// which a centred float covers.
+fn from_the_middle(state: &Value, (row, column): (u64, u64)) -> Value {
+    let area = &state["windows"][0]["area"];
+    let half = |key: &str, of: &str| {
+        area[key].as_u64().expect("an area's place") + area[of].as_u64().expect("its size") / 2
+    };
+    json!({ "row": half("row", "rows") + row, "column": half("column", "columns") + column })
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_mouse_acts_in_a_buffer_float_and_only_a_press_outside_closes_it() {
+    let scratch = Scratch::new("buffer-float-mouse");
+    let file = scratch.write("lines.txt", &numbered_lines(60));
+    let mut app = App::start(Some(&file), scratch.path());
+    app.visual_aids_off();
+    app.wait_until_ready();
+    app.run_command("dev-buffer-float", None).unwrap();
+    let state = app.state();
+    assert_eq!(float(&state)["shown"], true);
+
+    // A click in it keeps it, and nothing beneath moves.
+    let middle = from_the_middle(&state, (0, 0));
+    app.call("mouse", Some(json!({ "press": "left", "at": middle })));
+    app.call("mouse", Some(json!({ "release": "left", "at": middle })));
+    let state = app.state();
+    assert_eq!(float(&state)["shown"], true, "a click in it keeps it");
+    assert_eq!(cursor(&state), (0, 0));
+
+    // The wheel over it scrolls it, and keeps it: to its top, where its rows are its short
+    // numbered lines.
+    app.call("wheel", Some(json!({ "lines": [0, 100], "at": middle })));
+    assert_eq!(float(&app.state())["shown"], true, "the wheel keeps it");
+
+    // A drag in it selects its text, which `M-w` copies with it still open. The middle
+    // column is past the end of its short lines: from one line's end to the next's.
+    let to = from_the_middle(&state, (1, 0));
+    app.call("mouse", Some(json!({ "press": "left", "at": middle })));
+    app.call("mouse", Some(json!({ "move": true, "at": to })));
+    app.call("mouse", Some(json!({ "release": "left", "at": to })));
+    assert_eq!(float(&app.state())["shown"], true, "a drag in it keeps it");
+    app.send_keys("M-w");
+    let state = app.state();
+    assert_eq!(float(&state)["shown"], true, "M-w is the float's");
+    let pieces = state["kill_ring"]["newest"]["pieces"].clone();
+    let copied = pieces[0].as_str().expect("a piece was copied");
+    assert!(
+        copied.starts_with("\ndev float line "),
+        "the next line, whole: {pieces}"
+    );
+
+    // A press outside closes it, and then acts beneath: point goes to the cell.
+    let area = &state["windows"][0]["area"];
+    let corner = json!({ "row": area["row"], "column": area["column"].as_u64().unwrap() + 3 });
+    app.call("mouse", Some(json!({ "press": "left", "at": corner })));
+    app.call("mouse", Some(json!({ "release": "left", "at": corner })));
+    let state = app.state();
+    assert_eq!(float(&state), &Value::Null, "a press outside closes it");
+    assert_eq!(cursor(&state), (0, 3));
+}

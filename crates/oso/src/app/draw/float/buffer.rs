@@ -22,7 +22,8 @@ use crate::app::draw::LIST_ICON_CELLS;
 use crate::app::draw::tiled::{Behind, Grids, grid};
 
 /// What the floating terminal's copy draws behind its glyphs, and its jump's labels, while the
-/// float shows it (ADR 0268); empty otherwise.
+/// float shows it (ADR 0268); a drag's region in another buffer of text (ADR 0269); empty
+/// otherwise.
 pub(in crate::app::draw) type CopyDrawn<'a> = (&'a Behind<'a>, &'a [(CellRect, Span<'a>)]);
 
 /// The base of its panes, a range of its own past the description's at point.
@@ -67,12 +68,9 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
     }
     let display = buffer.display();
     let cursor = window.cursor_point(&display);
-    // A terminal's copy draws as a tiled window does (ADR 0268).
-    let (fills, labels): (&[_], &[_]) = if buffer.mode() == Mode::TerminalCopy {
-        (&copy.0.fills[..], copy.1)
-    } else {
-        (&[], &[])
-    };
+    // A terminal's copy draws as a tiled window does (ADR 0268), and another buffer's text
+    // the region a drag selected in it (ADR 0269): `copy_float::fill` keeps to each.
+    let (fills, labels) = (&copy.0.fills[..], copy.1);
     let view = TextView {
         display,
         buffer: window.buffer(),

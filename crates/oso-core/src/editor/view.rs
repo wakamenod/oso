@@ -225,10 +225,13 @@ impl Editor {
     /// The cells of the text area of the window `id` that its regions take, as `screen` shows
     /// it ([`Editor::screen_of`]), into `out`, which is emptied first, and none while they are
     /// hidden (ADR 0071). Only the selected window has them, also beneath a prompt
-    /// (ADR 0112). A preedit pushes them as it pushes the text.
+    /// (ADR 0112), and the buffer float's while it is selected, as
+    /// [`Editor::buffer_float_screen`] gives its rows (ADR 0269). A preedit pushes them as it
+    /// pushes the text.
     pub fn region_cells(&self, id: WindowId, screen: &Screen, out: &mut Vec<CellRect>) {
         out.clear();
-        let Some((window, buffer, regions)) = self.selected_in_tree(id) else {
+        let shown = (self.selected_in_tree(id)).or_else(|| self.float_region_window(id));
+        let Some((window, buffer, regions)) = shown else {
             return;
         };
         if !window.selections.mark_active().is_active() {
