@@ -1,6 +1,6 @@
 # 0243. A space's pull requests
 
-- Status: Accepted
+- Status: Accepted, amended by 0275
 - Date: 2026-12-06
 
 ## Context

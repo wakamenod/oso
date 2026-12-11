@@ -779,10 +779,32 @@ of its own, and which sessions there are ready for review, which `y` stops and a
 request merged on GitHub counts as merged, when `gh` is set up. A worktree with no branch checked
 out is kept. It stops the idle sessions there, never forces, and never deletes the branch.
 
+Merged is not always done. Work merged into an integration branch, such as `develop`, has not
+*landed* until it is in a landing branch: `main` or `master`, else the branch the remote's `HEAD`
+names. Until then the question says where it is: "Branch "B" is merged into "origin/develop"
+(pull request #12) but not yet in "origin/main"". Work lands by ancestry, by its pull request's
+merge commit, or by a later pull request from the integration branch into a landing branch,
+squashed or not. Set the landing branches in `config.toml`:
+
+```toml
+[git]
+landing = ["main", "master"]   # the default
+
+[[git.repository]]
+root = "~/src/service"         # a main checkout
+landing = ["production"]
+```
+
+To judge this on fresh refs, oso fetches a repository's main and landing branches, and nothing
+else, into their remote-tracking refs: for `*Worktrees*` at most once a minute, for an agent's
+`worktree_list` or a removal of work not yet landed at most once in five minutes. No tags, no
+hooks, no prompt; it never prunes and never moves a local branch. A fetch that fails keeps the
+refs as they were, and the row says so.
+
 An agent's `worktree_remove` reaches a worktree of any repository oso trusts, not only its own
 session's; a worktree outside its repository's root only while `*Worktrees*` lists that
-repository. It removes a worktree whose branch is merged with no question. For one
-whose branch is not merged, it asks you each time, whatever your configuration lets agents do
+repository. It removes a worktree whose branch has landed with no question. For one
+whose branch has not landed, merged into an integration branch or not, it asks you each time, whatever your configuration lets agents do
 without asking, and only your `y` removes it; `n` or `C-g` refuses it. It asks you the same
 way, merged or not, when a session of a space other than the agent's own is in the worktree (for
 an agent in no space, a session of any space): the question names each one and its space, and
@@ -1040,7 +1062,7 @@ tools besides oso's editing ones:
 | `session_answer` | For a space's orchestrator: allow or deny, once, the permission request a native worker of its space shows you, for the tools you list in `orchestrator-answers` (none by default). Asks nothing; the call's row and the echo area say who answered. |
 | `space_add_repo` | For a space's orchestrator: add a repository's main checkout to its space, as the space menu's `a` does. Asks you first, unless the setting below allows it for a trusted repository oso already knows; any other always asks, and one oso does not trust joins restricted. Once it is trusted, oso types `/add-dir PATH` into the orchestrator and sends it once its turn ends, or resumes a native one with it, asking you nothing. |
 | `worktree_list` | List the repository's worktrees, as `M-x worktree-list` does. Given a trusted repository's path as `repo`, that repository's. |
-| `worktree_remove` | Remove a finished worktree of any repository oso trusts, under the same rules as `M-x worktree-remove`. A branch not merged, or a session of a space other than the agent's in it, asks you first. |
+| `worktree_remove` | Remove a finished worktree of any repository oso trusts, under the same rules as `M-x worktree-remove`. A branch that has not landed, or a session of a space other than the agent's in it, asks you first. |
 | `space_status` | Read the session's issue space: its repositories, their trust, the orchestrator's name, its sessions. |
 | `space_new` | Make a new space over one repository's main checkout, the caller's own if it names none, for what its description says, and start its orchestrator there, as `space-new` does but behind you: the space in front stays, and the new one shows in `*Spaces*` as made by that session. Asked as `space_add_repo` is: without asking only as `agents_start_without_asking` lets the session and for a repository oso already knows and trusts; one oso does not trust always asks and joins restricted. Its orchestrator is told the description as that session's words, not yours, and starts as a session that session started, so one made without asking asks you before each of its own starts. A session makes at most 2 spaces an hour, and at most 4 spaces agents made are open at once. |
 | `space_close` | Close an open space by its name, as `space-close` does: its idle sessions stop, the space is archived, and its worktrees, branches, directory and conversations stay; `space-reopen` opens it again. Asks nothing; the echo area says which session closed which space. Refused, naming the session, while one of the space's sessions works, needs input, has text in its input box or still runs a shell in the background. A session closing its own space closes it once its turn ends, checked again then; such a close is dropped if the turn does not end within 10 minutes, or if you turn the agent channel off or oso restarts. |

@@ -17,7 +17,8 @@
 //! - `steer`: `oso hook deny-worktree`, which `sessions::settings` installs for a session.
 //! - `git`: git and `gh` for a repository and its linked worktrees.
 //! - `facts`: what a job reads of a repository once, for every worktree it looks at.
-//! - `merged`: whether a branch is merged (check 5).
+//! - `landing`: the branches work lands in, and the fetch that keeps their refs fresh.
+//! - `merged`: whether a branch is merged, and whether it landed (check 5).
 //! - `checks`: what is known of a worktree, and the five checks of a removal.
 //! - `create`: making a worktree for a session.
 //! - `prepare`: what an agent's session tool needs to know before the person is asked.
@@ -32,6 +33,7 @@ pub mod facts;
 pub mod git;
 pub mod include;
 pub mod jobs;
+pub mod landing;
 pub mod list;
 pub mod merged;
 pub mod pool;

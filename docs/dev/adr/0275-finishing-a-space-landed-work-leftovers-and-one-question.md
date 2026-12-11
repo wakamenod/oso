@@ -1,0 +1,430 @@
+# 0275. Finishing a space: landed work, leftovers and one question
+
+- Status: Accepted
+- Date: 2026-12-11
+
+## Context
+
+The author used spaces heavily on a project whose work flows through an integration branch.
+These problems came up, described generically:
+
+1. **"Merged" is not "landed".** A pull request first merges into an integration branch; a
+   later pull request brings that branch into the production branch. Check 5 of a removal
+   ([ADR 0121](0121-agent-sessions-and-spaces.md), step 4) counts a branch merged when its tip
+   is in `refs/remotes/R/{main,master,develop}` or the remote's `HEAD`, or when a merged pull
+   request into one of those holds it. An integration branch is often `develop`, or the
+   remote's `HEAD`. So `worktree_remove` takes the worktree with no question, and `*Spaces*`
+   shows `PR #N merged` ([ADR 0243](0243-a-spaces-pull-requests.md)), before the work reaches
+   production. Nothing is fetched (ADR 0121, "Merged work is not ready for review, as
+   amended"), so a ref can be days old. The orchestrator re-checks by hand every time.
+2. **One issue, several spaces.** An issue's work was split over several spaces of similar
+   names, and a worktree was made in an unrelated space. `space-new` never refuses a name: it
+   makes it unique with `-2`, `-3` (`Spaces::unique`), so a second space for the same issue
+   is made with no word. Which space is the real one is hard to tell, and closing or cleaning
+   the wrong one risks work.
+3. **No link to the issue.** A space's record has an `issue` field (ADR 0136), but no command
+   or tool sets it. Space names follow whatever the description or the naming run gave.
+4. **Leftover work.** Worktrees held uncommitted changes, or commits that are on no remote;
+   some repositories have no remote at all. A removal refuses uncommitted files (check 2) and
+   keeps the branch, but nothing lists commits that are on no remote, so the person cannot
+   see what exists only on this machine before they clean up by other means.
+5. **Sessions and buffers pile up.** Over 140 buffers, most of them stopped sessions' terminal
+   buffers and composers. A stop and an archive keep the buffers (ADR 0179; ADR 0121, "Removal
+   archives its sessions, as amended"); nothing closes them in bulk. Closing a space stops its
+   idle sessions but does not archive them. Session names are unique per directory only at a
+   start (`Table::name_in`), so sessions of one name sit in several spaces.
+6. **Cleanup asks the person many times.** Each unmerged worktree asks (ADR 0220), each
+   worktree that holds another space's session asks (ADR 0221), each draft asks (ADR 0248),
+   each stop of a running session asks unless allowed (ADR 0179), each one separately.
+7. **Closed spaces pile up.** Closing only archives a space: its record, directory and
+   worktrees stay, and nothing deletes a space (ADR 0136: "oso deletes no space directory").
+   At most 256 spaces are kept, archived ones included. Long-lived spaces (a coordinator,
+   oso's own development) sit in one list with per-issue ones.
+
+The author proposed: record the pull requests a space waits on and say in `*Spaces*` when they
+land in `main` or a configured production branch; a `space-finish` that asks once, then
+removes landed worktrees, archives the sessions, closes their buffers and closes the space; a
+"permanent" mark on spaces; and deleting old closed spaces in bulk.
+
+### What exists to build on
+
+- **The space's pull-request record** (`<state>/space-pulls`, ADR 0243): per space, each pull
+  request's repository, number, head branch, title, state (`open`, `draft`, `merged`,
+  `closed`), times, worktree and sessions, kept past the worktree's removal. Read by `gh pr
+  list --state open` and `gh pr view N`, at most once a minute per repository, on the person's
+  doing or a native session's `gh pr create`, never on a timer.
+- **The merged test** (`sessions/worktree/merged.rs`): ancestry against the remotes' main lines
+  as last fetched, then `gh pr list --head B --state merged` for a squash merge, base in the
+  main lines.
+- **The removal's checks and questions** (ADR 0121 step 4, 0220, 0221, 0222, 0248), and the
+  close of a space (ADR 0136 Q9, 0219).
+- **All git and `gh` runs** go through `oso_platform::process`, on the `oso-sessions-git` pool
+  and `oso-sessions-remove`, off the UI thread.
+
+## Decision
+
+The author accepted this ADR on 2026-12-11, through the orchestrator session, choosing (a) for
+every question below ("The author's choices"). They also approved the items `REVIEW.md` gates:
+the tools `space_pull_add` and `space_finish`, `space_status`'s pull requests, `worktree_list`'s
+`landed` and leftover fields, `space_new`'s `issue` and `duplicate`, oso's bounded `git fetch`
+in trusted repositories, and moving a space's directory on a delete. Sizes: **S** up to about 400 lines with tests, **M** about 400 to 1,200, **L** more.
+
+### 1. Landed: a second state after merged (M)
+
+- **Landing branches.** A repository's work is *landed* when it is in one of its landing
+  branches on its remote. They are set in the person's `config.toml` only, never from a
+  repository or an agent (a repository could otherwise call its own branch production):
+
+  ```toml
+  [git]
+  landing = ["main", "master"]          # the default
+
+  [[git.repository]]
+  root = "~/src/service"                # a main checkout, matched by path and identity
+  landing = ["production"]
+  ```
+
+  With no `main` or `master` on the remote and no setting, the branch the remote's `HEAD`
+  names is the landing branch, as today. `develop` is no longer one by default.
+- **Merged and landed are kept apart.** A branch or pull request merged into a main line that
+  is not a landing branch (an integration branch) is `merged` with its base named; one whose
+  work is in a landing branch is `landed`. The record (ADR 0243) gains the state `landed`,
+  the base branch, the merge commit and when oso first saw it landed. Old builds read the
+  extra fields as absent and the state `landed` as a bad line: the record is written with a
+  version bump, so an older build does not drop the line (Q1).
+- **How landed is found,** cheapest first, each on the worker:
+  1. *Base is a landing branch:* a merged pull request into it is landed. This covers squash
+     and rebase merges with no ancestry at all.
+  2. *Base is another branch B:* landed when the pull request's merge commit (`gh`'s
+     `mergeCommit`, one more field on today's calls) is an ancestor of a landing branch's
+     remote ref. This covers B brought in by a merge or a rebase.
+  3. *B brought in by a squash:* landed when a merged pull request from B into a landing
+     branch has a head commit that the first merge commit is an ancestor of: `gh pr list
+     --head B --base L --state merged --json number,headRefOid,mergedAt`, at most 10, newest
+     first. Ancestry is asked within B's history, which the fetch below brings.
+  4. *A worktree with no pull request known:* its tip is an ancestor of a landing branch's
+     ref, as check 5 reads ancestry today.
+  Nothing else counts as landed: a branch's own upstream, an integration branch, or a
+  closed pull request.
+- **A fetch, bounded.** Ancestry is only as good as the remote refs, so oso fetches, for a
+  trusted repository only: `git fetch --no-tags --no-recurse-submodules --no-write-fetch-head
+  R` with refspecs for the landing branches and the recorded pull requests' base branches,
+  each into its own `refs/remotes/R/…`, with `GIT_TERMINAL_PROMPT=0`, 30 s and the git
+  runner's usual environment. It never fetches into a local branch and never prunes.
+  - **When:** on the person's `g` in `*Spaces*` and `*pulls*`, on entering the pane, on
+    opening `space-finish`'s plan, before a removal whose record says merged but not landed,
+    and on an agent's `worktree_list` or `space_finish`. At most once in 5 minutes per
+    repository, `g` and the finish plan once a minute. Never on a timer, as ADR 0243 says.
+  - **Failing:** offline, a refused login or a time-out keeps the refs as they were; every
+    view says how old the landed judgment is ("as of fetch 14:02"). A stale ref can only
+    make work look *not* landed, which asks, never removes.
+  - **Security:** a fetch runs what the repository's config names for transport (a credential
+    helper, `core.sshCommand`) and its `reference-transaction` hook. oso runs git only in
+    trusted repositories (ADR 0114), and the person's own `git fetch` there runs the same, so
+    this adds no new trust; it is a new network effect of oso's doing, which `REVIEW.md` gates
+    (Q2).
+- **Removal before landing.** An agent's `worktree_remove` goes with no question only when the
+  branch is *landed* (today: merged). A branch merged but not landed asks the person, as a
+  branch not merged does (ADR 0220), in words that say where it is: `Branch "B" is merged into
+  "origin/develop" (PR #12) but not yet in "origin/main"`. The person's `worktree-remove`
+  question says the same. The branch is still never deleted.
+- **What `*Spaces*` shows:** a worktree row `PR #12 merged → develop` (amber, waiting) or `PR
+  #12 landed` (dimmed, done); a space's row `2/3 landed` while it waits on any, and `ready to
+  finish` once every recorded pull request is landed or closed and nothing in section 3 keeps
+  a worktree. `*pulls*` gains a `landed` state and the base column.
+- **What agents see:** `worktree_list` gives `merged_how` and a new `landed` (`true`,
+  `false`, or `null` when unknown), and `space_status` gives the space's recorded pull
+  requests with their state, base and `landed` (today it gives none, ADR 0243 Q7). This is
+  what the orchestrator now checks by hand (Q3).
+
+### 2. The pull requests a space waits on (S)
+
+- **Recorded by branch, as now, and by hand.** Beyond the pull requests found from the space's
+  worktrees (ADR 0243), the orchestrator or the person can add one by repository and number:
+  the integration-to-production pull request that carries the work, or one in a repository
+  the space holds no worktree of.
+  - `space-pull-add` (`Person`, in `*pulls*` as `+`) and a new tool `space_pull_add { repo,
+    number }` (`Change`, `Asks::No`, the caller's own space only, a member repository only).
+    It writes only the record and causes one `gh pr view`, bounded as ADR 0243's reads (Q4).
+  - `space-pull-remove` (`Person`, `D` in `*pulls*`) forgets one; no tool removes.
+- A pull request added by hand counts toward `ready to finish` like any other.
+
+### 3. Leftover work, listed before any removal (S)
+
+- **What a worktree holds that a removal or a deletion could lose,** read by the job that reads
+  its row (`*Worktrees*`, `worktree_list`, the finish plan), all local, no network:
+  - uncommitted and untracked files (today's check 2, refused);
+  - **commits on no remote:** `git rev-list --count TIP --not --remotes`, and whether the
+    branch has an upstream;
+  - **a repository with no remote:** every commit is local; said once per repository;
+  - **stashes made on the branch:** `git stash list` entries whose subject names it (the stash
+    is shared by every worktree, so a stash made in a removed worktree is easy to forget);
+  - what git ignores there and a removal deletes (today's list: `.env`, build output).
+- **Shown** as one line per worktree in `*Worktrees*`, the finish plan and `*Spaces*`' `?`, and
+  in `worktree_list` as `unpushed`, `upstream`, `stashes` and `no_remote`.
+- **Rules:** none of these refuses more than today, as a removal keeps the branch and its
+  commits. But a finish (section 4) never removes a worktree with commits on no remote unless
+  the person marks it in the plan, and a space deletion (section 7) is refused while the space
+  holds any worktree.
+
+### 4. `space-finish`: one plan, one question (L, the tool M)
+
+- **The person's command** `space-finish` (`Person`, menu `f`, `F` on a space's row) opens
+  `*finish: SPACE*`, built on the worker after the fetch, showing the record first:
+
+  ```
+  Finish space login-timeout (fetched 14:02)
+
+  Worktrees
+    x  login-timeout/api      PR #12 landed               clean
+    -  login-timeout/web      PR #15 merged → develop     kept: not landed
+    -  login-timeout/spike    no PR, 2 commits on no remote   kept: unpushed
+    -  login-timeout/docs     draft in session "docs"     kept: draft
+  Sessions (archived, buffers closed)
+    x  orch, api, web, spike   4 stopped, 1 idle (stopped first)
+  Buffers
+    x  9 session buffers;  kept: *claude: docs* (draft), notes.md (unsaved)
+  Then the space is closed.
+  ```
+
+  - Every row a removal would take with no question is marked `x`; every other row says why it
+    is kept. The person may mark a kept worktree with `m` when the only reason is "not landed"
+    or "unpushed" (the branch is kept either way); a draft, an unsaved buffer, uncommitted
+    files and a busy session cannot be marked.
+  - `x` (or `y`) asks once: `Finish space "login-timeout": remove 1 worktree, archive 5
+    sessions, close 9 buffers, close the space?` Every check runs again in the jobs, as today;
+    a row whose state changed since the plan is skipped and said, and the rest goes on.
+  - `g` rebuilds the plan; `q` leaves with nothing done.
+- **What a finish does, in order:** stop the settled sessions in the space; archive every
+  session of the space, stopped ones too; remove the marked worktrees (ADR 0121's removal,
+  never `--force`, never the branch); close each archived session's buffers (section 5); close
+  the space (ADR 0136 Q9), browser pages too (ADR 0253). A finish with worktrees kept still
+  closes the space; the kept worktrees stay in its record, and `*Spaces*` shows the closed
+  space with `2 worktrees kept`.
+- **The tool** `space_finish { space }` (`Change`, hosted sessions only, the caller's own
+  space or any open one, as `space_close`): builds the same plan and **always asks the
+  person**, one `Agent:` question whose `?` shows the plan buffer. Only the rows marked `x`
+  are done: an agent cannot mark a kept row, and the person can before answering. The
+  caller's own space finishes after its turn, as ADR 0219's close of one's own space waits.
+  The reply says what was done and what was kept, with reasons (Q5).
+- **A permanent space** (section 6) cannot be finished, only tidied (section 5).
+
+### 5. Sessions and buffers (M)
+
+- **An archive closes the session's buffers.** Archiving a session, by any path (the person's
+  `A`, `session_archive`, a removal, a finish, `sessions-tidy`), kills its terminal or
+  transcript buffer and its composer, except:
+  - a composer or a terminal input box holding the person's draft (kept, as ADR 0248 says a
+    draft must not be lost unasked);
+  - a buffer shown in the selected window right now (closed once it is no longer shown).
+  The conversation stays in Claude Code's transcript; `session-resume` and `A` under
+  `Archived` bring the session back with new buffers. Setting `[sessions]
+  archive_closes_buffers = false` keeps today's behaviour (Q6).
+- **`sessions-tidy`** (`Person`, `C-c a T`): one plan buffer, as the finish's, listing stopped
+  and failed sessions in closed spaces and stopped sessions untouched for 7 days (prefix
+  argument: days), to archive with their buffers; one question. No tool.
+- **Closing a space archives its stopped sessions** too (today it only stops them), so a
+  closed space leaves no stopped session behind; `space-reopen` lists them under `Archived`.
+- **Same-named sessions:**
+  - A start's name is unique among every session not archived, whatever its directory or
+    space (today: per directory), the suffix `-2` as now. Rename already requires this.
+  - Where a name is shown outside its space (`*Spaces*`' other spaces, buffer names, the
+    session switch, questions), a name shared with an archived session or a session of another
+    space is shown qualified, `name@space`. `session_list` and the tools' name lookup take
+    `name@space` as well as an id.
+  - `SendMessage` names are Claude Code's; oso does not change them.
+
+### 6. Permanent spaces (S)
+
+- A space's record gains `permanent` (default false). `space-toggle-permanent` (`Person`,
+  menu `P`). No tool sets it.
+- `*Spaces*` shows permanent spaces in a section of their own above the issue spaces.
+- A permanent space is never closed, finished or deleted by an agent (`space_close` and
+  `space_finish` refuse it), and the person's `space-close` asks first. Its sessions and
+  buffers are still tidied by `sessions-tidy`.
+
+### 7. Deleting closed spaces (M)
+
+- **`space-delete`** (`Person`, `D` on an archived space's row) and **`spaces-delete-closed`**
+  (`Person`; archived for 30 days or more, prefix argument: days; permanent spaces never). One
+  plan, one question. No tool.
+- **Refused** for a space that still holds a worktree (finish or remove them first), and for
+  an open one.
+- **What a delete does:**
+  - forgets the space's record, its pull-request record and its instructions file;
+  - forgets its archived sessions' records (their conversations stay in Claude Code's
+    transcripts, which ADR 0145's search still finds);
+  - **moves the space's directory** (with `handoff.md` and the orchestrator's notes) to
+    `<[spaces] root>/.deleted/<slug>-<YYYYMMDD>`, a rename on the same file system, checked
+    as a start checks it (owner, mode, not a link, recorded identity). oso never deletes a
+    file there; the person empties `.deleted` themselves (Q7);
+  - leaves Claude Code's own memory and transcripts under `~/.claude/projects/` untouched:
+    they belong to Claude Code, and keyed by the old path they are found by nothing new.
+- The plan names each space with its issue link, its age, and whether `handoff.md` is there.
+
+### 8. The issue link, duplicates and names (M)
+
+- **Setting it:** `space-new` asks for an optional issue after the description (empty skips),
+  `space-set-issue` (`Person`) sets it later, and `space_new` gains an optional `issue`.
+- **Its form:** a URL `https://HOST/OWNER/REPO/issues/N` (or `/pull/N`), `OWNER/REPO#N`, or
+  `#N` read against the space's first member's GitHub remote; kept canonical as
+  `HOST/OWNER/REPO#N`. Other text (a tracker's key) is kept as typed, cleaned, at most 200
+  bytes. Never fetched: oso only builds the address, as ADR 0243 builds a pull request's, and
+  `o` on the space's row opens it in the browser area.
+- **Duplicates:** a space is a duplicate when another space not deleted has the same canonical
+  issue, or its slug would only differ by today's `-N` suffix from an open space's.
+  - The person's `space-new` asks: `Space "login-timeout" already has this issue (open): RET
+    enters it, y makes another`.
+  - An agent's `space_new` is refused, naming the existing space and saying to use it; with
+    `duplicate: true` the call always asks the person, whatever ADR 0135's setting.
+  - `*Spaces*` marks every space that shares its issue with another (`⧉ also in web-login`).
+- **Names:** with an issue, the slug starts with its number, `123-login-timeout`, and the
+  display name ends with `#123`; the rest comes as today (ADR 0159). The orchestrator's text
+  asks for branches `<slug>/<task>`, as now; a worktree whose branch starts with another open
+  space's slug is marked in `*Spaces*` (`branch of space X?`), and `M` on it moves it there
+  with ADR 0151's move.
+- **Merging two spaces** (`space-merge-into`, `Person`): moves one space's worktrees,
+  sessions and pull-request records into another and closes it. A later PR, only if the marks
+  above are not enough (Q8).
+
+### 9. Which questions fold into one
+
+| Question today | In a finish or tidy plan |
+|---|---|
+| Unmerged or not-landed worktree (ADR 0220) | Folded: a kept row the person marks `m`; the plan names the commits |
+| Another space's session in the worktree (ADR 0221) | Folded: named on the row, archived by the plan's `y` |
+| Stopping a running, settled session (ADR 0179) | Folded |
+| What git ignores and a removal deletes | Folded: listed on the row |
+| Commits on no remote | Folded: listed; the row is kept unless marked |
+| Draft in an input box or composer (ADR 0248) | **Not folded**: the row is kept; the person sends or clears it |
+| Unsaved buffer, uncommitted files, busy session, background shell | **Not folded**: kept, as today's refusals |
+| Closing a permanent space | **Not folded**: the finish is refused |
+
+A plan with per-row marks keeps ADR 0220's reason for no bulk question ("one `y` should not
+lose track of them"): each branch and session is on its own row before the one `y`.
+
+## Plan
+
+Each step is one pull request, in this order.
+
+1. **Landed** (section 1), in two pull requests:
+   - **1a:** the landing setting, the fetch, check 5 for removals, the words, `worktree_list`'s
+     `landed`. M. Touches the agent channel's replies.
+   - **1b:** the record's `landed`, its base and merge commit, the version bump (Q1), and the
+     `*Spaces*` and `*pulls*` rows, with their fetch on `g` and on entering the pane. M.
+2. **Leftovers** (section 3): the per-worktree lines and `worktree_list`'s fields. S.
+3. **Permanent spaces** (section 6). S.
+4. **Sessions and buffers** (section 5): archive closes buffers, a close archives stopped
+   sessions, names unique and qualified, `sessions-tidy`. M.
+5. **`space-finish`, the person's command** (section 4), on 1 to 4. L.
+6. **`space_finish` and `space_pull_add`, the tools**, `space_status`'s pull requests
+   (sections 2 and 4). M. New tools: the author approves them.
+7. **The issue link, duplicates and names** (section 8), `space_new`'s `issue`. M.
+8. **Deleting closed spaces** (section 7). M.
+9. *(Only if asked)* `space-merge-into`. M.
+
+Steps 2, 3 and 7 are independent of 1 and can go in parallel.
+
+### Step 1a, as built (2026-12-11)
+
+- **The setting:** `[git] landing` and `[[git.repository]]` (`root`, `landing`) in
+  `config::git`; a branch name must be one a refspec carries as it is (`landing::plain_branch`), at most
+  16 a list and 64 repositories. A repository's root is matched to its main checkout by path,
+  links resolved (`same_place`), not by device and inode: the setting names a place, and a
+  repository moved there takes it.
+- **Where it is read:** `sessions::worktree::landing` (`Landing`, `Fetches`, `fetch`). The app
+  makes them from `[git]`, `~/` expanded, and gives the jobs the settings in force each time it
+  asks for one (`Jobs::set_landing`);
+  `RepoFacts` gains `landing` and `fetch_failed`, and a configured landing branch counts as a
+  main line too, so a session's work merged into it is not ready for review.
+- **`Merged`** gains `Promoted` (landed through an integration branch) and `Integrated`
+  (merged, not known landed); `is_merged` keeps its meaning for reviews, and `is_landed` is
+  what a removal with no question needs. Neither ever counts the branch's own copy, which a
+  remote's `HEAD` may point to. `gh pr list`'s merged fields gain `mergeCommit`; the promotion
+  test asks the same `gh pr list --head B --state merged` with the integration branch as `B`,
+  so no new kind of `gh` call is made.
+- **When it fetches:** after a listing's rows are out, so no row waits for it, then each row
+  not landed is judged again: the person's `*Worktrees*` listing at most once a minute per
+  repository;
+  an agent's `worktree_list`, and a removal or its check whose work is merged but not landed,
+  or pushed and not known merged, once every other check holds, at most once in five minutes.
+  A fetch that fails keeps the refs and adds its reason to the row's and the question's words.
+  Nothing in 1a fetches for `*Spaces*` or `*pulls*`; 1b does, and says how old a judgment is.
+- **Words:** `worktree_remove`'s and `worktree_list`'s descriptions, and the orchestrator's
+  text, say "landed"; `worktree_list` gains `landed`.
+
+## Questions for the author
+
+Each has a recommendation, marked first.
+
+### The author's choices
+
+On 2026-12-11, through the orchestrator session: Q1 (a), Q2 (a), Q3 (a), Q4 (a), Q5 (a), Q6 (a),
+Q7 (a), Q8 (a).
+
+- **Q1. The record's version.** (a) Bump `space-pulls`' version so an older build keeps unknown
+  states (recommended); (b) map `landed` to `merged` for old builds.
+- **Q2. Fetching.** (a) oso fetches the landing and base branches, bounded as in section 1
+  (recommended); (b) no fetch: landed judged from `gh` alone (cases 1 and 3; misses a merge
+  promotion of a branch never fetched); (c) no fetch: the person fetches.
+- **Q3. `space_status` gives the pull requests.** (a) Yes, with `landed` (recommended: it is the
+  orchestrator's manual check); (b) only `worktree_list`'s `landed`.
+- **Q4. `space_pull_add` as a tool.** (a) Yes, own space, no question (recommended); (b) the
+  person's command only.
+- **Q5. `space_finish` asks.** (a) Always one question (recommended); (b) no question when the
+  plan marks every row and keeps none.
+- **Q6. An archive closes buffers.** (a) Yes, with the setting to keep (recommended); (b) only a
+  finish and `sessions-tidy` close them.
+- **Q7. A deleted space's directory.** (a) Moved to `<root>/.deleted/` (recommended); (b)
+  deleted, as dired's `D`; (c) left where it is, only the record forgotten.
+- **Q8. Merging spaces.** (a) Not now: the duplicate warning and marks first (recommended);
+  (b) build `space-merge-into` with step 7.
+
+## Changes to accepted ADRs
+
+Each passage stays as written; what holds now follows it.
+
+- [ADR 0121](0121-agent-sessions-and-spaces.md), step 4, check 5, "an ancestor of
+  `refs/remotes/<remote>/{main,master,develop}` or of the remote's `HEAD`": the main lines stay
+  for "merged"; a removal with no question needs "landed", in a landing branch (section 1).
+  "Nothing polls and nothing fetches": oso fetches as section 1 bounds it.
+- [ADR 0220](0220-removing-an-unmerged-worktree-asks-the-person.md): a branch merged but not
+  landed asks too, in section 1's words. "`worktree-cleanup`" keeps no bulk question; a
+  finish's plan marks rows one by one (section 9).
+- [ADR 0243](0243-a-spaces-pull-requests.md): the record gains `landed`, the base, the merge
+  commit and pull requests added by hand; `space_status` gives them (its Q7 reversed, by Q3 (a)).
+- [ADR 0136](0136-issue-spaces.md), "A space (Q2, Q9)": the issue reference is set and
+  canonical; a space may be permanent; "oso deletes no space directory": a delete moves it
+  aside (Q7 (a)). "Lifetime (Q9)": a close archives stopped sessions too.
+- [ADR 0159](0159-space-new-starts-the-orchestrator-and-display-names.md) and
+  [ADR 0265](0265-agents-make-spaces.md): a slug starts with the issue's number; a duplicate
+  asks the person, or refuses an agent.
+- [ADR 0179](0179-agents-archive-sessions.md): an archive closes the session's buffers
+  (Q6 (a)).
+- [ADR 0219](0219-agents-close-spaces.md): `space_close` refuses a permanent space.
+
+## Consequences
+
+- Removal without a question waits for production, so the orchestrator no longer re-checks by
+  hand; work merged into an integration branch asks first.
+- One plan and one `y` end a space, and nothing on a kept row is lost: drafts, unsaved
+  buffers, uncommitted files and unpushed commits keep their worktree or buffer.
+- oso makes network requests through `git fetch` of its own accord, bounded and only in trusted
+  repositories; a person offline sees how old the judgment is.
+- Buffers go with archived sessions, so a long day ends with the buffers of live work only;
+  the terminal scrollback of an archived session is gone (its conversation is not).
+- Closed spaces can be deleted; their directories are kept aside until the person empties them.
+
+## Alternatives considered
+
+- **Treat `develop` as landed, as now, and let the person configure exceptions:** keeps the
+  problem by default for every integration-branch workflow.
+- **Landed from `gh` alone:** no fetch, but a merge promotion of an integration branch is
+  invisible to `gh pr list --head`; ancestry after a fetch sees it.
+- **`space-finish` as a sequence of today's questions:** the problem the author named.
+- **A single bulk question with no plan:** ADR 0220 rejected it, as one `y` would hide which
+  branches and sessions go.
+- **Delete closed spaces' directories outright:** `handoff.md` holds the issue's history; a
+  move keeps it recoverable at no cost.
+- **Unique session names by space prefix always (`space/name`):** long names in the narrow
+  pane; qualifying only shared names keeps the common case short.

@@ -18,15 +18,16 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use super::checks::{self, Check, Depth, Held, HostedSession, Looked, Removal, Unmerged};
 use super::create::{self, Created, Order, Step};
 use super::facts::RepoFacts;
 use super::git::{Repo, said};
+use super::landing::{Due, Fetches, Landing};
 use super::merged::Merged;
 use super::pool::Pool;
 use super::prepare::{self, Prepare, Prepared};
@@ -36,6 +37,7 @@ use crate::git::TrustedRoot;
 use crate::project::{Trusted, linked_worktree};
 use crate::sessions::spaces::Member;
 use crate::sessions::worker::SessionKey;
+use reading::{Reading, stale};
 
 /// Why a job refuses a repository whose main checkout is not trusted.
 pub const MAIN_UNTRUSTED: &str =
@@ -280,6 +282,10 @@ pub struct Jobs {
     /// Claude Code's registry directory, as `registry::directory` gave it when the jobs were
     /// made: `None` if it is not known.
     registry: Option<PathBuf>,
+    /// The landing settings as the configuration last gave them (ADR 0275).
+    landing: Arc<Mutex<Landing>>,
+    /// When each repository was last fetched for a landed judgment.
+    fetches: Fetches,
     /// The newest listing's number: an older listing stops.
     listing: Arc<AtomicU64>,
     /// The removals asked for and not yet ended.
@@ -309,6 +315,8 @@ impl Jobs {
             state,
             gh_host,
             registry,
+            landing: Arc::default(),
+            fetches: Fetches::default(),
             listing: Arc::default(),
             removals: remove::Removals::default(),
             send: Arc::new(send),
@@ -432,7 +440,7 @@ impl Jobs {
     /// Runs the checks of a removal of the worktree at `path`, in order.
     pub fn check(&self, token: u64, trust: Trust, path: PathBuf, snapshot: Snapshot) {
         let failed_path = path.clone();
-        let gh_host = self.gh_host.clone();
+        let reading = self.reading();
         let registry = self.registry.clone();
         let removals = self.removals.clone();
         self.on_repo(
@@ -444,7 +452,7 @@ impl Jobs {
                 } else {
                     check(
                         repo,
-                        gh_host.as_deref(),
+                        &reading,
                         registry.as_deref(),
                         (&path, &snapshot),
                         send,
@@ -510,10 +518,12 @@ fn main_of(project: &Path, hooks: &Path) -> Result<PathBuf, String> {
 }
 
 /// The checks of a removal of the worktree at `path`: what git ignores there and its branch if
-/// not merged, or the first check that refuses. What merged its branch is sent on.
+/// it has not landed, or the first check that refuses. What merged its branch is sent on. Work
+/// merged but not landed, or pushed and not known merged, is judged again after a fetch of the
+/// main lines when one is due (ADR 0275).
 fn check(
     repo: &Repo,
-    gh_host: Option<&str>,
+    reading: &Reading,
     registry: Option<&Path>,
     (path, snapshot): (&Path, &Snapshot),
     send: &dyn Fn(Report),
@@ -529,29 +539,35 @@ fn check(
         ));
     };
     let gh = Gh::find(repo.main());
-    let facts = RepoFacts::gather(repo, gh_host, &snapshot.hosted, registry);
+    let mut facts = reading.facts(repo, &snapshot.hosted, registry);
     let held = snapshot.held(&listed.path, (&facts.hosted_idle, &facts.hosted_shell));
-    let looked = checks::look(
-        repo,
-        gh.as_ref(),
-        &facts,
-        listed,
-        &held,
-        Depth::UntilRefused,
-    );
+    let look = |facts: &RepoFacts| {
+        let listed = listed.clone();
+        checks::look(repo, gh.as_ref(), facts, listed, &held, Depth::UntilRefused)
+    };
+    let mut looked = look(&facts);
+    let hosted = (&snapshot.hosted[..], registry);
+    if stale(&looked, &facts, &held)
+        && let Some(fresh) = reading.refetched(repo, &facts, Due::Background, hosted)
+    {
+        facts = fresh;
+        looked = look(&facts);
+    }
     let unmerged = match checks::removable(&looked, &held)? {
         Removal::Merged => None,
         Removal::Unmerged(unmerged) => Some(unmerged),
     };
     // What merged it goes to its space's record, removed or not (ADR 0243).
-    if let (Some(Merged::PullRequest(pull)), Some(branch), Some((_, github))) =
-        (&looked.merged, &looked.listed.branch, &facts.github)
-    {
+    if let (Some(pull), Some(branch), Some((_, github))) = (
+        looked.merged.as_ref().and_then(Merged::pull),
+        &looked.listed.branch,
+        &facts.github,
+    ) {
         send(Report::MergedPull {
             path: path.to_owned(),
             repo: github.as_str().to_owned(),
             branch: branch.clone(),
-            pull: (**pull).clone(),
+            pull: pull.clone(),
         });
     }
     Ok(Checked {
@@ -562,6 +578,7 @@ fn check(
 
 mod judge;
 mod list;
+mod reading;
 mod remove;
 mod tree;
 

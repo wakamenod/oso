@@ -15,11 +15,14 @@ impl Jobs {
     /// waits for it. A root this job cannot run git in is not merged, so the session is ready
     /// for review as before.
     pub fn work_merged(&self, key: SessionKey, judgment: u64, trust: Trust, tree: Id) {
+        let reading = self.reading();
         self.on_repo(
             trust,
             true,
             move |trust, repo, send| {
-                let merged = merged::work_merged(repo, trust.root.path(), &tree).is_merged();
+                let landing = reading.landing_of(repo);
+                let dir = trust.root.path();
+                let merged = merged::work_merged(repo, dir, &tree, landing.as_deref()).is_merged();
                 send(Report::WorkMerged {
                     key,
                     judgment,

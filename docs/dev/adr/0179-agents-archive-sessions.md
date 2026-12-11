@@ -1,6 +1,6 @@
 # 0179. Agents archive sessions
 
-- Status: Accepted, amended by 0181
+- Status: Accepted, amended by 0181 and 0275
 - Date: 2026-11-23
 
 ## Context

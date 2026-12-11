@@ -1,6 +1,6 @@
 # 0219. Agents close spaces
 
-- Status: Accepted, amended by 0248 and 0253
+- Status: Accepted, amended by 0248, 0253 and 0275
 - Date: 2026-12-03
 
 ## Context

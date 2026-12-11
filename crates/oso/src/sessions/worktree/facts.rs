@@ -1,5 +1,6 @@
 //! What a worktree job reads of a repository once, for every worktree it looks at (ADR 0121):
-//! the remotes, the remote branches that count as main lines, the local branches whose work
+//! the remotes, the remote branches that count as main lines and those work lands in (ADR
+//! 0275), the local branches whose work
 //! went to a remote, the GitHub repository `gh` is asked about, the live sessions oso did not
 //! start, which of the sessions oso hosts Claude Code's registry calls idle, and why the
 //! registry cannot tell whether a session oso did not start runs in a worktree, if it cannot.
@@ -16,6 +17,7 @@ use std::path::{Path, PathBuf};
 use oso_platform::process;
 
 use super::git::{MAX_LISTING, MAX_NAMES, Repo, said};
+use super::landing::DEFAULT_LANDING;
 use super::porcelain;
 use crate::git::GhRepo;
 use crate::sessions::registry::{self, Activity, Live};
@@ -29,7 +31,13 @@ pub struct RepoFacts {
     /// The remotes' names, `origin` first.
     pub remotes: Vec<String>,
     /// The remote branches that count as main lines, by full name, or why they cannot be read.
+    /// The landing branches are among them.
     pub mains: Result<HashSet<String>, String>,
+    /// The remote branches work has landed in once it is in one (ADR 0275), by full name: the
+    /// landing setting's, else `main` and `master`, else what the remote's `HEAD` names.
+    pub landing: HashSet<String>,
+    /// Why the fetch before these were read failed, if one ran and failed.
+    pub fetch_failed: Option<String>,
     /// Local branches with a remote-tracking branch of the same name on some remote, or an
     /// upstream: their work went to a remote, so a pull request may hold it.
     pub pushed: HashSet<String>,
@@ -53,23 +61,24 @@ pub struct RepoFacts {
 }
 
 impl RepoFacts {
-    /// Reads them from `repo`; `gh_host` is `GH_HOST` from oso's environment, `hosted` the
-    /// process ids of the `claude`s oso hosts, and `registry` Claude Code's registry directory,
-    /// `None` if it is not known (`registry::directory`). A fact that cannot be read is left
-    /// empty, but for the registry, which says why in `registry_untold`.
+    /// Reads them from `repo`; `gh_host` is `GH_HOST` from oso's environment, `landing` the
+    /// landing branches set for it (`None`: the defaults), `hosted` the process ids of the
+    /// `claude`s oso hosts, and `registry` Claude Code's registry directory, `None` if it is
+    /// not known (`registry::directory`). A fact that cannot be read is left empty, but for the
+    /// registry, which says why in `registry_untold`.
     pub fn gather(
         repo: &Repo,
-        gh_host: Option<&str>,
+        (gh_host, landing): (Option<&str>, Option<&[String]>),
         hosted: &[u32],
         registry: Option<&Path>,
     ) -> RepoFacts {
         let remotes = repo.remotes();
-        let (mains, mut pushed) = if remotes.is_empty() {
-            (Ok(HashSet::new()), HashSet::new())
+        let (mains, landing, mut pushed) = if remotes.is_empty() {
+            (Ok(HashSet::new()), HashSet::new(), HashSet::new())
         } else {
-            match remote_refs(repo) {
-                Ok((mains, names)) => (Ok(mains), names),
-                Err(why) => (Err(why), HashSet::new()),
+            match remote_refs(repo, landing) {
+                Ok(lines) => (Ok(lines.mains), lines.landing, lines.names),
+                Err(why) => (Err(why), HashSet::new(), HashSet::new()),
             }
         };
         if !remotes.is_empty() {
@@ -90,6 +99,8 @@ impl RepoFacts {
         RepoFacts {
             remotes,
             mains,
+            landing,
+            fetch_failed: None,
             pushed,
             github,
             external: found.external.into_iter().map(Outside::new).collect(),
@@ -97,6 +108,74 @@ impl RepoFacts {
             hosted_idle: found.hosted_idle,
             hosted_shell: found.hosted_shell,
         }
+    }
+
+    /// The landing branches `branch`'s work may be in, by full name: never the branch's own
+    /// copy, which a remote's `HEAD` may point to.
+    pub fn landing_for(&self, branch: &str) -> HashSet<String> {
+        (self.landing.iter())
+            .filter(|name| {
+                !self
+                    .remotes
+                    .iter()
+                    .any(|r| **name == format!("refs/remotes/{r}/{branch}"))
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// The main lines `branch`'s work is merged into before it lands, by full name: an
+    /// integration branch, such as `develop`; never the branch's own copy, which a remote's
+    /// `HEAD` may point to.
+    pub fn integration(&self, branch: &str) -> HashSet<String> {
+        let own = |name: &str| {
+            (self.remotes.iter()).any(|remote| name == format!("refs/remotes/{remote}/{branch}"))
+        };
+        (self.mains.iter().flatten())
+            .filter(|name| !self.landing.contains(*name) && !own(name))
+            .cloned()
+            .collect()
+    }
+
+    /// The landing branches of `remote`, by their names there.
+    pub fn landing_of(&self, remote: &str) -> HashSet<String> {
+        let prefix = format!("refs/remotes/{remote}/");
+        (self.landing.iter())
+            .filter_map(|name| name.strip_prefix(&prefix))
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// The landing branch a person is told work is not yet in: the first remote's, `origin`
+    /// first, `main` before `master`, by its short name such as `origin/main`.
+    pub fn first_landing(&self) -> Option<String> {
+        self.remotes.iter().find_map(|remote| {
+            let mut lines: Vec<String> = self.landing_of(remote).into_iter().collect();
+            lines.sort_by_key(|line| {
+                let rank = MAIN_BRANCHES.iter().position(|main| main == line);
+                (rank.unwrap_or(MAIN_BRANCHES.len()), line.clone())
+            });
+            lines.first().map(|line| format!("{remote}/{line}"))
+        })
+    }
+
+    /// What a fetch before a landed judgment asks each remote for: its main lines and landing
+    /// branches that it has refs of now.
+    pub fn wanted(&self) -> Vec<super::landing::Wanted> {
+        (self.remotes.iter())
+            .filter_map(|remote| {
+                let prefix = format!("refs/remotes/{remote}/");
+                let mut branches: Vec<String> = (self.mains.iter().flatten())
+                    .filter_map(|name| name.strip_prefix(&prefix))
+                    .map(str::to_owned)
+                    .collect();
+                branches.sort();
+                (!branches.is_empty()).then(|| super::landing::Wanted {
+                    remote: remote.clone(),
+                    branches,
+                })
+            })
+            .collect()
     }
 
     /// The live sessions oso does not host whose directory is in `path`, by name or process id:
@@ -177,20 +256,30 @@ fn untold(listing: &registry::Listing) -> Option<&'static str> {
 }
 
 /// The remote branches that count as main lines, by full name, from one listing of
-/// `refs/remotes/`: all a session's work needs at a turn's end (ADR 0121, "Merged work is not
-/// ready for review, as amended").
+/// `refs/remotes/`, with `landing` the landing branches set for the repository: all a
+/// session's work needs at a turn's end (ADR 0121, "Merged work is not ready for review, as
+/// amended").
 ///
 /// # Errors
 ///
 /// What git said.
-pub fn main_lines(repo: &Repo) -> Result<HashSet<String>, String> {
-    remote_refs(repo).map(|(mains, _)| mains)
+pub fn main_lines(repo: &Repo, landing: Option<&[String]>) -> Result<HashSet<String>, String> {
+    remote_refs(repo, landing).map(|lines| lines.mains)
+}
+
+/// What one listing of `refs/remotes/` says: by full name, the main lines and the landing
+/// branches; and the names of every remote branch, without their remote.
+struct Lines {
+    mains: HashSet<String>,
+    landing: HashSet<String>,
+    names: HashSet<String>,
 }
 
 /// From one listing of `refs/remotes/`: the remote branches that count as main lines
-/// (`refs/remotes/R/{main,master,develop}` and what each `refs/remotes/R/HEAD` points to), by
-/// full name, and the names of every remote branch, without their remote.
-fn remote_refs(repo: &Repo) -> Result<(HashSet<String>, HashSet<String>), String> {
+/// (`refs/remotes/R/{main,master,develop}`, what each `refs/remotes/R/HEAD` points to, and the
+/// landing branches), the landing branches (`landing`'s, else `main` and `master`, else what
+/// `HEAD` points to, per remote; ADR 0275), and the names of every remote branch.
+fn remote_refs(repo: &Repo, landing: Option<&[String]>) -> Result<Lines, String> {
     let args = [
         "for-each-ref",
         "--format=%(refname)%00%(symref)%00",
@@ -199,6 +288,9 @@ fn remote_refs(repo: &Repo) -> Result<(HashSet<String>, HashSet<String>), String
     let out = repo.run(&args, MAX_LISTING).map_err(|e| said(&e))?;
     let mut mains = HashSet::new();
     let mut names = HashSet::new();
+    let mut heads: Vec<(String, String)> = Vec::new();
+    let mut set = HashSet::new();
+    let mut by_default: Vec<(String, String)> = Vec::new();
     for (name, target) in porcelain::ref_pairs(&out, MAX_NAMES) {
         let Some((remote, branch)) = name
             .strip_prefix("refs/remotes/")
@@ -207,15 +299,45 @@ fn remote_refs(repo: &Repo) -> Result<(HashSet<String>, HashSet<String>), String
             continue;
         };
         if branch == "HEAD" {
-            mains.extend(target.filter(|t| t.starts_with(&format!("refs/remotes/{remote}/"))));
+            let own = target.filter(|t| t.starts_with(&format!("refs/remotes/{remote}/")));
+            if let Some(own) = own {
+                mains.insert(own.clone());
+                heads.push((remote.to_owned(), own));
+            }
             continue;
         }
         if MAIN_BRANCHES.contains(&branch) {
             mains.insert(name.clone());
         }
+        match landing {
+            Some(landing) if landing.iter().any(|line| line == branch) => {
+                mains.insert(name.clone());
+                set.insert(name.clone());
+            }
+            Some(_) => {}
+            None if DEFAULT_LANDING.contains(&branch) => {
+                by_default.push((remote.to_owned(), name.clone()));
+            }
+            None => {}
+        }
         names.insert(branch.to_owned());
     }
-    Ok((mains, names))
+    // With nothing set, a remote with neither `main` nor `master` lands in what its `HEAD`
+    // names.
+    if landing.is_none() {
+        set.extend(by_default.iter().map(|(_, name)| name.clone()));
+        let covered: HashSet<&str> = by_default.iter().map(|(r, _)| r.as_str()).collect();
+        set.extend(
+            (heads.into_iter())
+                .filter(|(remote, _)| !covered.contains(remote.as_str()))
+                .map(|(_, head)| head),
+        );
+    }
+    Ok(Lines {
+        mains,
+        landing: set,
+        names,
+    })
 }
 
 /// The local branches that have an upstream, by short name.
@@ -495,6 +617,8 @@ mod tests {
             let facts = |directory: PathBuf| RepoFacts {
                 remotes: Vec::new(),
                 mains: Ok(HashSet::new()),
+                landing: HashSet::new(),
+                fetch_failed: None,
                 pushed: HashSet::new(),
                 github: None,
                 external: vec![Outside::new((directory, "other".to_owned()))],
