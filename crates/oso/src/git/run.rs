@@ -247,7 +247,7 @@ impl Git {
     }
 
     /// The same git, run from `executable`: a test's stand-in.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn with_executable(&self, executable: Executable) -> Git {
         Git {
             executable,
