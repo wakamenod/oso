@@ -1,7 +1,8 @@
 //! Loading CEF's framework (ADR 0206, "Checks before `dlopen`"): its signature must be valid
 //! and made by the certificate that signed oso; then `dlopen`; then, before anything else is
 //! called, `cef_api_hash` for oso's API version must give the hash these bindings were made
-//! for. A framework that does not serve oso's version answers with no hash (E3).
+//! for. A framework that does not serve oso's version answers with no hash (E3). Then
+//! `cef_version_info` says which CEF and Chromium it is, for the person.
 //!
 //! Must not depend on: `crate`, the root, which only wires; this only loads and checks.
 
@@ -40,6 +41,9 @@ pub struct Framework {
         allow(dead_code, reason = "CEF runs on Apple silicon only (ADR 0206, Q8)")
     )]
     pub(crate) bundle: std::path::PathBuf,
+    /// The CEF and Chromium versions the library says it is, when it says.
+    #[cfg(all(target_os = "macos", feature = "browser"))]
+    version: Option<(String, String)>,
 }
 
 /// Why the framework was not loaded.
@@ -98,10 +102,29 @@ impl Framework {
             .map_err(LoadError::Signature)?;
         let library = Library::open(&bundle.join(LIBRARY)).map_err(LoadError::Open)?;
         check_api(&library)?;
+        let version = read_version(&library);
         Ok(Self {
             library,
             bundle: bundle.to_owned(),
+            version,
         })
+    }
+
+    /// The CEF version and the Chromium version of the library loaded, as `cef_version_info`
+    /// gives them, such as `("158.0.7", "158.0.8127.108")`: the numbers alone, with no commit.
+    /// `None` if it did not say.
+    #[cfg(all(target_os = "macos", feature = "browser"))]
+    #[must_use]
+    pub fn version(&self) -> Option<(&str, &str)> {
+        let (cef, chromium) = self.version.as_ref()?;
+        Some((cef, chromium))
+    }
+
+    /// Off macOS, or without the `browser` feature, no framework loads.
+    #[cfg(not(all(target_os = "macos", feature = "browser")))]
+    #[must_use]
+    pub fn version(&self) -> Option<(&str, &str)> {
+        None
     }
 
     /// Off macOS, or without the `browser` feature, there is no browser (ADR 0206, Q8).
@@ -147,6 +170,34 @@ pub(crate) fn check_api(library: &oso_platform::library::Library) -> Result<(), 
     }
 }
 
+/// `int cef_version_info(int entry)`, from `include/cef_version_info.h`.
+#[cfg(all(target_os = "macos", feature = "browser"))]
+type VersionInfo = unsafe extern "C" fn(entry: i32) -> i32;
+
+/// What `library`'s `cef_version_info` says: its CEF version and its Chromium version; `None`
+/// if it has no such function or gives a number below zero.
+#[cfg(all(target_os = "macos", feature = "browser"))]
+fn read_version(library: &oso_platform::library::Library) -> Option<(String, String)> {
+    let symbol = library.symbol(c"cef_version_info")?;
+    // SAFETY: `cef_version_info` takes an int and returns an int in every CEF that has the
+    // symbol; the address came from `dlsym` on a library loaded for good.
+    let version_info: VersionInfo = unsafe { std::mem::transmute(symbol.as_ptr()) };
+    // The entries the header lists: CEF's major, minor and patch, its commit number, then
+    // Chromium's major, minor, build and patch.
+    let mut numbers = [0_u32; 8];
+    for (entry, number) in (0_i32..).zip(&mut numbers) {
+        // SAFETY: a plain call with an entry from 0 to 7, each one the header lists; it reads
+        // constants, and `cef_api_hash` already fixed the API version.
+        let value = unsafe { version_info(entry) };
+        *number = u32::try_from(value).ok()?;
+    }
+    let [major, minor, patch, _, c_major, c_minor, c_build, c_patch] = numbers;
+    Some((
+        format!("{major}.{minor}.{patch}"),
+        format!("{c_major}.{c_minor}.{c_build}.{c_patch}"),
+    ))
+}
+
 #[cfg(all(test, target_os = "macos", feature = "browser"))]
 mod tests {
     use std::path::{Path, PathBuf};
@@ -189,7 +240,10 @@ mod tests {
         if std::env::var("OSO_CEF_EXPECT").as_deref() == Ok("other") {
             assert!(matches!(loaded, Err(LoadError::OtherApi(_))), "{loaded:?}");
         } else {
-            loaded.unwrap();
+            let loaded = loaded.unwrap();
+            let (cef, chromium) = loaded.version().unwrap();
+            assert_eq!(cef.split('.').count(), 3, "{cef}");
+            assert_eq!(chromium.split('.').count(), 4, "{chromium}");
         }
     }
 }

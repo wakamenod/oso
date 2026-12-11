@@ -139,6 +139,7 @@ pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core
 pub struct oso_browser::Framework
 impl oso_browser::Framework
 pub fn oso_browser::Framework::load(&std::path::Path) -> core::result::Result<Self, oso_browser::LoadError>
+pub fn oso_browser::Framework::version(&self) -> core::option::Option<(&str, &str)>
 impl core::fmt::Debug for oso_browser::Framework
 pub fn oso_browser::Framework::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const oso_browser::API_VERSION: i32

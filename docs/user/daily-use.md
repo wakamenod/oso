@@ -1834,6 +1834,12 @@ not typed or used the mouse for 5 seconds, so that your first page opens at once
 240 MB and a few helper processes while it waits. `[browser] start = "first-page"` starts it
 only when a page asks for it, and `"ahead"` starts it ahead even if you have not used it lately.
 
+`M-x oso-version` says which oso and which browser you run, in the echo area and `*Messages*`,
+as `oso 0.1.0 (dist-3), CEF 160.0.2+g958fac9, Chromium 160.0.8195.7`; `(dist-N)` only in a
+dist. The versions are those of the CEF library loaded. Before the browser has loaded, it names
+the CEF your `oso.app` holds and adds `(not loaded)`, and it never starts the browser to ask.
+With `C-u` it inserts the line at point, as Emacs's `emacs-version` does.
+
 ### The browser area
 
 Pages open in the browser area at the frame's right, two fifths of the frame wide at first, and

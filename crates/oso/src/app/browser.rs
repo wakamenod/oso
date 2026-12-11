@@ -69,6 +69,7 @@ mod start;
 mod submit;
 mod text;
 mod times;
+mod version;
 mod world;
 
 use std::cell::RefCell;
@@ -87,6 +88,7 @@ pub(super) use ending::CLOSE_LIMIT;
 use pages::Page;
 use pixels::{points, whole_pixels};
 pub(super) use start::Loaded;
+pub(super) use version::{Bundle, read_bundle};
 
 /// How the echo area says what a page or Brave opens: `Shown`, as the browser's own commands
 /// say it, or `Withheld`, out of what the channel reads, for an address out of a buffer withheld
@@ -185,6 +187,8 @@ pub(super) struct Browser {
     area_file: area_file::AreaFile,
     /// The person's bookmarks, and `*Bookmarks*` while it shows (ADR 0253).
     bookmarks: bookmarks::Bookmarks,
+    /// What `oso-version` says.
+    versions: version::Versions,
 }
 
 impl Browser {
@@ -229,6 +233,7 @@ impl Browser {
                     .flatten()
                     .map(|state| state.join("browser")),
             ),
+            versions: version::Versions::default(),
         }
     }
 }
@@ -384,6 +389,7 @@ impl App {
                 BrowserRequest::ListBookmarks => self.list_bookmarks(),
                 BrowserRequest::BookmarkDeleteConfirmed => self.bookmark_delete_confirmed(),
                 BrowserRequest::Calendar => self.toggle_calendar(),
+                BrowserRequest::Version { insert } => self.version_request(insert),
                 BrowserRequest::PageList(act) => self.page_list_act(act),
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion

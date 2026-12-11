@@ -128,6 +128,10 @@ pub enum BrowserRequest {
     /// Show the calendar's page in the buffer float, or hide it while it shows there
     /// (`browser-calendar`, ADR 0253).
     Calendar,
+    /// Say oso's version, its dist number if it is a dist, and the versions of CEF and
+    /// Chromium it loaded or holds, in the echo area and `*Messages*`, or with `insert` put
+    /// them in at the selected window's cursors (`oso-version`).
+    Version { insert: bool },
 }
 
 /// What [`BrowserRequest::PageList`] does in the list of the open pages.

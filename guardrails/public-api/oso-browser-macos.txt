@@ -340,6 +340,7 @@ pub const oso_browser::update::TOKEN_SERVICE: &str
 pub fn oso_browser::update::check(&std::path::Path, std::time::SystemTime) -> core::result::Result<oso_browser::update::Report, oso_browser::update::UpdateError>
 pub fn oso_browser::update::check_app(&std::path::Path, &std::path::Path, std::time::SystemTime) -> core::result::Result<oso_browser::update::AppReport, oso_browser::update::AppError>
 pub fn oso_browser::update::confirm(&std::path::Path, &str) -> core::result::Result<oso_browser::update::Waiting, alloc::string::String>
+pub fn oso_browser::update::dist_number(&std::path::Path) -> core::option::Option<u32>
 pub fn oso_browser::update::installed_by_oso(&std::path::Path, &std::path::Path) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::update::installed_version(&std::path::Path) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::update::is_distribution(&std::path::Path) -> bool
@@ -610,6 +611,7 @@ impl oso_browser::Framework
 pub unsafe fn oso_browser::Framework::initialize(self, &oso_browser::Settings, impl core::ops::function::Fn(core::time::Duration) + core::marker::Send + core::marker::Sync + 'static, impl core::ops::function::Fn(oso_browser::Event) + core::marker::Send + core::marker::Sync + 'static) -> core::result::Result<oso_browser::Cef, oso_browser::InitError>
 impl oso_browser::Framework
 pub fn oso_browser::Framework::load(&std::path::Path) -> core::result::Result<Self, oso_browser::LoadError>
+pub fn oso_browser::Framework::version(&self) -> core::option::Option<(&str, &str)>
 impl core::fmt::Debug for oso_browser::Framework
 pub fn oso_browser::Framework::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_browser::PageId(_)

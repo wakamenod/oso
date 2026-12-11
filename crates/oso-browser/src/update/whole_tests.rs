@@ -16,8 +16,33 @@ use super::stand_ins::{
     zipped,
 };
 use super::{
-    AppError, Verify, check_with, is_assets_address, is_repository, parse_headers, plist_string,
+    AppError, Verify, check_with, dist_number, is_assets_address, is_repository, parse_headers,
+    plist_string,
 };
+
+#[test]
+fn a_dist_number_is_its_bundle_version_with_the_distribution_mark() {
+    let dir = scratch("number");
+    let app = dir.join("oso.app");
+    fs::create_dir_all(app.join("Contents/Resources")).unwrap();
+    let plist = |number: &str| {
+        let text = format!(
+            "<?xml version=\"1.0\"?>\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleShortVersionString</key>\n\t<string>0.1.0</string>\n\t<key>CFBundleVersion</key>\n\t<string>{number}</string>\n</dict>\n</plist>\n"
+        );
+        fs::write(app.join("Contents/Info.plist"), text).unwrap();
+    };
+    plist("3");
+    assert_eq!(dist_number(&app), None, "no distribution mark: no dist");
+    fs::write(app.join("Contents/Resources/distribution"), "1\n").unwrap();
+    assert_eq!(dist_number(&app), Some(3));
+    for not_a_number in ["0.1.0", "03", "", "x"] {
+        plist(not_a_number);
+        assert_eq!(dist_number(&app), None, "{not_a_number:?}");
+    }
+    fs::remove_file(app.join("Contents/Info.plist")).unwrap();
+    assert_eq!(dist_number(&app), None, "no Info.plist");
+    fs::remove_dir_all(&dir).unwrap();
+}
 
 #[test]
 fn a_newer_dist_is_fetched_verified_and_kept_waiting_once() {
