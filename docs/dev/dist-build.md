@@ -334,7 +334,10 @@ just dist-publish N
 ```
 
 It takes the zip with `ssh dist@HOST get dist-N`, which writes the zip and nothing else. It
-unpacks it into a private folder and checks it again: the signature
+refuses a zip that lists an AppleDouble `._` entry or a `__MACOSX` folder: `just dist` zips
+with no extended attributes, since every file the dist build Mac makes carries
+`com.apple.provenance`, and an unpacker that drops Mac metadata would write each `._` entry
+as a file inside the sealed app. It unpacks it into a private folder and checks it again: the signature
 (`codesign --verify --strict --deep`), the stapled ticket, Gatekeeper's "Notarized Developer
 ID", the dist mark, the version and the CEF version. Then, with your `gh` login, it makes a
 draft release `dist-N` with the zip, reads it back, adds the line to `dists.txt` (the first

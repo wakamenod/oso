@@ -25,6 +25,14 @@
 #       runtime and no entitlements: for browser-bundle.sh's check.
 #   app-bundle.sh kind APP
 #       Prints the kind of APP's signature: ad-hoc, local or developer-id.
+#   app-bundle.sh zip APP ZIP
+#       Makes ZIP, which holds APP's folder, with no resource forks, extended attributes,
+#       quarantine or access lists, then checks it as check-zip does. A plain `ditto -c -k`
+#       stores each file's extended attributes (every file the dist build Mac makes carries
+#       com.apple.provenance) as an AppleDouble `._` file, which an unpacker that drops Mac
+#       metadata writes as a real file inside the sealed bundle, and the seal breaks.
+#   app-bundle.sh check-zip ZIP
+#       Fails if ZIP lists an AppleDouble `._` entry or a `__MACOSX` folder.
 #
 # The identity's name is never printed: a Developer ID's holds the person's name and Team ID.
 set -euo pipefail
@@ -170,6 +178,21 @@ check() {
     check_view_helper "$app"
 }
 
+zip_app() {
+    local app=$1 zip=$2
+    ditto -c -k --norsrc --noextattr --noqtn --noacl --keepParent "$app" "$zip" \
+        || die "could not zip $app"
+    check_zip "$zip"
+}
+
+check_zip() {
+    local zip=$1 entries bad
+    entries=$(zipinfo -1 "$zip") || die "$zip is not a zip zipinfo can list"
+    bad=$(grep -E '(^|/)(\._[^/]*|__MACOSX)(/|$)' <<< "$entries" || true)
+    [ -z "$bad" ] || die "$zip holds $(wc -l <<< "$bad" | tr -d ' ') AppleDouble or __MACOSX" \
+        "entries, which would land as files in the sealed app, such as $(head -n 1 <<< "$bad")"
+}
+
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command:$#" in
@@ -180,5 +203,7 @@ case "$command:$#" in
     check:1) check "$@" ;;
     check-view-helper:1) check_view_helper "$@" ;;
     kind:1) kind "$@" ;;
+    zip:2) zip_app "$@" ;;
+    check-zip:1) check_zip "$@" ;;
     *) die "usage: see the comment at the top of $0" ;;
 esac
