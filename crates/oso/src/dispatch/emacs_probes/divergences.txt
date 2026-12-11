@@ -1,0 +1,13 @@
+; Where oso differs from Emacs on purpose (ADR 0273): one row a difference, PROBE ADR FIELD,
+; FIELD one of point, mark, region and text. The ADR accepts the difference; a comment above
+; the row says what it is. A row fails once its probe matches Emacs in that field again, or
+; is gone.
+
+; Typing over a shown region replaces it, as `delete-selection-mode` does, which `emacs -Q`
+; leaves off.
+mark-typing-over-the-region 0074 point
+mark-typing-over-the-region 0074 text
+
+; Undo is `C-z` and redo `C-M-z`, undo-fu style; `C-/` is not undo.
+edit-c-slash-undoes 0030 point
+edit-c-slash-undoes 0030 text

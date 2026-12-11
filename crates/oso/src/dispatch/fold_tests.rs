@@ -1,7 +1,8 @@
 //! Scenario tests of commands on a folded buffer (ADR 0229): those that read buffer lines go
 //! where Emacs's go, by the buffer's lines, folds or not; a jump into a fold shows it for
 //! good; isearch and query-replace show the folds over their match for now, as Emacs's do
-//! (Emacs 32, `emacs -Q --batch`, synthetic text).
+//! (Emacs 32, `emacs -Q --batch`, synthetic text). The `fold-org-*` probes of
+//! `emacs_probes/probes.txt` replay Emacs's own results for these in Org (ADR 0273).
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU.
 

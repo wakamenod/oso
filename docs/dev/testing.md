@@ -33,6 +33,34 @@ tests; higher layers have few.
 - Pixel tests and E2E tests cover seams between components and critical
   flows only, never logic a lower layer can test.
 - Snapshot updates are reviewed like code.
+- A behaviour taken from Emacs that is keys on a text is an Emacs probe, not a
+  result pasted into an ADR or a comment ([ADR 0273](adr/0273-emacs-behaviour-recorded-once-and-replayed.md)).
+
+### Emacs probes
+
+What Emacs does with keys on a text is recorded once and replayed in
+`just ci` ([ADR 0273](adr/0273-emacs-behaviour-recorded-once-and-replayed.md)).
+The files are in `crates/oso/src/dispatch/emacs_probes/`:
+
+- `probes.txt`: the probes. Each one has keys in Emacs notation, a text with
+  `-!-` at point and optionally `-m-` at the mark, and the file name that picks
+  the mode. The file's head says the format.
+- `recorded.json`: what `emacs -Q --batch` did with each probe, stamped with
+  Emacs's and Org's versions. `just emacs-probes` writes it with the local
+  Emacs in a scratch home. Run it after adding or changing a probe, and commit
+  the result.
+- `divergences.txt`: one row per difference oso means to have,
+  `PROBE ADR FIELD`. The field is `point`, `mark`, `region` or `text`.
+
+`dispatch/emacs_probe_tests.rs` runs each probe through the `Dispatcher` and
+fails:
+
+- when a result differs from Emacs's and no row accepts the difference;
+- when a row no longer holds: its probe matches Emacs again or is gone, or its
+  ADR is missing;
+- when the probes changed after the recording.
+
+A difference no ADR accepts is a bug: fix it, and do not add a row for it.
 
 ### Text-grid snapshots
 

@@ -3,7 +3,7 @@
 //! inside a fold; and point a command left inside one goes to its edge as Emacs's point
 //! adjustment takes it, and `C-a` and `C-e` go as mwim does through each mode's line functions.
 //! The Emacs results are from Emacs 32 and Org 9.8.10 in `emacs -Q --batch`, on the synthetic
-//! text here.
+//! text here. The oso crate's `fold-org-*` Emacs probes replay them through the keys (ADR 0273).
 //!
 //! Must not depend on: `buffer`, `window` or `editor`.
 

@@ -1,0 +1,299 @@
+; Emacs probes (ADR 0273): keys on a text, and what Emacs did with them. `just emacs-probes`
+; runs each one in `emacs -Q --batch` and writes `recorded.json`; `emacs_probe_tests.rs`
+; replays them through oso's Dispatcher in `just ci`, and `divergences.txt` lists where oso
+; differs on purpose.
+;
+; A probe is a stanza:
+;
+;   probe NAME     a name of letters, digits and `-`, unique
+;   adr NUMBER     optional: the ADR whose behaviour it shows
+;   file NAME      optional: the buffer's file name, which picks the mode in both editors;
+;                  `probe`, with no extension, by default: Fundamental mode
+;   keys KEYS      the keys, in Emacs's notation (ADR 0033), as `kbd` reads them
+;   | TEXT         the text, a line each; `|` alone is an empty line, so a last `|` ends the
+;                  text with a newline. `-!-` marks point, once; `-m-` marks the mark, at
+;                  most once, set and not active
+;
+; Batch Emacs binds `<home>` and `<end>` to the buffer's ends, not a line's as a graphical
+; frame does, so no probe uses them.
+;
+; Lines that start with `;` are comments; blank lines between stanzas are ignored. The text is
+; synthetic: nothing here comes from Emacs's own tests.
+
+; Region and mark (ADR 0071)
+
+probe mark-c-spc-then-word
+keys C-SPC M-f
+| -!-hello world
+|
+
+probe mark-c-w-kills-the-region
+keys C-SPC M-f C-w
+| -!-hello world
+|
+
+probe mark-m-w-copies-and-hides-the-region
+keys C-SPC M-f M-w
+| -!-hello world
+|
+
+probe mark-c-x-c-x-swaps-and-shows
+keys C-SPC M-f C-x C-x
+| -!-hello world
+|
+
+probe mark-c-x-c-x-from-a-hidden-mark
+keys C-x C-x
+| -m-hello -!-world
+|
+
+probe mark-c-g-hides-the-region
+keys C-SPC M-f C-g
+| -!-hello world
+|
+
+probe mark-c-spc-twice-sets-without-showing
+keys C-SPC C-SPC M-f
+| -!-hello world
+|
+
+probe mark-c-x-h-marks-the-buffer
+keys C-x h
+| one
+| tw-!-o
+|
+
+probe mark-c-u-c-spc-goes-back
+keys C-SPC M-f C-SPC M-f C-u C-SPC
+| -!-one two three
+|
+
+probe mark-shift-select-then-plain-motion
+keys S-<right> S-<right> <right>
+| -!-hello
+|
+
+probe mark-typing-over-the-region
+keys C-SPC M-f x
+| -!-hello world
+|
+
+probe mark-yank-after-copy
+keys C-SPC M-f M-w C-e C-y
+| -!-hello world
+|
+
+; Editing basics (ADR 0030)
+
+probe edit-c-k-at-the-end-joins
+keys C-e C-k
+| -!-one
+| two
+|
+
+probe edit-c-t-at-the-end-of-a-line
+keys C-t
+| abc-!-
+|
+
+probe edit-m-c-capitalizes
+keys M-c M-c
+| -!-hello world
+|
+
+probe edit-undo-after-typing
+keys a b c M-x u n d o RET
+| x-!-
+|
+
+probe edit-c-slash-undoes
+adr 0030
+keys a b c C-/
+| x-!-
+|
+
+; Folds in Org (ADR 0229, 5 and 6): `TAB` on a heading folds its subtree.
+
+probe fold-org-c-e-stops-before-the-fold
+adr 0229
+file notes.org
+keys TAB C-e
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-c-e-from-the-folds-end
+adr 0229
+file notes.org
+keys TAB C-e C-f C-e
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-c-f-twice-past-the-fold
+adr 0229
+file notes.org
+keys TAB C-e C-f C-f
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-c-b-back-into-the-row
+adr 0229
+file notes.org
+keys TAB C-n C-b
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-c-n-over-the-fold
+adr 0229
+file notes.org
+keys TAB C-n
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-c-p-onto-the-folded-row
+adr 0229
+file notes.org
+keys TAB C-n C-p
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-c-a-from-the-folds-end
+adr 0229
+file notes.org
+keys TAB C-e C-f C-a
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-typing-at-a-folded-heading
+adr 0229
+file notes.org
+keys TAB C-e x
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-isearch-into-a-fold
+adr 0229
+file notes.org
+keys TAB C-s b o d y 2 RET
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-isearch-c-g-goes-back
+adr 0229
+file notes.org
+keys TAB C-s b o d y 2 C-g
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-query-replace-all
+adr 0229
+file notes.org
+keys TAB M-% A A A RET Q RET !
+| -!-* A
+| AAA
+| * B
+| AAA
+|
+
+; Org's indentation (ADR 0228) and src blocks' (ADR 0242). The language `foo` has no mode in
+; either editor, so Fundamental mode's rule indents its code.
+
+probe org-tab-in-body-text
+adr 0228
+file notes.org
+keys TAB
+| * A
+|   -!-text
+|
+
+probe org-ret-in-a-list-item
+adr 0228
+file notes.org
+keys RET
+| - item-!-
+|
+
+probe org-src-tab-puts-code-at-the-base
+adr 0242
+file notes.org
+keys TAB
+| #+begin_src foo
+| x-!-
+| #+end_src
+|
+
+probe org-src-tab-on-an-empty-line
+adr 0242
+file notes.org
+keys TAB
+| #+begin_src foo
+| -!-
+| #+end_src
+|
+
+probe org-src-tab-follows-the-line-before
+adr 0242
+file notes.org
+keys TAB
+| #+begin_src foo
+|     a
+| b-!-
+| #+end_src
+|
+
+probe org-src-tab-keeps-the-code-with-i
+adr 0242
+file notes.org
+keys TAB
+| #+begin_src foo -i
+|  x-!-
+| #+end_src
+|
+
+probe org-src-tab-in-a-list-item
+adr 0242
+file notes.org
+keys TAB
+| - item
+|   #+begin_src foo
+| x-!-
+|   #+end_src
+|
+
+probe org-src-ret-indents-the-new-line
+adr 0242
+file notes.org
+keys RET
+| #+begin_src foo
+|   x-!-
+| #+end_src
+|
