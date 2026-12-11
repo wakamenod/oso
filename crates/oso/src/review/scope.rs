@@ -16,7 +16,8 @@
 //! | Since the last review | the pull request's head then (ADR 0167) | its head now |
 //!
 //! Untracked files are listed through a copy of the index in which they are marked as to be
-//! added (`git add -A -N`), which writes no file's contents into the repository. The baseline
+//! added (`git add -A -N`), which writes no file's contents into the repository. The adds leave
+//! out oso's own saves' temporary files, which come and go while a review lists. The baseline
 //! is a tree written from such a copy with everything added; it is not referenced, so git
 //! keeps it for its prune grace period, two weeks by default.
 //!
@@ -41,6 +42,10 @@ pub(crate) const MAX_LIST_BYTES: usize = 32 * 1024 * 1024;
 const MAX_SUBMODULE_BYTES: usize = 1024 * 1024;
 /// The longest record of `git ls-files -s -z` read: its mode, id and stage, and a path.
 const MAX_STAGE_RECORD: u64 = 8 * 1024;
+/// The pathspec that leaves out, anywhere in the work tree, each temporary file a save in oso
+/// writes beside its file (the saver's tests check it matches their names).
+pub(crate) const NO_SAVE_TEMPORARIES: &str =
+    ":(exclude,top,glob)**/.oso-save-[0-9]*-[0-9]*-[0-9]*.tmp";
 
 /// What to review. Revisions are as a person or an agent gave them, and are checked and
 /// resolved to ids before git sees anything else.
@@ -376,16 +381,41 @@ pub(crate) fn baseline(
 }
 
 /// Runs `git add` with `args` over the index copy `set` names, leaving out every submodule the
-/// copy names, so that git starts nothing inside one.
+/// copy names, so that git starts nothing inside one, and every temporary file of oso's saves.
+///
+/// `git add` lists the untracked files, then reads each, and stops at one gone between, as a
+/// save's temporary file once renamed over its file. oso's own are left out; one another
+/// program wrote and renamed meanwhile, as an agent's, makes one more run, and only one.
 fn add(git: &Git, args: &[&str], set: &[(&str, &OsStr)]) -> Result<Output, GitError> {
+    // git's own words, which `vanished` reads, in any locale.
+    let mut set = set.to_vec();
+    if !set.iter().any(|(name, _)| *name == "LC_ALL") {
+        set.push(("LC_ALL", OsStr::new("C")));
+    }
+    let added = add_once(git, args, &set)?;
+    if !vanished(&added) {
+        return Ok(added);
+    }
+    log::debug!("git add met a file gone between its listing and its reading: once more");
+    add_once(git, args, &set)
+}
+
+/// Whether `git add` stopped at a file gone between its listing and its reading.
+fn vanished(added: &Output) -> bool {
+    !added.cut && added.status.code() == Some(128) && added.stderr.contains("unable to stat")
+}
+
+/// One run of [`add`].
+fn add_once(git: &Git, args: &[&str], set: &[(&str, &OsStr)]) -> Result<Output, GitError> {
     let submodules = submodules(git, set)?;
     let mut args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
     if submodules.is_empty() {
-        args.push(OsStr::new("--"));
+        args.extend(["--", NO_SAVE_TEMPORARIES].map(OsStr::new));
         return git.output(&args, set, MAX_STDERR);
     }
     args.extend(["--pathspec-from-file=-", "--pathspec-file-nul"].map(OsStr::new));
-    let mut specs = Vec::new();
+    let mut specs = NO_SAVE_TEMPORARIES.as_bytes().to_vec();
+    specs.push(0);
     for path in &submodules {
         specs.extend_from_slice(b":(exclude,top,literal)");
         specs.extend_from_slice(path);
@@ -450,3 +480,7 @@ fn submodule_paths(stdout: impl Read) -> io::Result<(Vec<u8>, bool)> {
         }
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "scope_tests.rs"]
+mod tests;

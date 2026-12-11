@@ -90,6 +90,9 @@ use crate::git::{Id, TrustedRoot};
 
 pub(crate) use list::Entry;
 pub(crate) use list::Status;
+/// For the saver's tests, which check it leaves out their temporary files.
+#[cfg(test)]
+pub(crate) use scope::NO_SAVE_TEMPORARIES;
 pub(crate) use scope::Scope;
 
 /// The largest side read: a blob or a work tree file past it shows its size only.
