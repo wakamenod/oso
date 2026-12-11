@@ -24,9 +24,9 @@ use std::ops::Range;
 use super::Editor;
 use crate::diagnostic::{Diagnostics, Severity, Tags};
 use crate::display_map::{DisplayPoint, DisplaySnapshot};
-use crate::frame::CellRect;
+use crate::frame::{CellRect, WindowRegions};
 use crate::sum_tree::Bias;
-use crate::window::{Screen, ScreenRow, WindowId};
+use crate::window::{Screen, ScreenRow, Window, WindowId};
 
 /// The cells of a frame's diagnostics in a window, and room for working them out, kept from
 /// frame to frame so that a frame allocates nothing once they have grown.
@@ -110,8 +110,24 @@ impl Editor {
     /// `screen` shows it ([`Editor::screen_of`]), into `cells`, emptied first. Every window that
     /// shows a buffer a server follows draws them.
     pub fn diagnostic_cells(&self, id: WindowId, screen: &Screen, cells: &mut DiagnosticCells) {
+        match self.window_in_tree(id) {
+            Some((window, _, regions)) => {
+                self.window_diagnostic_cells((window, regions), screen, cells);
+            }
+            None => cells.clear(),
+        }
+    }
+
+    /// As [`Editor::diagnostic_cells`], for `window` in `regions`, a tiled window or a peek
+    /// (ADR 0263), as `screen` shows it ([`Editor::window_screen_into`]).
+    pub fn window_diagnostic_cells(
+        &self,
+        (window, regions): (&Window, WindowRegions),
+        screen: &Screen,
+        cells: &mut DiagnosticCells,
+    ) {
         cells.clear();
-        let Some((_, buffer, regions)) = self.window_in_tree(id) else {
+        let Some(buffer) = self.buffer(window.buffer()) else {
             return;
         };
         let Some(diagnostics) = buffer.diagnostics().filter(|set| !set.is_empty()) else {

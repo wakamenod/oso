@@ -13,6 +13,7 @@ use std::ops::Range;
 
 use super::Editor;
 use super::diagnostics::{line_sign, starts_in_view};
+use super::peek::is_peek;
 use super::reviews::Numbering;
 use crate::buffer::Buffer;
 use crate::diagnostic::Severity;
@@ -219,7 +220,25 @@ impl Editor {
     /// number and sign are on its first view row, and the rows it continues on stay blank
     /// (ADR 0100).
     pub fn gutter_into(&self, id: WindowId, screen: &Screen, gutter: &mut Gutter) {
-        self.gutter_of(self.window_in_tree(id), None, screen, gutter);
+        match self.window_in_tree(id) {
+            Some((window, _, regions)) => {
+                self.window_gutter_into((window, regions), screen, gutter)
+            }
+            None => self.gutter_of(None, None, screen, gutter),
+        }
+    }
+
+    /// As [`Editor::gutter_into`], for `window` in `regions`, a tiled window or a peek
+    /// (ADR 0263), as `screen` shows it ([`Editor::window_screen_into`]). A peek's marks no row
+    /// as the cursor's, as it has none. None if it shows no buffer oso holds.
+    pub fn window_gutter_into(
+        &self,
+        (window, regions): (&Window, WindowRegions),
+        screen: &Screen,
+        gutter: &mut Gutter,
+    ) {
+        let found = (self.buffer(window.buffer())).map(|buffer| (window, buffer, regions));
+        self.gutter_of(found, None, screen, gutter);
     }
 
     /// As [`Editor::gutter_into`], for what the tiled window `id` draws: while `C-x b` previews
@@ -284,7 +303,8 @@ impl Editor {
             Numbering::Side(_) => numbers.saturating_sub(BAR_CELLS + 1),
         });
         let display = drawn.cloned().unwrap_or_else(|| buffer.display());
-        let current = window.cursor_point(&display).row;
+        // A peek has no cursor to mark (ADR 0263).
+        let current = (!is_peek(window)).then(|| window.cursor_point(&display).row);
         gutter.starts.clear();
         let diagnostics = buffer
             .diagnostics()
@@ -314,7 +334,7 @@ impl Editor {
                 _ => {}
             }
             // A block's rows below the cursor's line are not that line's (ADR 0250).
-            let on_current = row.line == current && row.block.is_none();
+            let on_current = Some(row.line) == current && row.block.is_none();
             gutter.rows.push((start..gutter.text.len(), on_current));
             if signs > 0 {
                 let sign = (row.starts_line())

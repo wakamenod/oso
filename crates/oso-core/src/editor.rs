@@ -82,6 +82,7 @@ mod org_modern;
 mod org_visibility;
 mod pairs;
 mod past_prompts;
+mod peek;
 mod preedit;
 mod project_list;
 mod project_search;
@@ -151,6 +152,7 @@ pub use org_visibility::{
     ORG_OUTLINE_LIMIT, OrgCall, OrgCommand, OrgDone, OrgEdit, OrgOutlineRequest, OrgPrefix,
 };
 pub use pairs::NoPair;
+pub use peek::Peek;
 pub use shell_command::{MAX_ASYNC_OUTPUT, PlacesLost, ShellCommandRequest, ShellPlaces};
 pub use tangle::TangleRequest;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).

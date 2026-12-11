@@ -4390,6 +4390,7 @@ pub fn oso_core::editor::Editor::screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::shown_ranges(&self, &mut alloc::vec::Vec<(oso_core::buffer::BufferId, core::ops::range::Range<usize>)>)
 pub fn oso_core::editor::Editor::text_screen(&self, &mut oso_core::window::Screen)
+pub fn oso_core::editor::Editor::window_screen_into(&self, &oso_core::window::Window, &mut oso_core::window::Screen)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::choose_review_layout(&mut self, oso_core::editor::ReviewId, oso_core::editor::ReviewChoice)
 pub fn oso_core::editor::Editor::review_areas(&self, &mut alloc::vec::Vec<oso_core::editor::ReviewArea>)
@@ -4528,6 +4529,7 @@ pub fn oso_core::editor::Editor::take_server_requests(&mut self) -> alloc::vec::
 pub fn oso_core::editor::Editor::to_diagnostic(&mut self, bool) -> core::result::Result<bool, &'static str>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::diagnostic_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::DiagnosticCells)
+pub fn oso_core::editor::Editor::window_diagnostic_cells(&self, (&oso_core::window::Window, oso_core::frame::WindowRegions), &oso_core::window::Screen, &mut oso_core::editor::DiagnosticCells)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::diagnostics_listed(&mut self, oso_core::editor::DiagnosticRows)
 pub fn oso_core::editor::Editor::open_diagnostics_list(&mut self, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
@@ -4568,6 +4570,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_gutter_into(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::Gutter)
 pub fn oso_core::editor::Editor::fit_gutter(&mut self) -> bool
 pub fn oso_core::editor::Editor::gutter_into(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::Gutter)
+pub fn oso_core::editor::Editor::window_gutter_into(&self, (&oso_core::window::Window, oso_core::frame::WindowRegions), &oso_core::window::Screen, &mut oso_core::editor::Gutter)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_insertion(&self, oso_core::window::WindowId) -> core::option::Option<(oso_core::display_map::DisplaySnapshot, core::option::Option<&oso_core::syntax::Highlights>, oso_core::buffer::BufferId, u64, oso_core::display_map::DisplayPoint)>
 pub fn oso_core::editor::Editor::insertion_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
@@ -4848,6 +4851,7 @@ pub fn oso_core::editor::Editor::take_xref_hit(&mut self) -> core::option::Optio
 pub fn oso_core::editor::Editor::xref_listed(&mut self, oso_core::editor::XrefRows)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::org_block_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
+pub fn oso_core::editor::Editor::window_org_block_cells(&self, (&oso_core::window::Window, oso_core::frame::WindowRegions), &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::org_check_edit(&mut self, oso_core::editor::OrgEdit) -> core::result::Result<(), alloc::string::String>
 impl oso_core::editor::Editor
@@ -4885,6 +4889,8 @@ pub fn oso_core::editor::Editor::pair_window(&mut self, oso_core::frame::Way, os
 pub fn oso_core::editor::Editor::set_row_map(&mut self, oso_core::window::WindowId, oso_core::window::RowMap) -> bool
 pub fn oso_core::editor::Editor::turn_pair(&mut self, oso_core::window::WindowId, oso_core::frame::Way) -> core::result::Result<bool, oso_core::frame::TooSmall>
 pub fn oso_core::editor::Editor::unpair(&mut self, oso_core::window::WindowId) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::peek(&self, oso_core::buffer::BufferId, usize, usize, usize) -> core::option::Option<oso_core::editor::Peek>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::preview_cells(&self, &oso_core::window::Screen, &mut oso_core::editor::MatchCells)
 impl oso_core::editor::Editor
@@ -5304,6 +5310,14 @@ pub fn oso_core::editor::PageFind::eq(&self, &oso_core::editor::PageFind) -> boo
 impl core::fmt::Debug for oso_core::editor::PageFind
 pub fn oso_core::editor::PageFind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::PageFind
+pub struct oso_core::editor::Peek
+impl oso_core::editor::Peek
+pub fn oso_core::editor::Peek::buffer(&self) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Peek::line(&self) -> usize
+pub fn oso_core::editor::Peek::regions(&self) -> oso_core::frame::WindowRegions
+pub fn oso_core::editor::Peek::window(&self) -> &oso_core::window::Window
+impl core::fmt::Debug for oso_core::editor::Peek
+pub fn oso_core::editor::Peek::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::PopUp
 impl core::fmt::Debug for oso_core::editor::PopUp
 pub fn oso_core::editor::PopUp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
