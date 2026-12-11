@@ -10,9 +10,11 @@
 //!   address in a page of their own, which the agent does not get, or opens it unasked if they
 //!   let agents show them its host.
 //! - `browser_pages`: the agent's pages.
-//! - `browser_text`: `{"page": 12, "offset": 0}`, the text of an agent's page from the byte
-//!   `offset`.
-//! - `browser_tree`: `{"page": 12, "offset": 0}`, its accessibility tree from row `offset`.
+//! - `browser_read`: `{"page": 12, "view": "elements", "limit": 8192, "offset": 0}`, a view of
+//!   an agent's page, its text, its accessibility tree, the elements one acts on or its outline,
+//!   in a part of at most `limit` bytes from `offset`, a byte of the text or a row (ADR 0276).
+//! - `browser_open`, `browser_click`, `browser_type` and `browser_scroll` take `view` and
+//!   `limit` too: their reply then carries that read.
 //! - `browser_close`: `{"page": 12}` closes an agent's page.
 //! - `browser_click`: `{"page": 12, "ref": 5}` clicks the node the tree named `[ref=5]` (B6b).
 //! - `browser_type`: `{"page": 12, "ref": 7, "text": "serde", "enter": true}` fills a field
@@ -27,12 +29,11 @@ use super::only;
 use super::sessions::Hold;
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 10] = [
+pub const METHODS: [&str; 9] = [
     "browser_open",
     "browser_show",
     "browser_pages",
-    "browser_text",
-    "browser_tree",
+    "browser_read",
     "browser_close",
     "browser_click",
     "browser_type",
@@ -46,35 +47,90 @@ pub const MAX_TYPED_CHARS: usize = 4096;
 /// The longest address taken, in bytes, as the person's address prompt takes.
 pub const MAX_ADDRESS: usize = 4096;
 
+/// The most bytes of a read's part unless the call says more, the least it may say, and the
+/// most (ADR 0276, Q7).
+pub const DEFAULT_LIMIT: usize = 8 << 10;
+pub const LEAST_LIMIT: usize = 1 << 10;
+pub const MOST_LIMIT: usize = 64 << 10;
+
+/// What a read gives of a page (ADR 0276).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    /// Its text as it shows, links marked.
+    Text,
+    /// Its whole accessibility tree.
+    Tree,
+    /// The rows of its tree one acts on.
+    Elements,
+    /// Its headings and landmarks.
+    Outline,
+}
+
+impl View {
+    /// The view of its name.
+    fn named(name: &str) -> Option<Self> {
+        [Self::Text, Self::Tree, Self::Elements, Self::Outline]
+            .into_iter()
+            .find(|view| view.name() == name)
+    }
+
+    /// Its name, as a call says it and a reply's field is named.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Tree => "tree",
+            Self::Elements => "elements",
+            Self::Outline => "outline",
+        }
+    }
+}
+
+/// A read a call asks for: its view, and the most bytes of its part.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ask {
+    pub view: View,
+    pub limit: usize,
+}
+
 /// A browser method's call.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Call {
-    /// Opens `address` in a new agent's page, or in the agent's page `page`.
-    Open { address: String, page: Option<u64> },
+    /// Opens `address` in a new agent's page, or in the agent's page `page`, and reads it as
+    /// `read` asks.
+    Open {
+        address: String,
+        page: Option<u64>,
+        read: Option<Ask>,
+    },
     /// Asks the person to open `address` in a page of their own.
     Show { address: String },
     /// Lists the agent's pages.
     Pages,
-    /// The text of the agent's page `page`, from the byte `offset`, as `next_offset` gives it.
-    Text { page: u64, offset: usize },
-    /// The accessibility tree of the agent's page `page`, from the row `offset`.
-    Tree { page: u64, offset: usize },
+    /// A read of the agent's page `page`, from `offset`, as `next_offset` gives it.
+    Read { page: u64, ask: Ask, offset: usize },
     /// Closes the agent's page `page`.
     Close { page: u64 },
-    /// Clicks the node `reference` of the agent's page `page`'s last tree (B6b).
-    Click { page: u64, reference: usize },
+    /// Clicks the node `reference` of the agent's page `page` (B6b), and reads it as `read`
+    /// asks.
+    Click {
+        page: u64,
+        reference: usize,
+        read: Option<Ask>,
+    },
     /// Fills the field `reference` with `text`, then sends its form if `enter`.
     Type {
         page: u64,
         reference: usize,
         text: String,
         enter: bool,
+        read: Option<Ask>,
     },
     /// Brings the node `reference` into view, or with none scrolls the page, `down` or up.
     Scroll {
         page: u64,
         reference: Option<usize>,
         down: bool,
+        read: Option<Ask>,
     },
     /// A JPEG of what the agent's page `page` shows.
     Screenshot { page: u64 },
@@ -87,8 +143,7 @@ impl Call {
             Self::Open { .. } => "browser_open",
             Self::Show { .. } => "browser_show",
             Self::Pages => "browser_pages",
-            Self::Text { .. } => "browser_text",
-            Self::Tree { .. } => "browser_tree",
+            Self::Read { .. } => "browser_read",
             Self::Close { .. } => "browser_close",
             Self::Click { .. } => "browser_click",
             Self::Type { .. } => "browser_type",
@@ -124,42 +179,49 @@ impl Call {
 /// The call `method` with `params`, if `method` is one of [`METHODS`].
 pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, String>> {
     Some(match method {
-        "browser_open" => only(params, method, &["address", "page"]).and_then(|()| {
-            let address = address(params, method)?;
-            let page = match params.get("page") {
-                None | Some(Value::Null) => None,
-                Some(_) => Some(page(params, method)?),
-            };
-            Ok(Call::Open { address, page })
-        }),
+        "browser_open" => {
+            only(params, method, &["address", "page", "view", "limit"]).and_then(|()| {
+                let address = address(params, method)?;
+                let page = match params.get("page") {
+                    None | Some(Value::Null) => None,
+                    Some(_) => Some(page(params, method)?),
+                };
+                let read = ask(params, method)?;
+                Ok(Call::Open {
+                    address,
+                    page,
+                    read,
+                })
+            })
+        }
         "browser_show" => only(params, method, &["address"]).and_then(|()| {
             Ok(Call::Show {
                 address: address(params, method)?,
             })
         }),
         "browser_pages" => only(params, method, &[]).map(|()| Call::Pages),
-        "browser_text" => only(params, method, &["page", "offset"]).and_then(|()| {
-            Ok(Call::Text {
-                page: page(params, method)?,
-                offset: offset(params, method)?,
+        "browser_read" => {
+            only(params, method, &["page", "view", "limit", "offset"]).and_then(|()| {
+                Ok(Call::Read {
+                    page: page(params, method)?,
+                    ask: ask(params, method)?
+                        .ok_or_else(|| format!("{method} needs \"view\": {VIEWS}"))?,
+                    offset: offset(params, method)?,
+                })
             })
-        }),
-        "browser_tree" => only(params, method, &["page", "offset"]).and_then(|()| {
-            Ok(Call::Tree {
-                page: page(params, method)?,
-                offset: offset(params, method)?,
-            })
-        }),
+        }
         "browser_close" => only(params, method, &["page"]).and_then(|()| {
             Ok(Call::Close {
                 page: page(params, method)?,
             })
         }),
-        "browser_click" => only(params, method, &["page", "ref"]).and_then(|()| {
+        "browser_click" => only(params, method, &["page", "ref", "view", "limit"]).and_then(|()| {
             Ok(Call::Click {
                 page: page(params, method)?,
-                reference: reference(params, method)?
-                    .ok_or_else(|| format!("{method} needs \"ref\", a node's from browser_tree"))?,
+                reference: reference(params, method)?.ok_or_else(|| {
+                    format!("{method} needs \"ref\", a node's [ref=n] from a read")
+                })?,
+                read: ask(params, method)?,
             })
         }),
         "browser_type" => parse_type(params, method),
@@ -175,7 +237,12 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
 
 /// The parameters of `browser_type`.
 fn parse_type(params: &Map<String, Value>, method: &str) -> Result<Call, String> {
-    only(params, method, &["page", "ref", "text", "enter"]).and_then(|()| {
+    only(
+        params,
+        method,
+        &["page", "ref", "text", "enter", "view", "limit"],
+    )
+    .and_then(|()| {
         let text = match params.get("text") {
             Some(Value::String(text)) if text.chars().count() <= MAX_TYPED_CHARS => text.clone(),
             Some(Value::String(_)) => {
@@ -193,16 +260,22 @@ fn parse_type(params: &Map<String, Value>, method: &str) -> Result<Call, String>
         Ok(Call::Type {
             page: page(params, method)?,
             reference: reference(params, method)?
-                .ok_or_else(|| format!("{method} needs \"ref\", a field's from browser_tree"))?,
+                .ok_or_else(|| format!("{method} needs \"ref\", a field's [ref=n] from a read"))?,
             text,
             enter,
+            read: ask(params, method)?,
         })
     })
 }
 
 /// The parameters of `browser_scroll`.
 fn parse_scroll(params: &Map<String, Value>, method: &str) -> Result<Call, String> {
-    only(params, method, &["page", "ref", "direction"]).and_then(|()| {
+    only(
+        params,
+        method,
+        &["page", "ref", "direction", "view", "limit"],
+    )
+    .and_then(|()| {
         let down = match params.get("direction") {
             None | Some(Value::Null) => true,
             Some(Value::String(direction)) if direction == "down" => true,
@@ -217,6 +290,7 @@ fn parse_scroll(params: &Map<String, Value>, method: &str) -> Result<Call, Strin
             page: page(params, method)?,
             reference,
             down,
+            read: ask(params, method)?,
         })
     })
 }
@@ -239,7 +313,42 @@ fn reference(params: &Map<String, Value>, method: &str) -> Result<Option<usize>,
             .filter(|&n| n >= 1)
             .and_then(|n| usize::try_from(n).ok())
             .map(Some)
-            .ok_or_else(|| format!("{method}'s \"ref\" is a number from browser_tree's [ref=n]")),
+            .ok_or_else(|| format!("{method}'s \"ref\" is a number from a read's [ref=n]")),
+    }
+}
+
+/// The views a read takes, as a refusal names them.
+const VIEWS: &str = "\"text\", \"tree\", \"elements\" or \"outline\"";
+
+/// The read `params` asks for by `view` and `limit`, if it names a view: `limit` alone is
+/// refused, as it limits nothing.
+fn ask(params: &Map<String, Value>, method: &str) -> Result<Option<Ask>, String> {
+    let view = match params.get("view") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(name)) => {
+            Some(View::named(name).ok_or_else(|| format!("{method}'s \"view\" is {VIEWS}"))?)
+        }
+        Some(_) => return Err(format!("{method}'s \"view\" is {VIEWS}")),
+    };
+    let limit = match params.get("limit") {
+        None | Some(Value::Null) => None,
+        Some(limit) => Some(
+            limit
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .filter(|n| (LEAST_LIMIT..=MOST_LIMIT).contains(n))
+                .ok_or_else(|| {
+                    format!("{method}'s \"limit\" is from {LEAST_LIMIT} to {MOST_LIMIT} bytes")
+                })?,
+        ),
+    };
+    match (view, limit) {
+        (Some(view), limit) => Ok(Some(Ask {
+            view,
+            limit: limit.unwrap_or(DEFAULT_LIMIT),
+        })),
+        (None, None) => Ok(None),
+        (None, Some(_)) => Err(format!("{method}'s \"limit\" goes with a \"view\"")),
     }
 }
 
@@ -266,7 +375,10 @@ fn offset(params: &Map<String, Value>, method: &str) -> Result<usize, String> {
 mod tests {
     use serde_json::{Map, Value, json};
 
-    use super::{Call, Hold, MAX_ADDRESS, MAX_TYPED_CHARS, METHODS, parse};
+    use super::{
+        Ask, Call, DEFAULT_LIMIT, Hold, MAX_ADDRESS, MAX_TYPED_CHARS, METHODS, MOST_LIMIT, View,
+        parse,
+    };
 
     fn params(value: Value) -> Map<String, Value> {
         match value {
@@ -288,10 +400,15 @@ mod tests {
             ),
             call("browser_show", json!({"address": "https://docs.rs/"})),
             call("browser_pages", json!({})),
-            call("browser_text", json!({"page": 3, "offset": 10})),
-            call("browser_tree", json!({"page": 3})),
+            call(
+                "browser_read",
+                json!({"page": 3, "view": "elements", "limit": 2048, "offset": 10}),
+            ),
             call("browser_close", json!({"page": 3})),
-            call("browser_click", json!({"page": 3, "ref": 5})),
+            call(
+                "browser_click",
+                json!({"page": 3, "ref": 5, "view": "outline"}),
+            ),
             call(
                 "browser_type",
                 json!({"page": 3, "ref": 7, "text": "serde", "enter": true}),
@@ -304,55 +421,80 @@ mod tests {
             [
                 Ok(Call::Open {
                     address: "https://docs.rs/".into(),
-                    page: Some(3)
+                    page: Some(3),
+                    read: None,
                 }),
                 Ok(Call::Show {
                     address: "https://docs.rs/".into()
                 }),
                 Ok(Call::Pages),
-                Ok(Call::Text {
+                Ok(Call::Read {
                     page: 3,
+                    ask: Ask {
+                        view: View::Elements,
+                        limit: 2048
+                    },
                     offset: 10
                 }),
-                Ok(Call::Tree { page: 3, offset: 0 }),
                 Ok(Call::Close { page: 3 }),
                 Ok(Call::Click {
                     page: 3,
-                    reference: 5
+                    reference: 5,
+                    read: Some(Ask {
+                        view: View::Outline,
+                        limit: DEFAULT_LIMIT
+                    }),
                 }),
                 Ok(Call::Type {
                     page: 3,
                     reference: 7,
                     text: "serde".into(),
-                    enter: true
+                    enter: true,
+                    read: None,
                 }),
                 Ok(Call::Scroll {
                     page: 3,
                     reference: None,
-                    down: false
+                    down: false,
+                    read: None,
                 }),
                 Ok(Call::Screenshot { page: 3 }),
             ]
+        );
+        for (call, method) in calls.iter().zip(METHODS) {
+            assert_eq!(call.as_ref().map(Call::method), Ok(method));
+        }
+        assert!(parse("browser_script", &Map::new()).is_none());
+    }
+
+    #[test]
+    fn a_read_is_asked_by_its_view_and_one_tool_reads() {
+        assert_eq!(
+            call(
+                "browser_open",
+                json!({"address": "https://docs.rs/", "view": "text", "limit": 65536})
+            ),
+            Ok(Call::Open {
+                address: "https://docs.rs/".into(),
+                page: None,
+                read: Some(Ask {
+                    view: View::Text,
+                    limit: MOST_LIMIT
+                }),
+            })
         );
         assert_eq!(
             call("browser_scroll", json!({"page": 3, "ref": 9})),
             Ok(Call::Scroll {
                 page: 3,
                 reference: Some(9),
-                down: true
+                down: true,
+                read: None,
             })
         );
-        for (call, method) in calls.iter().zip(METHODS) {
-            assert_eq!(call.as_ref().map(Call::method), Ok(method));
-        }
-        assert_eq!(
-            call("browser_open", json!({"address": "https://docs.rs/"})),
-            Ok(Call::Open {
-                address: "https://docs.rs/".into(),
-                page: None
-            })
-        );
-        assert!(parse("browser_script", &Map::new()).is_none());
+        // ADR 0276, Q5: browser_read took their place.
+        assert!(parse("browser_text", &Map::new()).is_none());
+        assert!(parse("browser_tree", &Map::new()).is_none());
     }
 
     #[test]
@@ -382,9 +524,23 @@ mod tests {
                 json!({"address": "https://docs.rs/", "page": 3}),
             ),
             ("browser_pages", json!({"page": 1})),
-            ("browser_text", json!({})),
-            ("browser_text", json!({"page": -1})),
-            ("browser_tree", json!({"page": 1, "offset": -1})),
+            ("browser_read", json!({"page": 1})),
+            ("browser_read", json!({"page": -1, "view": "text"})),
+            (
+                "browser_read",
+                json!({"page": 1, "view": "tree", "offset": -1}),
+            ),
+            ("browser_read", json!({"page": 1, "view": "html"})),
+            (
+                "browser_read",
+                json!({"page": 1, "view": "text", "limit": 100}),
+            ),
+            (
+                "browser_read",
+                json!({"page": 1, "view": "text", "limit": 70000}),
+            ),
+            ("browser_click", json!({"page": 1, "ref": 2, "limit": 2048})),
+            ("browser_click", json!({"page": 1, "ref": 2, "view": 3})),
             ("browser_close", json!({"page": 1.5})),
             ("browser_click", json!({"page": 1})),
             ("browser_click", json!({"page": 1, "ref": 0})),
@@ -414,13 +570,15 @@ mod tests {
         let open = Call::Open {
             address: String::new(),
             page: None,
+            read: None,
         };
         assert!(open.changes());
         assert!(Call::Close { page: 1 }.changes());
         assert!(
             Call::Click {
                 page: 1,
-                reference: 1
+                reference: 1,
+                read: None,
             }
             .changes()
         );
@@ -432,10 +590,17 @@ mod tests {
         assert!(show.changes());
         assert_eq!(show.hold(), Hold::Person);
         assert_eq!(Call::Pages.hold(), Hold::Usual);
+        let ask = Ask {
+            view: View::Text,
+            limit: DEFAULT_LIMIT,
+        };
         for reads in [
             Call::Pages,
-            Call::Text { page: 1, offset: 0 },
-            Call::Tree { page: 1, offset: 0 },
+            Call::Read {
+                page: 1,
+                ask,
+                offset: 0,
+            },
         ] {
             assert!(!reads.changes(), "{reads:?}");
         }

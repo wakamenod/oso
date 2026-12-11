@@ -24,6 +24,7 @@ use super::super::world::{carries, value};
 use super::acting::{Act, Step, done_of};
 use super::fence;
 use super::lending::GUARD;
+use super::reading::OUTLINE;
 use crate::app::App;
 use crate::channel::server::ANSWER_WITHIN;
 
@@ -227,7 +228,7 @@ impl App {
             fields["changed"] = json!(changed);
             fields["settled"] = json!(settled.as_ref().is_some_and(|s| s.quiet) && !loading);
             fields["refused"] = json!(self.agent_refused_since(buffer, acting.refused_from));
-            // A new document's text is the next read's: step 2 gives its outline.
+            // A new document's text is its outline's, below.
             if let Some(settled) = settled.filter(|s| !s.added.is_empty() && !document) {
                 fields["added"] =
                     json!(fence::fenced("added text", &fence::word(), &settled.added));
@@ -236,7 +237,15 @@ impl App {
         if settle.loaded {
             self.agent_logged(buffer, "browser act: the page loaded", "");
         }
-        let _ = acting.reply.send(fields);
+        // The read the call asked, else a new document's outline.
+        match (acting.read.or(document.then_some(OUTLINE)), fields) {
+            (Some(ask), Ok(fields)) => {
+                self.agent_read_into(buffer, ask, (fields, acting.since), acting.reply);
+            }
+            (_, fields) => {
+                let _ = acting.reply.send(fields);
+            }
+        }
     }
 
     /// The address the page of `buffer` shows, as an agent is told it, uncleaned.

@@ -1,7 +1,8 @@
 //! What an agent reads of its pages (ADR 0206, "The agent", B6a): a page's text, read by the
 //! same fixed script in an isolated world as the person's `t` (B4c), and its accessibility tree,
-//! Chromium's own (the author's Q2 (a)); each answer read and shaped off the UI thread, kept
-//! while the page shows the same address, and given in fenced parts.
+//! Chromium's own (the author's Q2 (a)), given as the whole tree, the elements one acts on or the
+//! outline (`views`, ADR 0276); each answer read and shaped off the UI thread, kept while the
+//! page shows the same address, and given in fenced parts of at most the bytes asked.
 //!
 //! Must not depend on: CEF's own types; the browser crate writes the requests.
 //!
@@ -11,6 +12,11 @@
 //! - A reading of a page that loads waits for the load to end, at most [`LOAD_WAIT`], and reads
 //!   then (ADR 0276); a load that starts once it reads ends it and drops what was kept of it.
 //! - The tree of a page the person lent gives no field's value (B6c).
+//! - A read inside another call's reply (`browser_open`, an act) adds its fields to the call's;
+//!   one that cannot be made says why in `unread`, as the call itself was done, and ends by
+//!   [`READ_BY`] from the call's start, within the channel's wait.
+//! - A node's ref lasts for the document (`documents`): each read of a tree numbers on from the
+//!   refs the reads of the same document gave.
 
 use std::sync::mpsc::Sender;
 use std::time::Instant;
@@ -21,17 +27,34 @@ use oso_browser::scripts::Call as Script;
 use oso_core::buffer::BufferId;
 use serde_json::{Value, json};
 
+use crate::channel::protocol::browser::{Ask, View};
+
 use super::super::super::{App, UserEvent};
 use super::super::Told;
 use super::super::text::{Read as TextRead, agent_text};
 use super::super::world::{Answered, Calls, nonce};
-use super::{MOST_PART, NO_PAGE, WAIT, fence, tree};
+use super::views::Refs;
+use super::{NO_PAGE, WAIT, fence, tree};
 use crate::channel::server::ANSWER_WITHIN;
 use crate::channel::{Connection, Reply};
 
 /// The longest a reading waits for its page's load to end before it reads what is there, so
 /// that its answer still comes within [`ANSWER_WITHIN`].
 const LOAD_WAIT: std::time::Duration = ANSWER_WITHIN.saturating_sub(WAIT);
+
+/// By when after its call came a read inside the call's reply ends: within the channel's wait,
+/// which ends a second later.
+const READ_BY: std::time::Duration =
+    ANSWER_WITHIN.saturating_add(std::time::Duration::from_secs(1));
+
+/// The least time a read inside a call is given, however late it starts.
+const LEAST_READ: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The read a reply that brought a new document carries when its call asked none (ADR 0276, Q7).
+pub(super) const OUTLINE: Ask = Ask {
+    view: View::Outline,
+    limit: 2 << 10,
+};
 
 /// The most bytes of the text script's answer read.
 const MOST_TEXT_ANSWER: usize = 16 << 20;
@@ -43,6 +66,16 @@ const MOST_TREE_ANSWER: usize = 8 << 20;
 pub(in crate::app) enum Kind {
     Text,
     Tree,
+}
+
+impl Kind {
+    /// What is read for `view`: its text, or its tree, which gives every other view.
+    fn of(view: View) -> Self {
+        match view {
+            View::Text => Self::Text,
+            View::Tree | View::Elements | View::Outline => Self::Tree,
+        }
+    }
 }
 
 /// Which of the reading's own answers it awaits: the text script's, or the tree's.
@@ -65,8 +98,13 @@ pub(super) struct Reading {
     /// The calls to the page, and to its world for its text.
     calls: Calls<Step>,
     buffer: BufferId,
-    kind: Kind,
+    ask: Ask,
     offset: usize,
+    /// The fields of the call whose reply it goes in, if it is inside one, and by when it ends.
+    inside: Option<(Value, Instant)>,
+    /// The number of the document it reads, and its refs so far, once it reads.
+    document: u64,
+    refs: Refs,
     /// The word the text script's answer must carry.
     word: String,
     address: String,
@@ -96,8 +134,10 @@ enum Body {
 /// What a reading thread made of a page's answer, with the reading's reply.
 pub struct Done {
     buffer: BufferId,
-    kind: Kind,
+    ask: Ask,
     offset: usize,
+    inside: Option<(Value, Instant)>,
+    document: u64,
     address: String,
     title: String,
     reply: Sender<Reply>,
@@ -108,30 +148,57 @@ impl std::fmt::Debug for Done {
     /// Its kind only: the rest is a site's.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Done")
-            .field("kind", &self.kind)
+            .field("ask", &self.ask)
             .finish_non_exhaustive()
     }
 }
 
 impl App {
-    /// `browser_text` or `browser_tree`: what `connection`'s page `page` says, from `offset`.
+    /// `browser_read`: what `connection`'s page `page` says, as `ask` asks, from `offset`.
     pub(super) fn agent_read(
         &mut self,
         connection: Connection,
         page: u64,
-        kind: Kind,
-        offset: usize,
+        (ask, offset): (Ask, usize),
         reply: Sender<Reply>,
     ) {
         let Some(buffer) = self.agent_page_of(connection, page) else {
             let _ = reply.send(Err(NO_PAGE.into()));
             return;
         };
+        self.agent_read_start(buffer, (ask, offset), None, reply);
+    }
+
+    /// The read `ask` of the page of `buffer`, inside the reply of a call that came at `since`
+    /// and gave `fields`.
+    pub(super) fn agent_read_into(
+        &mut self,
+        buffer: BufferId,
+        ask: Ask,
+        (fields, since): (Value, Instant),
+        reply: Sender<Reply>,
+    ) {
+        let by = (since + READ_BY).max(Instant::now() + LEAST_READ);
+        self.wake_after(by.saturating_duration_since(Instant::now()));
+        self.agent_read_start(buffer, (ask, 0), Some((fields, by)), reply);
+    }
+
+    /// Reads the page of `buffer` as `ask` asks, from `offset`, for `reply`, inside a call's
+    /// reply if `inside` gives its fields.
+    fn agent_read_start(
+        &mut self,
+        buffer: BufferId,
+        (ask, offset): (Ask, usize),
+        inside: Option<(Value, Instant)>,
+        reply: Sender<Reply>,
+    ) {
+        let kind = Kind::of(ask.view);
         let Some((id, address, title, lent)) = self.agent_read_page(buffer) else {
-            let _ = reply.send(Err(
-                "the page has not opened yet: try again once it has".into()
-            ));
-            return;
+            return unread(
+                reply,
+                inside,
+                "the page has not opened yet: try again once it has",
+            );
         };
         let loading = self.agent_page_is_loading(buffer);
         let kept = (self.browser.agent.read.iter())
@@ -140,21 +207,25 @@ impl App {
             && !loading
             && let Some(read) = kept
         {
-            let answer = self.agent_part(buffer, &read.body, offset, (&address, &title));
+            let answer = self.agent_part(buffer, &read.body, (ask, offset), (&address, &title));
             let _ = reply.send(Ok(answer));
             return;
         }
         if (self.browser.agent.reading.iter()).any(|reading| reading.buffer == buffer) {
-            let _ = reply.send(Err(
-                "the page is being read already: try again in a moment".into()
-            ));
-            return;
+            return unread(
+                reply,
+                inside,
+                "the page is being read already: try again in a moment",
+            );
         }
         self.browser.agent.reading.push(Reading {
             calls: Calls::new(id, None, most),
             buffer,
-            kind,
+            ask,
             offset,
+            inside,
+            document: 0,
+            refs: Refs::default(),
             word: nonce(),
             address,
             title,
@@ -165,7 +236,7 @@ impl App {
         if loading {
             self.wake_after(LOAD_WAIT);
         } else {
-            self.agent_read_now(buffer, kind);
+            self.agent_read_now(buffer);
         }
     }
 
@@ -182,19 +253,29 @@ impl App {
         ))
     }
 
-    /// Sends the first request of the reading of `kind` of the page of `buffer`.
-    fn agent_read_now(&mut self, buffer: BufferId, kind: Kind) {
-        match kind {
-            Kind::Text => self.agent_ask(buffer, None),
-            Kind::Tree => self.agent_ask(buffer, Some((Request::AxTree, Step::Tree))),
+    /// Sends the first request of the reading of the page of `buffer`; a tree's reading takes
+    /// the refs its document has.
+    fn agent_read_now(&mut self, buffer: BufferId) {
+        let Some(at) =
+            (self.browser.agent.reading.iter()).position(|reading| reading.buffer == buffer)
+        else {
+            return;
+        };
+        if Kind::of(self.browser.agent.reading[at].ask.view) == Kind::Text {
+            return self.agent_ask(buffer, None);
         }
+        let address = self.browser.agent.reading[at].address.clone();
+        let (number, refs) = self.agent_document(buffer, address);
+        let reading = &mut self.browser.agent.reading[at];
+        (reading.document, reading.refs) = (number, refs);
+        self.agent_ask(buffer, Some((Request::AxTree, Step::Tree)));
     }
 
     /// Readings that waited for their page's load read it now, at the address it shows now:
     /// those of the page of `buffer`, whose load ended, and those that waited [`LOAD_WAIT`] by
     /// `now`.
     pub(super) fn agent_reads_wait_over(&mut self, buffer: Option<BufferId>, now: Instant) {
-        let due: Vec<(BufferId, Kind)> = (self.browser.agent.reading.iter_mut())
+        let due: Vec<BufferId> = (self.browser.agent.reading.iter_mut())
             .filter(|reading| {
                 reading.waits.is_some_and(|since| {
                     Some(reading.buffer) == buffer || now.duration_since(since) >= LOAD_WAIT
@@ -202,17 +283,17 @@ impl App {
             })
             .map(|reading| {
                 reading.waits = None;
-                (reading.buffer, reading.kind)
+                reading.buffer
             })
             .collect();
-        for (buffer, kind) in due {
+        for buffer in due {
             if let Some((_, address, title, lent)) = self.agent_read_page(buffer)
                 && let Some(reading) =
                     (self.browser.agent.reading.iter_mut()).find(|r| r.buffer == buffer)
             {
                 (reading.address, reading.title, reading.lent) = (address, title, lent);
             }
-            self.agent_read_now(buffer, kind);
+            self.agent_read_now(buffer);
         }
     }
 
@@ -277,30 +358,39 @@ impl App {
     /// The reading at `at` could not go on.
     fn agent_read_failed(&mut self, at: usize) {
         let reading = self.browser.agent.reading.remove(at);
-        let _ = reading.reply.send(Err("the page could not be read".into()));
+        unread(reading.reply, reading.inside, "the page could not be read");
     }
 
     /// A reading thread shaped a page's answer: kept while the page shows the same address,
-    /// and its first part given.
+    /// its refs kept for its document if it has not loaded since, and its first part given.
     pub(in crate::app::browser) fn agent_read_done(&mut self, done: Done) {
         let Done {
             buffer,
-            kind,
+            ask,
             offset,
+            inside,
+            document,
             address,
             title,
             reply,
             body,
         } = done;
-        let body = match body {
+        let mut body = match body {
             Ok(body) => body,
-            Err(why) => {
-                let _ = reply.send(Err(why.into()));
-                return;
-            }
+            Err(why) => return unread(reply, inside, why),
         };
-        let answer = self.agent_part(buffer, &body, offset, (&address, &title));
+        let mut answer = self.agent_part(buffer, &body, (ask, offset), (&address, &title));
+        if let Some((mut fields, _)) = inside {
+            if let (Value::Object(fields), Value::Object(read)) = (&mut fields, answer) {
+                fields.extend(read);
+            }
+            answer = fields;
+        }
         let _ = reply.send(Ok(answer));
+        if let Body::Tree(tree) = &mut body {
+            self.agent_document_read(document, &address, std::mem::take(&mut tree.refs));
+        }
+        let kind = Kind::of(ask.view);
         let read = &mut self.browser.agent.read;
         read.retain(|read| !(read.buffer == buffer && read.kind == kind));
         read.push(Read {
@@ -311,45 +401,62 @@ impl App {
         });
     }
 
-    /// The part of `body`, the page `buffer`'s, from `offset`, at `address` with `title`.
+    /// The part of `body`, the page `buffer`'s, as `ask` asks from `offset`, at `address` with
+    /// `title`.
     fn agent_part(
         &self,
         buffer: BufferId,
         body: &Body,
-        offset: usize,
+        (ask, offset): (Ask, usize),
         (address, title): (&str, &str),
     ) -> Value {
-        let loading = {
-            let engine = self.browser.engine.borrow();
-            (engine.pages.iter()).any(|page| page.buffer == buffer && page.loading.is_some())
-        };
         let mut answer = json!({
             "page": buffer.get(),
             "address": fence::line(address),
             "title": fence::line(title),
-            "loading": loading,
+            "loading": self.agent_page_is_loading(buffer),
+            "view": ask.view.name(),
             "offset": offset,
             "untrusted": fence::UNTRUSTED,
         });
-        match body {
-            Body::Text(text) => {
-                let (part, next) = fence::part(text, offset, MOST_PART);
-                answer["text"] = json!(fence::fenced("page text", &fence::word(), part));
-                answer["next_offset"] = json!(next);
+        let field = ask.view.name();
+        let word = fence::word();
+        let (part, next) = match (body, ask.view) {
+            (Body::Text(text), _) => {
+                let (part, next) = fence::part(text, offset, ask.limit);
+                (fence::fenced("page text", &word, part), next)
             }
-            Body::Tree(tree) => {
-                let (rows, next) = rows_from(&tree.rows, offset);
-                answer["tree"] = json!(fence::fenced("page tree", &fence::word(), &rows));
-                answer["rows"] = json!(tree.rows.len());
-                answer["next_offset"] = json!(next);
+            (Body::Tree(tree), view) => {
+                let (what, rows) = match view {
+                    View::Elements => ("page elements", &tree.elements),
+                    View::Outline => ("page outline", &tree.outline),
+                    View::Tree | View::Text => ("page tree", &tree.rows),
+                };
+                let (part, next) = rows_from(rows, offset, ask.limit);
+                answer["rows"] = json!(rows.len());
+                (fence::fenced(what, &word, &part), next)
             }
-        }
+        };
+        answer[field] = json!(part);
+        answer["next_offset"] = json!(next);
         answer
     }
 
     /// Ends the readings whose answer has not come in [`WAIT`], and reads the pages whose load
     /// was waited on [`LOAD_WAIT`].
     pub(super) fn agent_reading_due(&mut self, now: Instant) {
+        let (over, going): (Vec<Reading>, Vec<Reading>) =
+            std::mem::take(&mut self.browser.agent.reading)
+                .into_iter()
+                .partition(|reading| reading.inside.as_ref().is_some_and(|(_, by)| *by <= now));
+        self.browser.agent.reading = going;
+        for reading in over {
+            let why = match reading.waits {
+                Some(_) => "the page still loads: read it with browser_read once it has",
+                None => "the page did not answer in time: read it with browser_read",
+            };
+            unread(reading.reply, reading.inside, why);
+        }
         self.agent_reads_wait_over(None, now);
         let (late, waiting): (Vec<Reading>, Vec<Reading>) =
             std::mem::take(&mut self.browser.agent.reading)
@@ -357,7 +464,7 @@ impl App {
                 .partition(|reading| reading.calls.deadline(WAIT).is_some_and(|at| at <= now));
         self.browser.agent.reading = waiting;
         for reading in late {
-            let _ = reading.reply.send(Err("the page did not answer".into()));
+            unread(reading.reply, reading.inside, "the page did not answer");
         }
     }
 
@@ -369,33 +476,11 @@ impl App {
                 .partition(|reading| live.contains(&reading.buffer));
         self.browser.agent.reading = going;
         for reading in ended {
-            let _ = reading.reply.send(Err("the page closed".into()));
+            unread(reading.reply, reading.inside, "the page closed");
         }
         (self.browser.agent.read).retain(|read| live.contains(&read.buffer));
+        (self.browser.agent.documents).retain(|document| live.contains(&document.buffer()));
         self.agent_acts_gone(live);
-    }
-
-    /// The backend id of the DOM node `reference` names in the last tree read of the page of
-    /// `buffer`, while it shows `address` (B6b).
-    pub(super) fn agent_tree_node(
-        &self,
-        buffer: BufferId,
-        address: &str,
-        reference: usize,
-    ) -> Result<i64, &'static str> {
-        let tree = (self.browser.agent.read.iter())
-            .find(|read| {
-                read.buffer == buffer && read.kind == Kind::Tree && read.address == address
-            })
-            .and_then(|read| match &read.body {
-                Body::Tree(tree) => Some(tree),
-                Body::Text(_) => None,
-            })
-            .ok_or("read the page's tree first, or again: it loaded since")?;
-        (reference.checked_sub(1))
-            .and_then(|at| tree.nodes.get(at))
-            .copied()
-            .ok_or("no node of the page's last tree has that ref")
     }
 
     /// A load of the agent's page `id`, of `buffer`, started: its readings end, and what was
@@ -407,21 +492,34 @@ impl App {
                 .partition(|reading| reading.calls.page() == id && reading.waits.is_none());
         self.browser.agent.reading = going;
         for reading in ended {
-            let _ = reading.reply.send(Err(
-                "the page loaded again while it was read: read it again".into(),
-            ));
+            let why = "the page loaded again while it was read: read it again";
+            unread(reading.reply, reading.inside, why);
         }
         self.browser.agent.read.retain(|read| read.buffer != buffer);
+        self.agent_document_loads(buffer);
         self.agent_acts_load(id, buffer);
     }
 }
 
-/// The rows of `rows` from `offset`, one a line, of at most [`MOST_PART`] bytes in all but
-/// never none while some are left, and the offset of the next, if there are more.
-fn rows_from(rows: &[String], offset: usize) -> (String, Option<usize>) {
+/// Tells `reply` why a read could not be made: as the read's error, or, inside a call's reply,
+/// beside the call's own fields as `unread`.
+fn unread(reply: Sender<Reply>, inside: Option<(Value, Instant)>, why: &str) {
+    let answer = match inside {
+        Some((mut fields, _)) => {
+            fields["unread"] = json!(why);
+            Ok(fields)
+        }
+        None => Err(why.into()),
+    };
+    let _ = reply.send(answer);
+}
+
+/// The rows of `rows` from `offset`, one a line, of at most `limit` bytes in all but never none
+/// while some are left, and the offset of the next, if there are more.
+fn rows_from(rows: &[String], offset: usize, limit: usize) -> (String, Option<usize>) {
     let mut out = String::new();
     for (at, row) in rows.iter().enumerate().skip(offset) {
-        if !out.is_empty() && out.len() + row.len() + 1 > MOST_PART {
+        if !out.is_empty() && out.len() + row.len() + 1 > limit {
             return (out, Some(at));
         }
         out.push_str(row);
@@ -436,8 +534,11 @@ fn read_off_thread(waker: &crate::app::Waker, reading: Reading, bytes: Vec<u8>) 
     let sender = waker.clone();
     let Reading {
         buffer,
-        kind,
+        ask,
         offset,
+        inside,
+        document,
+        refs,
         word,
         address,
         title,
@@ -448,7 +549,7 @@ fn read_off_thread(waker: &crate::app::Waker, reading: Reading, bytes: Vec<u8>) 
     let spawned = std::thread::Builder::new()
         .name("oso-agent-read".into())
         .spawn(move || {
-            let body = match kind {
+            let body = match Kind::of(ask.view) {
                 Kind::Text => {
                     let read = TextRead {
                         nonce: &word,
@@ -457,12 +558,14 @@ fn read_off_thread(waker: &crate::app::Waker, reading: Reading, bytes: Vec<u8>) 
                     };
                     agent_text(&bytes, &read).map(Body::Text)
                 }
-                Kind::Tree => tree::read(&bytes, lent).map(Body::Tree),
+                Kind::Tree => tree::read(&bytes, lent, refs).map(Body::Tree),
             };
             let done = Done {
                 buffer,
-                kind,
+                ask,
                 offset,
+                inside,
+                document,
                 address,
                 title,
                 reply,
@@ -482,11 +585,12 @@ mod tests {
     #[test]
     fn rows_come_in_parts_of_whole_rows() {
         let rows: Vec<String> = ["a", "b", "c"].map(String::from).to_vec();
-        assert_eq!(rows_from(&rows, 0), ("a\nb\nc\n".into(), None));
-        assert_eq!(rows_from(&rows, 2), ("c\n".into(), None));
-        assert_eq!(rows_from(&rows, 9), (String::new(), None));
-        let long = vec!["x".repeat(super::MOST_PART); 2];
-        let (first, next) = rows_from(&long, 0);
-        assert_eq!((first.len(), next), (super::MOST_PART + 1, Some(1)));
+        assert_eq!(rows_from(&rows, 0, 8), ("a\nb\nc\n".into(), None));
+        assert_eq!(rows_from(&rows, 0, 4), ("a\nb\n".into(), Some(2)));
+        assert_eq!(rows_from(&rows, 2, 8), ("c\n".into(), None));
+        assert_eq!(rows_from(&rows, 9, 8), (String::new(), None));
+        let long = vec!["x".repeat(100); 2];
+        let (first, next) = rows_from(&long, 0, 50);
+        assert_eq!((first.len(), next), (101, Some(1)));
     }
 }

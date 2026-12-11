@@ -36,6 +36,7 @@ use super::lending::GUARD;
 use super::settling::{self, Settle};
 use super::{NO_PAGE, WAIT, fence};
 use crate::app::App;
+use crate::channel::protocol::browser::Ask;
 use crate::channel::{Connection, Reply};
 
 /// The most bytes of an answer read on the UI thread.
@@ -119,15 +120,18 @@ pub(in crate::app) struct Acting {
     pub(super) settle: Option<Settle>,
     /// The time origin of the document its fixed act was done in, as it answered.
     pub(super) origin: Option<f64>,
+    /// The read its reply carries, if its call asked one (ADR 0276, step 2).
+    pub(super) read: Option<Ask>,
 }
 
 impl App {
-    /// An act of `connection`'s on its page `page`, by the node `reference` of its last tree.
+    /// An act of `connection`'s on its page `page`, by the node `reference` its reads named,
+    /// its reply carrying the read `read`.
     pub(in crate::app) fn agent_act(
         &mut self,
         connection: Connection,
         page: u64,
-        (act, reference): (Act, Option<usize>),
+        (act, reference, read): (Act, Option<usize>, Option<Ask>),
         reply: Sender<Reply>,
     ) {
         match self.agent_act_start(connection, page, act, reference) {
@@ -151,6 +155,7 @@ impl App {
                     refused_from,
                     settle: None,
                     origin: None,
+                    read,
                 });
                 let at = self.browser.agent.acting.len() - 1;
                 match first {

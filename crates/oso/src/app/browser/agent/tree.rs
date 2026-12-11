@@ -12,16 +12,20 @@
 //!   children take its place. An `InlineTextBox` gives none, nor does a text that only repeats
 //!   its parent's name.
 //! - A reference is a number, from 1, for each node with a DOM node, kept with that node's
-//!   backend id, which only oso holds.
+//!   backend id, which only oso holds; a node keeps it across the reads of its document
+//!   (`views::Refs`, ADR 0276).
+//! - The rows are given three ways (`views`): the whole tree, the elements one acts on, and the
+//!   outline.
 //! - The tree of a page the person lent (B6c) gives no node's value, nor the children of a
 //!   field one types in, which repeat it.
 
 use serde_json::Value;
 
 use super::fence::{MOST_LINE, cleaned};
+use super::views::{self, Entry, Refs};
 
 /// The most nodes of an answer read.
-pub(super) const MOST_NODES: usize = 100_000;
+const MOST_NODES: usize = 100_000;
 /// The most rows a tree is given; past them, a row says so.
 pub(super) const MOST_ROWS: usize = 5_000;
 /// The deepest a row is indented.
@@ -29,12 +33,14 @@ const MOST_DEPTH: usize = 40;
 /// The roles of the fields one types in, whose children repeat the value typed.
 const TYPED: &[&str] = &["textbox", "searchbox", "spinbutton", "combobox"];
 
-/// A page's tree, as rows, and the DOM node each reference stands for.
+/// A page's tree, as rows, its elements and its outline, and the DOM node each reference
+/// stands for.
 #[derive(Debug, Default)]
 pub struct Tree {
     pub(super) rows: Vec<String>,
-    /// For the reference `n`, the backend id of its DOM node, at `n - 1`.
-    pub(super) nodes: Vec<i64>,
+    pub(super) elements: Vec<String>,
+    pub(super) outline: Vec<String>,
+    pub(super) refs: Refs,
 }
 
 /// One node of the answer, as read.
@@ -48,9 +54,10 @@ struct Node<'a> {
     ignored: bool,
 }
 
-/// The tree `bytes` holds, an `Accessibility.getFullAXTree` answer; with `hide_values`, with
-/// no value of a node, nor the children of a field one types in.
-pub(super) fn read(bytes: &[u8], hide_values: bool) -> Result<Tree, &'static str> {
+/// The tree `bytes` holds, an `Accessibility.getFullAXTree` answer, numbered on from `refs`, a
+/// read before of the same document's; with `hide_values`, with no value of a node, nor the
+/// children of a field one types in.
+pub(super) fn read(bytes: &[u8], hide_values: bool, refs: Refs) -> Result<Tree, &'static str> {
     let unread = "The page's tree could not be read";
     let answer: Value = serde_json::from_slice(bytes).map_err(|_| unread)?;
     let listed = answer
@@ -75,6 +82,33 @@ pub(super) fn read(bytes: &[u8], hide_values: bool) -> Result<Tree, &'static str
         }
         nodes.push(node);
     }
+    let (entries, refs, cut) = walk(&ids, &nodes, &has_parent, refs);
+    let mut tree = Tree {
+        rows: entries
+            .iter()
+            .map(|entry| entry.tree_row(MOST_DEPTH))
+            .collect(),
+        elements: views::elements(&entries),
+        outline: views::outline(&entries),
+        refs,
+    };
+    if cut {
+        let said = format!("… more than {MOST_ROWS} rows: the rest is left out");
+        for rows in [&mut tree.rows, &mut tree.elements, &mut tree.outline] {
+            rows.push(said.clone());
+        }
+    }
+    Ok(tree)
+}
+
+/// The entries of `nodes`, with their `ids` and whether each `has_parent`, as their rows show,
+/// numbered on from `refs`; and whether they were cut at [`MOST_ROWS`].
+fn walk(
+    ids: &[&str],
+    nodes: &[Node<'_>],
+    has_parent: &[bool],
+    mut refs: Refs,
+) -> (Vec<Entry>, Refs, bool) {
     let mut order: Vec<usize> = (0..ids.len()).collect();
     order.sort_unstable_by_key(|&at| ids[at]);
     let find = |id: &str| {
@@ -83,7 +117,8 @@ pub(super) fn read(bytes: &[u8], hide_values: bool) -> Result<Tree, &'static str
             .ok()
             .map(|found| order[found])
     };
-    let mut tree = Tree::default();
+    let mut entries: Vec<Entry> = Vec::new();
+    let mut cut = false;
     let mut seen = vec![false; nodes.len()];
     // Roots first, in the answer's order; each walked depth first, its children in their order.
     let mut stack: Vec<(usize, usize, Option<usize>)> = (0..nodes.len())
@@ -96,20 +131,15 @@ pub(super) fn read(bytes: &[u8], hide_values: bool) -> Result<Tree, &'static str
             continue;
         }
         seen[at] = true;
-        if tree.rows.len() == MOST_ROWS {
-            tree.rows.push(format!(
-                "… more than {MOST_ROWS} rows: the rest is left out"
-            ));
+        if entries.len() == MOST_ROWS {
+            cut = true;
             break;
         }
         let node = &nodes[at];
         let shown = shows(node, parent.map(|parent| &nodes[parent]));
         if shown {
-            let reference = node.backend.map(|backend| {
-                tree.nodes.push(backend);
-                tree.nodes.len()
-            });
-            tree.rows.push(row(node, depth, reference));
+            let reference = node.backend.and_then(|backend| refs.number(backend));
+            entries.push(entry(node, depth, reference));
         }
         let (depth, parent) = if shown {
             (depth + 1, Some(at))
@@ -122,7 +152,7 @@ pub(super) fn read(bytes: &[u8], hide_values: bool) -> Result<Tree, &'static str
             }
         }
     }
-    Ok(tree)
+    (entries, refs, cut)
 }
 
 /// What `node` reads of the answer's node, in its expected shape; anything else is left empty.
@@ -195,25 +225,21 @@ fn shows(node: &Node<'_>, parent: Option<&Node<'_>>) -> bool {
     !repeats
 }
 
-/// `node`'s row at `depth`, with its reference if it has one.
-fn row(node: &Node<'_>, depth: usize, reference: Option<usize>) -> String {
-    let mut row = "  ".repeat(depth.min(MOST_DEPTH));
-    row.push_str("- ");
-    row.push_str(&cleaned_word_or(node.role));
-    if !node.name.is_empty() {
-        row.push_str(&format!(" {:?}", short(node.name)));
+/// `node`'s entry at `depth`, with its reference if it has one: its role, name and value
+/// cleaned and cut.
+fn entry(node: &Node<'_>, depth: usize, reference: Option<usize>) -> Entry {
+    Entry {
+        depth,
+        role: cleaned_word_or(node.role),
+        name: if node.name.is_empty() {
+            String::new()
+        } else {
+            short(node.name)
+        },
+        reference,
+        properties: node.properties.clone(),
+        value: node.value.filter(|value| !value.is_empty()).map(short),
     }
-    if let Some(reference) = reference {
-        row.push_str(&format!(" [ref={reference}]"));
-    }
-    for property in &node.properties {
-        row.push(' ');
-        row.push_str(property);
-    }
-    if let Some(value) = node.value.filter(|value| !value.is_empty()) {
-        row.push_str(&format!(" value={:?}", short(value)));
-    }
-    row
 }
 
 /// A role, of letters only, or `unknown`.
@@ -248,6 +274,7 @@ fn short(text: &str) -> String {
 mod tests {
     use serde_json::json;
 
+    use super::super::views::Refs;
     use super::{MOST_ROWS, read};
 
     fn node(id: &str, role: &str, name: &str, children: &[&str]) -> serde_json::Value {
@@ -276,7 +303,7 @@ mod tests {
             node("4", "StaticText", "Docs", &[]),
             field,
         ]});
-        let tree = read(answer.to_string().as_bytes(), false).unwrap();
+        let tree = read(answer.to_string().as_bytes(), false, Refs::default()).unwrap();
         assert_eq!(
             tree.rows,
             [
@@ -285,7 +312,21 @@ mod tests {
                 "  - textbox \"Search\" [ref=3] value=\"serde\"",
             ]
         );
-        assert_eq!(tree.nodes, [101, 103, 105]);
+        assert_eq!(tree.refs.nodes, [101, 103, 105]);
+        assert_eq!(
+            tree.elements,
+            [
+                "- link \"Docs\" [ref=2] focused",
+                "- textbox \"Search\" [ref=3] value=\"serde\""
+            ]
+        );
+        // A read of the same document after the field went keeps the link's number.
+        let again = json!({"nodes": [
+            node("1", "RootWebArea", "Title", &["3"]),
+            node("3", "link", "Docs", &[]),
+        ]});
+        let kept = read(again.to_string().as_bytes(), false, tree.refs).unwrap();
+        assert_eq!(kept.rows[1], "  - link \"Docs\" [ref=2]");
     }
 
     #[test]
@@ -301,7 +342,7 @@ mod tests {
             slider,
         ]})
         .to_string();
-        let tree = read(answer.as_bytes(), true).unwrap();
+        let tree = read(answer.as_bytes(), true, Refs::default()).unwrap();
         assert_eq!(
             tree.rows,
             [
@@ -310,7 +351,7 @@ mod tests {
                 "  - slider \"Volume\" [ref=3]",
             ]
         );
-        let own = read(answer.as_bytes(), false).unwrap();
+        let own = read(answer.as_bytes(), false, Refs::default()).unwrap();
         assert!(
             own.rows.iter().any(|row| row.contains("4111")),
             "{:?}",
@@ -325,7 +366,7 @@ mod tests {
             // A child that names its parent again, and itself.
             node("2", "button\u{0}", "x", &["1", "2"]),
         ]});
-        let tree = read(answer.to_string().as_bytes(), false).unwrap();
+        let tree = read(answer.to_string().as_bytes(), false, Refs::default()).unwrap();
         assert_eq!(
             tree.rows,
             [
@@ -333,8 +374,8 @@ mod tests {
                 "  - button \"x\" [ref=2]",
             ]
         );
-        assert!(read(b"not json", false).is_err());
-        assert!(read(br#"{"nodes": 3}"#, false).is_err());
+        assert!(read(b"not json", false, Refs::default()).is_err());
+        assert!(read(br#"{"nodes": 3}"#, false, Refs::default()).is_err());
     }
 
     /// A node of any shape: ids, roles, names and children drawn from a few, so that they
@@ -387,10 +428,10 @@ mod tests {
             bytes in proptest::collection::vec(proptest::prelude::any::<u8>(), 0..64),
         ) {
             let answer = json!({ "nodes": nodes }).to_string();
-            let tree = read(answer.as_bytes(), false).unwrap();
+            let tree = read(answer.as_bytes(), false, Refs::default()).unwrap();
             proptest::prop_assert!(tree.rows.len() <= nodes.len());
-            proptest::prop_assert!(tree.nodes.len() <= tree.rows.len());
-            let _ = read(&bytes, true);
+            proptest::prop_assert!(tree.refs.nodes.len() <= tree.rows.len());
+            let _ = read(&bytes, true, Refs::default());
         }
     }
 
@@ -400,7 +441,12 @@ mod tests {
         let names: Vec<&str> = children.iter().map(String::as_str).collect();
         let mut nodes = vec![node("1", "list", "", &names)];
         nodes.extend(names.iter().map(|id| node(id, "listitem", "i", &[])));
-        let tree = read(json!({ "nodes": nodes }).to_string().as_bytes(), false).unwrap();
+        let tree = read(
+            json!({ "nodes": nodes }).to_string().as_bytes(),
+            false,
+            Refs::default(),
+        )
+        .unwrap();
         assert_eq!(tree.rows.len(), MOST_ROWS + 1);
         assert!(tree.rows[MOST_ROWS].starts_with("… more than"));
     }
