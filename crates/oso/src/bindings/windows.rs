@@ -1,5 +1,6 @@
-//! Default key bindings of the commands that split, delete, select and resize windows, as
-//! Emacs binds them (ADR 0112). `shrink-window`, the splits that select the new window,
+//! Default key bindings of the commands that split, delete, select and resize windows, and
+//! undo and redo a change of layout, as Emacs and its `winner-mode` bind them (ADR 0112,
+//! ADR 0280). `shrink-window`, the splits that select the new window,
 //! `windmove-*` and `windmove-swap-states-*` have no keys: a configuration binds them (ADR 0108,
 //! ADR 0235).
 //!
@@ -16,4 +17,6 @@ pub const BINDINGS: &[(&str, &str)] = &[
     ("C-x ^", "enlarge-window"),
     ("C-x }", "enlarge-window-horizontally"),
     ("C-x {", "shrink-window-horizontally"),
+    ("C-c <left>", "winner-undo"),
+    ("C-c <right>", "winner-redo"),
 ];

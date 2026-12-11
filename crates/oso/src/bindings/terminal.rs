@@ -26,7 +26,9 @@ pub const FLOAT: &[(&str, &str)] = &[
 /// Key sequences and the commands they run, in a terminal's buffer only: ghostel's
 /// `C-c C-t` for copy mode, `C-c C-j` for semi-char mode, `C-c M-d` for char mode, `C-c M-p` for
 /// the prompt before, and `C-SPC`, copy mode with the mark set (ADR 0203), in a session's
-/// terminal too.
+/// terminal too. `C-c <left>` and `C-c <right>` are oso's layout undo and redo, as Emacs's
+/// `winner-mode` keeps them over a terminal's `C-c` (ADR 0280); any other `C-c` key goes to the
+/// program.
 pub const TERMINAL: &[(&str, &str)] = &[
     ("C-c C-c", "terminal-send-interrupt"),
     ("C-c C-t", "terminal-copy-mode"),
@@ -38,6 +40,8 @@ pub const TERMINAL: &[(&str, &str)] = &[
     ("C-s", "terminal-copy-mode-search"),
     ("C-q", "terminal-send-next-key"),
     ("C-y", "terminal-yank"),
+    ("C-c <left>", "winner-undo"),
+    ("C-c <right>", "winner-redo"),
 ];
 
 /// A terminal's copy's keys, above the global ones in it (ADR 0203), as ghostel's copy mode

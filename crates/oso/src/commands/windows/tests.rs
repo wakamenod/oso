@@ -245,6 +245,8 @@ fn no_window_command_runs_inside_a_prompt() {
         "windmove-right",
         "windmove-up",
         "windmove-down",
+        "winner-undo",
+        "winner-redo",
     ] {
         let (result, effects) = run(&mut editor, name, Args::NONE);
         assert_eq!(result, Err("Not in the minibuffer".to_owned()), "{name}");
@@ -278,4 +280,38 @@ fn in_the_browser_area_c_x_1_2_and_3_act_inside_the_area() {
     // `C-x 0` on its last window hides the area.
     ok(&mut editor, "delete-window", Args::NONE);
     assert_eq!(ids(&editor), [first]);
+}
+
+/// Runs `name` as the dispatcher does, between a command's beginning and its end.
+fn command(editor: &mut Editor, name: &str) -> (Result<(), String>, bool) {
+    editor.begin_command();
+    let (result, effects) = run(editor, name, Args::NONE);
+    editor.end_command();
+    (result, effects.redraw)
+}
+
+#[test]
+fn winner_undo_and_redo_go_back_and_forth_and_say_why_they_cannot() {
+    let mut editor = editor();
+    assert_eq!(
+        command(&mut editor, "winner-undo"),
+        (
+            Err("No further window configuration undo information".to_owned()),
+            false
+        )
+    );
+    assert_eq!(
+        command(&mut editor, "winner-redo"),
+        (
+            Err("Previous command was not a `winner-undo'".to_owned()),
+            false
+        )
+    );
+    assert_eq!(command(&mut editor, "split-window-right").0, Ok(()));
+    let two = ids(&editor);
+    assert_eq!(command(&mut editor, "delete-other-windows").0, Ok(()));
+    assert_eq!(command(&mut editor, "winner-undo"), (Ok(()), true));
+    assert_eq!(ids(&editor), two);
+    assert_eq!(command(&mut editor, "winner-redo"), (Ok(()), true));
+    assert_eq!(ids(&editor).len(), 1);
 }
