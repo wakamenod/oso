@@ -224,7 +224,9 @@ build that serves oso's API version, and only until a date written beside it.
   the next dist would carry an older CDN build, and every install would refuse it.
 - **The first build:** `160.0.2+g958fac9+chromium-160.0.8195.7`, built 2026-12-11, expires
   2027-01-10. Its line is in `self-builds.txt`, its record in
-  `packaging/cef/self-built/160.0.2+g958fac9+chromium-160.0.8195.7.md`.
+  `packaging/cef/self-built/160.0.2+g958fac9+chromium-160.0.8195.7.md`. A dev bundle loaded
+  it (API 15800's hash matched) and passed ADR 0206's input-context check for a new major; the
+  record says what was not checked.
 
 ## Alternatives considered
 
