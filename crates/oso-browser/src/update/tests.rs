@@ -67,7 +67,7 @@ pub(super) fn address(version: &str) -> String {
 }
 
 /// A build's tarball as Spotify's is laid out, with `extra` called on its framework.
-fn tarball(scratch: &Path, version: &str, extra: impl Fn(&Path)) -> Vec<u8> {
+pub(super) fn tarball(scratch: &Path, version: &str, extra: impl Fn(&Path)) -> Vec<u8> {
     crafted(scratch, version, extra, &[])
 }
 
@@ -159,8 +159,22 @@ pub(super) fn line(version: &str, bytes: &[u8], min: u32, last: u32) -> String {
     )
 }
 
-fn now() -> SystemTime {
+pub(super) fn now() -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(APPEARED_SECONDS + 3 * 86_400 + 60)
+}
+
+/// A `self-builds.txt` line for `version`'s `bytes`, built the day after the list's builds
+/// appeared, and last fetched on `expires`.
+pub(super) fn self_line(version: &str, bytes: &[u8], expires: &str) -> String {
+    let sha = line(version, bytes, 0, 0)
+        .split(' ')
+        .nth(6)
+        .unwrap()
+        .to_owned();
+    format!(
+        "self {version} 13300 15800 cef_binary_{version}_macosarm64_minimal.tar.bz2 {} {sha} 2026-11-26T00:00:00Z {expires}",
+        bytes.len()
+    )
 }
 
 /// Why a check, which read the list, kept no build.
@@ -208,6 +222,9 @@ fn the_newest_build_is_fetched_verified_and_kept_pending() {
             broken_lines: 0,
             whole_app: false,
             self_built: None,
+            self_not_fetched: None,
+            self_expired: None,
+            token_days: None,
         }
     );
     // Only cef/ is left in browser/: the work directory is gone.
@@ -527,6 +544,9 @@ fn a_distribution_only_reads_the_list_and_is_never_asked_to_install() {
             broken_lines: 0,
             whole_app: true,
             self_built: Some(sha),
+            self_not_fetched: None,
+            self_expired: None,
+            token_days: None,
         }
     );
     assert_eq!(names(&browser.join("cef")), [NEW]);

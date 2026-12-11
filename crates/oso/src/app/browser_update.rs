@@ -113,7 +113,7 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
         if !(asked || wanted) {
             continue;
         }
-        let result = check(browser.as_deref(), now);
+        let result = check(browser.as_deref(), now, asked);
         // Asks that came during the check are answered by it.
         while asks.try_recv().is_ok() {}
         failed_at = result.is_err().then_some(now);
@@ -144,10 +144,11 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
     }
 }
 
-/// Runs a check in `browser`, and marks the time once it read the list.
-fn check(browser: Option<&Path>, now: SystemTime) -> Result<Report, String> {
+/// Runs a check in `browser`, `asked` for by the person or not, and marks the time once it read
+/// the list.
+fn check(browser: Option<&Path>, now: SystemTime, asked: bool) -> Result<Report, String> {
     let browser = browser.ok_or("oso has no state directory")?;
-    let report = update::check(browser, now).map_err(|e| e.to_string())?;
+    let report = update::check(browser, now, asked).map_err(|e| e.to_string())?;
     if let Err(e) = fs::write(browser.join(STAMP), "") {
         log::warn!("the browser's updater could not mark its check: {e}");
     }
@@ -168,6 +169,37 @@ fn due(checked_at: Option<SystemTime>, failed_at: Option<SystemTime>, now: Syste
     let retry_waits = since(failed_at).is_some_and(|since| since < RETRY);
     let daily_due = since(checked_at).is_none_or(|since| since >= DAILY);
     !retry_waits && daily_due
+}
+
+/// What the UI says of the self-built build a dev install did not fetch, of the expired line of
+/// the one it holds, and of the token's last days (ADR 0271), from `report` of a check the
+/// person `asked` for or not.
+fn said_of_self(asked: bool, report: &Report) -> Vec<(bool, String)> {
+    let mut said = Vec::new();
+    if let Some(why) = &report.self_not_fetched {
+        said.push((asked, format!("Browser: {why}")));
+    }
+    if let Some((version, days)) = &report.self_expired {
+        said.push((
+            *days >= LOUDER_AFTER_DAYS,
+            format!(
+                "Browser: the line for this oso's CEF {version}, built by oso's maintainers, expired {days} days ago; it is kept, and a rebuild of oso from main brings its renewal"
+            ),
+        ));
+    }
+    if let Some(days) = report.token_days {
+        said.push((
+            false,
+            if days <= 0 {
+                "Browser: the token for the private repository of dists has expired; make a new one (docs/user/daily-use.md)".to_owned()
+            } else {
+                format!(
+                    "Browser: the token for the private repository of dists expires in {days} days; make a new one (docs/user/daily-use.md)"
+                )
+            },
+        ));
+    }
+    said
 }
 
 /// What the UI says of `checked`: each line, and whether it goes to the echo area as well as
@@ -220,6 +252,7 @@ fn said(checked: &Checked) -> Vec<(bool, String)> {
             },
         ));
     }
+    said.extend(said_of_self(checked.asked, report));
     if let Some(version) = &report.beyond {
         said.push((
             false,

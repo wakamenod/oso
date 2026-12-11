@@ -402,3 +402,55 @@ In a dev install's check, after the public list is read as today:
   and SHA-256). `whole/answer.rs` moved to `repository/answer.rs`.
 - **The keychain guard** (`crates/oso/tests/architecture/keychain.rs`) names
   `update/repository.rs` as the one caller, still called once.
+
+## Step 2b, as built (2026-12-12)
+
+- **`update/self_list.rs`** compiles in `packaging/cef/self-builds.txt` and reads it as
+  `list.py`'s `check_self_list` does: printable ASCII, every line but a comment or an empty one
+  in the format, the file name made from the version, a five-digit API range that is not empty,
+  a size within B7a's limit, an expiry 0 to 30 days after the build, one line a version. A file
+  that does not parse gives no line, and a test parses the committed one. It reads
+  `cef-self.txt` as strictly, and `find` refuses an index line whose version or size differs
+  from the compiled line with the same SHA-256.
+- **`update/self_fetch.rs`:**
+  - `candidate` applies decision 3's rule.
+  - `locate` reads the item only for a candidate, and only when the person asked or
+    `signature::own_team()` names a team. It then reads `cef-self.txt` through
+    `repository::fetch_file`.
+  - `download` fetches the asset through `repository::fetch_asset`, at most the compiled
+    line's size in 15 minutes, checked against its size and SHA-256.
+- **A check** (`update.rs`):
+  - First, in a dev install, it removes each kept build whose `origin` says `self` and whose
+    SHA-256 no compiled line gives. Then it tries the candidate.
+  - If the build is kept, the CDN builds are not tried. If the candidate was not fetched or was
+    refused, the CDN path runs as before in the same check.
+  - "Behind" counts the unexpired compiled lines.
+  - The tarball is taken out once to check it, and kept with `origin`, as B7a keeps a CDN build.
+- **What it says** (`app/browser_update.rs`):
+  - why a candidate was not fetched (`Report::self_not_fetched`): in the echo area when asked,
+    otherwise in `*Messages*` at each daily check. A Mac with no item hears it only when it
+    asks;
+  - an expired line for the build the bundle holds (`Report::self_expired`): from the 7th day
+    in the echo area too;
+  - the token's last 14 days (`Report::token_days`), in `*Messages*`.
+- **Public API:**
+  - `oso_browser::update::check` takes `asked`;
+  - `Report` gains `self_not_fetched`, `self_expired` and `token_days`.
+- **Installing** (`install.rs`):
+  - `confirm` gives the compiled line's SHA-256 for a kept build whose `source.sha256` a
+    compiled line gives, with no list fetched. What was kept only picks the anchor.
+  - `stage` checks the copy against that line, its API range included, with no list step.
+  - Every copy staged now gets `Contents/Resources/cef-source`: `self <sha256>`, or `cdn`, as
+    `browser-bundle.sh` writes it.
+- **Tests** (`self_list_tests.rs`, `self_fetch_tests.rs`, `install_tests.rs`):
+  - stand-ins for curl, GitHub and the keychain item, and no network;
+  - the token goes only to the API host;
+  - the daily check of a build with no team reads nothing;
+  - no item is said only when asked;
+  - a refused token, no index, an unpublished build or a disagreeing index each leaves the CDN
+    path;
+  - a tampered tarball is refused;
+  - an expired line or a CDN build as new reads no token;
+  - a renewal replaces a kept build, and a commit without the line removes it;
+  - an expired line for the build held is said;
+  - staging against the compiled line, and a kept tarball that the line does not give refused.

@@ -145,7 +145,7 @@ pub(in crate::update) fn day_of(date: &str) -> Option<i64> {
 }
 
 /// The days since 1970-01-01 at `now`, in UTC.
-pub(super) fn days_since_epoch(now: SystemTime) -> i64 {
+pub(in crate::update) fn days_since_epoch(now: SystemTime) -> i64 {
     let seconds = now.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     i64::try_from(seconds / 86_400).unwrap_or(0)
 }

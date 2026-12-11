@@ -7,7 +7,10 @@
 //! framework put in, `Contents/Resources/cef-version` written, the copy signed again with the
 //! identity that signed this process and checked; then the note says it is staged, and the
 //! next `oso-restart` swaps it in. Any failure removes `oso.app.new` and leaves `oso.app` as
-//! it was. It takes a minute or so, and waits for the keychain, so only on a worker thread.
+//! it was. A self-built build (ADR 0271, decision 5) is checked against the line of
+//! `self-builds.txt` compiled into oso in place of the list, which is not fetched for it, and
+//! the copy's `Contents/Resources/cef-source` says `self <sha256>`; a CDN build's says `cdn`.
+//! It takes a minute or so, and waits for the keychain, so only on a worker thread.
 //!
 //! Must not depend on: `trial`.
 
@@ -23,6 +26,7 @@ use oso_platform::signature::{self, Signer};
 
 use super::list::{self, LIST_LIMIT, Version};
 use super::note::{self, Note, State, identity, new_of};
+use super::self_list::{self, SelfLine};
 use super::sign::{self, HELPERS};
 use super::store::Store;
 use super::{FRAMEWORK, LIST, LIST_SECONDS, hex, unpack};
@@ -76,12 +80,14 @@ impl fmt::Display for Step {
 }
 
 /// A verified build waiting to be installed, as the list fetched when the person is asked
-/// gives it: what the question shows, and what staging must find in the list again.
+/// gives it, or, for a self-built build, the line compiled into oso: what the question shows,
+/// and what staging must find there again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Waiting {
     /// Its version.
     pub version: String,
-    /// Its SHA-256 in the list fetched for the question, never one kept in the state directory.
+    /// Its SHA-256 in the list fetched for the question, or in the line compiled into oso, never
+    /// one kept in the state directory.
     pub sha256: String,
 }
 
@@ -165,23 +171,35 @@ pub fn waiting(browser: &Path, app: &Path) -> Option<String> {
 }
 
 /// `version` as the list, fetched now with `/usr/bin/curl`, gives it, read as staging reads
-/// it: what the question shows. It waits for the network for a minute at most, so only on a
-/// worker thread.
+/// it: what the question shows. For a build kept as one that a line compiled into oso gives,
+/// that line, with no list fetched. It waits for the network for a minute at most, so only on
+/// a worker thread.
 ///
 /// # Errors
 ///
 /// Why the list could not be fetched or names no such build; then nothing is asked.
 pub fn confirm(browser: &Path, version: &str) -> Result<Waiting, String> {
-    confirm_with(&Curl, browser, version)
+    confirm_with(&Curl, &self_list::compiled(), browser, version)
 }
 
-/// [`confirm`], fetching with `fetcher`.
+/// [`confirm`], fetching with `fetcher`, with the self-built builds `lines`.
 pub(super) fn confirm_with(
     fetcher: &dyn Fetch,
+    lines: &[SelfLine],
     browser: &Path,
     version: &str,
 ) -> Result<Waiting, String> {
     let store = Store::open(browser).map_err(|e| format!("the browser's state: {e}"))?;
+    // What was kept only chooses the anchor; staging checks the tarball against it.
+    if let Some(line) = store
+        .kept_sha256(version)
+        .and_then(|sha| self_list::anchor(lines, version, &sha))
+    {
+        return Ok(Waiting {
+            version: version.to_owned(),
+            sha256: line.sha256.clone(),
+        });
+    }
     let work = store.work(SystemTime::now()).map_err(|e| e.to_string())?;
     let entry = listed(fetcher, work.path(), version)?;
     Ok(Waiting {
@@ -227,12 +245,22 @@ pub fn stage(
         return Err(DISTRIBUTION_SAYS.to_owned());
     }
     let signer = signature::own_signer().map_err(|e| e.to_string())?;
-    stage_with(&Curl, signer, browser, app, asked, progress)
+    stage_with(
+        &Curl,
+        &self_list::compiled(),
+        signer,
+        browser,
+        app,
+        asked,
+        progress,
+    )
 }
 
-/// [`stage`], fetching with `fetcher` and signing as `signer`.
+/// [`stage`], fetching with `fetcher`, with the self-built builds `lines`, and signing as
+/// `signer`.
 pub(super) fn stage_with(
     fetcher: &dyn Fetch,
+    lines: &[SelfLine],
     signer: Signer,
     browser: &Path,
     app: &Path,
@@ -271,10 +299,12 @@ pub(super) fn stage_with(
         }
     }
     let work = store.work(SystemTime::now()).map_err(|e| e.to_string())?;
-    let framework = verified(fetcher, &store, work.path(), asked, progress)?;
+    let line = self_list::anchor(lines, version, &asked.sha256);
+    let framework = verified(fetcher, line, &store, work.path(), asked, progress)?;
     drop(fetching);
     progress(Step::Copy);
-    let staged = put_together(&framework, app, &new, version)
+    let source = line.map_or_else(|| "cdn\n".to_owned(), |l| format!("self {}\n", l.sha256));
+    let staged = put_together(&framework, app, &new, version, &source)
         .and_then(|()| {
             progress(Step::Sign);
             // A directory of their own: a run is killed once what it watches outgrows its
@@ -332,17 +362,31 @@ pub(super) fn clear_new(browser: &Path, app: &Path, new: &Path) -> Result<(), St
 }
 
 /// Fetches the list afresh into `work`, finds in it the SHA-256 the person was `asked` about,
-/// checks a copy of the kept tarball against its line, and takes the framework out of the copy. Gives where the framework is.
+/// checks a copy of the kept tarball against its line, and takes the framework out of the
+/// copy. For a self-built build, `line`, compiled into oso, stands for the list's line. Gives
+/// where the framework is.
 fn verified(
     fetcher: &dyn Fetch,
+    line: Option<&SelfLine>,
     store: &Store,
     work: &Path,
     asked: &Waiting,
     progress: &mut dyn FnMut(Step),
 ) -> Result<PathBuf, String> {
     let version = asked.version.as_str();
-    progress(Step::List);
-    let entry = listed(fetcher, work, version)?;
+    let (entry, of) = if let Some(line) = line {
+        let api = u32::try_from(API_VERSION).unwrap_or(0);
+        if !line.serves(api) {
+            return Err(format!(
+                "CEF {version} serves API versions {} to {}, not oso's {api}",
+                line.api_min, line.api_last
+            ));
+        }
+        (line.entry(), "the line compiled into oso")
+    } else {
+        progress(Step::List);
+        (listed(fetcher, work, version)?, "the list")
+    };
     if entry.sha256 != asked.sha256 {
         return Err(format!(
             "the list now gives CEF {version} another SHA-256 than the one you were asked about, so nothing is signed"
@@ -362,14 +406,14 @@ fn verified(
         .len();
     if size != entry.size {
         return Err(format!(
-            "CEF {version}'s tarball has {size} bytes, not the {} of the list, so it is not signed",
+            "CEF {version}'s tarball has {size} bytes, not the {} of {of}, so it is not signed",
             entry.size
         ));
     }
     let digest = signature::file_sha256(&copy).map_err(|e| e.to_string())?;
     if hex(&digest) != entry.sha256 {
         return Err(format!(
-            "CEF {version}'s tarball has another SHA-256 than the list's, so it is not signed"
+            "CEF {version}'s tarball has another SHA-256 than {of}, so it is not signed"
         ));
     }
     progress(Step::Unpack);
@@ -420,8 +464,14 @@ fn plain(into: &Path, distribution: &str, framework: &Path) -> Result<(), String
 }
 
 /// Clones `app` to `new`, puts `framework` in it in place of any there, and writes which
-/// `version` it holds.
-fn put_together(framework: &Path, app: &Path, new: &Path, version: &str) -> Result<(), String> {
+/// `version` it holds and where it came from, its `source`.
+fn put_together(
+    framework: &Path,
+    app: &Path,
+    new: &Path,
+    version: &str,
+    source: &str,
+) -> Result<(), String> {
     file_meta::clone_tree(app, new).map_err(|e| format!("cannot clone {}: {e}", app.display()))?;
     let target = new.join("Contents/Frameworks").join(FRAMEWORK);
     if fs::symlink_metadata(&target).is_ok() {
@@ -432,7 +482,8 @@ fn put_together(framework: &Path, app: &Path, new: &Path, version: &str) -> Resu
     }
     let resources = new.join("Contents/Resources");
     fs::create_dir_all(&resources).map_err(|e| e.to_string())?;
-    fs::write(new.join(CEF_VERSION), format!("{version}\n")).map_err(|e| e.to_string())
+    fs::write(new.join(CEF_VERSION), format!("{version}\n")).map_err(|e| e.to_string())?;
+    fs::write(new.join(CEF_SOURCE), source).map_err(|e| e.to_string())
 }
 
 /// Copies the tree of directories and files at `from`, checked to hold no link, to `to`, with

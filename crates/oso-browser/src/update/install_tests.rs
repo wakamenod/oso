@@ -17,8 +17,9 @@ use super::{
     waiting,
 };
 use crate::update::note::{self, State, new_of};
+use crate::update::self_list;
 use crate::update::sign;
-use crate::update::tests::{Scratch, Served, address, line, tar};
+use crate::update::tests::{Scratch, Served, address, line, self_line, tar};
 use crate::update::{FRAMEWORK, LIST, trial};
 
 pub(in crate::update) const VERSION: &str = "158.0.9+gabcdef0+chromium-158.0.8127.99";
@@ -193,8 +194,8 @@ pub(in crate::update) fn staged(
     app: &Path,
     steps: &mut Vec<Step>,
 ) -> Result<(), String> {
-    let asked = confirm_with(served, browser, VERSION)?;
-    stage_with(served, Signer::AdHoc, browser, app, &asked, &mut |s| {
+    let asked = confirm_with(served, &[], browser, VERSION)?;
+    stage_with(served, &[], Signer::AdHoc, browser, app, &asked, &mut |s| {
         steps.push(s)
     })
 }
@@ -221,7 +222,7 @@ fn a_kept_build_is_staged_signed_and_checked_in_a_copy() {
         "f".repeat(64),
     )
     .unwrap();
-    let asked = confirm_with(&served, &browser, VERSION).unwrap();
+    let asked = confirm_with(&served, &[], &browser, VERSION).unwrap();
     let listed = served.0[0].1.clone();
     let listed = String::from_utf8(listed).unwrap();
     assert!(listed.contains(&asked.sha256), "{asked:?}");
@@ -241,12 +242,84 @@ fn a_kept_build_is_staged_signed_and_checked_in_a_copy() {
     let new = new_of(&app);
     assert_eq!(installed_version(&new).as_deref(), Some(VERSION));
     assert_eq!(installed_version(&app).as_deref(), Some(BEFORE));
+    assert_eq!(
+        fs::read_to_string(new.join("Contents/Resources/cef-source")).unwrap(),
+        "cdn\n"
+    );
     let note = note::read(&browser).unwrap().unwrap();
     assert_eq!(
         (note.state, note.version.as_str()),
         (State::Staged, VERSION)
     );
     assert!(note.holds(&app));
+}
+
+#[test]
+fn a_self_built_build_is_staged_against_the_compiled_line_with_no_list() {
+    let scratch = Scratch::new("stage-self");
+    let bytes = tarball(&scratch.0, |_| {});
+    let browser = kept(&scratch.0, &bytes);
+    fs::write(browser.join("cef").join(VERSION).join("origin"), "self\n").unwrap();
+    let app = app(&scratch.0);
+    let lines = self_list::parse(&self_line(VERSION, &bytes, "2026-12-20")).unwrap();
+    let sha = lines[0].sha256.clone();
+    // Nothing is served: no list is fetched for it.
+    let nothing = Served(Vec::new());
+    let asked = confirm_with(&nothing, &lines, &browser, VERSION).unwrap();
+    assert_eq!(asked.sha256, sha);
+    let mut steps = Vec::new();
+    stage_with(
+        &nothing,
+        &lines,
+        Signer::AdHoc,
+        &browser,
+        &app,
+        &asked,
+        &mut |s| {
+            steps.push(s);
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        steps,
+        [
+            Step::Tarball,
+            Step::Unpack,
+            Step::Copy,
+            Step::Sign,
+            Step::Check
+        ]
+    );
+    let new = new_of(&app);
+    assert_eq!(installed_version(&new).as_deref(), Some(VERSION));
+    assert_eq!(self_built(&new), Some(sha));
+
+    // A kept tarball the line does not give is refused, and nothing is left.
+    let scratch = Scratch::new("stage-self-other");
+    let browser = kept(
+        &scratch.0,
+        &tarball(&scratch.0, |f| {
+            fs::write(f.join("other"), "").unwrap();
+        }),
+    );
+    let app = self::app(&scratch.0);
+    let error = stage_with(
+        &nothing,
+        &lines,
+        Signer::AdHoc,
+        &browser,
+        &app,
+        &asked,
+        &mut |_| {},
+    )
+    .unwrap_err();
+    assert!(
+        error.ends_with("the line compiled into oso, so it is not signed"),
+        "{error}"
+    );
+    assert!(!new_of(&app).exists());
+    // Without its line, the kept build is asked about as the list gives it.
+    assert!(confirm_with(&nothing, &[], &browser, VERSION).is_err());
 }
 
 #[test]
@@ -328,14 +401,22 @@ fn a_list_that_changed_since_the_question_or_cannot_be_fetched_stops_it() {
         version: VERSION.to_owned(),
         sha256: "0".repeat(64),
     };
-    let error =
-        stage_with(&served, Signer::AdHoc, &browser, &app, &asked, &mut |_| {}).unwrap_err();
+    let error = stage_with(
+        &served,
+        &[],
+        Signer::AdHoc,
+        &browser,
+        &app,
+        &asked,
+        &mut |_| {},
+    )
+    .unwrap_err();
     assert!(
         error.contains("another SHA-256 than the one you were asked about"),
         "{error}"
     );
     assert!(!new_of(&app).exists());
-    let error = confirm_with(&Served(Vec::new()), &browser, VERSION).unwrap_err();
+    let error = confirm_with(&Served(Vec::new()), &[], &browser, VERSION).unwrap_err();
     assert!(error.contains("could not be fetched"), "{error}");
 }
 

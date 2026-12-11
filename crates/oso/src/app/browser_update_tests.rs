@@ -106,6 +106,9 @@ fn a_build_fetched_a_failure_and_a_build_left_behind_are_said() {
         broken_lines: 2,
         whole_app: false,
         self_built: None,
+        self_not_fetched: None,
+        self_expired: None,
+        token_days: None,
     };
     let lines = said(&checked(false, report.clone()));
     let louds: Vec<bool> = lines.iter().map(|(loud, _)| *loud).collect();
@@ -165,4 +168,42 @@ fn a_distribution_says_a_newer_oso_build_brings_a_newer_cef() {
                 .to_owned()
         )]
     );
+}
+
+#[test]
+fn a_self_built_build_not_fetched_an_expired_line_and_the_token_s_days_are_said() {
+    let why = "CEF 160.0.2, built by oso's maintainers, was not fetched: GitHub refused the token";
+    let report = Report {
+        kept: Some("158.0.6".to_owned()),
+        self_not_fetched: Some(why.to_owned()),
+        token_days: Some(3),
+        ..Report::default()
+    };
+    assert_eq!(
+        said(&checked(false, report.clone())),
+        [
+            (false, format!("Browser: {why}")),
+            (
+                false,
+                "Browser: the token for the private repository of dists expires in 3 days; make a new one (docs/user/daily-use.md)"
+                    .to_owned()
+            ),
+        ]
+    );
+    // Asked: in the echo area too.
+    assert_eq!(
+        said(&checked(true, report))[0],
+        (true, format!("Browser: {why}"))
+    );
+    let expired = |days| Report {
+        kept: Some("160.0.2".to_owned()),
+        self_expired: Some(("160.0.2".to_owned(), days)),
+        ..Report::default()
+    };
+    let line = "Browser: the line for this oso's CEF 160.0.2, built by oso's maintainers, expired 6 days ago; it is kept, and a rebuild of oso from main brings its renewal";
+    assert_eq!(
+        said(&checked(false, expired(6))),
+        [(false, line.to_owned())]
+    );
+    assert!(said(&checked(false, expired(7)))[0].0);
 }
