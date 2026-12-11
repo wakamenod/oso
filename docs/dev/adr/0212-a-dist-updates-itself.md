@@ -214,6 +214,17 @@ Each its own pull request:
   with `and notarized`), then `/usr/sbin/spctl --assess --type execute -vv` through
   `fetching::run_said`, whose standard error is read for `source=Notarized Developer ID` alone.
   The `Info.plist` is read strictly: each key once, its string printable ASCII with no markup.
+  - **Fixed 2026-12-11:** the check refused every real dist. Its list of Mach-Os predated
+    ADR 0231's view helper (3c-2), so `Contents/MacOS/oso-view-helper` was "code that was not
+    signed here"; and behind that, the framework was asked for `identifier
+    "io.github.wakamenod.oso"`, though it is signed as CEF's `org.cef.framework`. Now the view
+    helper is one of the Mach-Os, with the hardened runtime and no entitlements, as
+    `app-bundle.sh check-view-helper` has it, and each piece is asked for its own identifier
+    with the team and `notarized`: the framework `org.cef.framework`, the view helper
+    `io.github.wakamenod.oso.view-helper`, the app `io.github.wakamenod.oso`. dist-3 reached a
+    Mac through `dist-install.sh`, which does not run this check. Unit tests take a stand-in
+    bundle with the view helper, refuse one without it, with another Mach-O, or with the view
+    helper's entitlements wrong, and pin which identifier each piece is checked as.
 - **Waiting:** `browser/dist/<N>/` holds `oso.app` and `waiting` (number, version, CEF,
   SHA-256), moved in whole through a `.keep-*` directory. A later check that finds it fetches
   only the index; every other `browser/dist/<N>/` goes, also once the running dist is that N.

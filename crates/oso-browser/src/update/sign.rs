@@ -1,12 +1,14 @@
 //! Signing a copy of `oso.app` again once CEF's framework is in it, and checking it (ADR 0206,
 //! "Installing", step B7b), by the rules `packaging/macos/browser-bundle.sh` follows for
 //! `just install`: `/usr/bin/codesign` from the inside out (the framework's
-//! `Libraries/*.dylib`, the framework, `oso Helper`, `oso Helper (Renderer)`, then the app),
-//! the hardened runtime on, no timestamp, no `--deep`, and the entitlements of ADR 0206's table
-//! for the kind of identity, from the same files in `packaging/macos/`. Then every Mach-O in the
-//! bundle must be one signed here, each with the runtime and exactly its entitlements, and the
-//! bundle must pass a strict check with its nested code. Before signing, `/usr/bin/xattr -c -r`
-//! clears what a clone carried, as `just install` clears it.
+//! `Libraries/*.dylib`, the framework, `oso Helper`, `oso Helper (Renderer)`, the view helper,
+//! then the app), the hardened runtime on, no timestamp, no `--deep`, and the entitlements of
+//! ADR 0206's table for the kind of identity, from the same files in `packaging/macos/`; the
+//! view helper with its own identifier and no entitlements whatever the kind, as
+//! `app-bundle.sh sign-view-helper` signs it (ADR 0231). Then every Mach-O in the bundle must
+//! be one signed here, each with the runtime and exactly its entitlements, and the bundle must
+//! pass a strict check with its nested code. Before signing, `/usr/bin/xattr -c -r` clears what
+//! a clone carried, as `just install` clears it.
 //!
 //! Must not depend on: `list`, `fetch`, `unpack` or `store`.
 
@@ -35,6 +37,17 @@ pub(super) const IDENTIFIER: &str = "io.github.wakamenod.oso";
 
 /// The two helper apps in `Contents/Frameworks`, the base one first.
 pub(super) const HELPERS: [&str; 2] = ["oso Helper", "oso Helper (Renderer)"];
+
+/// The view helper that decodes pictures in its sandbox (ADR 0231), beside oso, as
+/// `packaging/macos/app-bundle.sh` puts it there.
+pub(super) const VIEW_HELPER: &str = "Contents/MacOS/oso-view-helper";
+
+/// The view helper's identifier, as `app-bundle.sh sign-view-helper` signs it.
+pub(super) const VIEW_HELPER_IDENTIFIER: &str = "io.github.wakamenod.oso.view-helper";
+
+/// The framework's identifier: CEF's `CFBundleIdentifier`, which codesign takes, as no script
+/// gives the framework one of its own.
+pub(super) const FRAMEWORK_IDENTIFIER: &str = "org.cef.framework";
 
 const JIT: &str = "com.apple.security.cs.allow-jit";
 const DLV: &str = "com.apple.security.cs.disable-library-validation";
@@ -78,11 +91,12 @@ fn entitlements(
     }
 }
 
-/// The framework, the helper apps and the main executable of the bundle `app`.
+/// The framework, the helper apps, the view helper and the main executable of the bundle `app`.
 struct Layout {
     app: PathBuf,
     framework: PathBuf,
     helpers: [PathBuf; 2],
+    view_helper: PathBuf,
 }
 
 impl Layout {
@@ -92,6 +106,7 @@ impl Layout {
             app: app.to_path_buf(),
             framework: frameworks.join(FRAMEWORK),
             helpers: HELPERS.map(|name| frameworks.join(format!("{name}.app"))),
+            view_helper: app.join(VIEW_HELPER),
         }
     }
 
@@ -113,7 +128,10 @@ impl Layout {
 
     /// Every Mach-O signed here, each one's own file.
     fn mach_os(&self) -> Result<Vec<PathBuf>, String> {
-        let mut signed = vec![self.app.join("Contents/MacOS/oso")];
+        let mut signed = vec![
+            self.app.join("Contents/MacOS/oso"),
+            self.view_helper.clone(),
+        ];
         for (helper, name) in self.helpers.iter().zip(HELPERS) {
             signed.push(helper.join("Contents/MacOS").join(name));
         }
@@ -157,6 +175,13 @@ pub(super) fn sign(app: &Path, signer: Signer, work: &Path) -> Result<(), String
         let file = written(entitlements(what, signer).1, work)?;
         codesign(&identity, file.as_deref(), None, helper, work)?;
     }
+    codesign(
+        &identity,
+        None,
+        Some(VIEW_HELPER_IDENTIFIER),
+        &layout.view_helper,
+        work,
+    )?;
     let file = written(entitlements(What::App, signer).1, work)?;
     codesign(&identity, file.as_deref(), Some(IDENTIFIER), app, work)
 }
@@ -219,23 +244,26 @@ fn shown(path: &Path) -> String {
 }
 
 /// Checks the bundle `app` as signed by [`sign`] with `signer`: every Mach-O in it one of
-/// those signed there; each with the hardened runtime and exactly its entitlements; the
-/// bundle and the framework validly signed, strictly and with their nested code, by the
-/// certificate that signed this process, or only valid if it is ad hoc; and `codesign
-/// --verify --strict --deep` content. It reads every file, hundreds of megabytes.
+/// those signed there; each with the hardened runtime and exactly its entitlements, the view
+/// helper none; the framework, the view helper and the bundle validly signed, strictly and
+/// with their nested code, by the certificate that signed this process, or only valid if it is
+/// ad hoc; and `codesign --verify --strict --deep` content. It reads every file, hundreds of
+/// megabytes.
 ///
 /// # Errors
 ///
 /// What is wrong, in words for the person.
 pub(super) fn check(app: &Path, signer: Signer, work: &Path) -> Result<(), String> {
-    check_as(app, signer, work, &|path| {
+    check_as(app, signer, work, &|path, _| {
         signature::check_signed_like_this_app(path).map_err(|e| e.to_string())
     })
 }
 
-/// As [`check`], with `valid` saying whether the framework and the app are validly signed by
-/// whom they must be: a dist checks a newer dist by its team and Apple's notarization (ADR
-/// 0212), and the entitlements by `signer`'s kind.
+/// As [`check`], with `valid` saying whether the framework, the view helper and the app are
+/// validly signed by whom they must be, each as the identifier it is called with:
+/// [`FRAMEWORK_IDENTIFIER`], [`VIEW_HELPER_IDENTIFIER`] and [`IDENTIFIER`]. A dist checks a
+/// newer dist by its team and Apple's notarization (ADR 0212), and the entitlements by
+/// `signer`'s kind.
 ///
 /// # Errors
 ///
@@ -244,7 +272,7 @@ pub(super) fn check_as(
     app: &Path,
     signer: Signer,
     work: &Path,
-    valid: &dyn Fn(&Path) -> Result<(), String>,
+    valid: &dyn Fn(&Path, &str) -> Result<(), String>,
 ) -> Result<(), String> {
     let layout = Layout::of(app);
     let expected = layout.mach_os()?;
@@ -262,12 +290,18 @@ pub(super) fn check_as(
     for (helper, what) in layout.helpers.iter().zip([What::Helper, What::Renderer]) {
         entitled(helper, entitlements(what, signer).0)?;
     }
+    // No entitlements whatever the kind, as `app-bundle.sh check-view-helper` (ADR 0231).
+    entitled(&layout.view_helper, &[])?;
     entitled(&layout.framework, &[])?;
     for library in layout.libraries()? {
         entitled(&library, &[])?;
     }
-    for path in [&layout.framework, &layout.app] {
-        valid(path).map_err(|e| format!("{}: {e}", shown(path)))?;
+    for (path, identifier) in [
+        (&layout.framework, FRAMEWORK_IDENTIFIER),
+        (&layout.view_helper, VIEW_HELPER_IDENTIFIER),
+        (&layout.app, IDENTIFIER),
+    ] {
+        valid(path, identifier).map_err(|e| format!("{}: {e}", shown(path)))?;
     }
     let args: Vec<OsString> = ["--verify", "--strict", "--deep"]
         .map(OsString::from)
@@ -317,9 +351,110 @@ fn mach_os_in(root: &Path) -> Result<Vec<PathBuf>, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
     use oso_platform::signature::Signer;
 
-    use super::{DLV, JIT, PLIST_DLV, PLIST_JIT, PLIST_JIT_DLV, What, entitlements};
+    use super::{
+        DLV, FRAMEWORK_IDENTIFIER, IDENTIFIER, JIT, PLIST_DLV, PLIST_JIT, PLIST_JIT_DLV,
+        VIEW_HELPER, VIEW_HELPER_IDENTIFIER, What, check, check_as, codesign, entitlements,
+        written,
+    };
+    use crate::update::FRAMEWORK;
+    use crate::update::install::tests::app;
+    use crate::update::tests::Scratch;
+
+    /// A stand-in `oso.app`, signed ad hoc as B7b signs it, and an empty directory to check in.
+    fn signed_app(scratch: &Scratch) -> (PathBuf, PathBuf) {
+        let app = app(&scratch.0);
+        let work = scratch.0.join("work");
+        fs::create_dir(&work).unwrap();
+        (app, work)
+    }
+
+    #[test]
+    fn a_bundle_with_the_view_helper_checks_out_each_part_as_its_identifier() {
+        let scratch = Scratch::new("sign-view-helper");
+        let (app, work) = signed_app(&scratch);
+        check(&app, Signer::AdHoc, &work).unwrap();
+        let asked = RefCell::new(Vec::new());
+        check_as(&app, Signer::AdHoc, &work, &|path, identifier| {
+            asked
+                .borrow_mut()
+                .push((path.to_path_buf(), identifier.to_owned()));
+            Ok(())
+        })
+        .unwrap();
+        let frameworks = app.join("Contents/Frameworks");
+        assert_eq!(
+            asked.into_inner(),
+            [
+                (frameworks.join(FRAMEWORK), FRAMEWORK_IDENTIFIER.to_owned()),
+                (app.join(VIEW_HELPER), VIEW_HELPER_IDENTIFIER.to_owned()),
+                (app.clone(), IDENTIFIER.to_owned()),
+            ]
+        );
+        // A dist's refusal of any one of them is the check's.
+        let error = check_as(&app, Signer::AdHoc, &work, &|path, _| {
+            if path.ends_with(VIEW_HELPER) {
+                Err("not notarized".to_owned())
+            } else {
+                Ok(())
+            }
+        })
+        .unwrap_err();
+        assert_eq!(error, "MacOS/oso-view-helper: not notarized");
+    }
+
+    #[test]
+    fn a_bundle_without_the_view_helper_or_with_another_mach_o_is_refused() {
+        let scratch = Scratch::new("sign-odd");
+        let (app, work) = signed_app(&scratch);
+        let helper = app.join(VIEW_HELPER);
+        let kept = scratch.0.join("kept-view-helper");
+        fs::rename(&helper, &kept).unwrap();
+        let error = check(&app, Signer::AdHoc, &work).unwrap_err();
+        assert_eq!(error, "MacOS/oso-view-helper is missing");
+        fs::rename(&kept, &helper).unwrap();
+        // Another Mach-O, wherever it is, even signed like the rest.
+        for odd in ["Contents/MacOS/oso-other-helper", "Contents/Resources/tool"] {
+            let path = app.join(odd);
+            fs::copy(&helper, &path).unwrap();
+            let error = check(&app, Signer::AdHoc, &work).unwrap_err();
+            assert!(
+                error.ends_with("is code that was not signed here"),
+                "{error}"
+            );
+            fs::remove_file(&path).unwrap();
+        }
+        check(&app, Signer::AdHoc, &work).unwrap();
+    }
+
+    #[test]
+    fn a_view_helper_with_entitlements_is_refused() {
+        let scratch = Scratch::new("sign-entitled");
+        let (app, work) = signed_app(&scratch);
+        // The view helper signed with entitlements and the bundle sealed again over it, so that
+        // only the entitlements are wrong.
+        let file = written(Some(("entitlements-dlv.plist", PLIST_DLV)), &work).unwrap();
+        let helper = app.join(VIEW_HELPER);
+        let at = |path: &Path, file: Option<&Path>, identifier| {
+            codesign("-", file, Some(identifier), path, &work).unwrap();
+        };
+        at(&helper, file.as_deref(), VIEW_HELPER_IDENTIFIER);
+        at(&app, file.as_deref(), IDENTIFIER);
+        let error = check(&app, Signer::AdHoc, &work).unwrap_err();
+        assert_eq!(
+            error,
+            format!("MacOS/oso-view-helper: its entitlements are wrong: found {DLV}, wanted none")
+        );
+        // Signed again with none, it checks out.
+        at(&helper, None, VIEW_HELPER_IDENTIFIER);
+        at(&app, file.as_deref(), IDENTIFIER);
+        check(&app, Signer::AdHoc, &work).unwrap();
+    }
 
     /// The keys a plist of the table names, each set to `<true/>`.
     fn keys(plist: &str) -> Vec<&str> {

@@ -46,8 +46,8 @@ fn framework(at: &Path) {
     .unwrap();
 }
 
-/// A stand-in `oso.app` in `dir`, with both helpers and a framework of [`BEFORE`], signed ad
-/// hoc as `just install` signs it: a copy of [`signed`]'s.
+/// A stand-in `oso.app` in `dir`, with both helpers, the view helper and a framework of
+/// [`BEFORE`], signed ad hoc as `just install` signs it: a copy of [`signed`]'s.
 pub(in crate::update) fn app(dir: &Path) -> PathBuf {
     let app = dir.join("apps/oso.app");
     for (path, mode, bytes) in signed() {
@@ -102,6 +102,8 @@ fn make_app(dir: &Path) -> PathBuf {
     let app = dir.join("apps/oso.app");
     fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
     fs::copy(TRUE, app.join("Contents/MacOS/oso")).unwrap();
+    // Every oso.app holds the view helper beside oso (ADR 0231).
+    fs::copy(TRUE, app.join(sign::VIEW_HELPER)).unwrap();
     fs::write(
         app.join("Contents/Info.plist"),
         plist("oso", "io.github.wakamenod.oso"),

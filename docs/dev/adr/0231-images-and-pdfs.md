@@ -561,6 +561,11 @@ Step 3 is three PRs: 3a the platform pieces and the protocol, 3b the helper and 
     `browser-bundle.sh check` fail on a bundle without it, with another Mach-O, or with the
     helper signed otherwise. `packaging/macos/app-bundle-test.sh` checks both scripts on
     stand-in programs signed ad hoc, in `just script-tests`.
+  - Missed here, fixed 2026-12-11: oso's own updater (`oso-browser`'s `update/sign.rs`) did
+    not know the helper, so B7b's CEF install refused any copy that held it, and ADR 0212's
+    dist check every dist. It now signs the helper in B7b as `sign-view-helper` does and
+    checks it as `check-view-helper` does, and a dist's helper by the team, its identifier
+    and notarization.
   - An install replaces the helper while an older oso may run. That oso starts the new helper
     at its next picture. If the protocol changed between the two builds, its requests fail
     until oso is started again. A protocol version in `Hello` is on step 4's list above.

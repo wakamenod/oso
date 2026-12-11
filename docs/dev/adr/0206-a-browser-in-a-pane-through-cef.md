@@ -1188,8 +1188,10 @@ network:
   not held up while the person answers the keychain: in `browser-bundle.sh sign`'s order and options, `-s` the leaf certificate's
   SHA-1 or `-` (`signature::own_signer`; a Developer ID by the leaf's common name, as the shell
   reads `Authority=`), and the entitlements of the table from the same plists, embedded in the
-  binary. Then, as `browser-bundle.sh check`: every Mach-O in the copy, by its magic, one of
-  those signed; each with the hardened runtime and exactly its entitlements, read through the
+  binary. The view helper beside oso (ADR 0231) is signed after the helpers, as
+  `app-bundle.sh sign-view-helper` signs it: its own identifier, no entitlements (added
+  2026-12-11; before, a copy that held it was refused). Then, as `browser-bundle.sh check`:
+  every Mach-O in the copy, by its magic, one of those signed; each with the hardened runtime and exactly its entitlements, read through the
   Security framework, entitlements in another form refused rather than read as none
   (`signature::check_entitlements`); the copy and its framework valid, strictly and with their
   nested code, as this app is signed; and `codesign --verify --strict --deep`. Any failure
