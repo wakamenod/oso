@@ -33,6 +33,7 @@ use super::super::super::App;
 use super::super::Phase;
 use super::NO_PAGE;
 use crate::app::agent::AGENT_VERBS;
+use crate::channel::protocol::browser::Ask;
 use crate::channel::{Connection, Reply};
 use crate::commands::browser::{
     AGENT_SITE_ANSWER, AGENT_SITE_HISTORY, SHOW_SITE_ANSWER, SHOW_SITE_HISTORY,
@@ -64,10 +65,11 @@ pub(in crate::app) struct Asked {
 /// What the agent asked for.
 pub(in crate::app) enum Wants {
     /// To open the address in its page `page`, or a new one, and if `host` is given, to open
-    /// that host off the list.
+    /// that host off the list; its reply then carries the read `read`.
     Open {
         page: Option<u64>,
         host: Option<String>,
+        read: Option<Ask>,
     },
     /// To show the person the address, of `host`, in a page of their own, or in Brave, and
     /// if `keep`, to let agents show them `host` from now on.
@@ -274,8 +276,8 @@ impl App {
     /// The person said `y`: the host is kept, the browser starts if it has not, and the page
     /// opens.
     fn agent_allowed(&mut self, asked: Asked) {
-        let (page, host) = match asked.wants {
-            Wants::Open { page, host } => (page, host),
+        let (page, host, read) = match asked.wants {
+            Wants::Open { page, host, read } => (page, host, read),
             Wants::Show { host, brave, keep } => {
                 let how = super::show::Shown::answered(brave, keep);
                 return self.agent_shown(asked.connection, asked.address, &host, how, asked.reply);
@@ -298,7 +300,7 @@ impl App {
             }
             None => self.agent_log("browser_open: the person started the browser"),
         }
-        self.agent_open_now(asked.connection, asked.address, page, asked.reply);
+        self.agent_open_now(asked.connection, (asked.address, page, read), asked.reply);
     }
 
     /// The person said `n`, or closed the question: a host is refused the connection unasked

@@ -331,3 +331,54 @@ acts that read (see "The tools' descriptions").
   change to the DOM before, is answered `changed: "nothing"`: results shown 1.5 s after a click
   came so, and a read after them found them. oso cannot see a page's own requests from its
   isolated world; a page that shows a spinner or sets `aria-busy` meanwhile is waited for.
+
+## Step 2, as built
+
+- **`browser_read`** (`Look`) takes `page`, `view` (`text`, `tree`, `elements` or `outline`,
+  required), `limit` and `offset`. `browser_text` and `browser_tree` are gone (Q5 (a)): the
+  bridge answers them as unknown tools. A reply says its `view`, and gives the read in the field
+  of that name, fenced as before, with `rows` for the three views of the tree, `offset` and
+  `next_offset`.
+- **`limit`** is 1 KiB to 64 KiB, 8 KiB unless the call says. A `limit` with no `view` is
+  refused: it limits nothing.
+- **The views** (`app/browser/agent/views.rs`) are shaped on the reading thread from one walk
+  of the tree (`agent/tree.rs`); a tree read gives all three, and a later part of any of them
+  comes from what was kept.
+  - `elements` keeps the rows of links, buttons, fields, options, tabs and their kin that have
+    a ref, flat. Rows of one role and name say what holds them: the nearest named row, list
+    item, article, region, form, dialog, group, tab panel or landmark, else the last heading
+    before them. An unnamed row, list item or article is named by its first text, at most 40
+    characters, from a text, cell or heading row and never from inside a field or anything one
+    acts on. Chromium gives a table with no header as a layout table (`LayoutTableRow`), whose
+    rows are named so too, and said as `row`.
+  - `outline` keeps the headings, indented by their level, and the landmarks: `banner`,
+    `navigation`, `main`, `complementary`, `contentinfo` and `search`, and `form` and `region`
+    only if named.
+- **Refs** (`agent/documents.rs`): a page's document is told by the address it was read at, and
+  ends when the page starts loading. Each tree read numbers on from what the document's reads
+  numbered, at most 20,000 nodes. A new document numbers on from the one before, so a page's
+  documents never share a number: a ref of a document gone is refused, "read the page again",
+  and never names a node of the next. A read's refs are kept only if its document is still the
+  page's once the read is shaped.
+- **A read inside a call.** `browser_open`, `browser_click`, `browser_type` and
+  `browser_scroll` take `view` and `limit`. Once an act's wait ends, its reply gets the read's
+  fields beside its own; with no view, an act whose `changed` is `document`, and every
+  `browser_open` once its load ends, gets the outline at most 2 KiB. A read that cannot be made
+  (the page still loads, is being read, did not answer) leaves the call's own fields and says
+  why in `unread`, as the act was done. It ends 9 s after the call came (at least 1 s after it
+  starts), inside the channel's 10 s.
+- **An open whose load CEF told no start of**, as one asked while another load ran, is answered
+  at 8 s as before; if its page has stopped loading by then, it carries its read too.
+- **The descriptions** of the acts end with `LENT` (click and type) and `READS`; `browser_read`
+  ends with `READS`; the read fields are one sentence of their own (`READ_FIELDS`).
+- **Checked in the app** (as step 1's check, `oso mcp` driven by a test client): an open with no
+  view carried the page's outline; an open with `view: "elements"` told three alike `Edit`
+  buttons apart by their table rows, `(in row "User 1")`, and two `Buy` buttons by the heading
+  before each; refs read by the elements view were the same in the tree and outline views, and
+  a `Buy` ref from the open's reply still clicked after two reads; the text came in 8 KiB parts
+  whose `next_offset` went on, and whole with `limit: 65536`; a click to a new document carried
+  its outline, numbered on from the document before, and a ref of that document was then
+  refused; a click with `view: "text"` carried the results shown 400 ms after it (0.56 s); a
+  type with `enter` and `view: "outline"` carried `/done`'s outline (1.02 s); a click to a page
+  served in 10 s answered at 9.01 s with `unread`; `browser_text`, `browser_tree`, an unknown
+  view and a `limit` alone were refused.

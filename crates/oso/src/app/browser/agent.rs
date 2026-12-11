@@ -13,23 +13,26 @@
 //!   and goes on drawing there, never discarded (the author's Q1 (a)).
 //! - Its connection sees only its own pages, by their buffers' ids.
 //! - What a page gives, its title, its address, its text and its tree, is a site's text: read
-//!   off the UI thread, cleaned and fenced (`fence`), and given in parts of at most
-//!   [`MOST_PART`] bytes.
+//!   off the UI thread, cleaned and fenced (`fence`), and given in parts of at most the bytes
+//!   its call asked, 8 KiB unless it said, at most 64 KiB (ADR 0276).
 //! - Every act is a row in `*Browser log*`, with the page and the address without its query or
 //!   fragment, which may hold a token.
 //! - The person may lend a page of their own to an agent (`lending`, B6c), which it then reads
 //!   and acts on as its own, but opens nothing in and never closes.
 
 mod acting;
+mod documents;
 mod fence;
 mod lending;
 mod logging;
+mod opening;
 mod reading;
 mod remembered;
 mod settling;
 mod show;
 mod start;
 mod tree;
+mod views;
 
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
@@ -40,8 +43,7 @@ use serde_json::{Value, json};
 
 use super::super::App;
 use super::{Phase, points};
-use crate::channel::protocol::browser::Call;
-use crate::channel::server::ANSWER_WITHIN;
+use crate::channel::protocol::browser::{Ask, Call};
 use crate::channel::{Connection, Reply};
 
 pub(super) use lending::Loan;
@@ -49,9 +51,6 @@ pub(super) use reading::Done;
 
 /// The most agent's pages open at once (the author's Q7 (a)).
 pub(super) const MOST_PAGES: usize = 4;
-
-/// The most bytes of text, or of a tree's rows, one reply gives.
-const MOST_PART: usize = 64 << 10;
 
 /// The size an agent's page is made at, in pixels, when no window's text gives one.
 pub(super) const SIZE: [u32; 4] = [0, 0, 1280, 800];
@@ -63,11 +62,15 @@ const MOST_REFUSED: usize = 8;
 #[derive(Default)]
 pub(super) struct AgentWork {
     /// `browser_open`s whose reply waits for the page to load.
-    opening: Vec<Opening>,
+    opening: Vec<opening::Opening>,
     /// Text and trees being read.
     reading: Vec<reading::Reading>,
     /// The text and the tree last read of each page, while it shows the same address.
     read: Vec<reading::Read>,
+    /// The document each page shows, by the address it was read at, and the refs its reads
+    /// gave; and the number of the last (ADR 0276, step 2).
+    documents: Vec<documents::Document>,
+    documents_made: u64,
     /// What each page was refused since it last loaded, the newest last, each with its number
     /// in the order noted, and the next number.
     refused: Vec<(BufferId, u64, String)>,
@@ -108,15 +111,6 @@ impl AgentWork {
     }
 }
 
-/// A `browser_open` that waits for its page to load.
-struct Opening {
-    buffer: BufferId,
-    reply: Sender<Reply>,
-    since: Instant,
-    /// Its load has started.
-    started: bool,
-}
-
 impl App {
     /// A browser method of `connection`'s.
     pub(in crate::app) fn browser_for_agent(
@@ -126,20 +120,25 @@ impl App {
         reply: Sender<Reply>,
     ) {
         let answer = match call {
-            Call::Open { address, page } => {
-                return self.agent_open_page(connection, address, page, reply);
+            Call::Open {
+                address,
+                page,
+                read,
+            } => {
+                return self.agent_open_page(connection, (address, page, read), reply);
             }
             Call::Show { address } => return self.agent_show(connection, address, reply),
             Call::Pages => Ok(self.agent_pages_listed(connection)),
-            Call::Text { page, offset } => {
-                return self.agent_read(connection, page, reading::Kind::Text, offset, reply);
-            }
-            Call::Tree { page, offset } => {
-                return self.agent_read(connection, page, reading::Kind::Tree, offset, reply);
+            Call::Read { page, ask, offset } => {
+                return self.agent_read(connection, page, (ask, offset), reply);
             }
             Call::Close { page } => self.agent_close_page(connection, page),
-            Call::Click { page, reference } => {
-                let act = (acting::Act::Click(0), Some(reference));
+            Call::Click {
+                page,
+                reference,
+                read,
+            } => {
+                let act = (acting::Act::Click(0), Some(reference), read);
                 return self.agent_act(connection, page, act, reply);
             }
             Call::Type {
@@ -147,24 +146,26 @@ impl App {
                 reference,
                 text,
                 enter,
+                read,
             } => {
                 let act = acting::Act::Type {
                     node: 0,
                     text,
                     enter,
                 };
-                return self.agent_act(connection, page, (act, Some(reference)), reply);
+                return self.agent_act(connection, page, (act, Some(reference), read), reply);
             }
             Call::Scroll {
                 page,
                 reference,
                 down,
+                read,
             } => {
-                let act = (acting::Act::ScrollPage { down }, reference);
+                let act = (acting::Act::ScrollPage { down }, reference, read);
                 return self.agent_act(connection, page, act, reply);
             }
             Call::Screenshot { page } => {
-                return self.agent_act(connection, page, (acting::Act::Shot, None), reply);
+                return self.agent_act(connection, page, (acting::Act::Shot, None, None), reply);
             }
         };
         let _ = reply.send(answer);
@@ -174,8 +175,7 @@ impl App {
     fn agent_open_page(
         &mut self,
         connection: Connection,
-        address: String,
-        page: Option<u64>,
+        (address, page, read): (String, Option<u64>, Option<Ask>),
         reply: Sender<Reply>,
     ) {
         let host = match self.agent_address_judged(connection, &address, page) {
@@ -199,85 +199,10 @@ impl App {
                 connection,
                 address,
                 reply,
-                wants: start::Wants::Open { page, host },
+                wants: start::Wants::Open { page, host, read },
             });
         }
-        self.agent_open_now(connection, address, page, reply);
-    }
-
-    /// `browser_open` of `address`, checked, once the browser has started or the person let it.
-    fn agent_open_now(
-        &mut self,
-        connection: Connection,
-        address: String,
-        page: Option<u64>,
-        reply: Sender<Reply>,
-    ) {
-        let buffer = match page {
-            Some(page) if self.agent_lent_of(connection, page) => {
-                let _ = reply.send(Err(LENT_OPEN.into()));
-                return;
-            }
-            Some(page) => match self.agent_page_of(connection, page) {
-                Some(buffer) => {
-                    self.agent_load(buffer, &address);
-                    buffer
-                }
-                None => {
-                    let _ = reply.send(Err(NO_PAGE.into()));
-                    return;
-                }
-            },
-            None if self.agent_page_count() >= MOST_PAGES => {
-                let _ = reply.send(Err(format!(
-                    "agents have {MOST_PAGES} pages open, the most at once: close one with browser_close"
-                )));
-                return;
-            }
-            None => {
-                let buffer = self.open_page_buffer(address.clone(), false);
-                if let Some(page) = self.browser.engine.borrow_mut().pages.last_mut() {
-                    page.agent = Some(connection);
-                    // No side's: its session's space lists it (ADR 0253).
-                    page.owners.clear();
-                }
-                buffer
-            }
-        };
-        self.browser
-            .agent
-            .refused
-            .retain(|(page, _, _)| *page != buffer);
-        self.agent_logged(buffer, "browser_open", &address);
-        // An earlier open of the same page is answered by this one's load.
-        if let Some(at) = (self.browser.agent.opening.iter()).position(|open| open.buffer == buffer)
-        {
-            let earlier = self.browser.agent.opening.remove(at);
-            let _ = earlier
-                .reply
-                .send(Err("another browser_open of this page came".into()));
-        }
-        self.browser.agent.opening.push(Opening {
-            buffer,
-            reply,
-            since: Instant::now(),
-            started: false,
-        });
-        self.wake_after(ANSWER_WITHIN);
-        self.sync_pages();
-    }
-
-    /// Loads `address` in the agent's page of `buffer`, or aims it there if it has no browser.
-    fn agent_load(&mut self, buffer: BufferId, address: &str) {
-        let mut engine = self.browser.engine.borrow_mut();
-        let engine = &mut *engine;
-        let Some(page) = (engine.pages.iter_mut()).find(|page| page.buffer == buffer) else {
-            return;
-        };
-        match (page.id, &engine.cef) {
-            (Some(id), Some(cef)) => cef.load(id, address),
-            _ => page.aim(address.to_owned()),
-        }
+        self.agent_open_now(connection, (address, page, read), reply);
     }
 
     /// `browser_pages`: `connection`'s pages, and the sites it may open.
@@ -431,13 +356,7 @@ impl App {
     fn forget_gone_agent_pages(&mut self, live: &[BufferId]) {
         let work = &mut self.browser.agent;
         work.refused.retain(|(buffer, _, _)| live.contains(buffer));
-        let (kept, gone): (Vec<Opening>, Vec<Opening>) = std::mem::take(&mut work.opening)
-            .into_iter()
-            .partition(|open| live.contains(&open.buffer));
-        work.opening = kept;
-        for open in gone {
-            let _ = open.reply.send(Err("the page closed".into()));
-        }
+        self.agent_opens_gone(live);
         self.agent_reads_gone(live);
     }
 
@@ -521,20 +440,13 @@ impl App {
     /// page did not answer.
     fn agent_due(&mut self) {
         let now = Instant::now();
-        let late: Vec<BufferId> = (self.browser.agent.opening.iter())
-            .filter(|open| now.duration_since(open.since) >= ANSWER_WITHIN)
-            .map(|open| open.buffer)
-            .collect();
-        for buffer in late {
-            let fields = self.agent_fields_of(buffer);
-            self.agent_open_answered(buffer, fields);
-        }
+        self.agent_opening_due(now);
         self.agent_reading_due(now);
         self.agent_acting_due(now);
     }
 
     /// The fields of the agent's page of `buffer`, as an open's answer gives them.
-    fn agent_fields_of(&self, buffer: BufferId) -> Reply {
+    pub(super) fn agent_fields_of(&self, buffer: BufferId) -> Reply {
         let engine = self.browser.engine.borrow();
         let page = (engine.pages.iter()).find(|page| page.buffer == buffer && !page.gone);
         let mut fields = page
@@ -544,46 +456,12 @@ impl App {
         Ok(fields)
     }
 
-    /// Answers the open that waits for `buffer`'s page, if one does.
-    fn agent_open_answered(&mut self, buffer: BufferId, answer: Reply) {
-        let opening = &mut self.browser.agent.opening;
-        if let Some(at) = opening.iter().position(|open| open.buffer == buffer) {
-            let _ = opening.remove(at).reply.send(answer);
-        }
-    }
-
     /// The buffer of the agent's page `id`, if it is one; not one lent to an agent.
-    fn agent_buffer(&self, id: PageId) -> Option<BufferId> {
+    pub(super) fn agent_buffer(&self, id: PageId) -> Option<BufferId> {
         let engine = self.browser.engine.borrow();
         (engine.pages.iter())
             .find(|page| page.id == Some(id) && page.agent.is_some())
             .map(|page| page.buffer)
-    }
-
-    /// CEF said `id` started or stopped loading: an open of an agent's page is answered once its
-    /// load ends, and a reading of it ends when another starts.
-    pub(super) fn agent_page_loading(&mut self, id: PageId, loading: bool) {
-        let Some(buffer) = self.agent_buffer(id).or_else(|| self.lent_buffer(id)) else {
-            return;
-        };
-        if loading {
-            self.agent_page_loads(id, buffer);
-            for open in &mut self.browser.agent.opening {
-                if open.buffer == buffer {
-                    open.started = true;
-                }
-            }
-            return;
-        }
-        self.agent_acts_loaded(buffer);
-        self.agent_reads_wait_over(Some(buffer), Instant::now());
-        let started =
-            (self.browser.agent.opening.iter()).any(|open| open.buffer == buffer && open.started);
-        if started {
-            let fields = self.agent_fields_of(buffer);
-            self.agent_logged(buffer, "loaded", "");
-            self.agent_open_answered(buffer, fields);
-        }
     }
 }
 

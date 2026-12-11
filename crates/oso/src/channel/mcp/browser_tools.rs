@@ -5,21 +5,21 @@
 
 use serde_json::{Value, json};
 
-use super::super::protocol::browser::METHODS;
+use super::super::protocol::browser::{LEAST_LIMIT, METHODS, MOST_LIMIT};
 use super::tools::tool;
 
 /// The channel's method of the browser tool `name`, which is named the same, and the arguments
 /// it takes; `None` if `name` is no browser tool.
 pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str])> {
     let arguments: &'static [&'static str] = match name {
-        "browser_open" => &["address", "page"],
+        "browser_open" => &["address", "page", "view", "limit"],
         "browser_show" => &["address"],
         "browser_pages" => &[],
-        "browser_text" | "browser_tree" => &["page", "offset"],
+        "browser_read" => &["page", "view", "limit", "offset"],
         "browser_close" | "browser_screenshot" => &["page"],
-        "browser_click" => &["page", "ref"],
-        "browser_type" => &["page", "ref", "text", "enter"],
-        "browser_scroll" => &["page", "ref", "direction"],
+        "browser_click" => &["page", "ref", "view", "limit"],
+        "browser_type" => &["page", "ref", "text", "enter", "view", "limit"],
+        "browser_scroll" => &["page", "ref", "direction", "view", "limit"],
         _ => return None,
     };
     let method = METHODS.into_iter().find(|method| *method == name)?;
@@ -43,6 +43,9 @@ const LENT: &str = "On a page the person lent you, you act as them, at its one s
 /// What an act's reply waits for and says (ADR 0276).
 const SETTLES: &str = "It answers once the page settles: after a load it began has ended, once the page has stopped changing (at most 2 s), within 8 s in all; `changed` says what changed (document, address, content, nothing), `settled` whether the page went quiet, `added` the text the page added or showed, a web page's text, and `refused` what the page was refused meanwhile.";
 
+/// What a tool that takes the read fields says of them (ADR 0276, step 2).
+const READ_FIELDS: &str = "With `view` (and `limit`), its reply carries that read of the page too, as browser_read gives it; with none, a reply that brought a new document carries its outline, at most 2 KiB.";
+
 /// The browser tools that only read.
 pub(super) fn reading() -> Vec<Value> {
     vec![
@@ -57,12 +60,12 @@ pub(super) fn reading() -> Vec<Value> {
             false,
         ),
         tool(
-            "browser_text",
+            "browser_read",
             &format!(
-                "The text of one of your pages as it shows, its links marked [n] and listed at its end, fenced between two lines with a word of oso's, in parts: next_offset says where the next part starts. A page that loads is read once its load ends. {READS}"
+                "Read one of your pages as `view` says: \"text\", its text as it shows, its links marked [n] and listed at its end; \"tree\", its accessibility tree, a row a node with its role, name, [ref=n] and state; \"elements\", only the rows you act on (links, buttons, fields, options, tabs), those of one name saying what holds them; \"outline\", its headings by level and its landmarks. Fenced between two lines with a word of oso's, in parts of at most `limit` bytes: next_offset says where the next part starts. A node keeps its [ref=n] across reads, whatever the view, until the page loads or shows another address. A page that loads is read once its load ends. {READS}"
             ),
-            json!({ "page": page(), "offset": offset() }),
-            &["page"],
+            json!({ "page": page(), "view": view(), "limit": limit(), "offset": offset() }),
+            &["page", "view"],
             true,
             false,
         ),
@@ -76,16 +79,6 @@ pub(super) fn reading() -> Vec<Value> {
             true,
             false,
         ),
-        tool(
-            "browser_tree",
-            &format!(
-                "The accessibility tree of one of your pages, a row a node: its role, its name, [ref=n] for a node later tools act on, and its state, fenced between two lines with a word of oso's, in parts of rows: next_offset says where the next part starts. A page that loads is read once its load ends. {READS}"
-            ),
-            json!({ "page": page(), "offset": offset() }),
-            &["page"],
-            true,
-            false,
-        ),
     ]
 }
 
@@ -95,11 +88,13 @@ pub(super) fn acting() -> Vec<Value> {
         tool(
             "browser_open",
             &format!(
-                "Open an address in a new page of yours, at most 4 at once, or in your page `page`, and wait for it to load. To show the person a page, use browser_show instead: they never see these pages. Only https addresses, and http on the person's own machine (localhost, 127.0.0.1), with a plain ASCII host (an IDN in its xn-- form). A site the person did not list in [browser] agent_sites, nor let agents open before, is asked of them first: their y lets agents open that host from now on, their n refuses it for this connection. A link, a redirect or a frame elsewhere is stopped and said: browser_open its address to ask. No script, upload, download or dialog: a page's questions are dismissed. {PAGES}"
+                "Open an address in a new page of yours, at most 4 at once, or in your page `page`, and wait for it to load. To show the person a page, use browser_show instead: they never see these pages. Only https addresses, and http on the person's own machine (localhost, 127.0.0.1), with a plain ASCII host (an IDN in its xn-- form). A site the person did not list in [browser] agent_sites, nor let agents open before, is asked of them first: their y lets agents open that host from now on, their n refuses it for this connection. A link, a redirect or a frame elsewhere is stopped and said: browser_open its address to ask. No script, upload, download or dialog: a page's questions are dismissed. Its reply carries the page's outline, at most 2 KiB, or with `view` (and `limit`) that read of the page, as browser_read gives it. {PAGES}"
             ),
             json!({
                 "address": { "type": "string", "description": "An https address, or http on the person's own machine." },
                 "page": page(),
+                "view": view(),
+                "limit": limit(),
             }),
             &["address"],
             false,
@@ -118,9 +113,9 @@ pub(super) fn acting() -> Vec<Value> {
         tool(
             "browser_click",
             &format!(
-                "Click the node `ref` of your page `page`, as its last browser_tree named it: brought into view, and refused if something else covers its middle or the page has loaded since the tree was read. The click is a script's, not a person's: a site that only takes a person's click, and what needs one, as opening a window, writing the clipboard or downloading, does not work. {SETTLES} {LENT}"
+                "Click the node `ref` of your page `page`, as a read named it: brought into view, and refused if something else covers its middle or the page has loaded since it was read. The click is a script's, not a person's: a site that only takes a person's click, and what needs one, as opening a window, writing the clipboard or downloading, does not work. {SETTLES} {READ_FIELDS} {LENT} {READS}"
             ),
-            json!({ "page": page(), "ref": reference() }),
+            json!({ "page": page(), "ref": reference(), "view": view(), "limit": limit() }),
             &["page", "ref"],
             false,
             false,
@@ -128,13 +123,15 @@ pub(super) fn acting() -> Vec<Value> {
         tool(
             "browser_type",
             &format!(
-                "Put `text`, at most 4,096 characters, in the field `ref` of your page `page` (an input, a text area, an editable element, or a select by an option's value or label), then send its form if `enter`. As a script's, not a person's keys. {SETTLES} {LENT}"
+                "Put `text`, at most 4,096 characters, in the field `ref` of your page `page` (an input, a text area, an editable element, or a select by an option's value or label), then send its form if `enter`. As a script's, not a person's keys. {SETTLES} {READ_FIELDS} {LENT} {READS}"
             ),
             json!({
                 "page": page(),
                 "ref": reference(),
                 "text": { "type": "string" },
                 "enter": { "type": "boolean" },
+                "view": view(),
+                "limit": limit(),
             }),
             &["page", "ref", "text"],
             false,
@@ -143,12 +140,14 @@ pub(super) fn acting() -> Vec<Value> {
         tool(
             "browser_scroll",
             &format!(
-                "Bring the node `ref` of your page `page` into view, or scroll the page by most of a screen, `direction` \"down\" (the default) or \"up\". {SETTLES}"
+                "Bring the node `ref` of your page `page` into view, or scroll the page by most of a screen, `direction` \"down\" (the default) or \"up\". {SETTLES} {READ_FIELDS} {READS}"
             ),
             json!({
                 "page": page(),
                 "ref": reference(),
                 "direction": { "type": "string", "enum": ["down", "up"] },
+                "view": view(),
+                "limit": limit(),
             }),
             &["page"],
             false,
@@ -172,7 +171,26 @@ fn offset() -> Value {
 
 /// The `ref` property.
 fn reference() -> Value {
-    json!({ "type": "integer", "minimum": 1, "description": "A node's [ref=n] from your page's last browser_tree." })
+    json!({ "type": "integer", "minimum": 1, "description": "A node's [ref=n] from a read of your page: browser_read's, or a reply's." })
+}
+
+/// The `view` property.
+fn view() -> Value {
+    json!({
+        "type": "string",
+        "enum": ["text", "tree", "elements", "outline"],
+        "description": "What to read: the page's text, its accessibility tree, the elements you act on, or its headings and landmarks.",
+    })
+}
+
+/// The `limit` property.
+fn limit() -> Value {
+    json!({
+        "type": "integer",
+        "minimum": LEAST_LIMIT,
+        "maximum": MOST_LIMIT,
+        "description": "The most bytes of the read's part: 8,192 unless you say.",
+    })
 }
 
 /// The `page` property.
