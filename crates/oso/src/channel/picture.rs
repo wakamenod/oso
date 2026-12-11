@@ -435,6 +435,7 @@ pub fn submit_failed(error: &CaptureError) -> &'static str {
         CaptureError::UnsupportedFormat(_) => FORMAT,
         CaptureError::Outside => NOTHING,
         CaptureError::Gpu(_) => FAILED,
+        CaptureError::Size { .. } => FAILED,
     }
 }
 

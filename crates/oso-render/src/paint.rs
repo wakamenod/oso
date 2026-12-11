@@ -80,6 +80,27 @@ impl Painter {
         self.text.resize(queue, width, height);
     }
 
+    /// Runs `draw` for a target of `size` pixels rather than the surface's (ADR 0263): the
+    /// projection set to `size` and the peeks' shaped rows in place of the window's. Both are
+    /// put back after, the projection to the surface's `surface`. The glyph atlas is shared.
+    ///
+    /// `draw` must submit what it records: the projection is a write to the queue, so a submit
+    /// after it is put back would draw at the surface's size.
+    pub(crate) fn sized<R>(
+        &mut self,
+        queue: &wgpu::Queue,
+        (width, height): (u32, u32),
+        surface: (u32, u32),
+        draw: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        self.resize(queue, width as f32, height as f32);
+        self.scene.swap_rows();
+        let drawn = draw(self);
+        self.scene.swap_rows();
+        self.resize(queue, surface.0 as f32, surface.1 as f32);
+        drawn
+    }
+
     /// Draws from the next frame on in `theme` (ADR 0089). Shaped rows and glyphs stay.
     pub(crate) fn set_theme(&mut self, queue: &wgpu::Queue, theme: Theme) {
         self.text.set_look(queue, theme.text(), self.dim);
@@ -203,6 +224,7 @@ mod tests {
 
     mod images;
     mod rules;
+    mod sized;
     mod translucent;
 
     const WIDTH: u32 = 128;
