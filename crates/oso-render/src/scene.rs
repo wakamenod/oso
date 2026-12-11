@@ -30,7 +30,7 @@ use crate::atlas::AtlasGlyph;
 use crate::cells::Decode;
 use crate::image::ImageDraw;
 use crate::pane::{CursorStyle, Face, Pane, PaneContent, Span};
-use crate::rows::{Rows, ShapedRow};
+use crate::rows::{Rows, ShapedRow, Store};
 use crate::shape::{MAX_ROUNDED, Rect, Rounded, Wave};
 use crate::sprite::GlyphRef;
 use crate::text::{GlyphInstance, Layout, TextSystems};
@@ -410,8 +410,8 @@ impl Scene {
                 });
             }
             let draws = &mut self.draws;
-            (self.shaping).draw(pane.id, |rows| {
-                draw_pane(draws, pane, metrics, rows, systems, glyphs);
+            (self.shaping).draw(pane.id, |rows, store| {
+                draw_pane(draws, pane, metrics, (rows, store), systems, glyphs);
             });
             if let Some(layer) = self.layers.last_mut() {
                 layer.rects.end = self.draws.rects.len() as u32;
@@ -437,15 +437,19 @@ fn overlap(a: CellRect, b: CellRect) -> bool {
     along(a.row, a.rows, b.row, b.rows) && along(a.column, a.columns, b.column, b.columns)
 }
 
-/// Draws `pane` in the base cells `metrics`, a window's scaled lines in `scaled` (ADR 0246).
+/// Draws `pane` in the base cells `metrics`, a window's scaled lines in `scaled` (ADR 0246),
+/// with its `rows`, which let go of a buffer's rows to `store` if it shows something else now.
 fn draw_pane<G: GlyphSource>(
     draws: &mut Draws,
     pane: &Pane<'_>,
     (metrics, scaled): (CellMetrics, CellMetrics),
-    rows: &mut Rows,
+    (rows, store): (&mut Rows, &mut Store),
     systems: &mut TextSystems<'_>,
     glyphs: &mut G,
 ) {
+    if !matches!(pane.content, PaneContent::Text(_)) {
+        rows.spill(store);
+    }
     // A float at point off the grid, its panel and content with it (ADR 0246).
     let unscrolled = Layout::new(metrics, pane.region, ViewTop::default()).moved(pane.rows.down());
     // A text pane's cursor box is filled last, over its background and boxes, and
@@ -463,7 +467,7 @@ fn draw_pane<G: GlyphSource>(
                 draws,
                 (pane, view),
                 placed,
-                (metrics, rows),
+                (metrics, (rows, store)),
                 (systems, glyphs),
             );
         }
@@ -672,7 +676,12 @@ mod tests {
     }
 
     pub(super) fn view(buffer: &Buffer) -> PaneContent<'static> {
-        PaneContent::Text(TextView {
+        PaneContent::Text(text_view(buffer))
+    }
+
+    /// A plain view of `buffer` from its top, a cursor past its end.
+    pub(super) fn text_view(buffer: &Buffer) -> TextView<'static> {
+        TextView {
             display: buffer.display(),
             buffer: id(),
             revision: 1,
@@ -690,8 +699,9 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
-        })
+        }
     }
 
     pub(super) fn pane<'a>(
@@ -818,6 +828,7 @@ mod tests {
                     styled: false,
                     sprites: Default::default(),
                     pictures: &[],
+                    secret: false,
                     looks: &[],
                 })
             };
@@ -919,6 +930,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 2, 4), 0, content)];
@@ -1302,6 +1314,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 3), 0, content)];
@@ -1345,6 +1358,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 3), 0, content)];
@@ -1389,6 +1403,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 3), 0, content)];
@@ -1479,6 +1494,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 120), 0, content)];
@@ -1521,6 +1537,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let panes = [pane(0, rect(1, 1, 1, 3), 0, content)];
@@ -1560,6 +1577,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 2, 8), 0, content)];
@@ -1602,6 +1620,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 12), 0, content)];
@@ -1639,6 +1658,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let mut panes = [pane(0, rect(1, 1, 2, 8), 0, content)];
@@ -1696,6 +1716,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let panes = [pane(0, rect(0, 0, 1, 10), 0, content)];
@@ -1744,6 +1765,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                secret: false,
                 looks: &[],
             })
         };
@@ -1804,6 +1826,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let mut scene = Scene::new(LIMITS, theme());
@@ -1864,6 +1887,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let mut scene = Scene::new(LIMITS, theme());
@@ -1908,6 +1932,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let panes = [pane(0, rect(0, 0, rows, columns), 0, content)];
@@ -1932,7 +1957,11 @@ mod tests {
             8,
             "every row at first"
         );
-        let counted = |shaped, reused| RowWork { shaped, reused };
+        let counted = |shaped, reused| RowWork {
+            shaped,
+            reused,
+            restored: 0,
+        };
         assert_eq!(scene.row_work(), counted(8, 0));
         for typed in 0..3 {
             editor.begin_undo_group();
@@ -1983,6 +2012,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                secret: false,
                 looks: &[],
             });
             let panes = [pane(0, rect(0, 0, 40, 20), 0, content)];
@@ -2034,6 +2064,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                secret: false,
                 looks: &[],
             });
             let panes = [pane(0, rect(0, 0, 40, 20), 0, content)];
@@ -2080,6 +2111,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                secret: false,
                 looks: &[],
             });
             let panes = [pane(0, rect(0, 0, 20, 40), 0, content)];
@@ -2120,6 +2152,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                secret: false,
                 looks: &[],
             })
         };
@@ -2168,6 +2201,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let mut scene = Scene::new(LIMITS, theme());
@@ -2211,6 +2245,7 @@ mod tests {
                 styled: false,
                 sprites: Default::default(),
                 pictures: &[],
+                secret: false,
                 looks: &[],
             })
         };
@@ -2381,6 +2416,7 @@ mod tests {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         });
         let mut panes = [pane(0, rect(0, 0, 2, 200), 0, content)];

@@ -283,7 +283,7 @@ pub(super) fn draw_grid<G: GlyphSource>(
             break;
         }
     }
-    rows.evict(shown.len(), 0..=shown.len());
+    rows.evict(shown.len(), 0..=shown.len(), None);
     draws.held -= held;
     if let Some((row, columns)) = preedit {
         let line = line_width(metrics);

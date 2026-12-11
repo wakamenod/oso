@@ -66,7 +66,7 @@ pub(super) fn draw_lines<G: GlyphSource>(
         }
     }
     let shown = lines.len().min(shown);
-    rows.evict(shown, 0..=shown.saturating_mul(2));
+    rows.evict(shown, 0..=shown.saturating_mul(2), None);
 }
 
 #[cfg(test)]

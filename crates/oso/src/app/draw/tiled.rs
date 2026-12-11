@@ -552,6 +552,7 @@ fn text<'a>(
         },
         sprites: sprites(drawn.looks.marks_as_text, &cells.marks),
         pictures: &[],
+        secret: buffer.is_secret(),
         looks: &cells.copy.cells,
     })
 }

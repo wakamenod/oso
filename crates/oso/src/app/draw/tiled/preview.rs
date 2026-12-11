@@ -82,6 +82,8 @@ pub(super) fn excerpt<'a>(
         marks: TextMarks::default(),
         sprites: Default::default(),
         pictures: &[],
+        // A file's lines, which may hold secrets: kept out of the renderer's store of rows.
+        secret: true,
         looks: &[],
     }))
 }
@@ -115,6 +117,8 @@ pub(super) fn insertion<'a>(
         marks: TextMarks::default(),
         sprites: Default::default(),
         pictures: &[],
+        // A kill ring's entry, which may hold secrets: kept out of the renderer's store of rows.
+        secret: true,
         looks: &[],
     }))
 }

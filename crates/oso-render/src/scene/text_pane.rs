@@ -26,7 +26,7 @@ use super::rules::draw_rules;
 use super::{Covered, Draws, Fade, GlyphSource, RowFaces, line_width};
 use crate::grid::PlacedGlyph;
 use crate::pane::{CursorStyle, Face, Pane, PaneContent, Rules, TextView};
-use crate::rows::{Rows, ShapedRow};
+use crate::rows::{Rows, ShapedRow, Store};
 use crate::text::{Layout, TextSystems};
 use oso_core::window::ScreenRow;
 
@@ -35,7 +35,7 @@ pub(super) fn draw_text_pane<G: GlyphSource>(
     draws: &mut Draws,
     (pane, view): (&Pane<'_>, &TextView<'_>),
     (unscrolled, cursor, hollow, held): (&Layout, Option<CellRect>, bool, usize),
-    (metrics, rows): (CellMetrics, &mut Rows),
+    (metrics, rows): (CellMetrics, (&mut Rows, &mut Store)),
     (systems, glyphs): (&mut TextSystems<'_>, &mut G),
 ) {
     draw_fills(draws, (view, pane), (unscrolled, cursor), metrics);
@@ -174,11 +174,11 @@ pub(super) fn draw_fills(
 }
 
 /// Starts `rows` on `view`'s buffer as it shows now: its revision, folds and conceals, and how
-/// it draws whitespace and sprites.
-fn begin_rows(rows: &mut Rows, view: &TextView) {
+/// it draws whitespace and sprites. Another buffer's rows go to `store` (ADR 0274).
+fn begin_rows(rows: &mut Rows, view: &TextView, store: &mut Store) {
     rows.set_whitespace(view.whitespace);
     rows.set_sprites(&view.sprites);
-    rows.begin(view.buffer, view.revision);
+    rows.begin_buffer((view.buffer, view.revision, view.secret), store);
     rows.set_folds(view.display.fold_revision());
     rows.set_conceals(view.display.conceal_revision());
 }
@@ -191,12 +191,12 @@ pub(super) fn draw_text<G: GlyphSource>(
     view: &TextView,
     pane: &Pane<'_>,
     layout: &Layout,
-    rows: &mut Rows,
+    (rows, store): (&mut Rows, &mut Store),
     systems: &mut TextSystems<'_>,
     glyphs: &mut G,
 ) {
     let display = &view.display;
-    begin_rows(rows, view);
+    begin_rows(rows, view, store);
     let screen = view.screen;
     // From the window's left column; 0 while wrapped.
     let shaped = layout.shaped_columns();
@@ -208,7 +208,7 @@ pub(super) fn draw_text<G: GlyphSource>(
         rows: shown.len(),
         ..pane.region
     };
-    // The key of each row, its line and first column shaped (`Rows::view_row`).
+    // The key of each row, its line and first column shaped (`Rows::view_row_in`).
     let columns_of = |row: &ScreenRow| {
         let limit = screen.text_end(row);
         row.column + shaped.start..row.column.saturating_add(shaped.end).min(limit)
@@ -240,12 +240,13 @@ pub(super) fn draw_text<G: GlyphSource>(
             .filter(|(at, _)| at.0.row == row.line)
             .map(|((at, _), preedit)| (at.column, preedit));
         let line = (row.line, columns);
-        let shaped_row = rows.view_row(
+        let shaped_row = rows.view_row_in(
             display,
             line,
             (mark, Some(index)),
             (spliced, styles),
             (systems.of(row.scaled), row.scaled),
+            store,
         );
         // Its cells are where its screen places it, a scaled line's its own (ADR 0246), and
         // its columns count from its first cluster's.
@@ -277,7 +278,7 @@ pub(super) fn draw_text<G: GlyphSource>(
     draws.faded = faded;
     if let (Some(first), Some(last)) = (shown.first(), shown.last()) {
         let near = first.line.saturating_sub(shown.len())..=last.line.saturating_add(shown.len());
-        rows.evict(shown.len(), near);
+        rows.evict(shown.len(), near, Some(store));
     }
 }
 

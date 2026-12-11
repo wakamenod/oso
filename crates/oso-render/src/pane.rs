@@ -155,6 +155,9 @@ pub struct TextView<'a> {
     /// a picture a message brought (ADR 0231, step 8). A block's row holds no text, so nothing
     /// else draws there.
     pub pictures: &'a [RowPicture<'a>],
+    /// Whether the buffer may hold secrets (ADR 0028): its shaped rows then never go to the
+    /// store of rows shown before, which outlives the buffer (ADR 0274).
+    pub secret: bool,
 }
 
 /// A picture over the row of a block below a line (ADR 0250), as tall as the block

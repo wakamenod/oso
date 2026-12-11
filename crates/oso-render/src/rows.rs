@@ -43,6 +43,10 @@
 //!   [`RowInput`] when it changes.
 //! - A scaled line's row (ADR 0246) is shaped by the scaled font's text system, placed in its
 //!   wider cells, and its glyphs keyed as scaled; a row kept at the other scale is shaped again.
+//! - A buffer's view row let go, past the rows kept near the view or when its window shows
+//!   another buffer, goes to the [`Store`] behind every pane's cache, which keeps rows by their
+//!   input, so text the screen has shown before is not shaped again (ADR 0274). A buffer that may
+//!   hold secrets keeps out of it.
 
 use std::collections::HashMap;
 use std::ops::{Range, RangeInclusive};
@@ -60,10 +64,13 @@ mod looks;
 mod pieces;
 mod read;
 mod sprites;
+mod store;
 
 use looks::RowLooks;
 use pieces::{KEPT_PIECE_BYTES, Pieces, shape_pieces};
 use sprites::place_sprites;
+use store::Input;
+pub(crate) use store::Store;
 
 /// The characters shaped per row, per column shaped. Real text has at most
 /// three or so; past this budget, a cluster of several characters is shaped by
@@ -181,6 +188,12 @@ pub(crate) struct Rows {
     /// Rows drawn as they were shaped before, since the cache was created, for the frame's
     /// counts.
     reused: u64,
+    /// Rows taken from the [`Store`] rather than shaped, since the cache was created, for the
+    /// frame's counts.
+    restored: u64,
+    /// Whether the buffer whose rows these are may hold secrets: its rows then never go to the
+    /// [`Store`], nor come from it.
+    secret: bool,
     /// Whether a buffer's rows mark whitespace (ADR 0097).
     whitespace: bool,
     /// Which marks a buffer's rows draw as images (ADR 0231).
@@ -256,19 +269,41 @@ impl Rows {
         }
     }
 
-    /// Starts a frame of `buffer` at `revision`: another buffer's rows and
-    /// kept pieces are dropped, and the pieces of another revision.
-    pub(crate) fn begin(&mut self, buffer: BufferId, revision: u64) {
+    /// Starts a frame of `buffer` at `revision`, which may hold secrets if `secret`: another
+    /// buffer's rows go to `store`, unless it may hold secrets, and kept pieces are dropped, and
+    /// the pieces of another revision.
+    pub(crate) fn begin_buffer(
+        &mut self,
+        (buffer, revision, secret): (BufferId, u64, bool),
+        store: &mut Store,
+    ) {
         self.frame += 1;
         let from_grid = self.grid.take().is_some();
         if self.buffer != Some(buffer) || from_grid {
-            self.buffer = Some(buffer);
+            self.spill(store);
             self.rows.clear();
             self.pieces.clear();
+            self.buffer = Some(buffer);
         } else if self.revision != revision {
             self.pieces.clear();
         }
         self.revision = revision;
+        self.secret = secret;
+    }
+
+    /// Lets go of a buffer's rows and kept pieces, the rows to `store` unless it may hold
+    /// secrets: for when the pane shows something else, or goes. Rows of anything else stay.
+    pub(crate) fn spill(&mut self, store: &mut Store) {
+        if self.buffer.take().is_none() {
+            return;
+        }
+        if !self.secret {
+            for (_, row) in self.rows.drain() {
+                store.put(row);
+            }
+        }
+        self.rows.clear();
+        self.pieces.clear();
     }
 
     /// Starts a frame of text that is no buffer's. Rows left from a buffer are
@@ -321,7 +356,7 @@ impl Rows {
                 boxes: &mut self.boxes,
             });
             self.revision = generation;
-            self.keep(key, 0..columns, (system, false), false);
+            self.keep(key, 0..columns, (system, false), (false, None));
         }
         let frame = self.frame;
         let shaped = self.rows.entry(key).or_default();
@@ -332,25 +367,36 @@ impl Rows {
     /// Drops cached rows once there are many more of them than the `shown` rows: those whose
     /// line is outside `near`, a screen either side of the view, as rows were kept before they
     /// were keyed by line, and if that is not enough, all this frame did not draw, as a long
-    /// wrapped line's rows are all of one line. The kept pieces go with them.
-    pub(crate) fn evict(&mut self, shown: usize, near: RangeInclusive<usize>) {
+    /// wrapped line's rows are all of one line. The kept pieces go with them. A buffer's rows go
+    /// to `store`, if given, unless it may hold secrets.
+    pub(crate) fn evict(
+        &mut self,
+        shown: usize,
+        near: RangeInclusive<usize>,
+        mut store: Option<&mut Store>,
+    ) {
         // Three screens, twice over: so a page or two each way and a jump back stay shaped.
         let limit = 6 * shown + 64;
         if self.rows.len() > limit {
+            if self.buffer.is_none() || self.secret {
+                store = None;
+            }
             let frame = self.frame;
-            self.rows
-                .retain(|key, row| row.used == frame || near.contains(&key.0));
+            let mut put = |row| {
+                if let Some(store) = store.as_deref_mut() {
+                    store.put(row);
+                }
+            };
+            let far = self
+                .rows
+                .extract_if(|key, row| row.used != frame && !near.contains(&key.0));
+            far.for_each(|(_, row)| put(row));
             if self.rows.len() > limit {
-                self.rows.retain(|_, row| row.used == frame);
+                let undrawn = self.rows.extract_if(|_, row| row.used != frame);
+                undrawn.for_each(|(_, row)| put(row));
             }
             self.pieces.clear();
         }
-    }
-
-    /// How many rows are cached, for tests.
-    #[cfg(test)]
-    pub(crate) fn len(&self) -> usize {
-        self.rows.len()
     }
 
     /// Rows shaped so far.
@@ -363,23 +409,9 @@ impl Rows {
         self.reused
     }
 
-    /// The shaped `columns` of logical line `line`, with no wrap mark.
-    #[cfg(test)]
-    pub(crate) fn row(
-        &mut self,
-        display: &DisplaySnapshot,
-        line: usize,
-        columns: Range<usize>,
-        preedit: Option<(usize, &Preedit)>,
-        system: &mut dyn TextSystem,
-    ) -> &ShapedRow {
-        self.view_row(
-            display,
-            (line, columns),
-            (None, None),
-            (preedit, None),
-            (system, false),
-        )
+    /// Rows taken from the [`Store`] so far, with no call to the shaper.
+    pub(crate) fn restored_count(&self) -> u64 {
+        self.restored
     }
 
     /// The shaped `columns` of logical line `line`, the clusters that start in them, and
@@ -389,14 +421,17 @@ impl Rows {
     /// as they were. A row with no entry takes the one its place on the screen, `slot`, had
     /// in the last frame, and is compared with it. A `preedit` goes in at its column, and its
     /// text is in the styles `styles` gives it, if its view has any. `system` shapes it, a
-    /// scaled line's if `scaled` (ADR 0246); a row kept at the other scale is shaped again.
-    pub(crate) fn view_row(
+    /// scaled line's if `scaled` (ADR 0246); a row kept at the other scale is shaped again. A row
+    /// to shape is taken from `store` if it has one of the same input, unless the buffer may hold
+    /// secrets.
+    pub(crate) fn view_row_in(
         &mut self,
         display: &DisplaySnapshot,
         (line, columns): (usize, Range<usize>),
         (mark, slot): (Option<usize>, Option<usize>),
         (preedit, styles): (Option<(usize, &Preedit)>, Option<&Highlights>),
         (system, scaled): (&mut dyn TextSystem, bool),
+        store: &mut Store,
     ) -> &ShapedRow {
         let key = (line, columns.start);
         if let Some(slot) = slot {
@@ -427,7 +462,8 @@ impl Rows {
         if let Some(highlights) = styles.filter(|_| preedit.is_none()) {
             self.put_looks(highlights);
         }
-        let shaped = self.keep(key, columns, (system, scaled), false);
+        let store = (!self.secret).then_some(store);
+        let shaped = self.keep(key, columns, (system, scaled), (false, store));
         shaped.spliced = preedit.is_some();
         shaped.mark = mark;
         shaped
@@ -445,7 +481,7 @@ impl Rows {
         system: &mut dyn TextSystem,
     ) -> &ShapedRow {
         self.read_line(spans, marks, end);
-        self.keep((row, 0), 0..end, (system, false), true)
+        self.keep((row, 0), 0..end, (system, false), (true, None))
     }
 
     /// Notes the keys this frame draws, before it draws them, so that a row takes the entry of
@@ -483,27 +519,36 @@ impl Rows {
     /// already has the same input. A short line of one piece, such as a line number, is a
     /// piece kept by its text too, so a scroll that moves numbers to other rows shapes only
     /// the new one, and a number that changes face shapes nothing (ADR 0105). A scaled line's
-    /// row is shaped by `system`, the scaled one, and placed in its cells (ADR 0246).
+    /// row is shaped by `system`, the scaled one, and placed in its cells (ADR 0246). A row to
+    /// shape is taken from `store`, if given and it has one of the same input (ADR 0274).
     fn keep(
         &mut self,
         key: (usize, usize),
         columns: Range<usize>,
         (system, scaled): (&mut dyn TextSystem, bool),
-        line: bool,
+        (line, store): (bool, Option<&mut Store>),
     ) -> &mut ShapedRow {
         let kept_whole = line && self.text.len() <= KEPT_PIECE_BYTES;
         if self.breaks.len() == 1 && !kept_whole {
             self.breaks.clear();
         }
         let revision = self.revision;
+        let input = Input {
+            text: &self.text,
+            graphemes: &self.graphemes,
+            breaks: &self.breaks,
+            styles: &self.looks.styles,
+            sprites: &self.sprites_at,
+            scaled,
+        };
         let shaped = self.rows.entry(key).or_default();
-        if shaped.text != self.text
-            || shaped.graphemes != self.graphemes
-            || shaped.breaks != self.breaks
-            || shaped.styles() != self.looks.styles
-            || shaped.sprites != self.sprites_at
-            || shaped.scaled != scaled
-        {
+        let restored = (shaped.input() != input)
+            .then(|| store.and_then(|store| store.take(input)))
+            .flatten();
+        if let Some(row) = restored {
+            self.restored += 1;
+            *shaped = row;
+        } else if shaped.input() != input {
             self.shaped += 1;
             shape_pieces(
                 (&mut *system, scaled),
@@ -551,7 +596,52 @@ impl Rows {
 }
 
 #[cfg(test)]
+impl Rows {
+    /// Starts a frame of `buffer` at `revision`, which holds no secrets, with no store, for tests.
+    pub(crate) fn begin(&mut self, buffer: BufferId, revision: u64) {
+        self.begin_buffer((buffer, revision, false), &mut Store::default());
+    }
+
+    /// How many rows are cached, for tests.
+    pub(crate) fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// The shaped `columns` of logical line `line`, with no wrap mark.
+    pub(crate) fn row(
+        &mut self,
+        display: &DisplaySnapshot,
+        line: usize,
+        columns: Range<usize>,
+        preedit: Option<(usize, &Preedit)>,
+        system: &mut dyn TextSystem,
+    ) -> &ShapedRow {
+        self.view_row(
+            display,
+            (line, columns),
+            (None, None),
+            (preedit, None),
+            (system, false),
+        )
+    }
+
+    /// [`Rows::view_row_in`] with no store, for tests.
+    pub(crate) fn view_row(
+        &mut self,
+        display: &DisplaySnapshot,
+        line: (usize, Range<usize>),
+        place: (Option<usize>, Option<usize>),
+        look: (Option<(usize, &Preedit)>, Option<&Highlights>),
+        shaper: (&mut dyn TextSystem, bool),
+    ) -> &ShapedRow {
+        self.view_row_in(display, line, place, look, shaper, &mut Store::default())
+    }
+}
+
+#[cfg(test)]
 mod scaled_tests;
+#[cfg(test)]
+mod store_tests;
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -1315,7 +1405,7 @@ pub(crate) mod tests {
         rows.begin(buffer_id(), 2);
         rows.row(&display, 70, 0..128, None, &mut system);
         assert_eq!(system.shaped.len(), 6, "a new revision shapes them again");
-        rows.evict(1, 70..=70);
+        rows.evict(1, 70..=70, None);
         rows.row(&display, 71, 0..128, None, &mut system);
         assert_eq!(system.shaped.len(), 9, "evicted rows take their pieces");
     }

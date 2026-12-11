@@ -111,6 +111,7 @@ fn text_pane<'a>(
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         }),
     }
@@ -355,6 +356,10 @@ fn theme_samples() {
 
 /// A frame of two windows side by side, the left one selected with `Agent` and a warning on
 /// its modeline, a divider between them, in `theme` (ADR 0112).
+#[expect(
+    clippy::too_many_lines,
+    reason = "the sample's panes, each listed in full"
+)]
 fn split_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
     let buffer = Buffer::from_text("sample.rs", TEXT);
     let half = COLUMNS / 2;
@@ -383,6 +388,7 @@ fn split_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         })
     };

@@ -97,6 +97,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         marks: TextMarks::NONE,
         sprites: Default::default(),
         pictures: &[],
+        secret: buffer.is_secret(),
         looks,
     };
     list.push(Pane {

@@ -141,6 +141,7 @@ fn frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
             styled: false,
             sprites: Default::default(),
             pictures: &[],
+            secret: false,
             looks: &[],
         }),
     };

@@ -123,7 +123,14 @@ pub(super) fn preview_panes<'a>(
             // Its rows are shaped in a pane of their own, so the prompt's id only names them.
             // An excerpt is not parsed, so it shows uncoloured.
             let shown = (prompt.buffer(), revision, cursor);
-            let view = hollow(display, screen, shown, (screens.preview_fills, None), false);
+            // A file's lines, which may hold secrets: kept out of the renderer's store of rows.
+            let view = hollow(
+                display,
+                screen,
+                shown,
+                (screens.preview_fills, None),
+                (false, true),
+            );
             pane(EXCERPT_PANE, preview, PaneContent::Text(view))
         }
         Some(Preview::Buffer { id, cursor, .. }) => {
@@ -137,7 +144,13 @@ pub(super) fn preview_panes<'a>(
             let shown = (id, buffer.revision(), cursor);
             let fills = screens.preview_fills;
             let look = (fills, buffer.highlights());
-            let view = hollow(display, screen, shown, look, styled(buffer));
+            let view = hollow(
+                display,
+                screen,
+                shown,
+                look,
+                (styled(buffer), buffer.is_secret()),
+            );
             let number = u32::try_from(id.get()).unwrap_or(u32::MAX);
             pane(
                 PREVIEW_PANES.saturating_add(number),
@@ -150,15 +163,15 @@ pub(super) fn preview_panes<'a>(
 }
 
 /// A preview's view of a buffer's `display` as `screen` shows it: the buffer, its revision and
-/// its cursor in `shown`, hollow and read-only, with `fills` behind its text, `highlights` and
-/// whether they give it styles.
+/// its cursor in `shown`, hollow and read-only, with `fills` behind its text, `highlights`,
+/// whether they give it styles and whether it may hold secrets.
 /// Floats have no visual aids (ADR 0097), and a preview no diagnostics.
 fn hollow<'a>(
     display: DisplaySnapshot,
     screen: &'a Screen,
     (buffer, revision, cursor): (BufferId, u64, DisplayPoint),
     (fills, highlights): (&'a [(Face, &'a [CellRect])], Option<&'a Highlights>),
-    styled: bool,
+    (styled, secret): (bool, bool),
 ) -> TextView<'a> {
     TextView {
         display,
@@ -178,6 +191,7 @@ fn hollow<'a>(
         marks: TextMarks::NONE,
         sprites: Default::default(),
         pictures: &[],
+        secret,
         looks: &[],
     }
 }

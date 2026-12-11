@@ -36,6 +36,15 @@ pub(super) struct RowLooks {
 }
 
 impl RowLooks {
+    /// About the memory it holds, for the store's budget.
+    pub(super) fn bytes(&self) -> usize {
+        use std::mem::size_of;
+        size_of::<Self>()
+            + self.changes.capacity() * size_of::<(usize, Look)>()
+            + self.styles.capacity() * size_of::<(u32, FontStyle)>()
+            + (self.underlines.capacity() + self.strikes.capacity()) * size_of::<(usize, usize)>()
+    }
+
     pub(super) fn clear(&mut self) {
         self.changes.clear();
         self.styles.clear();
