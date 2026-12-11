@@ -1,6 +1,6 @@
 # 0212. A dist updates itself
 
-- Status: Accepted (the author, 2026-12-02); steps 1, 2 and 3 built
+- Status: Accepted (the author, 2026-12-02), amended by 0270; steps 1, 2 and 3 built
 - Date: 2026-12-02
 
 ## Context
@@ -45,6 +45,7 @@ The route is not trusted: a dist install takes a build only for what it can chec
   `io.github.wakamenod.oso.dists`, account `OWNER/DISTS`, the token as its password. The person
   adds it once with `security add-generic-password -s io.github.wakamenod.oso.dists -a OWNER/DISTS
   -T /path/to/oso.app -w`, which asks for the token rather than taking it on the command line.
+  (Since ADR 0270, `dist-install.sh` makes this item at the first install.)
   `-T` lets oso alone read it without a dialog; another program asks the person first. The
   access is by oso's designated requirement (its identifier and Team ID), so a newer dist reads
   it too.

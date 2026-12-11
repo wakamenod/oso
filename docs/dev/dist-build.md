@@ -355,9 +355,8 @@ If it stops after the draft, the draft stays and `dists.txt` does not list it: d
 
 **The work Mac's token:** in GitHub → Settings → Developer settings → Fine-grained tokens,
 make one with `OWNER/DISTS` as its only repository, Contents read-only as its only permission,
-and an expiry of at most a year. It goes into the work Mac's keychain; how oso reads it comes
-with the update that uses it. Make a new one before it expires, and revoke a token you no longer
-use.
+and an expiry of at most a year. It goes into the work Mac's keychain, as "Another Mac"
+below does. Make a new one before it expires, and revoke a token you no longer use.
 
 ## Steps 5 and 6 in one command
 
@@ -415,6 +414,34 @@ the error and run it again: with no N it resumes that dist, and it skips the tar
 tag when they are done. When the dist build Mac built dist-N already, `just dist-release N
 publish` runs the publish alone: the build refuses an N it has built. A
 build that failed leaves N unused, as in step 5.
+
+## Another Mac
+
+The first install on another Mac, such as the work Mac, is one command there
+([ADR 0270](adr/0270-a-dist-s-first-install-in-one-command.md)). Take N from the newest
+`dist-N` tag, and run in Terminal:
+
+```sh
+curl -fsSLo /tmp/oso-install.sh https://raw.githubusercontent.com/wakamenod/oso/dist-N/packaging/macos/dist-install.sh && bash /tmp/oso-install.sh OWNER/DISTS
+```
+
+It downloads the script whole before running it, so a cut download runs nothing. It asks
+once for the token of "The work Mac's token" above, without showing it, and then:
+
+1. reads `dists.txt` with it, takes the newest dist, and downloads that zip from GitHub's
+   assets host, without the token, checking its size and SHA-256 against the line;
+2. refuses `._` and `__MACOSX` entries, unpacks with no extended attributes, and checks what
+   `just dist-publish` checks: the signature, strictly and as notarized oso's; the stapled
+   ticket, when the developer tools are installed; Gatekeeper's "Notarized Developer ID"; the
+   dist mark, the build number, the version and the CEF;
+3. installs it as `~/Applications/oso.app`. One there already must be an older dist; quit it
+   first (`C-x C-c`). A newer one updates itself, and anything else stays as it is;
+4. stores the token in your login keychain as the item oso's updater reads (ADR 0212), which
+   oso alone reads without asking.
+
+The token is in no command line, no environment of another program, no file and no log. If
+macOS asks before oso reads it, the command it prints at the end allows oso's team once. It
+asks for your keychain's password. From then on, oso updates itself.
 
 ## A self-built CEF (as an admin)
 

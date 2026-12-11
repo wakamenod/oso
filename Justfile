@@ -631,6 +631,7 @@ script-tests:
     python3 -I -B -m unittest discover -s packaging/cef
     bash packaging/macos/developer-id-test.sh
     bash packaging/macos/dist-build-test.sh
+    bash packaging/macos/dist-install-test.sh
     bash packaging/macos/dist-publish-test.sh
     bash packaging/macos/dist-release-test.sh
     bash packaging/macos/dist-setup-test.sh
