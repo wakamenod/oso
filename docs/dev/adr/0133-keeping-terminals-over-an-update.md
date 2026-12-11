@@ -427,3 +427,17 @@ to its program), and the busy state kept as a session's turn and a terminal's jo
   by the turn alone, and not once its process ended (`oso-core`); the turn named apart from
   the terminals that end, and `w` (`commands::session`); end to end, `C-x C-c` asks while a
   native turn runs and exits once it ended (`tests/e2e/sessions/native/quit.rs`).
+
+## Versions
+
+- **v6 (2026-12-11).** The same fields as the last version 5, with each page's `withheld`
+  required: a version 6 page entry without it is refused. From now on, a carried field that
+  guards what agents may see, or another security property, bumps `STATE_VERSION`. An older
+  build then answers `hello` with versions that do not hold the new one, and the restart stops
+  and says why, the old instance keeping everything (step 1 of the order). Other fields may be
+  added at the same version, since a reader ignores a key it does not know; each is a decision,
+  which `carry/tests/keys.txt` records: a test pins the keys each entry is written with, and
+  fails on a change until the file is updated. Frozen states of each version this build reads
+  are in `carry/tests/fixtures/`, each read with what that version meant.
+- Every key of the state is written by a writer in `carry`; the app hands them its values and
+  sets no key itself, so that the pinned keys see every one.

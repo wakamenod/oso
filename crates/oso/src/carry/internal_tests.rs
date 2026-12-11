@@ -285,7 +285,7 @@ fn a_split_frame_hands_over_every_window_in_the_trees_order_with_its_layout() {
     editor.current_mut().0.selections = SelectionSet::new(4);
     assert!(check(&editor, false).is_ok(), "a split frame hands over");
     let state = export(&editor, &[], None, None).unwrap();
-    assert_eq!(state["version"], 5);
+    assert_eq!(state["version"], super::STATE_VERSION);
     assert_eq!(
         state["layout"],
         json!({ "across": [

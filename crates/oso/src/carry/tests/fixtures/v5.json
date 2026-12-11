@@ -1,0 +1,504 @@
+{
+  "agent_restarts": {
+    "ask": true,
+    "by": "work"
+  },
+  "area": {
+    "hidden": false,
+    "layout": {
+      "down": [
+        {
+          "weight": 2,
+          "window": 0
+        },
+        {
+          "weight": 1,
+          "window": 1
+        }
+      ]
+    },
+    "selected": 1,
+    "windows": [
+      5,
+      6
+    ]
+  },
+  "areas": [
+    {
+      "hidden": true,
+      "layout": {
+        "window": 0
+      },
+      "selected": null,
+      "side": "plain",
+      "windows": [
+        7
+      ]
+    }
+  ],
+  "buffers": [
+    {
+      "id": 0,
+      "path": null,
+      "text": null
+    },
+    {
+      "changed_by": "agent",
+      "id": 2,
+      "open_let_go": true,
+      "opened_by_agent": true,
+      "path": "/fixture/a.txt",
+      "text": {
+        "baseline": {
+          "file": {
+            "before_epoch": false,
+            "identity": [
+              7,
+              42
+            ],
+            "len": 12,
+            "mode": 420,
+            "nanos": 0,
+            "secs": 1700000000
+          },
+          "location": "/fixture/real/a.txt"
+        },
+        "binary": false,
+        "bom": false,
+        "changed_on_disk": true,
+        "item": 0,
+        "line_ending": "lf",
+        "own_spelling": "/fixture/A.txt",
+        "save_over": {
+          "before_epoch": false,
+          "identity": [
+            7,
+            42
+          ],
+          "len": 12,
+          "mode": 420,
+          "nanos": 0,
+          "secs": 1700000100
+        }
+      },
+      "waits_open": [
+        "server-start"
+      ],
+      "waits_save": [
+        "server-save"
+      ],
+      "wraps": true
+    },
+    {
+      "id": 3,
+      "listing": {
+        "by_date": false,
+        "details": true,
+        "directory": "/fixture/src",
+        "line": 0,
+        "switches": ""
+      },
+      "path": null
+    },
+    {
+      "id": 4,
+      "path": null,
+      "terminal": 0
+    },
+    {
+      "id": 5,
+      "page": {
+        "address": "https://example.com/5",
+        "calendar": false,
+        "name": "*web*",
+        "owners": [
+          "plain"
+        ],
+        "title": "Example",
+        "withheld": true
+      },
+      "path": null
+    },
+    {
+      "id": 6,
+      "page": {
+        "address": "https://example.com/8",
+        "calendar": true,
+        "name": "*web: b*",
+        "owners": [
+          "plain"
+        ],
+        "title": "Example",
+        "withheld": false
+      },
+      "path": null
+    },
+    {
+      "id": 7,
+      "page": {
+        "address": "https://example.com/8",
+        "calendar": false,
+        "name": "*web: c*",
+        "owners": [
+          "plain"
+        ],
+        "title": "Example",
+        "withheld": false
+      },
+      "path": null
+    }
+  ],
+  "electric_indent": true,
+  "electric_pair": true,
+  "export": 1,
+  "float_at": "bottom",
+  "follows": [
+    4000
+  ],
+  "font_lock": true,
+  "frame": {
+    "height": 600,
+    "width": 800,
+    "x": 10,
+    "y": 20
+  },
+  "generation": 359516753419682131,
+  "histories": [
+    {
+      "item": 1,
+      "lengths": [
+        2,
+        1
+      ],
+      "name": "line"
+    }
+  ],
+  "icons": [
+    {
+      "height": 1,
+      "host": "example.com",
+      "rgba": "AAAA/w==",
+      "width": 1
+    }
+  ],
+  "items": [
+    100,
+    3,
+    4,
+    16
+  ],
+  "kills": [
+    {
+      "item": 2,
+      "pieces": [
+        2,
+        2
+      ]
+    }
+  ],
+  "layout": {
+    "across": [
+      {
+        "weight": 40,
+        "window": 0
+      },
+      {
+        "run": {
+          "down": [
+            {
+              "weight": 13,
+              "window": 1
+            },
+            {
+              "weight": 6,
+              "window": 2
+            },
+            {
+              "weight": 6,
+              "window": 3
+            }
+          ]
+        },
+        "weight": 40
+      }
+    ]
+  },
+  "native_remote_off": [
+    "0123abcd-0123-4567-89ab-0123456789ab"
+  ],
+  "native_resumes": [
+    {
+      "effort": "high",
+      "id": "0123abcd-0123-4567-89ab-0123456789ab",
+      "mode": "acceptEdits",
+      "model": "model",
+      "remote": {
+        "directory": "/fixture/work",
+        "id": "remote",
+        "place": [
+          1,
+          2
+        ],
+        "repository": [
+          3,
+          4
+        ]
+      }
+    }
+  ],
+  "native_windows": [
+    {
+      "composer": false,
+      "id": "0123abcd-0123-4567-89ab-0123456789ab",
+      "windows": [
+        3
+      ]
+    }
+  ],
+  "order": [
+    6,
+    0,
+    4,
+    3,
+    2,
+    5
+  ],
+  "pending_keys": "",
+  "pid": 4300,
+  "reviews": [
+    {
+      "ask": 2,
+      "root": "/fixture",
+      "scope": {
+        "baseline": "0123456789abcdef0123456789abcdef01234567",
+        "kind": "session"
+      },
+      "slot": 1,
+      "windows": [
+        0
+      ]
+    },
+    {
+      "ask": 2,
+      "root": "/fixture",
+      "scope": {
+        "kind": "uncommitted"
+      },
+      "slot": 1,
+      "windows": [
+        0
+      ]
+    },
+    {
+      "ask": 2,
+      "root": "/fixture",
+      "scope": {
+        "kind": "staged"
+      },
+      "slot": 1,
+      "windows": [
+        0
+      ]
+    },
+    {
+      "ask": 2,
+      "root": "/fixture",
+      "scope": {
+        "kind": "unstaged"
+      },
+      "slot": 1,
+      "windows": [
+        0
+      ]
+    },
+    {
+      "ask": 2,
+      "root": "/fixture",
+      "scope": {
+        "base": "main",
+        "kind": "branch"
+      },
+      "slot": 1,
+      "windows": [
+        0
+      ]
+    },
+    {
+      "ask": 2,
+      "root": "/fixture",
+      "scope": {
+        "kind": "commit",
+        "revision": "HEAD"
+      },
+      "slot": 1,
+      "windows": [
+        0
+      ]
+    },
+    {
+      "ask": 2,
+      "root": "/fixture",
+      "scope": {
+        "from": "a",
+        "kind": "range",
+        "to": "b"
+      },
+      "slot": 1,
+      "windows": [
+        0
+      ]
+    },
+    {
+      "ask": 2,
+      "root": "/fixture",
+      "scope": {
+        "kind": "pr",
+        "number": 7
+      },
+      "slot": 1,
+      "windows": [
+        0
+      ]
+    },
+    {
+      "ask": 2,
+      "root": "/fixture",
+      "scope": {
+        "from": "0123456789abcdef0123456789abcdef01234567",
+        "kind": "since",
+        "number": 7,
+        "to": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "slot": 1,
+      "windows": [
+        0
+      ]
+    }
+  ],
+  "selected": 3,
+  "spaces": "off",
+  "terminals": [
+    {
+      "agent_reads": false,
+      "char_mode": true,
+      "columns": 80,
+      "encoding": "snapshot",
+      "float": false,
+      "item": 3,
+      "name": "*terminal*",
+      "pid": 4200,
+      "rows": 24,
+      "session": {
+        "baseline": "0123456789abcdef0123456789abcdef01234567",
+        "bridge": {
+          "pid": 4100,
+          "started": 1700000200000000
+        },
+        "changed": 3,
+        "directory": "/fixture/work",
+        "id": "0123abcd-0123-4567-89ab-0123456789ab",
+        "launched_as": "work",
+        "name": "work",
+        "origin": "worktree",
+        "parent": "4567abcd-0123-4567-89ab-0123456789ab",
+        "pinned": true,
+        "root": "/fixture"
+      },
+      "shell": false,
+      "started": 1700000300000000
+    }
+  ],
+  "theme": null,
+  "version": 5,
+  "visual_aids": {
+    "current_line": true,
+    "flash": true,
+    "line_numbers": false,
+    "whitespace": true
+  },
+  "windows": [
+    {
+      "buffer": 2,
+      "mark_active": "active",
+      "mark_ring": [],
+      "primary": 0,
+      "scroll": {
+        "left": 0,
+        "start": 5
+      },
+      "selections": [
+        {
+          "cursor": 5,
+          "goal": {
+            "column": 3
+          },
+          "mark": 2
+        },
+        {
+          "cursor": 11,
+          "goal": {
+            "column": 2,
+            "scaled": true
+          },
+          "mark": null
+        },
+        {
+          "cursor": 17,
+          "goal": "line-end",
+          "mark": null
+        }
+      ]
+    },
+    {
+      "buffer": 3,
+      "mark_active": "inactive",
+      "mark_ring": [],
+      "primary": 0,
+      "scroll": {
+        "left": 0,
+        "start": 0
+      },
+      "selections": [
+        {
+          "cursor": 0,
+          "goal": null,
+          "mark": null
+        }
+      ]
+    },
+    {
+      "buffer": 4,
+      "mark_active": "inactive",
+      "mark_ring": [],
+      "primary": 0,
+      "scroll": {
+        "left": 0,
+        "start": 0
+      },
+      "selections": [
+        {
+          "cursor": 0,
+          "goal": null,
+          "mark": null
+        }
+      ]
+    },
+    {
+      "buffer": 0,
+      "mark_active": "inactive",
+      "mark_ring": [],
+      "primary": 0,
+      "scroll": {
+        "left": 0,
+        "start": 0
+      },
+      "selections": [
+        {
+          "cursor": 0,
+          "goal": null,
+          "mark": null
+        }
+      ]
+    }
+  ]
+}

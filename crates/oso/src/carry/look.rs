@@ -86,6 +86,11 @@ pub(super) fn parse_theme(state: &Map<String, Value>) -> Result<Option<String>, 
             .ok_or_else(|| "the theme is not a theme's name".into()),
     }
 }
+/// Adds to the exported `state` where the floating terminal shows (ADR 0202), by its name.
+pub(crate) fn add_float_at(state: &mut Value, at: &str) {
+    state["float_at"] = json!(at);
+}
+
 /// The longest name of the floating terminal's place a state is read with.
 const MAX_FLOAT_AT: usize = 16;
 

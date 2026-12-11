@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "generation": 11,
+  "export": 3,
+  "items": [9, 4, 2],
+  "buffers": [
+    { "id": 0, "path": null, "text": null },
+    {
+      "id": 1,
+      "path": "/fixture/a.txt",
+      "text": {
+        "item": 0,
+        "bom": false,
+        "line_ending": "crlf",
+        "binary": false,
+        "baseline": {
+          "location": "/fixture/real/a.txt",
+          "file": {
+            "secs": 1700000000,
+            "nanos": 5,
+            "before_epoch": false,
+            "len": 12,
+            "mode": 420,
+            "identity": [7, 42]
+          }
+        },
+        "changed_on_disk": false,
+        "save_over": null,
+        "own_spelling": null
+      },
+      "opened_by_agent": true
+    },
+    { "id": 2, "path": "/fixture/b.txt", "text": null }
+  ],
+  "windows": [
+    {
+      "buffer": 1,
+      "primary": 1,
+      "selections": [
+        { "cursor": 4, "mark": 1, "goal": { "column": 3 } },
+        { "cursor": 7, "mark": null, "goal": "line-end" }
+      ],
+      "mark_active": "active",
+      "mark_ring": [2],
+      "scroll": { "top": 3, "left": 0 }
+    }
+  ],
+  "selected": 0,
+  "pending_keys": "C-x",
+  "theme": "dark",
+  "frame": { "x": null, "y": null, "width": 800, "height": 600 },
+  "kills": [{ "item": 1, "pieces": [2, 2] }],
+  "histories": [{ "name": "line", "item": 2, "lengths": [2] }]
+}

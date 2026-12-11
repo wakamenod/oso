@@ -8,7 +8,7 @@
 //! Must not depend on: the pages' views or CEF; the new instance opens them as `pages` does.
 
 use oso_core::buffer::BufferId;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::super::App;
 use super::pages::Page;
@@ -19,7 +19,7 @@ impl App {
     /// Adds each page buffer to the exported `state`'s buffers: to the stand-in a window that
     /// shows it already has, else as a buffer of its own, which no window shows.
     pub(in crate::app) fn carry_pages(&self, state: &mut Value) {
-        let pages: Vec<(BufferId, Value)> = {
+        let pages: Vec<(u64, PageEntry)> = {
             let engine = self.browser.engine.borrow();
             (engine.pages.iter())
                 // An agent's page stays: it is its connection's, which a restart ends (B6a). So
@@ -28,31 +28,21 @@ impl App {
                 .filter_map(|page| {
                     let name = self.editor.buffer(page.buffer)?.name();
                     let (address, title) = page.carried();
-                    let owners: Vec<&str> = page.owners.iter().map(AreaSide::key).collect();
-                    let entry = json!({
-                        "name": name,
-                        "address": address,
-                        "title": title,
-                        "withheld": page.withheld,
-                        "owners": owners,
-                        "calendar": page.calendar,
-                    });
-                    Some((page.buffer, entry))
+                    let entry = PageEntry {
+                        name: name.to_owned(),
+                        address: address.to_owned(),
+                        title: title.to_owned(),
+                        withheld: page.withheld,
+                        owners: (page.owners.iter())
+                            .map(|side| side.key().to_owned())
+                            .collect(),
+                        calendar: page.calendar,
+                    };
+                    Some((page.buffer.get(), entry))
                 })
                 .collect()
         };
-        let Some(buffers) = state.get_mut("buffers").and_then(Value::as_array_mut) else {
-            return;
-        };
-        for (buffer, page) in pages {
-            let id = buffer.get();
-            let stand_in = (buffers.iter_mut())
-                .find(|entry| entry["id"].as_u64() == Some(id) && entry["path"].is_null());
-            match stand_in {
-                Some(entry) => entry["page"] = page,
-                None => buffers.push(json!({ "id": id, "path": null, "page": page })),
-            }
-        }
+        crate::carry::add_pages(state, &pages);
     }
 
     /// A page buffer the instance before held, made again here under the name it had, its

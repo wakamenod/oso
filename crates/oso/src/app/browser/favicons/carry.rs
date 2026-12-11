@@ -42,9 +42,7 @@ impl App {
             hosts.filter_map(|host| Some((host, icons.icon(host)?))),
             room,
         );
-        if let Some(state) = state.as_object_mut() {
-            state.insert("icons".to_owned(), Value::Array(kept));
-        }
+        crate::carry::icons::add(state, kept);
     }
 
     /// Keeps the icons a restart carried, `icons`, the most recently used first, under the

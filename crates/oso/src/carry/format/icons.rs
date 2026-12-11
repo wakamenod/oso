@@ -1,9 +1,9 @@
 //! The hosts' icons as a restart carries them, and as `browser/icons` keeps them (ADR 0253,
 //! "Icons"): each an object `{"host": …, "width": …, "height": …, "rgba": <base64>}`, its pixels
-//! RGBA, 8 bits each, sRGB, premultiplied, row by row from the top. The app writes them
-//! (`favicons::hosts`); this reads them.
+//! RGBA, 8 bits each, sRGB, premultiplied, row by row from the top. The app picks them
+//! (`favicons::hosts`); this writes and reads each.
 //!
-//! Must not depend on: `app`; this only reads values.
+//! Must not depend on: `app`; this only writes and reads values.
 //!
 //! - A host is lower case: ASCII letters, digits, `.`, `-` and `_`, or an IPv6 literal in
 //!   brackets, then a port if one was given. Each side is 1 to [`MOST_SIDE`] pixels.
@@ -13,6 +13,11 @@
 
 use serde_json::{Map, Value};
 
+#[cfg(any(
+    test,
+    all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+))]
+use super::super::base64::base64;
 use super::super::base64::unbase64;
 
 /// The longest side of an icon carried or kept, in pixels: 4 KiB of pixels.
@@ -37,6 +42,31 @@ pub(super) fn parse(state: &Map<String, Value>) -> Vec<IconEntry> {
     (state.get("icons").and_then(Value::as_array))
         .map(|icons| icons.iter().filter_map(icon_of).take(MOST_ICONS).collect())
         .unwrap_or_default()
+}
+
+/// Adds `icons`, each as [`icon_value`] wrote it, to the exported `state`.
+#[cfg(any(
+    test,
+    all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+))]
+pub fn add(state: &mut Value, icons: Vec<Value>) {
+    if let Some(state) = state.as_object_mut() {
+        state.insert("icons".to_owned(), Value::Array(icons));
+    }
+}
+
+/// `icon` as a restart carries it and `browser/icons` keeps it, as [`icon_of`] reads one.
+#[cfg(any(
+    test,
+    all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+))]
+pub fn icon_value(icon: &IconEntry) -> Value {
+    serde_json::json!({
+        "host": icon.host,
+        "width": icon.width,
+        "height": icon.height,
+        "rgba": base64(&icon.rgba),
+    })
 }
 
 /// The icon `value` holds, if it is whole.

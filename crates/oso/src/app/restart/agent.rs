@@ -165,10 +165,7 @@ impl App {
     /// restart this is, if an agent's.
     pub(in crate::app) fn add_agent_restarts(&self, state: &mut serde_json::Value) {
         let agent = &self.restart.agent;
-        state["agent_restarts"] = serde_json::json!({
-            "ask": agent.held,
-            "by": agent.by,
-        });
+        crate::carry::add_agent_restarts(state, agent.held, agent.by.as_deref());
     }
 
     /// In the new instance: what the state said of agents' restarts.

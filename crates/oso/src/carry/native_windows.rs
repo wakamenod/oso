@@ -55,6 +55,15 @@ fn entries(editor: &Editor, shown: &[Shown]) -> Vec<NativeWindows> {
         .collect()
 }
 
+/// `entries` as the state keeps them.
+pub(super) fn state(entries: &[NativeWindows]) -> Value {
+    (entries.iter())
+        .map(
+            |entry| json!({ "id": entry.id, "windows": entry.windows, "composer": entry.composer }),
+        )
+        .collect()
+}
+
 /// Adds to the exported `state` the sessions of `shown` that `editor`'s windows show, unless they
 /// would not fit: their windows then come back on what is behind them.
 pub fn add(state: &mut Value, editor: &Editor, shown: &[Shown]) {
@@ -62,11 +71,7 @@ pub fn add(state: &mut Value, editor: &Editor, shown: &[Shown]) {
     if entries.is_empty() {
         return;
     }
-    state["native_windows"] = (entries.iter())
-        .map(
-            |entry| json!({ "id": entry.id, "windows": entry.windows, "composer": entry.composer }),
-        )
-        .collect();
+    state["native_windows"] = self::state(&entries);
     if super::fits(state).is_err() {
         log::info!("the native sessions the windows show are left out of the restart's state");
         if let Some(state) = state.as_object_mut() {

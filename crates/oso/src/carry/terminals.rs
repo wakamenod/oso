@@ -127,6 +127,14 @@ pub fn entry(terminal: &TerminalState) -> Result<Value, String> {
     }))
 }
 
+/// Adds the terminals' `entries` to the exported `state`, with the masters' instance, `pid`,
+/// and those it took over from, `follows`, for a bridge that looks for its oso.
+pub fn add(state: &mut Value, entries: Vec<Value>, pid: u32, follows: &[u32]) {
+    state["terminals"] = Value::Array(entries);
+    state["pid"] = json!(pid);
+    state["follows"] = json!(follows);
+}
+
 fn utf8(path: &std::path::Path) -> Result<&str, String> {
     path.to_str()
         .ok_or_else(|| "cannot hand over a session whose directory is not UTF-8".to_owned())

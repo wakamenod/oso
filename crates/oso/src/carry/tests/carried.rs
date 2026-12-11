@@ -277,7 +277,10 @@ fn what_was_known_of_a_carried_file_round_trips() {
 #[test]
 fn bad_carried_fields_are_refused() {
     let bad: [(&str, Mutation); 11] = [
-        ("version 6", Box::new(|s| s["version"] = json!(6))),
+        (
+            "and this build reads",
+            Box::new(|s| s["version"] = json!(super::super::STATE_VERSION + 1)),
+        ),
         (
             "no items",
             Box::new(|s| {
