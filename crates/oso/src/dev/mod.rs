@@ -33,7 +33,7 @@ pub use state::{
     ImeFacts, add_pixels, fold, get_state, get_text, grid_state, ime_state, screenshot_allowed,
     set_blocks, show_buffer, unfold, wheel_reply,
 };
-pub use timing::{FrameSpans, HandledKey, ReviewText, SecretWatch, Timings};
+pub use timing::{FrameSpans, FrameWork, HandledKey, ReviewText, SecretWatch, Timings};
 
 /// The option that sends emergency copies elsewhere, so that the end-to-end flows can
 /// read them, and never touch the real ones. Only a dev build knows it.

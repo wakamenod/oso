@@ -550,15 +550,15 @@ impl TextRenderer {
     }
 
     /// Uploads the glyphs rasterized and the quads built for this frame, at
-    /// most [`Self::max_instances`] of them. Must be called before the render
-    /// pass begins.
+    /// most [`Self::max_instances`] of them, and returns the bytes written. Must be called
+    /// before the render pass begins.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         instances: &[GlyphInstance],
-    ) {
-        self.atlas.flush(queue);
+    ) -> u64 {
+        let glyphs = self.atlas.flush(queue);
         if self.atlas.generation() != self.bound_generation {
             self.bind_group = Self::bind(
                 device,
@@ -572,9 +572,11 @@ impl TextRenderer {
             self.capacity = instances.len().next_power_of_two().min(self.max_instances);
             self.instance_buffer = Self::instance_buffer(device, self.capacity);
         }
+        let instances: &[u8] = bytemuck::cast_slice(instances);
         if !instances.is_empty() {
-            queue.write_buffer(&self.instance_buffer, 0, bytemuck::cast_slice(instances));
+            queue.write_buffer(&self.instance_buffer, 0, instances);
         }
+        glyphs + instances.len() as u64
     }
 
     /// Records the quads in `range` into `pass`.

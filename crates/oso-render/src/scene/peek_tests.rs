@@ -70,13 +70,16 @@ fn the_peeks_rows_are_kept_for_the_last_peeks_panes_only() {
     let (mut scene, mut atlas) = (Scene::new(LIMITS, theme()), FakeAtlas::default());
     build_peek(&mut scene, &peek(&peeked, 7), &mut atlas);
     build_peek(&mut scene, &peek(&peeked, 8), &mut atlas);
-    assert_eq!(scene.peek_rows.len(), 1);
+    assert_eq!(scene.shaping.peek_rows.len(), 1);
     assert_eq!(
         build_peek(&mut scene, &peek(&peeked, 7), &mut atlas).len(),
         3,
         "pane 7 left the last peek, and its rows with it"
     );
-    assert!(scene.rows.is_empty(), "the window's rows had none of it");
+    assert!(
+        scene.shaping.rows.is_empty(),
+        "the window's rows had none of it"
+    );
 }
 
 #[test]

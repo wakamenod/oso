@@ -396,26 +396,29 @@ impl ShapeRenderer {
     }
 
     /// Uploads this frame's rectangles, at most [`MAX_RECTS`] of them, its rounded boxes and its
-    /// wavy lines. Must be called before the render pass begins.
+    /// wavy lines, and returns the bytes written. Must be called before the render pass begins.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         rects: &[Rect],
         (rounded, waves): (&[Rounded], &[Wave]),
-    ) {
+    ) -> u64 {
+        let mut bytes = 0;
         // A frame with no float writes nothing here.
         if !rounded.is_empty() {
-            let rounded = &rounded[..rounded.len().min(MAX_ROUNDED)];
-            queue.write_buffer(&self.rounded_buffer, 0, bytemuck::cast_slice(rounded));
+            let rounded: &[u8] = bytemuck::cast_slice(&rounded[..rounded.len().min(MAX_ROUNDED)]);
+            queue.write_buffer(&self.rounded_buffer, 0, rounded);
+            bytes += rounded.len() as u64;
         }
         // Nor one with no diagnostic in view.
         if !waves.is_empty() {
-            let waves = &waves[..waves.len().min(MAX_WAVES)];
+            let waves: &[u8] = bytemuck::cast_slice(&waves[..waves.len().min(MAX_WAVES)]);
             let (format, layout) = &self.made_with;
             let (_, buffer) =
                 (self.waves).get_or_insert_with(|| Self::waves(device, *format, layout));
-            queue.write_buffer(buffer, 0, bytemuck::cast_slice(waves));
+            queue.write_buffer(buffer, 0, waves);
+            bytes += waves.len() as u64;
         }
         self.vertices.clear();
         for rect in rects {
@@ -437,9 +440,11 @@ impl ShapeRenderer {
             self.capacity = rects.len().next_power_of_two().min(MAX_RECTS);
             self.vertex_buffer = Self::vertex_buffer(device, self.capacity);
         }
-        if !self.vertices.is_empty() {
-            queue.write_buffer(&self.vertex_buffer, 0, bytemuck::cast_slice(&self.vertices));
+        let vertices: &[u8] = bytemuck::cast_slice(&self.vertices);
+        if !vertices.is_empty() {
+            queue.write_buffer(&self.vertex_buffer, 0, vertices);
         }
+        bytes + vertices.len() as u64
     }
 
     /// Records the rectangles in `range`, in order, into the given render pass.

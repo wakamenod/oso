@@ -535,13 +535,7 @@ impl App {
                 #[cfg(feature = "dev")]
                 if view.render_state.presented_frames() > presented {
                     let times = view.render_state.last_frame_times();
-                    self.timings.frame_spans(crate::dev::FrameSpans {
-                        started: frame,
-                        rendering,
-                        prepared: times.prepared,
-                        acquired: times.acquired,
-                        presented: times.presented,
-                    });
+                    (self.timings).frame_spans(frame_spans((frame, rendering), times));
                     let complete = redraw == Redraw::NotNeeded;
                     let withheld = self.editor.shows_secret();
                     self.timings.session_marks(self.watch.needs_input());
@@ -579,6 +573,29 @@ fn take_theme(view: &mut View, editor: &Editor, terminals: &super::terminals::Ho
         None => debug_assert!(false, "the renderer has no theme named {name}"),
     }
     super::terminals::retheme(&terminals.map, &terminals.palettes, editor.theme());
+}
+
+/// Where a frame that started at `started` and was handed to the renderer at `rendering` spent
+/// its time, and what the renderer did for it, as `times` says (dev builds only).
+#[cfg(feature = "dev")]
+fn frame_spans(
+    (started, rendering): (Instant, Instant),
+    times: oso_render::FrameTimes,
+) -> crate::dev::FrameSpans {
+    crate::dev::FrameSpans {
+        started,
+        rendering,
+        prepared: times.prepared,
+        acquired: times.acquired,
+        presented: times.presented,
+        work: crate::dev::FrameWork {
+            scene: times.scene,
+            rows_shaped: times.rows_shaped,
+            rows_reused: times.rows_reused,
+            glyphs: times.glyphs_rasterized,
+            bytes: times.bytes_uploaded,
+        },
+    }
 }
 
 #[cfg(test)]

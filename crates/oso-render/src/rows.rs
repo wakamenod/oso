@@ -54,14 +54,16 @@ use oso_platform::text::{ShapedGlyph, TextSystem};
 
 use crate::grid::{Grapheme, PlacedGlyph, Placer};
 use crate::pane::Span;
-use crate::sprite::{GlyphRef, Sprite, Sprites};
+use crate::sprite::{Sprite, Sprites};
 
 mod looks;
 mod pieces;
 mod read;
+mod sprites;
 
 use looks::RowLooks;
 use pieces::{KEPT_PIECE_BYTES, Pieces, shape_pieces};
+use sprites::place_sprites;
 
 /// The characters shaped per row, per column shaped. Real text has at most
 /// three or so; past this budget, a cluster of several characters is shaped by
@@ -174,8 +176,11 @@ pub(crate) struct Rows {
     glyphs: Vec<ShapedGlyph>,
     pieces: Pieces,
     placer: Placer,
-    /// Rows shaped since the cache was created, for tests and logs.
+    /// Rows shaped since the cache was created, for tests, logs and the frame's counts.
     shaped: u64,
+    /// Rows drawn as they were shaped before, since the cache was created, for the frame's
+    /// counts.
+    reused: u64,
     /// Whether a buffer's rows mark whitespace (ADR 0097).
     whitespace: bool,
     /// Which marks a buffer's rows draw as images (ADR 0231).
@@ -304,7 +309,9 @@ impl Rows {
             .rows
             .get(&key)
             .is_some_and(|shaped| shaped.revision == generation && shaped.columns == (0..columns));
-        if !unchanged {
+        if unchanged {
+            self.reused += 1;
+        } else {
             self.clear_scratch();
             self.base = 0;
             read(RowInput {
@@ -349,6 +356,11 @@ impl Rows {
     /// Rows shaped so far.
     pub(crate) fn shaped_count(&self) -> u64 {
         self.shaped
+    }
+
+    /// Rows drawn so far as they were shaped before, with no call to the shaper.
+    pub(crate) fn reused_count(&self) -> u64 {
+        self.reused
     }
 
     /// The shaped `columns` of logical line `line`, with no wrap mark.
@@ -402,6 +414,7 @@ impl Rows {
                     && looks::same(styles, &shaped.clusters, shaped.looks.as_deref())
             });
         if unchanged {
+            self.reused += 1;
             let shaped = self.rows.get_mut(&key).expect("just found");
             shaped.used = self.frame;
             return shaped;
@@ -522,6 +535,8 @@ impl Rows {
             shaped.graphemes.clone_from(&self.graphemes);
             shaped.breaks.clone_from(&self.breaks);
             shaped.sprites.clone_from(&self.sprites_at);
+        } else {
+            self.reused += 1;
         }
         shaped.boxes.clone_from(&self.boxes);
         shaped.clusters.clone_from(&self.clusters);
@@ -535,56 +550,6 @@ impl Rows {
     }
 }
 
-/// Puts each mark of `sprites`, a grapheme's index and its mark, in place of the glyphs of its
-/// grapheme in `glyphs`: one glyph over the grapheme's cells. A mark's grapheme is a piece of
-/// its own, so its glyphs are those at its column. `glyphs` stay sorted by column.
-///
-/// A mark that [spills](Sprite::spills) followed by a plain space in `text` has room for one
-/// cell more: drawing lets it spill there, larger, where that cell allows (ADR 0231). It still
-/// takes its own cells.
-fn place_sprites(
-    text: &str,
-    graphemes: &[Grapheme],
-    sprites: &[(usize, Sprite)],
-    glyphs: &mut Vec<PlacedGlyph>,
-) {
-    if sprites.is_empty() {
-        return;
-    }
-    for &(index, sprite) in sprites {
-        let Some(grapheme) = graphemes.get(index) else {
-            continue;
-        };
-        glyphs.retain(|glyph| glyph.column != grapheme.column);
-        let cells = grapheme.cells.max(1);
-        let room = cells + u32::from(sprite.spills() && space_after(text, graphemes, index));
-        let at = glyphs.partition_point(|glyph| glyph.column < grapheme.column);
-        glyphs.insert(
-            at,
-            PlacedGlyph {
-                key: GlyphRef::Sprite(sprite, room),
-                column: grapheme.column,
-                cells,
-                offset: [0.0, 0.0],
-                face: grapheme.face,
-            },
-        );
-    }
-}
-
-/// Whether the grapheme after the one at `index` is a plain space in the next cell.
-fn space_after(text: &str, graphemes: &[Grapheme], index: usize) -> bool {
-    let (Some(grapheme), Some(next)) = (graphemes.get(index), graphemes.get(index + 1)) else {
-        return false;
-    };
-    let end = graphemes
-        .get(index + 2)
-        .map_or(text.len(), |after| after.byte as usize);
-    next.column == grapheme.column + grapheme.cells.max(1) as usize
-        && next.cells == 1
-        && text.get(next.byte as usize..end) == Some(" ")
-}
-
 #[cfg(test)]
 mod scaled_tests;
 
@@ -593,6 +558,7 @@ pub(crate) mod tests {
     use super::read::visible_part;
     use super::*;
     use crate::pane::Face;
+    use crate::sprite::GlyphRef;
     use oso_core::buffer::Buffer;
     use oso_core::display_map::{DisplayMap, MAX_CLUSTER_BYTES, TabWidth, text_clusters};
     use oso_core::rope::Rope;

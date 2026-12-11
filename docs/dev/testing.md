@@ -490,7 +490,10 @@ the dev control socket ([ADR 0023](adr/0023-control-socket-protocol-and-restart.
   latency, and where it went (`key_spans_us`: handled, waiting for the frame, taking in the
   loads, preparing, waiting for a drawable, presenting), is a sample handed over once, as is
   `dropped_keys`; the next call has only newer ones. `frames` counts since the start, so
-  only its difference says how many were drawn between two calls. It records no
+  only its difference says how many were drawn between two calls. `frame_work` has, for each
+  frame presented, what the renderer did for it: the scene's build in microseconds, the rows
+  it shaped, the rows it drew as shaped before, the glyphs it rasterized and the bytes it
+  wrote to the GPU, handed over once as the key samples are. It records no
   key if a secret-pattern buffer is shown just before or after it or when its frame is
   presented, and no frames while one is shown, but the first frame. A file counts as secret
   until it is judged ([ADR 0060](adr/0060-timings-while-a-secret-buffer-is-shown.md)). The load
@@ -559,6 +562,7 @@ OS and architecture. Nothing is built or installed there.
 | `indent_ret_p99_ms` | `RET` in the same file, each new line indented by Rust's rules, to the frame that draws it; gated as typing (ADR 0115, ADR 0123) | 5, 400 keys each |
 | `fold_keys_p99_ms`, `fold_type_p99_ms`, `fold_wrap_keys_p99_ms`, `fold_wrap_type_p99_ms`, `fold_all_ms`, `fold_unfold_ms`, `fold_wrap_all_ms`, `fold_wrap_unfold_ms` | a file of 100,000 headings, each body folded through `fold` in batches of 20,000: keys that scroll and step over the folds, then typing at the start of the middle heading, to the frames that draw them, without wrap and then wrapped, each in a new process; the keys and typing are held to the 8 ms budget on a real GPU and otherwise reported only until six runs on `main` set their thresholds, and the time to fold the buffer and to show it all again, from the requests to their answers, is reported only (ADR 0229) | 5, 200 keys each |
 | `lsp_type_median_ms`, `lsp_type_p99_ms`, `lsp_diag_type_p99_ms`, `lsp_diag_cursors_type_p99_ms`, `lsp_report_type_p99_ms`, `lsp_complete_ms`, `lsp_narrow_p99_ms` | typing in the middle of a 2000-line Rust file of a trusted project with the dev-only fake server as rust-analyzer: with the server attached, with 2000 diagnostics at one cursor and then at 1000 from `edit-lines`, and with a new 2000-entry report after each change, to the frames that draw it; then `C-M-i` to a popup of 5000 items, polled every 2 ms, and typing that narrows it; Unix only, and skipped without a fake server built beside oso; reported only (ADR 0138) | 2, 200 keys each |
+| `cjk_page_first_*`, `cjk_page_back_*`: `p99_ms`, `scene_ms`, `rows_shaped`, `rows_reused`, `glyphs`, `kib` | `C-v` through a file of 6000 lines of 60 ideographs, one page every 250 ms, never shown before and then again from `M-<`: the key p99, and per page from `take-timings`' `frame_work` the scene's build, the rows shaped and reused, the glyphs rasterized and the KiB written to the GPU; `perf run --only cjk_page` runs it alone; reported only | 2, 50 pages each way |
 | `open_first_screen_ms`, `open_full_load_ms` | opening 100 MB with the window up, to a complete screen and to all of it loaded | 5 |
 | `big_*`, `line_*` | a 1 GB file and a 10 MB line: keys during and after loading, an unbound key's trip through the UI thread, typing and `DEL` in the middle of the file and near the end of the line, and edits without a window | 3, 160 keys each |
 | `dev_build_ms` | `just build-time`: one changed file in the tip crate, an incremental dev build | 5 |

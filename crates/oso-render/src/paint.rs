@@ -9,7 +9,7 @@ use oso_platform::text::TextSystem;
 use crate::atlas::{AtlasGlyph, GlyphAtlas, RasterBudget};
 use crate::image::ImageRenderer;
 use crate::pane::{Face, Pane};
-use crate::scene::{GlyphSource, Limits, Scene};
+use crate::scene::{GlyphSource, Limits, RowWork, Scene};
 use crate::shape::{MAX_RECTS, ShapeRenderer};
 use crate::sprite::GlyphRef;
 use crate::text::{TextRenderer, TextSystems};
@@ -36,6 +36,17 @@ impl GlyphSource for Atlas<'_> {
     fn clear(&mut self) {
         self.atlas.clear();
     }
+}
+
+/// What preparing one frame did, for the dev timings (ADR 0025): how long its scene took to
+/// build, the rows it shaped and reused, the glyphs it rasterized and the bytes it wrote to the
+/// GPU.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct FrameWork {
+    pub(crate) scene: std::time::Duration,
+    pub(crate) rows: RowWork,
+    pub(crate) glyphs: u64,
+    pub(crate) bytes: u64,
 }
 
 /// The pipelines and what the frame draws with them.
@@ -116,7 +127,7 @@ impl Painter {
     /// Shapes, rasterizes and uploads what one frame of `panes` draws, with at
     /// most `budget` new glyphs, a scaled line's rows with the scaled text system (ADR 0246).
     /// `alpha` is the background's, which [`Self::encode`] clears at, and the text is dimmed by
-    /// it (ADR 0257, ADR 0260).
+    /// it (ADR 0257, ADR 0260). Returns what it did.
     pub(crate) fn prepare(
         &mut self,
         (device, queue): (&wgpu::Device, &wgpu::Queue),
@@ -124,7 +135,7 @@ impl Painter {
         panes: &[Pane<'_>],
         budget: &mut RasterBudget,
         alpha: f32,
-    ) {
+    ) -> FrameWork {
         self.scene.set_default_alpha(alpha);
         let dim = unfocused_dim(alpha);
         if dim != self.dim {
@@ -132,7 +143,6 @@ impl Painter {
             self.text.set_look(queue, self.scene.theme().text(), dim);
         }
         let rasterized = self.text.atlas.rasterized();
-        let shaped = self.scene.shaped_count();
         let started = std::time::Instant::now();
         let mut atlas = Atlas {
             device,
@@ -141,20 +151,27 @@ impl Painter {
             budget,
         };
         self.scene.build(panes, &mut systems, &mut atlas);
-        let new_glyphs = self.text.atlas.rasterized() - rasterized;
-        // A pane gone from the list took its count along.
-        let new_rows = self.scene.shaped_count().saturating_sub(shaped);
-        if new_glyphs > 0 || new_rows > 0 {
+        let scene = started.elapsed();
+        let glyphs = self.text.atlas.rasterized() - rasterized;
+        let rows = self.scene.row_work();
+        if glyphs > 0 || rows.shaped > 0 {
             log::debug!(
-                "shaped {new_rows} rows and rasterized {new_glyphs} glyphs in {:?}",
-                started.elapsed()
+                "shaped {} rows and rasterized {glyphs} glyphs in {scene:?}",
+                rows.shaped
             );
         }
-        self.text.prepare(device, queue, self.scene.quads());
-        self.image.prepare(device, queue, self.scene.images());
+        let mut bytes = self.text.prepare(device, queue, self.scene.quads());
+        bytes += self.image.prepare(device, queue, self.scene.images());
         let shapes = (self.scene.rounded(), self.scene.waves());
-        self.shape
+        bytes += self
+            .shape
             .prepare(device, queue, self.scene.rects(), shapes);
+        FrameWork {
+            scene,
+            rows,
+            glyphs,
+            bytes,
+        }
     }
 
     /// Records the prepared frame into `view`, its background at the alpha it was prepared at:

@@ -489,11 +489,12 @@ impl GlyphAtlas {
 
     /// Uploads the glyphs rasterized since the last flush. Glyphs placed
     /// side by side on one shelf go up in one write: the space between and
-    /// below them belongs to no other glyph.
-    pub(crate) fn flush(&mut self, queue: &wgpu::Queue) {
+    /// below them belongs to no other glyph. Returns the bytes written.
+    pub(crate) fn flush(&mut self, queue: &wgpu::Queue) -> u64 {
         if self.pending.is_empty() {
-            return;
+            return 0;
         }
+        let mut bytes = 0;
         let mut pending = std::mem::take(&mut self.pending);
         pending.sort_by_key(|p| (p.format == GlyphFormat::Color, p.uv[1], p.uv[0]));
         for run in runs(&pending) {
@@ -518,9 +519,11 @@ impl GlyphAtlas {
                 x += glyph_row;
             }
             page.upload(queue, first.uv, [width, height], &self.staging);
+            bytes += self.staging.len() as u64;
         }
         pending.clear();
         self.pending = pending;
+        bytes
     }
 }
 

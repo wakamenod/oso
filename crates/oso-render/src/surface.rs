@@ -175,7 +175,7 @@ impl RenderState {
     ) -> Redraw {
         let started = std::time::Instant::now();
         let mut budget = RasterBudget::new(GLYPHS_PER_FRAME);
-        self.prepare_frame(panes, &mut budget, self.background_alpha);
+        let work = self.prepare_frame(panes, &mut budget, self.background_alpha);
         let prepared = started.elapsed();
         log::trace!("frame prepared in {prepared:?}");
 
@@ -204,8 +204,15 @@ impl RenderState {
                 acquired: waited,
                 prepared,
                 presented,
+                scene: work.scene,
+                rows_shaped: work.rows.shaped,
+                rows_reused: work.rows.reused,
+                glyphs_rasterized: work.glyphs,
+                bytes_uploaded: work.bytes,
             };
         }
+        #[cfg(not(feature = "dev"))]
+        let _ = work;
         self.acquire_waited = waited;
         self.failed_frames = 0;
         self.presented += 1;

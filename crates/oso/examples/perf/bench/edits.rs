@@ -1,10 +1,11 @@
-//! The phases of the key benchmark that edit what typing left: `DEL` in the file, digits
-//! typed into an open prompt, and a name typed into `M-x` (ADR 0056, ADR 0072, ADR 0076).
+//! The phases of the key benchmark that type and edit: typing that checks what it typed,
+//! then, in what typing left, `DEL` in the file, digits typed into an open prompt, and a name
+//! typed into `M-x` (ADR 0056, ADR 0072, ADR 0076).
 //!
 //! Must not depend on: anything but the harness's own pacing and settling, from the
 //! module above.
 
-use super::{Lcg, paced_keys, settle, text_bytes};
+use super::{Lcg, paced_keys, settle};
 use crate::app::App;
 
 /// What is typed into a prompt: digits, as `goto-line` reads them.
@@ -100,4 +101,49 @@ pub(super) fn extended_command(
         return Err(format!("{count} keys in M-x drew {} frames", samples.len()));
     }
     Ok(Some(samples))
+}
+
+/// The bytes `count` keys from `keys` type, with a line break of one byte.
+pub(super) fn typed_bytes(keys: &[&str], count: usize) -> u64 {
+    let bytes = |key: &&str| {
+        if matches!(*key, "SPC" | "RET") {
+            1
+        } else {
+            key.len()
+        }
+    };
+    keys.iter().cycle().take(count).map(bytes).sum::<usize>() as u64
+}
+
+/// The size of the text.
+pub(super) fn text_bytes(app: &mut App) -> Result<u64, String> {
+    let state = app.call("get-state", None)?;
+    let bytes = state["buffer"]["bytes"].as_u64();
+    bytes.ok_or("no buffer size in get-state".to_owned())
+}
+
+/// Key press to presented frame while typing `keys`, for `count` keys after a
+/// warm-up for their glyphs. Fails unless each key drew a frame and the text grew
+/// by what they type, so that it cannot go on measuring keys that have stopped
+/// typing.
+pub(super) fn typing(
+    app: &mut App,
+    keys: &[&str],
+    count: usize,
+    rng: &mut Lcg,
+) -> Result<Vec<f64>, String> {
+    paced_keys(app, keys, keys.len() * 2, rng)?;
+    let before = text_bytes(app)?;
+    let samples = paced_keys(app, keys, count, rng)?;
+    let after = text_bytes(app)?;
+    let typed = typed_bytes(keys, count);
+    if after != before + typed {
+        return Err(format!(
+            "{count} keys should type {typed} bytes, and took the text from {before} to {after}"
+        ));
+    }
+    if samples.len() != count {
+        return Err(format!("{count} typed keys drew {} frames", samples.len()));
+    }
+    Ok(samples)
 }
