@@ -181,6 +181,9 @@ impl App {
             // record agents in oso can write too, with no invisible character (ADR 0159).
             "display_name": crate::sessions::spaces::orchestrator::plain(stored.label()),
             "description": stored.description,
+            // The session whose `space_new` made it, whose words the description then is
+            // (ADR 0265).
+            "made_by": stored.made_by.as_ref().map(|by| by.name.clone()),
             // The workers' address: SendMessage (to: this name).
             "orchestrator": orchestrator.map(|name| name.unwrap_or_else(|| stored.name.clone())),
             "you_orchestrate": caller.orchestrator(),

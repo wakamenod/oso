@@ -21,6 +21,7 @@ fn space(n: u8, name: &str, projects: Vec<Project>) -> super::super::SpaceRows {
         projects,
         directory: None,
         orchestrator: None,
+        made_by: None,
     }
 }
 
@@ -363,6 +364,26 @@ fn a_closed_spaces_sessions_wait_with_the_archived_ones() {
     assert!(
         text.iter()
             .any(|row| row.starts_with(" ▸ Archived ─") && row.ends_with(" 1")),
+        "{text:?}"
+    );
+}
+
+/// A space an agent made names the session that made it on its row (ADR 0265).
+#[test]
+fn a_space_an_agent_made_says_which_session_made_it() {
+    let mut made = space(1, "reports", vec![project("/w/r", vec![main_at("/w/r")])]);
+    made.made_by = Some("oso-2".into());
+    let tree = Tree {
+        spaces: vec![made],
+        wall: Some(wall()),
+        ..Tree::default()
+    };
+    let mut list = List::default();
+    list.set_tree(tree);
+    let rendered = list.render(&[], 60, Instant::now());
+    let text: Vec<&str> = rendered.text.lines().map(str::trim_end).collect();
+    assert!(
+        text[1].starts_with(" ▾ reports (made by oso-2) ─"),
         "{text:?}"
     );
 }

@@ -35,7 +35,11 @@ impl List {
         let behind = self.tree.front_space.is_some() && !front;
         let folded = self.space_folded(&space.id, behind);
         let head = format!("{LEAD}{} ", if folded { '▸' } else { '▾' });
-        let name = clean(&space.name);
+        // A space an agent made says so, as its description is that agent's (ADR 0265).
+        let name = match &space.made_by {
+            Some(by) => format!("{} (made by {})", clean(&space.name), clean(by)),
+            None => clean(&space.name),
+        };
         let line = Line::Space(space.id.clone());
         let face = if front {
             Highlight::SessionFront

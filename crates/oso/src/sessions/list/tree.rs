@@ -86,6 +86,9 @@ pub struct SpaceRows {
     /// Its orchestrator's session, which the record names: the others in its directory are
     /// earlier ones (step 5).
     pub orchestrator: Option<super::Key>,
+    /// The session whose `space_new` made it, if an agent's did, which its row names
+    /// (ADR 0265).
+    pub made_by: Option<String>,
 }
 
 /// A closed space, listed in `Archived spaces`.
@@ -542,6 +545,7 @@ impl Tree {
                 projects: vec![project],
                 directory: None,
                 orchestrator: None,
+                made_by: None,
             })
             .collect();
         Self {
