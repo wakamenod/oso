@@ -45,7 +45,7 @@ pub(super) fn state(editor: &Editor) -> Option<Value> {
 }
 
 /// `area` as the state keeps it.
-fn layout_value(area: &AreaLayout) -> Value {
+pub(super) fn layout_value(area: &AreaLayout) -> Value {
     let windows: Vec<u64> = area.pages.iter().map(|page| page.get()).collect();
     json!({
         "windows": windows,

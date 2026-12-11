@@ -18,7 +18,7 @@ fn spaces_off_is_handed_over_and_a_state_without_it_is_on() {
     let off = export(&editor, &[], None, None).unwrap();
     assert_eq!(off["spaces"], "off");
     assert!(parse(&off).unwrap().spaces_off);
-    assert_eq!(off["version"], 5, "no new version");
+    assert_eq!(off["version"], super::super::STATE_VERSION);
     for bad in [json!("on"), json!(false)] {
         let bad = with(|state| state["spaces"] = bad.clone());
         assert!(parse(&bad).unwrap_err().contains("spaces"));

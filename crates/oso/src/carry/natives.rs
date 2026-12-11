@@ -66,7 +66,7 @@ const MAX_REMOTE_ID: usize = 128;
 const MAX_REMOTE_DIRECTORY: usize = 4096;
 
 /// The state's field for `resumes`, the first [`MAX_NATIVE_RESUMES`].
-fn state(resumes: &[NativeResume]) -> Value {
+pub(super) fn state(resumes: &[NativeResume]) -> Value {
     resumes
         .iter()
         .take(MAX_NATIVE_RESUMES)

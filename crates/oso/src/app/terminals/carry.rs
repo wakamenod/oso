@@ -344,10 +344,13 @@ impl App {
         if let Some(all) = state["items"].as_array_mut() {
             all.extend(lengths);
         }
-        state["terminals"] = Value::Array(entries);
-        // The masters' instance, and those before it, for a bridge that looks for its oso.
-        state["pid"] = json!(std::process::id());
-        state["follows"] = json!(self.handover.follows);
+        // With the masters' instance, and those before it, for a bridge that looks for its oso.
+        terminals::add(
+            &mut state,
+            entries,
+            std::process::id(),
+            &self.handover.follows,
+        );
         self.add_natives(&mut state);
         self.add_float_at(&mut state);
         self.add_agent_restarts(&mut state);

@@ -4,7 +4,8 @@
 //! buffer is shown.
 //! Nothing else of a page is carried: its history, its scroll and its forms stay behind.
 //!
-//! Must not depend on: `app`; this only reads the state.
+//! Must not depend on: `app`; this writes and reads the state's entry, and the app gives it
+//! the page's values.
 
 use serde_json::{Map, Value};
 
@@ -23,8 +24,8 @@ pub struct PageEntry {
     pub name: String,
     pub address: String,
     pub title: String,
-    /// Opened from text withheld from agents: false when an instance before this one left it
-    /// out.
+    /// Opened from text withheld from agents. Required from version 6 on; false in a version 5
+    /// state that left it out, which only an instance from before withheld pages wrote.
     pub withheld: bool,
     /// The keys of the sides whose page it is (ADR 0253): none when an instance before this one
     /// left them out. A key of more than [`MOST_KEY`] bytes, or past the first [`MOST_OWNERS`],
@@ -34,8 +35,46 @@ pub struct PageEntry {
     pub calendar: bool,
 }
 
-/// The page `entry`, a buffer's, holds, if any.
-pub(super) fn parse(entry: &Map<String, Value>) -> Result<Option<PageEntry>, String> {
+/// Adds each of `pages`, by its buffer's id, to the exported `state`'s buffers: to the stand-in
+/// a window that shows it already has, else as a buffer of its own, which no window shows.
+#[cfg(any(
+    test,
+    all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+))]
+pub fn add(state: &mut Value, pages: &[(u64, PageEntry)]) {
+    let Some(buffers) = state.get_mut("buffers").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for (id, page) in pages {
+        let page = self::state(page);
+        let stand_in = (buffers.iter_mut())
+            .find(|entry| entry["id"].as_u64() == Some(*id) && entry["path"].is_null());
+        match stand_in {
+            Some(entry) => entry["page"] = page,
+            None => buffers.push(serde_json::json!({ "id": id, "path": null, "page": page })),
+        }
+    }
+}
+
+/// `page` as a buffer's `page` field keeps it. Every field is written, `withheld` above all:
+/// from version 6 on, a page entry without it is refused.
+#[cfg(any(
+    test,
+    all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+))]
+fn state(page: &PageEntry) -> Value {
+    serde_json::json!({
+        "name": page.name,
+        "address": page.address,
+        "title": page.title,
+        "withheld": page.withheld,
+        "owners": page.owners,
+        "calendar": page.calendar,
+    })
+}
+
+/// The page `entry`, a buffer's, holds, if any, in a state of `version`.
+pub(super) fn parse(entry: &Map<String, Value>, version: u64) -> Result<Option<PageEntry>, String> {
     let page = match entry.get("page") {
         None | Some(Value::Null) => return Ok(None),
         Some(Value::Object(page)) => page,
@@ -52,6 +91,7 @@ pub(super) fn parse(entry: &Map<String, Value>) -> Result<Option<PageEntry>, Str
         address: text("address", MOST_ADDRESS)?,
         title: text("title", MOST_TITLE)?,
         withheld: match page.get("withheld") {
+            None if version >= 6 => return Err("a page does not say whether it is withheld".into()),
             None => false,
             Some(Value::Bool(withheld)) => *withheld,
             Some(_) => return Err("a page's withheld is not a boolean".into()),
@@ -79,10 +119,34 @@ mod tests {
 
     use super::{PageEntry, parse};
 
+    /// From version 6 on, a page says whether it is withheld, and one that does not is refused;
+    /// a version 5 page that does not was never withheld.
+    #[test]
+    fn a_page_without_withheld_is_refused_from_version_6() {
+        let entry = |page| json!({ "id": 1, "path": null, "page": page });
+        let read = |value: serde_json::Value, version| parse(value.as_object().unwrap(), version);
+        let without = entry(json!({ "name": "*web*", "address": "https://x/", "title": "" }));
+        let error = read(without.clone(), 6).unwrap_err();
+        assert!(error.contains("withheld"), "{error}");
+        assert_eq!(
+            read(without, 5).map(|page| page.map(|page| page.withheld)),
+            Ok(Some(false))
+        );
+        for withheld in [true, false] {
+            let page = json!({
+                "name": "*web*", "address": "https://x/", "title": "", "withheld": withheld,
+            });
+            assert_eq!(
+                read(entry(page), 6).map(|page| page.map(|page| page.withheld)),
+                Ok(Some(withheld))
+            );
+        }
+    }
+
     #[test]
     fn a_page_entry_is_read_whole_or_refused() {
         let entry = |page| json!({ "id": 1, "path": null, "page": page });
-        let read = |value: serde_json::Value| parse(value.as_object().unwrap());
+        let read = |value: serde_json::Value| parse(value.as_object().unwrap(), 5);
         assert_eq!(read(json!({ "id": 1, "path": null })), Ok(None));
         assert_eq!(
             read(entry(

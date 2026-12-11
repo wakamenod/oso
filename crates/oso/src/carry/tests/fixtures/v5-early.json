@@ -1,0 +1,74 @@
+{
+  "version": 5,
+  "generation": 14,
+  "export": 6,
+  "items": [16],
+  "buffers": [
+    { "id": 0, "path": null, "text": null },
+    { "id": 1, "path": "/fixture/a.txt", "text": null, "opened_by_agent": true },
+    { "id": 3, "path": null, "terminal": 0 }
+  ],
+  "windows": [
+    {
+      "buffer": 1,
+      "primary": 0,
+      "selections": [{ "cursor": 3, "mark": null, "goal": null }],
+      "mark_active": "inactive",
+      "mark_ring": [],
+      "scroll": { "start": 0, "left": 0 }
+    },
+    {
+      "buffer": 3,
+      "primary": 0,
+      "selections": [{ "cursor": 0, "mark": null, "goal": null }],
+      "mark_active": "inactive",
+      "mark_ring": [],
+      "scroll": { "start": 0, "left": 0 }
+    }
+  ],
+  "layout": {
+    "down": [
+      { "weight": 1, "window": 0 },
+      { "weight": 1, "window": 1 }
+    ]
+  },
+  "selected": 1,
+  "pending_keys": "",
+  "theme": "dark",
+  "visual_aids": {
+    "whitespace": true,
+    "current_line": true,
+    "flash": true,
+    "line_numbers": false
+  },
+  "font_lock": true,
+  "electric_indent": true,
+  "frame": { "x": 0, "y": 25, "width": 1200, "height": 800 },
+  "kills": [],
+  "histories": [],
+  "terminals": [
+    {
+      "item": 0,
+      "encoding": "snapshot",
+      "name": "*terminal*",
+      "rows": 24,
+      "columns": 80,
+      "pid": 4200,
+      "started": 1700000300000000,
+      "agent_reads": true,
+      "char_mode": false,
+      "session": {
+        "id": "0123abcd-0123-4567-89ab-0123456789ab",
+        "name": "work",
+        "directory": "/fixture/work",
+        "root": "/fixture",
+        "parent": null,
+        "baseline": null,
+        "pinned": false,
+        "changed": 2
+      }
+    }
+  ],
+  "pid": 4300,
+  "follows": [4000]
+}

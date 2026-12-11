@@ -23,6 +23,10 @@ need the author's explicit approval.
 - [ ] Untrusted input (file content, terminal output, git config) cannot
   trigger commands, clipboard reads or echo-back sequences.
 - [ ] Dev-only code stays behind dev features.
+- [ ] A field the restart's state carries that guards what agents may see, or
+  any other security property, bumps `carry::STATE_VERSION`, so that an older
+  build refuses the restart instead of reading the field's default (ADR 0133,
+  "Versions"). `crates/oso/src/carry/tests/keys.txt` is updated with it.
 - [ ] Each new command has the right reach (ADR 0085): `Person` if it needs a
   person at the keyboard, exits, answers a prompt, reads the clipboard, spawns a
   process, trusts a project, or shows what a secret buffer withholds. The

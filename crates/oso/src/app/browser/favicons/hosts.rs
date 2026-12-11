@@ -25,10 +25,10 @@ use std::sync::mpsc::Receiver;
 
 use oso_platform::privacy::PrivateDir;
 use oso_render::PaneImage;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::plate::{Backdrop, Measure, baked, plate_colour};
-use crate::carry::base64::base64;
+pub(in crate::app::browser) use crate::carry::icons::icon_value;
 use crate::carry::icons::{IconEntry, MOST_SIDE, icon_of};
 
 /// The most hosts whose icons are kept in memory.
@@ -449,16 +449,6 @@ impl IconFile {
             log::warn!("could not keep the browser's icons: {e}");
         }
     }
-}
-
-/// `icon` as a restart carries it and the file keeps it, as `carry::icons` reads one.
-pub(in crate::app::browser) fn icon_value(icon: &IconEntry) -> Value {
-    json!({
-        "host": icon.host,
-        "width": icon.width,
-        "height": icon.height,
-        "rgba": base64(&icon.rgba),
-    })
 }
 
 /// The file's text: the icons of `needed` that `kept` holds, in its order, at most

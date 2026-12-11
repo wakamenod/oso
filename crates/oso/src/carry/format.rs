@@ -50,10 +50,10 @@ pub const MAX_ITEMS: usize =
 /// limits allow, since the surface follows the window.
 pub const MAX_FRAME_SIDE: u32 = 8192;
 
-mod agent_restarts;
+pub(super) mod agent_restarts;
 pub mod icons;
 mod listing;
-mod page;
+pub(super) mod page;
 mod selections;
 
 pub use listing::ListingEntry;
@@ -252,7 +252,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
     }
     let buffers: Vec<BufferEntry> = entries
         .iter()
-        .map(|entry| parse_buffer(entry, &mut items))
+        .map(|entry| parse_buffer(entry, &mut items, version))
         .collect::<Result<_, _>>()?;
     let files: HashSet<_> = buffers.iter().filter_map(|b| b.path.as_ref()).collect();
     if files.len() != buffers.iter().filter(|b| b.path.is_some()).count() {
@@ -425,7 +425,7 @@ fn parse_histories(
         .collect()
 }
 
-fn parse_buffer(entry: &Value, items: &mut Items) -> Result<BufferEntry, String> {
+fn parse_buffer(entry: &Value, items: &mut Items, version: u64) -> Result<BufferEntry, String> {
     let entry = entry.as_object().ok_or("a buffer is not an object")?;
     if entry.get("id").and_then(Value::as_u64).is_none() {
         return Err("a buffer has no id".into());
@@ -463,7 +463,7 @@ fn parse_buffer(entry: &Value, items: &mut Items) -> Result<BufferEntry, String>
         Some(Value::Object(listing)) => Some(listing::parse(listing)?),
         Some(_) => return Err("a buffer's listing is not an object".into()),
     };
-    let page = page::parse(entry)?;
+    let page = page::parse(entry, version)?;
     let others = path.is_some() || carried.is_some() || terminal.is_some();
     if (listing.is_some() && others) || (page.is_some() && (others || listing.is_some())) {
         return Err("a listing or a page has a path or a text".into());

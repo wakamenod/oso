@@ -1,0 +1,39 @@
+# The keys each kind of entry in the restart's state is written with, and the STATE_VERSION
+# they were decided at (tests/keys.rs). A kind is the path to an entry: `buffers[]` is each
+# buffer, `buffers[].page` a buffer's page; every node of a layout counts as the layout.
+#
+# Before changing a line, decide whether the change needs a STATE_VERSION bump: an older
+# build ignores a key it does not know and takes its default. A key that guards what agents
+# may see, or another security property, always bumps it (REVIEW.md).
+version 6
+agent_restarts: ask by
+area: hidden layout selected windows
+area.layout: down weight window
+areas[]: hidden layout selected side windows
+areas[].layout: window
+buffers[]: changed_by id listing open_let_go opened_by_agent page path terminal text waits_open waits_save wraps
+buffers[].listing: by_date details directory line switches
+buffers[].page: address calendar name owners title withheld
+buffers[].text: baseline binary bom changed_on_disk item line_ending own_spelling save_over
+buffers[].text.baseline: file location
+buffers[].text.baseline.file: before_epoch identity len mode nanos secs
+buffers[].text.save_over: before_epoch identity len mode nanos secs
+frame: height width x y
+histories[]: item lengths name
+icons[]: height host rgba width
+kills[]: item pieces
+layout: across down run weight window
+native_resumes[]: effort id mode model remote
+native_resumes[].remote: directory id place repository
+native_windows[]: composer id windows
+reviews[]: ask root scope slot windows
+reviews[].scope: base baseline from kind number revision to
+state: agent_restarts area areas buffers electric_indent electric_pair export float_at follows font_lock frame generation histories icons items kills layout native_remote_off native_resumes native_windows order pending_keys pid reviews selected spaces terminals theme version visual_aids windows
+terminals[]: agent_reads char_mode columns encoding float item name pid rows session shell started
+terminals[].session: baseline bridge changed directory id launched_as name origin parent pinned root
+terminals[].session.bridge: pid started
+visual_aids: current_line flash line_numbers whitespace
+windows[]: buffer mark_active mark_ring primary scroll selections
+windows[].scroll: left start
+windows[].selections[]: cursor goal mark
+windows[].selections[].goal: column scaled

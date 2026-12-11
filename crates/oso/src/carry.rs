@@ -76,8 +76,7 @@ pub use allowed::{exit_allowed, generation, import_allowed};
 
 use pieces::{Exported, Item, MAX_CARRIED};
 
-#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-pub use format::PageEntry;
+pub use format::agent_restarts::add as add_agent_restarts;
 #[cfg(feature = "dev")]
 pub(crate) use format::goal_state;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -86,9 +85,11 @@ pub use format::{ListingEntry, MAX_ITEMS, State, parse};
 #[cfg(test)]
 use format::{MAX_BUFFERS, MAX_FRAME_SIDE, MAX_SELECTIONS};
 use format::{MAX_HISTORIES, MAX_HISTORY_NAME, MAX_KILL_PIECES, facts_state, selections_state};
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub use format::{PageEntry, page::add as add_pages};
 use layout::MAX_WINDOWS;
 pub use layout::Windows;
-pub(crate) use look::aids_state;
+pub(crate) use look::{add_float_at, aids_state};
 pub use op::{Asked, Op, Passed};
 pub use restore::{Restore, restore_wraps};
 
@@ -99,8 +100,18 @@ pub type Reply = Result<Value, String>;
 pub const EXIT_REFUSED: &str = "exit refused";
 
 /// The version of the state format. Bump it on any change that the previous
-/// reader would get wrong, and keep reading the one before.
-pub const STATE_VERSION: u64 = 5;
+/// reader would get wrong, and keep reading the one before. An older reader ignores a key it
+/// does not know and takes its default, so a key that guards what agents may see, or another
+/// security property, always bumps it: the older build then refuses the restart and says why
+/// (ADR 0133, "Versions"). `tests/keys.txt` pins the keys each entry is written with, and
+/// `tests/fixtures/` holds a frozen state of each version.
+///
+/// Every key the state gets is written in `carry`: the app hands the writers here its values
+/// (`add_pages`, `add_float_at`, `terminals::add` and the like) and never sets a key of the
+/// state itself, so that the pinned keys see every one.
+///
+/// Version 6 is the shape of the last version 5, with each page's `withheld` required.
+pub const STATE_VERSION: u64 = 6;
 
 /// The longest state, leaving room for the request line that carries it.
 const MAX_STATE: usize = MAX_LINE - 256;
@@ -250,16 +261,7 @@ fn add_switches(editor: &Editor, state: &mut Value) {
 /// 6), unless they would not fit: they never refuse the restart.
 fn add_reviews(editor: &Editor, state: &mut Value, shown: &[reviews::Shown]) {
     let entries = reviews::entries(editor, &tiled_windows(editor), shown);
-    if entries.is_empty() {
-        return;
-    }
-    state["reviews"] = reviews::state(&entries);
-    if fits(state).is_err() {
-        log::info!("the reviews the windows show are left out of the restart's state");
-        if let Some(state) = state.as_object_mut() {
-            state.remove("reviews");
-        }
-    }
+    reviews::add(state, &entries);
 }
 
 /// The tiled windows in the order the state lists them: the tree's, without the side window,

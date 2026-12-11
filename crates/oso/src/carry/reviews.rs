@@ -95,6 +95,20 @@ pub struct ReviewEntry {
     pub ask: Option<usize>,
 }
 
+/// Adds `entries` to the exported `state`, unless there are none or they would not fit.
+pub(super) fn add(state: &mut Value, entries: &[ReviewEntry]) {
+    if entries.is_empty() {
+        return;
+    }
+    state["reviews"] = self::state(entries);
+    if super::fits(state).is_err() {
+        log::info!("the reviews the windows show are left out of the restart's state");
+        if let Some(state) = state.as_object_mut() {
+            state.remove("reviews");
+        }
+    }
+}
+
 /// `entries` as the state keeps them.
 pub fn state(entries: &[ReviewEntry]) -> Value {
     Value::Array(

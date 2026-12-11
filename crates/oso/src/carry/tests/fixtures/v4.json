@@ -1,0 +1,65 @@
+{
+  "version": 4,
+  "generation": 13,
+  "export": 5,
+  "items": [],
+  "buffers": [
+    { "id": 0, "path": null, "text": null },
+    { "id": 1, "path": "/fixture/a.txt", "text": null },
+    { "id": 2, "path": "/fixture/b.txt", "text": null, "wraps": true }
+  ],
+  "windows": [
+    {
+      "buffer": 1,
+      "primary": 0,
+      "selections": [{ "cursor": 3, "mark": null, "goal": null }],
+      "mark_active": "inactive",
+      "mark_ring": [],
+      "scroll": { "start": 0, "left": 0 }
+    },
+    {
+      "buffer": 2,
+      "primary": 0,
+      "selections": [{ "cursor": 8, "mark": null, "goal": null }],
+      "mark_active": "inactive",
+      "mark_ring": [],
+      "scroll": { "start": 0, "left": 0 }
+    },
+    {
+      "buffer": 0,
+      "primary": 0,
+      "selections": [{ "cursor": 0, "mark": null, "goal": null }],
+      "mark_active": "inactive",
+      "mark_ring": [],
+      "scroll": { "start": 0, "left": 0 }
+    }
+  ],
+  "layout": {
+    "across": [
+      { "weight": 41, "window": 0 },
+      {
+        "weight": 40,
+        "run": {
+          "down": [
+            { "weight": 12, "window": 1 },
+            { "weight": 12, "window": 2 }
+          ]
+        }
+      }
+    ]
+  },
+  "selected": 1,
+  "pending_keys": "",
+  "theme": "dark",
+  "visual_aids": {
+    "whitespace": true,
+    "current_line": true,
+    "flash": true,
+    "line_numbers": false
+  },
+  "font_lock": false,
+  "electric_indent": false,
+  "frame": null,
+  "kills": [],
+  "histories": []
+}

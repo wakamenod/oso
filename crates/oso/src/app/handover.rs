@@ -85,7 +85,7 @@ impl App {
     /// Adds to the exported `state` where the floating terminal shows (ADR 0202), which the
     /// next instance keeps.
     pub(super) fn add_float_at(&self, state: &mut Value) {
-        state["float_at"] = serde_json::json!(self.terminals.float_at.name());
+        carry::add_float_at(state, self.terminals.float_at.name());
     }
 
     /// The state and the texts it carries, numbered as the next export; `terminals` the

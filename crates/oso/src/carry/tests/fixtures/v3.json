@@ -1,0 +1,46 @@
+{
+  "version": 3,
+  "generation": 12,
+  "export": 4,
+  "items": [9],
+  "buffers": [
+    { "id": 0, "path": null, "text": null },
+    {
+      "id": 1,
+      "path": "/fixture/a.txt",
+      "text": {
+        "item": 0,
+        "bom": true,
+        "line_ending": "lf",
+        "binary": false,
+        "baseline": null,
+        "changed_on_disk": false,
+        "save_over": null,
+        "own_spelling": null
+      }
+    },
+    { "id": 2, "path": "/fixture/b.txt", "text": null, "wraps": true }
+  ],
+  "windows": [
+    {
+      "buffer": 2,
+      "primary": 0,
+      "selections": [{ "cursor": 40, "mark": null, "goal": null }],
+      "mark_active": "inactive",
+      "mark_ring": [],
+      "scroll": { "start": 32, "left": 2 }
+    }
+  ],
+  "selected": 0,
+  "pending_keys": "",
+  "theme": "light",
+  "visual_aids": {
+    "whitespace": false,
+    "current_line": true,
+    "flash": true,
+    "line_numbers": true
+  },
+  "frame": { "x": 10, "y": 20, "width": 800, "height": 600 },
+  "kills": [],
+  "histories": []
+}
