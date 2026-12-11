@@ -134,6 +134,43 @@ class ListTextTest(unittest.TestCase):
         )
 
 
+def cdn_line(version, low=13300, high=15800):
+    return (
+        f"cef {version} {low} {high} {cef_list.address(version)} 1000 {'0' * 64} "
+        "2026-11-25T05:31:04Z 2026-11-30T13:06:40Z"
+    )
+
+
+class OrderTest(unittest.TestCase):
+    def test_orders_as_sort_v_does(self):
+        ordered = [
+            OLDER,
+            VERSION,
+            "158.0.10+g0000000+chromium-158.0.8127.120",
+            "160.0.2+g958fac9+chromium-160.0.8195.7",
+            "160.0.3+g1234567+chromium-160.0.8195.20",
+        ]
+        self.assertEqual(sorted(reversed(ordered), key=cef_list.version_key), ordered)
+        with self.assertRaises(cef_list.ListError):
+            cef_list.version_key("160.0.2")
+
+    def test_newest_serving_reads_the_api_range(self):
+        text = "\n".join(
+            [
+                "# oso CEF builds list, format 1",
+                cdn_line(OLDER),
+                cdn_line(VERSION),
+                cdn_line("161.0.1+gabcdef0+chromium-161.0.8200.1", 15900, 16100),
+                "",
+            ]
+        )
+        self.assertEqual(cef_list.newest_serving(text, 15800), VERSION)
+        self.assertEqual(cef_list.newest_serving(text, 16000), "161.0.1+gabcdef0+chromium-161.0.8200.1")
+        self.assertIsNone(cef_list.newest_serving(text, 12000))
+        with self.assertRaises(cef_list.ListError):
+            cef_list.newest_serving(text + "cef broken\n", 15800)
+
+
 class HeadersTest(unittest.TestCase):
     def test_reads_the_api_range(self):
         self.assertEqual(cef_list.check_headers(VERSION_H, API_H, VERSION), (13300, 15800))

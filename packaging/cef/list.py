@@ -104,6 +104,37 @@ def listed_versions(list_text):
     return versions
 
 
+def version_key(version):
+    """The order of two CEF versions, as `sort -V` gives it for these names (browser-bundle.sh's
+    `newer_than`): CEF's three numbers, then Chromium's four, then the commit."""
+    m = VERSION_RE.fullmatch(version)
+    if not m:
+        raise ListError(f"unexpected version {version!r}")
+    return (
+        int(m["major"]),
+        int(m["minor"]),
+        int(m["patch"]),
+        tuple(int(part) for part in m["chromium"].split(".")),
+        m["commit"],
+    )
+
+
+def newest_serving(list_text, api):
+    """The newest version of the public builds list that serves the API version `api`, or None.
+    Every line but a comment must be in the list's format, as `just dist` reads it."""
+    newest = None
+    for line in list_text.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        if not LINE_RE.fullmatch(line):
+            raise ListError(f"the builds list has a line not in its format: {line}")
+        fields = line.split(" ")
+        version, low, high = fields[1], int(fields[2]), int(fields[3])
+        if low <= api <= high and (newest is None or version_key(version) > version_key(newest)):
+            newest = version
+    return newest
+
+
 def file_name(version):
     return f"cef_binary_{version}_{PLATFORM}_minimal.tar.bz2"
 

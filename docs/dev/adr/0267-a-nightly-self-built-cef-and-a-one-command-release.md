@@ -1,7 +1,7 @@
 # 0267. A nightly self-built CEF and a one-command release
 
 - Status: Accepted (the author, 2026-12-11, through the orchestrator), amended by
-  [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (decision 5's step 2, `OSO_DIST_ADMIN`); decision 5 built
+  [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (decision 5's step 2, `OSO_DIST_ADMIN`); built
 - Date: 2026-12-11
 
 The author approved the draft with each recommended choice, and answered its two open points:
@@ -352,7 +352,7 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
   origin and a throwaway ssh key. It covers a key that could sign alone, a tarball or a build that
   is not its line's, a build of another commit, a published zip that is not the one built, a
   wrong N, the first dist, and running again.
-- The nightly job (decisions 1 to 4, and 6) follows in a pull request of its own.
+- The nightly job (decisions 1 to 4, and 6) followed in a pull request of its own.
 - **N above the last, not one above (fixed 2026-12-11):** the first real run, `just
   dist-release 2`, stopped. dist-1 had been built but never published, so `dists.txt` did not
   exist yet. Preflight now takes any N above `dists.txt`'s last, as `dist-publish.sh` and
@@ -386,3 +386,56 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
   `KEY=VALUE` lines with no quotes, comments and blank lines, each key once, a leading `~/`
   expanded. The file must be a regular file of the user's, mode 600 or 644. Anything else
   stops the command, naming the line.
+
+## As built: decisions 1 to 4 (2026-12-11)
+
+- **Files:** `packaging/cef/nightly/`: `launch.sh` (the launcher), `install.sh` (the agent
+  and the job's clone), `nightly.py` (one run), `trigger.py` (decision 1), `ancestry.py`
+  (decision 4's check) and `record.md.in`. `list.py` gained `version_key` and
+  `newest_serving`. `just cef-nightly-install`, `cef-nightly-uninstall` and `cef-nightly-run`
+  (a run by hand: no start window, no idle wait).
+- **The agent:** `ProcessType` Standard and `Nice` 10, with no `LowPriorityIO`. Background
+  would hold the compile to the efficiency cores and slow its I/O, and the machine is idle
+  when the job runs. Its output goes to `~/cef-build/nightly/launchd.log`.
+- **Where things are:** the job's clone is `~/cef-build/oso`, and its commits carry the
+  checkout's git name and e-mail, set at install. The launcher is copied to
+  `~/Library/Application Support/oso-cef-nightly/`. `~/cef-build/nightly/config` names gh's
+  path, since the clean `PATH` has no Homebrew. Tarballs are kept in `~/cef-build/dist`, and
+  each run's logs in `~/cef-build/nightly/runs/<UTC time>/`.
+- **Python:** the system's `/usr/bin/python3` (3.9), with `-I`. Its xcrun shim adds the SDK's
+  variables (`SDKROOT`, `CPATH` and others) to the job's own environment. Every build command
+  gets an environment the job writes whole, listed by name in the record.
+- **The trigger** reads CEF's four newest numbered branches. It takes the public list's
+  address from `browser-bundle.sh` and opens one pull request at a time: while a
+  `cef-self` one is open, it waits.
+- **The build:** `automate-git.py` comes from the target commit (`git show`) and is copied
+  into the run's folder. `--force-update` is always passed, and its stop at
+  `version_manager.py -a` is accepted only when that is the last command its log shows
+  running. `src/cef` is cleaned (`git clean -ffdx`) before and checked at the commit with no
+  change after, and so is Chromium's `src/cef`. depot_tools is checked out at the pin with no
+  change to its tracked files (its bootstrap keeps untracked ones). `DEPOT_TOOLS_METRICS=0`
+  is set too. A failed fetch is tried once more after 10 minutes, whatever stopped it: its log
+  cannot tell a network failure apart reliably. A missing Metal Toolchain is checked before
+  anything runs.
+- **The checks:** the headers and the line (`list.py self`), API 15800's hash against
+  `capi/api_versions.rs`, the paths against the previous tarball kept, the framework's
+  architecture (`lipo`), `minos` and SDK (`vtool`), and the ceftests smoke filter. A
+  toolchain that differs from the previous record's is named in the pull request.
+- **The ancestry check:** gitiles' `+log/BUILT..STABLE`, in chromium/src and in each
+  repository Chrome's release names. A commit is explained as housekeeping (a version bump),
+  by a main position at or below the build's branch point, by the same original cherry-picked
+  to the build's branch, or by gitiles' ancestry. The build's DEPS revisions come from
+  gitiles, stable's from chromiumdash's release. It reads at most 5000 commits and makes at
+  most 300 ancestry queries. When it cannot run, the pull request says **Not run** and its
+  checklist asks for it by hand.
+- **The pull request:** the branch is `cef-self/<version>-<UTC date of BUILT>`. The job
+  rewrites `self-builds.txt` as its header (up to the format line), then a comment and the new
+  line, and removes the old records. The record and the body must not name the home folder,
+  the build folder, the user, the host or the computer, as whole words; if they do, the
+  job proposes nothing and notifies. Its commits run no hooks: CI runs on the pull request. A
+  removal (`cef-self-remove/<version>`) keeps the other lines, without their comments.
+- **Tests:** `test_nightly_trigger.py` (each case of the decision), `test_nightly_ancestry.py`
+  (gitiles and chromiumdash played by a table) and `test_nightly_job.py` (whole runs against
+  a fake host that plays every command, read and the clock), all in the CEF list's
+  `unittest` run; `nightly/nightly-test.sh` (the launcher against a temporary origin, and the
+  plist through `plutil`) in `just script-tests`. Nothing is loaded into launchd.

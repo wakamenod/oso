@@ -92,6 +92,29 @@ the CDN has a build as new, the CDN's is taken and a warning says to remove the 
 `expires`, while the CDN has nothing as new, `just dist` stops until a pull request removes or
 renews it.
 
+## The nightly job
+
+On the CEF build Mac, a launchd user agent runs `nightly/` at 02:00
+([ADR 0267](../../docs/dev/adr/0267-a-nightly-self-built-cef-and-a-one-command-release.md)):
+`just cef-nightly-install` sets it up, `just cef-nightly-run` runs it once by hand, and
+`just cef-nightly-uninstall` removes it. It keeps its sources and output in `~/cef-build`.
+
+- `launch.sh`, the copy launchd runs, brings the job's own clone of oso to `origin/main` and
+  runs `nightly.py` from it with the system's Python in a clean environment.
+- `nightly.py` skips the night when the Mac is outside 01:30 to 05:00, on battery, busy, in use
+  or running the job already. Otherwise it asks `trigger.py` what to do: nothing, a pull request
+  that removes the self line once the CDN is as new, or a build. A build fetches with CEF's
+  `automate-git.py`, compiles, makes the minimal distribution, checks it, and opens a pull
+  request with the line, the record (from `record.md.in`) and the security check of
+  `ancestry.py`. It never merges.
+- What it did last is in `~/cef-build/nightly/status`, each run's logs in
+  `~/cef-build/nightly/runs/`. A failure also shows a macOS notification; after two failures
+  of one target it stops building that target until the target changes or
+  `~/cef-build/nightly/failures` is removed.
+
+After the merge, `just dist-release N` puts the tarball on the dist build Mac and makes the
+dist.
+
 ## Tests
 
 ```
@@ -99,4 +122,5 @@ python3 -I -B -m unittest discover -s packaging/cef
 ```
 
 They use a made-up index and tarball, and no network, and check the committed
-`self-builds.txt`. The find job runs them before `list.py`.
+`self-builds.txt`. The nightly job's tests (`test_nightly_*.py`) play gitiles, chromiumdash and
+every command with fakes, and `nightly/nightly-test.sh` checks the launcher and the plist. The find job runs them before `list.py`.

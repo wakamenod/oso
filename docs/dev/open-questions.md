@@ -492,6 +492,10 @@ item notes when it must be settled.
 
 ## Later
 
+- The nightly CEF job ([ADR 0267](adr/0267-a-nightly-self-built-cef-and-a-one-command-release.md),
+  decision 7) runs in the account that also runs agent sessions. The author decided that a
+  separate macOS user for the build, run by a LaunchDaemon with `UserName`, comes before a
+  self-built CEF has been in dists for 90 days in total. Count from the first dist that took one.
 - A self-built CEF ([ADR 0266](adr/0266-shipping-a-cef-we-build-ourselves.md)) is rebuildable
   but not byte-reproducible. Whether a second build, on another Mac, re-checks each one before
   its first dist is left to the author, build by build.
