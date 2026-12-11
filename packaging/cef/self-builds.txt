@@ -1,6 +1,8 @@
-# CEF builds made by oso's maintainers, not by Spotify's CDN (ADR 0266). Only `just dist`
-# reads this file, from the checkout of the dist-N tag it builds; the in-app updater and the
-# daily workflow never do. The format is in README.md, "Self-built builds".
+# CEF builds made by oso's maintainers, not by Spotify's CDN (ADR 0266). `just dist` reads this
+# file from the checkout of the dist-N tag it builds. A dev install's updater reads the copy
+# compiled into it, and `just install` the checkout's, to take a tarball fetched from the
+# private dists repository (ADR 0271); a dist's updater and the daily workflow never do. The
+# format is in README.md, "Self-built builds".
 #
 # self VERSION API_MIN API_LAST FILE SIZE SHA256 BUILT EXPIRES
 #

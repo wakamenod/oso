@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Tests browser-bundle.sh's choice of a self-built CEF for a dist (ADR 0266): `self-choice`, and
-# `fetch-with` taking a self-built tarball from OSO_CEF_SELF_DIR, on made-up lists and a
-# made-up tarball. Fetches nothing from the network: no test reaches the CDN's branch.
+# `fetch-with` taking a self-built tarball from OSO_CEF_SELF_DIR; an install's check of a kept
+# tarball against the self-built line or the list (`verified-with`, ADR 0271); and the
+# cef-source `assemble` writes; on made-up lists and made-up tarballs. Fetches nothing from the
+# network: no test reaches the CDN's branch.
 # `just script-tests` runs it, and so `just ci`.
 set -euo pipefail
 
@@ -134,5 +136,68 @@ write wrong-size.txt "$(self_line "$own" 13300 15800 $((size + 1)) "$sha" 2999-1
 fetch_in "another size: refused" 1 "not the $((size + 1)) of packaging/cef/self-builds.txt" wrong-size.txt
 write gone.txt "$(self_line "$own" 13300 15800 "$size" "$sha" 2000-01-01)"
 fetch_in "expired: refused" 1 "expired on 2000-01-01" gone.txt
+
+# --- verified-with: an install of a kept tarball (ADR 0271) --------------------------------
+# A kept build of `own` as the updater keeps it, and a CDN build of the same version.
+mkdir -p "$tmp/kept/$own" "$tmp/cdn-kept/$own" "$tmp/fx2/$dist/Release/$framework/Libraries"
+cp "$tmp/self/$dist.tar.bz2" "$tmp/kept/$own/"
+cp -R "$tmp/fx/$dist" "$tmp/fx2/"
+echo other > "$tmp/fx2/$dist/Release/$framework/Resources"
+tar -cjf "$tmp/cdn-kept/$own/$dist.tar.bz2" -C "$tmp/fx2" "$dist"
+cdn_size=$(stat -f %z "$tmp/cdn-kept/$own/$dist.tar.bz2")
+cdn_sha=$(shasum -a 256 "$tmp/cdn-kept/$own/$dist.tar.bz2" | cut -d ' ' -f 1)
+printf 'cef %s 13300 15800 https://cef-builds.spotifycdn.com/%s.tar.bz2 %s %s 2026-11-25T05:31:04Z 2026-11-30T13:06:40Z\n' \
+    "$own" "${dist//+/%2B}" "$cdn_size" "$cdn_sha" > "$tmp/cdn-own.txt"
+
+# installed NAME STATUS STDERR-PART KEPT LIST SELF_LIST: `verified-with` in a new WORK.
+installed() {
+    local name=$1 status=$2 err=$3 kept=$4 list=$5 selfs=$6 work=$tmp/work-$((runs + 1)) out=""
+    [ "$status" != 0 ] || out="$work/x/$dist/Release/$framework"
+    expect "$name" "$status" "$out" "$err" \
+        bash "$script" verified-with "$tmp/$kept/$own" "$work" "$tmp/$list" "$tmp/$selfs"
+}
+# source_is NAME WANTED: the last run's WORK/cef-source.
+source_is() {
+    local got
+    got=$(cat "$tmp/work-$runs/cef-source" 2>/dev/null || true)
+    runs=$((runs + 1))
+    if [ "$got" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: [$got]"; failed=1; fi
+}
+installed "a kept self-built build: its line, no list" 0 "is self-built" kept none.txt live.txt
+self_work=$tmp/work-$runs
+source_is "its cef-source says self" "self $sha"
+installed "its line expired: installed, with a warning" 0 "line expired on 2000-01-01" \
+    kept none.txt gone.txt
+write old-api.txt "$(self_line "$own" 13300 15600 "$size" "$sha" 2999-12-31)"
+installed "its line serves another API: refused" 1 "serves API versions 13300 to 15600" \
+    kept none.txt old-api.txt
+installed "a CDN build of the same version: the list's" 0 "checking it against the builds list" \
+    cdn-kept cdn-own.txt live.txt
+cdn_work=$tmp/work-$runs
+source_is "its cef-source says cdn" "cdn"
+installed "a CDN build, no line: the list's" 0 "matches the builds list" cdn-kept cdn-own.txt none.txt
+installed "a self-built build the list lacks, no line: refused" 1 "0 lines for CEF $own" \
+    kept cdn.txt none.txt
+
+# --- assemble: cef-source beside the framework --------------------------------------------
+cp /usr/bin/true "$tmp/helper"
+# assembled NAME WORK WANTED: assemble with WORK's framework, and the bundle's cef-source.
+assembled() {
+    local app=$tmp/app-$runs/oso.app got
+    runs=$((runs + 1))
+    mkdir -p "$app/Contents/Resources"
+    echo "self $(printf '%064d' 7)" > "$app/Contents/Resources/cef-source"
+    if bash "$script" assemble "$app" "$tmp/helper" 0.1.0 "$2/x/$dist/Release/$framework" \
+        2> "$tmp/err"; then
+        got=$(cat "$app/Contents/Resources/cef-source" 2>/dev/null || echo none)
+    else
+        got="failed: $(cat "$tmp/err")"
+    fi
+    if [ "$got" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: [$got]"; failed=1; fi
+}
+assembled "a self-built framework: the bundle says self" "$self_work" "self $sha"
+assembled "a CDN framework: the bundle says cdn" "$cdn_work" "cdn"
+echo "self ../../x" > "$cdn_work/cef-source"
+assembled "a cef-source not in its format: none, not the old one" "$cdn_work" "none"
 
 exit "$failed"

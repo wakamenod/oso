@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests dist-install.sh (ADR 0270) against stand-ins for curl, security, codesign, spctl,
-# xcode-select, xcrun and pgrep, with a home folder of its own and a made-up dist: no network,
-# no keychain. The token is typed into a pseudo-terminal, as a person would. The stand-ins
+# Tests dist-install.sh (ADR 0270), and its `token` (ADR 0271), against stand-ins for curl,
+# security, codesign, spctl, xcode-select, xcrun and pgrep, with a home folder of its own and a
+# made-up dist: no network, no keychain. The token is typed into a pseudo-terminal, as a person would. The stand-ins
 # record where the token went: they know it from a file, not from their environment. `just script-tests` runs it, and so `just ci`.
 set -euo pipefail
 
@@ -70,7 +70,7 @@ cat > "$bin/codesign" <<'EOF'
 echo "codesign $*" >> "$FAKE/calls"
 case $1 in
     --verify) exit "$(cat "$FAKE/codesign.rc")" ;;
-    -dv) echo "TeamIdentifier=ABCDE12345" >&2 ;;
+    -dv) if [ -e "$FAKE/no-team" ]; then echo "TeamIdentifier=not set" >&2; else echo "TeamIdentifier=ABCDE12345" >&2; fi ;;
 esac
 EOF
 cat > "$bin/spctl" <<'EOF'
@@ -125,17 +125,21 @@ fresh() {
     echo "source=Notarized Developer ID" > "$fake/spctl.out"
 }
 
-# install TYPED: runs the install with a pseudo-terminal as stdin, typing TYPED at the prompt.
+# install TYPED [ARGUMENT...]: runs the script, by default with owner/dists, with a
+# pseudo-terminal as stdin, typing TYPED at the prompt.
 install() {
+    local typed=$1
+    shift
+    [ $# -gt 0 ] || set -- owner/dists
     rm -f "$tmp/out" "$tmp/err"
     env -i HOME="$tmp/home" PATH="$bin:/usr/bin:/bin:/usr/sbin:/sbin" FAKE="$fake" \
-        TMPDIR="$tmp/" /usr/bin/python3 -I - "$1" "$tmp/out" "$tmp/err" "$script" <<'EOF' || true
+        TMPDIR="$tmp/" /usr/bin/python3 -I - "$typed" "$tmp/out" "$tmp/err" "$script" "$@" <<'EOF' || true
 import os, subprocess, sys, time
 typed, out, err, script = sys.argv[1:5]
 master, slave = os.openpty()
 env = dict(os.environ)
 with open(out, "wb") as o, open(err, "wb") as e:
-    child = subprocess.Popen(["bash", script, "owner/dists"], stdin=slave, stdout=o, stderr=e, env=env)
+    child = subprocess.Popen(["bash", script] + sys.argv[5:], stdin=slave, stdout=o, stderr=e, env=env)
     os.close(slave)
     for _ in range(200):
         if child.poll() is not None or b"Token: " in open(out, "rb").read():
@@ -149,12 +153,14 @@ with open(out, "wb") as o, open(err, "wb") as e:
 EOF
 }
 
-# expect NAME OUT-PART ERR-PART [TYPED]: an install, its output holding OUT-PART and its errors
-# ERR-PART (an empty ERR-PART: success).
+# expect NAME OUT-PART ERR-PART [TYPED [ARGUMENT...]]: an install, its output holding OUT-PART
+# and its errors ERR-PART (an empty ERR-PART: success).
 expect() {
     local name=$1 out=$2 err=$3 typed=${4:-$token} got_out got_err
+    shift 3
+    [ $# -eq 0 ] || shift
     runs=$((runs + 1))
-    install "$typed"
+    install "$typed" "$@"
     got_out=$(cat "$tmp/out" 2>/dev/null || true) got_err=$(cat "$tmp/err" 2>/dev/null || true)
     if [[ "$got_out" == *"$out"* ]] && { [ -z "$err" ] && [ -z "$got_err" ] || [ -n "$err" ] && [[ "$got_err" == *"$err"* ]]; }; then
         echo "ok   $name"
@@ -269,6 +275,52 @@ app "$tmp/home/Applications" 2
 expect "an older dist, not running: replaced" "installed dist-3" ""
 check "replaced: dist-3 is there, and nothing else" \
     "[ \"\$(plutil -extract CFBundleVersion raw '$target/Contents/Info.plist')\" = 3 ] && [ \"\$(ls -A '$tmp/home/Applications')\" = oso.app ]"
+
+# --- token (ADR 0271): the item alone, for oso built from source -------------------------
+# dev_app DIR: an oso.app as `just install` makes it, with no dist mark.
+dev_app() {
+    mkdir -p "$1/oso.app/Contents/MacOS"
+    echo program > "$1/oso.app/Contents/MacOS/oso"
+}
+# no_token_but_keychain NAME: the token is in no file under the test's folder but the stand-in
+# keychain's input and the test's own copy, and in no output.
+no_token_but_keychain() {
+    check "$1: the token went nowhere else" "[ ! -e '$fake/leaks' ]"
+    check "$1: in no file but the stand-in keychain" \
+        "[ -z \"\$(grep -rlF '$token' '$tmp' | grep -vxF -e '$fake/security-in' -e '$fake/token')\" ]"
+}
+fresh
+dev_app "$tmp/home/Applications"
+expect "token: for oso built from source" "stored the token in your login keychain" "" "$token" \
+    token owner/dists
+check "token: stored for that app alone, on security's stdin" \
+    "grep -qx 'add-generic-password -U -s io.github.wakamenod.oso.dists -a owner/dists -T $target -w $token' '$fake/security-in'"
+check "token: nothing fetched or installed" \
+    "! grep -q '^curl' '$fake/calls' && [ \"\$(ls -A '$tmp/home/Applications')\" = oso.app ] && [ ! -e '$target/Contents/Resources/distribution' ]"
+check "token: a Developer ID's team is named" "grep -q 'teamid:ABCDE12345' '$tmp/out'"
+no_token_but_keychain "token"
+fresh
+dev_app "$tmp/home/dev"
+touch "$fake/no-team"
+expect "token: another app, with no team" "M-x browser-update-check" "" "$token" \
+    token owner/dists "$tmp/home/dev/oso.app"
+check "token: -T names that app" "grep -q -- '-T $tmp/home/dev/oso.app -w' '$fake/security-in'"
+no_token_but_keychain "token, another app"
+fresh
+expect "token: no app there" "" "is not an oso.app" "$token" token owner/dists
+check "token: no app, no token asked" "! grep -q 'Token' '$tmp/out' && [ ! -e '$fake/keychain' ]"
+fresh
+dev_app "$tmp/home/Applications"
+expect "token: a relative app" "" "an absolute path ending in .app" "$token" \
+    token owner/dists oso.app
+mkdir -p "$tmp/home/my apps"
+dev_app "$tmp/home/my apps"
+expect "token: an app path with a space" "" "an absolute path ending in .app" "$token" \
+    token owner/dists "$tmp/home/my apps/oso.app"
+expect "token: not a repository" "" "the dists repository is OWNER/NAME" "$token" token owner
+expect "token: not a token typed" "" "that is not a GitHub token" "not a token" token owner/dists
+check "token: not a token, nothing stored" "[ ! -e '$fake/keychain' ]"
+expect "token: too many words" "" "usage: dist-install.sh" "$token" token owner/dists "$target" x
 
 echo "$runs checks"
 exit "$failed"

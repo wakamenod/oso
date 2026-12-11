@@ -172,6 +172,36 @@ before stays in `oso.app.new`, and `browser-rollback` asks whether to roll back 
 `~/Applications/oso.app.new`: the oso before, opened so while the new one is on trial, rolls
 it back itself.
 
+### The self-built CEF for oso built from source
+
+When the CDN has no CEF as new as the one oso's maintainers built, the dists carry theirs
+(ADR 0266). An oso you build with `OSO_BROWSER=1 just install` or `just install-devid` can fetch
+it too, from the same private repository, with the same token (ADR 0271). Without the token, it
+keeps the CDN's builds.
+
+Add the token once, after the install, in Terminal; it asks for the token without showing it:
+
+```sh
+packaging/macos/dist-install.sh token OWNER/DISTS
+```
+
+It stores the keychain item that a dist uses, for `~/Applications/oso.app`; give another app's
+path after `OWNER/DISTS`. Run it again with a new token when the old one expires.
+
+- **Signed with a Developer ID** (`just install-devid`): the daily check reads the token when
+  the oso you built names a newer self-built CEF, fetches it, checks it against the line built
+  into oso, and asks whether to install it. If macOS asks before oso reads the token, run the
+  `set-generic-password-partition-list` command the script prints, once.
+- **Signed otherwise:** the daily check does not read the token, so that macOS never asks at a
+  moment you did not choose. `*Messages*` says that a newer self-built CEF is listed;
+  `M-x browser-update-check` fetches it. When macOS asks, choose "Always Allow". With your local
+  certificate that holds across rebuilds; with an ad-hoc signature, for that build only.
+
+A self-built CEF is used for 30 days after it was built. After that, oso keeps the one you have
+and says that a rebuild of oso from `main` brings its renewal. The next `just install` takes the
+kept self-built CEF, checked against the line in your checkout. `M-x browser-update-check` says
+which kind you run and its SHA-256.
+
 ## Run
 
 ```sh
