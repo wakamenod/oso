@@ -88,7 +88,11 @@ publish() {
 
     # The zip, and nothing else, held to the largest size the index allows.
     echo "taking dist-$n's zip from the Mac mini"
-    (ulimit -f $((most_zip / 1024 + 1)); ssh -T -o BatchMode=yes "$host" "get dist-$n" \
+    # The login key may ask for its passphrase, which ssh reads from the terminal, not from
+    # stdin (-n): BatchMode, which forbids asking, only when no one is at a terminal.
+    local batch=no
+    [ -t 0 ] || batch=yes
+    (ulimit -f $((most_zip / 1024 + 1)); ssh -n -T -o BatchMode=$batch "$host" "get dist-$n" \
         > "$work/download.zip") || die "could not take dist-$n from the Mac mini"
     size=$(wc -c < "$work/download.zip" | tr -d ' ')
     [ "$size" -gt 0 ] && [ "$size" -le "$most_zip" ] || die "the zip is empty or too large"
