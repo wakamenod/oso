@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests dist-publish.sh's `index-add` on sample indexes (ADR 0211). Publishes nothing and
-# reaches no network; `just script-tests` runs it, and so `just ci`.
+# Tests dist-publish.sh's `index-add` on sample indexes (ADR 0211), and how it calls ssh to
+# take the zip. Publishes nothing and reaches no network; `just script-tests` runs it, and so `just ci`.
 set -euo pipefail
 
 case "$(uname -s)" in
@@ -105,5 +105,36 @@ expect "an index that would pass 64 KiB" 1 "" "would be past 65536 bytes" "$tmp/
     "$(line "$n" 629145600 99999999999999999999)"
 head -c 65537 /dev/zero | tr '\0' 'x' > "$tmp/huge"
 expect "an index past 64 KiB" 1 "" "the index is past 65536 bytes" "$tmp/huge" "$(line 8)"
+
+# The zip's download: stand-ins for ssh, which records its options and sends no zip, and gh.
+# The publish stops at check-zip, as what ssh sent is no zip: before anything is published.
+if [ "$(uname -s)" = Darwin ]; then
+    mkdir "$tmp/bin"
+    printf '#!/bin/bash\necho "$*" > "%s/ssh-args"\necho not a zip\n' "$tmp" > "$tmp/bin/ssh"
+    printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/gh"
+    chmod +x "$tmp/bin/ssh" "$tmp/bin/gh"
+    get() {
+        rm -f "$tmp/ssh-args"
+        PATH="$tmp/bin:$PATH" XDG_CONFIG_HOME=$tmp/config OSO_DIST_HOST=dist@host \
+            OSO_DIST_REPOSITORY=owner/dists "$@" \
+            > "$tmp/get-out" 2>&1 || true
+    }
+    get_check() {
+        runs=$((runs + 1))
+        if [ "$(cat "$tmp/ssh-args" 2>/dev/null)" = "$2" ] && grep -q "is not a zip zipinfo can list" "$tmp/get-out"; then
+            echo "ok   $1"
+        else
+            echo "FAIL $1: ssh [$(cat "$tmp/ssh-args" 2>/dev/null)], output [$(cat "$tmp/get-out")]"
+            failed=1
+        fi
+    }
+    # At a terminal (a pseudo-terminal as stdin), the login key may ask for its passphrase.
+    get python3 -I -c 'import os, subprocess, sys
+_, tty = os.openpty()
+sys.exit(subprocess.call(sys.argv[1:], stdin=tty))' bash "$here/dist-publish.sh" publish 2
+    get_check "get at a terminal: ssh may ask for the passphrase" "-n -T -o BatchMode=no dist@host get dist-2"
+    get bash "$here/dist-publish.sh" publish 2 < /dev/null
+    get_check "get with no terminal: BatchMode" "-n -T -o BatchMode=yes dist@host get dist-2"
+fi
 
 exit "$failed"

@@ -6,7 +6,8 @@
 #       and publishes it to the private repository with the author's own `gh` login: a draft
 #       release dist-N with the zip, the line added to dists.txt, then the release made
 #       public. OSO_DIST_HOST names the ssh destination (dist@HOST) and OSO_DIST_REPOSITORY
-#       the private repository (OWNER/DISTS); neither is in this repository.
+#       the private repository (OWNER/DISTS); neither is in this repository. Each the
+#       environment leaves unset or empty is taken from ~/.config/oso/dist.env (dist-env.sh).
 #   dist-publish.sh index-add INDEX LINE
 #       Checks the index INDEX (an empty path for none yet) and the line LINE, and prints the
 #       index with LINE added. Fails, saying why, when either does not fit the format or N is
@@ -20,6 +21,10 @@ die() {
     echo "error: $*" >&2
     exit 1
 }
+
+# The settings file, ~/.config/oso/dist.env, for what the environment leaves unset.
+# shellcheck source=packaging/macos/dist-env.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dist-env.sh"
 
 most_index=65536
 most_zip=629145600
@@ -88,7 +93,11 @@ publish() {
 
     # The zip, and nothing else, held to the largest size the index allows.
     echo "taking dist-$n's zip from the Mac mini"
-    (ulimit -f $((most_zip / 1024 + 1)); ssh -T -o BatchMode=yes "$host" "get dist-$n" \
+    # The login key may ask for its passphrase, which ssh reads from the terminal, not from
+    # stdin (-n): BatchMode, which forbids asking, only when no one is at a terminal.
+    local batch=no
+    [ -t 0 ] || batch=yes
+    (ulimit -f $((most_zip / 1024 + 1)); ssh -n -T -o BatchMode=$batch "$host" "get dist-$n" \
         > "$work/download.zip") || die "could not take dist-$n from the Mac mini"
     size=$(wc -c < "$work/download.zip" | tr -d ' ')
     [ "$size" -gt 0 ] && [ "$size" -le "$most_zip" ] || die "the zip is empty or too large"
@@ -186,7 +195,9 @@ publish() {
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command:$#" in
-    publish:1) publish "$@" ;;
+    publish:1)
+        dist_env
+        publish "$@" ;;
     index-add:2) index_add "$@" ;;
     *) die "usage: see the comment at the top of $0" ;;
 esac

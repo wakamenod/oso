@@ -33,6 +33,7 @@ expect() {
     shift 4
     runs=$((runs + 1))
     got_out=$("$@" 2>"$tmp/err") || got_status=$?
+    printf "%s\n" "$got_out" > "$tmp/out"
     local got_err
     got_err=$(cat "$tmp/err")
     if [ "$got_status" != "$status" ] || [[ "$got_out" != *"$out"* ]] || [[ "$got_err" != *"$err"* ]]; then
@@ -75,6 +76,24 @@ printf 'oso-dists 1\n' > "$tmp/index0"
 expect "last-n: an index with no build" 0 0 "" bash "$script" last-n "$tmp/index0"
 printf 'oso-dists 2\n' > "$tmp/index-bad"
 expect "last-n: another header" 1 "" "does not start with" bash "$script" last-n "$tmp/index-bad"
+
+# pick-n TAGS LAST: tags as `git ls-remote --tags` prints them, an annotated one with its ^{}.
+tags() { for n in "$@"; do printf '%s\trefs/tags/%s\n%s\trefs/tags/%s^{}\n' "$commit_a" "$n" "$commit_b" "$n"; done; }
+commit_a=$(printf 'a%.0s' {1..40}) commit_b=$(printf 'b%.0s' {1..40})
+: > "$tmp/tags-none"
+expect "pick-n: no tags and no dists.txt" 0 "1 new" "" bash "$script" pick-n "$tmp/tags-none" 0
+tags dist-1 > "$tmp/tags-1"
+expect "pick-n: dist-1 tagged, not in dists.txt: resume it" 0 "1 resuming" "" \
+    bash "$script" pick-n "$tmp/tags-1" 0
+tags dist-1 dist-2 dist-3 > "$tmp/tags-3"
+expect "pick-n: dists.txt at 2, dist-3 tagged: resume 3" 0 "3 resuming" "" \
+    bash "$script" pick-n "$tmp/tags-3" 2
+expect "pick-n: every tag published: the next" 0 "4 new" "" bash "$script" pick-n "$tmp/tags-3" 3
+tags dist-2 dist-10 > "$tmp/tags-10"
+expect "pick-n: by number, not by text" 0 "11 new" "" bash "$script" pick-n "$tmp/tags-10" 10
+tags dist-1 dist-x dist-99a dist-07 dist-1.5 > "$tmp/tags-odd"
+expect "pick-n: tags that are not a dist number are ignored" 0 "2 new" "" \
+    bash "$script" pick-n "$tmp/tags-odd" 1
 
 commit=$(printf 'e%.0s' {1..40})
 # build_out N COMMIT CEF-PART: dist-build.sh's output, from a terminal, with CRs.
@@ -169,21 +188,44 @@ exit "$(cat "$FAKE/publish.rc")"
 EOF
 chmod +x "$bin"/*
 
+# ssh-add as an agent that holds the keys in $FAKE/agent, or none.
+cat > "$bin/ssh-add" <<'EOF'
+#!/bin/bash
+[ "$1" = -L ] || exit 2
+[ -s "$FAKE/agent" ] || { echo "The agent has no identities."; exit 1; }
+cat "$FAKE/agent"
+EOF
+chmod +x "$bin/ssh-add"
+
+# The signing key is encrypted, as the check asks; the tests sign through a stand-in for
+# ssh-keygen that uses a plain copy of it, so no passphrase is asked.
 ssh-keygen -q -t ed25519 -N '' -C test -f "$tmp/key"
+cp "$tmp/key" "$tmp/key-enc"
+cp "$tmp/key.pub" "$tmp/key-enc.pub"
+ssh-keygen -q -p -P '' -N 'a passphrase' -f "$tmp/key-enc" >/dev/null
+cat > "$tmp/sign" <<EOF
+#!/bin/bash
+args=()
+for a in "\$@"; do [ "\$a" = "$tmp/key-enc" ] && a=$tmp/key; args+=("\$a"); done
+exec ssh-keygen "\${args[@]}"
+EOF
+chmod +x "$tmp/sign"
 printf 'test@example.com namespaces="git" %s\n' "$(cat "$tmp/key.pub")" > "$tmp/allowed_signers"
 cat > "$tmp/gitconfig" <<EOF
 [user]
     name = Test
     email = test@example.com
-    signingkey = $tmp/key.pub
+    signingkey = $tmp/key-enc
 [gpg]
     format = ssh
 [gpg "ssh"]
+    program = $tmp/sign
     allowedSignersFile = $tmp/allowed_signers
 [init]
     defaultBranch = main
 EOF
 export GIT_CONFIG_GLOBAL=$tmp/gitconfig GIT_CONFIG_NOSYSTEM=1 FAKE=$fake
+export XDG_CONFIG_HOME=$tmp/config
 export OSO_DIST_HOST=dist@host OSO_DIST_ADMIN=admin@host OSO_DIST_REPOSITORY=owner/dists
 export OSO_CEF_TARBALLS=$tmp/tarballs
 mkdir "$OSO_CEF_TARBALLS"
@@ -230,6 +272,25 @@ check "the tarball is installed on the dist build Mac" \
 check "a tarball the list no longer names is removed" "[ ! -e '$fake/remote/cef/$(name "$old")' ]"
 check "the staging folder is gone" "[ -z \"\$(ls -A '$fake/remote/tmp')\" ]"
 check "ssh -t has the terminal as stdin, and every other ssh has -n" "[ ! -e '$fake/stdin-errors' ]"
+check "a typed N asks no Go on" "! grep -q 'Go on' '$tmp/out'"
+check "the key was checked, not asked about" \
+    "grep -q 'with an encrypted key not in ssh-agent' '$tmp/out' && ! grep -q 'Type yes' '$tmp/out'"
+
+fresh
+expect "no N: dist-2 picked, asked, released" 0 "released dist-2" "" release $'y\nyes'
+check "it said which and why" \
+    "grep -q 'no N typed: dist-2, one above' '$tmp/out' && grep -q 'dist-2 at commit $main (new)' '$tmp/out'"
+check "and asked before doing anything" \
+    "grep -qF 'Go on? [y/N]' '$tmp/out'"
+fresh
+expect "no N, and no at Go on: stops" 1 "dist-2 at commit" "stopped before anything was done" release n
+check "and nothing is done" "! grep -q '^ssh\\|^scp' '$fake/calls' && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
+fresh
+git -C "$tmp/work" tag -s -m dist-2 dist-2 "$main" && git -C "$tmp/work" push -q origin dist-2
+expect "no N, dist-2 tagged but not published: resumed" 0 "released dist-2" "" release $'y\nyes'
+check "it said it resumes, and how to publish a dist built already" \
+    "grep -q 'resuming dist-2, whose tag' '$tmp/out' && grep -q 'just dist-release 2 publish' '$tmp/out' && grep -q '(resuming)' '$tmp/out'"
+expect "publish with no N" 1 "" "publish needs the N" bash "$script" release publish
 check "the installs went through sudo" "grep -q '^sudo /usr/bin/install -o root -g wheel -m 644' '$fake/calls'"
 check "the signed tag is on origin, at main" \
     "[ \"\$(git -C '$tmp/origin.git' rev-parse 'refs/tags/dist-2^{commit}')\" = '$main' ]"
@@ -247,10 +308,40 @@ expect "publish alone" 0 "released dist-2: the published zip is the one built" "
 check "publish alone builds nothing" "! grep -q '^ssh' '$fake/calls'"
 
 fresh
-expect "a key that did not ask" 1 "" "dist-2 is deleted, not pushed" release no 2
-check "a key that did not ask: no tag here" "! git -C '$tmp/work' rev-parse -q --verify refs/tags/dist-2 >/dev/null"
-check "a key that did not ask: no tag on origin" "[ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
-check "a key that did not ask: nothing built" "! grep -q '^ssh dist@' '$fake/calls'"
+cut -d ' ' -f 1,2 "$tmp/key.pub" > "$fake/agent"
+expect "a key loaded in the agent" 1 "" "is loaded in ssh-agent, so it signs without you" release "" 2
+check "a refused key: no tag here" "! git -C '$tmp/work' rev-parse -q --verify refs/tags/dist-2 >/dev/null"
+check "a refused key: no tag on origin" "[ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
+check "a refused key: nothing built" "! grep -q '^ssh dist@' '$fake/calls'"
+fresh
+expect "no N, and Y with a CR and spaces at Go on" 0 "released dist-2" "" release $' Y\r'
+
+# signing-key KEY on its own.
+key() { (cd "$tmp" && PATH="$bin:$PATH" bash "$script" signing-key "$@"); }
+rm -f "$fake/agent"
+expect "signing-key: (a) a security key, by its public half" 0 "a security key (sk-ssh-ed25519@openssh.com)" "" \
+    key "key::sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29t test"
+printf 'sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNh test\n' > "$tmp/sk.pub"
+cut -d ' ' -f 1,2 "$tmp/sk.pub" > "$fake/agent"
+expect "signing-key: (a) a security key, even in the agent" 0 "a security key" "" key "$tmp/sk.pub"
+rm -f "$fake/agent"
+expect "signing-key: (b) encrypted, not in the agent" 0 "an encrypted key not in ssh-agent" "" \
+    key "$tmp/key-enc"
+expect "signing-key: (b) named by its .pub" 0 "an encrypted key not in ssh-agent" "" \
+    key "$tmp/key-enc.pub"
+expect "signing-key: (b) named from ~/" 0 "an encrypted key not in ssh-agent" "" \
+    env HOME="$tmp" bash -c "PATH='$bin:$PATH' bash '$script' signing-key '~/key-enc'"
+cut -d ' ' -f 1,2 "$tmp/key.pub" > "$fake/agent"
+expect "signing-key: encrypted, but in the agent" 1 "" "is loaded in ssh-agent" key "$tmp/key-enc"
+rm -f "$fake/agent"
+expect "signing-key: not encrypted" 1 "" "is not encrypted, so it signs without you" key "$tmp/key"
+expect "signing-key: not encrypted, named by its .pub" 1 "" "is not encrypted" key "$tmp/key.pub"
+expect "signing-key: a public key alone, not a security key's" 1 "" "names no private key file" \
+    key "key::$(cut -d ' ' -f 1,2 "$tmp/key.pub")"
+expect "signing-key: a key that cannot be read" 1 "" "cannot read $tmp/none.pub" key "$tmp/none"
+expect "signing-key: not set" 1 "" "user.signingkey is not set" key ""
+printf 'not a key\n' > "$tmp/junk.pub"
+expect "signing-key: not a public key" 1 "" "is not an ssh public key" key "$tmp/junk.pub"
 
 fresh "$sha"
 expect "a tarball here that is not its line's" 1 "" "does not have the SHA-256 of its line" release yes 2
@@ -299,6 +390,72 @@ expect "an N that skips one, after a failed build" 0 "released dist-3" "" releas
 fresh
 expect "no OSO_DIST_ADMIN when a tarball is needed" 1 "" "OSO_DIST_ADMIN is not set" \
     env -u OSO_DIST_ADMIN bash -c "cd '$tmp/work' && PATH='$bin:$PATH' bash '$script' release 2 <<< yes"
+
+# --- The settings file (dist-env.sh), parsed by dist_env in a shell of its own: its line,
+# then the settings as they end up.
+env_file=$tmp/config/oso/dist.env
+settings() {
+    env -u OSO_DIST_HOST -u OSO_DIST_ADMIN -u OSO_DIST_REPOSITORY -u OSO_CEF_TARBALLS \
+        -u SSH_SK_PROVIDER HOME="$tmp/home" "$@" bash -c '
+        set -euo pipefail
+        die() { echo "error: $*" >&2; exit 1; }
+        . "$1"
+        dist_env
+        for k in $dist_env_keys; do echo "$k=${!k:-}"; done' settings "$here/dist-env.sh"
+}
+dist_env_file() { mkdir -p "$(dirname "$env_file")"; printf '%s\n' "$@" > "$env_file"; chmod 600 "$env_file"; }
+rm -rf "$tmp/config"
+expect "settings: no file" 0 "settings: OSO_DIST_HOST (unset), OSO_DIST_REPOSITORY (unset)" "" settings
+expect "settings: no file, the environment's" 0 "OSO_DIST_HOST (environment)" "" \
+    settings OSO_DIST_HOST=dist@a
+dist_env_file "# the dist settings" "" "OSO_DIST_HOST=dist@b" "  # an indented comment" \
+    "OSO_DIST_REPOSITORY=owner/dists" "OSO_CEF_TARBALLS=~/cef-build/dist" \
+    "SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib"
+expect "settings: from the file, ~/ expanded" 0 "OSO_CEF_TARBALLS=$tmp/home/cef-build/dist" "" settings
+check "settings: each from the file, said so" \
+    "grep -qF 'OSO_DIST_HOST ($env_file), OSO_DIST_REPOSITORY ($env_file), OSO_DIST_ADMIN (unset), OSO_CEF_TARBALLS ($env_file), SSH_SK_PROVIDER ($env_file)' '$tmp/out' && grep -qx 'SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib' '$tmp/out'"
+expect "settings: the environment wins" 0 "OSO_DIST_HOST (environment)" "" settings OSO_DIST_HOST=dist@a
+check "settings: the environment's value" "grep -qx 'OSO_DIST_HOST=dist@a' '$tmp/out'"
+expect "settings: an empty variable takes the file's" 0 "OSO_DIST_HOST=dist@b" "" settings OSO_DIST_HOST=
+expect "settings: a relative XDG_CONFIG_HOME is not taken" 0 "OSO_DIST_HOST (unset)" "" \
+    settings XDG_CONFIG_HOME=config
+chmod 644 "$env_file"
+expect "settings: mode 644" 0 "OSO_DIST_HOST=dist@b" "" settings
+chmod 640 "$env_file"
+expect "settings: mode 640" 1 "" "has mode 640, not 600 or 644" settings
+chmod 600 "$env_file"
+mv "$env_file" "$tmp/real.env"
+ln -s "$tmp/real.env" "$env_file"
+expect "settings: a symlink" 1 "" "is a symlink or not a regular file" settings
+rm "$env_file"
+refused_env() {
+    local name=$1 err=$2
+    shift 2
+    dist_env_file "$@"
+    expect "settings: $name" 1 "" "$err" settings
+}
+refused_env "an unknown key" "line 2: OSO_DIST_KEY is not one of" "OSO_DIST_HOST=dist@b" "OSO_DIST_KEY=x"
+refused_env "PATH" "PATH is not one of" "PATH=/tmp"
+refused_env "a quoted value" "line 1: not KEY=VALUE" 'OSO_DIST_HOST="dist@b"'
+refused_env "a space around =" "not KEY=VALUE" "OSO_DIST_HOST = dist@b"
+refused_env "an empty value" "not KEY=VALUE" "OSO_DIST_HOST="
+refused_env "a line that is not KEY=VALUE" "not KEY=VALUE" "export OSO_DIST_HOST=dist@b"
+refused_env "a CR at the end" "not KEY=VALUE" $'OSO_DIST_HOST=dist@b\r'
+refused_env "a key twice" "line 2: OSO_DIST_HOST is there twice" "OSO_DIST_HOST=dist@b" "OSO_DIST_HOST=dist@c"
+dist_env_file 'OSO_DIST_HOST=$(touch '"$tmp"'/ran)'
+expect "settings: a value is never run" 0 'OSO_DIST_HOST=$(touch' "" settings
+check "settings: nothing ran" "[ ! -e '$tmp/ran' ]"
+rm -rf "$tmp/config"
+
+fresh
+mkdir -p "$(dirname "$env_file")"
+printf 'OSO_DIST_ADMIN=admin@host\n' > "$env_file"
+chmod 600 "$env_file"
+echo > "$fake/stdin"
+expect "a release takes OSO_DIST_ADMIN from the file" 0 "released dist-2" "" \
+    env -u OSO_DIST_ADMIN bash -c "cd '$tmp/work' && PATH='$bin:$PATH' bash '$script' release 2 < '$fake/stdin'"
+check "and says so first" "head -n 1 '$tmp/out' | grep -qF 'OSO_DIST_ADMIN ($env_file)'"
+rm -rf "$tmp/config"
 
 echo "$runs checks"
 exit "$failed"

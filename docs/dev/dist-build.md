@@ -26,8 +26,10 @@ to. None of these, nor the identity, the Team ID or a token, go into the reposit
   them.
 - The Rust toolchain, installed by an admin in `/usr/local/oso-dist` (step 4).
 - Remote Login on (System Settings → General → Sharing).
-- On your own Mac: an ssh key to log in with, and an ssh key that signs your git tags. They
-  can be one key. `gh`, logged in to your GitHub account, to publish.
+- On your own Mac: an ssh key to log in with, and an ssh key that signs your git tags. Keep
+  them two keys: `just dist-release` signs only with a key that cannot sign without you (a
+  security key, or an encrypted key that is not in ssh-agent), while the login key may sit in
+  ssh-agent for the session. `gh`, logged in to your GitHub account, to publish.
 
 ## Steps 1 to 4 with two scripts
 
@@ -333,11 +335,13 @@ export OSO_DIST_HOST=dist@HOST OSO_DIST_REPOSITORY=OWNER/DISTS   # in your shell
 just dist-publish N
 ```
 
-It takes the zip with `ssh dist@HOST get dist-N`, which writes the zip and nothing else. It
-refuses a zip that lists an AppleDouble `._` entry or a `__MACOSX` folder: `just dist` zips
-with no extended attributes, since every file the dist build Mac makes carries
-`com.apple.provenance`, and an unpacker that drops Mac metadata would write each `._` entry
-as a file inside the sealed app. It unpacks it into a private folder and checks it again: the signature
+It takes the zip with `ssh dist@HOST get dist-N`, which writes the zip and nothing else. At a
+terminal, ssh may ask for the login key's passphrase; with no terminal it runs in BatchMode
+and does not ask. It refuses a zip that lists an AppleDouble `._` entry or a `__MACOSX`
+folder: `just dist` zips with no extended attributes, since every file the dist build Mac
+makes carries `com.apple.provenance`, and an unpacker that drops Mac metadata would write each
+`._` entry as a file inside the sealed app. It unpacks it into a private folder and checks it
+again: the signature
 (`codesign --verify --strict --deep`), the stapled ticket, Gatekeeper's "Notarized Developer
 ID", the dist mark, the version and the CEF version. Then, with your `gh` login, it makes a
 draft release `dist-N` with the zip, reads it back, adds the line to `dists.txt` (the first
@@ -357,18 +361,23 @@ use.
 
 ## Steps 5 and 6 in one command
 
-`just dist-release N`, on your own Mac, from your checkout, runs a dist from `main` in order
+`just dist-release`, on your own Mac, from your checkout, runs a dist from `main` in order
 ([ADR 0267](adr/0267-a-nightly-self-built-cef-and-a-one-command-release.md), decision 5):
 
-1. It checks that N is above `dists.txt`'s last (a build never published uses up its N), and
-   takes `origin/main`'s commit (or, when `dist-N` is on GitHub already, its commit).
+1. It picks N, unless you type one (`just dist-release N`). When the highest `dist-<number>`
+   tag on GitHub is above `dists.txt`'s last, that run did not finish, and it resumes that N.
+   Otherwise it takes the one above both. It prints
+   `dist-N at commit X (new)` or `(resuming)`, and asks `Go on? [y/N]` when it picked N. A
+   typed N must be above `dists.txt`'s last (a build never published uses up its N). The
+   commit is `origin/main`'s, or, when `dist-N` is on GitHub already, its commit.
 2. When that commit's `packaging/cef/self-builds.txt` names a self-built CEF that has not
    expired, it puts the tarball on this Mac as in "A self-built CEF" below, unless it is there
    with its SHA-256 already: checked on your Mac, copied with `scp`, then one `ssh -t` in which
    you type the admin password for `sudo`. Tarballs the list no longer names are removed.
-3. It signs `dist-N` with your key. Your key should ask you to confirm (a touch, Touch ID or
-   your agent's prompt); the recipe then asks whether it did, and if you do not type `yes` it
-   deletes the tag before it is pushed. Then it pushes the tag and reads it back.
+3. It signs `dist-N` with your key, after checking that the key cannot sign without you: a
+   security key (`sk-*`), which asks for a touch, or an encrypted key file that is not in
+   ssh-agent, which asks for its passphrase. Any other key stops it before signing, saying
+   why. Then it pushes the tag and reads it back.
 4. `ssh -t dist@HOST dist-N`: type the keychain password as in step 5. It checks that the
    build names the commit and, for a self-built CEF, that line's SHA-256.
 5. `just dist-publish N`, as in step 6, whose SHA-256 must be the build's.
@@ -379,13 +388,32 @@ installed, and where your tarballs are:
 ```sh
 export OSO_DIST_ADMIN=ADMIN@HOST          # in your shell profile
 export OSO_CEF_TARBALLS=~/cef-build/dist  # the default
-just dist-release N
+just dist-release
 ```
+
+Or put them in a settings file instead of your shell profile. `just dist-release` and
+`just dist-publish` read `~/.config/oso/dist.env` (under `$XDG_CONFIG_HOME/oso/` when that is
+set and absolute) for each setting the environment leaves unset or empty; a variable set in
+the environment wins. The first line they print says where each setting came from:
+
+```sh
+# ~/.config/oso/dist.env: KEY=VALUE, no quotes, no spaces around the value
+OSO_DIST_HOST=dist@HOST
+OSO_DIST_REPOSITORY=OWNER/DISTS
+OSO_DIST_ADMIN=ADMIN@HOST
+OSO_CEF_TARBALLS=~/cef-build/dist
+# SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib   # a Secure Enclave key's provider, if you use one
+```
+
+The file is parsed, never run: only these five keys, each once, blank lines and `#`
+comments, with a leading `~/` expanded. Anything else stops the command, saying which line.
+It must be a regular file of yours, not a link, with mode 600 or 644 (`chmod 600`).
 
 It stores and passes no password and no key. Each is typed at the prompt that asks for it.
 The output of the build and the publish is kept in `target/dist-release/`. If it stops, read
-the error and run it again with the same N: it skips the tarball and the tag when they are
-done. After a build that finished, `just dist-release N publish` runs the publish alone. A
+the error and run it again: with no N it resumes that dist, and it skips the tarball and the
+tag when they are done. When the dist build Mac built dist-N already, `just dist-release N
+publish` runs the publish alone: the build refuses an N it has built. A
 build that failed leaves N unused, as in step 5.
 
 ## A self-built CEF (as an admin)

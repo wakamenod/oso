@@ -257,7 +257,8 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
     so that account cannot sign a tag alone, and `dist-build.sh` builds only a tag
     `allowed_signers` accepts. `just dist-release` asks the author, after signing, whether the
     key asked; a "no" deletes the tag before it is pushed, as a key that signs alone would make
-    this gate no gate;
+    this gate no gate (replaced on 2026-12-11 by a check of the key before signing: see "As
+    built: decision 5");
   - the admin and keychain passwords are typed into terminals of that account, so a keylogger
     there could see them. They protect the dist build Mac against everyone else, not against a
     compromised CEF build Mac.
@@ -322,8 +323,8 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
 
 ## As built: decision 5 (2026-12-11)
 
-- **`packaging/macos/dist-release.sh release N [publish]`**, run as `just dist-release N
-  [publish]` from oso's checkout. It reads no file of the working tree (the list comes from
+- **`packaging/macos/dist-release.sh release [N [publish]]`**, run as `just dist-release
+  [N [publish]]` from oso's checkout. It reads no file of the working tree (the list comes from
   `git show`), but runs `just dist-publish` from it. The output of steps 4 and 5 is kept in
   `target/dist-release/`.
 - **Which tarballs:** every line of the commit's `self-builds.txt` that has not expired, with
@@ -340,14 +341,14 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
   The installed copy is read back over ssh afterwards.
 - **The tag:** git's `gpg.format` must be `ssh`, as the dist build Mac checks only ssh
   signatures. The tag must be annotated, name itself, point at the commit and carry an ssh
-  signature, and `git verify-tag` must pass when `gpg.ssh.allowedSignersFile` is set. The
-  presence question takes its answer from the terminal; anything but `yes` deletes the tag.
+  signature, and `git verify-tag` must pass when `gpg.ssh.allowedSignersFile` is set. Before
+  signing, the key is checked, as below; the author is no longer asked.
 - **What the build printed:** `just dist`'s `made` line now ends its CEF with `(self-built,
   ADR 0266, SHA-256 <sha256>)`. The recipe reads that line and `dist-build.sh`'s `dist-N:
   commit` and `SHA-256` lines, with the terminal's carriage returns removed.
 - **Tests:** `dist-release-test.sh`, in `just script-tests`: the readers on sample text, and
   whole releases against stand-ins for ssh, scp, sudo, gh and just, a temporary repository as
-  origin and a throwaway ssh key. It covers a key that did not ask, a tarball or a build that
+  origin and a throwaway ssh key. It covers a key that could sign alone, a tarball or a build that
   is not its line's, a build of another commit, a published zip that is not the one built, a
   wrong N, the first dist, and running again.
 - The nightly job (decisions 1 to 4, and 6) follows in a pull request of its own.
@@ -357,3 +358,30 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
   `dist-build.sh` do: a build that fails, or is never published, uses up its N. It also checks
   gh's exit status before decoding, since on a 404 gh prints the error's JSON, which
   `base64 -D` cannot read.
+- **N picked when none is typed (2026-12-11, the author's request):** `just dist-release`
+  reads `git ls-remote --tags origin 'dist-*'` and `dists.txt`. When the highest
+  `dist-<number>` tag is above `dists.txt`'s last, that run did not finish, and N is that tag
+  (resuming). Otherwise N is one above both (new). Other tags are ignored. It prints which
+  case, then `dist-N at commit X (new | resuming)`, and asks `Go on? [y/N]` before step 2, only
+  when it picked N. It cannot see whether the dist build Mac built a resumed N already. If it
+  did, that build refuses the N, and `just dist-release N publish` finishes the run. A typed N
+  works as before.
+- **The signing key is checked, not asked about (2026-12-11, the author's request):** the
+  author's answer to "did your key ask?" is replaced by a check before `git tag -s`. The key
+  `user.signingkey` names (a private key file, its `.pub`, or `key::` and a public key) must
+  be either a security key's (`sk-*`, a hardware key or the Secure Enclave), which asks for a
+  touch itself, or a file key whose private half is encrypted (`ssh-keygen -y -P ""` fails on
+  it) and that `ssh-add -L` does not list, so it needs its passphrase. Anything else stops
+  before signing, with the reason: a key loaded in ssh-agent, an unencrypted key, a public key
+  with no private file and no security key, or a key that cannot be read. It cannot see that
+  an `sk-*` key was made with `no-touch-required`, so a key for dist tags must not be. The
+  "Go on? [y/N]" answer is read without carriage returns or surrounding spaces, as a terminal
+  ssh-keygen has just used may send "y\r".
+- **A settings file (2026-12-11, the author's request):** `dist-release.sh` and
+  `dist-publish.sh` take each of `OSO_DIST_HOST`, `OSO_DIST_REPOSITORY`, `OSO_DIST_ADMIN`,
+  `OSO_CEF_TARBALLS` and `SSH_SK_PROVIDER` that the environment leaves unset or empty from
+  `~/.config/oso/dist.env` (`$XDG_CONFIG_HOME/oso/` when that is set and absolute, as oso's own
+  config), and print where each came from. `dist-env.sh` parses the file and never sources it:
+  `KEY=VALUE` lines with no quotes, comments and blank lines, each key once, a leading `~/`
+  expanded. The file must be a regular file of the user's, mode 600 or 644. Anything else
+  stops the command, naming the line.

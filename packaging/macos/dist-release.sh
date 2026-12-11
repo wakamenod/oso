@@ -2,20 +2,20 @@
 # The author's one command after a merge: a dist from main, built, signed and published
 # (ADR 0267, decision 5). `just dist-release N` runs it from the checkout, on the author's Mac.
 #
-#   dist-release.sh release N [publish]
+#   dist-release.sh release [N [publish]]
 #       In order, stopping at the first mismatch:
-#       1. Preflight: N one above dists.txt's last; the commit is origin/main's (or, when the
+#       1. Preflight: N above dists.txt's last; the commit is origin/main's (or, when the
 #          tag dist-N exists already, its commit); the self-built CEF lines of that commit's
-#          packaging/cef/self-builds.txt that have not expired, read with `git show`.
+#          packaging/cef/self-builds.txt that have not expired, read with `git show`. With no
+#          N, it picks one (see pick-n), says which and why, and asks before going on.
 #       2. Each such tarball onto the dist build Mac, unless it is there with its SHA-256:
 #          checked here (OSO_CEF_TARBALLS, ~/cef-build/dist by default), copied with scp to a
 #          new private directory of OSO_DIST_ADMIN's, then installed root-owned into
 #          /usr/local/oso-dist/cef by one `ssh -t` in which the author types the admin
 #          password for sudo. The staged and the installed copies are checked; tarballs the
 #          commit's list no longer names are removed.
-#       3. The tag: `git tag -s` with the author's own key, which asks for presence; the author
-#          then says whether it did, and a "no" deletes the tag before it is pushed. Then
-#          pushed, and read back from GitHub.
+#       3. The tag: `git tag -s` with the author's own key, once signing-key has found that the
+#          key cannot sign without the author. Then pushed, and read back from GitHub.
 #       4. `ssh -t OSO_DIST_HOST dist-N`: the author types the keychain password. Its output
 #          must name the commit and, for a self-built CEF, that line's SHA-256.
 #       5. `just dist-publish N`, whose SHA-256 must be step 4's.
@@ -28,6 +28,16 @@
 #       `version file size sha256`, each checked as browser-bundle.sh checks them.
 #   dist-release.sh last-n FILE
 #       The highest N of a dists.txt (an empty file: 0).
+#   dist-release.sh signing-key KEY
+#       Whether KEY, as git's user.signingkey names it (a private key file, its .pub, or
+#       `key::` and a public key), cannot sign without the author: a security key's (`sk-*`),
+#       which asks for a touch itself, or a file key that is encrypted and not loaded in
+#       ssh-agent, which needs its passphrase. Prints which; anything else stops, with why.
+#   dist-release.sh pick-n TAGS LAST
+#       The N to release when none is typed, from TAGS (the output of `git ls-remote --tags
+#       origin 'dist-*'`) and LAST (dists.txt's last N): `N resuming` when the highest
+#       dist-<number> tag is above LAST (pushed, but never published), else `N new`, one above
+#       both. Other tags are ignored.
 #   dist-release.sh build-result FILE N
 #       From the output of `ssh -t dist@HOST dist-N` in FILE: `commit zip-sha256 cef-version
 #       cdn|SHA256`.
@@ -36,13 +46,18 @@
 #
 # OSO_DIST_HOST (dist@HOST) and OSO_DIST_REPOSITORY (OWNER/DISTS) are dist-publish.sh's;
 # OSO_DIST_ADMIN (ADMIN@HOST) is the dist build Mac's admin, needed only to install a tarball.
-# None of them is in this repository.
+# None of them is in this repository. Each the environment leaves unset or empty is taken from
+# ~/.config/oso/dist.env, if there (dist-env.sh).
 set -euo pipefail
 
 die() {
     echo "error: $*" >&2
     exit 1
 }
+
+# The settings file, ~/.config/oso/dist.env, for what the environment leaves unset.
+# shellcheck source=packaging/macos/dist-env.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dist-env.sh"
 
 cef_dir=/usr/local/oso-dist/cef
 version_re='[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\+g[0-9a-f]{7,40}\+chromium-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,5}'
@@ -205,7 +220,7 @@ ls -l "$dir"'
 
 # Step 3: dist-N signed, pushed and read back, at `commit`.
 tag() {
-    local n=$1 commit=$2 local_id remote answer object
+    local n=$1 commit=$2 local_id remote object kind
     remote=$(git ls-remote origin "refs/tags/dist-$n" | cut -f 1)
     if [ -n "$remote" ]; then
         git fetch -q origin "refs/tags/dist-$n:refs/tags/dist-$n" \
@@ -213,15 +228,9 @@ tag() {
     elif ! git rev-parse -q --verify "refs/tags/dist-$n" >/dev/null; then
         [ "$(git config gpg.format || true)" = ssh ] \
             || die "git's gpg.format is not ssh: the dist build Mac checks ssh signatures alone"
-        echo "signing dist-$n at $commit with your key; it asks you to confirm"
-        git tag -s -m "dist-$n" "dist-$n" "$commit"
-        echo "Did your signing key ask you to confirm (a touch, Touch ID or your agent's prompt)"
-        printf 'just now? Type yes if it did: '
-        read -r answer || answer=""
-        if [ "$answer" != yes ]; then
-            git tag -d "dist-$n" >/dev/null
-            die "the key did not ask, so it may sign without you: dist-$n is deleted, not pushed (ADR 0267)"
-        fi
+        kind=$(signing_key "$(git config user.signingkey || true)")
+        echo "signing dist-$n at $commit with $kind"
+        git tag -s -m "dist-$n" "dist-$n" "$commit" || die "could not sign dist-$n"
     fi
     object=$(git cat-file -p "refs/tags/dist-$n")
     grep -qx "object $commit" <<< "$object" && grep -qx 'type commit' <<< "$object" \
@@ -240,11 +249,75 @@ tag() {
     echo "dist-$n is signed and on GitHub, at $commit"
 }
 
+# One line from the terminal into `raw`, and into `answer` without CRs or surrounding
+# whitespace, in lower case: a terminal another program has just changed may send "y\r".
+ask() {
+    raw=""
+    IFS= read -r raw || true
+    answer=$(printf '%s' "$raw" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
+        | tr '[:upper:]' '[:lower:]')
+}
+
+# Whether the key `key` (git's user.signingkey) cannot sign without the author: see the
+# comment at the top. It replaces asking the author whether the key asked (ADR 0267).
+signing_key() {
+    local key=$1 public="" private="" type blob
+    case $key in
+        "") die "git's user.signingkey is not set" ;;
+        key::*) public=${key#key::} ;;
+        ssh-* | sk-* | ecdsa-*) public=$key ;;
+        *)
+            # shellcheck disable=SC2088 # a literal ~/ from git's config, expanded here
+            case $key in "~/"*) key=$HOME/${key#"~/"} ;; esac
+            if [[ "$key" = *.pub ]]; then
+                private=${key%.pub}
+                public=$(cat "$key" 2>/dev/null) || die "cannot read the signing key $key"
+            else
+                private=$key
+                public=$(cat "$key.pub" 2>/dev/null) || die "cannot read $key.pub, the signing key's public half"
+            fi ;;
+    esac
+    read -r type blob _ <<< "$public"
+    [[ "$type" =~ ^(sk-)?(ssh|ecdsa)-[A-Za-z0-9@.-]+$ ]] && [[ "$blob" =~ ^[A-Za-z0-9+/]+=*$ ]] \
+        || die "the signing key $key is not an ssh public key"
+    if [[ "$type" = sk-* ]]; then
+        echo "a security key ($type): it asks for a touch itself"
+        return
+    fi
+    # An agent signs with no passphrase: the key must not be in it. No agent, or an empty one,
+    # lists nothing.
+    if ssh-add -L 2>/dev/null | awk -v t="$type" -v b="$blob" '$1 == t && $2 == b { f = 1 } END { exit !f }'; then
+        die "the signing key $key is loaded in ssh-agent, so it signs without you; remove it" \
+            "(ssh-add -d) or sign with a security key (ADR 0267)"
+    fi
+    [ -n "$private" ] || die "the signing key $key names no private key file, so only an agent" \
+        "could sign with it (ADR 0267)"
+    [ -f "$private" ] && [ -r "$private" ] || die "cannot read the signing key's private key $private"
+    if ssh-keygen -y -P "" -f "$private" >/dev/null 2>&1; then
+        die "the signing key $private is not encrypted, so it signs without you; give it a" \
+            "passphrase (ssh-keygen -p -f $private) (ADR 0267)"
+    fi
+    echo "an encrypted key not in ssh-agent ($type): it asks for its passphrase"
+}
+
+# The N to release when none is typed: see the comment at the top.
+pick_n() {
+    local tags=$1 last=$2 top
+    top=$(sed -n 's#^[0-9a-f]\{40\}[[:space:]]refs/tags/dist-\([1-9][0-9]\{0,8\}\)$#\1#p' "$tags" \
+        | sort -n | tail -n 1)
+    top=${top:-0}
+    if [ "$top" -gt "$last" ]; then
+        echo "$top resuming"
+    else
+        echo "$((last + 1)) new"
+    fi
+}
+
 release() {
-    local n=$1 from=${2:-} host=${OSO_DIST_HOST:-} repo=${OSO_DIST_REPOSITORY:-}
+    local n=${1:-} from=${2:-} host=${OSO_DIST_HOST:-} repo=${OSO_DIST_REPOSITORY:-}
     local admin=${OSO_DIST_ADMIN:-} work commit index last lines keep="" line built published
-    local result b_commit b_sum b_cef b_source p_sum
-    number "$n"
+    local result b_commit b_sum b_cef b_source p_sum picked="" how answer raw
+    [ -z "$n" ] || number "$n"
     case "$from" in "" | publish) ;; *) die "the step to start from is 'publish' or none" ;; esac
     [[ "$host" =~ $login_re ]] || die "OSO_DIST_HOST is not set as dist@HOST"
     [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
@@ -252,8 +325,6 @@ release() {
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "run it from oso's checkout"
     work=target/dist-release
     mkdir -p "$work"
-    built=$work/dist-$n.build.log
-    published=$work/dist-$n.publish.log
 
     if [ "$from" != publish ]; then
         # 1. Preflight.
@@ -268,6 +339,17 @@ release() {
         last=0
         [ ! -s "$index" ] || last=$(last_n "$index")
         rm -f "$index" "$index.err"
+        if [ -z "$n" ]; then
+            git ls-remote --tags origin 'dist-*' > "$work/tags" || die "could not list origin's tags"
+            read -r n picked < <(pick_n "$work/tags" "$last")
+            if [ "$picked" = resuming ]; then
+                echo "no N typed: resuming dist-$n, whose tag is on GitHub but not in dists.txt" \
+                    "(last dist-$last). If the dist build Mac built it already, stop here and run" \
+                    "just dist-release $n publish"
+            else
+                echo "no N typed: dist-$n, one above dists.txt's last (dist-$last) and every dist tag"
+            fi
+        fi
         # Above the last, as dist-publish.sh and dist-build.sh ask: a build that was never
         # published, or a failed one, uses up its N.
         [ "$n" -gt "$last" ] || die "dists.txt's last is dist-$last, so N must be above it, not $n"
@@ -279,7 +361,16 @@ release() {
             commit=$(git rev-parse "refs/remotes/origin/main^{commit}")
         fi
         [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "no commit to build"
-        echo "dist-$n: commit $commit"
+        how=new
+        [ -z "$(git ls-remote origin "refs/tags/dist-$n")" ] || how=resuming
+        echo "dist-$n at commit $commit ($how)"
+        if [ -n "$picked" ]; then
+            printf 'Go on? [y/N] '
+            ask
+            case "$answer" in y | yes) ;; *) die "stopped before anything was done (read $(printf '%q' "$raw"))" ;; esac
+        fi
+
+        built=$work/dist-$n.build.log
 
         # 2. The self-built CEF, if the commit lists one.
         lines=""
@@ -319,6 +410,7 @@ release() {
     fi
 
     # 5. The publish.
+    built=$work/dist-$n.build.log published=$work/dist-$n.publish.log
     just dist-publish "$n" | tee "$published" || die "publishing dist-$n failed; see $published"
     p_sum=$(publish_result "$published" "$n")
     if [ -f "$built" ]; then
@@ -334,7 +426,12 @@ release() {
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command:$#" in
-    release:1 | release:2) release "$@" ;;
+    release:0 | release:1 | release:2)
+        [ "${1:-}" != publish ] || die "publish needs the N of the dist built: release N publish"
+        dist_env
+        release "$@" ;;
+    pick-n:2) pick_n "$@" ;;
+    signing-key:1) signing_key "$@" ;;
     self-lines:2) self_lines "$@" ;;
     last-n:1) last_n "$@" ;;
     build-result:2) build_result "$@" ;;
