@@ -46,13 +46,18 @@
 #
 # OSO_DIST_HOST (dist@HOST) and OSO_DIST_REPOSITORY (OWNER/DISTS) are dist-publish.sh's;
 # OSO_DIST_ADMIN (ADMIN@HOST) is the dist build Mac's admin, needed only to install a tarball.
-# None of them is in this repository.
+# None of them is in this repository. Each the environment leaves unset or empty is taken from
+# ~/.config/oso/dist.env, if there (dist-env.sh).
 set -euo pipefail
 
 die() {
     echo "error: $*" >&2
     exit 1
 }
+
+# The settings file, ~/.config/oso/dist.env, for what the environment leaves unset.
+# shellcheck source=packaging/macos/dist-env.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dist-env.sh"
 
 cef_dir=/usr/local/oso-dist/cef
 version_re='[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\+g[0-9a-f]{7,40}\+chromium-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,5}'
@@ -423,6 +428,7 @@ command=${1:-}
 case "$command:$#" in
     release:0 | release:1 | release:2)
         [ "${1:-}" != publish ] || die "publish needs the N of the dist built: release N publish"
+        dist_env
         release "$@" ;;
     pick-n:2) pick_n "$@" ;;
     signing-key:1) signing_key "$@" ;;

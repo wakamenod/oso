@@ -377,3 +377,11 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
   an `sk-*` key was made with `no-touch-required`, so a key for dist tags must not be. The
   "Go on? [y/N]" answer is read without carriage returns or surrounding spaces, as a terminal
   ssh-keygen has just used may send "y\r".
+- **A settings file (2026-12-11, the author's request):** `dist-release.sh` and
+  `dist-publish.sh` take each of `OSO_DIST_HOST`, `OSO_DIST_REPOSITORY`, `OSO_DIST_ADMIN`,
+  `OSO_CEF_TARBALLS` and `SSH_SK_PROVIDER` that the environment leaves unset or empty from
+  `~/.config/oso/dist.env` (`$XDG_CONFIG_HOME/oso/` when that is set and absolute, as oso's own
+  config), and print where each came from. `dist-env.sh` parses the file and never sources it:
+  `KEY=VALUE` lines with no quotes, comments and blank lines, each key once, a leading `~/`
+  expanded. The file must be a regular file of the user's, mode 600 or 644. Anything else
+  stops the command, naming the line.
