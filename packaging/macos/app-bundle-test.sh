@@ -112,4 +112,23 @@ app=$(bundle browser-no-helper no-helper)
 refuse "a browser bundle is not signed without its view helper" "has no view helper" \
     "$here/browser-bundle.sh" sign "$app" - none
 
+# The zip of a signed app whose files carry extended attributes, as on the dist build Mac.
+app=$(bundle zip)
+"$here/app-bundle.sh" sign "$app" - none >/dev/null
+find "$app" -type f -exec xattr -w com.example.provenance x {} \;
+pass "zip: an app whose files carry extended attributes" \
+    "$here/app-bundle.sh" zip "$app" "$tmp/zip/clean.zip"
+pass "zip: no AppleDouble entry" \
+    bash -c "! zipinfo -1 '$tmp/zip/clean.zip' | grep -q '\._'"
+mkdir "$tmp/zip/out"
+ditto -x -k --norsrc --noextattr --noqtn --noacl "$tmp/zip/clean.zip" "$tmp/zip/out"
+pass "zip: unpacked with no Mac metadata, it still verifies" \
+    codesign --verify --strict --deep "$tmp/zip/out/oso.app"
+ditto -c -k --keepParent "$app" "$tmp/zip/plain.zip"
+refuse "check-zip: a plain ditto zip, with ._ entries" "AppleDouble or __MACOSX entries" \
+    "$here/app-bundle.sh" check-zip "$tmp/zip/plain.zip"
+ditto -c -k --sequesterRsrc --keepParent "$app" "$tmp/zip/sequestered.zip"
+refuse "check-zip: a __MACOSX folder" "AppleDouble or __MACOSX entries" \
+    "$here/app-bundle.sh" check-zip "$tmp/zip/sequestered.zip"
+
 exit "$failed"

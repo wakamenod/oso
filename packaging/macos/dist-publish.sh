@@ -93,7 +93,9 @@ publish() {
     size=$(wc -c < "$work/download.zip" | tr -d ' ')
     [ "$size" -gt 0 ] && [ "$size" -le "$most_zip" ] || die "the zip is empty or too large"
 
-    # Checked again here, apart from the Mac that made it.
+    # Checked again here, apart from the Mac that made it. A `._` entry would land as a file in
+    # the sealed app, and fail below as a broken seal: said here as what it is.
+    "$(dirname "${BASH_SOURCE[0]}")/app-bundle.sh" check-zip "$work/download.zip"
     mkdir "$work/unpacked"
     ditto -x -k --norsrc --noextattr --noqtn --noacl "$work/download.zip" "$work/unpacked" \
         || die "the zip does not unpack"

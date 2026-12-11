@@ -401,7 +401,7 @@ dist:
         || { echo "error: $app does not verify"; exit 1; }
     packaging/macos/browser-bundle.sh check "$app"
     # notarytool takes a zip; the ticket is then stapled to the app, which is zipped again.
-    ditto -c -k --keepParent "$app" "$work/submit.zip"
+    packaging/macos/app-bundle.sh zip "$app" "$work/submit.zip"
     echo "notarizing oso $crate ($commit) with CEF $cef; this takes some minutes"
     xcrun notarytool submit "$work/submit.zip" --keychain-profile "$profile" --wait \
         --output-format json > "$work/submit.json" 2> "$work/submit.err" || true
@@ -427,7 +427,8 @@ dist:
         || { echo "error: Gatekeeper does not take the app as a notarized Developer ID one"; exit 1; }
     unset said
     name=oso-$crate-arm64.zip
-    ditto -c -k --keepParent "$app" "$work/$name"
+    # No extended attribute goes into the zip, nor an AppleDouble `._` file for one.
+    packaging/macos/app-bundle.sh zip "$app" "$work/$name"
     mv -f "$work/$name" "$out/$name"
     sum=$(shasum -a 256 "$out/$name" | cut -d ' ' -f 1)
     printf '%s  %s\n' "$sum" "$name" > "$out/$name.sha256"
