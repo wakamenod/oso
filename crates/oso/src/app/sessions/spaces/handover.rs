@@ -102,9 +102,8 @@ impl App {
             return self.hand_over(id, transcript);
         }
         let name = self.space_label(at);
-        let question = format!(
-            "No handoff.md in space {name}'s directory; replace its orchestrator anyway? (y or n)"
-        );
+        let question =
+            format!("No handoff.md in space {name}'s directory; replace its orchestrator anyway?");
         match self.ask_confirm(question) {
             Ok(prompt) => {
                 self.hosting.spaces.replace_asked = Some(Asked {

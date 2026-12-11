@@ -22,6 +22,7 @@ fn space(n: u8, name: &str, projects: Vec<Project>) -> super::super::SpaceRows {
         directory: None,
         orchestrator: None,
         made_by: None,
+        permanent: false,
     }
 }
 
@@ -386,4 +387,31 @@ fn a_space_an_agent_made_says_which_session_made_it() {
         text[1].starts_with(" ▾ reports (made by oso-2) ─"),
         "{text:?}"
     );
+}
+
+/// A permanent space is listed first, before the spaces of one issue, and says so; the record's
+/// order does that, the app putting permanent ones first (ADR 0275).
+#[test]
+fn a_permanent_space_says_so_on_its_row() {
+    let mut lasting = space(
+        2,
+        "coordinate",
+        vec![project("/w/c", vec![main_at("/w/c")])],
+    );
+    lasting.permanent = true;
+    let tree = Tree {
+        spaces: vec![
+            lasting,
+            space(1, "fix-login", vec![project("/w/a", vec![main_at("/w/a")])]),
+        ],
+        wall: Some(wall()),
+        ..Tree::default()
+    };
+    let mut list = List::default();
+    list.set_tree(tree);
+    let text = shown(&list, &[], 60);
+    let at = |start: &str| text.iter().position(|row| row.starts_with(start));
+    let lasting = at(" ▾ coordinate (permanent) ─").unwrap_or_else(|| panic!("{text:?}"));
+    let issue = at(" ▾ fix-login ─").unwrap_or_else(|| panic!("{text:?}"));
+    assert!(lasting < issue, "{text:?}");
 }

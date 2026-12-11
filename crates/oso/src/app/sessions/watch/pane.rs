@@ -146,12 +146,16 @@ impl App {
             let spaces = &self.watch.spaces;
             let stored = (spaces.find(&row.id)).and_then(|at| spaces.stored(at));
             row.made_by = (stored.and_then(|s| s.made_by.as_ref())).map(|by| by.name.clone());
+            row.permanent = stored.is_some_and(|s| s.permanent);
             let recorded = stored.and_then(|stored| stored.orchestrator.as_ref());
             row.orchestrator = recorded.and_then(|id| {
                 let session = self.hosting.table().iter().find(|s| &s.id == id)?;
                 Some(crate::sessions::list::Key::Hosted(session.key))
             });
         }
+        // Permanent spaces first, in a part of their own; which space shows a repository's
+        // worktrees was chosen in the record's order above (ADR 0275).
+        rows.sort_by_key(|row| !row.permanent);
         rows
     }
 

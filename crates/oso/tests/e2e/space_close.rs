@@ -2,7 +2,8 @@
 //! fake `claude`: one that is not in front, with a session at work, is refused by name, from the
 //! prompt and from its row; an idle one is closed by `A` on its row, its session stopped, with
 //! the front and the selected pane as they were; and so is the one in front, which leaves the
-//! other in front.
+//! other in front. A space the person marked permanent is listed first and saying so, and
+//! closing it asks: `n` keeps it open, `y` closes it (ADR 0275).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the prompt's order,
 //! its default and what an answer names have their own tests.
@@ -143,5 +144,69 @@ fn a_chosen_space_is_closed_and_one_at_work_is_refused_by_name() {
     point_at(&mut app, row);
     app.send_keys("A");
     app.wait_for("what opens it", |state| echo(state) == "RET opens it again");
+    flow.exit_with(0);
+}
+
+/// A permanent space (ADR 0275): `P` in the space menu marks the one in front, its row says so
+/// and comes before a space made earlier, and `A` on it asks: `n` keeps it open, `y` closes it.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_permanent_space_is_listed_first_and_its_close_asks() {
+    let root = PrivateRoot::new("space-permanent");
+    let config = format!("\n[spaces]\nroot = \"{}\"\n", root.0.display());
+    let flow = Flow::with_fake("space-permanent", &config, FAKE);
+    let (mut app, _) = flow.start();
+    new_space(&mut app, "Fix login", "fix-login");
+    new_space(&mut app, "Keep", "keep");
+    space_menu(&mut app, "P");
+    app.wait_for("the mark said", |state| {
+        echo(state) == "Space Keep is now permanent: no agent closes it"
+    });
+
+    app.send_keys("C-c a s");
+    app.wait_for("the list selected", |state| {
+        state["buffer"]["name"] == "*Spaces*"
+    });
+    let row = |state: &Value, name: &str| {
+        ["▾", "▸"]
+            .iter()
+            .find_map(|fold| line_starting(state, &format!(" {fold} {name} ")))
+    };
+    let state = app.wait_for("both rows", |state| {
+        row(state, "Keep (permanent)").is_some() && row(state, "Fix login").is_some()
+    });
+    assert!(
+        row(&state, "Keep (permanent)") < row(&state, "Fix login"),
+        "the permanent one first"
+    );
+
+    // `A` asks first; `n` keeps it open.
+    let question = "Space Keep is permanent: close it anyway? (y or n)";
+    on_space(&mut app, "Keep (permanent)");
+    app.send_keys("A");
+    app.wait_for("the question", |state| {
+        state["prompts"][0]["prompt"] == question
+    });
+    app.send_keys("n");
+    let state = app.wait_for("the question answered", |state| {
+        state["prompts"] == serde_json::json!([])
+    });
+    assert!(!archived(&state, "keep") && is(&state, "keep", "idle"));
+
+    // `y` closes it, its session stopped.
+    on_space(&mut app, "Keep (permanent)");
+    app.send_keys("A");
+    app.wait_for("the question again", |state| {
+        state["prompts"][0]["prompt"] == question
+    });
+    app.send_keys("y");
+    let state = app.wait_for("the space closed, its session stopped", |state| {
+        archived(state, "keep") && is(state, "keep", "stopped")
+    });
+    assert_eq!(
+        echo(&state),
+        "Space Keep closed; space-reopen opens it again"
+    );
+    assert!(!archived(&state, "fix-login"));
     flow.exit_with(0);
 }

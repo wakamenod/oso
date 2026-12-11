@@ -308,6 +308,7 @@ const SPACE: BuiltInMenu = BuiltInMenu {
                 exit("d", "space-directory", "directory"),
                 exit("p", "space-pulls", "pull requests"),
                 exit("n", "space-rename", "rename\u{2026}"),
+                exit("P", "space-toggle-permanent", "permanent on/off"),
             ],
         ),
         (

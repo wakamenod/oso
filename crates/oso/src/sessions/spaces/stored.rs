@@ -137,6 +137,9 @@ pub struct Stored {
     pub changed: u64,
     /// The session whose `space_new` made it, if an agent's did (ADR 0265).
     pub made_by: Option<MadeBy>,
+    /// Whether the person marked it permanent (ADR 0275): listed apart, never closed by an
+    /// agent, and the person's close asks first.
+    pub permanent: bool,
 }
 
 /// The session that made a space with `space_new`, as the space's record keeps it: its name
@@ -171,6 +174,7 @@ impl Stored {
             created: now,
             changed: now,
             made_by: None,
+            permanent: false,
         }
     }
 

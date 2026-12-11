@@ -757,6 +757,8 @@ mod tests {
         "space-rename-to",
         "space-use-repo",
         "space-reopen",
+        // Whether agents may close a space at all (ADR 0275).
+        "space-toggle-permanent",
         // A space's pull requests, which run gh, open a page and write the clipboard (ADR
         // 0243).
         "space-pulls",

@@ -266,6 +266,8 @@ pub enum SpaceRequest {
     PullsRefresh,
     /// Act on the pull request at point in `*pulls: SPACE*` (ADR 0243).
     Pull(PullAct),
+    /// Mark the space in front permanent, or no longer (`space-toggle-permanent`, ADR 0275).
+    TogglePermanent,
 }
 
 /// What is done with the pull request at point in `*pulls: SPACE*`, or with the one a row of

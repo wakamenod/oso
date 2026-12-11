@@ -112,6 +112,9 @@ impl App {
         let Some(id) = self.watch.spaces().stored(at).map(|s| s.id.clone()) else {
             return pending.answer(Err("that space is gone".into()));
         };
+        if let Some(why) = self.permanent_refusal(at) {
+            return pending.answer(Err(why));
+        }
         let closes = &self.hosting.tools.closes;
         if let Some(waiting) = closes.deferred.iter().find(|d| d.space == id) {
             return pending.answer(Err(format!(
@@ -138,6 +141,15 @@ impl App {
             started: Instant::now(),
         };
         self.look_before_close(look);
+    }
+
+    /// Why an agent may not close space `at`: the person marked it permanent (ADR 0275).
+    pub(super) fn permanent_refusal(&self, at: usize) -> Option<String> {
+        let permanent = self.watch.spaces().stored(at).is_some_and(|s| s.permanent);
+        permanent.then(|| {
+            let name = quoted(&self.space_label(at));
+            format!("space {name} is permanent: only the person closes it")
+        })
     }
 
     /// Whether session `key` is one of open space `at`'s.
@@ -339,6 +351,10 @@ impl App {
         }
         if let Some(why) = self.agent_waits() {
             return pending.answer(Err(why.into()));
+        }
+        // Marked permanent while the registry was read.
+        if let Some(why) = self.permanent_refusal(at) {
+            return pending.answer(Err(why));
         }
         let keys: Vec<SessionKey> = look.sessions.iter().map(|&(key, _)| key).collect();
         let stopped: Vec<String> = (keys.iter())

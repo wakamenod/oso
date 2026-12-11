@@ -25,7 +25,8 @@
 //! ended and its registry entry says idle, not while a background shell runs: without asking
 //! as the configuration allows, and after `agent-starts-ask` on the person's `y`, `n` refusing
 //! it for a minute (ADR 0179). `space_close` of an unknown space, and of one whose worker's
-//! turn has not ended, holds a draft or runs a background shell, is refused, naming it; the orchestrator's
+//! turn has not ended, holds a draft or runs a background shell, is refused, naming it, and so is one the person
+//! marked permanent (ADR 0275); the orchestrator's
 //! close of its own space is answered at once and closes the space, stopping both sessions and
 //! keeping the worktree, only once the orchestrator's turn ends, with no question (ADR 0219).
 //! `worktree_remove` of a worktree that holds the person's session of the repository's space is
@@ -54,7 +55,7 @@ use super::session_tools::{
     turn_ends_empty,
 };
 use super::sessions::live_elsewhere;
-use super::spaces::{PrivateRoot, answer as reply_with, echo, space, trust_restricted};
+use super::spaces::{PrivateRoot, answer as reply_with, echo, space, space_menu, trust_restricted};
 use super::worktrees::{DEADLINE, Flow, asks, keys, terminal};
 
 /// A space of the flow's repository and an untrusted `other` one, made with `C-c a O`, which
@@ -835,6 +836,22 @@ fn an_orchestrator_closes_its_own_space_once_its_turn_ends() {
     registered(&flow, &run_w, &place_w, "shell");
     refused_close(&mut bridge, "fix-login", "background shell");
     registered(&flow, &run_w, &place_w, "idle");
+
+    // A space the person marked permanent is refused, by name; unmarked, it may be closed
+    // again (ADR 0275).
+    space_menu(&mut app, "P");
+    app.wait_for("the space marked", |state| {
+        echo(state) == "Space Fix login is now permanent: no agent closes it"
+    });
+    refused_close(
+        &mut bridge,
+        "fix-login",
+        "space \\\"Fix login\\\" is permanent: only the person closes it",
+    );
+    space_menu(&mut app, "P");
+    app.wait_for("the mark taken off", |state| {
+        echo(state) == "Space Fix login is no longer permanent"
+    });
 
     // Removing its own worker's worktree while the worker's box holds a draft asks the
     // person, showing it; `n` keeps it, and the agent hears no word of it (ADR 0248). Before,

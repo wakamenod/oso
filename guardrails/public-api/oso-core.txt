@@ -3481,6 +3481,7 @@ pub oso_core::editor::SpaceRequest::Reopen(alloc::string::String)
 pub oso_core::editor::SpaceRequest::ReplaceOrchestrator
 pub oso_core::editor::SpaceRequest::StartOrchestrator
 pub oso_core::editor::SpaceRequest::StartOrchestrator::remake_directory: bool
+pub oso_core::editor::SpaceRequest::TogglePermanent
 pub oso_core::editor::SpaceRequest::UseRepo(alloc::string::String)
 impl core::clone::Clone for oso_core::editor::SpaceRequest
 pub fn oso_core::editor::SpaceRequest::clone(&self) -> oso_core::editor::SpaceRequest
