@@ -279,7 +279,8 @@ row or column.
 A float that shows a buffer, such as the browser's page list, the calendar, the usage view or
 the side questions, takes the mouse as a window does: a click or a drag in it acts there and
 keeps it open, and the wheel over it scrolls it. A click outside it closes it, and then acts
-where you clicked.
+where you clicked. The completion popup and a language server's description at point stay
+open for a click over them too.
 
 ## Saving
 
@@ -359,7 +360,9 @@ narrows it, the items that start with what you typed first, `C-n` and `C-p` move
 back to the first), `TAB` and `RET` insert the selected item, the first until you move, and
 `C-g` closes it. Off the first row, the word shows as the selected item would make it, with
 nothing changed yet; any other key puts that item in first and then does its work, so typing
-goes on after it, and `C-g` leaves the word as you typed it. No popup opens when the only item is the word you typed, so
+goes on after it, and `C-g` leaves the word as you typed it. A click on a row puts that item in,
+the wheel over the popup scrolls its rows, and a click or a wheel turn elsewhere puts the shown
+item in first, as another key does. No popup opens when the only item is the word you typed, so
 `RET` after it breaks the line. An item that needs a `use` line adds it as it goes in; when that
 line is out of view, the echo area says which it is.
 `C-c C-r` lists the server's code actions for the region, or for point, such as a fix for the

@@ -14,7 +14,7 @@
 //!   besides its own join the insert's undo step, as for any item inserted before its resolve
 //!   came (step 9b).
 
-use crate::buffer::Replacement;
+use crate::buffer::{EditError, Replacement};
 
 use super::super::super::Editor;
 use super::{others_with_word, text_of};
@@ -62,23 +62,26 @@ impl Editor {
     /// Inserts the selected item as `TAB` does, its resolve, if it needs one and was not asked
     /// for yet, asked for once it went in; an error goes to the echo area.
     pub(super) fn insert_resolving_after(&mut self) {
-        let Some(popup) = self.servers.popup.as_mut() else {
-            return;
-        };
-        let Some(item) = popup.matched.selected_item() else {
-            return;
-        };
+        if let Err(Some(error)) = self.insert_then_resolve() {
+            self.message(error.to_string());
+        }
+    }
+
+    /// Inserts the selected item as [`Editor::insert_resolving_after`] does, and says how it
+    /// went, as [`Editor::completion_popup_insert`] does.
+    pub(super) fn insert_then_resolve(&mut self) -> Result<(), Option<EditError>> {
+        let popup = self.servers.popup.as_mut().ok_or(None)?;
+        let item = popup.matched.selected_item().ok_or(None)?;
         let asked = popup.resolving == Some(item);
         if !asked && popup.extras.get(item).is_none_or(Option::is_none) {
             popup.resolving = Some(item);
             self.servers.resolve_inserted = Some((popup.serial, item));
         }
-        if let Err(error) = self.completion_popup_insert() {
+        let inserted = self.completion_popup_insert();
+        if inserted.is_err() {
             self.servers.resolve_inserted = None;
-            if let Some(error) = error {
-                self.message(error.to_string());
-            }
         }
+        inserted
     }
 
     /// The prefix the popup's matches all insert, when it is longer than the word and starts

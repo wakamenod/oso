@@ -4451,6 +4451,9 @@ pub fn oso_core::editor::Editor::completion_pending(&self) -> bool
 pub fn oso_core::editor::Editor::completion_reported(&mut self, oso_core::complete::CompletionReport) -> bool
 pub fn oso_core::editor::Editor::take_completion_job(&mut self) -> core::option::Option<oso_core::complete::CompletionJob>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::completion_popup_click(&mut self, usize) -> core::result::Result<(), core::option::Option<oso_core::buffer::EditError>>
+pub fn oso_core::editor::Editor::scroll_completion_popup(&mut self, isize) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_resolved(&mut self, (u64, usize), u64, alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>) -> bool
 pub fn oso_core::editor::Editor::take_completion_resolve(&mut self) -> core::option::Option<(u64, usize)>
 impl oso_core::editor::Editor

@@ -862,8 +862,8 @@ fn a_ruby_file_s_diagnostics_are_pulled_from_ruby_lsp() {
     assert!(log.contains(r#"previous="r1""#), "{log}");
 }
 
-/// `C-c C-d` shows the server's description in a float at point, `C-v` scrolls it, and the next
-/// key closes it and does what it always does.
+/// `C-c C-d` shows the server's description in a float at point, `C-v` scrolls it, a press over
+/// it keeps it (ADR 0269), and the next key closes it and does what it always does.
 #[cfg(unix)]
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
@@ -914,13 +914,19 @@ fn a_description_shows_at_point_scrolls_and_goes_with_the_next_key() {
     // `C-v` scrolls it, not the buffer. Only macOS draws text so far (ADR 0036): elsewhere
     // the float's rows look the same scrolled, and the state alone is checked.
     app.send_keys("C-v");
-    app.wait_for("its next page", |state| state["hover"]["top"] == 18);
+    let state = app.wait_for("its next page", |state| state["hover"]["top"] == 18);
     if cfg!(target_os = "macos") {
         assert!(
             app.screenshot().differs_in(&shown, rows) > 0,
             "the float shows its next rows"
         );
     }
+    // A press over it keeps it, and its release (ADR 0269).
+    let px = |part: usize| state["hover"]["px"][part].as_f64().unwrap();
+    let over = json!({ "x": px(0) + px(2) / 2.0, "y": px(1) + px(3) / 2.0 });
+    app.call("mouse", Some(json!({ "press": "left", "at": over })));
+    app.call("mouse", Some(json!({ "release": "left", "at": over })));
+    assert_eq!(app.state()["hover"]["top"], 18, "it stays");
     // The next key closes it and moves the cursor as ever.
     app.send_keys("C-f");
     app.wait_for("it closed and the key ran", |state| {
@@ -1434,6 +1440,112 @@ fn completion_at_point_script() -> Value {
         "log_positions": true,
         "encoding": "utf-8",
     })
+}
+
+/// Row `row` of the file's text, as `get-text` gives it.
+fn text_row(app: &mut App, row: usize) -> String {
+    let text = app.call("get-text", Some(json!({ "start_row": row, "rows": 1 })));
+    text.to_string()
+}
+
+/// Where row `index` of the popup `state` shows is, its middle, or its left padding's: the
+/// popup's rows share its height, and a column of padding is at each side.
+fn popup_row_at(state: &Value, index: usize, padding: bool) -> Value {
+    let px = |part: usize| state["popup"]["px"][part].as_f64().unwrap();
+    let rows = state["popup"]["rows"].as_array().unwrap().len();
+    let row = px(3) / rows as f64;
+    let x = if padding {
+        px(0) + 2.0
+    } else {
+        px(0) + px(2) / 2.0
+    };
+    json!({ "x": x, "y": px(1) + (index as f64 + 0.5) * row })
+}
+
+/// The mouse over the completion popup, as Corfu's (ADR 0269, step 2): the wheel over it
+/// scrolls its rows, a press of another button or on its padding keeps it, as its release does,
+/// and a left press on a row inserts that row. A press outside puts the previewed row in first,
+/// as a key not the popup's own does (ADR 0238), then acts beneath; so does a wheel turn
+/// elsewhere, before it scrolls.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_mouse_scrolls_the_popup_inserts_a_clicked_row_and_a_press_outside_its_preview() {
+    let scratch = Scratch::new("lsp-popup-mouse");
+    set_mode(scratch.path(), 0o700);
+    let root = project(&scratch, "proj-lsp", &["main.rs"]);
+    let items: Vec<Value> = (1..=15)
+        .map(|n| json!({ "label": format!("fo{n:02}"), "kind": 3, "sortText": format!("{n:02}") }))
+        .collect();
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "completionProvider": {},
+        }}}]},
+        {"method": "textDocument/completion", "do": [{"reply": {"isIncomplete": false, "items": items}}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let config = config(&scratch, &rules);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app = App::start_with_file_config_and_env(
+        &root.join("src/main.rs"),
+        scratch.path(),
+        &config,
+        &[],
+    );
+    app.wait_until_ready();
+    lsp_log_with(&mut app, "main.rs", "] initialized in ", 1);
+
+    app.send_keys("M-> f o C-M-i");
+    let state = app.wait_for("the popup", |state| !state["popup"].is_null());
+    assert_eq!(state["popup"]["rows"][0], "fo01", "{state}");
+    // The wheel over it scrolls its rows; the selection stays among them.
+    let middle = popup_row_at(&state, 5, false);
+    app.call("wheel", Some(json!({ "lines": [0, -1], "at": middle })));
+    let state = app.wait_for("its rows scrolled", |state| {
+        state["popup"]["rows"][0] == "fo04"
+    });
+    assert_eq!(state["popup"]["selected"], 0, "{state}");
+    // A right press and its release, and a left press on its padding, keep it.
+    app.call("mouse", Some(json!({ "press": "right", "at": middle })));
+    app.call("mouse", Some(json!({ "release": "right", "at": middle })));
+    let padding = popup_row_at(&state, 2, true);
+    app.call("mouse", Some(json!({ "press": "left", "at": padding })));
+    app.call("mouse", Some(json!({ "release": "left", "at": padding })));
+    let state = app.state();
+    assert_eq!(state["popup"]["rows"][0], "fo04", "it stays: {state}");
+    // A left press on a row inserts it.
+    let row = popup_row_at(&state, 2, false);
+    app.call("mouse", Some(json!({ "press": "left", "at": row })));
+    app.call("mouse", Some(json!({ "release": "left", "at": row })));
+    let state = app.wait_for("the row in", |state| state["popup"].is_null());
+    assert!(text_row(&mut app, 1).contains("fo06"), "{state}");
+
+    // A press outside puts the previewed row in, then moves point beneath.
+    app.send_keys("RET f o C-M-i");
+    app.wait_for("the popup again", |state| !state["popup"].is_null());
+    app.send_keys("C-n");
+    app.wait_for("the preview", |state| state["popup"]["preview"] == "fo02");
+    // On the first row's text, past the gutter, where a press moves point (ADR 0183).
+    let corner = json!({ "row": 0, "column": 6 });
+    app.call("mouse", Some(json!({ "press": "left", "at": corner })));
+    app.call("mouse", Some(json!({ "release": "left", "at": corner })));
+    let state = app.wait_for("the preview in", |state| state["popup"].is_null());
+    assert!(text_row(&mut app, 2).contains("fo02"), "{state}");
+    assert_eq!(state["cursor"]["row"], 0, "point moved beneath: {state}");
+
+    // A wheel turn elsewhere puts it in too.
+    app.send_keys("M-> RET f o C-M-i");
+    app.wait_for("the popup a third time", |state| !state["popup"].is_null());
+    app.send_keys("C-n C-n");
+    app.wait_for("the third row's preview", |state| {
+        state["popup"]["preview"] == "fo03"
+    });
+    app.call("wheel", Some(json!({ "lines": [0, 1], "at": corner })));
+    app.wait_for("the wheel's preview in", |state| state["popup"].is_null());
+    assert!(text_row(&mut app, 3).contains("fo03"));
 }
 
 /// The person's typing asks by itself: a trigger character at once, three identifier
