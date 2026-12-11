@@ -454,3 +454,47 @@ In a dev install's check, after the public list is read as today:
   - a renewal replaces a kept build, and a commit without the line removes it;
   - an expired line for the build held is said;
   - staging against the compiled line, and a kept tarball that the line does not give refused.
+
+## Step 3, as built (2026-12-12)
+
+- **`browser-bundle.sh verified`**, which `just install` and `just install-devid` run, copies
+  the kept tarball first.
+  - When the checkout's `self-builds.txt` has a line for its version that gives the copy's
+    SHA-256, it checks the copy against that line, the API range included, and warns once the
+    line has expired.
+  - Otherwise it checks the copy against the builds list, as before: a CDN build of the same
+    version, or a tarball the line no longer gives. It no longer refuses a self-built build
+    outside `just dev-bundle`. The `self` word that `dev-bundle` passes changes nothing now, so
+    the `Justfile` is unchanged.
+- **`cef-source` in an installed bundle** (approved by the author, 2026-12-12):
+  - `verified` writes `WORK/cef-source` (`self <sha256>` or `cdn`), as `fetch` does for a dist.
+  - `assemble` copies it into `Contents/Resources/cef-source` when the framework it puts in
+    came from such a `WORK`, and removes a stale one otherwise.
+  - So `just install` bundles name their CEF's source, as dists and staged copies do, and
+    `self_expired` works for them. `just dist`'s own copy of the file is unchanged.
+- **`dist-install.sh token OWNER/DISTS [APP]`** makes the keychain item for an app built from
+  source, or a new token for a dist, with no network:
+  - `ask_token` reads the token, shared with the dist install;
+  - `store_token` writes it, also shared with the dist install;
+  - then it names the partition-list command for a Developer-ID app, or `browser-update-check`
+    and "Always Allow" for any other.
+  - `APP` must be an absolute path ending in `.app`, with no space, as `security -i` splits at
+    spaces.
+- **Tests:**
+  - `browser-bundle-test.sh` runs `verified-with`, a test hook with the lists given, on:
+    - a kept self-built build;
+    - an expired line;
+    - another API range;
+    - a CDN build of the same version;
+    - a CDN build with no line;
+    - a self-built build that no line names and the list lacks.
+    It also checks the `cef-source` that `assemble` writes, and refuses one not in its format.
+  - `dist-install-test.sh` covers `token`:
+    - the item for the default app and for another;
+    - a team named or not;
+    - no network;
+    - the token on no command line, in no environment, in no output, and in no file but the
+      stand-in keychain's input;
+    - no app, a relative path or one with a space, a bad repository, and not a token.
+- **Docs:** the header of `self-builds.txt`, `packaging/cef/README.md`, REVIEW.md's gate
+  (decision 8) and `docs/user/daily-use.md`, "The self-built CEF for oso built from source".

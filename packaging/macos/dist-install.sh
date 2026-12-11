@@ -28,6 +28,13 @@
 #          account OWNER/DISTS), which oso alone may read without asking, fed to `security`
 #          on its standard input. Then the command to run if macOS asks before oso reads it.
 #
+#   dist-install.sh token OWNER/DISTS [APP]
+#       For a Mac whose oso is built from source (ADR 0271), or a new token for a dist: step 1's
+#       token and step 5's keychain item, for APP, by default ~/Applications/oso.app, whose
+#       CEF updater reads it to fetch the self-built CEF from OWNER/DISTS. Nothing is fetched or
+#       installed. A Developer-ID build reads the item in its daily check; any other reads it
+#       only on `browser-update-check`, when macOS may ask once ("Always Allow").
+#
 # The trust is the private repository's: only a token for it reads the index and the zip, and
 # the zip must be the index's. No Team ID is in this repository, so the signature's team is
 # not pinned here; oso's updater pins every later dist to this one's team.
@@ -85,6 +92,39 @@ dist_number() {
     [[ "$n" =~ ^[1-9][0-9]{0,8}$ ]] && echo "$n"
 }
 
+# Asks for the token once, hidden, from the terminal, into the caller's `token`.
+ask_token() {
+    local repo=$1
+    echo "A fine-grained token that reads $repo's contents (GitHub → Settings → Developer"
+    echo "settings → Fine-grained tokens). It is not shown as you type."
+    printf 'Token: '
+    if [ -t 0 ]; then
+        IFS= read -rs token || true
+    else
+        IFS= read -rs token < /dev/tty || true
+    fi
+    echo
+    [[ "$token" =~ ^[A-Za-z0-9_]{20,255}$ ]] || die "that is not a GitHub token"
+}
+
+# Stores the caller's `token` as the item oso reads, for the app at `target` alone, then forgets
+# it: `security -i` reads the command on its standard input, so the token is in no command line.
+# -U replaces an item there already. Then reads the item back, its attributes only.
+store_token() {
+    local repo=$1 target=$2
+    printf 'add-generic-password -U -s %s -a %s -T %s -w %s\n' "$service" "$repo" "$target" \
+        "$token" | security -i >/dev/null || die "security could not store the token"
+    unset token
+    security find-generic-password -s "$service" -a "$repo" >/dev/null 2>&1 \
+        || die "the keychain holds no token for $repo after storing it"
+    echo "stored the token in your login keychain for oso alone ($service, $repo)"
+}
+
+# The Team ID that signed the app at `target`, or nothing.
+team_of() {
+    codesign -dv "$1" 2>&1 | sed -n 's/^TeamIdentifier=\([A-Z0-9]\{10\}\)$/\1/p'
+}
+
 # Stops if the dist `have` at `target` is running.
 running_check() {
     local have=$1 target=$2
@@ -115,16 +155,7 @@ install_dist() {
     trap "rm -rf '$work' '$stage'" EXIT
 
     # 1. The token.
-    echo "A fine-grained token that reads $repo's contents (GitHub → Settings → Developer"
-    echo "settings → Fine-grained tokens). It is not shown as you type."
-    printf 'Token: '
-    if [ -t 0 ]; then
-        IFS= read -rs token || true
-    else
-        IFS= read -rs token < /dev/tty || true
-    fi
-    echo
-    [[ "$token" =~ ^[A-Za-z0-9_]{20,255}$ ]] || die "that is not a GitHub token"
+    ask_token "$repo"
 
     # 2. The index, then the zip.
     index=$work/dists.txt
@@ -198,22 +229,44 @@ install_dist() {
     mv "$app" "$target"
     echo "installed dist-$n in $target"
 
-    # 5. The token, for oso's updater: `security -i` reads the command on its standard input,
-    # so the token is in no command line. -U replaces an item there already.
-    printf 'add-generic-password -U -s %s -a %s -T %s -w %s\n' "$service" "$repo" "$target" \
-        "$token" | security -i >/dev/null || die "security could not store the token"
-    unset token
-    security find-generic-password -s "$service" -a "$repo" >/dev/null 2>&1 \
-        || die "the keychain holds no token for $repo after storing it"
-    echo "stored the token in your login keychain for oso alone ($service, $repo)"
-    team=$(codesign -dv "$target" 2>&1 | sed -n 's/^TeamIdentifier=\([A-Z0-9]\{10\}\)$/\1/p')
+    # 5. The token, for oso's updater.
+    store_token "$repo" "$target"
+    team=$(team_of "$target")
     echo "Open oso from $target. If macOS asks before oso reads the token, allow oso's team once:"
     echo "  security set-generic-password-partition-list -S apple-tool:,teamid:${team:-TEAMID} -s $service"
 }
 
-install_dist_main() {
-    [ $# = 1 ] || die "usage: dist-install.sh OWNER/DISTS"
-    install_dist "$1"
+# `token`: the item alone, for the app at `target`, built from source or a dist.
+token_only() {
+    local repo=$1 target=${2:-$HOME/Applications/oso.app} token="" team
+    [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || die "oso's browser is for Apple silicon Macs"
+    [[ "$repo" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] || die "the dists repository is OWNER/NAME"
+    # The path goes into security's command line, which splits at spaces.
+    [[ "$target" =~ ^/[A-Za-z0-9._/-]+\.app$ ]] \
+        || die "the app is an absolute path ending in .app, of letters, digits and . _ - / only"
+    [ -d "$target" ] && [ ! -L "$target" ] && [ -f "$target/Contents/MacOS/oso" ] \
+        || die "$target is not an oso.app: install oso first (just install)"
+    ask_token "$repo"
+    store_token "$repo" "$target"
+    team=$(team_of "$target")
+    if [ -n "$team" ]; then
+        echo "$target is signed with a Developer ID: its daily check reads the token. If macOS"
+        echo "asks before oso reads it, allow oso's team once:"
+        echo "  security set-generic-password-partition-list -S apple-tool:,teamid:$team -s $service"
+    else
+        echo "$target is not signed with a Developer ID: run M-x browser-update-check in oso to"
+        echo "fetch the self-built CEF; when macOS asks before oso reads the token, choose Always Allow."
+    fi
 }
 
-install_dist_main "$@"
+main() {
+    case ${1:-}:$# in
+        token:2 | token:3)
+            shift
+            token_only "$@" ;;
+        *:1) install_dist "$1" ;;
+        *) die "usage: dist-install.sh OWNER/DISTS, or dist-install.sh token OWNER/DISTS [APP]" ;;
+    esac
+}
+
+main "$@"

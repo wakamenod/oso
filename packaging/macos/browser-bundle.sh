@@ -11,11 +11,17 @@
 #       Prints the newest version directory under the state directory's browser/cef/ that holds
 #       its tarball and is not named in cef/bad, or nothing.
 #   browser-bundle.sh verified CEF_DIR WORK [self]
-#       Fetches the builds list afresh, copies CEF_DIR's tarball into the new directory WORK,
-#       checks the copy's size and SHA-256 against the list's line for its version, extracts the
-#       framework from the copy only, and prints the framework's path. Refuses on any mismatch.
-#       With `self`, which only `just dev-bundle` passes, a version that the checkout's
-#       packaging/cef/self-builds.txt names is checked against that line instead (ADR 0266).
+#       Copies CEF_DIR's tarball into the new directory WORK and checks the copy's size and
+#       SHA-256: against the line of the checkout's packaging/cef/self-builds.txt when that
+#       line gives the copy's SHA-256, a build oso's maintainers made (ADR 0266, ADR 0271),
+#       with a warning once the line has expired; otherwise against the builds list's line for
+#       its version, fetched afresh. It writes WORK/cef-source, `self SHA256` or `cdn`, extracts
+#       the framework from the copy only, and prints the framework's path. Refuses on any
+#       mismatch. `self`, which `just dev-bundle` passes,
+#       changes nothing now: every install takes a self-built build the checkout names.
+#   browser-bundle.sh verified-with CEF_DIR WORK LIST SELF_LIST
+#       `verified` with the builds list LIST and the self-built list SELF_LIST in place of the
+#       fetched list and the checkout's, for browser-bundle-test.sh.
 #   browser-bundle.sh fetch WORK
 #       For `just dist` (ADR 0205), which reads no state directory: fetches the builds list
 #       afresh into the new directory WORK, takes the newest build that serves oso's API
@@ -33,8 +39,10 @@
 #       browser-bundle-test.sh.
 #   browser-bundle.sh assemble APP HELPER VERSION [FRAMEWORK]
 #       Puts the two helper apps, made of the executable HELPER, into APP's Contents/Frameworks,
-#       and FRAMEWORK, as `verified` printed it, beside them when given, with the CEF version it
-#       came from in Contents/Resources/cef-version, which oso reads (ADR 0206, B7b).
+#       and FRAMEWORK, as `verified` or `fetch` printed it, beside them when given, with the CEF
+#       version it came from in Contents/Resources/cef-version, which oso reads (ADR 0206, B7b),
+#       and where it came from, as their WORK/cef-source says, in Contents/Resources/cef-source
+#       (ADR 0266, ADR 0271), which oso shows and trusts for nothing.
 #   browser-bundle.sh sign APP IDENTITY none|secure [keep-framework]
 #       Signs APP from the inside out with IDENTITY (`-` for ad hoc), with no timestamp or a
 #       secure one, the framework too unless told to keep its signature, and the view helper
@@ -63,9 +71,11 @@ version_re='[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\+g[0-9a-f]{7,40}\+chromium-[0-9]{
 time_re='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
 # An entry of the list, format 1, as list.py and the workflow check it.
 line_re="^cef ($version_re) ([0-9]{5}) ([0-9]{5}) (https://cef-builds\\.spotifycdn\\.com/[A-Za-z0-9._%-]+\\.tar\\.bz2) ([0-9]{1,9}) ([0-9a-f]{64}) $time_re $time_re\$"
-# The builds oso's maintainers made (ADR 0266), read from the checkout, never fetched: only a
-# dist, built from a dist-N tag the author signed, takes one. A line as list.py's SELF_LINE_RE:
-# version, API range, file name, size, SHA-256, when built, and the last day it may be taken.
+# The builds oso's maintainers made (ADR 0266), read from the checkout, never fetched: a dist,
+# built from a dist-N tag the author signed, and an install of a kept tarball that a line gives
+# (ADR 0271), the very file compiled into the oso it installs. A line as list.py's
+# SELF_LINE_RE: version, API range, file name, size, SHA-256, when built, and the last day it
+# may be taken.
 self_list=$here/../cef/self-builds.txt
 self_re="^self ($version_re) ([0-9]{5}) ([0-9]{5}) (cef_binary_[A-Za-z0-9.+_-]+\\.tar\\.bz2) ([0-9]{1,9}) ([0-9a-f]{64}) $time_re ([0-9]{4}-[0-9]{2}-[0-9]{2})\$"
 
@@ -329,35 +339,49 @@ verified() {
     [ -z "$mode" ] || [ "$mode" = self ] || die "verified takes \`self\` or nothing as its third word"
     [ ! -e "$work" ] || die "$work is there already"
     mkdir -m 700 "$work"
-    local api list dist found serving line size sha own
+    local api list dist found serving line size sha own have
     api=$(api_version)
     dist=$(dist_of "$version")
-    # A self-built build (ADR 0266) is checked against the checkout's line, for a dev bundle.
-    own=$(self_lines "$self_list" | awk -v v="$version" '$2 == v')
-    if [ -n "$own" ]; then
-        [ "$mode" = self ] \
-            || die "CEF $version is self-built (ADR 0266): only \`just dev-bundle\` and \`just dist\` take it; mark it bad in browser/cef/bad to install a CDN build"
-        [[ "$own" =~ $self_re ]]
-        [ "${BASH_REMATCH[2]}" -le "$api" ] && [ "$api" -le "${BASH_REMATCH[3]}" ] \
-            || die "the self-built CEF $version serves API versions ${BASH_REMATCH[2]} to ${BASH_REMATCH[3]}, not oso's $api"
-        size=${BASH_REMATCH[5]}
-        sha=${BASH_REMATCH[6]}
-        [ ! -L "$cef/$dist.tar.bz2" ] && [ -f "$cef/$dist.tar.bz2" ] || die "$cef holds no $dist.tar.bz2"
-        cp "$cef/$dist.tar.bz2" "$work/source.tar.bz2"
-        matches "$work/source.tar.bz2" "$version" "$size" "$sha" packaging/cef/self-builds.txt
-        echo "CEF $version is self-built (ADR 0266), for a dev bundle" >&2
-        extract "$work/source.tar.bz2" "$work/x" "$dist"
-        return
-    fi
-    list=$(fetch_list "$work")
-    found=$(listed "$list" "$api" "$version")
-    serving=$(sed -n 2p <<< "$found")
-    line=$(sed -n 3p <<< "$found")
     # The copy is what is checked and extracted, so the kept tarball cannot change in between.
     [ ! -L "$cef/$dist.tar.bz2" ] && [ -f "$cef/$dist.tar.bz2" ] || die "$cef holds no $dist.tar.bz2"
     cp "$cef/$dist.tar.bz2" "$work/source.tar.bz2"
+    # A self-built build (ADR 0266, ADR 0271) is checked against the checkout's line, when that
+    # line gives the copy's SHA-256; a CDN build of the same version, against the list.
+    own=$(self_lines "$self_list" | awk -v v="$version" '$2 == v')
+    if [ -n "$own" ]; then
+        [[ "$own" =~ $self_re ]]
+        have=$(shasum -a 256 "$work/source.tar.bz2")
+        have=${have%% *}
+        if [ "$have" = "${BASH_REMATCH[6]}" ]; then
+            [ "${BASH_REMATCH[2]}" -le "$api" ] && [ "$api" -le "${BASH_REMATCH[3]}" ] \
+                || die "the self-built CEF $version serves API versions ${BASH_REMATCH[2]} to ${BASH_REMATCH[3]}, not oso's $api"
+            size=${BASH_REMATCH[5]}
+            sha=${BASH_REMATCH[6]}
+            local expires=${BASH_REMATCH[7]}
+            matches "$work/source.tar.bz2" "$version" "$size" "$sha" packaging/cef/self-builds.txt
+            printf 'self %s\n' "$sha" > "$work/cef-source"
+            echo "CEF $version is self-built (ADR 0266, ADR 0271)" >&2
+            if [[ "$(date -u +%Y-%m-%d)" > "$expires" ]]; then
+                echo "warning: the self-built CEF $version's line expired on $expires; it is installed, as nothing older has its fixes, and a checkout with its renewal brings the renewed build" >&2
+            fi
+            extract "$work/source.tar.bz2" "$work/x" "$dist"
+            return
+        fi
+        echo "CEF $version's kept tarball is not the one packaging/cef/self-builds.txt gives; checking it against the builds list" >&2
+    fi
+    if [ -n "${given_list:-}" ]; then
+        mkdir "$work/list"
+        cp "$given_list" "$work/list/cef-builds.txt"
+        list=$work/list/cef-builds.txt
+    else
+        list=$(fetch_list "$work")
+    fi
+    found=$(listed "$list" "$api" "$version")
+    serving=$(sed -n 2p <<< "$found")
+    line=$(sed -n 3p <<< "$found")
     read -r _ size sha <<< "$line"
     matches "$work/source.tar.bz2" "$version" "$size" "$sha"
+    printf 'cdn\n' > "$work/cef-source"
     # Only at an install: oso's own warning about an old build (ADR 0206, 7 days) is apart.
     warn_newer "$serving" "$version" "for API version $api"
     extract "$work/source.tar.bz2" "$work/x" "$dist"
@@ -443,6 +467,14 @@ assemble() {
         ditto "$framework" "$frameworks/$framework_name"
         mkdir -p "$app/Contents/Resources"
         printf '%s\n' "${BASH_REMATCH[1]}" > "$app/Contents/Resources/cef-version"
+        # WORK/x/<dist>/Release/<framework>, as `extract` made it: WORK/cef-source beside x.
+        local source
+        source=$(dirname "$(dirname "$(dirname "$(dirname "$framework")")")")/cef-source
+        rm -f "$app/Contents/Resources/cef-source"
+        if [ -f "$source" ] && [ ! -L "$source" ] \
+            && grep -qxE '(cdn|self [0-9a-f]{64})' "$source" && [ "$(wc -l < "$source")" -eq 1 ]; then
+            cp "$source" "$app/Contents/Resources/cef-source"
+        fi
     fi
 }
 
@@ -600,6 +632,9 @@ case "$command:$#" in
     unpack:2) unpack "$@" ;;
     newest:0) newest ;;
     verified:2 | verified:3) verified "$@" ;;
+    verified-with:4)
+        given_list=$3 self_list=$4
+        verified "$1" "$2" ;;
     fetch:1) fetch "$@" ;;
     fetch-with:3)
         [ ! -e "$1" ] || die "$1 is there already"

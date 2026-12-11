@@ -64,10 +64,12 @@ their place in the file.
 
 When the CDN has no build with a fix oso needs, a maintainer may build CEF and list it in
 `self-builds.txt` here, on `main`, through a reviewed pull request
-([ADR 0266](../../docs/dev/adr/0266-shipping-a-cef-we-build-ourselves.md)). Only `just dist`
-reads that file, from the checkout of the `dist-N` tag it builds, so the author's signature on
-the tag covers the SHA-256. The daily workflow never writes `main`, and the in-app updater never
-reads the file.
+([ADR 0266](../../docs/dev/adr/0266-shipping-a-cef-we-build-ourselves.md)). `just dist`
+reads that file from the checkout of the `dist-N` tag it builds, so the author's signature on
+the tag covers the SHA-256. A dev install reads it too
+([ADR 0271](../../docs/dev/adr/0271-dev-installs-fetch-the-self-built-cef.md)): its updater the
+copy compiled into it, and `just install` the checkout's. The daily workflow never writes
+`main`, and a dist's updater never reads the file.
 
 ASCII, one build a line, `#` for a comment:
 
@@ -91,6 +93,15 @@ which only the dist build Mac's `dist-build.sh` sets, and checks a copy against 
 the CDN has a build as new, the CDN's is taken and a warning says to remove the line; after
 `expires`, while the CDN has nothing as new, `just dist` stops until a pull request removes or
 renews it.
+
+`just dist-release` also publishes each tarball in use to the private dists repository, as a
+release `cef-<version>-<sha12>` that `cef-self.txt` there names (`just cef-self-publish`,
+[dist-build.md](../../docs/dev/dist-build.md)). A dev install with the dists' token fetches it
+from there when the line compiled into it names a build newer than every CDN build, has not
+expired, and gives the tarball's SHA-256; `cef-self.txt` only says which asset holds it. An
+expired line stops new fetches, and never removes a build already installed. `just install`
+takes a kept tarball whose SHA-256 the checkout's line gives, and warns once the line has
+expired; any other kept tarball is checked against the builds list as before.
 
 ## The nightly job
 

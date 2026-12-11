@@ -14,6 +14,10 @@ need the author's explicit approval.
 - [ ] **[gate]** Changes to process spawning, file writing, the trust model,
   the control socket, the agent channel, `deny.toml` or the files that define
   the checks (see `AGENTS.md`).
+- [ ] **[gate]** A change to what anchors a CEF build that an install signs
+  (the public builds list, `packaging/cef/self-builds.txt` as compiled into
+  `oso-browser` or read from the checkout, or the checks against either) is a
+  change to the trust model (ADR 0271).
 - [ ] Nothing executes on file or project open. External tools run only in
   trusted projects.
 - [ ] No network code, and no process spawning outside
