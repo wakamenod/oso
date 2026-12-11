@@ -1,9 +1,15 @@
 //! Frames paced by the display (ADR 0258): a frame is drawn at once when none was presented
 //! since the display's last refresh, and otherwise at the next refresh, so that at most one
-//! frame waits to be shown and acquiring a drawable does not wait.
+//! frame waits to be shown and acquiring a drawable does not wait. A key's frame does not wait
+//! behind a frame that was not a key's: it is drawn at once and takes the next refresh's turn,
+//! so frames still come at most one a refresh. If such a frame waited for its drawable, none
+//! was free and drawing early cannot show sooner: keys wait at the gate for a second. A frame whose drawable kept it waiting shows
+//! frames queued past their refresh: the gate waits one refresh more, which drains one (ADR
+//! 0262).
 //!
 //! Must not depend on: an OS binding or a clock of its own. The window layers tell it when a
-//! frame was presented and when the display refreshed, and give it the time.
+//! frame was presented, when the display refreshed and when a key asked for a frame, and give
+//! it the time.
 
 use std::time::{Duration, Instant};
 
@@ -13,6 +19,9 @@ pub const DEFAULT_REFRESH: Duration = Duration::from_nanos(16_666_667);
 /// The shortest and longest refresh intervals taken from a display: 500 Hz and 20 Hz. A
 /// display that says something outside them is taken at the nearer one.
 const REFRESH_RANGE: (Duration, Duration) = (Duration::from_millis(2), Duration::from_millis(50));
+
+/// How long keys wait at the gate after a key's frame drawn early waited for its drawable.
+const EARLY_BACK_OFF: Duration = Duration::from_secs(1);
 
 /// How the window layer learns of the display's refreshes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,13 +34,22 @@ pub enum Refreshes {
 }
 
 /// Whether a frame may be drawn now (ADR 0258). Pure state: the layer that owns it says when a
-/// frame was presented and when the display refreshed.
+/// frame was presented, when the display refreshed and when a key asked for a frame.
 #[derive(Clone, Copy, Debug)]
 pub struct FrameGate {
     refreshes: Refreshes,
     interval: Duration,
-    /// When a frame was presented with no refresh since: the gate is shut until one.
+    /// When the frame that shut the gate was presented, if it is shut.
     presented: Option<Instant>,
+    /// How many refreshes the gate waits for: one, one more after a key's frame drawn early,
+    /// and one more again after a frame that waited for its drawable.
+    turns: u32,
+    /// Whether the frame that shut the gate showed a key.
+    by_key: bool,
+    /// Whether the frame asked for shows a key.
+    key_owed: bool,
+    /// Until when keys wait at the gate, after a key's frame drawn early waited.
+    early_off_until: Option<Instant>,
 }
 
 impl FrameGate {
@@ -41,6 +59,10 @@ impl FrameGate {
             refreshes,
             interval: clamp_refresh(interval),
             presented: None,
+            turns: 0,
+            by_key: false,
+            key_owed: false,
+            early_off_until: None,
         }
     }
 
@@ -49,30 +71,69 @@ impl FrameGate {
         self.interval = clamp_refresh(interval);
     }
 
-    /// A frame was presented at `now`: the next one waits for a refresh.
-    pub fn presented(&mut self, now: Instant) {
-        self.presented = Some(now);
+    /// A key, typed text or the input method asked for a frame: it is drawn at once unless the
+    /// frame that shut the gate showed a key too, or a key's frame drawn early lately waited.
+    pub fn key(&mut self) {
+        self.key_owed = true;
     }
 
-    /// The display refreshed, or the surface was configured again: the next frame may be
-    /// drawn at once.
+    /// A frame was presented at `now`, after its acquire `waited` for a drawable: the next one
+    /// waits for a refresh. A key's frame drawn while the gate was shut takes the next
+    /// refresh's turn, so the next waits for two; if it waited, keys wait at the gate for a
+    /// while. A wait of a quarter of a refresh or more shows a frame queued past its refresh:
+    /// one refresh more drains it (ADR 0262).
+    pub fn presented(&mut self, now: Instant, waited: Duration) {
+        let shut = self.opens_at().is_some_and(|at| now < at);
+        let waited_long = waited >= self.interval / 4;
+        if shut && self.key_skips(now) {
+            self.turns = 2;
+            if waited_long {
+                self.early_off_until = Some(now + EARLY_BACK_OFF);
+            }
+        } else {
+            // Through an open gate, or past it, as a live resize draws.
+            self.presented = Some(now);
+            self.turns = 1;
+        }
+        if waited_long {
+            self.turns += 1;
+        }
+        self.by_key = std::mem::take(&mut self.key_owed);
+    }
+
+    /// The display refreshed: the gate opens once it has waited for its turns.
     pub fn refreshed(&mut self) {
+        self.turns = self.turns.saturating_sub(1);
+        if self.turns == 0 {
+            self.presented = None;
+        }
+    }
+
+    /// The surface was configured again, which waits for the queue: the next frame may be drawn
+    /// at once.
+    pub fn configured(&mut self) {
         self.presented = None;
+        self.turns = 0;
     }
 
     /// Whether a frame may be drawn at `now`.
     pub fn may_draw(&self, now: Instant) -> bool {
-        self.opens_at().is_none_or(|at| now >= at)
+        self.opens_at().is_none_or(|at| now >= at) || self.key_skips(now)
+    }
+
+    /// Whether a key's frame owed may go past a shut gate at `now`.
+    fn key_skips(&self, now: Instant) -> bool {
+        self.key_owed && !self.by_key && self.early_off_until.is_none_or(|until| now >= until)
     }
 
     /// When the gate opens with no refresh said, if it is shut: the frame clock's next
     /// refresh, or the safety wake of a display that said none.
     pub fn opens_at(&self) -> Option<Instant> {
-        let wait = match self.refreshes {
-            Refreshes::Signalled => self.interval * 2,
-            Refreshes::Clocked => self.interval,
+        let turns = match self.refreshes {
+            Refreshes::Signalled => self.turns + 1,
+            Refreshes::Clocked => self.turns,
         };
-        self.presented.map(|at| at + wait)
+        self.presented.map(|at| at + self.interval * turns)
     }
 }
 
@@ -107,7 +168,7 @@ mod tests {
         let mut gate = FrameGate::new(Refreshes::Signalled, DEFAULT_REFRESH);
         assert!(gate.may_draw(start));
         assert_eq!(gate.opens_at(), None);
-        gate.presented(start);
+        gate.presented(start, Duration::ZERO);
         assert!(!gate.may_draw(at(start, 1)));
         assert_eq!(gate.opens_at(), Some(start + DEFAULT_REFRESH * 2));
     }
@@ -116,7 +177,7 @@ mod tests {
     fn a_refresh_opens_the_gate_at_once() {
         let start = Instant::now();
         let mut gate = FrameGate::new(Refreshes::Signalled, DEFAULT_REFRESH);
-        gate.presented(start);
+        gate.presented(start, Duration::ZERO);
         gate.refreshed();
         assert!(gate.may_draw(at(start, 1)));
         assert_eq!(gate.opens_at(), None);
@@ -126,7 +187,7 @@ mod tests {
     fn a_signalled_gate_opens_after_two_intervals_with_no_refresh() {
         let start = Instant::now();
         let mut gate = FrameGate::new(Refreshes::Signalled, MS * 10);
-        gate.presented(start);
+        gate.presented(start, Duration::ZERO);
         assert_eq!(gate.opens_at(), Some(at(start, 20)));
         assert!(!gate.may_draw(at(start, 19)));
         assert!(gate.may_draw(at(start, 20)));
@@ -136,11 +197,177 @@ mod tests {
     fn a_clocked_gate_opens_one_interval_after_the_present() {
         let start = Instant::now();
         let mut gate = FrameGate::new(Refreshes::Clocked, MS * 10);
-        gate.presented(start);
+        gate.presented(start, Duration::ZERO);
         assert!(!gate.may_draw(at(start, 9)));
         assert!(gate.may_draw(at(start, 10)));
         gate.set_interval(MS * 4);
         assert_eq!(gate.opens_at(), Some(at(start, 4)));
+    }
+
+    #[test]
+    fn a_key_after_a_frame_that_was_not_a_keys_draws_at_once() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 10);
+        gate.presented(start, Duration::ZERO);
+        assert!(!gate.may_draw(at(start, 1)));
+        gate.key();
+        assert!(gate.may_draw(at(start, 1)));
+    }
+
+    #[test]
+    fn a_key_after_a_keys_frame_waits() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 10);
+        gate.key();
+        gate.presented(start, Duration::ZERO);
+        gate.key();
+        assert!(!gate.may_draw(at(start, 1)));
+        gate.refreshed();
+        assert!(gate.may_draw(at(start, 2)));
+    }
+
+    #[test]
+    fn a_frame_after_a_keys_frame_waits() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 10);
+        gate.key();
+        gate.presented(start, Duration::ZERO);
+        assert!(!gate.may_draw(at(start, 1)));
+        gate.refreshed();
+        assert!(gate.may_draw(at(start, 2)));
+    }
+
+    #[test]
+    fn a_keys_frame_drawn_early_takes_the_next_refreshs_turn() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 10);
+        gate.presented(start, Duration::ZERO);
+        gate.key();
+        gate.presented(at(start, 3), Duration::ZERO);
+        assert_eq!(gate.opens_at(), Some(at(start, 30)));
+        assert!(!gate.may_draw(at(start, 4)));
+        gate.refreshed();
+        assert!(!gate.may_draw(at(start, 11)), "the key took this refresh");
+        gate.key();
+        assert!(!gate.may_draw(at(start, 12)), "a key waits behind a key");
+        gate.refreshed();
+        assert!(gate.may_draw(at(start, 21)));
+    }
+
+    #[test]
+    fn a_clocked_keys_frame_drawn_early_takes_the_next_interval() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Clocked, MS * 10);
+        gate.presented(start, Duration::ZERO);
+        gate.key();
+        assert!(gate.may_draw(at(start, 3)));
+        gate.presented(at(start, 3), Duration::ZERO);
+        assert!(!gate.may_draw(at(start, 19)));
+        assert!(gate.may_draw(at(start, 20)));
+        gate.presented(at(start, 20), Duration::ZERO);
+        assert_eq!(gate.opens_at(), Some(at(start, 30)), "one turn again");
+    }
+
+    #[test]
+    fn frames_past_the_gate_wait_one_refresh_from_the_last() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 10);
+        // A live resize draws past the gate.
+        for ms in 0..5 {
+            gate.presented(at(start, ms), Duration::ZERO);
+        }
+        assert_eq!(gate.opens_at(), Some(at(start, 24)));
+        gate.refreshed();
+        assert!(gate.may_draw(at(start, 5)));
+    }
+
+    #[test]
+    fn a_frame_that_waited_for_its_drawable_waits_a_refresh_more() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 12);
+        gate.presented(start, MS * 2);
+        gate.refreshed();
+        assert!(gate.may_draw(at(start, 13)), "a short wait drains nothing");
+        gate.presented(at(start, 13), MS * 3);
+        gate.refreshed();
+        assert!(
+            !gate.may_draw(at(start, 25)),
+            "the next refresh drains a frame"
+        );
+        gate.refreshed();
+        assert!(gate.may_draw(at(start, 37)));
+        let mut clocked = FrameGate::new(Refreshes::Clocked, MS * 12);
+        clocked.presented(start, MS * 3);
+        assert_eq!(clocked.opens_at(), Some(at(start, 24)));
+    }
+
+    #[test]
+    fn an_early_keys_frame_that_waited_drains_a_refresh_after_its_turn() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 12);
+        gate.presented(start, Duration::ZERO);
+        gate.key();
+        assert!(gate.may_draw(at(start, 3)));
+        // The queue held a frame past its refresh: the key's drawable kept it 10 ms.
+        gate.presented(at(start, 13), MS * 10);
+        for refresh in 1..=2 {
+            gate.refreshed();
+            assert!(!gate.may_draw(at(start, 14 + refresh)), "refresh {refresh}");
+        }
+        gate.refreshed();
+        assert!(gate.may_draw(at(start, 40)));
+        assert_eq!(gate.opens_at(), None);
+    }
+
+    #[test]
+    fn an_early_keys_frame_that_waited_stops_early_keys_for_a_second() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 12);
+        gate.presented(start, Duration::ZERO);
+        gate.key();
+        // No drawable was free: the key's frame waited 10 ms for one.
+        gate.presented(at(start, 13), MS * 10);
+        for _ in 0..3 {
+            gate.refreshed();
+        }
+        // A worker's frame, then a key soon after: it waits, as keys did before.
+        gate.presented(at(start, 50), Duration::ZERO);
+        gate.key();
+        assert!(!gate.may_draw(at(start, 51)), "early keys are off");
+        gate.refreshed();
+        assert!(gate.may_draw(at(start, 62)), "the refresh still opens it");
+        gate.presented(at(start, 62), Duration::ZERO);
+        // A second later, a key after a worker's frame draws at once again.
+        gate.refreshed();
+        gate.presented(at(start, 1013), Duration::ZERO);
+        gate.key();
+        assert!(gate.may_draw(at(start, 1014)));
+    }
+
+    #[test]
+    fn an_early_keys_frame_that_did_not_wait_keeps_early_keys_on() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 12);
+        gate.presented(start, Duration::ZERO);
+        gate.key();
+        gate.presented(at(start, 3), MS);
+        gate.refreshed();
+        gate.refreshed();
+        gate.presented(at(start, 26), Duration::ZERO);
+        gate.key();
+        assert!(gate.may_draw(at(start, 27)));
+    }
+
+    #[test]
+    fn configuring_opens_the_gate_whatever_it_waits_for() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 10);
+        gate.presented(start, Duration::ZERO);
+        gate.key();
+        gate.presented(at(start, 3), Duration::ZERO);
+        gate.configured();
+        assert!(gate.may_draw(at(start, 4)));
+        assert_eq!(gate.opens_at(), None);
     }
 
     #[test]

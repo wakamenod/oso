@@ -563,15 +563,24 @@ item notes when it must be settled.
   ([ADR 0022](adr/0022-text-buffer-and-file-loading.md)).
 - `C-m` and `C-[` as `RET` and `ESC` in oso's own keymaps, as Emacs reads them. `C-i`, and all
   three in a terminal, are decided in [ADR 0214](adr/0214-case-commands-and-c-i-as-tab.md).
-- Typing during a terminal flood waits for the next refresh, about 18 ms at p99 at 60 Hz
-  ([ADR 0258](adr/0258-frames-paced-by-the-display.md)). Drawing frames that only output asked
-  for late in the refresh would leave the gate open for a key; it needs a prediction of the
-  frame's cost. On Windows and Linux the frame clock is not in phase with the display, and
-  present feedback (DXGI's waitable object, Vulkan's present wait) would replace it once wgpu
-  exposes one.
+- Typing during a terminal flood draws at once
+  ([ADR 0258](adr/0258-frames-paced-by-the-display.md), as amended), but where every drawable
+  is still in use at each refresh, as on the Mac mini at times, keys back off and wait for the
+  refresh, about 18 ms at p99 at 60 Hz. Drawing frames that only output asked for late in the
+  refresh would leave a drawable free for a key; it needs a prediction of the frame's cost.
+  On Windows and Linux the frame clock is not in phase with the display, and present feedback
+  (DXGI's waitable object, Vulkan's present wait) would replace it once wgpu exposes one.
 - A render thread is deferred ([ADR 0258](adr/0258-frames-paced-by-the-display.md)).
-  Measure again once pacing has landed, and reconsider it if on a 120 Hz display ordinary
-  editing still goes over the frame budget (8.3 ms), or input still stalls 16 ms or more.
+  Measure again once pacing has landed, and reconsider it if ordinary editing still goes over
+  the frame budget, or input still stalls 16 ms or more, on the display oso is used on: at
+  100 Hz, a budget of 10 ms, not a 120 Hz panel's 8.3 ms.
+- Perf to the screen: the benchmarks stop at the present, so a wait the gate of
+  [ADR 0258](adr/0258-frames-paced-by-the-display.md) moves out of the drawable queue shows
+  as latency, and one in the queue does not. `MTLDrawable`'s `presentedTime` gives when a
+  frame reached the screen; wgpu does not expose the drawable, so it needs a `wgpu-hal`
+  patch in `patches/`, as [ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md) keeps
+  others. Measured once by hand, `C-x C-f`'s key-to-screen p99 was the same with and without
+  the gate (41.7 and 42.3 ms at 60 Hz) while its key-to-present p99 doubled.
 - An agent's picture of a buffer no window shows is decided for buffers of text
   ([ADR 0263](adr/0263-a-picture-of-a-buffer-no-window-shows.md)). Left open: a terminal at
   its own size, pictures and PDF pages, a file loaded for a picture, the worker highlighting a

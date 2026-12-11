@@ -364,7 +364,8 @@ impl View {
     /// for the display's next refresh (ADR 0258).
     fn note_present(&self, before: u64) {
         if self.render_state.presented_frames() > before {
-            self.window.frame_presented();
+            self.window
+                .frame_presented(self.render_state.last_acquire_wait());
         }
     }
 

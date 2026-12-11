@@ -56,19 +56,37 @@ impl Refresh {
         self.gate.get().opens_at()
     }
 
-    /// A frame was presented: the next waits for the display's next refresh.
-    pub(super) fn presented(&self) {
-        self.update(|gate| gate.presented(Instant::now()));
+    /// A frame was presented after its acquire `waited`: the next waits for the display's next
+    /// refresh, or one more to drain a frame queued past its refresh.
+    pub(super) fn presented(&self, waited: Duration) {
+        self.update(|gate| gate.presented(Instant::now(), waited));
         if let Some(link) = self.link.get() {
             link.setPaused(false);
         }
     }
 
-    /// The display refreshed, or the surface is configured again: the next frame may be drawn
-    /// at once. The display link rests until the next present.
-    pub(super) fn refreshed(&self) {
+    /// A key asked for a frame: it may be drawn at once.
+    pub(super) fn key(&self) {
+        self.update(FrameGate::key);
+    }
+
+    /// The display refreshed. Once the gate is open, the display link rests until the next
+    /// present.
+    fn refreshed(&self) {
         self.update(FrameGate::refreshed);
-        if let Some(link) = self.link.get() {
+        self.rest_link_if_open();
+    }
+
+    /// The surface is configured again: the next frame may be drawn at once.
+    pub(super) fn configured(&self) {
+        self.update(FrameGate::configured);
+        self.rest_link_if_open();
+    }
+
+    fn rest_link_if_open(&self) {
+        if let Some(link) = self.link.get()
+            && self.gate.get().opens_at().is_none()
+        {
             link.setPaused(true);
         }
     }

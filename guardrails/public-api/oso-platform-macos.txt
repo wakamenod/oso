@@ -1191,10 +1191,12 @@ impl core::marker::Copy for oso_platform::window::CursorArea
 impl core::marker::StructuralPartialEq for oso_platform::window::CursorArea
 pub struct oso_platform::window::FrameGate
 impl oso_platform::window::FrameGate
+pub fn oso_platform::window::FrameGate::configured(&mut self)
+pub fn oso_platform::window::FrameGate::key(&mut self)
 pub fn oso_platform::window::FrameGate::may_draw(&self, std::time::Instant) -> bool
 pub fn oso_platform::window::FrameGate::new(oso_platform::window::Refreshes, core::time::Duration) -> Self
 pub fn oso_platform::window::FrameGate::opens_at(&self) -> core::option::Option<std::time::Instant>
-pub fn oso_platform::window::FrameGate::presented(&mut self, std::time::Instant)
+pub fn oso_platform::window::FrameGate::presented(&mut self, std::time::Instant, core::time::Duration)
 pub fn oso_platform::window::FrameGate::refreshed(&mut self)
 pub fn oso_platform::window::FrameGate::set_interval(&mut self, core::time::Duration)
 impl core::clone::Clone for oso_platform::window::FrameGate
@@ -1278,10 +1280,11 @@ pub fn oso_platform::window::Window::child_has_focus(&self) -> bool
 pub fn oso_platform::window::Window::focus_oso(&self)
 impl oso_platform::window::Window
 pub fn oso_platform::window::Window::discard_composition(&self)
-pub fn oso_platform::window::Window::frame_presented(&self)
+pub fn oso_platform::window::Window::frame_presented(&self, core::time::Duration)
 pub fn oso_platform::window::Window::ime_excerpt_extent(&self) -> core::option::Option<(usize, usize)>
 pub fn oso_platform::window::Window::inner_size(&self) -> (u32, u32)
 pub fn oso_platform::window::Window::input_context(&self) -> (bool, bool)
+pub fn oso_platform::window::Window::key_frame(&self)
 pub fn oso_platform::window::Window::live_resize_counts(&self) -> (u32, u32)
 pub fn oso_platform::window::Window::outer_position(&self) -> core::option::Option<(i32, i32)>
 pub fn oso_platform::window::Window::redraw_when_visible(&self)

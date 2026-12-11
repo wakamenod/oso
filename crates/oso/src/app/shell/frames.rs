@@ -6,9 +6,24 @@
 //! winit for the frames this says to.
 
 use std::cell::Cell;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use oso_platform::window::{DEFAULT_REFRESH, FrameGate, Refreshes, refresh_interval};
+
+/// What the app tells a window of its frames, which only its gate hears.
+impl super::Window {
+    pub(in crate::app) fn frame_presented(&self, acquire_waited: Duration) {
+        self.frames.presented(acquire_waited);
+    }
+
+    pub(in crate::app) fn surface_configured(&self) {
+        self.frames.configured();
+    }
+
+    pub(in crate::app) fn key_frame(&self) {
+        self.frames.key();
+    }
+}
 
 /// A window's frame gate, on the frame clock, and whether a frame waits for it.
 pub(super) struct Frames {
@@ -49,14 +64,20 @@ impl Frames {
         self.owed.set(false);
     }
 
-    pub(super) fn presented(&self) {
-        self.update(|gate| gate.presented(Instant::now()));
+    /// A frame was presented after its acquire `waited`.
+    pub(super) fn presented(&self, waited: Duration) {
+        self.update(|gate| gate.presented(Instant::now(), waited));
+    }
+
+    /// A key asked for the next frame: it does not wait behind a frame that was not a key's.
+    pub(super) fn key(&self) {
+        self.update(FrameGate::key);
     }
 
     /// The surface is configured again, which waits for the queue: the next frame may be
     /// drawn at once.
     pub(super) fn configured(&self) {
-        self.update(FrameGate::refreshed);
+        self.update(FrameGate::configured);
     }
 
     /// The loop is about to wait: whether to ask winit for the frame owed now, and otherwise
@@ -76,6 +97,8 @@ impl Frames {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::Frames;
 
     #[test]
@@ -83,7 +106,7 @@ mod tests {
         let frames = Frames::new(Some(60_000));
         assert!(frames.ask());
         assert_eq!(frames.before_wait(), (false, None));
-        frames.presented();
+        frames.presented(Duration::ZERO);
         assert!(!frames.ask());
         let (now, wake) = frames.before_wait();
         assert!(!now);
@@ -94,9 +117,21 @@ mod tests {
     }
 
     #[test]
+    fn a_key_after_another_frame_asks_winit_at_once() {
+        let frames = Frames::new(Some(60_000));
+        frames.presented(Duration::ZERO);
+        assert!(!frames.ask());
+        frames.key();
+        assert_eq!(frames.before_wait(), (true, None));
+        frames.presented(Duration::ZERO);
+        frames.key();
+        assert!(!frames.ask(), "a key waits behind a key");
+    }
+
+    #[test]
     fn a_frame_winit_brings_pays_what_was_owed() {
         let frames = Frames::new(None);
-        frames.presented();
+        frames.presented(Duration::ZERO);
         assert!(!frames.ask());
         frames.drawing();
         assert_eq!(frames.before_wait(), (false, None));

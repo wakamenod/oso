@@ -161,6 +161,8 @@ pub struct RenderState {
     failed_frames: u8,
     /// Frames presented so far.
     presented: u64,
+    /// How long the last presented frame waited for its drawable.
+    acquire_waited: std::time::Duration,
     #[cfg(feature = "dev")]
     adapter: wgpu::AdapterInfo,
     /// When the last presented frame had been prepared, had its drawable and was presented,
@@ -285,6 +287,7 @@ impl RenderState {
             scaled_system: scaled,
             failed_frames: 0,
             presented: 0,
+            acquire_waited: std::time::Duration::ZERO,
             #[cfg(feature = "dev")]
             adapter: info,
             #[cfg(feature = "dev")]
@@ -336,6 +339,12 @@ impl RenderState {
     pub fn frame_size(&self) -> FrameSize {
         self.pixel_grid()
             .frame_size(self.config.width, self.config.height)
+    }
+
+    /// How long the last presented frame waited for its drawable. A wait means frames were
+    /// presented faster than the display showed them (ADR 0258).
+    pub fn last_acquire_wait(&self) -> std::time::Duration {
+        self.acquire_waited
     }
 
     /// How many frames have been presented. A frame skipped because the

@@ -8,7 +8,7 @@ use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSString};
@@ -118,15 +118,23 @@ impl Window {
         self.state.redraw.set(true);
     }
 
-    /// A frame was presented: the next is drawn at the display's next refresh (ADR 0258).
-    pub fn frame_presented(&self) {
-        self.state.refresh.presented();
+    /// A frame was presented, after its acquire waited `acquire_waited` for a drawable: the
+    /// next is drawn at the display's next refresh, or the one after if the wait shows frames
+    /// queued (ADR 0258, ADR 0262).
+    pub fn frame_presented(&self, acquire_waited: Duration) {
+        self.state.refresh.presented(acquire_waited);
     }
 
     /// The surface was configured again, which waits for the GPU's queue: the next frame may
     /// be drawn at once (ADR 0258).
     pub fn surface_configured(&self) {
-        self.state.refresh.refreshed();
+        self.state.refresh.configured();
+    }
+
+    /// A key, typed text or the input method asked for the next frame: it does not wait behind
+    /// a frame that was not a key's (ADR 0258).
+    pub fn key_frame(&self) {
+        self.state.refresh.key();
     }
 
     /// The renderer skipped a frame because the window was hidden by others: it is drawn once

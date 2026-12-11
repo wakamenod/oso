@@ -352,7 +352,8 @@ impl App {
 
             // ---- Input method ----
             Event::Ime(ime) => {
-                self.ime_event(event_loop, ime);
+                let redraw = self.ime_event(event_loop, ime);
+                self.key_frame(redraw);
             }
 
             // A flash ends with the window out of sight (ADR 0097).

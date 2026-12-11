@@ -205,7 +205,17 @@ impl App {
                 withheld: watch.after_key(&self.editor),
             },
         );
+        let redraw = effects.redraw;
         self.apply(event_loop, effects);
+        self.key_frame(redraw);
+    }
+
+    /// Typing asked for a frame: it does not wait behind a frame that was not typing's (ADR
+    /// 0258). Called before the loop waits, which is when the frame gate is asked.
+    pub(super) fn key_frame(&self, redraw: bool) {
+        if redraw && let Some(view) = &self.view {
+            view.window.key_frame();
+        }
     }
 
     /// Whether the question to install a CEF build, or a page's question, just opened on its
@@ -246,7 +256,9 @@ impl App {
             },
         );
         log::trace!("text handled in {:?}", started.elapsed());
+        let redraw = effects.redraw;
         self.apply(event_loop, effects);
+        self.key_frame(redraw);
     }
 
     /// Scrolls the view for the mouse wheel or the trackpad: of the window under the pointer

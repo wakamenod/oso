@@ -173,14 +173,6 @@ impl Window {
         }
     }
 
-    pub(super) fn frame_presented(&self) {
-        self.frames.presented();
-    }
-
-    pub(super) fn surface_configured(&self) {
-        self.frames.configured();
-    }
-
     /// Asks for a frame owed once the gate is open; otherwise, says when it opens.
     pub(super) fn pace_frames(&self) -> Option<Instant> {
         let (now, wake) = self.frames.before_wait();

@@ -184,14 +184,21 @@ impl Window {
         self.0.request_redraw();
     }
 
-    /// A frame was presented: the next is drawn at the display's next refresh (ADR 0258).
-    pub(super) fn frame_presented(&self) {
-        self.0.frame_presented();
+    /// A frame was presented, after its acquire waited `acquire_waited` for a drawable: the
+    /// next is drawn at the display's next refresh, or the one after if the wait shows frames
+    /// queued (ADR 0258, ADR 0262).
+    pub(super) fn frame_presented(&self, acquire_waited: std::time::Duration) {
+        self.0.frame_presented(acquire_waited);
     }
 
     /// The surface was configured again: the next frame may be drawn at once (ADR 0258).
     pub(super) fn surface_configured(&self) {
         self.0.surface_configured();
+    }
+
+    /// A key asked for the next frame: it does not wait behind a frame that was not a key's.
+    pub(super) fn key_frame(&self) {
+        self.0.key_frame();
     }
 
     /// oso's own layer draws a frame owed at the display's refresh by itself (ADR 0258).
