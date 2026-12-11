@@ -155,6 +155,11 @@ impl Configuration {
         self.in_force.sessions.steer_worktrees
     }
 
+    /// `[sessions] archive_closes_buffers` in force (ADR 0275, Q6).
+    pub(super) fn archive_closes_buffers(&self) -> bool {
+        !self.in_force.sessions.keep_archived_buffers
+    }
+
     /// `[projects]` in force (ADR 0197): where `project-switch-project` looks for projects.
     pub(super) fn projects(&self) -> &crate::config::Projects {
         &self.in_force.projects

@@ -80,7 +80,8 @@ impl App {
     /// Archives open space `at` and stops `idle`, those of its sessions that run, checked
     /// already, `quietly` as an agent's close does (ADR 0219) or as `k` does, and closes the
     /// web pages only it had (ADR 0253): how many, once archived; none while a prompt is open,
-    /// which archives nothing.
+    /// which archives nothing. Its sessions are archived, those it stops and those stopped
+    /// already, so a closed space leaves no stopped session behind (ADR 0275).
     pub(in crate::app) fn archive_space(
         &mut self,
         at: usize,
@@ -103,13 +104,14 @@ impl App {
             let _ = id;
             0
         };
-        for key in idle {
+        for &key in &idle {
             if quietly {
                 self.stop_quietly(key);
             } else {
                 self.hang_up_session(key);
             }
         }
+        self.archive_space_sessions(at, &idle);
         // Nothing starts in it any more: no successor, and no orchestrator after its directory.
         self.forget_space_starts(at);
         self.sessions_touched();
@@ -137,5 +139,31 @@ impl App {
         } else {
             format!("Space {name} is no longer permanent")
         });
+    }
+}
+
+impl App {
+    /// Archives the sessions of space `at` not archived yet: `stopping`, and those that do not
+    /// run. Their images go, and their buffers close once they ended and nothing keeps them
+    /// (ADR 0275).
+    fn archive_space_sessions(&mut self, at: usize, stopping: &[SessionKey]) {
+        let keys: Vec<SessionKey> = (self.hosting.table().iter())
+            .filter(|s| !s.archived && (!s.runs() || stopping.contains(&s.key)))
+            .filter(|s| self.space_of_session(s) == Some(at))
+            .map(|s| s.key)
+            .collect();
+        if keys.is_empty() {
+            return;
+        }
+        for key in keys {
+            let Some(session) = self.hosting.table.get_mut(key) else {
+                continue;
+            };
+            session.archived = true;
+            let id = session.id.clone();
+            self.drop_session_images(id);
+            self.archived_buffers_close(key);
+        }
+        self.remember_sessions();
     }
 }

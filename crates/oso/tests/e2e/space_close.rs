@@ -2,7 +2,8 @@
 //! fake `claude`: one that is not in front, with a session at work, is refused by name, from the
 //! prompt and from its row; an idle one is closed by `A` on its row, its session stopped, with
 //! the front and the selected pane as they were; and so is the one in front, which leaves the
-//! other in front. A space the person marked permanent is listed first and saying so, and
+//! other in front; a closed space's session is archived and its terminal closed (ADR 0275). A
+//! space the person marked permanent is listed first and saying so, and
 //! closing it asks: `n` keeps it open, `y` closes it (ADR 0275).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the prompt's order,
@@ -104,6 +105,11 @@ fn a_chosen_space_is_closed_and_one_at_work_is_refused_by_name() {
         "Space Second closed; space-reopen opens it again"
     );
     assert!(is(&state, "third", "idle") && is(&state, "fix-login", "working"));
+    // Its stopped session is archived too, and its terminal closed (ADR 0275).
+    app.wait_for("its session archived, its terminal closed", |state| {
+        super::worktrees::session_archived(state, "second") == Some(true)
+            && super::worktrees::terminal(state, "*claude: second*").is_none()
+    });
     let state = app.wait_for("its row under the closed ones", |state| {
         line_starting(state, " ▸ Archived spaces ─").is_some()
             && line_starting(state, " ▾ Second ").is_none()

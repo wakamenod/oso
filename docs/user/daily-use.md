@@ -649,7 +649,7 @@ read a space:
 | `d` | `space-directory` | List the space's directory. |
 | `p` | `space-pulls` | List the space's pull requests, as `C-c a p` does. |
 | `n` | `space-rename` | Give the space a new display name, unlike every other space's: the prompt holds its name now. Its slug, directory and orchestrator's name stay. |
-| `c` | `space-close` | Close a space, by completion, the one in front first: `RET` alone closes it. Its idle sessions are stopped; its worktrees, branches and directory stay. Refused while one of its sessions works or needs input. Closing another leaves the one in front as it is. A permanent space asks first. |
+| `c` | `space-close` | Close a space, by completion, the one in front first: `RET` alone closes it. Its idle sessions are stopped, and its sessions archived; its worktrees, branches and directory stay. Refused while one of its sessions works or needs input. Closing another leaves the one in front as it is. A permanent space asks first. |
 | `R` | `space-reopen` | Open a closed space again. |
 | `P` | `space-toggle-permanent` | Mark the space permanent, or no longer: a space that lasts, such as one that coordinates others. `*Spaces*` lists permanent spaces first, each marked `(permanent)`; no agent closes one, and `c`, or `A` on its row, asks you first. |
 | `o` | `space-orchestrator-start` | Start the space's orchestrator again, the session you talk to about the work, in the space's directory, with each trusted repository as a working directory. `C-u` makes a space directory that is gone again at its place. |
@@ -1073,14 +1073,14 @@ tools besides oso's editing ones:
 | `start_worktree_session` | Start a session in a new worktree, with a brief. Asks you first. |
 | `session_resume` | For a space's orchestrator: resume a stopped session of its space with its conversation, as `C-c a r` does. Asks you first. |
 | `session_rename` | Rename its own session or one it started; a space's orchestrator also its space's sessions. Asks nothing, and the echo area says it. |
-| `session_archive` | Archive a session it started; a space's orchestrator also its space's sessions, never an orchestrator or a pinned one. A stopped session is archived with no question. One that runs is stopped first only when it is idle, done or ready for review and Claude Code says its process is idle, with no shell left running in the background; that stop asks you first. Its worktree is kept, and `A` under `Archived` brings the row back. |
+| `session_archive` | Archive a session it started; a space's orchestrator also its space's sessions, never an orchestrator or a pinned one. Its buffers close, as `archive_closes_buffers` says. A stopped session is archived with no question. One that runs is stopped first only when it is idle, done or ready for review and Claude Code says its process is idle, with no shell left running in the background; that stop asks you first. Its worktree is kept, and `A` under `Archived` brings the row back. |
 | `session_answer` | For a space's orchestrator: allow or deny, once, the permission request a native worker of its space shows you, for the tools you list in `orchestrator-answers` (none by default). Asks nothing; the call's row and the echo area say who answered. |
 | `space_add_repo` | For a space's orchestrator: add a repository's main checkout to its space, as the space menu's `a` does. Asks you first, unless the setting below allows it for a trusted repository oso already knows; any other always asks, and one oso does not trust joins restricted. Once it is trusted, oso types `/add-dir PATH` into the orchestrator and sends it once its turn ends, or resumes a native one with it, asking you nothing. |
 | `worktree_list` | List the repository's worktrees, as `M-x worktree-list` does. Given a trusted repository's path as `repo`, that repository's. |
 | `worktree_remove` | Remove a finished worktree of any repository oso trusts, under the same rules as `M-x worktree-remove`. A branch that has not landed, or a session of a space other than the agent's in it, asks you first. |
 | `space_status` | Read the session's issue space: its repositories, their trust, the orchestrator's name, its sessions. |
 | `space_new` | Make a new space over one repository's main checkout, the caller's own if it names none, for what its description says, and start its orchestrator there, as `space-new` does but behind you: the space in front stays, and the new one shows in `*Spaces*` as made by that session. Asked as `space_add_repo` is: without asking only as `agents_start_without_asking` lets the session and for a repository oso already knows and trusts; one oso does not trust always asks and joins restricted. Its orchestrator is told the description as that session's words, not yours, and starts as a session that session started, so one made without asking asks you before each of its own starts. A session makes at most 2 spaces an hour, and at most 4 spaces agents made are open at once. |
-| `space_close` | Close an open space by its name, as `space-close` does: its idle sessions stop, the space is archived, and its worktrees, branches, directory and conversations stay; `space-reopen` opens it again. Asks nothing; the echo area says which session closed which space. Refused, naming the session, while one of the space's sessions works, needs input, has text in its input box or still runs a shell in the background, and for a space you marked permanent. A session closing its own space closes it once its turn ends, checked again then; such a close is dropped if the turn does not end within 10 minutes, or if you turn the agent channel off or oso restarts. |
+| `space_close` | Close an open space by its name, as `space-close` does: its idle sessions stop, its sessions are archived and their buffers closed, the space is archived, and its worktrees, branches, directory and conversations stay; `space-reopen` opens it again. Asks nothing; the echo area says which session closed which space. Refused, naming the session, while one of the space's sessions works, needs input, has text in its input box or still runs a shell in the background, and for a space you marked permanent. A session closing its own space closes it once its turn ends, checked again then; such a close is dropped if the turn does not end within 10 minutes, or if you turn the agent channel off or oso restarts. |
 | `draft_set` | Give back the commit message draft `C-c C-d` asked for. It goes in your message buffer; nothing is committed. |
 
 A tool that starts a session, or adds a repository to a space, asks you in oso first. The question names the session that asks
@@ -1218,6 +1218,7 @@ agents_start_without_asking = true   # let your sessions start sessions, and add
 agents_start_limit = 4               # how many such sessions each may run at once, 1 to 8, or "none"
 agents_restart_without_asking = true # let your sessions restart oso into a new build with no question (off by default)
 prompt_history = false               # keep what you send native sessions in no file (kept by default)
+archive_closes_buffers = false       # keep an archived session's buffers open (closed by default)
 pane_width = 52                      # the *Spaces* pane's columns, 24 to 80 (44 by default)
 mode = "tui"                         # new sessions host Claude Code's TUI in a terminal ("native" by default, in trusted projects)
 
@@ -1232,6 +1233,12 @@ ready_for_review = false
 tools and points the agent to `start_worktree_session`, so its worktrees show in oso.
 `spinner = false` stops the working marks from turning, and `blink = false` stops waiting
 sessions from blinking; with both, the list runs no timer. `prompt_history = false` also leaves the file there as it is (`M-x native-prompt-history-clear` empties it); it is off at once, and on again from oso's next start.
+An archived session's buffers close once it no longer runs: its terminal, or a native session's
+transcript and composer. They stay while one is in the selected window, and close once you
+leave it; they stay while its input box, composer or answer holds a draft, until you go to
+it and leave it empty. The conversation stays: `session-resume`, or `A` on its row under
+`Archived`, brings the session back in new buffers. `archive_closes_buffers = false` keeps
+them open, as before.
 `pane_width` is where the pane starts; `<` and `>` in it change it for this oso only.
 The `[sessions.notify]` values shown are the defaults.
 

@@ -413,6 +413,21 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
   closes it as before, and a later question drops the one asked. `space_finish` comes in step 6
   and refuses it there.
 
+### Step 4a, as built (2026-12-12)
+
+- **An archive closes buffers:** each archive notes the session; after each event, before the
+  terminals' and the native sessions' syncs, an archived session that no longer runs has its
+  terminal or transcript killed, which takes a native session's other buffers with it, as a
+  person's `C-x k` does. Kept while its terminal, transcript, composer or answer is in the
+  selected window. Kept while a terminal's input box holds text or is scrolled back, or a
+  native composer or answer holds text; such a draft is read again only after the person went
+  to the session and left it, as reading a screen costs. A stopped TUI's screen that draws no
+  input box holds no draft. The person's `A` on a running session leaves it running, as
+  before; its buffers close once it ended (choice B).
+- **Closing a space** archives its sessions that it stops and those stopped already, pinned
+  ones too.
+- **`[sessions] archive_closes_buffers = false`** keeps every buffer, as before (Q6 (a)).
+
 ### Step 4c, as built (2026-12-12)
 
 - **A start's name** is unlike that of every session not archived, wherever it runs, and of

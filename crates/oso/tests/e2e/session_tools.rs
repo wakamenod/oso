@@ -518,6 +518,14 @@ fn an_idle_session_carried_over_a_restart_is_judged_and_its_worktree_removed() {
 }
 
 const WORKING: &str = include_str!("../../src/sessions/screens/working.txt");
+/// Whether session `name` was stopped and archived: its terminal closed (ADR 0275), or still
+/// open, saying it stopped, while the selected window shows it.
+pub(super) fn ended_archived(state: &Value, name: &str) -> bool {
+    super::worktrees::session_archived(state, name) == Some(true)
+        && terminal(state, &format!("*claude: {name}*"))
+            .is_none_or(|terminal| terminal["ended"] == "stopped: session-resume to continue")
+}
+
 pub(super) const DONE: &str = include_str!("../../src/sessions/screens/done.txt");
 pub(super) const IDLE: &str = include_str!("../../src/sessions/screens/idle-start.txt");
 /// `done.txt` once its turn ended, its input box empty but for the prompt Claude Code suggests,
@@ -748,10 +756,10 @@ fn a_removal_takes_a_worktree_whose_reviewable_work_was_merged() {
     let (removed, error) = bridge.tool("worktree_remove", json!({ "path": path }));
     assert!(!error, "{removed}");
     assert!(!place.exists(), "the worktree is still there");
-    app.wait_for("its session stopped, as an idle one is", |state| {
-        terminal(state, &format!("*claude: {name}*"))
-            .is_some_and(|terminal| terminal["ended"] == "stopped: session-resume to continue")
-    });
+    app.wait_for(
+        "its session stopped and archived, as an idle one is",
+        |state| ended_archived(state, name),
+    );
     flow.exit_with(0);
 }
 
@@ -989,10 +997,10 @@ fn an_idle_session_with_no_bridge_of_its_own_is_known_and_its_worktree_removed()
     let (removed, error) = bridge.tool_when_free("worktree_remove", &json!({ "path": path }));
     assert!(!error, "{removed}");
     assert!(!place.exists(), "the worktree is still there");
-    app.wait_for("its session stopped, as an idle one is", |state| {
-        terminal(state, &format!("*claude: {name}*"))
-            .is_some_and(|terminal| terminal["ended"] == "stopped: session-resume to continue")
-    });
+    app.wait_for(
+        "its session stopped and archived, as an idle one is",
+        |state| ended_archived(state, name),
+    );
     flow.exit_with(0);
 }
 

@@ -28,6 +28,18 @@ use crate::sessions::start::connect::Connect;
 use crate::sessions::state::Exit;
 use crate::sessions::worker::{Job, SessionKey};
 
+impl super::NativeSessions {
+    /// Where the person may hold a draft of native session `key`'s: its composer and a
+    /// question's answer input. None for a session that is not native.
+    pub(in crate::app::sessions::hosting) fn draft_buffers(
+        &self,
+        key: SessionKey,
+    ) -> Option<[Option<oso_core::buffer::BufferId>; 2]> {
+        let native = self.map.get(&key)?;
+        Some([native.composing.buffer, native.answer])
+    }
+}
+
 impl App {
     /// Native session `key`'s process ended with `status`: it is stopped, or failed with the end
     /// of what it wrote on standard error shown; given no message, it may be forgotten.
