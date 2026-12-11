@@ -143,7 +143,12 @@ EOF
 cat > "$bin/gh" <<'EOF'
 #!/bin/bash
 echo "gh $*" >> "$FAKE/calls"
-[ -f "$FAKE/dists.txt" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+# As gh answers a 404: the error's JSON body on stdout, unfiltered by --jq, and exit 1.
+[ -f "$FAKE/dists.txt" ] || {
+    echo '{"message":"Not Found","documentation_url":"https://docs.github.com/rest","status":"404"}'
+    echo "gh: Not Found (HTTP 404)" >&2
+    exit 1
+}
 base64 -i "$FAKE/dists.txt"
 EOF
 cat > "$bin/just" <<'EOF'
@@ -257,7 +262,7 @@ echo "published dist-2: oso 0.1.0, CEF $own, 1000 bytes, SHA-256 $sha" > "$fake/
 expect "a published zip that is not the built one" 1 "" "is not the built" release yes 2
 
 fresh
-expect "an N that is not the next" 1 "" "the next is dist-2, not dist-3" release yes 3
+expect "an N not above the last" 1 "" "N must be above it, not 1" release yes 1
 expect "an N with a leading zero" 1 "" "not a dist number" release yes 02
 check "a wrong N: nothing done" "! grep -q '^ssh\\|^scp' '$fake/calls'"
 
@@ -266,6 +271,18 @@ rm "$fake/dists.txt"
 build_out 1 "$main" "$own (self-built, ADR 0266, SHA-256 $own_sha)" > "$fake/build.out"
 echo "published dist-1: oso 0.1.0, CEF $own, 1000 bytes, SHA-256 $zip_sha" > "$fake/publish.out"
 expect "the first dist, with no dists.txt yet" 0 "released dist-1" "" release yes 1
+check "no decoding error on a 404" "! grep -q base64 '$tmp/err'"
+
+fresh
+rm "$fake/dists.txt"
+expect "no dists.txt, N=2 accepted (dist-1 built, never published)" 0 "released dist-2" "" \
+    release yes 2
+check "and no decoding error" "! grep -q base64 '$tmp/err'"
+
+fresh
+build_out 3 "$main" "$own (self-built, ADR 0266, SHA-256 $own_sha)" > "$fake/build.out"
+echo "published dist-3: oso 0.1.0, CEF $own, 1000 bytes, SHA-256 $zip_sha" > "$fake/publish.out"
+expect "an N that skips one, after a failed build" 0 "released dist-3" "" release yes 3
 
 fresh
 expect "no OSO_DIST_ADMIN when a tarball is needed" 1 "" "OSO_DIST_ADMIN is not set" \

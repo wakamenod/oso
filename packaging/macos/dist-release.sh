@@ -258,15 +258,19 @@ release() {
     if [ "$from" != publish ]; then
         # 1. Preflight.
         index=$(mktemp "$work/dists.XXXXXX")
-        if ! gh api "repos/$repo/contents/dists.txt" --jq .content 2>"$index.err" \
-            | base64 -D > "$index"; then
+        # gh's status first: on a 404 its output is no base64 for base64 -D to read.
+        if content=$(gh api "repos/$repo/contents/dists.txt" --jq .content 2>"$index.err"); then
+            printf '%s\n' "$content" | base64 -D > "$index" || die "dists.txt in $repo is not base64"
+        else
             grep -q 'HTTP 404' "$index.err" || die "could not read dists.txt in $repo"
             : > "$index"
         fi
         last=0
         [ ! -s "$index" ] || last=$(last_n "$index")
         rm -f "$index" "$index.err"
-        [ "$n" = $((last + 1)) ] || die "dists.txt's last is dist-$last, so the next is dist-$((last + 1)), not dist-$n"
+        # Above the last, as dist-publish.sh and dist-build.sh ask: a build that was never
+        # published, or a failed one, uses up its N.
+        [ "$n" -gt "$last" ] || die "dists.txt's last is dist-$last, so N must be above it, not $n"
         git fetch -q origin || die "could not fetch origin"
         commit=$(git ls-remote origin "refs/tags/dist-$n^{}" | cut -f 1)
         if [ -n "$commit" ]; then
