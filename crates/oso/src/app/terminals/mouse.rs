@@ -152,16 +152,20 @@ impl App {
         }
         if !matches!(mouse.action, MouseAction::Moved) {
             self.person_typed("mouse");
-            if matches!(mouse.action, MouseAction::Press(_)) {
+            if let MouseAction::Press(button) = mouse.action {
                 self.key_after_composition();
                 let under = self.window_under(mouse.at).filter(|(_, in_text)| *in_text);
                 if self.pressed_as_point_came(under.map(|(window, _)| window)) {
                     return true;
                 }
                 self.typed_as_point_came(Typing::Act);
+                // The completion popup and the description at point take a press over them;
+                // one elsewhere puts the popup's preview in and closes it (ADR 0269). A
+                // release closes neither.
+                if self.popup_pressed(button, mouse.at) {
+                    return true;
+                }
             }
-            // The completion popup takes no press: any closes it (ADR 0138, step 9).
-            self.editor.close_completion_popup();
         }
         match mouse.action {
             MouseAction::Press(button) => self.mouse_pressed(button, mouse.at, mouse.held),
@@ -585,5 +589,6 @@ fn term_button(button: MouseButton) -> Button {
 
 mod float;
 mod place;
+mod popup;
 #[cfg(test)]
 mod tests;

@@ -119,7 +119,7 @@ impl App {
     }
 
     /// The frame's pixel grid, once the window is open.
-    fn grid(&self) -> Option<PixelGrid> {
+    pub(super) fn grid(&self) -> Option<PixelGrid> {
         Some(self.view.as_ref()?.render_state.pixel_grid())
     }
 }

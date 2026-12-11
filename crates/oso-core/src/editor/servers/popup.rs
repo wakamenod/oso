@@ -509,6 +509,7 @@ fn popup_of(
 
 mod expand;
 mod extra;
+mod mouse;
 mod preview;
 mod text;
 mod typed;

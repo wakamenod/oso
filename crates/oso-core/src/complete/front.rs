@@ -7,6 +7,8 @@
 //! The test is case-sensitive, as Emacs's `completion-ignore-case` is nil by default, whatever
 //! the matcher's smart case. Matching narrows over the matches in the order they show, so the
 //! two groups are put back in the order given each time, not kept from the input before.
+//!
+//! The wheel scrolls the popup's rows here too, as only the popup's are (ADR 0269).
 
 use super::Candidates;
 use super::merge::exact_in;
@@ -33,6 +35,26 @@ impl Candidates {
         front.append(&mut back);
         self.matches = front.into();
         self.exact = exact_in(&self.items, &self.matches, Some(input));
+    }
+
+    /// Moves the `rows` rows shown `by` rows, down the list for a positive `by`, no further than
+    /// its first and last rows, and keeps the selection among them, as point stays in a
+    /// window's view: for the wheel over the popup (ADR 0269). Whether they moved.
+    pub(crate) fn scroll(&mut self, by: isize, rows: usize) -> bool {
+        let last = self.matches.len().saturating_sub(rows);
+        let top = self.top.saturating_add_signed(by).min(last);
+        if rows == 0 || top == self.top {
+            return false;
+        }
+        self.top = top;
+        if !self.on_input && !self.matches.is_empty() {
+            let bottom = (top + rows).min(self.matches.len()) - 1;
+            let kept = self.selected.clamp(top, bottom);
+            if kept != self.selected {
+                self.select(kept);
+            }
+        }
+        true
     }
 }
 

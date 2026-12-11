@@ -301,6 +301,11 @@ impl App {
             };
         }
         let (rows, columns) = wheeling.remainder.add(rows, columns);
+        // Over the completion popup, the wheel scrolls its rows; elsewhere it puts the popup's
+        // preview in and closes it, and scrolls what is under the pointer (ADR 0269).
+        if let Some(moved) = self.wheel_popup(rows, at, turns) {
+            return Some((window, moved));
+        }
         // Over a float that shows a buffer (ADR 0193) or a server's description at point
         // (ADR 0138), the wheel scrolls it, and elsewhere what is under the pointer.
         // A menu hides the float, and the wheel scrolls what is under it.
@@ -311,16 +316,7 @@ impl App {
             self.wheel_terminal(shown, (rows, columns), at);
             return Some((shown, false));
         }
-        if float || over_shifted(self.editor.hover_layout(), grid, at) {
-            let moved = rows != 0
-                && if float {
-                    self.editor.scroll_buffer_float(rows)
-                } else {
-                    self.editor.scroll_hover(rows)
-                };
-            if moved {
-                self.request_redraw();
-            }
+        if let Some(moved) = self.wheel_float(float, rows, grid, at) {
             return Some((window, moved));
         }
         // Elsewhere it scrolls the view, which the description goes with.
@@ -362,6 +358,30 @@ impl App {
 }
 
 impl App {
+    /// The wheel turned `rows` over the buffer float, if `float`, or over the description at
+    /// point, either of which it scrolls: whether its view moved. `None` over neither.
+    fn wheel_float(
+        &mut self,
+        float: bool,
+        rows: isize,
+        grid: oso_core::frame::PixelGrid,
+        at: Option<Position>,
+    ) -> Option<bool> {
+        if !float && !over_shifted(self.editor.hover_layout(), grid, at) {
+            return None;
+        }
+        let moved = rows != 0
+            && if float {
+                self.editor.scroll_buffer_float(rows)
+            } else {
+                self.editor.scroll_hover(rows)
+            };
+        if moved {
+            self.request_redraw();
+        }
+        Some(moved)
+    }
+
     /// Scrolls the picture or the PDF's page `window` shows by `rows` and `columns`, or with
     /// Control held zooms it a step, in for a turn up and out for a turn down, as Emacs's
     /// `C-<wheel-up>` and `C-<wheel-down>` do. False where it shows neither.
@@ -442,7 +462,7 @@ fn wheel_changes(
 /// Whether `cell`, a row and a column, is in the float `regions` lay out, while one shows.
 /// [`over`] for a float at point, which is drawn its shift below its cells (ADR 0246): whether
 /// the pointer `at` is over it.
-fn over_shifted(
+pub(in crate::app) fn over_shifted(
     regions: Option<oso_core::frame::FloatRegions>,
     grid: oso_core::frame::PixelGrid,
     at: Option<Position>,

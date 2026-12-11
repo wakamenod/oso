@@ -188,3 +188,29 @@ Built on 2026-12-11. The orchestrator answered two points the decision left out.
   drag, and its region's cells; a hidden float takes none), `drag_place`'s, and three e2e flows: a drag in a tiled
   window and `M-w` (`windows.rs`), the mouse in a buffer float (`buffer_float.rs`), and in the
   floating terminal (`terminal/float.rs`).
+
+## Step 2, as built
+
+Built on 2026-12-11.
+
+- **A press** while the completion popup or the description at point shows is
+  `app/terminals/mouse/popup.rs`'s, after the native sessions' point that came by itself
+  (ADR 0182) has had it, as every press beneath a float has. Over the popup or the description
+  it goes no further. Elsewhere it inserts the previewed row
+  (`Editor::commit_completion_preview`), closes the popup, and goes on beneath, where
+  `mouse_pressed` closes the description as before.
+- **A click on a row** is `Editor::completion_popup_click`, in `editor/servers/popup/mouse.rs`:
+  it selects the row and inserts it as a preview's commit does, as one undo step of its own with
+  its resolve asked for after, and counts as the person's command, as a click does.
+- **The wheel** goes through `App::handle_wheel`, for the dev socket's `wheel` as for a real one,
+  as the popup's close did not: `events.rs` closed it before. Over the popup,
+  `Editor::scroll_completion_popup` moves its rows (`Candidates::scroll`, in
+  `complete/front.rs`, the popup's own). A turn elsewhere inserts the previewed row and closes
+  the popup; a wheel event that turns nothing, as a trackpad's last may, leaves it.
+- **Where the popup is** under the pointer is worked out from the selected window's rows
+  (`Editor::screen`) on a press or a turn while it shows, as the dev state's `popup.px` is, and
+  on its grid, its shift below the frame's (ADR 0246).
+- **Tests:** `oso-core`'s `popup/mouse/tests.rs` (a click's row and undo step, its own row over
+  the previewed one, a row not shown, the wheel's rows and selection), and two e2e flows in
+  `lsp.rs`: the mouse over the popup (the wheel, a right press, the padding, a row, a press and a
+  turn elsewhere), and a press over the description, added to its flow.
