@@ -289,6 +289,12 @@ impl Window {
         self.wrap.as_mut()
     }
 
+    /// Drops its wrap, for a window kept out of the frame, which wraps again as it comes back
+    /// (ADR 0280).
+    pub(crate) fn drop_wrap(&mut self) {
+        self.wrap = None;
+    }
+
     /// Puts in `wrap`, the rows of its buffer as `display` shows it at `revision`, or none.
     /// While wrapped, the left column is 0.
     pub(crate) fn set_wrap(

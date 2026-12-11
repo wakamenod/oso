@@ -25,10 +25,13 @@ mod display;
 mod pop_up;
 mod quit_restore;
 mod swap;
+mod winner;
 
 pub(super) use area::Area;
 pub use area::{AreaLayout, AreaShare, BrowserArea, Placed};
 pub use pop_up::PopUp;
+pub(super) use winner::Layouts;
+pub use winner::NoLayout;
 
 /// `delete-window` refused: the window is the only one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -319,7 +322,10 @@ impl Editor {
     /// window, which only a click, `windmove` or its own command selects (ADR 0121), nor the
     /// browser area's (ADR 0234).
     pub(super) fn drop_window(&mut self, id: WindowId) {
-        self.take_window(id);
+        // A layout that names it brings it back (ADR 0280).
+        if let Some(window) = self.take_window(id) {
+            self.layouts.keep(window);
+        }
     }
 
     /// [`Editor::drop_window`], which gives the window back.

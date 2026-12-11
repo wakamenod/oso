@@ -86,6 +86,12 @@ impl Splits {
         self.root.tiling()
     }
 
+    /// Whether `other` is the same tree, its windows, runs, weights and pairs, whatever gutter
+    /// each counts (ADR 0280).
+    pub(crate) fn same_tree(&self, other: &Self) -> bool {
+        self.root == other.root
+    }
+
     /// A tree laid out as `tiling` says, its first window `first` and the others named from
     /// `next` on, which this moves past them. Returns it and its windows in the tree's order.
     /// A run inside another of the same way is merged into it, as the tree keeps it, its

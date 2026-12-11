@@ -1,6 +1,6 @@
 # 0245. `q` deletes a window made to show a buffer
 
-- Status: Accepted
+- Status: Accepted, amended by 0280
 - Date: 2026-12-07
 
 ## Context

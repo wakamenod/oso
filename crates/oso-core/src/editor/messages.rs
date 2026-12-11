@@ -190,6 +190,8 @@ impl Editor {
         self.dictation_command_begins();
         // A display's record that still waits for its buffer is settled (ADR 0245).
         self.settle_displays();
+        // Layouts for `winner-undo`, one made between commands its own (ADR 0280).
+        self.note_layout(false);
     }
 
     /// Marks that the command has ended, so that messages reach `*Messages*` and the log
@@ -205,6 +207,7 @@ impl Editor {
         // Org's markup hides again where the command edited, and shows as typed on the lines
         // that hold a cursor (ADR 0244, 3).
         self.conceal_after_command();
+        self.note_layout(true);
     }
 
     /// Shows `text` in the echo area alone, for what must stay out of the log and
