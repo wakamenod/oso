@@ -148,6 +148,48 @@ fn uncommitted_lists_changes_and_untracked_files_and_leaves_the_index_alone() {
     );
 }
 
+/// A temporary file of a save in oso, beside its file, as the saver names it.
+const SAVE_TEMPORARY: &str = ".oso-save-77-123-0.tmp";
+
+/// A save in oso while a review lists: `git add` stops at a temporary file renamed away
+/// between its listing and its reading, so the adds never take one, submodules named or not.
+#[test]
+fn a_save_s_temporary_files_are_neither_listed_nor_in_a_baseline() {
+    let repo = Repo::new("save-temporaries");
+    repo.write("a.txt", b"a\n");
+    repo.commit("root");
+    let vendor = Repo {
+        dir: repo.dir.join("unused"),
+        root: repo.root.join("vendor"),
+    };
+    for submodule in [false, true] {
+        if submodule {
+            fs::create_dir(&vendor.root).unwrap();
+            vendor.git(&["init", "-q", "-b", "main"]);
+            vendor.write("v.txt", b"v\n");
+            vendor.commit("vendored");
+            repo.git(&["add", "vendor"]);
+            repo.commit("with a submodule");
+        }
+        repo.write(SAVE_TEMPORARY, b"being written\n");
+        repo.write(&format!("dir/{SAVE_TEMPORARY}"), b"being written\n");
+        repo.write("dir/new.txt", b"n\n");
+        let mut reader = repo.reader();
+        let answers = open(&mut reader, Scope::Uncommitted);
+        assert_eq!(answers.paths(), ["dir/new.txt"], "{submodule}");
+        let taken = ask(&mut reader, Request::Baseline);
+        let [Report::Baseline { tree, left_out: 0 }] = &taken.other[..] else {
+            panic!("{:?}", taken.other);
+        };
+        let files = repo.git(&["ls-tree", "-r", "--name-only", tree.as_str()]);
+        let files = String::from_utf8(files).unwrap();
+        assert!(!files.contains(".oso-save-"), "{submodule}: {files}");
+        assert!(files.contains("dir/new.txt"), "{submodule}: {files}");
+        fs::remove_dir_all(repo.root.join("dir")).unwrap();
+        fs::remove_file(repo.root.join(SAVE_TEMPORARY)).unwrap();
+    }
+}
+
 #[test]
 fn staged_and_unstaged_split_the_changes_at_the_index() {
     let repo = Repo::new("staged");

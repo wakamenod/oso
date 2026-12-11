@@ -246,6 +246,15 @@ impl Git {
         }
     }
 
+    /// The same git, run from `executable`: a test's stand-in.
+    #[cfg(test)]
+    pub(crate) fn with_executable(&self, executable: Executable) -> Git {
+        Git {
+            executable,
+            ..self.clone()
+        }
+    }
+
     /// The same git, whose bounded runs are killed after `limit` instead of [`RUN_LIMIT`]: an
     /// annotation's, whose history may be long (ADR 0209), and tests'.
     pub(crate) fn with_limit(&self, limit: Duration) -> Git {

@@ -347,6 +347,28 @@ fn the_temporary_file_goes_when_a_panic_passes_through() {
     assert!(scratch.names().is_empty());
 }
 
+#[test]
+fn a_review_leaves_out_the_temporary_files_a_save_makes() {
+    use crate::review::NO_SAVE_TEMPORARIES;
+    use crate::review::tests::Repo;
+    let repo = Repo::new("saver-temporaries");
+    fs::create_dir(repo.root.join("dir")).unwrap();
+    let made = [repo.root.clone(), repo.root.join("dir")]
+        .map(|directory| Temporary::create(&directory, PRIVATE_MODE).unwrap());
+    let listed = |specs: &[&str]| {
+        let args = [&["ls-files", "--others", "-z", "--"], specs].concat();
+        let out = repo.git(&args);
+        let names: Vec<String> = (out.split(|byte| *byte == 0))
+            .filter(|name| !name.is_empty())
+            .map(|name| String::from_utf8(name.to_vec()).unwrap())
+            .collect();
+        names
+    };
+    assert_eq!(listed(&[]).len(), 2, "git sees them: {:?}", listed(&[]));
+    assert!(listed(&[NO_SAVE_TEMPORARIES]).is_empty());
+    drop(made);
+}
+
 /// A writer that takes some bytes and then fails, as a full disk does.
 struct FullDisk(usize);
 
