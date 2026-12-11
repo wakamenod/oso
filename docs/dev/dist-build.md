@@ -26,8 +26,10 @@ to. None of these, nor the identity, the Team ID or a token, go into the reposit
   them.
 - The Rust toolchain, installed by an admin in `/usr/local/oso-dist` (step 4).
 - Remote Login on (System Settings → General → Sharing).
-- On your own Mac: an ssh key to log in with, and an ssh key that signs your git tags. They
-  can be one key. `gh`, logged in to your GitHub account, to publish.
+- On your own Mac: an ssh key to log in with, and an ssh key that signs your git tags. Keep
+  them two keys: `just dist-release` signs only with a key that cannot sign without you (a
+  security key, or an encrypted key that is not in ssh-agent), while the login key may sit in
+  ssh-agent for the session. `gh`, logged in to your GitHub account, to publish.
 
 ## Steps 1 to 4 with two scripts
 
@@ -333,11 +335,13 @@ export OSO_DIST_HOST=dist@HOST OSO_DIST_REPOSITORY=OWNER/DISTS   # in your shell
 just dist-publish N
 ```
 
-It takes the zip with `ssh dist@HOST get dist-N`, which writes the zip and nothing else. It
-refuses a zip that lists an AppleDouble `._` entry or a `__MACOSX` folder: `just dist` zips
-with no extended attributes, since every file the dist build Mac makes carries
-`com.apple.provenance`, and an unpacker that drops Mac metadata would write each `._` entry
-as a file inside the sealed app. It unpacks it into a private folder and checks it again: the signature
+It takes the zip with `ssh dist@HOST get dist-N`, which writes the zip and nothing else. At a
+terminal, ssh may ask for the login key's passphrase; with no terminal it runs in BatchMode
+and does not ask. It refuses a zip that lists an AppleDouble `._` entry or a `__MACOSX`
+folder: `just dist` zips with no extended attributes, since every file the dist build Mac
+makes carries `com.apple.provenance`, and an unpacker that drops Mac metadata would write each
+`._` entry as a file inside the sealed app. It unpacks it into a private folder and checks it
+again: the signature
 (`codesign --verify --strict --deep`), the stapled ticket, Gatekeeper's "Notarized Developer
 ID", the dist mark, the version and the CEF version. Then, with your `gh` login, it makes a
 draft release `dist-N` with the zip, reads it back, adds the line to `dists.txt` (the first
