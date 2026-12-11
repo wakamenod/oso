@@ -145,7 +145,7 @@ sha_of() {
 # Step 2 for one tarball: on the dist build Mac with its SHA-256, or put there.
 install_cef() {
     local admin=$1 version=$2 name=$3 size=$4 sha=$5 keep=$6 have local_dir staging script
-    have=$(ssh "$admin" "if [ -f '$cef_dir/$name' ]; then shasum -a 256 '$cef_dir/$name'; fi") \
+    have=$(ssh -n "$admin" "if [ -f '$cef_dir/$name' ]; then shasum -a 256 '$cef_dir/$name'; fi") \
         || die "could not reach $admin to look for CEF $version"
     if [ "${have%% *}" = "$sha" ]; then
         echo "the dist build Mac holds CEF $version with its SHA-256 already"
@@ -159,7 +159,7 @@ install_cef() {
     [ "$(sha_of "$local_dir/$name")" = "$sha" ] \
         || die "$name here does not have the SHA-256 of its line"
     echo "CEF $version here matches its line: $size bytes, SHA-256 $sha"
-    staging=$(ssh "$admin" "mktemp -d /tmp/oso-cef.XXXXXX") || die "could not make a folder on $admin"
+    staging=$(ssh -n "$admin" "mktemp -d /tmp/oso-cef.XXXXXX") || die "could not make a folder on $admin"
     [[ "$staging" =~ ^/tmp/oso-cef\.[A-Za-z0-9]{6}$ ]] || die "the staging folder's name does not fit"
     scp -q "$local_dir/$name" "$admin:$staging/$name" || die "could not copy $name to $admin"
     # Run by the admin's shell as one argument of bash -c, so it holds no single quote; its
@@ -198,7 +198,7 @@ ls -l "$dir"'
     # shellcheck disable=SC2086 # `keep` is checked file names, one argument each.
     ssh -t "$admin" "/bin/bash -c '$script' oso-cef-install '$cef_dir' '$staging' '$name' '$sha' $keep" \
         || die "installing CEF $version on $admin failed; nothing is built"
-    have=$(ssh "$admin" "shasum -a 256 '$cef_dir/$name'") || die "could not read $name back"
+    have=$(ssh -n "$admin" "shasum -a 256 '$cef_dir/$name'") || die "could not read $name back"
     [ "${have%% *}" = "$sha" ] || die "$cef_dir/$name on $admin does not have its SHA-256"
     echo "installed CEF $version on the dist build Mac: SHA-256 $sha"
 }
@@ -290,9 +290,11 @@ release() {
         fi
         if [ -n "$lines" ]; then
             [[ "$admin" =~ $login_re ]] || die "OSO_DIST_ADMIN is not set as ADMIN@HOST"
-            while read -r version name size sha; do
-                install_cef "$admin" "$version" "$name" "$size" "$sha" "$keep"
-            done <<< "$lines"
+            # The list on fd 3, so that stdin stays the terminal: sudo asks for the admin
+            # password through `ssh -t`, and a non-tty ssh would read the list's next lines.
+            while read -r version name size sha <&3; do
+                install_cef "$admin" "$version" "$name" "$size" "$sha" "$keep" 3<&-
+            done 3<<< "$lines"
         else
             echo "the commit lists no self-built CEF in use: the dist takes the CDN's"
         fi
