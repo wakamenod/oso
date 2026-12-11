@@ -184,6 +184,56 @@ keys TAB C-e C-f C-a
 | * B
 |
 
+probe fold-org-m-f-steps-over-the-fold
+adr 0229
+file notes.org
+keys TAB M-f M-f
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-m-f-with-a-count-into-the-fold
+adr 0229
+file notes.org
+keys TAB M-2 M-f
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-m-f-with-a-count-past-the-fold
+adr 0229
+file notes.org
+keys TAB M-3 M-f
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-m-b-back-over-the-fold
+adr 0229
+file notes.org
+keys TAB C-n M-b
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-m-d-kills-into-the-fold
+adr 0229
+file notes.org
+keys TAB M-d
+| * A-!-
+| body1
+| body2
+| * B
+|
+
 probe fold-org-typing-at-a-folded-heading
 adr 0229
 file notes.org
