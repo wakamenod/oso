@@ -4,10 +4,13 @@
 // a window or downloading, it may not do after an agent's. One expression: the acts' object,
 // made once per world. Each answer carries the word oso gave the call. On a page the person lent
 // an agent (B6c), a password field and a payment card's are never filled. An act that goes ahead
-// starts a watch of what the page changes, which `settle` waits on and ends (ADR 0276).
+// starts a watch of what the page changes, which `settle` waits on and ends (ADR 0276). Several
+// fields are filled at once only if each can be (`fillAll`), and `settle` then says whether each
+// kept what was put in it, never what it holds.
 (globalThis.osoAgent ??= (() => {
-  // The most characters an agent types into a field.
+  // The most characters an agent types into a field, and the most fields filled at once.
   const MOST_TEXT = 4096;
+  const MOST_FIELDS = 20;
   // Input types that take no typed text.
   const NOT_TYPED = new Set([
     "button", "submit", "reset", "checkbox", "radio", "file", "image", "hidden", "color", "range",
@@ -34,9 +37,14 @@
   // text may be new. The world's own: the page's scripts never see it.
   let watch = null;
 
+  // The fields the last `fillAll` filled, each with what it put there, until another act starts:
+  // `settle` says whether each kept it.
+  let filled = null;
+
   // Starts watching the page, but for changes of the attributes of `own`, the act's element; a
   // watch already running goes on unless `fresh`.
   function watchStart(own, fresh) {
+    if (fresh) filled = null;
     if (watch && !fresh) return;
     watchStop();
     // `changed` maps each node kept to whether it was kept for its attributes alone.
@@ -127,7 +135,21 @@
     }
     const cut = added.length > MOST_ADDED;
     const text = cut ? added.slice(0, MOST_ADDED) : added;
-    return { nonce, quiet, records: w.records, added: text, cut, origin: origin() };
+    const kept = filled ? filled.map(([el, text]) => holds(el, text)) : undefined;
+    filled = null;
+    return { nonce, quiet, records: w.records, added: text, cut, origin: origin(), kept };
+  }
+
+  // Whether the field `el` still holds `text`, as `put` put it there.
+  function holds(el, text) {
+    if (!(el instanceof Element) || !el.isConnected) return false;
+    const tag = el.localName;
+    if (tag === "input" || tag === "textarea") return el.value === text;
+    if (tag === "select") {
+      const option = el.options[el.selectedIndex];
+      return !!option && (option.value === text || option.label === text);
+    }
+    return el.isContentEditable && el.textContent === text;
   }
 
   // Whether `el`, on a page the person lent, is a field the agent may not fill: a password, or
@@ -170,37 +192,92 @@
     return { nonce, clicked: true, origin: origin() };
   }
 
-  // Puts `text` in the field `el`, as a value set and its `input` and `change` told; with
-  // `guarded`, never in a password field or a payment card's.
-  function fill(el, text, guarded, nonce) {
-    if (!(el instanceof Node) || !el.isConnected) return { nonce, gone: true };
-    if (!(el instanceof Element)) return { nonce, notField: true };
-    if (FRAMES.has(el.localName)) return { nonce, frame: true };
-    if (guarded === true && secretField(el)) return { nonce, guarded: true };
-    text = String(text).slice(0, MOST_TEXT);
+  // Why `text` cannot go in the field `el`, or "" if it can: with `guarded`, a password field
+  // or a payment card's is never one.
+  function unfillable(el, text, guarded) {
+    if (!(el instanceof Node) || !el.isConnected) return "gone";
+    if (!(el instanceof Element)) return "notField";
+    if (FRAMES.has(el.localName)) return "frame";
+    if (guarded === true && secretField(el)) return "guarded";
     const tag = el.localName;
-    watchStart(el, true);
     if (tag === "input" || tag === "textarea") {
-      if ((tag === "input" && NOT_TYPED.has(el.type)) || el.disabled || el.readOnly) {
-        return { nonce, notField: true };
-      }
+      const typed = !(tag === "input" && NOT_TYPED.has(el.type));
+      return typed && !el.disabled && !el.readOnly ? "" : "notField";
+    }
+    if (tag === "select") {
+      if (el.disabled) return "notField";
+      return [...el.options].some((o) => o.value === text || o.label === text) ? "" : "noOption";
+    }
+    return el.isContentEditable ? "" : "notField";
+  }
+
+  // Puts `text` in the field `el`, which `unfillable` let, as a value set and its `input` and
+  // `change` told.
+  function put(el, text) {
+    const tag = el.localName;
+    if (tag === "input" || tag === "textarea") {
       el.focus({ preventScroll: false });
       const proto = tag === "input" ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
       Object.getOwnPropertyDescriptor(proto, "value").set.call(el, text);
     } else if (tag === "select") {
-      if (el.disabled) return { nonce, notField: true };
-      const index = [...el.options].findIndex((o) => o.value === text || o.label === text);
-      if (index < 0) return { nonce, noOption: true };
-      el.selectedIndex = index;
-    } else if (el.isContentEditable) {
+      el.selectedIndex = [...el.options].findIndex((o) => o.value === text || o.label === text);
+    } else {
       el.focus({ preventScroll: false });
       el.textContent = text;
-    } else {
-      return { nonce, notField: true };
     }
     el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  // Puts `text` in the field `el`; with `guarded`, never in a password field or a payment
+  // card's.
+  function fill(el, text, guarded, nonce) {
+    text = String(text).slice(0, MOST_TEXT);
+    const why = unfillable(el, text, guarded);
+    if (why) return { nonce, [why]: true };
+    watchStart(el, true);
+    put(el, text);
     return { nonce, filled: true, origin: origin() };
+  }
+
+  // Puts `texts[i]` in the field `first`, then each of `others` in order, only if every one can
+  // take its text; then clicks the element after the fields, if `click`, or sends the last
+  // field's form, if `enter`. Answers each field that cannot, `failed` as `[index, why]`, the
+  // element to click at the index past the fields, and fills none.
+  function fillAll(first, texts, guarded, click, enter, nonce, ...others) {
+    const els = [first, ...others];
+    const count = Array.isArray(texts) ? Math.min(texts.length, MOST_FIELDS) : 0;
+    if (count === 0 || els.length !== count + (click === true ? 1 : 0)) return { nonce, failed: [] };
+    const fields = els.slice(0, count).map((el, i) => [el, String(texts[i]).slice(0, MOST_TEXT)]);
+    const failed = [];
+    fields.forEach(([el, text], i) => {
+      const why = unfillable(el, text, guarded);
+      if (why) failed.push([i, why]);
+    });
+    let target = null;
+    if (click === true) {
+      target = element(els[count]);
+      if (target instanceof Element && FRAMES.has(target.localName)) failed.push([count, "frame"]);
+      else {
+        const at = place(target);
+        const why = at.gone ? "gone" : at.hidden ? "hidden" : at.covered ? "covered" : "";
+        if (why) failed.push([count, why]);
+      }
+    }
+    if (failed.length) return { nonce, failed };
+    watchStart(null, true);
+    for (const [el, text] of fields) put(el, text);
+    filled = fields;
+    if (target) {
+      if (typeof target.focus === "function") target.focus({ preventScroll: true });
+      target.click();
+      return { nonce, filled: count, clicked: true, origin: origin() };
+    }
+    if (enter === true) {
+      const sent = submit(fields[count - 1][0], nonce);
+      return { ...sent, filled: count, origin: origin() };
+    }
+    return { nonce, filled: count, origin: origin() };
   }
 
   // Sends `el`'s form, as Enter in its field would; with no form, tells the field Enter.
@@ -237,5 +314,5 @@
     return { nonce, width: window.innerWidth, height: window.innerHeight, ratio: window.devicePixelRatio };
   }
 
-  return { click, fill, submit, scroll, scrollPage, viewport, settle };
+  return { click, fill, fillAll, submit, scroll, scrollPage, viewport, settle };
 })())

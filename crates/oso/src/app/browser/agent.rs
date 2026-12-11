@@ -23,6 +23,7 @@
 mod acting;
 mod documents;
 mod fence;
+mod filling;
 mod finding;
 mod lending;
 mod logging;
@@ -156,6 +157,17 @@ impl App {
                     enter,
                 };
                 return self.agent_act(connection, page, (act, Some(reference), read), reply);
+            }
+            Call::Fill {
+                page,
+                fields,
+                click,
+                enter,
+                read,
+            } => {
+                let fill = filling::Fill::new(fields, click, enter);
+                let act = (acting::Act::Fill(Box::new(fill)), None, read);
+                return self.agent_act(connection, page, act, reply);
             }
             Call::Scroll {
                 page,
