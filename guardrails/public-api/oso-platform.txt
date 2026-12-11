@@ -882,6 +882,18 @@ impl core::fmt::Debug for oso_platform::window::QuitReason
 pub fn oso_platform::window::QuitReason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::window::QuitReason
 impl core::marker::StructuralPartialEq for oso_platform::window::QuitReason
+pub enum oso_platform::window::Refreshes
+pub oso_platform::window::Refreshes::Clocked
+pub oso_platform::window::Refreshes::Signalled
+impl core::clone::Clone for oso_platform::window::Refreshes
+pub fn oso_platform::window::Refreshes::clone(&self) -> oso_platform::window::Refreshes
+impl core::cmp::Eq for oso_platform::window::Refreshes
+impl core::cmp::PartialEq for oso_platform::window::Refreshes
+pub fn oso_platform::window::Refreshes::eq(&self, &oso_platform::window::Refreshes) -> bool
+impl core::fmt::Debug for oso_platform::window::Refreshes
+pub fn oso_platform::window::Refreshes::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::window::Refreshes
+impl core::marker::StructuralPartialEq for oso_platform::window::Refreshes
 pub enum oso_platform::window::SystemKey<'a>
 pub oso_platform::window::SystemKey::Character(&'a str)
 pub oso_platform::window::SystemKey::Dead
@@ -963,6 +975,21 @@ impl core::fmt::Debug for oso_platform::window::CursorArea
 pub fn oso_platform::window::CursorArea::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::window::CursorArea
 impl core::marker::StructuralPartialEq for oso_platform::window::CursorArea
+pub struct oso_platform::window::FrameGate
+impl oso_platform::window::FrameGate
+pub fn oso_platform::window::FrameGate::configured(&mut self)
+pub fn oso_platform::window::FrameGate::key(&mut self)
+pub fn oso_platform::window::FrameGate::may_draw(&self, std::time::Instant) -> bool
+pub fn oso_platform::window::FrameGate::new(oso_platform::window::Refreshes, core::time::Duration) -> Self
+pub fn oso_platform::window::FrameGate::opens_at(&self) -> core::option::Option<std::time::Instant>
+pub fn oso_platform::window::FrameGate::presented(&mut self, std::time::Instant, core::time::Duration)
+pub fn oso_platform::window::FrameGate::refreshed(&mut self)
+pub fn oso_platform::window::FrameGate::set_interval(&mut self, core::time::Duration)
+impl core::clone::Clone for oso_platform::window::FrameGate
+pub fn oso_platform::window::FrameGate::clone(&self) -> oso_platform::window::FrameGate
+impl core::fmt::Debug for oso_platform::window::FrameGate
+pub fn oso_platform::window::FrameGate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::window::FrameGate
 pub struct oso_platform::window::Held(_)
 impl oso_platform::window::Held
 pub const oso_platform::window::Held::ALT: Self
@@ -1015,3 +1042,5 @@ impl core::fmt::Debug for oso_platform::window::Position
 pub fn oso_platform::window::Position::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::window::Position
 impl core::marker::StructuralPartialEq for oso_platform::window::Position
+pub const oso_platform::window::DEFAULT_REFRESH: core::time::Duration
+pub fn oso_platform::window::refresh_interval(f64) -> core::time::Duration

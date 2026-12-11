@@ -1,5 +1,5 @@
 //! The application's and the window's delegates: the app has launched or will end, and the
-//! window was asked to close, resized, hidden or lost the keyboard.
+//! window was asked to close, resized, moved to another screen, hidden or lost the keyboard.
 //!
 //! Must not depend on: the run loop's hooks; each method reports to the state.
 
@@ -145,6 +145,12 @@ define_class!(
         #[unsafe(method(windowDidResize:))]
         fn did_resize(&self, _notification: &NSNotification) {
             self.ivars().state.report_size();
+        }
+
+        /// Another display may refresh at another rate (ADR 0258).
+        #[unsafe(method(windowDidChangeScreen:))]
+        fn did_change_screen(&self, _notification: &NSNotification) {
+            self.ivars().state.read_refresh_rate();
         }
 
         #[unsafe(method(windowDidChangeOcclusionState:))]

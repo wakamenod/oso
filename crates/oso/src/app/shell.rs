@@ -1,4 +1,4 @@
-//! The window system, winit, behind oso's own types: the one file of the app that knows
+//! The window system, winit, behind oso's own types: the one module of the app that knows
 //! winit (ADR 0070). It runs the event loop, turns winit's events into [`Event`], its keys
 //! into [`KeyInput`] and its input method's reports into [`ImeEvent`], and wraps the loop,
 //! the window and the waker. It also starts the renderer, which takes the window as wgpu's
@@ -27,6 +27,8 @@ use oso_platform::window::{
 };
 
 use super::{App, UserEvent};
+
+mod frames;
 
 /// winit cannot commit a composition, so turning the IME off waits for one to end
 /// (ADR 0069, ADR 0077).
@@ -100,8 +102,13 @@ impl Loop<'_> {
     /// Opens the window.
     pub(super) fn open_window(&self) -> Window {
         let attributes = winit::window::Window::default_attributes().with_title("oso Editor");
+        let window = self.0.create_window(attributes).unwrap();
+        let millihertz = window
+            .current_monitor()
+            .and_then(|m| m.refresh_rate_millihertz());
         Window {
-            window: Arc::new(self.0.create_window(attributes).unwrap()),
+            frames: frames::Frames::new(millihertz),
+            window: Arc::new(window),
             pointer: Place::default(),
             buttons: Cell::new(0),
             motion: Cell::new(false),
@@ -118,6 +125,7 @@ pub(super) struct Window {
     buttons: Cell<u8>,
     /// Moves with no button held are reported too (ADR 0120, step 4b-2).
     motion: Cell<bool>,
+    frames: frames::Frames,
 }
 
 /// Where the pointer is over the window, and where it last was, kept after it left.
@@ -157,8 +165,21 @@ impl Window {
         self.window.scale_factor()
     }
 
+    /// Asks for a frame: at once while the frame gate is open, and otherwise at the frame
+    /// clock's next refresh (ADR 0258).
     pub(super) fn request_redraw(&self) {
-        self.window.request_redraw();
+        if self.frames.ask() {
+            self.window.request_redraw();
+        }
+    }
+
+    /// Asks for a frame owed once the gate is open; otherwise, says when it opens.
+    pub(super) fn pace_frames(&self) -> Option<Instant> {
+        let (now, wake) = self.frames.before_wait();
+        if now {
+            self.window.request_redraw();
+        }
+        wake
     }
 
     /// A frame skipped because the window was hidden: winit's notice that it is visible again
@@ -301,6 +322,9 @@ impl ApplicationHandler<UserEvent> for App {
         let event_loop = Loop(event_loop);
         if let Some(view) = &self.view {
             note_pointer(&view.window.pointer, &event);
+            if matches!(event, WindowEvent::RedrawRequested) {
+                view.window.frames.drawing();
+            }
         }
         match &event {
             // Keys borrow from the event, so they are built here, and only for a real

@@ -206,9 +206,7 @@ impl RenderState {
                 presented,
             };
         }
-        #[cfg(not(feature = "dev"))]
-        let _ = waited;
-
+        self.acquire_waited = waited;
         self.failed_frames = 0;
         self.presented += 1;
 

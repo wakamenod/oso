@@ -89,7 +89,9 @@ impl App {
                         });
                 self.dispatcher.take_key_answered_card();
                 log::trace!("key handled in {:?}", started.elapsed());
+                let redraw = effects.redraw;
                 self.apply(event_loop, effects);
+                self.key_frame(redraw);
                 Ok(json!({ "keys": count }))
             }
             dev::UiOp::OpenFile(path) => self.open_file(path),
@@ -238,6 +240,7 @@ impl App {
         for event in events {
             redraw |= self.ime_event(event_loop, event);
         }
+        self.key_frame(redraw);
         let key = dev::HandledKey {
             redraw,
             withheld: watch.after_key(&self.editor),

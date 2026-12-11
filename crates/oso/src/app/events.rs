@@ -352,7 +352,8 @@ impl App {
 
             // ---- Input method ----
             Event::Ime(ime) => {
-                self.ime_event(event_loop, ime);
+                let redraw = self.ime_event(event_loop, ime);
+                self.key_frame(redraw);
             }
 
             // A flash ends with the window out of sight (ADR 0097).
@@ -384,7 +385,13 @@ impl App {
     /// deadline and a second caller would cancel the first's. The agent channel's opens
     /// wake it through an event of their own.
     pub(super) fn set_wake(&self, event_loop: &Loop<'_>) {
+        // A frame owed while the frame gate is shut (ADR 0258).
+        let frame = self
+            .view
+            .as_ref()
+            .and_then(|view| view.window.pace_frames());
         let deadlines = [
+            frame,
             self.leaving.next_wake(),
             self.tangle_exit_deadline(),
             self.flash.next_wake(),

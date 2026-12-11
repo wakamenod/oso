@@ -633,6 +633,7 @@ impl oso_render::RenderState
 pub fn oso_render::RenderState::background_alpha(&self) -> f32
 pub fn oso_render::RenderState::cell_metrics(&self) -> oso_platform::text::CellMetrics
 pub fn oso_render::RenderState::frame_size(&self) -> oso_core::frame::FrameSize
+pub fn oso_render::RenderState::last_acquire_wait(&self) -> core::time::Duration
 pub fn oso_render::RenderState::last_frame_times(&self) -> oso_render::FrameTimes
 pub async fn oso_render::RenderState::new(alloc::sync::Arc<dyn wgpu::api::surface::DisplayAndWindowHandle>, u32, u32, alloc::boxed::Box<dyn oso_platform::text::TextSystem>, alloc::boxed::Box<dyn oso_platform::text::TextSystem>) -> Self
 pub fn oso_render::RenderState::pixel_grid(&self) -> oso_core::frame::PixelGrid

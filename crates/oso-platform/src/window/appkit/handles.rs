@@ -8,7 +8,7 @@ use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSString};
@@ -63,7 +63,7 @@ impl Control {
     /// second call gives the same.
     pub fn open_window(&self, title: &str) -> Window {
         let state = self.state;
-        state.window.get_or_init(|| {
+        let (_, view, _) = state.window.get_or_init(|| {
             let mtm = state.mtm;
             let frame = NSRect::new(NSPoint::new(0.0, 0.0), FIRST_SIZE);
             let window = title_bar::new_window(mtm, frame, &NSString::from_str(title));
@@ -79,6 +79,8 @@ impl Control {
             state.requests.borrow_mut().push(Request::Visible(true));
             (window, view, delegate)
         });
+        // Once the window is in the state, so that its screen is read.
+        state.start_refreshes(view);
         // As AppKit has them now, whatever notices came before.
         state.read_focus_for_secure_input();
         // The app reads both when it opens the window, so only later changes are reported.
@@ -114,6 +116,25 @@ impl Window {
     /// Asks for a frame, drawn before the loop next waits.
     pub fn request_redraw(&self) {
         self.state.redraw.set(true);
+    }
+
+    /// A frame was presented, after its acquire waited `acquire_waited` for a drawable: the
+    /// next is drawn at the display's next refresh, or the one after if the wait shows frames
+    /// queued (ADR 0258, ADR 0262).
+    pub fn frame_presented(&self, acquire_waited: Duration) {
+        self.state.refresh.presented(acquire_waited);
+    }
+
+    /// The surface was configured again, which waits for the GPU's queue: the next frame may
+    /// be drawn at once (ADR 0258).
+    pub fn surface_configured(&self) {
+        self.state.refresh.configured();
+    }
+
+    /// A key, typed text or the input method asked for the next frame: it does not wait behind
+    /// a frame that was not a key's (ADR 0258).
+    pub fn key_frame(&self) {
+        self.state.refresh.key();
     }
 
     /// The renderer skipped a frame because the window was hidden by others: it is drawn once
