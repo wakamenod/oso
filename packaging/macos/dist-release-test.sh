@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tests dist-release.sh (ADR 0267): its readers on sample text, and whole releases against
-# stand-in ssh, scp, sudo, gh and just, a temporary repository as origin and a throwaway ssh
-# key. Reaches no other Mac, no GitHub and no network, and installs nothing as root.
+# Tests dist-release.sh (ADR 0267, ADR 0272): its readers on sample text, and whole releases
+# against stand-in ssh, sudo, caffeinate, gh and just, a temporary repository as origin and a
+# throwaway ssh key. The releases run a copy whose CEF folder is a temporary one. Reaches no
+# sshd, no GitHub and no network, and installs nothing as root.
 # `just script-tests` runs it, and so `just ci`.
 set -euo pipefail
 
@@ -14,6 +15,17 @@ failed=0
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 unset OSO_DIST_HOST OSO_DIST_REPOSITORY OSO_DIST_ADMIN OSO_CEF_TARBALLS
+# A copy whose CEF folder is $tmp/fake/cef, beside dist-env.sh as the script needs,
+copy=$tmp/script
+mkdir "$copy"
+cp "$here/dist-env.sh" "$copy/"
+# and whose sudo is the stand-in below, never /usr/bin/sudo.
+sed -e "s|^cef_dir=/usr/local/oso-dist/cef\$|cef_dir=$tmp/fake/cef|" \
+    -e "s|/usr/bin/sudo -k |sudo -k |" "$here/dist-release.sh" > "$copy/dist-release.sh"
+if ! grep -qx "cef_dir=$tmp/fake/cef" "$copy/dist-release.sh" || grep -q /usr/bin/sudo "$copy/dist-release.sh"; then
+    echo "FAIL setup: the copy's CEF folder or sudo"
+    exit 1
+fi
 
 own=160.0.3+g958fac9+chromium-160.0.8195.7
 old=159.0.1+gabcdef0+chromium-159.0.8154.59
@@ -124,8 +136,7 @@ expect "an unknown command" 1 "" "usage" bash "$script" nothing
 fake=$tmp/fake
 bin=$tmp/bin
 mkdir "$bin"
-# ssh: dist@ is the forced command, which prints $fake/build.out; any other host runs the
-# command here, with the dist build Mac's folders mapped into $fake/remote.
+# ssh: dist@ is the forced command, which prints $fake/build.out; no other host is reached.
 cat > "$bin/ssh" <<'EOF'
 #!/bin/bash
 mode=none
@@ -135,39 +146,35 @@ done
 host=$1
 shift
 echo "ssh $host $*" >> "$FAKE/calls"
-# -t needs the release's own stdin (the terminal; here a file), and every other call -n.
+# -t needs the release's own stdin (the terminal; here a file).
 if [ "$mode" = t ]; then
     [ "$(stat -f %i /dev/fd/0)" = "$(stat -f %i "$FAKE/stdin")" ] \
         || echo "ssh -t $host: stdin is not the terminal" >> "$FAKE/stdin-errors"
-elif [ "$mode" != n ]; then
-    echo "ssh $host: no -n" >> "$FAKE/stdin-errors"
 fi
 case $host in
     dist@*) cat "$FAKE/build.out"; exit "$(cat "$FAKE/build.rc")" ;;
+    *) echo "ssh to $host" >> "$FAKE/stdin-errors"; exit 1 ;;
 esac
-cmd=$*
-cmd=${cmd//\/usr\/local\/oso-dist\/cef/$FAKE/remote/cef}
-cmd=${cmd//\/tmp\/oso-cef./$FAKE/remote/tmp/oso-cef.}
-/bin/bash -c "$cmd" | sed "s|$FAKE/remote/tmp|/tmp|g"
-exit "${PIPESTATUS[0]}"
 EOF
-cat > "$bin/scp" <<'EOF'
+# caffeinate: runs its command, its flags noted.
+cat > "$bin/caffeinate" <<'EOF'
 #!/bin/bash
-[ "$1" = -q ] && shift
-echo "scp $*" >> "$FAKE/calls"
-dest=${2#*:}
-cp "$1" "${dest/\/tmp\//$FAKE/remote/tmp/}"
+flags=()
+while [ $# -gt 0 ]; do case $1 in -*) flags+=("$1"); shift ;; *) break ;; esac; done
+echo "caffeinate ${flags[*]} $1" >> "$FAKE/calls"
+exec "$@"
 EOF
+# sudo: only `sudo -k /bin/bash -c SCRIPT ...`, with the tarball as stdin (the password is read
+# from the terminal, not stdin). It keeps the script
+# and runs it as the person, without its -o root -g wheel.
 cat > "$bin/sudo" <<'EOF'
 #!/bin/bash
-echo "sudo $*" >> "$FAKE/calls"
-if [ "$1" = /usr/bin/install ]; then
-    shift
-    args=()
-    while [ $# -gt 0 ]; do case $1 in -o | -g) shift 2 ;; *) args+=("$1"); shift ;; esac; done
-    exec /usr/bin/install "${args[@]}"
-fi
-exec "$@"
+[ "$1" = -k ] && [ "$2" = /bin/bash ] && [ "$3" = -c ] || { echo "sudo $*" >> "$FAKE/stdin-errors"; exit 1; }
+stat -f %i /dev/fd/0 > "$FAKE/sudo-stdin"
+printf '%s\n' "$4" > "$FAKE/sudo-script"
+shift 4
+echo "sudo -k /bin/bash -c SCRIPT $*" >> "$FAKE/calls"
+exec /bin/bash -c "$(sed 's/-o root -g wheel //' "$FAKE/sudo-script")" "$@"
 EOF
 cat > "$bin/gh" <<'EOF'
 #!/bin/bash
@@ -226,23 +233,23 @@ cat > "$tmp/gitconfig" <<EOF
 EOF
 export GIT_CONFIG_GLOBAL=$tmp/gitconfig GIT_CONFIG_NOSYSTEM=1 FAKE=$fake
 export XDG_CONFIG_HOME=$tmp/config
-export OSO_DIST_HOST=dist@host OSO_DIST_ADMIN=admin@host OSO_DIST_REPOSITORY=owner/dists
+export OSO_DIST_HOST=dist@host OSO_DIST_REPOSITORY=owner/dists
 export OSO_CEF_TARBALLS=$tmp/tarballs
 mkdir "$OSO_CEF_TARBALLS"
 echo "a minimal distribution" > "$OSO_CEF_TARBALLS/$(name "$own")"
 own_size=$(stat -f %z "$OSO_CEF_TARBALLS/$(name "$own")")
 own_sha=$(shasum -a 256 "$OSO_CEF_TARBALLS/$(name "$own")" | cut -d ' ' -f 1)
 
-# fresh [LIST-SHA]: a new origin, checkout and dist build Mac, with dists.txt at dist-1 and
+# fresh [LIST-SHA]: a new origin, checkout and CEF folder, with dists.txt at dist-1 and
 # a self-built list naming `own` (live) and `gone` (expired). Sets `main`.
 fresh() {
     local list_sha=${1:-$own_sha}
     rm -rf "$fake" "$tmp/origin.git" "$tmp/work"
-    mkdir -p "$fake/remote/cef" "$fake/remote/tmp"
+    mkdir -p "$fake/cef"
     echo 0 > "$fake/build.rc"
     echo 0 > "$fake/publish.rc"
     printf 'oso-dists 1\n%s\n' "$(dist_line 1)" > "$fake/dists.txt"
-    echo "an older build" > "$fake/remote/cef/$(name "$old")"
+    echo "an older build" > "$fake/cef/$(name "$old")"
     git init -q --bare "$tmp/origin.git"
     git init -q "$tmp/work"
     mkdir -p "$tmp/work/packaging/cef"
@@ -262,16 +269,25 @@ release() {
     local answer=$1
     shift
     echo "$answer" > "$fake/stdin"
-    (cd "$tmp/work" && PATH="$bin:$PATH" bash "$script" release "$@" < "$fake/stdin")
+    (cd "$tmp/work" && PATH="$bin:$PATH" bash "$copy/dist-release.sh" release "$@" < "$fake/stdin")
 }
 
 fresh
 expect "a whole release" 0 "released dist-2: the published zip is the one built" "" release yes 2
-check "the tarball is installed on the dist build Mac" \
-    "cmp -s '$fake/remote/cef/$(name "$own")' '$OSO_CEF_TARBALLS/$(name "$own")'"
-check "a tarball the list no longer names is removed" "[ ! -e '$fake/remote/cef/$(name "$old")' ]"
-check "the staging folder is gone" "[ -z \"\$(ls -A '$fake/remote/tmp')\" ]"
-check "ssh -t has the terminal as stdin, and every other ssh has -n" "[ ! -e '$fake/stdin-errors' ]"
+check "the tarball is installed in the CEF folder" \
+    "cmp -s '$fake/cef/$(name "$own")' '$OSO_CEF_TARBALLS/$(name "$own")'"
+check "a tarball the list no longer names is removed" "[ ! -e '$fake/cef/$(name "$old")' ]"
+check "one sudo -k, which asks each time and keeps no ticket" \
+    "[ \"\$(grep -c '^sudo -k /bin/bash -c SCRIPT oso-cef-install $fake/cef ' '$fake/calls')\" = 1 ]"
+check "root installs its own checked copy" \
+    "grep -qF 'install -o root -g wheel -m 644 \"\$staging/\$name\" \"\$dir/\$name\"' '$fake/sudo-script'"
+check "root reads the tarball from stdin, opened as the user, and no path of the user's" \
+    "[ \"\$(cat '$fake/sudo-stdin')\" = \"\$(stat -f %i '$OSO_CEF_TARBALLS/$(name "$own")')\" ] \
+        && grep -qF 'head -c \$((size + 1)) > \"\$staging/\$name\"' '$fake/sudo-script' \
+        && ! grep -q 'cp \|src' '$fake/sudo-script' \
+        && ! grep -qF '$OSO_CEF_TARBALLS' '$fake/calls'"
+check "ssh -t has the terminal as stdin, and no other ssh is made" "[ ! -e '$fake/stdin-errors' ]"
+check "the build runs under caffeinate" "grep -qx 'caffeinate -i -s ssh' '$fake/calls'"
 check "a typed N asks no Go on" "! grep -q 'Go on' '$tmp/out'"
 check "the key was checked, not asked about" \
     "grep -q 'with an encrypted key not in ssh-agent' '$tmp/out' && ! grep -q 'Type yes' '$tmp/out'"
@@ -284,14 +300,14 @@ check "and asked before doing anything" \
     "grep -qF 'Go on? [y/N]' '$tmp/out'"
 fresh
 expect "no N, and no at Go on: stops" 1 "dist-2 at commit" "stopped before anything was done" release n
-check "and nothing is done" "! grep -q '^ssh\\|^scp' '$fake/calls' && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
+check "and nothing is done" "! grep -q '^ssh\\|^sudo' '$fake/calls' && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
 fresh
 git -C "$tmp/work" tag -s -m dist-2 dist-2 "$main" && git -C "$tmp/work" push -q origin dist-2
 expect "no N, dist-2 tagged but not published: resumed" 0 "released dist-2" "" release $'y\nyes'
 check "it said it resumes, and how to publish a dist built already" \
     "grep -q 'resuming dist-2, whose tag' '$tmp/out' && grep -q 'just dist-release 2 publish' '$tmp/out' && grep -q '(resuming)' '$tmp/out'"
 expect "publish with no N" 1 "" "publish needs the N" bash "$script" release publish
-check "the installs went through sudo" "grep -q '^sudo /usr/bin/install -o root -g wheel -m 644' '$fake/calls'"
+check "the install went through sudo" "grep -q '^sudo -k /bin/bash -c SCRIPT' '$fake/calls'"
 check "the signed tag is on origin, at main" \
     "[ \"\$(git -C '$tmp/origin.git' rev-parse 'refs/tags/dist-2^{commit}')\" = '$main' ]"
 check "the tag verifies" "git -C '$tmp/work' verify-tag dist-2 2>/dev/null"
@@ -301,7 +317,7 @@ check "the outputs are kept" "[ -s '$tmp/work/target/dist-release/dist-2.build.l
 : > "$fake/calls"
 expect "run again: the install and the tag are skipped" 0 "dist-2 is on GitHub already" "" \
     release "" 2
-check "run again: nothing copied" "! grep -q '^scp' '$fake/calls'"
+check "run again: no sudo" "! grep -q '^sudo' '$fake/calls'"
 
 : > "$fake/calls"
 expect "publish alone" 0 "released dist-2: the published zip is the one built" "" release "" 2 publish
@@ -345,7 +361,7 @@ expect "signing-key: not a public key" 1 "" "is not an ssh public key" key "$tmp
 
 fresh "$sha"
 expect "a tarball here that is not its line's" 1 "" "does not have the SHA-256 of its line" release yes 2
-check "a tarball not its line's: nothing copied" "! grep -q '^scp' '$fake/calls'"
+check "a tarball not its line's: no sudo" "! grep -q '^sudo' '$fake/calls'"
 
 fresh
 build_out 2 "$main" "$own (self-built, ADR 0266, SHA-256 $sha)" > "$fake/build.out"
@@ -367,7 +383,7 @@ expect "a published zip that is not the built one" 1 "" "is not the built" relea
 fresh
 expect "an N not above the last" 1 "" "N must be above it, not 1" release yes 1
 expect "an N with a leading zero" 1 "" "not a dist number" release yes 02
-check "a wrong N: nothing done" "! grep -q '^ssh\\|^scp' '$fake/calls'"
+check "a wrong N: nothing done" "! grep -q '^ssh\\|^sudo' '$fake/calls'"
 
 fresh
 rm "$fake/dists.txt"
@@ -388,8 +404,19 @@ echo "published dist-3: oso 0.1.0, CEF $own, 1000 bytes, SHA-256 $zip_sha" > "$f
 expect "an N that skips one, after a failed build" 0 "released dist-3" "" release yes 3
 
 fresh
-expect "no OSO_DIST_ADMIN when a tarball is needed" 1 "" "OSO_DIST_ADMIN is not set" \
-    env -u OSO_DIST_ADMIN bash -c "cd '$tmp/work' && PATH='$bin:$PATH' bash '$script' release 2 <<< yes"
+cp "$OSO_CEF_TARBALLS/$(name "$own")" "$fake/cef/$(name "$own")"
+expect "a tarball installed already" 0 "holds CEF $own with its SHA-256 already" "" release yes 2
+check "installed already: no sudo" "! grep -q '^sudo' '$fake/calls'"
+
+fresh
+mkdir -p "$tmp/bin-refuses"
+printf '#!/bin/bash\necho "Sorry, try again." >&2\nexit 1\n' > "$tmp/bin-refuses/sudo"
+chmod +x "$tmp/bin-refuses/sudo"
+echo yes > "$fake/stdin"
+expect "sudo refused: nothing built" 1 "" "installing CEF $own failed; nothing is built" \
+    bash -c "cd '$tmp/work' && PATH='$tmp/bin-refuses:$bin:$PATH' bash '$copy/dist-release.sh' release 2 < '$fake/stdin'"
+check "sudo refused: no tag, no build" \
+    "! grep -q '^ssh' '$fake/calls' && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
 
 # --- The settings file (dist-env.sh), parsed by dist_env in a shell of its own: its line,
 # then the settings as they end up.
@@ -413,7 +440,7 @@ dist_env_file "# the dist settings" "" "OSO_DIST_HOST=dist@b" "  # an indented c
     "SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib"
 expect "settings: from the file, ~/ expanded" 0 "OSO_CEF_TARBALLS=$tmp/home/cef-build/dist" "" settings
 check "settings: each from the file, said so" \
-    "grep -qF 'OSO_DIST_HOST ($env_file), OSO_DIST_REPOSITORY ($env_file), OSO_DIST_ADMIN (unset), OSO_CEF_TARBALLS ($env_file), SSH_SK_PROVIDER ($env_file)' '$tmp/out' && grep -qx 'SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib' '$tmp/out'"
+    "grep -qF 'OSO_DIST_HOST ($env_file), OSO_DIST_REPOSITORY ($env_file), OSO_CEF_TARBALLS ($env_file), SSH_SK_PROVIDER ($env_file)' '$tmp/out' && grep -qx 'SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib' '$tmp/out'"
 expect "settings: the environment wins" 0 "OSO_DIST_HOST (environment)" "" settings OSO_DIST_HOST=dist@a
 check "settings: the environment's value" "grep -qx 'OSO_DIST_HOST=dist@a' '$tmp/out'"
 expect "settings: an empty variable takes the file's" 0 "OSO_DIST_HOST=dist@b" "" settings OSO_DIST_HOST=
@@ -436,6 +463,9 @@ refused_env() {
 }
 refused_env "an unknown key" "line 2: OSO_DIST_KEY is not one of" "OSO_DIST_HOST=dist@b" "OSO_DIST_KEY=x"
 refused_env "PATH" "PATH is not one of" "PATH=/tmp"
+refused_env "OSO_DIST_ADMIN, gone with the Mac mini" \
+    "line 2: OSO_DIST_ADMIN is no longer used (ADR 0272): remove the line" \
+    "OSO_DIST_HOST=dist@oso-dist" "OSO_DIST_ADMIN=admin@host"
 refused_env "a quoted value" "line 1: not KEY=VALUE" 'OSO_DIST_HOST="dist@b"'
 refused_env "a space around =" "not KEY=VALUE" "OSO_DIST_HOST = dist@b"
 refused_env "an empty value" "not KEY=VALUE" "OSO_DIST_HOST="
@@ -449,12 +479,12 @@ rm -rf "$tmp/config"
 
 fresh
 mkdir -p "$(dirname "$env_file")"
-printf 'OSO_DIST_ADMIN=admin@host\n' > "$env_file"
+printf 'OSO_DIST_HOST=dist@host\n' > "$env_file"
 chmod 600 "$env_file"
 echo > "$fake/stdin"
-expect "a release takes OSO_DIST_ADMIN from the file" 0 "released dist-2" "" \
-    env -u OSO_DIST_ADMIN bash -c "cd '$tmp/work' && PATH='$bin:$PATH' bash '$script' release 2 < '$fake/stdin'"
-check "and says so first" "head -n 1 '$tmp/out' | grep -qF 'OSO_DIST_ADMIN ($env_file)'"
+expect "a release takes OSO_DIST_HOST from the file" 0 "released dist-2" "" \
+    env -u OSO_DIST_HOST bash -c "cd '$tmp/work' && PATH='$bin:$PATH' bash '$copy/dist-release.sh' release 2 < '$fake/stdin'"
+check "and says so first" "head -n 1 '$tmp/out' | grep -qF 'OSO_DIST_HOST ($env_file)'"
 rm -rf "$tmp/config"
 
 echo "$runs checks"

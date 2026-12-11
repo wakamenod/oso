@@ -1,0 +1,17 @@
+# The tools the dist build runs besides Rust's and Apple's (ADR 0272): `just`, `minisign` and
+# Zig. dist-setup.sh fetches each archive over HTTPS, checks its SHA-256 here, and installs what
+# it names into /usr/local/oso-dist/tools, root's: `just` and `minisign` into bin/, Zig's folder
+# as zig/. The build runs them from there alone, never from Homebrew, which the admin's own
+# user can change.
+#
+# One line a tool: NAME VERSION URL SHA256 ENTRY, ENTRY being the file or folder taken from the
+# archive. Zig's version must be of the series crates/oso-term/ghostty-vt.lock names.
+#
+# Pinned on 2026-12-11: Zig's tarball checked against its minisign signature with Zig's key
+# (RWSGOq2NVecA2UPNdBUZykf1CCb147pkmdtYxgb3Ti+JO/wCYvhbAb/U, from ziglang.org/download) and
+# against the shasum of ziglang.org's index.json; minisign's zip against its minisign signature
+# with its author's key (RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3); just's
+# tarball against the release's SHA256SUMS, from the same server.
+just 1.52.0 https://github.com/casey/just/releases/download/1.52.0/just-1.52.0-aarch64-apple-darwin.tar.gz 1538caf566c9d8dd99286a21c0e1224b89f6676b70c16a4bcbeb52dd21fc78f5 just
+minisign 0.12 https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-macos.zip 89000b19535765f9cffc65a65d64a820f433ef6db8020667f7570e06bf6aac63 minisign
+zig 0.17.1 https://ziglang.org/download/0.17.1/zig-aarch64-macos-0.17.1.tar.xz 75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d zig-aarch64-macos-0.17.1

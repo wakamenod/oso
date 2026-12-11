@@ -1,21 +1,25 @@
 #!/bin/bash
-# Builds a dist from a tag the author signed, as the Mac mini's `dist` user (ADR 0210).
+# Builds a dist from a tag the author signed, as the `dist` user on the author's Mac (ADR 0210,
+# ADR 0272).
 #
 #   dist-build.sh
-#       The build. sshd runs it as the `dist` user's forced command, and the tag is what the
-#       author typed after the host: `ssh -t dist@HOST dist-N`. It takes nothing else from its
-#       arguments or the environment: the repository is the constant below, the settings
-#       and the allowed signers are root-owned files in /usr/local/etc/oso-dist, and the Rust
-#       toolchain is root-owned in /usr/local/oso-dist. Everything else a build fetches or
-#       caches (Cargo's home, the vendor directory, Zig's caches, temporary files) is new
-#       in its work directory, so nothing one build leaves is used by the next. A self-built
+#       The build. The build's own sshd, on 127.0.0.1 alone, runs it as the `dist` user's
+#       forced command, and the tag is what the author typed after the host: `ssh -t oso-dist
+#       dist-N`. It takes nothing else from its arguments or the environment: the repository is
+#       the constant below, the settings and the allowed signers are root-owned files in
+#       /usr/local/etc/oso-dist, and the Rust toolchain and the tools dist-tools.lock pins
+#       (just, minisign, Zig) are root-owned in /usr/local/oso-dist. Apple's tools are the
+#       Command Line Tools', root's too, never Xcode's in /Applications, which an admin can
+#       rename without sudo (ADR 0272). Everything else a build fetches or caches (Cargo's
+#       home, the vendor directory, Zig's caches, temporary files) is new in its work
+#       directory, so nothing one build leaves is used by the next. A self-built
 #       CEF's tarball, when the tag's packaging/cef/self-builds.txt names one, is taken from
 #       /usr/local/oso-dist/cef, root-owned too, and checked there against the tag's line
 #       (ADR 0266).
-#   dist-build.sh, with `get dist-N` typed: `ssh dist@HOST get dist-N > FILE`
+#   dist-build.sh, with `get dist-N` typed: `ssh oso-dist get dist-N > FILE`
 #       Writes the zip a build of dist-N left in ~/oso-dist/out/dist-N to its output, and
-#       nothing else, for `just dist-publish` on the author's Mac (ADR 0211). It builds,
-#       signs and unlocks nothing.
+#       nothing else, for `just dist-publish`, run as the author's own user (ADR 0211). It
+#       builds, signs and unlocks nothing.
 #   dist-build.sh check-tag URL TAG SIGNERS LAST DIR
 #       Fetches TAG alone from URL into the new repository DIR and checks it as the build does:
 #       its name, an annotated tag that names itself TAG and points at a commit, an ssh
@@ -25,6 +29,10 @@
 #       Prints DIR when it is a folder of self-built CEF tarballs that root alone can write,
 #       nothing when it is missing, and refuses otherwise, as the build does with
 #       /usr/local/oso-dist/cef (ADR 0266). dist-build-test.sh tests it.
+#   dist-build.sh root-tree DIR
+#       Passes when root owns DIR and all in it, links aside, and no one else can write any of
+#       it, as the build asks of the tools and the Command Line Tools (ADR 0272).
+#       dist-build-test.sh tests it.
 #   dist-build.sh dot-names
 #       The names starting with `.` that the dist user's home may hold, one a line: those macOS
 #       and a shell make. Any other stops a build; `dist-setup.sh clean-home` moves them away.
@@ -39,6 +47,10 @@ etc=/usr/local/etc/oso-dist
 toolchain=/usr/local/oso-dist
 # Self-built CEF tarballs, put there by an admin (ADR 0266; docs/dev/dist-build.md).
 cef_self=$toolchain/cef
+# just, minisign (bin/) and Zig (zig/), installed by an admin from dist-tools.lock (ADR 0272).
+tools=$toolchain/tools
+# Apple's compilers, linker, git, notarytool and stapler: the Command Line Tools, root's.
+developer=/Library/Developer/CommandLineTools
 
 die() {
     echo "error: $*" >&2
@@ -109,6 +121,16 @@ root_only() {
         || die "$1 must belong to root and be writable by root alone (docs/dev/dist-build.md)"
 }
 
+# Root owns `dir` and all in it (links aside), and nobody else can write any of it.
+root_tree() {
+    local dir=$1 found
+    [ -d "$dir" ] && [ ! -L "$dir" ] || die "$dir is not a folder"
+    root_only "$dir"
+    found=$(find "$dir" \( ! -user 0 -o -perm -020 -o -perm -002 \) ! -type l -print -quit)
+    [ -z "$found" ] \
+        || die "$found must belong to root and be writable by root alone (docs/dev/dist-build.md)"
+}
+
 # The folder of self-built CEF tarballs (ADR 0266), if there is one: a directory, not a link,
 # that root alone can write, holding only such files. Prints it, or nothing when it is missing.
 cef_self_dir() {
@@ -127,21 +149,29 @@ cef_self_dir() {
 }
 
 build() {
-    export PATH=$toolchain/cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin
-    export RUSTUP_HOME=$toolchain/rustup
+    # Nothing from Homebrew or /usr/local/bin: on the author's Mac the author's user can change
+    # them (ADR 0272).
+    export PATH=$toolchain/cargo/bin:$tools/bin:$tools/zig:/usr/bin:/bin:/usr/sbin:/sbin
+    export RUSTUP_HOME=$toolchain/rustup DEVELOPER_DIR=$developer ZIG=$tools/zig/zig
     umask 077
     # state, work and keychain stay global: the EXIT trap reads them after build returns.
     local tag n self identity="" profile="" key value last commit zips cef_dir
     [ "$(id -u)" != 0 ] || die "never as root"
-    [ -t 0 ] || die "needs a terminal for the keychain's password: ssh -t HOST dist-N"
+    [ -t 0 ] || die "needs a terminal for the keychain's password: ssh -t oso-dist dist-N"
     tag=${SSH_ORIGINAL_COMMAND:-}
     n=$(tag_number "$tag")
     self=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")
     for key in "$self" "$(dirname "$self")" "$etc" "$etc/settings" "$etc/allowed_signers" \
         "$toolchain" "$toolchain/cargo" "$toolchain/cargo/bin" "$RUSTUP_HOME" \
-        "$RUSTUP_HOME/toolchains" "$RUSTUP_HOME/update-hashes"; do
+        "$RUSTUP_HOME/toolchains" "$RUSTUP_HOME/update-hashes" "$developer" \
+        "$(dirname "$developer")" /Library /usr/local/libexec /usr/local/etc /usr/local /usr /; do
         root_only "$key"
     done
+    for key in "$tools/bin/just" "$tools/bin/minisign" "$tools/zig/zig" "$developer/usr/bin/clang"; do
+        [ -x "$key" ] || die "no $key: an admin runs dist-setup.sh (docs/dev/dist-build.md)"
+    done
+    root_tree "$tools"
+    root_tree "$developer"
     while read -r key value; do
         case $key in
             identity) identity=$value ;;
@@ -236,6 +266,7 @@ case "${1:-}:$#" in
         esac ;;
     check-tag:6) shift; check_tag "$@" ;;
     cef-self-dir:2) shift; cef_self_dir "$@" ;;
+    root-tree:2) shift; root_tree "$@" ;;
     dot-names:1) dot_names ;;
     *) die "usage: see the comment at the top of $0" ;;
 esac

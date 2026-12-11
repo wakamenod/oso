@@ -1979,13 +1979,21 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   CI neither signs nor notarizes. A dist holds `Contents/Resources/distribution`,
   and its CEF updater then only reads the list: no build is fetched, kept or
   signed on a Mac that holds no key.
-- A dist is built on the Mac mini by a macOS user of its own, `dist`, whose
-  login keychain alone holds the Developer ID key (codesign only) and the
-  notary profile (an API key that cannot sign), locked whenever no build runs
-  (ADR 0210, [dist-build.md](dist-build.md)). The author reaches it only by
-  ssh, where sshd forces one root-owned command; its settings, the allowed
-  signers and the login keys are root-owned too, so nothing `dist` writes
-  changes what runs. It builds only a `dist-N` tag fetched alone from the
+- A dist is built on the author's own Mac by a standard macOS user of its own,
+  `dist`, whose login keychain alone holds the Developer ID key (codesign only,
+  made in that home and never exported) and the notary profile (an API key
+  that cannot sign), locked whenever no build runs; its password is not the
+  user's login password (ADR 0210, ADR 0272, [dist-build.md](dist-build.md)).
+  The author's own user, where agents run, never holds them. The author reaches
+  `dist` only by ssh to an sshd of its own that launchd runs on 127.0.0.1
+  alone (Remote Login stays off, and denies `dist` if turned on), which forces
+  one root-owned command; its settings, the allowed signers and the login keys
+  are root-owned too, so nothing `dist` writes changes what runs. Nothing the
+  author's user can write reaches the build either: `just`, `minisign` and Zig
+  are root-owned copies pinned by SHA-256 in `dist-tools.lock`, Apple's tools
+  are the Command Line Tools' (never Xcode in the admin-writable
+  `/Applications`), every home is 700, and the setup runs only from a clone
+  root owns. It builds only a `dist-N` tag fetched alone from the
   public repository: an annotated tag that names itself, with an ssh signature
   that the allowed signers (the author's key) accept, checked by git with none
   of the system's or `dist`'s settings, and N above the last build. Nothing is
@@ -1996,11 +2004,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   macOS's and a shell's history, which git or curl would read, stops the build.
   Accepted risk: a dependency's build script runs as `dist` with the keychain
   unlocked; it can also write elsewhere in `dist`'s home (`~/Library`), which a
-  later build reads by no way known.
-- A dist is published by the author from their own Mac (`just dist-publish N`,
+  later build reads by no way known. Accepted risk (ADR 0272): the author's user
+  is an admin of the same Mac, so code that gets root there, through the
+  author's typed password or a macOS privilege escalation, reaches the key.
+- A dist is published by the author as their own user (`just dist-publish N`,
   ADR 0211): it takes the zip with the forced command's one other word,
   `get dist-N`, which only reads a finished build's zip, so `dist` holds no
-  GitHub credentials. It checks the zip again apart from the Mac that made it
+  GitHub credentials. It checks the zip again as another user than the one
+  that made it
   (the signature, the ticket, Gatekeeper's "Notarized Developer ID", the dist
   mark, the version), then publishes it to a private repository with the
   author's own `gh` login: a draft release, read back, the line added to
