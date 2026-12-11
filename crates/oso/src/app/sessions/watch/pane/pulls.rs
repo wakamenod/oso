@@ -16,7 +16,9 @@ use oso_core::project::same_place;
 use crate::app::App;
 use crate::app::sessions::watch::Watch;
 use crate::sessions::identity::SessionId;
-use crate::sessions::spaces::pulls::{Found, HeldWorktree, PullState, SpacePull, SpacePulls};
+use crate::sessions::spaces::pulls::{
+    Found, HeldWorktree, Judged, PullState, SpacePull, SpacePulls,
+};
 use crate::sessions::spaces::stored::now_ms;
 use crate::sessions::worktree::git::MergedPr;
 use crate::sessions::worktree::jobs::TreeRead;
@@ -59,6 +61,7 @@ impl App {
                 },
                 created: None,
                 ended: None,
+                judged: None,
             };
             for worktree in held.iter().filter(|w| w.branch == open.branch) {
                 self.watch.pulls.seen(&read.repo, &found, worktree, now);
@@ -70,19 +73,26 @@ impl App {
                 Err(why) => log::info!("pull request #{number} was not read again: {why}"),
             }
         }
+        for judged in &read.judged {
+            self.watch.pulls.judged(&read.repo, judged, now);
+        }
+        if let Some(why) = &read.fetch_failed {
+            log::info!("the landing branches were not fetched: {why}");
+        }
         for worktree in &held {
             (self.watch.pulls).name_sessions(&worktree.path, &worktree.sessions);
         }
     }
 
     /// A listing's or a removal's merged test found that `pull`, of `repo`, merged `branch`, the
-    /// branch of the worktree at `path`: it goes into the record of the space that holds it.
+    /// branch of the worktree at `path`, and whether its work `landed` (ADR 0275): it goes into
+    /// the record of the space that holds it.
     pub(in crate::app) fn merged_pull(
         &mut self,
         path: &Path,
         repo: &str,
         branch: &str,
-        pull: &MergedPr,
+        (pull, landed): (&MergedPr, bool),
     ) {
         let Some(held) = self.held_worktree_at(path, branch) else {
             return;
@@ -94,6 +104,13 @@ impl App {
             state: PullState::Merged,
             created: pull.created,
             ended: pull.merged_at,
+            judged: Some(Judged {
+                number: pull.number,
+                landed,
+                base: pull.base.clone(),
+                head: pull.head.clone(),
+                merge: pull.merge.clone(),
+            }),
         };
         if self.watch.pulls.seen(repo, &found, &held, now_ms()) {
             // The tree's last read may still list it open: its row says merged at once.

@@ -93,6 +93,8 @@ fn space_with_a_worktree() -> (Flow, PathBuf, PathBuf) {
         &flow.repo,
         &["remote", "set-url", "origin", "https://github.com/o/r.git"],
     );
+    // A landed judgment's fetch (ADR 0275) of that address fails at once, with no network.
+    flow.git(&flow.repo, &["config", "protocol.https.allow", "never"]);
     let bin = flow.scratch.path().join("bin");
     stand_in_gh(&bin);
     fs::write(bin.join("tip"), tip.trim()).unwrap();
@@ -125,7 +127,7 @@ fn worktrees_until(app: &mut App, readme: &serde_json::Value, what: &str, part: 
     });
 }
 
-/// The worktree's row in `*Spaces*` says its pull request merged, and `y` on it copies the
+/// The worktree's row in `*Spaces*` says its pull request landed, and `y` on it copies the
 /// address; `q` goes back.
 fn row_copies(app: &mut App) {
     let text = |state: &serde_json::Value| {
@@ -135,13 +137,13 @@ fn row_copies(app: &mut App) {
             .to_owned()
     };
     app.send_keys("C-c a s");
-    let state = app.wait_for("the row's merged line", |state| {
-        state["buffer"]["name"] == "*Spaces*" && text(state).contains("PR #7 merged")
+    let state = app.wait_for("the row's landed line", |state| {
+        state["buffer"]["name"] == "*Spaces*" && text(state).contains("PR #7 landed")
     });
     let rows = text(&state);
     let at = rows
         .lines()
-        .position(|row| row.contains("PR #7 merged"))
+        .position(|row| row.contains("PR #7 landed"))
         .unwrap();
     point_at(app, at);
     app.send_keys("y");
@@ -180,7 +182,7 @@ fn a_space_s_pull_request_is_listed_open_then_merged_and_past_its_worktree() {
     // Merged on GitHub: the worktrees' merged test finds it, and the list says so.
     fs::write(bin.join("merged"), "").unwrap();
     worktrees_until(&mut app, &readme, "the merge", "merged (pull request #7)");
-    list_until(&mut app, "the merged pull request", "#7  merged ");
+    list_until(&mut app, "the merged pull request", "#7  landed ");
     row_copies(&mut app);
 
     // Its worktree removed, it stays listed, its session's name saying so.
@@ -199,7 +201,7 @@ fn a_space_s_pull_request_is_listed_open_then_merged_and_past_its_worktree() {
     });
     let lines = list_until(&mut app, "the gone worktree", "side-work (gone)");
     assert!(
-        lines.iter().any(|line| line.contains("#7  merged ")),
+        lines.iter().any(|line| line.contains("#7  landed ")),
         "{lines:?}"
     );
 

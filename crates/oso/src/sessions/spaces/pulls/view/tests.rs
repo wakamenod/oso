@@ -30,6 +30,11 @@ fn pull(number: u64, state: PullState, ended: Option<u64>) -> SpacePull {
         worktree: PathBuf::from(format!("/src/r/.claude/worktrees/b{number}")),
         sessions: vec![(id, format!("s{number}"))],
         read: NOW - 60_000,
+        base: None,
+        head: None,
+        merge: None,
+        landed: None,
+        judged: None,
     }
 }
 
@@ -157,4 +162,29 @@ proptest! {
         prop_assert_eq!(laid.targets.len(), 1);
         prop_assert_eq!(laid.targets[0].0, 2);
     }
+}
+
+/// A merged line says whether it landed, and how old a judgment that it has not is (ADR 0275).
+#[test]
+fn a_merged_line_says_whether_it_landed() {
+    let mut short = pull(1, PullState::Merged, Some(1_796_550_000));
+    short.base = Some("develop".to_owned());
+    short.judged = Some(NOW - 5 * 60_000);
+    let mut landed = pull(2, PullState::Merged, Some(1_796_550_000));
+    landed.landed = Some(1_796_560_000);
+    landed.judged = Some(NOW - 60_000);
+    let pulls = [short, landed];
+    let laid = lay_out(&[section(&pulls)], &seen(&|_| None, &|_| false));
+    let line = |n: u64| {
+        let lines: Vec<&str> = laid.text.lines().collect();
+        lines[laid.targets.iter().find(|(_, t)| t.number == n).unwrap().0].to_owned()
+    };
+    let short = line(1);
+    assert!(
+        short.contains("merged into develop, not landed 12-06 18:40, checked 5 min ago"),
+        "{short}"
+    );
+    let landed = line(2);
+    assert!(landed.contains("  landed 12-06 18:40  "), "{landed}");
+    assert!(!landed.contains("checked"), "{landed}");
 }

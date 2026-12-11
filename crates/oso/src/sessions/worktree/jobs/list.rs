@@ -216,6 +216,7 @@ fn judge_again(
                 repo: github.as_str().to_owned(),
                 branch: row.branch.clone(),
                 pull: pull.clone(),
+                landed: merged.is_landed(),
             });
         }
         send(Report::Merged {

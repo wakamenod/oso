@@ -15,8 +15,9 @@ use oso_platform::process::Executable;
 
 use super::super::checks::{self, Check, Depth, Held, Removal};
 use super::super::facts::RepoFacts;
+use super::super::git::MergedPr;
 use super::super::landing;
-use super::super::merged::{self, Integrated, Merged, Promoted};
+use super::super::merged::{self, Integrated, Merged, Promoted, PullJudge};
 use super::Scratch;
 use crate::git::Gh;
 
@@ -382,4 +383,75 @@ fn with_no_landing_branch_a_removal_asks() {
     assert!(!found.is_landed(), "{found:?}");
     let asks = s.removal(&path, &Held::default(), None);
     assert!(matches!(asks, Ok(Removal::Unmerged(_))), "{asks:?}");
+}
+
+/// A space's merged pull request, its worktree gone or not, is judged as a worktree's work is
+/// (ADR 0275): its base a landing branch; its merge commit in one; or its integration branch
+/// brought into one by a later pull request, a squash's too. Else it is merged, not landed.
+#[test]
+fn a_recorded_pull_request_is_judged_by_its_base_merge_commit_or_promotion() {
+    let s = Scratch::new("landed-record");
+    s.with_origin();
+    worked(&s, "feat");
+    s.git(&["push", "-q", "origin", "feat"]);
+    s.git(&["branch", "develop", "main"]);
+    on(
+        &s,
+        "develop",
+        &[
+            &["merge", "-q", "--squash", "feat"],
+            &["commit", "-q", "-m", "squash feat"],
+        ],
+    );
+    s.git(&["push", "-q", "origin", "develop"]);
+    s.git(&["remote", "set-url", "origin", "https://github.com/o/r.git"]);
+    let repo = s.repo();
+    let head = merged::tip(&repo, "feat").unwrap();
+    let squashed = commit(&s, "develop");
+    let recorded = |base: &str, merge: Option<&str>| MergedPr {
+        number: 7,
+        head: head.clone(),
+        base: base.to_owned(),
+        title: String::new(),
+        created: None,
+        merged_at: None,
+        merge: merge.map(str::to_owned),
+    };
+    let facts = s.facts();
+    let gh = gh_by_head(&s, &[]);
+    let judge = PullJudge::new(&repo, Some(&gh), &facts).unwrap();
+    assert!(judge.pull(&recorded("main", None)).is_landed());
+    let short = judge.pull(&recorded("develop", Some(&squashed)));
+    assert!(matches!(short, Merged::Integrated(_)), "{short:?}");
+    assert_eq!(
+        short.how(),
+        "merged into origin/develop (pull request #7), not yet in origin/main"
+    );
+    let gone = PullJudge::new(&repo, None, &facts).unwrap();
+    let unknown = gone.pull(&recorded("develop", Some(&squashed)));
+    assert!(
+        !unknown.is_landed() && unknown.how().contains("gh is not found"),
+        "{unknown:?}"
+    );
+
+    // develop squashed into main by pull request #9.
+    s.git(&["merge", "-q", "--squash", "develop"]);
+    s.git(&["commit", "-q", "-m", "release"]);
+    let gh = gh_by_head(&s, &[("develop", pull(9, &squashed, "main", None))]);
+    let judge = PullJudge::new(&repo, Some(&gh), &facts).unwrap();
+    let found = judge.pull(&recorded("develop", Some(&squashed)));
+    assert!(
+        matches!(&found, Merged::Promoted(promoted) if promoted.by == Some(9)),
+        "{found:?}"
+    );
+
+    // develop merged into main and pushed: its merge commit is in main, no gh needed.
+    s.git(&["update-ref", "refs/remotes/origin/main", &squashed]);
+    let facts = s.facts();
+    let gone = PullJudge::new(&repo, None, &facts).unwrap();
+    let found = gone.pull(&recorded("develop", Some(&squashed)));
+    assert!(
+        matches!(&found, Merged::Promoted(promoted) if promoted.by.is_none()),
+        "{found:?}"
+    );
 }

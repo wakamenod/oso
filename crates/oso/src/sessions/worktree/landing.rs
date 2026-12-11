@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::git::Repo;
-use crate::git::GitError;
+use crate::git::{GitError, plain_branch};
 
 /// The landing branches when nothing is set, before the remote's `HEAD`.
 pub const DEFAULT_LANDING: [&str; 2] = ["main", "master"];
@@ -192,23 +192,6 @@ fn last_line(said: &[u8]) -> String {
             || "git gave no reason".to_owned(),
             |line| crate::git::printable(line, 200),
         )
-}
-
-/// Whether `name` is a branch name a fetch's refspec can carry as it is: letters, digits and
-/// `-._/`, no empty, dotted or `.lock` part, no `..`, not starting with `-`, at most 255 bytes.
-pub fn plain_branch(name: &str) -> bool {
-    let chars = (name.bytes()).all(|b| b.is_ascii_alphanumeric() || b"-._/".contains(&b));
-    chars
-        && !name.is_empty()
-        && name.len() <= 255
-        && !name.starts_with('-')
-        && !name.contains("..")
-        && name.split('/').all(|part| {
-            !part.is_empty()
-                && !part.starts_with('.')
-                && !part.ends_with('.')
-                && !part.ends_with(".lock")
-        })
 }
 
 /// Whether `remote` is a remote name a fetch can take as its first word: not an option, no

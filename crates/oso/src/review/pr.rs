@@ -35,7 +35,7 @@ use serde_json::Value;
 
 use super::scope::{New, ScopeError, Sides, merge_base};
 use crate::git::{GH_LIMIT, Gh, Git, GitError, Id, MAX_GH};
-use crate::git::{PullTarget, empty_hooks, list_worktrees, own_line, printable};
+use crate::git::{PullTarget, empty_hooks, list_worktrees, own_line, plain_branch, printable};
 
 /// The fields of `gh pr view --json` a review of a pull request reads.
 const SIDES_FIELDS: &str =
@@ -391,25 +391,6 @@ fn missing(git: &Git, sides: &PrSides) -> Result<Vec<String>, ScopeError> {
         wanted.push(format!("refs/heads/{}", sides.base_branch));
     }
     Ok(wanted)
-}
-
-/// Whether `name` is a branch's name of plain characters, which a refspec reads as that branch
-/// alone: ASCII letters, digits and `-._/`, as GitHub's base branches are, so no `:`, `+`, `*`,
-/// `^`, `@` or space; no `-` first; and none of the parts git refuses (an empty part, one
-/// starting with `.` or ending with `.` or `.lock`, `..`).
-fn plain_branch(name: &str) -> bool {
-    let chars = (name.bytes()).all(|b| b.is_ascii_alphanumeric() || b"-._/".contains(&b));
-    chars
-        && !name.is_empty()
-        && name.len() <= 255
-        && !name.starts_with('-')
-        && !name.contains("..")
-        && name.split('/').all(|part| {
-            !part.is_empty()
-                && !part.starts_with('.')
-                && !part.ends_with('.')
-                && !part.ends_with(".lock")
-        })
 }
 
 /// The arguments of the fetch of `wanted` from `remote`.

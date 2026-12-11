@@ -271,7 +271,8 @@ impl App {
                 repo,
                 branch,
                 pull,
-            } => self.merged_pull(&path, &repo, &branch, &pull),
+                landed,
+            } => self.merged_pull(&path, &repo, &branch, (&pull, landed)),
             Report::Checked {
                 token,
                 path,

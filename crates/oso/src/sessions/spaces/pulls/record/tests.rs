@@ -1,5 +1,6 @@
-//! The `space-pulls` file: what is written is read back, a bad line is left out, another
-//! instance's lines are kept, and a file that may not be read is not replaced. Any bytes, and
+//! The `space-pulls-2` file: what is written is read back, a bad line is left out, another
+//! instance's lines are kept, and a file that may not be read is not replaced. Version 1's file
+//! is read while version 2's is missing, and never written. Any bytes, and
 //! lines made from the format's parts, parse within the caps.
 //!
 //! Must not depend on: `app`; these use a scratch directory of their own.
@@ -9,7 +10,7 @@ use std::path::PathBuf;
 
 use proptest::prelude::*;
 
-use super::{FILE, MAX_BYTES, line, parse, parse_line, read, write};
+use super::{FILE, FIRST, MAX_BYTES, line, parse, parse_line, read, write};
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::pulls::{MAX_ALL, PullState, SpacePull};
@@ -57,6 +58,11 @@ fn pull(n: u8, number: u64) -> SpacePull {
         worktree: PathBuf::from(format!("/src/r/.claude/worktrees/b{number}")),
         sessions: vec![(id, "worker".to_owned())],
         read: 1_794_512_815_000,
+        base: None,
+        head: None,
+        merge: None,
+        landed: None,
+        judged: None,
     }
 }
 
@@ -105,11 +111,66 @@ fn a_bad_line_is_left_out() {
         ("space", "\"nope\""),
         ("sessions", "[[\"x\",\"y\"]]"),
         ("created", "\"soon\""),
+        ("base", "\"-x\""),
+        ("head", "\"abc\""),
+        ("merge", "7"),
+        ("judged", "\"now\""),
     ] {
         let mut value: serde_json::Value = serde_json::from_str(&good).unwrap();
         value[key] = serde_json::from_str(bad).unwrap();
         assert_eq!(parse_line(value.to_string().as_bytes()), None, "{key}");
     }
+}
+
+/// A merged pull request's base, commits and landing go both ways; `landed` needs its time.
+#[test]
+fn a_landed_one_is_written_and_read_back() {
+    let mut landed = pull(1, 4);
+    landed.base = Some("develop".into());
+    landed.head = Some("a".repeat(40));
+    landed.merge = Some("b".repeat(40));
+    landed.landed = Some(1_796_500_000);
+    landed.judged = Some(1_796_500_000_123);
+    let text = line(&landed).unwrap();
+    assert!(text.contains("\"state\":\"landed\""), "{text}");
+    assert_eq!(parse_line(text.as_bytes()), Some(landed));
+    let mut value: serde_json::Value = serde_json::from_str(&text).unwrap();
+    value.as_object_mut().unwrap().remove("landed");
+    assert_eq!(parse_line(value.to_string().as_bytes()), None);
+}
+
+/// Version 2 has a file of its own under a version line: version 1's, which an older build
+/// reads and writes, is read only while it is missing, and left as it was.
+#[test]
+fn version_one_s_file_is_read_until_version_two_s_is_written() {
+    let scratch = Scratch::new("versions");
+    let dir = scratch.oso();
+    std::fs::create_dir_all(&dir).unwrap();
+    let private = std::os::unix::fs::PermissionsExt::from_mode(0o700);
+    std::fs::set_permissions(&dir, private).unwrap();
+    let old = format!("{}\n", line(&pull(1, 1)).unwrap());
+    std::fs::write(dir.join(FIRST), &old).unwrap();
+    assert_eq!(read(&dir), vec![pull(1, 1)]);
+
+    let mut landed = pull(1, 1);
+    landed.landed = Some(5);
+    write(
+        &dir,
+        std::slice::from_ref(&landed),
+        &HashSet::from([space(1)]),
+    )
+    .unwrap();
+    assert_eq!(std::fs::read_to_string(dir.join(FIRST)).unwrap(), old);
+    let written = std::fs::read_to_string(dir.join(FILE)).unwrap();
+    assert!(written.starts_with("{\"version\":2}\n"), "{written}");
+    assert_eq!(read(&dir), vec![landed]);
+
+    // Another version's file is neither read nor replaced.
+    let later = "{\"version\":3}\n";
+    std::fs::write(dir.join(FILE), later).unwrap();
+    assert!(read(&dir).is_empty());
+    assert!(write(&dir, &[pull(1, 2)], &HashSet::new()).is_err());
+    assert_eq!(std::fs::read_to_string(dir.join(FILE)).unwrap(), later);
 }
 
 #[test]
@@ -149,11 +210,13 @@ proptest! {
         branch in "[a-z0-9/._-]{1,40}",
         number in 1u64..100_000,
         state in 0usize..4,
+        judged in proptest::option::of(0u64..u64::MAX / 2),
     ) {
         let mut p = pull(3, number);
         p.title = title.chars().take(crate::sessions::spaces::pulls::MAX_TITLE).collect();
         p.branch = branch;
         p.state = [PullState::Open, PullState::Draft, PullState::Merged, PullState::Closed][state];
+        p.judged = judged;
         let text = line(&p).unwrap();
         prop_assert_eq!(parse_line(text.as_bytes()), Some(p));
     }

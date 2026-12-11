@@ -22,6 +22,8 @@
 //!   landing branch; or a merged pull request from that integration branch into a landing
 //!   branch has a head the work leads to, which covers a squash of the integration branch
 //!   ([`Merged::Promoted`]).
+//! - **A pull request of a space's record** ([`PullJudge`], in `promotion`): landed by its
+//!   base, its merge commit or a promotion, as a worktree's is; its worktree may be gone.
 //! - No remote, a branch never pushed, or no `gh` when ancestry is not enough: not merged,
 //!   saying which.
 //! - **A session's work** at a turn's end ([`work_merged`]): its review snapshot is the tree of
@@ -35,9 +37,12 @@ use super::facts::{MAIN_BRANCHES, RepoFacts, main_lines};
 use super::git::{MAX_LISTING, MAX_NAMES, MergedPr, Repo, merged_pulls, run};
 use super::porcelain;
 use crate::git::Gh;
-use crate::git::GhRepo;
 use crate::git::MAX_SHORT;
 use crate::git::{Id, trim_line};
+use promotion::{Promoting, full_id, leads_to, promoted};
+
+mod promotion;
+pub use promotion::PullJudge;
 
 /// The most bytes of a branch's reflog read.
 const MAX_REFLOG: usize = 1024 * 1024;
@@ -463,22 +468,17 @@ pub fn by_pull_request(repo: &Repo, gh: &Gh, facts: &RepoFacts, branch: &str, ti
     if let Some(pull) = holding.iter().find(|pull| landing.contains(&pull.base)) {
         return Merged::PullRequest(Box::new((*pull).clone()));
     }
-    let promoting = Promoting {
-        repo,
-        gh,
-        github,
-        landing: &landing,
-    };
+    let promoting = Promoting::new(repo, gh, github, landing.clone());
     for pull in &holding {
         let into = format!("{remote}/{}", pull.base);
         if let Some(merge) = pull.merge.as_deref().filter(|m| full_id(m))
             && containing(repo, merge, &facts.landing).is_some()
         {
-            return promoted(Some(pull), into, None);
+            return promoted(Some(*pull), into, None);
         }
         let carried = pull.merge.as_deref().filter(|m| full_id(m)).unwrap_or(tip);
         if let Some(by) = promoting.by(&pull.base, carried) {
-            return promoted(Some(pull), into, Some(by));
+            return promoted(Some(*pull), into, Some(by));
         }
     }
     if let Some(pull) = holding.first() {
@@ -493,54 +493,6 @@ pub fn by_pull_request(repo: &Repo, gh: &Gh, facts: &RepoFacts, branch: &str, ti
         return integrated(facts, into, None);
     }
     Merged::No("not merged: no merged pull request holds its tip".to_owned())
-}
-
-/// Landed through the integration branch `into`, merged there by `pull` if one did, brought
-/// on by pull request `by` if that is how it was found.
-fn promoted(pull: Option<&&MergedPr>, into: String, by: Option<u64>) -> Merged {
-    Merged::Promoted(Box::new(Promoted {
-        pull: pull.map(|pull| (**pull).clone()),
-        into,
-        by,
-    }))
-}
-
-/// What asks `gh` whether an integration branch was brought into a landing branch.
-struct Promoting<'a> {
-    repo: &'a Repo,
-    gh: &'a Gh,
-    github: &'a GhRepo,
-    /// The landing branches, by their names on the remote `github` is.
-    landing: &'a HashSet<String>,
-}
-
-impl Promoting<'_> {
-    /// The number of a merged pull request from `base`, an integration branch, into a landing
-    /// branch whose head `commit` leads to, if `gh` knows one: `commit` landed with it, by a
-    /// merge or a squash. Its head must be a commit here, as a fetch of `base` brings.
-    fn by(&self, base: &str, commit: &str) -> Option<u64> {
-        if self.landing.contains(base) {
-            return None;
-        }
-        let pulls = merged_pulls(self.gh, self.github, base, self.repo.hooks()).ok()?;
-        (pulls.iter())
-            .filter(|pull| self.landing.contains(&pull.base))
-            .find(|pull| pull.head == commit || leads_to(self.repo, commit, &pull.head))
-            .map(|pull| pull.number)
-    }
-}
-
-/// Whether `id` is a full commit id.
-fn full_id(id: &str) -> bool {
-    id.len() >= 40 && id.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-/// Whether `tip` is an ancestor of `head`, a commit this repository has.
-fn leads_to(repo: &Repo, tip: &str, head: &str) -> bool {
-    if !head.bytes().all(|b| b.is_ascii_hexdigit()) || head.len() < 40 {
-        return false;
-    }
-    repo.git().is_ancestor(tip, head).unwrap_or(false)
 }
 
 /// The commit a branch's tip is, by its full name.

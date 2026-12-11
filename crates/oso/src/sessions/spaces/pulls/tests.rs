@@ -9,8 +9,9 @@ use std::time::{Duration, SystemTime};
 use proptest::prelude::*;
 
 use super::{
-    Found, HeldWorktree, MAX_ALL, MAX_FOLLOWED, MAX_PER_SPACE, MAX_TITLE, PullState, SpacePull,
-    SpacePulls, first_of, made_after, runs_pr_create, to_follow,
+    Found, HeldWorktree, Judged, MAX_ALL, MAX_FOLLOWED, MAX_JUDGED, MAX_PER_SPACE, MAX_TITLE,
+    PullState, ReadAsked, SpacePull, SpacePulls, ToJudge, first_of, made_after, runs_pr_create,
+    to_follow,
 };
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
@@ -51,6 +52,7 @@ fn found(number: u64, branch: &str, state: PullState, created: Option<u64>) -> F
         state,
         created,
         ended: (!state.is_open()).then_some(created.unwrap_or(0) + 10),
+        judged: None,
     }
 }
 
@@ -63,6 +65,9 @@ fn status(number: u64, branch: &str, state: PullState) -> PullStatus {
         cross: false,
         created: Some(1_000),
         ended: (!state.is_open()).then_some(2_000),
+        base: None,
+        head: None,
+        merge: None,
     }
 }
 
@@ -333,6 +338,11 @@ fn the_whole_record_is_bounded() {
             worktree: PathBuf::from("/w"),
             sessions: Vec::new(),
             read: 0,
+            base: None,
+            head: None,
+            merge: None,
+            landed: None,
+            judged: None,
         });
     }
     let pulls = SpacePulls::recalled(items);
@@ -367,4 +377,123 @@ proptest! {
         prop_assert!(kept.chars().count() <= MAX_TITLE);
         prop_assert!(title.starts_with(kept.as_str()));
     }
+}
+
+fn judged(number: u64, base: &str, landed: bool) -> Judged {
+    Judged {
+        number,
+        landed,
+        base: base.to_owned(),
+        head: "a".repeat(40),
+        merge: Some("b".repeat(40)),
+    }
+}
+
+/// A merged pull request says on its row whether it landed once judged, and stays landed
+/// (ADR 0275).
+#[test]
+fn a_merged_one_is_judged_landed_once_and_stays_so() {
+    let mut pulls = SpacePulls::default();
+    let worktree = held(1, "feat", None);
+    pulls.seen(
+        REPO,
+        &found(5, "feat", PullState::Merged, Some(100)),
+        &worktree,
+        1_000,
+    );
+    let line = |pulls: &SpacePulls| pulls.ended_lines()[worktree.path.as_path()].clone();
+    assert_eq!(line(&pulls), "PR #5 merged");
+    assert_eq!(pulls.to_judge(&worktree.root).len(), 1);
+
+    pulls.judged(REPO, &judged(5, "develop", false), 60_000);
+    assert_eq!(line(&pulls), "PR #5 merged into develop, not landed");
+    let kept = &pulls.all()[0];
+    assert_eq!((kept.judged, kept.landed), (Some(60_000), None));
+    assert_eq!(kept.head.as_deref(), Some("a".repeat(40).as_str()));
+
+    pulls.judged(REPO, &judged(5, "develop", true), 120_000);
+    assert_eq!(line(&pulls), "PR #5 landed");
+    assert_eq!(pulls.all()[0].landed, Some(120));
+    assert!(pulls.to_judge(&worktree.root).is_empty());
+    pulls.judged(REPO, &judged(5, "develop", false), 180_000);
+    assert_eq!(
+        pulls.all()[0].landed,
+        Some(120),
+        "a landed one stays landed"
+    );
+    let again = found(5, "feat", PullState::Merged, Some(100));
+    pulls.seen(REPO, &again, &worktree, 240_000);
+    assert_eq!(
+        line(&pulls),
+        "PR #5 landed",
+        "a later read keeps what was judged"
+    );
+}
+
+/// A worktree's merged test says at once whether its pull request landed.
+#[test]
+fn a_worktree_s_merged_test_records_whether_it_landed() {
+    let mut pulls = SpacePulls::default();
+    let worktree = held(1, "feat", None);
+    let mut merged = found(5, "feat", PullState::Merged, Some(100));
+    merged.judged = Some(judged(5, "main", true));
+    pulls.seen(REPO, &merged, &worktree, 5_000);
+    assert_eq!(pulls.all()[0].word(), "landed");
+    assert_eq!(pulls.all()[0].base.as_deref(), Some("main"));
+    // A judgment of an open one is not taken.
+    let mut open = found(6, "feat", PullState::Open, Some(100));
+    open.judged = Some(judged(6, "main", true));
+    pulls.seen(REPO, &open, &worktree, 5_000);
+    let six = pulls.all().iter().find(|p| p.number == 6).unwrap();
+    assert_eq!((six.landed, six.judged), (None, None));
+}
+
+/// A read judges at most eight, those judged longest ago first; it asks `gh` again for the
+/// base and head the record lacks, and judges only those it knows them of, what `gh` says now
+/// first.
+#[test]
+fn a_read_judges_what_it_knows_the_base_and_head_of() {
+    let mut pulls = SpacePulls::default();
+    let worktree = held(1, "feat", None);
+    for n in 1..=(MAX_JUDGED as u64 + 2) {
+        pulls.seen(
+            REPO,
+            &found(n, "feat", PullState::Merged, Some(100 + n)),
+            &worktree,
+            1,
+        );
+    }
+    pulls.judged(REPO, &judged(10, "develop", false), 50);
+    let asked = pulls.to_judge(&worktree.root);
+    assert_eq!(asked.len(), MAX_JUDGED);
+    assert!(
+        !asked.iter().any(|one| one.number == 10),
+        "judged most recently"
+    );
+
+    let read = ReadAsked {
+        open: vec![1],
+        merged: vec![
+            ToJudge {
+                number: 20,
+                base: None,
+                head: None,
+                merge: None,
+            },
+            ToJudge {
+                number: 21,
+                base: Some("develop".into()),
+                head: Some("c".repeat(40)),
+                merge: None,
+            },
+        ],
+    };
+    assert_eq!(read.followed(&[]), vec![1, 20]);
+    let mut now = status(20, "x", PullState::Merged);
+    now.base = Some("main".into());
+    now.head = Some("d".repeat(40));
+    let statuses = vec![(20, Ok(now)), (1, Ok(status(1, "y", PullState::Open)))];
+    let numbers: Vec<u64> = read.to_judge(&statuses).iter().map(|j| j.number).collect();
+    assert_eq!(numbers, vec![20, 21]);
+    assert!(read.to_judge(&[]).iter().all(|j| j.number == 21));
 }
