@@ -976,7 +976,10 @@ an ASCII one.
   ([ADR 0074](adr/0074-the-kill-ring-and-the-clipboard.md)). An image is read only on
   `session-yank-image` and never decoded in oso's process: it is copied into a new `0600` file
   in a `0700` directory under the cache, a TIFF is converted by `/usr/bin/sips` in a child
-  process with a time limit, a concealed pasteboard is not read, and the files go when the
+  process with a time limit, its metadata (EXIF and GPS, XMP, IPTC, comments, text and time
+  chunks, thumbnails) is taken out by walking its container, keeping only the pixels, the
+  colour profile and EXIF's Orientation, and an image the walk cannot follow is refused
+  ([ADR 0264](adr/0264-stripping-metadata-from-the-clipboard-s-image.md)), a concealed pasteboard is not read, and the files go when the
   session is archived or after 7 days
   ([ADR 0142](adr/0142-attaching-the-clipboard-s-image-to-a-session.md)). Core
   dumps are disabled with `RLIMIT_CORE` on Unix, soft and hard. Windows has no such limit for a process to set.

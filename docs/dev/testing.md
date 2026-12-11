@@ -417,7 +417,10 @@ the dev control socket ([ADR 0023](adr/0023-control-socket-protocol-and-restart.
   the harness always passes, so no flow touches the person's clipboard. Text marked
   concealed reads as null. With `image` (`png`, `jpeg`, `gif`, `webp` or `tiff`) and `bytes`,
   an array of byte values, it puts an image there in place of the text
-  ([ADR 0142](adr/0142-attaching-the-clipboard-s-image-to-a-session.md)).
+  ([ADR 0142](adr/0142-attaching-the-clipboard-s-image-to-a-session.md)). An image kept for a
+  session must be a real one: oso walks it to take its metadata out and refuses what it cannot
+  walk ([ADR 0264](adr/0264-stripping-metadata-from-the-clipboard-s-image.md)), so flows use
+  the e2e harness's `png::TINY`.
 - `wheel` scrolls as the mouse wheel (`lines`) or the trackpad (`pixels`) would, each
   `[x, y]`, with the pointer `at` a pixel (`x`, `y`) or the middle of a cell (`row`,
   `column`), or nowhere. It says which window it scrolled, by id, and whether its view

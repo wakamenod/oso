@@ -1208,7 +1208,8 @@ The UI thread never blocks on I/O or parsing:
   comments go to the session of the worktree its head branch is checked out in. ADR 0127's
   drafts take the same path, and so does `session-yank-image` (`C-c C-y`, ADR 0142), which
   checks the same refusals first (`paste_target`, or a native composer's `composer_takes`), has the clipboard's worker read the image, and keeps it on
-  `sessions::images`' one `oso-images` thread, which also removes a session's images when the
+  `sessions::images`' one `oso-images` thread, after `sessions::images::strip` walked its container
+  and took its metadata out (ADR 0264), which also removes a session's images when the
   person archives it (an agent's archive keeps them, ADR 0179) and sweeps old ones (`app/sessions/watch/images.rs`). The dispatcher notes whether
   each run came through the dev socket. The worker finds message lines' senders with `[[message]]` rules
   (`sessions/messages.rs`) after each verdict, and tells the app when a session is first judged

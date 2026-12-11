@@ -6,7 +6,8 @@
 
 use oso_render::Image;
 
-const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
+/// The eight bytes every PNG file starts with.
+pub const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
 
 /// PNG's color types for RGB and RGBA.
 const RGB: u8 = 2;
@@ -58,13 +59,17 @@ fn encode_pixels([width, height]: [u32; 2], pixels: &[u8], color_type: u8) -> Ve
 }
 
 /// Appends one chunk: length, type, data and the CRC of type and data.
-fn chunk(png: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+pub fn chunk(png: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
     let len = u32::try_from(data.len()).expect("a PNG chunk is smaller than 4 GiB");
     png.extend_from_slice(&len.to_be_bytes());
     png.extend_from_slice(kind);
     png.extend_from_slice(data);
-    let crc = crc32_update(crc32_update(!0, kind), data);
-    png.extend_from_slice(&(!crc).to_be_bytes());
+    png.extend_from_slice(&chunk_crc(kind, data).to_be_bytes());
+}
+
+/// The CRC a chunk of type `kind` holding `data` ends with.
+pub fn chunk_crc(kind: &[u8], data: &[u8]) -> u32 {
+    !crc32_update(crc32_update(!0, kind), data)
 }
 
 /// CRC-32 (ISO 3309, as PNG uses), one table entry per byte value.

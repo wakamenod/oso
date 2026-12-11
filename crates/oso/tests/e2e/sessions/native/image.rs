@@ -108,7 +108,7 @@ fn the_clipboards_image_goes_into_the_composer_from_it_and_from_the_transcript()
     assert_eq!(joined(&state), "look at");
 
     // At point, not sent, with point after it.
-    let png = [0x89, b'P', b'N', b'G', 1, 2, 3];
+    let png = crate::png::TINY;
     copy_png(&mut app, &png);
     let state = yank(&mut app);
     let first = kept(&flow);
@@ -130,7 +130,7 @@ fn the_clipboards_image_goes_into_the_composer_from_it_and_from_the_transcript()
 
     // From the transcript: into the composer, which is selected, and the echo area says so.
     transcript(&mut app);
-    copy_png(&mut app, &[7]);
+    copy_png(&mut app, &crate::png::TINY);
     let state = yank(&mut app);
     let both = kept(&flow);
     assert_eq!(both.len(), 2, "{both:?}");
@@ -140,7 +140,7 @@ fn the_clipboards_image_goes_into_the_composer_from_it_and_from_the_transcript()
     assert_eq!(joined(&state), format!(" @{} ", second.display()));
     app.send_keys("C-x h C-w");
     // The kill took the image's place on the clipboard.
-    copy_png(&mut app, &[8]);
+    copy_png(&mut app, &crate::png::TINY);
 
     // A composer whose window is too short for it takes it, and the transcript keeps the keys.
     transcript(&mut app);
@@ -214,7 +214,7 @@ fn an_image_goes_into_the_composer_while_a_request_waits_and_answers_nothing() {
     let (flow, mut app) = asking("native-image-request");
     asks(&flow, &mut app, "ask", Keyboard::Japanese);
     request(&mut app, "the request");
-    copy_png(&mut app, &[1, 2, 3]);
+    copy_png(&mut app, &crate::png::TINY);
     // From the transcript, the request still waiting.
     let state = yank(&mut app);
     let first = kept(&flow);
@@ -257,7 +257,7 @@ fn a_stopped_sessions_composer_takes_an_image() {
     let mut app = super::resume::spoken_and_stopped(&flow);
     app.send_keys("i");
     app.wait_for("the composer", in_composer);
-    copy_png(&mut app, &[9]);
+    copy_png(&mut app, &crate::png::TINY);
     let state = yank(&mut app);
     let kept = kept(&flow);
     assert_eq!(kept.len(), 1, "{kept:?}");
