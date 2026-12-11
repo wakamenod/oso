@@ -1,0 +1,353 @@
+# 0267. A nightly self-built CEF and a one-command release
+
+- Status: Accepted (the author, 2026-12-11, through the orchestrator); decision 5 built
+- Date: 2026-12-11
+
+The author approved the draft with each recommended choice, and answered its two open points:
+the signing key of the dist tags already asks for presence on every use, so it is written below
+as the gate that holds; and the separate build user (decision 7) comes before a self-built CEF
+has been in dists for 90 days in total.
+
+## Context
+
+[ADR 0266](0266-shipping-a-cef-we-build-ourselves.md) lets `just dist` take a CEF built on
+the CEF build Mac while the CDN has no build as new, for at most 30 days a line. The first
+build (branch 8195, Chromium 160.0.8195.7) was made by hand: `automate-git.py` for the fetch,
+then GN, `autoninja` and `make_distrib.py` run by hand, timed by a small wrapper. The fetch
+took 9 minutes, the compile 1h20m (official, ThinLTO and PGO, 18 cores), the distributions 6
+minutes; the tree is 166 GB, 116 GB of it the output directory. Three things went wrong or
+had to be done by hand: the Xcode Metal Toolchain was missing, the shell's `GOROOT`, `GOBIN`,
+`GOPATH` and `LDFLAGS` reached Dawn's generator, and `automate-git.py` stopped at
+`version_manager.py -a` (CEF_NEXT has no API version on the branch yet), which was skipped on
+purpose. `autoninja` also saw the agent session's environment (`CLAUDECODE`) and changed its
+flags.
+
+Then a dist takes four steps by hand, on two Macs (docs/dev/dist-build.md): copy the tarball
+and install it as root on the dist build Mac, sign and push the `dist-N` tag, `ssh -t
+dist@HOST dist-N`, and `just dist-publish N`.
+
+The author chose (2026-12-11) to automate the build at night on the CEF build Mac, up to an
+open pull request, and the steps after the merge into one recipe the author runs. Four human
+gates stay: merging the pull request, signing the tag, the dist build Mac's admin password and
+`dist`'s keychain password.
+
+## Decision
+
+### 1. Trigger: the Chromium pin of the branch Chrome stable needs, against the CDN
+
+Each night the job reads, with no build:
+
+- **Chrome stable's Mac version** (chromiumdash, `fetch_releases`, Stable, Mac).
+- **The target branch:** the oldest CEF branch whose Chromium major is at or above Chrome
+  stable's (`git ls-remote` of CEF's numbered branches, and each one's
+  `CHROMIUM_BUILD_COMPATIBILITY.txt`). Today that is 8195 for Chrome 159.
+- **Its head** and the Chromium tag and depot_tools commit its compatibility file pins.
+- **The newest CDN build** serving API 15800, from the public list on the `cef-builds`
+  branch, which is what `just dist` compares against.
+- **The self line** on `main`, if any, and its record's CEF commit and Chromium tag.
+
+| Case | Action |
+| --- | --- |
+| The CDN has a build of the target branch at or after the self line's version | No build. Open a pull request that removes the self line and its record (decision 6). |
+| No self line, and the CDN's newest build passes the ancestry check (decision 4) against Chrome stable's newest release | No build: the CDN is not behind. |
+| The head's Chromium pin differs from the self line's, or there is no self line and the CDN fails the ancestry check | Build the head. |
+| The target branch is newer than the self line's | Build the head of the new branch, marked a new major. |
+| Only CEF's own commits moved (same pin) | No build, unless the self line expires within 7 days (decision 6). |
+| A Chrome stable release whose fixes no CEF head holds | No build (it would not help); say so in the status file and the next pull request. |
+
+Options: (a) build on any move of the branch head; (b) on a move of the Chromium pin; (c) on
+every new Chrome stable release. **Recommended: (b), with the CDN and expiry rules above.**
+Chromium's security fixes reach CEF through the pin; each build costs the author four gates,
+so CEF-only commits ride along with the next pin move. (a) chases the head, and the further a
+self build is ahead of the CDN, the longer the CDN takes to reach it: ADR 0266's "As built"
+keeps the line until the CDN is at least as new. (c) cannot build what CEF has not merged.
+
+Comparisons are by CEF version as `sort -V` orders it (`browser-bundle.sh`'s `newer_than`), and
+by Chromium version against a branch's pin.
+
+### 2. Scheduling: a launchd user agent at 02:00, with a start window and skips
+
+- **A user agent**, `~/Library/LaunchAgents/<oso's bundle id>.cef-nightly.plist`, in the
+  account that owns `~/cef-build`, with `StartCalendarInterval` 02:00 local time, no
+  `RunAtLoad`, `ProcessType` Background, `LowPriorityIO`, `Nice` 10, and stdout and stderr to
+  the night's log. It runs a fixed launcher (decision 3), never a script from a working
+  checkout.
+- **Start window:** launchd runs a missed calendar job at the next wake. The job starts only
+  between 01:30 and 05:00 local time; outside it, it writes "missed window" and exits. A late
+  wake in the morning so never starts a 1.5-hour compile while the author works.
+- **Skips at start**, each written to the status file: on battery (`pmset -g ps`); free disk
+  under the budget (decision 3); the machine in use (HID idle time under 15 minutes: wait in
+  15-minute steps until 05:00, then skip); load average above half the cores (an agent's
+  `cargo` or e2e run); another run holding `~/cef-build/nightly/lock` (an atomic `mkdir`, with
+  the PID; a stale lock whose PID is gone is taken over and said so).
+- **Sleep:** the build runs under `caffeinate -i -s -w <pid>`, which holds the Mac awake on AC
+  power only. If power is lost the build stops at the next sleep, and the next night resumes it
+  incrementally.
+- **The Mac closed or off at 02:00:** nothing runs that night. No `pmset repeat wake`: it
+  needs an admin and changes the Mac's power settings for one job, and a closed laptop without
+  an external display sleeps again anyway. The trigger compares state, not events, so the next
+  night that runs catches up. A run that finds the last completed check older than 3 days
+  notifies (decision 3).
+
+Options: a user agent (recommended), a LaunchDaemon with `UserName` (runs with no login and
+needs an admin to install; see decision 7), cron (deprecated on macOS, no wake handling).
+
+### 3. Build hygiene
+
+- **A launcher, then the script from `main`:** `just cef-nightly-install` copies a short
+  launcher into `~/Library/Application Support/oso-cef-nightly/` and writes the plist. The
+  launcher, under `/bin/bash --noprofile --norc`, fetches a clone kept for this job alone
+  (`~/cef-build/oso`, with no remote but the public repository) to `origin/main` with git
+  settings off (as `dist-build.sh`'s `g()`), then runs `packaging/cef/nightly/run.sh` from it.
+  An uncommitted edit in a working checkout or a worktree never runs at night.
+- **A clean environment:** `env -i` with `HOME`, `USER`, `LOGNAME`, `LANG=en_US.UTF-8`,
+  `TMPDIR` under `~/cef-build/tmp`, and `PATH` set to the pinned depot_tools, then
+  `/usr/bin:/bin:/usr/sbin:/sbin`. Also `DEPOT_TOOLS_UPDATE=0`, `CEF_ARCHIVE_FORMAT=tar.bz2`,
+  `GN_DEFINES=is_official_build=true`, and git settings off. Nothing from a shell profile, no
+  Go, no `LDFLAGS`, no agent markers. The record lists the environment, as ADR 0266 asks.
+- **Pinned tools:** depot_tools is checked out at the commit the compatibility file pins and
+  never updated by itself. `automate-git.py` comes from the CEF checkout at the target commit.
+  Chromium's clang, ninja and siso come from its DEPS. Xcode, its SDK and the Metal Toolchain
+  are read and recorded; a change from the last record still builds but is named in the pull
+  request. A missing Metal Toolchain stops the run with the command to install it: the job
+  installs nothing.
+- **Steps run by the script, not all by `automate-git.py`:** sync with `automate-git.py
+  --no-build --no-distrib --no-depot-tools-update --force-update` (which discards local
+  changes in the checkouts; with `--no-chromium-history` it is also required when the pin
+  moves), accepting its stop at
+  `version_manager.py -a` only when its log says that check stopped it (the record says so, as
+  today); then `gclient_hook.py`, `autoninja -C out/Release_GN_arm64 cefclient cefsimple
+  ceftests`, the ceftests smoke filter, and `make_distrib.py --minimal --no-docs --no-symbols`
+  (the minimal distribution only: the standard one and the symbols are made only when the
+  author asks).
+- **Before each build:** the CEF and depot_tools checkouts must be at their pinned commits
+  with no local change, and `gclient sync` resets Chromium and its DEPS to the pin.
+- **Incremental where it can be, with a budget:** `~/cef-build/src` and its output directory
+  stay between runs. With `--no-chromium-history`, `automate-git.py` deletes Chromium's tree,
+  output directory included, when the pin moves, so a pin move or a new branch is a fresh fetch
+  and a full build (about 1h40m on the first run's Mac, inside the night's window); a renewal
+  or a CEF-only move keeps the output directory and recompiles little. `automate-git.py` asks
+  gclient for the latest siso, so the record writes down siso's version. The job starts only with 60 GB free for an incremental build
+  and 200 GB for a fresh one. It keeps the minimal tarballs of the self line on `main` and of
+  an open pull request, in `~/cef-build/dist`, and removes older ones and logs past 30 days.
+  When the output directory alone passes 150 GB, it is cleaned and the next build is fresh.
+- **Failures:** a network failure in the fetch is retried once after 10 minutes. Any other
+  failure is not retried that night. The next night tries the same target once more (a resumed
+  build fixes a flake); after two failures on one target, the job stops building it, notifies,
+  and waits until the target changes or the author removes `~/cef-build/nightly/failures`.
+- **Logs:** `~/cef-build/nightly/<UTC date>/`, one log per phase and a timings file in
+  today's format, and `~/cef-build/nightly/status`, one line: the time, the case of decision 1
+  and the outcome.
+- **Telling the author:** a built build opens a pull request, which GitHub notifies. A
+  failure, two failures, a missing check for 3 nights, or a toolchain that needs a person
+  (Metal Toolchain) also shows a macOS notification (`osascript` `display notification`, the
+  text passed as an argument, never built into the script; no other scripting). The routine
+  outcomes (no build needed, on battery, missed window) go to the status file only.
+
+### 4. The pull request
+
+- **Who:** the job, through the `gh` login of the account it runs in, from the job's clone. It
+  pushes one branch and opens the pull request; it never merges, approves or enables
+  auto-merge. Its commit is not signed: the signature that counts is the author's on the tag.
+- **Branch:** `cef-self/<version>-<built date>` with `+` as `-`, such as
+  `cef-self/160.0.5-g1a2b3c4-chromium-160.0.8195.20-20261212` (the date tells a renewal of one
+  version from the first build); a removal is `cef-self-remove/<version>`. The job pushes no other name and never force-pushes; an existing
+  branch of that name means the build was proposed already, and the job stops.
+- **Contents:** the new line from `list.py self`, the previous self line and record removed in
+  the same pull request, and the record, written from a template by the script: everything
+  ADR 0266 decision 1 lists, filled from the run (commits, pins, `args.gn` with its one secret-
+  shaped value left out, toolchain, outputs, hashes), the role-only "who" ("the nightly job on
+  the CEF build Mac"), and no path, user or machine name (the job checks the files for them
+  before it commits).
+- **The body,** so that review has something to read:
+  - the Chromium pin's move (old tag to new) with its gitiles log link, the CEF commits since
+    the last record, and the DEPS repositories whose revisions moved (V8, Skia, ANGLE, Dawn,
+    WebRTC, DevTools), each old to new;
+  - **the ancestry check, automated** from the record's method: Chrome stable's newest Mac
+    release; every cherry-pick from its branch point to that tag in chromium/src, and in each
+    DEPS repository that moved; for each, whether its original is at or below the built
+    branch's point (by commit position, or by gitiles ancestry when it has none). When stable
+    and the build share a branch, the check is a version comparison. The body gives the counts
+    and lists every commit not explained, with its subject, for the author to judge; it states
+    the method's limits as the record does;
+  - the checks run: the headers' version and API range, API 15800's hash from
+    `cef_api_versions.json` against oso's `CEF_API_HASH_15800`, the tarball's file list against
+    the previous build's (the same paths, or the differences listed), the framework's arch,
+    `minos` and SDK, and the ceftests smoke result;
+  - a checklist of what stays manual.
+- **Upstream text is data:** commit subjects go into the body inside code spans, with `@`
+  and links made inert, and the sizes of what it reads from gitiles and chromiumdash are
+  bounded, as `list.py` does.
+- **Manual, before merging:** for a new major, ADR 0206's checks in a dev bundle (the input
+  method's context on a page, with a window, and `--load-extension`), as the record of 160
+  did. For a new pin on the same major, the dev bundle's load (the loader's own
+  `cef_api_hash(15800)`) is recommended, not required: the header and JSON hash checks already
+  ran, and a wrong framework turns the browser off, not oso. Nothing that opens a window runs
+  at night.
+- **Who merges:** the author, by hand. The orchestrator does not merge a `cef-self` pull
+  request when its checks pass, as it does others: it touches `packaging/`, a protected file,
+  and its merge is a gate.
+
+### 5. The release: `just dist-release N`
+
+Run by the author on the CEF build Mac, from any clean checkout, after the merge.
+`OSO_DIST_HOST`, `OSO_DIST_REPOSITORY` (as today) and `OSO_DIST_ADMIN` (`ADMIN@HOST`) come
+from the author's shell. In order, each step stopping the recipe on any mismatch:
+
+1. **Preflight.** `git fetch origin`; the commit is `origin/main`'s (or, when `dist-N` is
+   on GitHub already, its commit). N is the one typed, and must be one above `dists.txt`'s
+   last. From `git show
+   COMMIT:packaging/cef/self-builds.txt`: the line `just dist` would take, not expired. The
+   local tarball's size and SHA-256 match it. No working tree is read.
+2. **CEF to the dist build Mac,** when a self line is taken. `ssh ADMIN@HOST` checks whether
+   `/usr/local/oso-dist/cef` already holds the file with that SHA-256; if so, skip. Otherwise
+   `scp` into a new private directory of the admin's (`mktemp -d`), then one `ssh -t` running a
+   fixed command with the SHA-256 as an argument (64 hex digits, checked): check the staged
+   copy, `sudo install` it (the author types the admin password there), check the installed
+   copy and remove it if it differs, remove tarballs the commit's `self-builds.txt` no longer
+   names, and remove the staging directory.
+3. **Tag.** If `dist-N` exists, it must point at the commit and verify (`git tag -v`);
+   otherwise `git tag -s -m dist-N dist-N COMMIT` with the author's signing key, then verify
+   it and push it, and check with `git ls-remote` that GitHub has it at the same object.
+4. **Build.** `ssh -t dist@HOST dist-N`; the author types the keychain password. Its output
+   is shown and also kept in a log; its last lines must name the commit and, for a self line,
+   `self` with the line's SHA-256 (`just dist`'s last line gains the SHA-256). The zip's
+   SHA-256 it prints is kept.
+5. **Publish.** `just dist-publish N`; its SHA-256 must equal step 4's.
+
+**SHA-256 at every hop:** the tarball on the CEF build Mac, the staged copy, the installed
+copy, the copy `just dist` checks (as today); the zip as `dist` printed it, as `get` brought it,
+and as the release reads back (as today).
+
+**Stopping mid-way:** nothing is rolled back. Each step checks what is already done (the
+installed tarball, the tag), so running the recipe again with the same N resumes; `just
+dist-release N publish` starts at step 5 when step 4 finished (the dist build Mac's forced
+command offers no status, and builds dist-N only once). Ctrl-C in step 4 is handled by
+`dist-build.sh` as today (lock released, keychain locked). Step 5's own recovery is
+dist-build.md's.
+
+**No secret is stored or passed:** no `sudo -S`, no `security unlock-keychain -p`, no
+`SSH_ASKPASS` or `expect`, no password or key in an argument, a variable or a file. Each is
+typed at the prompt of the tool that asks for it, on a terminal. The log keeps output only.
+
+### 6. What changes in ADR 0266
+
+- **Expiry and renewal:** each line still expires at most 30 days after `BUILT`. A newer build
+  renews it by replacing the line. When the pin has not moved and the line expires within 7
+  days, the job renews it by running the build again: with no source change the compile does
+  nothing, and the distribution and its new tarball take minutes. The new record says it is a
+  repackaging of the same sources. Nothing in the line's format changes.
+- **"A maintainer":** the record's "who" becomes "the nightly job on the CEF build Mac, in its
+  owner's account", or "a maintainer, by hand" when run by hand. No agent session builds.
+- **Standing policy:** recommended. A self-built CEF may be used whenever the CDN fails the
+  ancestry check against Chrome stable's newest release, each line bounded by 30 days and a
+  reviewed pull request. The job proposes the line's removal as soon as the CDN has a build as
+  new, and with no line it builds nothing while the CDN passes. Options: keep it a one-off
+  stopgap (each episode a new decision, by hand), or a standing policy as above.
+
+### 7. Risks, and why the gates hold
+
+- **A compromised account on the CEF build Mac** can change the sources, the outputs, the job,
+  the record and the pull request consistently, and review of the pull request cannot see a
+  changed binary. This is ADR 0266's accepted risk; the job adds unattended hours and a `gh`
+  login used unattended, which that account already had. The gates bound it, not remove it:
+  - the merge: the `gh` login on that Mac could merge too, so this gate catches a wrong build,
+    not an attacker in that account;
+  - **the tag, the gate that holds:** the author's signing key asks for presence on every use,
+    so that account cannot sign a tag alone, and `dist-build.sh` builds only a tag
+    `allowed_signers` accepts. `just dist-release` asks the author, after signing, whether the
+    key asked; a "no" deletes the tag before it is pushed, as a key that signs alone would make
+    this gate no gate;
+  - the admin and keychain passwords are typed into terminals of that account, so a keylogger
+    there could see them. They protect the dist build Mac against everyone else, not against a
+    compromised CEF build Mac.
+- **A tampered depot_tools or CEF checkout:** both are checked at their pinned commits with no
+  local change before each build, depot_tools never updates by itself, and `gclient sync`
+  resets the rest. The record names every commit, and the pull request links them upstream,
+  so a commit not on the branch is visible. The job runs only code from `main`, through its own
+  clone.
+- **Agent sessions on the same Mac** can write `~/cef-build` at any time. The stronger option
+  is a separate macOS user for the build, run by a LaunchDaemon with `UserName`, holding no
+  `gh` login, key or agent session, whose output the owner's account turns into the pull
+  request. It needs an admin step and moves 170 GB. **Decided:** it comes before a self-built
+  CEF has been in dists for 90 days in total.
+- **The orchestrator merging by rule:** decision 4 excludes these pull requests.
+
+## Changes to accepted ADRs
+
+- [ADR 0266](0266-shipping-a-cef-we-build-ourselves.md), "A self-built CEF is a stopgap ... until
+  a date written beside it": holds per line; the mechanism becomes standing while the CDN lags
+  (decision 6). Decision 1, "who and where": the nightly job's wording. Decision 6, "a new
+  self-built build of the branch's newest commit": a repackaging of the same commit renews a
+  line too. Decision 3, "The maintainer copies the minimal tarball": `just dist-release` does,
+  with the author's admin password.
+- [ADR 0210](0210-building-the-distribution-on-the-mac-mini.md) and
+  docs/dev/dist-build.md, "No step is run by CI or by an agent": still true. The recipe runs on
+  the author's command, and the nightly job only opens a pull request.
+
+## Consequences
+
+- A pin move on the CEF branch becomes a reviewed pull request by morning, and a dist one
+  command after its merge, with the same four gates.
+- The CEF build Mac spends up to 1.5 hours of a night and some 170 GB of disk while a self line
+  is in use.
+- A missed night is caught up the next; a closed Mac delays a build, never skips a fix for
+  good.
+- The implementation touches protected files and needs the author's approval:
+  - new `packaging/cef/nightly/`: `launch.sh`, `run.sh` (skips, environment, phases, lock,
+    status, notification), `trigger.py` (decision 1), `ancestry.py` (decision 4),
+    `record.md.in`, the plist template, and their tests (`test_nightly.py`, `nightly-test.sh`);
+  - `packaging/cef/list.py` and `test_list.py` (the newest CDN build serving 15800, version
+    comparison shared with the trigger), `packaging/cef/README.md`;
+  - new `packaging/macos/dist-release.sh` and `dist-release-test.sh`;
+  - the `Justfile`: `dist-release`, `cef-nightly-install`, `cef-nightly-uninstall`,
+    `cef-nightly-run` (by hand, same script), `script-tests`, and the SHA-256 on `dist`'s
+    last line;
+  - `docs/dev/dist-build.md` (the recipe, with the manual steps kept as the fallback), this
+    ADR's and 0266's status lines, `docs/dev/open-questions.md`.
+  - No Rust, no new dependency, no change to `dist-build.sh` or the daily workflow.
+
+## Alternatives considered
+
+- **Building in CI (GitHub-hosted macOS):** a 1h20m official build with 166 GB of sources
+  does not fit a hosted runner's disk or time, and the output would be anchored by a workflow
+  token, which ADR 0266 rejected.
+- **Building on the dist build Mac:** rejected by ADR 0266 (the key's user would run
+  Chromium's build).
+- **Merging automatically when checks pass:** removes the gate that a person reads the
+  ancestry check and the pin's move.
+- **Signing the tag in the recipe with a stored key, or `sudo -S`:** removes two gates.
+- **One recipe that also waits for the merge:** the merge happens on GitHub, hours later; two
+  separate starts keep each one short and resumable.
+
+## As built: decision 5 (2026-12-11)
+
+- **`packaging/macos/dist-release.sh release N [publish]`**, run as `just dist-release N
+  [publish]` from oso's checkout. It reads no file of the working tree (the list comes from
+  `git show`), but runs `just dist-publish` from it. The output of steps 4 and 5 is kept in
+  `target/dist-release/`.
+- **Which tarballs:** every line of the commit's `self-builds.txt` that has not expired, with
+  no comparison against the CDN, so that this step reads no network. When the CDN is as new,
+  `just dist` takes the CDN's build and the installed tarball goes unused; the build's output
+  says which it took, and a self-built one must be one of those lines, SHA-256 included.
+  Removing old tarballs keeps every file the list names, expired or not.
+- **Where the tarball is:** `OSO_CEF_TARBALLS`, by default `~/cef-build/dist`, where the
+  nightly job keeps them. A tarball built by hand is found by setting it to its folder. Its
+  size and SHA-256 are checked against the line before it is copied.
+- **The install:** one `ssh -t` to `OSO_DIST_ADMIN` running `/bin/bash -c` with a fixed
+  script. Its arguments are the folder, the staging folder (checked as
+  `/tmp/oso-cef.XXXXXX`), the file name and SHA-256 of a checked line, and the names to keep.
+  The installed copy is read back over ssh afterwards.
+- **The tag:** git's `gpg.format` must be `ssh`, as the dist build Mac checks only ssh
+  signatures. The tag must be annotated, name itself, point at the commit and carry an ssh
+  signature, and `git verify-tag` must pass when `gpg.ssh.allowedSignersFile` is set. The
+  presence question takes its answer from the terminal; anything but `yes` deletes the tag.
+- **What the build printed:** `just dist`'s `made` line now ends its CEF with `(self-built,
+  ADR 0266, SHA-256 <sha256>)`. The recipe reads that line and `dist-build.sh`'s `dist-N:
+  commit` and `SHA-256` lines, with the terminal's carriage returns removed.
+- **Tests:** `dist-release-test.sh`, in `just script-tests`: the readers on sample text, and
+  whole releases against stand-ins for ssh, scp, sudo, gh and just, a temporary repository as
+  origin and a throwaway ssh key. It covers a key that did not ask, a tarball or a build that
+  is not its line's, a build of another commit, a published zip that is not the one built, a
+  wrong N, the first dist, and running again.
+- The nightly job (decisions 1 to 4, and 6) follows in a pull request of its own.

@@ -1,6 +1,6 @@
 # 0266. Shipping a CEF we build ourselves
 
-- Status: Accepted (the author, 2026-12-11, through the orchestrator)
+- Status: Accepted (the author, 2026-12-11, through the orchestrator), amended by 0267
 - Date: 2026-12-11
 
 The author approved the draft with each recommended choice.

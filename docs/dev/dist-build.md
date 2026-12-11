@@ -9,8 +9,9 @@ only when you ask it to over ssh.
 
 This page sets it up, installs the Rust toolchain it builds with, makes a dist and publishes
 it to a private repository of yours, where your work Mac reads it
-([ADR 0211](adr/0211-publishing-a-dist.md)). You do all of it by hand. No step is run by CI or
-by an agent.
+([ADR 0211](adr/0211-publishing-a-dist.md)). You do all of it yourself; after a merge,
+`just dist-release` runs steps 5 and 6 and the self-built CEF's copy in one command, on your
+terminal. No step is run by CI or by an agent.
 
 Placeholders: `dist` is the user's name; any other name works if you use it everywhere.
 `HOST` is the Mac mini's name on your network. `PROFILE` is the name you give the notarytool
@@ -350,6 +351,39 @@ make one with `OWNER/DISTS` as its only repository, Contents read-only as its on
 and an expiry of at most a year. It goes into the work Mac's keychain; how oso reads it comes
 with the update that uses it. Make a new one before it expires, and revoke a token you no longer
 use.
+
+## Steps 5 and 6 in one command
+
+`just dist-release N`, on your own Mac, from your checkout, runs a dist from `main` in order
+([ADR 0267](adr/0267-a-nightly-self-built-cef-and-a-one-command-release.md), decision 5):
+
+1. It checks that N is one above `dists.txt`'s last, and takes `origin/main`'s commit (or, when
+   `dist-N` is on GitHub already, its commit).
+2. When that commit's `packaging/cef/self-builds.txt` names a self-built CEF that has not
+   expired, it puts the tarball on this Mac as in "A self-built CEF" below, unless it is there
+   with its SHA-256 already: checked on your Mac, copied with `scp`, then one `ssh -t` in which
+   you type the admin password for `sudo`. Tarballs the list no longer names are removed.
+3. It signs `dist-N` with your key. Your key should ask you to confirm (a touch, Touch ID or
+   your agent's prompt); the recipe then asks whether it did, and if you do not type `yes` it
+   deletes the tag before it is pushed. Then it pushes the tag and reads it back.
+4. `ssh -t dist@HOST dist-N`: type the keychain password as in step 5. It checks that the
+   build names the commit and, for a self-built CEF, that line's SHA-256.
+5. `just dist-publish N`, as in step 6, whose SHA-256 must be the build's.
+
+It needs, besides step 6's two variables, the admin on this Mac when a tarball is to be
+installed, and where your tarballs are:
+
+```sh
+export OSO_DIST_ADMIN=ADMIN@HOST          # in your shell profile
+export OSO_CEF_TARBALLS=~/cef-build/dist  # the default
+just dist-release N
+```
+
+It stores and passes no password and no key. Each is typed at the prompt that asks for it.
+The output of the build and the publish is kept in `target/dist-release/`. If it stops, read
+the error and run it again with the same N: it skips the tarball and the tag when they are
+done. After a build that finished, `just dist-release N publish` runs the publish alone. A
+build that failed leaves N unused, as in step 5.
 
 ## A self-built CEF (as an admin)
 
