@@ -738,6 +738,8 @@ mod tests {
         "session-rename",
         "session-rename-to",
         "sessions-show",
+        // Archives sessions, closing their buffers (ADR 0275).
+        "sessions-tidy",
         "space-switch",
         "space-zoom",
         // What is in front of the person's keys, all of it (ADR 0194).

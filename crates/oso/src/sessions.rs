@@ -22,6 +22,7 @@
 //! - `start`: getting a session ready and starting its terminal, on a thread of its own.
 //! - `worktree`: worktree sessions, their briefs, the list and safe removal.
 //! - `tools`: the agents' session tools: reach, questions and refusals.
+//! - `tidy`: which sessions `sessions-tidy` offers to archive (ADR 0275).
 //! - `recap`: a session's one-line recap, from a rule's `recap` pattern or the title.
 //! - `attention`: when a session's state asks for the person's attention.
 //! - `list`: `*Spaces*`, grouped, nested and folded, rendered to a width; `width`: how wide
@@ -77,6 +78,7 @@ pub mod spinner;
 pub mod start;
 pub mod state;
 pub mod stream;
+pub mod tidy;
 pub mod tools;
 pub mod transcripts;
 pub mod usage_probe;

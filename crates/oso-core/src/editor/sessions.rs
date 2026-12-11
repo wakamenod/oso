@@ -206,6 +206,9 @@ pub enum SessionRequest {
     YankImage(BufferId),
     /// Act on the issue spaces (ADR 0136).
     Spaces(SpaceRequest),
+    /// `sessions-tidy`: list the sessions to archive, those untouched `days` or more among
+    /// them, the host's default unless given, and ask once (ADR 0275).
+    Tidy { days: Option<u32> },
     /// Show Claude Code's plan usage in `*usage*`, in a float: asked of a running native session,
     /// else of a CLI started for the question alone (`claude-usage`, ADR 0208).
     Usage,

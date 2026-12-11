@@ -4,7 +4,9 @@
 //! the front and the selected pane as they were; and so is the one in front, which leaves the
 //! other in front; a closed space's session is archived and its terminal closed (ADR 0275). A
 //! space the person marked permanent is listed first and saying so, and
-//! closing it asks: `n` keeps it open, `y` closes it (ADR 0275).
+//! closing it asks: `n` keeps it open, `y` closes it (ADR 0275). `sessions-tidy` lists a stopped
+//! session of an open space and not a pinned one; `n` keeps it, `y` archives it and closes its
+//! terminal (ADR 0275).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the prompt's order,
 //! its default and what an answer names have their own tests.
@@ -215,4 +217,94 @@ fn a_permanent_space_is_listed_first_and_its_close_asks() {
     );
     assert!(!archived(&state, "fix-login"));
     flow.exit_with(0);
+}
+
+/// `C-u 0 C-c a T` (ADR 0275): of an open space's two stopped sessions, the pinned one is not
+/// listed; `n` archives nothing, and `y` archives the other and closes its terminal.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn sessions_tidy_lists_stopped_sessions_but_pinned_ones_and_y_archives_them() {
+    let root = PrivateRoot::new("sessions-tidy");
+    let config = format!("\n[spaces]\nroot = \"{}\"\n", root.0.display());
+    let flow = Flow::with_fake("sessions-tidy", &config, FAKE);
+    let (mut app, _) = flow.start();
+    new_space(&mut app, "Fix login", "fix-login");
+    // A second session of the space, in its repository.
+    show_readme(&mut app);
+    app.send_keys("C-c a c");
+    let state = app.wait_for("a second session, idle", |state| other(state).is_some());
+    let second = other(&state).unwrap();
+    app.wait_for("it idle", |state| is(state, &second, "idle"));
+    // The orchestrator pinned, both stopped.
+    for (name, pin) in [("fix-login", true), (second.as_str(), false)] {
+        show(&mut app, &format!("*claude: {name}*"));
+        if pin {
+            app.run_command("session-pin", None).unwrap();
+        }
+        app.run_command("session-stop", None).unwrap();
+        app.wait_for("stopped", |state| is(state, name, "stopped"));
+    }
+    show_readme(&mut app);
+
+    let question = "Archive 1 session and close their buffers? (y or n)";
+    let tidy = |app: &mut App| {
+        app.send_keys("C-u 0 C-c a T");
+        app.wait_for("the plan and its question", |state| {
+            state["prompts"][0]["prompt"] == question
+        });
+    };
+    tidy(&mut app);
+    let plan = app.call(
+        "get-text",
+        Some(serde_json::json!({ "start_row": 0, "rows": 40 })),
+    );
+    let plan = plan["rows"].to_string();
+    assert!(plan.contains(&format!("  {second}  ")), "{plan}");
+    assert!(!plan.contains("  fix-login  "), "the pinned one: {plan}");
+    app.send_keys("n");
+    let state = app.wait_for("the question answered", |state| {
+        state["prompts"] == serde_json::json!([])
+    });
+    assert_eq!(
+        super::worktrees::session_archived(&state, &second),
+        Some(false)
+    );
+
+    tidy(&mut app);
+    app.send_keys("y");
+    let state = app.wait_for("archived, its terminal closed", |state| {
+        super::worktrees::session_archived(state, &second) == Some(true)
+            && super::worktrees::terminal(state, &format!("*claude: {second}*")).is_none()
+    });
+    assert_eq!(
+        super::worktrees::session_archived(&state, "fix-login"),
+        Some(false)
+    );
+    assert!(
+        echo(&state).starts_with("Archived 1 session"),
+        "{}",
+        echo(&state)
+    );
+    flow.exit_with(0);
+}
+
+/// The name of a session other than the orchestrator `fix-login`, if one is listed.
+fn other(state: &Value) -> Option<String> {
+    (state["sessions"]["sessions"].as_array()?.iter())
+        .filter_map(|row| row["name"].as_str())
+        .find(|name| *name != "fix-login")
+        .map(str::to_owned)
+}
+
+/// Shows the buffer called `name` in the selected window.
+fn show(app: &mut App, name: &str) {
+    let state = app.state();
+    let id = (state["buffers"].as_array().into_iter().flatten())
+        .find(|buffer| buffer["name"] == name)
+        .map(|buffer| buffer["id"].clone())
+        .unwrap_or_else(|| panic!("no buffer {name}"));
+    app.show_buffer(&id);
+    app.wait_for(&format!("{name} shown"), |state| {
+        state["buffer"]["name"] == name
+    });
 }

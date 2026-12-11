@@ -250,6 +250,16 @@ Each session reads as `*Spaces*` calls it, after its state's mark, with its stat
         state: None,
     },
     Command {
+        name: "sessions-tidy",
+        doc: "List the sessions to archive, with their buffers, and ask once: the stopped and failed sessions of closed spaces, and the stopped sessions untouched for 7 days, or as many as a numeric prefix argument says.
+
+Pinned and running sessions are never listed. `y` archives every one listed that still may be; the conversations stay, and `A` under `Archived` brings one back.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: sessions_tidy,
+        state: None,
+    },
+    Command {
         name: "space-switch",
         doc: "Switch to a space, read with completion: the workplace of an issue, with its repositories, sessions and its own windows.
 
@@ -319,6 +329,16 @@ fn session_switch(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn session_next_waiting(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     ctx.editor.request_session(SessionRequest::NextWaiting);
+    Ok(())
+}
+
+fn sessions_tidy(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let days = (args.prefix())
+        .map(u32::try_from)
+        .transpose()
+        .map_err(|_| CommandError::new("sessions-tidy takes a number of days, 0 or more"))?;
+    ctx.editor.request_session(SessionRequest::Tidy { days });
     Ok(())
 }
 
@@ -423,6 +443,31 @@ mod tests {
         registry
             .execute(id, &mut ctx, Args::NONE)
             .map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn sessions_tidy_asks_for_as_many_days_as_its_prefix_says() {
+        let mut editor = editor("");
+        let registry = crate::commands::registry();
+        let id = registry.lookup("sessions-tidy").unwrap();
+        let mut tidy = |args| {
+            let mut ctx = Ctx::invoked(&mut editor, Invocation::default());
+            let ran = registry
+                .execute(id, &mut ctx, args)
+                .map_err(|e| e.to_string());
+            (ran, editor.take_session_requests())
+        };
+        assert_eq!(
+            tidy(Args::NONE),
+            (Ok(()), vec![SessionRequest::Tidy { days: None }])
+        );
+        assert_eq!(
+            tidy(Args::numeric(2)),
+            (Ok(()), vec![SessionRequest::Tidy { days: Some(2) }])
+        );
+        let (refused, asked) = tidy(Args::numeric(-1));
+        assert!(refused.is_err_and(|why| why.contains("0 or more")));
+        assert!(asked.is_empty());
     }
 
     #[test]
