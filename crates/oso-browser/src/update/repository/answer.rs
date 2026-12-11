@@ -1,7 +1,7 @@
-//! The text a dist's check sends and reads (ADR 0212): the curl configuration of a request,
-//! with the token only when it goes to GitHub's API; what an answer's headers say (its status,
-//! its redirect, the token's expiry); and the forms a repository, a token, a redirect's address
-//! and a date must have.
+//! The text a check of the private repository sends and reads (ADR 0212, ADR 0271): the curl
+//! configuration of a request, with the token only when it goes to GitHub's API; what an
+//! answer's headers say (its status, its redirect, the token's expiry); and the forms a
+//! repository, a token, a redirect's address and a date must have.
 //!
 //! Must not depend on: the fetching, the keychain, the files or the signatures; it reads and
 //! writes text it is given.
@@ -55,14 +55,14 @@ fn request_parts<'a>(
 
 /// What the headers of an answer said that a check reads.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct Answer {
-    pub(super) status: Option<u16>,
-    pub(super) location: Option<String>,
+pub(in crate::update) struct Answer {
+    pub(in crate::update) status: Option<u16>,
+    pub(in crate::update) location: Option<String>,
     /// The token's expiry, as days since 1970-01-01.
-    pub(super) expires: Option<i64>,
+    pub(in crate::update) expires: Option<i64>,
 }
 
-pub(super) fn parse_headers(text: &str) -> Answer {
+pub(in crate::update) fn parse_headers(text: &str) -> Answer {
     let mut answer = Answer::default();
     for (at, line) in text.lines().enumerate() {
         let line = line.trim_end_matches('\r');
@@ -88,7 +88,7 @@ pub(super) fn parse_headers(text: &str) -> Answer {
 
 /// Whether `address` is an `https` address of [`ASSETS`] itself: no user, no port, nothing a
 /// curl configuration's quotes would read otherwise, at most [`MOST_LOCATION`] bytes.
-pub(super) fn is_assets_address(address: &str) -> bool {
+pub(in crate::update) fn is_assets_address(address: &str) -> bool {
     let Some(rest) = address.strip_prefix("https://") else {
         return false;
     };
@@ -102,7 +102,7 @@ pub(super) fn is_assets_address(address: &str) -> bool {
 }
 
 /// Whether `text` names a repository, `OWNER/NAME`, as GitHub allows them.
-pub(super) fn is_repository(text: &str) -> bool {
+pub(in crate::update) fn is_repository(text: &str) -> bool {
     let Some((owner, name)) = text.split_once('/') else {
         return false;
     };
@@ -124,7 +124,7 @@ pub(super) fn is_token(text: &str) -> bool {
 }
 
 /// The days since 1970-01-01 of `date`, `YYYY-MM-DD`.
-pub(super) fn day_of(date: &str) -> Option<i64> {
+pub(in crate::update) fn day_of(date: &str) -> Option<i64> {
     let bytes = date.as_bytes();
     if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
         return None;

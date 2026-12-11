@@ -12,9 +12,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use oso_platform::keychain::Secret;
 
-use super::{AppBuild, Get, Own, Verify, check_with};
+use super::{AppBuild, Own, Verify, check_with};
 use crate::fetching::{Ended, TAR, hex, run};
 use crate::update::list::Version;
+use crate::update::repository::Get;
 use crate::update::sign;
 
 pub(super) const CEF: &str = "146.0.6+gabcdef0+chromium-146.0.7680.65";

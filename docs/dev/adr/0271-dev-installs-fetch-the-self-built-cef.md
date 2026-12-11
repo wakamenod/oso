@@ -389,3 +389,16 @@ In a dev install's check, after the public list is read as today:
   written, another digest or none, an index that is not one, and a commit with no list or only
   expired lines. `dist-release-test.sh` covers the order (after `sudo`, before the build), a
   failed publish stopping the release, `publish` and a commit with no line in use.
+
+## Step 2a, as built (2026-12-12)
+
+- **`update/repository.rs`**, a private module of `oso_browser::update`, holds what both checks
+  of the private repository share, moved out of `whole.rs` with no change in behaviour:
+  `TOKEN_SERVICE` (still `oso_browser::update::TOKEN_SERVICE`), the `Get` trait and `Curl`,
+  `token_item` (the one call of `keychain::generic_password`), `access` (the account and the
+  password as a repository and a token), `fetch_file` (a file through the contents API, a
+  refused token and a missing file said as before, and the token's days left), and
+  `fetch_asset` (the one redirect, to the assets host alone, without the token, then the size
+  and SHA-256). `whole/answer.rs` moved to `repository/answer.rs`.
+- **The keychain guard** (`crates/oso/tests/architecture/keychain.rs`) names
+  `update/repository.rs` as the one caller, still called once.
