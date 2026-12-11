@@ -394,6 +394,25 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
 - **Shared:** `plain_branch` moved to `git::path`, as the record, the status read, the review
   of a pull request and the configuration check a branch's name by one rule.
 
+### Step 3, as built (2026-12-11)
+
+- **The record:** a space's line in `spaces` gains `"permanent":true`, written only when set,
+  as `made_by` is. A build before this one leaves it out of its next write: a downgrade loses
+  the mark, and the person sets it again. A mark that is not a boolean makes the line no space.
+- **The command:** `space-toggle-permanent` (`Person`, the space menu's `P`) marks the open
+  space in front, or unmarks it, and says which. It reaches the host as
+  `SpaceRequest::TogglePermanent`, a new variant of oso-core's request.
+- **`*Spaces*`:** the open permanent spaces come first, each row saying `(permanent)`. Each
+  space is already a section of the tree, with its own heading row, so no heading is added
+  above them. Which space shows a repository's worktrees is still chosen in the record's
+  order.
+- **Closing:** an agent's `space_close` is refused for a permanent space at the call, again
+  after the registry's look, and again before a close that waited for the caller's turn
+  archives: the person may mark it meanwhile. The person's `space-close`, and `A` on its row,
+  ask `Space NAME is permanent: close it anyway? (y or n)` through the space questions; `y`
+  closes it as before, and a later question drops the one asked. `space_finish` comes in step 6
+  and refuses it there.
+
 ## Questions for the author
 
 Each has a recommendation, marked first.

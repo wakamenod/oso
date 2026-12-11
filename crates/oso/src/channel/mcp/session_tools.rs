@@ -240,7 +240,7 @@ fn restart() -> Value {
 fn close() -> Value {
     tool(
         "space_close",
-        "Close an open oso space, as the person's space-close does: its idle sessions are stopped and the space is archived; its worktrees, branches, directory and sessions' conversations are kept, and the person opens it again with space-reopen. It asks no one, and the person sees which session closed it. Refused while a session of the space works, needs input, is starting, or still runs a background shell by Claude Code's registry: the refusal names it. Closing your own space waits for your turn to end: the reply says so, end your turn then; if a session of it works by then, it stays open. Closing it is never a way around a refusal: tell the person instead.",
+        "Close an open oso space, as the person's space-close does: its idle sessions are stopped and the space is archived; its worktrees, branches, directory and sessions' conversations are kept, and the person opens it again with space-reopen. It asks no one, and the person sees which session closed it. A permanent space, which the person marks so, is refused. Refused while a session of the space works, needs input, is starting, or still runs a background shell by Claude Code's registry: the refusal names it. Closing your own space waits for your turn to end: the reply says so, end your turn then; if a session of it works by then, it stays open. Closing it is never a way around a refusal: tell the person instead.",
         json!({
             "space": { "type": "string", "description": "The open space: its display_name or its space (slug), as space_status gives them." },
         }),

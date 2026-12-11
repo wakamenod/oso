@@ -42,6 +42,7 @@ impl App {
         question: String,
     ) -> Result<PromptId, oso_core::minibuffer::PromptError> {
         self.hosting.spaces.replace_asked = None;
+        self.hosting.spaces.close_asked = None;
         self.forget_review_offer();
         self.editor.ask(question, "space-confirm")
     }
@@ -109,13 +110,19 @@ impl App {
     }
 
     /// `y` to the space question asked last: a review's offer to resume the orchestrator
-    /// (ADR 0163), or a replacement's, while kept; with nothing kept, it does nothing.
+    /// (ADR 0163), a replacement's, or a permanent space's close (ADR 0275), while kept; with
+    /// nothing kept, it does nothing.
     pub(in crate::app) fn space_confirmed(&mut self) {
         if self.review_ask_confirmed() {
             return;
         }
         if self.hosting.spaces.replace_asked.is_some() {
             self.replace_confirmed();
+        }
+        if let Some(id) = self.hosting.spaces.close_asked.take()
+            && let Some(at) = self.watch.spaces().find(&id)
+        {
+            self.close_space_asked(at, true);
         }
     }
 

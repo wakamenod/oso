@@ -225,6 +225,10 @@ impl App {
             }
         }
         let gone = self.hosting.tools.closes.deferred.remove(at);
+        // Marked permanent while the close waited (ADR 0275).
+        if let Some(why) = self.permanent_refusal(space) {
+            return self.say_close_dropped(&gone, &why);
+        }
         let keys: Vec<SessionKey> = look.sessions.iter().map(|&(key, _)| key).collect();
         let label = self.space_label(space);
         let Some(pages) = self.archive_space(space, keys, true) else {

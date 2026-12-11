@@ -91,6 +91,8 @@ pub(in crate::app) struct SpaceWork {
     pub(in crate::app) add_dirs: add_dir::AddDirs,
     /// A replacement of an orchestrator asked about, which `y` does (step 5).
     pub(in crate::app) replace_asked: Option<handover::Asked>,
+    /// A permanent space whose close was asked about, which `y` closes (ADR 0275).
+    pub(in crate::app) close_asked: Option<SpaceId>,
     /// The orchestrators being stopped for a successor, by key: what starts once each ended.
     pub(in crate::app) replacing: HashMap<crate::sessions::worker::SessionKey, handover::Successor>,
     /// The spaces whose replacement's probe is out: a second asks nothing.
@@ -140,6 +142,7 @@ impl App {
             SpaceRequest::Pulls { all } => self.show_space_pulls(all),
             SpaceRequest::PullsRefresh => self.refresh_space_pulls(),
             SpaceRequest::Pull(act) => self.space_pull_act(act),
+            SpaceRequest::TogglePermanent => self.toggle_permanent(),
         }
         self.sessions_touched();
         self.request_redraw();

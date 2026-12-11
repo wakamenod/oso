@@ -1,6 +1,7 @@
 //! Closing a space (ADR 0136, Q9, and "A chosen space is closed, as amended"): the person's
 //! `space-close` and `A` on a space's row, and the archive and the stops an agent's
-//! `space_close` shares with them (ADR 0219).
+//! `space_close` shares with them (ADR 0219); and marking a space permanent, whose close by the
+//! person asks first (ADR 0275).
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
@@ -27,11 +28,26 @@ impl App {
         }
     }
 
-    /// Closes open space `at`, in front or not: refused while a session of it works or needs
-    /// input; its idle ones are stopped, and the space is archived. Closing one that is not in
-    /// front leaves the front as it is. One closed already stays so.
+    /// Closes open space `at`, in front or not, asking first if it is permanent.
     pub(in crate::app) fn close_space(&mut self, at: usize) {
-        if !(self.watch.spaces().get(at)).is_some_and(crate::sessions::spaces::Space::is_open) {
+        self.close_space_asked(at, false);
+    }
+
+    /// Closes open space `at`, in front or not: refused while a session of it works or needs
+    /// input; its idle ones are stopped, and the space is archived. One the person marked
+    /// permanent is closed only once they said `y` (`confirmed`). Closing one that is not in
+    /// front leaves the front as it is. One closed already stays so.
+    pub(in crate::app) fn close_space_asked(&mut self, at: usize, confirmed: bool) {
+        let Some(space) = self.watch.spaces().get(at).filter(|space| space.is_open()) else {
+            return;
+        };
+        if space.stored.permanent && !confirmed {
+            let (id, name) = (space.id().clone(), self.space_label(at));
+            let question = format!("Space {} is permanent: close it anyway?", printable(&name));
+            match self.ask_confirm(question) {
+                Ok(_) => self.hosting.spaces.close_asked = Some(id),
+                Err(e) => self.editor.message(e.to_string()),
+            }
             return;
         }
         let sessions: Vec<_> = self
@@ -98,5 +114,28 @@ impl App {
         self.forget_space_starts(at);
         self.sessions_touched();
         Some(pages)
+    }
+}
+
+impl App {
+    /// `space-toggle-permanent`: the space in front is marked permanent, or no longer
+    /// (ADR 0275). An archived space is not in front, and is not marked.
+    pub(super) fn toggle_permanent(&mut self) {
+        let Some(at) = self.watch.spaces().current() else {
+            return self.editor.message("No space is in front".to_owned());
+        };
+        let Some(space) = self.watch.spaces().get(at).filter(|space| space.is_open()) else {
+            return self.editor.message("No open space is in front".to_owned());
+        };
+        let permanent = !space.stored.permanent;
+        let name = printable(&self.space_label(at));
+        self.watch
+            .spaces_mut()
+            .set_permanent(at, permanent, now_ms());
+        self.editor.message(if permanent {
+            format!("Space {name} is now permanent: no agent closes it")
+        } else {
+            format!("Space {name} is no longer permanent")
+        });
     }
 }

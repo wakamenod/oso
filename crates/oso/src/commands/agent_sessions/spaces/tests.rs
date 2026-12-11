@@ -96,3 +96,21 @@ fn space_rename_asks_the_host_for_its_prompt_and_its_answer_gives_the_name() {
     assert!(refused.is_err_and(|why| why.contains("secret")));
     assert!(spaces_asked(&mut editor).is_empty(), "nothing asked");
 }
+
+/// `space-toggle-permanent` asks the host to mark the space in front, and only the person may
+/// run it (ADR 0275).
+#[test]
+fn space_toggle_permanent_asks_the_host_and_is_the_person_s() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "a\n"));
+    assert_eq!(
+        run_answered(&mut editor, "space-toggle-permanent", None, false),
+        Ok(())
+    );
+    assert_eq!(spaces_asked(&mut editor), [SpaceRequest::TogglePermanent]);
+    let registry = registry();
+    let id = registry.lookup("space-toggle-permanent").unwrap();
+    assert_eq!(
+        registry.get(id).unwrap().reach,
+        oso_core::command::Reach::Person
+    );
+}

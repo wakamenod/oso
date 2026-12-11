@@ -53,6 +53,7 @@ const NEED_SPACES: &[&str] = &[
     "space-close",
     "space-reopen",
     "space-rename",
+    "space-toggle-permanent",
     SPACE_RENAME_TO,
     "space-instructions",
     "space-orchestrator-start",
@@ -168,6 +169,16 @@ The prompt holds its name now, and `M-p` empties it. Its slug stays: its directo
         args: ArgSpec::None,
         reach: Reach::Person,
         run: space_rename,
+        state: None,
+    },
+    Command {
+        name: "space-toggle-permanent",
+        doc: "Mark the space in front permanent, or no longer: a space that lasts, such as one that coordinates others, beside the spaces made for one issue.
+
+`*Spaces*` lists permanent spaces first, each saying so. No agent closes one: `space_close` is refused. Your own `space-close`, and `A` on its row, ask first. Its sessions are stopped and tidied as any space's.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: space_toggle_permanent,
         state: None,
     },
     Command {
@@ -293,6 +304,10 @@ fn space_close(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn space_reopen(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let name = answer(ctx, "No space")?;
     ask(ctx, SpaceRequest::Reopen(name))
+}
+
+fn space_toggle_permanent(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, SpaceRequest::TogglePermanent)
 }
 
 fn space_rename(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

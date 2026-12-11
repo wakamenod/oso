@@ -7,7 +7,8 @@
 //! - A space's description is written as `description` and, cut to what a build before ADR
 //!   0159 reads, as `title`, which such a build keeps; its display name as `display`, which
 //!   such a build leaves out; the session that made it with `space_new`, if one did, as
-//!   `made_by` (ADR 0265), which such a build leaves out too.
+//!   `made_by` (ADR 0265), which such a build leaves out too; and `permanent` (ADR 0275), only
+//!   when set, which such a build leaves out as well: a downgrade loses the mark.
 //! - It is read as `sessions` is: only if the directory is private and the file a regular one
 //!   of this user's with one name, at most [`MAX_BYTES`] and [`MAX_SPACES`] spaces. A line that
 //!   does not hold a whole, valid space is left out, and only how many were is logged.
@@ -178,6 +179,10 @@ fn parse_line(line: &[u8]) -> Option<Stored> {
             None | Some(Value::Null) => None,
             Some(made_by) => Some(parse_made_by(made_by)?),
         },
+        permanent: match object.get("permanent") {
+            None => false,
+            Some(value) => value.as_bool()?,
+        },
     })
 }
 
@@ -334,6 +339,10 @@ fn line(space: &Stored) -> Option<String> {
     if let Some(made_by) = &space.made_by {
         let made_by = json!({ "name": made_by.name, "id": made_by.id.as_str() });
         object.insert("made_by".into(), made_by);
+    }
+    // Only when set; a build before ADR 0275 leaves it out of its next write.
+    if space.permanent {
+        object.insert("permanent".into(), json!(true));
     }
     Some(Value::Object(object).to_string())
 }

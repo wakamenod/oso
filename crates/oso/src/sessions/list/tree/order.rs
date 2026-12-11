@@ -94,6 +94,7 @@ mod tests {
             directory: Some(PathBuf::from("/s")),
             orchestrator,
             made_by: None,
+            permanent: false,
         };
         let other = SpaceRows {
             id: space_of(2),
@@ -106,6 +107,7 @@ mod tests {
             directory: Some(PathBuf::from("/t")),
             orchestrator: None,
             made_by: None,
+            permanent: false,
         };
         let tree = Tree {
             spaces: vec![space, other],

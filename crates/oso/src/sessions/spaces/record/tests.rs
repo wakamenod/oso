@@ -97,6 +97,7 @@ fn what_is_written_is_read_back_and_no_file_is_none() {
         name: "oso-2".into(),
         id: SessionId::from_random([5; 16]),
     });
+    full.permanent = true;
     let spaces = [full, space(2)];
     write(&scratch.oso(), &spaces, &known(&[1, 2])).unwrap();
     assert_eq!(read(&scratch.oso()), Kept::Read(spaces.to_vec()));
@@ -444,4 +445,20 @@ fn a_space_too_large_for_the_file_is_left_out_and_the_rest_kept() {
         .collect();
     write(&scratch.oso(), &[large, space(2)], &known(&[1, 2])).unwrap();
     assert_eq!(held(&scratch), [space(2)]);
+}
+
+/// A permanent mark is written only when set, read back, and a line whose mark is not a
+/// boolean is no space (ADR 0275).
+#[test]
+fn a_permanent_mark_is_written_only_when_set() {
+    let plain = line(&space(1)).unwrap();
+    assert!(!plain.contains("permanent"), "{plain}");
+    let mut marked = space(1);
+    marked.permanent = true;
+    let text = line(&marked).unwrap();
+    assert!(text.contains("\"permanent\":true"), "{text}");
+    assert!(super::parse(text.as_bytes())[0].permanent);
+    assert!(!super::parse(plain.as_bytes())[0].permanent);
+    let wrong = text.replace("\"permanent\":true", "\"permanent\":\"yes\"");
+    assert!(super::parse(wrong.as_bytes()).is_empty());
 }

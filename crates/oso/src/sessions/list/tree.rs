@@ -7,7 +7,8 @@
 //! row; closed spaces go in `Archived spaces`, their sessions with the archived ones. A
 //! worktree's row never moves when a state changes, and a space behind the one in front stays
 //! folded while its sessions work or need input (ADR 0140, amending ADR 0136, Q4): urgency
-//! shows in the marks, and the roll-ups of a worktree, a repository and a space.
+//! shows in the marks, and the roll-ups of a worktree, a repository and a space. Permanent
+//! spaces come first, each saying so (ADR 0275).
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
@@ -89,6 +90,8 @@ pub struct SpaceRows {
     /// The session whose `space_new` made it, if an agent's did, which its row names
     /// (ADR 0265).
     pub made_by: Option<String>,
+    /// Whether the person marked it permanent: the tree lists such spaces first (ADR 0275).
+    pub permanent: bool,
 }
 
 /// A closed space, listed in `Archived spaces`.
@@ -546,6 +549,7 @@ impl Tree {
                 directory: None,
                 orchestrator: None,
                 made_by: None,
+                permanent: false,
             })
             .collect();
         Self {

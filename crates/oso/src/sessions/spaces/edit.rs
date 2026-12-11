@@ -195,6 +195,20 @@ impl Spaces {
         Ok(display)
     }
 
+    /// Marks space `at` permanent, or no longer (ADR 0275): whether that changed it.
+    pub fn set_permanent(&mut self, at: usize, permanent: bool, now: u64) -> bool {
+        let Some(space) = self.spaces.get_mut(at) else {
+            return false;
+        };
+        if space.stored.permanent == permanent {
+            return false;
+        }
+        space.stored.permanent = permanent;
+        space.stored.changed = now;
+        self.unsaved = true;
+        true
+    }
+
     /// Archives space `at`. If its tree is in the frame, the other open space entered last is
     /// entered first, else none is current and the frame keeps its tree (P4); otherwise the
     /// frame stays as it is.
