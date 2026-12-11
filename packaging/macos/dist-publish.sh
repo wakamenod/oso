@@ -13,9 +13,26 @@
 #       Checks the index INDEX (an empty path for none yet) and the line LINE, and prints the
 #       index with LINE added. Fails, saying why, when either does not fit the format or N is
 #       not above every N in it. dist-publish-test.sh tests it on sample files.
+#   dist-publish.sh cef [COMMIT]
+#       Publishes the self-built CEF tarballs that COMMIT's packaging/cef/self-builds.txt lists
+#       and that have not expired (origin/main, fetched now, by default) to the private
+#       repository, for dev installs' updaters to fetch (ADR 0271). For each line that
+#       cef-self.txt does not list yet: the tarball from OSO_CEF_TARBALLS (~/cef-build/dist by
+#       default), checked against the line; a draft release cef-<version, + as ->-<first 12 of
+#       its SHA-256> with that one asset, under a name with no `+`, read back; the line added
+#       to cef-self.txt; then the release made public. A line listed already is skipped.
+#       `just cef-self-publish` and `just dist-release` run it.
+#   dist-publish.sh cef-index-add INDEX LINE
+#       As index-add, for cef-self.txt.
 #
 # The index (ADR 0211): printable ASCII, at most 64 KiB, `oso-dists 1` and then one line per
 # build in rising N: `dist N VERSION CEF SIZE SHA256 ASSET DATE`.
+#
+# The self-built CEF's index, cef-self.txt (ADR 0271): printable ASCII, at most 64 KiB,
+# `oso-cef-self 1` and then one line per tarball published, in that order: `self VERSION SIZE
+# SHA256 ASSET DATE`, SIZE at most 400 MiB, each SHA-256 once. A renewal of a version is a
+# new line with a new SHA-256. Only the SHA-256 that oso compiles in from self-builds.txt is
+# ever taken from it: this index only says where a tarball is.
 set -euo pipefail
 
 die() {
@@ -31,6 +48,9 @@ most_index=65536
 most_zip=629145600
 cef_re='[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\+g[0-9a-f]{7,40}\+chromium-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,5}'
 line_re="^dist ([1-9][0-9]{0,8}) ([0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}) ($cef_re) ([1-9][0-9]{0,8}) ([0-9a-f]{64}) ([1-9][0-9]{0,19}) ([0-9]{4}-[0-9]{2}-[0-9]{2})$"
+most_cef=419430400
+cef_line_re="^self ($cef_re) ([1-9][0-9]{0,8}) ([0-9a-f]{64}) ([1-9][0-9]{0,19}) ([0-9]{4}-[0-9]{2}-[0-9]{2})$"
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Prints the highest N of a good index on stdin, 0 for one with no build yet.
 index_last() {
@@ -193,6 +213,162 @@ publish() {
     echo "published dist-$n: oso $version, CEF $cef, $size bytes, SHA-256 $sum"
 }
 
+# Checks a cef-self.txt on stdin, whose bytes index_bytes has checked: its header and its
+# lines, each SHA-256 once. Prints each line's SHA-256.
+cef_index_lines() {
+    local line first=1 shas=""
+    while IFS= read -r line || { [ -n "$line" ] && die "cef-self.txt does not end with a newline"; }; do
+        if [ "$first" = 1 ]; then
+            [ "$line" = "oso-cef-self 1" ] || die "cef-self.txt does not start with 'oso-cef-self 1'"
+            first=0
+            continue
+        fi
+        [[ "$line" =~ $cef_line_re ]] || die "a line of cef-self.txt does not fit: $(printf '%q' "$line")"
+        [ "${BASH_REMATCH[2]}" -le "$most_cef" ] || die "CEF ${BASH_REMATCH[1]}'s size is past $most_cef"
+        if grep -qxF -- "${BASH_REMATCH[3]}" <<< "$shas"; then
+            die "cef-self.txt lists the SHA-256 ${BASH_REMATCH[3]} twice"
+        fi
+        shas=$(printf '%s\n%s' "$shas" "${BASH_REMATCH[3]}")
+        echo "${BASH_REMATCH[3]}"
+    done
+    [ "$first" = 0 ] || die "cef-self.txt is empty"
+}
+
+cef_index_add() {
+    local index=$1 line=$2 shas="" size=0
+    if [ -n "$index" ]; then
+        [ -f "$index" ] || die "no cef-self.txt at $index"
+        index_bytes "$index"
+        shas=$(cef_index_lines < "$index")
+        size=$(wc -c < "$index" | tr -d ' ')
+    fi
+    [[ "$line" =~ $cef_line_re ]] || die "the new line does not fit: $(printf '%q' "$line")"
+    [ "${BASH_REMATCH[2]}" -le "$most_cef" ] || die "CEF ${BASH_REMATCH[1]}'s size is past $most_cef"
+    if grep -qxF -- "${BASH_REMATCH[3]}" <<< "$shas"; then
+        die "cef-self.txt lists the SHA-256 ${BASH_REMATCH[3]} already"
+    fi
+    [ -n "$index" ] || size=15 # oso-cef-self 1
+    [ $((size + ${#line} + 1)) -le "$most_index" ] || die "cef-self.txt would be past $most_index bytes"
+    if [ -n "$index" ]; then cat "$index"; else printf 'oso-cef-self 1\n'; fi
+    printf '%s\n' "$line"
+}
+
+# One self-built tarball to the private repository: see the comment at the top. `work` is a
+# private folder holding cef-self.txt as read; `index_sha` is the blob it was read at (empty
+# for none yet). Both are updated here.
+cef_publish_one() {
+    local repo=$1 work=$2 version=$3 name=$4 size=$5 sha=$6 dir tag safe copy release assets
+    local asset_id asset_name asset_size asset_digest line
+    dir=${OSO_CEF_TARBALLS:-$HOME/cef-build/dist}
+    tag=cef-${version//+/-}-${sha:0:12}
+    safe=cef_binary_${version//+/-}_macosarm64_minimal.tar.bz2
+    [ -f "$dir/$name" ] && [ ! -L "$dir/$name" ] || die "no $name in $dir (OSO_CEF_TARBALLS)"
+    if gh release view "$tag" --repo "$repo" --json tagName >/dev/null 2>&1; then
+        die "$repo has a release $tag that cef-self.txt does not list, as a failed publish" \
+            "leaves its draft: delete it (gh release delete $tag --repo $repo) and run again"
+    fi
+    # The copy is what is checked and uploaded, under a name GitHub keeps as it is.
+    copy=$work/$safe
+    cp "$dir/$name" "$copy" || die "could not copy $name"
+    [ "$(stat -f %z "$copy")" = "$size" ] || die "$name does not have the $size bytes of its line"
+    [ "$(shasum -a 256 "$copy" | cut -d ' ' -f 1)" = "$sha" ] \
+        || die "$name does not have the SHA-256 of its line"
+    echo "publishing the self-built CEF $version ($size bytes, SHA-256 $sha) as $tag"
+    gh release create "$tag" "$copy" --repo "$repo" --draft --title "$tag" \
+        --notes "Self-built CEF $version (ADR 0266, ADR 0271). SHA-256 $sha." >/dev/null \
+        || die "could not create the draft $tag"
+    rm -f "$copy"
+    release=$(gh release view "$tag" --repo "$repo" --json databaseId --jq .databaseId)
+    [[ "$release" =~ ^[0-9]+$ ]] || die "the draft $tag has no id; it stays a draft"
+    assets=$(gh api "repos/$repo/releases/$release" \
+        --jq '.assets[] | "\(.id) \(.name) \(.size) \(.digest // "none")"') \
+        || die "could not read the draft $tag back; it stays a draft"
+    [ "$(wc -l <<< "$assets" | tr -d ' ')" = 1 ] || die "the draft $tag holds more than one asset"
+    read -r asset_id asset_name asset_size asset_digest <<< "$assets"
+    [ "$asset_name" = "$safe" ] && [ "$asset_size" = "$size" ] \
+        && [[ "$asset_id" =~ ^[1-9][0-9]{0,19}$ ]] \
+        || die "the uploaded tarball does not read back as sent; the draft $tag stays"
+    case $asset_digest in
+        none | "sha256:$sha") ;;
+        *) die "GitHub gives the uploaded tarball another SHA-256; the draft $tag stays" ;;
+    esac
+
+    # Naming the blob it read, so a publish that wrote it meanwhile is not overwritten.
+    line="self $version $size $sha $asset_id $(date -u +%Y-%m-%d)"
+    if [ -n "$index_sha" ]; then
+        cef_index_add "$work/cef-self.txt" "$line" > "$work/cef-self.new"
+        index_sha=$(gh api -X PUT "repos/$repo/contents/cef-self.txt" -f message="cef $version" \
+            -f content="$(base64 -i "$work/cef-self.new")" -f sha="$index_sha" --jq .content.sha) \
+            || die "could not write cef-self.txt; the draft $tag stays"
+    else
+        cef_index_add "" "$line" > "$work/cef-self.new"
+        index_sha=$(gh api -X PUT "repos/$repo/contents/cef-self.txt" -f message="cef $version" \
+            -f content="$(base64 -i "$work/cef-self.new")" --jq .content.sha) \
+            || die "could not write cef-self.txt; the draft $tag stays"
+    fi
+    [[ "$index_sha" =~ ^[0-9a-f]{40}$ ]] \
+        || die "GitHub gave no blob for the new cef-self.txt; the release $tag is still a draft"
+    mv "$work/cef-self.new" "$work/cef-self.txt"
+    gh release edit "$tag" --repo "$repo" --draft=false >/dev/null \
+        || die "cef-self.txt lists $tag, but the release is still a draft: publish it by hand"
+    echo "published the self-built CEF $version: asset $asset_id, SHA-256 $sha"
+}
+
+cef_publish() {
+    local commit=${1:-} repo=${OSO_DIST_REPOSITORY:-} work lines read version name size sha
+    local index_sha=""
+    [ "$(uname -s)" = Darwin ] || die "just cef-self-publish runs on macOS"
+    [[ "$repo" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] \
+        || die "set OSO_DIST_REPOSITORY to the private repository, as OWNER/NAME"
+    command -v gh >/dev/null || die "needs gh, logged in"
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "run it from oso's checkout"
+    if [ -z "$commit" ]; then
+        git fetch -q origin || die "could not fetch origin"
+        commit=origin/main
+    fi
+    commit=$(git rev-parse -q --verify "$commit^{commit}") || die "no commit ${1:-origin/main}"
+    umask 077
+    work=$(mktemp -d)
+    # shellcheck disable=SC2064 # the path is fixed now
+    trap "rm -rf '$work'" EXIT
+    if ! git cat-file -e "$commit:packaging/cef/self-builds.txt" 2>/dev/null; then
+        echo "commit $commit has no self-built list: nothing to publish"
+        return
+    fi
+    git show "$commit:packaging/cef/self-builds.txt" > "$work/self-builds.txt"
+    lines=$(bash "$here/dist-release.sh" self-lines "$work/self-builds.txt" "$(date -u +%F)")
+    if [ -z "$lines" ]; then
+        echo "commit $commit lists no self-built CEF in use: nothing to publish"
+        return
+    fi
+
+    # cef-self.txt as it is now, and the blob it was read at.
+    if read=$(gh api "repos/$repo/contents/cef-self.txt" --jq '.sha + " " + .encoding' 2>"$work/gh.err"); then
+        index_sha=${read%% *}
+        [ "${read#* }" = base64 ] || die "GitHub gave cef-self.txt in another encoding"
+        gh api "repos/$repo/contents/cef-self.txt" --jq .content | base64 -D > "$work/cef-self.txt" \
+            || die "could not read cef-self.txt in $repo"
+        index_bytes "$work/cef-self.txt"
+        cef_index_lines < "$work/cef-self.txt" > /dev/null
+    elif grep -q 'HTTP 404' "$work/gh.err"; then
+        : > "$work/cef-self.txt"
+    else
+        die "could not read cef-self.txt in $repo: $(head -c 300 "$work/gh.err")"
+    fi
+
+    # The lines on fd 3, so that gh never reads them.
+    while read -r version name size sha <&3; do
+        if awk -v v="$version" -v s="$size" -v h="$sha" \
+            '$1 == "self" && $2 == v && $3 == s && $4 == h { f = 1 } END { exit !f }' \
+            "$work/cef-self.txt"; then
+            echo "the self-built CEF $version (SHA-256 $sha) is published already"
+            continue
+        fi
+        cef_publish_one "$repo" "$work" "$version" "$name" "$size" "$sha" 3<&-
+    done 3<<< "$lines"
+    echo "cef-self.txt in $repo lists every self-built CEF in use at $commit"
+}
+
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command:$#" in
@@ -200,5 +376,9 @@ case "$command:$#" in
         dist_env
         publish "$@" ;;
     index-add:2) index_add "$@" ;;
+    cef:0 | cef:1)
+        dist_env
+        cef_publish "$@" ;;
+    cef-index-add:2) cef_index_add "$@" ;;
     *) die "usage: see the comment at the top of $0" ;;
 esac

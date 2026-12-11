@@ -288,10 +288,21 @@ install-devid dir="" app="":
 dist-publish n:
     packaging/macos/dist-publish.sh publish "$1"
 
+# The author's step for dev installs (ADR 0271): the self-built CEF tarballs that COMMIT's
+# packaging/cef/self-builds.txt lists (origin/main, fetched now, by default) from
+# OSO_CEF_TARBALLS to the private repository OSO_DIST_REPOSITORY as release assets, each
+# checked against its line and added to cef-self.txt, with the person's own gh login. It
+# skips what is published already; `just dist-release` runs it too.
+# Publish the self-built CEF that main lists to the private repository, for dev installs
+[positional-arguments]
+cef-self-publish commit="":
+    packaging/macos/dist-publish.sh cef "$1"
+
 # The author's one command after a merge (ADR 0267, ADR 0272): dist-N from main, in order: the
 # tag signed with the author's key (the first prompt), a login key with a passphrase into
 # ssh-agent for the run, the self-built CEF the commit lists into /usr/local/oso-dist/cef (one
-# `sudo -k`, the author's own password), the tag pushed, `ssh -t OSO_DIST_HOST dist-N` under
+# `sudo -k`, the author's own password) and into the private repository for dev installs
+# (ADR 0271), the tag pushed, `ssh -t OSO_DIST_HOST dist-N` under
 # caffeinate (the keychain password), and dist-publish, checking the SHA-256 at each hop. Every
 # prompt comes near the start. With no N it picks one and says why; `just dist-release N publish` starts at the
 # publish, for a dist-N built already. No password or key is stored or passed.

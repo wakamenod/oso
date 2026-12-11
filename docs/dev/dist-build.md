@@ -302,7 +302,10 @@ below does. Make a new one before it expires, and revoke a token you no longer u
    unless it is there with its SHA-256 already: checked in `OSO_CEF_TARBALLS`, then one
    `sudo -k` in which you type your own password. Root reads the tarball on its standard
    input, checks its own copy, installs it and checks it again. Tarballs the list no longer names are removed. `-k`
-   asks every time and leaves no `sudo` ticket on the terminal.
+   asks every time and leaves no `sudo` ticket on the terminal. Then it runs `just
+   cef-self-publish` for the same commit, which puts the tarball in the private repository for
+   dev installs, as in "The self-built CEF for dev installs" below, unless it is there
+   already. It asks nothing, and a failure stops the release before the tag is pushed.
 3. It has signed `dist-N` with your key in step 1, after checking that the key cannot sign
    without you: a security key (`sk-*`), which asks for a touch, or an encrypted key file that
    is not in ssh-agent, which asks for its passphrase. Any other key stops it before signing,
@@ -408,6 +411,48 @@ pull request. `just dist-release` then removes the tarball at the next dist; by 
 sudo rm /usr/local/oso-dist/cef/cef_binary_VERSION_macosarm64_minimal.tar.bz2
 sudo rmdir /usr/local/oso-dist/cef
 ```
+
+## The self-built CEF for dev installs
+
+A dev install (`just install`, `just install-devid`, `oso dev`) on another Mac fetches the
+self-built CEF from the private repository, with the same read-only token a dist uses
+([ADR 0271](adr/0271-dev-installs-fetch-the-self-built-cef.md)). It takes a tarball only if
+the `self-builds.txt` compiled into it gives the tarball's SHA-256. The repository only says
+where the tarball is.
+
+`just dist-release` publishes it (step 2 above). By hand, as yourself, with your `gh` login,
+from your checkout:
+
+```sh
+just cef-self-publish          # what origin/main lists, fetched now
+just cef-self-publish COMMIT   # what COMMIT lists
+```
+
+It needs `OSO_DIST_REPOSITORY` and `OSO_CEF_TARBALLS`, from the environment or `dist.env`.
+For each line of the commit's `self-builds.txt` that has not expired and that the repository
+does not list yet, it:
+
+1. checks the tarball in `OSO_CEF_TARBALLS` against the line's size and SHA-256;
+2. creates a draft release `cef-VERSION-SHA12`, with `+` written as `-` and `SHA12` the first
+   12 digits of the SHA-256, holding the tarball as its one asset, named with `-` for `+`, as
+   GitHub renames assets with special characters;
+3. reads the release back: one asset, of that name and size, and GitHub's SHA-256 of it when
+   GitHub gives one;
+4. adds the line to `cef-self.txt` on the repository's default branch, naming the version it
+   read, then makes the release public.
+
+A line published already is skipped. If it stops after the draft, the draft stays, listed
+nowhere, and the next run refuses until you delete it (`gh release delete TAG --repo
+OWNER/DISTS`). `cef-self.txt` is printable ASCII, at most 64 KiB:
+
+```text
+oso-cef-self 1
+self VERSION SIZE SHA256 ASSET DATE
+```
+
+`ASSET` is the release asset's id, and `DATE` is the day it was published (UTC). A renewal of
+the same version is a new line with a new SHA-256. Old releases and lines may stay: a dev
+install takes only the SHA-256 its own `self-builds.txt` gives. `dists.txt` does not change.
 
 ## The Mac mini, until it is retired
 

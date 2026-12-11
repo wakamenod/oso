@@ -1,6 +1,7 @@
 # 0270. A dist's first install in one command
 
-- Status: Accepted (the author, 2026-12-11, through the orchestrator); built
+- Status: Accepted (the author, 2026-12-11, through the orchestrator), amended by
+  [ADR 0271](0271-dev-installs-fetch-the-self-built-cef.md) (`dist-install.sh token`); built
 - Date: 2026-12-11
 
 ## Context
