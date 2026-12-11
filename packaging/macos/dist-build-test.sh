@@ -50,19 +50,22 @@ pgp=$(printf 'object %s\ntype commit\ntag dist-15\ntagger Sample Author <author@
     | git -C "$repo" hash-object -t tag -w --stdin)
 git -C "$repo" update-ref refs/tags/dist-15 "$pgp"
 # Settings that let any signature pass, if check-tag read the person's: a stand-in
-# ssh-keygen that says every signature is good.
+# ssh-keygen that says every signature is good. Like the real one, it reads the signed
+# payload git sends to `-Y verify` before it answers: git fails the check when its write
+# meets a pipe the program has already closed, whatever the program printed.
 cat > "$tmp/any-signature" <<'FAKE'
 #!/bin/sh
 case "$*" in
     *find-principals*) echo author@example.com ;;
-    *) echo 'Good "git" signature for author@example.com with ED25519 key SHA256:x' ;;
+    *) cat > /dev/null
+       echo 'Good "git" signature for author@example.com with ED25519 key SHA256:x' ;;
 esac
 FAKE
 chmod +x "$tmp/any-signature"
 printf '[gpg "ssh"]\n\tprogram = %s\n' "$tmp/any-signature" > "$tmp/hostile"
 GIT_CONFIG_GLOBAL=$tmp/hostile git -C "$repo" -c gpg.ssh.allowedSignersFile=/dev/null \
-    verify-tag dist-6 >/dev/null 2>&1 \
-    || { echo "FAIL setup: the stand-in ssh-keygen does not pass dist-6"; failed=1; }
+    verify-tag dist-6 >/dev/null 2>"$tmp/err" \
+    || { echo "FAIL setup: the stand-in ssh-keygen does not pass dist-6: $(cat "$tmp/err")"; failed=1; }
 
 runs=0
 # expect NAME STATUS STDOUT STDERR-PART TAG [LAST] [SIGNERS]
