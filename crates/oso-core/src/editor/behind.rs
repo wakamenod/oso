@@ -278,8 +278,9 @@ impl Editor {
     }
 }
 
-/// Wraps `window`'s rows of `shown` as a window that shows it would, at its width.
-fn wrap_as(window: &mut Window, shown: &Buffer, frame: &FrameLayout) {
+/// Wraps `window`'s rows of `shown` as a window that shows it would, at its width: also a
+/// peek's (ADR 0263).
+pub(super) fn wrap_as(window: &mut Window, shown: &Buffer, frame: &FrameLayout) {
     wrap_as_display(window, (shown, &shown.display()), frame);
 }
 

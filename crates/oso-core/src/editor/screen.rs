@@ -13,7 +13,7 @@ use super::{Editor, Preview};
 use crate::buffer::BufferId;
 use crate::display_map::wrap_map::RowHeights;
 use crate::frame::CellRect;
-use crate::window::{Rows, Screen, ScreenSource, Scroll, WindowId};
+use crate::window::{Rows, Screen, ScreenSource, Scroll, Window, WindowId};
 
 impl Editor {
     /// The heights a window's rows of text are placed by (ADR 0246): the frame's cell's.
@@ -70,6 +70,15 @@ impl Editor {
         window.screen_into((&buffer.display(), preedit), self.row_heights(), out);
     }
 
+    /// The rows a frame shows of `window`, a tiled window or a peek (ADR 0263), as its buffer's
+    /// text lays them out, with no preedit, into `out`; none if it shows no buffer oso holds.
+    pub fn window_screen_into(&self, window: &Window, out: &mut Screen) {
+        match self.buffer(window.buffer()) {
+            Some(buffer) => window.screen_into((&buffer.display(), None), self.row_heights(), out),
+            None => out.clear(),
+        }
+    }
+
     /// The rows a frame draws of the tiled window `id`, into `out`: as [`Editor::screen_of`],
     /// or while `C-x b` previews behind it, the stand-in's rows of the selected buffer
     /// (ADR 0232). Only drawing reads these.
@@ -84,9 +93,7 @@ impl Editor {
         }
         match self.preview_behind() {
             Some((behind, _)) if behind == id => match self.drawn_window(id) {
-                Some((window, buffer, _)) => {
-                    window.screen_into((&buffer.display(), None), self.row_heights(), out)
-                }
+                Some((window, _, _)) => self.window_screen_into(window, out),
                 None => out.clear(),
             },
             _ => self.screen_of(id, out),

@@ -13,16 +13,32 @@
 
 use super::Editor;
 use crate::buffer::Mode;
-use crate::frame::CellRect;
-use crate::window::{Screen, WindowId};
+use crate::frame::{CellRect, WindowRegions};
+use crate::window::{Screen, Window, WindowId};
 
 impl Editor {
     /// The cells of the band behind the Org blocks the tiled window `id` shows, as `screen`
     /// shows it ([`Editor::screen_of`]), into `out`, which is emptied first: one a row, from
     /// past its prefix to the text area's edge. None in a window on another mode.
     pub fn org_block_cells(&self, id: WindowId, screen: &Screen, out: &mut Vec<CellRect>) {
+        match self.window_in_tree(id) {
+            Some((window, _, regions)) => {
+                self.window_org_block_cells((window, regions), screen, out);
+            }
+            None => out.clear(),
+        }
+    }
+
+    /// As [`Editor::org_block_cells`], for `window` in `regions`, a tiled window or a peek
+    /// (ADR 0263), as `screen` shows it ([`Editor::window_screen_into`]).
+    pub fn window_org_block_cells(
+        &self,
+        (window, regions): (&Window, WindowRegions),
+        screen: &Screen,
+        out: &mut Vec<CellRect>,
+    ) {
         out.clear();
-        let Some((_, buffer, regions)) = self.window_in_tree(id) else {
+        let Some(buffer) = self.buffer(window.buffer()) else {
             return;
         };
         if buffer.mode() != Mode::Org {
