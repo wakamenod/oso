@@ -195,7 +195,7 @@ Run by the author on the CEF build Mac, from any clean checkout, after the merge
 from the author's shell. In order, each step stopping the recipe on any mismatch:
 
 1. **Preflight.** `git fetch origin`; the commit is `origin/main`'s (or, when `dist-N` is
-   on GitHub already, its commit). N is the one typed, and must be one above `dists.txt`'s
+   on GitHub already, its commit). N is the one typed, and must be above `dists.txt`'s
    last. From `git show
    COMMIT:packaging/cef/self-builds.txt`: the line `just dist` would take, not expired. The
    local tarball's size and SHA-256 match it. No working tree is read.
@@ -351,3 +351,9 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
   is not its line's, a build of another commit, a published zip that is not the one built, a
   wrong N, the first dist, and running again.
 - The nightly job (decisions 1 to 4, and 6) follows in a pull request of its own.
+- **N above the last, not one above (fixed 2026-12-11):** the first real run, `just
+  dist-release 2`, stopped. dist-1 had been built but never published, so `dists.txt` did not
+  exist yet. Preflight now takes any N above `dists.txt`'s last, as `dist-publish.sh` and
+  `dist-build.sh` do: a build that fails, or is never published, uses up its N. It also checks
+  gh's exit status before decoding, since on a 404 gh prints the error's JSON, which
+  `base64 -D` cannot read.

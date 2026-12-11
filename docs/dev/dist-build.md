@@ -287,8 +287,8 @@ a home it cannot write.
 
 ## 5. Make a dist
 
-On your own Mac, from your checkout, sign a tag for the commit, one above the last dist's
-number, and push it:
+On your own Mac, from your checkout, sign a tag for the commit, with a number above the last
+dist's, and push it:
 
 ```sh
 git tag -s -m dist-N dist-N COMMIT     # with gpg.format=ssh and your signing key
@@ -357,8 +357,8 @@ use.
 `just dist-release N`, on your own Mac, from your checkout, runs a dist from `main` in order
 ([ADR 0267](adr/0267-a-nightly-self-built-cef-and-a-one-command-release.md), decision 5):
 
-1. It checks that N is one above `dists.txt`'s last, and takes `origin/main`'s commit (or, when
-   `dist-N` is on GitHub already, its commit).
+1. It checks that N is above `dists.txt`'s last (a build never published uses up its N), and
+   takes `origin/main`'s commit (or, when `dist-N` is on GitHub already, its commit).
 2. When that commit's `packaging/cef/self-builds.txt` names a self-built CEF that has not
    expired, it puts the tarball on this Mac as in "A self-built CEF" below, unless it is there
    with its SHA-256 already: checked on your Mac, copied with `scp`, then one `ssh -t` in which
