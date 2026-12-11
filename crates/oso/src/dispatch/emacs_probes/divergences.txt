@@ -11,3 +11,8 @@ mark-typing-over-the-region 0074 text
 ; Undo is `C-z` and redo `C-M-z`, undo-fu style; `C-/` is not undo.
 edit-c-slash-undoes 0030 point
 edit-c-slash-undoes 0030 text
+
+; `C-k` at a line's start kills the whole line, as Emacs with `kill-whole-line` on; on a
+; folded heading, the hidden text with it.
+edit-c-k-at-a-lines-start 0074 text
+fold-org-c-k-at-a-folded-headings-start 0074 text

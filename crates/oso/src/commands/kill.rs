@@ -203,7 +203,8 @@ fn kill_ring_save(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 fn kill_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let text = ctx.editor.current().1.text();
+    let buffer = ctx.editor.current().1;
+    let (text, display) = (buffer.text(), buffer.display());
     let n = args.prefix();
     let mut edge = None;
     let mut blanks = MAX_BLANKS;
@@ -213,7 +214,7 @@ fn kill_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
         .selections
         .iter()
         .map(|selection| {
-            line_range(text, selection.cursor, n, &mut blanks).unwrap_or_else(|hit| {
+            line_range(text, &display, selection.cursor, n, &mut blanks).unwrap_or_else(|hit| {
                 edge.get_or_insert(hit);
                 selection.cursor..selection.cursor
             })
@@ -226,8 +227,12 @@ fn kill_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 
 /// What `kill-line` takes at `cursor` with the prefix `n`, or the edge it hit. `blanks` is
 /// what the command may still read to look for blanks, across its cursors.
+///
+/// With no count it reads the display row, as Emacs's `kill-line` reads the visible line: a
+/// folded row ends at the fold's end, so the hidden text goes with the row (ADR 0229, 5).
 fn line_range(
     text: &Rope,
+    display: &DisplaySnapshot,
     cursor: usize,
     n: Option<isize>,
     blanks: &mut usize,
@@ -238,9 +243,15 @@ fn line_range(
             if cursor >= text.len() {
                 return Err("End of buffer");
             }
-            let end = text.line_end(row);
-            let whole = cursor == text.line_start(row) || only_blanks(text, cursor..end, blanks);
-            Ok(cursor..if whole { text.line_start(row + 1) } else { end })
+            let row = display.offset_to_display_point(cursor).row;
+            let end = motion::line_end(display, row);
+            let whole = cursor == motion::line_start(display, row)
+                || only_blanks(text, cursor..end, blanks);
+            Ok(cursor..if whole {
+                motion::line_start(display, row + 1)
+            } else {
+                end
+            })
         }
         Some(n) if n > 0 => {
             if cursor >= text.len() {
@@ -519,4 +530,36 @@ fn find_backward(
         end = start;
     }
     Err(Unzapped::NotFound)
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::display_map::{DisplayMap, TabWidth};
+
+    use super::*;
+
+    /// `kill-line` reads the display row: a folded row ends at the fold's end (ADR 0229, 5),
+    /// as Emacs 32 and Org 9.8.10's `kill-line` reads the visible line, in the `fold-org-c-k-*`
+    /// Emacs probes.
+    #[test]
+    fn kill_line_takes_a_folded_rows_hidden_text() {
+        let text = Rope::from("* A\nbody1\nbody2\n* B\n");
+        let mut map = DisplayMap::new(&text, TabWidth::default());
+        assert!(map.fold(3..15, "..."));
+        let display = map.snapshot();
+        let range = |cursor| line_range(&text, &display, cursor, None, &mut { MAX_BLANKS });
+        // At the fold's start: to the row's end, the fold's end.
+        assert_eq!(range(3), Ok(3..15));
+        // At the row's start, the whole row with its line break (`kill-whole-line`).
+        assert_eq!(range(0), Ok(0..16));
+        // At the fold's end, the row's end: the line break, which joins the next line.
+        assert_eq!(range(15), Ok(15..16));
+        // A row with no fold goes by its buffer line.
+        assert_eq!(range(17), Ok(17..19));
+        // A count goes by buffer lines, as before.
+        assert_eq!(
+            line_range(&text, &display, 3, Some(1), &mut { MAX_BLANKS }),
+            Ok(3..4)
+        );
+    }
 }

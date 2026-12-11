@@ -91,6 +91,12 @@ keys C-e C-k
 | two
 |
 
+probe edit-c-k-at-a-lines-start
+keys C-k
+| -!-one
+| two
+|
+
 probe edit-c-t-at-the-end-of-a-line
 keys C-t
 | abc-!-
@@ -229,6 +235,36 @@ adr 0229
 file notes.org
 keys TAB M-d
 | * A-!-
+| body1
+| body2
+| * B
+|
+
+probe fold-org-c-k-at-the-folds-start
+adr 0229
+file notes.org
+keys TAB C-e C-k
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-c-k-at-a-folded-headings-start
+adr 0229
+file notes.org
+keys TAB C-k
+| -!-* A
+| body1
+| body2
+| * B
+|
+
+probe fold-org-c-k-at-the-folds-end
+adr 0229
+file notes.org
+keys TAB C-n C-b C-k
+| -!-* A
 | body1
 | body2
 | * B
