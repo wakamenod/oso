@@ -188,16 +188,38 @@ exit "$(cat "$FAKE/publish.rc")"
 EOF
 chmod +x "$bin"/*
 
+# ssh-add as an agent that holds the keys in $FAKE/agent, or none.
+cat > "$bin/ssh-add" <<'EOF'
+#!/bin/bash
+[ "$1" = -L ] || exit 2
+[ -s "$FAKE/agent" ] || { echo "The agent has no identities."; exit 1; }
+cat "$FAKE/agent"
+EOF
+chmod +x "$bin/ssh-add"
+
+# The signing key is encrypted, as the check asks; the tests sign through a stand-in for
+# ssh-keygen that uses a plain copy of it, so no passphrase is asked.
 ssh-keygen -q -t ed25519 -N '' -C test -f "$tmp/key"
+cp "$tmp/key" "$tmp/key-enc"
+cp "$tmp/key.pub" "$tmp/key-enc.pub"
+ssh-keygen -q -p -P '' -N 'a passphrase' -f "$tmp/key-enc" >/dev/null
+cat > "$tmp/sign" <<EOF
+#!/bin/bash
+args=()
+for a in "\$@"; do [ "\$a" = "$tmp/key-enc" ] && a=$tmp/key; args+=("\$a"); done
+exec ssh-keygen "\${args[@]}"
+EOF
+chmod +x "$tmp/sign"
 printf 'test@example.com namespaces="git" %s\n' "$(cat "$tmp/key.pub")" > "$tmp/allowed_signers"
 cat > "$tmp/gitconfig" <<EOF
 [user]
     name = Test
     email = test@example.com
-    signingkey = $tmp/key.pub
+    signingkey = $tmp/key-enc
 [gpg]
     format = ssh
 [gpg "ssh"]
+    program = $tmp/sign
     allowedSignersFile = $tmp/allowed_signers
 [init]
     defaultBranch = main
@@ -250,6 +272,8 @@ check "a tarball the list no longer names is removed" "[ ! -e '$fake/remote/cef/
 check "the staging folder is gone" "[ -z \"\$(ls -A '$fake/remote/tmp')\" ]"
 check "ssh -t has the terminal as stdin, and every other ssh has -n" "[ ! -e '$fake/stdin-errors' ]"
 check "a typed N asks no Go on" "! grep -q 'Go on' '$tmp/out'"
+check "the key was checked, not asked about" \
+    "grep -q 'with an encrypted key not in ssh-agent' '$tmp/out' && ! grep -q 'Type yes' '$tmp/out'"
 
 fresh
 expect "no N: dist-2 picked, asked, released" 0 "released dist-2" "" release $'y\nyes'
@@ -283,10 +307,40 @@ expect "publish alone" 0 "released dist-2: the published zip is the one built" "
 check "publish alone builds nothing" "! grep -q '^ssh' '$fake/calls'"
 
 fresh
-expect "a key that did not ask" 1 "" "dist-2 is deleted, not pushed" release no 2
-check "a key that did not ask: no tag here" "! git -C '$tmp/work' rev-parse -q --verify refs/tags/dist-2 >/dev/null"
-check "a key that did not ask: no tag on origin" "[ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
-check "a key that did not ask: nothing built" "! grep -q '^ssh dist@' '$fake/calls'"
+cut -d ' ' -f 1,2 "$tmp/key.pub" > "$fake/agent"
+expect "a key loaded in the agent" 1 "" "is loaded in ssh-agent, so it signs without you" release "" 2
+check "a refused key: no tag here" "! git -C '$tmp/work' rev-parse -q --verify refs/tags/dist-2 >/dev/null"
+check "a refused key: no tag on origin" "[ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
+check "a refused key: nothing built" "! grep -q '^ssh dist@' '$fake/calls'"
+fresh
+expect "no N, and Y with a CR and spaces at Go on" 0 "released dist-2" "" release $' Y\r'
+
+# signing-key KEY on its own.
+key() { (cd "$tmp" && PATH="$bin:$PATH" bash "$script" signing-key "$@"); }
+rm -f "$fake/agent"
+expect "signing-key: (a) a security key, by its public half" 0 "a security key (sk-ssh-ed25519@openssh.com)" "" \
+    key "key::sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29t test"
+printf 'sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNh test\n' > "$tmp/sk.pub"
+cut -d ' ' -f 1,2 "$tmp/sk.pub" > "$fake/agent"
+expect "signing-key: (a) a security key, even in the agent" 0 "a security key" "" key "$tmp/sk.pub"
+rm -f "$fake/agent"
+expect "signing-key: (b) encrypted, not in the agent" 0 "an encrypted key not in ssh-agent" "" \
+    key "$tmp/key-enc"
+expect "signing-key: (b) named by its .pub" 0 "an encrypted key not in ssh-agent" "" \
+    key "$tmp/key-enc.pub"
+expect "signing-key: (b) named from ~/" 0 "an encrypted key not in ssh-agent" "" \
+    env HOME="$tmp" bash -c "PATH='$bin:$PATH' bash '$script' signing-key '~/key-enc'"
+cut -d ' ' -f 1,2 "$tmp/key.pub" > "$fake/agent"
+expect "signing-key: encrypted, but in the agent" 1 "" "is loaded in ssh-agent" key "$tmp/key-enc"
+rm -f "$fake/agent"
+expect "signing-key: not encrypted" 1 "" "is not encrypted, so it signs without you" key "$tmp/key"
+expect "signing-key: not encrypted, named by its .pub" 1 "" "is not encrypted" key "$tmp/key.pub"
+expect "signing-key: a public key alone, not a security key's" 1 "" "names no private key file" \
+    key "key::$(cut -d ' ' -f 1,2 "$tmp/key.pub")"
+expect "signing-key: a key that cannot be read" 1 "" "cannot read $tmp/none.pub" key "$tmp/none"
+expect "signing-key: not set" 1 "" "user.signingkey is not set" key ""
+printf 'not a key\n' > "$tmp/junk.pub"
+expect "signing-key: not a public key" 1 "" "is not an ssh public key" key "$tmp/junk.pub"
 
 fresh "$sha"
 expect "a tarball here that is not its line's" 1 "" "does not have the SHA-256 of its line" release yes 2
