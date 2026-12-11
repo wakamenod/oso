@@ -109,10 +109,20 @@ mkdir "$bin"
 # command here, with the dist build Mac's folders mapped into $fake/remote.
 cat > "$bin/ssh" <<'EOF'
 #!/bin/bash
-while [ $# -gt 0 ]; do case $1 in -t | -tt | -q) shift ;; -*) shift 2 ;; *) break ;; esac; done
+mode=none
+while [ $# -gt 0 ]; do
+    case $1 in -t | -tt) mode=t; shift ;; -n) mode=n; shift ;; -q) shift ;; -*) shift 2 ;; *) break ;; esac
+done
 host=$1
 shift
 echo "ssh $host $*" >> "$FAKE/calls"
+# -t needs the release's own stdin (the terminal; here a file), and every other call -n.
+if [ "$mode" = t ]; then
+    [ "$(stat -f %i /dev/fd/0)" = "$(stat -f %i "$FAKE/stdin")" ] \
+        || echo "ssh -t $host: stdin is not the terminal" >> "$FAKE/stdin-errors"
+elif [ "$mode" != n ]; then
+    echo "ssh $host: no -n" >> "$FAKE/stdin-errors"
+fi
 case $host in
     dist@*) cat "$FAKE/build.out"; exit "$(cat "$FAKE/build.rc")" ;;
 esac
@@ -209,7 +219,8 @@ fresh() {
 release() {
     local answer=$1
     shift
-    (cd "$tmp/work" && PATH="$bin:$PATH" bash "$script" release "$@" <<< "$answer")
+    echo "$answer" > "$fake/stdin"
+    (cd "$tmp/work" && PATH="$bin:$PATH" bash "$script" release "$@" < "$fake/stdin")
 }
 
 fresh
@@ -218,6 +229,7 @@ check "the tarball is installed on the dist build Mac" \
     "cmp -s '$fake/remote/cef/$(name "$own")' '$OSO_CEF_TARBALLS/$(name "$own")'"
 check "a tarball the list no longer names is removed" "[ ! -e '$fake/remote/cef/$(name "$old")' ]"
 check "the staging folder is gone" "[ -z \"\$(ls -A '$fake/remote/tmp')\" ]"
+check "ssh -t has the terminal as stdin, and every other ssh has -n" "[ ! -e '$fake/stdin-errors' ]"
 check "the installs went through sudo" "grep -q '^sudo /usr/bin/install -o root -g wheel -m 644' '$fake/calls'"
 check "the signed tag is on origin, at main" \
     "[ \"\$(git -C '$tmp/origin.git' rev-parse 'refs/tags/dist-2^{commit}')\" = '$main' ]"
