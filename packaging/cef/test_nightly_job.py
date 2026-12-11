@@ -8,7 +8,6 @@ import datetime
 import io
 import os
 import shutil
-import subprocess
 import sys
 import tarfile
 import tempfile
@@ -152,8 +151,13 @@ class FakeHost:
         if name in ("autoninja", "ceftests"):
             return 0, ""
         if name == "tar":
-            done = subprocess.run(argv, capture_output=True, text=True, check=False)
-            return done.returncode, done.stdout + done.stderr
+            # tarfile in place of the system's tar, which differs on Windows.
+            with tarfile.open(argv[2], mode="r:bz2") as tar:
+                if argv[1] == "-tjf":
+                    return 0, "".join(m.name + ("/" if m.isdir() else "") + "\n" for m in tar)
+                if argv[1] == "-xjf":
+                    tar.extract(argv[5], path=argv[4])
+                    return 0, ""
         if name == "lipo":
             return 0, "arm64\n"
         if name == "vtool":
@@ -413,6 +417,15 @@ class JobTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.root, "oso", "packaging", "cef", "self-built", f"{OWN}.md")))
         self.assertIn(f"cef-self-remove/{OWN.replace('+', '-')}", self.gh_calls("create")[0])
         self.assertFalse(any(os.path.basename(c[0]) == "autoninja" for c in self.host.calls))
+
+
+    def test_run_folders_have_no_colons_and_old_ones_go(self):
+        runs = os.path.join(self.root, "nightly", "runs")
+        os.makedirs(os.path.join(runs, "20261101T170000Z"))
+        os.makedirs(os.path.join(runs, "20261210T170000Z"))
+        self.host.open_prs = "cef-self/x\n"
+        self.job().run()
+        self.assertEqual(sorted(os.listdir(runs)), ["20261210T170000Z", "20261219T170000Z"])
 
 
 class PartsTest(unittest.TestCase):
