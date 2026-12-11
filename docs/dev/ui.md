@@ -2129,7 +2129,8 @@ a switch made with its command stands until that setting changes in the file
   branch where it differs from its directory's name, and at the right its sessions' most
   urgent mark and its newest session's age; under each worktree its sessions on guides
   (`├`, `└`, `│`), the most urgent first, nested ones under the session that started them,
-  each called by its title when its name is its worktree's. The worktree whose space is in
+  each called by its title when its name is its worktree's, without the spinner, Braille or
+  `◐◓◑◒`, that Claude Code turns at its start. The worktree whose space is in
   front has its name in an accent colour and a faint band behind its rows. A worktree with no
   session of oso's running is folded, with its count; one with no session and no change for a
   week waits in a folded `N quiet` row. A worktree git
@@ -2156,7 +2157,8 @@ a switch made with its command stands until that setting changes in the file
     brings back (on a space's row it closes the space, asking nothing, and point goes to the `Archived spaces`
     heading, so that a held or second `A` closes no other; on a closed one's it says
     that `RET` opens it again), `r` resumes, `k` hangs up (asking first while it works or needs input), `e`
-    explains its state, `?` says what the marks mean and the keys, `/` is `session-switch`.
+    explains its state, `?` says what the marks mean, that working marks spin and waiting rows blink, and every key
+    of the pane but `?`, `/` is `session-switch`.
   - On a worktree's row, `RET` enters its space, or opens `C-x C-f`'s prompt in it when no
     space is there; on a project's or a group's row it folds; `k` says that `worktree-remove`
     removes worktrees.

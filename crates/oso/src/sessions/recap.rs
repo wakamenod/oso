@@ -99,10 +99,22 @@ pub fn recap(
     Some(found.unwrap_or_else(|| clean(without_spinner(&evidence.region(Region::Title)))))
 }
 
-/// `title` without the Braille spinner a CLI puts before it while it works: it turns several
-/// times a second, and a recap that changed with it would draw `*Spaces*` again each time.
+/// `title` without the spinner a CLI puts before it while it works, and the blanks after it: it
+/// turns several times a second, and a recap or a label that changed with it would draw
+/// `*Spaces*` again each time, a second mark moving beside the row's own. The frames are those
+/// the bundled `title-spinner` rule knows: Braille, and the quarter circles `◐◓◑◒`; a run of
+/// them goes, blanks between included. A title that starts with none is kept whole, and one
+/// that is all spinner is empty.
 pub(crate) fn without_spinner(title: &str) -> &str {
-    title.trim_start_matches(|c: char| ('\u{2800}'..='\u{28FF}').contains(&c))
+    if !title.starts_with(is_spinner_frame) {
+        return title;
+    }
+    title.trim_start_matches(|c: char| is_spinner_frame(c) || c.is_whitespace())
+}
+
+/// Whether `c` is a frame of a title's spinner: a Braille pattern or a quarter circle.
+fn is_spinner_frame(c: char) -> bool {
+    matches!(c, '\u{2800}'..='\u{28FF}' | '\u{25D0}'..='\u{25D3}')
 }
 
 /// `text` on one line: control and bidirectional formatting characters dropped, runs of
