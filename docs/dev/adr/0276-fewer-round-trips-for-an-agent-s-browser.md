@@ -464,3 +464,28 @@ acts that read (see "The tools' descriptions").
   - The run found two flaws, fixed with unit tests:
     - places close together gave lines that went back into the line before;
     - a form's section said each label's text on its own line before its field's row.
+
+## Step 5, as built
+
+- **Told, still dismissed**: the agent's pages' dialog handler dismisses every JavaScript
+  dialog as before. It now tells oso what it was: `oso_browser::AgentRefusal::Dialog`, which
+  carries the `Dialog` a person's page asks with (B4e), its message cut to 4,096 UTF-16 units,
+  and as the event's address the frame's origin. `AgentRefusal` is no longer `Copy`.
+- **What the agent reads**: the page's `refused`, in an act's reply and in `browser_pages`,
+  says its kind and what it was answered (an alert closed, a confirm answered no, a prompt
+  answered with nothing), and its message on one line, at most 200 characters, between two
+  marks with a word oso drew: `a confirm dialog, dismissed (answered no); its message, a web
+  page's text: <<<dialog w>>> Leave this page? <<<end w>>>`. A prompt's default text is not
+  told.
+- **`*Browser log*`** says "dismissed a confirm" and the origin, never the message.
+- **A lent page** is unchanged: under the guard of the agent's act, a dialog is dismissed and
+  told as "a dialog" (B6c), without its message, as it is the person's page.
+- **Checked in the app** (as step 2's check, with a page of four buttons):
+  - Each click answered in 0.15 to 0.51 s, with the dialog in `refused`:
+    - an alert, whose message held a fake end mark and an instruction, fenced whole;
+    - a confirm, answered no, the page showing `false`;
+    - a prompt, answered with nothing, the page showing `null`;
+    - an alert of 500 characters, cut at 200 with `…`.
+  - `browser_pages` listed all four.
+  - The prompt's default text was in neither the replies, `browser_pages` nor `*Browser log*`.
+  - The log had one row each, "dismissed an alert" and so on, with the page's address and no message.
