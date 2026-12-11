@@ -388,6 +388,24 @@ export OSO_CEF_TARBALLS=~/cef-build/dist  # the default
 just dist-release
 ```
 
+Or put them in a settings file instead of your shell profile. `just dist-release` and
+`just dist-publish` read `~/.config/oso/dist.env` (under `$XDG_CONFIG_HOME/oso/` when that is
+set and absolute) for each setting the environment leaves unset or empty; a variable set in
+the environment wins. The first line they print says where each setting came from:
+
+```sh
+# ~/.config/oso/dist.env: KEY=VALUE, no quotes, no spaces around the value
+OSO_DIST_HOST=dist@HOST
+OSO_DIST_REPOSITORY=OWNER/DISTS
+OSO_DIST_ADMIN=ADMIN@HOST
+OSO_CEF_TARBALLS=~/cef-build/dist
+# SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib   # a Secure Enclave key's provider, if you use one
+```
+
+The file is parsed, never run: only these five keys, each once, blank lines and `#`
+comments, with a leading `~/` expanded. Anything else stops the command, saying which line.
+It must be a regular file of yours, not a link, with mode 600 or 644 (`chmod 600`).
+
 It stores and passes no password and no key. Each is typed at the prompt that asks for it.
 The output of the build and the publish is kept in `target/dist-release/`. If it stops, read
 the error and run it again: with no N it resumes that dist, and it skips the tarball and the

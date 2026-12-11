@@ -225,6 +225,7 @@ cat > "$tmp/gitconfig" <<EOF
     defaultBranch = main
 EOF
 export GIT_CONFIG_GLOBAL=$tmp/gitconfig GIT_CONFIG_NOSYSTEM=1 FAKE=$fake
+export XDG_CONFIG_HOME=$tmp/config
 export OSO_DIST_HOST=dist@host OSO_DIST_ADMIN=admin@host OSO_DIST_REPOSITORY=owner/dists
 export OSO_CEF_TARBALLS=$tmp/tarballs
 mkdir "$OSO_CEF_TARBALLS"
@@ -389,6 +390,72 @@ expect "an N that skips one, after a failed build" 0 "released dist-3" "" releas
 fresh
 expect "no OSO_DIST_ADMIN when a tarball is needed" 1 "" "OSO_DIST_ADMIN is not set" \
     env -u OSO_DIST_ADMIN bash -c "cd '$tmp/work' && PATH='$bin:$PATH' bash '$script' release 2 <<< yes"
+
+# --- The settings file (dist-env.sh), parsed by dist_env in a shell of its own: its line,
+# then the settings as they end up.
+env_file=$tmp/config/oso/dist.env
+settings() {
+    env -u OSO_DIST_HOST -u OSO_DIST_ADMIN -u OSO_DIST_REPOSITORY -u OSO_CEF_TARBALLS \
+        -u SSH_SK_PROVIDER HOME="$tmp/home" "$@" bash -c '
+        set -euo pipefail
+        die() { echo "error: $*" >&2; exit 1; }
+        . "$1"
+        dist_env
+        for k in $dist_env_keys; do echo "$k=${!k:-}"; done' settings "$here/dist-env.sh"
+}
+dist_env_file() { mkdir -p "$(dirname "$env_file")"; printf '%s\n' "$@" > "$env_file"; chmod 600 "$env_file"; }
+rm -rf "$tmp/config"
+expect "settings: no file" 0 "settings: OSO_DIST_HOST (unset), OSO_DIST_REPOSITORY (unset)" "" settings
+expect "settings: no file, the environment's" 0 "OSO_DIST_HOST (environment)" "" \
+    settings OSO_DIST_HOST=dist@a
+dist_env_file "# the dist settings" "" "OSO_DIST_HOST=dist@b" "  # an indented comment" \
+    "OSO_DIST_REPOSITORY=owner/dists" "OSO_CEF_TARBALLS=~/cef-build/dist" \
+    "SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib"
+expect "settings: from the file, ~/ expanded" 0 "OSO_CEF_TARBALLS=$tmp/home/cef-build/dist" "" settings
+check "settings: each from the file, said so" \
+    "grep -qF 'OSO_DIST_HOST ($env_file), OSO_DIST_REPOSITORY ($env_file), OSO_DIST_ADMIN (unset), OSO_CEF_TARBALLS ($env_file), SSH_SK_PROVIDER ($env_file)' '$tmp/out' && grep -qx 'SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib' '$tmp/out'"
+expect "settings: the environment wins" 0 "OSO_DIST_HOST (environment)" "" settings OSO_DIST_HOST=dist@a
+check "settings: the environment's value" "grep -qx 'OSO_DIST_HOST=dist@a' '$tmp/out'"
+expect "settings: an empty variable takes the file's" 0 "OSO_DIST_HOST=dist@b" "" settings OSO_DIST_HOST=
+expect "settings: a relative XDG_CONFIG_HOME is not taken" 0 "OSO_DIST_HOST (unset)" "" \
+    settings XDG_CONFIG_HOME=config
+chmod 644 "$env_file"
+expect "settings: mode 644" 0 "OSO_DIST_HOST=dist@b" "" settings
+chmod 640 "$env_file"
+expect "settings: mode 640" 1 "" "has mode 640, not 600 or 644" settings
+chmod 600 "$env_file"
+mv "$env_file" "$tmp/real.env"
+ln -s "$tmp/real.env" "$env_file"
+expect "settings: a symlink" 1 "" "is a symlink or not a regular file" settings
+rm "$env_file"
+refused_env() {
+    local name=$1 err=$2
+    shift 2
+    dist_env_file "$@"
+    expect "settings: $name" 1 "" "$err" settings
+}
+refused_env "an unknown key" "line 2: OSO_DIST_KEY is not one of" "OSO_DIST_HOST=dist@b" "OSO_DIST_KEY=x"
+refused_env "PATH" "PATH is not one of" "PATH=/tmp"
+refused_env "a quoted value" "line 1: not KEY=VALUE" 'OSO_DIST_HOST="dist@b"'
+refused_env "a space around =" "not KEY=VALUE" "OSO_DIST_HOST = dist@b"
+refused_env "an empty value" "not KEY=VALUE" "OSO_DIST_HOST="
+refused_env "a line that is not KEY=VALUE" "not KEY=VALUE" "export OSO_DIST_HOST=dist@b"
+refused_env "a CR at the end" "not KEY=VALUE" $'OSO_DIST_HOST=dist@b\r'
+refused_env "a key twice" "line 2: OSO_DIST_HOST is there twice" "OSO_DIST_HOST=dist@b" "OSO_DIST_HOST=dist@c"
+dist_env_file 'OSO_DIST_HOST=$(touch '"$tmp"'/ran)'
+expect "settings: a value is never run" 0 'OSO_DIST_HOST=$(touch' "" settings
+check "settings: nothing ran" "[ ! -e '$tmp/ran' ]"
+rm -rf "$tmp/config"
+
+fresh
+mkdir -p "$(dirname "$env_file")"
+printf 'OSO_DIST_ADMIN=admin@host\n' > "$env_file"
+chmod 600 "$env_file"
+echo > "$fake/stdin"
+expect "a release takes OSO_DIST_ADMIN from the file" 0 "released dist-2" "" \
+    env -u OSO_DIST_ADMIN bash -c "cd '$tmp/work' && PATH='$bin:$PATH' bash '$script' release 2 < '$fake/stdin'"
+check "and says so first" "head -n 1 '$tmp/out' | grep -qF 'OSO_DIST_ADMIN ($env_file)'"
+rm -rf "$tmp/config"
 
 echo "$runs checks"
 exit "$failed"

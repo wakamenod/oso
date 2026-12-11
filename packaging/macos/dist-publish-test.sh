@@ -115,7 +115,8 @@ if [ "$(uname -s)" = Darwin ]; then
     chmod +x "$tmp/bin/ssh" "$tmp/bin/gh"
     get() {
         rm -f "$tmp/ssh-args"
-        PATH="$tmp/bin:$PATH" OSO_DIST_HOST=dist@host OSO_DIST_REPOSITORY=owner/dists "$@" \
+        PATH="$tmp/bin:$PATH" XDG_CONFIG_HOME=$tmp/config OSO_DIST_HOST=dist@host \
+            OSO_DIST_REPOSITORY=owner/dists "$@" \
             > "$tmp/get-out" 2>&1 || true
     }
     get_check() {
