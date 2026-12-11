@@ -3,26 +3,31 @@
 //! and last changed, read from the repository's own files without running anything more;
 //! then, when the person asked, the repository's open pull requests through `gh` (ADR 0127,
 //! step 5b-2), and the state of those a space's record calls open that the list left out
-//! (ADR 0243).
+//! (ADR 0243); and whether its merged ones landed, after a fetch of the landing branches if one
+//! is due for the person (ADR 0275).
 //!
 //! Must not depend on: `app` or `dispatch`; the report goes back as the other jobs' do.
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use super::reading::Reading;
 use super::{Jobs, Report, TreeRead, Trust};
-use crate::git::ListedWorktree;
+use crate::git::{Gh, ListedWorktree};
 use crate::sessions::list::Worktree;
-use crate::sessions::worktree::git;
+use crate::sessions::spaces::pulls::{Judged, ReadAsked, ToJudge};
+use crate::sessions::worktree::git::{self, MergedPr};
+use crate::sessions::worktree::landing::Due;
+use crate::sessions::worktree::merged::PullJudge;
 
 impl Jobs {
     /// Lists the worktrees of the repository at `root`, under `trust`, for the tree; then, if
     /// `pulls` are asked for, its open pull requests (ADR 0127, step 5b-2), so that `gh` never
-    /// holds the rows back, and the state of each of `pulls`, the numbers a space's record calls
-    /// open, that the list left out (ADR 0243).
-    pub fn tree_worktrees(&self, trust: Trust, root: PathBuf, pulls: Option<Vec<u64>>) {
+    /// holds the rows back, what `pulls` asks of those a space's record knows (ADR 0243), and
+    /// whether its merged ones landed (ADR 0275).
+    pub fn tree_worktrees(&self, trust: Trust, root: PathBuf, pulls: Option<ReadAsked>) {
         let failed = root.clone();
-        let gh_host = self.gh_host.clone();
+        let reading = self.reading();
         self.on_repo(
             trust,
             false,
@@ -40,8 +45,8 @@ impl Jobs {
                     root: root.clone(),
                     result,
                 });
-                if let Some(open) = pulls.filter(|_| listed) {
-                    let read = read_pulls(repo, gh_host.as_deref(), &open);
+                if let Some(asked) = pulls.filter(|_| listed) {
+                    let read = read_pulls(repo, &reading, &asked);
                     send(Report::TreePulls { root, read });
                 }
             },
@@ -53,21 +58,67 @@ impl Jobs {
     }
 }
 
-/// The open pull requests of `repo`'s GitHub repository, then the state of each of `open`
-/// the list left out, at most [`MAX_FOLLOWED`](crate::sessions::spaces::pulls::MAX_FOLLOWED);
-/// or why `gh` gave none.
-fn read_pulls(repo: &git::Repo, gh_host: Option<&str>, open: &[u64]) -> Result<TreeRead, String> {
-    let gh = crate::git::Gh::find(repo.main()).ok_or("gh is not found")?;
+/// The open pull requests of `repo`'s GitHub repository, then the state of those `asked`
+/// follows up ([`ReadAsked::followed`]), then whether its merged ones landed; or why `gh` gave
+/// none.
+fn read_pulls(repo: &git::Repo, reading: &Reading, asked: &ReadAsked) -> Result<TreeRead, String> {
+    let gh = Gh::find(repo.main()).ok_or("gh is not found")?;
+    let gh_host = reading.gh_host.as_deref();
     let (_, github) =
         git::github_of(repo, &repo.remotes(), gh_host).ok_or("no remote on GitHub")?;
     let listed = git::open_pulls(&gh, &github, repo.hooks())?;
     let numbers: Vec<u64> = listed.iter().map(|pull| pull.number).collect();
-    let follow = crate::sessions::spaces::pulls::to_follow(open, &numbers);
+    let follow = asked.followed(&numbers);
+    let statuses = git::pull_statuses(&gh, &github, &follow, repo.hooks());
+    let (judged, fetch_failed) = judge(repo, reading, &gh, &asked.to_judge(&statuses));
     Ok(TreeRead {
         repo: github.as_str().to_owned(),
-        statuses: git::pull_statuses(&gh, &github, &follow, repo.hooks()),
+        statuses,
         open: listed,
+        judged,
+        fetch_failed,
     })
+}
+
+/// Whether each of `merged` landed, after a fetch of `repo`'s landing branches if one is due
+/// for the person; and why that fetch failed, if it did.
+fn judge(
+    repo: &git::Repo,
+    reading: &Reading,
+    gh: &Gh,
+    merged: &[ToJudge],
+) -> (Vec<Judged>, Option<String>) {
+    if merged.is_empty() {
+        return (Vec::new(), None);
+    }
+    let mut facts = reading.facts(repo, &[], None);
+    if let Some(fresh) = reading.refetched(repo, &facts, Due::Person, (&[], None)) {
+        facts = fresh;
+    }
+    let Some(judge) = PullJudge::new(repo, Some(gh), &facts) else {
+        return (Vec::new(), facts.fetch_failed);
+    };
+    let judged = (merged.iter())
+        .filter_map(|one| {
+            let pull = MergedPr {
+                number: one.number,
+                head: one.head.clone()?,
+                base: one.base.clone()?,
+                title: String::new(),
+                created: None,
+                merged_at: None,
+                merge: one.merge.clone(),
+            };
+            Some(Judged {
+                number: one.number,
+                landed: judge.pull(&pull).is_landed(),
+                base: pull.base,
+                head: pull.head,
+                merge: pull.merge,
+            })
+        })
+        .collect();
+    (judged, facts.fetch_failed)
 }
 
 /// One listed worktree of the repository at `main`, the main checkout if `primary`: its path

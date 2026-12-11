@@ -1,7 +1,7 @@
 //! What the runs of git share about paths: names as git writes them, a path under the top as
 //! git names it, the device and inode `std` gives for a file within one run (`dir_identity`
-//! keeps a directory's across a restart, ADR 0204), and whether a name may hold secrets
-//! (ADR 0044).
+//! keeps a directory's across a restart, ADR 0204), whether a name may hold secrets
+//! (ADR 0044), and whether a branch's name is plain enough for a refspec to carry as it is.
 //!
 //! Must not depend on: `app`, `dispatch` or winit.
 
@@ -11,6 +11,25 @@ use std::io;
 use std::path::Path;
 
 use oso_core::buffer::{Buffer, Verdict};
+
+/// Whether `name` is a branch's name of plain characters, which a refspec reads as that branch
+/// alone: ASCII letters, digits and `-._/`, as GitHub's base branches are, so no `:`, `+`, `*`,
+/// `^`, `@` or space; no `-` first; at most 255 bytes; and none of the parts git refuses (an
+/// empty part, one starting with `.` or ending with `.` or `.lock`, `..`).
+pub(crate) fn plain_branch(name: &str) -> bool {
+    let chars = (name.bytes()).all(|b| b.is_ascii_alphanumeric() || b"-._/".contains(&b));
+    chars
+        && !name.is_empty()
+        && name.len() <= 255
+        && !name.starts_with('-')
+        && !name.contains("..")
+        && name.split('/').all(|part| {
+            !part.is_empty()
+                && !part.starts_with('.')
+                && !part.ends_with('.')
+                && !part.ends_with(".lock")
+        })
+}
 
 /// Whether the file at `path` under `top`, the trusted root, may hold secrets, by its name
 /// (ADR 0044).

@@ -173,12 +173,14 @@ pub enum Report {
         read: Result<TreeRead, String>,
     },
     /// A merged pull request of `repo` (`HOST/OWNER/NAME`) merged the branch of the worktree at
-    /// `path`, as a listing's or a removal's merged test found (ADR 0243).
+    /// `path`, as a listing's or a removal's merged test found (ADR 0243), and whether its work
+    /// landed (ADR 0275).
     MergedPull {
         path: PathBuf,
         repo: String,
         branch: String,
         pull: super::git::MergedPr,
+        landed: bool,
     },
     /// What `gh` said of a listed row's branch, after every row; `clean`, when the row's look
     /// began, if it found nothing uncommitted or untracked there.
@@ -238,6 +240,9 @@ pub struct TreeRead {
     pub repo: String,
     pub open: Vec<super::git::OpenPull>,
     pub statuses: Vec<(u64, Result<crate::vcs::pr::status::PullStatus, String>)>,
+    /// What the merged ones were judged, landed or not, and why a fetch first failed (ADR 0275).
+    pub judged: Vec<crate::sessions::spaces::pulls::Judged>,
+    pub fetch_failed: Option<String>,
 }
 
 /// What a removal's checks found, once none refuses.
@@ -558,16 +563,16 @@ fn check(
         Removal::Unmerged(unmerged) => Some(unmerged),
     };
     // What merged it goes to its space's record, removed or not (ADR 0243).
-    if let (Some(pull), Some(branch), Some((_, github))) = (
-        looked.merged.as_ref().and_then(Merged::pull),
-        &looked.listed.branch,
-        &facts.github,
-    ) {
+    if let (Some(merged), Some(branch), Some((_, github))) =
+        (&looked.merged, &looked.listed.branch, &facts.github)
+        && let Some(pull) = merged.pull()
+    {
         send(Report::MergedPull {
             path: path.to_owned(),
             repo: github.as_str().to_owned(),
             branch: branch.clone(),
             pull: pull.clone(),
+            landed: merged.is_landed(),
         });
     }
     Ok(Checked {

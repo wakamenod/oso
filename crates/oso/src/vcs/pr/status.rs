@@ -1,6 +1,7 @@
 //! A pull request's state by its number, as `gh pr view N --json` [`STATUS_FIELDS`] gives it,
 //! for a space's pull requests (ADR 0243): whether it is open, a draft, merged or closed, and
-//! when it was made and ended.
+//! when it was made and ended, and of a merged one its base, head and merge commit, which tell
+//! whether it landed (ADR 0275).
 //!
 //! Must not depend on: `app`, `dispatch`, processes or the file system; a pure reader of what
 //! `gh` wrote. Its title is anyone's words (ADR 0127, Q13), kept as text.
@@ -10,8 +11,8 @@ use serde_json::Value;
 use super::{cross_of, seconds, text};
 
 /// The fields of `gh pr view --json` a space's pull request is read again with.
-pub(crate) const STATUS_FIELDS: &str =
-    "number,state,isDraft,title,headRefName,isCrossRepository,createdAt,mergedAt,closedAt";
+pub(crate) const STATUS_FIELDS: &str = "number,state,isDraft,title,headRefName,isCrossRepository,createdAt,mergedAt,closedAt,\
+    baseRefName,headRefOid,mergeCommit";
 /// The most bytes of one answer read.
 pub(crate) const MAX_STATUS: usize = 64 * 1024;
 
@@ -66,6 +67,11 @@ pub(crate) struct PullStatus {
     pub(crate) created: Option<u64>,
     /// When it was merged or closed, in seconds since 1970.
     pub(crate) ended: Option<u64>,
+    /// The branch it is into, if `gh` gave a plain one.
+    pub(crate) base: Option<String>,
+    /// Its head commit and, merged, the commit its merge made, if `gh` gave full ids.
+    pub(crate) head: Option<String>,
+    pub(crate) merge: Option<String>,
 }
 
 /// The pull request in `gh pr view --json` [`STATUS_FIELDS`]'s answer; `None` for an answer of
@@ -94,7 +100,19 @@ pub(crate) fn read_status(json: &[u8]) -> Option<PullStatus> {
         cross: cross_of(&value),
         created: at("createdAt"),
         ended,
+        base: (value.get("baseRefName").and_then(text))
+            .filter(|base| crate::git::plain_branch(base)),
+        head: value.get("headRefOid").and_then(oid),
+        merge: (value.get("mergeCommit"))
+            .and_then(|commit| commit.get("oid"))
+            .and_then(oid),
     })
+}
+
+/// A full commit id, as `gh` writes one.
+fn oid(value: &Value) -> Option<String> {
+    let id = value.as_str()?;
+    (id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit())).then(|| id.to_owned())
 }
 
 #[cfg(test)]
@@ -121,6 +139,24 @@ mod tests {
         assert_eq!(read("CLOSED", false).state, PullState::Closed);
         assert_eq!(merged.branch, "fix");
         assert!(!merged.cross);
+        assert_eq!((merged.base, merged.head, merged.merge), (None, None, None));
+    }
+
+    #[test]
+    fn a_merged_one_gives_its_base_head_and_merge_commit() {
+        let head = "a".repeat(40);
+        let merge = "b".repeat(40);
+        let answer = format!(
+            r#"{{"number":3,"state":"MERGED","isDraft":false,"title":"x","headRefName":"b",
+            "baseRefName":"develop","headRefOid":"{head}","mergeCommit":{{"oid":"{merge}"}}}}"#
+        );
+        let read = read_status(answer.as_bytes()).unwrap();
+        assert_eq!(read.base.as_deref(), Some("develop"));
+        assert_eq!((read.head, read.merge), (Some(head), Some(merge)));
+        let odd = r#"{"number":3,"state":"MERGED","title":"x","headRefName":"b",
+            "baseRefName":"-x","headRefOid":"abc","mergeCommit":null}"#;
+        let read = read_status(odd.as_bytes()).unwrap();
+        assert_eq!((read.base, read.head, read.merge), (None, None, None));
     }
 
     #[test]

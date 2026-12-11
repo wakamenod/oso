@@ -1,5 +1,6 @@
-//! The spaces' pull requests kept (ADR 0243): `oso/space-pulls` in the per-user state
-//! directory, beside `spaces`, one JSON object a line. Reading it starts nothing.
+//! The spaces' pull requests kept (ADR 0243): `oso/space-pulls-2` in the per-user state
+//! directory, beside `spaces`, its version's line first, then one JSON object a line. Reading
+//! it starts nothing.
 //!
 //! Must not depend on: threads, the UI or `app`; the sessions worker reads and writes it,
 //! never the UI thread.
@@ -10,6 +11,12 @@
 //! - A write replaces the file whole, through a `.part`, or leaves it as it was. It keeps the
 //!   lines of spaces this instance does not know, so that two instances do not drop each
 //!   other's.
+//! - **Version 2** (ADR 0275, Q1) adds a merged pull request's base, head and merge commit, the
+//!   state `landed`, and when it was judged. Version 1, `space-pulls`, had no version line, and a
+//!   build that reads it drops a line of a state it does not know, then writes the file without
+//!   it: so version 2 has a file of its own, and an older build keeps reading and writing
+//!   version 1's, which this one reads only while its own is missing. A file of another version
+//!   is not read, nor replaced.
 
 use std::collections::HashSet;
 use std::io;
@@ -24,9 +31,15 @@ use crate::sessions::record::{read_file, replace_file};
 use crate::sessions::spaces::stored::SpaceId;
 
 /// The file's name in its directory.
-const FILE: &str = "space-pulls";
+const FILE: &str = "space-pulls-2";
 /// Where a write goes first, so that the file is whole or not there.
-const PART: &str = "space-pulls.part";
+const PART: &str = "space-pulls-2.part";
+/// Version 1's file, read while [`FILE`] is missing.
+const FIRST: &str = "space-pulls";
+/// The version [`FILE`] holds, on its first line.
+const VERSION: u64 = 2;
+/// The longest commit id kept, in hex digits.
+const ID: usize = 40;
 /// The most bytes read or written of the file.
 pub const MAX_BYTES: u64 = 256 * 1024;
 /// The longest path kept, in bytes.
@@ -46,10 +59,32 @@ pub fn read(state_dir: &Path) -> Vec<SpacePull> {
     }
 }
 
-/// What the file holds: `None` if there is none, and an error if there is one that may not be
-/// read, which a write must then not replace.
+/// What the file holds, else version 1's while it is missing.
 fn read_checked(state_dir: &Path) -> io::Result<Option<Vec<SpacePull>>> {
-    Ok(read_file(state_dir, FILE, MAX_BYTES)?.map(|bytes| parse(&bytes)))
+    match read_own(state_dir)? {
+        Some(pulls) => Ok(Some(pulls)),
+        None => Ok(read_file(state_dir, FIRST, MAX_BYTES)?.map(|bytes| parse(&bytes))),
+    }
+}
+
+/// What [`FILE`] holds: `None` if there is none, and an error if there is one that may not be
+/// read or is of another version, which a write must then not replace.
+fn read_own(state_dir: &Path) -> io::Result<Option<Vec<SpacePull>>> {
+    let Some(bytes) = read_file(state_dir, FILE, MAX_BYTES)? else {
+        return Ok(None);
+    };
+    let end = bytes
+        .iter()
+        .position(|&b| b == b'\n')
+        .unwrap_or(bytes.len());
+    let (first, rest) = (&bytes[..end], bytes.get(end + 1..).unwrap_or_default());
+    let version = serde_json::from_slice::<Value>(first)
+        .ok()
+        .and_then(|head| head.get("version")?.as_u64());
+    if version != Some(VERSION) {
+        return Err(io::Error::other("it is another version's"));
+    }
+    Ok(Some(parse(rest)))
 }
 
 /// The pull requests in the file's bytes, the last of a repository's number kept, at most
@@ -100,6 +135,19 @@ fn parse_line(line: &[u8]) -> Option<SpacePull> {
     let branch = text("branch", MAX_BRANCH)?;
     let repo = text("repo", MAX_REPO)?;
     (plain_branch(&branch) && plain_repo(&repo)).then_some(())?;
+    let maybe = |key: &str, most: usize, plain: fn(&str) -> bool| match object.get(key) {
+        None | Some(Value::Null) => Some(None),
+        Some(Value::String(text)) if text.len() <= most && plain(text) => Some(Some(text.clone())),
+        Some(_) => None,
+    };
+    let base = maybe("base", MAX_BRANCH, crate::git::plain_branch)?;
+    let head = maybe("head", ID, full_id)?;
+    let merge = maybe("merge", ID, full_id)?;
+    let word = object.get("state")?.as_str()?;
+    let (state, landed) = match word {
+        "landed" => (PullState::Merged, Some(time("landed")??)),
+        word => (PullState::from_word(word)?, None),
+    };
     Some(SpacePull {
         space: SpaceId::parse(object.get("space")?.as_str()?)?,
         repo,
@@ -107,13 +155,23 @@ fn parse_line(line: &[u8]) -> Option<SpacePull> {
         number: object.get("number")?.as_u64().filter(|n| *n > 0)?,
         branch,
         title: super::cut_title(&title),
-        state: PullState::from_word(object.get("state")?.as_str()?)?,
+        state,
         created: time("created")?,
         ended: time("ended")?,
         worktree: path(object.get("worktree")?.as_str()?)?,
         sessions,
         read: object.get("read")?.as_u64()?,
+        base,
+        head,
+        merge,
+        landed,
+        judged: time("judged")?,
     })
+}
+
+/// Whether `id` is a full commit id.
+fn full_id(id: &str) -> bool {
+    id.len() == ID && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// A session as `[id, name]`.
@@ -165,24 +223,40 @@ fn line(pull: &SpacePull) -> Option<String> {
     object.insert("number".into(), json!(pull.number));
     object.insert("branch".into(), json!(pull.branch));
     object.insert("title".into(), json!(pull.title));
-    object.insert("state".into(), json!(pull.state.word()));
+    object.insert("state".into(), json!(pull.word()));
     object.insert("created".into(), json!(pull.created));
     object.insert("ended".into(), json!(pull.ended));
     object.insert("worktree".into(), json!(pull.worktree.to_str()?));
     object.insert("sessions".into(), Value::Array(sessions));
     object.insert("read".into(), json!(pull.read));
+    for (key, value) in [
+        ("base", &pull.base),
+        ("head", &pull.head),
+        ("merge", &pull.merge),
+    ] {
+        if let Some(value) = value {
+            object.insert(key.into(), json!(value));
+        }
+    }
+    for (key, value) in [("landed", pull.landed), ("judged", pull.judged)] {
+        if let Some(value) = value {
+            object.insert(key.into(), json!(value));
+        }
+    }
     Some(Value::Object(object).to_string())
 }
 
-/// Writes `space-pulls` in `state_dir`, which is made private if it is missing, with the lines
-/// already there whose spaces are not in `known`: another instance's. At most [`MAX_ALL`] and
+/// Writes `space-pulls-2` in `state_dir`, which is made private if it is missing, under its
+/// version's line, with the lines already there whose spaces are not in `known`: another
+/// instance's. Version 1's file is left as it is, for an older build. At most [`MAX_ALL`] and
 /// [`MAX_BYTES`] in all, ours first, a line too large to fit left out, so that the file can
 /// always be read back. A file there that may not be read is not replaced.
 pub fn write(state_dir: &Path, pulls: &[SpacePull], known: &HashSet<SpaceId>) -> io::Result<()> {
-    let theirs = read_checked(state_dir)?.unwrap_or_default();
+    let theirs = read_own(state_dir)?.unwrap_or_default();
     let directory = PrivateDir::open(state_dir)?;
     let kept = theirs.iter().filter(|pull| !known.contains(&pull.space));
-    let mut text = String::new();
+    let mut text = json!({ "version": VERSION }).to_string();
+    text.push('\n');
     let most = usize::try_from(MAX_BYTES).unwrap_or(usize::MAX);
     for line in pulls.iter().chain(kept).filter_map(line).take(MAX_ALL) {
         if text.len() + line.len() + 1 > most {

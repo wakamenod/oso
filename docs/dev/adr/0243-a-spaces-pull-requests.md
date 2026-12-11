@@ -42,7 +42,8 @@ are unchanged (proposal 3 is not taken; the author, Q7).
   worktree it was found in, the sessions that ran there (id and name, at most 4), and when it
   was last read. The address is not kept: oso builds it from the repository and the number,
   `https://HOST/OWNER/NAME/pull/N`, as ADR 0127 step 5a-1 does for `o`.
-- **Where:** a new file `oso/space-pulls` in the per-user state directory, beside `spaces` and
+- **Where:** a new file `oso/space-pulls` (since ADR 0275, version 2's `oso/space-pulls-2`,
+  under a version line) in the per-user state directory, beside `spaces` and
   `sessions`, one JSON object a line, read and written by the sessions worker as `spaces` is
   (ADR 0136): only a private directory and a regular file of this user's, at most 256 KiB; a
   bad line is left out and counted in the log; a write replaces the file whole through a

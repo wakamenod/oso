@@ -1,6 +1,7 @@
 //! `*pulls: SPACE*`'s text (ADR 0243): a space's pull requests, open ones first, then the
 //! others, newest first, one line each, under a header that says when they were read and why
-//! the last read gave nothing; and the pull request each line names.
+//! the last read gave nothing; and the pull request each line names. A merged one says whether
+//! it landed, and how old a judgment that it has not is (ADR 0275).
 //!
 //! Must not depend on: `app`, the clock or the record's file; the caller gives what it knows,
 //! now and the local offset too, so that the text is a plain function of them.
@@ -13,11 +14,13 @@ use std::path::{Path, PathBuf};
 use oso_core::date::Date;
 use oso_core::minibuffer::cells_of;
 
-use super::{SpacePull, shown_order};
+use super::{SpacePull, shown_order, state_words};
 use crate::git::printable;
 
 /// The most characters a branch or a session's column shows.
 const MAX_COLUMN: usize = 30;
+/// The most characters a state's column shows: a merged one's base and the judgment's age too.
+const MAX_STATE: usize = 100;
 /// The most characters a title shows; the window cuts it further, as the buffer does not wrap.
 const MAX_SHOWN_TITLE: usize = 120;
 
@@ -159,10 +162,15 @@ fn columns(pull: &SpacePull, seen: &Seen<'_>) -> [String; 5] {
             .and_then(|line| line.strip_prefix(&prefix).map(str::to_owned))
             .unwrap_or_else(|| pull.state.word().to_owned())
     } else {
-        let mut state = pull.state.word().to_owned();
+        let mut state = state_words(pull);
         if let Some(ended) = pull.ended {
             state.push(' ');
             state.push_str(&stamp(ended, seen.offset));
+        }
+        // How old the judgment is that it has not landed (ADR 0275).
+        if let Some(judged) = pull.judged.filter(|_| pull.short_of_landing()) {
+            let ago = seen.now.saturating_sub(judged) / 60_000;
+            state.push_str(&format!(", checked {ago} min ago"));
         }
         state
     };
@@ -177,7 +185,7 @@ fn columns(pull: &SpacePull, seen: &Seen<'_>) -> [String; 5] {
     };
     [
         format!("#{}", pull.number),
-        printable(&state, 60),
+        printable(&state, MAX_STATE),
         printable(&pull.branch, MAX_COLUMN),
         who,
         printable(&pull.title, MAX_SHOWN_TITLE),

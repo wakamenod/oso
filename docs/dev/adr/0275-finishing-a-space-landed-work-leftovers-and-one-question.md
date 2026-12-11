@@ -365,6 +365,35 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
 - **Words:** `worktree_remove`'s and `worktree_list`'s descriptions, and the orchestrator's
   text, say "landed"; `worktree_list` gains `landed`.
 
+### Step 1b, as built (2026-12-11)
+
+- **The record, version 2** (Q1 (a)): a space's pull request keeps its base, head and merge
+  commit, when it was last judged and when oso first found it landed; the file writes the
+  state `landed` for it. Version 1 had no version line, and a build that reads it drops a line
+  of a state it does not know and then writes the file without it: so version 2 is a file of
+  its own, `space-pulls-2`, its first line `{"version":2}`. It is read in place of
+  `space-pulls` once it exists; until then `space-pulls` is read, and never written. An older
+  build keeps its own file as it was, and never sees version 2's lines; what it records after
+  the upgrade is found again by the next read of the repository's pull requests. A file of
+  another version is neither read nor replaced.
+- **Judged where:** the tree's read of a repository's pull requests (`g` in `*Spaces*`,
+  entering the pane, `g` in `*pulls*`, after a native session's `gh pr create`), at most once a
+  minute and never for an agent's doing, judges up to eight merged pull requests not known to
+  have landed, those judged longest ago first. `gh pr view` gains `baseRefName`, `headRefOid`
+  and `mergeCommit`, and is asked again for a merged one whose base or head the record lacks.
+  Before judging, the landing branches are fetched if a fetch for the person is due: the same
+  limit, once a minute per repository, as `*Worktrees*`.
+- **How:** `merged::PullJudge` (`merged/promotion.rs`), the worktree's judgment without its
+  worktree: base a landing branch; else its merge commit in one; else a merged pull request
+  from its base into a landing branch whose head its merge commit, or head, leads to. `gh` is
+  asked once per integration branch for one read. A worktree's own merged test sends whether
+  its work landed with its pull request, so a listing or a removal records it at once.
+- **Shown:** a worktree's row says `PR #12 landed`, `PR #12 merged into develop, not landed`,
+  or `PR #12 merged` until judged; `*pulls*` the same, with `checked N min ago` for one not
+  landed. Once landed, a pull request stays landed.
+- **Shared:** `plain_branch` moved to `git::path`, as the record, the status read, the review
+  of a pull request and the configuration check a branch's name by one rule.
+
 ## Questions for the author
 
 Each has a recommendation, marked first.

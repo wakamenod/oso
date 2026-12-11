@@ -13,6 +13,7 @@ mod mouse;
 mod pulls;
 mod rows;
 
+use crate::sessions::spaces::pulls::ReadAsked;
 use crate::sessions::worktree::git::{OpenPull, pull_line};
 use crate::sessions::worktree::jobs::TreeRead;
 use std::collections::{HashMap, HashSet};
@@ -381,11 +382,13 @@ impl App {
     }
 
     /// What `root`'s read of pull requests asks for with its worktrees now, if one is due: the
-    /// numbers a space's record calls open there, to follow up (ADR 0243).
-    fn pulls_asked(&mut self, root: &Path) -> Option<Vec<u64>> {
-        let asked = self
-            .pulls_due(root)
-            .then(|| self.watch.pulls().open_numbers(root));
+    /// numbers a space's record calls open there, to follow up (ADR 0243), and its merged ones
+    /// not known to have landed, to judge (ADR 0275).
+    fn pulls_asked(&mut self, root: &Path) -> Option<ReadAsked> {
+        let asked = self.pulls_due(root).then(|| ReadAsked {
+            open: self.watch.pulls().open_numbers(root),
+            merged: self.watch.pulls().to_judge(root),
+        });
         if asked.is_some() {
             self.watch.view.pane.pulls_reading.insert(root.to_owned());
         }

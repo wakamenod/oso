@@ -589,8 +589,10 @@ In `*Spaces*`:
 | `?` | Say what the marks mean, and these keys. |
 
 A worktree's row shows its branch's open pull request beside the branch, with its review and
-checks. Once its newest pull request is merged or closed, the row says `PR #12 merged` or
-`PR #12 closed`, from what oso kept of the space's pull requests (see `C-c a p` below).
+checks. Once its newest pull request is merged or closed, the row says `PR #12 landed`,
+`PR #12 merged into develop, not landed`, `PR #12 merged` until oso has judged it, or `PR #12
+closed`, from what oso kept of the space's pull requests (see `C-c a p` below, and "Merged is
+not always done").
 
 `C-c a c` and `C-c a w` in the list work as `c` and `w`. `C-x o` skips the list. `C-x k` in a
 session's buffer stops and archives the session.
@@ -800,6 +802,12 @@ else, into their remote-tracking refs: for `*Worktrees*` at most once a minute, 
 `worktree_list` or a removal of work not yet landed at most once in five minutes. No tags, no
 hooks, no prompt; it never prunes and never moves a local branch. A fetch that fails keeps the
 refs as they were, and the row says so.
+
+The space's pull requests are judged the same way, their worktrees gone or not: each read of
+them (`g` in `*Spaces*`, entering the pane, `g` in `*pulls*`, at most once a minute) judges up
+to eight merged ones not yet landed, after the same fetch. `*pulls*` says `landed`, or `merged
+into develop, not landed` with how many minutes ago that was checked. Once landed, a pull
+request stays landed.
 
 An agent's `worktree_remove` reaches a worktree of any repository oso trusts, not only its own
 session's; a worktree outside its repository's root only while `*Worktrees*` lists that

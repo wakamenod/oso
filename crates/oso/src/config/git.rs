@@ -11,7 +11,7 @@ use super::paths::user_path;
 use super::problems::{Found, cut, quoted};
 use super::terminal::{env, refused};
 use super::{table, type_name, unknown};
-use crate::sessions::worktree::landing::plain_branch;
+use crate::git::plain_branch;
 
 /// The most branches one `landing` names.
 pub(super) const MAX_LANDING: usize = 16;

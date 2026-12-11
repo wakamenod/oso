@@ -1688,7 +1688,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     `refs/remotes/R/B`, with the review fetch's git (`Git::for_fetch`: the empty hooks
     directory, the proxies, the SSH agent, no controlling terminal, `GIT_TERMINAL_PROMPT=0`),
     no tags, submodules, `FETCH_HEAD`, gc or commit graph, and stopped after 30 s. It never
-    prunes and never writes a local branch. It runs for the person's `*Worktrees*` at most once
+    prunes and never writes a local branch. It runs for the person's `*Worktrees*`, and their
+    read of a space's pull requests (`*Spaces*` and `*pulls*`), at most once
     a minute, and for an agent's `worktree_list` or a removal of work not yet landed at most once
     in five minutes per repository, never on a timer. What it reaches is what the repository's
     own config names for its remote (a credential helper, `core.sshCommand`), as the person's
