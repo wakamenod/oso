@@ -1,0 +1,337 @@
+#!/usr/bin/env bash
+# The author's one command after a merge: a dist from main, built, signed and published
+# (ADR 0267, decision 5). `just dist-release N` runs it from the checkout, on the author's Mac.
+#
+#   dist-release.sh release N [publish]
+#       In order, stopping at the first mismatch:
+#       1. Preflight: N one above dists.txt's last; the commit is origin/main's (or, when the
+#          tag dist-N exists already, its commit); the self-built CEF lines of that commit's
+#          packaging/cef/self-builds.txt that have not expired, read with `git show`.
+#       2. Each such tarball onto the dist build Mac, unless it is there with its SHA-256:
+#          checked here (OSO_CEF_TARBALLS, ~/cef-build/dist by default), copied with scp to a
+#          new private directory of OSO_DIST_ADMIN's, then installed root-owned into
+#          /usr/local/oso-dist/cef by one `ssh -t` in which the author types the admin
+#          password for sudo. The staged and the installed copies are checked; tarballs the
+#          commit's list no longer names are removed.
+#       3. The tag: `git tag -s` with the author's own key, which asks for presence; the author
+#          then says whether it did, and a "no" deletes the tag before it is pushed. Then
+#          pushed, and read back from GitHub.
+#       4. `ssh -t OSO_DIST_HOST dist-N`: the author types the keychain password. Its output
+#          must name the commit and, for a self-built CEF, that line's SHA-256.
+#       5. `just dist-publish N`, whose SHA-256 must be step 4's.
+#       With `publish`, it starts at step 5, for a dist-N the dist build Mac built already. Run
+#       again with the same N, it skips what is done (the tarball installed, the tag pushed).
+#       No password or key is stored or passed: each is typed at the prompt that asks for it.
+#       The output of steps 4 and 5 is kept in target/dist-release/.
+#   dist-release.sh self-lines FILE TODAY
+#       The lines of the self-built list FILE that have not expired on TODAY (YYYY-MM-DD), as
+#       `version file size sha256`, each checked as browser-bundle.sh checks them.
+#   dist-release.sh last-n FILE
+#       The highest N of a dists.txt (an empty file: 0).
+#   dist-release.sh build-result FILE N
+#       From the output of `ssh -t dist@HOST dist-N` in FILE: `commit zip-sha256 cef-version
+#       cdn|SHA256`.
+#   dist-release.sh publish-result FILE N
+#       From the output of `just dist-publish N` in FILE: the zip's SHA-256.
+#
+# OSO_DIST_HOST (dist@HOST) and OSO_DIST_REPOSITORY (OWNER/DISTS) are dist-publish.sh's;
+# OSO_DIST_ADMIN (ADMIN@HOST) is the dist build Mac's admin, needed only to install a tarball.
+# None of them is in this repository.
+set -euo pipefail
+
+die() {
+    echo "error: $*" >&2
+    exit 1
+}
+
+cef_dir=/usr/local/oso-dist/cef
+version_re='[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\+g[0-9a-f]{7,40}\+chromium-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,5}'
+time_re='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
+# As browser-bundle.sh's self_re and list.py's SELF_LINE_RE.
+self_re="^self ($version_re) ([0-9]{5}) ([0-9]{5}) (cef_binary_[A-Za-z0-9.+_-]+\\.tar\\.bz2) ([0-9]{1,9}) ([0-9a-f]{64}) $time_re ([0-9]{4}-[0-9]{2}-[0-9]{2})\$"
+login_re='^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$'
+
+number() {
+    [[ "$1" =~ ^[1-9][0-9]{0,8}$ ]] || die "'$1' is not a dist number: 1 to 9 digits, no leading zero"
+}
+
+# The unexpired lines of the self-built list `file` on `today`, as `version file size sha256`.
+self_lines() {
+    local file=$1 today=$2 line versions=""
+    [[ "$today" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "'$today' is not a date"
+    if LC_ALL=C grep -q '[^ -~]' "$file"; then
+        die "the self-built list holds characters other than printable ASCII"
+    fi
+    while IFS= read -r line || [ -n "$line" ]; do
+        [ -n "$line" ] && [ "${line#\#}" = "$line" ] || continue
+        [[ "$line" =~ $self_re ]] || die "the self-built list has a line not in its format: $line"
+        local version=${BASH_REMATCH[1]} name=${BASH_REMATCH[4]} size=${BASH_REMATCH[5]}
+        local sha=${BASH_REMATCH[6]} expires=${BASH_REMATCH[7]}
+        [ "$name" = "cef_binary_${version}_macosarm64_minimal.tar.bz2" ] \
+            || die "the self-built list names $name for CEF $version, not its tarball"
+        if grep -qxF -- "$version" <<< "$versions"; then
+            die "the self-built list has two lines for CEF $version"
+        fi
+        versions=$(printf '%s\n%s' "$versions" "$version")
+        if [[ "$today" > "$expires" ]]; then
+            echo "note: the self-built CEF $version expired on $expires; it is not installed" >&2
+            continue
+        fi
+        printf '%s %s %s %s\n' "$version" "$name" "$size" "$sha"
+    done < "$file"
+}
+
+# Every file name the self-built list `file` names, expired or not.
+self_names() {
+    sed -n 's/^self [^ ]* [0-9]* [0-9]* \(cef_binary_[A-Za-z0-9.+_-]*\.tar\.bz2\) .*/\1/p' "$1"
+}
+
+last_n() {
+    local file=$1 line first=1 last=0
+    while IFS= read -r line || [ -n "$line" ]; do
+        if [ "$first" = 1 ]; then
+            [ "$line" = "oso-dists 1" ] || die "dists.txt does not start with 'oso-dists 1'"
+            first=0
+            continue
+        fi
+        [[ "$line" =~ ^dist\ ([1-9][0-9]{0,8})\  ]] || die "a line of dists.txt does not fit: $line"
+        [ "${BASH_REMATCH[1]}" -gt "$last" ] || die "dists.txt is not in rising N"
+        last=${BASH_REMATCH[1]}
+    done < "$file"
+    echo "$last"
+}
+
+# `commit zip-sha256 cef cdn|SHA256` from dist-build.sh's output (a terminal's, so with CRs).
+build_result() {
+    local file=$1 n=$2 text commit sums sum made cef source
+    text=$(tr -d '\r' < "$file")
+    commit=$(sed -n "s/^dist-$n: commit \([0-9a-f]\{40\}\)\$/\1/p" <<< "$text")
+    [ "$(wc -l <<< "$commit" | tr -d ' ')" = 1 ] && [ -n "$commit" ] \
+        || die "the build's output names no one commit of dist-$n"
+    sums=$(sed -n 's/^  SHA-256 \([0-9a-f]\{64\}\)$/\1/p' <<< "$text")
+    [ "$(wc -l <<< "$sums" | tr -d ' ')" = 1 ] && [ -n "$sums" ] \
+        || die "the build's output gives no one SHA-256 of the zip"
+    sum=$sums
+    made=$(grep '^made .* with CEF ' <<< "$text" || true)
+    [ "$(wc -l <<< "$made" | tr -d ' ')" = 1 ] && [ -n "$made" ] \
+        || die "the build's output has no one line saying what it made"
+    if [[ "$made" =~ \ with\ CEF\ ($version_re)\ \(self-built,\ ADR\ 0266,\ SHA-256\ ([0-9a-f]{64})\),\ signed ]]; then
+        cef=${BASH_REMATCH[1]}
+        source=${BASH_REMATCH[2]}
+    elif [[ "$made" =~ \ with\ CEF\ ($version_re),\ signed ]]; then
+        cef=${BASH_REMATCH[1]}
+        source=cdn
+    else
+        die "the build's output does not say which CEF it took"
+    fi
+    printf '%s %s %s %s\n' "$commit" "$sum" "$cef" "$source"
+}
+
+publish_result() {
+    local file=$1 n=$2 sum
+    sum=$(tr -d '\r' < "$file" \
+        | sed -n "s/^published dist-$n: .*, SHA-256 \([0-9a-f]\{64\}\)\$/\1/p")
+    [ "$(wc -l <<< "$sum" | tr -d ' ')" = 1 ] && [ -n "$sum" ] \
+        || die "the publish's output gives no one SHA-256 of dist-$n"
+    echo "$sum"
+}
+
+sha_of() {
+    local sum
+    sum=$(shasum -a 256 "$1")
+    echo "${sum%% *}"
+}
+
+# Step 2 for one tarball: on the dist build Mac with its SHA-256, or put there.
+install_cef() {
+    local admin=$1 version=$2 name=$3 size=$4 sha=$5 keep=$6 have local_dir staging script
+    have=$(ssh "$admin" "if [ -f '$cef_dir/$name' ]; then shasum -a 256 '$cef_dir/$name'; fi") \
+        || die "could not reach $admin to look for CEF $version"
+    if [ "${have%% *}" = "$sha" ]; then
+        echo "the dist build Mac holds CEF $version with its SHA-256 already"
+        return
+    fi
+    local_dir=${OSO_CEF_TARBALLS:-$HOME/cef-build/dist}
+    [ -f "$local_dir/$name" ] && [ ! -L "$local_dir/$name" ] \
+        || die "no $name in $local_dir (OSO_CEF_TARBALLS)"
+    [ "$(stat -f %z "$local_dir/$name")" = "$size" ] \
+        || die "$name here does not have the $size bytes of its line"
+    [ "$(sha_of "$local_dir/$name")" = "$sha" ] \
+        || die "$name here does not have the SHA-256 of its line"
+    echo "CEF $version here matches its line: $size bytes, SHA-256 $sha"
+    staging=$(ssh "$admin" "mktemp -d /tmp/oso-cef.XXXXXX") || die "could not make a folder on $admin"
+    [[ "$staging" =~ ^/tmp/oso-cef\.[A-Za-z0-9]{6}$ ]] || die "the staging folder's name does not fit"
+    scp -q "$local_dir/$name" "$admin:$staging/$name" || die "could not copy $name to $admin"
+    # Run by the admin's shell as one argument of bash -c, so it holds no single quote; its
+    # arguments are checked names and hashes. sudo asks for the admin password on the terminal.
+    script='set -eu
+dir=$1 staging=$2 name=$3 sha=$4
+shift 4
+have=$(shasum -a 256 "$staging/$name" | cut -d " " -f 1)
+if [ "$have" != "$sha" ]; then
+    rm -rf "$staging"
+    echo "error: the copy on this Mac has the SHA-256 $have, not $sha" >&2
+    exit 1
+fi
+echo "Type the admin password, to install $name as root:"
+sudo /usr/bin/install -d -o root -g wheel -m 755 "$dir"
+sudo /usr/bin/install -o root -g wheel -m 644 "$staging/$name" "$dir/$name"
+rm -rf "$staging"
+have=$(shasum -a 256 "$dir/$name" | cut -d " " -f 1)
+if [ "$have" != "$sha" ]; then
+    sudo /bin/rm -f "$dir/$name"
+    echo "error: the installed copy has the SHA-256 $have, not $sha; it is removed" >&2
+    exit 1
+fi
+for old in "$dir"/cef_binary_*_macosarm64_minimal.tar.bz2; do
+    [ -e "$old" ] || continue
+    kept=0
+    for k in "$@"; do
+        if [ "$k" = "${old##*/}" ]; then kept=1; fi
+    done
+    if [ "$kept" = 0 ]; then
+        sudo /bin/rm -f "$old"
+        echo "removed ${old##*/}, which the list no longer names"
+    fi
+done
+ls -l "$dir"'
+    # shellcheck disable=SC2086 # `keep` is checked file names, one argument each.
+    ssh -t "$admin" "/bin/bash -c '$script' oso-cef-install '$cef_dir' '$staging' '$name' '$sha' $keep" \
+        || die "installing CEF $version on $admin failed; nothing is built"
+    have=$(ssh "$admin" "shasum -a 256 '$cef_dir/$name'") || die "could not read $name back"
+    [ "${have%% *}" = "$sha" ] || die "$cef_dir/$name on $admin does not have its SHA-256"
+    echo "installed CEF $version on the dist build Mac: SHA-256 $sha"
+}
+
+# Step 3: dist-N signed, pushed and read back, at `commit`.
+tag() {
+    local n=$1 commit=$2 local_id remote answer object
+    remote=$(git ls-remote origin "refs/tags/dist-$n" | cut -f 1)
+    if [ -n "$remote" ]; then
+        git fetch -q origin "refs/tags/dist-$n:refs/tags/dist-$n" \
+            || die "could not fetch the tag dist-$n"
+    elif ! git rev-parse -q --verify "refs/tags/dist-$n" >/dev/null; then
+        [ "$(git config gpg.format || true)" = ssh ] \
+            || die "git's gpg.format is not ssh: the dist build Mac checks ssh signatures alone"
+        echo "signing dist-$n at $commit with your key; it asks you to confirm"
+        git tag -s -m "dist-$n" "dist-$n" "$commit"
+        echo "Did your signing key ask you to confirm (a touch, Touch ID or your agent's prompt)"
+        printf 'just now? Type yes if it did: '
+        read -r answer || answer=""
+        if [ "$answer" != yes ]; then
+            git tag -d "dist-$n" >/dev/null
+            die "the key did not ask, so it may sign without you: dist-$n is deleted, not pushed (ADR 0267)"
+        fi
+    fi
+    object=$(git cat-file -p "refs/tags/dist-$n")
+    grep -qx "object $commit" <<< "$object" && grep -qx 'type commit' <<< "$object" \
+        && grep -qx "tag dist-$n" <<< "$object" \
+        || die "the tag dist-$n is not an annotated tag of $commit named dist-$n"
+    grep -qx -- '-----BEGIN SSH SIGNATURE-----' <<< "$object" || die "the tag dist-$n is not signed"
+    if [ -n "$(git config gpg.ssh.allowedSignersFile || true)" ]; then
+        git verify-tag "dist-$n" 2>/dev/null || die "the tag dist-$n does not verify"
+    fi
+    local_id=$(git rev-parse "refs/tags/dist-$n")
+    if [ -z "$remote" ]; then
+        git push -q origin "refs/tags/dist-$n" || die "could not push dist-$n"
+        remote=$(git ls-remote origin "refs/tags/dist-$n" | cut -f 1)
+    fi
+    [ "$remote" = "$local_id" ] || die "GitHub's dist-$n is not the tag here"
+    echo "dist-$n is signed and on GitHub, at $commit"
+}
+
+release() {
+    local n=$1 from=${2:-} host=${OSO_DIST_HOST:-} repo=${OSO_DIST_REPOSITORY:-}
+    local admin=${OSO_DIST_ADMIN:-} work commit index last lines keep="" line built published
+    local result b_commit b_sum b_cef b_source p_sum
+    number "$n"
+    case "$from" in "" | publish) ;; *) die "the step to start from is 'publish' or none" ;; esac
+    [[ "$host" =~ $login_re ]] || die "OSO_DIST_HOST is not set as dist@HOST"
+    [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
+        || die "OSO_DIST_REPOSITORY is not set as OWNER/NAME"
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "run it from oso's checkout"
+    work=target/dist-release
+    mkdir -p "$work"
+    built=$work/dist-$n.build.log
+    published=$work/dist-$n.publish.log
+
+    if [ "$from" != publish ]; then
+        # 1. Preflight.
+        index=$(mktemp "$work/dists.XXXXXX")
+        if ! gh api "repos/$repo/contents/dists.txt" --jq .content 2>"$index.err" \
+            | base64 -D > "$index"; then
+            grep -q 'HTTP 404' "$index.err" || die "could not read dists.txt in $repo"
+            : > "$index"
+        fi
+        last=0
+        [ ! -s "$index" ] || last=$(last_n "$index")
+        rm -f "$index" "$index.err"
+        [ "$n" = $((last + 1)) ] || die "dists.txt's last is dist-$last, so the next is dist-$((last + 1)), not dist-$n"
+        git fetch -q origin || die "could not fetch origin"
+        commit=$(git ls-remote origin "refs/tags/dist-$n^{}" | cut -f 1)
+        if [ -n "$commit" ]; then
+            echo "dist-$n is on GitHub already, at $commit: going on from there"
+        else
+            commit=$(git rev-parse "refs/remotes/origin/main^{commit}")
+        fi
+        [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "no commit to build"
+        echo "dist-$n: commit $commit"
+
+        # 2. The self-built CEF, if the commit lists one.
+        lines=""
+        if git cat-file -e "$commit:packaging/cef/self-builds.txt" 2>/dev/null; then
+            git show "$commit:packaging/cef/self-builds.txt" > "$work/self-builds.txt"
+            lines=$(self_lines "$work/self-builds.txt" "$(date -u +%F)")
+            keep=$(self_names "$work/self-builds.txt" | sed "s/.*/'&'/" | tr '\n' ' ')
+        fi
+        if [ -n "$lines" ]; then
+            [[ "$admin" =~ $login_re ]] || die "OSO_DIST_ADMIN is not set as ADMIN@HOST"
+            while read -r version name size sha; do
+                install_cef "$admin" "$version" "$name" "$size" "$sha" "$keep"
+            done <<< "$lines"
+        else
+            echo "the commit lists no self-built CEF in use: the dist takes the CDN's"
+        fi
+
+        # 3. The tag.
+        tag "$n" "$commit"
+
+        # 4. The build.
+        echo "building dist-$n on $host; type the dist user's keychain password when asked"
+        ssh -t "$host" "dist-$n" | tee "$built" || die "the build of dist-$n failed; see $built"
+        result=$(build_result "$built" "$n")
+        read -r b_commit b_sum b_cef b_source <<< "$result"
+        [ "$b_commit" = "$commit" ] || die "dist-$n was built from $b_commit, not $commit"
+        if [ "$b_source" = cdn ]; then
+            echo "dist-$n took the CDN's CEF $b_cef"
+        else
+            line=$(grep -F " $b_source" <<< "$lines" || true)
+            [ -n "$line" ] && [ "${line%% *}" = "$b_cef" ] \
+                || die "dist-$n took a self-built CEF $b_cef that is not the commit's line"
+            echo "dist-$n took the self-built CEF $b_cef, SHA-256 $b_source"
+        fi
+    fi
+
+    # 5. The publish.
+    just dist-publish "$n" | tee "$published" || die "publishing dist-$n failed; see $published"
+    p_sum=$(publish_result "$published" "$n")
+    if [ -f "$built" ]; then
+        result=$(build_result "$built" "$n")
+        read -r _ b_sum _ _ <<< "$result"
+        [ "$p_sum" = "$b_sum" ] || die "the published zip's SHA-256 $p_sum is not the built $b_sum"
+        echo "released dist-$n: the published zip is the one built, SHA-256 $p_sum"
+    else
+        echo "released dist-$n, SHA-256 $p_sum; no build output of it here to compare with"
+    fi
+}
+
+command=${1:-}
+[ $# -gt 0 ] && shift
+case "$command:$#" in
+    release:1 | release:2) release "$@" ;;
+    self-lines:2) self_lines "$@" ;;
+    last-n:1) last_n "$@" ;;
+    build-result:2) build_result "$@" ;;
+    publish-result:2) publish_result "$@" ;;
+    *) die "usage: see the comment at the top of $0" ;;
+esac

@@ -1,0 +1,275 @@
+#!/usr/bin/env bash
+# Tests dist-release.sh (ADR 0267): its readers on sample text, and whole releases against
+# stand-in ssh, scp, sudo, gh and just, a temporary repository as origin and a throwaway ssh
+# key. Reaches no other Mac, no GitHub and no network, and installs nothing as root.
+# `just script-tests` runs it, and so `just ci`.
+set -euo pipefail
+
+# BSD stat and base64 -D, as the script itself needs.
+[ "$(uname -s)" = Darwin ] || { echo "skip dist-release-test.sh: a dist is released from a Mac"; exit 0; }
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+script=$here/dist-release.sh
+failed=0
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+unset OSO_DIST_HOST OSO_DIST_REPOSITORY OSO_DIST_ADMIN OSO_CEF_TARBALLS
+
+own=160.0.3+g958fac9+chromium-160.0.8195.7
+old=159.0.1+gabcdef0+chromium-159.0.8154.59
+gone=160.0.1+g1111111+chromium-160.0.8195.1
+zip_sha=$(printf 'c%.0s' {1..64})
+name() { echo "cef_binary_$1_macosarm64_minimal.tar.bz2"; }
+
+# self_line VERSION SIZE SHA EXPIRES
+self_line() {
+    printf 'self %s 13300 15800 %s %s %s 2026-12-11T09:00:00Z %s\n' "$1" "$(name "$1")" "$2" "$3" "$4"
+}
+
+runs=0
+# expect NAME STATUS STDOUT-PART STDERR-PART COMMAND...
+expect() {
+    local name=$1 status=$2 out=$3 err=$4 got_out got_status=0
+    shift 4
+    runs=$((runs + 1))
+    got_out=$("$@" 2>"$tmp/err") || got_status=$?
+    local got_err
+    got_err=$(cat "$tmp/err")
+    if [ "$got_status" != "$status" ] || [[ "$got_out" != *"$out"* ]] || [[ "$got_err" != *"$err"* ]]; then
+        echo "FAIL $name: status $got_status, stdout [$got_out], stderr [$got_err]"
+        failed=1
+    else
+        echo "ok   $name"
+    fi
+}
+
+check() {
+    runs=$((runs + 1))
+    if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; failed=1; fi
+}
+
+# --- The readers, on sample text.
+
+sha=$(printf 'a%.0s' {1..64})
+printf '# a comment\n\n%s\n%s\n' "$(self_line "$own" 1000 "$sha" 2999-12-31)" \
+    "$(self_line "$gone" 1000 "$sha" 2026-12-20)" > "$tmp/selfs"
+expect "self-lines: the live line, not the expired one" 0 "$own $(name "$own") 1000 $sha" \
+    "the self-built CEF $gone expired on 2026-12-20" bash "$script" self-lines "$tmp/selfs" 2026-12-21
+check "self-lines: an expired line is left out" \
+    "! bash '$script' self-lines '$tmp/selfs' 2026-12-21 2>/dev/null | grep -q '$gone'"
+expect "self-lines: a line on its last day" 0 "$gone" "" bash "$script" self-lines "$tmp/selfs" 2026-12-20
+self_line "$own" 1000 "$sha" 2999-12-31 | sed "s/$(name "$own")/$(name "$old")/" > "$tmp/wrong-name"
+expect "self-lines: a file name of another version" 1 "" "not its tarball" \
+    bash "$script" self-lines "$tmp/wrong-name" 2026-12-21
+self_line "$own" 1000 abc 2999-12-31 > "$tmp/bad"
+expect "self-lines: a line not in its format" 1 "" "not in its format" \
+    bash "$script" self-lines "$tmp/bad" 2026-12-21
+{ self_line "$own" 1000 "$sha" 2999-12-31; self_line "$own" 1000 "$sha" 2999-12-31; } > "$tmp/twice"
+expect "self-lines: two lines of one version" 1 "" "two lines for CEF $own" \
+    bash "$script" self-lines "$tmp/twice" 2026-12-21
+
+dist_line() { echo "dist $1 0.1.0 $own 1000 $sha 1 2026-12-11"; }
+printf 'oso-dists 1\n%s\n%s\n' "$(dist_line 1)" "$(dist_line 3)" > "$tmp/index"
+expect "last-n: the highest N" 0 3 "" bash "$script" last-n "$tmp/index"
+printf 'oso-dists 1\n' > "$tmp/index0"
+expect "last-n: an index with no build" 0 0 "" bash "$script" last-n "$tmp/index0"
+printf 'oso-dists 2\n' > "$tmp/index-bad"
+expect "last-n: another header" 1 "" "does not start with" bash "$script" last-n "$tmp/index-bad"
+
+commit=$(printf 'e%.0s' {1..40})
+# build_out N COMMIT CEF-PART: dist-build.sh's output, from a terminal, with CRs.
+build_out() {
+    printf '%s\r\n' "building dist-$1, commit $2" "Type the dist user's keychain password, to sign and notarize:" \
+        "made /x/target/dist/oso-0.1.0-arm64.zip: oso 0.1.0, build $1 (eeeeeee) with CEF $3, signed with a Developer ID, notarized and stapled" \
+        "SHA-256 $zip_sha" "dist-$1: commit $2" "  /x/oso-dist/out/dist-$1/oso-0.1.0-arm64.zip" "  SHA-256 $zip_sha"
+}
+build_out 2 "$commit" "$own (self-built, ADR 0266, SHA-256 $sha)" > "$tmp/build-self"
+expect "build-result: a self-built CEF" 0 "$commit $zip_sha $own $sha" "" \
+    bash "$script" build-result "$tmp/build-self" 2
+build_out 2 "$commit" "$old" > "$tmp/build-cdn"
+expect "build-result: the CDN's CEF" 0 "$commit $zip_sha $old cdn" "" \
+    bash "$script" build-result "$tmp/build-cdn" 2
+expect "build-result: another N" 1 "" "names no one commit of dist-3" \
+    bash "$script" build-result "$tmp/build-self" 3
+head -n 3 "$tmp/build-self" > "$tmp/build-cut"
+expect "build-result: a build that stopped" 1 "" "names no one commit" \
+    bash "$script" build-result "$tmp/build-cut" 2
+echo "published dist-2: oso 0.1.0, CEF $own, 1000 bytes, SHA-256 $zip_sha" > "$tmp/published"
+expect "publish-result: the SHA-256" 0 "$zip_sha" "" bash "$script" publish-result "$tmp/published" 2
+expect "publish-result: another N" 1 "" "gives no one SHA-256 of dist-3" \
+    bash "$script" publish-result "$tmp/published" 3
+expect "an unknown command" 1 "" "usage" bash "$script" nothing
+
+# --- Whole releases, against stand-ins.
+
+fake=$tmp/fake
+bin=$tmp/bin
+mkdir "$bin"
+# ssh: dist@ is the forced command, which prints $fake/build.out; any other host runs the
+# command here, with the dist build Mac's folders mapped into $fake/remote.
+cat > "$bin/ssh" <<'EOF'
+#!/bin/bash
+while [ $# -gt 0 ]; do case $1 in -t | -tt | -q) shift ;; -*) shift 2 ;; *) break ;; esac; done
+host=$1
+shift
+echo "ssh $host $*" >> "$FAKE/calls"
+case $host in
+    dist@*) cat "$FAKE/build.out"; exit "$(cat "$FAKE/build.rc")" ;;
+esac
+cmd=$*
+cmd=${cmd//\/usr\/local\/oso-dist\/cef/$FAKE/remote/cef}
+cmd=${cmd//\/tmp\/oso-cef./$FAKE/remote/tmp/oso-cef.}
+/bin/bash -c "$cmd" | sed "s|$FAKE/remote/tmp|/tmp|g"
+exit "${PIPESTATUS[0]}"
+EOF
+cat > "$bin/scp" <<'EOF'
+#!/bin/bash
+[ "$1" = -q ] && shift
+echo "scp $*" >> "$FAKE/calls"
+dest=${2#*:}
+cp "$1" "${dest/\/tmp\//$FAKE/remote/tmp/}"
+EOF
+cat > "$bin/sudo" <<'EOF'
+#!/bin/bash
+echo "sudo $*" >> "$FAKE/calls"
+if [ "$1" = /usr/bin/install ]; then
+    shift
+    args=()
+    while [ $# -gt 0 ]; do case $1 in -o | -g) shift 2 ;; *) args+=("$1"); shift ;; esac; done
+    exec /usr/bin/install "${args[@]}"
+fi
+exec "$@"
+EOF
+cat > "$bin/gh" <<'EOF'
+#!/bin/bash
+echo "gh $*" >> "$FAKE/calls"
+[ -f "$FAKE/dists.txt" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+base64 -i "$FAKE/dists.txt"
+EOF
+cat > "$bin/just" <<'EOF'
+#!/bin/bash
+echo "just $*" >> "$FAKE/calls"
+cat "$FAKE/publish.out"
+exit "$(cat "$FAKE/publish.rc")"
+EOF
+chmod +x "$bin"/*
+
+ssh-keygen -q -t ed25519 -N '' -C test -f "$tmp/key"
+printf 'test@example.com namespaces="git" %s\n' "$(cat "$tmp/key.pub")" > "$tmp/allowed_signers"
+cat > "$tmp/gitconfig" <<EOF
+[user]
+    name = Test
+    email = test@example.com
+    signingkey = $tmp/key.pub
+[gpg]
+    format = ssh
+[gpg "ssh"]
+    allowedSignersFile = $tmp/allowed_signers
+[init]
+    defaultBranch = main
+EOF
+export GIT_CONFIG_GLOBAL=$tmp/gitconfig GIT_CONFIG_NOSYSTEM=1 FAKE=$fake
+export OSO_DIST_HOST=dist@host OSO_DIST_ADMIN=admin@host OSO_DIST_REPOSITORY=owner/dists
+export OSO_CEF_TARBALLS=$tmp/tarballs
+mkdir "$OSO_CEF_TARBALLS"
+echo "a minimal distribution" > "$OSO_CEF_TARBALLS/$(name "$own")"
+own_size=$(stat -f %z "$OSO_CEF_TARBALLS/$(name "$own")")
+own_sha=$(shasum -a 256 "$OSO_CEF_TARBALLS/$(name "$own")" | cut -d ' ' -f 1)
+
+# fresh [LIST-SHA]: a new origin, checkout and dist build Mac, with dists.txt at dist-1 and
+# a self-built list naming `own` (live) and `gone` (expired). Sets `main`.
+fresh() {
+    local list_sha=${1:-$own_sha}
+    rm -rf "$fake" "$tmp/origin.git" "$tmp/work"
+    mkdir -p "$fake/remote/cef" "$fake/remote/tmp"
+    echo 0 > "$fake/build.rc"
+    echo 0 > "$fake/publish.rc"
+    printf 'oso-dists 1\n%s\n' "$(dist_line 1)" > "$fake/dists.txt"
+    echo "an older build" > "$fake/remote/cef/$(name "$old")"
+    git init -q --bare "$tmp/origin.git"
+    git init -q "$tmp/work"
+    mkdir -p "$tmp/work/packaging/cef"
+    { echo "# the list"; self_line "$own" "$own_size" "$list_sha" 2999-12-31
+      self_line "$gone" 1000 "$sha" 2026-12-01; } > "$tmp/work/packaging/cef/self-builds.txt"
+    git -C "$tmp/work" add -A
+    git -C "$tmp/work" commit -q -m one
+    git -C "$tmp/work" remote add origin "$tmp/origin.git"
+    git -C "$tmp/work" push -q origin main
+    main=$(git -C "$tmp/work" rev-parse HEAD)
+    build_out 2 "$main" "$own (self-built, ADR 0266, SHA-256 $own_sha)" > "$fake/build.out"
+    echo "published dist-2: oso 0.1.0, CEF $own, 1000 bytes, SHA-256 $zip_sha" > "$fake/publish.out"
+}
+
+# release ANSWER ARGS...: the release from the checkout, with ANSWER typed at the presence question.
+release() {
+    local answer=$1
+    shift
+    (cd "$tmp/work" && PATH="$bin:$PATH" bash "$script" release "$@" <<< "$answer")
+}
+
+fresh
+expect "a whole release" 0 "released dist-2: the published zip is the one built" "" release yes 2
+check "the tarball is installed on the dist build Mac" \
+    "cmp -s '$fake/remote/cef/$(name "$own")' '$OSO_CEF_TARBALLS/$(name "$own")'"
+check "a tarball the list no longer names is removed" "[ ! -e '$fake/remote/cef/$(name "$old")' ]"
+check "the staging folder is gone" "[ -z \"\$(ls -A '$fake/remote/tmp')\" ]"
+check "the installs went through sudo" "grep -q '^sudo /usr/bin/install -o root -g wheel -m 644' '$fake/calls'"
+check "the signed tag is on origin, at main" \
+    "[ \"\$(git -C '$tmp/origin.git' rev-parse 'refs/tags/dist-2^{commit}')\" = '$main' ]"
+check "the tag verifies" "git -C '$tmp/work' verify-tag dist-2 2>/dev/null"
+check "the build and the publish ran" "grep -q '^ssh dist@host dist-2$' '$fake/calls' && grep -q '^just dist-publish 2$' '$fake/calls'"
+check "the outputs are kept" "[ -s '$tmp/work/target/dist-release/dist-2.build.log' ] && [ -s '$tmp/work/target/dist-release/dist-2.publish.log' ]"
+
+: > "$fake/calls"
+expect "run again: the install and the tag are skipped" 0 "dist-2 is on GitHub already" "" \
+    release "" 2
+check "run again: nothing copied" "! grep -q '^scp' '$fake/calls'"
+
+: > "$fake/calls"
+expect "publish alone" 0 "released dist-2: the published zip is the one built" "" release "" 2 publish
+check "publish alone builds nothing" "! grep -q '^ssh' '$fake/calls'"
+
+fresh
+expect "a key that did not ask" 1 "" "dist-2 is deleted, not pushed" release no 2
+check "a key that did not ask: no tag here" "! git -C '$tmp/work' rev-parse -q --verify refs/tags/dist-2 >/dev/null"
+check "a key that did not ask: no tag on origin" "[ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
+check "a key that did not ask: nothing built" "! grep -q '^ssh dist@' '$fake/calls'"
+
+fresh "$sha"
+expect "a tarball here that is not its line's" 1 "" "does not have the SHA-256 of its line" release yes 2
+check "a tarball not its line's: nothing copied" "! grep -q '^scp' '$fake/calls'"
+
+fresh
+build_out 2 "$main" "$own (self-built, ADR 0266, SHA-256 $sha)" > "$fake/build.out"
+expect "a build that took another tarball" 1 "" "not the commit's line" release yes 2
+check "a build that took another tarball: nothing published" "! grep -q '^just' '$fake/calls'"
+
+fresh
+build_out 2 "$commit" "$own (self-built, ADR 0266, SHA-256 $own_sha)" > "$fake/build.out"
+expect "a build of another commit" 1 "" "was built from $commit" release yes 2
+
+fresh
+echo 1 > "$fake/build.rc"
+expect "a build that failed" 1 "" "the build of dist-2 failed" release yes 2
+
+fresh
+echo "published dist-2: oso 0.1.0, CEF $own, 1000 bytes, SHA-256 $sha" > "$fake/publish.out"
+expect "a published zip that is not the built one" 1 "" "is not the built" release yes 2
+
+fresh
+expect "an N that is not the next" 1 "" "the next is dist-2, not dist-3" release yes 3
+expect "an N with a leading zero" 1 "" "not a dist number" release yes 02
+check "a wrong N: nothing done" "! grep -q '^ssh\\|^scp' '$fake/calls'"
+
+fresh
+rm "$fake/dists.txt"
+build_out 1 "$main" "$own (self-built, ADR 0266, SHA-256 $own_sha)" > "$fake/build.out"
+echo "published dist-1: oso 0.1.0, CEF $own, 1000 bytes, SHA-256 $zip_sha" > "$fake/publish.out"
+expect "the first dist, with no dists.txt yet" 0 "released dist-1" "" release yes 1
+
+fresh
+expect "no OSO_DIST_ADMIN when a tarball is needed" 1 "" "OSO_DIST_ADMIN is not set" \
+    env -u OSO_DIST_ADMIN bash -c "cd '$tmp/work' && PATH='$bin:$PATH' bash '$script' release 2 <<< yes"
+
+echo "$runs checks"
+exit "$failed"

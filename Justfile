@@ -287,6 +287,16 @@ install-devid dir="" app="":
 dist-publish n:
     packaging/macos/dist-publish.sh publish "$1"
 
+# The author's one command after a merge (ADR 0267): dist-N from main, in order: the self-built
+# CEF the commit lists onto the dist build Mac (OSO_DIST_ADMIN types the admin password), the
+# tag signed with the author's key, `ssh -t OSO_DIST_HOST dist-N` (the keychain password), and
+# dist-publish, checking the SHA-256 at each hop. `just dist-release N publish` starts at the
+# publish, for a dist-N built already. No password or key is stored or passed.
+# Build, sign and publish dist-N from main in one go: CEF install, signed tag, build, publish
+[positional-arguments]
+dist-release n *from:
+    packaging/macos/dist-release.sh release "$@"
+
 # For Macs without the author's key: oso.app with the browser and the newest CEF of the builds
 # list, signed with the Developer ID that OSO_SIGN_IDENTITY names and a secure timestamp,
 # notarized through the notarytool keychain profile OSO_NOTARY_PROFILE names, stapled and
@@ -370,7 +380,8 @@ dist:
     cp "$work/cef/cef-source" "$app/Contents/Resources/cef-source"
     case $(cat "$app/Contents/Resources/cef-source") in
         cdn) ;;
-        self\ *) cef="$cef (self-built, ADR 0266)" ;;
+        # The SHA-256 too, which `just dist-release` checks against the line (ADR 0267).
+        self\ *) cef="$cef (self-built, ADR 0266, SHA-256 $(cut -d ' ' -f 2 "$app/Contents/Resources/cef-source"))" ;;
         *) echo "error: the CEF's source is neither cdn nor self"; exit 1;;
     esac
     rm -rf "$work/cef"
@@ -607,8 +618,10 @@ snapshots-pending:
 # The packaging scripts' tests, on sample text and throwaway ssh keys: nothing here reads a
 # keychain, only the bundle test signs, ad hoc, stand-in programs in a temporary directory, the
 # dist build's tag check fetches from a temporary repository, the dists index is written to
-# temporary files, and the CEF lists' tests and a self-built CEF's choice fetch nothing
-# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index, the dist setup's checks, the CEF lists, a self-built CEF's choice and the pre-commit hook's match for git commit
+# temporary files, the one-command release runs against stand-in ssh, scp, sudo, gh and just
+# and a temporary repository, and the CEF lists' tests and a self-built CEF's choice fetch
+# nothing
+# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists, a self-built CEF's choice and the pre-commit hook's match for git commit
 script-tests:
     bash .claude/hooks/git-commit-test.sh
     bash packaging/macos/app-bundle-test.sh
@@ -617,6 +630,7 @@ script-tests:
     bash packaging/macos/developer-id-test.sh
     bash packaging/macos/dist-build-test.sh
     bash packaging/macos/dist-publish-test.sh
+    bash packaging/macos/dist-release-test.sh
     bash packaging/macos/dist-setup-test.sh
 
 # Rewrite the text-grid snapshots; review the result with `git diff`, like code
