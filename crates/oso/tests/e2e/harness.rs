@@ -203,6 +203,8 @@ pub struct App {
     dir: ControlDir,
     /// The directory it was started in, unless another instance started it.
     cwd: Option<PathBuf>,
+    /// The screenshots it took, which a failed flow keeps ([`keep_screenshots`]).
+    shots: Vec<PathBuf>,
     /// Dropped after everything else, once `drop` has asked it to exit.
     process: Process,
 }
@@ -280,6 +282,7 @@ impl App {
             last_keys: String::new(),
             dir,
             cwd: Some(cwd.to_owned()),
+            shots: Vec::new(),
             process,
         };
         let version = app.call("version", None);
@@ -326,6 +329,7 @@ impl App {
             last_keys: String::new(),
             dir,
             cwd: None,
+            shots: Vec::new(),
             process: Process {
                 child: None,
                 pid,
@@ -707,6 +711,7 @@ impl App {
     pub fn screenshot(&mut self) -> Png {
         let shot = self.call("screenshot", None);
         let path = shot["path"].as_str().expect("a screenshot has a path");
+        self.shots.push(PathBuf::from(path));
         let png = Png::read(Path::new(path)).unwrap_or_else(|e| panic!("the screenshot: {e}"));
         assert_eq!(
             (shot["width"].as_u64(), shot["height"].as_u64()),
@@ -851,9 +856,12 @@ impl App {
 }
 
 impl Drop for App {
-    /// Asks the instance to exit, so that it removes its socket and screenshots.
-    /// `Process` kills it if it has not by the end of this.
+    /// Asks the instance to exit, so that it removes its socket and screenshots: those of a
+    /// failed flow are kept first. `Process` kills it if it has not by the end of this.
     fn drop(&mut self) {
+        if thread::panicking() {
+            keep_screenshots(&self.shots);
+        }
         self.process.let_the_autofill_helper_start();
         let _ = writeln!(self.writer, r#"{{"method":"exit"}}"#);
         let started = Instant::now();
@@ -861,6 +869,60 @@ impl Drop for App {
             thread::sleep(POLL);
         }
     }
+}
+
+/// The variable naming the directory a failed flow's screenshots are copied to, which CI
+/// uploads (ADR 0049). Unset, they go with the instance.
+const ARTIFACTS: &str = "OSO_E2E_ARTIFACTS";
+
+/// The most screenshots a failed flow keeps: its last.
+const KEPT_SCREENSHOTS: usize = 20;
+
+/// Copies a failed flow's last screenshots under the directory [`ARTIFACTS`] names, if it
+/// names one. Best effort: a flow that failed must still show its own failure, not this one's.
+#[expect(
+    clippy::disallowed_macros,
+    reason = "a test's output, which `cargo test` captures"
+)]
+fn keep_screenshots(shots: &[PathBuf]) {
+    let Some(root) = std::env::var_os(ARTIFACTS) else {
+        return;
+    };
+    let test = thread::current().name().unwrap_or("unnamed").to_owned();
+    match copy_screenshots(Path::new(&root), &test, shots) {
+        Ok(Some((dir, kept))) => {
+            eprintln!(
+                "kept {kept} of {} screenshots in {}",
+                shots.len(),
+                dir.display()
+            );
+        }
+        Ok(None) => {}
+        Err(e) => eprintln!("cannot keep the screenshots: {e}"),
+    }
+}
+
+/// Copies the last [`KEPT_SCREENSHOTS`] of `shots` into a directory under `root` named after
+/// `test`, numbered in the order they were taken; one that is gone is skipped. Gives the
+/// directory and how many it holds, or `None` with no screenshot to keep.
+fn copy_screenshots(
+    root: &Path,
+    test: &str,
+    shots: &[PathBuf],
+) -> std::io::Result<Option<(PathBuf, usize)>> {
+    if shots.is_empty() {
+        return Ok(None);
+    }
+    let dir = root.join(test.replace("::", "-"));
+    fs::create_dir_all(&dir)?;
+    let first = shots.len().saturating_sub(KEPT_SCREENSHOTS);
+    let kept = shots
+        .iter()
+        .enumerate()
+        .skip(first)
+        .filter(|(n, shot)| fs::copy(shot, dir.join(format!("{n:03}.png"))).is_ok())
+        .count();
+    Ok(Some((dir, kept)))
 }
 
 /// Where an instance running in `cwd` puts its emergency copies.
@@ -1568,4 +1630,29 @@ fn a_prefix_pending_is_the_flows_only_if_its_last_keys_left_it() {
     assert!(left_pending("C-u s C-x 4", "C-x 4"));
     assert!(!left_pending("C-x C-j", "C-c"));
     assert!(!left_pending("", "C-c"));
+}
+
+#[test]
+fn a_failed_flow_keeps_its_last_screenshots_in_order() {
+    let scratch = Scratch::new("keep-screenshots");
+    let shots: Vec<PathBuf> = (0..KEPT_SCREENSHOTS + 3)
+        .map(|n| scratch.write(&format!("taken/{n}.png"), format!("shot {n}").as_bytes()))
+        .collect();
+    // One the instance no longer has is skipped.
+    fs::remove_file(&shots[KEPT_SCREENSHOTS]).unwrap();
+    let root = scratch.path().join("artifacts");
+    let (dir, kept) = copy_screenshots(&root, "folds::a_flow", &shots)
+        .unwrap()
+        .expect("screenshots to keep");
+    assert_eq!(dir, root.join("folds-a_flow"));
+    assert_eq!(kept, KEPT_SCREENSHOTS - 1);
+    assert!(!dir.join("002.png").exists(), "the first ones go");
+    assert_eq!(fs::read(dir.join("003.png")).unwrap(), b"shot 3");
+    let last = KEPT_SCREENSHOTS + 2;
+    assert_eq!(
+        fs::read(dir.join(format!("{last:03}.png"))).unwrap(),
+        format!("shot {last}").as_bytes()
+    );
+    assert_eq!(copy_screenshots(&root, "none", &[]).unwrap(), None);
+    assert!(!root.join("none").exists(), "no directory for none");
 }

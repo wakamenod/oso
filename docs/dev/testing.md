@@ -379,6 +379,13 @@ background and the cursor box, so a flow checks the cursor on a file of empty
 lines, which looks the same everywhere, and text pixels only on macOS. Linux
 having no text pixels is asserted too, so the line changes when it gets a backend.
 
+**Pixel checks must be able to fail.** A difference the flows know of is pinned to its one
+failure, as above, rather than skipped. A picture's colour is matched with `png::near` and
+`PICTURE_LEVELS`, a tolerance measured and written beside it; the helpers in `png.rs` have
+tests, run by `just ci`, that show they see a pixel one level past it and refuse a file they
+cannot read. A failed flow copies its last screenshots to `$OSO_E2E_ARTIFACTS/<test>/`, which
+`e2e.yml` sets and uploads on failure; set it locally to keep them.
+
 **To add a flow,** add an ignored test under `crates/oso/tests/e2e/`, and only
 if a component boundary or a critical flow has no test yet. Motion, widths,
 decoding and the grid belong in the layers below. Use `Scratch` for files, with

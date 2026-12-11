@@ -25,28 +25,26 @@ fn a_rust_file_is_drawn_in_colour_while_font_lock_is_on() {
     let mut app = App::start(Some(&file), scratch.path());
     app.wait_until_ready();
     app.wait_for("highlights", highlighted);
-    // Only macOS draws text so far (ADR 0036): elsewhere the state alone is checked.
-    let pixels = cfg!(target_os = "macos");
-    let coloured = pixels.then(|| app.screenshot());
+    let coloured = app.screenshot();
 
     app.run_command("global-font-lock-mode", None).unwrap();
     let state = app.state();
     assert!(!highlighted(&state), "turned off, the highlights go");
     // The text's rows, above the modeline and the echo area, which says what changed.
-    let text = coloured.as_ref().map(|shot| 0..shot.height / 2);
-    if let (Some(coloured), Some(text)) = (&coloured, text.clone()) {
-        let plain = app.screenshot();
-        assert!(
-            coloured.differs_in(&plain, text) > 0,
-            "the colour is drawn, and goes with font-lock"
-        );
-    }
+    let text = 0..coloured.height / 2;
+    let plain = app.screenshot();
+    // Only macOS draws text so far (ADR 0036). Elsewhere the colour cannot show, and the check
+    // is pinned to that one failure: when another system draws text, this fails, and the
+    // split should go with it.
+    assert_eq!(
+        coloured.differs_in(&plain, text.clone()) > 0,
+        cfg!(target_os = "macos"),
+        "the colour is drawn, and goes with font-lock, on macOS and only there"
+    );
 
     app.run_command("global-font-lock-mode", None).unwrap();
     app.wait_for("highlights again", highlighted);
-    if let (Some(coloured), Some(text)) = (&coloured, text) {
-        assert_eq!(app.screenshot().differs_in(coloured, text), 0);
-    }
+    assert_eq!(app.screenshot().differs_in(&coloured, text), 0);
 }
 
 /// A synthetic Org file: a title, a heading with a drawer, markup and a src block, whose
