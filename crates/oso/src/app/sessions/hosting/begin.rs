@@ -103,6 +103,9 @@ pub(in crate::app) enum Then {
     },
     /// An issue space's orchestrator: the space it starts for (ADR 0136).
     Orchestrator(SpaceId),
+    /// The orchestrator of a space an agent's `space_new` made, as `Orchestrator`, and that
+    /// call, whose reply waits for its start (ADR 0265).
+    MadeOrchestrator { space: SpaceId, pending: Pending },
 }
 
 impl App {
@@ -154,6 +157,13 @@ impl App {
                 if let Some(key) = key {
                     self.hosting.spaces.starting.insert(key, id);
                 }
+            }
+            Then::MadeOrchestrator { space, pending } => {
+                if let Some(key) = key {
+                    self.hosting.spaces.starting.insert(key, space);
+                }
+                let refused = "the space was made; its orchestrator did not start";
+                self.tool_began(key, pending, None, refused);
             }
         }
     }

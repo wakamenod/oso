@@ -38,6 +38,9 @@
 //! - `space_close`: `{"space": "fix-login"}`, an open space to close, by the name the person
 //!   sees or its slug, as `space_status` gives them (ADR 0219).
 //! - `restart`: `{}`, a restart of oso as `oso-restart` runs it (ADR 0230).
+//! - `space_new`: `{"description": "…", "repo": "/abs/web", "name": "Web fix"}`, a space to
+//!   make over a repository's main checkout, the caller's own if `repo` is not given; `name`,
+//!   the name the person sees, is optional (ADR 0265).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -47,7 +50,7 @@ use serde_json::{Map, Value};
 use super::{MAX_PATH, only, short};
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 16] = [
+pub const METHODS: [&str; 17] = [
     "session_list",
     "session_state",
     "worktree_list",
@@ -64,6 +67,7 @@ pub const METHODS: [&str; 16] = [
     "session_answer",
     "space_close",
     "restart",
+    "space_new",
 ];
 
 /// The longest brief a session takes, in bytes, as the person's `*Brief*` (ADR 0121).
@@ -77,6 +81,8 @@ pub const MAX_SPACE_NAME: usize = 48;
 /// The longest name a space is called by taken, in bytes, as the person's name for one is
 /// (ADR 0159).
 pub const MAX_SPACE_LABEL: usize = 100;
+/// The longest space description taken, in bytes, as a space keeps one (ADR 0159).
+pub const MAX_SPACE_DESCRIPTION: usize = 1024;
 /// The longest request id taken, in bytes.
 const MAX_ID: usize = 64;
 /// The most directories a call's `with_dirs` names.
@@ -177,6 +183,13 @@ pub enum Call {
     },
     /// A restart of oso, as `oso-restart` runs it (ADR 0230).
     Restart,
+    /// A space to make for `description` over the repository `repo`, the caller's if not
+    /// given, called `name` if given (ADR 0265).
+    SpaceNew {
+        description: String,
+        repo: Option<PathBuf>,
+        name: Option<String>,
+    },
 }
 
 /// How a session a tool starts runs (ADR 0121, "A start's mode, as amended").
@@ -230,6 +243,7 @@ impl Call {
             Self::Answer { .. } => "session_answer",
             Self::SpaceClose { .. } => "space_close",
             Self::Restart => "restart",
+            Self::SpaceNew { .. } => "space_new",
         }
     }
 
@@ -253,7 +267,8 @@ impl Call {
             | Self::Resume { .. }
             | Self::SpaceAddRepo { .. }
             | Self::Archive { .. }
-            | Self::Restart => Hold::Person,
+            | Self::Restart
+            | Self::SpaceNew { .. } => Hold::Person,
         }
     }
 }
@@ -328,6 +343,13 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
             .and_then(|()| text(params, method, "space", MAX_SPACE_LABEL))
             .map(|space| Call::SpaceClose { space }),
         "restart" => only(params, method, &[]).map(|()| Call::Restart),
+        "space_new" => only(params, method, &["description", "repo", "name"]).and_then(|()| {
+            Ok(Call::SpaceNew {
+                description: text(params, method, "description", MAX_SPACE_DESCRIPTION)?,
+                repo: path(params, method, "repo")?,
+                name: optional(params, method, "name", MAX_SPACE_LABEL)?,
+            })
+        }),
         _ => return None,
     })
 }
@@ -602,6 +624,7 @@ mod tests {
             ),
             call("space_close", json!({ "space": "fix-login" })),
             call("restart", json!({})),
+            call("space_new", json!({ "description": "Fix the login" })),
         ];
         assert_eq!(calls.len(), METHODS.len());
         for (call, method) in calls.into_iter().zip(METHODS) {
@@ -909,6 +932,50 @@ mod tests {
         assert!(call("move_to_space", json!({})).is_err());
         assert!(call("move_to_space", json!({ "space": "" })).is_err());
         assert!(call("move_to_space", json!({ "space": "x", "pid": 1 })).is_err());
+    }
+
+    /// A new space takes a description within a space's bytes, an absolute repository and a
+    /// name within a label's, and nothing else (ADR 0265).
+    #[test]
+    fn a_new_space_is_a_description_an_absolute_repository_and_a_name() {
+        let abs = std::env::temp_dir().join("web").display().to_string();
+        let made = call(
+            "space_new",
+            json!({ "description": "Fix it", "repo": abs, "name": "ログイン" }),
+        )
+        .unwrap();
+        let Call::SpaceNew {
+            description,
+            repo,
+            name,
+        } = &made
+        else {
+            panic!("not a space_new: {made:?}");
+        };
+        assert_eq!(description, "Fix it");
+        assert!(repo.is_some());
+        assert_eq!(name.as_deref(), Some("ログイン"));
+        assert_eq!(made.hold(), Hold::Person, "it may ask");
+        assert_eq!(format!("{made:?}"), "space_new", "its text is never logged");
+        let alone = call("space_new", json!({ "description": "Fix it" })).unwrap();
+        assert!(matches!(
+            alone,
+            Call::SpaceNew {
+                repo: None,
+                name: None,
+                ..
+            }
+        ));
+        assert!(call("space_new", json!({})).is_err());
+        assert!(call("space_new", json!({ "description": "" })).is_err());
+        let long = "d".repeat(super::MAX_SPACE_DESCRIPTION + 1);
+        assert!(call("space_new", json!({ "description": long })).is_err());
+        let relative = json!({ "description": "x", "repo": "web" });
+        assert!(call("space_new", relative).is_err());
+        let name = "n".repeat(super::MAX_SPACE_LABEL + 1);
+        assert!(call("space_new", json!({ "description": "x", "name": name })).is_err());
+        let slug = json!({ "description": "x", "slug": "x" });
+        assert!(call("space_new", slug).is_err());
     }
 
     #[test]

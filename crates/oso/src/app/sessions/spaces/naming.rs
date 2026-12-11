@@ -12,7 +12,7 @@ use crate::sessions::spaces::stored::now_ms;
 impl App {
     /// Whether a name is one a session oso knows answers to, ASCII case aside (ADR 0155's
     /// set), which no new space's slug may be (ADR 0159).
-    pub(super) fn session_name_taken(&self) -> impl Fn(&str) -> bool + use<> {
+    pub(in crate::app) fn session_name_taken(&self) -> impl Fn(&str) -> bool + use<> {
         let names: Vec<String> = (self.session_names(None).into_iter())
             .map(str::to_owned)
             .collect();

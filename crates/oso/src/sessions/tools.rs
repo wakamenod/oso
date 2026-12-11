@@ -26,6 +26,8 @@ pub mod remove;
 mod rename;
 pub mod repo;
 pub mod restart;
+mod resume;
+pub mod space_new;
 
 pub use add_repo::{add_dir, add_repo_question, add_repo_said, addable};
 pub use archive::{
@@ -35,6 +37,7 @@ pub use archive::{
 pub use guard::{Guard, Refusal};
 pub use remove::{REMOVE_DETAILS, remove_question};
 pub use rename::{Renamable, renamable, rename_clash, rename_note, renamed_said};
+pub use resume::{Resumable, resumable};
 
 use super::identity::Origin;
 use crate::channel::protocol::sessions::RunMode;
@@ -96,7 +99,7 @@ const fn reads(name: &'static str) -> Tool {
 
 /// The tools, the reading ones first. A change here is a change of what an agent may do: the
 /// test below spells the table out, so that review sees it.
-pub const TOOLS: [Tool; 16] = [
+pub const TOOLS: [Tool; 17] = [
     reads("session_list"),
     reads("session_state"),
     // It runs git and `gh` with no question, as the author chose (ADR 0121, step 4).
@@ -217,6 +220,7 @@ pub const TOOLS: [Tool; 16] = [
     },
     // `oso-restart`'s path, asked unless the person's configuration allows it (ADR 0230).
     restart::TOOL,
+    space_new::TOOL,
 ];
 
 /// The tool named `name`.
@@ -501,47 +505,6 @@ pub fn resume_started(caller: &str, name: &str, directory: &str) -> String {
         quoted(name),
         quoted(directory)
     )
-}
-
-/// What `session_resume` knows of the session it would resume (ADR 0153).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Resumable {
-    /// It is the calling session.
-    pub caller: bool,
-    /// Its `claude` runs, or is being started.
-    pub runs: bool,
-    /// The person archived it.
-    pub archived: bool,
-    /// It is an orchestrator of the space, current or earlier: the person's to resume.
-    pub orchestrator: bool,
-    /// Its terminal buffer is there, which the resume runs in again.
-    pub buffer: bool,
-}
-
-/// Whether an orchestrator's `session_resume` may resume a session of its space, or why not:
-/// only a stopped or failed one, not archived, that is no orchestrator and still has its
-/// buffer, and never the caller (ADR 0153).
-///
-/// # Errors
-///
-/// Why it is refused, for the agent.
-pub fn resumable(session: Resumable) -> Result<(), &'static str> {
-    if session.caller {
-        return Err("that is your own session");
-    }
-    if session.runs {
-        return Err("that session runs already");
-    }
-    if session.archived {
-        return Err("that session is archived; only the person resumes it");
-    }
-    if session.orchestrator {
-        return Err("that is an orchestrator of your space; only the person resumes it");
-    }
-    if !session.buffer {
-        return Err("that session's buffer is gone; only the person resumes it");
-    }
-    Ok(())
 }
 
 /// `said`, a question or what the echo area says of a start, with the directories the new

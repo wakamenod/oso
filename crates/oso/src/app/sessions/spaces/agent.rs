@@ -7,6 +7,7 @@
 use super::Pending;
 use crate::app::App;
 use crate::app::sessions::tools::AddLook;
+use crate::channel::Connection;
 
 impl App {
     /// Looks at `path` for an agent's `space_add_repo`, as for `space-add-repo`, `path` also
@@ -41,13 +42,18 @@ impl App {
     /// The agents' looks that `gone` says are of a connection that went: one the person has
     /// not allowed yet adds nothing once it ends. Each stays until its thread answers, so that
     /// its caller's next call waits for it.
-    pub(in crate::app) fn abandon_agent_looks(&mut self, gone: impl Fn(&AddLook) -> bool) {
+    /// A space an agent made whose orchestrator has not started yet goes on, answering no one
+    /// (ADR 0265).
+    pub(in crate::app) fn abandon_agent_looks(&mut self, gone: impl Fn(Connection) -> bool) {
         for pending in self.hosting.spaces.pending.values_mut() {
             if let Pending::Agent(look) = pending
-                && gone(look)
+                && gone(look.connection())
             {
                 look.abandon();
             }
+        }
+        for made in self.hosting.spaces.agent_made.values_mut() {
+            made.drop_call_if(&gone);
         }
     }
 }

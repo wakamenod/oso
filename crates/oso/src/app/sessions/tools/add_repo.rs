@@ -48,11 +48,15 @@ pub(in crate::app) struct AddLook {
 
 /// What the look is for.
 #[derive(Debug)]
-enum Stage {
+pub(super) enum Stage {
     /// Before the person is asked: the calling orchestrator and its space.
     First { caller: SessionKey, space: SpaceId },
     /// At the person's `y`: the repository as the first look found it.
     Again(Box<Adding>),
+    /// A `space_new`'s repository, before the person is asked (ADR 0265).
+    NewFirst(Box<super::space_new::NewCall>),
+    /// A `space_new`'s repository at the person's `y`, as the first look found it.
+    NewAgain(Box<super::space_new::Making>),
 }
 
 /// What the person's `y`, or an add without asking, adds.
@@ -67,6 +71,16 @@ pub(in crate::app) struct Adding {
 }
 
 impl AddLook {
+    /// A look at `path` for `pending`'s call, as `stage` says.
+    pub(super) fn new(pending: Pending, path: PathBuf, stage: Stage) -> Self {
+        Self {
+            pending,
+            path,
+            stage,
+            abandoned: false,
+        }
+    }
+
     /// The path it looks at.
     pub(in crate::app) fn path(&self) -> &Path {
         &self.path
@@ -82,6 +96,8 @@ impl AddLook {
         match &self.stage {
             Stage::First { caller, .. } => *caller,
             Stage::Again(adding) => adding.caller,
+            Stage::NewFirst(call) => call.caller(),
+            Stage::NewAgain(making) => making.caller(),
         }
     }
 
@@ -93,7 +109,7 @@ impl AddLook {
     /// Whether the person has not allowed it yet: a first look, which also tells whether the
     /// repository is one oso knew.
     pub(in crate::app) fn before_question(&self) -> bool {
-        matches!(self.stage, Stage::First { .. })
+        matches!(self.stage, Stage::First { .. } | Stage::NewFirst(_))
     }
 
     /// Its connection went: unless the person allowed it already, it ends adding nothing.
@@ -172,16 +188,17 @@ impl App {
                 self.ask_to_add(pending, (caller, space), member, known);
             }
             Stage::Again(adding) => {
-                let changed = !same(&member.root, &adding.member.root)
-                    || member.identity != adding.member.identity;
-                if changed {
-                    return pending.answer(Err(format!(
-                        "the repository at {} changed since the person was asked; nothing was \
-                         added",
-                        shown(&adding.member.root)
-                    )));
+                if let Err(why) = unchanged(&member, &adding.member, "added") {
+                    return pending.answer(Err(why));
                 }
                 self.add_for_agent(pending, *adding, None);
+            }
+            Stage::NewFirst(call) => self.ask_to_make(pending, *call, member, known),
+            Stage::NewAgain(making) => {
+                if let Err(why) = unchanged(&member, making.member(), "made") {
+                    return pending.answer(Err(why));
+                }
+                self.make_space_for_agent(pending, *making);
             }
         }
     }
@@ -340,9 +357,21 @@ impl App {
     }
 }
 
+/// Whether the look at the person's `y` found `member` as the first look found `was`: the same
+/// real path, device and inode; else why nothing was `done`.
+fn unchanged(member: &Member, was: &Member, done: &str) -> Result<(), String> {
+    if same(&member.root, &was.root) && member.identity == was.identity {
+        return Ok(());
+    }
+    Err(format!(
+        "the repository at {} changed since the person was asked; nothing was {done}",
+        shown(&was.root)
+    ))
+}
+
 /// What a refusal of `member` is kept for: its identity where the system has one, so that
 /// another path to it is refused too, else its real path.
-fn refusal_key(member: &Member) -> String {
+pub(super) fn refusal_key(member: &Member) -> String {
     use oso_core::project::DirIdentity;
     member.identity.map_or_else(
         || shown(&member.root),

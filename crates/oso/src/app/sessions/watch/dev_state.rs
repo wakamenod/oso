@@ -60,6 +60,8 @@ impl App {
                     "description": stored.description,
                     "orchestrator": stored.orchestrator.as_ref().map(|id| id.as_str().to_owned()),
                     "directory": stored.directory.as_ref().map(|d| d.display().to_string()),
+                    // The session whose `space_new` made it (ADR 0265).
+                    "made_by": stored.made_by.as_ref().map(|by| by.name.clone()),
                 })
             })
             .collect();

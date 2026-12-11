@@ -59,6 +59,8 @@ pub(super) enum Plan {
     Remove(Box<super::remove::AskedRemoval>),
     /// oso to restart (ADR 0230).
     Restart(super::restart::Restarting),
+    /// A space to make, and its orchestrator to start (ADR 0265).
+    NewSpace(Box<super::space_new::Making>),
 }
 
 impl Plan {
@@ -66,6 +68,7 @@ impl Plan {
     fn started_as(&mut self, now: Origin) {
         match self {
             Self::Worktree { origin, .. } => *origin = now,
+            Self::NewSpace(making) => making.started_as(now),
             Self::Start(begin, _) => begin.origin = now,
             // It always asks.
             Self::Move(_) => {}

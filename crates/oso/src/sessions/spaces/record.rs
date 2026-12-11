@@ -6,7 +6,8 @@
 //!
 //! - A space's description is written as `description` and, cut to what a build before ADR
 //!   0159 reads, as `title`, which such a build keeps; its display name as `display`, which
-//!   such a build leaves out.
+//!   such a build leaves out; the session that made it with `space_new`, if one did, as
+//!   `made_by` (ADR 0265), which such a build leaves out too.
 //! - It is read as `sessions` is: only if the directory is private and the file a regular one
 //!   of this user's with one name, at most [`MAX_BYTES`] and [`MAX_SPACES`] spaces. A line that
 //!   does not hold a whole, valid space is left out, and only how many were is logged.
@@ -22,8 +23,8 @@ use oso_platform::privacy::PrivateDir;
 use serde_json::{Map, Value, json};
 
 use super::stored::{
-    MAX_DESCRIPTION, MAX_DISPLAY, MAX_EARLIER, MAX_ISSUE, MAX_MEMBERS, MAX_OLD_TITLE,
-    MAX_WORKTREES, Member, SpaceId, Stored, clean_display, cut_bytes, slug,
+    MAX_DESCRIPTION, MAX_DISPLAY, MAX_EARLIER, MAX_ISSUE, MAX_MADE_BY, MAX_MEMBERS, MAX_OLD_TITLE,
+    MAX_WORKTREES, MadeBy, Member, SpaceId, Stored, clean_display, cut_bytes, slug,
 };
 use crate::sessions::identity::SessionId;
 use crate::sessions::record::{read_file, replace_file};
@@ -173,6 +174,21 @@ fn parse_line(line: &[u8]) -> Option<Stored> {
         worktrees,
         created: object.get("created")?.as_u64()?,
         changed: object.get("changed")?.as_u64()?,
+        made_by: match object.get("made_by") {
+            None | Some(Value::Null) => None,
+            Some(made_by) => Some(parse_made_by(made_by)?),
+        },
+    })
+}
+
+/// The session that made a space: `{"name": …, "id": …}` (ADR 0265).
+fn parse_made_by(value: &Value) -> Option<MadeBy> {
+    let object = value.as_object()?;
+    let name = object.get("name")?.as_str()?;
+    let plain = !name.is_empty() && name.len() <= MAX_MADE_BY && all_plain(name);
+    Some(MadeBy {
+        name: plain.then(|| name.to_owned())?,
+        id: SessionId::parse(object.get("id")?.as_str()?)?,
     })
 }
 
@@ -314,6 +330,11 @@ fn line(space: &Stored) -> Option<String> {
     object.insert("worktrees".into(), Value::Array(paths(&space.worktrees)?));
     object.insert("created".into(), json!(space.created));
     object.insert("changed".into(), json!(space.changed));
+    // A build before ADR 0265 leaves it out of its next write.
+    if let Some(made_by) = &space.made_by {
+        let made_by = json!({ "name": made_by.name, "id": made_by.id.as_str() });
+        object.insert("made_by".into(), made_by);
+    }
     Some(Value::Object(object).to_string())
 }
 

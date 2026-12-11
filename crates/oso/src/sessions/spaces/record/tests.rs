@@ -93,6 +93,10 @@ fn what_is_written_is_read_back_and_no_file_is_none() {
     full.orchestrator = Some(SessionId::from_random([3; 16]));
     full.earlier = vec![SessionId::from_random([4; 16])];
     full.worktrees = vec![PathBuf::from("/src/oso/.claude/worktrees/x")];
+    full.made_by = Some(crate::sessions::spaces::stored::MadeBy {
+        name: "oso-2".into(),
+        id: SessionId::from_random([5; 16]),
+    });
     let spaces = [full, space(2)];
     write(&scratch.oso(), &spaces, &known(&[1, 2])).unwrap();
     assert_eq!(read(&scratch.oso()), Kept::Read(spaces.to_vec()));
@@ -102,6 +106,42 @@ fn what_is_written_is_read_back_and_no_file_is_none() {
         Kept::Read(Vec::new()),
         "an empty file is kept spaces"
     );
+}
+
+/// The session that made a space is read back only whole: a name that is plain text within its
+/// bytes and an id oso writes; a line with any other `made_by` is no space (ADR 0265).
+#[test]
+fn a_space_s_maker_is_read_only_whole() {
+    let line = |made_by: &str| {
+        format!(
+            r#"{{"id":"{}","name":"fix","created":1,"changed":2,"made_by":{made_by}}}"#,
+            id(1).as_str()
+        )
+    };
+    let maker = SessionId::from_random([5; 16]);
+    let whole = line(&format!(r#"{{"name":"oso-2","id":"{}"}}"#, maker.as_str()));
+    let back = super::parse(whole.as_bytes());
+    let made_by = back[0].made_by.as_ref().unwrap();
+    assert_eq!((made_by.name.as_str(), &made_by.id), ("oso-2", &maker));
+    assert_eq!(super::parse(line("null").as_bytes())[0].made_by, None);
+    let wrong = [
+        r#""oso-2""#.to_owned(),
+        r#"{"name":"oso-2"}"#.to_owned(),
+        r#"{"name":"oso-2","id":"x"}"#.to_owned(),
+        format!(r#"{{"name":"","id":"{}"}}"#, maker.as_str()),
+        format!(r#"{{"name":"a\u202eb","id":"{}"}}"#, maker.as_str()),
+        format!(
+            r#"{{"name":"{}","id":"{}"}}"#,
+            "n".repeat(256),
+            maker.as_str()
+        ),
+    ];
+    for made_by in wrong {
+        assert!(
+            super::parse(line(&made_by).as_bytes()).is_empty(),
+            "{made_by}"
+        );
+    }
 }
 
 #[test]
@@ -332,6 +372,7 @@ fn made_line() -> impl Strategy<Value = String> {
         "worktrees",
         "created",
         "changed",
+        "made_by",
     ];
     prop::collection::vec((prop::sample::select(keys.to_vec()), field()), 0..14).prop_map(|pairs| {
         let object: serde_json::Map<String, serde_json::Value> = pairs

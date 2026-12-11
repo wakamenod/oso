@@ -52,6 +52,7 @@ mod rename;
 mod restart;
 mod resume;
 mod space;
+pub(in crate::app) mod space_new;
 mod starting;
 mod trust;
 
@@ -304,6 +305,9 @@ impl App {
                 self.tool_space_close(pending, &tool, &caller, &space);
             }
             (Call::Restart, Some(caller)) => self.tool_restart(pending, &tool, &caller),
+            (call @ Call::SpaceNew { .. }, Some(c)) => {
+                self.tool_space_new(pending, &tool, &c, call)
+            }
             (
                 Call::Answer {
                     session,
@@ -546,7 +550,7 @@ impl App {
             }
         }
         // An add's look the person has not allowed yet (ADR 0161).
-        self.abandon_agent_looks(|look| ours(look.connection()));
+        self.abandon_agent_looks(ours);
         // A close's look; a close that waits for its caller's turn stays, unless the channel
         // stopped (ADR 0219).
         self.drop_close_looks(ours, connection.is_none());
