@@ -368,6 +368,32 @@ fn c_m_n_on_a_recent_files_row_reads_its_start_and_draws_it_behind_opening_nothi
     assert!(editor.take_visits().is_empty());
 }
 
+/// A recent file's name that starts with a mark is cut as a buffer's is, with the space before
+/// it, which the mark joins: the variation selector after it is then boxed (`U+E0100`, 7 cells),
+/// more than the name alone took, and the modeline still fits.
+#[test]
+fn a_recent_files_name_whose_mark_joins_its_space_is_cut_as_it_is_drawn() {
+    let (mut editor, _, _) = editor();
+    editor.set_home(Some(home()));
+    let name = format!("\u{1e023}\u{e0100}{}", "n".repeat(200));
+    editor.remember_recent_files([home().join("notes").join(&name)]);
+    switch(&mut editor, &["a", &format!("~/notes/{name}")]);
+    step(&mut editor, 1);
+    editor.preview_selected_file().unwrap();
+    let request = editor.take_preview_request().expect("the file is read");
+    read(&mut editor, &request, "first\n");
+    let id = editor.tiled().0.id();
+    let mut status = crate::editor::Status::default();
+    editor.drawn_status_into(id, &mut status);
+    assert_eq!(status.state, "not open");
+    let modeline = status.modeline();
+    let cells: usize = crate::display_map::text_clusters(&modeline, 0)
+        .map(|cluster| cluster.cells)
+        .sum();
+    assert!(cells <= 80, "{modeline}");
+    assert!(status.name.ends_with("n…  "), "{:?}", status.name);
+}
+
 #[test]
 fn the_lines_stay_on_another_files_row_and_a_buffers_row_takes_their_place() {
     let (mut editor, a) = on_a_file_row();

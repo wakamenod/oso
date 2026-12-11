@@ -20,7 +20,7 @@ use std::fmt::Write;
 use std::ops::Range;
 
 pub(super) use self::cut::keep_end;
-use self::cut::{keep_end_from, push_cut, text_cells};
+use self::cut::{keep_end_from, keep_start_from, push_cut, push_cut_from, text_cells};
 use self::state::{push_copy_state, push_state};
 use super::Editor;
 use crate::buffer::{Buffer, Mode, ServerMark};
@@ -296,7 +296,8 @@ fn push_name(out: &mut String, buffer: &Buffer, marker: &str, cells: usize) {
     // A web page beside its site may give its name no cells, and the space before it then goes.
     if cells > 0 {
         out.push(' ');
-        push_cut(out, buffer.name(), cells);
+        // Cut with the space, which a mark at the name's start joins, as the span is drawn.
+        push_cut_from(out, 0, buffer.name(), marker.len() + 1 + cells);
     }
     out.push_str(GAP);
 }
@@ -314,7 +315,7 @@ fn name_cells(
     status.page.clear();
     status.page_starts = [0; 4];
     match buffer.page_line() {
-        Some(line) => page::fit(status, line, text_cells(buffer.name()), others, columns),
+        Some(line) => page::fit(status, line, buffer.name(), others, columns),
         None => note::name_cells(status, note, others, columns),
     }
 }
@@ -367,7 +368,8 @@ impl Editor {
                 .regions(id)
                 .map_or(0, |regions| regions.modeline.columns);
             let cells = columns.saturating_sub(NOT_OPEN_CELLS);
-            push_cut(&mut status.name, name, cells);
+            // Cut with the marker's space, as `push_name` cuts.
+            push_cut_from(&mut status.name, 0, name, marker_read_only().len() + cells);
             status.name.push_str(GAP);
             status.state.clear();
             status.state.push_str(super::behind::NOT_OPEN);
@@ -1316,6 +1318,22 @@ mod tests {
         let cells = status.modeline().chars().count();
         assert_eq!(cells, 80);
         assert!(status.name.ends_with("n…  "));
+    }
+
+    /// A mark at the name's start joins the space before it, and the variation selector after
+    /// it is then boxed (`U+E0100`, 7 cells), more than the name alone took: the name is cut as
+    /// its span is drawn, so the rest stays in view.
+    #[test]
+    fn a_name_whose_mark_joins_its_space_is_cut_as_it_is_drawn() {
+        let name = format!("\u{1e023}\u{e0100}{}", "n".repeat(200));
+        let status = status(&file(&name, 80));
+        let modeline = status.modeline();
+        assert_eq!(text_cells(&modeline), 80, "{modeline}");
+        assert!(
+            status.name.starts_with("%% \u{1e023}\u{e0100}n") && status.name.ends_with("n…  "),
+            "{:?}",
+            status.name
+        );
     }
 
     #[test]

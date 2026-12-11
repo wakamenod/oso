@@ -15,7 +15,7 @@ use std::fmt::Write;
 use std::ops::Range;
 
 use super::note::{LEAST_NAME_CELLS, drop_names};
-use super::{GAP, Status, keep_end_from, push_cut, text_cells};
+use super::{GAP, Status, keep_end_from, keep_start_from, push_cut, text_cells};
 use crate::buffer::PageLine;
 
 /// The most cells a path takes, so that a title has room in a wide window.
@@ -45,15 +45,21 @@ impl Status {
 
 /// Writes `line` into `status.page`, after `Page`, where the modeline's other parts but the
 /// buffer's name take `others` of `columns`, the space before the name among them, and gives the
-/// cells the name takes, `name` cells whole, or none, when the space goes too. The space's and the
+/// cells the name takes, `name` whole, or none, when the space goes too. The space's and the
 /// project's names go before the site would be cut.
 pub(super) fn fit(
     status: &mut Status,
     line: &PageLine,
-    name: usize,
+    name: &str,
     others: usize,
     columns: usize,
 ) -> usize {
+    // The name's cells as it is drawn, after its space, which a mark at its start joins, in
+    // `status.name`, which `push_name` writes over.
+    status.name.clear();
+    status.name.push(' ');
+    status.name.push_str(name);
+    let name = text_cells(&status.name) - 1;
     let page = &mut status.page;
     page.clear();
     for word in [line.mark.word(), line.security.word()] {
@@ -129,8 +135,11 @@ pub(super) fn fit(
     let title = origin == 0 || name_cells > 0;
     let title_text = line.title.trim();
     if title && !title_text.is_empty() && left >= GAP.len() + LEAST_SHOWN {
+        // Cut with the gap, as the title's span is drawn: a mark at the title's start joins the
+        // gap's space, and a variation selector after it is then boxed (`U+E0100`).
         page.push_str(GAP);
-        push_cut(page, title_text, left - GAP.len());
+        page.push_str(title_text);
+        keep_start_from(page, title_at, left);
     }
     let tail_at = page.len();
     if let Some(percent) = line.loading {
@@ -322,6 +331,45 @@ mod tests {
         editor.status_into(editor.tiled().0.id(), &mut status);
         assert_eq!(status.modeline(), "%% *web: github.com*  Page");
         assert_eq!(status.page_parts().map(|(text, _)| text), [""; 5]);
+    }
+
+    /// What CI's property test found: a title that starts with a mark joins the gap's space, and
+    /// the variation selector after it is then boxed (`U+E0100`, 7 cells), more than the title
+    /// alone took. Measured alone, it was left whole in 8 cells and drew in 9, so the modeline
+    /// took 110 of 109. The title is cut as its span is drawn, so the modeline fits.
+    #[test]
+    fn a_title_whose_mark_joins_the_gap_is_cut_as_it_is_drawn() {
+        let line = PageLine {
+            path: "/0aaa0/0aa0aa000aa0/".into(),
+            title: "\u{1e023}\u{e0100}".into(),
+            loading: None,
+            origin: format!("{}.test", "e\u{301}x".repeat(17)),
+            mark: PageMark::Agent,
+            ..github()
+        };
+        let status = shown(NAME, &line, 109);
+        let title = status.page_parts()[3].0;
+        assert_eq!(title, "  \u{1e023}…");
+        assert_eq!(text_cells(title), 3);
+        let modeline = status.modeline();
+        assert!(text_cells(&modeline) <= 109, "{modeline}");
+    }
+
+    /// A page's name is measured as it is drawn, after its space, which a mark at its start
+    /// joins: beside the site, it is whole or gone at every width, and the modeline fits.
+    #[test]
+    fn a_name_whose_mark_joins_its_space_is_whole_or_gone_as_it_is_drawn() {
+        let name = "\u{1e023}\u{e0100}web";
+        for columns in 20..120 {
+            let status = shown(name, &github(), columns);
+            let modeline = status.modeline();
+            assert!(text_cells(&modeline) <= columns, "{columns}: {modeline}");
+            assert!(
+                status.name == format!("%% {name}  ") || status.name == "%%  ",
+                "{columns}: {:?}",
+                status.name
+            );
+        }
     }
 
     proptest! {
