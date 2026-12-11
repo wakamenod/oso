@@ -29,8 +29,12 @@ pub const GUIDES: &str = "│├└";
 /// rows are read past it as past a blank.
 pub const OPEN_MARK: char = '→';
 
-/// What `?` says in `*Spaces*` (ADR 0131, ADR 0140, ADR 0254): the marks, then the keys.
-pub const LEGEND: &str = "⚠ needs input  ✗ failed  ▶ working  ◆ ready for review  ● done  ○ idle  ■ stopped  → open · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  </> width  k stop  A archive  R rename  e explain  o open PR  y copy PR link";
+/// What `?` says in `*Spaces*` (ADR 0131, ADR 0140, ADR 0254): the marks, then, after ` · `,
+/// the keys. A working mark turns through [`crate::sessions::list::SPINNER`], `▶` only with
+/// `[sessions] spinner = false`; a row waiting for the person blinks, unless `[sessions] blink
+/// = false`. Each key is named as the pane's keymap binds it, which a test of its table holds
+/// them to, and `?` itself goes unnamed.
+pub const LEGEND: &str = "⚠ needs input (blinks)  ✗ failed  ⠋ working (▶ when still)  ◆ ready for review  ● done  ○ idle  ■ stopped  → open  ⇄ claude.ai · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  g refresh  </> width  P pin  r resume  k stop  A archive  R rename  e explain  o open PR  y copy PR link";
 
 /// How many columns `<` and `>` take from or give to the pane, once each (ADR 0131).
 pub const PANE_STEP: isize = 4;

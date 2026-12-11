@@ -222,3 +222,45 @@ pub const CONVERSATION: &[(&str, &str)] = &[
 pub fn copy_session_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, SESSION).unwrap_or_default()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::LIST;
+    use crate::commands::agent_sessions::LEGEND;
+
+    /// The keys `?` in `*Spaces*` names, as [`LIST`] spells them: `n/p` is `n` and `p`, `←`
+    /// is `<left>`.
+    fn legend_keys() -> Vec<String> {
+        let (_, keys) = LEGEND.split_once(" · ").expect("the marks, then the keys");
+        let mut named = Vec::new();
+        for item in keys.split("  ") {
+            let key = item.split(' ').next().unwrap_or_default();
+            let parts = if key == "/" {
+                vec![key]
+            } else {
+                key.split('/').collect()
+            };
+            named.extend(parts.into_iter().map(|part| match part {
+                "←" => "<left>".to_owned(),
+                "→" => "<right>".to_owned(),
+                other => other.to_owned(),
+            }));
+        }
+        named
+    }
+
+    #[test]
+    fn the_spaces_legend_names_every_key_of_the_pane_and_no_other() {
+        let bound: Vec<&str> = LIST.iter().map(|(keys, _)| *keys).collect();
+        let named = legend_keys();
+        for key in &named {
+            assert!(
+                bound.contains(&key.as_str()),
+                "`?` names {key}, which *Spaces* does not bind"
+            );
+        }
+        for key in bound.iter().filter(|key| **key != "?") {
+            assert!(named.iter().any(|n| n == key), "`?` leaves out {key}");
+        }
+    }
+}

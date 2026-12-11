@@ -7,7 +7,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use super::{MAX_CHARS, clean, recap};
+use super::{MAX_CHARS, clean, recap, without_spinner};
 use crate::sessions::engine::{UNHURRIED, evaluate_unhurried};
 use crate::sessions::rules::{Deadline, RuleSet};
 use crate::sessions::screen::Evidence;
@@ -121,4 +121,69 @@ fn the_titles_spinner_is_no_part_of_the_recap() {
         .collect();
     let done = Some("Date to now.txt".to_owned());
     assert_eq!(recaps, [done.clone(), done]);
+}
+
+/// The recap of the recorded idle screen under `title`, and the rule that set its state.
+fn under_title(title: &str) -> (Option<String>, Option<String>) {
+    let rules = RuleSet::bundled();
+    let deadline = Deadline::after(UNHURRIED);
+    let screen = include_str!("../screens/done.txt");
+    let evidence = Evidence::new(screen.lines(), title, None);
+    let verdict = evaluate_unhurried(&rules, &evidence);
+    let by = verdict.by.as_ref().ok().map(|matched| matched.name.clone());
+    (
+        recap(&rules, &verdict, &evidence, &HashSet::new(), &deadline),
+        by,
+    )
+}
+
+#[test]
+fn the_quarter_circles_a_title_turns_are_no_part_of_the_recap() {
+    // Claude Code turns its title's mark through quarter circles as well as Braille: a recap or
+    // a label that kept one showed a second mark, turning beside the row's spinner.
+    for frame in ['◐', '◓', '◑', '◒'] {
+        let (recap, by) = under_title(&format!("{frame} Date to now.txt"));
+        assert_eq!(recap.as_deref(), Some("Date to now.txt"), "{frame}");
+        assert_eq!(by.as_deref(), Some("title-spinner"), "{frame}");
+    }
+}
+
+#[test]
+fn every_frame_the_title_spinner_rule_knows_is_taken_off() {
+    // The rule and the stripping must agree: a frame that tells a turn is never shown. The
+    // shapes, symbols, dingbats (`✳`, `✻`) and Braille.
+    let mut known = 0;
+    for frame in '\u{2500}'..='\u{28FF}' {
+        let (recap, by) = under_title(&format!("{frame} Date to now.txt"));
+        if by.as_deref() == Some("title-spinner") {
+            known += 1;
+            assert_eq!(
+                recap.as_deref(),
+                Some("Date to now.txt"),
+                "U+{:04X}",
+                frame as u32
+            );
+        }
+    }
+    assert_eq!(known, 256 + 4, "Braille and the quarter circles");
+}
+
+#[test]
+fn a_run_of_frames_and_its_blanks_go_and_a_name_stays() {
+    assert_eq!(
+        without_spinner("\u{2802} \u{25D0} Fix the tests"),
+        "Fix the tests"
+    );
+    assert_eq!(without_spinner("\u{2810}\u{2800}Fix"), "Fix");
+    assert_eq!(without_spinner("\u{25D1}"), "");
+    // A title that starts with no frame is kept whole: its own marks, blanks and all.
+    for kept in [
+        "Fix ◐ half",
+        "✳ Claude Code",
+        "○ idle",
+        " ◐ indented",
+        "◔ quarter",
+    ] {
+        assert_eq!(without_spinner(kept), kept);
+    }
 }

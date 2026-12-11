@@ -53,7 +53,7 @@ fn help_says_the_marks_and_keys_in_the_list_only() {
     let id = list.messages_buffer();
     let said = list.buffer(id).unwrap().text().to_string();
     assert!(
-        said.contains("⚠ needs input  ✗ failed  ▶ working"),
+        said.contains("⚠ needs input (blinks)  ✗ failed  ⠋ working"),
         "{said}"
     );
     assert!(list.take_session_requests().is_empty());
@@ -328,4 +328,14 @@ fn in_a_space_of_several_repositories_their_rows_and_worktrees_are_headings() {
         stops(&mut editor, "sessions-next-heading"),
         [2, 3, 5, 6, 9, 10, 11, 12]
     );
+}
+
+#[test]
+fn the_legend_says_how_a_working_mark_moves_and_that_waiting_rows_blink() {
+    // A working mark spins, from its first frame: `▶` only stands still with `[sessions]
+    // spinner = false`.
+    let marks = super::LEGEND.split_once(" · ").unwrap().0;
+    assert!(marks.contains("⠋ working"));
+    assert!(marks.contains("▶ when still"));
+    assert!(marks.contains("⚠ needs input (blinks)"));
 }
