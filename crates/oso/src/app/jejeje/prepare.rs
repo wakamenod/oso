@@ -5,8 +5,9 @@
 //! and the configuration, and what it finds goes back as a [`Done`].
 //!
 //! - `je contests` runs from the home directory, as J1's runs do: it reads nothing of a
-//!   project. Its output is cleaned as `*jejeje*` cleans a run's ([`Lines`]), capped, and read
-//!   as `<id> — <name> (<url>)` lines; any other line is left out.
+//!   project. Its output is cleaned as `*jejeje*` cleans a run's ([`Lines`]), capped at
+//!   [`MAX_CONTESTS_SHOWN`] rather than a run's 1 MiB, and read as `<id> — <name> (<url>)`
+//!   lines; any other line is left out.
 //! - A contest goes to `je prepare` by its address if that is a judge's `https` page, else by
 //!   its id; typed text only as one line of printable characters. Either comes after `--`, so
 //!   that it is never read as an option.
@@ -35,7 +36,10 @@ pub(super) const CONTESTS_LIMIT: Duration = Duration::from_secs(30);
 /// How long `je prepare` may take: it fetches each task's samples in turn.
 pub(super) const PREPARE_LIMIT: Duration = Duration::from_secs(120);
 /// The most contests listed, as `--limit` asks `je` and as the prompt takes.
-pub(super) const MAX_CONTESTS: usize = 5000;
+pub(super) const MAX_CONTESTS: usize = 20_000;
+/// The most bytes of `je contests`' output kept, shown bytes as [`Lines`] counts them: room for
+/// [`MAX_CONTESTS`] lines of about 210 bytes, where AtCoder's are about 118 on average.
+pub(super) const MAX_CONTESTS_SHOWN: usize = 4 * 1024 * 1024;
 /// The most characters of typed text given to `je prepare`.
 pub(super) const MAX_QUERY: usize = 2048;
 /// The most bytes of a failed `je prepare`'s output shown, so that the float takes it at once.
@@ -210,7 +214,8 @@ fn run_contests(job: &ContestsJob) -> Result<Vec<Contest>, String> {
     }
     let child = je::start(&je, &args, home.as_deref(), project, true)
         .map_err(|e| format!("cannot run je: {e}"))?;
-    let (ended, whole) = collect(child, job.limit, job.stop.asked(), &mut Lines::default());
+    let mut lines = Lines::new(MAX_CONTESTS_SHOWN);
+    let (ended, whole) = collect(child, job.limit, job.stop.asked(), &mut lines);
     said_of("je contests", &ended, job.limit, None).map_err(|failed| failed.said)?;
     let contests = parse_contests(&whole.text);
     if contests.is_empty() {
