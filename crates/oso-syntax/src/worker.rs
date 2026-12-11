@@ -555,7 +555,8 @@ fn joined(waiting: Waiting, text: Rope, revision: u64, epoch: u64, edits: Vec<Sp
 }
 
 /// Whether a slice that ended in `outcome` reports: only a change, and while its shown text is
-/// not done, none; then at the end, or at most every [`REPORT_EVERY`].
+/// not done, none, unless a small parse coloured it before the whole parse ends (ADR 0278); then
+/// at the end, or at most every [`REPORT_EVERY`].
 fn due(slot: &Slot, document: &Document, outcome: Highlighted) -> bool {
     let changed = slot
         .reported
@@ -566,7 +567,7 @@ fn due(slot: &Slot, document: &Document, outcome: Highlighted) -> bool {
     match outcome {
         Highlighted::Done => true,
         Highlighted::Paused => {
-            document.is_highlighted(&slot.shown)
+            (document.is_highlighted(&slot.shown) || document.shows_first_screen())
                 && slot
                     .reported
                     .is_none_or(|(_, at)| at.elapsed() >= REPORT_EVERY)

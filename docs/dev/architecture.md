@@ -1096,7 +1096,9 @@ The UI thread never blocks on I/O or parsing:
   lock makes or frees a document; the UI sends a job after each command and drops a buffer that
   turned secret at once. A buffer's highlights are a map of runs
   in `oso-core` (`syntax::Highlights`) that follows edits with the buffer, and the worker's
-  reports replace it, mapped through the edits made since. Colour is applied when glyph
+  reports replace it, mapped through the edits made since. Until a parse from nothing is done,
+  the shown text is coloured from a small parse of the range around it, which the whole tree
+  then paints over ([ADR 0278](adr/0278-first-screen-colour-from-a-small-parse.md)). Colour is applied when glyph
   instances are built, so a highlight never reshapes a row, and a report draws a frame only
   if a window shows runs it changed. Markdown's inline text and its fenced Rust, TOML, Go,
   JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C, C++, Ruby, Bash, Emacs Lisp and Lua,

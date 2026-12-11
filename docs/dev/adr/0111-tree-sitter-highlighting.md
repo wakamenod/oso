@@ -1,6 +1,6 @@
 # 0111. Tree-sitter highlighting
 
-- Status: Accepted, amended by 0115, 0122, 0147, 0157, 0165, 0172 and 0192
+- Status: Accepted, amended by 0115, 0122, 0147, 0157, 0165, 0172, 0192 and 0278
 - Date: 2026-11-12
 
 ## Context

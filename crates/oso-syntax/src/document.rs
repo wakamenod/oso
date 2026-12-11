@@ -128,6 +128,8 @@ pub struct Document {
     code_blocks: Pending,
     /// How many bytes a piece of highlighting may take; less after a piece outlasted a slice.
     max_piece: usize,
+    /// What it tried to colour from small trees before its first parse was done (ADR 0278).
+    first_screen: first_screen::Tried,
 }
 
 impl Document {
@@ -163,6 +165,7 @@ impl Document {
             nested: Vec::new(),
             code_blocks: Pending::apart(),
             max_piece: highlight::PIECE,
+            first_screen: first_screen::Tried::default(),
         }
     }
 
@@ -462,6 +465,7 @@ mod clock;
 mod defuns;
 mod embedded;
 mod fence;
+mod first_screen;
 mod highlight;
 mod inline;
 mod long_line;
@@ -479,6 +483,8 @@ mod clock_tests;
 mod crafted;
 #[cfg(test)]
 mod fence_tests;
+#[cfg(test)]
+mod first_screen_tests;
 #[cfg(test)]
 mod highlight_properties;
 #[cfg(test)]
