@@ -1,5 +1,6 @@
 //! Frame capture, of the whole surface or a rectangle of it: for the dev control socket's
-//! `screenshot` (ADR 0016) and the agent channel's `picture` (ADR 0259), in every build; and
+//! `screenshot` (ADR 0016) and the agent channel's `picture` (ADR 0259), in every build; a
+//! capture at a size of its own, for a picture of a buffer no window shows (ADR 0263); and
 //! the GPU in use, for benchmarks (ADR 0046), in dev builds only.
 //!
 //! Must not depend on: winit, PNG encoding, the control socket or the channel; it hands back
@@ -15,6 +16,8 @@ use std::time::{Duration, Instant};
 use oso_core::frame::PixelRect;
 
 use crate::atlas::RasterBudget;
+use crate::paint::Painter;
+use crate::text::TextSystems;
 use crate::{Pane, RenderState};
 
 /// How long [`Capture::wait`] waits for the GPU.
@@ -56,6 +59,15 @@ pub enum CaptureError {
     Gpu(String),
     /// The rectangle to copy has no pixel on the surface.
     Outside,
+    /// A size the device cannot make a texture of: a side of 0, or past `most`.
+    Size {
+        /// The width asked for, in pixels.
+        width: u32,
+        /// The height asked for, in pixels.
+        height: u32,
+        /// The longest side the device makes.
+        most: u32,
+    },
 }
 
 impl fmt::Display for CaptureError {
@@ -66,6 +78,14 @@ impl fmt::Display for CaptureError {
             }
             Self::Gpu(e) => write!(f, "capture failed on the GPU: {e}"),
             Self::Outside => write!(f, "the rectangle to capture is off the window"),
+            Self::Size {
+                width,
+                height,
+                most,
+            } => write!(
+                f,
+                "cannot capture at {width} x {height} pixels: each side must be 1 to {most}"
+            ),
         }
     }
 }
@@ -144,6 +164,39 @@ impl Drawn {
     }
 }
 
+/// What a capture draws into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Target {
+    /// A texture of the surface's size, with the window's shaped rows.
+    Surface,
+    /// A texture of its own size, with the peeks' shaped rows (ADR 0263).
+    Sized(u32, u32),
+}
+
+impl Target {
+    /// Its size in pixels, on a surface of `surface`.
+    fn size(self, surface: (u32, u32)) -> (u32, u32) {
+        match self {
+            Self::Surface => surface,
+            Self::Sized(width, height) => (width, height),
+        }
+    }
+}
+
+/// Whether the device makes a texture of `width` x `height`, with sides of at most `most`.
+fn check_size(width: u32, height: u32, most: u32) -> Result<(), CaptureError> {
+    let fits = |side| (1..=most).contains(&side);
+    if fits(width) && fits(height) {
+        Ok(())
+    } else {
+        Err(CaptureError::Size {
+            width,
+            height,
+            most,
+        })
+    }
+}
+
 /// The whole pixels of a surface of `width` x `height` that `rect` touches, as an origin and a
 /// size; all of them for `None`. `None` back when it touches none.
 fn copy_box(rect: Option<PixelRect>, width: u32, height: u32) -> Option<([u32; 2], [u32; 2])> {
@@ -185,39 +238,71 @@ impl RenderState {
         self.capture_drawn(panes, rect, Drawn::AsPresented)
     }
 
+    /// Draws `panes` into an offscreen texture of `width` x `height` pixels, in the surface's
+    /// format, and submits a copy of all of it, as [`Self::capture`] does: for a picture of a
+    /// buffer no window shows (ADR 0263). The panes' regions are on the same grid as the
+    /// frame's, from the texture's top left. Their shaped rows are kept apart from the window's,
+    /// so its next frame shapes nothing again; the glyph atlas is shared.
+    /// A size the device cannot make, a side of 0 or past its largest texture, is refused.
+    pub fn capture_sized(
+        &mut self,
+        panes: &[Pane<'_>],
+        width: u32,
+        height: u32,
+    ) -> Result<Capture, CaptureError> {
+        let most = self.device.limits().max_texture_dimension_2d;
+        check_size(width, height, most)?;
+        self.capture_into(panes, Target::Sized(width, height), None, Drawn::Opaque)
+    }
+
     fn capture_drawn(
         &mut self,
         panes: &[Pane<'_>],
         rect: Option<PixelRect>,
         drawn: Drawn,
     ) -> Result<Capture, CaptureError> {
-        let (width, height) = (self.config.width, self.config.height);
+        self.capture_into(panes, Target::Surface, rect, drawn)
+    }
+
+    /// A texture of `width` x `height` in the surface's format, to draw a capture into.
+    fn capture_texture(&self, width: u32, height: u32) -> wgpu::Texture {
+        self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("capture"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.config.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        })
+    }
+
+    fn capture_into(
+        &mut self,
+        panes: &[Pane<'_>],
+        target: Target,
+        rect: Option<PixelRect>,
+        drawn: Drawn,
+    ) -> Result<Capture, CaptureError> {
+        let surface = (self.config.width, self.config.height);
+        let (width, height) = target.size(surface);
         let format = self.config.format;
         let ([x, y], [copy_width, copy_height]) =
             copy_box(rect, width, height).ok_or(CaptureError::Outside)?;
         let layout = Layout::new(format, copy_width, copy_height)
             .ok_or_else(|| CaptureError::UnsupportedFormat(format!("{format:?}")))?;
 
-        let size = wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        };
         let copied = wgpu::Extent3d {
             width: copy_width,
             height: copy_height,
             depth_or_array_layers: 1,
         };
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("capture"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
+        let texture = self.capture_texture(width, height);
         let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("capture readback"),
             size: layout.buffer_size(),
@@ -232,26 +317,38 @@ impl RenderState {
                 label: Some("capture"),
             });
         let alpha = drawn.alpha(self.background_alpha);
-        self.prepare_frame(panes, &mut RasterBudget::unlimited(), alpha);
-        self.painter.encode(&mut encoder, &view);
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d { x, y, z: 0 },
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(layout.padded_row),
-                    rows_per_image: Some(copy_height),
+        let gpu = (&self.device, &self.queue);
+        let systems = TextSystems {
+            base: &mut *self.text_system,
+            scaled: &mut *self.scaled_system,
+        };
+        // Submitted here, so a sized target's projection is put back only after.
+        let record = |painter: &mut Painter| {
+            painter.prepare(gpu, systems, panes, &mut RasterBudget::unlimited(), alpha);
+            painter.encode(&mut encoder, &view);
+            encoder.copy_texture_to_buffer(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d { x, y, z: 0 },
+                    aspect: wgpu::TextureAspect::All,
                 },
-            },
-            copied,
-        );
-        self.queue.submit(std::iter::once(encoder.finish()));
+                wgpu::TexelCopyBufferInfo {
+                    buffer: &buffer,
+                    layout: wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(layout.padded_row),
+                        rows_per_image: Some(copy_height),
+                    },
+                },
+                copied,
+            );
+            gpu.1.submit(std::iter::once(encoder.finish()));
+        };
+        match target {
+            Target::Surface => record(&mut self.painter),
+            Target::Sized(..) => self.painter.sized(gpu.1, (width, height), surface, record),
+        }
 
         let (sender, mapped) = mpsc::channel();
         buffer.map_async(wgpu::MapMode::Read, .., move |result| {
@@ -325,7 +422,7 @@ impl RenderState {
 
 #[cfg(test)]
 mod tests {
-    use super::{Drawn, Layout, copy_box};
+    use super::{CaptureError, Drawn, Layout, Target, check_size, copy_box};
     use crate::theme::unfocused_dim;
     use oso_core::frame::PixelRect;
     use wgpu::TextureFormat as F;
@@ -386,6 +483,36 @@ mod tests {
         assert_eq!(Drawn::AsPresented.alpha(presented), presented);
         assert!(unfocused_dim(Drawn::AsPresented.alpha(presented)) > 0.0);
         assert_eq!(unfocused_dim(Drawn::AsPresented.alpha(1.0)), 0.0, "focused");
+    }
+
+    #[test]
+    fn a_sized_target_has_its_own_size_and_the_surface_its() {
+        assert_eq!(Target::Surface.size((800, 600)), (800, 600));
+        assert_eq!(Target::Sized(300, 1200).size((800, 600)), (300, 1200));
+    }
+
+    #[test]
+    fn a_size_the_device_cannot_make_is_refused() {
+        assert!(check_size(1, 1, 8192).is_ok());
+        assert!(check_size(8192, 8192, 8192).is_ok());
+        for (width, height) in [(0, 10), (10, 0), (8193, 10), (10, 8193)] {
+            let refused = check_size(width, height, 8192);
+            assert!(
+                matches!(refused, Err(CaptureError::Size { most: 8192, .. })),
+                "{width} x {height}"
+            );
+        }
+        assert_eq!(
+            check_size(0, 5, 8192).unwrap_err().to_string(),
+            "cannot capture at 0 x 5 pixels: each side must be 1 to 8192"
+        );
+    }
+
+    #[test]
+    fn a_sized_capture_is_laid_out_at_its_size() {
+        let layout = Layout::new(F::Bgra8UnormSrgb, 300, 1200).unwrap();
+        assert_eq!((layout.width, layout.height), (300, 1200));
+        assert_eq!(layout.buffer_size(), 1280 * 1200);
     }
 
     #[test]

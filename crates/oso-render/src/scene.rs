@@ -211,6 +211,9 @@ impl Draws {
 pub(crate) struct Scene {
     /// By pane. A frame's list is short, so a search costs less than a map.
     rows: Vec<(PaneId, Rows)>,
+    /// The peeks' rows (ADR 0263), by pane, swapped in for a peek's build so the window's
+    /// stay as they were. Kept, as the window's are, for the panes of the last peek.
+    peek_rows: Vec<(PaneId, Rows)>,
     /// The panes of this frame from the back, as indices into its list.
     order: Vec<usize>,
     draws: Draws,
@@ -222,6 +225,7 @@ impl Scene {
     pub(crate) fn new(limits: Limits, theme: Theme) -> Self {
         Self {
             rows: Vec::new(),
+            peek_rows: Vec::new(),
             order: Vec::new(),
             draws: Draws {
                 limits,
@@ -265,10 +269,16 @@ impl Scene {
 
     /// Forgets every pane's shaping, for when the font changes.
     pub(crate) fn invalidate(&mut self) {
-        for (_, rows) in &mut self.rows {
+        for (_, rows) in self.rows.iter_mut().chain(&mut self.peek_rows) {
             rows.invalidate();
         }
         self.draws.keys.clear();
+    }
+
+    /// Swaps the window's shaped rows for the peeks', or back (ADR 0263): a peek builds with
+    /// rows of its own, so the window's next frame shapes nothing a peek drew.
+    pub(crate) fn swap_rows(&mut self) {
+        std::mem::swap(&mut self.rows, &mut self.peek_rows);
     }
 
     /// Rows shaped so far by the panes still here, for logs.
@@ -559,6 +569,9 @@ fn held_rects(pane: &Pane<'_>, cursor: Option<CellRect>, hollow: bool) -> usize 
 mod placed_tests;
 
 #[cfg(test)]
+mod peek_tests;
+
+#[cfg(test)]
 mod translucent_tests;
 
 #[cfg(test)]
@@ -582,10 +595,10 @@ mod tests {
     /// shows, and it can run out of room or budget once.
     #[derive(Default)]
     pub(super) struct FakeAtlas {
-        generation: u32,
+        pub(super) generation: u32,
         pub(super) looked_up: Vec<GlyphRef>,
         /// Reports full once, after this many glyphs.
-        full_after: Option<usize>,
+        pub(super) full_after: Option<usize>,
         full: bool,
         /// How many glyphs it has before the rest must wait.
         budget: Option<usize>,
@@ -646,7 +659,7 @@ mod tests {
         Box::leak(Box::new(screen))
     }
 
-    fn view(buffer: &Buffer) -> PaneContent<'static> {
+    pub(super) fn view(buffer: &Buffer) -> PaneContent<'static> {
         PaneContent::Text(TextView {
             display: buffer.display(),
             buffer: id(),

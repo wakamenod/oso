@@ -49,6 +49,10 @@ pub fn oso_render::Acquired::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::
 pub enum oso_render::CaptureError
 pub oso_render::CaptureError::Gpu(alloc::string::String)
 pub oso_render::CaptureError::Outside
+pub oso_render::CaptureError::Size
+pub oso_render::CaptureError::Size::height: u32
+pub oso_render::CaptureError::Size::most: u32
+pub oso_render::CaptureError::Size::width: u32
 pub oso_render::CaptureError::UnsupportedFormat(alloc::string::String)
 impl core::error::Error for oso_render::CaptureError
 impl core::fmt::Debug for oso_render::CaptureError
@@ -641,6 +645,7 @@ pub fn oso_render::RenderState::surface_size(&self) -> (u32, u32)
 impl oso_render::RenderState
 pub fn oso_render::RenderState::capture(&mut self, &[oso_render::Pane<'_>], core::option::Option<oso_core::frame::PixelRect>) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
 pub fn oso_render::RenderState::capture_as_presented(&mut self, &[oso_render::Pane<'_>], core::option::Option<oso_core::frame::PixelRect>) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
+pub fn oso_render::RenderState::capture_sized(&mut self, &[oso_render::Pane<'_>], u32, u32) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
 impl oso_render::RenderState
 pub fn oso_render::RenderState::gpu_info(&self) -> oso_render::GpuInfo
 pub struct oso_render::RowPicture<'a>

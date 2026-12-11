@@ -112,8 +112,14 @@ The existing path, with a window that is not laid out. No owned snapshot of the 
   height)` prepares and encodes into a texture of that size, with the projection set to it
   and then put back. It builds with a second row cache, kept for peeks, swapped in for the call,
   so the window's cached rows stay as they were and the next frame shapes nothing again. The
-  glyph atlas is shared: a peek that fills it clears it as a frame does, and the window's
-  next frame rebuilds from the atlas's generation as it does now.
+  second cache is kept, as the window's is in `scene.rs`'s `Scene::build`, for the panes of the
+  last peek only. The glyph atlas is shared: a peek that fills it clears it as a frame does.
+  A clear does not bump the atlas's generation, which only its growth does; the window's next
+  frame looks each glyph up in the atlas again, as every frame does, and its glyphs come back
+  within the budget of 64 a frame, as after any clear. So, as today, a glyph may be missing
+  for a frame or two.
+  The panes' regions are on the frame's pixel grid, from the texture's top left, so the size
+  `oso` asks for counts the grid's top-left margin as well as its cells.
 - **`oso`: one window's panes.** The text, gutter and sign panes of one window are made by a
   function of (window, buffer, regions, cells) that `tiled` and the peek both call. The peek's
   pane list has those panes alone, on `Layer::TILED`, with pane ids of their own.
