@@ -132,6 +132,14 @@ def stamp(when):
     return utc(when).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# A run's folder: UTC time with no colons, which Windows refuses in a path.
+RUN_NAME = "%Y%m%dT%H%M%SZ"
+
+
+def run_name(when):
+    return utc(when).strftime(RUN_NAME)
+
+
 def sha256_of(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -444,7 +452,7 @@ class Job:
 
     def locked(self):
         target = None
-        self.run_dir = os.path.join(self.state, "runs", stamp(self.started))
+        self.run_dir = os.path.join(self.state, "runs", run_name(self.started))
         os.makedirs(self.run_dir, exist_ok=True)
         try:
             gh = self.config()["gh"]
@@ -516,7 +524,7 @@ class Job:
         runs = os.path.join(self.state, "runs")
         for name in os.listdir(runs):
             try:
-                when = datetime.datetime.strptime(name, "%Y-%m-%dT%H:%M:%SZ").replace(
+                when = datetime.datetime.strptime(name, RUN_NAME).replace(
                     tzinfo=datetime.timezone.utc)
             except ValueError:
                 continue
