@@ -100,6 +100,9 @@ pub struct ClosedSpace {
     pub id: SpaceId,
     pub name: String,
     pub title: String,
+    /// How many worktrees its record still holds: those its finish, or its close, kept
+    /// (ADR 0275).
+    pub kept: usize,
 }
 
 /// What the tree shows besides the sessions.

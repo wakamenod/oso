@@ -14,9 +14,10 @@ use oso_core::project::ProjectId;
 
 use super::super::printable;
 use crate::app::App;
+use crate::sessions::spaces::finish::Verdict;
 use crate::sessions::tools::close::pages_said;
 use crate::sessions::worker::SessionKey;
-use crate::sessions::worktree::checks::Check;
+use crate::sessions::worktree::checks::{Check, Unmerged};
 use crate::sessions::worktree::jobs::{Asked, Checked, Go, Report};
 
 /// How long a finish waits for the sessions it stopped to end before it removes worktrees:
@@ -41,6 +42,8 @@ pub(in crate::app) enum Phase {
     /// Its worktrees are being removed, one at a time: the one whose job runs, and the rest.
     Removing {
         token: Option<u64>,
+        /// The branch not landed the running removal agreed to, if any.
+        agreed: Option<Unmerged>,
         queue: VecDeque<Removal>,
         done: Done,
     },
@@ -59,6 +62,8 @@ pub(in crate::app) struct Removal {
     path: PathBuf,
     project: ProjectId,
     ignored: usize,
+    /// Its branch, not landed, when the person marked it (ADR 0220's agreement).
+    unmerged: Option<Unmerged>,
 }
 
 /// What the removals did.
@@ -149,12 +154,16 @@ impl App {
             .filter(|row| row.removes())
             .filter_map(|row| {
                 let finishing = self.hosting.spaces.finish.as_ref()?;
-                let (_, project) =
+                let (looked, project) =
                     (finishing.looked.iter()).find(|(l, _)| l.listed.path == row.path)?;
                 Some(Removal {
                     path: row.path.clone(),
                     project: *project,
                     ignored: row.ignored.len(),
+                    // A marked row whose branch has not landed: the person agreed to it.
+                    unmerged: (row.verdict != Verdict::Remove)
+                        .then(|| looked.unmerged(&[]))
+                        .flatten(),
                 })
             })
             .collect();
@@ -195,6 +204,7 @@ impl App {
             let queue = std::mem::take(queue);
             finishing.phase = Phase::Removing {
                 token: None,
+                agreed: None,
                 queue,
                 done: Done::default(),
             };
@@ -225,17 +235,21 @@ impl App {
         let snapshot = self.worktree_snapshot();
         let asked = Asked::Named {
             ignored: removal.ignored,
-            unmerged: None,
+            unmerged: removal.unmerged.clone(),
         };
         (self.worktree_jobs()).remove(token, trust, removal.path.clone(), snapshot, asked);
         self.editor.message(format!(
             "Finishing: removing worktree {}\u{2026}",
             printable(&removal.path.display().to_string())
         ));
-        if let Some(Phase::Removing { token: running, .. }) =
-            self.hosting.spaces.finish.as_mut().map(|f| &mut f.phase)
+        if let Some(Phase::Removing {
+            token: running,
+            agreed,
+            ..
+        }) = self.hosting.spaces.finish.as_mut().map(|f| &mut f.phase)
         {
             *running = Some(token);
+            *agreed = removal.unmerged;
         }
     }
 
@@ -282,7 +296,12 @@ impl App {
     /// A removal's checks held again in its job: what the UI holds is looked at once more, as
     /// the person's removal does, then the worktree's idle sessions are stopped and it goes on.
     fn finish_clear(&mut self, path: &Path, go: Go) {
-        if let Err(why) = crate::app::sessions::tools::held_still(&self.held_at(path), None) {
+        let agreed = match self.hosting.spaces.finish.as_ref().map(|f| &f.phase) {
+            Some(Phase::Removing { agreed, .. }) => agreed.clone(),
+            _ => None,
+        };
+        let held = self.held_at(path);
+        if let Err(why) = crate::app::sessions::tools::held_still(&held, agreed.as_ref()) {
             self.finish_kept(path, why);
             return self.next_finish_removal();
         }

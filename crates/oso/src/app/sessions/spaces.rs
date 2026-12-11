@@ -149,6 +149,7 @@ impl App {
             SpaceRequest::Finish(name) => self.space_finish(name.as_deref()),
             SpaceRequest::FinishGo => self.finish_go(),
             SpaceRequest::FinishRefresh => self.refresh_finish(),
+            SpaceRequest::FinishMark { line } => self.mark_finish(line),
         }
         self.sessions_touched();
         self.request_redraw();

@@ -114,6 +114,7 @@ fn another_space_in_front_folds_the_others_even_busy_and_closed_spaces_go_last()
             id: crate::sessions::spaces::SpaceId::from_random([9; 16]),
             name: "old".to_owned(),
             title: "An old issue".to_owned(),
+            kept: 2,
         }],
         wall: Some(wall()),
         ..Tree::default()
@@ -138,7 +139,9 @@ fn another_space_in_front_folds_the_others_even_busy_and_closed_spaces_go_last()
     list.fold(&Line::Header(Group::ArchivedSpaces));
     let text = shown(&list, &[], 44);
     assert!(
-        text.last().unwrap().starts_with("   ■ old  An old issue"),
+        text.last()
+            .unwrap()
+            .starts_with("   ■ old  2 worktrees kept  An old issue"),
         "{text:?}"
     );
 }
@@ -353,6 +356,7 @@ fn a_closed_spaces_sessions_wait_with_the_archived_ones() {
             id: gone.clone(),
             name: "gone".to_owned(),
             title: String::new(),
+            kept: 0,
         }],
         wall: Some(wall()),
         ..Tree::default()

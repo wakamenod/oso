@@ -279,6 +279,9 @@ pub enum SpaceRequest {
     FinishGo,
     /// Read again the plan `*finish: SPACE*` shows (`space-finish-refresh`, its `g`).
     FinishRefresh,
+    /// Mark the worktree on this line of `*finish: SPACE*` removed, or kept
+    /// (`space-finish-mark`, its `m`).
+    FinishMark { line: usize },
 }
 
 /// What is done with the pull request at point in `*pulls: SPACE*`, or with the one a row of
@@ -376,6 +379,8 @@ pub enum RowAction {
     /// above the session's; on an orchestrator's row, of the space's newest open one, else its
     /// newest (ADR 0243).
     Pull(PullAct),
+    /// On a space's row, show the plan of its finish, as `space-finish` does (ADR 0275).
+    Finish,
 }
 
 /// What a key of a native session's transcript does at the row it is on (ADR 0165, step 1),

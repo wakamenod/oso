@@ -39,6 +39,8 @@ pub(in crate::app) struct Finishing {
     plan: Option<Plan>,
     /// The busy sessions the plan stops, as the question names them.
     busy: Vec<SessionKey>,
+    /// The worktrees whose row the person's `m` turned, kept as the plan is read again.
+    marks: Vec<PathBuf>,
     phase: run::Phase,
 }
 
@@ -65,11 +67,19 @@ impl App {
             Some(name) => spaces.open_named(name).ok(),
             None => spaces.current(),
         };
-        let Some(space) = at.and_then(|at| spaces.get(at)).filter(|s| s.is_open()) else {
+        match at {
+            Some(at) => self.space_finish_at(at),
+            None => self.editor.message("No open space to finish".to_owned()),
+        }
+    }
+
+    /// The plan of open space `at`'s finish is read and shown, `F` on its row of `*Spaces*`
+    /// (ADR 0275). The marks of its last plan are kept.
+    pub(in crate::app) fn space_finish_at(&mut self, at: usize) {
+        let Some(space) = self.watch.spaces().get(at).filter(|s| s.is_open()) else {
             return self.editor.message("No open space to finish".to_owned());
         };
         let (id, permanent) = (space.id().clone(), space.stored.permanent);
-        let at = at.unwrap_or_default();
         let label = self.space_label(at);
         if permanent {
             return self.editor.message(format!(
@@ -82,12 +92,15 @@ impl App {
                 .editor
                 .message("A finish is under way: wait for it to end".to_owned());
         }
-        let kept = (self.hosting.spaces.finish.take())
-            .filter(|finishing| finishing.space == id)
-            .map(|finishing| {
-                stop_listings(&finishing.listings);
-                finishing.buffer
-            })
+        let last = (self.hosting.spaces.finish.take()).filter(|finishing| finishing.space == id);
+        if let Some(last) = &last {
+            stop_listings(&last.listings);
+        }
+        let marks = last
+            .as_ref()
+            .map(|last| last.marks.clone())
+            .unwrap_or_default();
+        let kept = (last.map(|last| last.buffer))
             .filter(|&buffer| self.editor.buffer(buffer).is_some_and(|b| b.is_internal()));
         let buffer = kept.unwrap_or_else(|| {
             let buffer = (self.editor).add_internal_buffer(plan_name(&label), Mode::SpaceFinish);
@@ -105,6 +118,7 @@ impl App {
             unread: Vec::new(),
             plan: None,
             busy: Vec::new(),
+            marks,
             phase: run::Phase::Reading,
         });
         self.read_finish(at, &label);
@@ -121,6 +135,53 @@ impl App {
         };
         let name = self.space_label(at);
         self.space_finish(Some(&name));
+    }
+
+    /// `m` in the plan: the worktree on line `line` is marked removed, or kept, if its row may
+    /// be marked; the plan is shown again, point on the same line.
+    pub(super) fn mark_finish(&mut self, line: usize) {
+        let Some(finishing) = self.hosting.spaces.finish.as_mut() else {
+            return self.editor.message("No finish to mark".to_owned());
+        };
+        if !matches!(finishing.phase, run::Phase::Ready) {
+            return self
+                .editor
+                .message("The plan is being read or carried out".to_owned());
+        }
+        let Some(plan) = finishing.plan.as_mut() else {
+            return;
+        };
+        let Some(row) = plan.row_at(line).and_then(|at| plan.rows.get_mut(at)) else {
+            return self.editor.message("m marks a worktree's row".to_owned());
+        };
+        if !row.mark() {
+            return self
+                .editor
+                .message("That worktree is kept whatever is marked".to_owned());
+        }
+        let said = if row.removes() {
+            "Marked: it is removed, its branch kept"
+        } else {
+            "Unmarked: it is kept"
+        };
+        let path = row.path.clone();
+        match finishing.marks.iter().position(|marked| *marked == path) {
+            Some(at) => {
+                finishing.marks.remove(at);
+            }
+            None => finishing.marks.push(path),
+        }
+        let (buffer, text) = (finishing.buffer, plan.text());
+        self.editor.set_internal_text(buffer, &text);
+        if self.editor.window().buffer() == buffer {
+            let (window, shown) = self.editor.current_mut();
+            let rows = shown.text().line_count();
+            let offset = shown.text().line_start(line.min(rows.saturating_sub(1)));
+            window.selections = oso_core::selection::SelectionSet::new(offset);
+            self.editor.follow_cursor();
+        }
+        self.editor.message(said.to_owned());
+        self.request_redraw();
     }
 
     /// Whether a finish is being carried out.
@@ -276,6 +337,10 @@ impl App {
                             why: "a session in it runs a background shell".to_owned(),
                             markable: false,
                         };
+                    }
+                    // The person's marks hold while the row may still be marked.
+                    if finishing.is_some_and(|f| f.marks.contains(path)) {
+                        row.mark();
                     }
                     row
                 }

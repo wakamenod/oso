@@ -773,6 +773,8 @@ mod tests {
         "space-finish",
         "space-finish-go",
         "space-finish-refresh",
+        "space-finish-mark",
+        "sessions-finish",
         "sessions-pull-open",
         "sessions-pull-copy-link",
         // Worktree sessions, which run git, gh and a session (ADR 0121).

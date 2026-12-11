@@ -40,12 +40,35 @@ pub struct Row {
     pub ignored: Vec<PathBuf>,
     /// What it holds on this machine only, in `*Worktrees*`' words.
     pub left: Option<String>,
+    /// The person's `m`: `Some(true)` removes a markable kept row, `Some(false)` keeps a row
+    /// marked `x` (the author's answer to Q-c of step 5).
+    pub marked: Option<bool>,
 }
 
 impl Row {
     /// Whether the finish removes it.
     pub fn removes(&self) -> bool {
-        self.verdict == Verdict::Remove
+        self.marked.unwrap_or(self.verdict == Verdict::Remove)
+    }
+
+    /// Whether the person may mark it: a row marked `x`, or kept only as its branch has not
+    /// landed or holds commits on no remote.
+    pub fn markable(&self) -> bool {
+        matches!(
+            self.verdict,
+            Verdict::Remove | Verdict::Kept { markable: true, .. }
+        )
+    }
+
+    /// The person's `m`: a markable row removed is kept, one kept is removed. Whether it was
+    /// markable.
+    pub fn mark(&mut self) -> bool {
+        if !self.markable() {
+            return false;
+        }
+        let removes = !self.removes();
+        self.marked = (removes != (self.verdict == Verdict::Remove)).then_some(removes);
+        true
     }
 }
 
@@ -62,6 +85,7 @@ pub fn unread(path: PathBuf, why: &str) -> Row {
         },
         ignored: Vec::new(),
         left: None,
+        marked: None,
     }
 }
 
@@ -77,6 +101,7 @@ pub fn row(looked: &Looked, held: &Held, drafts: &[String], stopping: &[String])
         verdict: judge(looked, held, drafts, stopping),
         ignored: looked.ignored.clone(),
         left,
+        marked: None,
     }
 }
 
@@ -169,6 +194,20 @@ impl Plan {
         self.rows.iter().filter(|row| row.removes()).count()
     }
 
+    /// The row whose lines in [`Self::text`] hold line `line`, counted from 0.
+    pub fn row_at(&self, line: usize) -> Option<usize> {
+        // The heading, a blank line and "Worktrees" come first.
+        let mut start = 3;
+        for (at, row) in self.rows.iter().enumerate() {
+            let end = start + row_text(row).lines().count();
+            if (start..end).contains(&line) {
+                return Some(at);
+            }
+            start = end;
+        }
+        None
+    }
+
     /// Whether the space stays open once it is carried out: a session it keeps still runs.
     pub fn keeps_open(&self) -> bool {
         !self.sessions.kept.is_empty()
@@ -220,7 +259,10 @@ impl Plan {
         } else {
             text.push_str("Then the space is closed.\n");
         }
-        text.push_str("\nx or y finishes it, asking once;  g reads it again;  q leaves it.\n");
+        text.push_str(
+            "\nx or y finishes it, asking once;  m marks or unmarks a worktree;  g reads it again;  \
+             q leaves it.\n",
+        );
         text
     }
 
@@ -234,7 +276,17 @@ impl Plan {
                 .collect();
             parts.push(format!("stop busy sessions {}", busy.join(", ")));
         }
-        parts.push(format!("remove {}", counted(self.removes(), "worktree")));
+        let marked = (self.rows.iter())
+            .filter(|row| row.marked == Some(true))
+            .count();
+        let marked = match marked {
+            0 => String::new(),
+            n => format!(" ({n} marked by you)"),
+        };
+        parts.push(format!(
+            "remove {}{marked}",
+            counted(self.removes(), "worktree")
+        ));
         parts.push(format!(
             "archive {}",
             counted(sessions.archived.len(), "session")
@@ -265,10 +317,21 @@ fn row_text(row: &Row) -> String {
     let path = printable(&row.path.display().to_string(), 120);
     let branch =
         (row.branch.as_deref()).map_or_else(String::new, |b| format!("  {}", printable(b, 60)));
-    let mut text = match &row.verdict {
-        Verdict::Remove => format!("  x  {path}{branch}  {}\n", printable(&row.state, 120)),
-        Verdict::Kept { why, .. } => {
-            format!("  -  {path}{branch}  kept: {}\n", printable(why, 160))
+    let state = printable(&row.state, 120);
+    let mut text = match (&row.verdict, row.removes()) {
+        (Verdict::Remove, true) => format!("  x  {path}{branch}  {state}\n"),
+        (Verdict::Remove, false) => {
+            format!("  -  {path}{branch}  kept: unmarked by you ({state})\n")
+        }
+        (Verdict::Kept { why, .. }, true) => {
+            format!(
+                "  x  {path}{branch}  marked by you: {}\n",
+                printable(why, 160)
+            )
+        }
+        (Verdict::Kept { why, markable }, false) => {
+            let mark = if *markable { ";  m marks it" } else { "" };
+            format!("  -  {path}{branch}  kept: {}{mark}\n", printable(why, 160))
         }
     };
     if row.removes() && !row.ignored.is_empty() {

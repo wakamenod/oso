@@ -89,6 +89,7 @@ impl App {
                     crate::sessions::spaces::stored::MAX_OLD_TITLE,
                 )
                 .to_owned(),
+                kept: space.stored.worktrees.len(),
             })
             .collect();
         let front_space = (self.watch.spaces.current())

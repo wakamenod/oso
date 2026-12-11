@@ -167,8 +167,8 @@ impl List {
         }
     }
 
-    /// `Archived spaces`, last and folded: each closed space's name, with its title dim.
-    /// `RET` on one opens it again.
+    /// `Archived spaces`, last and folded: each closed space's name, with how many worktrees
+    /// it kept and its title, dim (ADR 0275). `RET` on one opens it again.
     pub(super) fn closed(&self, out: &mut Rendered, width: usize) {
         let closed = &self.tree.closed;
         if closed.is_empty() {
@@ -193,8 +193,17 @@ impl List {
             let room = width.saturating_sub(cells(&head) + 1);
             let mut text = format!("{head}{}", cut_middle(&name, room));
             let title = clean(&space.title);
-            let left = room.saturating_sub(cells(&name) + 2);
+            let mut left = room.saturating_sub(cells(&name) + 2);
             let at = text.len();
+            if space.kept > 0 && left > 0 {
+                let kept = match space.kept {
+                    1 => "1 worktree kept".to_owned(),
+                    n => format!("{n} worktrees kept"),
+                };
+                text.push_str("  ");
+                text.push_str(&cut(&kept, left));
+                left = left.saturating_sub(cells(&kept) + 2);
+            }
             if !title.is_empty() && left > 0 {
                 text.push_str("  ");
                 text.push_str(&cut_middle(super::super::unmarked(&title), left));
