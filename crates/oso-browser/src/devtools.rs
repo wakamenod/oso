@@ -40,7 +40,7 @@ pub enum Request<'a> {
     /// (`Page.createIsolatedWorld`); its answer gives the world's context id.
     CreateWorld { frame: &'a str },
     /// One of oso's scripts called in the world `context`, its value given back as JSON
-    /// (`Runtime.evaluate`).
+    /// (`Runtime.evaluate`); an agent's settle, whose value is a promise, awaited (ADR 0276).
     Evaluate {
         context: i64,
         call: crate::scripts::Call<'a>,
@@ -123,8 +123,9 @@ pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> 
         Request::Evaluate { context, call } => vec![one(
             "Runtime.evaluate",
             format!(
-                r#"{{"expression":{},"contextId":{context},"returnByValue":true,"awaitPromise":false,"silent":true}}"#,
-                crate::scripts::json_string(&crate::scripts::expression(&call))
+                r#"{{"expression":{},"contextId":{context},"returnByValue":true,"awaitPromise":{},"silent":true}}"#,
+                crate::scripts::json_string(&crate::scripts::expression(&call)),
+                crate::scripts::awaited(&call)
             ),
         )],
         Request::MainDocument => vec![one(
@@ -450,6 +451,29 @@ mod tests {
     }
 
     #[test]
+    fn only_an_agent_s_settle_is_awaited() {
+        let call = Call::AgentSettle {
+            quiet: 150,
+            first: 500,
+            most: 2000,
+            nonce: "n",
+        };
+        let settle = messages(&Request::Evaluate { context: 9, call }, &mut || 1);
+        assert!(
+            settle[0].1.contains(r#""awaitPromise":true"#),
+            "{}",
+            settle[0].1
+        );
+        let call = Call::AgentViewport { nonce: "n" };
+        let viewport = messages(&Request::Evaluate { context: 9, call }, &mut || 2);
+        assert!(
+            viewport[0].1.contains(r#""awaitPromise":false"#),
+            "{}",
+            viewport[0].1
+        );
+    }
+
+    #[test]
     fn only_the_fixed_requests_are_written_and_what_is_given_is_escaped() {
         let mut ids = 0;
         let mut next = || {
@@ -489,7 +513,7 @@ mod tests {
         assert!(
             evaluate[0]
                 .1
-                .contains(r#""contextId":9,"returnByValue":true"#)
+                .contains(r#""contextId":9,"returnByValue":true,"awaitPromise":false"#)
         );
         let clicks = messages(&Request::Click { x: -5.0, y: 12.345 }, &mut next);
         assert_eq!(clicks.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [5, 6]);

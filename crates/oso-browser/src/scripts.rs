@@ -92,6 +92,19 @@ pub enum Call<'a> {
     /// The page's view in CSS pixels and its device pixel ratio; answers `{"nonce": …,
     /// "width": …, "height": …, "ratio": …}`.
     AgentViewport { nonce: &'a str },
+    /// Wait for the page to settle after an act (ADR 0276): until it has not changed for `quiet`
+    /// milliseconds, or for `first` while nothing has changed since the act, and no element is
+    /// `aria-busy`, at most `most`; the only call whose answer is a promise, which the call
+    /// awaits. Answers `{"nonce": …, "quiet": bool, "records": n, "added": <text>, "cut":
+    /// bool, "origin": …}`, `added` the text of what the page added or showed, at most 1,000
+    /// characters, `origin` the document's `performance.timeOrigin`, which every act's answer
+    /// carries too, so that a new document is told from a script's route.
+    AgentSettle {
+        quiet: u32,
+        first: u32,
+        most: u32,
+        nonce: &'a str,
+    },
     /// Find `strings` in the page's text, ignoring case or not, and mark the matches; the
     /// current one is the first after the top of the view when the find began, or with
     /// `backward` the last before it, and is scrolled into view. A `nonce` other than the last
@@ -196,6 +209,15 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
             (AGENT, format!("scrollPage({down}, {})", json_string(nonce)))
         }
         Call::AgentViewport { nonce } => (AGENT, format!("viewport({})", json_string(nonce))),
+        Call::AgentSettle {
+            quiet,
+            first,
+            most,
+            nonce,
+        } => (
+            AGENT,
+            format!("settle({quiet}, {first}, {most}, {})", json_string(nonce)),
+        ),
         Call::FindSet {
             strings,
             ignore_case,
@@ -235,6 +257,12 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
         | Call::AgentScroll { .. } => (AGENT, "constructor".to_owned()),
     };
     format!("{}.{called}", script.trim_end().trim_end_matches(';'))
+}
+
+/// Whether the call's answer is a promise, which its message awaits (`awaitPromise`): only
+/// [`Call::AgentSettle`]'s.
+pub(crate) fn awaited(call: &Call<'_>) -> bool {
+    matches!(call, Call::AgentSettle { .. })
 }
 
 /// For a call made on an element or a document (`Runtime.callFunctionOn`), its function, which
@@ -305,7 +333,7 @@ fn json_arguments(values: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Call, FIND, FindStrings, HINTS, expression, on_element};
+    use super::{Call, FIND, FindStrings, HINTS, awaited, expression, on_element};
 
     #[test]
     fn a_call_is_the_script_then_the_call_with_its_arguments_escaped() {
@@ -327,6 +355,40 @@ mod tests {
             nonce: "n3",
         });
         assert!(page.contains("osoAgent") && page.ends_with(r#".scrollPage(true, "n3")"#));
+        let settle = expression(&Call::AgentSettle {
+            quiet: 150,
+            first: 500,
+            most: 2000,
+            nonce: "n\"4",
+        });
+        assert!(settle.contains("osoAgent"), "{settle}");
+        assert!(
+            settle.ends_with(r#".settle(150, 500, 2000, "n\"4")"#),
+            "{settle}"
+        );
+    }
+
+    #[test]
+    fn only_a_settle_is_awaited() {
+        let settle = Call::AgentSettle {
+            quiet: 1,
+            first: 1,
+            most: 1,
+            nonce: "n",
+        };
+        assert!(awaited(&settle));
+        assert!(
+            on_element(&settle).is_none(),
+            "made in the world, on no element"
+        );
+        for call in [
+            Call::AgentViewport { nonce: "n" },
+            Call::PageText { nonce: "n" },
+            Call::HintsCancel,
+            Call::AgentClick { nonce: "n" },
+        ] {
+            assert!(!awaited(&call), "{call:?}");
+        }
     }
 
     #[test]

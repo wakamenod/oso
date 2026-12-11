@@ -8,7 +8,8 @@
 //! - The frame's and the world's answers are read on the UI thread, as `world` reads them;
 //!   the script's, at most [`MOST_TEXT_ANSWER`] bytes, and the tree's, at most
 //!   [`MOST_TREE_ANSWER`], on a thread of their own.
-//! - A load of the page ends a reading and drops what was kept of it.
+//! - A reading of a page that loads waits for the load to end, at most [`LOAD_WAIT`], and reads
+//!   then (ADR 0276); a load that starts once it reads ends it and drops what was kept of it.
 //! - The tree of a page the person lent gives no field's value (B6c).
 
 use std::sync::mpsc::Sender;
@@ -25,7 +26,12 @@ use super::super::Told;
 use super::super::text::{Read as TextRead, agent_text};
 use super::super::world::{Answered, Calls, nonce};
 use super::{MOST_PART, NO_PAGE, WAIT, fence, tree};
+use crate::channel::server::ANSWER_WITHIN;
 use crate::channel::{Connection, Reply};
+
+/// The longest a reading waits for its page's load to end before it reads what is there, so
+/// that its answer still comes within [`ANSWER_WITHIN`].
+const LOAD_WAIT: std::time::Duration = ANSWER_WITHIN.saturating_sub(WAIT);
 
 /// The most bytes of the text script's answer read.
 const MOST_TEXT_ANSWER: usize = 16 << 20;
@@ -68,6 +74,8 @@ pub(super) struct Reading {
     reply: Sender<Reply>,
     /// The page is one the person lent: its fields' values are left out (B6c).
     lent: bool,
+    /// Since when it waits for its page's load to end, while it does.
+    waits: Option<Instant>,
 }
 
 /// What was last read of a page, while it shows `address`.
@@ -119,25 +127,17 @@ impl App {
             let _ = reply.send(Err(NO_PAGE.into()));
             return;
         };
-        let found = {
-            let engine = self.browser.engine.borrow();
-            (engine.pages.iter())
-                .find(|page| page.buffer == buffer)
-                .and_then(|page| {
-                    let (address, title) = page.carried();
-                    let lent = page.loan.is_some();
-                    Some((page.id?, address.to_owned(), title.to_owned(), lent))
-                })
-        };
-        let Some((id, address, title, lent)) = found else {
+        let Some((id, address, title, lent)) = self.agent_read_page(buffer) else {
             let _ = reply.send(Err(
                 "the page has not opened yet: try again once it has".into()
             ));
             return;
         };
+        let loading = self.agent_page_is_loading(buffer);
         let kept = (self.browser.agent.read.iter())
             .find(|read| read.buffer == buffer && read.kind == kind && read.address == address);
         if offset > 0
+            && !loading
             && let Some(read) = kept
         {
             let answer = self.agent_part(buffer, &read.body, offset, (&address, &title));
@@ -160,10 +160,59 @@ impl App {
             title,
             reply,
             lent,
+            waits: loading.then(Instant::now),
         });
+        if loading {
+            self.wake_after(LOAD_WAIT);
+        } else {
+            self.agent_read_now(buffer, kind);
+        }
+    }
+
+    /// The id, address, title and loan of the page of `buffer`, once it has opened.
+    fn agent_read_page(&self, buffer: BufferId) -> Option<(PageId, String, String, bool)> {
+        let engine = self.browser.engine.borrow();
+        let page = (engine.pages.iter()).find(|page| page.buffer == buffer)?;
+        let (address, title) = page.carried();
+        Some((
+            page.id?,
+            address.to_owned(),
+            title.to_owned(),
+            page.loan.is_some(),
+        ))
+    }
+
+    /// Sends the first request of the reading of `kind` of the page of `buffer`.
+    fn agent_read_now(&mut self, buffer: BufferId, kind: Kind) {
         match kind {
             Kind::Text => self.agent_ask(buffer, None),
             Kind::Tree => self.agent_ask(buffer, Some((Request::AxTree, Step::Tree))),
+        }
+    }
+
+    /// Readings that waited for their page's load read it now, at the address it shows now:
+    /// those of the page of `buffer`, whose load ended, and those that waited [`LOAD_WAIT`] by
+    /// `now`.
+    pub(super) fn agent_reads_wait_over(&mut self, buffer: Option<BufferId>, now: Instant) {
+        let due: Vec<(BufferId, Kind)> = (self.browser.agent.reading.iter_mut())
+            .filter(|reading| {
+                reading.waits.is_some_and(|since| {
+                    Some(reading.buffer) == buffer || now.duration_since(since) >= LOAD_WAIT
+                })
+            })
+            .map(|reading| {
+                reading.waits = None;
+                (reading.buffer, reading.kind)
+            })
+            .collect();
+        for (buffer, kind) in due {
+            if let Some((_, address, title, lent)) = self.agent_read_page(buffer)
+                && let Some(reading) =
+                    (self.browser.agent.reading.iter_mut()).find(|r| r.buffer == buffer)
+            {
+                (reading.address, reading.title, reading.lent) = (address, title, lent);
+            }
+            self.agent_read_now(buffer, kind);
         }
     }
 
@@ -298,8 +347,10 @@ impl App {
         answer
     }
 
-    /// Ends the readings whose answer has not come in [`WAIT`].
+    /// Ends the readings whose answer has not come in [`WAIT`], and reads the pages whose load
+    /// was waited on [`LOAD_WAIT`].
     pub(super) fn agent_reading_due(&mut self, now: Instant) {
+        self.agent_reads_wait_over(None, now);
         let (late, waiting): (Vec<Reading>, Vec<Reading>) =
             std::mem::take(&mut self.browser.agent.reading)
                 .into_iter()
@@ -353,7 +404,7 @@ impl App {
         let (ended, going): (Vec<Reading>, Vec<Reading>) =
             std::mem::take(&mut self.browser.agent.reading)
                 .into_iter()
-                .partition(|reading| reading.calls.page() == id);
+                .partition(|reading| reading.calls.page() == id && reading.waits.is_none());
         self.browser.agent.reading = going;
         for reading in ended {
             let _ = reading.reply.send(Err(
