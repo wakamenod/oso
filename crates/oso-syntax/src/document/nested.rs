@@ -155,7 +155,7 @@ impl Document {
 
     /// Parses one nested text, in `ranges`, with `language` until `deadline`; `None` if it did
     /// not finish, or its ranges could not be set.
-    fn parse_nested(
+    pub(super) fn parse_nested(
         &mut self,
         language: Language,
         ranges: &[tree_sitter::Range],

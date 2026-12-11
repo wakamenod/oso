@@ -25,6 +25,7 @@ mod conversations;
 mod dired;
 mod edits;
 mod finding;
+mod first_colour;
 mod folds;
 mod git_status;
 mod lsp;
@@ -144,14 +145,20 @@ impl Lcg {
 }
 
 /// Runs only the phase named `phase`, to try one out: `lsp`, the typing with a language server
-/// attached, or `cjk_page`, the paging through CJK text.
+/// attached, `cjk_page`, the paging through CJK text, or `first_colour`, the first screen with
+/// colour of large files.
 pub fn run_only(exe: &Path, scale: &Scale, phase: &str) -> Result<Report, String> {
     let mut report = Report::new();
     report.commit = commit();
     match phase {
         "lsp" => lsp::lsp(exe, scale.key_runs, scale.keys, &mut report)?,
         "cjk_page" => cjk_page::cjk_page(exe, scale, &mut report)?,
-        _ => return Err(format!("--only knows `lsp` and `cjk_page`, not `{phase}`")),
+        "first_colour" => first_colour::first_colour(exe, scale.opens, &mut report)?,
+        _ => {
+            return Err(format!(
+                "--only knows `lsp`, `cjk_page` and `first_colour`, not `{phase}`"
+            ));
+        }
     }
     Ok(report)
 }
@@ -178,6 +185,8 @@ pub fn run_all(exe: &Path, scale: &Scale) -> Result<Report, String> {
     syntax::highlighted_typing(exe, scale.key_runs, scale.keys, &mut report)?;
     syntax::highlighted_org_typing(exe, scale.key_runs, scale.keys, &mut report)?;
     syntax::indented_returns(exe, scale.key_runs, scale.keys, &mut report)?;
+    log_step("the first screen with colour of large files");
+    first_colour::first_colour(exe, scale.opens, &mut report)?;
     review::review(exe, scale.key_runs, scale.keys, &mut report)?;
     review_commits::review_commits(exe, scale.key_runs, &mut report)?;
     git_status::git_status(exe, scale.key_runs, scale.keys, &mut report)?;

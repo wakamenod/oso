@@ -48,6 +48,14 @@ fn main() {
             .rfind('\n')
             .map_or(0, |at| at + 1),
     );
+    // The first screen, at the top and in the middle, in the worker's slices from a new
+    // document, as after a file is opened (ADR 0278).
+    first_screen(language, &text, 0);
+    first_screen(
+        language,
+        &text,
+        text[..text.len() / 2].rfind('\n').map_or(0, |at| at + 1),
+    );
     let mut queries = Queries::new();
     let start = Instant::now();
     let mut document = Document::new(language, Rope::from(text.as_str()));
@@ -91,6 +99,64 @@ fn main() {
     let (_, slices, longest) = after_one_key(&mut sliced, &mut queries, &text, SLICE);
     println!(
         "after one key: {took:.2?}; in slices of {SLICE:?}: {slices}, the longest {longest:.1?}"
+    );
+}
+
+/// The lines a window of 60 rows shows from `at`.
+fn screen(text: &str, at: usize) -> std::ops::Range<usize> {
+    let end = text[at..]
+        .match_indices('\n')
+        .nth(59)
+        .map_or(text.len(), |(found, _)| at + found + 1);
+    at..end
+}
+
+/// Highlights a new document of `text` in the worker's slices, the screen at `at` shown, and
+/// prints how long until that screen had colour, in how many slices, and how its colours then
+/// differ from those it has once the whole text is highlighted.
+fn first_screen(language: Language, text: &str, at: usize) {
+    let shown = screen(text, at);
+    let mut queries = Queries::new();
+    let mut document = Document::new(language, Rope::from(text));
+    let coloured = |document: &Document| {
+        document
+            .highlights()
+            .runs(shown.clone())
+            .any(|(_, highlight)| highlight.is_some())
+    };
+    let start = Instant::now();
+    let mut slices = 0;
+    let mut first = None;
+    loop {
+        let done = document.highlight(&mut queries, std::slice::from_ref(&shown), SLICE, || None);
+        slices += 1;
+        if first.is_none() && coloured(&document) {
+            let runs: Vec<_> = document.highlights().runs(shown.clone()).collect();
+            first = Some((start.elapsed(), slices, runs));
+        }
+        if done != Highlighted::Paused {
+            assert_eq!(done, Highlighted::Done);
+            break;
+        }
+    }
+    let whole = start.elapsed();
+    let Some((took, slices, runs)) = first else {
+        return println!("first screen at {at}: no colour; done in {whole:.1?}");
+    };
+    // Bytes coloured otherwise than at the end, and bytes left plain that end coloured.
+    let (mut wrong, mut plain) = (0, 0);
+    for (range, early) in runs {
+        for (part, late) in document.highlights().runs(range) {
+            match (early, late) {
+                (Some(early), late) if late != Some(early) => wrong += part.len(),
+                (None, Some(_)) => plain += part.len(),
+                _ => {}
+            }
+        }
+    }
+    println!(
+        "first screen at {at}: coloured in {took:.1?}, slice {slices}, bytes coloured wrongly: \
+         {wrong}, left plain: {plain}; done in {whole:.1?}"
     );
 }
 

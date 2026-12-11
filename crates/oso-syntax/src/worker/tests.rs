@@ -322,3 +322,30 @@ fn only_a_done_report_carries_defuns_and_only_where_a_query_finds_them() {
     assert!(reports.iter().any(|report| report.done));
     assert!(reports.iter().all(|report| report.defuns.is_none()));
 }
+
+#[test]
+fn a_first_screen_from_a_small_parse_is_reported_before_the_whole_parse_ends() {
+    let mut scheduler = Scheduler::new();
+    let mut queries = Queries::new();
+    let text = "fn f(a: u32) -> u32 {\n    a + 1\n}\n\n".repeat(30_000);
+    let mut first = job(5, 1, &text, None);
+    first.shown = std::iter::once(0..2000).collect();
+    scheduler.submit(first);
+    // Slices of 15 ms: the whole parse of about 1 MiB has 5 ms of each, and the small parse
+    // the rest (ADR 0278).
+    let report = loop {
+        let mut checkout = scheduler.take_next().expect("work was left");
+        let outcome = checkout.run_for(&mut queries, Duration::from_millis(15), wall);
+        assert_eq!(outcome, Highlighted::Paused, "the whole parse ended first");
+        if let Some(report) = scheduler.give_back(checkout, outcome) {
+            break report;
+        }
+    };
+    assert!(!report.done);
+    let Outcome::Highlights(highlights) = &report.outcome else {
+        panic!("{report:?}");
+    };
+    assert!(highlights.runs(0..2000).any(|(_, run)| run.is_some()));
+    let slot = &scheduler.slots[&5];
+    assert!(slot.document.as_ref().unwrap().shows_first_screen());
+}

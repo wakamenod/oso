@@ -202,6 +202,11 @@ struct LoadTimes {
     first_screen_after_start: Option<Duration>,
     /// From the load's start until all of it reached the UI thread.
     done: Option<Duration>,
+    /// From the load's start until the first complete screen with colour from its highlights
+    /// was presented, once all of it had loaded (ADR 0278).
+    first_colour: Option<Duration>,
+    /// Highlights with colour in a window came for it, and wait for a complete frame.
+    colour_waiting: bool,
     /// Its first complete screen came while a buffer that may hold secrets was shown, so it
     /// has none (ADR 0078).
     screen_withheld: bool,
@@ -264,6 +269,15 @@ impl Timings {
         }
     }
 
+    /// Highlights of the timed load's buffer, all of it loaded, came with colour in a window:
+    /// the next complete frame shows them.
+    pub fn load_coloured(&mut self) {
+        if self.load.began.is_some() && self.load.done.is_some() && self.load.first_colour.is_none()
+        {
+            self.load.colour_waiting = true;
+        }
+    }
+
     /// A review's new text went in, its reading as far as `text` says. The UI's time is the
     /// longest of the texts put in since the last frame.
     pub fn review_text(&mut self, mut text: ReviewText) {
@@ -299,6 +313,13 @@ impl Timings {
                 self.load.first_screen = Some(began.elapsed());
                 self.load.first_screen_after_start = Some(self.started.elapsed());
             }
+        }
+        if complete
+            && !withheld
+            && std::mem::take(&mut self.load.colour_waiting)
+            && let Some(began) = self.load.began
+        {
+            self.load.first_colour = Some(began.elapsed());
         }
         let spans = self.frame_spans.take();
         // A frame that left glyphs for the next has not shown the text yet.
@@ -382,6 +403,7 @@ impl Timings {
                 "first_screen_us": self.load.first_screen.map(micros),
                 "first_screen_after_start_us": self.load.first_screen_after_start.map(micros),
                 "done_us": self.load.done.map(micros),
+                "first_colour_us": self.load.first_colour.map(micros),
             },
             "review_frames": reviews,
             "ui_frame_us": std::mem::take(&mut self.ui_frame_us),
@@ -565,6 +587,30 @@ mod tests {
         assert_eq!(load["first_screen_us"], Value::Null, "nor later");
         assert_eq!(load["first_screen_after_start_us"], Value::Null);
         assert!(load["first_content_us"].as_u64().is_some());
+    }
+
+    #[test]
+    fn the_first_colour_waits_for_the_whole_load_and_a_complete_frame() {
+        let mut timings = timings();
+        let began = Instant::now();
+        // Before any load, and while it loads, colour times nothing.
+        timings.load_coloured();
+        timings.load_first_content(began);
+        timings.load_coloured();
+        timings.frame_presented(true, false);
+        assert_eq!(timings.take()["load"]["first_colour_us"], Value::Null);
+        timings.load_done(began);
+        timings.load_coloured();
+        timings.frame_presented(false, false);
+        timings.frame_presented(true, true);
+        assert_eq!(timings.take()["load"]["first_colour_us"], Value::Null);
+        timings.frame_presented(true, false);
+        let first = timings.take()["load"]["first_colour_us"].as_u64();
+        assert!(first.is_some());
+        // Only the first.
+        timings.load_coloured();
+        timings.frame_presented(true, false);
+        assert_eq!(timings.take()["load"]["first_colour_us"].as_u64(), first);
     }
 
     #[test]

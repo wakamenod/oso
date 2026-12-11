@@ -523,6 +523,29 @@ impl App {
         Some(self.syntax_pool()?.documents())
     }
 
+    /// Tells the timings when highlights with colour in a window came for buffer `id`, loaded
+    /// whole and not one that may hold secrets (ADR 0078, ADR 0278).
+    #[cfg(feature = "dev")]
+    fn note_colour(&mut self, id: BufferId) {
+        let Some(buffer) = self.editor.buffer(id) else {
+            return;
+        };
+        if buffer.loading().is_some() || buffer.is_secret() {
+            return;
+        }
+        let Some(highlights) = buffer.highlights() else {
+            return;
+        };
+        let mut shown = Vec::new();
+        self.editor.shown_ranges(&mut shown);
+        let coloured = (shown.iter())
+            .filter(|(shown, _)| *shown == id)
+            .any(|(_, range)| highlights.runs(range.clone()).any(|(_, run)| run.is_some()));
+        if coloured {
+            self.timings.load_coloured();
+        }
+    }
+
     /// The worker highlighted, or stopped, a buffer, a review's side or a native session's
     /// reply.
     pub(super) fn syntax_reported(&mut self, report: Report<SyntaxKey>) {
@@ -537,6 +560,10 @@ impl App {
         let taken = self.syntax.take(&mut self.editor, report);
         if taken.taken {
             self.review_buffer_highlighted(id);
+        }
+        #[cfg(feature = "dev")]
+        if taken.taken && taken.redraw {
+            self.note_colour(id);
         }
         if let Some(message) = taken.message {
             self.editor.message(message);

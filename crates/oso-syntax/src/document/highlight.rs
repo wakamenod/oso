@@ -33,6 +33,7 @@ use tree_sitter::{
     StreamingIterator, Tree,
 };
 
+use super::first_screen;
 use super::nested::{Nested, own_ranges, widen};
 use super::{Clock, Document, Failure, Parsed, Spent, Stopwatch, until};
 use crate::language::Language;
@@ -128,9 +129,21 @@ impl Document {
                 return Highlighted::Failed(Failure::Incompatible);
             }
         }
-        // What compiling the queries left of the slice.
-        match self.parse(deadline.saturating_duration_since(Instant::now()), clock) {
+        // What compiling the queries left of the slice; less the first screen's part while
+        // there is no tree, which it takes if the parse does not finish (ADR 0278).
+        let left = deadline.saturating_duration_since(Instant::now());
+        let first_screen = self.first_screen_due(first);
+        let parse = if first_screen {
+            left.saturating_sub(first_screen::BUDGET)
+        } else {
+            left
+        };
+        match self.parse(parse, clock) {
             Parsed::Done => {}
+            Parsed::Paused if first_screen => {
+                self.paint_first_screen(queries, first, deadline, clock);
+                return Highlighted::Paused;
+            }
             Parsed::Paused => return Highlighted::Paused,
             Parsed::Failed(failure) => return Highlighted::Failed(failure),
         }
@@ -351,8 +364,20 @@ impl Document {
         let Some(tree) = self.tree.clone() else {
             return (piece, Piece::Limit);
         };
+        self.highlight_piece_in(queries, &tree, piece, deadline)
+    }
+
+    /// Runs the queries over `piece` of `tree`, as [`Self::highlight_piece`] does over the
+    /// document's own tree.
+    pub(super) fn highlight_piece_in(
+        &mut self,
+        queries: &mut Queries,
+        tree: &Tree,
+        piece: Range<usize>,
+        deadline: Instant,
+    ) -> (Range<usize>, Piece) {
         let found = match Host::of(self.language) {
-            Some(host) => widen(&self.text, queries, &tree, (host, piece.clone()), deadline),
+            Some(host) => widen(&self.text, queries, tree, (host, piece.clone()), deadline),
             None => Ok((piece.clone(), Nested::default())),
         };
         let (piece, nested) = match found {
@@ -375,7 +400,7 @@ impl Document {
             }
             Err(outcome) => return (piece, outcome),
         };
-        let outcome = self.highlight_range(queries, &tree, nested, piece.clone(), deadline);
+        let outcome = self.highlight_range(queries, tree, nested, piece.clone(), deadline);
         (piece, outcome)
     }
 
@@ -391,7 +416,11 @@ impl Document {
             return Piece::Limit;
         };
         let mut captures = Vec::new();
+        let small = self.first_screen.painting;
         let found = |node: Node, pattern, index: u32| {
+            if small && first_screen::dropped(node) {
+                return;
+            }
             if let Some(&Some(class)) = prepared.classes.get(index as usize) {
                 captures.push(Capture {
                     range: node.byte_range(),
@@ -539,7 +568,7 @@ pub(super) fn lines(text: &Rope, range: Range<usize>, max_piece: usize) -> Range
 
 /// The first piece of `range`: whole lines of at most `max_piece` bytes, or `max_piece` bytes of a
 /// longer line, cut at a character.
-fn cut(text: &Rope, range: Range<usize>, max_piece: usize) -> Range<usize> {
+pub(super) fn cut(text: &Rope, range: Range<usize>, max_piece: usize) -> Range<usize> {
     if range.end - range.start <= max_piece {
         return range;
     }
