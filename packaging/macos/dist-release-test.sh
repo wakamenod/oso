@@ -33,6 +33,7 @@ expect() {
     shift 4
     runs=$((runs + 1))
     got_out=$("$@" 2>"$tmp/err") || got_status=$?
+    printf "%s\n" "$got_out" > "$tmp/out"
     local got_err
     got_err=$(cat "$tmp/err")
     if [ "$got_status" != "$status" ] || [[ "$got_out" != *"$out"* ]] || [[ "$got_err" != *"$err"* ]]; then
@@ -75,6 +76,24 @@ printf 'oso-dists 1\n' > "$tmp/index0"
 expect "last-n: an index with no build" 0 0 "" bash "$script" last-n "$tmp/index0"
 printf 'oso-dists 2\n' > "$tmp/index-bad"
 expect "last-n: another header" 1 "" "does not start with" bash "$script" last-n "$tmp/index-bad"
+
+# pick-n TAGS LAST: tags as `git ls-remote --tags` prints them, an annotated one with its ^{}.
+tags() { for n in "$@"; do printf '%s\trefs/tags/%s\n%s\trefs/tags/%s^{}\n' "$commit_a" "$n" "$commit_b" "$n"; done; }
+commit_a=$(printf 'a%.0s' {1..40}) commit_b=$(printf 'b%.0s' {1..40})
+: > "$tmp/tags-none"
+expect "pick-n: no tags and no dists.txt" 0 "1 new" "" bash "$script" pick-n "$tmp/tags-none" 0
+tags dist-1 > "$tmp/tags-1"
+expect "pick-n: dist-1 tagged, not in dists.txt: resume it" 0 "1 resuming" "" \
+    bash "$script" pick-n "$tmp/tags-1" 0
+tags dist-1 dist-2 dist-3 > "$tmp/tags-3"
+expect "pick-n: dists.txt at 2, dist-3 tagged: resume 3" 0 "3 resuming" "" \
+    bash "$script" pick-n "$tmp/tags-3" 2
+expect "pick-n: every tag published: the next" 0 "4 new" "" bash "$script" pick-n "$tmp/tags-3" 3
+tags dist-2 dist-10 > "$tmp/tags-10"
+expect "pick-n: by number, not by text" 0 "11 new" "" bash "$script" pick-n "$tmp/tags-10" 10
+tags dist-1 dist-x dist-99a dist-07 dist-1.5 > "$tmp/tags-odd"
+expect "pick-n: tags that are not a dist number are ignored" 0 "2 new" "" \
+    bash "$script" pick-n "$tmp/tags-odd" 1
 
 commit=$(printf 'e%.0s' {1..40})
 # build_out N COMMIT CEF-PART: dist-build.sh's output, from a terminal, with CRs.
@@ -230,6 +249,23 @@ check "the tarball is installed on the dist build Mac" \
 check "a tarball the list no longer names is removed" "[ ! -e '$fake/remote/cef/$(name "$old")' ]"
 check "the staging folder is gone" "[ -z \"\$(ls -A '$fake/remote/tmp')\" ]"
 check "ssh -t has the terminal as stdin, and every other ssh has -n" "[ ! -e '$fake/stdin-errors' ]"
+check "a typed N asks no Go on" "! grep -q 'Go on' '$tmp/out'"
+
+fresh
+expect "no N: dist-2 picked, asked, released" 0 "released dist-2" "" release $'y\nyes'
+check "it said which and why" \
+    "grep -q 'no N typed: dist-2, one above' '$tmp/out' && grep -q 'dist-2 at commit $main (new)' '$tmp/out'"
+check "and asked before doing anything" \
+    "grep -qF 'Go on? [y/N]' '$tmp/out'"
+fresh
+expect "no N, and no at Go on: stops" 1 "dist-2 at commit" "stopped before anything was done" release n
+check "and nothing is done" "! grep -q '^ssh\\|^scp' '$fake/calls' && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
+fresh
+git -C "$tmp/work" tag -s -m dist-2 dist-2 "$main" && git -C "$tmp/work" push -q origin dist-2
+expect "no N, dist-2 tagged but not published: resumed" 0 "released dist-2" "" release $'y\nyes'
+check "it said it resumes, and how to publish a dist built already" \
+    "grep -q 'resuming dist-2, whose tag' '$tmp/out' && grep -q 'just dist-release 2 publish' '$tmp/out' && grep -q '(resuming)' '$tmp/out'"
+expect "publish with no N" 1 "" "publish needs the N" bash "$script" release publish
 check "the installs went through sudo" "grep -q '^sudo /usr/bin/install -o root -g wheel -m 644' '$fake/calls'"
 check "the signed tag is on origin, at main" \
     "[ \"\$(git -C '$tmp/origin.git' rev-parse 'refs/tags/dist-2^{commit}')\" = '$main' ]"

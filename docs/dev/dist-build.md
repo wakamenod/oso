@@ -357,11 +357,15 @@ use.
 
 ## Steps 5 and 6 in one command
 
-`just dist-release N`, on your own Mac, from your checkout, runs a dist from `main` in order
+`just dist-release`, on your own Mac, from your checkout, runs a dist from `main` in order
 ([ADR 0267](adr/0267-a-nightly-self-built-cef-and-a-one-command-release.md), decision 5):
 
-1. It checks that N is above `dists.txt`'s last (a build never published uses up its N), and
-   takes `origin/main`'s commit (or, when `dist-N` is on GitHub already, its commit).
+1. It picks N, unless you type one (`just dist-release N`). When the highest `dist-<number>`
+   tag on GitHub is above `dists.txt`'s last, that run did not finish, and it resumes that N.
+   Otherwise it takes the one above both. It prints
+   `dist-N at commit X (new)` or `(resuming)`, and asks `Go on? [y/N]` when it picked N. A
+   typed N must be above `dists.txt`'s last (a build never published uses up its N). The
+   commit is `origin/main`'s, or, when `dist-N` is on GitHub already, its commit.
 2. When that commit's `packaging/cef/self-builds.txt` names a self-built CEF that has not
    expired, it puts the tarball on this Mac as in "A self-built CEF" below, unless it is there
    with its SHA-256 already: checked on your Mac, copied with `scp`, then one `ssh -t` in which
@@ -379,13 +383,14 @@ installed, and where your tarballs are:
 ```sh
 export OSO_DIST_ADMIN=ADMIN@HOST          # in your shell profile
 export OSO_CEF_TARBALLS=~/cef-build/dist  # the default
-just dist-release N
+just dist-release
 ```
 
 It stores and passes no password and no key. Each is typed at the prompt that asks for it.
 The output of the build and the publish is kept in `target/dist-release/`. If it stops, read
-the error and run it again with the same N: it skips the tarball and the tag when they are
-done. After a build that finished, `just dist-release N publish` runs the publish alone. A
+the error and run it again: with no N it resumes that dist, and it skips the tarball and the
+tag when they are done. When the dist build Mac built dist-N already, `just dist-release N
+publish` runs the publish alone: the build refuses an N it has built. A
 build that failed leaves N unused, as in step 5.
 
 ## A self-built CEF (as an admin)

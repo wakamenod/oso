@@ -322,8 +322,8 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
 
 ## As built: decision 5 (2026-12-11)
 
-- **`packaging/macos/dist-release.sh release N [publish]`**, run as `just dist-release N
-  [publish]` from oso's checkout. It reads no file of the working tree (the list comes from
+- **`packaging/macos/dist-release.sh release [N [publish]]`**, run as `just dist-release
+  [N [publish]]` from oso's checkout. It reads no file of the working tree (the list comes from
   `git show`), but runs `just dist-publish` from it. The output of steps 4 and 5 is kept in
   `target/dist-release/`.
 - **Which tarballs:** every line of the commit's `self-builds.txt` that has not expired, with
@@ -357,3 +357,11 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
   `dist-build.sh` do: a build that fails, or is never published, uses up its N. It also checks
   gh's exit status before decoding, since on a 404 gh prints the error's JSON, which
   `base64 -D` cannot read.
+- **N picked when none is typed (2026-12-11, the author's request):** `just dist-release`
+  reads `git ls-remote --tags origin 'dist-*'` and `dists.txt`. When the highest
+  `dist-<number>` tag is above `dists.txt`'s last, that run did not finish, and N is that tag
+  (resuming). Otherwise N is one above both (new). Other tags are ignored. It prints which
+  case, then `dist-N at commit X (new | resuming)`, and asks `Go on? [y/N]` before step 2, only
+  when it picked N. It cannot see whether the dist build Mac built a resumed N already. If it
+  did, that build refuses the N, and `just dist-release N publish` finishes the run. A typed N
+  works as before.
