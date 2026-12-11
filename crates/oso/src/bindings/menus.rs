@@ -383,6 +383,7 @@ const AGENTS: BuiltInMenu = BuiltInMenu {
                 exit("K", "session-stop", "stop"),
                 exit("P", "session-pin", PIN_LABEL),
                 exit("A", "session-archive", ARCHIVE_LABEL),
+                exit("T", "sessions-tidy", "tidy\u{2026}"),
                 exit("R", "session-rename", "rename\u{2026}"),
                 exit("t", "session-switch-mode", "switch mode"),
                 exit("U", "claude-usage", "plan usage"),

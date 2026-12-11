@@ -75,6 +75,9 @@ impl App {
             SessionRequest::NextWaiting => {
                 self.show_oldest(|state| matches!(state, State::NeedsInput(_)), "needs input");
             }
+            SessionRequest::Tidy { days } => {
+                self.sessions_tidy(days.unwrap_or(crate::sessions::tidy::DAYS));
+            }
             SessionRequest::NextDone => self.show_oldest(
                 |state| matches!(state, State::Done | State::ReadyForReview),
                 "is done",

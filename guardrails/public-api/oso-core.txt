@@ -3409,6 +3409,8 @@ pub oso_core::editor::SessionRequest::Start::name: core::option::Option<alloc::s
 pub oso_core::editor::SessionRequest::StartShared
 pub oso_core::editor::SessionRequest::Switch(alloc::string::String)
 pub oso_core::editor::SessionRequest::SwitchMode(oso_core::buffer::BufferId)
+pub oso_core::editor::SessionRequest::Tidy
+pub oso_core::editor::SessionRequest::Tidy::days: core::option::Option<u32>
 pub oso_core::editor::SessionRequest::Usage
 pub oso_core::editor::SessionRequest::UsageBreakdown
 pub oso_core::editor::SessionRequest::UsageRefresh

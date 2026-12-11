@@ -4,7 +4,7 @@
 //! about, and what Claude Code's registry calls oso's running sessions (ADR 0155); `shared`:
 //! the questions asked where another session runs; `session_trusts`: the trust sessions start
 //! under; `open_projects`: what counts as an open buffer of a project; `archived`: an archived
-//! session's buffers closing (ADR 0275); `switch`: `session-switch-mode` (ADR 0165, part 4d). The work that touches files and
+//! session's buffers closing, and `tidy`: `sessions-tidy` (ADR 0275); `switch`: `session-switch-mode` (ADR 0165, part 4d). The work that touches files and
 //! processes is on the start thread and the sessions worker; this only decides and carries out.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
@@ -43,6 +43,7 @@ mod session_trusts;
 mod shared;
 mod switch;
 mod terminal;
+mod tidy;
 mod trust;
 pub(in crate::app) use terminal::buffer_name;
 
@@ -109,6 +110,8 @@ pub(in crate::app) struct Hosting {
     pub(in crate::app) natives: NativeSessions,
     /// The archived sessions whose buffers close once nothing keeps them (ADR 0275).
     closing: archived::Closing,
+    /// What `sessions-tidy` listed and asked about (ADR 0275).
+    tidy: tidy::Tidy,
 }
 
 impl Hosting {
@@ -148,6 +151,7 @@ impl Hosting {
         Self {
             table: Table::default(),
             closing: archived::Closing::default(),
+            tidy: tidy::Tidy::default(),
             directory,
             starting: HashMap::new(),
             baselines: HashMap::new(),

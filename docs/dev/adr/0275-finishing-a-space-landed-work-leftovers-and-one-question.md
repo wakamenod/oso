@@ -428,6 +428,20 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
   ones too.
 - **`[sessions] archive_closes_buffers = false`** keeps every buffer, as before (Q6 (a)).
 
+### Step 4b, as built (2026-12-12)
+
+- **`sessions-tidy`** (`Person`, the agents menu's `T`, `C-c a T`) reaches the host as
+  `SessionRequest::Tidy { days }`, a new variant of oso-core's request. `days` is a numeric
+  prefix argument's number, a negative one refused; without one, the host takes 7.
+- **What it lists** (`sessions::tidy::offered`): sessions not archived, not pinned and not
+  running, that are stopped or failed in a closed space, or stopped and untouched for the
+  days; a failed one in an open space is the person's to look at.
+- **The plan** is `*sessions tidy*`, an internal buffer withheld from the agent channel, one
+  row each: name, why, directory. The question, `Archive N sessions and close their buffers?`,
+  is asked through the space questions; `y` archives each one listed that is still not
+  archived, pinned or running, and the plan goes. Their buffers close as step 4a's archive
+  does. Unmarking rows one by one waits for the finish's plan (step 5).
+
 ### Step 4c, as built (2026-12-12)
 
 - **A start's name** is unlike that of every session not archived, wherever it runs, and of

@@ -429,6 +429,7 @@ it oso's own tools through `oso mcp`.
 | `K` | `session-stop` | Stop this session. It asks first while the session works or needs input. |
 | `P` | `session-pin` | Pin or unpin this session; dim outside a session's buffer. |
 | `A` | `session-archive` | Archive this session, or bring it back; dim outside a session's buffer. |
+| `T` | `sessions-tidy` | List the sessions to archive in `*sessions tidy*` and ask once: the stopped and failed sessions of closed spaces, and stopped sessions untouched for 7 days (`C-u N`: N days). Pinned and running sessions are never listed; `y` archives them, with their buffers. |
 | `R` | `session-rename` | Rename this session, or the one on the `*Spaces*` row: the prompt holds its name. |
 | `t` | `session-switch-mode` | Hand this native session to Claude Code's TUI, in a terminal, or take a TUI session back to native, once it is idle. |
 | `U` | `claude-usage` | Show your Claude Code plan usage in a float: each limit's share and reset, the credits, this session's cost and tokens, and what spends the limits. `g` asks again, `b` turns the breakdown on or off. With no native session running, a `claude` is started only to ask, with no prompt, so it costs no tokens. |
