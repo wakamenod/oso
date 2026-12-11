@@ -47,7 +47,8 @@ impl App {
                 id
             }
             None => {
-                let id = self.editor.add_terminal_buffer(&buffer_name(name));
+                let called = self.session_buffer_name(key, name);
+                let id = self.editor.add_terminal_buffer(&called);
                 self.terminals.map.add(id);
                 id
             }
@@ -216,7 +217,8 @@ impl App {
             return self.bring_back_native(key);
         }
         let name = session.name.clone();
-        let buffer = self.editor.add_terminal_buffer(&buffer_name(&name));
+        let called = self.session_buffer_name(key, &name);
+        let buffer = self.editor.add_terminal_buffer(&called);
         self.terminals.map.add(buffer);
         self.editor.set_running(buffer, false);
         self.show_stopped(buffer, STOPPED);

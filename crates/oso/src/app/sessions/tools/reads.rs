@@ -188,7 +188,8 @@ impl App {
         }))
     }
 
-    /// The session `session` names, by its id or else its name, among those `caller` sees:
+    /// The session `session` names, by its id or else its name, `name@space` where names are
+    /// shared (ADR 0275), among those `caller` sees:
     /// within the selected window's project for a connection that is no hosted session.
     ///
     /// # Errors
@@ -213,12 +214,11 @@ impl App {
         if let Some(found) = all.iter().filter(seen).find(|s| s.id.as_str() == session) {
             return Ok(found);
         }
-        let mut named = all.iter().filter(seen).filter(|s| s.name == session);
-        match (named.next(), named.next()) {
-            (Some(found), None) => Ok(found),
-            (Some(_), Some(_)) => Err("several sessions have that name; give its id".into()),
-            (None, _) => Err("no session has that id or name".into()),
-        }
+        // `name@space` names the one of its space where sessions share a name (ADR 0275).
+        let named: Vec<_> = (all.iter().filter(seen))
+            .map(|s| (s.name.as_str(), self.watch.space_slug(s.key), s))
+            .collect();
+        crate::sessions::identity::find_named(session, &named).map_err(str::to_owned)
     }
 
     /// The name Claude Code knows hosted `session` by (ADR 0155): while it runs, its

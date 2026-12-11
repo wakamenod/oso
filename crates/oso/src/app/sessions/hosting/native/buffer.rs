@@ -28,10 +28,10 @@ use crate::sessions::start::NativeOrder;
 use crate::sessions::start::connect::{self, Connect};
 use crate::sessions::worker::SessionKey;
 
-/// A new transcript buffer of the session named `name`, whose long lines wrap until the person
-/// truncates them there (ADR 0165).
-fn new_transcript(editor: &mut Editor, name: &str) -> BufferId {
-    let id = editor.add_native_session_buffer(super::super::buffer_name(name));
+/// A new transcript buffer called `buffer`, whose long lines wrap until the person truncates
+/// them there (ADR 0165).
+fn new_transcript(editor: &mut Editor, buffer: String) -> BufferId {
+    let id = editor.add_native_session_buffer(buffer);
     editor.set_wraps(id, true);
     id
 }
@@ -172,7 +172,8 @@ impl App {
         directory: PathBuf,
         first: Option<First<'_>>,
     ) -> BufferId {
-        let buffer = new_transcript(&mut self.editor, name);
+        let called = self.session_buffer_name(key, name);
+        let buffer = new_transcript(&mut self.editor, called);
         self.mark_session_buffer(key, buffer);
         let mut rows = Rows::new(directory);
         // The first that waits: it passes none over.
@@ -269,7 +270,7 @@ mod tests {
     #[test]
     fn a_transcript_wraps() {
         let mut editor = Editor::default();
-        let id = new_transcript(&mut editor, "s");
+        let id = new_transcript(&mut editor, crate::app::sessions::hosting::buffer_name("s"));
         let buffer = editor.buffer(id).unwrap();
         assert!(buffer.is_native_session() && buffer.wraps());
     }

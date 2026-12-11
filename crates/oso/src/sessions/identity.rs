@@ -187,6 +187,49 @@ pub fn same_name(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b)
 }
 
+/// Session `name` qualified with its space's slug, `name@space`, as a name shared with another
+/// session is shown and looked up (ADR 0275). A cleaned name holds no `@`.
+pub fn qualified(name: &str, space: &str) -> String {
+    format!("{name}@{space}")
+}
+
+/// `text` read as a session's name, and its space's slug when it is `name@space`, both not
+/// empty; else `text` whole, with no space.
+pub fn split_qualified(text: &str) -> (&str, Option<&str>) {
+    match text.rsplit_once('@') {
+        Some((name, space)) if !name.is_empty() && !space.is_empty() => (name, Some(space)),
+        _ => (text, None),
+    }
+}
+
+/// The one of `sessions`, each a name, its space's slug and what it stands for, that `text`
+/// names: by its name, or `name@space` (ADR 0275). A name with `@` of its own, from before
+/// names were cleaned, is read whole first.
+///
+/// # Errors
+///
+/// Why none is found, for an agent: none, or several of that name.
+pub fn find_named<T: Copy>(
+    text: &str,
+    sessions: &[(&str, Option<&str>, T)],
+) -> Result<T, &'static str> {
+    let named = |name: &str, space: Option<&str>| {
+        let mut named = (sessions.iter())
+            .filter(|(n, s, _)| *n == name && space.is_none_or(|space| *s == Some(space)));
+        (named.next(), named.next())
+    };
+    let (name, space) = split_qualified(text);
+    let found = match named(text, None) {
+        (None, None) if space.is_some() => named(name, space),
+        found => found,
+    };
+    match found {
+        (Some(&(.., found)), None) => Ok(found),
+        (Some(_), Some(_)) => Err("several sessions have that name; give its id, or name@space"),
+        (None, _) => Err("no session has that id or name"),
+    }
+}
+
 /// `base`, cleaned, or with `-2`, `-3` and on after it, the first that `taken` does not hold.
 pub fn unique_name<'a>(base: &str, taken: impl Iterator<Item = &'a str> + Clone) -> String {
     let base = clean_name(base);
@@ -279,5 +322,36 @@ mod tests {
         assert_eq!(unique_name("api", taken.iter().copied()), "api-2");
         assert_eq!(unique_name("new", taken.iter().copied()), "new");
         assert_eq!(unique_name("my oso", taken.iter().copied()), "my-oso");
+    }
+
+    #[test]
+    fn a_shared_name_is_qualified_with_its_space_and_read_back() {
+        let shown = super::qualified("api", "fix-login");
+        assert_eq!(shown, "api@fix-login");
+        assert_eq!(super::split_qualified(&shown), ("api", Some("fix-login")));
+        assert_eq!(super::split_qualified("api"), ("api", None));
+        for whole in ["@fix-login", "api@", "@"] {
+            assert_eq!(super::split_qualified(whole), (whole, None));
+        }
+        // No cleaned name holds `@`, so the last one parts them.
+        assert_eq!(super::clean_name("a@b"), "a-b");
+    }
+
+    #[test]
+    fn a_shared_name_is_found_by_name_at_space_alone() {
+        let sessions = [
+            ("api", Some("fix-login"), 1),
+            ("api", Some("billing"), 2),
+            ("web", Some("billing"), 3),
+            ("old@x", None, 4),
+        ];
+        let find = |text| super::find_named(text, &sessions);
+        assert_eq!(find("web"), Ok(3));
+        assert_eq!(find("api@billing"), Ok(2));
+        assert_eq!(find("api@fix-login"), Ok(1));
+        assert!(find("api").is_err_and(|why| why.contains("name@space")));
+        assert!(find("api@nowhere").is_err_and(|why| why.starts_with("no session")));
+        assert_eq!(find("old@x"), Ok(4), "a name read whole first");
+        assert!(find("web@fix-login").is_err());
     }
 }

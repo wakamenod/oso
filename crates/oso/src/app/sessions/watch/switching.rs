@@ -5,8 +5,9 @@
 //! before. That order moves with the buffer selected, so the lists are made again once another
 //! is. Each row begins with the session's mark, as its row in `*Spaces*` does, and reads as
 //! `*Spaces*`' tree calls the session, its title where its name is its worktree's, with its
-//! name in the annotation then; where two would read alike, with its name after it, else its
-//! buffer's name. The host keeps which session each text stands for, as a title moves on while
+//! name in the annotation then; where two would read alike, with its name after it, then with
+//! `name@space` for a name shared with another space's session (ADR 0275), else its buffer's
+//! name. The host keeps which session each text stands for, as a title moves on while
 //! a prompt still shows the list it opened with.
 //!
 //! Must not depend on: how a frame is drawn, or key presses.
@@ -20,6 +21,7 @@ use oso_core::complete::Candidate;
 use super::placing::tree_buffer_of;
 use crate::app::App;
 use crate::commands::agent_sessions::{SESSIONS_LIST, SPACE_SESSIONS_LIST};
+use crate::sessions::identity::qualified;
 use crate::sessions::list::{Entry, Key, mark};
 use crate::sessions::worker::SessionKey;
 
@@ -66,6 +68,8 @@ struct Called<'a> {
     label: &'a str,
     name: &'a str,
     buffer: &'a str,
+    /// Its space's slug, which tells a name shared with another space's session apart.
+    space: Option<&'a str>,
 }
 
 impl App {
@@ -93,10 +97,11 @@ impl App {
             })
             .collect();
         let called: Vec<Called<'_>> = (listed.iter())
-            .map(|(entry, called, _, _, buffer)| Called {
+            .map(|(entry, called, key, _, buffer)| Called {
                 label: called.label,
                 name: &entry.name,
                 buffer,
+                space: self.watch.space_slug(*key),
             })
             .collect();
         let texts = texts(&called);
@@ -170,8 +175,15 @@ fn texts(called: &[Called<'_>]) -> Vec<String> {
         *seen.entry(text).or_default() += 1;
     }
     let alike: Vec<bool> = texts.iter().map(|text| seen[text.as_str()] > 1).collect();
+    // Two alike still: a name shared with another space's session says its space, `name@space`
+    // (ADR 0275); else the buffer's name, which no other buffer has.
     (texts.iter().zip(alike).zip(called))
-        .map(|((text, alike), one)| if alike { one.buffer } else { text }.to_owned())
+        .map(|((text, alike), one)| match (alike, one.space) {
+            (false, _) => text.clone(),
+            (true, Some(space)) if one.label == one.name => qualified(one.name, space),
+            (true, Some(space)) => format!("{} ({})", one.label, qualified(one.name, space)),
+            (true, None) => one.buffer.to_owned(),
+        })
         .collect()
 }
 
@@ -250,6 +262,7 @@ mod tests {
             label,
             name,
             buffer,
+            space: None,
         }
     }
 
@@ -281,6 +294,29 @@ mod tests {
             called("a", "c", "*claude: c*"),
         ]);
         assert_eq!(texts, ["*claude: a-dir*", "*claude: b*", "a (c)"]);
+    }
+
+    #[test]
+    fn a_name_shared_with_another_space_s_session_says_its_space() {
+        let in_space = |label, name, buffer, space| Called {
+            space: Some(space),
+            ..called(label, name, buffer)
+        };
+        let texts = texts(&[
+            in_space("api", "api", "*claude: api*", "fix-login"),
+            in_space("api", "api", "*claude: api@billing*", "billing"),
+            in_space("Claude Code", "web", "*claude: web*", "fix-login"),
+            in_space("Claude Code", "web", "*claude: web@billing*", "billing"),
+        ]);
+        assert_eq!(
+            texts,
+            [
+                "api@fix-login",
+                "api@billing",
+                "Claude Code (web@fix-login)",
+                "Claude Code (web@billing)"
+            ]
+        );
     }
 
     #[test]

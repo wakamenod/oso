@@ -602,6 +602,12 @@ running Claude Code keeps the name other sessions message it by until you resume
 `/rename NEW` in a TUI session's terminal to change that now. A space's orchestrator keeps the space's slug,
 which never changes; `space-rename` changes the name you see.
 
+A new session's name is unlike that of every session not archived, whichever directory or
+space it is in, `-2` and on added as needed. It may match an archived session's, or one from
+before this rule. Where two sessions share a name, `C-c a b` tells them apart as `name@space`,
+with the space's slug, and a buffer made then is called `*claude: name@space*`; a buffer keeps
+its name. An agent's session tools take `name@space` too.
+
 ### Spaces
 
 A space is the workplace of one issue: its repositories, the worktrees made in it, their

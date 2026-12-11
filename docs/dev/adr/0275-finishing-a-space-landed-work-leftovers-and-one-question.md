@@ -413,6 +413,24 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
   closes it as before, and a later question drops the one asked. `space_finish` comes in step 6
   and refuses it there.
 
+### Step 4c, as built (2026-12-12)
+
+- **A start's name** is unlike that of every session not archived, wherever it runs, and of
+  every session in its directory, archived too, as before; held names count, wherever they
+  are held. A rename already checked every session.
+- **`name@space`** (`identity::qualified`, `split_qualified`): the space's slug after the last
+  `@`, as a cleaned name holds none. `find_named` looks a name up whole first, so a name kept
+  from before cleaning still finds its session, then as `name@space`. A plain name that
+  several sessions share is refused, saying to give the id or `name@space`.
+- **Shown:** the session switch gives two rows that still read alike after their names as
+  `name@space`, before their buffers' names. A session buffer made while another session oso
+  keeps has its name is called `*claude: name@space*`; a live buffer is never renamed (choice
+  C). `*Spaces*`' `Archived` rows already say each session's place, and are left as they are.
+  Questions and echoes keep the plain name.
+- **Tools:** the `session` argument of `session_state`, `session_answer`, `session_resume`,
+  `session_archive` and `session_rename` takes `name@space`; `session_list` already gives
+  each session's `space`. A native session's SendMessage name stays Claude Code's (choice D).
+
 ## Questions for the author
 
 Each has a recommendation, marked first.
