@@ -20,6 +20,8 @@
 //! - `landing`: the branches work lands in, and the fetch that keeps their refs fresh.
 //! - `leftovers`: what a worktree holds on this machine only (ADR 0275, section 3).
 //! - `merged`: whether a branch is merged, and whether it landed (check 5).
+//! - `forecast`: whether a branch not landed would merge into its landing branch cleanly
+//!   (ADR 0287).
 //! - `checks`: what is known of a worktree, and the five checks of a removal.
 //! - `create`: making a worktree for a session.
 //! - `prepare`: what an agent's session tool needs to know before the person is asked.
@@ -31,6 +33,7 @@ pub mod brief;
 pub mod checks;
 pub mod create;
 pub mod facts;
+pub mod forecast;
 pub mod git;
 pub mod include;
 pub mod jobs;

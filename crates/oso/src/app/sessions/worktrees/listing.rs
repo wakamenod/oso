@@ -14,6 +14,7 @@ use oso_core::selection::SelectionSet;
 use super::super::super::App;
 use super::{LIST, Listing, hosted_state};
 use crate::sessions::worktree::checks::Looked;
+use crate::sessions::worktree::forecast::Forecast;
 use crate::sessions::worktree::list::{self, Row, Shown};
 use crate::sessions::worktree::merged::Merged;
 
@@ -131,6 +132,19 @@ impl App {
         };
         list.rows[at].looked.merged = Some(merged);
         list.rows[at].looked.gh_pending = None;
+        list.lines[at] = list::row_lines(&list.main, &list.rows[at]);
+        self.show_worktree_rows();
+    }
+
+    /// A row's merge forecast came (ADR 0287).
+    pub(super) fn worktree_forecast(&mut self, token: u64, path: &Path, forecast: Forecast) {
+        let Some(list) = (self.hosting.worktrees.list.as_mut()).filter(|l| l.token == token) else {
+            return;
+        };
+        let Some(at) = list.rows.iter().position(|r| r.looked.listed.path == path) else {
+            return;
+        };
+        list.rows[at].looked.forecast = Some(forecast);
         list.lines[at] = list::row_lines(&list.main, &list.rows[at]);
         self.show_worktree_rows();
     }

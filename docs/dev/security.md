@@ -1653,6 +1653,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     the one asked about, and a session ready for review the question did not name. The question
     quotes the names in it and says what `y` does before them ([ADR
     0220](adr/0220-removing-an-unmerged-worktree-asks-the-person.md)).
+  - A listing's merge forecast of a branch not merged (`git merge-tree --write-tree`, ADR
+    [0287](adr/0287-a-merge-forecast-for-worktrees.md)) writes no ref, index or work tree, and
+    its objects go to a fresh directory under oso's state directory, with the repository's
+    objects as its alternate, removed after each run: the repository gains no object. A
+    repository whose configuration defines a merge driver is not forecast, as the driver is a
+    command; `merge.renormalize` is off, so no filter runs. Only object ids oso resolved reach
+    git. `worktree_list` gives at most 20 conflicted tracked files' paths, escaped, and never
+    what git ignores.
   - An agent's `worktree_remove` of a worktree that holds a session of a space other than the
     caller's own (of any space, for a caller in no space) asks the person the same way, merged or not, naming each such session, its space and
     what `y` does to it (stopped and archived, archived, or only its directory gone); one that

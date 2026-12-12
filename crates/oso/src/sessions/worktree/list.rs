@@ -1,6 +1,7 @@
 //! The text of `*Worktrees*` (ADR 0121, `worktree-list`): for each linked worktree of a
 //! repository, its path, branch, uncommitted and untracked counts, whether its branch is
-//! merged and how that was found, what it holds on this machine only (ADR 0275, section 3),
+//! merged and how that was found, whether a branch not merged would merge cleanly (ADR 0287),
+//! what it holds on this machine only (ADR 0275, section 3),
 //! the sessions in it with their states, the oso buffers in it
 //! with unsaved changes, its space, and whether `worktree-remove` would take it or why not.
 //!
@@ -13,6 +14,7 @@
 use std::path::{Path, PathBuf};
 
 use super::checks::{self, Held, Looked};
+use super::merged::Merged;
 use crate::git::printable;
 
 /// The longest a field of a row is shown.
@@ -128,6 +130,10 @@ pub fn row_lines(main: &Path, row: &Row) -> RowText {
         .as_ref()
         .map_or_else(|| "merge: not known".to_owned(), |m| m.how());
     lines.push(format!("  {changes}; {}", printable(&merged, MAX_FIELD)));
+    // Only a branch still not merged is forecast (ADR 0287).
+    if let (Some(forecast), Some(Merged::No(_))) = (&looked.forecast, &looked.merged) {
+        lines.push(format!("  {}", printable(&forecast.line(), MAX_FIELD * 2)));
+    }
     let left = (looked.leftovers.as_ref()).and_then(|left| left.words(&looked.ignored));
     if let Some(left) = left {
         lines.push(format!("  on this machine only: {left}"));
@@ -205,6 +211,7 @@ mod tests {
                 shell: Vec::new(),
                 gh_pending: None,
                 removing: false,
+                forecast: None,
                 looked_at: std::time::Instant::now(),
             },
             held: Held::default(),
@@ -334,6 +341,41 @@ mod tests {
             shown.text.contains("\n\n.claude/worktrees/a  a\n"),
             "{}",
             shown.text
+        );
+    }
+
+    #[test]
+    fn a_branch_not_merged_shows_its_forecast_and_a_merged_one_none() {
+        use crate::sessions::worktree::forecast::{Conflicts, Forecast};
+        let forecast = Forecast {
+            into: Some("origin/main".into()),
+            result: Ok(Conflicts {
+                count: 2,
+                files: vec!["a.rs".into(), "b\u{1b}[2J.rs".into()],
+            }),
+        };
+        let mut open = row("a", Status::default(), Merged::No("not merged".into()));
+        open.looked.forecast = Some(forecast.clone());
+        let shown = render(Path::new("/r"), &[open], 0);
+        assert!(
+            shown.text.contains(
+                "; not merged\n  merges into \"origin/main\": conflicts in 2 files: a.rs, b"
+            ),
+            "{}",
+            shown.text
+        );
+        assert!(!shown.text.contains('\u{1b}'));
+        // gh found it merged after the forecast was asked for: no line.
+        let mut merged = row(
+            "b",
+            Status::default(),
+            Merged::Ancestor("origin/main".into()),
+        );
+        merged.looked.forecast = Some(forecast);
+        assert!(
+            !render(Path::new("/r"), &[merged], 0)
+                .text
+                .contains("merges into")
         );
     }
 

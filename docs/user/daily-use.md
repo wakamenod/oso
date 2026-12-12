@@ -854,8 +854,12 @@ such as a local `.env`. No hook of the repository runs, so run any setup the rep
 yourself, in the worktree's terminal.
 
 `M-x worktree-list` lists the repository's worktrees in `*Worktrees*`: each one's branch, its
-changes, whether its branch is merged, and its sessions. In it, `g` lists them again and `D`
-removes the worktree at point. `M-x worktree-remove` removes a worktree only when:
+changes, whether its branch is merged, and its sessions. For a branch that is not merged, a line
+says whether it would merge into its landing branch cleanly, as in `merges into "origin/main":
+conflicts in 2 files: a.rs, b.rs`. oso works that out with `git merge-tree` (git 2.38 or later)
+when you list, without touching the branch, the index, the work tree or the repository's
+objects. A repository whose configuration defines a merge driver is not checked, as oso would
+have to run it. In `*Worktrees*`, `g` lists them again and `D` removes the worktree at point. `M-x worktree-remove` removes a worktree only when:
 
 - it has no uncommitted or untracked files,
 - no buffer under it has unsaved changes and no brief for it is unsent,
