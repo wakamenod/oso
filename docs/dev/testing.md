@@ -331,8 +331,10 @@ cannot give the person's input source back ([ADR 0158](adr/0158-japanese-in-prom
 `just e2e-remote "TESTS" REF` runs chosen flows on the Mac in `OSO_PERF_HOST` instead, as
 `just perf-remote` does, so that their windows and input source switches stay off the Mac
 you work at. TESTS are one or more test names, space-separated, given to the test binary as
-filters; REF, if given, is built from git alone, as `perf-remote`'s base, and otherwise the
-working tree is. It builds the flows, `oso`, `fake-lsp-server` and `fake-typewhisper` here,
+filters; each must select at least one flow: before anything is copied, the recipe lists
+what each selects and stops on one that selects none, which a misspelt name would otherwise
+turn into a passing run of no tests; REF, if given, is built from git alone, as
+`perf-remote`'s base, and otherwise the working tree is. It builds the flows, `oso`, `fake-lsp-server` and `fake-typewhisper` here,
 in `target/e2e-remote`, apart from `target/debug`, so builds and commits may go on during a
 run. It copies them to a new directory of the ssh user's `~/oso-e2e`, runs them there with
 `--ignored --test-threads=1`, and a `HOME`, `OSO_STATE_DIR` and `TMPDIR` inside that
