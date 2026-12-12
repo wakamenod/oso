@@ -255,6 +255,7 @@ fn each_command_has_the_reach_it_needs() {
         .chain(super::sequence::COMMANDS)
         .chain(super::stash::COMMANDS)
         .chain(super::branch::COMMANDS)
+        .chain(super::tag::COMMANDS)
         .chain(super::graph::COMMANDS)
         .chain(super::blame::COMMANDS)
     {

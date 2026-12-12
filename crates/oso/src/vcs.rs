@@ -54,6 +54,7 @@ pub(crate) mod sequence;
 pub(crate) mod stage;
 pub(crate) mod stash;
 pub(crate) mod status;
+pub(crate) mod tag;
 pub(crate) mod work;
 pub(crate) mod write;
 

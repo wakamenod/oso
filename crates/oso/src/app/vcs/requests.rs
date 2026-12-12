@@ -1,5 +1,5 @@
 //! Which part of the app carries out each git request (ADR 0127): the status's own, a commit's and
-//! its log's, a remote's, a stopped run's, a stash's, a branch's, a graph's, or an annotation's. One match over every request,
+//! its log's, a remote's, a stopped run's, a stash's, a branch's, a tag's, a graph's, or an annotation's. One match over every request,
 //! so that a new one is placed here before it builds, never dropped at run time.
 //!
 //! Must not depend on: key presses, how a frame is drawn, or git; this only sorts requests.
@@ -21,8 +21,11 @@ pub(super) enum Concern {
     Sequence,
     /// Stashing, applying, popping and dropping (step 3b).
     Stash,
-    /// Checking out, creating, renaming and deleting branches (step 3b).
+    /// Checking out, creating, renaming and deleting branches (step 3b), and merging one
+    /// (step 3c).
     Branch,
+    /// Deleting a tag, pushing one and deleting one from a remote (step 3c).
+    Tag,
     /// The graph of a repository's commits (step 4).
     Graph,
     /// A file's annotation (ADR 0209).
@@ -62,6 +65,7 @@ pub(super) fn concern(request: &GitRequest) -> Concern {
         }
         GitRequest::Stash { .. } => Concern::Stash,
         GitRequest::Branch { .. } => Concern::Branch,
+        GitRequest::Tag { .. } => Concern::Tag,
         GitRequest::Graph { .. }
         | GitRequest::GraphToggle { .. }
         | GitRequest::GraphAct { .. }

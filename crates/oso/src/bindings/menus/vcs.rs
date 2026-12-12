@@ -1,7 +1,7 @@
 //! The git status's built-in menus (ADR 0127): the commit, push, pull and fetch menus (steps
-//! 1b and 2), the stash and branch menus (step 3b), the log menu (step 4) and the pull request
-//! menu (step 5a), and the merge menu (step 3c), each reached from a key of the status, the log
-//! menu from a graph's too; and a graph's filter menu (step 4c), from its `f`.
+//! 1b and 2), the stash and branch menus (step 3b), the log menu (step 4), the pull request
+//! menu (step 5a), and the merge and tag menus (step 3c), each reached from a key of the
+//! status, the log menu from a graph's too; and a graph's filter menu (step 4c), from its `f`.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; menus are data.
 
@@ -183,6 +183,24 @@ pub(super) const MERGE: BuiltInMenu = BuiltInMenu {
             exit("s", "git-merge-squash", "squashed, not committed"),
         ],
     )],
+    describe: None,
+};
+
+/// Tags (ADR 0127, step 3c), from a git status's `t`: each head reads the tag in a prompt, and
+/// a remote with several, then asks.
+pub(super) const TAG: BuiltInMenu = BuiltInMenu {
+    name: "tag",
+    title: "Tag",
+    groups: &[
+        ("Here", &[exit("k", "git-tag-delete", "delete a tag")]),
+        (
+            "On a remote",
+            &[
+                exit("p", "git-tag-push", "push a tag"),
+                exit("K", "git-tag-delete-remote", "delete a tag"),
+            ],
+        ),
+    ],
     describe: None,
 };
 

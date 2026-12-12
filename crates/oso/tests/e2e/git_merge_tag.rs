@@ -1,9 +1,10 @@
-//! Merging from a git status in a running instance (ADR 0127, step 3c): `m m` merges a branch
-//! read in a prompt with a merge commit after a question, and `m s` squashes another into the
-//! index, committing nothing.
+//! Merging and tags from a git status in a running instance (ADR 0127, step 3c): `m m` merges a
+//! branch read in a prompt with a merge commit after a question, and `m s` squashes another
+//! into the index, committing nothing; `t p` pushes a tag to a bare remote beside the project,
+//! `t K` deletes it there and `t k` deletes it here, each after a question.
 //!
-//! Must not depend on: the app's internals, or logic a lower layer can test. A merge's plan,
-//! arguments, message and refusals have their own tests.
+//! Must not depend on: the app's internals, or logic a lower layer can test. A merge's and a
+//! tag's plans, arguments, messages and refusals have their own tests.
 
 use std::path::Path;
 
@@ -71,4 +72,55 @@ fn a_branch_is_merged_with_a_commit_and_another_squashed_into_the_index() {
     );
     let shown = rows_until(&mut app, |rows| has(rows, "Staged changes (1)"));
     assert!(has(&shown, "Recent commits (3)"), "{shown:?}");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_tag_is_pushed_deleted_from_the_remote_and_deleted_here() {
+    let scratch = Scratch::new("git-tag");
+    let file = project(&scratch);
+    let root = scratch.path().join("proj-git");
+    identity(&root);
+    let bare = scratch.path().join("remote.git");
+    git(
+        scratch.path(),
+        &["init", "-q", "--bare", bare.to_str().unwrap()],
+    );
+    git(&root, &["remote", "add", "origin", bare.to_str().unwrap()]);
+    git(&root, &["tag", "-a", "-m", "first", "v1"]);
+    let mut app = trusted_status(&scratch, &file);
+    rows_until(&mut app, |rows| has(rows, "Recent commits (1)"));
+    // `t p` reads the tag and, with one remote, asks at once.
+    app.send_keys("t p");
+    wait_prompt(&mut app, "Tag:");
+    app.send_keys(&typing("v1"));
+    app.send_keys("RET");
+    wait_prompt(&mut app, "Push the tag v1 (");
+    app.send_keys("y");
+    wait_echo(&mut app, "the push", "Pushed the tag v1 to origin");
+    git(&bare, &["rev-parse", "--verify", "-q", "refs/tags/v1"]);
+    // `t K` asks the remote for its id, then asks the person.
+    app.send_keys("t K");
+    wait_prompt(&mut app, "Tag:");
+    app.send_keys(&typing("v1"));
+    app.send_keys("RET");
+    wait_prompt(&mut app, "Delete the tag v1 (");
+    app.send_keys("y");
+    wait_echo(
+        &mut app,
+        "the remote's delete",
+        "Deleted the tag v1 from origin",
+    );
+    // `t k` deletes the local tag.
+    app.send_keys("t k");
+    wait_prompt(&mut app, "Tag:");
+    app.send_keys(&typing("v1"));
+    app.send_keys("RET");
+    wait_prompt(&mut app, "Delete the tag v1 (");
+    app.send_keys("y");
+    app.wait_for("the delete", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.starts_with("Deleted the tag v1 (was "))
+    });
 }

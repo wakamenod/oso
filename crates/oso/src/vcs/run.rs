@@ -5,7 +5,8 @@
 //! listing what a pull's `e` picks from; from step 3a,
 //! continuing, skipping and aborting what is stopped (`sequence`); from step 3b, stashing
 //! (`stash`) and branches (`branch`); from step 4b, a graph's tags, cherry-picks and reverts
-//! (`graph`); from step 5a-2, making and merging pull requests, `gh`'s long runs (`pr`).
+//! (`graph`); from step 5a-2, making and merging pull requests, `gh`'s long runs (`pr`); from
+//! step 3c, a local merge (`merge`) and tags (`tag`).
 //!
 //! Must not depend on: `app`, `dispatch`, winit or the UI thread; the caller hands requests in,
 //! takes reports out, and supplies the wake-up.
@@ -58,6 +59,7 @@ mod remotes;
 mod sequence;
 mod stash;
 mod stream;
+mod tag;
 
 pub(crate) use remotes::{Planned, RemoteRun, Source, Want};
 pub(crate) use stash::StashRun;
@@ -113,6 +115,14 @@ pub(crate) enum RunRequest {
         run: super::graph::GraphRun,
         pass: Vec<String>,
     },
+    /// List the tags or remotes, or plan a tag's act, as `read` says (step 3c).
+    TagRead(super::tag::TagRead),
+    /// Delete, push or delete from a remote the tag `run` planned, with the names `pass`
+    /// passes on to the hooks (step 3c).
+    Tag {
+        run: super::tag::TagPlan,
+        pass: Vec<String>,
+    },
     /// Make or merge a pull request through `gh`, as `run` says (step 5a-2).
     Pr { run: super::pr::create::PrRun },
     /// Take away the index's lock if it is still the file `id`, as the person said `y`
@@ -164,6 +174,8 @@ pub(crate) enum RunReport {
     },
     /// A merge's plan for its question, or why it is refused (step 3c).
     MergePlanned(Result<super::merge::MergePlan, String>),
+    /// What a tag's head asked the thread to read (step 3c).
+    Tag(super::tag::TagReport),
     /// The progress a remote's run shows now, as `Writing objects 42%`.
     Progress(String),
     /// A copy was written back: what the echo area says, or why not.
@@ -194,6 +206,7 @@ impl std::fmt::Debug for RunReport {
             Self::Branches(_) => f.write_str("Branches"),
             Self::DeletePlanned { .. } => f.write_str("DeletePlanned"),
             Self::MergePlanned(_) => f.write_str("MergePlanned"),
+            Self::Tag(_) => f.write_str("Tag"),
             Self::Progress(_) => f.write_str("Progress"),
             Self::Restored(_) => f.write_str("Restored"),
             Self::Began { .. } => f.write_str("Began"),
@@ -347,6 +360,7 @@ fn answer(
         }
         (found, RunRequest::Remote(run)) => vec![remotes::answer(found, run, watch, &mut send)],
         (found, RunRequest::BranchRead(read)) => vec![branch::read(found, read)],
+        (found, RunRequest::TagRead(read)) => vec![tag::read(found, read, watch)],
         (Err(why), RunRequest::RemoveLock { .. }) => vec![RunReport::LockRemoved {
             said: format!("git: {why}"),
             kept: true,
@@ -365,52 +379,58 @@ fn answer(
         }
         // Every other run: it did not start.
         (Err(why), _) => vec![RunReport::Ended(RunEnd::Refused(why))],
-        (Ok(git), RunRequest::Step { want, pass }) => {
-            let end = sequence::step(&git, &want, &pass, watch, &mut send);
-            vec![ended(watch, end)]
-        }
-        (Ok(git), RunRequest::Stash { run, pass }) => {
-            let end = stash::run(&git, &run, &pass, watch, &mut send);
-            vec![ended(watch, end)]
-        }
-        (Ok(git), RunRequest::Branch { run, pass }) => {
-            let end = branch::run(&git, &run, &pass, watch, &mut send);
-            vec![ended(watch, end)]
-        }
-        (Ok(git), RunRequest::Graph { run, pass }) => {
-            let end = graph::run(&git, &run, &pass, watch, &mut send);
-            vec![ended(watch, end)]
-        }
-        (Ok(git), RunRequest::Pr { run }) => {
-            let end = pr::run(&git, (root, state), &run, watch, &mut send);
-            vec![ended(watch, end)]
-        }
         (Ok(git), RunRequest::Message) => vec![RunReport::Message(message(&git))],
-        (
-            Ok(git),
-            RunRequest::Commit {
+        (Ok(git), request) => {
+            let end = long_run(&git, request, (root, state), watch, &mut send);
+            vec![ended(watch, end)]
+        }
+    }
+}
+
+/// How the long run `request`, a commit, a step, a stash's, a branch's, a tag's, a graph's or
+/// a pull request's, ended, with git as `git`; what it writes goes to `send` as it comes.
+fn long_run(
+    git: &Git,
+    request: RunRequest,
+    (root, state): (&TrustedRoot, Option<&Path>),
+    watch: &Watch<'_>,
+    mut send: impl FnMut(RunReport) -> bool,
+) -> RunEnd {
+    match request {
+        RunRequest::Commit {
+            kind,
+            switches,
+            message,
+            pass,
+            target,
+            head,
+        } => match head::check(git, kind, &head, target.as_deref()) {
+            Ok(began) => Commit {
+                git: git.with_own_hooks(&pass),
                 kind,
                 switches,
                 message,
-                pass,
                 target,
-                head,
-            },
-        ) => {
-            let end = match head::check(&git, kind, &head, target.as_deref()) {
-                Ok(began) => Commit {
-                    git: git.with_own_hooks(&pass),
-                    kind,
-                    switches,
-                    message,
-                    target,
-                    began,
-                }
-                .run(watch, &mut send),
-                Err(why) => RunEnd::Refused(why),
-            };
-            vec![ended(watch, end)]
-        }
+                began,
+            }
+            .run(watch, &mut send),
+            Err(why) => RunEnd::Refused(why),
+        },
+        RunRequest::Step { want, pass } => sequence::step(git, &want, &pass, watch, &mut send),
+        RunRequest::Stash { run, pass } => stash::run(git, &run, &pass, watch, &mut send),
+        RunRequest::Branch { run, pass } => branch::run(git, &run, &pass, watch, &mut send),
+        RunRequest::Tag { run, pass } => tag::run(git, &run, &pass, watch, &mut send),
+        RunRequest::Graph { run, pass } => graph::run(git, &run, &pass, watch, &mut send),
+        RunRequest::Pr { run } => pr::run(git, (root, state), &run, watch, &mut send),
+        // `answer` answers these itself; each is named, so that a new request is placed.
+        RunRequest::Message
+        | RunRequest::Subjects
+        | RunRequest::Discarded
+        | RunRequest::Restore { .. }
+        | RunRequest::Remote(_)
+        | RunRequest::BranchRead(_)
+        | RunRequest::TagRead(_)
+        | RunRequest::RemoveLock { .. } => RunEnd::Refused("Not a run".to_owned()),
     }
 }
 

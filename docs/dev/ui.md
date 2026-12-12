@@ -958,6 +958,14 @@ output.
     A conflict leaves its files under Unmerged paths, with no merge to abort.
   - git is given the commit the question named, not the name. A branch already in `HEAD` is
     refused before the question; once the branch or `HEAD` moved since it, the merge is.
+- **Tags** (step 3c): `t` opens the tag menu, each head reading a tag in a prompt, newest first,
+  then, for a remote, the remote when there are several; a question names the tag, its id and
+  the remote, and only its `y` acts:
+  - `k` deletes a local tag, giving git the id the question named, so that a tag that moved
+    since is not deleted.
+  - `p` pushes a tag to a remote, never forcing over another of the name there.
+  - `K` deletes a tag from a remote, any name typed: oso reads the remote's id first and leases
+    it, so that a tag that moved there since is not deleted.
 - While something is stopped, checking out, making a branch to check out, merging, applying and
   popping are refused, naming `C-c C-c` and `C-c C-k`.
 

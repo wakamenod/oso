@@ -107,6 +107,8 @@ pub(super) struct Branching {
     listing: Option<(BufferId, BranchHead)>,
     deleting: Option<BufferId>,
     merging: Option<BufferId>,
+    /// The tag menu's heads waiting (step 3c), kept with the branches' as each is a ref's.
+    pub(super) tags: super::tag::Tagging,
     prompt: Option<Prompted>,
     asked: Option<Asked>,
 }
@@ -114,7 +116,10 @@ pub(super) struct Branching {
 impl Branching {
     /// Whether the run thread has a list or a plan to give back.
     pub(super) fn planning(&self) -> bool {
-        self.listing.is_some() || self.deleting.is_some() || self.merging.is_some()
+        self.listing.is_some()
+            || self.deleting.is_some()
+            || self.merging.is_some()
+            || self.tags.planning()
     }
 }
 
@@ -448,6 +453,7 @@ impl App {
             let waits = &mut repo.branches;
             waits.prompt.take_if(|wait| !open(wait.prompt));
             waits.asked.take_if(|asked| !open(asked.prompt));
+            waits.tags.forget_closed(open);
         }
     }
 }

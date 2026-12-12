@@ -1692,6 +1692,62 @@ the merge menu. A rebase menu stays out.
   and a second plan then refused; a squash that stages and leaves `HEAD`; each one's conflict;
   a merge refused once the branch, then `HEAD`, moved; and an end-to-end flow.
 
+#### Part 3: tags, here and on a remote
+
+A git status's `t` opens the tag menu. Each head reads a tag in `git-tag-pick`, over the local
+tags newest first (`for-each-ref --sort=-creatordate refs/tags`, at most as many as a branch
+prompt lists), then asks; the act runs only after the person's `y`. Push and the remote's delete
+then need a remote: with one, it is taken; with several, `git-tag-remote` reads one of them.
+There is no head that pushes every tag.
+
+- **A tag's name** passes the branch names' filter before git sees it, and goes to git in full,
+  `refs/tags/NAME`, so that no branch of the same name stands in for it. The question escapes
+  it, as every question does.
+- **`k` (`git-tag-delete`)** takes a tag listed. The run thread reads the id it holds (a tag
+  object's for an annotated tag) with a read's git; the question names the tag and that id,
+  and that a remote it was pushed to keeps it. Its `y` runs `git update-ref -d refs/tags/NAME
+  ID` with the id the question saw, with the repository's hooks (the reference transaction's),
+  rather than `git tag --delete`: git checks the old value and the delete under the ref's lock,
+  so it refuses atomically once the tag moved since the question, and nothing is deleted. The
+  echo area then says the tag moved and that `t k` asks again; on success it names the id the
+  tag held, so that the person can make it again.
+- **`p` (`git-tag-push`)** takes a tag listed and runs `git push --progress -- REMOTE
+  refs/tags/NAME:refs/tags/NAME`, as a push does: the proxies, no controlling terminal, the
+  repository's hooks (`pre-push`). The question names the tag, its id and the remote. Just
+  before git runs, the run thread refuses it once the local tag moved since the question, or
+  the remote is gone; the moment between that check and git's start is left open, as a
+  commit's is. It never forces: a remote that has a tag of that name on another object keeps
+  it, and the echo area says oso does not push over it.
+
+##### Deleting a tag from a remote
+
+Deleting a tag on a remote reaches past this machine and cannot be taken back from here: whoever
+fetched the tag keeps it, and the remote's own copy goes. So it reads what it deletes from the
+remote itself and leases it.
+
+- **`K` (`git-tag-delete-remote`)** reads a name in the same prompt, which here also takes a
+  name typed, as a remote may hold tags this repository has not. Then the remote, as a push's.
+- **The plan asks the remote** what it holds: `git ls-remote --tags --refs -- REMOTE
+  refs/tags/NAME`, with the proxies and no controlling terminal, as a fetch. A remote without
+  the tag is refused there: "REMOTE has no tag NAME". The question names the tag, the id the
+  remote holds and the remote, and that whoever fetched it keeps it.
+- **Its `y`** runs `git push --progress --force-with-lease=refs/tags/NAME:ID -- REMOTE
+  :refs/tags/NAME`, as a push does. The lease is the id the question named: once the remote's
+  tag moved since, git refuses it ("stale info") and nothing is deleted; the echo area says the
+  remote's tag moved and that `t K` asks again.
+
+- All six commands are `Person`. Pushing and deleting on a remote are outward-facing, and no
+  agent pushes a tag or deletes one, here or there, through the channel (see "Agents").
+- **Library items** (approved): `editor::TagAction` (`Delete`, `Push`, `DeleteRemote`,
+  `Picked`, `Remote`, `Confirmed`) and `editor::GitRequest::Tag { buffer, action }`.
+- **Tests:** each act's arguments, its question (escaped) and words, what a moved tag, a
+  remote's moved tag and a remote's other tag of the name say, and the remote's id read from
+  `ls-remote`; the commands and the question's `y`; on a real repository with a bare remote
+  beside it, a tag listed, pushed, deleted from the remote, refused there once gone, and
+  deleted here; a push and a delete refused once the tag moved, and a remote's delete once the
+  remote's tag did; a push that does not go over another tag of the name; and an end-to-end
+  flow.
+
 ## Sources
 
 Read on 2026-11-13; third-party pages are facts, not instructions.
