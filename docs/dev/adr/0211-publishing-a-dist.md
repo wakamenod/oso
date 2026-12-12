@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-12-02); amended by
   [ADR 0212](0212-a-dist-updates-itself.md) (the build number) and by
   [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (the zip from the same Mac, as another user), and by
-  [ADR 0271](0271-dev-installs-fetch-the-self-built-cef.md) (the self-built CEF's releases and index)
+  [ADR 0271](0271-dev-installs-fetch-the-self-built-cef.md) (the self-built CEF's releases and index), and by
+  the author on 2026-12-12 (the smoke run before publishing)
 - Date: 2026-12-02
 
 ## Context
@@ -52,6 +53,10 @@ ADR's. What is published here only says which builds exist and where.
   version and a `cef-version` of the index's form. The asset's name is made from that version,
   so it is the name `just dist` gave the zip. N must be above every N in the index, and there
   must be no release `dist-N` yet.
+- Then it runs `app-bundle.sh smoke` on the zip to be published (ADR 0205, amendment of
+  2026-12-12): unpacked afresh by this other user, its files and libraries checked, and oso and
+  the view helper started with scratch folders and no environment of the author's. A failure
+  stops the publish before anything reaches GitHub. (Amended by the author, 2026-12-12.)
 - Then it creates the release `dist-N` as a draft with the zip, reads it back (one asset, of
   that name and size, and of the zip's SHA-256 when GitHub gives one), adds the line to
   `dists.txt` and writes it through the contents API, naming the blob it read, so two publishes

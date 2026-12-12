@@ -4,11 +4,12 @@
 #
 #   dist-publish.sh publish N
 #       Takes dist-N's zip from the dist user (`ssh oso-dist get dist-N`), checks it again here,
-#       and publishes it to the private repository with the author's own `gh` login: a draft
-#       release dist-N with the zip, the line added to dists.txt, then the release made
-#       public. OSO_DIST_HOST names the ssh destination (dist@oso-dist) and OSO_DIST_REPOSITORY
-#       the private repository (OWNER/DISTS); neither is in this repository. Each the
-#       environment leaves unset or empty is taken from ~/.config/oso/dist.env (dist-env.sh).
+#       runs app-bundle.sh's smoke on it, and publishes it to the private repository with the
+#       author's own `gh` login: a draft release dist-N with the zip, the line added to
+#       dists.txt, then the release made public. OSO_DIST_HOST names the ssh destination
+#       (dist@oso-dist) and OSO_DIST_REPOSITORY the private repository (OWNER/DISTS); neither
+#       is in this repository. Each the environment leaves unset or empty is taken from
+#       ~/.config/oso/dist.env (dist-env.sh).
 #   dist-publish.sh index-add INDEX LINE
 #       Checks the index INDEX (an empty path for none yet) and the line LINE, and prints the
 #       index with LINE added. Fails, saying why, when either does not fit the format or N is
@@ -155,6 +156,9 @@ publish() {
     [[ "$cef" =~ ^$cef_re$ ]] || die "the app's cef-version does not fit"
     zip=$work/oso-$version-arm64.zip
     mv "$work/download.zip" "$zip"
+    # The very bytes published, unpacked afresh by this other user and started with scratch
+    # folders (ADR 0211).
+    "$(dirname "${BASH_SOURCE[0]}")/app-bundle.sh" smoke "$zip"
     sum=$(shasum -a 256 "$zip" | cut -d ' ' -f 1)
 
     # The index as it is now, and the blob it was read at.

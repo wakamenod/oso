@@ -4,8 +4,9 @@
   (`just install-devid`) and on 2026-12-02 (`just dist` with the browser), and by
   [ADR 0212](0212-a-dist-updates-itself.md) (`OSO_DIST_NUMBER`) and by
   [ADR 0266](0266-shipping-a-cef-we-build-ourselves.md) (a self-built CEF) and by
-  [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (the build on the author's MacBook); step 1 (the hardened
-  runtime on every install) built; step 2 (`just dist`) built
+  [ADR 0272](0272-building-the-dist-on-the-authors-macbook.md) (the build on the author's MacBook), and by the author on
+  2026-12-12 (a smoke run of the zip); step 1 (the hardened runtime on every install) built;
+  step 2 (`just dist`) built
 - Date: 2026-11-30
 
 ## Context
@@ -178,6 +179,51 @@ made.
   one a newer oso build brings.
 - **New public items:** `oso_browser::update::{is_distribution, DISTRIBUTION_SAYS}` and
   `Report::whole_app`.
+
+### Amendment: a smoke run of the zip (the author, 2026-12-12)
+
+The signature, the ticket and Gatekeeper's verdict say the zip is the one signed, not that
+the app starts: a framework left out or a library named by a path that leads nowhere would
+show only on the person's Mac. So `just dist`, after zipping the stapled app and before the
+zip goes into `target/dist`, runs `app-bundle.sh smoke` on the zip, and a failure stops the
+dist there, so the dist build leaves no zip to publish:
+
+- It checks the zip as `check-zip` does and unpacks it as an install does (`ditto -x -k` with
+  no resource forks, extended attributes, quarantine or ACLs) into a new scratch directory,
+  which goes whatever the end. The zip must hold `oso.app` alone.
+- **Files:** `oso`, the view helper, `Info.plist`, the icon, `cef-version`, `cef-source`,
+  `distribution`, both helper apps' executables and `Info.plist`, and the CEF framework's
+  library and `Libraries/libcef_sandbox.dylib`, the files oso and the helpers open. Other files
+  of the framework are CEF's to name, and Chromium reports their lack only when the browser
+  starts.
+- **Libraries:** every library each Mach-O names (`otool -l`: `LC_LOAD_DYLIB` and its weak,
+  re-export, upward and lazy kinds) is under `/usr/lib/` or `/System/Library/`, or a file
+  inside the app, through `@loader_path`, `@executable_path` (oso's or a helper app's folder)
+  or `@rpath` (the Mach-O's own `LC_RPATH`s and the executables'). This reaches the framework
+  and the helpers, which no run below loads. otool reads each from its input, as it takes a
+  path ending in `)`, such as `oso Helper (Renderer)`'s, for a member of an archive.
+- **Runs:** `oso --help` must print the usage and end with 0, `oso shell-integration zsh` must
+  print a script and end with 0, and the view helper, with no channel at descriptor 3, must end
+  with its own status 2, so its code ran before any sandbox. Each runs under `env -i` with only
+  a scratch `HOME`, `OSO_STATE_DIR`, `XDG_CONFIG_HOME`, `CLAUDE_CONFIG_DIR` and `TMPDIR`,
+  `PATH=/usr/bin:/bin` and `LANG=C`, with no input and descriptor 3 closed, for at most 30 s,
+  and the scratch folders must still be empty afterwards. A failure says how the run ended
+  (its status, the signal, or the limit) and the first 20 lines of its error output, where
+  the loader names a library it cannot find.
+- It checks no signature, which the recipe has checked by then, and loads no CEF: oso opens
+  the framework only when a browser pane opens. Loading it from no window would take a command
+  of oso's own, left to a later decision.
+- `dist-publish.sh` runs the same smoke before it publishes (ADR 0211).
+- `app-bundle-test.sh` tests it on bundles of stand-ins it compiles with `cc`: a whole app; a
+  missing file of four kinds; a library named by `@rpath` and not shipped, by oso and by the
+  renderer helper, and shipped; one by
+  an absolute path outside the system; `--help` that fails, crashes, or hangs; a view helper
+  that does not stop for want of its channel; a run that writes into its home; a zip with more
+  than `oso.app`; the caller's environment and descriptor 3, which a run must not see; and the
+  scratch directory gone after a pass and a failure. The smoke runs under the system's bash
+  3.2, which the dist build's PATH gives. By hand it passed on a zip of a local release
+  build (oso, the view helper and the browser helper, signed ad hoc, a stand-in framework), with
+  Xcode's otool and the Command Line Tools'.
 
 ### CI
 

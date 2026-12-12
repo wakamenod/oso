@@ -2065,6 +2065,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   one it signed with exactly its entitlements, and that Gatekeeper takes it as
   notarized. Credentials pass only as the profile's name; codesign's,
   notarytool's and spctl's output, which name the identity, is not printed.
+  Then it unpacks the zip afresh and smoke-runs it (`app-bundle.sh smoke`,
+  ADR 0205, amendment of 2026-12-12): every library each Mach-O names must be
+  the system's or a file in the app, and `oso --help`, `oso shell-integration
+  zsh` and the view helper with no channel run under `env -i` with a scratch
+  HOME, OSO_STATE_DIR, XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR and TMPDIR, no input,
+  descriptor 3 closed and a 30 s limit, so no run sees the builder's home,
+  settings or environment, and none may write there. The scratch
+  directory goes whatever the end. `dist-publish` runs the same smoke on the
+  bytes it publishes, as the author's user.
   CI neither signs nor notarizes. A dist holds `Contents/Resources/distribution`,
   and its CEF updater then only reads the list: no build is fetched, kept or
   signed on a Mac that holds no key.
@@ -2102,7 +2111,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   GitHub credentials. It checks the zip again as another user than the one
   that made it
   (the signature, the ticket, Gatekeeper's "Notarized Developer ID", the dist
-  mark, the version), then publishes it to a private repository with the
+  mark, the version, and the smoke run above), then publishes it to a private repository with the
   author's own `gh` login: a draft release, read back, the line added to
   `dists.txt` naming the blob it read, then the release made public. The index
   is printable ASCII of a strict form, at most 64 KiB; one bad line makes it
