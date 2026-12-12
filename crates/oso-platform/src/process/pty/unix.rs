@@ -311,47 +311,59 @@ impl Master {
         writable: bool,
         timeout: Option<Duration>,
     ) -> io::Result<Ready> {
-        let mut fds = [
-            libc::pollfd {
-                fd: self.0.as_raw_fd(),
-                events: libc::POLLIN | if writable { libc::POLLOUT } else { 0 },
-                revents: 0,
-            },
-            libc::pollfd {
-                fd: wakeup.reader.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            },
-        ];
-        let timeout = timeout.map_or(-1, |timeout| {
-            // Rounded up, so a short wait does not spin.
-            let millis = timeout.as_nanos().div_ceil(1_000_000);
-            libc::c_int::try_from(millis).unwrap_or(libc::c_int::MAX)
-        });
-        // SAFETY: `fds` holds `fds.len()` initialized `pollfd`s, which `poll` reads
-        // and whose `revents` it writes, and lives across the call.
-        let ready = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, timeout) };
-        if ready < 0 {
-            let error = io::Error::last_os_error();
-            return match error.kind() {
-                io::ErrorKind::Interrupted => Ok(Ready::default()),
-                _ => Err(error),
-            };
-        }
-        let [master, wake] = fds.map(|fd| fd.revents);
-        if (master | wake) & libc::POLLNVAL != 0 {
-            return Err(io::Error::other("a descriptor waited for is not open"));
-        }
-        let woken = wake & libc::POLLIN != 0;
-        if woken {
-            wakeup.drain()?;
-        }
-        Ok(Ready {
-            readable: master & (libc::POLLIN | libc::POLLHUP | libc::POLLERR) != 0,
-            writable: master & libc::POLLOUT != 0,
-            woken,
-        })
+        wait_fd(self.0.as_raw_fd(), wakeup, writable, timeout)
     }
+}
+
+/// Waits until `fd` can be read (or has ended), can be written if `writable` is asked for, or
+/// `wakeup` is woken, or `timeout` passes; forever if it is `None`. Empties `wakeup`. A signal
+/// may end the wait early with nothing ready. The caller keeps `fd` open across the call.
+pub(super) fn wait_fd(
+    fd: std::os::fd::RawFd,
+    wakeup: &Wakeup,
+    writable: bool,
+    timeout: Option<Duration>,
+) -> io::Result<Ready> {
+    let mut fds = [
+        libc::pollfd {
+            fd,
+            events: libc::POLLIN | if writable { libc::POLLOUT } else { 0 },
+            revents: 0,
+        },
+        libc::pollfd {
+            fd: wakeup.reader.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        },
+    ];
+    let timeout = timeout.map_or(-1, |timeout| {
+        // Rounded up, so a short wait does not spin.
+        let millis = timeout.as_nanos().div_ceil(1_000_000);
+        libc::c_int::try_from(millis).unwrap_or(libc::c_int::MAX)
+    });
+    // SAFETY: `fds` holds `fds.len()` initialized `pollfd`s, which `poll` reads
+    // and whose `revents` it writes, and lives across the call.
+    let ready = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, timeout) };
+    if ready < 0 {
+        let error = io::Error::last_os_error();
+        return match error.kind() {
+            io::ErrorKind::Interrupted => Ok(Ready::default()),
+            _ => Err(error),
+        };
+    }
+    let [watched, wake] = fds.map(|fd| fd.revents);
+    if (watched | wake) & libc::POLLNVAL != 0 {
+        return Err(io::Error::other("a descriptor waited for is not open"));
+    }
+    let woken = wake & libc::POLLIN != 0;
+    if woken {
+        wakeup.drain()?;
+    }
+    Ok(Ready {
+        readable: watched & (libc::POLLIN | libc::POLLHUP | libc::POLLERR) != 0,
+        writable: watched & libc::POLLOUT != 0,
+        woken,
+    })
 }
 
 pub(super) fn wake_pair() -> io::Result<(Waker, Wakeup)> {

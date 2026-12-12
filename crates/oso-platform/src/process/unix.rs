@@ -510,22 +510,11 @@ impl Process {
         if self.status.is_some() || self.gone {
             return Ok(());
         }
-        let number = match signal {
-            Signal::Interrupt => libc::SIGINT,
-            Signal::Terminate => libc::SIGTERM,
-            Signal::Kill => libc::SIGKILL,
-        };
         // A negative ID names the group whose ID it is: the child's own, as it leads one.
-        let target = if group { -self.pid } else { self.pid };
-        // SAFETY: `kill` takes and returns plain numbers, and `pid` is this child's, which has
-        // not been waited for, here or, as `ECHILD` would have said, elsewhere, so no other
-        // process can have it, nor another group its ID: an ID stays taken while its process
-        // is unreaped.
-        if unsafe { libc::kill(target, number) } == 0 {
-            Ok(())
-        } else {
-            Err(io::Error::last_os_error())
-        }
+        // `pid` is this child's, which has not been waited for, here or, as `ECHILD` would
+        // have said, elsewhere, so no other process can have it, nor another group its ID: an
+        // ID stays taken while its process is unreaped.
+        super::signal::send(if group { -self.pid } else { self.pid }, signal)
     }
 
     /// How the child ended, waiting for it unless `flags` say not to; `None` if it runs.

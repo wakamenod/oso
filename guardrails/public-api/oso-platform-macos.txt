@@ -584,6 +584,7 @@ pub struct oso_platform::process::pty::Wakeup(_)
 impl core::fmt::Debug for oso_platform::process::pty::Wakeup
 pub fn oso_platform::process::pty::Wakeup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn oso_platform::process::pty::open(oso_platform::process::pty::Size) -> std::io::error::Result<(oso_platform::process::pty::Master, oso_platform::process::pty::Slave)>
+pub fn oso_platform::process::pty::wait_readable(std::os::fd::owned::BorrowedFd<'_>, &oso_platform::process::pty::Wakeup, core::option::Option<core::time::Duration>) -> std::io::error::Result<oso_platform::process::pty::Ready>
 pub fn oso_platform::process::pty::wake_pair() -> std::io::error::Result<(oso_platform::process::pty::Waker, oso_platform::process::pty::Wakeup)>
 pub enum oso_platform::process::Signal
 pub oso_platform::process::Signal::Interrupt
@@ -628,6 +629,23 @@ impl core::fmt::Debug for oso_platform::process::Source
 pub fn oso_platform::process::Source::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::process::Source
 impl core::marker::StructuralPartialEq for oso_platform::process::Source
+pub struct oso_platform::process::Carried
+impl oso_platform::process::Carried
+pub fn oso_platform::process::Carried::id(&self) -> u32
+pub fn oso_platform::process::Carried::new(u32, std::time::SystemTime) -> Self
+pub fn oso_platform::process::Carried::runs(&self) -> std::io::error::Result<bool>
+pub fn oso_platform::process::Carried::signal(&self, oso_platform::process::Signal) -> std::io::error::Result<()>
+pub fn oso_platform::process::Carried::signal_group(&self, oso_platform::process::Signal) -> std::io::error::Result<()>
+pub fn oso_platform::process::Carried::started(&self) -> std::time::SystemTime
+impl core::clone::Clone for oso_platform::process::Carried
+pub fn oso_platform::process::Carried::clone(&self) -> oso_platform::process::Carried
+impl core::cmp::Eq for oso_platform::process::Carried
+impl core::cmp::PartialEq for oso_platform::process::Carried
+pub fn oso_platform::process::Carried::eq(&self, &oso_platform::process::Carried) -> bool
+impl core::fmt::Debug for oso_platform::process::Carried
+pub fn oso_platform::process::Carried::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::process::Carried
+impl core::marker::StructuralPartialEq for oso_platform::process::Carried
 pub struct oso_platform::process::Child
 pub oso_platform::process::Child::stderr: core::option::Option<std::process::ChildStderr>
 pub oso_platform::process::Child::stdin: core::option::Option<std::process::ChildStdin>

@@ -19,6 +19,9 @@
 //!   values.
 //! - [`account_shell`] reads the account's login shell from the user database.
 //! - [`start_time`] says when a process started, by its ID (ADR 0121).
+//! - [`Carried`] is a process this one did not start, known by its ID and when it started:
+//!   a native session's `claude` handed over at `oso-restart`, which it looks at and signals
+//!   only while that process still has the start it had (ADR 0281).
 //! - [`terminate_parent`] asks this process's own parent to end, only while it is its parent
 //!   (ADR 0151, step 2).
 //! - The system's opener starts on an `https` address ([`open_link`], ADR 0127), one kept out
@@ -39,11 +42,14 @@
 
 #[cfg(unix)]
 mod account;
+mod carried;
 mod child;
 mod opener;
 #[cfg(unix)]
 mod parent;
 pub mod pty;
+#[cfg(unix)]
+mod signal;
 mod started;
 #[cfg(unix)]
 mod unix;
@@ -57,6 +63,7 @@ use other as imp;
 #[cfg(unix)]
 use unix as imp;
 
+pub use carried::Carried;
 pub use child::Child;
 pub use opener::{
     open_file_in_viewer, open_in_brave, open_link, open_link_unlogged, open_loopback_link,
