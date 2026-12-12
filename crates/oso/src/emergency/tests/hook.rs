@@ -289,3 +289,39 @@ fn a_second_panic_under_one_command_writes_the_copies_as_the_process_is_going() 
     );
     drop(boundary);
 }
+
+#[test]
+fn only_a_panic_that_ends_the_process_leaves_a_record_and_it_quotes_no_text() {
+    let scratch = Scratch::new();
+    let records = scratch.0.join("crashes");
+    let emergency =
+        crate::emergency::Emergency::keeping_records(Some(scratch.copies()), Some(records.clone()));
+    emergency
+        .publisher()
+        .publish(&scratch_editor("a secret draft"));
+    let shared = &emergency.shared;
+
+    let publisher = emergency.publisher();
+    let boundary = publisher.enter_command("test");
+    on_panic(shared, "here:1:1".to_owned(), io::sink());
+    drop(boundary);
+    let other = Arc::clone(shared);
+    std::thread::spawn(move || on_panic(&other, "here:1:1".to_owned(), io::sink()))
+        .join()
+        .unwrap();
+    assert!(
+        !records.exists(),
+        "a caught panic and another thread's leave none"
+    );
+
+    on_panic(shared, "here:2:2".to_owned(), io::sink());
+    let found: Vec<_> = std::fs::read_dir(&records)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(found.len(), 1, "{found:?}");
+    let record = std::fs::read_to_string(&found[0]).unwrap();
+    assert!(record.contains("\nwhat panic\n"), "{record}");
+    assert!(record.contains("\nat here:2:2\n"), "{record}");
+    assert!(!record.contains("a secret draft"), "{record}");
+}

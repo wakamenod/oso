@@ -129,7 +129,7 @@ fn main() {
     // And its identity, which a file put in its place is told from (ADR 0133, step 4).
     let own_binary =
         (restart.binary.as_deref()).and_then(|path| carry::notice::Identity::of(path).ok());
-    let emergency = Emergency::new(emergency_directory);
+    let emergency = Emergency::keeping_records(emergency_directory, emergency::record_directory());
     emergency.install_hook();
     emergency.start_watchdog(hang_after.unwrap_or(emergency::HANG));
     app::run(started, |waker| {

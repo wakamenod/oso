@@ -47,7 +47,9 @@ often, so it must rebuild within 2 s.
   there may hold text in a message or a log. A path in a `.meta` is never used to touch a file.
   `busy` marks how long the UI thread has been handling an event, and the last command it ran
   there, and logs a stall of 250 ms or more as it ends (ADR 0279). `watchdog` writes the copies
-  when that mark has stood for 5 s, and removes them once the UI thread is back.
+  when that mark has stood for 5 s, and removes them once the UI thread is back. `record` keeps
+  a crash record of a panic that ends the process, or of a hang, with no text, and announces it
+  once at the next start.
 - `src/config/` reads the user configuration file and turns its text into the user keymap and
   settings (ADR 0108, ADR 0110), and reads and writes the record of trusted projects beside it
   (`config/trust.rs`, ADR 0114). `config/checked.rs` reads each such file, and one the

@@ -46,6 +46,8 @@ mod hook;
 mod meta;
 mod offer;
 mod publish;
+mod record;
+mod report;
 mod watchdog;
 mod write;
 
@@ -53,6 +55,8 @@ pub use busy::{BusyScope, Phase};
 pub use copies::open_copy;
 pub use offer::{CopiesEvent, CopyLoad, CopyWork, Offer};
 pub use publish::Publisher;
+pub use record::directory as record_directory;
+use report::{Report, plural};
 pub use watchdog::HANG;
 
 /// How long writing the copies may show no progress before oso goes on without them. A
@@ -83,9 +87,17 @@ pub struct Emergency {
 }
 
 impl Emergency {
-    /// State for this thread, the UI thread, with its copies going to `directory`, if a
-    /// place for them could be told. Nothing touches the disk until they are needed.
+    /// [`Emergency::keeping_records`] with no crash record, for tests: one written there would
+    /// go to the person's state directory.
+    #[cfg(test)]
     pub fn new(directory: Option<PathBuf>) -> Self {
+        Self::keeping_records(directory, None)
+    }
+
+    /// State for this thread, the UI thread, with its copies going to `directory`, if a
+    /// place for them could be told, and a record of a panic that ends the process, or of a
+    /// hang, to `records` (ADR 0279). Nothing touches the disk until they are needed.
+    pub fn keeping_records(directory: Option<PathBuf>, records: Option<PathBuf>) -> Self {
         Self {
             shared: Arc::new(Shared {
                 ui_thread: thread::current().id(),
@@ -96,6 +108,7 @@ impl Emergency {
                 hang: Mutex::default(),
                 agreement: AgreementCell::default(),
                 directory,
+                records,
                 state: Mutex::default(),
             }),
         }
@@ -125,16 +138,18 @@ impl Emergency {
 
     /// Finds out on a thread of its own, soon after startup, whether copies could be written,
     /// and tells `report` if not, as finding out at the crash loses the text, then looks for
-    /// copies waiting to be offered, for the buffers in `editor`, and tells `found`. Creates
-    /// nothing. One thread does both, so that startup gains no second one.
+    /// copies waiting to be offered, for the buffers in `editor`, and tells `found`, then tells
+    /// `report` of a crash record not yet announced (ADR 0279). Creates nothing. One thread does
+    /// it all, so that startup gains no second one.
     pub fn check_directory(
         &self,
         editor: &Editor,
-        report: impl FnOnce(String) + Send + 'static,
+        report: impl Fn(String) + Send + 'static,
         found: impl FnOnce(CopiesEvent) + Send + 'static,
     ) {
         let targets = copies::targets_of(editor);
         let directory = self.shared.directory.clone();
+        let records = self.shared.records.clone();
         // With no thread there is no finding out now, and a crash still says why.
         let _ = thread::Builder::new()
             .name("oso-emergency-check".into())
@@ -149,6 +164,10 @@ impl Emergency {
                     recovered: Vec::new(),
                 };
                 found(CopiesEvent::Scan(Box::new(copies::caught_scan(&request))));
+                // What ended or held the last run, said once (ADR 0279).
+                if let Some(said) = records.as_deref().and_then(record::announce) {
+                    report(said);
+                }
             });
     }
 
@@ -200,6 +219,8 @@ struct Shared {
     /// What this instance has agreed to lose.
     agreement: AgreementCell,
     directory: Option<PathBuf>,
+    /// Where a record of a panic that ends the process, or of a hang, goes (ADR 0279).
+    records: Option<PathBuf>,
     /// Only the UI thread writes this, moving things while it holds the lock, and a hook
     /// only ever tries to take it. So it never blocks, and nothing under it can panic.
     state: Mutex<State>,
@@ -262,30 +283,6 @@ impl Why {
     }
 }
 
-/// How writing the copies went. Holds no text, so it is safe to print.
-#[derive(Debug, Default, PartialEq, Eq)]
-struct Report {
-    directory: Option<PathBuf>,
-    wrote: usize,
-    /// Copies wanted that are not on disk.
-    failed: usize,
-    /// Buffers at risk whose verdict forbids a copy.
-    withheld: usize,
-    /// Why some or all were not written.
-    problem: Option<String>,
-}
-
-impl Report {
-    fn is_empty(&self) -> bool {
-        self.wrote == 0 && self.failed == 0 && self.withheld == 0 && self.problem.is_none()
-    }
-}
-
-/// The plural of `copy` or `buffer` after `count`.
-fn plural(count: usize, one: &'static str, many: &'static str) -> &'static str {
-    if count == 1 { one } else { many }
-}
-
 /// Starts what an offer needs on a thread of its own, and hands what comes of it to `report`.
 /// A thread that cannot start costs that much of the offer, and nothing else.
 pub fn spawn_work(work: CopyWork, report: impl FnOnce(CopiesEvent) + Send + 'static) {
@@ -308,39 +305,6 @@ pub fn spawn_work(work: CopyWork, report: impl FnOnce(CopiesEvent) + Send + 'sta
     };
     if let Err(e) = spawned {
         log::warn!("cannot start a thread for emergency copies: {e}");
-    }
-}
-
-impl std::fmt::Display for Report {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut lines: Vec<String> = Vec::new();
-        if self.wrote > 0 {
-            let place = self.directory.as_deref().unwrap_or(Path::new("?"));
-            lines.push(format!(
-                "oso wrote {} emergency {} in {}",
-                self.wrote,
-                plural(self.wrote, "copy", "copies"),
-                place.display()
-            ));
-        }
-        if self.failed > 0 {
-            lines.push(format!(
-                "oso could not write {} emergency {}, and that text is lost",
-                self.failed,
-                plural(self.failed, "copy", "copies"),
-            ));
-        }
-        if let Some(problem) = &self.problem {
-            lines.push(format!("oso: {problem}"));
-        }
-        if self.withheld > 0 {
-            lines.push(format!(
-                "oso wrote no copy of {} unsaved {} that may hold secrets",
-                self.withheld,
-                plural(self.withheld, "buffer", "buffers"),
-            ));
-        }
-        f.write_str(&lines.join("\n"))
     }
 }
 

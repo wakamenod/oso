@@ -16,9 +16,9 @@ impl App {
         let (report, found) = (self.waker.clone(), self.waker.clone());
         self.emergency.check_directory(
             &self.editor,
-            move |problem| {
+            move |notice| {
                 // It fails only once the event loop is gone, when there is nobody to tell.
-                let _ = report.send(UserEvent::NoEmergencyCopies(problem));
+                let _ = report.send(UserEvent::EmergencyNotice(notice));
             },
             move |event| {
                 let _ = found.send(UserEvent::Copies(event));

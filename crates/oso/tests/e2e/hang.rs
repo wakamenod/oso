@@ -6,6 +6,7 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use super::crash_record::assert_private_record;
 use super::harness::{App, FAKE_SECRET, Scratch, emergency_dir};
 use super::{FAKE_TEXT, assert_no_secret, copy_with, read_copies, typing};
 
@@ -85,17 +86,28 @@ fn a_hang_writes_copies_that_go_once_the_ui_thread_is_back() {
             .as_str()
             .is_some_and(|echo| echo.starts_with("oso was stuck for"))
     });
+    let echo = state["echo"].as_str().unwrap_or_default();
+    let (said, record) = (echo.split_once(" s in "))
+        .and_then(|(_, what)| what.split_once(" Record: "))
+        .expect("the notice names what hung and its record");
     assert_eq!(
-        state["echo"]
-            .as_str()
-            .and_then(|echo| echo.split_once(" s in "))
-            .map(|(_, what)| what),
-        Some("an event from a thread, which ran dev-stall. Please report it."),
+        said,
+        "an event from a thread, which ran dev-stall. Please report it."
     );
     assert!(
         until(|| !has_a_copy(&directory) && read_copies(&directory).is_empty()),
         "the copies of a hang that ended stay"
     );
+
+    // Its record stays, says when the hang ended, and is not announced again (ADR 0279).
+    let records = scratch.path().join("state").join("crashes");
+    let record = Path::new(record);
+    assert_eq!(record.parent(), Some(records.as_path()));
+    assert!(
+        until(|| std::fs::read_to_string(record).is_ok_and(|text| text.contains("\nended "))),
+        "the record says when the hang ended"
+    );
+    assert_private_record(record);
 
     let log = app.stop_and_read_log();
     assert_no_secret(&log, "the log");

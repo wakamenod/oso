@@ -10,11 +10,14 @@
 //! buffer whose verdict forbids a copy gets none. It never waits on a lock the UI thread may
 //! hold. Once the UI thread is back, the copies of that hang are removed, as the text is live
 //! again, and the person is told. A copy stays only if the UI thread never comes back.
+//! Each hang also leaves a crash record (`record`), which says when it ended once it has, and
+//! which the next start announces only if it never did.
 //!
 //! The hook and the ending write copies themselves and wait on purpose, so they stand the
 //! watchdog down first. Then it never writes again.
 
 use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, PoisonError};
 use std::thread;
@@ -23,7 +26,7 @@ use std::time::{Duration, Instant, SystemTime};
 use oso_core::buffer::{BufferId, ContentId};
 
 use super::copies::remove_copy;
-use super::{Emergency, LIMITS, Report, Shared, Why, Written, hook, write};
+use super::{Emergency, LIMITS, Report, Shared, Why, Written, hook, record, write};
 
 /// How long the UI thread may be in one event before the watchdog writes copies.
 pub const HANG: Duration = Duration::from_secs(5);
@@ -39,6 +42,8 @@ pub(super) struct Hang {
     what: String,
     /// The states it wrote, and their stems.
     written: Vec<Written>,
+    /// Its crash records, which say when it ended once it has.
+    records: Vec<PathBuf>,
 }
 
 impl Emergency {
@@ -78,20 +83,26 @@ impl Emergency {
             .unwrap_or_else(PoisonError::into_inner)
             .written)
             .retain(|state| !states.contains(state));
-        if let (Some(directory), false) = (shared.directory.clone(), hang.written.is_empty()) {
-            let stems: Vec<String> = hang.written.into_iter().map(|w| w.stem).collect();
-            let removing = thread::Builder::new()
-                .name("oso-copies".into())
-                .spawn(move || remove_hang_copies(&directory, &stems));
-            if let Err(e) = removing {
-                log::warn!("cannot start a thread to remove a hang's emergency copies: {e}");
-            }
-        }
-        Some(format!(
+        let mut said = format!(
             "oso was stuck for {} s in {}. Please report it.",
             took.as_secs(),
             hang.what
-        ))
+        );
+        if let Some(seen) = hang.records.last().and_then(|path| record::seen_path(path)) {
+            said.push_str(&format!(" Record: {}", seen.display()));
+        }
+        let directory = shared.directory.clone();
+        let stems: Vec<String> = hang.written.into_iter().map(|w| w.stem).collect();
+        let records = hang.records;
+        if !stems.is_empty() || !records.is_empty() {
+            let ending = thread::Builder::new()
+                .name("oso-copies".into())
+                .spawn(move || end_hang(directory.as_deref(), &stems, &records));
+            if let Err(e) = ending {
+                log::warn!("cannot start a thread to remove a hang's emergency copies: {e}");
+            }
+        }
+        Some(said)
     }
 }
 
@@ -136,16 +147,33 @@ fn on_hang(shared: &Shared, since: u64) -> bool {
         return false;
     };
     let seconds = shared.busy.ran_for(since, Instant::now()).as_secs();
-    let line = hang_line(seconds, &what, &report);
+    let mut line = hang_line(seconds, &what, &report);
+    let record = (shared.records.as_deref())
+        .map(|records| record::write_hang(records, &what, seconds, SystemTime::now()));
+    let record = match record {
+        Some(Ok(path)) => {
+            line.push_str(&format!("\noso: the crash record is {}", path.display()));
+            Some(path)
+        }
+        Some(Err(e)) => {
+            line.push_str(&format!("\noso: wrote no crash record: {e}"));
+            None
+        }
+        None => None,
+    };
     // A hang before the UI thread came back from an earlier one keeps that one's copies listed,
     // to be removed with these.
     let mut hang = shared.hang.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut all = hang.take().map_or_else(Vec::new, |earlier| earlier.written);
+    let (mut all, mut records) = hang.take().map_or_else(Default::default, |earlier| {
+        (earlier.written, earlier.records)
+    });
     all.extend(written);
+    records.extend(record);
     *hang = Some(Hang {
         since,
         what,
         written: all,
+        records,
     });
     drop(hang);
     hook::say_to(io::stderr(), move || line, hook::SAY_LIMIT);
@@ -165,9 +193,18 @@ pub(super) fn hang_line(seconds: u64, what: &str, report: &Report) -> String {
     line
 }
 
-/// Removes the copies under `stems`, each one's metadata first, so that one cut short is
-/// never taken for whole.
-fn remove_hang_copies(directory: &std::path::Path, stems: &[String]) {
+/// Removes the copies under `stems` in `directory`, each one's metadata first, so that one cut
+/// short is never taken for whole, and says in each of `records` when the hang ended.
+fn end_hang(directory: Option<&Path>, stems: &[String], records: &[PathBuf]) {
+    let now = SystemTime::now();
+    for path in records {
+        if let Err(e) = record::hang_ended(path, now) {
+            log::warn!("cannot mark the crash record of a hang that ended: {e}");
+        }
+    }
+    let Some(directory) = directory else {
+        return;
+    };
     for stem in stems {
         let text = directory.join(format!("{stem}.txt"));
         let meta = directory.join(format!("{stem}.meta"));
