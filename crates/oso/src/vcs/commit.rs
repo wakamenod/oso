@@ -150,6 +150,24 @@ pub(crate) fn moved(kind: CommitKind, was: &Head, now: &Head, kept: bool) -> Opt
     }
 }
 
+/// What a commit of `kind` says when git failed because `HEAD` moved from `was` to `now` while
+/// the hooks ran: git writes the new commit only if `HEAD` is still where it began, so nothing
+/// was committed.
+pub(crate) fn moved_while_hooks_ran(kind: CommitKind, was: &Head, now: &Head) -> String {
+    let (was, now) = if was.branch == now.branch {
+        (
+            short(was.id.as_deref()).to_owned(),
+            short(now.id.as_deref()).to_owned(),
+        )
+    } else {
+        (on(was.branch.as_deref()), on(now.branch.as_deref()))
+    };
+    format!(
+        "HEAD moved while the hooks ran (was {was}, now {now}); nothing was committed: {}",
+        again(kind)
+    )
+}
+
 /// What a refusal of the commit `kind` says the person can do.
 fn again(kind: CommitKind) -> &'static str {
     match kind {

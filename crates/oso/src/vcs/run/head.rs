@@ -6,7 +6,8 @@
 //!
 //! - The check is made just before git starts. From there git itself holds `HEAD`: a commit
 //!   reads it once as it begins and writes the new one only if `HEAD` is still that commit, so
-//!   a move while the hooks run fails git, not the person's commit.
+//!   a move while the hooks run fails git, not the person's commit. That failure is read
+//!   again afterwards and said as such, not as a hook's.
 
 use std::ffi::OsStr;
 
@@ -43,19 +44,27 @@ pub(super) fn read(git: &Git) -> Result<Head, String> {
 
 /// Refuses the commit `kind`, asked for with `HEAD` at `was`, if `HEAD` moved since as
 /// [`commit::moved`] says; `target` is a fixup's or a squash's commit, which must still be
-/// under `HEAD`.
+/// under `HEAD`. Gives where `HEAD` is, which git begins on.
 pub(super) fn check(
     git: &Git,
     kind: CommitKind,
     was: &Head,
     target: Option<&str>,
-) -> Result<(), String> {
+) -> Result<Head, String> {
     let now = read(git)?;
     let kept = match (target, now.id.as_deref()) {
         (Some(target), Some(id)) if was.branch == now.branch => under(git, target, id)?,
         _ => true,
     };
-    commit::moved(kind, was, &now, kept).map_or(Ok(()), Err)
+    commit::moved(kind, was, &now, kept).map_or(Ok(now), Err)
+}
+
+/// Why the commit `kind`, begun with `HEAD` at `began`, failed, if `HEAD` has moved since: the
+/// hooks ran while it did, and git then refused to write the commit. `None` when `HEAD` is
+/// still there, or cannot be read.
+pub(super) fn moved_while_hooks_ran(git: &Git, kind: CommitKind, began: &Head) -> Option<String> {
+    let now = read(git).ok()?;
+    (now != *began).then(|| commit::moved_while_hooks_ran(kind, began, &now))
 }
 
 /// Whether the commit `target` is `head` or one of its ancestors.

@@ -338,3 +338,35 @@ fn any_commit_is_refused_on_another_branch_or_a_detached_head() {
         assert!(super::moved(kind, &detached, &other, true).is_some());
     }
 }
+
+#[test]
+fn a_move_while_the_hooks_ran_says_where_head_went_and_that_nothing_was_committed() {
+    let at = |id: &str, branch: Option<&str>| super::Head {
+        id: Some(id.to_owned()),
+        branch: branch.map(|name| name.as_bytes().to_vec()),
+    };
+    let began = at("1111111aaaa", Some("main"));
+    let said =
+        super::moved_while_hooks_ran(CommitKind::Amend, &began, &at("2222222bbbb", Some("main")));
+    assert_eq!(
+        said,
+        "HEAD moved while the hooks ran (was 1111111, now 2222222); nothing was committed: \
+         C-c C-k keeps the message for M-p, and c a asks again"
+    );
+    // Another branch, on one line, or a detached HEAD, is named as such.
+    let said = super::moved_while_hooks_ran(
+        CommitKind::Extend,
+        &began,
+        &at("1111111aaaa", Some("agent\nwork")),
+    );
+    assert!(
+        said.starts_with("HEAD moved while the hooks ran (was on main, now on agent"),
+        "{said}"
+    );
+    assert!(
+        !said.contains('\n') && said.ends_with("c e asks again"),
+        "{said}"
+    );
+    let said = super::moved_while_hooks_ran(CommitKind::New, &began, &at("1111111aaaa", None));
+    assert!(said.contains("(was on main, now detached)"), "{said}");
+}
