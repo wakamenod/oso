@@ -362,8 +362,8 @@ fn c_c_p_p_lists_the_projects_under_the_search_path_and_ret_opens_dired_at_the_r
 }
 
 /// The record's line for `root`, as `trust-project` writes it: by its path and its directory's
-/// volume UUID and inode where the system gives them (macOS), else its device and inode
-/// (ADR 0204).
+/// volume UUID and inode where the system gives them (macOS, ADR 0204), its device, inode and
+/// birth time on Linux where the file system gives one (ADR 0285), else its device and inode.
 fn record_line(root: &Path) -> String {
     use std::fmt::Write as _;
     use std::os::unix::fs::MetadataExt;
@@ -380,7 +380,16 @@ fn record_line(root: &Path) -> String {
             }
             format!("{path}\tvol={uuid} ino={inode}")
         }
-        None => format!("{path}\tdev={} ino={}", meta.dev(), meta.ino()),
+        None => {
+            let born = (meta.created().ok())
+                .filter(|_| cfg!(target_os = "linux"))
+                .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+                .and_then(|since| u64::try_from(since.as_nanos()).ok());
+            match born {
+                Some(born) => format!("{path}\tdev={} ino={} born={born}", meta.dev(), meta.ino()),
+                None => format!("{path}\tdev={} ino={}", meta.dev(), meta.ino()),
+            }
+        }
     }
 }
 
