@@ -147,6 +147,9 @@ pub(crate) enum RunEnd {
         said: String,
         hooks: Vec<&'static str>,
     },
+    /// git ran but committed nothing, as `HEAD` moved while the hooks ran: what the echo area
+    /// says. No hook is to blame, so no session is asked to fix it.
+    Moved(String),
     /// It was asked to stop, and did.
     Stopped,
     /// It did not start: why.
@@ -409,17 +412,18 @@ fn answer(
                 head,
             },
         ) => {
-            if let Err(why) = head::check(&git, kind, &head, target.as_deref()) {
-                return vec![ended(watch, RunEnd::Refused(why))];
-            }
-            let run = Commit {
-                git: git.with_own_hooks(&pass),
-                kind,
-                switches,
-                message,
-                target,
+            let end = match head::check(&git, kind, &head, target.as_deref()) {
+                Ok(began) => Commit {
+                    git: git.with_own_hooks(&pass),
+                    kind,
+                    switches,
+                    message,
+                    target,
+                    began,
+                }
+                .run(watch, &mut send),
+                Err(why) => RunEnd::Refused(why),
             };
-            let end = run.run(watch, &mut send);
             vec![ended(watch, end)]
         }
     }
@@ -482,7 +486,9 @@ fn noted(
     };
     let (stopped, failed) = match &reports[at] {
         RunReport::Ended(RunEnd::Stopped) => (true, false),
-        RunReport::Ended(RunEnd::Failed { .. }) => (false, watch.named_lock.get()),
+        RunReport::Ended(RunEnd::Failed { .. } | RunEnd::Moved(_)) => {
+            (false, watch.named_lock.get())
+        }
         _ => return reports,
     };
     let Some(noted) = lock.after(before, stopped, failed) else {
@@ -548,6 +554,8 @@ struct Commit {
     switches: CommitSwitches,
     message: Option<Vec<u8>>,
     target: Option<String>,
+    /// Where `HEAD` was just before git began.
+    began: commit::Head,
 }
 
 impl Commit {
@@ -564,6 +572,9 @@ impl Commit {
             _ if streamed.stopped => RunEnd::Stopped,
             Ok(status) if status.success() => RunEnd::Done,
             Ok(_) => {
+                if let Some(said) = head::moved_while_hooks_ran(&self.git, self.kind, &self.began) {
+                    return RunEnd::Moved(said);
+                }
                 let hooks = hooks_of(&self.git)
                     .map(|dir| commit::hooks_present(&dir, self.switches.no_verify))
                     .unwrap_or_default();

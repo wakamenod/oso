@@ -328,6 +328,8 @@ impl App {
             RunEnd::Failed { said, hooks } => {
                 ("failed", self.commit_failed(index, run, said, hooks))
             }
+            // The message buffer stays open, to be asked again on the new HEAD.
+            RunEnd::Moved(said) => ("failed", said),
             RunEnd::Stopped => ("stopped", self.stopped_said(index, &run)),
             RunEnd::Refused(why) => ("not run", format!("git: {why}")),
         };

@@ -1474,8 +1474,10 @@ The echo area and the log say where `HEAD` was and is, and what to do: "C-c C-k 
 message for M-p, and c a asks again", or, for a kind with no message, "g reads the status again,
 and c e asks again". The message buffer stays open. From git's start, git holds `HEAD` itself: a
 commit reads it once as it begins and writes the new one only if `HEAD` is still that commit, so
-a move while the hooks run fails git rather than being rewritten. Only the moment between the
-check and git's start is left. Making the commit with `commit-tree` and `update-ref` would close
+a move while the hooks run fails git rather than being rewritten. The run then reads `HEAD`
+again and, if it moved, says so in place of the hooks' failure: "HEAD moved while the hooks ran
+(was …, now …); nothing was committed", then what to do; no session is asked to fix it. Only
+the moment between the check and git's start is left. Making the commit with `commit-tree` and `update-ref` would close
 it, but would leave the repository's hooks out. The idea is romacs's
 (<https://github.com/romacs-org/romacs>, GPL; read for ideas only, none of its code copied).
 
@@ -1483,7 +1485,7 @@ it, but would leave the repository's hooks out. The idea is romacs's
 - **Tests:** each kind's refusal and its words; on real repositories, an amend, an extension and
   a rewording after an agent's commit, a rewording and a new commit on another branch, a squash
   whose commit an agent rewrote, a squash after a fixup on top, which runs, and an amend whose
-  hook lands a commit, which git fails.
+  hook lands a commit, which git fails and the run says as a move of `HEAD`.
 
 ## Sources
 

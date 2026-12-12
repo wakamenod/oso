@@ -1,7 +1,7 @@
 //! A repository's run thread over a commit asked for with `HEAD` somewhere it no longer is: an
 //! amend after an agent's commit, a reword after a switch to another branch, and a squash whose
 //! commit an agent rewrote, each refused before git runs; and an amend whose hook moves `HEAD`,
-//! which git itself fails.
+//! which git itself fails, said as a move.
 //!
 //! Must not depend on: `app`, `dispatch` or winit.
 
@@ -90,7 +90,8 @@ fn a_squash_is_refused_once_its_commit_is_no_longer_under_head() {
 }
 
 /// The pin covers the time up to git's start; from there git holds `HEAD` itself: a commit an
-/// agent lands while the hooks run fails the amend rather than being rewritten by it.
+/// agent lands while the hooks run fails the amend rather than being rewritten by it, and the
+/// failure says so.
 #[cfg(unix)]
 #[test]
 fn an_amend_whose_hook_moves_head_is_failed_by_git() {
@@ -107,7 +108,18 @@ fn an_amend_whose_hook_moves_head_is_failed_by_git() {
     assert!(runner.ask(ask(CommitKind::Amend, head, None)));
     let (end, output, began) = until_end(&got);
     assert!(began, "{output}");
-    assert!(matches!(end, RunEnd::Failed { .. }), "{end:?}: {output}");
+    // Said as a move of HEAD, not as the hook's failure.
+    let RunEnd::Moved(said) = end else {
+        panic!("{end:?}: {output}");
+    };
+    assert!(
+        said.starts_with("HEAD moved while the hooks ran (was "),
+        "{said}"
+    );
+    assert!(
+        said.contains("nothing was committed: C-c C-k keeps the message"),
+        "{said}"
+    );
     assert_eq!(subject(&repo), "agent");
     let parent = String::from_utf8(repo.git(&["log", "-1", "--format=%s", "HEAD~1"])).unwrap();
     assert_eq!(parent.trim(), "first");
