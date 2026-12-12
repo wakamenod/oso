@@ -904,6 +904,9 @@ mod tests {
         "git-stash-message",
         "git-stash-pick",
         "git-stash-pop",
+        // The staged changes alone, or keeping them (step 3c).
+        "git-stash-keep-index",
+        "git-stash-staged",
         // Branches, checked out, made, renamed and deleted with the repository's hooks (step 3b).
         "git-branch-checkout",
         "git-branch-create",

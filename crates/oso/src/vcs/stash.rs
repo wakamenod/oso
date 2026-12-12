@@ -148,11 +148,48 @@ pub(crate) fn title(act: Act) -> &'static str {
     }
 }
 
-/// The arguments of a push, with untracked files if `untracked`, and `message` made one line:
-/// control characters become spaces, and it is cut at [`MAX_MESSAGE`] bytes.
-pub(crate) fn push_args(untracked: bool, message: &str) -> Vec<String> {
+/// What a push stashes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Part {
+    /// The changes, staged and not (`z z`).
+    Changes,
+    /// The staged changes alone, the rest left as they are (`z i`).
+    Staged,
+    /// The changes, the staged ones kept in the index and the work tree too (`z x`).
+    KeepIndex,
+}
+
+impl Part {
+    /// What the log and the echo area call a push of it.
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            Self::Changes => "git stash push",
+            Self::Staged => "git stash push --staged",
+            Self::KeepIndex => "git stash push --keep-index",
+        }
+    }
+
+    /// What the echo area says once a push of it went well.
+    pub(crate) fn done(self) -> &'static str {
+        match self {
+            Self::Changes => "Stashed",
+            Self::Staged => "Stashed the staged changes",
+            Self::KeepIndex => "Stashed, keeping the staged changes",
+        }
+    }
+}
+
+/// The arguments of a push of `part`, with untracked files if `untracked`, which git takes
+/// with no staged-only push and so is left out of one, and `message` made one line: control
+/// characters become spaces, and it is cut at [`MAX_MESSAGE`] bytes.
+pub(crate) fn push_args(part: Part, untracked: bool, message: &str) -> Vec<String> {
     let mut words: Vec<String> = vec!["stash".into(), "push".into()];
-    if untracked {
+    match part {
+        Part::Changes => {}
+        Part::Staged => words.push("--staged".into()),
+        Part::KeepIndex => words.push("--keep-index".into()),
+    }
+    if untracked && part != Part::Staged {
         words.push("--include-untracked".into());
     }
     let line: String = (message.chars())
@@ -164,6 +201,34 @@ pub(crate) fn push_args(untracked: bool, message: &str) -> Vec<String> {
         words.push(format!("--message={}", &line[..end]));
     }
     words
+}
+
+/// Why stashing the staged changes alone is refused, if it is: a file with unstaged changes
+/// too, the first of `unstaged` that is also one of `staged`, which git may stash yet fail to
+/// take out of the work tree.
+pub(crate) fn staged_refusal<'a>(
+    staged: impl IntoIterator<Item = &'a [u8]>,
+    unstaged: impl IntoIterator<Item = &'a [u8]>,
+) -> Option<String> {
+    let staged: std::collections::HashSet<&[u8]> = staged.into_iter().collect();
+    let both = unstaged.into_iter().find(|path| staged.contains(path))?;
+    let name = oso_core::editor::row_text(&String::from_utf8_lossy(both));
+    Some(format!(
+        "{name} has unstaged changes too, which git cannot leave while it takes the staged ones: \
+         stage them, or z x stashes keeping the staged"
+    ))
+}
+
+/// What the echo area says when a push, called `title`, failed with `output`: one that
+/// stashed but could not take the changes out of the work tree says so.
+pub(crate) fn push_failed(title: &str, output: &str) -> String {
+    if output.contains("Cannot remove worktree changes") {
+        return format!(
+            "{title} made the stash but left the changes in the work tree: \
+             they are in both, and z k drops the stash"
+        );
+    }
+    super::remote::failed(title, output)
 }
 
 /// What the echo area says when `title` failed with `output`: a stash that did not apply

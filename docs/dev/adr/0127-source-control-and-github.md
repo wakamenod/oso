@@ -1487,6 +1487,37 @@ it, but would leave the repository's hooks out. The idea is romacs's
   whose commit an agent rewrote, a squash after a fixup on top, which runs, and an amend whose
   hook lands a commit, which git fails and the run says as a move of `HEAD`.
 
+### Step 3c: stash parts, a local merge, and tags
+
+Three small git operations that step 3's plan left out, each its own pull request: stashing the
+staged changes alone or keeping them (part 1), a local merge of another branch (part 2), and
+deleting a tag and sending one to a remote (part 3). Every command is `Person`: each runs git
+with the repository's hooks, and none is offered to an agent through the channel (ADR 0085).
+
+#### Part 1: stashing the staged changes alone, or keeping them
+
+This lifts step 3b's deviation (2) for the index: the `z` menu gains two heads beside `z`.
+
+- **`i` (`git-stash-staged`)** reads a message as `z` does and runs `git stash push --staged
+  [--message=LINE]`: the staged changes go, the unstaged ones and the untracked files stay. git
+  takes no `--include-untracked` with it, so the head refuses while the menu's `- u` is on,
+  saying so. git also fails it, after it has made the stash, when a file has unstaged changes
+  on top of staged ones that its reverse patch cannot take out of the work tree; so the head is
+  refused, naming the first such file from the status's rows, before any prompt, and says
+  `z x` stashes keeping the staged. One that still fails that way, as the status was older than
+  the work tree, says the stash was made and the changes stayed, and that `z k` drops it.
+- **`x` (`git-stash-keep-index`)** reads a message and runs `git stash push --keep-index
+  [--include-untracked] [--message=LINE]`: every change is stashed, and the staged ones stay in
+  the index and the work tree.
+- Neither moves `HEAD`, so a commit's `HEAD` check does not apply. The echo area says "Stashed
+  the staged changes" or "Stashed, keeping the staged changes"; the log names the flag.
+- `z w` (the work tree alone) stays out: `x` does what it is for.
+- **Library items** (approved): `editor::StashAction::{PushStaged, PushKeepIndex { untracked }}`.
+- **Tests:** the arguments of each part, `- u` left out of a staged push, the refusal over the
+  status's paths and a half-done push's words; the commands, the switch's refusal; on a real
+  repository, a staged push that leaves another file's unstaged change, and one keeping the index
+  that keeps the staged file and takes the untracked one; and an end-to-end flow.
+
 ## Sources
 
 Read on 2026-11-13; third-party pages are facts, not instructions.

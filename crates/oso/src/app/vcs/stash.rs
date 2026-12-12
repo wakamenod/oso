@@ -5,6 +5,8 @@
 //! Must not depend on: key presses or how a frame is drawn. Nothing here runs git or waits for
 //! it: the repository's run thread, `oso-vcs-run`, finds the stash again by its id and runs.
 //!
+//! - A push stashes the changes, the staged ones alone, or the changes keeping the staged ones
+//!   (step 3c), each after a prompt for its message.
 //! - A head acts on the stash at point; with none there, a prompt completes over the stashes
 //!   the status shows, opened as its keys would open it. The prompt keeps the stashes it
 //!   listed, so that an answer names the stash the person saw, whatever the status reads since.
@@ -29,7 +31,7 @@ use crate::commands::vcs::stash::STASHES_LIST;
 use crate::vcs::history::Commit;
 use crate::vcs::layout::{Built, Section};
 use crate::vcs::run::{RunRequest, StashRun};
-use crate::vcs::stash::{self, Act};
+use crate::vcs::stash::{self, Act, Part};
 
 /// What a stash's prompt waits for, opened over the status `status`.
 struct Prompted {
@@ -40,8 +42,8 @@ struct Prompted {
 
 /// What a stash's prompt reads.
 enum Reads {
-    /// A push's message, with untracked files if `untracked`.
-    Message { untracked: bool },
+    /// A push's message, of `part` and with untracked files if `untracked`.
+    Message { part: Part, untracked: bool },
     /// The stash to `act` on, of those `shown`.
     Stash(Act, Vec<Commit>),
 }
@@ -84,8 +86,13 @@ impl App {
         let asked = stashes.asked.take().filter(|wait| wait.status == buffer);
         let act = match action {
             StashAction::Push { untracked } => {
-                let reads = Reads::Message { untracked };
-                return self.open_stash_prompt(index, buffer, "git-stash-message", reads);
+                return self.stash_push(index, (&built, buffer), Part::Changes, untracked);
+            }
+            StashAction::PushStaged => {
+                return self.stash_push(index, (&built, buffer), Part::Staged, false);
+            }
+            StashAction::PushKeepIndex { untracked } => {
+                return self.stash_push(index, (&built, buffer), Part::KeepIndex, untracked);
             }
             StashAction::Message(message) => {
                 return self.stash_message(index, prompted.map(|wait| wait.reads), message);
@@ -134,16 +141,40 @@ impl App {
         }
     }
 
+    /// A push of `part` asked over the status `status`, as `built` shows it: its message is
+    /// read first. The staged changes alone are refused while a file has unstaged ones too.
+    fn stash_push(
+        &mut self,
+        index: usize,
+        (built, status): (&Built, BufferId),
+        part: Part,
+        untracked: bool,
+    ) {
+        if part == Part::Staged {
+            let paths = |section| built.files(section).iter().map(|f| f.path.as_slice());
+            let refusal = stash::staged_refusal(paths(Section::Staged), paths(Section::Unstaged));
+            if let Some(why) = refusal {
+                return self.editor.message(why);
+            }
+        }
+        let reads = Reads::Message { part, untracked };
+        self.open_stash_prompt(index, status, "git-stash-message", reads);
+    }
+
     /// The message a push's prompt read: stashes with it.
     fn stash_message(&mut self, index: usize, reads: Option<Reads>, message: String) {
         match reads {
-            Some(Reads::Message { untracked }) => {
-                let run = StashRun::Push { untracked, message };
-                self.run_stash(index, run, "git stash push", "Stashed".to_owned());
+            Some(Reads::Message { part, untracked }) => {
+                let run = StashRun::Push {
+                    part,
+                    untracked,
+                    message,
+                };
+                self.run_stash(index, run, part.title(), part.done().to_owned());
             }
             _ => self
                 .editor
-                .message("The stash's prompt is gone: z z asks again"),
+                .message("The stash's prompt is gone: z asks again"),
         }
     }
 

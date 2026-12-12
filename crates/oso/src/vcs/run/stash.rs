@@ -7,19 +7,25 @@
 //! - A stash is named by its commit's id. An apply gives git that id; a pop or a drop reads
 //!   git's own `stash@{N}` for it just before git runs, with the plain git of a read, as
 //!   another worktree may have pushed or dropped one since; one gone is refused (Q5).
+//! - A push stashes the changes, the staged ones alone (`--staged`), or the changes keeping the
+//!   staged ones (`--keep-index`) (ADR 0127, step 3c).
 //! - Each runs with the repository's own hooks, as a commit does.
 
 use std::ffi::OsStr;
 
-use super::super::stash::{self, Act};
+use super::super::stash::{self, Act, Part};
 use super::stream::{ended_as, stream};
 use super::{RunEnd, RunReport, Watch};
 use crate::git::Git;
 
 /// What a stash's run does.
 pub(crate) enum StashRun {
-    /// Stash the changes, untracked files too if `untracked`, with `message`, empty for git's.
-    Push { untracked: bool, message: String },
+    /// Stash `part`, untracked files too if `untracked`, with `message`, empty for git's.
+    Push {
+        part: Part,
+        untracked: bool,
+        message: String,
+    },
     /// `act` on the stash whose commit is `id`.
     Act { act: Act, id: String },
 }
@@ -33,9 +39,13 @@ pub(super) fn run(
     send: &mut impl FnMut(RunReport) -> bool,
 ) -> RunEnd {
     let (words, title, act) = match run {
-        StashRun::Push { untracked, message } => (
-            stash::push_args(*untracked, message),
-            "git stash push",
+        StashRun::Push {
+            part,
+            untracked,
+            message,
+        } => (
+            stash::push_args(*part, *untracked, message),
+            part.title(),
             None,
         ),
         StashRun::Act { act, id } => {
@@ -57,7 +67,7 @@ pub(super) fn run(
     };
     ended_as(streamed, title, |tail| match act {
         Some(act) => stash::failed(act, title, tail),
-        None => super::super::remote::failed(title, tail),
+        None => stash::push_failed(title, tail),
     })
 }
 

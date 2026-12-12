@@ -924,7 +924,9 @@ output.
   message`, every stash of the repository, as the worktrees share them. `RET` on one opens its
   review, the changes it holds against where it was made. `z` opens the stash menu:
   - `z` stashes the changes after a prompt for its message, empty for git's own, and `- u`
-    takes the untracked files too;
+    takes the untracked files too; `i` stashes the staged changes alone (`--staged`, step 3c),
+    refused with `- u` or while a file has unstaged changes too, and `x` stashes them all but
+    keeps the staged ones (`--keep-index`);
   - `a` applies the stash at point and keeps it, `p` pops it, and `k` drops it after a question
     that names it. With point on none, a prompt asks which.
   - A stash is acted on by its id: an apply gives git that id, and a pop or a drop finds git's
