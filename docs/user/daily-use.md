@@ -629,7 +629,7 @@ In `*Spaces*`:
 | `A` | Archive, or bring an archived session back. On a space, close it, as `C-c a S` `c` does, and go to `Archived spaces`; on a closed one, `RET` opens it again. |
 | `F` | On a space, show the plan of its finish, as `C-c a S` `f` does for the one in front. |
 | `D` | On a closed space, show the plan of its deletion, as `space-delete` does. |
-| `M` | On a linked worktree, move it to another open space, read with completion; the space its branch names (`branch of space X?`) comes first. Its sessions, archived ones too, and its pull requests go with it, and nothing on disk moves. A space that lacks its repository is asked about once, then given it. Refused while a session in it runs: stop it, move it, then resume it. |
+| `M` | On a linked worktree, move it to another open space, read with completion; the space its branch names (`space X?` on its row) comes first. Its sessions, archived ones too, and its pull requests go with it, and nothing on disk moves. A space that lacks its repository is asked about once, then given it. Refused while a session in it runs: stop it, move it, then resume it. |
 | `r` | Resume a stopped session. |
 | `k` | Stop the session. It asks first while the session works or needs input. |
 | `R` | Rename the session: the prompt holds its name, `M-p` empties it. |
@@ -685,7 +685,8 @@ area and `y` copies its address: oso builds it and never fetches the issue, and 
 closed, or named as an open space but for a `-2`, asks first: `y` makes another, `n` enters the
 one there, reopening it if it is closed. `*Spaces*` marks each space that shares its issue with
 another with a quiet `⧉ NAME` after its name, and a worktree whose branch starts with another open space's slug
-and `/`, as an orchestrator names its workers' branches, `branch of space NAME?`. A space has two names: a display name, which
+and `/`, as an orchestrator names its workers' branches, with a quiet `space NAME?` after its
+name, before its branch; `M` on it moves it there. A space has two names: a display name, which
 `*Spaces*`, the modeline and `C-c a j` show and you can change at any time to any text, wide
 characters and emoji too; and a slug, lower-case ASCII, which never changes. The slug names the
 space's directory, `~/spaces/<slug>` (set `[spaces] root` in `config.toml` to put them

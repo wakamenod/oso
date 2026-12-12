@@ -49,7 +49,8 @@ impl List {
         let fold = Fold::Worktree(space.id.clone(), worktree.path.clone());
         let folded = sessions.is_empty() || self.folded_as(&fold, !running);
         let (spin, blink, roll_mark) = self.roll_mark(sessions, &hosted);
-        let (name, tag) = self.names_in(space, worktree);
+        let (name, tag) = names(worktree);
+        let mark = self.space_mark(space, worktree);
         let count = if folded && !sessions.is_empty() {
             format!("  ({})", sessions.len())
         } else {
@@ -72,13 +73,9 @@ impl List {
         if front {
             spans.push((head.len()..text.len(), Highlight::SessionFront));
         }
+        // The space mark first, then the branch and pull request.
         let left = room.saturating_sub(cells(&name) + 2);
-        if let Some(tag) = tag.filter(|_| left >= PLACE_FROM) {
-            text.push_str("  ");
-            let at = text.len();
-            text.push_str(&cut_middle(super::super::unmarked(&tag), left));
-            spans.push((at..text.len(), Highlight::SessionQuiet));
-        }
+        put_tags(&mut text, &mut spans, [mark, tag], left);
         let at = text.len();
         text.push_str(&count);
         spans.push((at..text.len(), Highlight::SessionQuiet));
@@ -227,21 +224,12 @@ pub(super) fn label<'e>(entry: &'e Entry, dir: &str) -> Option<&'e str> {
 }
 
 impl List {
-    /// [`names`], with `branch of space X?` where [`List::branch_of_space`] finds one.
-    fn names_in(&self, space: &SpaceRows, worktree: &Worktree) -> (String, Option<String>) {
-        let (name, tag) = names(worktree);
-        let tag = match (tag, self.branch_of_space(space, worktree)) {
-            (Some(tag), Some(other)) => Some(format!("{tag}, {other}")),
-            (tag, other) => tag.or(other),
-        };
-        (name, tag)
-    }
-
-    /// `branch of space X?` for a linked worktree of `space` whose branch starts with another
-    /// open space's slug and `/`, as an orchestrator names its workers' branches (ADR 0275).
-    fn branch_of_space(&self, space: &SpaceRows, worktree: &Worktree) -> Option<String> {
+    /// `space X?` for a linked worktree of `space` whose branch starts with another open
+    /// space's slug and `/`, as an orchestrator names its workers' branches (ADR 0275): a tag
+    /// of its own, before the branch's, that `M` moves it to.
+    fn space_mark(&self, space: &SpaceRows, worktree: &Worktree) -> Option<String> {
         let other = self.tree.branch_space(&space.id, worktree)?;
-        Some(format!("branch of space {}?", clean(&other.name)))
+        Some(format!("space {}?", clean(&other.name)))
     }
 }
 
@@ -266,6 +254,27 @@ impl Tree {
             let worktree = project.worktrees.iter().find(|w| w.path == path)?;
             Some((project.root.as_path(), worktree))
         })
+    }
+}
+
+/// Puts `tags` after `text`, quiet, in `left` cells: each cut on its own, and left out with too
+/// little room for it, so that an earlier one keeps its room.
+fn put_tags(
+    text: &mut String,
+    spans: &mut Vec<(std::ops::Range<usize>, Highlight)>,
+    tags: [Option<String>; 2],
+    mut left: usize,
+) {
+    for tag in tags.into_iter().flatten() {
+        if left < PLACE_FROM {
+            break;
+        }
+        let shown = cut_middle(super::super::unmarked(&tag), left);
+        text.push_str("  ");
+        let at = text.len();
+        text.push_str(&shown);
+        spans.push((at..text.len(), Highlight::SessionQuiet));
+        left = left.saturating_sub(cells(&shown) + 2);
     }
 }
 
