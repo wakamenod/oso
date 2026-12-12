@@ -147,16 +147,23 @@ features beyond the browser (T11).
   ([ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)).
 - Trust is stored in `trusted-projects` in oso's configuration directory, by
   the root's path and identity, never inside the repository: on macOS its
-  volume's UUID and its inode, which a restart of the machine keeps, else its
+  volume's UUID and its inode, which a restart of the machine keeps, on Linux
+  its device, inode and birth time, as ext4 gives a removed directory's inode
+  again ([ADR 0285](adr/0285-a-directorys-birth-time-on-linux.md)), else its
   device and inode, and the path alone on Windows
-  ([ADR 0204](adr/0204-a-directorys-identity-that-a-restart-keeps.md)), only on
-  APFS, which never gives an inode twice. A line of a device and inode written
+  ([ADR 0204](adr/0204-a-directorys-identity-that-a-restart-keeps.md)); a
+  volume's only on APFS, which never gives an inode twice. On Linux a
+  directory removed and made again within one clock tick (1 to 10 ms) can
+  still share the inode and birth time. A line of a device and inode written
   before that is migrated once, on a thread of its own, when the directory at
   its path is a directory, no link, of the same inode, on an APFS volume, and
   either on the same device still or on its parent's device (no mount point)
   on the volume that holds the home directory; only while the file still has
   that very line, and never for a path of another machine's share or the
   automounter's. One that does not qualify stays as it was and trusts nothing.
+  On Linux such a line takes the root's birth time once, when the directory
+  there is a directory, no link, of the same device and inode, with a birth
+  time; one whose birth time cannot be read now is not the root kept.
   A directory the look cannot open keeps its device and inode, never no
   identity. The spaces' and sessions' records keep their directories'
   identities so too, and are migrated the same way at recall. A dev build given `--config FILE` uses the one beside that

@@ -136,18 +136,29 @@ fn the_root_carries_its_identity() {
         found.root.identity,
         crate::git::dir_identity(&root, &metadata)
     );
-    // A volume's on macOS, which a restart of the machine keeps (ADR 0204).
-    let on_volume = match identity {
+    // A volume's on macOS, which a restart of the machine keeps (ADR 0204); one with a birth
+    // time on Linux, which a directory made again with the same inode does not have (ADR 0285).
+    let kind = match identity {
         oso_core::project::DirIdentity::Volume { inode, .. } => {
             assert_eq!(inode, metadata.ino());
-            true
+            "volume"
+        }
+        oso_core::project::DirIdentity::Born { device, inode, .. } => {
+            assert_eq!((device, inode), (metadata.dev(), metadata.ino()));
+            "born"
         }
         oso_core::project::DirIdentity::Device { device, inode } => {
             assert_eq!((device, inode), (metadata.dev(), metadata.ino()));
-            false
+            "device"
         }
     };
-    assert_eq!(on_volume, cfg!(target_os = "macos"));
+    if cfg!(target_os = "macos") {
+        assert_eq!(kind, "volume");
+    } else if !cfg!(target_os = "linux") || metadata.created().is_err() {
+        assert_eq!(kind, "device");
+    } else {
+        assert_eq!(kind, "born");
+    }
 }
 
 #[test]

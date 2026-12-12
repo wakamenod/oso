@@ -822,9 +822,9 @@ Each passage stays as written; what holds now follows it.
 - Buffers go with archived sessions, so a long day ends with the buffers of live work only;
   the terminal scrollback of an archived session is gone (its conversation is not).
 - Closed spaces can be deleted; their directories are kept aside until the person empties them.
-- On Linux a space's directory deleted and made again at its path can take its old inode, so
-  the new one is moved aside in its place: Linux keeps only a device and inode, and a birth
-  time waits for [ADR 0204](0204-a-directorys-identity-that-a-restart-keeps.md)'s follow-up.
+- On Linux a space's directory deleted and made again at its path within one clock tick can
+  take its old inode and birth time, so the new one is moved aside in its place
+  ([ADR 0285](0285-a-directorys-birth-time-on-linux.md)).
 
 ## Alternatives considered
 

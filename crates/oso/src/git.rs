@@ -26,7 +26,7 @@ mod said;
 mod trust;
 mod worktrees;
 
-pub(crate) use dir_identity::{dir_identity, is_kept, migrated, still_kept};
+pub(crate) use dir_identity::{MIGRATES, dir_identity, is_kept, migrated, still_kept};
 pub(crate) use gh::{GH_LIMIT, Gh, GhAnswer, GhRepo, MAX_GH, PullTarget};
 pub(crate) use hooks::empty_hooks;
 pub(crate) use id::{Id, trim_line};

@@ -1,6 +1,7 @@
 //! The record of trusted projects (ADR 0114): the text of `trusted-projects`, read and written
 //! as plain data. Each line is a root's absolute path, a tab, and the root directory's identity:
-//! its volume's UUID and inode on macOS, `vol=<uuid> ino=<n>`, else its device and inode,
+//! its volume's UUID and inode on macOS, `vol=<uuid> ino=<n>`; its device, inode and birth
+//! time on Linux, `dev=<n> ino=<n> born=<n>` (ADR 0285); else its device and inode,
 //! `dev=<n> ino=<n>`, as every line was before ADR 0204. Windows, where `std` keeps no stable
 //! identity, records the path alone. A line of the other form trusts nothing on this system, so
 //! it is skipped and counted.
@@ -33,8 +34,9 @@ pub enum TrustChange {
     /// Take out any line for this path.
     Untrust(PathBuf),
     /// Write the line of `root`, of a device and inode, as `root`'s path and `to`, a volume's
-    /// identity: ADR 0204's one migration. Nothing changes if the record no longer has that very
-    /// line, so a line taken out meanwhile stays out, nor if `to` is not a volume's.
+    /// identity or one with a birth time: the one migration of ADR 0204 and ADR 0285. Nothing
+    /// changes if the record no longer has that very line, so a line taken out meanwhile stays
+    /// out, nor if `to` is neither.
     Migrate { root: RootIdentity, to: DirIdentity },
 }
 
@@ -90,6 +92,13 @@ impl TrustList {
                 Some(DirIdentity::Device { device, inode }) => {
                     let _ = write!(text, "\tdev={device} ino={inode}");
                 }
+                Some(DirIdentity::Born {
+                    device,
+                    inode,
+                    born,
+                }) => {
+                    let _ = write!(text, "\tdev={device} ino={inode} born={born}");
+                }
                 Some(DirIdentity::Volume { volume, inode }) => {
                     let _ = write!(text, "\tvol={} ino={inode}", uuid_text(volume));
                 }
@@ -126,12 +135,13 @@ impl TrustList {
     }
 
     /// This list with the line of `root`, of a device and inode, kept as `to`, a volume's
-    /// identity, in its place; unchanged if it has no such line or `to` is no volume's.
+    /// identity or one with a birth time, in its place; unchanged if it has no such line or `to`
+    /// is neither.
     fn migrated(&self, root: &RootIdentity, to: DirIdentity) -> Self {
         let from_device = matches!(root.identity, Some(DirIdentity::Device { .. }));
-        let to_volume = matches!(to, DirIdentity::Volume { .. });
+        let to_kept = matches!(to, DirIdentity::Volume { .. } | DirIdentity::Born { .. });
         let mut list = self.clone();
-        if !(from_device && to_volume) {
+        if !(from_device && to_kept) {
             return list;
         }
         let migrated = RootIdentity {
@@ -187,7 +197,8 @@ impl TrustList {
 const RECORDS_IDENTITY: bool = cfg!(unix);
 
 /// A line's root: an absolute path that [`recordable`] passes, then, where the system records
-/// them, a tab and `dev=<n> ino=<n>` or `vol=<uuid> ino=<n>`. A line of the other form is none.
+/// them, a tab and `dev=<n> ino=<n>`, `dev=<n> ino=<n> born=<n>` or `vol=<uuid> ino=<n>`. A
+/// line of the other form is none.
 fn parse_line(line: &str) -> Option<RootIdentity> {
     let (path, identity) = match line.split_once('\t') {
         Some((path, rest)) => (path, Some(parse_identity(rest)?)),
@@ -202,7 +213,11 @@ fn parse_line(line: &str) -> Option<RootIdentity> {
 }
 
 fn parse_identity(text: &str) -> Option<DirIdentity> {
-    let (first, ino) = text.split_once(' ')?;
+    let (first, rest) = text.split_once(' ')?;
+    let (ino, born) = match rest.split_once(' ') {
+        Some((ino, born)) => (ino, Some(born)),
+        None => (rest, None),
+    };
     let number = |text: &str, key: &str| {
         let digits = text.strip_prefix(key)?;
         // Digits alone: `parse` would take a sign.
@@ -213,14 +228,19 @@ fn parse_identity(text: &str) -> Option<DirIdentity> {
     };
     let inode = number(ino, "ino=")?;
     if let Some(uuid) = first.strip_prefix("vol=") {
-        return Some(DirIdentity::Volume {
+        return born.is_none().then_some(DirIdentity::Volume {
             volume: parse_uuid(uuid)?,
             inode,
         });
     }
-    Some(DirIdentity::Device {
-        device: number(first, "dev=")?,
-        inode,
+    let device = number(first, "dev=")?;
+    Some(match born {
+        Some(born) => DirIdentity::Born {
+            device,
+            inode,
+            born: number(born, "born=")?,
+        },
+        None => DirIdentity::Device { device, inode },
     })
 }
 
@@ -328,6 +348,85 @@ mod tests {
                       /w/a\tino=1 vol=96d0cec6-e863-4c0b-8bff-3f50f6731756\n";
         let (list, skipped) = TrustList::parse(unread);
         assert_eq!((list.roots().len(), skipped), (0, 10));
+    }
+
+    /// A root of a device, inode and birth time (ADR 0285).
+    #[cfg(unix)]
+    fn born(path: &str, device: u64, inode: u64, born: u64) -> RootIdentity {
+        RootIdentity {
+            path: PathBuf::from(path),
+            identity: Some(DirIdentity::Born {
+                device,
+                inode,
+                born,
+            }),
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_birth_time_line_reads_back_and_trusts_only_that_birth() {
+        let list = TrustList::default()
+            .with(born("/w/oso", 2049, 7, 1_765_512_000_123_456_789))
+            .unwrap();
+        let text = list.format();
+        assert_eq!(
+            text,
+            format!("{HEADER}/w/oso\tdev=2049 ino=7 born=1765512000123456789\n")
+        );
+        assert_eq!(TrustList::parse(&text), (list.clone(), 0));
+        assert!(list.trusts(&born("/w/oso", 2049, 7, 1_765_512_000_123_456_789)));
+        assert!(
+            !list.trusts(&born("/w/oso", 2049, 7, 1_765_512_000_123_456_790)),
+            "made again with the same inode"
+        );
+        assert!(
+            !list.trusts(&root("/w/oso", Some((2049, 7)))),
+            "a device alone is not a birth"
+        );
+        let unread = "/w/a\tdev=1 ino=2 born=\n\
+                      /w/a\tdev=1 ino=2 born=-3\n\
+                      /w/a\tdev=1 ino=2 born=3 x=4\n\
+                      /w/a\tdev=1 ino=2 made=3\n\
+                      /w/a\tdev=1 born=3 ino=2\n\
+                      /w/a\tdev=1 ino=2 born=18446744073709551616\n";
+        let (list, skipped) = TrustList::parse(&format!(
+            "{unread}/w/a\tvol={} ino=1 born=3\n",
+            uuid_text(uuid(1))
+        ));
+        assert_eq!((list.roots().len(), skipped), (0, 7));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_device_line_migrates_to_its_birth_time() {
+        let old = root("/w/oso", Some((2049, 7)));
+        let to = DirIdentity::Born {
+            device: 2049,
+            inode: 7,
+            born: 5,
+        };
+        let list = TrustList::default().with(old.clone()).unwrap();
+        let migrate = TrustChange::Migrate {
+            root: old.clone(),
+            to,
+        };
+        let migrated = list.apply(&migrate).unwrap();
+        assert_eq!(migrated.roots(), [born("/w/oso", 2049, 7, 5)]);
+        assert_eq!(migrated.apply(&migrate).unwrap(), migrated, "once only");
+        let from_born = TrustChange::Migrate {
+            root: born("/w/oso", 2049, 7, 5),
+            to: DirIdentity::Born {
+                device: 2049,
+                inode: 7,
+                born: 6,
+            },
+        };
+        assert_eq!(
+            migrated.apply(&from_born).unwrap(),
+            migrated,
+            "a birth time is never replaced"
+        );
     }
 
     #[cfg(unix)]

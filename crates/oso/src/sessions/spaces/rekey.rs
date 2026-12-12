@@ -3,7 +3,9 @@
 //! device and inode, which macOS may number otherwise after a restart of the machine, takes its
 //! directory's volume identity in its place when the directory at its path qualifies
 //! (`git::migrated`): a directory, no link, of the same inode, on its parent's device, on a
-//! volume with a UUID. One that does not keeps what it had, and its checks go on refusing it.
+//! volume with a UUID. On Linux it takes the directory's birth time when it is a directory, no
+//! link, of the same device and inode (ADR 0285). One that does not keeps what it had, and its
+//! checks go on refusing it.
 //!
 //! Must not depend on: threads, the UI or `app`; [`look`] touches the disk, so it runs apart
 //! from the sessions worker, which waits for it a little only (`worker::rekey_recalled`).
@@ -16,8 +18,8 @@ use oso_core::project::DirIdentity;
 use super::stored::{Member, Stored};
 use crate::sessions::record::Remembered;
 
-/// What the looks found: the volume identity each kept device and inode, at its path, takes,
-/// with the device it is on now, which the record writes for builds before ADR 0204.
+/// What the looks found: the identity each kept device and inode, at its path, takes, with the
+/// device it is on now, which the record writes beside a volume's for builds before ADR 0204.
 pub type Migrated = HashMap<(PathBuf, DirIdentity), (DirIdentity, u64)>;
 
 /// The directories the records keep as a device and inode, each with what is kept of it, once.
@@ -47,7 +49,7 @@ pub fn kept_on_devices(spaces: &[Stored], sessions: &[Remembered]) -> Vec<(PathB
     kept
 }
 
-/// Looks at each of `kept` on the disk: the volume identity it takes, for those that qualify.
+/// Looks at each of `kept` on the disk: the identity it takes, for those that qualify.
 /// A path another machine's share or the automounter would answer is not looked at.
 pub fn look(kept: &[(PathBuf, DirIdentity)]) -> Migrated {
     kept.iter()
@@ -70,7 +72,8 @@ pub fn rekey(
         let now = identity.and_then(|kept| migrated.get(&(path.to_owned(), kept)));
         if let Some(&(now, on)) = now {
             *identity = Some(now);
-            *device = Some(on);
+            // Only a volume's identity is written with the device it was read on (ADR 0204).
+            *device = matches!(now, DirIdentity::Volume { .. }).then_some(on);
         }
         now.is_some()
     };

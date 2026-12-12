@@ -1,6 +1,6 @@
 # 0204. A directory's identity that a restart keeps
 
-- Status: Accepted (the author, 2026-11-30)
+- Status: Accepted (the author, 2026-11-30), amended by 0285
 - Date: 2026-11-30
 
 ## Context

@@ -442,6 +442,15 @@ fn a_worktree_made_under_a_transcripts_trust_is_the_records_to_keep_or_take_back
                     inode: inode + 1,
                 }
             }
+            oso_core::project::DirIdentity::Born {
+                device,
+                inode,
+                born,
+            } => oso_core::project::DirIdentity::Born {
+                device,
+                inode,
+                born: born + 1,
+            },
         }),
     };
     let lists = [Some(TrustList::default()), Some(record(&[&stale])), None];
