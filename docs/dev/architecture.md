@@ -1333,6 +1333,9 @@ The UI thread never blocks on I/O or parsing:
   A space's issue (ADR 0275, section 8) is `sessions/spaces/issue.rs`, its forms, address and
   names, and `app/sessions/spaces/issue.rs`, `space-issue-to`'s prompt, the read of a remote for
   `#N` on the worktree jobs' pool (`Jobs::github_of`) and `o` and `y` on a space's row.
+  A space's duplicates are `sessions/spaces/duplicates.rs`; the person's question is
+  `app/sessions/spaces/duplicate.rs`, and the marks are `sessions/list/tree/space.rs`'s
+  `Noted` and the worktree row's `branch_of_space`.
   An orchestrator's `space_add_repo`
   ([ADR 0161](adr/0161-an-orchestrator-adds-a-repository-to-its-space.md)) is
   `app/sessions/tools/add_repo.rs`, its rules `sessions/tools/add_repo.rs`': its looks are

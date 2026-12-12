@@ -145,10 +145,13 @@ impl App {
         // Each space's orchestrator by the record's id, never by a session's name (step 5).
         for row in &mut rows {
             let spaces = &self.watch.spaces;
-            let stored = (spaces.find(&row.id)).and_then(|at| spaces.stored(at));
+            let at = spaces.find(&row.id);
+            let stored = at.and_then(|at| spaces.stored(at));
             row.made_by = (stored.and_then(|s| s.made_by.as_ref())).map(|by| by.name.clone());
             row.permanent = stored.is_some_and(|s| s.permanent);
-            row.issue = stored.map_or_else(String::new, |s| s.issue.clone());
+            row.noted.issue = stored.map_or_else(String::new, |s| s.issue.clone());
+            row.noted.slug = stored.map_or_else(String::new, |s| s.name.clone());
+            row.noted.also_in = at.and_then(|at| spaces.sharing_issue(at).into_iter().next());
             let recorded = stored.and_then(|stored| stored.orchestrator.as_ref());
             row.orchestrator = recorded.and_then(|id| {
                 let session = self.hosting.table().iter().find(|s| &s.id == id)?;

@@ -23,7 +23,7 @@ fn space(n: u8, name: &str, projects: Vec<Project>) -> super::super::SpaceRows {
         orchestrator: None,
         made_by: None,
         permanent: false,
-        issue: String::new(),
+        noted: super::super::space::Noted::default(),
     }
 }
 
@@ -419,4 +419,42 @@ fn a_permanent_space_says_so_on_its_row() {
     let lasting = at(" ▾ coordinate (permanent) ─").unwrap_or_else(|| panic!("{text:?}"));
     let issue = at(" ▾ fix-login ─").unwrap_or_else(|| panic!("{text:?}"));
     assert!(lasting < issue, "{text:?}");
+}
+
+/// A space sharing its issue with another is marked `⧉ also in NAME`, and a worktree whose
+/// branch starts with another open space's slug and `/` is marked as maybe that space's (ADR
+/// 0275, section 8).
+#[test]
+fn a_shared_issue_and_another_space_s_branch_are_marked() {
+    let mut login = space(
+        1,
+        "Login #12",
+        vec![project(
+            "/w/a",
+            vec![
+                main_at("/w/a"),
+                worktree("/w/a/wt/x", "billing/tax", Some(1)),
+            ],
+        )],
+    );
+    login.noted.issue = "github.com/acme/web#12".into();
+    login.noted.also_in = Some("Login again #12".into());
+    let mut billing = space(2, "Billing", vec![project("/w/b", vec![main_at("/w/b")])]);
+    billing.noted.slug = "billing".into();
+    let tree = Tree {
+        spaces: vec![login, billing],
+        wall: Some(wall()),
+        ..Tree::default()
+    };
+    let mut list = List::default();
+    list.set_tree(tree);
+    let text = shown(&list, &[], 80);
+    assert!(
+        text[1].starts_with(" ▾ Login #12  \u{29c9} also in Login again #12 "),
+        "{text:?}"
+    );
+    assert!(
+        (text.iter()).any(|row| row.starts_with("   ▸ x  billing/tax, branch of space Billing?")),
+        "{text:?}"
+    );
 }

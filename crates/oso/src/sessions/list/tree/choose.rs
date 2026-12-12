@@ -77,7 +77,7 @@ pub fn space_rows(
             orchestrator: None,
             made_by: None,
             permanent: false,
-            issue: String::new(),
+            noted: super::space::Noted::default(),
         });
     }
     rows

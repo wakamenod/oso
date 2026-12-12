@@ -394,6 +394,15 @@ fn parse_diagnostics(params: &Map<String, Value>) -> Result<DiagnosticsOf, Strin
 }
 
 /// Refuses a parameter of `method` other than `names`.
+/// `params`' boolean `name`, false when not given.
+fn flag(params: &Map<String, Value>, method: &str, name: &str) -> Result<bool, String> {
+    match params.get(name) {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(set)) => Ok(*set),
+        Some(_) => Err(format!("{method}'s {name:?} must be true or false")),
+    }
+}
+
 fn only(params: &Map<String, Value>, method: &str, names: &[&str]) -> Result<(), String> {
     match params.keys().find(|name| !names.contains(&name.as_str())) {
         Some(other) => Err(format!("{method} takes no parameter {:?}", short(other))),

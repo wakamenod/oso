@@ -15,6 +15,17 @@ use super::{
 use crate::sessions::recap::clean;
 use crate::sessions::state::State;
 
+/// What a space's rows note besides its name (ADR 0275, section 8).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Noted {
+    /// Its slug: a worktree of another space whose branch starts with it and `/` is marked.
+    pub slug: String,
+    /// Its issue, as the space keeps it.
+    pub issue: String,
+    /// What another space with the same issue is called.
+    pub also_in: Option<String>,
+}
+
 impl List {
     /// A space's row, then what it holds unless it is folded: by default, while another space
     /// is in front, even while its sessions work or need input (ADR 0140, amending ADR 0136,
@@ -45,12 +56,16 @@ impl List {
             name.push_str(" (permanent)");
         }
         // Its issue, where its name does not end with its `#N` (ADR 0275, section 8).
-        let issue = crate::sessions::spaces::issue::Issue::parse(&space.issue);
+        let issue = crate::sessions::spaces::issue::Issue::parse(&space.noted.issue);
         let ends = issue
             .number()
             .is_some_and(|n| space.name.ends_with(&format!("#{n}")));
-        if !space.issue.is_empty() && !ends {
-            name.push_str(&format!("  {}", clean(&space.issue)));
+        if !space.noted.issue.is_empty() && !ends {
+            name.push_str(&format!("  {}", clean(&space.noted.issue)));
+        }
+        // Another space with the same issue (ADR 0275, section 8).
+        if let Some(other) = &space.noted.also_in {
+            name.push_str(&format!("  \u{29c9} also in {}", clean(other)));
         }
         let line = Line::Space(space.id.clone());
         let face = if front {

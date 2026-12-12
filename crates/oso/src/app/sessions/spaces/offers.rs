@@ -41,12 +41,19 @@ impl App {
         &mut self,
         question: String,
     ) -> Result<PromptId, oso_core::minibuffer::PromptError> {
+        self.drop_space_offers();
+        self.editor.ask(question, "space-confirm")
+    }
+
+    /// Drops every offer kept for a question with `space-confirm` as its `y`, before another
+    /// such question is asked.
+    pub(in crate::app) fn drop_space_offers(&mut self) {
         self.hosting.spaces.replace_asked = None;
         self.hosting.spaces.close_asked = None;
+        self.hosting.spaces.duplicate = None;
         self.forget_tidy_asked();
         self.forget_finish_asked();
         self.forget_review_offer();
-        self.editor.ask(question, "space-confirm")
     }
 
     /// Whether space `space`'s orchestrator was given `root`, at its start or typed since.
@@ -115,7 +122,11 @@ impl App {
     /// (ADR 0163), a replacement's, or a permanent space's close (ADR 0275), while kept; with
     /// nothing kept, it does nothing.
     pub(in crate::app) fn space_confirmed(&mut self) {
-        if self.review_ask_confirmed() || self.tidy_confirmed() || self.finish_confirmed() {
+        if self.review_ask_confirmed()
+            || self.tidy_confirmed()
+            || self.finish_confirmed()
+            || self.duplicate_confirmed()
+        {
             return;
         }
         if self.hosting.spaces.replace_asked.is_some() {

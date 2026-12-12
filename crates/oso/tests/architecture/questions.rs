@@ -28,10 +28,11 @@ pub const DEFINED: [&str; 2] = [
 pub const ASKER: &str = "ask_with_no";
 
 /// The files that may call [`ASKER`], each once. Adding one needs the author's word and an ADR.
-pub const CALLERS: [&str; 3] = [
+pub const CALLERS: [&str; 4] = [
     "crates/oso/src/app/enghi/task_list.rs",
     "crates/oso/src/app/dired/names.rs",
     "crates/oso/src/commands/dired/names.rs",
+    "crates/oso/src/app/sessions/spaces/duplicate.rs",
 ];
 
 /// What is wrong with `files`, given as paths and sources: `ask_with_no` named outside its
@@ -146,6 +147,7 @@ mod tests {
             ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
             ("crates/oso/src/app/dired/names.rs", CALL),
             ("crates/oso/src/commands/dired/names.rs", CALL),
+            ("crates/oso/src/app/sessions/spaces/duplicate.rs", CALL),
         ];
         list.extend_from_slice(more);
         files(&list)
@@ -229,6 +231,7 @@ mod tests {
                 "crates/oso/src/app/enghi/task_list.rs must call ask_with_no once, not 0 times",
                 "crates/oso/src/app/dired/names.rs must call ask_with_no once, not 0 times",
                 "crates/oso/src/commands/dired/names.rs must call ask_with_no once, not 0 times",
+                "crates/oso/src/app/sessions/spaces/duplicate.rs must call ask_with_no once, not 0 times",
             ]
         );
     }

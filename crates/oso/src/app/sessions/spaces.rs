@@ -9,6 +9,7 @@
 mod add_dir;
 mod agent;
 mod closing;
+mod duplicate;
 mod finish;
 mod handover;
 mod issue;
@@ -98,6 +99,8 @@ pub(in crate::app) struct SpaceWork {
     pub(in crate::app) replace_asked: Option<handover::Asked>,
     /// A permanent space whose close was asked about, which `y` closes (ADR 0275).
     pub(in crate::app) close_asked: Option<SpaceId>,
+    /// A `space-new` that duplicates another space, asked about (ADR 0275).
+    pub(in crate::app) duplicate: Option<duplicate::Asked>,
     /// The orchestrators being stopped for a successor, by key: what starts once each ended.
     pub(in crate::app) replacing: HashMap<crate::sessions::worker::SessionKey, handover::Successor>,
     /// The spaces whose replacement's probe is out: a second asks nothing.
@@ -134,6 +137,7 @@ impl App {
             SpaceRequest::New(description) => self.ask_new_space_issue(description),
             SpaceRequest::AskIssue => self.ask_space_issue(),
             SpaceRequest::Issue(typed) => self.space_issue_answered(&typed),
+            SpaceRequest::EnterDuplicate => self.enter_duplicate(),
             SpaceRequest::AddRepo(text) => self.add_repository(&text),
             SpaceRequest::RemoveRepo(name) => self.remove_repository(&name),
             SpaceRequest::UseRepo(name) => self.use_repository(&name),
@@ -252,7 +256,7 @@ impl App {
         let now = now_ms();
         match pending {
             Pending::New { description, issue } => {
-                self.make_new_space(&description, &issue, member, now);
+                self.make_new_space_checked(description, issue, member, now);
             }
             Pending::Agent(_) => {}
             Pending::Add { space } => {
@@ -563,6 +567,7 @@ impl App {
             self.hosting.spaces.renaming = None;
         }
         self.forget_unanswered_issue();
+        self.forget_unanswered_duplicate();
     }
 }
 

@@ -47,7 +47,7 @@ impl List {
         let fold = Fold::Worktree(space.id.clone(), worktree.path.clone());
         let folded = sessions.is_empty() || self.folded_as(&fold, !running);
         let (spin, blink, roll_mark) = self.roll_mark(sessions, &hosted);
-        let (name, tag) = names(worktree);
+        let (name, tag) = self.names_in(space, worktree);
         let count = if folded && !sessions.is_empty() {
             format!("  ({})", sessions.len())
         } else {
@@ -222,6 +222,31 @@ impl List {
 pub(super) fn label<'e>(entry: &'e Entry, dir: &str) -> Option<&'e str> {
     let named_after = matches!(entry.key, Key::Hosted(_)) && entry.name == dir;
     (named_after && !entry.title.is_empty()).then_some(entry.title.as_str())
+}
+
+impl List {
+    /// [`names`], with `branch of space X?` where [`List::branch_of_space`] finds one.
+    fn names_in(&self, space: &SpaceRows, worktree: &Worktree) -> (String, Option<String>) {
+        let (name, tag) = names(worktree);
+        let tag = match (tag, self.branch_of_space(space, worktree)) {
+            (Some(tag), Some(other)) => Some(format!("{tag}, {other}")),
+            (tag, other) => tag.or(other),
+        };
+        (name, tag)
+    }
+
+    /// `branch of space X?` for a linked worktree of `space` whose branch starts with another
+    /// open space's slug and `/`, as an orchestrator names its workers' branches (ADR 0275).
+    fn branch_of_space(&self, space: &SpaceRows, worktree: &Worktree) -> Option<String> {
+        let branch = worktree.branch.as_deref().filter(|_| !worktree.primary)?;
+        let branch = branch.strip_prefix("refs/heads/").unwrap_or(branch);
+        let other = self.tree.spaces.iter().find(|other| {
+            other.id != space.id
+                && !other.noted.slug.is_empty()
+                && branch.starts_with(&format!("{}/", other.noted.slug))
+        })?;
+        Some(format!("branch of space {}?", clean(&other.name)))
+    }
 }
 
 /// What a worktree's row names: the main checkout's branch, marked `primary`, or a linked
