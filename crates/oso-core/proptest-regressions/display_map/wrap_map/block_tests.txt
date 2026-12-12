@@ -6,3 +6,4 @@
 # everyone who runs the test benefits from these saved cases.
 cc 5e5b1f597b70f60b6390cadddd3f24c0b8dac1832501e66ced120bfc42256207 # shrinks to text = "\n\n\n\n\n", changes = [Blocks(6, 0, [(5, 1)]), Blocks(6, 7, [])], columns = None
 cc 5af3ba5058417eb8250d1ce31770a68980dc2001cacffaefbd096a06c223b9bf # shrinks to text = "\n \naa 日aaa日日a日 a 日aaa日\n\n日 \n", changes = [Blocks(0, 6, [(5, 1)]), Fold(335438437652452624, 8359593798876677247)], columns = Some(10)
+cc e5806d653244faca107109d3aa38f2a57df025d19e34ab5034559ae07acc4866 # shrinks to text = "\n \n a日\n  ", changes = [Fold(5953196655001166211, 11066656525487793337), Fold(73637086600641501, 237971878701357272), Fold(100532440800442550, 14379216074933368281), Blocks(1, 2, [(1, 1)])], columns = None, budget = 0, row = 1
