@@ -178,6 +178,8 @@ pub enum Report {
         token: u64,
         read: Result<(String, crate::vcs::pr::status::PullStatus), String>,
     },
+    /// The repository on GitHub its remotes name, for a space's issue `#N` (ADR 0275).
+    GithubOf { token: u64, repo: Option<String> },
     /// A merged pull request of `repo` (`HOST/OWNER/NAME`) merged the branch of the worktree at
     /// `path`, as a listing's or a removal's merged test found (ADR 0243), and whether its work
     /// landed (ADR 0275).

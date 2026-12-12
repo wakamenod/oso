@@ -86,6 +86,7 @@ mod space_add_dir;
 mod space_close;
 mod space_finish;
 mod space_handover;
+mod space_issue;
 mod space_move;
 mod space_new;
 mod space_pulls;

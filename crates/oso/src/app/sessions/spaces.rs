@@ -11,6 +11,7 @@ mod agent;
 mod closing;
 mod finish;
 mod handover;
+mod issue;
 mod lists;
 mod members;
 mod naming;
@@ -43,8 +44,9 @@ const PROMPT_OPEN: &str = "Close the prompt first";
 /// A repository looked at on the worker, and what it is for.
 #[derive(Debug)]
 enum Pending {
-    /// The first repository of a new space for what this description says.
-    New { description: String },
+    /// The first repository of a new space for what this description says, with its issue as
+    /// [`crate::sessions::spaces::issue::Issue::stored`] gives it.
+    New { description: String, issue: String },
     /// One more repository of this space.
     Add { space: SpaceId },
     /// The repository an agent's `space_add_repo` names (ADR 0161).
@@ -58,9 +60,11 @@ pub(in crate::app) struct SpaceWork {
     pending: HashMap<RepoCheck, Pending>,
     /// The checks asked for so far.
     checks: u64,
-    /// A description `space-new` read with no repository to start from: the next
-    /// `space-add-repo` answer makes its space.
-    description: Option<String>,
+    /// A description `space-new` read with no repository to start from, and its issue: the
+    /// next `space-add-repo` answer makes its space.
+    description: Option<(String, String)>,
+    /// `space-issue-to`'s prompt, and the reads of a remote for an issue (ADR 0275).
+    pub(in crate::app) issue: issue::IssueWork,
     /// The prompt `space-rename` opened, and the space it renames (ADR 0159): dropped once
     /// it closed with no answer.
     pub(in crate::app) renaming: Option<(oso_core::minibuffer::PromptId, SpaceId)>,
@@ -127,7 +131,9 @@ impl App {
     /// Carries out a space command's request.
     pub(in crate::app) fn space_request(&mut self, request: SpaceRequest) {
         match request {
-            SpaceRequest::New(description) => self.new_space(description),
+            SpaceRequest::New(description) => self.ask_new_space_issue(description),
+            SpaceRequest::AskIssue => self.ask_space_issue(),
+            SpaceRequest::Issue(typed) => self.space_issue_answered(&typed),
             SpaceRequest::AddRepo(text) => self.add_repository(&text),
             SpaceRequest::RemoveRepo(name) => self.remove_repository(&name),
             SpaceRequest::UseRepo(name) => self.use_repository(&name),
@@ -158,7 +164,7 @@ impl App {
 
     /// `space-new`: the selected buffer's repository is looked at, then the space is made and
     /// its orchestrator started; with none, `space-add-repo`'s prompt reads one (P1).
-    fn new_space(&mut self, description: String) {
+    fn new_space(&mut self, description: String, issue: String) {
         if self.watch.spaces().full() {
             return self.editor.message("No more spaces can be kept".to_owned());
         }
@@ -168,11 +174,11 @@ impl App {
                 self.hosting
                     .spaces
                     .pending
-                    .insert(token, Pending::New { description });
+                    .insert(token, Pending::New { description, issue });
                 self.check_repository(token, repo, None);
             }
             None => {
-                self.hosting.spaces.description = Some(description);
+                self.hosting.spaces.description = Some((description, issue));
                 let effects = self
                     .dispatcher
                     .run_from_host(&mut self.editor, "space-add-repo");
@@ -193,7 +199,7 @@ impl App {
                 .message("A repository's path must be absolute".to_owned());
         }
         let pending = match self.hosting.spaces.description.take() {
-            Some(description) => Pending::New { description },
+            Some((description, issue)) => Pending::New { description, issue },
             None => match self.front_space() {
                 Some(space) => Pending::Add { space },
                 None => return self.editor.message("No space in front".to_owned()),
@@ -245,7 +251,9 @@ impl App {
         };
         let now = now_ms();
         match pending {
-            Pending::New { description } => self.make_new_space(&description, member, now),
+            Pending::New { description, issue } => {
+                self.make_new_space(&description, &issue, member, now);
+            }
             Pending::Agent(_) => {}
             Pending::Add { space } => {
                 let spaces = self.watch.spaces_mut();
@@ -554,6 +562,7 @@ impl App {
         {
             self.hosting.spaces.renaming = None;
         }
+        self.forget_unanswered_issue();
     }
 }
 

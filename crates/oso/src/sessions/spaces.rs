@@ -20,6 +20,7 @@ pub mod edit;
 pub mod finish;
 pub mod first;
 mod front;
+pub mod issue;
 pub mod kept;
 pub mod migrate;
 pub mod orchestrator;

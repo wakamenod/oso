@@ -11,6 +11,7 @@ use std::sync::Arc;
 use oso_core::complete::Candidate;
 use oso_core::editor::Editor;
 
+use super::issue::{self, Issue};
 use super::orchestrator::is_earlier_name;
 use super::stored::{
     MAX_MEMBERS, Member, Stored, clean_description, clean_display, same, slug, unique,
@@ -27,6 +28,9 @@ pub struct Naming {
     pub display: String,
     /// The base of its slug, made a slug and unique when the space is made.
     pub slug: String,
+    /// Its issue, as [`super::issue::Issue::stored`] gives it: with a number, the slug starts
+    /// with it and the display name ends with it (ADR 0275, section 8).
+    pub issue: String,
 }
 
 /// Why an answer names no one open space.
@@ -61,12 +65,19 @@ impl Spaces {
         taken: &dyn Fn(&str) -> bool,
     ) -> Option<usize> {
         let at = self.make(member, now)?;
-        let base = slug(&naming.slug);
+        let number = Issue::parse(&naming.issue).number();
+        let base = issue::slug_with(&slug(&naming.slug), number);
         let name = unique(&base, &|name| {
             taken(name) || self.slug_taken(name, Some(at))
         });
-        let display = self.display_for(at, &naming.display, &name);
+        let shown = if naming.display.is_empty() {
+            &base
+        } else {
+            &naming.display
+        };
+        let display = self.display_for(at, &issue::display_with(shown, number), &name);
         let stored = &mut self.spaces[at].stored;
+        stored.issue = Issue::parse(&naming.issue).stored();
         stored.description = clean_description(&naming.description);
         stored.name = name;
         stored.display = display.unwrap_or_default();
@@ -297,13 +308,16 @@ impl Spaces {
         now: u64,
     ) -> Option<(String, String)> {
         let space = self.spaces.get(at)?;
+        let number = Issue::parse(&space.stored.issue).number();
         let mut name = space.stored.name.clone();
         if let Some(base) = slug.filter(|_| space.stored.directory.is_none()) {
-            name = unique(base, &|candidate| {
+            let base = issue::slug_with(&super::stored::slug(base), number);
+            name = unique(&base, &|candidate| {
                 taken(candidate) || self.slug_taken(candidate, Some(at))
             });
         }
-        let display = display.and_then(|display| self.display_for(at, display, &name));
+        let display = display
+            .and_then(|display| self.display_for(at, &issue::display_with(display, number), &name));
         let stored = &mut self.spaces[at].stored;
         if name != stored.name || display.is_some() {
             stored.name = name;
@@ -319,7 +333,7 @@ impl Spaces {
     /// What space `at`, whose slug is `slug`, keeps as its display name for `raw`, cleaned:
     /// empty where it reads as its slug, else unique among the spaces; `None` where nothing of
     /// it is left.
-    fn display_for(&self, at: usize, raw: &str, slug: &str) -> Option<String> {
+    pub(super) fn display_for(&self, at: usize, raw: &str, slug: &str) -> Option<String> {
         let display = clean_display(raw);
         if display.is_empty() {
             return None;

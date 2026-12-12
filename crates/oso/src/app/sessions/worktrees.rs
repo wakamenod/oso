@@ -271,6 +271,7 @@ impl App {
             Report::Pulls { token, pulls } => self.worktree_pulls(token, &pulls),
             Report::TreePulls { root, read } => self.tree_pulls(root, read),
             Report::PullViewed { token, read } => self.pull_viewed(token, read),
+            Report::GithubOf { token, repo } => self.issue_remote_read(token, repo.as_deref()),
             Report::MergedPull {
                 path,
                 repo,

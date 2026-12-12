@@ -28,6 +28,11 @@ enum Of {
 impl App {
     /// `o` or `y` on line `line` of `*Spaces*`.
     pub(in crate::app) fn row_pull(&mut self, line: usize, act: PullAct) {
+        // A space's row: its issue's (ADR 0275, section 8).
+        if let Some(Line::Space(id) | Line::ClosedSpace(id)) = self.sessions_line(line) {
+            let id = id.clone();
+            return self.row_issue(&id, act);
+        }
         let Some(of) = self.row_pulls_of(line) else {
             return self.editor.message(
                 "o and y act on a worktree's row, a session's under one, or an orchestrator's",

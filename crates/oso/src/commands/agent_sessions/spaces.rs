@@ -24,6 +24,10 @@ pub const MEMBERS_LIST: &str = "space-members";
 /// `space-rename` with the space's name in it (ADR 0159).
 pub const SPACE_RENAME_TO: &str = "space-rename-to";
 
+/// The command whose prompt reads a space's issue, which the host opens for `space-new` and for
+/// `space-set-issue` (ADR 0275).
+pub const SPACE_ISSUE_TO: &str = "space-issue-to";
+
 /// The list `space-reopen` completes over: the archived spaces.
 pub const ARCHIVED_LIST: &str = "spaces-archived";
 
@@ -55,6 +59,8 @@ const NEED_SPACES: &[&str] = &[
     "space-rename",
     "space-toggle-permanent",
     SPACE_RENAME_TO,
+    "space-set-issue",
+    SPACE_ISSUE_TO,
     "space-instructions",
     "space-orchestrator-start",
     "space-orchestrator-replace",
@@ -179,6 +185,27 @@ The prompt holds its name now, and `M-p` empties it. Its slug stays: its directo
         args: ArgSpec::None,
         reach: Reach::Person,
         run: space_toggle_permanent,
+        state: None,
+    },
+    Command {
+        name: "space-set-issue",
+        doc: "Set the issue of the space in front, or clear it with an empty answer.
+
+It may be an issue's or pull request's address, `OWNER/REPO#N`, `#N` (read against the space's first repository's remote on GitHub), or any other text, such as a tracker's key, kept as typed. oso never fetches it: `o` on the space's row in `*Spaces*` opens its address, for `github.com` or the host `GH_HOST` names only. Its slug stays; its display name's `#N` changes unless you renamed the space.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: space_set_issue,
+        state: None,
+    },
+    Command {
+        name: SPACE_ISSUE_TO,
+        doc: "Give the space `space-set-issue` or `space-new` asked about the issue read in its prompt; empty for none.",
+        args: ArgSpec::Text {
+            prompt: "Issue (RET for none): ",
+            history: "space-issue",
+        },
+        reach: Reach::Person,
+        run: space_issue_to,
         state: None,
     },
     Command {
@@ -322,6 +349,21 @@ fn space_rename_to(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         ));
     }
     ask(ctx, SpaceRequest::Rename(display))
+}
+
+fn space_set_issue(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, SpaceRequest::AskIssue)
+}
+
+fn space_issue_to(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::super::not_in_prompt(ctx)?;
+    if ctx.answer_secret() {
+        return Err(CommandError::new(
+            "An issue holding what may be secret is not kept".to_owned(),
+        ));
+    }
+    let issue = ctx.answer().unwrap_or_default().trim().to_owned();
+    ask(ctx, SpaceRequest::Issue(issue))
 }
 
 fn space_instructions(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

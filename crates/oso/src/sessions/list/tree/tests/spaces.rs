@@ -23,6 +23,7 @@ fn space(n: u8, name: &str, projects: Vec<Project>) -> super::super::SpaceRows {
         orchestrator: None,
         made_by: None,
         permanent: false,
+        issue: String::new(),
     }
 }
 

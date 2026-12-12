@@ -1330,6 +1330,9 @@ The UI thread never blocks on I/O or parsing:
   `Finishing::agent` holds the call, `sync_agent_finish` refuses it once the plan is left or its
   question answered `n`, and `run::finish_close` answers it; an own space's finish waits in
   `Phase::Waiting` for the caller's turn.
+  A space's issue (ADR 0275, section 8) is `sessions/spaces/issue.rs`, its forms, address and
+  names, and `app/sessions/spaces/issue.rs`, `space-issue-to`'s prompt, the read of a remote for
+  `#N` on the worktree jobs' pool (`Jobs::github_of`) and `o` and `y` on a space's row.
   An orchestrator's `space_add_repo`
   ([ADR 0161](adr/0161-an-orchestrator-adds-a-repository-to-its-space.md)) is
   `app/sessions/tools/add_repo.rs`, its rules `sessions/tools/add_repo.rs`': its looks are
