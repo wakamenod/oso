@@ -330,6 +330,54 @@ the bridge's instructions.
   the hold is 300 ms and the retry 20 ms.
 - **New public items:** none. `oso` is a binary; nothing in `guardrails/public-api` changed.
 
+## Step 3, as built: the stream pauses, resumes and is adopted
+
+Built on 2026-12-12. The author approved (a) and (b) below through oso-2's orchestrator, on
+2026-12-12. Nothing in the app pauses or adopts yet: steps 5a and 5b do.
+
+- **(a) Copies, not the pipes themselves, amending section 2.** Section 2 has the writer "give
+  back standard input". Instead, each thread that stops for a pause copies its pipe
+  (`File::try_clone`) for the export, and keeps its own. The instance going closes its copies by
+  exiting; one that stays goes on with them. No copy is held while the stream runs, so that
+  closing standard input still ends the CLI's input. `Stream::take_pipes` gives the copies once,
+  after `Out::Paused`; a resume drops those not taken.
+- **(b) The order of the pause, amending section 2.** The writer goes first: it writes what
+  waited before the pause was asked, then stops. Only then do the readers stop: the error reader
+  at once, the reader after a whole line, once the error reader has. If the readers stopped
+  first, a CLI whose standard output is full might stop reading its input, and the writer would
+  not finish within the export's time. A pause is a marker at the end of the writer's queue, in a
+  place of its own beside the lines' and the answers'.
+- **`rest`.** It is every byte read past the last whole line, so it includes a line read in
+  part, and may be up to `MAX_LINE` (16 MiB); the 1 MiB check that stops the restart is step
+  5b's. A line too long to read, which the reader skips, delays the pause to its end, as its
+  bytes are gone.
+- **Waiting.** The reader and the error reader wait for their pipe with step 1's
+  `wait_readable` and a wakeup each (two pairs of descriptors a session), and read only once it
+  can be read. Off Unix a read waits for the pipe, as before, and a pause waits for the next
+  output.
+- **The error reader** keeps its pipe once it has ended, so that a pause still takes it, until
+  the stream ends.
+- **Adopting** (`Stream::adopt`, Unix only) refuses a descriptor that is not a pipe, reads `rest`
+  before the pipe, and writes nothing first: the CLI has had its `initialize`. The process is a
+  `Carried` (`sessions/stream/process.rs`): its interrupt, stop and kill check its start time just
+  before each signal, and signal its group only while it leads it. Once its output ends, it is
+  looked at every 20 ms until it has gone, its end said with no status, and nothing of its group
+  signalled. If its threads cannot start, its group is killed, as a child's is.
+- **A stop or kill during a pause** lets every thread go on to the end, and no pause is taken
+  again.
+- **The app**, until step 5b, resumes a stream that says it paused
+  (`App::native_paused`).
+- **Code.** `sessions/stream.rs` was split by job: `process.rs` (a child or a carried process),
+  `pause.rs`, `read.rs` (the line reader, the readers), `write.rs` (the queue, the writer) and
+  `batch.rs`. `pause`, `take_pipes`, `adopt` and `Out::Paused`'s `rest` carry
+  `expect(dead_code)` outside tests until step 5 uses them.
+- **Tests.** `sessions::stream::tests::pause`, over real pipes with `cat` standing in for the
+  CLI: a pause after every event before it, and a resume that loses and repeats nothing; a pause
+  part way through a line; the writer before the readers; the copies, once and only while
+  paused; a stream adopted from a paused one, reading its `rest` and writing to the same process,
+  with no status at its end; a stop during a pause; only pipes adopted. Today's stream tests carry
+  over, the line reader's among them.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165, "Across an oso restart or update (Q8)" and Q8 (a):** "passing the pipes to the new

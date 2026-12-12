@@ -1593,6 +1593,11 @@ with no terminal too, and a restart that stays resumes them here (part 4c,
 `app/sessions/hosting/native/restarting.rs`); how each went is said by its `resumed.rs`.
 The state names the windows that showed a transcript too (`carry::native_windows`), which show it
 again within the import, or once the record of sessions is read (part 4c-2, `windows.rs`).
+A native session's stream can pause, and be adopted by the instance that takes it over
+([ADR 0281](adr/0281-native-sessions-carried-over-oso-restart.md), step 3): its writer writes
+what waits, then its readers stop between lines (`sessions/stream/pause.rs`), and the process it
+adopts is known by its id and start time (`sessions/stream/process.rs`). The restart does not
+use it yet.
 
 When the window gains focus, a thread of `carry::notice` looks at the binary's path off the UI
 thread. Once the file there is not the one this instance started from (device, inode,
@@ -1727,8 +1732,8 @@ Full details are in [`security.md`](security.md).
     ([ADR 0195](adr/0195-a-native-sessions-requests-over-its-own-stream.md)). A native session's
     requests come on its own stream, as its line names `--permission-prompt-tool=stdio`:
     `sessions::native::wire::permission` reads a `can_use_tool` and a `control_cancel_request`
-    and writes the answer, which never names `toolUseID`; `sessions/stream.rs`'s reader makes a
-    call's block as it reads it, and its writer keeps a place for answers beside the messages and
+    and writes the answer, which never names `toolUseID`; `sessions/stream/read.rs`'s reader makes
+    a call's block as it reads it, and `write.rs`'s writer keeps a place for answers beside the messages and
     makes their lines; the answer's body is `channel::protocol::permission::result`'s. The queue
     of requests is `sessions::native::asks`, each with oso's `RequestId` and the CLI's id, which
     it answers once, never after a cancel; which a space's

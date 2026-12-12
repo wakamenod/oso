@@ -83,6 +83,14 @@ impl App {
         true
     }
 
+    /// Native session `key`'s stream paused. Nothing pauses one before `oso-restart` carries
+    /// native sessions (ADR 0281, step 5b), so one that paused goes on.
+    pub(in crate::app) fn native_paused(&mut self, key: SessionKey) {
+        if let Some(stream) = (self.hosting.natives.map.get(&key)).and_then(|n| n.stream.as_ref()) {
+            stream.resume();
+        }
+    }
+
     /// The instance going: ends each native session that runs and was given a message, as
     /// the session list's stop does, and returns each, with what the new instance resumes
     /// it with.
