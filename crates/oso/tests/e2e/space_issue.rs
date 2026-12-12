@@ -136,8 +136,8 @@ fn a_second_space_for_an_issue_asks_first() {
     });
     app.send_keys("C-c a s");
     app.wait_for("both marked", |state| {
-        row(state, "Login #12  \u{29c9} also in Again #12").is_some()
-            && row(state, "Again #12  \u{29c9} also in Login #12").is_some()
+        row(state, "Login #12  \u{29c9} Again #12").is_some()
+            && row(state, "Again #12  \u{29c9} Login #12").is_some()
     });
     flow.exit_with(0);
 }

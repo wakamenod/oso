@@ -667,6 +667,13 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
   and each space is then moved and forgotten as 8a's one is; the echo area says how many.
 - With none old enough, it says so and shows no plan.
 
+### The duplicate's mark, as a tag (2026-12-12)
+
+- `*Spaces*` marks a space that shares its issue with another as `⧉ NAME`, not `⧉ also in
+  NAME`, in a quiet tag of its own after the name, as a worktree's row has its branch. The name
+  and the tag are each cut on their own, so a narrow pane never cuts the mark out of a row's
+  middle; with less than 6 cells left after the name, the tag is left out.
+
 ## Questions for the author
 
 Each has a recommendation, marked first.
