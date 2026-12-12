@@ -38,6 +38,8 @@ impl App {
                 removing.pending = None;
             }
         }
+        // A finish's plan the person has not answered stays theirs (ADR 0275).
+        self.agent_finish_gone(ours);
         // An add's look the person has not allowed yet (ADR 0161).
         self.abandon_agent_looks(ours);
         // A close's look; a close that waits for its caller's turn stays, unless the channel

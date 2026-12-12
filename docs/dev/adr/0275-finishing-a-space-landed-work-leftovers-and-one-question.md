@@ -531,6 +531,39 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
   a build before it ignores the key, shows the pull request as found in its repository's root,
   and drops only the mark when it writes the file.
 
+### Step 6b, as built (2026-12-12)
+
+- **`space_finish { space }`** (`Change`, `Asks::Each`, destructive) is any hosted session's,
+  for an open space by the name the person sees or its slug, as `space_close`. The plan is the
+  request (Q6-2 (B)). `space-finish`'s plan is read and shown, the echo area naming the agent;
+  the person may mark it with `m`, and `x` or `y` asks the one question, `Agent "NAME" asks:
+  Finish space …`.
+- **Refused:**
+  - by the person: `n` to the question, `q`, killing the plan, or any other buffer shown in its
+    place, which leaves no window showing it. The plan stays the person's, as their own
+    `space-finish` would leave it.
+  - by oso: a permanent space; a finish under way, asked, or waiting for another agent; a person
+    busy at a prompt or keys; and the calls' own rate. While the call waits, no other agent's
+    question opens.
+- **The reply:**
+  - for another space, it comes once the finish is done: each worktree removed or kept with why,
+    the worktrees a removal's own checks kept, the sessions archived and stopped, whether the
+    space closed, and the plan's last words.
+  - for the caller's own space, it comes at the person's `y` and says what will be done. The
+    finish then waits for the caller's turn: oso sees it at work, then settled, or stopped. The
+    run then goes as the person's `y` does, its plan read again. After 10 minutes of waiting the
+    plan is the person's again, and `x` finishes it.
+- **A connection that goes** drops the call; the plan stays the person's.
+- **Two details, reviewed by the orchestrator session:**
+  - showing another buffer in the plan's place counts as `q`, so that `q` (`quit-window`) is
+    caught with no new request;
+  - after 10 minutes waiting for its caller's turn, a finish goes back to the person, who still
+    decides, rather than being dropped.
+- **What changed before the run is kept and named**, in the person's path and the agent's alike.
+  At the `y`, or once the caller's turn ended, the plan is read again. A worktree the person
+  agreed to remove that this plan keeps is kept: the plan's last text names it, `it changed
+  since the plan: WHY`, and so does the agent's reply under `kept_at_removal`.
+
 ## Questions for the author
 
 Each has a recommendation, marked first.

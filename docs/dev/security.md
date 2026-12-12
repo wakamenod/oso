@@ -1614,6 +1614,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     `space_status` gives a pull request's number, branch, state, base and `landed`, each
     escaped. The worst a prompt injection does is make the space wait on a pull request, which
     the person's `D` forgets; no tool forgets one.
+  - `space_finish` ([ADR 0275](adr/0275-finishing-a-space-landed-work-leftovers-and-one-question.md))
+    lets any hosted session ask for an open space's finish. It does nothing the person's
+    `space-finish` would not: the plan opens for the person, `Asks::Each`, and only the person
+    marks a row or says `y`; `n`, `q`, killing the plan or leaving it refuses the call. The plan
+    stays withheld from agents, as the person's is, and the reply says what was done. A finish of
+    the caller's own space waits for its turn, at most 10 minutes, after the `y`. While the call
+    waits, no other agent's question opens. The worst a prompt injection does is show the person
+    a plan they refuse.
   - An agent's `worktree_remove` asks nothing once every check holds (the author's choice), and
     `worktree_list` runs git and `gh` without a question; both need a trusted project. A
     worktree whose branch check 5 finds not merged is removed only after the person's `y` to an

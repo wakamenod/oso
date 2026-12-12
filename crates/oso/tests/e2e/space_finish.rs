@@ -7,7 +7,10 @@
 //! answer to Q-b of step 5). `F` on the space's row of `*Spaces*` shows the plan too; `m`
 //! turns the worktree whose commit is on no remote to removed and the landed one to kept (Q-c
 //! (a)); `y` removes the first only, its branch kept, and the closed space's row says that it
-//! kept a worktree (step 5b).
+//! kept a worktree (step 5b). The busy session's own `space_finish` shows the plan as its
+//! request: `q` refuses it, and so does `n` to its question, which names the agent; after `m`
+//! and `y` the call is answered at once, and the finish goes once the caller's turn ends (step
+//! 6b).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the plan's rows,
 //! its question and its text have their own tests.
@@ -16,10 +19,11 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::git_agent::{FAKE, WORKING};
 use super::harness::{App, emergency_dir};
+use super::session_tools::{Bridge, DONE, run_in};
 use super::sessions_tree::point_at;
 use super::spaces::{echo, line_starting, show_readme, space, space_menu};
 use super::worktrees::{Flow, asks, session_archived, terminal};
@@ -320,4 +324,109 @@ fn closed_row_says(app: &mut App, row: &str) {
     point_at(app, line_starting(&state, heading).unwrap());
     app.send_keys("TAB");
     app.wait_for(row, |state| line_starting(state, row).is_some());
+}
+
+/// An agent's `space_finish` of the space: the call's id, once its plan is shown and read.
+fn agent_asks(app: &mut App, bridge: &mut Bridge) -> u64 {
+    let id = bridge.call("space_finish", json!({ "space": "repo" }));
+    plan_read(app);
+    id
+}
+
+/// The busy session's own `space_finish`, the plan being the request (ADR 0275, Q6-2 (B)): `q`
+/// refuses it, as `n` to its question does; `m` marks the plan as the person's own, and `y`
+/// answers the call at once, as the space is the caller's, and finishes it once the caller's
+/// turn ends, stopping and archiving it with the others.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_agent_s_finish_is_a_plan_the_person_answers() {
+    let flow = Flow::with_fake("space-finish-agent", "", FAKE);
+    let (mut app, landed, local, busy) = space_at_work(&flow);
+    let run = run_in(&flow, &flow.repo);
+    let mut bridge = Bridge::start(&flow, &run);
+    let (said, error) = bridge.tool("space_finish", json!({ "space": "nope" }));
+    assert!(
+        error && said.to_string().contains("no open space"),
+        "{said}"
+    );
+
+    // `q` leaves the plan, refusing the call.
+    let id = agent_asks(&mut app, &mut bridge);
+    app.send_keys("q");
+    let (said, error) = bridge.result(id);
+    assert!(
+        error && said.to_string().contains("left the plan unanswered"),
+        "{said}"
+    );
+
+    // The question names the agent, and `n` refuses the call.
+    let question = format!("Agent \"{busy}\" asks: Finish space \"repo\": ");
+    let ask = |app: &mut App| {
+        app.send_keys("y");
+        app.wait_for("the agent's question", |state| {
+            asks(state).is_some_and(|asked| asked.starts_with(&question))
+        });
+    };
+    let id = agent_asks(&mut app, &mut bridge);
+    ask(&mut app);
+    app.send_keys("n");
+    let (said, error) = bridge.result(id);
+    assert!(error && said.to_string().contains("said no"), "{said}");
+    assert!(landed.exists() && local.exists());
+
+    own_finish_goes_once_its_turn_ends(&flow, &mut app, &mut bridge, (&landed, &local, &busy));
+}
+
+/// The person marks the worktree whose commit is on no remote and says `y`: the call is
+/// answered at once, and nothing goes until the caller's turn ends.
+fn own_finish_goes_once_its_turn_ends(
+    flow: &Flow,
+    app: &mut App,
+    bridge: &mut Bridge,
+    (landed, local, busy): (&Path, &Path, &str),
+) {
+    let id = agent_asks(app, bridge);
+    let plan = text(app);
+    mark(
+        app,
+        &plan,
+        &format!("  -  {}  local  kept: not landed", local.display()),
+        "Marked: it is removed, its branch kept",
+    );
+    app.send_keys("y");
+    let question = format!("Agent \"{busy}\" asks: Finish space \"repo\": ");
+    app.wait_for("the agent's question", |state| {
+        asks(state).is_some_and(|asked| asked.starts_with(&question))
+    });
+    app.send_keys("y");
+    let (said, error) = bridge.result(id);
+    assert!(!error, "{said}");
+    assert_eq!(said["finished"], false, "{said}");
+    assert!(
+        said["note"].as_str().unwrap().contains("End your turn now"),
+        "{said}"
+    );
+    let rows = said["worktrees"].as_array().unwrap();
+    assert!(
+        rows.len() == 2 && rows.iter().all(|row| row["removed"] == true),
+        "{said}"
+    );
+    assert!(
+        landed.exists() && local.exists(),
+        "nothing goes before its turn ends"
+    );
+
+    flow.scratch.write("screen", DONE.as_bytes());
+    let state = app.wait_for("the space finished", |state| {
+        echo(state).starts_with("Space repo finished: ")
+    });
+    assert_eq!(
+        echo(&state),
+        "Space repo finished: removed 2 worktrees; the space is closed"
+    );
+    assert!(!landed.exists() && !local.exists());
+    app.wait_for("the caller archived", |state| {
+        session_archived(state, busy) == Some(true)
+    });
+    flow.exit_with(0);
 }

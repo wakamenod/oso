@@ -94,6 +94,8 @@ fn the_tools_and_their_reach() {
             ("space_new", Reach::Change, Asks::UnlessAllowed, true, false),
             // Only oso's record, with one gh pr view: no question (ADR 0275, Q4).
             ("space_pull_add", Reach::Change, Asks::No, true, false),
+            // The plan is the request, and the person answers it each time (ADR 0275, Q5).
+            ("space_finish", Reach::Change, Asks::Each, true, false),
         ]
     );
     let destructive: Vec<_> = TOOLS
@@ -101,7 +103,7 @@ fn the_tools_and_their_reach() {
         .filter(|t| t.destructive)
         .map(|t| t.name)
         .collect();
-    assert_eq!(destructive, ["worktree_remove"]);
+    assert_eq!(destructive, ["worktree_remove", "space_finish"]);
 }
 
 /// The table's own rules, whatever it holds.
