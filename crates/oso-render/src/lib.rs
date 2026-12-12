@@ -431,10 +431,11 @@ impl RenderState {
     }
 
     /// Shapes, rasterizes and uploads what one frame of `panes` draws, with at
-    /// most `budget` new glyphs, its background at `alpha` (ADR 0257). Touches the queue, not
-    /// the surface. Returns what it did.
+    /// most `budget` new glyphs, its background at `alpha` (ADR 0257), its uploads recorded into
+    /// `encoder`. Touches the queue, not the surface. Returns what it did.
     fn prepare_frame(
         &mut self,
+        encoder: &mut wgpu::CommandEncoder,
         panes: &[Pane<'_>],
         budget: &mut RasterBudget,
         alpha: f32,
@@ -443,7 +444,7 @@ impl RenderState {
             base: &mut *self.text_system,
             scaled: &mut *self.scaled_system,
         };
-        let gpu = (&self.device, &self.queue);
+        let gpu = (&self.device, &self.queue, encoder);
         self.painter.prepare(gpu, systems, panes, budget, alpha)
     }
 }

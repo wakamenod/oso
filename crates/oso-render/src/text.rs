@@ -28,7 +28,7 @@ use wgpu::util::DeviceExt;
 use crate::atlas::{AtlasGlyph, GlyphAtlas};
 use crate::grid::PlacedGlyph;
 use crate::pane::{Bands, Face};
-use crate::shape::Uniforms;
+use crate::shape::{Uniforms, Uploads};
 use crate::theme::{TextGamma, Theme};
 
 /// Columns shaped beyond the visible ones on each side, and the step the
@@ -555,7 +555,7 @@ impl TextRenderer {
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        (queue, uploads): (&wgpu::Queue, &mut Uploads<'_>),
         instances: &[GlyphInstance],
     ) -> u64 {
         let glyphs = self.atlas.flush(queue);
@@ -573,9 +573,7 @@ impl TextRenderer {
             self.instance_buffer = Self::instance_buffer(device, self.capacity);
         }
         let instances: &[u8] = bytemuck::cast_slice(instances);
-        if !instances.is_empty() {
-            queue.write_buffer(&self.instance_buffer, 0, instances);
-        }
+        uploads.write(&self.instance_buffer, instances);
         glyphs + instances.len() as u64
     }
 

@@ -175,7 +175,11 @@ impl RenderState {
     ) -> Redraw {
         let started = std::time::Instant::now();
         let mut budget = RasterBudget::until(GLYPH_FLOOR, started + GLYPH_TIME);
-        let work = self.prepare_frame(panes, &mut budget, self.background_alpha);
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        let alpha = self.background_alpha;
+        let work = self.prepare_frame(&mut encoder, panes, &mut budget, alpha);
         let prepared = started.elapsed();
         log::trace!("frame prepared in {prepared:?}");
 
@@ -188,13 +192,10 @@ impl RenderState {
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
 
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-
         self.painter.encode(&mut encoder, &target);
 
         self.queue.submit(std::iter::once(encoder.finish()));
+        self.painter.recall();
         output.present();
         let presented = started.elapsed();
         log::trace!("frame presented {presented:?} after it started");

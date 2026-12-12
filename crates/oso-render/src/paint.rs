@@ -10,7 +10,7 @@ use crate::atlas::{AtlasGlyph, GlyphAtlas, RasterBudget};
 use crate::image::ImageRenderer;
 use crate::pane::{Face, Pane};
 use crate::scene::{GlyphSource, Limits, RowWork, Scene};
-use crate::shape::{MAX_RECTS, ShapeRenderer};
+use crate::shape::{MAX_RECTS, ShapeRenderer, Uploads};
 use crate::sprite::GlyphRef;
 use crate::text::{TextRenderer, TextSystems};
 use crate::theme::{Theme, unfocused_dim};
@@ -57,7 +57,13 @@ pub(crate) struct Painter {
     scene: Scene,
     /// How far the text's uniforms dim it now, as [`unfocused_dim`] gives it.
     dim: f32,
+    /// The staging buffers a frame's uploads go through, kept from frame to frame.
+    belt: wgpu::util::StagingBelt,
 }
+
+/// The size of each staging buffer a frame's uploads are carved from: a screen of glyphs fits
+/// in one. A larger upload gets a buffer of its own, which is kept too.
+const UPLOAD_CHUNK: wgpu::BufferAddress = 256 * 1024;
 
 impl Painter {
     pub(crate) fn new(
@@ -81,6 +87,7 @@ impl Painter {
             text,
             scene,
             dim: 0.0,
+            belt: wgpu::util::StagingBelt::new(device.clone(), UPLOAD_CHUNK),
         }
     }
 
@@ -127,10 +134,11 @@ impl Painter {
     /// Shapes, rasterizes and uploads what one frame of `panes` draws, with at
     /// most `budget` new glyphs, a scaled line's rows with the scaled text system (ADR 0246).
     /// `alpha` is the background's, which [`Self::encode`] clears at, and the text is dimmed by
-    /// it (ADR 0257, ADR 0260). Returns what it did.
+    /// it (ADR 0257, ADR 0260). The uploads are recorded into `encoder`, which must be submitted
+    /// before [`Self::recall`] is called. Returns what it did.
     pub(crate) fn prepare(
         &mut self,
-        (device, queue): (&wgpu::Device, &wgpu::Queue),
+        (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
         mut systems: TextSystems<'_>,
         panes: &[Pane<'_>],
         budget: &mut RasterBudget,
@@ -160,18 +168,29 @@ impl Painter {
                 rows.shaped
             );
         }
-        let mut bytes = self.text.prepare(device, queue, self.scene.quads());
-        bytes += self.image.prepare(device, queue, self.scene.images());
+        let mut uploads = Uploads {
+            encoder,
+            belt: &mut self.belt,
+        };
+        let to = (queue, &mut uploads);
+        let mut bytes = self.text.prepare(device, to, self.scene.quads());
+        let to = (queue, &mut uploads);
+        bytes += self.image.prepare(device, to, self.scene.images());
         let shapes = (self.scene.rounded(), self.scene.waves());
-        bytes += self
-            .shape
-            .prepare(device, queue, self.scene.rects(), shapes);
+        bytes += (self.shape).prepare(device, &mut uploads, self.scene.rects(), shapes);
+        self.belt.finish();
         FrameWork {
             scene,
             rows,
             glyphs,
             bytes,
         }
+    }
+
+    /// Takes back the staging buffers of the frames submitted, once the GPU has copied out of
+    /// them. Call it after the encoder given to [`Self::prepare`] is submitted.
+    pub(crate) fn recall(&mut self) {
+        self.belt.recall();
     }
 
     /// Records the prepared frame into `view`, its background at the alpha it was prepared at:
@@ -378,6 +397,8 @@ mod tests {
         alpha: f32,
     ) -> Vec<u8> {
         let (device, queue) = gpu();
+        // One encoder takes every frame's uploads: the last frame's are copied last.
+        let mut encoder = device.create_command_encoder(&Default::default());
         // Frames until every glyph is rasterized, as the app draws them.
         for _ in 0..64 {
             let mut budget = RasterBudget::new(64);
@@ -386,7 +407,8 @@ mod tests {
                 base: &mut *system,
                 scaled: &mut NullTextSystem::new(12.0, 1.0),
             };
-            painter.prepare((device, queue), systems, panes, &mut budget, alpha);
+            let gpu = (device, queue, &mut encoder);
+            painter.prepare(gpu, systems, panes, &mut budget, alpha);
             if !budget.exhausted {
                 break;
             }
@@ -414,7 +436,6 @@ mod tests {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let mut encoder = device.create_command_encoder(&Default::default());
         let view = texture.create_view(&Default::default());
         painter.encode(&mut encoder, &view);
         encoder.copy_texture_to_buffer(
@@ -430,6 +451,7 @@ mod tests {
             size,
         );
         queue.submit(std::iter::once(encoder.finish()));
+        painter.recall();
         buffer.map_async(wgpu::MapMode::Read, .., |result| result.unwrap());
         device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
         let mapped = buffer.get_mapped_range(..);
