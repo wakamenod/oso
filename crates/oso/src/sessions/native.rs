@@ -13,7 +13,8 @@
 //!   `placed`: where each row is in the buffer.
 //! - `point`: what the buffer's keys find at point: a row's call, the row a move goes to, a
 //!   reply's Markdown and a call's whole result.
-//! - `turns`: what an event says of the session's state.
+//! - `turns`: what an event says of the session's state; `compacting`: a compaction under way,
+//!   since when, and its line.
 //! - `card`: a permission card's text and an `AskUserQuestion`'s answers (step 2e-2).
 //! - `request`: a request's block, the line of its keys and what of it was read (ADR 0182); a
 //!   change in it is compared until the time the caller gives.
@@ -55,6 +56,7 @@
 pub mod asks;
 pub mod card;
 pub mod choice;
+pub mod compacting;
 pub mod control;
 pub mod footer;
 pub mod interrupt;

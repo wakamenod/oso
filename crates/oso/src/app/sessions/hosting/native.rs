@@ -25,7 +25,8 @@
 //!   to-do strip, `todo`'s (part 3e); `*usage*`, the plan's usage it is asked for, `usage_view`'s
 //!   (ADR 0208).
 //! - A row is drawn, and what stands after the rows put, by `drawing`; the messages being sent,
-//!   which stand there first, are `sending`'s.
+//!   which stand there first, are `sending`'s, and a compaction under way after them
+//!   `compacting`'s.
 //! - Its turns' results stand at its window's right edge, and its replies' tables are drawn for
 //!   its width, by `widths`.
 //! - Its prompt suggestion is `suggesting`'s, and the recap of a turn that ended out of sight
@@ -50,6 +51,7 @@
 mod adding;
 mod buffer;
 mod carrier;
+mod compacting;
 mod composer;
 mod control;
 mod drawing;
@@ -459,6 +461,7 @@ impl App {
                 if self.hosting.natives.remotes.ending.remove(&key) {
                     self.sessions_touched();
                 }
+                self.compacting_ended(key);
                 self.native_ended(key, status, &stderr);
                 // The restart goes on once each session it ends has (part 4c).
                 self.native_ended_for_restart(key);
@@ -531,6 +534,7 @@ impl App {
         }
         let noted = noted || was_under_way != under_way(native);
         let changed = draw(&mut self.editor, native, changes) || changed;
+        let changed = self.draw_compacting(key) || changed;
         // A turn that ended lets the queue's first go, after the event (`send_waiting_queues`).
         for target in targets {
             self.tell_tracker(key, target);
@@ -541,12 +545,7 @@ impl App {
         if let Some(row) = stray {
             self.native_note_row(key, &row);
         }
-        let mark = self
-            .hosting
-            .natives
-            .map
-            .get(&key)
-            .and_then(|n| n.remote.mark());
+        let mark = (self.hosting.natives.map.get(&key)).and_then(|n| n.remote.mark());
         if marked != mark {
             self.remote_changed(key);
         }
