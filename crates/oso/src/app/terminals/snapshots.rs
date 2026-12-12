@@ -12,7 +12,7 @@ use oso_term::Event;
 
 use super::super::App;
 use super::{HIDDEN_PACE, reads_a_password};
-use crate::terminal::{directory, hosted};
+use crate::terminal::{directory, hosted, program_copy};
 
 /// Whether a window shows the terminal `buffer`: a tiled one, or the floating terminal's float
 /// while it shows (ADR 0202), which no tiled window's regions hold.
@@ -85,6 +85,7 @@ impl App {
         let mut reported = Vec::new();
         let mut moved = Vec::new();
         let mut copied = Vec::new();
+        let mut written = Vec::new();
         let mut again = false;
         let host = self.terminals.host_name.as_deref();
         for (id, hosted) in self.terminals.map.iter_mut() {
@@ -125,8 +126,9 @@ impl App {
                     Event::Directory(sent) => moved.extend(directory_of(id, buffer, &sent, host)),
                     // What the floating terminal's `cd` looks at (ADR 0202).
                     Event::Prompt(mark) => hosted.prompt.mark(&mark),
+                    Event::ClipboardWrite { text, at } => written.push((id, text, at, echo_off)),
                     // Step 6 and after (ADR 0120).
-                    Event::Bell | Event::Notification { .. } | Event::ClipboardWrite(_) => {}
+                    Event::Bell | Event::Notification { .. } => {}
                 }
             }
             if hosted.ended.is_some() {
@@ -136,12 +138,7 @@ impl App {
                 terminal.recycle(snapshot);
             }
         }
-        for (id, directory) in moved {
-            self.editor.set_reported_directory(id, directory);
-        }
-        for (id, read) in copied {
-            self.copy_read(id, *read);
-        }
+        self.take_reported(moved, copied, written);
         self.terminals_ended(ended);
         // A password prompt is a secret from the snapshot on: secure input, the log and the
         // input method follow at once, between events (ADR 0120, Q17).
@@ -184,6 +181,67 @@ impl App {
     /// Notes what a snapshot says of the work in terminal `id`: its job, and for a hosted
     /// session's (`None`), output, which holds an exit that waits for the terminals as long
     /// as a turn might still be under way, whatever its screen reads as (ADR 0133).
+    /// What the snapshots just taken reported, once their terminals are let go: the directories
+    /// their programs moved to, the copies read for copy mode, and the clipboard writes.
+    fn take_reported(
+        &mut self,
+        moved: Vec<(BufferId, std::path::PathBuf)>,
+        copied: Vec<(BufferId, Box<oso_term::Copied>)>,
+        written: Vec<(BufferId, String, Instant, bool)>,
+    ) {
+        for (id, directory) in moved {
+            self.editor.set_reported_directory(id, directory);
+        }
+        for (id, read) in copied {
+            self.copy_read(id, *read);
+        }
+        for (id, text, at, echo_off) in written {
+            self.program_copied(id, &text, at, echo_off);
+        }
+    }
+
+    /// The program of terminal `id` wrote `text` to the clipboard, parsed `at`, judged by its
+    /// terminal's rule (ADR 0120, Q8 as amended): into the kill ring, and the OS clipboard if the person's
+    /// input came shortly before. It is secret only if it came while the program read a
+    /// password (`echo_off`), as any text from a terminal is then; where it came from makes
+    /// none secret (the author's choice, 2026-12-12). The echo area names the terminal and
+    /// the length; a write that took the place of the program's last one is not kept in
+    /// `*Messages*`, so a program that writes again and again fills nothing.
+    fn program_copied(&mut self, id: BufferId, text: &str, at: Instant, echo_off: bool) {
+        let Some(name) = self
+            .editor
+            .buffer(id)
+            .map(|buffer| buffer.name().to_owned())
+        else {
+            return;
+        };
+        let Some(hosted) = self.terminals.map.get(id) else {
+            return;
+        };
+        let verdict = hosted.program_copy.judge(at);
+        let entry = self.editor.kill_new_from_program(
+            text,
+            verdict.to_clipboard,
+            echo_off,
+            verdict.replacing,
+        );
+        if let Some(hosted) = self.terminals.map.get_mut(id) {
+            hosted.program_copy.wrote(verdict, entry);
+        }
+        if entry.is_none() {
+            return;
+        }
+        let said = program_copy::said(&name, text.len(), verdict.to_clipboard);
+        if verdict.replacing.is_some() {
+            self.editor.echo(said);
+        } else {
+            self.editor.message(said);
+        }
+        if verdict.to_clipboard {
+            self.write_clipboard();
+        }
+    }
+
     fn note_work(&mut self, id: BufferId, job: Option<bool>) {
         match job {
             Some(job) => self.editor.set_terminal_job(id, job),

@@ -13,6 +13,7 @@ pub(crate) mod grid;
 pub(crate) mod hosted;
 pub(crate) mod integration;
 pub(crate) mod paste;
+pub(crate) mod program_copy;
 pub(crate) mod route;
 pub(crate) mod selection;
 pub(crate) mod shell;

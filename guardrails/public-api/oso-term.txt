@@ -86,7 +86,9 @@ impl core::fmt::Debug for oso_term::End
 pub fn oso_term::End::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum oso_term::Event
 pub oso_term::Event::Bell
-pub oso_term::Event::ClipboardWrite(alloc::string::String)
+pub oso_term::Event::ClipboardWrite
+pub oso_term::Event::ClipboardWrite::at: std::time::Instant
+pub oso_term::Event::ClipboardWrite::text: alloc::string::String
 pub oso_term::Event::Directory(alloc::string::String)
 pub oso_term::Event::Ended(oso_term::End)
 pub oso_term::Event::NotSent(oso_term::Busy)

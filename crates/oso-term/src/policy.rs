@@ -21,6 +21,9 @@ pub(crate) enum Verdict {
     Reply(Vec<u8>),
     /// Tell the host.
     Event(Event),
+    /// A clipboard write's text, for the host: the thread stamps it with the time it was
+    /// parsed, which the host's 2 s rule needs (ADR 0120, Q8).
+    Clipboard(String),
     /// A synchronized update began (true) or ended (false): the thread holds snapshots.
     Hold(bool),
     /// Denied: nothing happens.
@@ -161,14 +164,15 @@ fn directory(uri: Vec<u8>) -> Verdict {
 
 /// Clipboard writes (OSC 52, and what the library reports through the same callback) go to
 /// the kill ring, at most 1 MiB once read as text (the engine drops larger ones); whether
-/// they reach the OS clipboard is the host's (ADR 0120, Q8).
+/// they reach the OS clipboard is the host's (ADR 0120, Q8). Which clipboard a write names
+/// (OSC 52's `c`, `p` or `s`) is not looked at: each goes to the one clipboard.
 fn clipboard_write(data: Vec<u8>) -> Verdict {
     let text = String::from_utf8(data)
         .unwrap_or_else(|invalid| String::from_utf8_lossy(invalid.as_bytes()).into_owned());
     if text.len() > limits::CLIPBOARD_WRITE_MAX {
         return Verdict::Drop;
     }
-    Verdict::Event(Event::ClipboardWrite(text))
+    Verdict::Clipboard(text)
 }
 
 /// Synchronized updates (mode 2026) are allowed: while one is open, the terminal's thread

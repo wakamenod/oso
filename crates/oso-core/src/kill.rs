@@ -372,6 +372,17 @@ impl KillRing {
         id
     }
 
+    /// Drops the newest entry if its id is `id`, and says whether it did.
+    pub(crate) fn drop_newest_if(&mut self, id: u64) -> bool {
+        if self.entries.front().is_none_or(|entry| entry.id != id) {
+            return false;
+        }
+        if let Some(entry) = self.entries.pop_front() {
+            self.bytes -= entry.len();
+        }
+        true
+    }
+
     /// Adds `pieces` to the newest entry, each to its own piece, after them or before
     /// them as `direction` says, and returns the entry's new id. If there is no entry or
     /// its number of pieces differs, nothing changes, and the pieces come back.

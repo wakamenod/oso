@@ -38,6 +38,10 @@ pub(in crate::terminal) fn judge(
                 evented = true;
                 keep(event, next);
             }
+            Verdict::Clipboard(text) => {
+                evented = true;
+                keep(Event::ClipboardWrite { text, at: now }, next);
+            }
             Verdict::Hold(held) => hold.set(held, now),
             Verdict::Drop => {}
         }
@@ -50,7 +54,7 @@ pub(in crate::terminal) fn keep(event: Event, next: &mut Snapshot) {
     let kind = std::mem::discriminant(&event);
     let latest = matches!(
         event,
-        Event::Title(_) | Event::Directory(_) | Event::Progress(_) | Event::ClipboardWrite(_)
+        Event::Title(_) | Event::Directory(_) | Event::Progress(_) | Event::ClipboardWrite { .. }
     );
     if latest {
         if let Some(at) = next

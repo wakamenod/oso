@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+mod clipboard;
 mod copy;
 mod float;
 mod integration;

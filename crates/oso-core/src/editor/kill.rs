@@ -182,6 +182,35 @@ impl Editor {
         self.forget_kills();
     }
 
+    /// Puts `text` a terminal's program wrote to the clipboard (OSC 52) in the ring as a new
+    /// entry of one piece, as [`Editor::kill_new`] does, and returns its id; empty text puts
+    /// nothing. It goes to the OS clipboard only if `to_clipboard`, which the host decides
+    /// from the person's input to that terminal (ADR 0120, Q8). If `replacing` is the newest
+    /// entry's id, the new entry takes its place, so that a program that writes again and
+    /// again holds one entry and pushes out none of the person's kills. `secret` is as
+    /// [`Editor::kill_new`]'s.
+    pub fn kill_new_from_program(
+        &mut self,
+        text: &str,
+        to_clipboard: bool,
+        secret: bool,
+        replacing: Option<u64>,
+    ) -> Option<u64> {
+        if text.is_empty() {
+            return None;
+        }
+        let ring = &mut self.kills.ring;
+        if let Some(replaced) = replacing {
+            ring.drop_newest_if(replaced);
+        }
+        let entry = ring.push(vec![Piece::from(Rope::from(text))], secret);
+        if to_clipboard {
+            self.kills.to_write = Some(entry);
+        }
+        self.forget_kills();
+        Some(entry)
+    }
+
     /// Whether a kill from the buffer `id` makes a secret entry: one from a buffer that may
     /// hold secrets, or the agent channel's from a buffer withheld from it, so that it cannot
     /// yank the text where it may read it (ADR 0121). The person's kills are theirs.
@@ -391,7 +420,7 @@ fn yank_texts(entry: &KillEntry, cursors: usize) -> Result<Vec<String>, YankErro
 #[cfg(test)]
 mod tests {
     use super::Editor;
-    use crate::kill::Piece;
+    use crate::kill::{KillEntry, Piece};
     use crate::rope::Rope;
 
     #[test]
@@ -466,5 +495,29 @@ mod tests {
             .map(|entry| entry.joined())
             .collect();
         assert_eq!(joined, ["b", "copied", "a"]);
+    }
+
+    #[test]
+    fn a_programs_write_reaches_the_clipboard_only_if_asked_and_replaces_only_the_newest() {
+        let mut editor = Editor::with_buffer(crate::buffer::Buffer::new("*scratch*"));
+        assert_eq!(editor.kill_new_from_program("", true, false, None), None);
+        assert!(editor.kill_ring().is_empty(), "empty text puts nothing");
+        editor.kill_new("mine", false);
+        drop(editor.take_clipboard_write());
+        let first = editor.kill_new_from_program("one", false, false, None);
+        assert!(editor.take_clipboard_write().is_none(), "the ring alone");
+        // The next write takes the place of the first while it is the newest.
+        let second = editor.kill_new_from_program("two", false, false, first);
+        let joined = |editor: &Editor| -> Vec<String> {
+            editor.kill_ring().iter().map(KillEntry::joined).collect()
+        };
+        assert_eq!(joined(&editor), ["two", "mine"]);
+        // Once another entry came after it, nothing is replaced.
+        editor.kill_new("later", false);
+        drop(editor.take_clipboard_write());
+        editor.kill_new_from_program("three", true, true, second);
+        assert_eq!(joined(&editor), ["three", "later", "two", "mine"]);
+        let write = editor.take_clipboard_write().expect("for the clipboard");
+        assert_eq!((write.text().as_str(), write.secret), ("three", true));
     }
 }
