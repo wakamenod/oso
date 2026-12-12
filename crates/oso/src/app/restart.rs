@@ -35,6 +35,9 @@ pub(super) struct Restart {
     under_way: bool,
     /// The agent channel was on when it began, so it comes back if the restart stops short.
     channel_was_on: bool,
+    /// The restart ends the native sessions first, as the new oso cannot take them over
+    /// running, or as this build never carries them (ADR 0281, section 6).
+    old_way: bool,
     /// In a new instance: the pair from the instance before, until the window is up.
     coming: Option<carry::coming::Inherited>,
     /// In a new instance: the pair is being read.
@@ -80,6 +83,11 @@ struct Ending {
     /// What the restart's thread starts, once they have ended.
     start: carry::going::Start,
 }
+
+/// Why an export under `oso-restart` refuses native sessions that run, when the new instance
+/// cannot take them over running: the restart starts again, ending them first.
+pub(in crate::app) const NATIVES_OLD_WAY: &str =
+    "the new oso cannot take running claude sessions over";
 
 /// How long the native sessions a restart ends may take: past the stop's `SIGKILL` at 5 s.
 const ENDING_TIME: Duration = Duration::from_secs(10);
@@ -177,6 +185,12 @@ impl App {
         holds
     }
 
+    /// Whether a restart under way here carries the native sessions that run, rather than
+    /// ending them first (ADR 0281).
+    pub(in crate::app) fn restart_carries_natives(&self) -> bool {
+        self.restart.under_way && !self.restart.old_way
+    }
+
     /// Whether this instance is going: a restart under way here, ending the native sessions
     /// first or not. Nothing resumes then (ADR 0165, part 4c).
     pub(in crate::app) fn restart_going(&self) -> bool {
@@ -248,8 +262,21 @@ impl App {
         // An agent must not see or steer the restart (ADR 0133, T-agent). A call it made that
         // had not run is answered so, and its bridge holds it for the new instance (ADR 0281).
         self.stop_agent_channel_for_restart();
-        // The native sessions that run end first, and the new instance resumes them
-        // (ADR 0165, part 4c).
+        // A build that cannot take running sessions over carries none either: on Unix only,
+        // and a dev build's end-to-end flow says so with `OSO_DEV_NO_NATIVE_PIPES`.
+        self.restart.old_way = carry::native_carried::native_pipes().is_none();
+        self.end_natives_then_start(start);
+    }
+
+    /// Starts the restart's thread, the native sessions that run ending first under the old
+    /// way, for the new instance to resume them (ADR 0165, part 4c). Else the export pauses
+    /// them, and the new instance takes them over running (ADR 0281).
+    fn end_natives_then_start(&mut self, start: carry::going::Start) {
+        if !self.restart.old_way {
+            self.start_the_restart(start);
+            self.request_redraw();
+            return;
+        }
         self.restart.ended = self.end_natives_for_restart();
         if !self.restart.ended.is_empty() {
             self.restart.ending = Some(Ending {
@@ -421,8 +448,12 @@ impl App {
             self.request_redraw();
         }
         // The new instance reads the sessions, spaces and recent files as it starts, before this
-        // one exits.
-        self.flush_records();
+        // one exits. The native sessions it carries run on (ADR 0281); under the old way, they
+        // have ended.
+        match self.restart.old_way {
+            true => self.flush_records(),
+            false => self.flush_records_keeping_natives(),
+        }
         // A CEF build staged, or the one before for a rollback, swaps in first (ADR 0206, B7b),
         // CEF ending just before it. Otherwise CEF runs on until this instance exits, and the
         // new one loads it only once this one has gone (B2).
@@ -479,12 +510,25 @@ impl App {
     /// back if it was on, and why is said.
     fn restart_stays(&mut self, why: String) {
         self.restart.under_way = false;
-        self.agent_restart_dropped();
         // A swap that waited for CEF to end has given up.
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         {
             self.restart.browser_ending = None;
         }
+        // A new oso that cannot take the sessions over running: they end, and it starts again.
+        let old_way = std::mem::take(&mut self.restart.old_way);
+        if why.contains(NATIVES_OLD_WAY)
+            && !old_way
+            && let Some(start) = self.restart.start.clone()
+        {
+            log::info!("oso-restart: {why}; again, ending the native sessions first");
+            self.resume_terminals();
+            self.forget_export();
+            self.restart.old_way = true;
+            self.end_natives_then_start(start);
+            return;
+        }
+        self.agent_restart_dropped();
         self.resume_terminals();
         self.forget_export();
         // Before the channel comes back: an agent sees them resuming, never stopped by this.

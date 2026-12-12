@@ -302,6 +302,11 @@ impl App {
     pub(in crate::app) fn kill_native_sessions(&mut self) {
         let mut unspoken = Vec::new();
         for (key, native) in &mut self.hosting.natives.map {
+            // One handed over runs on in the new instance, which reads it, as does every one
+            // while a restart that carries them starts (ADR 0281).
+            if self.hosting.natives.going.lets_go(*key) {
+                continue;
+            }
             // Nothing resumes as oso exits. Told as far as it is still read (ADR 0181).
             remote::tell_off(native);
             native.control_gone();

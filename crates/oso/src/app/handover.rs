@@ -145,10 +145,14 @@ impl App {
     ) -> Option<(mpsc::Sender<Reply>, Reply)> {
         let result = match op {
             Op::ExportState { library: None, .. } => self.export_state(),
+            // Both orders ask for terminals of a build that takes native sessions over.
             Op::ExportState {
                 library: Some(library),
-                ..
-            } => return self.export_with_terminals(&library, passed.parent, reply),
+                native_pipes,
+            } => {
+                let asked = (library.as_str(), native_pipes);
+                return self.export_with_terminals(asked, passed.parent, reply);
+            }
             op @ (Op::ExportText { .. } | Op::ImportText(_)) => {
                 return self.carry_text(op, reply, passed.parent);
             }
@@ -157,13 +161,12 @@ impl App {
             // A session's pipes come only from the process that started this instance, as the
             // masters do (ADR 0281).
             Op::ImportPipes { first, count } => self.native_pipes_imported(first, count, passed),
-            // A session's pipes go only to the process that started this instance. No export
-            // carries a native session running before ADR 0281's step 5b: what came with an ask
-            // closes as it is answered.
-            Op::HandOverPipes { .. } if !passed.parent => {
-                Err("a session's pipes go only to the process that started this instance".into())
-            }
-            Op::HandOverPipes { .. } => Err("no native session is carried running".into()),
+            // A session's pipes go only to the process that started this instance.
+            Op::HandOverPipes {
+                generation,
+                first,
+                count,
+            } => self.hand_over_pipes((generation, first, count), &passed),
             #[cfg(feature = "dev")]
             Op::CheckHandover { terminals } => self.check_handover(terminals, passed.parent),
             Op::ImportState(state) => {
@@ -204,6 +207,7 @@ impl App {
                 if self.restart_going() && self.native_runs_or_starts() {
                     return Err("a session started during the restart".into());
                 }
+                self.natives_may_exit()?;
                 self.exit_with_terminals()
             } else {
                 Ok(())

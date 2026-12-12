@@ -28,7 +28,10 @@ pub(super) fn idle_in_accept_edits(test: &str, fail: Option<&str>) -> (Flow, App
     flow.scratch.write("say.acceptEdits", b"x");
     let home = flow.scratch.path().join("home");
     fs::create_dir_all(&home).unwrap();
-    let mut set = vec![("HOME", home.as_os_str())];
+    let mut set = vec![
+        ("HOME", home.as_os_str()),
+        ("OSO_DEV_NO_NATIVE_PIPES", "1".as_ref()),
+    ];
     if let Some(fail) = fail {
         set.push(("OSO_DEV_RESTART_FAIL", OsStr::new(fail)));
     }

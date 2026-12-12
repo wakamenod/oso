@@ -108,6 +108,11 @@ impl App {
         self.hosting.natives.permissions.asks.shown(key).is_some()
     }
 
+    /// Whether a request of native session `key`'s waits for an answer, shown or not.
+    pub(in crate::app) fn native_asks_wait(&self, key: SessionKey) -> bool {
+        self.hosting.natives.permissions.asks.count_waiting(key) > 0
+    }
+
     /// Starts the sessions' socket on a thread of its own, unless it runs or starts: a native
     /// session's bridge asks there, with the agent channel off or on.
     pub(super) fn start_sessions_socket(&mut self) {

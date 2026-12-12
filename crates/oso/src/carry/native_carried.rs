@@ -93,10 +93,6 @@ pub struct CarriedAsk {
 
 /// What the state says of `carried`. `None` if a start cannot be written: the session then
 /// cannot be carried.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the export writes it from ADR 0281's step 5b")
-)]
 pub fn entry(carried: &NativeCarried) -> Option<Value> {
     let process = |bridge: &CarriedBridge| -> Option<Value> {
         Some(json!({ "pid": bridge.pid, "started": micros(bridge.started)? }))
@@ -134,10 +130,6 @@ pub fn entry(carried: &NativeCarried) -> Option<Value> {
 }
 
 /// Adds `entries`, each an [`entry`], to the exported `state`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the export writes it from ADR 0281's step 5b")
-)]
 pub fn add(state: &mut Value, entries: Vec<Value>) {
     if !entries.is_empty() {
         state["native_carried"] = Value::Array(entries);
@@ -147,7 +139,13 @@ pub fn add(state: &mut Value, entries: Vec<Value>) {
 /// What this build says of itself as `native_pipes`, in `oso-restart`'s hello and `oso dev`'s
 /// `version`: 1, as it takes running native sessions over with their pipes, on Unix only, where
 /// a carried process's pipes can be read (ADR 0281); nothing elsewhere.
+/// A dev build's end-to-end flow has it say nothing (`OSO_DEV_NO_NATIVE_PIPES`), as an older
+/// build does, so that the instance going ends and resumes its sessions (section 6).
 pub fn native_pipes() -> Option<u64> {
+    #[cfg(feature = "dev")]
+    if std::env::var_os("OSO_DEV_NO_NATIVE_PIPES").is_some() {
+        return None;
+    }
     cfg!(unix).then_some(1)
 }
 

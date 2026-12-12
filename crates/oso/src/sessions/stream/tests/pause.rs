@@ -72,7 +72,7 @@ fn events_until(got: &Receiver<Out>, done: impl Fn(&[String]) -> bool) -> Vec<St
 /// The next report, which must be the pause: its `rest`.
 fn paused(got: &Receiver<Out>) -> Vec<u8> {
     match got.recv_timeout(WAIT).expect("a pause in time") {
-        Out::Paused { rest } => rest,
+        Out::Paused { rest, .. } => rest,
         other => panic!("not the pause: {other:?}"),
     }
 }

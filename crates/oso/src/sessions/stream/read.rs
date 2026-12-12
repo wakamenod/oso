@@ -21,6 +21,7 @@ use std::sync::mpsc::SyncSender;
 
 use oso_platform::process::pty::Wakeup;
 
+use super::kept::Kept;
 use super::pause::Pausing;
 use super::process::Process;
 use super::{MAX_ERR, Requested};
@@ -34,8 +35,9 @@ pub(super) enum Item {
     Event(Event),
     /// A call's request, handed on at once after the events before it.
     Asked(Box<Requested>),
-    /// The stream paused, with what was read past its last whole line.
-    Paused(Vec<u8>),
+    /// The stream paused, with what was read past its last whole line, and the CLI's lines
+    /// kept.
+    Paused(Vec<u8>, Box<Kept>),
     Ended {
         status: Option<i32>,
         stderr: String,
@@ -181,10 +183,14 @@ impl Pending {
     }
 }
 
-/// What the reader hands on of `next`, read from process `pid`.
-fn of(next: Next, pid: u32) -> Option<Item> {
+/// What the reader hands on of `next`, read from process `pid`, noting in `kept` what it keeps.
+fn of(next: Next, pid: u32, kept: &mut Kept) -> Option<Item> {
     match next {
-        Next::Line(line) => Some(item(wire::parse(&line), pid)),
+        Next::Line(line) => {
+            let event = wire::parse(&line);
+            kept.note(&line, &event);
+            Some(item(event, pid))
+        }
         Next::Long(bytes) => Some(Item::Event(Event::Unreadable { bytes })),
         Next::More => None,
     }
@@ -202,13 +208,14 @@ pub(super) fn read(
 ) {
     let pid = process.id();
     let mut pending = Pending::new(rest);
+    let mut kept = Kept::default();
     loop {
         if pending.between_lines()
             && let Some(pause) = pausing.readers_asked()
         {
-            let rest = pending.rest();
+            let (rest, lines) = (pending.rest(), Box::new(kept.clone()));
             pausing.reader_at(pause, stdout.pipe.try_clone().ok(), || {
-                let _ = queue.send(Item::Paused(rest));
+                let _ = queue.send(Item::Paused(rest, lines));
             });
             continue;
         }
@@ -219,7 +226,7 @@ pub(super) fn read(
                 false => Ok(None),
             }) {
                 Ok(Some(0)) => {
-                    if let Some(item) = pending.last().and_then(|last| of(last, pid)) {
+                    if let Some(item) = (pending.last()).and_then(|last| of(last, pid, &mut kept)) {
                         let _ = queue.send(item);
                     }
                     break;
@@ -229,7 +236,7 @@ pub(super) fn read(
                 Err(_) => break,
             }
         }
-        if of(next, pid).is_some_and(|item| queue.send(item).is_err()) {
+        if of(next, pid, &mut kept).is_some_and(|item| queue.send(item).is_err()) {
             break;
         }
     }

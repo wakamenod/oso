@@ -125,7 +125,7 @@ impl App {
 }
 
 /// The `claude` that `run` runs, if it runs one oso knows the id of.
-const fn running_child(run: &Run) -> Option<u32> {
+pub(in crate::app::sessions::hosting) const fn running_child(run: &Run) -> Option<u32> {
     match run {
         Run::Running { child } => *child,
         _ => None,
@@ -135,7 +135,10 @@ const fn running_child(run: &Run) -> Option<u32> {
 /// What the state says of the process the channel slot of a session whose `claude` is
 /// `child` is kept for, by `bound`: only a binding of that `claude`, its process's id and
 /// start both said, and an id the state's reader takes, never the first process's.
-fn carried_bridge(child: Option<u32>, bound: Option<Bound>) -> Option<CarriedBridge> {
+pub(in crate::app::sessions::hosting) fn carried_bridge(
+    child: Option<u32>,
+    bound: Option<Bound>,
+) -> Option<CarriedBridge> {
     let (pid, started) = bound?.process_for(child?)?;
     (pid > 1).then_some(CarriedBridge { pid, started })
 }

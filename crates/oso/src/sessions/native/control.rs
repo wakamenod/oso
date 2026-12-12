@@ -76,6 +76,12 @@ impl Control {
         }
     }
 
+    /// The id of the next request oso writes: what a process carried over `oso-restart` is
+    /// asked with next (ADR 0281).
+    pub fn next_request(&self) -> u64 {
+        self.last_id.saturating_add(1)
+    }
+
     /// The process came over `oso-restart` (ADR 0281), and the instance before asked requests
     /// up to `next - 1`: the next one asked here is `next` or later, so that no answer is taken
     /// for another request's.

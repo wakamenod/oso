@@ -32,9 +32,9 @@ pub(super) fn batch(events: &Receiver<Item>, mut deliver: Deliver) {
                     flush(&mut batch, &mut deliver);
                     deliver(Out::Asked(requested));
                 }
-                Some(Item::Paused(rest)) => {
+                Some(Item::Paused(rest, kept)) => {
                     flush(&mut batch, &mut deliver);
-                    deliver(Out::Paused { rest });
+                    deliver(Out::Paused { rest, kept });
                 }
                 Some(Item::Ended { status, stderr }) => {
                     flush(&mut batch, &mut deliver);

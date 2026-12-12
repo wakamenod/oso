@@ -57,6 +57,7 @@ use super::native::wire::control::{self, INITIALIZE, Request};
 use super::native::wire::permission;
 use super::native::wire::remote::{Asked, Enable};
 use super::native::wire::{self, Event};
+pub use kept::Kept;
 use pause::Pausing;
 pub use pause::Pipes;
 use process::Process;
@@ -106,13 +107,7 @@ pub enum Out {
     Asked(Box<Requested>),
     /// The stream paused as [`Stream::pause`] asked, after every event before it: what was read
     /// past the last whole line (ADR 0281).
-    Paused {
-        #[cfg_attr(
-            not(all(test, unix)),
-            expect(dead_code, reason = "oso-restart carries it from ADR 0281's step 5b")
-        )]
-        rest: Vec<u8>,
-    },
+    Paused { rest: Vec<u8>, kept: Box<Kept> },
 }
 
 /// A call's request of the CLI's, and what it shows, made as it was read.
@@ -342,10 +337,6 @@ impl Stream {
     /// then the readers stop between lines, and [`Out::Paused`] says so after every event before
     /// it (ADR 0281). A pause asked already stands. Refused once the input closed, or while an
     /// earlier pause that was resumed still waits for the writer.
-    #[cfg_attr(
-        not(all(test, unix)),
-        expect(dead_code, reason = "oso-restart pauses from ADR 0281's step 5b")
-    )]
     pub fn pause(&self) -> Result<(), NotSent> {
         let input = self.input.lock().unwrap_or_else(PoisonError::into_inner);
         let input = input.as_ref().ok_or(NotSent::Closed)?;
@@ -357,13 +348,6 @@ impl Stream {
 
     /// Copies of the paused stream's pipes, for the instance that takes it over: once, after
     /// [`Out::Paused`].
-    #[cfg_attr(
-        not(all(test, unix)),
-        expect(
-            dead_code,
-            reason = "oso-restart carries pipes from ADR 0281's step 5b"
-        )
-    )]
     pub fn take_pipes(&self) -> Option<Pipes> {
         self.pausing.take()
     }
@@ -459,6 +443,7 @@ fn named(name: &str, run: impl FnOnce() + Send + 'static) -> std::io::Result<()>
 }
 
 mod batch;
+mod kept;
 mod pause;
 mod process;
 mod read;

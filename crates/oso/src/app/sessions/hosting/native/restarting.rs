@@ -62,7 +62,7 @@ impl App {
     /// restart ends and resumes. Not one oso is stopping already, or that the person is asked
     /// whether to stop, or an orchestrator being replaced: their stop wins; nor one being
     /// handed to the TUI (part 4d), which the restart's wait holds for.
-    fn natives_to_resume(&self) -> impl Iterator<Item = SessionKey> + '_ {
+    pub(super) fn natives_to_resume(&self) -> impl Iterator<Item = SessionKey> + '_ {
         (self.hosting.natives.map.iter())
             .filter(|(_, native)| native.stream.is_some() && native.spoke)
             .map(|(key, _)| *key)
@@ -83,14 +83,6 @@ impl App {
         };
         stream.stop();
         true
-    }
-
-    /// Native session `key`'s stream paused. Nothing pauses one before `oso-restart` carries
-    /// native sessions (ADR 0281, step 5b), so one that paused goes on.
-    pub(in crate::app) fn native_paused(&mut self, key: SessionKey) {
-        if let Some(stream) = (self.hosting.natives.map.get(&key)).and_then(|n| n.stream.as_ref()) {
-            stream.resume();
-        }
     }
 
     /// The instance going: ends each native session that runs and was given a message, as
@@ -116,13 +108,15 @@ impl App {
     /// Whether a native session given a message runs, or any session is starting: once the
     /// restart has ended the native sessions, one started meanwhile keeps it here.
     pub(in crate::app) fn native_runs_or_starts(&self) -> bool {
-        self.natives_to_resume().next().is_some() || self.sessions_starting()
+        let going = &self.hosting.natives.going;
+        (self.natives_to_resume()).any(|key| !going.holds(key)) || self.sessions_starting()
     }
 
     /// What the state says of each native session that runs and was given a message now,
     /// which the exit ends: those `oso dev`'s restart carries, as its order ends none first.
     pub(in crate::app) fn running_native_resumes(&self) -> Vec<NativeResume> {
         (self.natives_to_resume())
+            .filter(|key| !self.hosting.natives.going.holds(*key))
             .filter_map(|key| {
                 let mut resume = self.native_resume_of(key)?;
                 let native = self.hosting.natives.map.get(&key)?;
@@ -141,7 +135,7 @@ impl App {
 
     /// What the state says of native session `key`: its id, and the mode, model and effort
     /// its next process starts with.
-    fn native_resume_of(&self, key: SessionKey) -> Option<NativeResume> {
+    pub(super) fn native_resume_of(&self, key: SessionKey) -> Option<NativeResume> {
         let session = self.hosting.table.get(key)?;
         let native = self.hosting.natives.map.get(&key)?;
         let (model, effort) = native.choice.for_start();
