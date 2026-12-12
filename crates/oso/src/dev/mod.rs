@@ -21,6 +21,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::thread;
+use std::time::Duration;
 
 use oso_platform::clipboard::Source;
 use oso_platform::control::{CleanupGuard, ControlDir, Socket};
@@ -39,16 +40,28 @@ pub use timing::{FrameSpans, FrameWork, HandledKey, ReviewText, SecretWatch, Tim
 /// read them, and never touch the real ones. Only a dev build knows it.
 const EMERGENCY_DIR_OPTION: &str = "--emergency-dir";
 
+/// The option that shortens how long the UI thread may be in one event before the watchdog
+/// writes copies, so that an end-to-end flow need not wait 5 s (ADR 0279). Only a dev build
+/// knows it.
+const HANG_AFTER_OPTION: &str = "--hang-after";
+
 /// The dev options this instance took, for the instance an `oso-restart` starts, in the order
 /// they are taken (ADR 0133).
 pub fn restart_args(
     emergency: Option<&std::path::Path>,
+    hang_after: Option<Duration>,
     clipboard: Source,
     config: Option<&std::path::Path>,
 ) -> Vec<OsString> {
     let mut args = Vec::new();
     if let Some(dir) = emergency {
         args.extend([EMERGENCY_DIR_OPTION.into(), dir.as_os_str().to_owned()]);
+    }
+    if let Some(limit) = hang_after {
+        args.extend([
+            HANG_AFTER_OPTION.into(),
+            limit.as_millis().to_string().into(),
+        ]);
     }
     if clipboard == Source::Memory {
         args.extend([CLIPBOARD_OPTION.into(), "memory".into()]);
@@ -68,6 +81,23 @@ pub fn take_emergency_dir(mut args: Vec<OsString>) -> (Vec<OsString>, Option<Pat
     let directory = PathBuf::from(args.remove(1));
     args.remove(0);
     (args, Some(directory))
+}
+
+/// Takes `--hang-after MS` from the front of `args`, if it is there with a number of
+/// milliseconds above 0, and returns the rest with the limit. Otherwise the option stays,
+/// and is an unknown option.
+pub fn take_hang_after(mut args: Vec<OsString>) -> (Vec<OsString>, Option<Duration>) {
+    if args.len() < 2 || args[0] != HANG_AFTER_OPTION {
+        return (args, None);
+    }
+    let millis = args[1]
+        .to_str()
+        .and_then(|millis| millis.parse::<u64>().ok());
+    let Some(millis @ 1..) = millis else {
+        return (args, None);
+    };
+    args.drain(..2);
+    (args, Some(Duration::from_millis(millis)))
 }
 
 /// The option that reads the user configuration from another file, so that the end-to-end
@@ -192,7 +222,7 @@ fn write_screenshot(capture: Capture, dir: &ControlDir, name: &str) -> Reply {
 
 #[cfg(test)]
 mod tests {
-    use super::{take_config_file, take_emergency_dir};
+    use super::{take_config_file, take_emergency_dir, take_hang_after};
     use std::ffi::OsString;
     use std::path::PathBuf;
 
@@ -215,6 +245,25 @@ mod tests {
             take_emergency_dir(args(&["f", "--emergency-dir", "/d"])),
             (args(&["f", "--emergency-dir", "/d"]), None)
         );
+    }
+
+    #[test]
+    fn the_hang_option_comes_first_with_milliseconds_above_0_or_means_nothing() {
+        assert_eq!(
+            take_hang_after(args(&["--hang-after", "800", "--", "f"])),
+            (
+                args(&["--", "f"]),
+                Some(std::time::Duration::from_millis(800))
+            )
+        );
+        for kept in [
+            &["--hang-after", "0"][..],
+            &["--hang-after", "soon"],
+            &["--hang-after"],
+            &["f", "--hang-after", "800"],
+        ] {
+            assert_eq!(take_hang_after(args(kept)), (args(kept), None));
+        }
     }
 
     #[test]

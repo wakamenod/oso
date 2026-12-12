@@ -1,7 +1,9 @@
-//! Commands only a dev build has, for the end-to-end flows (ADR 0062).
+//! Commands only a dev build has, for the end-to-end flows (ADR 0062, ADR 0279).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
+
+use std::time::Duration;
 
 use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
@@ -51,7 +53,18 @@ pub const COMMANDS: &[Command] = &[
         run: dev_buffer_float,
         state: None,
     },
+    Command {
+        name: "dev-stall",
+        doc: "Keep the UI thread busy for the prefix argument's milliseconds, at most 20 s.\n\nFor the end-to-end flows of ADR 0279: a stall of 250 ms or more is logged, and one past the watchdog's limit writes emergency copies, which go once the UI thread is back. Only this may block the UI thread on purpose.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: dev_stall,
+        state: None,
+    },
 ];
+
+/// The longest stall `dev-stall` makes, below the end-to-end harness's wait for an answer.
+const LONGEST_STALL: Duration = Duration::from_secs(20);
 
 fn dev_read_date(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let Some(date) = ctx.answer().map(str::to_owned) else {
@@ -135,6 +148,12 @@ fn dev_read_passphrase(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         return Err(CommandError::new("No passphrase was read"));
     }
     ctx.editor.message("Read a passphrase");
+    Ok(())
+}
+
+fn dev_stall(_: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let millis = u64::try_from(args.count()).unwrap_or(0);
+    std::thread::sleep(Duration::from_millis(millis).min(LONGEST_STALL));
     Ok(())
 }
 

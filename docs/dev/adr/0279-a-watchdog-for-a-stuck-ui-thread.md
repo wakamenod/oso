@@ -194,6 +194,33 @@ No step touches `Cargo.toml`, `Cargo.lock`, `deny.toml`, `guardrails/` or `examp
 `emergency.rs` would pass 600 lines, the new code stays in its own files rather than growing the
 size allowlist.
 
+#### Step 2 as built
+
+Where it differs from the text above, or says more:
+
+- The watchdog writes through `Shared::write_listed`, which `write_copies` now wraps. It is the
+  same selection and the same writer; it also returns the stem of each copy, so that only that
+  hang's copies are removed.
+- It looks every second, or every fifth of a shorter `--hang-after`, so that a flow's hang of
+  500 ms is seen within 100 ms.
+- The busy mark keeps the kind of event beside the command. The watchdog reads both with
+  `try_lock` only, and without them says "an event". Its line on stderr: `oso: the UI thread has
+  been stuck for 5 s in a key event, which ran query-replace`, then the hook's report of the
+  copies, then `oso removes them if it comes back`.
+- Its copies are removed on a thread of their own, `oso-copies`, with the same `remove_copy` the
+  offer uses, and not through `CopyWork::Delete`, which would report each one to the offer as a
+  person's deletion. The UI thread looks for an ended hang at the end of each turn
+  (`before_waiting`). A second hang before that adds its copies to the first's. If the UI thread
+  comes back while the copies are still being written, the hang is seen at the end of a later
+  turn, the next event's.
+- The notice names the kind of event as well: `oso was stuck for 12 s in a key event, which ran
+  query-replace. Please report it.`, in the echo area, `*Messages*` and the log at `error`.
+- `dev-stall` is a dev command, not a socket method: `oso ctl run-command dev-stall MS` sleeps for
+  MS milliseconds, the prefix argument, at most 20 s, below the flows' 30 s wait for a reply. Its
+  reach is `Person`, so the agent channel cannot run it, and the socket's protocol does not change.
+- `--hang-after MS` comes right after `--emergency-dir`, and an instance it restarts keeps it.
+- The flow is `crates/oso/tests/e2e/hang.rs`.
+
 ## Changes to accepted ADRs
 
 - **[ADR 0013](0013-persistence.md):** "Emergency save on panic" now reads: on a panic, on an exit

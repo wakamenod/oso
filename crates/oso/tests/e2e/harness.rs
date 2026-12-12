@@ -215,12 +215,18 @@ impl App {
     /// it, and never among the real ones, its clipboard is in memory, and it reads no
     /// configuration file.
     pub fn start(file: Option<&Path>, cwd: &Path) -> Self {
-        Self::launch(file, cwd, None, &[])
+        Self::launch(file, cwd, None, &[], None)
+    }
+
+    /// [`App::start`], with the watchdog taking an event that runs for `hang_after` for a
+    /// hang, not one of 5 s (ADR 0279).
+    pub fn start_with_hang_after(cwd: &Path, hang_after: Duration) -> Self {
+        Self::launch(None, cwd, None, &[], Some(hang_after))
     }
 
     /// [`App::start`], reading the configuration from `config` (ADR 0108).
     pub fn start_with_config(file: Option<&Path>, cwd: &Path, config: &Path) -> Self {
-        Self::launch(file, cwd, Some(config), &[])
+        Self::launch(file, cwd, Some(config), &[], None)
     }
 
     /// [`App::start_with_config`], with the variables `set` set in the instance's
@@ -230,7 +236,7 @@ impl App {
         config: &Path,
         set: &[(&str, &std::ffi::OsStr)],
     ) -> Self {
-        Self::launch(None, cwd, Some(config), set)
+        Self::launch(None, cwd, Some(config), set, None)
     }
 
     /// [`App::start_with_config_and_env`], visiting `file`.
@@ -240,7 +246,7 @@ impl App {
         config: &Path,
         set: &[(&str, &std::ffi::OsStr)],
     ) -> Self {
-        Self::launch(Some(file), cwd, Some(config), set)
+        Self::launch(Some(file), cwd, Some(config), set, None)
     }
 
     fn launch(
@@ -248,14 +254,14 @@ impl App {
         cwd: &Path,
         config: Option<&Path>,
         set: &[(&str, &std::ffi::OsStr)],
+        hang_after: Option<Duration>,
     ) -> Self {
-        let mut args: Vec<OsString> = vec![
-            "--emergency-dir".into(),
-            emergency_dir(cwd).into_os_string(),
-            // Never the person's clipboard (ADR 0074).
-            "--clipboard".into(),
-            "memory".into(),
-        ];
+        let mut args: Vec<OsString> = vec!["--emergency-dir".into(), emergency_dir(cwd).into()];
+        if let Some(limit) = hang_after {
+            args.extend(["--hang-after".into(), limit.as_millis().to_string().into()]);
+        }
+        // Never the person's clipboard (ADR 0074).
+        args.extend(["--clipboard".into(), "memory".into()]);
         // Never the person's configuration either (ADR 0108).
         match config {
             Some(config) => args.extend(["--config".into(), config.as_os_str().to_owned()]),

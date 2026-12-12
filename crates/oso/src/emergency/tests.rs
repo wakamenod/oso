@@ -18,6 +18,7 @@ mod busy;
 mod hook;
 mod names;
 mod seal;
+mod watchdog;
 
 /// The text published for `id`, if any.
 pub(crate) fn published_text(emergency: &Emergency, id: BufferId) -> Option<String> {

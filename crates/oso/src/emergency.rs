@@ -46,12 +46,14 @@ mod hook;
 mod meta;
 mod offer;
 mod publish;
+mod watchdog;
 mod write;
 
 pub use busy::{BusyScope, Phase};
 pub use copies::open_copy;
 pub use offer::{CopiesEvent, CopyLoad, CopyWork, Offer};
 pub use publish::Publisher;
+pub use watchdog::HANG;
 
 /// How long writing the copies may show no progress before oso goes on without them. A
 /// write that is getting somewhere is never abandoned, but a stuck network home directory
@@ -90,6 +92,8 @@ impl Emergency {
                 in_command: AtomicBool::new(false),
                 panicked_in_command: AtomicBool::new(false),
                 busy: busy::Busy::new(),
+                standing_down: AtomicBool::new(false),
+                hang: Mutex::default(),
                 agreement: AgreementCell::default(),
                 directory,
                 state: Mutex::default(),
@@ -156,6 +160,7 @@ impl Emergency {
     /// The event loop is ending. Writes what nobody agreed to lose, and says so if there
     /// is anything to say.
     pub fn on_exit(&self) {
+        self.shared.stand_down();
         let report = self.shared.write_copies(Why::Exit);
         if !report.is_empty() {
             hook::say_to(io::stderr(), move || report.to_string(), hook::SAY_LIMIT);
@@ -187,6 +192,11 @@ struct Shared {
     panicked_in_command: AtomicBool,
     /// When the UI thread went into handling an event, and what it ran there (ADR 0279).
     busy: busy::Busy,
+    /// The hook or the ending writes the copies, and waits on purpose: the watchdog writes no
+    /// more (ADR 0279).
+    standing_down: AtomicBool,
+    /// The hang the watchdog wrote copies for, until the UI thread is back from it.
+    hang: Mutex<Option<watchdog::Hang>>,
     /// What this instance has agreed to lose.
     agreement: AgreementCell,
     directory: Option<PathBuf>,
@@ -238,6 +248,8 @@ struct Identity {
 enum Why {
     Panic,
     Exit,
+    /// The UI thread has not come back for a while (ADR 0279).
+    Hang,
 }
 
 impl Why {
@@ -245,6 +257,7 @@ impl Why {
         match self {
             Self::Panic => "panic",
             Self::Exit => "exit",
+            Self::Hang => "hang",
         }
     }
 }
@@ -391,29 +404,39 @@ impl Shared {
     /// [`Shared::write_copies`], through `write`, giving up past `limits` with no progress.
     fn write_copies_with<W>(&self, limits: Limits, write: W) -> Report
     where
-        W: Fn(&Path, &Entry, &Ticks<'_>) -> io::Result<()> + Send + Sync + 'static,
+        W: Fn(&Path, &Entry, &Ticks<'_>) -> io::Result<String> + Send + Sync + 'static,
     {
-        let Some((entries, withheld)) = self.select() else {
-            return Report {
+        self.write_listed(limits, write).map_or_else(
+            || Report {
                 problem: Some(
                     "a panic came while the text was being recorded, so no emergency copy could be written"
                         .into(),
                 ),
                 ..Report::default()
-            };
-        };
+            },
+            |(report, _)| report,
+        )
+    }
+
+    /// [`Shared::write_copies_with`], also saying which copies it wrote, or `None` if the state
+    /// was being published and could not be read.
+    fn write_listed<W>(&self, limits: Limits, write: W) -> Option<(Report, Vec<Written>)>
+    where
+        W: Fn(&Path, &Entry, &Ticks<'_>) -> io::Result<String> + Send + Sync + 'static,
+    {
+        let (entries, withheld) = self.select()?;
         let mut report = Report {
             withheld,
             directory: self.directory.clone(),
             ..Report::default()
         };
         if entries.is_empty() {
-            return report;
+            return Some((report, Vec::new()));
         }
         let Some(directory) = self.directory.clone() else {
             report.failed = entries.len();
             report.problem = Some("no place for emergency copies could be told".into());
-            return report;
+            return Some((report, Vec::new()));
         };
         let count = entries.len();
         let work = Arc::new(Work {
@@ -426,9 +449,9 @@ impl Shared {
         report.failed = count - report.wrote;
         report.problem = done.problem;
         if let Ok(mut state) = self.state.try_lock() {
-            state.written.extend(done.written);
+            (state.written).extend(done.written.iter().map(|w| (w.buffer, w.content)));
         }
-        report
+        Some((report, done.written))
     }
 }
 
@@ -445,7 +468,7 @@ enum Tick {
     Progress,
     /// About to sync, which says nothing until it is done.
     Syncing,
-    Wrote(BufferId, ContentId),
+    Wrote(Written),
     Failed(String),
     Finished,
 }
@@ -463,15 +486,22 @@ impl Ticks<'_> {
     }
 }
 
+/// One copy written: of which state, under which stem.
+struct Written {
+    buffer: BufferId,
+    content: ContentId,
+    stem: String,
+}
+
 /// What came of [`Work`] by the time it finished, or was given up on.
 struct Done {
-    written: Vec<(BufferId, ContentId)>,
+    written: Vec<Written>,
     problem: Option<String>,
 }
 
 impl<W> Work<W>
 where
-    W: Fn(&Path, &Entry, &Ticks<'_>) -> io::Result<()>,
+    W: Fn(&Path, &Entry, &Ticks<'_>) -> io::Result<String>,
 {
     /// Writes each buffer on its own, past any failure, and past a panic: another thread's
     /// panic can be caught, where one inside a panic hook aborts at once, whatever
@@ -490,7 +520,11 @@ where
                 (self.write)(directory.path(), entry, &Ticks(ticks))
             }));
             let _ = ticks.send(match written {
-                Ok(Ok(())) => Tick::Wrote(entry.buffer, entry.content),
+                Ok(Ok(stem)) => Tick::Wrote(Written {
+                    buffer: entry.buffer,
+                    content: entry.content,
+                    stem,
+                }),
                 Ok(Err(e)) => Tick::Failed(e.to_string()),
                 Err(_) => Tick::Failed("writing an emergency copy panicked".into()),
             });
@@ -503,7 +537,7 @@ where
 /// can start, it runs here, where only a panic could cost the rest.
 fn run_bounded<W>(work: &Arc<Work<W>>, limits: Limits) -> Done
 where
-    W: Fn(&Path, &Entry, &Ticks<'_>) -> io::Result<()> + Send + Sync + 'static,
+    W: Fn(&Path, &Entry, &Ticks<'_>) -> io::Result<String> + Send + Sync + 'static,
 {
     let (ticks, heard) = mpsc::channel();
     let spawned = {
@@ -530,7 +564,7 @@ where
         };
         match tick {
             Ok(Tick::Progress | Tick::Syncing) => {}
-            Ok(Tick::Wrote(buffer, content)) => done.written.push((buffer, content)),
+            Ok(Tick::Wrote(written)) => done.written.push(written),
             Ok(Tick::Failed(problem)) => {
                 done.problem.get_or_insert(problem);
             }

@@ -54,7 +54,7 @@ fn a_write_that_stops_getting_anywhere_is_given_up_on() {
     };
     let report = emergency.shared.write_copies_with(limits, move |_, _, _| {
         let _ = stuck.lock().unwrap().recv();
-        Ok(())
+        Ok(String::new())
     });
     assert!(started.elapsed() < NO_HANG);
     assert_eq!((report.wrote, report.failed), (0, 1));
@@ -78,7 +78,7 @@ fn a_slow_write_that_ticks_is_not_given_up_on() {
             std::thread::sleep(STALL / 20);
             ticks.progress();
         }
-        Ok(())
+        Ok(String::new())
     });
     assert_eq!(report.wrote, 1);
 }
@@ -106,7 +106,7 @@ fn the_smallest_go_first_so_that_a_huge_buffer_stuck_on_a_slow_disk_costs_only_i
                 ticks.before_sync();
                 let _ = stuck.lock().unwrap().recv();
             }
-            Ok(())
+            Ok(String::new())
         });
     assert_eq!(
         *order.lock().unwrap(),
@@ -130,7 +130,7 @@ fn a_long_sync_has_its_own_allowance_and_a_stuck_one_still_ends() {
         ticks.before_sync();
         std::thread::sleep(PAST_STALL);
         ticks.progress();
-        Ok(())
+        Ok(String::new())
     });
     assert_eq!(
         report.wrote, 1,
@@ -149,7 +149,7 @@ fn a_long_sync_has_its_own_allowance_and_a_stuck_one_still_ends() {
         .write_copies_with(limits, move |_, _, ticks| {
             ticks.before_sync();
             let _ = stuck.lock().unwrap().recv();
-            Ok(())
+            Ok(String::new())
         });
     assert_eq!(
         (report.wrote, report.failed),

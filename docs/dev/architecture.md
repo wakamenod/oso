@@ -1509,7 +1509,12 @@ The UI thread also marks how long it has been handling an event (`emergency::Bus
 the app's entry points in `app/events.rs`, `app/draw.rs` and `app/saves.rs`), with the last command
 that ran there, which `Publisher::enter_command` records. An event of 250 ms or more leaves a `warn`
 line naming the kind of event and the command, and never a buffer or text
-([ADR 0279](adr/0279-a-watchdog-for-a-stuck-ui-thread.md), step 1).
+([ADR 0279](adr/0279-a-watchdog-for-a-stuck-ui-thread.md), step 1). A thread, `oso-watchdog`
+(`emergency/watchdog.rs`), reads that mark once a second. When the UI thread has been in one event
+for 5 s, it writes the copies as the hook does, with `why hang`, and says so on stderr. The hook and
+the ending stand it down before they write, as they wait on purpose. Once the UI thread is back, at
+the end of its turn, it removes that hang's copies, as the text is live again, and tells the person
+to report it (step 2).
 
 Saving never touches the file until the whole new text is safely beside it. A
 command checks the buffer, ensures its final newline as an edit, and queues a job
