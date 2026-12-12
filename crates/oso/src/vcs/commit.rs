@@ -102,6 +102,79 @@ pub(crate) fn title(kind: CommitKind) -> &'static str {
     }
 }
 
+/// Where `HEAD` was when a commit was asked for: as the message buffer opened, or, for a kind
+/// with none, as the status read it. The run thread reads it again just before git runs, so
+/// that a commit an agent made in the same worktree since is not rewritten.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Head {
+    /// The commit, as hex, or `None` before the first.
+    pub(crate) id: Option<String>,
+    /// The branch checked out, its name after `refs/heads/` as the status gives it, or `None`
+    /// when `HEAD` is detached.
+    pub(crate) branch: Option<Vec<u8>>,
+}
+
+/// Why the commit `kind`, asked for with `HEAD` at `was`, is refused with it at `now`, if it
+/// is; `kept` says whether a fixup's or a squash's target is still under `now`.
+///
+/// - Any kind is refused on another branch, or on a detached `HEAD` where a branch was, as
+///   the `#` lines named the branch.
+/// - Amending, extending and rewording replace `HEAD`: any move refuses them.
+/// - A fixup and a squash add a commit for their target, which must still be under `HEAD`.
+pub(crate) fn moved(kind: CommitKind, was: &Head, now: &Head, kept: bool) -> Option<String> {
+    let again = again(kind);
+    if was.branch != now.branch {
+        return Some(format!(
+            "HEAD is {} now, not {}: {again}",
+            on(now.branch.as_deref()),
+            on(was.branch.as_deref())
+        ));
+    }
+    match kind {
+        CommitKind::Amend | CommitKind::Extend | CommitKind::Reword if was.id != now.id => {
+            let since = if takes_message(kind) {
+                "this message opened"
+            } else {
+                "the status was read"
+            };
+            Some(format!(
+                "HEAD moved since {since} (was {}, now {}): {again}",
+                short(was.id.as_deref()),
+                short(now.id.as_deref())
+            ))
+        }
+        CommitKind::Fixup | CommitKind::Squash if !kept => Some(format!(
+            "The commit is no longer under HEAD, which moved: {again}"
+        )),
+        _ => None,
+    }
+}
+
+/// What a refusal of the commit `kind` says the person can do.
+fn again(kind: CommitKind) -> &'static str {
+    match kind {
+        CommitKind::New => "C-c C-k keeps the message for M-p, and c c asks again",
+        CommitKind::Amend => "C-c C-k keeps the message for M-p, and c a asks again",
+        CommitKind::Reword => "C-c C-k keeps the message for M-p, and c w asks again",
+        CommitKind::Squash => "C-c C-k keeps the message for M-p, and c s asks again",
+        CommitKind::Extend => "g reads the status again, and c e asks again",
+        CommitKind::Fixup => "g reads the status again, and c f asks again",
+    }
+}
+
+/// `HEAD`'s place as a refusal names it: on its branch, escaped, or detached.
+fn on(branch: Option<&[u8]>) -> String {
+    match branch {
+        Some(name) => format!("on {}", row_text(&String::from_utf8_lossy(name))),
+        None => "detached".to_owned(),
+    }
+}
+
+/// A commit's id as a refusal names it: its first 7 digits.
+fn short(id: Option<&str>) -> &str {
+    id.map_or("no commit", |id| id.get(..7).unwrap_or(id))
+}
+
 /// A staged file as the `#` lines name it: its status letter and its path as git wrote it.
 pub(crate) struct Staged<'a> {
     pub(crate) letter: char,

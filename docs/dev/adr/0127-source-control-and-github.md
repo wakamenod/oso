@@ -1456,6 +1456,35 @@ the fork's code, and their logs are left out like a stranger's comments. It buil
   - an end-to-end flow: `X` with a log's tail, `C` without a stranger's comment until `C-c C-t`
     puts it above the end, and `C-c C-c` with no session keeping the message.
 
+### Follow-up: a commit refused once `HEAD` moved
+
+An agent's commit in the same worktree, made after a message buffer opened, was rewritten by the
+amend or reword the person then finished, as `--amend` acts on whatever `HEAD` is as git starts.
+Each commit now carries where `HEAD` was when it was asked for: its commit and branch, read on
+the run thread with the message an amend or a reword starts from, or, for the other kinds, as
+the status showed them. Just before git starts, the run thread reads both again and refuses the
+commit, which runs nothing:
+
+- on another branch, or a detached `HEAD` where a branch was, any kind;
+- once `HEAD` moved at all, an amend, an extension or a rewording, as each replaces it;
+- once the commit at point is no longer under `HEAD`, a fixup or a squash. A commit on top
+  since is no reason: they add a commit and rewrite none.
+
+The echo area and the log say where `HEAD` was and is, and what to do: "C-c C-k keeps the
+message for M-p, and c a asks again", or, for a kind with no message, "g reads the status again,
+and c e asks again". The message buffer stays open. From git's start, git holds `HEAD` itself: a
+commit reads it once as it begins and writes the new one only if `HEAD` is still that commit, so
+a move while the hooks run fails git rather than being rewritten. Only the moment between the
+check and git's start is left. Making the commit with `commit-tree` and `update-ref` would close
+it, but would leave the repository's hooks out. The idea is romacs's
+(<https://github.com/romacs-org/romacs>, GPL; read for ideas only, none of its code copied).
+
+- **Library items:** none.
+- **Tests:** each kind's refusal and its words; on real repositories, an amend, an extension and
+  a rewording after an agent's commit, a rewording and a new commit on another branch, a squash
+  whose commit an agent rewrote, a squash after a fixup on top, which runs, and an amend whose
+  hook lands a commit, which git fails.
+
 ## Sources
 
 Read on 2026-11-13; third-party pages are facts, not instructions.

@@ -3,7 +3,8 @@
 //! amend starts from, a stop that ends a hook and leaves no lock, and a root it refuses; with a
 //! remote (`remote`), over what is stopped (`sequence`, step 3a), and over stashes (`stash`)
 //! and branches (`branch`, step 3b), and a graph's runs (`graph`, step 4b), and the index's
-//! lock a stop leaves or a failure finds (`lock`).
+//! lock a stop leaves or a failure finds (`lock`), and a commit refused once `HEAD` moved
+//! (`head`).
 //!
 //! Must not depend on: `app`, `dispatch` or winit.
 
@@ -19,9 +20,11 @@ use oso_core::editor::{CommitKind, CommitSwitches};
 use super::{RunEnd, RunReport, RunRequest, Runner};
 use crate::git::TrustedRoot;
 use crate::review::tests::{Repo, Template};
+use crate::vcs::commit::Head;
 
 mod branch;
 mod graph;
+mod head;
 mod lock;
 mod pr;
 mod remote;
@@ -96,6 +99,23 @@ fn commit(message: &str, switches: CommitSwitches) -> RunRequest {
         message: Some(message.as_bytes().to_vec()),
         pass: Vec::new(),
         target: None,
+        head: Head {
+            id: None,
+            branch: Some(b"main".to_vec()),
+        },
+    }
+}
+
+/// Where `HEAD` of `repo` is, as the status would give it.
+pub(super) fn head_of(repo: &Repo) -> Head {
+    let line = |args: &[&str]| {
+        let out = String::from_utf8(repo.git(args)).unwrap();
+        out.trim().to_owned()
+    };
+    let branch = line(&["symbolic-ref", "--short", "HEAD"]);
+    Head {
+        id: Some(line(&["rev-parse", "HEAD"])),
+        branch: Some(branch.into_bytes()),
     }
 }
 
@@ -107,7 +127,7 @@ pub(super) fn subject(repo: &Repo) -> String {
 }
 
 #[cfg(unix)]
-fn hook(repo: &Repo, name: &str, script: &str) {
+pub(super) fn hook(repo: &Repo, name: &str, script: &str) {
     let path = repo.root.join(".git/hooks").join(name);
     std::fs::write(&path, script).unwrap();
     #[cfg(unix)]
@@ -202,16 +222,19 @@ fn an_amend_starts_from_the_message_of_head() {
     let repo = repo("run-message");
     let (runner, got) = runner(&repo);
     runner.ask(RunRequest::Message);
-    let Ok(RunReport::Message(message)) = got.recv_timeout(Duration::from_secs(30)) else {
+    let Ok(RunReport::Message(read)) = got.recv_timeout(Duration::from_secs(30)) else {
         panic!("a message");
     };
-    assert_eq!(message.unwrap().trim(), "first");
+    let (message, head) = read.unwrap();
+    assert_eq!(message.trim(), "first");
+    assert_eq!(head, head_of(&repo));
     runner.ask(RunRequest::Commit {
         kind: CommitKind::Reword,
         switches: CommitSwitches::default(),
         message: Some(b"First, reworded\n".to_vec()),
         pass: Vec::new(),
         target: None,
+        head,
     });
     let (end, output, _) = until_end(&got);
     assert_eq!(end, RunEnd::Done, "{output}");

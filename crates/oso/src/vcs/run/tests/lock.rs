@@ -150,7 +150,12 @@ fn a_worktree_s_lock_is_in_its_own_git_directory() {
         move |report| sent.send(report).is_ok(),
     )
     .unwrap();
-    runner.ask(commit("Change a\n", CommitSwitches::default()));
+    let mut request = commit("Change a\n", CommitSwitches::default());
+    // Asked for on the worktree's branch, as its status shows.
+    if let RunRequest::Commit { head, .. } = &mut request {
+        head.branch = Some(b"side".to_vec());
+    }
+    runner.ask(request);
     let (noted, end) = noted_and_end(&got);
     let noted = noted.expect("the failure found the worktree's lock");
     assert!(matches!(end, RunEnd::Failed { .. }), "{end:?}");
