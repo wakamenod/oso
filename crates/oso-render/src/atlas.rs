@@ -17,6 +17,7 @@
 //!   as large as fits its cells and the row's height, centred there.
 
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 use std::time::Instant;
 
 use oso_platform::text::{CellMetrics, GlyphBitmap, GlyphFormat, TextSystem};
@@ -350,13 +351,56 @@ fn texture_format(format: GlyphFormat) -> wgpu::TextureFormat {
     }
 }
 
+/// Hashes a glyph's key, a few small integers, as rustc's Fx hash does: a rotate, a xor and
+/// a multiply for each. Every drawn glyph is looked up once a frame, and SipHash took most of
+/// that. Flooding is no concern: the keys are glyph ids of the fonts loaded and marks of oso's
+/// own, so there are at most a few times 65,536 of them, whatever text is shown.
+#[derive(Default, Clone, Copy)]
+struct KeyHasher(u64);
+
+impl KeyHasher {
+    fn add(&mut self, word: u64) {
+        self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+impl Hasher for KeyHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut word = [0; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.add(u64::from_le_bytes(word));
+        }
+    }
+
+    fn write_u16(&mut self, n: u16) {
+        self.add(u64::from(n));
+    }
+
+    fn write_u32(&mut self, n: u32) {
+        self.add(u64::from(n));
+    }
+
+    fn write_u64(&mut self, n: u64) {
+        self.add(n);
+    }
+
+    fn write_isize(&mut self, n: isize) {
+        self.add(n as u64);
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
 /// Rasterized glyphs in GPU textures, keyed by what they draw: a font's glyph or a mark.
 pub(crate) struct GlyphAtlas {
     coverage: Page,
     color: Page,
     /// `None` for glyphs that draw nothing (spaces) or did not fit, so they
     /// are not rasterized again.
-    glyphs: HashMap<GlyphRef, Option<AtlasGlyph>>,
+    glyphs: HashMap<GlyphRef, Option<AtlasGlyph>, BuildHasherDefault<KeyHasher>>,
     /// The marks drawn as images.
     sprites: Painter,
     max_side: u32,
@@ -379,7 +423,7 @@ impl GlyphAtlas {
         Self {
             coverage: Page::new(device, GlyphFormat::Coverage, side),
             color: Page::new(device, GlyphFormat::Color, side),
-            glyphs: HashMap::new(),
+            glyphs: HashMap::default(),
             sprites: Painter::default(),
             max_side,
             generation: 0,
@@ -551,9 +595,9 @@ impl GlyphAtlas {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{Pending, RasterBudget, ShelfPacker, runs, sprite_bitmap, valid};
-    use crate::sprite::{Painter, Sprite};
-    use oso_platform::text::{CellMetrics, GlyphBitmap, GlyphFormat};
+    use super::{KeyHasher, Pending, RasterBudget, ShelfPacker, runs, sprite_bitmap, valid};
+    use crate::sprite::{GlyphRef, Painter, Sprite};
+    use oso_platform::text::{CellMetrics, FontId, GlyphBitmap, GlyphFormat, GlyphId, GlyphKey};
     use proptest::prelude::*;
 
     fn overlaps(a: ([u32; 2], [u32; 2]), b: ([u32; 2], [u32; 2])) -> bool {
@@ -704,6 +748,37 @@ mod tests {
         assert!(!budget.exhausted);
         assert!(!budget.take());
         assert!(budget.exhausted);
+    }
+
+    /// The key hasher tells apart every glyph of a few fonts, both scales, and every mark at
+    /// a few widths, so the atlas's map gets no collisions from them.
+    #[test]
+    fn every_glyph_key_hashes_apart() {
+        use std::hash::{BuildHasher, BuildHasherDefault};
+        let hasher = BuildHasherDefault::<KeyHasher>::default();
+        let mut keys = Vec::new();
+        for font in 0..4 {
+            for glyph in 0..=u16::MAX {
+                let key = GlyphKey {
+                    font: FontId(font),
+                    glyph: GlyphId(glyph),
+                };
+                keys.extend([GlyphRef::Font(key), GlyphRef::ScaledFont(key)]);
+            }
+        }
+        let marks = [Sprite::FoldOpen, Sprite::Alert, Sprite::Placeholder];
+        for sprite in marks.into_iter().chain((0..10).map(Sprite::Spinner)) {
+            for cells in 1..4 {
+                keys.extend([
+                    GlyphRef::Sprite(sprite, cells),
+                    GlyphRef::ScaledSprite(sprite, cells),
+                ]);
+            }
+        }
+        let mut hashes: Vec<u64> = keys.iter().map(|key| hasher.hash_one(key)).collect();
+        hashes.sort_unstable();
+        hashes.dedup();
+        assert_eq!(hashes.len(), keys.len());
     }
 
     #[test]
