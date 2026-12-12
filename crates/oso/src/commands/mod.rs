@@ -769,6 +769,9 @@ mod tests {
         "space-pull-open",
         "space-pull-copy-link",
         "space-pull-view",
+        // What a space waits on, added by hand with gh, or forgotten (ADR 0275).
+        "space-pull-add",
+        "space-pull-remove",
         // A space's finish, which fetches, stops sessions and removes worktrees (ADR 0275).
         "space-finish",
         "space-finish-go",

@@ -145,6 +145,7 @@ impl App {
             SpaceRequest::Pulls { all } => self.show_space_pulls(all),
             SpaceRequest::PullsRefresh => self.refresh_space_pulls(),
             SpaceRequest::Pull(act) => self.space_pull_act(act),
+            SpaceRequest::PullAdd(typed) => self.add_space_pull(&typed),
             SpaceRequest::TogglePermanent => self.toggle_permanent(),
             SpaceRequest::Finish(name) => self.space_finish(name.as_deref()),
             SpaceRequest::FinishGo => self.finish_go(),

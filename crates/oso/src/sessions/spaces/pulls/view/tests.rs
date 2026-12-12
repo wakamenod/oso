@@ -35,6 +35,7 @@ fn pull(number: u64, state: PullState, ended: Option<u64>) -> SpacePull {
         merge: None,
         landed: None,
         judged: None,
+        by_hand: false,
     }
 }
 
@@ -103,6 +104,19 @@ fn a_line_s_address_is_built_from_the_record() {
         root: PathBuf::from("/src/r"),
     };
     assert_eq!(target.address(), "https://github.com/o/r/pull/7");
+}
+
+/// One added by hand says so in place of a worktree, which it has none of, and is never gone.
+#[test]
+fn one_added_by_hand_says_so() {
+    let mut hand = pull(5, PullState::Open, None);
+    hand.by_hand = true;
+    hand.sessions.clear();
+    hand.worktree = PathBuf::from("/src/r");
+    let laid = lay_out(&[section(&[hand])], &seen(&|_| None, &|_| true));
+    let line = laid.text.lines().nth(2).unwrap();
+    assert!(line.contains("  added by hand  "), "{line}");
+    assert!(!line.contains("(gone)"), "{line}");
 }
 
 #[test]

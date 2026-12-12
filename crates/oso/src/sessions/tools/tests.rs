@@ -92,6 +92,8 @@ fn the_tools_and_their_reach() {
             ),
             // As space_add_repo asks, and its orchestrator starts as a start (ADR 0265).
             ("space_new", Reach::Change, Asks::UnlessAllowed, true, false),
+            // Only oso's record, with one gh pr view: no question (ADR 0275, Q4).
+            ("space_pull_add", Reach::Change, Asks::No, true, false),
         ]
     );
     let destructive: Vec<_> = TOOLS

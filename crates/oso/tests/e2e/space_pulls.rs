@@ -3,7 +3,10 @@
 //! the repository and lists the worktree's open pull request; the stand-in merges it, and the
 //! merged test of `worktree-list` turns it merged in the list and on the worktree's row of
 //! `*Spaces*`, where `y` copies its address; the worktree's removal leaves it listed, its
-//! session named with `(gone)`; and `w` copies the address oso builds.
+//! session named with `(gone)`; and `w` copies the address oso builds. A space's orchestrator
+//! adds a pull request by hand with `space_pull_add`, read once with `gh pr view`, which
+//! `space_status` then gives with no title; the person's `+` adds another and `D` forgets one
+//! (ADR 0275).
 //!
 //! Must not depend on: the app's internals, a real `gh` or the network. The record, its file,
 //! the reads' bounds and the list's text have their own tests.
@@ -12,8 +15,12 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
+use serde_json::json;
+
 use super::harness::{App, emergency_dir};
+use super::session_tools::{Bridge, FAKE, run_in};
 use super::sessions_tree::point_at;
+use super::spaces::{PrivateRoot, answer as reply_with, space};
 use super::worktrees::{Flow, asks, keys, text_until};
 
 /// The tip of the worktree's branch, which the merged pull request's head must be.
@@ -28,6 +35,9 @@ fn stand_in_gh(bin: &Path) -> PathBuf {
     let b = bin.display();
     let open = r#"[{"number":7,"title":"Add side","headRefName":"side","author":{"login":"ann"},"isDraft":false,"reviewDecision":"","statusCheckRollup":[],"url":"https://github.com/o/r/pull/7","isCrossRepository":false}]"#;
     let merged = r#"[{"number":7,"headRefOid":"TIP","baseRefName":"main","title":"Add side","createdAt":"NOW","mergedAt":"NOW"}]"#;
+    // What `gh pr view` says of the pull requests added by hand (ADR 0275).
+    let release = r#"{"number":30,"state":"OPEN","isDraft":false,"title":"Release 30","headRefName":"develop","baseRefName":"main","isCrossRepository":false,"createdAt":"2026-12-01T10:00:00Z"}"#;
+    let hotfix = r#"{"number":32,"state":"MERGED","isDraft":false,"title":"Hotfix 32","headRefName":"hotfix","baseRefName":"main","isCrossRepository":false,"createdAt":"2026-12-01T10:00:00Z","mergedAt":"2026-12-02T10:00:00Z"}"#;
     let script = format!(
         "#!/bin/sh\nprintf '%s | %s\\n' \"$(pwd)\" \"$*\" >> '{b}/asked'\n\
          case \"$*\" in\n\
@@ -35,6 +45,8 @@ fn stand_in_gh(bin: &Path) -> PathBuf {
          'pr list'*'--state merged'*) if [ -e '{b}/merged' ]; then \
          now=$(date -u +%Y-%m-%dT%H:%M:%SZ); \
          sed -e \"s/{TIP}/$(cat '{b}/tip')/\" -e \"s/NOW/$now/g\" <<'EOF'\n{merged}\nEOF\n else echo '[]'; fi ;;\n\
+         'pr view 30 '*) echo '{release}' ;;\n\
+         'pr view 32 '*) echo '{hotfix}' ;;\n\
          *) exit 1 ;;\nesac\n"
     );
     let gh = bin.join("gh");
@@ -224,4 +236,129 @@ fn a_space_s_pull_request_is_listed_open_then_merged_and_past_its_worktree() {
         }),
         "{asked}"
     );
+}
+
+/// A space of the flow's repository, on GitHub for the stand-in `gh`, made with `C-c a O`,
+/// which starts its orchestrator: the instance, the orchestrator's bridge and the stand-in's
+/// directory.
+fn orchestrated_on_github(flow: &Flow, spaces: &PrivateRoot) -> (App, Bridge, PathBuf) {
+    flow.git(
+        &flow.repo,
+        &["remote", "set-url", "origin", "https://github.com/o/r.git"],
+    );
+    flow.git(&flow.repo, &["config", "protocol.https.allow", "never"]);
+    let bin = flow.scratch.path().join("bin");
+    let gh = stand_in_gh(&bin);
+    let (mut app, _) = flow.start_with(&[("OSO_DEV_GH", gh.as_os_str())]);
+    app.send_keys("C-c a O");
+    reply_with(&mut app, "Describe the space:", "Fix login");
+    app.wait_for("the space's directory", |state| {
+        space(state, "fix-login").is_some_and(|s| s["directory"].is_string())
+    });
+    let run = run_in(flow, &spaces.0.join("fix-login"));
+    let bridge = Bridge::start(flow, &run);
+    (app, bridge, bin)
+}
+
+/// The numbers of the pull requests `space_status` gives, each checked to have no title.
+fn status_numbers(bridge: &mut Bridge) -> Vec<u64> {
+    let (status, error) = bridge.tool_when_free("space_status", &json!({}));
+    assert!(!error, "{status}");
+    let pulls = status["pull_requests"].as_array().unwrap();
+    assert!(
+        pulls.iter().all(|pull| pull.get("title").is_none()),
+        "{status}"
+    );
+    pulls
+        .iter()
+        .map(|pull| pull["number"].as_u64().unwrap())
+        .collect()
+}
+
+/// The orchestrator's `space_pull_add`: #30 read once and added, then said to be there
+/// already; a number `gh` knows nothing of is refused; and `space_status` lists #30.
+fn orchestrator_adds(bridge: &mut Bridge) {
+    let add = json!({ "repo": "repo", "number": 30 });
+    let (added, error) = bridge.tool_when_free("space_pull_add", &add);
+    assert!(!error, "{added}");
+    assert_eq!(added["added"], true, "{added}");
+    assert_eq!(added["state"], "open", "{added}");
+    assert_eq!(added["branch"], "develop", "{added}");
+    assert_eq!(added["base"], "main", "{added}");
+    assert_eq!(added["landed"], false, "{added}");
+    assert_eq!(added["added_by_hand"], true, "{added}");
+    let (again, error) = bridge.tool_when_free("space_pull_add", &add);
+    assert!(!error && again["added"] == false, "{again}");
+    let (unknown, error) =
+        bridge.tool_when_free("space_pull_add", &json!({ "repo": "repo", "number": 31 }));
+    assert!(error, "{unknown}");
+    assert!(
+        unknown.to_string().contains("PR #31 was not read"),
+        "{unknown}"
+    );
+    let (other, error) =
+        bridge.tool_when_free("space_pull_add", &json!({ "repo": "web", "number": 30 }));
+    assert!(error, "{other}");
+    assert_eq!(status_numbers(bridge), [30]);
+}
+
+/// `C-c a p`'s lines once one holds `part`, whatever the space's list is called.
+fn space_list_until(app: &mut App, what: &str, part: &str) -> Vec<String> {
+    app.send_keys("C-c a p");
+    app.wait_for("*pulls* of the space", |state| {
+        (state["buffer"]["name"].as_str()).is_some_and(|name| name.starts_with("*pulls: "))
+    });
+    text_until(app, what, |lines| {
+        lines.iter().any(|line| line.contains(part))
+    })
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_pull_request_is_added_by_hand_and_forgotten() {
+    let spaces = PrivateRoot::new("space-pulls-hand");
+    let config = format!("\n[spaces]\nroot = \"{}\"\n", spaces.0.display());
+    let flow = Flow::with_fake("space-pulls-hand", &config, FAKE);
+    let (mut app, mut bridge, bin) = orchestrated_on_github(&flow, &spaces);
+    orchestrator_adds(&mut bridge);
+
+    // The person's list shows it, added by hand, and `+` adds #32 as `gh` says it is: merged.
+    let lines = space_list_until(&mut app, "#30 in the list", "#30");
+    let row = lines.iter().find(|line| line.contains("#30")).unwrap();
+    assert!(
+        row.contains("added by hand") && !row.contains("(gone)"),
+        "{lines:?}"
+    );
+    app.send_keys("+");
+    reply_with(
+        &mut app,
+        "Add pull request (NUMBER or REPO#NUMBER):",
+        "repo#32",
+    );
+    app.wait_for("the add", |state| {
+        state["echo"] == "Added PR #32: the space waits on it too"
+    });
+    let lines = text_until(&mut app, "#32 in the list", |lines| {
+        lines
+            .iter()
+            .any(|line| line.contains("#32") && line.contains("merged"))
+    });
+
+    // `D` forgets #30, which no read brings back.
+    let at = lines.iter().position(|line| line.contains("#30")).unwrap();
+    app.send_keys(&format!("M-< {}D", "C-n ".repeat(at)));
+    app.wait_for("the forget", |state| state["echo"] == "Forgot PR #30");
+    text_until(&mut app, "#30 gone", |lines| {
+        !lines.iter().any(|line| line.contains("#30"))
+    });
+    assert_eq!(status_numbers(&mut bridge), [32]);
+
+    // Each was read once, by number, in the repository on GitHub.
+    let asked = fs::read_to_string(bin.join("asked")).unwrap();
+    for number in [30, 31, 32] {
+        let views = asked.lines().filter(|line| {
+            line.contains(&format!("| pr view {number} --repo github.com/o/r --json "))
+        });
+        assert_eq!(views.count(), 1, "{asked}");
+    }
 }

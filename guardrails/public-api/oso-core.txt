@@ -2963,6 +2963,7 @@ impl core::marker::Copy for oso_core::editor::PreviewAt
 impl core::marker::StructuralPartialEq for oso_core::editor::PreviewAt
 pub enum oso_core::editor::PullAct
 pub oso_core::editor::PullAct::CopyLink
+pub oso_core::editor::PullAct::Forget
 pub oso_core::editor::PullAct::Open
 pub oso_core::editor::PullAct::View
 impl core::clone::Clone for oso_core::editor::PullAct
@@ -3497,6 +3498,7 @@ pub oso_core::editor::SpaceRequest::FinishRefresh
 pub oso_core::editor::SpaceRequest::Instructions
 pub oso_core::editor::SpaceRequest::New(alloc::string::String)
 pub oso_core::editor::SpaceRequest::Pull(oso_core::editor::PullAct)
+pub oso_core::editor::SpaceRequest::PullAdd(alloc::string::String)
 pub oso_core::editor::SpaceRequest::Pulls
 pub oso_core::editor::SpaceRequest::Pulls::all: bool
 pub oso_core::editor::SpaceRequest::PullsRefresh

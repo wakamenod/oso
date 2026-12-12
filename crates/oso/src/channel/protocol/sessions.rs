@@ -41,6 +41,8 @@
 //! - `space_new`: `{"description": "…", "repo": "/abs/web", "name": "Web fix"}`, a space to
 //!   make over a repository's main checkout, the caller's own if `repo` is not given; `name`,
 //!   the name the person sees, is optional (ADR 0265).
+//! - `space_pull_add`: `{"repo": "api", "number": 12}`, a pull request of a repository of the
+//!   caller's space, by its name, that the space waits on (ADR 0275).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -50,7 +52,7 @@ use serde_json::{Map, Value};
 use super::{MAX_PATH, only, short};
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 17] = [
+pub const METHODS: [&str; 18] = [
     "session_list",
     "session_state",
     "worktree_list",
@@ -68,6 +70,7 @@ pub const METHODS: [&str; 17] = [
     "space_close",
     "restart",
     "space_new",
+    "space_pull_add",
 ];
 
 /// The longest brief a session takes, in bytes, as the person's `*Brief*` (ADR 0121).
@@ -83,6 +86,8 @@ pub const MAX_SPACE_NAME: usize = 48;
 pub const MAX_SPACE_LABEL: usize = 100;
 /// The longest space description taken, in bytes, as a space keeps one (ADR 0159).
 pub const MAX_SPACE_DESCRIPTION: usize = 1024;
+/// The largest pull request number taken (ADR 0275).
+pub const MAX_PULL_NUMBER: u64 = 999_999_999;
 /// The longest request id taken, in bytes.
 const MAX_ID: usize = 64;
 /// The most directories a call's `with_dirs` names.
@@ -190,6 +195,12 @@ pub enum Call {
         repo: Option<PathBuf>,
         name: Option<String>,
     },
+    /// A pull request of the caller's space's repository `repo`, by its name, that the space
+    /// waits on, to add to its record (ADR 0275).
+    SpacePullAdd {
+        repo: String,
+        number: u64,
+    },
 }
 
 /// How a session a tool starts runs (ADR 0121, "A start's mode, as amended").
@@ -244,6 +255,7 @@ impl Call {
             Self::SpaceClose { .. } => "space_close",
             Self::Restart => "restart",
             Self::SpaceNew { .. } => "space_new",
+            Self::SpacePullAdd { .. } => "space_pull_add",
         }
     }
 
@@ -258,7 +270,10 @@ impl Call {
             | Self::Rename { .. }
             | Self::Answer { .. }
             | Self::SpaceClose { .. } => Hold::Usual,
-            Self::WorktreeList { .. } | Self::WorktreeRemove { .. } => Hold::Job(JOB_REPLY_WITHIN),
+            // An add waits for one `gh pr view` on the worktree jobs (ADR 0275).
+            Self::WorktreeList { .. } | Self::WorktreeRemove { .. } | Self::SpacePullAdd { .. } => {
+                Hold::Job(JOB_REPLY_WITHIN)
+            }
             // An archive that stops a session may ask (ADR 0179), and so may a restart (ADR
             // 0230).
             Self::StartWorktree { .. }
@@ -348,6 +363,15 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
                 description: text(params, method, "description", MAX_SPACE_DESCRIPTION)?,
                 repo: path(params, method, "repo")?,
                 name: optional(params, method, "name", MAX_SPACE_LABEL)?,
+            })
+        }),
+        "space_pull_add" => only(params, method, &["repo", "number"]).and_then(|()| {
+            let number = (params.get("number").and_then(Value::as_u64))
+                .filter(|n| (1..=MAX_PULL_NUMBER).contains(n))
+                .ok_or("space_pull_add's \"number\" is a pull request's number, from 1")?;
+            Ok(Call::SpacePullAdd {
+                repo: text(params, method, "repo", MAX_PATH)?,
+                number,
             })
         }),
         _ => return None,
@@ -625,6 +649,7 @@ mod tests {
             call("space_close", json!({ "space": "fix-login" })),
             call("restart", json!({})),
             call("space_new", json!({ "description": "Fix the login" })),
+            call("space_pull_add", json!({ "repo": "api", "number": 12 })),
         ];
         assert_eq!(calls.len(), METHODS.len());
         for (call, method) in calls.into_iter().zip(METHODS) {
@@ -1020,5 +1045,31 @@ mod tests {
             call("worktree_list", json!({})).unwrap().hold(),
             Hold::Job(_)
         ));
+    }
+
+    /// An add names a repository and a whole number from 1, and nothing more (ADR 0275).
+    #[test]
+    fn a_pull_add_names_a_repository_and_a_number() {
+        let add = call("space_pull_add", json!({ "repo": "api", "number": 12 })).unwrap();
+        assert_eq!(
+            add,
+            Call::SpacePullAdd {
+                repo: "api".into(),
+                number: 12
+            }
+        );
+        assert!(matches!(add.hold(), Hold::Job(_)), "it waits for gh");
+        for bad in [
+            json!({ "repo": "api" }),
+            json!({ "number": 12 }),
+            json!({ "repo": "api", "number": 0 }),
+            json!({ "repo": "api", "number": -3 }),
+            json!({ "repo": "api", "number": 1.5 }),
+            json!({ "repo": "api", "number": "12" }),
+            json!({ "repo": "api", "number": super::MAX_PULL_NUMBER + 1 }),
+            json!({ "repo": "api", "number": 12, "title": "x" }),
+        ] {
+            assert!(call("space_pull_add", bad.clone()).is_err(), "{bad}");
+        }
     }
 }

@@ -510,6 +510,27 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
 - **A closed space's row** in `Archived spaces` says how many worktrees its record still holds,
   `2 worktrees kept`, before its title: those its finish or its close kept.
 
+### Step 6a, as built (2026-12-12)
+
+- **`space_status`** gives `pull_requests`: the space's recorded pull requests, as `*pulls*`
+  orders them, each with `repo`, `number`, `branch`, `state` (`open`, a draft too, `merged` or
+  `closed`), `base`, `landed` (`null` while a merged one is not judged yet) and
+  `added_by_hand`; never a title, anyone's words (Q6-4 (a)).
+- **`space_pull_add { repo, number }`** (`Change`, `Asks::No`) is the space's current
+  orchestrator's only (Q6-1 (a)): `repo` names a trusted repository of its space as
+  `space_status` does. It runs one `gh pr view` on the worktree jobs, as the tree's reads do,
+  and adds the answer to the record, or says it was there already; a fork's head, another
+  space's pull request, or a space that keeps 64 open ones refuses it. Past the calls' own
+  rate, a session adds at most 10 an hour (`AddRate`, memory only).
+- **`+` in `*pulls*`** (`space-pull-add`, `SpaceRequest::PullAdd`) reads `NUMBER`, or
+  `REPO#NUMBER` where the space has more than one repository, and adds it the same way; `D`
+  (`space-pull-remove`, `PullAct::Forget`) forgets the one at point. A pull request added by hand
+  has its repository's root as its worktree, so no row of `*Spaces*` shows it, and `*pulls*`
+  says `added by hand`; a worktree's branch that later finds it takes it as found.
+- **The record** marks one added by hand with `"added": "hand"` and no new version (Q6-3 (a)):
+  a build before it ignores the key, shows the pull request as found in its repository's root,
+  and drops only the mark when it writes the file.
+
 ## Questions for the author
 
 Each has a recommendation, marked first.
@@ -536,6 +557,21 @@ Q7 (a), Q8 (a).
   deleted, as dired's `D`; (c) left where it is, only the record forgotten.
 - **Q8. Merging spaces.** (a) Not now: the duplicate warning and marks first (recommended);
   (b) build `space-merge-into` with step 7.
+
+On 2026-12-12, for step 6, through the orchestrator session: Q6-1 (a), Q6-2 (B), Q6-4 (a); Q6-3
+(a) was the orchestrator's call.
+
+- **Q6-1. Who calls `space_pull_add`.** (a) The space's current orchestrator only
+  (recommended); (b) any session of the space.
+- **Q6-2. How `space_finish` asks.** oso's question takes no key but its answers, so the person
+  cannot mark the plan while an agent's question waits. (B) The plan is the request: the call
+  shows `*finish: SPACE*`, where `m` marks and `x` or `y` asks the one question, named as the
+  agent's; `n`, `q` or killing the buffer refuses it (recommended); (A) the question first, its
+  `?` showing the plan, with no marking.
+- **Q6-3. Marking one added by hand in the record.** (a) A new key with no new version
+  (recommended); (b) `space-pulls-3`.
+- **Q6-4. Titles in `space_status`.** (a) None (recommended); (b) given, marked as anyone's
+  words.
 
 ## Changes to accepted ADRs
 

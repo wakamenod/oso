@@ -269,6 +269,9 @@ pub enum SpaceRequest {
     PullsRefresh,
     /// Act on the pull request at point in `*pulls: SPACE*` (ADR 0243).
     Pull(PullAct),
+    /// Add to the space `*pulls: SPACE*` shows the pull request this names, `NUMBER` or
+    /// `REPO#NUMBER`, by hand (`space-pull-add`, its `+`; ADR 0275).
+    PullAdd(String),
     /// Mark the space in front permanent, or no longer (`space-toggle-permanent`, ADR 0275).
     TogglePermanent,
     /// Show the plan of the finish of the open space of this name, else of the space in front,
@@ -295,6 +298,8 @@ pub enum PullAct {
     CopyLink,
     /// Show it in `*pr: #N*` in its repository's project (`space-pull-view`).
     View,
+    /// Forget it, in the space's record (`space-pull-remove`, ADR 0275).
+    Forget,
 }
 
 /// Which session a send goes to (ADR 0121).

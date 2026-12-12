@@ -158,6 +158,13 @@ impl App {
         let shown_rows = (theirs().filter(|(_, s)| !s.archived))
             .map(|(at, session)| (at, short_row(self.session_json(session, Some(caller), now))));
         let (sessions, next) = page(shown_rows, PAGE, PAGE_BYTES);
+        // Its pull requests, as `*pulls*` orders them, with no title: anyone's words (ADR 0275,
+        // Q3).
+        let mut pulls: Vec<_> = self.watch.pulls().of_space(&stored.id).collect();
+        pulls.sort_by_key(|pull| crate::sessions::spaces::pulls::shown_order(pull));
+        let pull_requests: Vec<Value> = (pulls.into_iter())
+            .map(crate::sessions::spaces::pulls::for_agent)
+            .collect();
         let instructions = self.hosting.state_directory().map(|state| {
             let file =
                 crate::sessions::spaces::probe::instructions_path(&state, stored.id.as_str());
@@ -183,6 +190,7 @@ impl App {
             "sessions": sessions,
             "archived": archived,
             "more_sessions": next.is_some(),
+            "pull_requests": pull_requests,
             // A worker's `session_list` holds more than its space: no offset of it continues.
             "next_offset": next.filter(|_| caller.scoped()),
         }))
