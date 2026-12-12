@@ -65,6 +65,7 @@ mod projects;
 mod prompts;
 mod recent_files;
 mod recovery;
+mod registers;
 mod reload;
 mod replace;
 mod review;

@@ -15,7 +15,7 @@ use std::ops::Range;
 
 use super::Editor;
 use crate::buffer::{BufferId, EditError, Replacement};
-use crate::kill::{self, Direction, Fingerprint, KillEntry, Piece};
+use crate::kill::{self, Direction, Fingerprint, Piece};
 use crate::rope::Rope;
 use crate::selection::{MarkActive, Selection};
 
@@ -326,10 +326,35 @@ impl Editor {
         if let Some(reason) = buffer.read_only() {
             return Err(EditError::ReadOnly(reason).into());
         }
+        let texts = yank_texts(entry.pieces(), window.selections.len())?;
+        let secret = entry.is_secret();
+        let id = window.buffer();
+        self.insert_at_cursors(&texts, cursor_at_start)?;
+        self.note_yank(entry_id);
+        if secret
+            && self
+                .buffer_mut(id)
+                .is_some_and(|buffer| buffer.treat_as_secret())
+        {
+            // The verdict of a buffer on the screen changed, as a window's buffer can.
+            self.note_secret_shown();
+            self.message("Buffer now treated as secret");
+        }
+        Ok(())
+    }
+
+    /// Inserts `texts` at the selected window's cursors, one each, or the one text at every
+    /// cursor, replacing their regions if they show, with each mark at the start of what it
+    /// put and its cursor after it, or the other way round if `cursor_at_start`, in one edit
+    /// and one undo step, as `yank` and `insert-register` do (ADR 0288).
+    pub(super) fn insert_at_cursors(
+        &mut self,
+        texts: &[String],
+        cursor_at_start: bool,
+    ) -> Result<(), EditError> {
+        let (window, _) = self.current();
         let id = window.buffer();
         let set = &window.selections;
-        let texts = yank_texts(entry, set.len())?;
-        let secret = entry.is_secret();
         let replaces = set.mark_active().is_active();
         let ranges: Vec<Range<usize>> = set
             .iter()
@@ -364,16 +389,6 @@ impl Editor {
                 Ok::<(), ()>(())
             });
         }
-        self.note_yank(entry_id);
-        if secret
-            && self
-                .buffer_mut(id)
-                .is_some_and(|buffer| buffer.treat_as_secret())
-        {
-            // The verdict of a buffer on the screen changed, as a window's buffer can.
-            self.note_secret_shown();
-            self.message("Buffer now treated as secret");
-        }
         Ok(())
     }
 }
@@ -402,10 +417,9 @@ pub(super) fn yank_fits(pieces: &[Piece], cursors: usize) -> bool {
     total.is_some_and(|total| total <= kill::MAX_YANK)
 }
 
-/// The text a yank of `entry` inserts at each of `cursors` cursors: one piece each if
+/// The text a yank of `pieces` inserts at each of `cursors` cursors: one piece each if
 /// their numbers match, or else one text, the pieces joined, for all of them.
-fn yank_texts(entry: &KillEntry, cursors: usize) -> Result<Vec<String>, YankError> {
-    let pieces = entry.pieces();
+pub(super) fn yank_texts(pieces: &[Piece], cursors: usize) -> Result<Vec<String>, YankError> {
     let per_cursor = pieces.len() == cursors;
     if !yank_fits(pieces, cursors) {
         return Err(YankError::TooMuch);
@@ -413,7 +427,7 @@ fn yank_texts(entry: &KillEntry, cursors: usize) -> Result<Vec<String>, YankErro
     Ok(if per_cursor {
         pieces.iter().map(Piece::text).collect()
     } else {
-        vec![entry.joined()]
+        vec![kill::join(pieces)]
     })
 }
 

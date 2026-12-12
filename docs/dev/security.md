@@ -1055,6 +1055,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
 - Each sequence is allowed, denied or answered from oso's own state, by one policy function per
   effect in `oso-term`, each with a test. A denied one is dropped without a reply. Text a sequence
   carries for oso to show has control, bidi and invisible characters dropped and is cut at 256 bytes.
+- Registers never take text from a buffer that may hold secrets, nor the agent channel's from
+  a buffer withheld from it; they live in memory only, `*Registers*` is withheld from the agent
+  and shows no position in a buffer that may hold secrets, and inserting one needs a person
+  ([ADR 0288](adr/0288-text-and-point-registers.md)).
 - OSC 52 clipboard reads are disabled. A write goes to the kill ring, and to the OS clipboard only
   when parsed within 2 s of the person's key, input method text or mouse button in that terminal.
   A write without that takes the place of the program's last such write while it is still the
