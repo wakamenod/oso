@@ -347,6 +347,7 @@ fn packed_cells_match_the_manifest() {
     assert_eq!(bits(&t, &["content", "BG_COLOR_RGB", "b"]), layout::BLUE);
     assert_eq!(bits(&t, &["style_id"]), layout::STYLE_ID);
     assert_eq!(bits(&t, &["wide"]), layout::WIDE);
+    assert_eq!(bits(&t, &["hyperlink"]), layout::HYPERLINK);
 }
 
 /// `layout`'s decoding agrees with the library's own accessor on cells it made.

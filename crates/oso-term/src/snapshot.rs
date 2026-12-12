@@ -5,7 +5,10 @@
 //!
 //! Must not depend on: the engine, the policy or the thread.
 
+pub(crate) mod links;
+
 use std::ops::Range;
+use std::sync::Arc;
 
 use oso_core::key::Modifiers;
 use oso_platform::process::pty::Size;
@@ -79,6 +82,9 @@ pub struct Copied {
     pub looks: Vec<(Range<usize>, Look)>,
     /// The terminal's columns when it was read, where the copy's rows break.
     pub columns: u16,
+    /// The text's OSC 8 links, as byte ranges of `text` in order, each with its target, as
+    /// [`Link`]'s are.
+    pub links: Vec<(Range<usize>, Arc<str>)>,
 }
 
 /// What a run of a copy's text looks like, as its cells had it: a [`Cell`] but its character.
@@ -164,6 +170,17 @@ pub struct Row {
     pub text: String,
     /// Each such cell's column and its text's bytes in `text`, by column.
     pub graphemes: Vec<(u16, Range<u32>)>,
+    /// The runs of cells an OSC 8 link covers, in column order; none on most rows.
+    pub links: Vec<Link>,
+}
+
+/// A run of a row's cells that one OSC 8 link covers, and its target: UTF-8 of at most 8 KiB
+/// with no control, bidi or invisible character, shared by the terminal's cells that hold it
+/// (ADR 0120, "OSC 52 writes and links, as amended").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Link {
+    pub columns: Range<u16>,
+    pub target: Arc<str>,
 }
 
 /// A cell. The second cell of a wide character is `Attrs::WIDE_SPACER`.

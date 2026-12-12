@@ -15,6 +15,8 @@ mod pointers;
 mod raw;
 
 #[cfg(test)]
+mod link_tests;
+#[cfg(test)]
 mod live_tests;
 #[cfg(test)]
 mod manifest_tests;
@@ -26,9 +28,10 @@ use oso_platform::process::pty::Size;
 
 use super::{Effect, Engine};
 use crate::limits;
+use crate::snapshot::links::Targets;
 use crate::snapshot::{
-    Attrs, Cell, Color, Copied, Cursor, CursorShape, Modes, Mouse, Palette, Rgb, Row, ScreenCell,
-    Scroll, Snapshot, Underline,
+    Attrs, Cell, Color, Copied, Cursor, CursorShape, Link, Modes, Mouse, Palette, Rgb, Row,
+    ScreenCell, Scroll, Snapshot, Underline,
 };
 use crate::snapshot::{Button, Pointer};
 use raw::Vt;
@@ -43,6 +46,8 @@ mod layout {
     pub const BLUE: (u32, u32) = (18, 8);
     pub const STYLE_ID: (u32, u32) = (26, 16);
     pub const WIDE: (u32, u32) = (42, 2);
+    /// The cell has an OSC 8 link, whose target `raw::Vt::link` reads.
+    pub const HYPERLINK: (u32, u32) = (45, 1);
 
     pub fn get(cell: u64, (lsb, width): (u32, u32)) -> u64 {
         (cell >> lsb) & ((1 << width) - 1)
@@ -71,6 +76,10 @@ pub(crate) struct Ghostty {
     styles: [(u64, Cell); STYLES_CACHED],
     /// Whether this terminal has warned that rows were copied without their styling.
     warned_plain_copies: bool,
+    /// Where a cell's link target is read, `limits::LINK_MAX` bytes.
+    link: Vec<u8>,
+    /// The link targets this terminal's rows hold.
+    targets: Targets,
 }
 
 impl Ghostty {
@@ -101,6 +110,8 @@ impl Ghostty {
             grapheme: [0; limits::GRAPHEME_MAX],
             styles: [(0, Cell::default()); STYLES_CACHED],
             warned_plain_copies: false,
+            link: vec![0; limits::LINK_MAX],
+            targets: Targets::default(),
         }
     }
 
@@ -197,6 +208,39 @@ impl Ghostty {
             row.cells.push(cell);
         }
         row.cells.resize(columns, Cell::default());
+        self.read_links(index, row);
+    }
+
+    /// The OSC 8 links of the row just built, the render state's row `index`: a target read
+    /// for each cell the library marks as having one, a run going on while the next cell's is
+    /// the same, over a wide character's spacer too. Only marked cells cost a read, so a row
+    /// without links costs nothing more.
+    fn read_links(&mut self, index: u16, row: &mut Row) {
+        row.links.clear();
+        let columns = usize::from(self.size.columns);
+        for (column, &packed) in self.raw.iter().take(columns).enumerate() {
+            if layout::get(packed, layout::HYPERLINK) == 0 {
+                continue;
+            }
+            let column = u16::try_from(column).unwrap_or(u16::MAX);
+            let Some(len) = self.vt.link(column, index, &mut self.link) else {
+                continue;
+            };
+            let bytes = &self.link[..len];
+            if let Some(last) = row.links.last_mut()
+                && last.target.as_bytes() == bytes
+                && continues(&row.cells, last.columns.end, column)
+            {
+                last.columns.end = column + 1;
+                continue;
+            }
+            if let Some(target) = self.targets.get(bytes) {
+                row.links.push(Link {
+                    columns: column..column + 1,
+                    target,
+                });
+            }
+        }
     }
 
     fn read_cursor(frame: &raw::Frame) -> Cursor {
@@ -363,6 +407,16 @@ impl Engine for Ghostty {
     fn take_effects(&mut self, out: &mut Vec<Effect>) {
         self.vt.sink().take(out);
     }
+}
+
+/// Whether a run of a link that ends before column `end` goes on at `column`: the next cell, or
+/// the one after a wide character's spacer.
+fn continues(cells: &[Cell], end: u16, column: u16) -> bool {
+    column == end
+        || (column == end + 1
+            && cells
+                .get(usize::from(end))
+                .is_some_and(|cell| cell.attrs.contains(Attrs::WIDE_SPACER)))
 }
 
 /// A cell's colors and attributes from its style.

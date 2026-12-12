@@ -100,6 +100,7 @@ fn live_row_declarations_match_the_manifest() {
         "GhosttyPointTag",
         &[
             ("ACTIVE", s::POINT_TAG_ACTIVE),
+            ("VIEWPORT", s::POINT_TAG_VIEWPORT),
             ("SCREEN", s::POINT_TAG_SCREEN),
         ],
     );

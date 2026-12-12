@@ -65,6 +65,9 @@ pub(crate) const CONTINUATION_MAX: usize = 2 << 20;
 /// The longest a terminal reads nothing after an export for a restart, if neither
 /// the restart nor its failure comes (ADR 0120, step 11).
 pub(crate) const PAUSE_MAX: std::time::Duration = std::time::Duration::from_secs(60);
+/// The longest OSC 8 link target a snapshot or a copy carries; a cell with a longer one has no
+/// link. Targets past the opener's 2048 bytes are copied, not opened (ADR 0120, as amended).
+pub(crate) const LINK_MAX: usize = 8 << 10;
 /// Text a sequence carries for oso to show is cut to this many bytes.
 pub(crate) const TEXT_MAX: usize = 256;
 /// The most events one snapshot carries; the rest are counted.

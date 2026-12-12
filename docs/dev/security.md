@@ -1061,6 +1061,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   address as a native transcript's does (oso's browser, or the OS's opener, unlogged), `file:` and
   `path:line` in oso; an `http` address, one whose host reads as another, and one over 2048 bytes
   are copied, and any other scheme is only shown and copied, never opened (ADR 0120, as amended).
+  An OSC 8 target that is not UTF-8, is over 8 KiB, or holds a control, bidi or invisible
+  character is no link at all, so the target shown is the one that opens.
 - Kitty graphics are off until ADR 0120's step 12. Then: direct transmission only, never from a file
   or shared memory, at most 16 MiB and 4096 × 4096 pixels an image and 64 MiB a terminal, decoded as
   step 12 decides (T10). Sixel and iTerm2 images are denied.

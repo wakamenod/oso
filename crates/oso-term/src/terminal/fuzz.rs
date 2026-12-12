@@ -490,6 +490,7 @@ impl Driver {
         self.live.read(&mut self.engine, &mut self.snapshot);
         let s = &self.snapshot;
         assert!(s.scrolled <= s.history, "{} {}", s.scrolled, s.history);
+        s.rows.iter().for_each(copy::check_links);
         let live = s.live.as_deref().unwrap_or_default();
         assert!(live.len() <= usize::from(limits::LIVE_ROWS_MAX));
         assert!(

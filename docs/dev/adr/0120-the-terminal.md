@@ -1600,7 +1600,7 @@ Changes to accepted ADRs, each staying as written:
 
 Amended on 2026-12-12, with the author's answers through the orchestrator, before building step
 6's OSC 52 writes and OSC 8 links in three pull requests: A, OSC 52 writes; B, links in
-`oso-term`; C, links in the app. A is built (see below); B and C build on this section.
+`oso-term`; C, links in the app. A and B are built (see below); C builds on this section.
 
 ### OSC 52 writes (Q8, as amended)
 
@@ -1676,6 +1676,32 @@ Amended on 2026-12-12, with the author's answers through the orchestrator, befor
   when asked, and takes the place of the entry it is given while that is the newest.
 - Tests: the policy's rows (each of `c`, `p`, `s` and none), the rule's 2 s and its
   replacement, the ring's, and the end-to-end flow `terminal/clipboard.rs`.
+
+### As built: B, links in `oso-term`
+
+- A row's `links` are runs of columns and their target (`Link { columns, target: Arc<str> }`).
+  A target is read only for a cell whose packed cell has the library's link bit, which the row's
+  cells read already hold, so a row without links costs no call and no row mark is read. A read
+  goes through a grid reference of the viewport's cell, made just then: the render state's rows
+  are the viewport's.
+- A run goes on while the next cell, or the one after a wide character's spacer, has the same
+  target; two links side by side with the same target are one run.
+- **A target is UTF-8 of at most 8 KiB** (`limits::LINK_MAX`), with no control character and
+  none `is_invisible` boxes (bidi controls, zero-width ones): anything else is no link, never cut
+  to fit, so what the person is shown is what may open. Each terminal shares its 16 newest
+  targets.
+- Copy mode's copy (`Copied::links`) reads them from the OSC 8 sequences the library's formatter
+  writes, judged the same way, as byte ranges of its text; a run goes on over a soft wrap, as a
+  URL broken over rows is one.
+- **Cost**, on the terminal's thread (`measure_link_snapshots`, release, this Mac): a whole
+  snapshot of 400 × 100 cells each in a link took 0.82 ms at p50, against 0.13 ms plain, about
+  17 ns a linked cell; 200 × 50, 0.15 ms against 0.03 ms. The view deep in a full scrollback
+  costs the same. The library keeps only so many distinct links a page: of a screen with a new
+  link on every cell, most cells keep none.
+- The app leaves them unused until C.
+- Tests: the raw read, the engine's runs (side by side, wide characters, a bidi target, a row
+  rewritten, the view scrolled back), copy mode's runs over a soft wrap, the target's rules,
+  and the manifest's check of the link bit and the viewport point.
 
 Changes to accepted ADRs, each staying as written:
 

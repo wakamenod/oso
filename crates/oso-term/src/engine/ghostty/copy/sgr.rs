@@ -1,19 +1,34 @@
 //! The formatter's VT text of copy mode's rows read back (ADR 0203, step 3; ADR 0268, step 2):
-//! its characters, and where the look its SGR sequences set changes: the colors, the underline
-//! and the attributes, as a cell holds them. Every other escape sequence is dropped. The text
-//! is the library's own output for the screen, not a program's.
+//! its characters, where the look its SGR sequences set changes (the colors, the underline and
+//! the attributes, as a cell holds them), and the runs its OSC 8 sequences mark as a link, with
+//! each target as `links` takes one (ADR 0120, "OSC 52 writes and links, as amended"). Every
+//! other escape sequence is dropped. The text is the library's own output for the screen, not a
+//! program's, but a link's target is the program's, so it is judged as a snapshot's is.
 //!
 //! Must not depend on: the library; this is plain parsing of bytes.
 
 use std::ops::Range;
+use std::sync::Arc;
 
+use crate::snapshot::links::Targets;
 use crate::snapshot::{Attrs, Color, Look, Rgb, Underline};
 
-/// The text with its escapes dropped, and the runs of a look other than the default in it.
+/// The text with its escapes dropped, the runs of a look other than the default in it, and the
+/// runs of a link.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Inked {
     pub text: Vec<u8>,
     pub runs: Vec<(Range<usize>, Look)>,
+    pub links: Vec<(Range<usize>, Arc<str>)>,
+}
+
+/// An escape sequence, as `read` takes it.
+enum Escape<'a> {
+    /// An SGR, with its parameters.
+    Sgr(&'a [u8]),
+    /// An OSC, with what is between `ESC ]` and its end.
+    Osc(&'a [u8]),
+    Other,
 }
 
 /// Reads `bytes` of the formatter's VT text.
@@ -21,6 +36,8 @@ pub(super) fn read(bytes: &[u8]) -> Inked {
     let mut inked = Inked::default();
     let mut look = Look::default();
     let mut run_start = 0;
+    let mut targets = Targets::default();
+    let mut link: Option<(Arc<str>, usize)> = None;
     let mut at = 0;
     while at < bytes.len() {
         if bytes[at] != 0x1b {
@@ -28,19 +45,45 @@ pub(super) fn read(bytes: &[u8]) -> Inked {
             at += 1;
             continue;
         }
-        let (next, sgr) = escape(bytes, at);
+        let (next, escape) = escape(bytes, at);
         at = next;
-        if let Some(params) = sgr {
-            let now = apply(look, params);
-            if now != look {
-                close(&mut inked, look, run_start);
-                run_start = inked.text.len();
-                look = now;
+        match escape {
+            Escape::Sgr(params) => {
+                let now = apply(look, params);
+                if now != look {
+                    close(&mut inked, look, run_start);
+                    run_start = inked.text.len();
+                    look = now;
+                }
             }
+            // `8 ; params ; target`: a target starts a link, and an empty one ends it.
+            Escape::Osc(body) => {
+                if let Some(rest) = body.strip_prefix(b"8;") {
+                    let target = rest.splitn(2, |&b| b == b';').nth(1).unwrap_or_default();
+                    end_link(&mut inked, link.take());
+                    let start = inked.text.len();
+                    link = (!target.is_empty())
+                        .then(|| targets.get(target))
+                        .flatten()
+                        .map(|target| (target, start));
+                }
+            }
+            Escape::Other => {}
         }
     }
     close(&mut inked, look, run_start);
+    end_link(&mut inked, link);
     inked
+}
+
+/// Ends the run of the link `link` started, at the text's end, if it holds a byte.
+fn end_link(inked: &mut Inked, link: Option<(Arc<str>, usize)>) {
+    let end = inked.text.len();
+    if let Some((target, start)) = link
+        && end > start
+    {
+        inked.links.push((start..end, target));
+    }
 }
 
 /// Ends the run of `look` from `start` to the text's end, if it is not the default and holds a
@@ -52,10 +95,10 @@ fn close(inked: &mut Inked, look: Look, start: usize) {
     }
 }
 
-/// Where the escape sequence at `at` ends, and an SGR's parameters if it is one. An OSC or
-/// another string sequence ends at BEL or ST; a CSI at its final byte; any other escape takes
-/// the byte after it.
-fn escape(bytes: &[u8], at: usize) -> (usize, Option<&[u8]>) {
+/// Where the escape sequence at `at` ends, and what it is. An OSC or another string sequence
+/// ends at BEL or ST; a CSI at its final byte; any other escape takes the byte after it. An
+/// OSC cut short by the text's end is no OSC.
+fn escape(bytes: &[u8], at: usize) -> (usize, Escape<'_>) {
     match bytes.get(at + 1) {
         Some(b'[') => {
             let start = at + 2;
@@ -63,23 +106,31 @@ fn escape(bytes: &[u8], at: usize) -> (usize, Option<&[u8]>) {
                 .find(|&i| (0x40..=0x7e).contains(&bytes[i]))
                 .unwrap_or(bytes.len());
             let sgr = (bytes.get(end) == Some(&b'm')).then(|| &bytes[start..end]);
-            (end + 1, sgr)
+            (end + 1, sgr.map_or(Escape::Other, Escape::Sgr))
         }
-        Some(b']' | b'P' | b'_' | b'^' | b'X') => {
-            let mut i = at + 2;
+        Some(&kind @ (b']' | b'P' | b'_' | b'^' | b'X')) => {
+            let start = at + 2;
+            let mut i = start;
+            let ended = |end: usize| {
+                if kind == b']' {
+                    Escape::Osc(&bytes[start..end])
+                } else {
+                    Escape::Other
+                }
+            };
             while i < bytes.len() {
                 if bytes[i] == 0x07 {
-                    return (i + 1, None);
+                    return (i + 1, ended(i));
                 }
                 if bytes[i] == 0x1b && bytes.get(i + 1) == Some(&b'\\') {
-                    return (i + 2, None);
+                    return (i + 2, ended(i));
                 }
                 i += 1;
             }
-            (bytes.len(), None)
+            (bytes.len(), Escape::Other)
         }
-        Some(_) => (at + 2, None),
-        None => (at + 1, None),
+        Some(_) => (at + 2, Escape::Other),
+        None => (at + 1, Escape::Other),
     }
 }
 
@@ -203,8 +254,29 @@ mod tests {
     use crate::snapshot::{Attrs, Color, Look, Rgb, Underline};
 
     fn inked(bytes: &[u8]) -> (String, Vec<(std::ops::Range<usize>, Look)>) {
-        let Inked { text, runs } = read(bytes);
+        let Inked { text, runs, .. } = read(bytes);
         (String::from_utf8(text).unwrap(), runs)
+    }
+
+    #[test]
+    fn osc_8_marks_its_runs_and_a_target_that_may_not_be_one_none() {
+        let read = read(
+            b"a\x1b]8;id=1;https://x/;y\x07bc\x1b]8;;\x1b\\d\x1b]8;;https://y\x1b\\e\
+              \x1b]8;;https://z\x1b\\f\x1b]8;;https://\xe2\x80\xaex\x1b\\g\x1b]8;;https://cut",
+        );
+        let links: Vec<(std::ops::Range<usize>, &str)> = (read.links.iter())
+            .map(|(range, target)| (range.clone(), &**target))
+            .collect();
+        assert_eq!(String::from_utf8(read.text).unwrap(), "abcdefg");
+        assert_eq!(
+            links,
+            [
+                (1..3, "https://x/;y"),
+                (4..5, "https://y"),
+                (5..6, "https://z")
+            ],
+            "one link starting another ends it; a bidi target and an unended OSC are none"
+        );
     }
 
     fn fg(color: Color) -> Look {
