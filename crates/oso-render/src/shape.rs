@@ -9,7 +9,24 @@
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::util::DeviceExt;
+use wgpu::util::{DeviceExt, StagingBelt};
+
+/// Where a frame's uploads go: copies out of a belt of staging buffers kept from frame to frame,
+/// recorded into the frame's encoder before its render pass. A `Queue::write_buffer` would
+/// make a new staging buffer for each write, and a command buffer for the frame's first.
+pub(crate) struct Uploads<'a> {
+    pub(crate) encoder: &'a mut wgpu::CommandEncoder,
+    pub(crate) belt: &'a mut StagingBelt,
+}
+
+impl Uploads<'_> {
+    /// Writes `bytes` at the start of `target` when the encoder is submitted; nothing if empty.
+    pub(crate) fn write(&mut self, target: &wgpu::Buffer, bytes: &[u8]) {
+        if let Some(size) = wgpu::BufferSize::new(bytes.len() as u64) {
+            (self.belt.write_buffer(self.encoder, target, 0, size)).copy_from_slice(bytes);
+        }
+    }
+}
 
 // ---- Vertex ----------------------------------------------------------------
 
@@ -400,7 +417,7 @@ impl ShapeRenderer {
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        uploads: &mut Uploads<'_>,
         rects: &[Rect],
         (rounded, waves): (&[Rounded], &[Wave]),
     ) -> u64 {
@@ -408,7 +425,7 @@ impl ShapeRenderer {
         // A frame with no float writes nothing here.
         if !rounded.is_empty() {
             let rounded: &[u8] = bytemuck::cast_slice(&rounded[..rounded.len().min(MAX_ROUNDED)]);
-            queue.write_buffer(&self.rounded_buffer, 0, rounded);
+            uploads.write(&self.rounded_buffer, rounded);
             bytes += rounded.len() as u64;
         }
         // Nor one with no diagnostic in view.
@@ -417,7 +434,7 @@ impl ShapeRenderer {
             let (format, layout) = &self.made_with;
             let (_, buffer) =
                 (self.waves).get_or_insert_with(|| Self::waves(device, *format, layout));
-            queue.write_buffer(buffer, 0, waves);
+            uploads.write(buffer, waves);
             bytes += waves.len() as u64;
         }
         self.vertices.clear();
@@ -441,9 +458,7 @@ impl ShapeRenderer {
             self.vertex_buffer = Self::vertex_buffer(device, self.capacity);
         }
         let vertices: &[u8] = bytemuck::cast_slice(&self.vertices);
-        if !vertices.is_empty() {
-            queue.write_buffer(&self.vertex_buffer, 0, vertices);
-        }
+        uploads.write(&self.vertex_buffer, vertices);
         bytes + vertices.len() as u64
     }
 

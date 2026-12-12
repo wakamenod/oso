@@ -739,7 +739,10 @@ wavy lines, whose pipeline is made the first time a frame has one
 ([ADR 0138](adr/0138-language-servers.md)).
 
 `scene` builds those ranges with no GPU, and `paint` uploads and records them, for the
-window and for a screenshot alike. Panes are built front to back, so the caps on quads
+window and for a screenshot alike. A frame's instances and vertices are copied out of
+staging buffers kept from frame to frame (`wgpu::util::StagingBelt`), recorded in the frame's
+encoder before its render pass, so a frame makes no new GPU buffer to upload them. Panes
+are built front to back, so the caps on quads
 and rectangles and the budget of new glyphs run out behind what is in front. A text pane
 holds one rectangle back for its cursor box, so nothing of its own takes its place. A frame is
 clipped to pixels on the CPU, so there is no scissor; a rounded box's quad is cut to its

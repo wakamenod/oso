@@ -317,13 +317,14 @@ impl RenderState {
                 label: Some("capture"),
             });
         let alpha = drawn.alpha(self.background_alpha);
-        let gpu = (&self.device, &self.queue);
+        let (device, queue) = (&self.device, &self.queue);
         let systems = TextSystems {
             base: &mut *self.text_system,
             scaled: &mut *self.scaled_system,
         };
         // Submitted here, so a sized target's projection is put back only after.
         let record = |painter: &mut Painter| {
+            let gpu = (device, queue, &mut encoder);
             painter.prepare(gpu, systems, panes, &mut RasterBudget::unlimited(), alpha);
             painter.encode(&mut encoder, &view);
             encoder.copy_texture_to_buffer(
@@ -343,11 +344,12 @@ impl RenderState {
                 },
                 copied,
             );
-            gpu.1.submit(std::iter::once(encoder.finish()));
+            queue.submit(std::iter::once(encoder.finish()));
+            painter.recall();
         };
         match target {
             Target::Surface => record(&mut self.painter),
-            Target::Sized(..) => self.painter.sized(gpu.1, (width, height), surface, record),
+            Target::Sized(..) => self.painter.sized(queue, (width, height), surface, record),
         }
 
         let (sender, mapped) = mpsc::channel();

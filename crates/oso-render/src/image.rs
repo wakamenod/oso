@@ -20,7 +20,7 @@ use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
 use crate::pane::PaneImage;
-use crate::shape::Uniforms;
+use crate::shape::{Uniforms, Uploads};
 
 /// The bytes of the textures of pictures no pane drew in a frame that stay on the GPU.
 const KEPT_UNDRAWN: u64 = 64 << 20;
@@ -173,7 +173,7 @@ impl ImageRenderer {
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        (queue, uploads): (&wgpu::Queue, &mut Uploads<'_>),
         draws: &[ImageDraw],
     ) -> u64 {
         let mut bytes = 0;
@@ -213,9 +213,7 @@ impl ImageRenderer {
             instances.push(draw.instance);
         }
         let written: &[u8] = bytemuck::cast_slice(&instances);
-        if !written.is_empty() {
-            queue.write_buffer(&self.instances, 0, written);
-        }
+        uploads.write(&self.instances, written);
         bytes += written.len() as u64;
         // What no picture of this frame uses goes past what is kept; the indices of those that
         // stay move down.
