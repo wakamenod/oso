@@ -656,6 +656,17 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
 - **The API** changed from the plan in one line: `SpaceRequest::Delete` takes the name, not an
   `Option`, as a row's `D` goes through `RowAction::Delete`.
 
+### Step 8b, as built (2026-12-12)
+
+- **`spaces-delete-closed`** (`Person`, no key, no tool) reaches the host as
+  `SpaceRequest::DeleteClosed(DAYS)`: the plan of deleting every closed space whose record last
+  changed 30 days ago or more, or the prefix argument's days, `C-u 0` for every closed one.
+  Permanent spaces are never in it. It is `*delete: spaces*` again, one row a space: a space
+  refused (a worktree, a session not archived) is listed as kept with why, and not read. `x`
+  or `y` asks once, `Delete N closed spaces? Their directories move to .deleted beside them`,
+  and each space is then moved and forgotten as 8a's one is; the echo area says how many.
+- With none old enough, it says so and shows no plan.
+
 ## Questions for the author
 
 Each has a recommendation, marked first.

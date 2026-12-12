@@ -784,6 +784,7 @@ mod tests {
         "sessions-finish",
         // Deleting a closed space, which moves its directory aside (ADR 0275).
         "space-delete",
+        "spaces-delete-closed",
         "space-delete-go",
         "sessions-delete",
         "sessions-pull-open",

@@ -1734,7 +1734,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     an agent that can write the repository's `.git`.
   - `*Brief*` is withheld from the agent channel, as `*Session explain*` is.
 - Deleting a closed space ([ADR 0275](adr/0275-finishing-a-space-landed-work-leftovers-and-one-question.md),
-  step 8a) is the person's alone (`space-delete`, `D`; no tool), and its plan,
+  steps 8a and 8b) is the person's alone (`space-delete`, `D`, `spaces-delete-closed`, which
+  never takes a permanent space; no tool), and its plan,
   `*delete: spaces*`, is withheld from the agent channel. It is refused for an open space, one
   whose record holds a worktree, and one with a session not archived or still open. It deletes
   no file of the space's: on a thread apart, the directory is checked as a start checks it (the

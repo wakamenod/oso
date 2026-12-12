@@ -1,5 +1,5 @@
 //! Deleting closed spaces (ADR 0275, section 7): `space-delete` shows the plan of deleting a
-//! closed space in `*delete: spaces*`, and the plan's own keys ask the person's one question
+//! closed space in `*delete: spaces*`, `spaces-delete-closed` of those closed long ago, and the plan's own keys ask the person's one question
 //! (`x`, `y`). The host reads the plan and moves each space's directory aside on a thread apart.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
@@ -39,6 +39,16 @@ The plan names the space with its issue, how long it has been closed, whether `h
         state: None,
     },
     Command {
+        name: "spaces-delete-closed",
+        doc: "Show the plan of deleting every space closed 30 days ago or more, in `*delete: spaces*`; with a prefix argument, that many days.
+
+Permanent spaces are never among them. A space still holding a worktree, or with a session not archived, is listed as kept, with why. In the plan, `x` or `y` asks once, then each space's directory moves into `.deleted` beside it, as `space-delete` does; `q` leaves with nothing done.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: spaces_delete_closed,
+        state: None,
+    },
+    Command {
         name: "space-delete-go",
         doc: "In `*delete: spaces*`, ask once, then delete (`x`, `y`).
 
@@ -58,6 +68,17 @@ fn space_delete(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     };
     ctx.editor
         .request_session(SessionRequest::Spaces(SpaceRequest::Delete(name)));
+    Ok(())
+}
+
+fn spaces_delete_closed(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    super::super::not_in_prompt(ctx)?;
+    let days = (args.prefix())
+        .map(u32::try_from)
+        .transpose()
+        .map_err(|_| CommandError::new("spaces-delete-closed takes a number of days, 0 or more"))?;
+    ctx.editor
+        .request_session(SessionRequest::Spaces(SpaceRequest::DeleteClosed(days)));
     Ok(())
 }
 
@@ -97,5 +118,22 @@ mod tests {
             editor.take_session_requests(),
             [SessionRequest::Spaces(SpaceRequest::DeleteGo)]
         );
+    }
+
+    #[test]
+    fn the_bulk_takes_its_days_from_the_prefix() {
+        let mut editor = editor("");
+        let registry = crate::commands::registry();
+        let id = registry.lookup("spaces-delete-closed").unwrap();
+        for (args, days) in [(Args::NONE, None), (Args::numeric(7), Some(7))] {
+            let mut ctx = Ctx::invoked(&mut editor, Invocation::default());
+            assert!(registry.execute(id, &mut ctx, args).is_ok());
+            assert_eq!(
+                editor.take_session_requests(),
+                [SessionRequest::Spaces(SpaceRequest::DeleteClosed(days))]
+            );
+        }
+        let mut ctx = Ctx::invoked(&mut editor, Invocation::default());
+        assert!(registry.execute(id, &mut ctx, Args::numeric(-1)).is_err());
     }
 }
