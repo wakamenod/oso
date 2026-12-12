@@ -428,6 +428,8 @@ fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
         prompts,
         looks,
         columns,
+        // Copy mode does not show or open links yet (ADR 0120, "OSC 52 writes and links").
+        links: _,
     } = copied;
     let starts: Vec<usize> = std::iter::once(0)
         .chain(text.match_indices('\n').map(|(at, _)| at + 1))

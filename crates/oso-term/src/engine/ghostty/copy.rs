@@ -12,7 +12,9 @@ mod sgr;
 use super::raw::Vt;
 use super::raw::screen::ScreenReader;
 use super::{ffi, layout};
+use std::iter::Peekable;
 use std::ops::Range;
+use std::sync::Arc;
 
 use oso_core::minibuffer::cells_of;
 
@@ -28,6 +30,8 @@ const BLOCK_ROWS: u32 = 64;
 struct Read {
     text: String,
     inks: Vec<(Range<usize>, Look)>,
+    /// Its runs of an OSC 8 link, as `inks` are of a look.
+    links: Vec<(Range<usize>, Arc<str>)>,
     wrapped: bool,
     /// The background an erase left in the row's last cell, which runs to its end.
     erased: Option<Look>,
@@ -126,6 +130,7 @@ fn read(vt: &Vt, max: usize, view_top: usize, region: Option<[ScreenCell; 2]>) -
         prompts,
         looks: joined.looks,
         columns,
+        links: joined.links,
     })
 }
 
@@ -230,31 +235,17 @@ fn split(bytes: &[u8], rows: u32) -> Vec<Read> {
     let inked = sgr::read(bytes);
     let mut read: Vec<Read> = Vec::with_capacity(rows);
     let mut runs = inked.runs.iter().peekable();
+    let mut links = inked.links.iter().peekable();
     let mut start = 0;
     if !inked.text.is_empty() {
         for line in inked.text.split(|&byte| byte == b'\n').take(rows) {
             let end = start + line.len();
             let line = line.strip_suffix(b"\r").unwrap_or(line);
             let shown = start..start + line.len();
-            let mut inks = Vec::new();
-            // Runs are in order: those that end in this line are its, a longer one its part.
-            while let Some((range, ink)) = runs.peek() {
-                if range.start >= end {
-                    break;
-                }
-                let from = range.start.max(shown.start);
-                let to = range.end.min(shown.end);
-                if from < to {
-                    inks.push((from - shown.start..to - shown.start, *ink));
-                }
-                if range.end > end {
-                    break;
-                }
-                runs.next();
-            }
             read.push(Read {
                 text: String::from_utf8_lossy(line).into_owned(),
-                inks,
+                inks: line_runs(&mut runs, end, &shown),
+                links: line_runs(&mut links, end, &shown),
                 wrapped: false,
                 erased: None,
             });
@@ -265,10 +256,36 @@ fn split(bytes: &[u8], rows: u32) -> Vec<Read> {
     read
 }
 
+/// The runs a line that ends at `end` and shows `shown` holds, from the line's start. Runs are
+/// in order: those that end in this line are its, a longer one its part.
+fn line_runs<'a, T: Clone + 'a>(
+    runs: &mut Peekable<impl Iterator<Item = &'a (Range<usize>, T)>>,
+    end: usize,
+    shown: &Range<usize>,
+) -> Vec<(Range<usize>, T)> {
+    let mut held = Vec::new();
+    while let Some((range, value)) = runs.peek() {
+        if range.start >= end {
+            break;
+        }
+        let from = range.start.max(shown.start);
+        let to = range.end.min(shown.end);
+        if from < to {
+            held.push((from - shown.start..to - shown.start, value.clone()));
+        }
+        if range.end > end {
+            break;
+        }
+        runs.next();
+    }
+    held
+}
+
 /// The rows as logical lines, where each row starts in them, and their runs of a look.
 struct Joined {
     text: String,
     looks: Vec<(Range<usize>, Look)>,
+    links: Vec<(Range<usize>, Arc<str>)>,
     /// Where each line starts in `text`.
     lines: Vec<usize>,
     /// Where each row starts, as a place.
@@ -284,6 +301,7 @@ fn join(rows: &[Read], columns: u16) -> Joined {
     let mut lines: Vec<usize> = vec![0];
     let mut starts: Vec<Place> = Vec::with_capacity(rows.len());
     let mut looks: Vec<(Range<usize>, Look)> = Vec::new();
+    let mut links: Vec<(Range<usize>, Arc<str>)> = Vec::new();
     for (index, row) in rows.iter().enumerate() {
         let line_start = lines.last().copied().unwrap_or(0);
         starts.push(Place {
@@ -295,6 +313,16 @@ fn join(rows: &[Read], columns: u16) -> Joined {
         for (at, (range, look)) in row.inks.iter().enumerate() {
             let range = base + range.start..base + range.end;
             push(&mut looks, range, *look, at > 0 || base > line_start);
+        }
+        // A link's run joins over a soft wrap too, as a URL broken over rows is one.
+        for (at, (range, target)) in row.links.iter().enumerate() {
+            let range = base + range.start..base + range.end;
+            push(
+                &mut links,
+                range,
+                Arc::clone(target),
+                at > 0 || base > line_start,
+            );
         }
         text.push_str(&row.text);
         let last = index + 1 == rows.len();
@@ -309,6 +337,7 @@ fn join(rows: &[Read], columns: u16) -> Joined {
                 .or(row.erased);
             text.truncate(kept);
             clip(&mut looks, text.len());
+            clip(&mut links, text.len());
             if !last {
                 if let Some(end) = end {
                     push(&mut looks, text.len()..text.len() + 1, end, true);
@@ -323,9 +352,11 @@ fn join(rows: &[Read], columns: u16) -> Joined {
     text.truncate(kept);
     lines.retain(|&start| start <= text.len());
     clip(&mut looks, text.len());
+    clip(&mut links, text.len());
     Joined {
         text,
         looks,
+        links,
         lines,
         starts,
     }
@@ -333,7 +364,12 @@ fn join(rows: &[Read], columns: u16) -> Joined {
 
 /// Adds the run of `look` over `range` after the others, joined to the last if it goes on it
 /// and `joins` lets it: a run that starts a line joins none.
-fn push(looks: &mut Vec<(Range<usize>, Look)>, range: Range<usize>, look: Look, joins: bool) {
+fn push<T: PartialEq>(
+    looks: &mut Vec<(Range<usize>, T)>,
+    range: Range<usize>,
+    look: T,
+    joins: bool,
+) {
     match looks.last_mut() {
         Some((last, was)) if joins && *was == look && last.end == range.start => {
             last.end = range.end
@@ -349,7 +385,7 @@ fn look_at(looks: &[(Range<usize>, Look)], at: usize) -> Option<Look> {
 }
 
 /// Cuts the runs at `len`, where the text now ends, dropping those past it.
-fn clip(looks: &mut Vec<(Range<usize>, Look)>, len: usize) {
+fn clip<T>(looks: &mut Vec<(Range<usize>, T)>, len: usize) {
     while let Some((range, _)) = looks.last_mut() {
         if range.start >= len {
             looks.pop();

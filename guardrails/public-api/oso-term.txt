@@ -257,6 +257,7 @@ pub oso_term::Copied::ask: u64
 pub oso_term::Copied::columns: u16
 pub oso_term::Copied::cursor: core::option::Option<oso_term::Place>
 pub oso_term::Copied::cut: usize
+pub oso_term::Copied::links: alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::sync::Arc<str>)>
 pub oso_term::Copied::looks: alloc::vec::Vec<(core::ops::range::Range<usize>, oso_term::Look)>
 pub oso_term::Copied::prompts: alloc::vec::Vec<oso_term::Place>
 pub oso_term::Copied::region: core::option::Option<[oso_term::Place; 2]>
@@ -299,6 +300,17 @@ pub oso_term::Exported::started: core::option::Option<std::time::SystemTime>
 pub oso_term::Exported::state: alloc::vec::Vec<u8>
 impl core::fmt::Debug for oso_term::Exported
 pub fn oso_term::Exported::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_term::Link
+pub oso_term::Link::columns: core::ops::range::Range<u16>
+pub oso_term::Link::target: alloc::sync::Arc<str>
+impl core::clone::Clone for oso_term::Link
+pub fn oso_term::Link::clone(&self) -> oso_term::Link
+impl core::cmp::Eq for oso_term::Link
+impl core::cmp::PartialEq for oso_term::Link
+pub fn oso_term::Link::eq(&self, &oso_term::Link) -> bool
+impl core::fmt::Debug for oso_term::Link
+pub fn oso_term::Link::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_term::Link
 pub struct oso_term::Look
 pub oso_term::Look::attrs: oso_term::Attrs
 pub oso_term::Look::bg: oso_term::Color
@@ -412,6 +424,7 @@ pub struct oso_term::Row
 pub oso_term::Row::cells: alloc::vec::Vec<oso_term::Cell>
 pub oso_term::Row::graphemes: alloc::vec::Vec<(u16, core::ops::range::Range<u32>)>
 pub oso_term::Row::index: u16
+pub oso_term::Row::links: alloc::vec::Vec<oso_term::Link>
 pub oso_term::Row::text: alloc::string::String
 pub oso_term::Row::wrapped: bool
 impl core::clone::Clone for oso_term::Row

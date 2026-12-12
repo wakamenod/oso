@@ -1,7 +1,8 @@
 //! libghostty-vt's formatter as plain text, over its C API: the live screen's rows wherever
 //! the view is scrolled, for a hosted session's state (ADR 0121, Q6 as amended), and the whole
 //! screen's rows, its scrollback's with them, for copy mode (ADR 0203), with each row's soft
-//! wrap and the cursor's cell. Each foreign call sits in an `unsafe` block of its own with its
+//! wrap and the cursor's cell; and a viewport cell's OSC 8 target (ADR 0120, "OSC 52 writes and
+//! links, as amended"). Each foreign call sits in an `unsafe` block of its own with its
 //! `// SAFETY:` comment.
 //!
 //! Must not depend on: the policy, the thread or the snapshot's types.
@@ -516,6 +517,29 @@ fn block_rows(bytes: &[u8]) -> impl Iterator<Item = String> + '_ {
         .filter(|line| !line.is_empty())
 }
 
+impl Vt {
+    /// The target of the link of the viewport's cell (`x`, `y`) into `buf`: its length, or
+    /// `None` if the cell has no link, its target is longer than `buf`, or the library refused.
+    /// The render state's rows are the viewport's, so `y` is a row's index in a snapshot. The
+    /// terminal must not have changed since the render state was updated.
+    pub fn link(&self, x: u16, y: u16, buf: &mut [u8]) -> Option<usize> {
+        let at = self.grid_ref(ffi::POINT_TAG_VIEWPORT, x, u32::from(y))?;
+        let mut written = 0usize;
+        // SAFETY: `at` was made just now from the live terminal, unchanged since; `buf` is
+        // `buf.len()` writable bytes the library writes at most that many of, and `written` is
+        // a live `size_t`.
+        let got = unsafe {
+            ffi::ghostty_grid_ref_hyperlink_uri(
+                &raw const at,
+                buf.as_mut_ptr(),
+                buf.len(),
+                &raw mut written,
+            )
+        };
+        (got == ffi::SUCCESS && written > 0 && written <= buf.len()).then_some(written)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Vt;
@@ -651,5 +675,18 @@ mod tests {
             [(false, false), (true, false), (false, true), (false, true)]
         );
         assert_eq!(reader.prompt_cells(3, 20), 2, "`> ` before the input");
+    }
+
+    #[test]
+    fn a_cells_target_is_read_and_one_too_long_or_absent_is_none() {
+        let mut vt = Vt::new(20, 3, 100, XTVERSION).expect("a terminal");
+        vt.write(b"\x1b]8;;https://example.com/a\x1b\\link\x1b]8;;\x1b\\ plain");
+        vt.update();
+        let mut buf = [0u8; 64];
+        let len = vt.link(0, 0, &mut buf).expect("a link");
+        assert_eq!(&buf[..len], b"https://example.com/a");
+        assert_eq!(vt.link(5, 0, &mut buf), None, "plain text");
+        assert_eq!(vt.link(0, 0, &mut [0u8; 8]), None, "longer than the buffer");
+        assert_eq!(vt.link(0, 2, &mut buf), None, "an empty row");
     }
 }
