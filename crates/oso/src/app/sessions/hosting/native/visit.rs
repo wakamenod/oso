@@ -31,6 +31,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::thread;
 
 use oso_core::buffer::BufferId;
+use oso_core::editor::Editor;
 use oso_core::window::WindowId;
 
 use crate::app::opener::address::{Asked, MAX_SHOWN, Others};
@@ -264,53 +265,87 @@ impl App {
         self.request_redraw();
     }
 
-    /// Opens `place` in the next window.
+    /// Opens `place` in the next window, and says so.
     fn open_found(&mut self, place: Place) {
-        self.select_window_beside();
+        let said = opened(&place);
+        say_then_go(
+            self,
+            |app| &mut app.editor,
+            said,
+            |app| app.open_found_here(place),
+        );
+    }
+
+    /// Opens `place` in the selected window: a directory's listing, or the file at the line and
+    /// column written after it.
+    fn open_found_here(&mut self, place: Place) {
         if place.entry == Entry::Directory {
             self.open_listing_of(&place.path, None);
-        } else {
-            match place.line {
-                Some(line) => self.editor.request_visit_at(
-                    place.path.clone(),
-                    oso_core::load::UNASKED,
-                    line,
-                    place.column.map_or(0, |column| column - 1),
-                ),
-                None => self
-                    .editor
-                    .request_visit(place.path.clone(), oso_core::load::UNASKED),
-            }
-            self.serve_files();
+            return;
         }
-        let how = match place.how {
-            How::Written => "",
-            How::Root => " (against the repository's root)",
-            How::Picked => " (as picked before)",
-            How::Called => " (named by this session's calls)",
-            How::Visited => " (a file oso visits)",
-            How::Project => " (in the project)",
-            How::Outside => " (a file oso visits, outside the project)",
-        };
-        let outside = if place.outside {
-            ", outside the session's directory"
-        } else {
-            ""
-        };
-        let shown = printable(&place.shown, MAX_SHOWN);
-        self.editor
-            .echo_withheld_text(format!("Opened {shown}{how}{outside}"));
+        match place.line {
+            Some(line) => self.editor.request_visit_at(
+                place.path,
+                oso_core::load::UNASKED,
+                line,
+                place.column.map_or(0, |column| column - 1),
+            ),
+            None => self
+                .editor
+                .request_visit(place.path, oso_core::load::UNASKED),
+        }
+        self.serve_files();
     }
 
     /// Selects the window after the selected one in `C-x o`'s order that is neither docked
     /// (ADR 0170) nor the side window, so never the session's own composer; or a new one below
     /// the selected one when there is none.
     pub(in crate::app) fn select_window_beside(&mut self) {
-        let undocked = |_: &_, window: &oso_core::window::Window| window.docked().is_none();
-        if let Err(error) = self.editor.other_or_split_below(undocked, true) {
-            self.editor.message(error.to_string());
-        }
+        select_beside(&mut self.editor);
     }
+}
+
+/// [`App::select_window_beside`] in `editor`.
+fn select_beside(editor: &mut Editor) {
+    let undocked = |_: &_, window: &oso_core::window::Window| window.docked().is_none();
+    if let Err(error) = editor.other_or_split_below(undocked, true) {
+        editor.message(error.to_string());
+    }
+}
+
+/// Says `said` in `cx`'s editor, out of what agents read, selects the window beside, and opens
+/// there what it names with `open`. Said first: a file not resolved yet counts as secret until
+/// it is, and what is said around it goes when the window moves on.
+fn say_then_go<C>(
+    cx: &mut C,
+    editor: fn(&mut C) -> &mut Editor,
+    said: String,
+    open: impl FnOnce(&mut C),
+) {
+    let editor = editor(cx);
+    editor.echo_withheld_text(said);
+    select_beside(editor);
+    open(cx);
+}
+
+/// What the echo area says of `place` as it opens.
+fn opened(place: &Place) -> String {
+    let how = match place.how {
+        How::Written => "",
+        How::Root => " (against the repository's root)",
+        How::Picked => " (as picked before)",
+        How::Called => " (named by this session's calls)",
+        How::Visited => " (a file oso visits)",
+        How::Project => " (in the project)",
+        How::Outside => " (a file oso visits, outside the project)",
+    };
+    let outside = if place.outside {
+        ", outside the session's directory"
+    } else {
+        ""
+    };
+    let shown = printable(&place.shown, MAX_SHOWN);
+    format!("Opened {shown}{how}{outside}")
 }
 
 /// The paths the calls of `rows` named, as they named them, the newest first, each once, at

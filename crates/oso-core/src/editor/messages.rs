@@ -1076,6 +1076,22 @@ mod tests {
     }
 
     #[test]
+    fn what_was_said_before_an_unjudged_file_was_shown_stays_when_the_window_moves_on() {
+        let mut editor = Editor::default();
+        editor.echo("Opened plain.txt");
+        let file = editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/plain.txt")));
+        editor.show(file);
+        let other = editor.add_buffer(Buffer::new("other"));
+        editor.show(other);
+        assert_eq!(echo(&editor), "Opened plain.txt");
+        // Said once it was shown, it goes.
+        editor.show(file);
+        editor.echo("Opened plain.txt");
+        editor.show(other);
+        assert_eq!(echo(&editor), "");
+    }
+
+    #[test]
     fn a_message_behind_keys_in_progress_waits_for_them_to_end() {
         let mut editor = Editor::default();
         editor.set_keys_in_progress("C-x-");
