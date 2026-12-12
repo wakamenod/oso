@@ -3589,6 +3589,9 @@ pub oso_core::editor::StashAction::Picked(alloc::string::String)
 pub oso_core::editor::StashAction::Pop
 pub oso_core::editor::StashAction::Push
 pub oso_core::editor::StashAction::Push::untracked: bool
+pub oso_core::editor::StashAction::PushKeepIndex
+pub oso_core::editor::StashAction::PushKeepIndex::untracked: bool
+pub oso_core::editor::StashAction::PushStaged
 impl core::clone::Clone for oso_core::editor::StashAction
 pub fn oso_core::editor::StashAction::clone(&self) -> oso_core::editor::StashAction
 impl core::cmp::Eq for oso_core::editor::StashAction

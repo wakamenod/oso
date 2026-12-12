@@ -1,4 +1,5 @@
-//! A repository's run thread over stashes: a push with a message and untracked files, an apply
+//! A repository's run thread over stashes: a push with a message and untracked files, a push of
+//! the staged changes alone and one keeping them (step 3c), an apply
 //! that keeps the stash, a drop that finds its stash again after another was pushed over it, one
 //! gone refused, and a pop that does not apply cleanly keeping its stash.
 //!
@@ -7,15 +8,20 @@
 use super::super::{RunEnd, RunRequest, StashRun};
 use super::{repo, runner, until_end};
 use crate::review::tests::Repo;
-use crate::vcs::stash::Act;
+use crate::vcs::stash::{Act, Part};
 
 fn text(repo: &Repo, args: &[&str]) -> String {
     String::from_utf8(repo.git(args)).unwrap().trim().to_owned()
 }
 
 fn push(message: &str, untracked: bool) -> RunRequest {
+    push_part(Part::Changes, message, untracked)
+}
+
+fn push_part(part: Part, message: &str, untracked: bool) -> RunRequest {
     RunRequest::Stash {
         run: StashRun::Push {
+            part,
             untracked,
             message: message.to_owned(),
         },
@@ -60,6 +66,57 @@ fn a_push_takes_untracked_files_and_its_message_and_an_apply_keeps_it() {
         "two\n"
     );
     assert_eq!(text(&repo, &["stash", "list", "--format=%H"]), id);
+}
+
+#[test]
+fn a_staged_push_leaves_the_unstaged_changes_and_one_keeping_the_index_keeps_the_staged() {
+    let repo = repo("stash-parts");
+    std::fs::write(repo.root.join("b.txt"), "new\n").unwrap();
+    repo.git(&["add", "b.txt"]);
+    repo.git(&["commit", "-q", "-m", "b"]);
+    // A staged change to a.txt, and an unstaged one to b.txt, which has none staged.
+    std::fs::write(repo.root.join("a.txt"), "staged\n").unwrap();
+    repo.git(&["add", "a.txt"]);
+    std::fs::write(repo.root.join("b.txt"), "new\nunstaged\n").unwrap();
+    let (runner, got) = runner(&repo);
+    assert!(runner.ask(push_part(Part::Staged, "staged only", false)));
+    let (end, output, _) = until_end(&got);
+    assert_eq!(end, RunEnd::Done, "{output}");
+    assert!(
+        output.contains("$ git stash push --staged --message=staged only"),
+        "{output}"
+    );
+    // The staged change to a.txt went; b.txt's unstaged line stays in the work tree.
+    assert_eq!(text(&repo, &["diff", "--cached", "--name-only"]), "");
+    assert_eq!(text(&repo, &["show", "stash@{0}:a.txt"]), "staged");
+    assert_eq!(
+        std::fs::read_to_string(repo.root.join("b.txt")).unwrap(),
+        "new\nunstaged\n"
+    );
+
+    std::fs::write(repo.root.join("a.txt"), "kept\n").unwrap();
+    repo.git(&["add", "a.txt"]);
+    std::fs::write(repo.root.join("c.txt"), "untracked\n").unwrap();
+    assert!(runner.ask(push_part(Part::KeepIndex, "", true)));
+    let (end, output, _) = until_end(&got);
+    assert_eq!(end, RunEnd::Done, "{output}");
+    assert!(
+        output.contains("$ git stash push --keep-index --include-untracked"),
+        "{output}"
+    );
+    // The staged a.txt stays staged and in the work tree; the untracked file went.
+    assert_eq!(text(&repo, &["diff", "--cached", "--name-only"]), "a.txt");
+    assert_eq!(
+        std::fs::read_to_string(repo.root.join("a.txt")).unwrap(),
+        "kept\n"
+    );
+    assert!(!repo.root.join("c.txt").exists());
+    assert_eq!(
+        text(&repo, &["stash", "list", "--format=%gs"])
+            .lines()
+            .count(),
+        2
+    );
 }
 
 #[test]

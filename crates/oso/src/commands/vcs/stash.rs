@@ -38,6 +38,18 @@ pub const COMMANDS: &[Command] = &[
         push
     ),
     command!(
+        "git-stash-staged",
+        "In a git status, stash only the staged changes, leaving the rest as they are (the stash menu's `i`).\n\nIt asks for a message first. git stashes no untracked files with them, so the menu's `-u` refuses it.",
+        ArgSpec::None,
+        push_staged
+    ),
+    command!(
+        "git-stash-keep-index",
+        "In a git status, stash the changes but keep the staged ones, in the index and the work tree (the stash menu's `x`).\n\nIt asks for a message first. With the menu's `-u` untracked files go too.",
+        ArgSpec::None,
+        push_keep_index
+    ),
+    command!(
         "git-stash-message",
         "Stash the changes with the message read in a prompt: what `git-stash` asks.",
         ArgSpec::Text {
@@ -94,6 +106,20 @@ fn ask(ctx: &mut Ctx<'_>, action: StashAction) -> Result<(), CommandError> {
 fn push(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let untracked = ctx.switch(STASH_UNTRACKED);
     ask(ctx, StashAction::Push { untracked })
+}
+
+fn push_staged(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    if ctx.switch(STASH_UNTRACKED) {
+        return Err(CommandError::new(
+            "git stashes no untracked files with the staged changes alone: - u turns it off",
+        ));
+    }
+    ask(ctx, StashAction::PushStaged)
+}
+
+fn push_keep_index(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let untracked = ctx.switch(STASH_UNTRACKED);
+    ask(ctx, StashAction::PushKeepIndex { untracked })
 }
 
 fn message(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

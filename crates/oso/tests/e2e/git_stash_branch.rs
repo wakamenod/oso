@@ -1,7 +1,8 @@
 //! Stashes and branches from a git status in a running instance (ADR 0127, step 3b): `z - u z`
 //! stashes the changes with a message and the untracked file, the Stashes section shows it,
 //! `z p` on its row pops it, `b c` makes a branch at `HEAD` and checks it out, `b b` checks out
-//! the first again, and `b k` deletes the one merged.
+//! the first again, and `b k` deletes the one merged. `z i` stashes the staged changes alone,
+//! refused with `- u`, and `z x` stashes keeping them (step 3c).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The stash list,
 //! finding a stash again, and planning a delete have their own tests.
@@ -76,4 +77,54 @@ fn a_stash_is_made_and_popped_and_a_branch_made_checked_out_and_deleted() {
     app.send_keys(&typing("side"));
     app.send_keys("RET");
     wait_echo(&mut app, "the delete", "Deleted side");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_staged_changes_are_stashed_alone_and_kept_by_another_stash() {
+    let scratch = super::harness::Scratch::new("git-stash-parts");
+    let file = project(&scratch);
+    identity(&scratch.path().join("proj-git"));
+    let mut app = trusted_status(&scratch, &file);
+    rows_until(&mut app, |rows| has(rows, "Unstaged changes (1)"));
+    // `S` stages a.txt; new.txt stays untracked.
+    app.send_keys("S");
+    rows_until(&mut app, |rows| has(rows, "Staged changes (1)"));
+    // git takes no untracked files with the staged changes alone.
+    app.send_keys("z - u i");
+    app.wait_for("the refusal", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.contains("- u turns it off"))
+    });
+    // `z i` stashes a.txt's staged change alone; the untracked file stays.
+    app.send_keys("z i");
+    wait_prompt(&mut app, "Stash message:");
+    app.send_keys(&typing("index"));
+    app.send_keys("RET");
+    wait_echo(&mut app, "the stash", "Stashed the staged changes");
+    let shown = rows_until(&mut app, |rows| has(rows, "Stashes (1)"));
+    assert!(has(&shown, "stash@{0} On main: index"), "{shown:?}");
+    assert!(!has(&shown, "Staged changes (1)"), "{shown:?}");
+    assert!(!has(&shown, "Unstaged changes (1)"), "{shown:?}");
+    assert!(has(&shown, "Untracked files (1)"), "{shown:?}");
+    // Popped, named in the prompt as point is on no stash, staged again, and `z x` stashes it
+    // but keeps it staged.
+    app.send_keys("M-<");
+    app.send_keys("z p");
+    wait_prompt(&mut app, "Stash:");
+    app.send_keys("RET");
+    wait_echo(&mut app, "the pop", "Popped the stash On main: index");
+    rows_until(&mut app, |rows| {
+        !has(rows, "Stashes (1)") && has(rows, "Unstaged changes (1)")
+    });
+    app.send_keys("S");
+    rows_until(&mut app, |rows| has(rows, "Staged changes (1)"));
+    app.send_keys("z x");
+    wait_prompt(&mut app, "Stash message:");
+    app.send_keys("RET");
+    wait_echo(&mut app, "the stash", "Stashed, keeping the staged changes");
+    let shown = rows_until(&mut app, |rows| has(rows, "Stashes (1)"));
+    assert!(has(&shown, "Staged changes (1)"), "{shown:?}");
+    assert!(has(&shown, "Untracked files (1)"), "{shown:?}");
 }

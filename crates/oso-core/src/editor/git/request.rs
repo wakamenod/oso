@@ -102,7 +102,12 @@ pub enum PullFrom {
 pub enum StashAction {
     /// Stash the changes, untracked files too if `untracked` (`z z`); a message is read first.
     Push { untracked: bool },
-    /// The message the prompt `Push` opened read, empty for git's own.
+    /// Stash only the staged changes, leaving the rest (`z i`); a message is read first.
+    PushStaged,
+    /// Stash the changes but keep the staged ones in the index and the work tree, untracked
+    /// files too if `untracked` (`z x`); a message is read first.
+    PushKeepIndex { untracked: bool },
+    /// The message the prompt a push opened read, empty for git's own.
     Message(String),
     /// Apply the stash at point, keeping it (`z a`).
     Apply,

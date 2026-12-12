@@ -134,6 +134,8 @@ pub(super) const STASH: BuiltInMenu = BuiltInMenu {
             "Stash",
             &[
                 exit("z", "git-stash", "the changes"),
+                exit("i", "git-stash-staged", "the staged changes"),
+                exit("x", "git-stash-keep-index", "keeping the staged"),
                 exit("a", "git-stash-apply", "apply"),
                 exit("p", "git-stash-pop", "pop"),
                 exit("k", "git-stash-drop", "drop"),
