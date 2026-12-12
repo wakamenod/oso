@@ -50,7 +50,7 @@ use super::id::{Id, trim_line};
 mod collect;
 
 pub(super) use collect::write_away;
-pub(crate) use collect::{collect, read_at_most, stop};
+pub(crate) use collect::{collect, collect_until, read_at_most, stop};
 
 /// How long one run of git may take before it is killed.
 pub(crate) const RUN_LIMIT: Duration = Duration::from_secs(10);
@@ -408,6 +408,20 @@ impl Git {
         };
         let child = self.start(args, set, stdin, Sink::Piped)?;
         collect(child, input, read, self.limit)
+    }
+
+    /// [`Git::output`], killed and left once `stopped` says so, which it asks while git runs
+    /// ([`collect_until`]): a graph's read that a newer one replaced (ADR 0127, step 4c).
+    pub(crate) fn output_until(
+        &self,
+        args: &[&OsStr],
+        set: &[(&str, &OsStr)],
+        limit: usize,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Output, GitError> {
+        let child = self.start(args, set, Source::Closed, Sink::Piped)?;
+        let read = move |stdout| read_at_most(stdout, limit);
+        collect_until(child, None, read, self.limit, Some(stopped))
     }
 
     /// Runs git and gives its output if it succeeded and fit in `limit`.

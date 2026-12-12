@@ -2,7 +2,8 @@
 //! git status shows the branch's commits with their lanes and labels, a merge forking and
 //! joining, `w` copies a commit's id, `a` shows another branch too, and `RET` reviews a commit;
 //! from step 4b `V` refuses a merge, `t` tags, two `m` and `RET` review a range, and `C` picks a
-//! commit after a question.
+//! commit after a question; from step 4c `/` filters by message, the filter menu's switch and
+//! `-S` narrow it under their badges, down to none, and `f x` clears them.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The lanes, the
 //! records and the text have their own tests.
@@ -178,4 +179,81 @@ fn a_graph_tags_marks_a_range_picks_after_a_question_and_refuses_a_merge_s_rever
     });
     app.send_keys("y");
     wait_echo_starting(&mut app, "the pick", "Picked the commit");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_graph_filters_by_message_ignores_case_searches_changes_and_clears() {
+    let scratch = Scratch::new("git-graph-filters");
+    let file = project(&scratch);
+    let root = scratch.path().join("proj-git");
+    identity(&root);
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-q", "-m", "fix the bug"]);
+    std::fs::write(root.join("n.txt"), "needle\n").unwrap();
+    git(&root, &["add", "n.txt"]);
+    git(&root, &["commit", "-q", "-m", "add the needle"]);
+    std::fs::write(root.join("n.txt"), "thread\n").unwrap();
+    git(&root, &["add", "n.txt"]);
+    git(&root, &["commit", "-q", "-m", "Fix again"]);
+    let mut app = trusted_status(&scratch, &file);
+    app.send_keys("l l");
+    rows_until(&mut app, |rows| {
+        rows.iter().any(|row| row.contains(" base "))
+    });
+    // `/` filters by message, case kept: one commit, in one lane, under its badge.
+    app.send_keys("/");
+    app.wait_for("the message's prompt", |state| {
+        state["prompts"][0]["prompt"]
+            .as_str()
+            .is_some_and(|p| p.starts_with("Commits whose message matches:"))
+    });
+    app.send_keys(&format!("{} RET", keys("fix")));
+    let shown = rows_until(&mut app, |rows| {
+        rows.first()
+            .is_some_and(|row| row.contains("  message fix") && !row.contains("ignore"))
+            && !rows.iter().any(|row| row.contains(" base "))
+    });
+    assert!(
+        shown.iter().any(|row| row.contains(" fix the bug ")),
+        "{shown:?}"
+    );
+    assert!(
+        !shown.iter().any(|row| row.contains("Fix again")),
+        "{shown:?}"
+    );
+    // The menu's `c` ignores case, and stays open until `C-g`.
+    app.send_keys("f c C-g");
+    let shown = rows_until(&mut app, |rows| {
+        rows.first()
+            .is_some_and(|row| row.contains("message fix · ignore case"))
+            && rows.iter().any(|row| row.contains("Fix again"))
+    });
+    assert!(
+        shown.iter().any(|row| row.contains(" fix the bug ")),
+        "{shown:?}"
+    );
+    // `-S` with it leaves none: a line says so.
+    app.send_keys("f s");
+    app.wait_for("the string's prompt", |state| {
+        state["prompts"][0]["prompt"]
+            .as_str()
+            .is_some_and(|p| p.starts_with("Commits that add or remove:"))
+    });
+    app.send_keys(&format!("{} RET", keys("needle")));
+    let shown = rows_until(&mut app, |rows| {
+        rows.iter()
+            .any(|row| row.starts_with("No commit matches the filters"))
+    });
+    assert!(shown[0].contains(" · -S needle"), "{shown:?}");
+    // `f x` clears them all: every commit again, under the plain heading.
+    app.send_keys("f x");
+    let shown = rows_until(&mut app, |rows| {
+        rows.iter().any(|row| row.contains(" base "))
+    });
+    assert_eq!(shown[0].trim_end(), "Commits of HEAD", "{shown:?}");
+    assert!(
+        shown.iter().any(|row| row.contains("add the needle")),
+        "{shown:?}"
+    );
 }

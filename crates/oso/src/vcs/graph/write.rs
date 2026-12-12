@@ -12,12 +12,16 @@
 //!   as the status draws them, a tag's in its own; past [`MAX_LABELS`] a row says how many more.
 //! - Names, subjects and authors are escaped on one line, so that no commit can draw a row of
 //!   its own or reorder what is around it.
+//! - A filtered graph's heading names each filter after its title, its value in `GitMatch`, as
+//!   is what the message's and the author's patterns match in a row; with no commit, a line
+//!   says none matches (step 4c).
 
 use std::sync::Arc;
 
 use oso_core::load::{Builder, LoadSnapshot};
 use oso_core::syntax::{Highlight, Highlights};
 
+use super::filter::Matcher;
 use super::lanes::Cell;
 use super::{Commit, Kind, Label, MAX_COMMITS};
 use crate::dired::rows::{decoded_len, push_name};
@@ -39,6 +43,10 @@ pub(crate) const MAX_LABELS: usize = 32;
 
 /// The note a graph cut at [`MAX_COMMITS`] ends with (Q4).
 pub(crate) const MORE_NOTE: &str = "more: a narrower scope (l o) shows them";
+
+/// The line a filtered graph with no commit shows (step 4c).
+pub(crate) const NONE_MATCHES: &str =
+    "No commit matches the filters: f changes them, f x clears them";
 
 /// A commit as a line of the graph's table keeps it, for what keys ask of it (step 4b).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -138,8 +146,9 @@ impl Text {
         self.lines.len()
     }
 
-    /// Writes the row of `commit`, with its lane `cells` and its `date`.
-    pub(crate) fn push(&mut self, cells: &[Cell], commit: &Commit, date: &str) {
+    /// Writes the row of `commit`, with its lane `cells` and its `date`, and what `matcher`
+    /// matches in its subject and author marked.
+    pub(crate) fn push(&mut self, cells: &[Cell], commit: &Commit, date: &str, matcher: &Matcher) {
         let mut bytes = [0; 4];
         for cell in cells {
             let face = (cell.ch != ' ').then(|| LANES[cell.lane % LANES.len()]);
@@ -161,14 +170,17 @@ impl Text {
             let more = format!(" +{}", commit.labels.len() - MAX_LABELS);
             self.part(more.as_bytes(), Some(Highlight::GitDetail));
         }
-        let mut subject = b" ".to_vec();
+        self.part(b" ", None);
+        let mut subject = Vec::new();
         push_name(&mut subject, &commit.subject);
-        self.part(&subject, None);
-        let mut author = b"  ".to_vec();
+        self.marked(&subject, None, &matcher.in_subject(&subject));
+        self.part(b"  ", Some(Highlight::GitDetail));
+        let mut author = Vec::new();
         push_name(&mut author, &commit.author);
-        author.push(b' ');
-        author.extend_from_slice(date.as_bytes());
-        self.part(&author, Some(Highlight::GitDetail));
+        let marks = matcher.in_author(&author);
+        self.marked(&author, Some(Highlight::GitDetail), &marks);
+        self.part(b" ", Some(Highlight::GitDetail));
+        self.part(date.as_bytes(), Some(Highlight::GitDetail));
         self.part(b"\n", None);
         self.lines.push(LineCommit {
             id: commit.id.clone(),
@@ -178,16 +190,35 @@ impl Text {
         });
     }
 
-    /// The whole text under the heading `title`; `more` if git has more commits, which a note
-    /// says when [`MAX_COMMITS`] were read.
-    pub(crate) fn laid(&self, title: &str, more: bool) -> Laid {
+    /// The whole text under the heading `title`, with the filters' `badges` after it, each a
+    /// label and a value, empty for a switch; `more` if git has more commits, which a note says
+    /// when [`MAX_COMMITS`] were read.
+    pub(crate) fn laid(&self, title: &str, badges: &[(&str, String)], more: bool) -> Laid {
         let mut head = Text::default();
         head.part(title.as_bytes(), Some(Highlight::GitSectionHeading));
+        for (at, (label, value)) in badges.iter().enumerate() {
+            let gap: &[u8] = if at == 0 { b"  " } else { " · ".as_bytes() };
+            head.part(gap, Some(Highlight::GitDetail));
+            if value.is_empty() {
+                head.part(label.as_bytes(), Some(Highlight::GitMatch));
+                continue;
+            }
+            head.part(label.as_bytes(), Some(Highlight::GitDetail));
+            head.part(b" ", Some(Highlight::GitDetail));
+            let mut shown = Vec::new();
+            push_name(&mut shown, value.as_bytes());
+            head.part(&shown, Some(Highlight::GitMatch));
+        }
         head.part(b"\n", None);
         let full = self.rows() >= MAX_COMMITS;
         let mut tail = Text::default();
         if more && full {
             tail.part(MORE_NOTE.as_bytes(), Some(Highlight::GitDetail));
+            tail.part(b"\n", None);
+        }
+        let none = !badges.is_empty() && self.rows() == 0 && !more;
+        if none {
+            tail.part(NONE_MATCHES.as_bytes(), Some(Highlight::GitDetail));
             tail.part(b"\n", None);
         }
         let mut builder = Builder::new(None, Default::default());
@@ -204,7 +235,7 @@ impl Text {
         let mut lines = Vec::with_capacity(self.rows() + 2);
         lines.push(None);
         lines.extend(self.lines.iter().cloned().map(Some));
-        if more && full {
+        if (more && full) || none {
             lines.push(None);
         }
         Laid {
@@ -215,6 +246,23 @@ impl Text {
                 more: more && !full,
             }),
         }
+    }
+
+    /// Adds `bytes` in `face`, but its `marks`, ranges in order that do not overlap, in
+    /// `GitMatch`.
+    fn marked(&mut self, bytes: &[u8], face: Option<Highlight>, marks: &[std::ops::Range<usize>]) {
+        let mut at = 0;
+        for mark in marks {
+            let (Some(before), Some(matched)) =
+                (bytes.get(at..mark.start), bytes.get(mark.clone()))
+            else {
+                break;
+            };
+            self.part(before, face);
+            self.part(matched, Some(Highlight::GitMatch));
+            at = mark.end;
+        }
+        self.part(bytes.get(at..).unwrap_or_default(), face);
     }
 
     /// Adds `bytes`, a part of one line but a line break of its own, in `face`.

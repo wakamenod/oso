@@ -1000,6 +1000,7 @@ pub(crate) mod tests {
             | Face::GitLane6
             | Face::GitLane7
             | Face::GitTag
+            | Face::GitMatch
             | Face::GitAge0
             | Face::GitAge1
             | Face::GitAge2

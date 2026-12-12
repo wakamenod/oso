@@ -238,6 +238,8 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::GitLane6 => (Warning, BgMain),
         Face::GitLane7 => (FgInfo, BgMain),
         Face::GitTag => (Gold, BgMain),
+        // What a graph's filter matched in gold, as what a completion matched (step 4c).
+        Face::GitMatch => (Gold, BgMain),
         // An annotation's ages as Emacs's `vc-annotate` draws them, red the newest to blue the
         // oldest, magenta what no commit has: in a dark theme the text's colour, its fill the
         // background, and in a light one the text's own colour on a pale fill of the row

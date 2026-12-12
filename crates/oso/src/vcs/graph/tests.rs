@@ -73,7 +73,7 @@ fn a_date_is_the_local_day() {
 
 #[test]
 fn a_page_s_arguments_name_the_refs_after_its_options() {
-    let words = args(&["refs/heads/main".into()], None, 4000);
+    let words = args(&["refs/heads/main".into()], None, &[], 4000);
     let word = |word: &str| word.as_bytes().to_vec();
     assert_eq!(words[0], word("log"));
     assert!(words.contains(&word("--topo-order")));
@@ -88,7 +88,7 @@ fn a_page_s_arguments_name_the_refs_after_its_options() {
 
 #[test]
 fn a_file_s_log_follows_the_name_after_the_commit_and_dashes() {
-    let words = args(&[A.into()], Some(b"-src/a*b.rs"), 0);
+    let words = args(&[A.into()], Some(b"-src/a*b.rs"), &[], 0);
     let word = |word: &str| word.as_bytes().to_vec();
     assert!(words.contains(&word("--follow")));
     assert_eq!(

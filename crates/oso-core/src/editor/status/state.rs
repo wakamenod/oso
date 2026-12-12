@@ -107,17 +107,10 @@ pub(super) fn push_state(
     }
     out.push_str(buffer.mode().name());
     // A listing has no encoding: its order instead, as dired's `Dired by name` (ADR 0134). A git
-    // status has none either (ADR 0127), nor a native session, whose state follows (ADR 0165),
-    // nor a review, text oso writes, whose hunk count follows, in a pane's narrow modeline too
-    // (ADR 0201), nor an annotation, whose revision and staleness follow (ADR 0209).
-    if matches!(
-        buffer.mode(),
-        crate::buffer::Mode::Directory
-            | crate::buffer::Mode::GitStatus
-            | crate::buffer::Mode::GitBlame
-            | crate::buffer::Mode::NativeSession
-            | crate::buffer::Mode::Review
-    ) {
+    // status or graph has none either (ADR 0127), nor a native session, whose state follows (ADR
+    // 0165), nor a review, text oso writes, whose hunk count follows, in a pane's narrow
+    // modeline too (ADR 0201), nor an annotation, whose revision and staleness follow (ADR 0209).
+    if notes_in_place_of_encoding(buffer.mode()) {
         if buffer.mode() == Mode::NativeSession {
             return push_native_note(out, buffer, footer);
         }
@@ -130,6 +123,19 @@ pub(super) fn push_state(
     out.push_str(GAP);
     push_encoding(out, buffer.file_info(), !buffer.invalid_bytes().is_empty());
     None
+}
+
+/// Whether a buffer of `mode` says what follows its mode in place of an encoding.
+fn notes_in_place_of_encoding(mode: Mode) -> bool {
+    matches!(
+        mode,
+        Mode::Directory
+            | Mode::GitStatus
+            | Mode::GitGraph
+            | Mode::GitBlame
+            | Mode::NativeSession
+            | Mode::Review
+    )
 }
 
 /// Writes a native session's note into `out`, the one beside its footer if `footer`, and where it

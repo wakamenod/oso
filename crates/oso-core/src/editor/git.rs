@@ -18,7 +18,9 @@
 //!   end and which keeps the last [`MAX_GIT_LOG`] bytes, in whole lines. The host notes while
 //!   git runs, so that quitting names it.
 //! - A repository's commits show as a graph, an internal buffer of [`Mode::GitGraph`] that the
-//!   host fills as a status, one per project, `*graph: NAME*` (step 4).
+//!   host fills as a status, one per project, `*graph: NAME*` (step 4). Its record keeps the
+//!   filters its commits are read with, [`GraphFilters`], which its commands set and the host
+//!   reads (step 4c).
 //! - A pull request shows in an internal buffer of [`Mode::GitPr`], `*pr: #N*` or `*pr: NAME*`
 //!   for the branch's, and a repository's open ones in one of [`Mode::GitPrList`], which the host
 //!   fills as a status (step 5a). A pull request's title and body are the person's to write, in
@@ -64,6 +66,40 @@ pub const MAX_GIT_LOG: usize = 4 * 1024 * 1024;
 struct Status {
     project: ProjectId,
     outline: Vec<GitHeading>,
+    /// A graph's filters; always empty for another kind.
+    filters: GraphFilters,
+}
+
+/// What a graph's commits are filtered by (ADR 0127, step 4c): each text as the person gave it,
+/// which the host checks again before git sees it, and each switch. Empty, it shows every
+/// commit of its scope.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GraphFilters {
+    /// A pattern a commit's message matches (`--grep`).
+    pub message: Option<String>,
+    /// Only the commits whose message does not match (`--invert-grep`).
+    pub invert: bool,
+    /// A pattern a commit's author matches (`--author`).
+    pub author: Option<String>,
+    /// A string whose count of occurrences the commit changes (`-S`).
+    pub pickaxe: Option<String>,
+    /// A pattern a line the commit adds or removes matches (`-G`).
+    pub diff: Option<String>,
+    /// A date, `YYYY-MM-DD`, or `N days ago` and the like, the commits are no older than.
+    pub since: Option<String>,
+    /// One the commits are no newer than.
+    pub until: Option<String>,
+    /// Only the commits with at most one parent.
+    pub no_merges: bool,
+    /// Its patterns and string match whatever the letters' case.
+    pub ignore_case: bool,
+}
+
+impl GraphFilters {
+    /// Whether none is set.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// The status buffers and what commands asked for them.
@@ -114,6 +150,25 @@ impl Editor {
     pub fn git_graph_of(&self, buffer: BufferId) -> Option<ProjectId> {
         is_git_graph(self.buffer(buffer)?).then_some(())?;
         self.git_record(buffer).map(|status| status.project)
+    }
+
+    /// The filters of the graph buffer `buffer`, if it is one and is still there (step 4c).
+    pub fn git_graph_filters(&self, buffer: BufferId) -> Option<&GraphFilters> {
+        is_git_graph(self.buffer(buffer)?).then_some(())?;
+        self.git_record(buffer).map(|status| &status.filters)
+    }
+
+    /// Sets the filters of the graph buffer `buffer`; `false` if it is no graph. The host reads
+    /// them at the graph's next read.
+    pub fn set_git_graph_filters(&mut self, buffer: BufferId, filters: GraphFilters) -> bool {
+        if !self.buffer(buffer).is_some_and(is_git_graph) {
+            return false;
+        }
+        let record = (self.git.records.iter_mut()).find(|(of, _)| *of == buffer);
+        record.is_some_and(|(_, status)| {
+            status.filters = filters;
+            true
+        })
     }
 
     /// Adds an empty annotation of a file of `project`, named `name`, shown in no window yet,
@@ -187,8 +242,15 @@ impl Editor {
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.set_wraps(false);
         }
-        let outline = Vec::new();
-        (self.git.records).push((id, Status { project, outline }));
+        let (outline, filters) = (Vec::new(), GraphFilters::default());
+        (self.git.records).push((
+            id,
+            Status {
+                project,
+                outline,
+                filters,
+            },
+        ));
         id
     }
 

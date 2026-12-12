@@ -10,7 +10,10 @@
 //!   to tell that there are more.
 //! - The lanes are oso's own ([`lanes`]), not git's `--graph` text (Q9).
 //! - A subject and an author are shown on one line, escaped and cut as a commit section's are.
+//! - What a graph is filtered by goes after oso's own arguments, each value joined to its
+//!   option ([`filter`], step 4c).
 
+pub(crate) mod filter;
 pub(crate) mod lanes;
 pub(crate) mod work;
 pub(crate) mod write;
@@ -136,8 +139,14 @@ pub(crate) struct Commit {
 /// `git log`'s arguments for a page of `refs`: its commits after the first `skip`, at most
 /// [`PAGE`] and one more; with `follow`, only those that changed the file git names so in the
 /// first ref, following its renames, as a file's log is (ADR 0209), with the name after `--`,
-/// which a read's `GIT_LITERAL_PATHSPECS` keeps a name and nothing else.
-pub(crate) fn args(refs: &[String], follow: Option<&[u8]>, skip: usize) -> Vec<Vec<u8>> {
+/// which a read's `GIT_LITERAL_PATHSPECS` keeps a name and nothing else; and only those that
+/// `filters`, [`filter::args`]' words, let through (step 4c).
+pub(crate) fn args(
+    refs: &[String],
+    follow: Option<&[u8]>,
+    filters: &[String],
+    skip: usize,
+) -> Vec<Vec<u8>> {
     let mut words: Vec<Vec<u8>> = [
         "log",
         "-z",
@@ -152,6 +161,7 @@ pub(crate) fn args(refs: &[String], follow: Option<&[u8]>, skip: usize) -> Vec<V
     if follow.is_some() {
         words.push(b"--follow".to_vec());
     }
+    words.extend(filters.iter().map(|word| word.as_bytes().to_vec()));
     words.push(format!("--skip={skip}").into_bytes());
     words.push(format!("--max-count={}", PAGE + 1).into_bytes());
     words.extend(refs.iter().map(|word| word.as_bytes().to_vec()));

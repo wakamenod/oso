@@ -218,6 +218,9 @@ pub enum Highlight {
     GitLane7,
     /// A tag's name on a graph's row.
     GitTag,
+    /// What a graph's filter matched in a row, and each filter's value in its heading (step
+    /// 4c).
+    GitMatch,
     /// The lines of an annotation (ADR 0209) by their commit's age, as Emacs's `vc-annotate`
     /// colours them: `GitAge0` the newest of the file's commits, `GitAge17` the oldest, the steps
     /// spread evenly over the span between them. A dark theme draws a line's text in its age's

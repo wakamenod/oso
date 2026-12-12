@@ -97,6 +97,7 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::GitLane6
         | Highlight::GitLane7
         | Highlight::GitTag
+        | Highlight::GitMatch
         | Highlight::GitAge0
         | Highlight::GitAge1
         | Highlight::GitAge2

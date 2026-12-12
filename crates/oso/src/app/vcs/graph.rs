@@ -19,6 +19,8 @@
 //! - A file's log (ADR 0209's `l`) shows in the same buffer, as Emacs's one change log does.
 //! - What its keys do with a commit is `acts`' (step 4b); `RET` with two commits marked reviews
 //!   the range between them, the older first.
+//! - Each read takes the filters its buffer's record holds, which its commands set (step 4c);
+//!   they stay through a new scope, and the modeline counts them.
 
 use std::sync::Arc;
 
@@ -226,6 +228,10 @@ impl App {
         }
         self.gits.graphs.generation += 1;
         let generation = self.gits.graphs.generation;
+        let buffer = self.gits.graphs.open[index].buffer;
+        let filters =
+            Box::new((self.editor.git_graph_filters(buffer).cloned()).unwrap_or_default());
+        self.set_graph_note(index);
         let graph = &mut self.gits.graphs.open[index];
         let (refs, title) = graph.shows.refs();
         let follow = match &graph.shows {
@@ -240,6 +246,7 @@ impl App {
                 generation,
                 refs,
                 follow,
+                filters,
                 title,
             })
         });

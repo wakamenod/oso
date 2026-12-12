@@ -4199,6 +4199,7 @@ pub fn oso_core::editor::Editor::add_git_status(&mut self, oso_core::project::Pr
 pub fn oso_core::editor::Editor::append_git_log(&mut self, oso_core::buffer::BufferId, &str)
 pub fn oso_core::editor::Editor::git_blame_of(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::project::ProjectId>
 pub fn oso_core::editor::Editor::git_graph_buffer(&self, oso_core::project::ProjectId) -> core::option::Option<oso_core::buffer::BufferId>
+pub fn oso_core::editor::Editor::git_graph_filters(&self, oso_core::buffer::BufferId) -> core::option::Option<&oso_core::editor::GraphFilters>
 pub fn oso_core::editor::Editor::git_graph_of(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::project::ProjectId>
 pub fn oso_core::editor::Editor::git_issue_of(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::project::ProjectId>
 pub fn oso_core::editor::Editor::git_outline(&self, oso_core::buffer::BufferId) -> &[oso_core::editor::GitHeading]
@@ -4209,6 +4210,7 @@ pub fn oso_core::editor::Editor::git_status_buffer(&self, oso_core::project::Pro
 pub fn oso_core::editor::Editor::git_status_of(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::project::ProjectId>
 pub fn oso_core::editor::Editor::git_statuses(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::buffer::BufferId, oso_core::project::ProjectId)>
 pub fn oso_core::editor::Editor::request_git(&mut self, oso_core::editor::GitRequest)
+pub fn oso_core::editor::Editor::set_git_graph_filters(&mut self, oso_core::buffer::BufferId, oso_core::editor::GraphFilters) -> bool
 pub fn oso_core::editor::Editor::set_git_highlights(&mut self, oso_core::buffer::BufferId, oso_core::syntax::Highlights) -> core::option::Option<oso_core::syntax::Highlights>
 pub fn oso_core::editor::Editor::set_git_running(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::set_git_text(&mut self, oso_core::buffer::BufferId, oso_core::load::LoadSnapshot, oso_core::editor::GitShown) -> core::option::Option<oso_core::syntax::Highlights>
@@ -5201,6 +5203,28 @@ pub fn oso_core::editor::GlobalMarks::default() -> oso_core::editor::GlobalMarks
 impl core::fmt::Debug for oso_core::editor::GlobalMarks
 pub fn oso_core::editor::GlobalMarks::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::GlobalMarks
+pub struct oso_core::editor::GraphFilters
+pub oso_core::editor::GraphFilters::author: core::option::Option<alloc::string::String>
+pub oso_core::editor::GraphFilters::diff: core::option::Option<alloc::string::String>
+pub oso_core::editor::GraphFilters::ignore_case: bool
+pub oso_core::editor::GraphFilters::invert: bool
+pub oso_core::editor::GraphFilters::message: core::option::Option<alloc::string::String>
+pub oso_core::editor::GraphFilters::no_merges: bool
+pub oso_core::editor::GraphFilters::pickaxe: core::option::Option<alloc::string::String>
+pub oso_core::editor::GraphFilters::since: core::option::Option<alloc::string::String>
+pub oso_core::editor::GraphFilters::until: core::option::Option<alloc::string::String>
+impl oso_core::editor::GraphFilters
+pub fn oso_core::editor::GraphFilters::is_empty(&self) -> bool
+impl core::clone::Clone for oso_core::editor::GraphFilters
+pub fn oso_core::editor::GraphFilters::clone(&self) -> oso_core::editor::GraphFilters
+impl core::cmp::Eq for oso_core::editor::GraphFilters
+impl core::cmp::PartialEq for oso_core::editor::GraphFilters
+pub fn oso_core::editor::GraphFilters::eq(&self, &oso_core::editor::GraphFilters) -> bool
+impl core::default::Default for oso_core::editor::GraphFilters
+pub fn oso_core::editor::GraphFilters::default() -> oso_core::editor::GraphFilters
+impl core::fmt::Debug for oso_core::editor::GraphFilters
+pub fn oso_core::editor::GraphFilters::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::GraphFilters
 pub struct oso_core::editor::Gutter
 impl oso_core::editor::Gutter
 pub fn oso_core::editor::Gutter::rows(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, bool)>
@@ -8808,6 +8832,7 @@ pub oso_core::syntax::Highlight::GitLane4
 pub oso_core::syntax::Highlight::GitLane5
 pub oso_core::syntax::Highlight::GitLane6
 pub oso_core::syntax::Highlight::GitLane7
+pub oso_core::syntax::Highlight::GitMatch
 pub oso_core::syntax::Highlight::GitSectionHeading
 pub oso_core::syntax::Highlight::GitTag
 pub oso_core::syntax::Highlight::GitUncommitted

@@ -280,15 +280,20 @@ impl App {
         began
     }
 
-    /// Says in the graph's modeline how many commits are marked, or nothing.
+    /// Says in the graph's modeline how many commits are marked and how many filters are set
+    /// (step 4c), or nothing.
     pub(super) fn set_graph_note(&mut self, index: usize) {
         let graph = &self.gits.graphs.open[index];
         let count = graph.marks.len();
-        let note = if count == 0 {
-            String::new()
-        } else {
-            format!("{count} marked")
-        };
+        let filters = (self.editor.git_graph_filters(graph.buffer)).map_or(0, |filters| {
+            crate::vcs::graph::filter::badges(filters).len()
+        });
+        let parts = [
+            (count > 0).then(|| format!("{count} marked")),
+            (filters == 1).then(|| "1 filter".to_owned()),
+            (filters > 1).then(|| format!("{filters} filters")),
+        ];
+        let note = parts.into_iter().flatten().collect::<Vec<_>>().join(", ");
         self.editor.set_mode_note(graph.buffer, note);
     }
 }
