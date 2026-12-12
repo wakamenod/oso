@@ -400,10 +400,12 @@ mod tests {
         assert_eq!(refused.kind(), std::io::ErrorKind::InvalidInput);
         std::fs::remove_dir_all(&root).unwrap();
         let executable = Executable::absolute(std::env::current_exe().unwrap()).unwrap();
-        let file = [OsString::from("/home/someone/private/report.pdf")];
+        // The marker is a word no checkout path holds: the line logs the
+        // test executable's path.
+        let file = [OsString::from("/home/someone/zqsecretzq/report.pdf")];
         let opened = request(&executable, &[], &file, None, FILE_LOGGED);
         let shown = format!("{opened:?} {:?}", LoggedArgs(&opened));
-        assert!(!shown.contains("private"), "{shown}");
+        assert!(!shown.contains("zqsecretzq"), "{shown}");
         assert!(shown.contains("[1 arguments not logged]"), "{shown}");
     }
 
@@ -466,21 +468,21 @@ mod tests {
         let args = [
             OsString::from("-b"),
             OsString::from("com.brave.Browser"),
-            OsString::from("https://example.com/private/12"),
+            OsString::from("https://example.com/zqsecretzq/12"),
         ];
         let brave = request(&executable, &[], &args, None, BRAVE_LOGGED);
         let shown = format!("{brave:?} {:?}", LoggedArgs(&brave));
-        assert!(!shown.contains("private"), "{shown}");
+        assert!(!shown.contains("zqsecretzq"), "{shown}");
         assert!(shown.contains("[3 arguments not logged]"), "{shown}");
     }
 
     #[test]
     fn a_link_from_a_service_s_data_stays_out_of_the_spawn_line() {
         let executable = Executable::absolute(std::env::current_exe().unwrap()).unwrap();
-        let link = [OsString::from("https://example.com/private/doc/12")];
+        let link = [OsString::from("https://example.com/zqsecretzq/doc/12")];
         let unlogged = request(&executable, &[], &link, None, UNLOGGED_LINK_LOGGED);
         let shown = format!("{unlogged:?} {:?}", LoggedArgs(&unlogged));
-        assert!(!shown.contains("private"), "{shown}");
+        assert!(!shown.contains("zqsecretzq"), "{shown}");
         assert!(shown.contains("[1 arguments not logged]"), "{shown}");
         // It takes only what `open_link` takes, and starts nothing else.
         for url in ["http://example.com/a", "https://x y", "file:///etc/passwd"] {
