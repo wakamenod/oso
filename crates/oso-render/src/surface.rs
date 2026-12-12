@@ -8,7 +8,7 @@
 #[cfg(feature = "dev")]
 use crate::FrameTimes;
 use crate::atlas::RasterBudget;
-use crate::{GLYPHS_PER_FRAME, MAX_RETRIES, Pane, Redraw, RenderError, RenderState};
+use crate::{GLYPH_FLOOR, GLYPH_TIME, MAX_RETRIES, Pane, Redraw, RenderError, RenderState};
 
 /// What to do after asking the surface for the next texture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -174,7 +174,7 @@ impl RenderState {
         window_size: &dyn Fn() -> (u32, u32),
     ) -> Redraw {
         let started = std::time::Instant::now();
-        let mut budget = RasterBudget::new(GLYPHS_PER_FRAME);
+        let mut budget = RasterBudget::until(GLYPH_FLOOR, started + GLYPH_TIME);
         let work = self.prepare_frame(panes, &mut budget, self.background_alpha);
         let prepared = started.elapsed();
         log::trace!("frame prepared in {prepared:?}");

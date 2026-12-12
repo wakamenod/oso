@@ -708,9 +708,11 @@ null text system: the cursor is drawn on the grid, and no text. See
   budget of characters, each shaped on its own
   ([ADR 0068](adr/0068-cut-clusters-short-pieces-the-cursor-box-and-lines-by-direction.md)).
   Pieces of up to 64 bytes are kept by their text, so a label or a name is shaped once.
-- **New glyphs** are rasterized at most 64 per frame, and the frame asks
-  for another; uploads are batched per run of neighbors on an atlas
-  shelf. See [ADR 0040](adr/0040-buffers-loading-motion-and-scrolling.md).
+- **New glyphs** are rasterized 64 per frame at least, then more until 5 ms
+  after the frame started, and the frame asks for another; uploads are batched
+  per run of neighbors on an atlas shelf. See
+  [ADR 0040](adr/0040-buffers-loading-motion-and-scrolling.md) and
+  [ADR 0282](adr/0282-a-time-budget-for-new-glyphs.md).
 
 ### GPU rendering
 
