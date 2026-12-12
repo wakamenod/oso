@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: the host's threads, files or processes.
 
-use super::{GitHeading, GitLines, GitRequest, GitShown};
+use super::{GitHeading, GitLines, GitRequest, GitShown, GraphFilters};
 use crate::buffer::Mode;
 use crate::editor::Editor;
 use crate::load::decode_all;
@@ -110,6 +110,40 @@ fn a_person_goes_to_a_status_and_kills_it() {
     assert_eq!(editor.git_status_of(id), None);
     assert!(editor.git_statuses().next().is_none());
     assert!(editor.git_outline(id).is_empty());
+}
+
+#[test]
+fn a_graph_keeps_its_filters_and_its_modeline_says_its_note() {
+    let mut editor = Editor::default();
+    let graph = editor.add_git_graph(ProjectId(0), "*graph: oso*");
+    let status = editor.add_git_status(ProjectId(0), "*git: oso*");
+    editor.show(graph);
+    assert_eq!(
+        editor.git_graph_filters(graph),
+        Some(&GraphFilters::default())
+    );
+    assert!(GraphFilters::default().is_empty());
+    let filters = GraphFilters {
+        author: Some("ann".into()),
+        no_merges: true,
+        ..GraphFilters::default()
+    };
+    assert!(!filters.is_empty());
+    assert!(editor.set_git_graph_filters(graph, filters.clone()));
+    assert_eq!(editor.git_graph_filters(graph), Some(&filters));
+    // Another kind of buffer has none, and takes none.
+    assert_eq!(editor.git_graph_filters(status), None);
+    assert!(!editor.set_git_graph_filters(status, filters));
+    // The modeline says the host's note, marks and filters, and no encoding (steps 4b, 4c).
+    editor.set_mode_note(graph, "1 marked, 2 filters".into());
+    let mut line = crate::editor::Status::default();
+    editor.status_into(editor.window().id(), &mut line);
+    let modeline = line.modeline();
+    assert!(
+        modeline.contains("Git Graph 1 marked, 2 filters"),
+        "{modeline}"
+    );
+    assert!(!modeline.contains("UTF-8"), "{modeline}");
 }
 
 #[test]

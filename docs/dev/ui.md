@@ -579,7 +579,8 @@ planned.
     git status (ADR 0127, step 2); see [Remotes](#remotes).
   - `stash` on `z` and `branch` on `b` in a git status (ADR 0127, step 3b); see
     [Stashes and branches](#stashes-and-branches).
-  - `log` on `l` in a git status and in a graph (ADR 0127, step 4); see [Graph](#graph).
+  - `log` on `l` in a git status and in a graph (ADR 0127, step 4), and `graph-filter` on `f`
+    in a graph (step 4c); see [Graph](#graph).
   - `agents` on `C-c a` ([ADR 0143](adr/0143-agent-keys-on-c-c-a-and-an-agents-menu.md)), in
     every buffer and every terminal: the agent session commands, in groups Start (`c w r a`),
     Go to (`s b n d f`), Talk (`m @ e`), Space (`j z O`, `S` the space menu) and Session
@@ -971,6 +972,17 @@ topological order, children before their parents, one row each (ADR 0127, step 4
   status's to go on with.
 - It reads 2,000 commits at a time, the next as point nears the end, up to 50,000, then says a
   narrower scope shows the rest. At most 16 lanes are drawn, `┄` past them.
+- Its filters (step 4c), each read over every commit of the scope, not only those shown: `/`
+  asks for a message's pattern; `f` opens the filter menu, `m` the message, `a` the author, `s`
+  a string a commit adds or removes (`-S`), `g` a pattern a changed line matches (`-G`), `d`
+  since and `u` until a date, `YYYY-MM-DD` or `N days|weeks|months|years ago`; `i` the message
+  not matching, `n` no merges and `c` any case, which stay in the menu; `x` clears them all. A
+  prompt opens holding its filter's value, and an empty answer clears it; the menu shows each
+  value. The heading names each filter set, its value in gold, as is what the message's and the
+  author's patterns match in a row; the modeline counts them; with none matching, a line says
+  so. A graph filtered by anything but dates draws one lane, as a file's log does. Filters stay
+  through a new scope until cleared. A search of the changes may take up to a minute a page;
+  any newer read stops it.
 
 ### Annotation
 

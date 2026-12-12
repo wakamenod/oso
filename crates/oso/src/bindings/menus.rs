@@ -426,7 +426,7 @@ const JEJEJE: BuiltInMenu = BuiltInMenu {
 };
 
 /// The built-in menus, in the order their ids are given.
-const BUILT_IN: [&BuiltInMenu; 18] = [
+const BUILT_IN: [&BuiltInMenu; 19] = [
     &TOGGLES,
     &WINDOWS,
     &JUMPS,
@@ -445,6 +445,7 @@ const BUILT_IN: [&BuiltInMenu; 18] = [
     &AGENTS,
     &REVIEW_START,
     &JEJEJE,
+    &vcs::GRAPH_FILTER,
 ];
 
 /// The built-in menus of a build with the browser (ADR 0253), after the others, so that the

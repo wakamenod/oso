@@ -1,7 +1,8 @@
 //! Reading a run of git's output, bounded (ADR 0122, ADR 0127): waiting for a child with its
 //! standard output and error read on threads of their own, `oso-git-read`, and its input
 //! written on another, `oso-git-write`, a run past its limit, [`RUN_LIMIT`](super::RUN_LIMIT), killed and left, and the reads'
-//! limits.
+//! limits; and a run its caller gives up on ([`collect_until`]), killed and left as one past
+//! its limit is.
 //!
 //! Must not depend on: `app`, `dispatch`, winit or the UI thread; this runs on the threads that
 //! run git and waits for it.
@@ -22,10 +23,26 @@ use super::{EXIT_POLL, GitError, MAX_STDERR, Output};
 /// `limit`, [`RUN_LIMIT`](super::RUN_LIMIT) but in a test, is killed and left. `gh` is run this way too (ADR
 /// 0121).
 pub(crate) fn collect(
+    child: Child,
+    input: Option<Vec<u8>>,
+    read: impl FnOnce(ChildStdout) -> io::Result<(Vec<u8>, bool)> + Send + 'static,
+    limit: Duration,
+) -> Result<Output, GitError> {
+    collect_until(child, input, read, limit, None)
+}
+
+/// How often [`collect_until`] asks whether its caller gave up.
+const STOP_POLL: Duration = Duration::from_millis(50);
+
+/// [`collect`], which also kills and leaves the child, saying [`GitError::Stopped`], once
+/// `stopped`, if there is one, says so; it is asked every [`STOP_POLL`] while the run waits (a
+/// graph's read that a newer one replaced, ADR 0127, step 4c).
+pub(crate) fn collect_until(
     mut child: Child,
     input: Option<Vec<u8>>,
     read: impl FnOnce(ChildStdout) -> io::Result<(Vec<u8>, bool)> + Send + 'static,
     limit: Duration,
+    stopped: Option<&dyn Fn() -> bool>,
 ) -> Result<Output, GitError> {
     let deadline = Instant::now() + limit;
     let streams = (child.stdout.take(), child.stderr.take());
@@ -53,7 +70,14 @@ pub(crate) fn collect(
     }
     let (mut out, mut err) = (None, None);
     while out.is_none() || err.is_none() {
-        match got.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let wait = if stopped.is_some() {
+            left.min(STOP_POLL)
+        } else {
+            left
+        };
+        let asked = || stopped.is_some_and(|stopped| stopped());
+        match got.recv_timeout(wait) {
             Ok(Stream::Out(read)) => {
                 if matches!(read, Ok((_, true))) {
                     let _ = child.kill();
@@ -61,6 +85,11 @@ pub(crate) fn collect(
                 out = Some(read);
             }
             Ok(Stream::Err(kept)) => err = Some(kept),
+            Err(mpsc::RecvTimeoutError::Timeout) if !left.is_zero() && !asked() => {}
+            Err(mpsc::RecvTimeoutError::Timeout) if !left.is_zero() => {
+                stop(&mut child);
+                return Err(GitError::Stopped);
+            }
             Err(_) => {
                 stop(&mut child);
                 return Err(GitError::TimedOut);

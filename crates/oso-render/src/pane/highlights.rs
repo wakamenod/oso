@@ -162,6 +162,7 @@ impl Face {
             Highlight::GitLane6 => Self::GitLane6,
             Highlight::GitLane7 => Self::GitLane7,
             Highlight::GitTag => Self::GitTag,
+            Highlight::GitMatch => Self::GitMatch,
             Highlight::GitAge0 => Self::GitAge0,
             Highlight::GitAge1 => Self::GitAge1,
             Highlight::GitAge2 => Self::GitAge2,

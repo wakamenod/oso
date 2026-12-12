@@ -219,3 +219,30 @@ fn the_agents_menu_dims_nothing_in_a_window_docked_under_a_session() {
         .count();
     assert_eq!(dim, 0);
 }
+
+#[test]
+fn the_graph_filter_menu_names_each_value_set() {
+    use crate::commands::vcs::graph::filters::{MESSAGE_LABEL, SINCE_LABEL, describe};
+    use oso_core::editor::GraphFilters;
+    let (mut editor, project) = crate::commands::review::tests::in_project(true);
+    let buffer = editor.add_git_graph(project, "*graph: p*");
+    editor.show(buffer);
+    let menus = built_in_menus(&commands::registry());
+    let menu = built_in(&menus, "graph-filter");
+    let open = Open::new(Arc::clone(menu));
+    assert!(describe(&editor, &open).heads.is_empty());
+    let set = GraphFilters {
+        message: Some("x".repeat(30)),
+        since: Some("3 days ago".into()),
+        no_merges: true,
+        ..GraphFilters::default()
+    };
+    assert!(editor.set_git_graph_filters(buffer, set));
+    let notes = describe(&editor, &open);
+    let head = |label: &str| (menu.heads().iter()).position(|head| head.label == label);
+    let message = notes.get(head(MESSAGE_LABEL).unwrap()).unwrap();
+    assert_eq!(message.text, format!("{}…", "x".repeat(24)));
+    let since = notes.get(head(SINCE_LABEL).unwrap()).unwrap();
+    assert_eq!(since.text, "3 days ago");
+    assert_eq!(notes.heads.len(), 2, "a switch shows its state, not a note");
+}

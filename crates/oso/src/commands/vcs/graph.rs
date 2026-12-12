@@ -2,7 +2,8 @@
 //! as a graph from anywhere in its project (`C-x v l`) or from the log menu (`l`), and the keys
 //! of a graph buffer: reviewing the commit on a line, copying its id, showing every ref, and
 //! reading it again; from step 4b marking commits, checking out, making a branch or a tag,
-//! cherry-picking and reverting, and the prompts and the question those open.
+//! cherry-picking and reverting, and the prompts and the question those open; from step 4c its
+//! filters ([`filters`]).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command asks the host, which reads the
 //! graph on a thread of its own. Every command here that makes the host run git, open a review
@@ -39,13 +40,15 @@ pub const KEYS: &[(&str, &str)] = &[
     ("t", "git-graph-tag"),
     ("C", "git-graph-cherry-pick"),
     ("V", "git-graph-revert"),
+    ("/", "git-graph-filter-message"),
     ("n", "next-line"),
     ("p", "previous-line"),
     ("q", "quit-window"),
 ];
 
-/// The keys of a graph buffer and the built-in menus they open: the log menu, as in a status.
-pub const MENUS: &[(&str, &str)] = &[("l", "log")];
+/// The keys of a graph buffer and the built-in menus they open: the log menu, as in a status,
+/// and its filters' (step 4c).
+pub const MENUS: &[(&str, &str)] = &[("l", "log"), ("f", "graph-filter")];
 
 macro_rules! command {
     ($name:literal, $doc:literal, $args:expr, $run:ident) => {
@@ -64,7 +67,7 @@ macro_rules! command {
 pub const COMMANDS: &[Command] = &[
     command!(
         "git-graph",
-        "Show the commits of the current project's branch as a graph, `*graph: NAME*` (`C-x v l`, the log menu's `l`).\n\nEach row is the lanes, the short id, the refs, the subject, the author and the date. It runs git, so only in a trusted project. `l` there opens the log menu, `RET` reviews a commit, `w` copies its id, `a` shows every ref and `g` reads it again; `m` marks a commit, `c` checks out, `b` makes a branch, `t` a tag, `C` cherry-picks and `V` reverts.",
+        "Show the commits of the current project's branch as a graph, `*graph: NAME*` (`C-x v l`, the log menu's `l`).\n\nEach row is the lanes, the short id, the refs, the subject, the author and the date. It runs git, so only in a trusted project. `l` there opens the log menu, `RET` reviews a commit, `w` copies its id, `a` shows every ref and `g` reads it again; `m` marks a commit, `c` checks out, `b` makes a branch, `t` a tag, `C` cherry-picks and `V` reverts; `f` opens the filter menu and `/` filters by message.",
         ArgSpec::None,
         graph_current
     ),
@@ -316,6 +319,8 @@ fn toggle_all(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.request_redraw();
     Ok(())
 }
+
+pub mod filters;
 
 #[cfg(test)]
 mod tests;

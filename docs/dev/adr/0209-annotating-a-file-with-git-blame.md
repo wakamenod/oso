@@ -174,6 +174,8 @@ The author asked for the file's own history, as Emacs's `l` shows it, and chose 
   own `--graph` draws `...`. A file's log draws one lane through its rows instead.
 - A line no commit has, and a read under way, are refused as for `L`. `l` is `Person`. It shows
   commits, not the file's text, so the file's earlier names are not judged for secrets.
+- **Filters** (ADR 0127, step 4c): a file's log takes the graph's filters too, which stay
+  through it until cleared, its heading naming them.
 
 ### Deviations from Emacs
 

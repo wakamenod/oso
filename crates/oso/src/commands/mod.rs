@@ -245,6 +245,7 @@ const TABLES: &[&[Command]] = &[
     vcs::stash::COMMANDS,
     vcs::branch::COMMANDS,
     vcs::graph::COMMANDS,
+    vcs::graph::filters::COMMANDS,
     vcs::blame::COMMANDS,
     vcs::pr::COMMANDS,
     vcs::pr::create::COMMANDS,
@@ -278,9 +279,12 @@ fn refuse_secret_answer(ctx: &Ctx<'_>, why: &'static str) -> Result<(), CommandE
 }
 
 /// The text the prompt of the command `name` opens holding, if it opens holding any: a review's
-/// filter (ADR 0122, step 6b), or a listing's `ls` switches (ADR 0134).
+/// filter (ADR 0122, step 6b), a listing's `ls` switches (ADR 0134), or a graph's filter (ADR
+/// 0127, step 4c).
 pub(crate) fn prompt_text(editor: &oso_core::editor::Editor, name: &str) -> Option<String> {
-    review::prompt_text(editor, name).or_else(|| dired::prompt_text(editor, name))
+    review::prompt_text(editor, name)
+        .or_else(|| dired::prompt_text(editor, name))
+        .or_else(|| vcs::graph::filters::prompt_text(editor, name))
 }
 
 /// The label of the prompt the command `name` opens, where it says more than the command's
@@ -942,6 +946,17 @@ mod tests {
         "git-graph-cherry-pick",
         "git-graph-confirmed",
         "git-graph-copy-id",
+        // Its filters, which read it again (step 4c).
+        "git-graph-filter-author",
+        "git-graph-filter-clear",
+        "git-graph-filter-diff",
+        "git-graph-filter-ignore-case",
+        "git-graph-filter-invert",
+        "git-graph-filter-message",
+        "git-graph-filter-no-merges",
+        "git-graph-filter-pickaxe",
+        "git-graph-filter-since",
+        "git-graph-filter-until",
         "git-graph-label",
         "git-graph-mark",
         "git-graph-of",

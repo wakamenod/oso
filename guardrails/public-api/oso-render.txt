@@ -153,6 +153,7 @@ pub oso_render::Face::GitLane4
 pub oso_render::Face::GitLane5
 pub oso_render::Face::GitLane6
 pub oso_render::Face::GitLane7
+pub oso_render::Face::GitMatch
 pub oso_render::Face::GitSectionHeading
 pub oso_render::Face::GitTag
 pub oso_render::Face::GitUncommitted

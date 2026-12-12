@@ -1,10 +1,12 @@
 //! The git status's built-in menus (ADR 0127): the commit, push, pull and fetch menus (steps
 //! 1b and 2), the stash and branch menus (step 3b), the log menu (step 4) and the pull request
-//! menu (step 5a), each reached from a key of the status, the log menu from a graph's too.
+//! menu (step 5a), each reached from a key of the status, the log menu from a graph's too; and
+//! a graph's filter menu (step 4c), from its `f`.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; menus are data.
 
-use super::{BuiltInMenu, exit, open, switch};
+use super::{BuiltInMenu, exit, open, stay, switch};
+use crate::commands::vcs::graph::filters;
 
 /// Committing (ADR 0127, step 1b), from a git status's `c`, as magit's commit transient: its
 /// switches, then each kind, with fixup and squash onto the commit at point (step 2).
@@ -247,4 +249,47 @@ pub(super) const LOG: BuiltInMenu = BuiltInMenu {
         ],
     )],
     describe: None,
+};
+
+/// A graph's filters (ADR 0127, step 4c), from its `f`: each head that reads one says its value,
+/// each switch whether it is on.
+pub(super) const GRAPH_FILTER: BuiltInMenu = BuiltInMenu {
+    name: "graph-filter",
+    title: "Filter the graph",
+    groups: &[
+        (
+            "Commits whose",
+            &[
+                exit("m", "git-graph-filter-message", filters::MESSAGE_LABEL),
+                exit("a", "git-graph-filter-author", filters::AUTHOR_LABEL),
+            ],
+        ),
+        (
+            "Commits that",
+            &[
+                exit("s", "git-graph-filter-pickaxe", filters::PICKAXE_LABEL),
+                exit("g", "git-graph-filter-diff", filters::DIFF_LABEL),
+            ],
+        ),
+        (
+            "Dates",
+            &[
+                exit("d", "git-graph-filter-since", filters::SINCE_LABEL),
+                exit("u", "git-graph-filter-until", filters::UNTIL_LABEL),
+            ],
+        ),
+        (
+            "Switches",
+            &[
+                stay("i", "git-graph-filter-invert", "message does not match"),
+                stay("n", "git-graph-filter-no-merges", "no merges"),
+                stay("c", "git-graph-filter-ignore-case", "ignore case"),
+            ],
+        ),
+        (
+            "Clear",
+            &[exit("x", "git-graph-filter-clear", "every filter")],
+        ),
+    ],
+    describe: Some(filters::describe),
 };

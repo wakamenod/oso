@@ -293,6 +293,8 @@ pub enum Face {
     GitLane7,
     /// A tag's name on a graph's row.
     GitTag,
+    /// What a graph's filter matched, and each filter's value in its heading (step 4c).
+    GitMatch,
     /// An annotation's lines by their commit's age, newest first (ADR 0209): a dark theme's
     /// text in its age's colour, a light one's row filled with it, as Emacs's `vc-annotate`.
     GitAge0,

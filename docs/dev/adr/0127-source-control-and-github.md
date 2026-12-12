@@ -1,7 +1,8 @@
 # 0127. Source control and GitHub
 
 - Status: Accepted, amended by 0168, 0177, 0191, 0225, 0243 and 0284; "A message that a secret was yanked into, as
-  amended" (2026-11-28); step 1d, syntax colours in hunks, amends step 1c (2026-12-12); extended by [ADR 0209](0209-annotating-a-file-with-git-blame.md), a
+  amended" (2026-11-28); step 1d, syntax colours in hunks, amends step 1c (2026-12-12); step 4c,
+  the graph's filters (2026-12-12); extended by [ADR 0209](0209-annotating-a-file-with-git-blame.md), a
   file's annotation (`C-x v g`)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
@@ -1271,6 +1272,70 @@ The rest of step 4's plan (Q10), on the answers of step 4a: a plain cherry-pick 
   revert, a detached checkout, a pick that conflicts saying so, then a revert and a checkout
   refused while it is stopped; the commands, `C-u t` annotating, and a prompt's answer; and an
   end-to-end flow.
+
+### Step 4c: the graph's filters
+
+Asked 2026-12-12; the plan was answered as proposed (the author): `f` the filter menu and `/`
+the message; dates only as `YYYY-MM-DD` or `N units ago`; a read replaced stops its git; a new
+face, `GitMatch`, for what matched.
+
+- **Kept:** one filter set per graph buffer, `GraphFilters`, in its record in the editor, so
+  that the filter menu's notes and switches can read it; its commands set it and ask the graph
+  to be read again (`GraphAct::Refresh`), and each read takes it whole to the graph's thread. It
+  stays through a new scope (`l`, `a`) and a file's log (ADR 0209) until cleared, the heading
+  naming it, and is not carried through a restart, as a graph is not.
+- **Keys:** `/` reads a message's pattern (`git-graph-filter-message`); `f` opens the menu
+  `graph-filter`: `m` message, `a` author, `s` `-S`, `g` `-G`, `d` since, `u` until, each in a
+  prompt that opens holding its value, an empty answer clearing it; `i` the message inverted,
+  `n` no merges, `c` any case, which stay, each shown `[x]` when on; `x` clears them all. The
+  menu notes each value, cut at 24 characters.
+- **git's arguments,** after oso's own and `--follow`, before `--skip`, each only when set:
+  `--extended-regexp` (with a message or an author pattern, over the repository's
+  `grep.patternType`), `--regexp-ignore-case` (with a pattern or `-S`, which git 2.54 also
+  applies to `-S` and `-G`), `--grep=M`, `--invert-grep` (with a message), `--author=A`, `-SS`,
+  `-GG`, `--since=D`, `--until=D`, `--no-merges`. Each value is joined to its option, so that
+  none reads as one; no shell.
+- **Checks,** when set and again on the thread before git sees them (`vcs/graph/filter.rs`): a
+  text has at most 200 characters, and no control or bidirectional formatting character; an
+  answer a secret was yanked into is refused. A date is `YYYY-MM-DD`, or `N day|week|month|year
+  ago` (plurals too, N from 1 to 9999), shown and kept so; anything else is refused, so that a
+  typo does not become some other time. A day goes to git as `YYYY-MM-DD 00:00:00` for since
+  and `23:59:59` for until: git takes a bare date at the time of day it is now, so that
+  `--since=D --until=D` of one day showed nothing. A pattern git cannot read fails the read,
+  and the echo area gives git's words.
+- **Lanes:** a message, an author, `-S`, `-G` or no merges hide commits whose children are
+  shown, so lanes waiting for their parents would never end; the graph then draws one lane, as a
+  file's log does. Dates alone keep the lanes, which end at the oldest commit as a page's do.
+- **The heading** names each filter after the scope, `message fix · author ann · -S needle ·
+  since 2026-01-02 · no merges · ignore case` (`message not` inverted), labels in `GitDetail`,
+  values and switches in `GitMatch`, gold, as what a completion matched; a value is escaped and
+  cut at 40 characters. The modeline counts them, beside the marks. A filtered graph with no
+  commit says "No commit matches the filters" on a line of its own. The modeline drew no note
+  for a graph, so step 4b's count of marks never showed there: a graph's note now takes the
+  encoding's place, as a status's and an annotation's do.
+- **Marks:** on the thread, the message's pattern (not when inverted) and the author's are
+  compiled with the `regex` crate, any case with `c`, bounded at 1 MiB, and what they match in
+  a row's subject and author, as shown, is drawn in `GitMatch`, at most 64 marks a part. A
+  pattern the crate reads otherwise than git marks otherwise, and one it cannot read marks
+  nothing; a body is not shown, so a match there marks nothing.
+- **Cost:** a filtered page may take 30 s, and one with `-S` or `-G`, which reads each commit's
+  changes, 60 s (about a second over 3,300 commits here; minutes over a kernel's history);
+  past it, the echo area says a narrower scope or a since filter reads less. A read asked while
+  a page's git runs kills that git (`Git::output_until`, asked every 50 ms whether the read was
+  replaced), as does dropping the thread's handle once the graph goes: only oso's own child,
+  through `oso-platform::process`, and no new way to start one.
+- **Reach:** each new command is `Person`, as each makes the host run git; the filters only
+  read.
+- **Deviations:** (1) the marks are the `regex` crate's reading of git's extended pattern. (2) A
+  date is never git's free-form one. (3) A filtered graph draws one lane.
+- **Library items** (approved): `editor::GraphFilters` with its nine fields and `is_empty`,
+  `Editor::{git_graph_filters, set_git_graph_filters}`, and `Highlight::GitMatch` with its face
+  in `oso-render`.
+- **Tests:** the checks, the arguments in order with values joined, a day's start and end, the
+  lanes' rule, the badges and the marks, with a property over any text; a run given up on
+  killed long before its limit, over a stand-in git; the thread over a temporary repository:
+  each filter, a filter with no commit, a value refused before git; the text as a grid; the
+  commands, the prompts' text and the menu's notes; and an end-to-end flow.
 
 ### Step 5a-1: reading pull requests
 
