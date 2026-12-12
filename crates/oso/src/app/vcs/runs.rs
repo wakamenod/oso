@@ -11,7 +11,8 @@
 //! - A run belongs to its repository, not to the status it started from: killing the status
 //!   leaves it running, and its log, `*git log: NAME*`, is the repository's. Revoking the
 //!   project's trust stops it.
-//! - One run at a time in a repository (Q8): a second is refused, naming `$` and `C-g`.
+//! - One run at a time in a repository (Q8): a second is refused, naming `$` and `C-g`; its
+//!   worktrees' run threads share the repository's slot (`vcs::run::Slots`).
 //! - The log is withheld from the agent channel, as a secret buffer is (Q5): a hook may print
 //!   anything.
 //! - The time a run has taken is said in the echo area once a second, unless something was
@@ -519,8 +520,9 @@ impl App {
             self.gits.commits.serial += 1;
             let serial = self.gits.commits.serial;
             let (project, root) = (repo.project, repo.root.clone());
-            let waker = self.waker.clone();
-            let started = Runner::start(root, super::super::reviews::state(), move |report| {
+            let (waker, slots) = (self.waker.clone(), self.gits.commits.slots.clone());
+            let place = (super::super::reviews::state(), slots);
+            let started = Runner::start(root, place, move |report| {
                 waker.send(UserEvent::GitRun(RunEvent {
                     project,
                     serial,

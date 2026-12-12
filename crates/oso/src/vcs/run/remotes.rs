@@ -80,11 +80,20 @@ pub(super) fn answer(
         }
     };
     let git = &git;
-    let end = match request {
+    let claimed = match request {
         RemoteRun::Plan { want, switches } => {
             return RunReport::Planned(plan(git, want, switches));
         }
         RemoteRun::PullSources => return RunReport::Sources(pull_sources(git)),
+        run => watch.slot.claim(git).map(|claim| (claim, run)),
+    };
+    // Held until the run ended.
+    let (_claim, request) = match claimed {
+        Ok(claimed) => claimed,
+        Err(why) => return RunReport::Ended(RunEnd::Refused(why)),
+    };
+    let end = match request {
+        RemoteRun::Plan { .. } | RemoteRun::PullSources => RunEnd::Refused("Not a run".to_owned()),
         RemoteRun::Push {
             push: planned,
             pass,

@@ -146,7 +146,10 @@ fn a_worktree_s_lock_is_in_its_own_git_directory() {
     let (sent, got) = mpsc::channel();
     let runner = crate::vcs::run::Runner::start(
         crate::git::TrustedRoot::for_tests(tree.clone()),
-        Some(repo.dir.join("state")),
+        (
+            Some(repo.dir.join("state")),
+            crate::vcs::run::Slots::default(),
+        ),
         move |report| sent.send(report).is_ok(),
     )
     .unwrap();

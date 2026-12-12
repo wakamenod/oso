@@ -3,8 +3,8 @@
 //! amend starts from, a stop that ends a hook and leaves no lock, and a root it refuses; with a
 //! remote (`remote`), over what is stopped (`sequence`, step 3a), and over stashes (`stash`)
 //! and branches (`branch`, step 3b), and a graph's runs (`graph`, step 4b), and the index's
-//! lock a stop leaves or a failure finds (`lock`), and a commit refused once `HEAD` moved
-//! (`head`).
+//! lock a stop leaves or a failure finds (`lock`), a commit refused once `HEAD` moved
+//! (`head`), and a run refused while another worktree's goes (`slot`).
 //!
 //! Must not depend on: `app`, `dispatch` or winit.
 
@@ -30,6 +30,8 @@ mod merge;
 mod pr;
 mod remote;
 mod sequence;
+#[cfg(unix)]
+mod slot;
 mod stash;
 mod tag;
 
@@ -59,7 +61,7 @@ pub(super) fn runner(repo: &Repo) -> (Runner, mpsc::Receiver<RunReport>) {
     let (sent, got) = mpsc::channel();
     let runner = Runner::start(
         TrustedRoot::for_tests(repo.root.clone()),
-        Some(repo.dir.join("state")),
+        (Some(repo.dir.join("state")), super::Slots::default()),
         move |report| sent.send(report).is_ok(),
     )
     .unwrap();
@@ -96,7 +98,7 @@ pub(super) fn until_end(got: &mpsc::Receiver<RunReport>) -> (RunEnd, String, boo
     }
 }
 
-fn commit(message: &str, switches: CommitSwitches) -> RunRequest {
+pub(super) fn commit(message: &str, switches: CommitSwitches) -> RunRequest {
     RunRequest::Commit {
         kind: CommitKind::New,
         switches,
@@ -144,7 +146,7 @@ pub(super) fn hook(repo: &Repo, name: &str, script: &str) {
 /// A pre-commit hook in `repo` that marks the first path as it starts and the second if it
 /// goes on for 30 s.
 #[cfg(unix)]
-fn slow_hook(repo: &Repo) -> (PathBuf, PathBuf) {
+pub(super) fn slow_hook(repo: &Repo) -> (PathBuf, PathBuf) {
     let began = repo.dir.join("hook-began");
     let went_on = repo.dir.join("hook-went-on");
     let script = format!(
@@ -160,7 +162,7 @@ fn slow_hook(repo: &Repo) -> (PathBuf, PathBuf) {
 /// sleep instead can come while a loaded machine still starts git, before the hook, and git
 /// stopped as it takes the lock can leave it behind.
 #[cfg(unix)]
-fn hook_began(began: &Path) {
+pub(super) fn hook_began(began: &Path) {
     let deadline = Instant::now() + Duration::from_secs(30);
     while !began.exists() {
         assert!(Instant::now() < deadline, "the hook did not start");
@@ -307,9 +309,11 @@ fn a_root_no_longer_trusted_runs_nothing() {
     let repo = repo("run-revoked");
     let root = TrustedRoot::for_tests(repo.root.clone());
     let (sent, got) = mpsc::channel();
-    let runner = Runner::start(root.clone(), Some(repo.dir.join("state")), move |report| {
-        sent.send(report).is_ok()
-    })
+    let runner = Runner::start(
+        root.clone(),
+        (Some(repo.dir.join("state")), super::Slots::default()),
+        move |report| sent.send(report).is_ok(),
+    )
     .unwrap();
     root.revoke();
     runner.ask(commit("Nothing\n", CommitSwitches::default()));
@@ -348,9 +352,11 @@ fn a_root_revoked_while_a_hook_runs_stops_it() {
     repo.git(&["add", "a.txt"]);
     let root = TrustedRoot::for_tests(repo.root.clone());
     let (sent, got) = mpsc::channel();
-    let runner = Runner::start(root.clone(), Some(repo.dir.join("state")), move |report| {
-        sent.send(report).is_ok()
-    })
+    let runner = Runner::start(
+        root.clone(),
+        (Some(repo.dir.join("state")), super::Slots::default()),
+        move |report| sent.send(report).is_ok(),
+    )
     .unwrap();
     runner.ask(commit("Change a\n", CommitSwitches::default()));
     let Ok(RunReport::Began { .. }) = got.recv_timeout(Duration::from_secs(30)) else {
