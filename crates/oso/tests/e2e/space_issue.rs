@@ -3,7 +3,8 @@
 //! name ending with `#12`, and is kept canonical; `y` on its row of `*Spaces*` copies its
 //! address, which oso builds and never fetches. `space-set-issue` shows the issue now, and a
 //! tracker's key replaces it: the name loses its `#12`, the row names the key, and `o` says it
-//! has no address.
+//! has no address. A second `space-new` for the same issue asks first (step 7b): `n` enters
+//! the space there, `y` makes another, and each one's row says the other has the issue too.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the issue's forms,
 //! the names and what a rename keeps have their own tests.
@@ -11,7 +12,9 @@
 use serde_json::Value;
 
 use super::sessions_tree::point_at;
-use super::spaces::{PrivateRoot, answer_issue, echo, line_starting, space, space_menu};
+use super::spaces::{
+    PrivateRoot, answer_issue, echo, line_starting, show_readme, space, space_menu,
+};
 use super::worktrees::{Flow, asks, keys};
 
 /// The row of the space the person sees called `name`, folded or not.
@@ -32,6 +35,17 @@ fn on_row(app: &mut crate::harness::App, name: &str, key: &str) {
     });
     point_at(app, row(&state, name).unwrap());
     app.send_keys(key);
+}
+
+/// `space-new` from the README, for `description` and `issue`.
+fn new_space(app: &mut crate::harness::App, description: &str, issue: &str) {
+    show_readme(app);
+    app.send_keys("C-c a O");
+    app.wait_for("the description's question", |state| {
+        asks(state).is_some_and(|prompt| prompt.starts_with("Describe the space:"))
+    });
+    app.send_keys(&format!("{} RET", keys(description)));
+    answer_issue(app, issue);
 }
 
 #[test]
@@ -80,6 +94,50 @@ fn a_space_s_issue_names_it_and_its_row_gives_its_address() {
     on_row(&mut app, "Fix login  PROJ-7", "o");
     app.wait_for("no address", |state| {
         echo(state).starts_with("No address for PROJ-7: ")
+    });
+    flow.exit_with(0);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_second_space_for_an_issue_asks_first() {
+    let root = PrivateRoot::new("space-issue-twice-root");
+    let config = format!("\n[spaces]\nroot = \"{}\"\n", root.0.display());
+    let flow = Flow::new("space-issue-twice", &config);
+    let (mut app, _) = flow.start();
+    let issue = "https://github.com/acme/web/issues/12";
+    new_space(&mut app, "Login", issue);
+    app.wait_for("the first space", |state| {
+        space(state, "12-login").is_some()
+    });
+
+    // `n` enters the space that has it.
+    let question =
+        "Space \"Login #12\" already has this issue (open): y makes another, n enters it";
+    let asked = |app: &mut crate::harness::App| {
+        app.wait_for("the duplicate's question", |state| {
+            asks(state).is_some_and(|prompt| prompt.starts_with(question))
+        });
+    };
+    new_space(&mut app, "Again", issue);
+    asked(&mut app);
+    app.send_keys("n");
+    let state = app.wait_for("the first space entered", |state| {
+        state["sessions"]["space"] == "12-login"
+    });
+    assert!(space(&state, "12-again").is_none(), "no second space");
+
+    // `y` makes another; each row names the other.
+    new_space(&mut app, "Again", issue);
+    asked(&mut app);
+    app.send_keys("y");
+    app.wait_for("the second space", |state| {
+        space(state, "12-again").is_some()
+    });
+    app.send_keys("C-c a s");
+    app.wait_for("both marked", |state| {
+        row(state, "Login #12  \u{29c9} also in Again #12").is_some()
+            && row(state, "Again #12  \u{29c9} also in Login #12").is_some()
     });
     flow.exit_with(0);
 }

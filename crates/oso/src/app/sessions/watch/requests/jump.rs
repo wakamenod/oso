@@ -16,7 +16,7 @@ impl App {
     /// Puts space `at` in front, the one in front too, and shows its orchestrator, else the
     /// first session of its rows that can be shown (ADR 0254). A switch a prompt refused shows
     /// nothing.
-    pub(in crate::app::sessions::watch) fn jump_to_space(&mut self, at: usize) {
+    pub(in crate::app) fn jump_to_space(&mut self, at: usize) {
         if self.watch.spaces.current() != Some(at) {
             self.enter_space(at);
             if self.watch.spaces.current() != Some(at) {

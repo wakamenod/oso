@@ -277,6 +277,9 @@ pub enum SpaceRequest {
     /// Open `space-issue-to`'s prompt holding the issue of the space in front
     /// (`space-set-issue`, ADR 0275).
     AskIssue,
+    /// `n` to the question a `space-new` that duplicates another space asks: enter that space,
+    /// reopening it if it is closed (`space-enter-duplicate`, ADR 0275).
+    EnterDuplicate,
     /// The answer to `space-issue-to`'s prompt, which `space-set-issue` or `space-new` opened:
     /// an issue, or empty for none (ADR 0275).
     Issue(String),

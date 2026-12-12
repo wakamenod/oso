@@ -16,6 +16,7 @@
 mod areas;
 mod candidates;
 pub mod dir;
+pub mod duplicates;
 pub mod edit;
 pub mod finish;
 pub mod first;

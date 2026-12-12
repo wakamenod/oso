@@ -21,8 +21,10 @@ use super::{Caller, Pending, shown};
 use crate::channel::Connection;
 use crate::channel::protocol::sessions::Call;
 use crate::sessions::identity::{Origin, SessionId};
+use crate::sessions::spaces::duplicates;
 use crate::sessions::spaces::edit::Naming;
 use crate::sessions::spaces::issue::{self, Issue};
+use crate::sessions::spaces::stored::slug as stored_slug;
 use crate::sessions::spaces::stored::{
     MAX_MADE_BY, MadeBy, clean_description, clean_display, cut_bytes, fallback_names, is_plain,
     now_ms,
@@ -42,6 +44,8 @@ pub(in crate::app) struct NewCall {
     name: Option<String>,
     /// The issue, as the space keeps it; empty for none (ADR 0275, section 8).
     issue: String,
+    /// Whether a duplicate is asked of the person, not refused.
+    duplicate: bool,
 }
 
 impl NewCall {
@@ -139,6 +143,7 @@ impl App {
             repo,
             name,
             issue,
+            duplicate,
         } = call
         else {
             return pending.answer(Err("not a space_new call".into()));
@@ -180,6 +185,7 @@ impl App {
             description: clean_description(&description),
             name,
             issue: Issue::parse(issue.as_deref().unwrap_or_default()).stored(),
+            duplicate,
         };
         let stage = Stage::NewFirst(Box::new(call));
         self.check_repository_for_agent(AddLook::new(pending, path, stage));
@@ -218,10 +224,25 @@ impl App {
         }
         let target = shown(&member.root);
         let trusted = self.trusts(&member);
-        let called = (call.name.clone())
-            .unwrap_or_else(|| fallback_names(&call.description, &member.name()).1);
-        let called = issue::display_with(&called, Issue::parse(&call.issue).number());
-        let label = made::new_space_question(&caller.name, &called, &target, trusted);
+        let (slug, display) = fallback_names(
+            call.name.as_deref().unwrap_or(&call.description),
+            &member.name(),
+        );
+        let called = call.name.clone().unwrap_or(display);
+        let number = Issue::parse(&call.issue).number();
+        let called = issue::display_with(&called, number);
+        // A duplicate is refused, or with `duplicate` always asked (ADR 0275, Q7-6).
+        let base = issue::slug_with(&stored_slug(&slug), number);
+        let twin = self.watch.spaces().duplicate_of(&call.issue, &base, None);
+        if let Some(twin) = &twin
+            && !call.duplicate
+        {
+            return pending.answer(Err(duplicates::refusal(twin)));
+        }
+        let mut label = made::new_space_question(&caller.name, &called, &target, trusted);
+        if let Some(twin) = &twin {
+            label.push_str(&duplicates::in_question(twin));
+        }
         let said = made::new_space_said(&caller.name, &called, &target, true);
         // `?` shows the whole description and path, which the question names or cuts.
         let whole = rules::quoted_within(&target, usize::MAX);
@@ -248,7 +269,8 @@ impl App {
             origin: Origin::Answered,
         };
         let plan = Plan::NewSpace(Box::new(making));
-        self.ask_or_start(pending, &caller, (refusal, trusted && known), words, plan);
+        let unasked = trusted && known && twin.is_none();
+        self.ask_or_start(pending, &caller, (refusal, unasked), words, plan);
     }
 
     /// The person's `y`, or a space made without asking: without asking it is made now, as

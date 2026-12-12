@@ -51,7 +51,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value};
 
-use super::{MAX_PATH, only, short};
+use super::{MAX_PATH, flag, only, short};
 
 mod debug;
 
@@ -203,6 +203,8 @@ pub enum Call {
         name: Option<String>,
         /// The issue it is for, as typed (ADR 0275, section 8).
         issue: Option<String>,
+        /// Whether a duplicate of another space is asked of the person, not refused.
+        duplicate: bool,
     },
     /// A pull request of the caller's space's repository `repo`, by its name, that the space
     /// waits on, to add to its record (ADR 0275).
@@ -348,12 +350,14 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
             .map(|space| Call::SpaceClose { space }),
         "restart" => only(params, method, &[]).map(|()| Call::Restart),
         "space_new" => {
-            only(params, method, &["description", "repo", "name", "issue"]).and_then(|()| {
+            let names = ["description", "repo", "name", "issue", "duplicate"];
+            only(params, method, &names).and_then(|()| {
                 Ok(Call::SpaceNew {
                     description: text(params, method, "description", MAX_SPACE_DESCRIPTION)?,
                     repo: path(params, method, "repo")?,
                     name: optional(params, method, "name", MAX_SPACE_LABEL)?,
                     issue: optional(params, method, "issue", MAX_SPACE_ISSUE)?,
+                    duplicate: flag(params, method, "duplicate")?,
                 })
             })
         }
@@ -981,6 +985,7 @@ mod tests {
             repo,
             name,
             issue,
+            ..
         } = &made
         else {
             panic!("not a space_new: {made:?}");
@@ -1010,6 +1015,22 @@ mod tests {
         assert!(call("space_new", json!({ "description": "x", "name": name })).is_err());
         let linked = call("space_new", json!({ "description": "x", "issue": "#12" })).unwrap();
         assert!(matches!(linked, Call::SpaceNew { issue: Some(ref i), .. } if i == "#12"));
+        let twin = json!({ "description": "x", "duplicate": true });
+        let twin = call("space_new", twin).unwrap();
+        assert!(matches!(
+            twin,
+            Call::SpaceNew {
+                duplicate: true,
+                ..
+            }
+        ));
+        assert!(
+            call(
+                "space_new",
+                json!({ "description": "x", "duplicate": "yes" })
+            )
+            .is_err()
+        );
         let issue = "i".repeat(super::MAX_SPACE_ISSUE + 1);
         assert!(call("space_new", json!({ "description": "x", "issue": issue })).is_err());
         let slug = json!({ "description": "x", "slug": "x" });

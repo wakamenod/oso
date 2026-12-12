@@ -95,7 +95,7 @@ mod tests {
             orchestrator,
             made_by: None,
             permanent: false,
-            issue: String::new(),
+            noted: crate::sessions::list::tree::space::Noted::default(),
         };
         let other = SpaceRows {
             id: space_of(2),
@@ -109,7 +109,7 @@ mod tests {
             orchestrator: None,
             made_by: None,
             permanent: false,
-            issue: String::new(),
+            noted: crate::sessions::list::tree::space::Noted::default(),
         };
         let tree = Tree {
             spaces: vec![space, other],

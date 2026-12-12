@@ -595,6 +595,30 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
 - **e2e:** the shared `answer` helper of the e2e flows answers `space-new`'s issue question with
   `RET` after the description, so the flows that make a space go on as before.
 
+### Step 7b, as built (2026-12-12)
+
+- **Two places where the plan did not fit oso**, and the author's answers:
+  - (1a) a question takes no `RET`, so the duplicate's question is `y` or `n`: `Space "X"
+    already has this issue (open): y makes another, n enters it`. `y` is `space-confirm`, which
+    makes the space; `n` runs `space-enter-duplicate` (`SpaceRequest::EnterDuplicate`), which
+    enters it, reopening a closed one first (Q7-4); `C-g` does nothing. A question whose `n`
+    runs a command is guarded (ADR 0191, E5): the author extended its callers on 2026-12-12 to
+    `app/sessions/spaces/duplicate.rs`, which asks it once.
+  - (2a) ADR 0151's move is a session's from outside oso, and oso has no move of a worktree
+    between spaces. So 7b marks such a worktree, `branch of space X?`, and `M` comes with the
+    merging step (section 8's last item, Q8).
+- **A duplicate** (`sessions/spaces/duplicates.rs`) is a space oso keeps, open or closed, with
+  the same issue, compared as kept with `OWNER/REPO#N` read as on `github.com`; or an open space
+  whose slug differs only by a `-N` from `2`. The slug compared is the one oso's fallback names
+  give, the issue's number first: `claude`'s names come later.
+- **The person's `space-new`** asks once the repository is known; the space is made only at `y`.
+- **An agent's `space_new`** is refused, naming the space and its state, with `use it, or ask
+  the person with duplicate: true`. With `duplicate: true` the person is always asked, whatever
+  ADR 0135's setting, and the question adds `; a duplicate of space "X" (open)` (Q7-6).
+- **`*Spaces*`** marks a space's row `⧉ also in NAME`, the first other space sharing its issue,
+  and a linked worktree's row `branch of space NAME?` where its branch starts with another open
+  space's slug and `/`.
+
 ## Questions for the author
 
 Each has a recommendation, marked first.

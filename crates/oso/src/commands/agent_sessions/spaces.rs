@@ -188,6 +188,14 @@ The prompt holds its name now, and `M-p` empties it. Its slug stays: its directo
         state: None,
     },
     Command {
+        name: "space-enter-duplicate",
+        doc: "Enter the space the question of a `space-new` that duplicates it named, reopening it if it is closed: that question's `n`.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: space_enter_duplicate,
+        state: None,
+    },
+    Command {
         name: "space-set-issue",
         doc: "Set the issue of the space in front, or clear it with an empty answer.
 
@@ -349,6 +357,10 @@ fn space_rename_to(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         ));
     }
     ask(ctx, SpaceRequest::Rename(display))
+}
+
+fn space_enter_duplicate(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, SpaceRequest::EnterDuplicate)
 }
 
 fn space_set_issue(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

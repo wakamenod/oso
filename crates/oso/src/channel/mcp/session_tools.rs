@@ -49,7 +49,7 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
         "session_answer" => &["session", "request", "tool", "answer", "reason"],
         "space_close" => &["space"],
         "restart" => &[],
-        "space_new" => &["description", "repo", "name", "issue"],
+        "space_new" => &["description", "repo", "name", "issue", "duplicate"],
         "space_pull_add" => &["repo", "number"],
         "space_finish" => &["space"],
         _ => return None,
@@ -248,12 +248,13 @@ fn pull_add() -> Value {
 fn space_new() -> Value {
     tool(
         "space_new",
-        "Make a new oso space for a piece of work, as the person's space-new does, over one git repository, and start its orchestrator: a new claude in the space's own directory, told your description as your words, not the person's. The space is made behind what the person does: they see it in *Spaces* and enter it when they choose. The person is asked first, unless their configuration lets your session start sessions without asking and the repository is one oso already knows and trusts; a repository oso does not trust always asks, and joins restricted: no worktrees, workers or --add-dir until the person trusts it. The call returns once the orchestrator starts: its `orchestrator` is the name to hand the work over to with SendMessage, and `asked` says whether the person was asked. With issue, the space is linked to that issue: its slug starts with the issue's number, the name the person sees ends with #N, and the person opens it from *Spaces*; oso never fetches it. A session makes at most 2 spaces an hour, and at most 4 spaces agents made are open at once; a refusal says why. Make a space only when the person asked for one or the work plainly needs its own; never to get around a refusal.",
+        "Make a new oso space for a piece of work, as the person's space-new does, over one git repository, and start its orchestrator: a new claude in the space's own directory, told your description as your words, not the person's. The space is made behind what the person does: they see it in *Spaces* and enter it when they choose. The person is asked first, unless their configuration lets your session start sessions without asking and the repository is one oso already knows and trusts; a repository oso does not trust always asks, and joins restricted: no worktrees, workers or --add-dir until the person trusts it. The call returns once the orchestrator starts: its `orchestrator` is the name to hand the work over to with SendMessage, and `asked` says whether the person was asked. With issue, the space is linked to that issue: its slug starts with the issue's number, the name the person sees ends with #N, and the person opens it from *Spaces*; oso never fetches it. A space for the same issue as another space oso keeps, open or closed, or named as an open space but for a -N, is refused, naming that space: use it; with duplicate true the person is asked instead, always. A session makes at most 2 spaces an hour, and at most 4 spaces agents made are open at once; a refusal says why. Make a space only when the person asked for one or the work plainly needs its own; never to get around a refusal.",
         json!({
             "description": { "type": "string", "maxLength": MAX_SPACE_DESCRIPTION, "description": "What the space is for, in plain words on one line: the orchestrator is given it, marked as yours." },
             "repo": { "type": "string", "description": "The repository's main checkout, an absolute path with no link in it; your session's own repository if not given. A space's orchestrator must give one." },
             "name": { "type": "string", "maxLength": MAX_SPACE_LABEL, "description": "The name the person sees, any text; made from the description if not given. The space's slug, its orchestrator's name, comes from it." },
             "issue": { "type": "string", "maxLength": MAX_SPACE_ISSUE, "description": "The issue the space is for: an issue's or pull request's address, OWNER/REPO#N, #N (in the repository's own GitHub repository), or a tracker's key, kept as given." },
+            "duplicate": { "type": "boolean", "description": "Ask the person to make it although another space has its issue or name: only once you know the work is not that space's." },
         }),
         &["description"],
         false,
