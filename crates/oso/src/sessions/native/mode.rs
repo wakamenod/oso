@@ -360,6 +360,19 @@ impl ModeState {
         }
     }
 
+    /// The state of a session whose running process came over `oso-restart` (ADR 0281): `mode`,
+    /// as that process last said it, is the one it has now, and taken as the person's choice,
+    /// as [`ModeState::restarted`] takes it, so that a mode that asks less is not carried from
+    /// what the stream says later.
+    pub fn adopted(mode: Option<PermissionMode>) -> Self {
+        Self {
+            said: mode.map(Said::Mode),
+            heard: mode.is_some(),
+            chosen: mode,
+            ..Self::default()
+        }
+    }
+
     /// A new process starts: the mode it is given, [`ModeState::carried`], which is pending
     /// until it says one. A switch under way ends here: a tier-1 one's mode is the one given,
     /// the person's choice, and a request's was the old process's.

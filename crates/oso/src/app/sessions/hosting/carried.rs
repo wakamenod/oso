@@ -142,7 +142,10 @@ fn carried_bridge(child: Option<u32>, bound: Option<Bound>) -> Option<CarriedBri
 
 /// The binding of the channel slot of a carried session whose `claude` is `child`, as the
 /// state said it: none without that `claude`'s id, as then nothing tells it from a later one.
-fn restored_bound(child: Option<u32>, bridge: Option<CarriedBridge>) -> Option<Bound> {
+pub(in crate::app::sessions::hosting) fn restored_bound(
+    child: Option<u32>,
+    bridge: Option<CarriedBridge>,
+) -> Option<Bound> {
     let (child, bridge) = child.zip(bridge)?;
     Some(Bound::carried(child, bridge.pid, bridge.started))
 }

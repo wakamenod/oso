@@ -423,6 +423,47 @@ writes `native_carried` yet: steps 5a and 5b do. Until then every restart runs a
   of `format.rs`, which had no room), `pair.rs`, `going.rs`, `going/start.rs`, `coming.rs`,
   `op.rs`; `dev/protocol.rs`, `dev/restart.rs` and `dev/restart/handed.rs`.
 
+## Step 5a-1, as built: the new instance takes a carried session over
+
+Built on 2026-12-12. The author chose (a) for questions 1 and 4 of step 5a's plan, and oso-2's
+orchestrator (a) for questions 2 and 3, on 2026-12-12; step 5a is split in two. In 5a-1 the
+app takes over what a state sent by its parent carries running, but no instance says
+`native_pipes` yet (5a-2), and none exports `native_carried` (5b): nothing is taken over in use.
+
+- **(Q1 a) The to-do strip.** The `todo` item holds the CLI's own lines of the last to-do
+  call and its result, one a line, read again through the strip's `apply`. Task lists, which
+  build up over several calls, are not carried: the strip shows nothing until the next update.
+- **(Q2 a) Repeats.** The transcript is read after the pause, so the stream may say again what
+  it drew. For a session taken over only, a message whose id the rows hold is dropped, until the
+  first one they do not; from there nothing is. Live sessions are as before.
+- **(Q3 a) The transcript's own deadline**, as at a start: a read not done in time takes the
+  session over with no earlier rows, and says so as a start does.
+- **The order.** `import-state` keeps the entries, with their items' text; `import-pipes` (the
+  parent only) holds each entry's three pipes, refused for an entry not carried, one that has
+  them, or the wrong count. Once the instance before has gone and the record is read, each is
+  taken over before the sessions named to resume are resumed. A stay drops both.
+- **The checks.** The record has the id as a stopped native session with its buffer, its pipes
+  came, and the process with its id still started when the state says (`Carried::runs`);
+  `Stream::adopt` checks that each is a pipe. One that fails is sent `SIGTERM` if it is still
+  the process carried, and resumes as part 4c's do; the echo area says why. A session the record
+  does not have is sent `SIGTERM` too: no buffer could show it.
+- **Taking over.** On `oso-native-adopt`, the transcript after the rows (`may_have_gone_on`),
+  then "Carried over oso-restart.", then the stream after `rest`. Before that thread starts, on
+  the UI thread: the CLI's `system/init` and `initialize` answer are read again through the
+  events a live stream gives, then the mode the entry carries (`ModeState::adopted`: the
+  process's, taken as the person's choice), the model and effort, the next request id
+  (`Control::asked_before`), Remote Control on with the place it was connected in
+  (`Remote::carried_on`), the turn (the tracker's `since` is the turn's start:
+  `Job::StartStream` carries how long it ran), compacting, background work, the to-do strip and
+  the texts sent. Each open card is made again from the CLI's line by the reader a live one goes
+  through (`stream::asked`), once the stream is here, for the same process.
+- **The record.** `carried`, `started` and the process's id as for a carried terminal, and the
+  bridge's slot from `bridge` (`restored_bound`): the bridge's admission is the rule a carried
+  terminal's passes. The slot on the sessions' socket is not carried, so its bridge is admitted
+  there by the process and start time alone.
+- **Its end.** A carried process ends with no status: the session says "claude ended: it came
+  over oso-restart, so how is not known." and stops, not failed.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165, "Across an oso restart or update (Q8)" and Q8 (a):** "passing the pipes to the new

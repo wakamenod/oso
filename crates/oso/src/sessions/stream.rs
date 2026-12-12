@@ -132,6 +132,15 @@ impl Requested {
     }
 }
 
+/// The call's request `line` asks of process `pid`, read as the reader reads one (ADR 0195), if
+/// it is one: a request carried over `oso-restart` as the CLI wrote it (ADR 0281).
+pub fn asked(line: &[u8], pid: u32) -> Option<Requested> {
+    match read::item(super::native::wire::parse(line), pid) {
+        read::Item::Asked(requested) => Some(*requested),
+        _ => None,
+    }
+}
+
 /// What a native session's threads hand their reports to.
 pub type Deliver = Box<dyn FnMut(Out) + Send>;
 
@@ -191,10 +200,6 @@ impl Stream {
     /// past its last whole line; it writes nothing first (ADR 0281). Refused unless each pipe is
     /// one. If the threads cannot start, its group is killed.
     #[cfg(unix)]
-    #[cfg_attr(
-        not(all(test, unix)),
-        expect(dead_code, reason = "oso-restart adopts from ADR 0281's step 5a")
-    )]
     pub fn adopt(
         process: oso_platform::process::Carried,
         pipes: Pipes,

@@ -342,10 +342,11 @@ impl Core {
                 self.started(key, Tracker::new(now));
                 return Vec::new();
             }
-            // Idle from its start: a first message's `Working` follows it.
-            Job::StartStream(key) => {
+            // Idle from its start: a first message's `Working` follows it. Or a turn carried over
+            // `oso-restart` goes on (ADR 0281).
+            Job::StartStream(key, working_for) => {
                 self.started(key, Tracker::stream(now));
-                (key, self.tracker(key, Tracker::begun))
+                (key, self.tracker(key, |t| t.begun_for(working_for, now)))
             }
             Job::Screen(key, evidence) => {
                 // A look that found what the last one did changes nothing to judge.

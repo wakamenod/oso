@@ -38,6 +38,11 @@ pub enum Moved {
 }
 
 impl Compacting {
+    /// One under way since `since`, in a process that came over `oso-restart` (ADR 0281).
+    pub fn carried(since: Instant) -> Self {
+        Self { since: Some(since) }
+    }
+
     /// Folds `event` in, `now` being when it came.
     pub fn event(&mut self, event: &Event, now: Instant) -> Moved {
         match event {
@@ -113,6 +118,16 @@ mod tests {
 
     fn event(json: &str) -> Event {
         parse(json.as_bytes())
+    }
+
+    /// One carried over `oso-restart` (ADR 0281) is under way, and ends as any does.
+    #[test]
+    fn a_carried_compaction_is_under_way_and_ends() {
+        let mut carried = Compacting::carried(Instant::now());
+        assert!(carried.under_way());
+        let ended = carried.event(&event(SUCCESS), Instant::now());
+        assert_eq!(ended, Moved::Ended { failed: false });
+        assert!(!carried.under_way());
     }
 
     const COMPACTING: &str = r#"{"type":"system","subtype":"status","status":"compacting"}"#;

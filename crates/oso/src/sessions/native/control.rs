@@ -76,6 +76,13 @@ impl Control {
         }
     }
 
+    /// The process came over `oso-restart` (ADR 0281), and the instance before asked requests
+    /// up to `next - 1`: the next one asked here is `next` or later, so that no answer is taken
+    /// for another request's.
+    pub fn asked_before(&mut self, next: u64) {
+        self.last_id = self.last_id.max(next.saturating_sub(1));
+    }
+
     /// Whether `request` goes as a request now: else it falls back to tier 1.
     pub fn has(&self, request: Request) -> bool {
         let initialized = self.initialize == Initialize::Answered;

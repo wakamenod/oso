@@ -9,13 +9,14 @@ use std::sync::mpsc;
 
 use oso_core::buffer::{BufferId, Verdict};
 use oso_core::frame::{FrameSize, Tiling};
+use oso_core::load::LoadSnapshot;
 use oso_core::rope::Rope;
 use oso_core::sum_tree::Bias;
 use oso_core::window::WindowId;
 use serde_json::json;
 
 use super::super::App;
-use super::super::sessions::with_transcripts_shown;
+use super::super::sessions::{CarriedNative, with_transcripts_shown};
 use super::super::terminals::float::FloatAt;
 use super::ImportReply;
 use crate::carry::{self, Reply};
@@ -41,6 +42,7 @@ impl App {
         if !parent {
             state.follows.clear();
             state.native_resumes.clear();
+            state.native_carried.clear();
             state.native_windows.clear();
         }
         let judging = match self.import_state(state) {
@@ -100,6 +102,9 @@ impl App {
         let carried_terminals = std::mem::take(&mut state.terminals);
         let follows = std::mem::take(&mut state.follows);
         let native_resumes = std::mem::take(&mut state.native_resumes);
+        let native_carried = (std::mem::take(&mut state.native_carried).into_iter())
+            .map(|entry| carried_native(entry, &mut take))
+            .collect::<Result<Vec<_>, String>>()?;
         // Where the floating terminal shows, kept as the instance before kept it (ADR 0202).
         if let Some(at) = (state.float_at.as_deref()).and_then(FloatAt::from_name) {
             self.terminals.float_at = at;
@@ -220,6 +225,7 @@ impl App {
         // They resume once the instance before has gone (ADR 0165, part 4c).
         self.remote_turned_off_carried(remote_off);
         self.natives_carried(native_resumes);
+        self.natives_carried_running(native_carried);
         if let (Some((text, facts)), Some(buffer)) = (scratch_text, self.editor.buffer_mut(scratch))
         {
             buffer.apply_carried(text, facts);
@@ -463,10 +469,96 @@ fn area_layout(named: &[BufferId], area: carry::area::AreaEntry) -> oso_core::ed
     }
 }
 
+/// What the state carries of a native session running, with its items' text taken by `take`.
+fn carried_native(
+    entry: carry::native_carried::NativeCarried,
+    take: &mut impl FnMut(usize) -> Result<LoadSnapshot, &'static str>,
+) -> Result<CarriedNative, String> {
+    let mut text = |item: usize| take(item).map(|text| text.text().to_string());
+    let mut line = |item: Option<usize>| item.map(&mut text).transpose();
+    let (init, control, todo) = (line(entry.init)?, line(entry.control)?, line(entry.todo)?);
+    let asks = (entry.asks.iter())
+        .map(|ask| text(ask.item))
+        .collect::<Result<_, _>>()?;
+    let sent = (entry.sent.iter())
+        .map(|&item| text(item))
+        .collect::<Result<_, _>>()?;
+    let rest = match entry.rest.map(&mut text).transpose()? {
+        Some(rest) => carry::terminals::unbase64(&rest).ok_or("a session's rest does not read")?,
+        None => Vec::new(),
+    };
+    Ok(CarriedNative {
+        entry,
+        init,
+        control,
+        todo,
+        asks,
+        sent,
+        rest,
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::room_for_windows;
+    use super::{carried_native, room_for_windows};
+    use crate::carry::native_carried::{CarriedAsk, NativeCarried, Turn};
+    use crate::carry::natives::NativeResume;
+    use crate::carry::terminals::CarriedBridge;
     use oso_core::frame::FrameSize;
+    use oso_core::load::{Builder, LoadSnapshot};
+
+    fn snapshot(text: &str) -> LoadSnapshot {
+        let mut builder = Builder::new(None, Default::default());
+        builder.push_text(text);
+        builder.finish();
+        builder.snapshot()
+    }
+
+    /// A session carried running takes its items' texts: its lines, and its rest from base64
+    /// (ADR 0281); a rest that does not read refuses the state.
+    #[test]
+    fn a_session_carried_running_takes_its_items() {
+        let items = ["init", "control", "call\nresult", "ask", "sent", "YWI="];
+        let mut entry = NativeCarried {
+            resume: NativeResume {
+                id: "0123abcd-0123-4567-89ab-0123456789ab".into(),
+                mode: None,
+                model: None,
+                effort: None,
+                remote: None,
+            },
+            process: CarriedBridge {
+                pid: 4300,
+                started: std::time::SystemTime::UNIX_EPOCH,
+            },
+            bridge: None,
+            turn: Turn::default(),
+            init: Some(0),
+            control: Some(1),
+            todo: Some(2),
+            next_request: 3,
+            asks: vec![CarriedAsk {
+                request_id: "q".into(),
+                item: 3,
+            }],
+            sent: vec![4],
+            background: 0,
+            rest: Some(5),
+        };
+        let mut take = |item: usize| Ok(snapshot(items[item]));
+        let carried = carried_native(entry.clone(), &mut take).unwrap();
+        assert_eq!(carried.todo.as_deref(), Some("call\nresult"));
+        assert_eq!(
+            (carried.asks, carried.sent),
+            (vec!["ask".to_owned()], vec!["sent".to_owned()])
+        );
+        assert_eq!(carried.rest, b"ab");
+        entry.rest = Some(1);
+        assert!(
+            carried_native(entry, &mut take).is_err(),
+            "control is no base64"
+        );
+    }
 
     #[test]
     fn a_frame_takes_no_more_windows_than_it_can_show() {

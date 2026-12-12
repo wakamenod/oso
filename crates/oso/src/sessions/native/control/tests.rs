@@ -197,3 +197,15 @@ fn the_requests_and_their_answers_go_through_the_wire() {
         "{logged}"
     );
 }
+
+/// A process carried over `oso-restart` (ADR 0281): the next request asked here is never one the
+/// instance before asked, so no answer is taken for another's.
+#[test]
+fn a_carried_process_asks_after_the_requests_asked_before() {
+    let mut control = Control::started(Instant::now());
+    control.asked_before(9);
+    assert_eq!(control.ask(Request::GetUsage), 9);
+    // Never back: ids already asked here stay asked.
+    control.asked_before(2);
+    assert_eq!(control.ask(Request::GetUsage), 10);
+}

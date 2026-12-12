@@ -284,3 +284,18 @@ fn a_streams_start_tells_idle_once_and_a_terminals_does_not() {
     let mut terminal = Tracker::new(start);
     assert_eq!(terminal.begun(), None);
 }
+
+/// A native session's process carried over `oso-restart` (ADR 0281): a turn under way since it
+/// began in the instance before, or idle at once.
+#[test]
+fn a_carried_process_works_since_its_turn_began_or_is_idle() {
+    let now = Instant::now() + ms(10_000);
+    let mut tracker = Tracker::stream(now);
+    let change = tracker.begun_for(Some(ms(4_000)), now).unwrap();
+    assert_eq!(
+        (change.state, change.since),
+        (State::Working, now - ms(4_000))
+    );
+    let mut idle = Tracker::stream(now);
+    assert_eq!(state(idle.begun_for(None, now)), Some(State::Idle));
+}

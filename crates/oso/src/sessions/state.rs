@@ -198,6 +198,15 @@ impl Tracker {
         self.first_word()
     }
 
+    /// [`Tracker::begun`], or, for a process that came over `oso-restart` with a turn under way
+    /// for `working_for` (ADR 0281), that turn, told at once.
+    pub fn begun_for(&mut self, working_for: Option<Duration>, now: Instant) -> Option<Change> {
+        match working_for.and_then(|ran| now.checked_sub(ran)) {
+            Some(since) => self.verdict(Target::Working, since),
+            None => self.begun(),
+        }
+    }
+
     #[cfg(test)]
     pub fn state(&self) -> State {
         self.state
