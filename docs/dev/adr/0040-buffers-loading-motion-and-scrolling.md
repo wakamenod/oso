@@ -1,6 +1,6 @@
 # 0040. Buffers, file loading, cursor motion and scrolling
 
-- Status: Accepted, amended by 0044, 0051, 0087, 0088, 0100, 0165 and 0274
+- Status: Accepted, amended by 0044, 0051, 0087, 0088, 0100, 0165, 0274 and 0282
 - Date: 2026-11-03
 
 ## Context

@@ -41,10 +41,14 @@ use wgpu::CompositeAlphaMode as M;
 use oso_core::frame::{FrameSize, PixelGrid};
 use oso_platform::text::{CellMetrics, TextSystem};
 
-/// New glyphs a frame rasterizes at most. Each takes tens of
-/// microseconds, so a screen of new CJK text fills in over a few frames
-/// instead of stalling one (ADR 0040).
-const GLYPHS_PER_FRAME: usize = 64;
+/// New glyphs a frame rasterizes whatever the time, so text fills in however slow a frame is
+/// (ADR 0282).
+const GLYPH_FLOOR: usize = 64;
+
+/// Past [`GLYPH_FLOOR`], a frame rasterizes new glyphs until this long after it started. Each
+/// takes tens of microseconds, so a screen of new CJK text fills in over a few frames instead
+/// of stalling one, and within a 10 ms refresh (ADR 0282).
+const GLYPH_TIME: std::time::Duration = std::time::Duration::from_millis(5);
 
 /// The single wgpu backend used on this OS (ADR 0003). There is no GL fallback.
 ///

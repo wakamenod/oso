@@ -9,14 +9,15 @@
 //! - Glyphs are packed into shelves (rows) and never move. A full texture
 //!   grows to twice its size, keeping its contents, so a glyph is
 //!   rasterized once for as long as the font stays loaded.
-//! - A frame rasterizes at most a [`RasterBudget`] of new glyphs, so a page
-//!   of new CJK text cannot stall one frame; the rest follow in the next
-//!   frames. New glyphs are uploaded together at the end of the frame, one
+//! - A frame rasterizes new glyphs only within a [`RasterBudget`]: a floor of
+//!   glyphs, then more until a time after the frame started (ADR 0282). A page of
+//!   new CJK text cannot stall one frame; the rest follow in the next frames. New glyphs are uploaded together at the end of the frame, one
 //!   write per run of neighbors on a shelf ([`GlyphAtlas::flush`]).
 //! - A mark drawn as an image (ADR 0231) is a coverage glyph too, rasterized once per size,
 //!   as large as fits its cells and the row's height, centred there.
 
 use std::collections::HashMap;
+use std::time::Instant;
 
 use oso_platform::text::{CellMetrics, GlyphBitmap, GlyphFormat, TextSystem};
 
@@ -101,20 +102,34 @@ impl ShelfPacker {
     }
 }
 
-/// How many new glyphs a frame may still rasterize.
+/// How many new glyphs a frame may still rasterize (ADR 0282).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RasterBudget {
-    /// `None` for no limit.
-    left: Option<usize>,
+    /// Glyphs that may be rasterized whatever the time; `None` for no limit.
+    floor: Option<usize>,
+    /// Past the floor, glyphs may still be rasterized before this time.
+    until: Option<Instant>,
     /// A glyph was skipped for lack of budget: draw another frame.
     pub(crate) exhausted: bool,
 }
 
 impl RasterBudget {
-    /// At most `glyphs` new glyphs.
+    /// At most `glyphs` new glyphs, whatever the time: what tests use, so no frame of
+    /// theirs depends on timing.
+    #[cfg(test)]
     pub(crate) fn new(glyphs: usize) -> Self {
         Self {
-            left: Some(glyphs),
+            floor: Some(glyphs),
+            until: None,
+            exhausted: false,
+        }
+    }
+
+    /// At least `floor` new glyphs, and more while the time is before `until`.
+    pub(crate) fn until(floor: usize, until: Instant) -> Self {
+        Self {
+            floor: Some(floor),
+            until: Some(until),
             exhausted: false,
         }
     }
@@ -122,24 +137,29 @@ impl RasterBudget {
     /// Every glyph, for a frame that must be complete (a capture).
     pub(crate) fn unlimited() -> Self {
         Self {
-            left: None,
+            floor: None,
+            until: None,
             exhausted: false,
         }
     }
 
-    /// Takes one glyph from the budget, or notes that none is left.
+    /// Takes one glyph from the budget, or notes that none is left. The clock is read
+    /// only past the floor, once per new glyph: tens of nanoseconds against the tens of
+    /// microseconds a glyph takes to rasterize.
     fn take(&mut self) -> bool {
-        match &mut self.left {
-            None => true,
-            Some(0) => {
-                self.exhausted = true;
-                false
-            }
-            Some(left) => {
+        match &mut self.floor {
+            None => return true,
+            Some(left @ 1..) => {
                 *left -= 1;
-                true
+                return true;
             }
+            Some(0) => {}
         }
+        if self.until.is_some_and(|until| Instant::now() < until) {
+            return true;
+        }
+        self.exhausted = true;
+        false
     }
 }
 
@@ -529,6 +549,8 @@ impl GlyphAtlas {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use super::{Pending, RasterBudget, ShelfPacker, runs, sprite_bitmap, valid};
     use crate::sprite::{Painter, Sprite};
     use oso_platform::text::{CellMetrics, GlyphBitmap, GlyphFormat};
@@ -682,6 +704,23 @@ mod tests {
         assert!(!budget.exhausted);
         assert!(!budget.take());
         assert!(budget.exhausted);
+    }
+
+    #[test]
+    fn past_its_time_the_budget_keeps_only_its_floor() {
+        let mut budget = RasterBudget::until(2, Instant::now());
+        assert!(budget.take() && budget.take());
+        assert!(!budget.exhausted);
+        assert!(!budget.take());
+        assert!(budget.exhausted);
+    }
+
+    #[test]
+    fn before_its_time_the_budget_goes_past_its_floor() {
+        let later = Instant::now() + Duration::from_secs(3600);
+        let mut budget = RasterBudget::until(2, later);
+        assert!((0..100).all(|_| budget.take()));
+        assert!(!budget.exhausted);
     }
 
     #[test]
