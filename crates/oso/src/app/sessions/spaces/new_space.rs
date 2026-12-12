@@ -29,19 +29,23 @@ impl App {
     pub(in crate::app::sessions) fn make_new_space(
         &mut self,
         description: &str,
+        issue: &str,
         member: Member,
         now: u64,
     ) {
         // `[spaces] naming` and `root` are the person's (ADR 0173).
         if self.starts_wait() {
-            let description = description.to_owned();
-            return self.hold_start(move |app| app.make_new_space(&description, member, now));
+            let (description, issue) = (description.to_owned(), issue.to_owned());
+            return self.hold_start(move |app| {
+                app.make_new_space(&description, &issue, member, now);
+            });
         }
         let (slug, display) = fallback_names(description, &member.name());
         let naming = Naming {
             description: description.to_owned(),
             display,
             slug,
+            issue: issue.to_owned(),
         };
         let taken = self.session_name_taken();
         let spaces = self.watch.spaces_mut();
@@ -66,6 +70,7 @@ impl App {
             return;
         };
         self.hosting.spaces.placeholders.insert(id.clone(), scratch);
+        self.read_issue_remote(&id);
         // Named by the person's `claude` first, when it is to be: nothing that takes the slug,
         // its directory and its orchestrator, comes before its answer (ADR 0159, step 2).
         if self.ask_for_names(&id, description) {

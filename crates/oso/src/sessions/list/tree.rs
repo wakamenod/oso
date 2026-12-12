@@ -92,6 +92,8 @@ pub struct SpaceRows {
     pub made_by: Option<String>,
     /// Whether the person marked it permanent: the tree lists such spaces first (ADR 0275).
     pub permanent: bool,
+    /// Its issue as the space keeps it, which its row names (ADR 0275, section 8).
+    pub issue: String,
 }
 
 /// A closed space, listed in `Archived spaces`.
@@ -553,6 +555,7 @@ impl Tree {
                 orchestrator: None,
                 made_by: None,
                 permanent: false,
+                issue: String::new(),
             })
             .collect();
         Self {

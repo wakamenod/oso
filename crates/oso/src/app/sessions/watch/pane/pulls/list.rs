@@ -305,22 +305,25 @@ impl App {
             .map_or_else(|| id.as_str().to_owned(), |space| space.label().to_owned())
     }
 
-    /// Opens `target`'s address in the browser area, the selection staying in the list
-    /// (ADR 0234).
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     fn open_space_pull(&mut self, target: &Target) {
-        let address = target.address();
         let said = format!("Opening #{}", target.number);
+        self.open_from_pane(target.address(), target.root.clone(), said);
+    }
+
+    /// Opens `address`, oso's own, in the browser area, the selection staying where it is
+    /// (ADR 0234): a pull request's, or a space's issue's (ADR 0275).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(in crate::app) fn open_from_pane(&mut self, address: String, _: PathBuf, said: String) {
         self.open_page_in_area(address, crate::app::browser::Echo::Withheld, Some(said));
     }
 
-    /// Opens `target`'s address with the system's opener, on a thread of its own, as `N o`
-    /// does where oso has no browser.
+    /// Opens `address` with the system's opener, from `project`, on a thread of its own, as
+    /// `N o` does where oso has no browser.
     #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
-    fn open_space_pull(&mut self, target: &Target) {
+    pub(in crate::app) fn open_from_pane(&mut self, address: String, project: PathBuf, _: String) {
         use crate::app::sessions::VisitDone;
         use crate::app::user_event::UserEvent;
-        let (url, project, waker) = (target.address(), target.root.clone(), self.waker.clone());
+        let (url, waker) = (address.clone(), self.waker.clone());
         let spawned = std::thread::Builder::new()
             .name("oso-pull-open".into())
             .spawn(move || {
@@ -329,10 +332,8 @@ impl App {
                 waker.send(UserEvent::TranscriptVisit(VisitDone::Said(said)));
             });
         match spawned {
-            Ok(_) => self.editor.message(format!("Opening {}", target.address())),
-            Err(e) => self
-                .editor
-                .message(format!("Cannot open {}: {e}", target.address())),
+            Ok(_) => self.editor.message(format!("Opening {address}")),
+            Err(e) => self.editor.message(format!("Cannot open {address}: {e}")),
         }
     }
 }

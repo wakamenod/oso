@@ -212,7 +212,7 @@ pub const COMMANDS: &[Command] = &[
         "sessions-pull-open",
         "Open the pull request of the worktree on this row of `*Spaces*` in the browser area (`o`).
 
-On a session's row, its worktree's; on an orchestrator's, the space's newest open one, else its newest. With several, the open one, else the newest. The selection stays in the pane; in a build without oso's browser, the system's browser opens it. The address is oso's own, built from the repository and the number (ADR 0243).",
+On a session's row, its worktree's; on an orchestrator's, the space's newest open one, else its newest; on a space's row, the space's issue, where it is on `github.com` or the host `GH_HOST` names (ADR 0275). With several, the open one, else the newest. The selection stays in the pane; in a build without oso's browser, the system's browser opens it. The address is oso's own, built from the repository and the number (ADR 0243).",
         Reach::Person,
         pull_open,
     ),
@@ -220,7 +220,7 @@ On a session's row, its worktree's; on an orchestrator's, the space's newest ope
         "sessions-pull-copy-link",
         "Copy the address of the pull request of the worktree on this row of `*Spaces*` (`y`).
 
-It is the pull request `o` opens (ADR 0243).",
+It is the pull request `o` opens (ADR 0243), or on a space's row its issue's.",
         Reach::Person,
         pull_copy_link,
     ),

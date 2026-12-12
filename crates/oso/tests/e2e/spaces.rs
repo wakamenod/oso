@@ -417,12 +417,28 @@ pub(super) fn rename_space(app: &mut crate::harness::App, from: &str, to: &str) 
     app.send_keys(&format!("C-a C-k {} RET", keys(to)));
 }
 
+/// Answers the prompt starting with `label` with `text`. `space-new`'s description is followed
+/// by its issue question, which `RET` skips (ADR 0275).
 pub(super) fn answer(app: &mut crate::harness::App, label: &str, text: &str) {
     app.wait_for(label, |state| {
         super::worktrees::asks(state).is_some_and(|prompt| prompt.starts_with(label))
     });
     app.send_keys(&format!("{} RET", keys(text)));
+    if label == "Describe the space:" {
+        answer_issue(app, "");
+    }
 }
+
+/// Answers `space-new`'s or `space-set-issue`'s issue question with `issue`, empty for none.
+pub(super) fn answer_issue(app: &mut crate::harness::App, issue: &str) {
+    app.wait_for("the issue question", |state| {
+        super::worktrees::asks(state).is_some_and(|prompt| prompt.starts_with(ISSUE))
+    });
+    app.send_keys(&format!("C-a C-k {} RET", keys(issue)));
+}
+
+/// What the issue question starts with.
+const ISSUE: &str = "Issue (RET for none):";
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]

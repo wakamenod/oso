@@ -5,7 +5,8 @@
 //! step 5b-2), and the state of those a space's record calls open that the list left out
 //! (ADR 0243); and whether its merged ones landed, after a fetch of the landing branches if one
 //! is due for the person (ADR 0275). And one pull request read by number, to add it to a
-//! space's record by hand (ADR 0275, step 6a).
+//! space's record by hand (ADR 0275, step 6a), and the repository on GitHub a space's issue
+//! `#N` is read against (section 8).
 //!
 //! Must not depend on: `app` or `dispatch`; the report goes back as the other jobs' do.
 
@@ -73,6 +74,31 @@ impl Jobs {
                 token,
                 read: Err(why),
             },
+        );
+    }
+}
+
+impl Jobs {
+    /// `GH_HOST` in oso's environment as the jobs read it: the one host besides `github.com`
+    /// whose addresses oso builds.
+    pub fn gh_host(&self) -> Option<&str> {
+        self.gh_host.as_deref()
+    }
+
+    /// Reads the repository on GitHub that the remotes of the repository `trust` names name,
+    /// for a space's issue `#N` (ADR 0275, section 8): `git` alone, nothing fetched.
+    pub fn github_of(&self, token: u64, trust: Trust) {
+        let reading = self.reading();
+        self.on_repo(
+            trust,
+            false,
+            move |_, repo, send| {
+                let gh_host = reading.gh_host.as_deref();
+                let found = git::github_of(repo, &repo.remotes(), gh_host);
+                let repo = found.map(|(_, github)| github.as_str().to_owned());
+                send(Report::GithubOf { token, repo });
+            },
+            move |_| Report::GithubOf { token, repo: None },
         );
     }
 }

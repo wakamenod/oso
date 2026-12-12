@@ -176,6 +176,9 @@ impl App {
             // record agents in oso can write too, with no invisible character (ADR 0159).
             "display_name": crate::sessions::spaces::orchestrator::plain(stored.label()),
             "description": stored.description,
+            // Its issue, as the space keeps it: `HOST/OWNER/REPO#N`, `#N`, a tracker's key or
+            // empty; never fetched (ADR 0275).
+            "issue": crate::sessions::spaces::orchestrator::plain(&stored.issue),
             // The session whose `space_new` made it, whose words the description then is
             // (ADR 0265).
             "made_by": stored.made_by.as_ref().map(|by| by.name.clone()),

@@ -1595,7 +1595,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     `Unasked`, so an unasked one asks for each of its own starts and counts toward the caller's
     `agents_start_limit`. The description reaches the orchestrator marked as the caller's words
     (`Stored::made_by`, the header's line); no naming `claude` runs over it. Each caller makes at
-    most 2 spaces an hour and at most 4 open spaces are agents', bounding a loop's cost.
+    most 2 spaces an hour and at most 4 open spaces are agents', bounding a loop's cost. Its
+    `issue` ([ADR 0275](adr/0275-finishing-a-space-landed-work-leftovers-and-one-question.md))
+    is cleaned and at most 200 bytes, like the description the caller's words. oso never fetches
+    an issue. The address `o` opens is built only for `github.com` or the host `GH_HOST` names,
+    so an agent's issue cannot make the person's `o` load a site it picked. `#N` is read against
+    the first repository's remote with `git` only in a trusted project.
   - `space_close` ([ADR 0219](adr/0219-agents-close-spaces.md)) lets any hosted session close
     any open space with no question, as `space-reopen` undoes it. Each running session of the
     space must be settled on screen and `idle` in its own registry entry, `session_archive`'s

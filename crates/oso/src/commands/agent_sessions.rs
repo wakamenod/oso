@@ -47,7 +47,7 @@ pub use send::{
 };
 pub use spaces::{
     ARCHIVED_LIST, CLOSE_LIST, COMMANDS as SPACE_COMMANDS, MEMBERS_LIST, REPOSITORIES_LIST,
-    SPACE_RENAME_TO, SPACES_OFF, needs_spaces,
+    SPACE_ISSUE_TO, SPACE_RENAME_TO, SPACES_OFF, needs_spaces,
 };
 
 use std::path::PathBuf;

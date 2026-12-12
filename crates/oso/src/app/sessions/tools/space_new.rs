@@ -22,6 +22,7 @@ use crate::channel::Connection;
 use crate::channel::protocol::sessions::Call;
 use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::spaces::edit::Naming;
+use crate::sessions::spaces::issue::{self, Issue};
 use crate::sessions::spaces::stored::{
     MAX_MADE_BY, MadeBy, clean_description, clean_display, cut_bytes, fallback_names, is_plain,
     now_ms,
@@ -39,6 +40,8 @@ pub(in crate::app) struct NewCall {
     description: String,
     /// The display name asked for, cleaned.
     name: Option<String>,
+    /// The issue, as the space keeps it; empty for none (ADR 0275, section 8).
+    issue: String,
 }
 
 impl NewCall {
@@ -56,6 +59,8 @@ pub(in crate::app) struct Making {
     caller_name: String,
     description: String,
     name: Option<String>,
+    /// The issue, as the space keeps it; empty for none.
+    issue: String,
     /// The repository as the first look found it.
     member: Member,
     /// How its orchestrator starts: on the person's `y`, or without asking.
@@ -133,6 +138,7 @@ impl App {
             description,
             repo,
             name,
+            issue,
         } = call
         else {
             return pending.answer(Err("not a space_new call".into()));
@@ -173,6 +179,7 @@ impl App {
             caller: caller.key,
             description: clean_description(&description),
             name,
+            issue: Issue::parse(issue.as_deref().unwrap_or_default()).stored(),
         };
         let stage = Stage::NewFirst(Box::new(call));
         self.check_repository_for_agent(AddLook::new(pending, path, stage));
@@ -213,12 +220,20 @@ impl App {
         let trusted = self.trusts(&member);
         let called = (call.name.clone())
             .unwrap_or_else(|| fallback_names(&call.description, &member.name()).1);
+        let called = issue::display_with(&called, Issue::parse(&call.issue).number());
         let label = made::new_space_question(&caller.name, &called, &target, trusted);
         let said = made::new_space_said(&caller.name, &called, &target, true);
         // `?` shows the whole description and path, which the question names or cuts.
         let whole = rules::quoted_within(&target, usize::MAX);
+        let linked = match call.issue.as_str() {
+            "" => String::new(),
+            issue => format!(
+                "The issue, this session's: {}\n\n",
+                rules::quoted_within(issue, usize::MAX)
+            ),
+        };
         let more = format!(
-            "The description, this session's words:\n\n{}\n\nThe repository: {whole}\n\n{DETAILS}",
+            "The description, this session's words:\n\n{}\n\nThe repository: {whole}\n\n{linked}{DETAILS}",
             call.description
         );
         let words = Words(label.clone(), details(&caller.name, &label, &more), said);
@@ -228,6 +243,7 @@ impl App {
             caller_name: caller.name.clone(),
             description: call.description,
             name: call.name,
+            issue: call.issue,
             member,
             origin: Origin::Answered,
         };
@@ -259,6 +275,7 @@ impl App {
             caller_name,
             description,
             name,
+            issue,
             member,
             origin,
             ..
@@ -270,6 +287,7 @@ impl App {
             description,
             display: name.unwrap_or(display),
             slug,
+            issue,
         };
         let path = shown(&member.root);
         let taken = self.session_name_taken();
@@ -294,7 +312,8 @@ impl App {
             origin,
             parent: caller_id,
         };
-        self.hosting.spaces.agent_made.insert(id, waits);
+        self.hosting.spaces.agent_made.insert(id.clone(), waits);
+        self.read_issue_remote(&id);
         let said = made::new_space_said(&caller_name, &self.space_label(at), &path, unasked);
         self.editor.message(format!("Agent: {said}"));
         self.agent_log(&format!("{tool}: made"));

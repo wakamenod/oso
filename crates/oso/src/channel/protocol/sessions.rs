@@ -91,6 +91,8 @@ pub const MAX_SPACE_NAME: usize = 48;
 pub const MAX_SPACE_LABEL: usize = 100;
 /// The longest space description taken, in bytes, as a space keeps one (ADR 0159).
 pub const MAX_SPACE_DESCRIPTION: usize = 1024;
+/// The longest issue of a space taken, in bytes, as a space keeps one (ADR 0275).
+pub const MAX_SPACE_ISSUE: usize = 200;
 /// The largest pull request number taken (ADR 0275).
 pub const MAX_PULL_NUMBER: u64 = 999_999_999;
 /// The longest request id taken, in bytes.
@@ -199,6 +201,8 @@ pub enum Call {
         description: String,
         repo: Option<PathBuf>,
         name: Option<String>,
+        /// The issue it is for, as typed (ADR 0275, section 8).
+        issue: Option<String>,
     },
     /// A pull request of the caller's space's repository `repo`, by its name, that the space
     /// waits on, to add to its record (ADR 0275).
@@ -343,13 +347,16 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
             .and_then(|()| text(params, method, "space", MAX_SPACE_LABEL))
             .map(|space| Call::SpaceClose { space }),
         "restart" => only(params, method, &[]).map(|()| Call::Restart),
-        "space_new" => only(params, method, &["description", "repo", "name"]).and_then(|()| {
-            Ok(Call::SpaceNew {
-                description: text(params, method, "description", MAX_SPACE_DESCRIPTION)?,
-                repo: path(params, method, "repo")?,
-                name: optional(params, method, "name", MAX_SPACE_LABEL)?,
+        "space_new" => {
+            only(params, method, &["description", "repo", "name", "issue"]).and_then(|()| {
+                Ok(Call::SpaceNew {
+                    description: text(params, method, "description", MAX_SPACE_DESCRIPTION)?,
+                    repo: path(params, method, "repo")?,
+                    name: optional(params, method, "name", MAX_SPACE_LABEL)?,
+                    issue: optional(params, method, "issue", MAX_SPACE_ISSUE)?,
+                })
             })
-        }),
+        }
         "space_pull_add" => only(params, method, &["repo", "number"]).and_then(|()| {
             let number = (params.get("number").and_then(Value::as_u64))
                 .filter(|n| (1..=MAX_PULL_NUMBER).contains(n))
@@ -973,6 +980,7 @@ mod tests {
             description,
             repo,
             name,
+            issue,
         } = &made
         else {
             panic!("not a space_new: {made:?}");
@@ -980,6 +988,7 @@ mod tests {
         assert_eq!(description, "Fix it");
         assert!(repo.is_some());
         assert_eq!(name.as_deref(), Some("ログイン"));
+        assert_eq!(issue, &None);
         assert_eq!(made.hold(), Hold::Person, "it may ask");
         assert_eq!(format!("{made:?}"), "space_new", "its text is never logged");
         let alone = call("space_new", json!({ "description": "Fix it" })).unwrap();
@@ -999,6 +1008,10 @@ mod tests {
         assert!(call("space_new", relative).is_err());
         let name = "n".repeat(super::MAX_SPACE_LABEL + 1);
         assert!(call("space_new", json!({ "description": "x", "name": name })).is_err());
+        let linked = call("space_new", json!({ "description": "x", "issue": "#12" })).unwrap();
+        assert!(matches!(linked, Call::SpaceNew { issue: Some(ref i), .. } if i == "#12"));
+        let issue = "i".repeat(super::MAX_SPACE_ISSUE + 1);
+        assert!(call("space_new", json!({ "description": "x", "issue": issue })).is_err());
         let slug = json!({ "description": "x", "slug": "x" });
         assert!(call("space_new", slug).is_err());
     }

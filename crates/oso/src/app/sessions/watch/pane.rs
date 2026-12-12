@@ -148,6 +148,7 @@ impl App {
             let stored = (spaces.find(&row.id)).and_then(|at| spaces.stored(at));
             row.made_by = (stored.and_then(|s| s.made_by.as_ref())).map(|by| by.name.clone());
             row.permanent = stored.is_some_and(|s| s.permanent);
+            row.issue = stored.map_or_else(String::new, |s| s.issue.clone());
             let recorded = stored.and_then(|stored| stored.orchestrator.as_ref());
             row.orchestrator = recorded.and_then(|id| {
                 let session = self.hosting.table().iter().find(|s| &s.id == id)?;
@@ -297,7 +298,10 @@ impl App {
 
     /// The trust a job for the repository at `root` runs under: through a buffer of it, or of
     /// one of its worktrees, in a project the editor trusts.
-    fn trusted_project(&self, root: &Path) -> Option<crate::sessions::worktree::jobs::Trust> {
+    pub(in crate::app) fn trusted_project(
+        &self,
+        root: &Path,
+    ) -> Option<crate::sessions::worktree::jobs::Trust> {
         self.trusted_project_of(root)
             .and_then(|project| self.trust_for(project).ok())
     }

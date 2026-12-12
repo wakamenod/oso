@@ -44,6 +44,14 @@ impl List {
         if space.permanent {
             name.push_str(" (permanent)");
         }
+        // Its issue, where its name does not end with its `#N` (ADR 0275, section 8).
+        let issue = crate::sessions::spaces::issue::Issue::parse(&space.issue);
+        let ends = issue
+            .number()
+            .is_some_and(|n| space.name.ends_with(&format!("#{n}")));
+        if !space.issue.is_empty() && !ends {
+            name.push_str(&format!("  {}", clean(&space.issue)));
+        }
         let line = Line::Space(space.id.clone());
         let face = if front {
             Highlight::SessionFront

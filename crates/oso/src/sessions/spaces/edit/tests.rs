@@ -5,6 +5,7 @@
 //! Must not depend on: `app` or `dispatch`; these drive an editor alone, with no window.
 
 mod closing;
+mod issue;
 
 use std::path::{Path, PathBuf};
 
@@ -31,6 +32,7 @@ fn named(text: &str) -> Naming {
         description: text.to_owned(),
         display: text.to_owned(),
         slug: text.to_owned(),
+        issue: String::new(),
     }
 }
 
@@ -75,6 +77,7 @@ fn a_new_space_takes_its_naming_cleaned_and_unique() {
         description: "ログインの修正".into(),
         display: "ログイン 🔧".into(),
         slug: "login-fix".into(),
+        issue: String::new(),
     };
     let at = spaces
         .new_space(&japanese, Member::at(Path::new("/d")), 7, &no_session)

@@ -758,6 +758,8 @@ mod tests {
         "space-remove-repo",
         "space-rename",
         "space-rename-to",
+        "space-set-issue",
+        "space-issue-to",
         "space-use-repo",
         "space-reopen",
         // Whether agents may close a space at all (ADR 0275).

@@ -274,6 +274,12 @@ pub enum SpaceRequest {
     PullAdd(String),
     /// Mark the space in front permanent, or no longer (`space-toggle-permanent`, ADR 0275).
     TogglePermanent,
+    /// Open `space-issue-to`'s prompt holding the issue of the space in front
+    /// (`space-set-issue`, ADR 0275).
+    AskIssue,
+    /// The answer to `space-issue-to`'s prompt, which `space-set-issue` or `space-new` opened:
+    /// an issue, or empty for none (ADR 0275).
+    Issue(String),
     /// Show the plan of the finish of the open space of this name, else of the space in front,
     /// in `*finish: SPACE*` (`space-finish`, ADR 0275).
     Finish(Option<String>),

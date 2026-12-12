@@ -564,6 +564,37 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
   agreed to remove that this plan keeps is kept: the plan's last text names it, `it changed
   since the plan: WHY`, and so does the agent's reply under `kept_at_removal`.
 
+### Step 7a, as built (2026-12-12)
+
+- **The record** keeps the issue in the field it already had, `issue`, at most 200 bytes:
+  `HOST/OWNER/REPO#N`, `#N` or `OWNER/REPO#N` as typed, a tracker's key, or empty. No version
+  bump: an older build reads and writes it as it did.
+- **Its forms** (`sessions/spaces/issue.rs`): `https://HOST/OWNER/REPO/issues/N` or `/pull/N`
+  become `HOST/OWNER/REPO#N`; any other text is cleaned as a description is and kept as typed.
+  The address is built only for `github.com` or the host `GH_HOST` names, when `o` or `y` asks
+  for it (Q7-1); a record written under another `GH_HOST` has none.
+- **`#N`** is kept as typed, then read against the repository on GitHub that the space's first
+  member's remotes name: `git` on the worktree jobs' pool, only for a trusted project of it,
+  nothing fetched. With none it stays as typed (Q7-2). `OWNER/REPO#N` takes that remote's host,
+  else `github.com`.
+- **Setting it:**
+  - `space-new` asks `Issue (RET for none):` after the description, through
+    `space-issue-to`'s prompt;
+  - `space-set-issue` (`Person`, the space menu's `I`) opens that prompt holding the issue now;
+  - an agent's `space_new` takes `issue`, shown in the question's name and its `?`.
+  - Two `SpaceRequest` variants carry it: `AskIssue` and `Issue(String)`.
+- **Names:**
+  - a number starts the slug (`12-fix-login`) and ends the display name (`Fix login #12`),
+    after `claude`'s names too;
+  - a later issue changes only the display name's `#N`, and only where it still ends with the
+    old one's, or there was none (Q7-3). oso keeps no mark of a rename: a display name that no
+    longer ends with the old `#N` is what tells that the person renamed the space.
+- **Shown:** `*Spaces*` names an issue on the space's row where its name does not end with its
+  `#N`; `o` and `y` on the row open it in the browser area or copy it; `space_status` gives
+  `issue`.
+- **e2e:** the shared `answer` helper of the e2e flows answers `space-new`'s issue question with
+  `RET` after the description, so the flows that make a space go on as before.
+
 ## Questions for the author
 
 Each has a recommendation, marked first.
@@ -605,6 +636,23 @@ On 2026-12-12, for step 6, through the orchestrator session: Q6-1 (a), Q6-2 (B),
   (recommended); (b) `space-pulls-3`.
 - **Q6-4. Titles in `space_status`.** (a) None (recommended); (b) given, marked as anyone's
   words.
+
+On 2026-12-12, for step 7, through the orchestrator session: Q7-1 (a), Q7-4 (a), Q7-6 (a); Q7-2
+(a), Q7-3 (a) and Q7-5 (a) were the orchestrator's calls.
+
+- **Q7-1. Which hosts become an address.** (a) Only `github.com` and the host `GH_HOST` names;
+  any other host is kept as text, so an agent cannot make `o` open a site it picked
+  (recommended); (b) any host.
+- **Q7-2. `#N` with no GitHub remote.** (a) Kept as typed, with no address (recommended); (b)
+  refused.
+- **Q7-3. An issue set later.** (a) Only the display name's `#N` changes, and only where the
+  space was not renamed; the slug stays (recommended); (b) the names never change.
+- **Q7-4. `RET` on a closed duplicate.** (a) Reopens it and enters it, as `space-reopen` does
+  (recommended); (b) only an open one is entered.
+- **Q7-5. The split.** (a) Two pull requests: 7a the issue, its forms, `o` and the names; 7b
+  the duplicates and marks (recommended); (b) one.
+- **Q7-6. An agent's issue held by a closed space.** (a) Refused as an open one is, naming it as
+  closed; `duplicate: true` asks the person (recommended); (b) allowed.
 
 ## Changes to accepted ADRs
 

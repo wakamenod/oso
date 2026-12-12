@@ -495,6 +495,7 @@ impl App {
             | Report::Tree { .. }
             | Report::TreePulls { .. }
             | Report::PullViewed { .. }
+            | Report::GithubOf { .. }
             | Report::MergedPull { .. }
             | Report::Pulls { .. }
             | Report::WorkMerged { .. } => {
