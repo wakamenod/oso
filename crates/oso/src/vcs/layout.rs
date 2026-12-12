@@ -363,6 +363,9 @@ pub(crate) struct Built {
     headings: HashMap<Section, usize>,
     file_rows: HashMap<(Section, Vec<u8>), (usize, usize)>,
     hunk_rows: HashMap<(Section, usize), Vec<usize>>,
+    /// Where each hunk shown has its lines in the text, past its header, by section, file and
+    /// hunk: what a paint of its colours replaces (step 1d).
+    pub(crate) hunk_spans: HashMap<(Section, usize, usize), std::ops::Range<usize>>,
 }
 
 /// What `RET` visits: a file of the work tree, by its path from the root, at a line, from 1, and
@@ -510,9 +513,12 @@ impl Built {
     }
 }
 
+pub(crate) mod lines;
 pub(crate) mod write;
 
-pub(crate) use write::{Laid, lay_out};
+#[cfg(test)]
+pub(crate) use write::lay_out;
+pub(crate) use write::{HunkColours, Laid, lay_out_coloured};
 
 #[cfg(test)]
 mod tests;

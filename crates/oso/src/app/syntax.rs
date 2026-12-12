@@ -16,7 +16,8 @@
 //! - A report asks for a frame only if a window shows runs it changed.
 //! - The threads know a text by [`SyntaxKey`]: a buffer, or a review's side, whose report goes
 //!   to the review's view thread untouched (ADR 0122, step 9), or a native session's reply
-//!   (ADR 0165, part 2g).
+//!   (ADR 0165, part 2g), or a status's hunk's side, whose report goes to the status's thread
+//!   (ADR 0127, step 1d).
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -43,6 +44,9 @@ pub(crate) enum SyntaxKey {
     Side(ReviewId, u64),
     /// A native session's reply, under a number the sessions give out (ADR 0165, part 2g).
     Reply(u64),
+    /// A side of a hunk a status's thread opened, by the start of that thread and a number of
+    /// its own (ADR 0127, step 1d).
+    Hunk(u64, u64),
 }
 
 /// What the UI keeps of highlighting.
@@ -555,6 +559,9 @@ impl App {
                 return self.review_side_reported(review, rekeyed(report, key));
             }
             SyntaxKey::Reply(key) => return self.native_reply_reported(rekeyed(report, key)),
+            SyntaxKey::Hunk(status, key) => {
+                return self.git_hunk_reported(status, rekeyed(report, key));
+            }
         };
         let id = report.buffer;
         let taken = self.syntax.take(&mut self.editor, report);

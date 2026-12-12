@@ -28,17 +28,17 @@ pub(super) type Run = (usize, Option<Highlight>);
 
 /// A side's runs over the lines the review shows of it, by line number.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Projected {
+pub(crate) struct Projected {
     /// Each line's number, rising, and where its runs start in `runs`.
     lines: Vec<(u32, usize)>,
     runs: Vec<(u32, Option<Highlight>)>,
     /// Whether the side was highlighted whole.
-    pub(super) done: bool,
+    pub(crate) done: bool,
 }
 
 impl Projected {
     /// The runs of line `number`, if it was projected.
-    pub(super) fn line(&self, number: u32) -> Option<&[(u32, Option<Highlight>)]> {
+    pub(crate) fn line(&self, number: u32) -> Option<&[(u32, Option<Highlight>)]> {
         let at = self.lines.binary_search_by_key(&number, |(n, _)| *n).ok()?;
         let start = self.lines[at].1;
         let end = self.lines.get(at + 1).map_or(self.runs.len(), |(_, s)| *s);
@@ -46,12 +46,12 @@ impl Projected {
     }
 
     /// How many runs it holds, toward a review's budget.
-    pub(super) fn runs(&self) -> usize {
+    pub(crate) fn runs(&self) -> usize {
         self.runs.len()
     }
 
     /// How many lines it holds, toward a review's budget.
-    pub(super) fn lines(&self) -> usize {
+    pub(crate) fn lines(&self) -> usize {
         self.lines.len()
     }
 
@@ -64,7 +64,7 @@ impl Projected {
 /// The runs of `highlights`, a side's whose text is `text`, over the lines `numbers` (counted
 /// from 1), each cut to its line's text. `bom` says the side starts with one, which `text`
 /// lacks. O(log n) a line, and a step a run.
-pub(super) fn project(
+pub(crate) fn project(
     text: &Rope,
     bom: bool,
     highlights: &Highlights,

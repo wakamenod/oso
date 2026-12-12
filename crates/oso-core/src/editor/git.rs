@@ -297,6 +297,25 @@ impl Editor {
         refused
     }
 
+    /// Puts in `highlights` for the text of the status buffer `id`, which did not change, as
+    /// when its hunks' syntax colours came (ADR 0127, step 1d). O(1); the text, points and
+    /// outline stay. Returns the highlights replaced, or `highlights` themselves, changing
+    /// nothing, for another buffer or when they do not cover its text, for the host to free
+    /// off the UI thread.
+    pub fn set_git_highlights(
+        &mut self,
+        id: BufferId,
+        highlights: Highlights,
+    ) -> Option<Highlights> {
+        let fits =
+            |buffer: &&mut Buffer| is_git_status(buffer) && buffer.text().len() == highlights.len();
+        let Some(buffer) = self.buffer_mut(id).filter(fits) else {
+            return Some(highlights);
+        };
+        let old = buffer.take_generated_highlights();
+        buffer.set_generated_highlights(highlights).or(old)
+    }
+
     /// Adds `text` at the end of the log of git's runs `id`, an internal buffer of
     /// [`Mode::GitLog`], taking out the oldest lines past [`MAX_GIT_LOG`] bytes. Cursors at the
     /// end stay at the end. Nothing happens to another buffer.

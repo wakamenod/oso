@@ -34,6 +34,7 @@ use crate::vcs::{Built, Report, Request, View, Worker};
 mod agent;
 mod blame;
 mod branch;
+mod colours;
 mod commit;
 mod discard;
 mod draft;
@@ -91,6 +92,8 @@ pub(super) struct GitStatuses {
     blames: blame::Blames,
     /// The repositories `gh` is asked about, and the pull requests' buffers (step 5a).
     prs: pr::Prs,
+    /// Room for what windows show, read for the statuses' colours (step 1d).
+    ranges: Vec<(BufferId, std::ops::Range<usize>)>,
 }
 
 /// A status buffer as the app knows it.
@@ -116,6 +119,8 @@ struct Open {
     /// The newest text, held while the editor's text must not change.
     waiting: Option<Box<Laid>>,
     revoked: bool,
+    /// What its thread was told of colours (step 1d).
+    colours: colours::Told,
 }
 
 impl App {
@@ -172,6 +177,7 @@ impl App {
             }
         }
         self.put_in_waiting_git();
+        self.sync_git_colours();
     }
 
     fn revoke_untrusted_git(&mut self) {
@@ -246,6 +252,7 @@ impl App {
             agent_stale: false,
             waiting: None,
             revoked: false,
+            colours: colours::Told::default(),
         });
         let index = self.gits.open.len() - 1;
         self.start_git_worker(index);
@@ -259,6 +266,7 @@ impl App {
         let open = &mut self.gits.open[index];
         open.serial = serial;
         open.worker = None;
+        open.colours = colours::Told::default();
         let buffer = open.buffer;
         let waker = self.waker.clone();
         let started = Worker::start(open.root.clone(), super::reviews::state(), move |report| {
@@ -365,6 +373,10 @@ impl App {
                 self.editor.message(format!("git: {why}"));
             }
             Report::Locked { noted, said } => self.status_locked(index, noted, &said),
+            Report::Paint {
+                generation,
+                highlights,
+            } => self.git_painted(index, generation, highlights),
         }
     }
 
