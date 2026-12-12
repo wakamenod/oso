@@ -751,6 +751,8 @@ mod recent_tests;
 #[cfg(test)]
 mod recovery_tests;
 #[cfg(test)]
+mod registers_tests;
+#[cfg(test)]
 mod rename_tests;
 #[cfg(test)]
 mod replace_tests;

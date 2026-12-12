@@ -92,6 +92,7 @@ mod project_search;
 mod projects;
 mod prompts;
 mod recent_files;
+mod registers;
 mod reload;
 mod replace;
 mod reviews;
@@ -157,6 +158,7 @@ pub use org_visibility::{
 };
 pub use pairs::NoPair;
 pub use peek::Peek;
+pub use registers::RegisterError;
 pub use shell_command::{MAX_ASYNC_OUTPUT, PlacesLost, ShellCommandRequest, ShellPlaces};
 pub use tangle::TangleRequest;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).
@@ -316,6 +318,8 @@ pub struct Editor {
     global_marks: GlobalMarks,
     /// The fenced code blocks open in edit buffers (ADR 0286).
     code_blocks: code_block::CodeBlocks,
+    /// Text and places kept under a character (ADR 0288).
+    registers: registers::Registers,
     /// What the editor knows of the agent channel (ADR 0085).
     agent: agent::Agent,
     /// What commands asked of dictation, and its mark (ADR 0175).
@@ -473,6 +477,7 @@ impl Editor {
             kills: kill::Kills::default(),
             global_marks: GlobalMarks::default(),
             code_blocks: code_block::CodeBlocks::default(),
+            registers: registers::Registers::default(),
             agent: agent::Agent::default(),
             dictation: dictation::Dictation::default(),
             sessions: sessions::Sessions::default(),
@@ -525,23 +530,6 @@ impl Editor {
         editor.windows.push(Window::new(FIRST_WINDOW, id));
         editor.messages_buffer = editor.add_buffer(Buffer::internal(MESSAGES));
         editor
-    }
-
-    /// Adds a buffer, shown in no window yet, with its mode's indent size and style unless it
-    /// is internal, standing where it was made unless it has a directory (ADR 0141).
-    pub fn add_buffer(&mut self, mut buffer: Buffer) -> BufferId {
-        let id = BufferId(self.next_id);
-        self.next_id += 1;
-        let name = buffer
-            .path()
-            .map_or_else(|| buffer.name().to_owned(), crate::buffer::file_base);
-        self.stand_where_made(&mut buffer);
-        self.buffers.push((id, buffer));
-        self.buffer_order.add(id);
-        self.name_files_like(&name);
-        // Its mode's indentation, as the configuration gives it (ADR 0115).
-        self.give_mode_indent(id);
-        id
     }
 
     /// The buffer with `id`, if it exists.

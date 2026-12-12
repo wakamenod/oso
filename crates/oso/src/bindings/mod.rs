@@ -47,6 +47,7 @@ mod popup;
 mod prefix;
 mod projects;
 mod recovery;
+mod registers;
 mod rename;
 mod replace;
 mod review;
@@ -106,6 +107,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     prefix::BINDINGS,
     projects::BINDINGS,
     recovery::BINDINGS,
+    registers::BINDINGS,
     replace::BINDINGS,
     save::BINDINGS,
     scroll::BINDINGS,

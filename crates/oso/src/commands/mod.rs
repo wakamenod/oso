@@ -72,6 +72,7 @@ mod popup;
 mod prefix;
 mod projects;
 mod recovery;
+mod registers;
 mod rename;
 pub(crate) mod replace;
 mod restart;
@@ -195,6 +196,7 @@ const TABLES: &[&[Command]] = &[
     prefix::COMMANDS,
     projects::COMMANDS,
     recovery::COMMANDS,
+    registers::COMMANDS,
     format::COMMANDS,
     rename::COMMANDS,
     replace::COMMANDS,
@@ -507,6 +509,10 @@ mod tests {
         "enghi-list-waiting",
         "enghi-status",
         "enghi-task-list",
+        // Inserting a register puts what the person copied, as a yank does, and the list
+        // shows text copied from buffers withheld from the agent (ADR 0288).
+        "insert-register",
+        "list-registers",
         // Emergency copies.
         "emergency-copies-back",
         "emergency-copies-refresh",

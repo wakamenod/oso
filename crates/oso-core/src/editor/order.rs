@@ -4,7 +4,8 @@
 //!
 //! Must not depend on: the host's window, threads or I/O.
 //!
-//! A buffer joins it at the end when it is made, as `get-buffer-create` has it. It rises when
+//! A buffer joins it at the end when it is made, as `get-buffer-create` has it, by
+//! [`Editor::add_buffer`], which makes every buffer and is here for that. It rises when
 //! the selected window comes to show it, or a window that shows it is selected, as
 //! `select-window` records it, but not for a step of `M-,` or `M-/`, nor for what `q` or a kill
 //! puts back in a window. The buffer a window leaves rises before the one it comes to, as Emacs
@@ -70,6 +71,23 @@ impl BufferOrder {
 }
 
 impl Editor {
+    /// Adds a buffer, shown in no window yet, with its mode's indent size and style unless it
+    /// is internal, standing where it was made unless it has a directory (ADR 0141).
+    pub fn add_buffer(&mut self, mut buffer: Buffer) -> BufferId {
+        let id = BufferId(self.next_id);
+        self.next_id += 1;
+        let name = buffer
+            .path()
+            .map_or_else(|| buffer.name().to_owned(), crate::buffer::file_base);
+        self.stand_where_made(&mut buffer);
+        self.buffers.push((id, buffer));
+        self.buffer_order.add(id);
+        self.name_files_like(&name);
+        // Its mode's indentation, as the configuration gives it (ADR 0115).
+        self.give_mode_indent(id);
+        id
+    }
+
     /// The buffers a person goes between, the most recently used first, for the whole editor:
     /// every buffer of the user's, `*Messages*`, and the list of emergency copies and `*Agent*`
     /// once made. A prompt's buffer and a copy being looked at are left out (ADR 0088,

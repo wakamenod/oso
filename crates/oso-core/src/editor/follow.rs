@@ -2,8 +2,8 @@
 //! and are put where a cursor can be afterwards (ADR 0053, ADR 0071), how isearch and
 //! a jump are kept true to the text they show before the host waits (ADR 0082, ADR 0116), and
 //! how the other places the editor marks in a buffer follow each edit: servers' answers
-//! (ADR 0138), dictation's spans (ADR 0175), the global mark ring (ADR 0190) and the closers
-//! typing brought (ADR 0218).
+//! (ADR 0138), dictation's spans (ADR 0175), the global mark ring (ADR 0190), registers'
+//! places (ADR 0288) and the closers typing brought (ADR 0218).
 //!
 //! Must not depend on: `command` or `keymap`; it works out sets of selections from
 //! offsets and a display snapshot, and the editor swaps them in.
@@ -19,11 +19,12 @@ use crate::sum_tree::Bias;
 
 impl Editor {
     /// The places marked in `buffer` follow an edit's `steps`, as the cursors do: servers'
-    /// answers, dictation's spans and the global mark ring's.
+    /// answers, dictation's spans, the global mark ring's and registers'.
     pub(super) fn marks_follow(&mut self, buffer: BufferId, steps: &[Vec<OffsetEdit>]) {
         self.answers_follow(buffer, steps);
         self.global_marks.follow(buffer, steps);
         self.code_blocks.follow(buffer, steps);
+        self.registers_follow(buffer, steps);
         self.dictation_spans_follow(buffer, steps);
         self.brought_closers.follow(buffer, steps);
     }
@@ -33,6 +34,7 @@ impl Editor {
     pub(super) fn marks_reloaded(&mut self, buffer: BufferId, mut map: impl FnMut(usize) -> usize) {
         self.global_marks.map(buffer, &mut map);
         self.code_blocks.map(buffer, &mut map);
+        self.registers_reloaded(buffer, &mut map);
         self.answers_reloaded(buffer, map);
         self.forget_dictation_spans(buffer);
         self.brought_closers.forget(buffer);
@@ -69,6 +71,7 @@ impl Editor {
             self.global_marks
                 .follow(buffer, std::slice::from_ref(edits));
             self.code_blocks.follow(buffer, std::slice::from_ref(edits));
+            self.registers_follow(buffer, std::slice::from_ref(edits));
         }
         match (span_steps, &batch) {
             (Some(steps), _) => self.dictation_spans_follow(buffer, steps),

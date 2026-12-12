@@ -1225,6 +1225,24 @@ As Emacs's `zap-to-char` ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns
 - A zap right after a kill appends to it. A character yanked into the prompt from a secret is
   refused. The agent channel gives the character as text, as a `Change`.
 
+## Registers
+
+As Emacs's text and point registers ([ADR 0288](adr/0288-text-and-point-registers.md)):
+
+- `C-x r s` (or `C-x r x`) reads a register's name, one character, and keeps the region at
+  every cursor there; with a prefix argument it deletes it too. `M-x append-to-register` and
+  `prepend-to-register` add to a register's text. Nothing goes to the kill ring.
+- `C-x r i` (or `C-x r g`) inserts a register's text at every cursor, a piece each if it was
+  copied with as many cursors, the mark before it and the cursor after, or the other way round
+  with `C-u`. A shown region is replaced.
+- `C-x r SPC` (or `C-x r C-SPC`) keeps the primary cursor's place, which follows the buffer's
+  edits; `C-x r j` goes back to it, with one cursor, pushing the mark. A killed buffer's place
+  says "That register's buffer no longer exists".
+- `M-x list-registers` lists them in `*Registers*`, in another window.
+- Text is never copied to a register from a buffer that may hold secrets. `C-x r w`, `C-x r f`
+  and `C-u C-x r SPC` say that oso keeps no window or frame layout in registers. Registers are
+  kept until oso exits, and a restart does not carry them.
+
 ## Transposing
 
 As Emacs's transposes ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md)):

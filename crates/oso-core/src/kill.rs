@@ -110,11 +110,27 @@ impl Piece {
         text
     }
 
+    /// `pieces` as one piece, joined with [`PIECE_SEPARATOR`], with no text copied but the
+    /// separators: what a register gets when text with another number of pieces is added to
+    /// it (ADR 0288).
+    pub(crate) fn joined(pieces: Vec<Self>) -> Self {
+        let mut joined = Self::default();
+        for (i, piece) in pieces.into_iter().enumerate() {
+            if i > 0 {
+                joined.len += PIECE_SEPARATOR.len();
+                joined.parts.push(Rope::from(PIECE_SEPARATOR));
+            }
+            joined.len += piece.len;
+            joined.parts.extend(piece.parts);
+        }
+        joined
+    }
+
     /// Adds what a kill appended to this one took. A small part is copied into the part
     /// at that end, in O(its length + log n), so a run of kills keeps a piece in a few
     /// parts, and cloning a piece stays cheap; a large one stays a part of its own, so a
     /// huge kill is never copied.
-    fn add(&mut self, other: Self, direction: Direction) {
+    pub(crate) fn add(&mut self, other: Self, direction: Direction) {
         self.len += other.len;
         let edge = match direction {
             Direction::Forward => self.parts.last_mut(),
