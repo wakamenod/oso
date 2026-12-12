@@ -7,7 +7,8 @@
 //! that opens a block (`endwise`, ADR 0217); and a save's reindent (`on_save`, ADR 0216). The
 //! rules are the buffer's mode's, in `indent`; these apply their answers as one edit. The comment
 //! commands (`comment`, ADR 0224) live here too: they change a region's lines at its least
-//! indentation, read by `leads` within the region commands' bounds.
+//! indentation, read by `leads` within the region commands' bounds. So does aligning a
+//! Markdown table (`table`, ADR 0286), which lays out the blanks between its pipes.
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
@@ -38,6 +39,7 @@ mod on_save;
 mod org_src;
 mod region;
 mod settings;
+mod table;
 mod yaml;
 
 #[cfg(test)]
@@ -48,6 +50,7 @@ pub use comment::{CommentAct, CommentError};
 use newline::spots;
 pub(super) use region::RigidLayer;
 pub use region::Shift;
+pub use table::TableError;
 
 /// Why an indentation command changed nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

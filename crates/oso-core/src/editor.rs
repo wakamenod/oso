@@ -136,7 +136,7 @@ pub use git::*;
 pub use global_marks::GlobalMarks;
 pub use gutter::Gutter;
 pub use images::*;
-pub use indent::{CommentAct, CommentError, IndentError, Shift};
+pub use indent::{CommentAct, CommentError, IndentError, Shift, TableError};
 pub use isearch::{Isearch, MatchCells};
 pub use jejeje::JejejeRequest;
 pub use jump::{Chose, JumpActionError, JumpCells, LabelCells};

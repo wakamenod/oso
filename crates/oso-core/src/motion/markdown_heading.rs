@@ -58,6 +58,25 @@ pub fn move_by_markdown_headings(
     result
 }
 
+/// Whether fenced code is open once each line that starts at one of `lines`, ascending, is
+/// read, fences read as the headings' are: what a line that is no fence's is inside of, for
+/// Markdown's table alignment (ADR 0286, PR 2). One pass from the buffer's start; `None` if
+/// `budget` ran out first.
+pub(crate) fn fenced_at(
+    display: &DisplaySnapshot,
+    lines: &[usize],
+    budget: &mut WalkBudget,
+) -> Option<Vec<bool>> {
+    let mut outline = Outline::new(display, budget);
+    lines
+        .iter()
+        .map(|&line| {
+            outline.read_through(line)?;
+            Some(outline.fence.is_open())
+        })
+        .collect()
+}
+
 /// The headings of a buffer, read from its start as far as a motion needs them.
 struct Outline<'a> {
     display: &'a DisplaySnapshot,
