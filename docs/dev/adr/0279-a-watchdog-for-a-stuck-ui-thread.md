@@ -221,6 +221,33 @@ Where it differs from the text above, or says more:
 - `--hang-after MS` comes right after `--emergency-dir`, and an instance it restarts keeps it.
 - The flow is `crates/oso/tests/e2e/hang.rs`.
 
+#### Step 3 as built
+
+- A record is `crashes/<seconds>-<process>-<panic|hang>.txt` under the state directory. Once seen it
+  is `<…>.seen.txt`, so that it still opens as text. It is `key value` lines after a header,
+  `oso-crash-record 1`: `version` (the crate's), `written`, `what`, then a panic's `thread`, `at`
+  and `stack`, or a hang's `in` and `seconds`, and `ended` once it ends.
+- Each file is made under a temporary name with mode `0600`, sealed, synced and put where nothing
+  is, in a directory `PrivateDir` opens (`0700`). A panic's is written on the hook's printing
+  thread before it prints, so a blocked stderr cannot keep it from the disk. stderr names it:
+  `oso: the crash record is <path>`.
+- A hang's record is written by the watchdog after the copies. When the hang ends, it gains
+  `ended` and is renamed seen at once, as the notice then tells the person and names it:
+  `oso was stuck for 12 s in a key event, which ran query-replace. Please report it. Record:
+  <path>`. So the next start announces panics, and hangs that never ended.
+- The announcement goes through the startup check's existing notice (`UserEvent::EmergencyNotice`,
+  once `NoEmergencyCopies`): the echo area, `*Messages*` and the log at `error`. It names the
+  newest record not yet seen, and how many earlier ones beside it, and marks them all seen:
+  `oso crashed last time (panic at src/foo.rs:12:5). Record: <path>`, or `oso was stuck last
+  time (in a key event, which ran query-replace, for 6 s or more) and did not come back. Record:
+  <path>`. What it quotes of a record is cut to one line of 200 characters.
+- The same start removes all but the newest 20 records, seen or not, by the seconds in their
+  names. Other files in the directory are left alone.
+- `Emergency::new` is now for tests only, and writes no record. The app makes its state with
+  `Emergency::keeping_records`, so a test never writes into the person's state directory.
+- The flows are `crates/oso/tests/e2e/crash_record.rs`, a panic's record and its announcement,
+  and `hang.rs`, a hang's record once it ends.
+
 ## Changes to accepted ADRs
 
 - **[ADR 0013](0013-persistence.md):** "Emergency save on panic" now reads: on a panic, on an exit

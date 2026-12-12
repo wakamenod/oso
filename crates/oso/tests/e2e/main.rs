@@ -17,6 +17,7 @@ mod buffer_float;
 mod buffers;
 mod complete;
 mod config;
+mod crash_record;
 mod cursors;
 mod date_prompt;
 mod dictation;

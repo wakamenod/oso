@@ -28,8 +28,9 @@ pub enum UserEvent {
     Watch,
     /// The configuration's thread has found something new in the file (ADR 0108).
     Configuration,
-    /// No emergency copy could be written, for this reason (ADR 0062).
-    NoEmergencyCopies(String),
+    /// What the startup check of the emergency copies has to say: why none could be written
+    /// (ADR 0062), or that the last run crashed or hung (ADR 0279).
+    EmergencyNotice(String),
     /// A thread working on the emergency copies on offer has something to say (ADR 0064).
     Copies(CopiesEvent),
     /// The clipboard's threads wrote or read (ADR 0074).

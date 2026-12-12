@@ -137,3 +137,28 @@ fn the_hang_line_names_the_event_and_the_copies_and_no_text() {
         "oso: the UI thread has been stuck for 6 s in a frame"
     );
 }
+
+#[test]
+fn a_hang_leaves_a_record_that_says_when_it_ended() {
+    let scratch = Scratch::new();
+    let records = scratch.0.join("crashes");
+    let emergency =
+        super::super::Emergency::keeping_records(Some(scratch.copies()), Some(records.clone()));
+    emergency.publisher().publish(&scratch_editor("text"));
+    emergency.start_watchdog(Duration::from_millis(100));
+    let scope = emergency.busy(Phase::Key);
+    assert!(until(|| recorded(&emergency)));
+    let found: Vec<_> = fs::read_dir(&records).unwrap().collect();
+    assert_eq!(found.len(), 1);
+    drop(scope);
+    let said = emergency.hang_ended().unwrap();
+    let seen = said
+        .split_once(" Record: ")
+        .map(|(_, path)| path.to_owned());
+    let seen = Path::new(seen.as_deref().unwrap()).to_owned();
+    assert!(seen.to_str().unwrap().ends_with("-hang.seen.txt"), "{said}");
+    assert!(until(
+        || fs::read_to_string(&seen).is_ok_and(|text| text.contains("\nended "))
+    ));
+    emergency.shared.stand_down();
+}

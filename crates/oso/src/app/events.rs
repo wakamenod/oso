@@ -129,7 +129,7 @@ impl App {
             UserEvent::UtcOffset(offset) => self.editor.set_utc_offset(offset),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             UserEvent::Browser(told) => self.browser_told(told),
-            UserEvent::NoEmergencyCopies(problem) => self.no_emergency_copies(problem),
+            UserEvent::EmergencyNotice(notice) => self.emergency_notice(notice),
             UserEvent::Copies(event) => self.copies_event(event),
             UserEvent::Clipboard(event) => self.clipboard_event(event_loop, event),
             UserEvent::Dictation(generation, event) => self.dictation_event(generation, event),
@@ -218,11 +218,12 @@ impl App {
         self.note_logging();
     }
 
-    /// Emergency copies could not be kept, for `problem`: said, and logged at the one level
-    /// that reaches a terminal with no `RUST_LOG`.
-    fn no_emergency_copies(&mut self, problem: String) {
-        log::error!("{}", problem.escape_debug());
-        self.editor.message(problem);
+    /// What the startup check found: that emergency copies could not be kept, or that the last
+    /// run crashed or hung. Said, and logged at the one level that reaches a terminal with no
+    /// `RUST_LOG`.
+    fn emergency_notice(&mut self, notice: String) {
+        log::error!("{}", notice.escape_debug());
+        self.editor.message(notice);
     }
 
     /// The UI thread is back from a hang the watchdog wrote copies for: they are removed, and

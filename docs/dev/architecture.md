@@ -1517,7 +1517,10 @@ line naming the kind of event and the command, and never a buffer or text
 for 5 s, it writes the copies as the hook does, with `why hang`, and says so on stderr. The hook and
 the ending stand it down before they write, as they wait on purpose. Once the UI thread is back, at
 the end of its turn, it removes that hang's copies, as the text is live again, and tells the person
-to report it (step 2).
+to report it (step 2). A panic that ends the process, and a hang, also leave a crash record in
+`crashes` under the state directory (`emergency/record.rs`): where and the stack, or what hung and
+for how long, and never text. The next start's check thread announces one not yet seen, once, and
+keeps the newest 20 (step 3).
 
 Saving never touches the file until the whole new text is safely beside it. A
 command checks the buffer, ensures its final newline as an edit, and queues a job

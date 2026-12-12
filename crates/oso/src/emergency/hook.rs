@@ -6,6 +6,9 @@
 //! Must not depend on: `app`, `dispatch` or winit; a hook runs in whatever state the panic
 //! left, and gets what it needs from what was published.
 //!
+//! A panic that ends the process also leaves a crash record, holding where and the stack
+//! (ADR 0279).
+//!
 //! Copies come first and printing second. A terminal nobody reads can block a write to
 //! stderr for good (ADR 0055), so nothing else may wait on one. Printing happens on a thread of
 //! its own that this waits for only so long, and a failure to print is ignored, as a panic in a
@@ -18,9 +21,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
-use super::{Shared, Why};
+use super::{Shared, Why, record};
 
 /// How long a hook waits for its words to get out, when the process may be going. Resolving
 /// a stack in a debug build can take a second or two.
@@ -83,7 +86,25 @@ pub(super) fn on_panic(shared: &Shared, location: String, out: impl Write + Send
             shared.stand_down();
             let report = shared.write_copies(Why::Panic);
             let stack = Backtrace::force_capture();
-            let text = move || format!("oso panicked at {location}\n{stack}\n{report}");
+            let records = shared.records.clone();
+            let thread = thread::current()
+                .name()
+                .unwrap_or("the UI thread")
+                .to_owned();
+            // The record is written on the printing thread too, before it prints, under the
+            // same limit: a blocked stderr cannot keep it from the disk (ADR 0279).
+            let text = move || {
+                let stack = stack.to_string();
+                let record = records.map(|records| {
+                    let now = SystemTime::now();
+                    match record::write_panic(&records, &location, &thread, &stack, now) {
+                        Ok(path) => format!("\noso: the crash record is {}", path.display()),
+                        Err(e) => format!("\noso: wrote no crash record: {e}"),
+                    }
+                });
+                let record = record.unwrap_or_default();
+                format!("oso panicked at {location}\n{stack}\n{report}{record}")
+            };
             say_to(out, text, SAY_LIMIT);
         }
         Place::OtherThread => {
