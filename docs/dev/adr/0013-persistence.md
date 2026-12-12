@@ -1,6 +1,6 @@
 # 0013. Persistence: emergency save only
 
-- Status: Accepted
+- Status: Accepted, amended by 0279
 - Date: 2026-11-03
 
 ## Context

@@ -158,6 +158,7 @@ impl App {
         event_loop: &Loop<'_>,
         reason: QuitReason,
     ) -> QuitAnswer {
+        let _busy = self.emergency.busy(crate::emergency::Phase::Quit);
         match reason {
             // As the window's close button: through the same path, which takes nothing once
             // an exit is under way.

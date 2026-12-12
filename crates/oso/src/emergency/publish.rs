@@ -12,6 +12,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, MutexGuard, PoisonError};
 
 use oso_core::buffer::{Buffer, BufferId, ContentId, Verdict};
+use oso_core::command::{CommandId, Registry};
 use oso_core::editor::{Editor, SaveJob};
 use oso_core::rope::Rope;
 
@@ -98,9 +99,20 @@ impl Publisher {
 
     /// A command is about to run under the catch at the command boundary (ADR 0014). A panic
     /// until this is dropped costs that command and not the session, so it saves nothing.
-    pub fn enter_command(&self) -> CommandScope<'_> {
+    /// `name` is the command's, which a stall line names until the event ends (ADR 0279).
+    pub fn enter_command(&self, name: &'static str) -> CommandScope<'_> {
+        self.shared.busy.ran(name);
         self.shared.in_command.store(true, Ordering::Relaxed);
         CommandScope(&self.shared)
+    }
+
+    /// [`Publisher::enter_command`] for the command `id` of `registry`.
+    pub fn enter(&self, registry: &Registry, id: CommandId) -> CommandScope<'_> {
+        self.enter_command(
+            registry
+                .get(id)
+                .map_or("an unknown command", |command| command.name),
+        )
     }
 
     /// A command ended without panicking: the state takes in all that changed.

@@ -376,7 +376,8 @@ impl Dispatcher {
         };
         let refused = self.refused(editor, id);
         let mut ctx = Ctx::invoked(editor, invocation);
-        let boundary = self.publisher.as_ref().map(Publisher::enter_command);
+        let boundary =
+            (self.publisher.as_ref()).map(|publisher| publisher.enter(&self.registry, id));
         let result = match refused {
             Some(refused) => Err(refused),
             None => self.registry.execute(id, &mut ctx, args),

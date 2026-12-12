@@ -626,7 +626,9 @@ null text system: the cursor is drawn on the grid, and no text. See
 - **The log** is `env_logger`'s on standard error, at the levels `RUST_LOG` sets, nothing by
   default. For `oso.app`, quit it and start it again with
   `open -a oso --env RUST_LOG=… --stderr /path/to/oso.log`: an app launch keeps a name it was
-  given over the login shell's ([ADR 0187](adr/0187-oso-starts-as-a-macos-app.md)). While a buffer
+  given over the login shell's ([ADR 0187](adr/0187-oso-starts-as-a-macos-app.md)). `RUST_LOG=warn`
+  shows each event the UI thread took 250 ms or more over, with the command it ran
+  ([ADR 0279](adr/0279-a-watchdog-for-a-stuck-ui-thread.md)). While a buffer
   that may hold secrets is shown, only warnings and errors are written
   ([ADR 0078](adr/0078-load-times-and-log-lines-around-a-secret-buffer.md)). A line holds no
   buffer text, and no message to a session. One target of its own:
@@ -1499,6 +1501,12 @@ happened: outside a command on the UI thread it writes the copies before unwindi
 own so that a panic in the writer costs one buffer and a blocked stderr holds nothing up. `exiting` writes the same
 way unless the app agreed to the end (`saver::Agreement`). A copy is `<stem>.txt`, the exact text, and `<stem>.meta`, which says where it
 belongs and is renamed in last. Recovery only ever offers one ([ADR 0064](adr/0064-recovering-an-emergency-copy.md)): threads read the directory, `emergency::Offer` holds what they found and what comes of an answer, commands only queue what a person asked, and a path in a `.meta` is never used to touch a file.
+
+The UI thread also marks how long it has been handling an event (`emergency::BusyScope`, taken at
+the app's entry points in `app/events.rs`, `app/draw.rs` and `app/saves.rs`), with the last command
+that ran there, which `Publisher::enter_command` records. An event of 250 ms or more leaves a `warn`
+line naming the kind of event and the command, and never a buffer or text
+([ADR 0279](adr/0279-a-watchdog-for-a-stuck-ui-thread.md), step 1).
 
 Saving never touches the file until the whole new text is safely beside it. A
 command checks the buffer, ensures its final newline as an edit, and queues a job

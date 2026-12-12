@@ -196,7 +196,7 @@ fn the_hook_saves_only_outside_a_command_on_the_ui_thread() {
     assert_eq!(place_of(shared), Place::OutsideCommand);
 
     let publisher = emergency.publisher();
-    let boundary = publisher.enter_command();
+    let boundary = publisher.enter_command("test");
     assert_eq!(place_of(shared), Place::InCommand);
     on_panic(shared, "here:1:1".to_owned(), io::sink());
     assert!(texts(&scratch.copies()).is_empty(), "the editor runs on");
@@ -268,7 +268,7 @@ fn a_second_panic_under_one_command_writes_the_copies_as_the_process_is_going() 
     let shared = &emergency.shared;
     let publisher = emergency.publisher();
 
-    let boundary = publisher.enter_command();
+    let boundary = publisher.enter_command("test");
     on_panic(shared, "here:1:1".to_owned(), io::sink());
     assert!(texts(&scratch.copies()).is_empty(), "caught");
     on_panic(shared, "here:2:2".to_owned(), io::sink());
@@ -280,7 +280,7 @@ fn a_second_panic_under_one_command_writes_the_copies_as_the_process_is_going() 
     drop(boundary);
 
     // The next command starts afresh.
-    let boundary = publisher.enter_command();
+    let boundary = publisher.enter_command("test");
     assert_eq!(place_of(shared), Place::InCommand);
     assert!(
         !shared

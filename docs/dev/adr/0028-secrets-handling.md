@@ -1,6 +1,6 @@
 # 0028. Handling secrets in memory and on disk
 
-- Status: Accepted
+- Status: Accepted, amended by 0279
 - Date: 2026-11-03
 
 ## Context
