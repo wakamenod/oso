@@ -339,6 +339,23 @@ fn c_c_a_bang_sends_the_buffer_s_diagnostics_but_its_hints() {
 }
 
 #[test]
+fn with_no_region_a_mark_left_behind_does_not_narrow_the_diagnostics() {
+    let (mut d, mut editor) = (Dispatcher::new(), reported());
+    // `M-<` leaves the mark at the end of line 1, inactive: no region, so the whole buffer's.
+    send(&mut d, &mut editor, "C-e M-<");
+    assert!(!editor.window().selections.mark_active().is_active());
+    send(&mut d, &mut editor, "C-c a ! RET");
+    let [SessionRequest::Send { parts, .. }] = &editor.take_session_requests()[..] else {
+        panic!("{}", messages(&editor));
+    };
+    let [SendPart::Diagnostics(sent)] = &parts[..] else {
+        panic!("{parts:?}");
+    };
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].message, "mismatched types");
+}
+
+#[test]
 fn c_c_a_x_sends_the_error_at_point_its_lines_and_the_ask() {
     let (mut d, mut editor) = (Dispatcher::new(), reported());
     send(&mut d, &mut editor, "C-c a x RET");

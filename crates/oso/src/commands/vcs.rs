@@ -229,7 +229,12 @@ pub(super) fn cursor_lines(ctx: &Ctx<'_>) -> Vec<GitLines> {
         .selections
         .iter()
         .map(|selection| {
-            let range = selection.range();
+            // An inactive mark, as `M-<` leaves one, is no region: the cursor's line alone.
+            let range = if region {
+                selection.range()
+            } else {
+                selection.cursor..selection.cursor
+            };
             let first = text.offset_to_point(range.start).row;
             let mut last = text.offset_to_point(range.end).row;
             // A region that ends at a line's start does not hold that line, as Emacs's
