@@ -165,6 +165,10 @@ supported.
 The rules in detail ([ADR 0035](adr/0035-sumtree-rope-and-cell-grid.md)):
 
 - A grapheme cluster takes 1 or 2 cells, unless it goes past the limits below.
+- ASCII, kana, CJK ideographs and punctuation and full-width forms are read
+  without the grapheme segmenter where the next character is one of them too:
+  UAX #29 always breaks between two such characters (GB999), so the clusters are
+  the same.
   Emoji sequences take 2.
 - Ambiguous-width characters take 1 cell.
 - Bidi controls and invisible characters (ZWSP, ZWNJ, tag characters,
