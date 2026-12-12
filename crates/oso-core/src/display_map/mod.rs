@@ -71,6 +71,7 @@ use fold_map::FoldMap;
 pub use fold_map::{Fold, MAX_PLACEHOLDER_BYTES};
 use line_prefixes::LinePrefixes;
 pub(crate) use line_prefixes::PrefixRule;
+pub(crate) use markdown_headings::FenceState;
 use markdown_headings::MarkdownHeadings;
 pub(crate) use opened::Opened;
 pub use preedit::{Preedit, row_clusters};

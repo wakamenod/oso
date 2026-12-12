@@ -56,6 +56,7 @@ mod lines;
 mod lsp;
 mod macros;
 mod mark;
+mod markdown;
 mod menus;
 mod messages;
 mod minibuffer;
@@ -175,6 +176,7 @@ const TABLES: &[&[Command]] = &[
     popup::COMMANDS,
     macros::COMMANDS,
     mark::COMMANDS,
+    markdown::heading::COMMANDS,
     menus::COMMANDS,
     buffers::COMMANDS,
     messages::COMMANDS,

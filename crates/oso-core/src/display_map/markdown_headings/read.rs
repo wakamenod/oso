@@ -14,7 +14,7 @@ use crate::rope::Rope;
 
 /// The bytes of a line kept past its leading blanks: a fence's marks and the first word of
 /// its info string. A longer line is read as far as them.
-const HEAD: usize = 256;
+pub(super) const HEAD: usize = 256;
 
 /// The runs of the lines of `rope` from `from`, a line's start, to `to`, a line's start or the
 /// text's end. The line at `to` is read too, as the line after the last, for its underline.
@@ -196,7 +196,7 @@ impl Reader {
 /// lines `markdown-make-gfm-fence-regex` and `markdown-make-tilde-fence-regex` make: three or
 /// more marks; backticks open only if the first word after them, past a `{`, has none; and
 /// marks with nothing after them close a block of their mark opened with as many or fewer.
-fn fence(head: &[u8], more: bool) -> Option<Fence> {
+pub(super) fn fence(head: &[u8], more: bool) -> Option<Fence> {
     let mark = *head.first()?;
     if !matches!(mark, b'`' | b'~') {
         return None;

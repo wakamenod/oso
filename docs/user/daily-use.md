@@ -1835,6 +1835,20 @@ A src, example or export block in an Org file is drawn on a band of its own, fro
 `:extend t`. With `org-indent-mode` the band starts past each line's indentation. The current
 line's band is drawn over it. Quote and verse blocks have none, as in Org.
 
+## Editing Markdown
+
+In a Markdown file, these keys move by headings, as Org's do in an Org file. Each takes a count,
+and a negative one goes the other way.
+
+| Key | Moves to |
+|---|---|
+| `C-c C-n`, `C-c C-p` | The next or the previous heading; past the last, the end, and before the first, the start. |
+| `C-c C-f`, `C-c C-b` | The next or the previous heading of this one's level, stopping at the last or the first under its parent. |
+| `C-c C-u` | The heading this one is under. |
+
+A heading is one to six `#` and then a space at a line's start. A `#` line inside fenced code is
+none, and neither is an underlined heading.
+
 ## Pictures in Org and Markdown files
 
 `C-c C-x C-v` in an Org file shows the picture each link names below the link's line, as Org's

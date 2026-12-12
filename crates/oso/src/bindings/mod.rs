@@ -643,7 +643,10 @@ mod tests {
     fn the_indent_keymaps_bind_all_their_rows() {
         let registry = commands::registry();
         assert_eq!(rigid_keymap(&registry).len(), indent::RIGID.len());
-        assert_eq!(markdown_keymap(&registry).len(), markdown::MARKDOWN.len());
+        // Markdown's rows share the `C-c` prefix: count the sequences bound through it.
+        let mut markdown_bound = 0;
+        markdown_keymap(&registry).bindings(|_, _| markdown_bound += 1);
+        assert_eq!(markdown_bound, markdown::MARKDOWN.len());
         assert_eq!(rigid_commands(&registry).len(), indent::RIGID.len());
     }
 

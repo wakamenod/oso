@@ -105,6 +105,32 @@ impl Fence {
     }
 }
 
+/// Whether the lines read so far, in order from a buffer's start, leave a fenced code block
+/// open, as the index reads fences: for a reader that goes line by line instead, as Markdown's
+/// heading motion does (ADR 0286).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct FenceState(u8);
+
+impl FenceState {
+    /// The most bytes past a line's leading blanks [`FenceState::after`] reads.
+    pub(crate) const HEAD: usize = read::HEAD;
+
+    /// The state after a line whose bytes past its leading blanks (spaces and tabs) start with
+    /// `head`, at most [`FenceState::HEAD`] of them with its break and a `\r` before it left
+    /// out, `more` if more follow.
+    pub(crate) fn after(self, head: &[u8], more: bool) -> Self {
+        match read::fence(head, more) {
+            Some(fence) => Self(fence.step(self.0)),
+            None => self,
+        }
+    }
+
+    /// Whether a fenced code block is open.
+    pub(crate) fn is_open(self) -> bool {
+        self.0 != OUT
+    }
+}
+
 #[derive(Clone, Debug)]
 struct LineSummary {
     bytes: usize,
