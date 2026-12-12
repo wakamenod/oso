@@ -1674,8 +1674,11 @@ Full details are in [`security.md`](security.md).
     ([ADR 0281](adr/0281-native-sessions-carried-over-oso-restart.md), step 4): after the
     masters, at most 21 sessions' a request (`hand-over-pipes`, then `import-pipes` before
     `import-terminals`), with `native_carried[]` in the state, and only to a new instance that
-    says `native_pipes`. Over `oso-restart`'s pair they go as `take-pipes` lines. No instance
-    says it or carries them until steps 5a and 5b.
+    says `native_pipes`. Over `oso-restart`'s pair they go as `take-pipes` lines. The new
+    instance takes each session over (`app/sessions/hosting/native/adopt.rs`): its transcript
+    read again, then its stream where the instance before stopped, its cards made again from
+    the CLI's own lines; one that fails a check is resumed instead. No instance says
+    `native_pipes` until step 5a-2, nor carries a session until step 5b.
   - The same state and order carry the installed oso over `oso-restart`; see "Restarting the
     installed oso" above.
 - **Control socket:** agents can send keys, run commands, read state and take

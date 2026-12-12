@@ -141,6 +141,15 @@ impl Remote {
         }
     }
 
+    /// Its process came over `oso-restart` connected as `id` (ADR 0281): on, as the instance
+    /// before had it, with no request of this one's, and no row says so again.
+    pub fn carried_on(&mut self, id: RemoteId) {
+        self.phase = Phase::On;
+        self.begun = true;
+        self.enabled.id = Some(id);
+        self.row = Some(Phase::On);
+    }
+
     /// Its start thread blocked it after all: off, as it is told from the process's start; what
     /// the stream said meanwhile is judged so. Whether the canary says so.
     pub fn start_blocked(&mut self) -> bool {

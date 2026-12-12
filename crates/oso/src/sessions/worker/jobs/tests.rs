@@ -484,7 +484,7 @@ fn the_look_for_stranded_sessions_runs_apart_and_finds_a_gone_worktrees() {
 fn a_native_start_is_told_idle_at_once() {
     let mut core = core();
     let t0 = Instant::now();
-    let found = core.handle(Job::StartStream(1), t0);
+    let found = core.handle(Job::StartStream(1, None), t0);
     assert_eq!(states(&found), [State::Idle]);
     assert!(
         !found
@@ -501,12 +501,12 @@ fn a_native_start_is_told_idle_at_once() {
 fn a_native_resume_after_its_exit_is_told_idle_again() {
     let mut core = core();
     let t0 = Instant::now();
-    core.handle(Job::StartStream(1), t0);
+    core.handle(Job::StartStream(1, None), t0);
     core.handle(Job::Stream(1, Target::Working), t0 + ms(10));
     core.handle(Job::Stream(1, Target::Idle { visible: true }), t0 + ms(20));
     let exited = core.handle(Job::Exited(1, Exit::Stopped), t0 + ms(30));
     assert_eq!(states(&exited), [State::Stopped]);
-    let resumed = core.handle(Job::StartStream(1), t0 + ms(40));
+    let resumed = core.handle(Job::StartStream(1, None), t0 + ms(40));
     assert_eq!(states(&resumed), [State::Idle]);
 }
 
@@ -516,7 +516,7 @@ fn a_native_resume_after_its_exit_is_told_idle_again() {
 fn a_native_start_with_a_message_works_after_its_idle_word() {
     let mut core = core();
     let t0 = Instant::now();
-    let mut found = core.handle(Job::StartStream(1), t0);
+    let mut found = core.handle(Job::StartStream(1, None), t0);
     found.extend(core.handle(Job::Stream(1, Target::Working), t0));
     assert_eq!(states(&found), [State::Idle, State::Working]);
     assert!(

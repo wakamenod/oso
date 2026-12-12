@@ -154,16 +154,16 @@ impl App {
             }
             Op::HandOverTerminals { generation } => self.hand_over_terminals(generation, &passed),
             Op::ImportTerminals { count } => self.before_gone(count, passed),
-            // A session's pipes go only to and from the process that started this instance, as
-            // the masters do. No export carries a native session running before ADR 0281's
-            // step 5b, and no import takes one before step 5a: what came with an ask closes as
-            // it is answered.
-            Op::HandOverPipes { .. } | Op::ImportPipes { .. } if !passed.parent => {
+            // A session's pipes come only from the process that started this instance, as the
+            // masters do (ADR 0281).
+            Op::ImportPipes { first, count } => self.native_pipes_imported(first, count, passed),
+            // A session's pipes go only to the process that started this instance. No export
+            // carries a native session running before ADR 0281's step 5b: what came with an ask
+            // closes as it is answered.
+            Op::HandOverPipes { .. } if !passed.parent => {
                 Err("a session's pipes go only to the process that started this instance".into())
             }
-            Op::HandOverPipes { .. } | Op::ImportPipes { .. } => {
-                Err("no native session is carried running".into())
-            }
+            Op::HandOverPipes { .. } => Err("no native session is carried running".into()),
             #[cfg(feature = "dev")]
             Op::CheckHandover { terminals } => self.check_handover(terminals, passed.parent),
             Op::ImportState(state) => {

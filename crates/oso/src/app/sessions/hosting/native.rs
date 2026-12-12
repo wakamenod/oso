@@ -49,6 +49,7 @@
 //!   native session comes back at oso's next start as a native buffer with no process.
 
 mod adding;
+mod adopt;
 mod buffer;
 mod carrier;
 mod compacting;
@@ -96,6 +97,7 @@ use std::ops::Range;
 use oso_core::buffer::BufferId;
 use oso_core::project::ProjectId;
 
+pub(in crate::app) use self::adopt::CarriedNative;
 pub(in crate::app) use self::composer::Placeholder;
 use self::drawing::{draw, put_tail};
 use self::note::NativeState;
@@ -387,7 +389,7 @@ impl App {
             directory.display()
         ));
         if let Some(worker) = &self.sessions {
-            worker.send(Job::StartStream(key));
+            worker.send(Job::StartStream(key, None));
         }
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return false;
@@ -445,6 +447,7 @@ impl App {
     pub(in crate::app) fn native_reported(&mut self, key: SessionKey, out: Out) {
         match out {
             Out::Events(mut events) => {
+                self.drop_adopted_repeats(key, &mut events);
                 self.keep_native_pictures(key, pictures::of_events(&mut events));
                 self.native_background(key, &events);
                 self.native_pull_created(key, &events);
@@ -459,6 +462,7 @@ impl App {
             Out::Asked(requested) => self.native_asked(key, *requested),
             Out::Paused { .. } => self.native_paused(key),
             Out::Ended { status, stderr } => {
+                let status = self.carried_end(key, status);
                 if self.hosting.natives.remotes.ending.remove(&key) {
                     self.sessions_touched();
                 }
@@ -571,19 +575,6 @@ impl App {
         }
         // A call the session asks about may have shown.
         self.sync_permissions();
-    }
-
-    /// Notes on native session `key`'s buffer whether `events` last listed background work, for
-    /// `oso-restart`'s question (ADR 0165, part 4b). O(events).
-    fn native_background(&mut self, key: SessionKey, events: &[Event]) {
-        let last = (events.iter().rev()).find_map(|event| match event {
-            Event::Background { tasks } => Some(*tasks > 0),
-            _ => None,
-        });
-        if let (Some(background), Some(native)) = (last, self.hosting.natives.map.get(&key)) {
-            self.editor
-                .set_session_background(native.buffer, background);
-        }
     }
 
     /// Gives the sessions worker `target` for native session `key`, as its stream says it.

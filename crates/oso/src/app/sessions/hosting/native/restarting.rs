@@ -53,6 +53,8 @@ pub(in crate::app) struct Resuming {
     pub(super) reported: Option<Instant>,
     /// The windows that show a transcript again, until the record is read (part 4c-2).
     pub(super) windows: super::windows::Carried,
+    /// The sessions the state carries running, and their pipes (ADR 0281).
+    pub(super) adopting: super::adopt::Adopting,
 }
 
 impl App {
@@ -231,6 +233,7 @@ impl App {
         let resuming = &mut self.hosting.natives.resuming;
         if !gone {
             resuming.resumes.clear();
+            self.natives_carried_running_dropped();
             return;
         }
         resuming.gone = true;
@@ -240,10 +243,11 @@ impl App {
     /// The new instance: once the instance before has gone and the record is read, resumes
     /// each session the state names that the record has as a stopped native one.
     pub(in crate::app) fn resume_natives_carried(&mut self) {
-        let resuming = &self.hosting.natives.resuming;
-        if !resuming.gone || resuming.resumes.is_empty() || !self.hosting.adopting.recalled {
+        if !self.hosting.natives.resuming.gone || !self.hosting.adopting.recalled {
             return;
         }
+        // Those carried running first: one that cannot be taken over resumes with the rest.
+        self.adopt_natives_carried();
         for resume in std::mem::take(&mut self.hosting.natives.resuming.resumes) {
             let key = (self.hosting.table.iter())
                 .find(|session| session.id.as_str() == resume.id)
@@ -261,7 +265,7 @@ impl App {
     /// Resumes native session `key` as `resume` says; its transcript says so once it runs. The mode,
     /// model and effort carried are the session's whether it resumes or not, as they were
     /// before the restart, and its next resume starts with them: a refusal names the mode.
-    fn resume_native_carried(&mut self, key: SessionKey, resume: &NativeResume) {
+    pub(super) fn resume_native_carried(&mut self, key: SessionKey, resume: &NativeResume) {
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.mode = ModeState::restarted(resume.mode);
             native.choice = Choice::restarted(resume.model.as_deref(), resume.effort.as_deref());

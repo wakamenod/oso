@@ -343,3 +343,27 @@ fn a_request_goes_on_with_its_block_after_the_events_before_it() {
         ]
     );
 }
+
+/// A card carried over `oso-restart` is made again from the CLI's own line, as the reader
+/// makes a live one, for the process that asked (ADR 0281); any other line is none.
+#[test]
+fn a_carried_ask_is_read_as_a_live_one() {
+    let line = json!({
+        "type": "control_request",
+        "request_id": "q7",
+        "request": {
+            "subtype": "can_use_tool",
+            "tool_name": "Bash",
+            "input": { "command": "make" },
+            "tool_use_id": "t7",
+        },
+    })
+    .to_string();
+    let requested = super::asked(line.as_bytes(), 42).unwrap();
+    assert_eq!(
+        (requested.asked.request_id.as_str(), requested.pid),
+        ("q7", 42)
+    );
+    assert!(matches!(requested.made, Made::Call(_)));
+    assert!(super::asked(br#"{"type":"system","subtype":"status"}"#, 42).is_none());
+}

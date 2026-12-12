@@ -192,3 +192,18 @@ impl App {
         }
     }
 }
+
+impl App {
+    /// Notes on native session `key`'s buffer whether `events` last listed background work, for
+    /// `oso-restart`'s question (ADR 0165, part 4b). O(events).
+    pub(super) fn native_background(&mut self, key: SessionKey, events: &[Event]) {
+        let last = (events.iter().rev()).find_map(|event| match event {
+            Event::Background { tasks } => Some(*tasks > 0),
+            _ => None,
+        });
+        if let (Some(background), Some(native)) = (last, self.hosting.natives.map.get(&key)) {
+            self.editor
+                .set_session_background(native.buffer, background);
+        }
+    }
+}

@@ -441,3 +441,14 @@ fn text_that_holds_the_lines_is_text() {
         assert!(!matches!(event, Event::User(user) if user.came != Came::AsSaid));
     }
 }
+
+/// A process carried over `oso-restart` connected (ADR 0281) is on, as the instance before had
+/// it: marked, and what a later restart carries again.
+#[test]
+fn a_carried_connected_process_is_on() {
+    let id = crate::sessions::native::wire::remote::RemoteId::read("cse_abc123").unwrap();
+    let mut remote = Remote::default();
+    remote.carried_on(id.clone());
+    assert_eq!(remote.mark(), Some("⇄ claude.ai"));
+    assert_eq!(remote.carried(), Some(&id));
+}
