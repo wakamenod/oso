@@ -4,8 +4,8 @@
 //!
 //! Must not depend on: `app`; the caller gives the UI thread through `post`.
 //!
-//! - It speaks first, once its window is up: [`HELLO`], naming the state versions it reads and
-//!   its terminal library.
+//! - It speaks first, once its window is up: [`HELLO`], naming the state versions it reads, its
+//!   terminal library, and on Unix that it takes running native sessions over (`native_pipes`).
 //! - Each ask of the instance going is answered. The masters that come with
 //!   [`TAKE_MASTERS`], and the pipes of the native sessions carried running that come with
 //!   [`TAKE_PIPES`] (ADR 0281), are held, not read: the terminals and the sessions take them
@@ -47,15 +47,21 @@ const GONE_LOOK: Duration = Duration::from_millis(50);
 /// How long the UI thread may take to answer.
 const UI_TIME: Duration = Duration::from_secs(30);
 
-/// Reads the pair from the instance going, `parent`, and asks the UI thread through `post`.
-/// Returns once the restart is over.
-fn serve(mut pair: Pair, parent: u32, post: impl Fn(Asked) -> bool) {
-    let hello = json!({
+/// What this instance says first: its process id, the state versions it reads, its terminal
+/// library, and whether it takes running native sessions over (ADR 0281).
+pub(in crate::carry) fn hello() -> Value {
+    json!({
         "pid": std::process::id(),
         "state_versions": [OLDEST_STATE, STATE_VERSION],
         "terminal_library": oso_term::Terminal::library(),
-    });
-    if let Err(e) = pair.send(HELLO, hello, &[], ASK_TIME) {
+        "native_pipes": super::native_carried::native_pipes(),
+    })
+}
+
+/// Reads the pair from the instance going, `parent`, and asks the UI thread through `post`.
+/// Returns once the restart is over.
+fn serve(mut pair: Pair, parent: u32, post: impl Fn(Asked) -> bool) {
+    if let Err(e) = pair.send(HELLO, hello(), &[], ASK_TIME) {
         log::warn!("oso-restart: cannot reach the instance before: {e}");
         return;
     }

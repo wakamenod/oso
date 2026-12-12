@@ -51,13 +51,20 @@ impl App {
 
     /// After each event: the read of each stopped session's earlier turns whose buffer a
     /// window shows now for the first time starts. With none to read, no window is looked at.
+    /// Not of one carried running: its takeover reads them, its last turn under way (ADR 0281),
+    /// where this read would end that turn, as no process of its own runs it.
     pub(in crate::app) fn stopped_pasts_due(&mut self) {
         let natives = &self.hosting.natives.map;
         if !(natives.values()).any(|native| native.stopped_past == StoppedPast::Unread) {
             return;
         }
+        let (table, adopting) = (&self.hosting.table, &self.hosting.natives.resuming.adopting);
+        let carried = |key: &SessionKey| {
+            (table.get(*key)).is_some_and(|session| adopting.holds(session.id.as_str()))
+        };
         let shown: Vec<SessionKey> = (natives.iter())
             .filter(|(_, native)| native.stopped_past == StoppedPast::Unread)
+            .filter(|(key, _)| !carried(key))
             .filter(|(_, native)| {
                 (self.editor.windows()).any(|window| window.buffer() == native.buffer)
             })

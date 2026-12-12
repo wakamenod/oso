@@ -1681,8 +1681,9 @@ Full details are in [`security.md`](security.md).
     says `native_pipes`. Over `oso-restart`'s pair they go as `take-pipes` lines. The new
     instance takes each session over (`app/sessions/hosting/native/adopt.rs`): its transcript
     read again, then its stream where the instance before stopped, its cards made again from
-    the CLI's own lines; one that fails a check is resumed instead. No instance says
-    `native_pipes` until step 5a-2, nor carries a session until step 5b.
+    the CLI's own lines; one that fails a check is resumed instead. On Unix, the new
+    instance's hello and `version` say `native_pipes`; no instance carries a session until
+    step 5b.
   - The same state and order carry the installed oso over `oso-restart`; see "Restarting the
     installed oso" above.
 - **Control socket:** agents can send keys, run commands, read state and take

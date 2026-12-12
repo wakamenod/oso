@@ -592,6 +592,7 @@ mod status;
 mod stopped_waiting;
 mod suggest;
 mod switch;
+mod taken_over;
 mod todo;
 mod windmove;
 mod windows;

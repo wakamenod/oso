@@ -196,6 +196,9 @@ pub struct Rows {
     /// The messages from another session that came while the turn under way ran, in their
     /// order: each starts a turn of its own, which folds with the turn's result (ADR 0200).
     splits: Vec<usize>,
+    /// The next read of the earlier turns leaves the last one under way: its process came over
+    /// `oso-restart` running it (ADR 0281), and its stream ends it.
+    goes_on: bool,
 }
 
 /// A block that started: its message's id, its index, its row and its place in the row; for
@@ -225,6 +228,7 @@ impl Rows {
             turn_from: 0,
             anchors: Vec::new(),
             splits: Vec::new(),
+            goes_on: false,
         }
     }
 
@@ -526,6 +530,7 @@ impl Rows {
             }
         }
         changes.extend(self.unfinish_turn());
+        self.goes_on = false;
         self.sending_turn_ended();
         // What the turn did folds to one line, before its result (ADR 0200).
         let from = std::mem::replace(&mut self.turn_from, self.rows.len() + 1);

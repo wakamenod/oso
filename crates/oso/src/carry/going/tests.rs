@@ -392,3 +392,23 @@ fn pipes_refused_short_or_not_taken_keep_this_instance() {
         assert!(!here.log.iter().any(|line| line.starts_with("here exit")));
     }
 }
+
+/// What a new instance of this build says first reads as itself: the versions it reads, and on
+/// Unix that it takes running native sessions over; any `native_pipes` but 1 is no (ADR 0281).
+#[cfg(unix)]
+#[test]
+fn this_builds_hello_says_it_takes_running_sessions_over_on_unix() {
+    let Value::Object(mut fields) = crate::carry::coming::hello() else {
+        panic!("an object");
+    };
+    let hello = super::start::read_hello(&fields).unwrap();
+    assert_eq!(hello.versions.1, STATE_VERSION);
+    assert_eq!(hello.native_pipes, cfg!(unix));
+    for other in [json!(2), json!(true), json!("1"), Value::Null] {
+        fields.insert("native_pipes".into(), other.clone());
+        assert!(
+            !super::start::read_hello(&fields).unwrap().native_pipes,
+            "{other}"
+        );
+    }
+}

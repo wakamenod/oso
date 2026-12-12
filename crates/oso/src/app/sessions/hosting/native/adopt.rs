@@ -74,6 +74,12 @@ pub(in crate::app) struct Adopting {
 }
 
 impl Adopting {
+    /// Whether session `id` is carried running, to be taken over once the instance before has
+    /// gone, or is being taken over.
+    pub(in crate::app::sessions::hosting::native) fn holds(&self, id: &str) -> bool {
+        (self.carried.iter()).any(|carried| carried.entry.resume.id == id)
+    }
+
     /// Takes `fds`, the pipes of the carried sessions `first` to `first + count`, three each:
     /// refused, and they close, unless each of those sessions is carried and has none yet.
     fn take_pipes(
@@ -218,9 +224,11 @@ impl App {
             sent,
             rest,
         } = carried;
-        // Its conversation went on in the instance before: what follows its rows is read.
+        // Its conversation went on in the instance before: what follows its rows is read, the
+        // turn under way left open, as its process runs it on.
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.may_have_gone_on = true;
+            native.rows.turn_goes_on(entry.turn.running);
         }
         let id = (self.hosting.table.get(key)).map(|session| session.id.clone());
         let past = id.and_then(|id| self.native_wants_past(key, &id));
@@ -410,6 +418,9 @@ impl App {
     /// no failure; it says so.
     pub(super) fn carried_end(&mut self, key: SessionKey, status: Option<i32>) -> Option<i32> {
         let carried = (self.hosting.table.get(key)).is_some_and(|session| session.carried);
+        if let Some(native) = self.hosting.natives.map.get_mut(&key).filter(|_| carried) {
+            native.rows.turn_goes_on(false);
+        }
         if !carried || status.is_some() {
             return status;
         }

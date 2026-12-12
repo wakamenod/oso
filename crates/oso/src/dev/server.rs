@@ -274,6 +274,8 @@ fn version() -> Value {
         "pid": std::process::id(),
         // Which terminals' snapshots this build reads (ADR 0120, step 11).
         "terminal_library": oso_term::Terminal::library(),
+        // Whether it takes running native sessions over (ADR 0281).
+        "native_pipes": crate::carry::native_carried::native_pipes(),
     })
 }
 
@@ -290,6 +292,13 @@ mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::thread;
     use std::time::{Duration, Instant};
+
+    /// `version` tells `oso dev` that this build takes running native sessions over, as the
+    /// hello tells `oso-restart` (ADR 0281).
+    #[test]
+    fn the_version_says_this_build_takes_running_sessions_over() {
+        assert_eq!(super::version()["native_pipes"], 1);
+    }
 
     /// A fake UI thread: answers keys with their count, state with a fixed
     /// value, commands with an error or their name, and text with as many

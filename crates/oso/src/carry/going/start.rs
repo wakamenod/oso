@@ -232,6 +232,22 @@ impl NewInstance {
     }
 }
 
+/// What a new instance's [`HELLO`] says of it, from its `fields`.
+#[cfg(unix)]
+pub(super) fn read_hello(fields: &serde_json::Map<String, Value>) -> Result<Hello, String> {
+    let versions = &fields["state_versions"];
+    let version = |at: usize| versions.get(at).and_then(Value::as_u64);
+    let (Some(oldest), Some(newest)) = (version(0), version(1)) else {
+        return Err("it named no state versions".into());
+    };
+    Ok(Hello {
+        versions: (oldest, newest),
+        library: fields["terminal_library"].as_str().map(str::to_owned),
+        // Only the number 1: any other is no, so that a later meaning is never misread.
+        native_pipes: fields.get("native_pipes").and_then(Value::as_u64) == Some(1),
+    })
+}
+
 #[cfg(unix)]
 impl There for NewInstance {
     fn hello(&mut self) -> Result<Hello, String> {
@@ -243,18 +259,7 @@ impl There for NewInstance {
         if message.say != HELLO {
             return Err("it said something else first".into());
         }
-        let versions = &message.fields["state_versions"];
-        let version = |at: usize| versions.get(at).and_then(Value::as_u64);
-        let (Some(oldest), Some(newest)) = (version(0), version(1)) else {
-            return Err("it named no state versions".into());
-        };
-        Ok(Hello {
-            versions: (oldest, newest),
-            library: message.fields["terminal_library"]
-                .as_str()
-                .map(str::to_owned),
-            native_pipes: message.fields.get("native_pipes").and_then(Value::as_u64) == Some(1),
-        })
+        read_hello(&message.fields)
     }
 
     fn ask(

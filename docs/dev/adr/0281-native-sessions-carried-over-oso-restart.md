@@ -427,8 +427,9 @@ writes `native_carried` yet: steps 5a and 5b do. Until then every restart runs a
 
 Built on 2026-12-12. The author chose (a) for questions 1 and 4 of step 5a's plan, and oso-2's
 orchestrator (a) for questions 2 and 3, on 2026-12-12; step 5a is split in two. In 5a-1 the
-app takes over what a state sent by its parent carries running, but no instance says
-`native_pipes` yet (5a-2), and none exports `native_carried` (5b): nothing is taken over in use.
+app takes over what a state sent by its parent carries running, but no instance said
+`native_pipes` until 5a-2, and none exports `native_carried` until 5b: nothing is taken over in
+use.
 
 - **(Q1 a) The to-do strip.** The `todo` item holds the CLI's own lines of the last to-do
   call and its result, one a line, read again through the strip's `apply`. Task lists, which
@@ -463,6 +464,39 @@ app takes over what a state sent by its parent carries running, but no instance 
   there by the process and start time alone.
 - **Its end.** A carried process ends with no status: the session says "claude ended: it came
   over oso-restart, so how is not known." and stops, not failed.
+
+## Step 5a-2, as built: the new instance says it takes sessions over
+
+Built on 2026-12-12. The new instance's hello on `oso-restart`'s pair, and `version` on the dev
+socket that `oso dev` reads, say `native_pipes: 1` (`carry::native_carried::native_pipes`), on
+Unix only: elsewhere a carried process's pipes cannot be read, and the field is null. The
+instance going reads only the number 1 as yes, so that a later meaning is never misread. Saying
+it changes nothing in use yet: the export reads no flag and writes no `native_carried` until
+5b, so each session still ends and resumes as part 4c's do.
+
+- **End to end** (`sessions::native::taken_over`; the name `adopt` was taken by part 4e's
+  flow). The flow drives the two instances as `oso dev`'s supervisor does. The instance going
+  does not hand over its own process until 5b, so the flow starts the session's process
+  itself, a fake, and carries it in the state in place of the session's resume, with one open
+  ask. The new instance says `native_pipes`. Then the ask comes back as a request whose answer
+  goes to the same process, the stream goes on, the next message goes there too, nothing
+  resumes, and the end with no status says so and is no failure. With no pipes passed, the
+  process gets `SIGTERM` and the session resumes with `--resume` in its mode.
+- **What it found.** Reading a session's earlier turns ended the last one, as no process ran
+  it: its calls unfinished and the turn folded. A taken-over session's process does run it, so
+  an open ask never found its call and was never shown. A session taken over with a turn under
+  way now has its last earlier turn left open (`Rows::turn_goes_on`): its calls wait, and the
+  stream's result ends and folds it as a live turn's. A read given up, a turn's end, or the
+  process's end forgets it.
+- **And a stopped session's read.** The new instance shows the session again before the
+  instance going has gone, and a stopped session shown reads its earlier turns (part 5c), as
+  no process runs them, so that read ended the turn too, and the takeover's read only followed
+  it. A session the state carries running reads none as stopped: its takeover reads them all
+  (`Adopting::holds`), or its resume, if it is not taken over.
+- **No `initialize` again.** The new instance sends none: the answer the state carries
+  (`control`) is read again, and with none, the CLI's own answer, if it comes on the stream, is
+  still taken by its fixed id, after the wait too. With none in 10 s, tier 2 is off, as in the
+  instance before.
 
 ## Changes to accepted ADRs
 
