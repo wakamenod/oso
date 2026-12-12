@@ -10,7 +10,7 @@ use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "load-theme",
-        doc: "Draw with the theme named in a prompt, which completes over the themes.\n\nThe choice is remembered for the next start, until `[theme] default` in config.toml changes.",
+        doc: "Draw with the theme named in a prompt, which completes over the themes.\n\nWhile the prompt is open, the frame is drawn in the theme selected; `RET` keeps it, and any other way out draws the theme from before. The choice is remembered for the next start, until `[theme] default` in config.toml changes.",
         args: ArgSpec::Theme {
             prompt: "Load theme: ",
             history: "theme",

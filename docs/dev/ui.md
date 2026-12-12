@@ -1194,8 +1194,11 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 [ADR 0089](adr/0089-built-in-themes-switched-at-run-time.md):
 
 - Three themes: `dark` (near-black, the default), `light`, and `dusk` (dark grey).
-- `M-x load-theme` picks one through a completion. `<f5>` (`toggle-theme`) switches between
-  `dark` and `light`, or the pair `[theme] pair` names in `config.toml`.
+- `M-x load-theme` picks one through a completion. It opens on the current theme and draws the
+  frame in the theme selected; `RET` keeps it, and any other way out draws the theme from
+  before ([ADR 0291](adr/0291-load-theme-previews-the-selected-theme.md)). `<f5>`
+  (`toggle-theme`) switches between `dark` and `light`, or the pair `[theme] pair` names in
+  `config.toml`.
 - The choice is remembered across starts, and wins over `[theme] default` until that name
   changes ([ADR 0108](adr/0108-the-user-configuration-file.md)). oso does not follow the OS's
   dark or light appearance.

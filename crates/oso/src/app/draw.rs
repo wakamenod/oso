@@ -562,10 +562,12 @@ impl App {
     }
 }
 
-/// Draws in the theme the editor names, from this frame on. A switch costs this frame only: nothing is
-/// shaped again (ADR 0089). The editor's names are the renderer's, so it never refuses one.
+/// Draws in the theme the editor names, from this frame on: the one chosen, or the one
+/// `load-theme`'s prompt selects (ADR 0291). A switch costs this frame only: nothing is shaped
+/// again (ADR 0089), and moving through the prompt's list switches at most once a frame. The
+/// editor's names are the renderer's, so it never refuses one.
 fn take_theme(view: &mut View, editor: &Editor, terminals: &super::terminals::Host) {
-    let wanted = editor.theme_name();
+    let wanted = editor.drawn_theme_name();
     let Some(name) = wanted.filter(|_| wanted != view.theme) else {
         return;
     };
@@ -573,7 +575,7 @@ fn take_theme(view: &mut View, editor: &Editor, terminals: &super::terminals::Ho
         Some(_) => view.theme = Some(name),
         None => debug_assert!(false, "the renderer has no theme named {name}"),
     }
-    super::terminals::retheme(&terminals.map, &terminals.palettes, editor.theme());
+    super::terminals::retheme(&terminals.map, &terminals.palettes, editor.drawn_theme());
 }
 
 /// Where a frame that started at `started` and was handed to the renderer at `rendering` spent

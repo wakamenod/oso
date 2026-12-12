@@ -121,7 +121,10 @@ impl App {
             return false;
         };
         // A theme switched while it started is the one it answers colour queries from.
-        terminal.set_palette(palette_of(&self.terminals.palettes, self.editor.theme()));
+        terminal.set_palette(palette_of(
+            &self.terminals.palettes,
+            self.editor.drawn_theme(),
+        ));
         hosted.install(terminal);
         let waiting = std::mem::take(&mut hosted.waiting);
         // Its first snapshot may be in flight already, its wake spent before it was installed.
@@ -170,7 +173,7 @@ impl App {
 
     /// The theme's colours as a terminal's engine takes them.
     pub(in crate::app) fn terminal_palette(&self) -> oso_term::Palette {
-        palette_of(&self.terminals.palettes, self.editor.theme())
+        palette_of(&self.terminals.palettes, self.editor.drawn_theme())
     }
 
     /// The start thread found the shell and started the terminal, or could not.

@@ -166,7 +166,8 @@ impl App {
 
     /// Draws each icon again for the theme drawn in, if it is not the one they were drawn for.
     fn follow_theme(&mut self) {
-        let index = self.editor.theme();
+        // The theme `load-theme`'s prompt selects too (ADR 0291).
+        let index = self.editor.drawn_theme();
         if (self.browser.saved.icons.backdrop()).is_some_and(|(drawn, _)| drawn == index) {
             return;
         }
