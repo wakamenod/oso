@@ -1859,6 +1859,23 @@ keeps its colons, `:--`, `:-:` and `--:`, and they say how the column's cells ar
 with fewer cells get empty ones. The cursor stays in its cell, and one `C-z` takes it all back.
 A table is the lines around the cursor that start with `|`; one inside fenced code is none.
 
+`C-c '` opens the fenced code block at the cursor in a buffer of its own, such as
+`*Code: README.md [rust]*`, in the mode the word after the opening fence names, so you edit the
+code with that language's keys and highlighting. The fence's indentation is taken off and put
+back. In that buffer:
+
+| Key | Does |
+|---|---|
+| `C-c '` | Writes the code back into the block and goes back there, at the same place in the code. |
+| `C-x C-s` | Writes the code back and stays. Nothing goes to disk: save the Markdown file for that. |
+| `C-c C-k` | Drops the buffer and writes nothing back. |
+
+Writing back is one `C-z` in the Markdown file. If the block was changed there since it was
+opened, writing back refuses and says so. When the code holds a run of backticks as long as the
+fence, both fences get longer so that the block still ends where it should. `C-c '` on a block
+that is open already goes to its buffer. A restart waits until the buffer is written back or
+dropped, as for any buffer with no file. oso never runs a block's code.
+
 ## Pictures in Org and Markdown files
 
 `C-c C-x C-v` in an Org file shows the picture each link names below the link's line, as Org's

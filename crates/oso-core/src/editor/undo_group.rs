@@ -4,10 +4,27 @@
 //!
 //! Must not depend on: `command`, `keymap`, or the host's window, threads or I/O.
 
-use super::{Editor, UndoScope};
+use super::Editor;
 use crate::buffer::{Buffer, BufferId, EditError};
 use crate::selection::SelectionSet;
 use crate::undo::Opening;
+
+/// The undo group of the command running.
+pub(super) struct UndoScope {
+    /// The buffer the selected window showed when it began, with the cursors.
+    pub(super) before: (BufferId, SelectionSet),
+    /// The buffers this command edited, each with its newest group open.
+    pub(super) touched: Vec<BufferId>,
+    /// The command allowed its edits to join the previous command's group.
+    pub(super) join: bool,
+    /// Its host kept it a step of its own, whatever the command asks.
+    pub(super) apart: bool,
+    /// The command undid or redid something.
+    pub(super) crossed: bool,
+    /// The command only moved the cursors as typing does, over a closer typed before
+    /// (ADR 0218), and the typing before it may still join what comes next.
+    pub(super) join_kept: bool,
+}
 
 impl Editor {
     /// Opens the undo group of a command. The dispatcher calls it before it

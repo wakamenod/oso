@@ -273,6 +273,15 @@ impl Keymaps {
         (layers, if cancels && pending { CANCEL } else { key })
     }
 
+    /// The keys of `buffer`'s major mode, the selected one, or a code block's edit buffer's in
+    /// their place (ADR 0286).
+    fn major<'a>(&'a self, editor: &Editor, buffer: &Buffer) -> Option<&'a Keymap> {
+        match editor.code_block_source(editor.current().0.buffer()) {
+            Some(_) => Some(self.modes.code_block()),
+            None => self.modes.keys(buffer),
+        }
+    }
+
     /// The keymaps active now. A question's keys take the global keymap's place, so that
     /// no other key reaches a command, and a prompt's go above it (ADR 0072), a completion's
     /// with them (ADR 0076), and a draft's in their place (ADR 0122). So do isearch's, and a
@@ -321,7 +330,7 @@ impl Keymaps {
                 &self.buffer_float
             };
             return Layers {
-                major: self.modes.keys(buffer),
+                major: self.major(editor, buffer),
                 ..Layers::global(own)
             };
         }
@@ -364,7 +373,7 @@ impl Keymaps {
                 _ => Some(&self.minibuffer),
             }
         } else {
-            self.modes.keys(buffer)
+            self.major(editor, buffer)
         };
         Layers {
             minor,

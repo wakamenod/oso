@@ -20,8 +20,9 @@ use crate::bindings;
 pub(super) struct Modes {
     /// The keys of the list of emergency copies, and of a buffer showing one (ADR 0064).
     copy: [Keymap; 2],
-    /// Markdown's own keys, above the global ones in a Markdown buffer.
-    markdown: Keymap,
+    /// Markdown's own keys, above the global ones in a Markdown buffer, and a code block's edit
+    /// buffer's, in place of its mode's (ADR 0286).
+    markdown: [Keymap; 2],
     /// image-mode's own keys, above the global ones in an image-mode buffer, and a picture's
     /// file's shown as text by `C-c C-c`, above its mode's (ADR 0231).
     image: [Keymap; 2],
@@ -120,7 +121,7 @@ impl Modes {
         let space_delete = Keymap::from_table(registry, delete).unwrap_or_default();
         Self {
             copy: [list, copy],
-            markdown: bindings::markdown_keymap(registry),
+            markdown: bindings::markdown_keymaps(registry),
             image,
             pdf,
             org: [
@@ -177,10 +178,10 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 52] {
+    pub(super) fn all(&self) -> [&Keymap; 53] {
         let Self {
             copy: [list, copy],
-            markdown,
+            markdown: [markdown, code_block],
             image: [image, image_text],
             pdf: [pdf, pdf_outline, pdf_occur],
             org: [org, tangle],
@@ -228,6 +229,7 @@ impl Modes {
             list,
             copy,
             markdown,
+            code_block,
             image,
             image_text,
             pdf,
@@ -278,6 +280,11 @@ impl Modes {
             enghi,
             help,
         ]
+    }
+
+    /// A code block's edit buffer's keys, in place of its mode's (ADR 0286).
+    pub(super) fn code_block(&self) -> &Keymap {
+        &self.markdown[1]
     }
 
     /// The keys of `buffer`'s major mode, above the global ones, if it has its own.
@@ -341,7 +348,7 @@ impl Modes {
             Mode::ReviewMessage => Some(&self.review_message),
             Mode::ReviewFiles => Some(&self.review_files),
             Mode::ReviewCommits => Some(&self.review_commits),
-            Mode::Markdown => Some(&self.markdown),
+            Mode::Markdown => Some(&self.markdown[0]),
             Mode::Org => Some(&self.org[0]),
             Mode::Tangle => Some(&self.org[1]),
             Mode::Brief => Some(&self.worktrees[0]),

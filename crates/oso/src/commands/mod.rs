@@ -176,6 +176,7 @@ const TABLES: &[&[Command]] = &[
     popup::COMMANDS,
     macros::COMMANDS,
     mark::COMMANDS,
+    markdown::code_block::COMMANDS,
     markdown::heading::COMMANDS,
     markdown::table::COMMANDS,
     menus::COMMANDS,
@@ -661,6 +662,8 @@ mod tests {
         // (ADR 0246, PR 8).
         "org-toggle-inline-images",
         "markdown-toggle-inline-images",
+        // Drops what the person typed in a code block's buffer (ADR 0286).
+        "markdown-code-block-abort",
         "native-session-visit",
         "native-session-visit-pick",
         // A native session's composer, queue and permission card: the person's message and

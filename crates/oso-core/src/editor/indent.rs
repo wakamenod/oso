@@ -48,6 +48,7 @@ pub(super) use settings::{ModeIndents, compiled_mode_indents};
 
 pub use comment::{CommentAct, CommentError};
 use newline::spots;
+pub(super) use org_src::src_mode;
 pub(super) use region::RigidLayer;
 pub use region::Shift;
 pub use table::TableError;

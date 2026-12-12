@@ -26,8 +26,8 @@ use crate::rope::Rope;
 const ORG_SRC_CONTENT: usize = 2;
 
 /// The mode a src block's language word names: the ones the block's highlighting knows, any
-/// ASCII case, or Fundamental mode.
-fn src_mode(word: Option<&str>) -> Mode {
+/// ASCII case, or Fundamental mode; a Markdown block's info string names one so too (ADR 0286).
+pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
     let Some(word) = word else {
         return Mode::Fundamental;
     };
