@@ -698,6 +698,8 @@ mod macro_tests;
 #[cfg(test)]
 mod mark_tests;
 #[cfg(test)]
+mod markdown_code_block_tests;
+#[cfg(test)]
 mod markdown_heading_tests;
 #[cfg(test)]
 mod markdown_table_tests;

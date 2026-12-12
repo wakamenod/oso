@@ -116,6 +116,44 @@ Three Markdown editing features, each in its own pull request, in the Markdown k
 - **Public items:** `editor::TableError` (`NotInTable`, `TooLarge`, `TooFar`, `Edit`) and
   `Editor::markdown_align_table`.
 
+## PR 3 as built: a code block in its own buffer
+
+- `Editor::markdown_edit_code_block` (`editor/code_block.rs`) finds the block around the primary
+  cursor's line with motion's Markdown line reader (`motion::markdown_code_block_at`), which
+  reads from the buffer's start to the closing fence within a walk budget, and remembers where
+  the open fence opened. The opening and closing lines open it too. A block the text ends in
+  has no closing fence to write back before, and is refused.
+- The edit buffer is a user's buffer with no file, `*Code: NAME [word]*` (`<2>`… if taken), or
+  `*Code: NAME*` with no word. The word is the info string's first, past `{` and `.`, to a
+  blank, `,` or `}`; it names the mode as an Org src block's language does (Org's `src_mode`,
+  now shared). The code has the opening fence's indentation taken off each line, as much of it
+  as the line starts with, and `\n` breaks.
+- The link (edit buffer, source, range, text read) lives in the editor. The range follows the
+  source's edits, undos and reloads with its start after and its end before text inserted at
+  them; writing back first compares the range's bytes with the text read. One edit replaces
+  only what differs between the old block and the new, so the source's cursors elsewhere stay;
+  the fences grow to one more than the code's longest run of their mark.
+- The edit buffer's keys take its mode's place (`dispatch::keymaps`, `Modes::code_block`):
+  `C-c '` `markdown-code-block-exit` and `C-x C-s` `markdown-code-block-save` (`Change`), and
+  `C-c C-k` `markdown-code-block-abort`, `Person` rather than `Change` as planned: it throws away
+  what the person typed, as `kill-buffer` may. Opening is `Look`.
+- The edit buffer takes the source's `withhold_from_agents`, `keep_from_agent_changes` and, if
+  the source may hold secrets, counts as secret itself. Writing back marks the source secret if
+  the edit buffer is. For the agent channel, writing back also refuses a source kept from it,
+  withheld from it or secret, as the channel checks only the selected buffer.
+- A restart refuses while an edit buffer is open, naming it, as for any buffer with no file to
+  read again; nothing new is carried.
+- `UndoScope` moved from `editor.rs` to `editor/undo_group.rs` to keep `editor.rs` within its
+  size limit.
+- **Checked:** proptests that code written back unchanged gives the block back byte for byte
+  (indentation, CRLF, any cursor on a char boundary) and that written fences are longer than any
+  run; editor tests of the cursor's place both ways, indentation, CRLF, fence growth with
+  backticks and tildes, edits around and inside the block, undo, refusals, names, dropping,
+  killing the source, read-only, secrets and the agent; dispatch tests of the keys.
+- **Public items:** `editor::CodeBlockError` (`NotInBlock`, `Unclosed`, `TooFar`, `NotLinked`,
+  `Changed`, `NotForAgent`, `Edit`), `Editor::markdown_edit_code_block`,
+  `Editor::write_back_code_block`, `Editor::drop_code_block` and `Editor::code_block_source`.
+
 ## Consequences
 
 - Markdown and Org move by headings with the same keys and land in the same places.

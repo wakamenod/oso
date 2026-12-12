@@ -30,10 +30,12 @@ use crate::display_map::Preedit;
 use crate::frame::{FrameLayout, Splits};
 use crate::minibuffer::{Histories, Outcome, Prompt, PromptLayout};
 use crate::project::Project;
+#[cfg(test)]
 use crate::selection::SelectionSet;
 use crate::window::{Window, WindowId};
 use follow::Selected;
 use std::sync::{Arc, atomic::AtomicU64};
+use undo_group::UndoScope;
 
 mod agent;
 mod aids;
@@ -43,6 +45,7 @@ mod behind;
 mod browser;
 mod buffer_float;
 mod click;
+mod code_block;
 mod completion;
 mod copies;
 mod crossing;
@@ -120,6 +123,7 @@ pub use agent::AgentChannel;
 pub use aids::{ViewSample, VisualAids};
 pub use browser::{BrowserRequest, PageEdit, PageListAct, PageScroll};
 pub use buffer_float::FloatRefused;
+pub use code_block::CodeBlockError;
 pub use completion::CompletionStyle;
 pub use copies::RecoveryAction;
 pub use crossing::Crossing;
@@ -188,23 +192,6 @@ pub const SCRATCH: &str = "*scratch*";
 
 /// The name of the internal buffer that keeps every message.
 pub(crate) const MESSAGES: &str = "*Messages*";
-
-/// The undo group of the command running.
-struct UndoScope {
-    /// The buffer the selected window showed when it began, with the cursors.
-    before: (BufferId, SelectionSet),
-    /// The buffers this command edited, each with its newest group open.
-    touched: Vec<BufferId>,
-    /// The command allowed its edits to join the previous command's group.
-    join: bool,
-    /// Its host kept it a step of its own, whatever the command asks.
-    apart: bool,
-    /// The command undid or redid something.
-    crossed: bool,
-    /// The command only moved the cursors as typing does, over a closer typed before
-    /// (ADR 0218), and the typing before it may still join what comes next.
-    join_kept: bool,
-}
 
 /// All editor state that commands read and change.
 ///
@@ -327,6 +314,8 @@ pub struct Editor {
     kills: kill::Kills,
     /// The global mark ring (ADR 0190).
     global_marks: GlobalMarks,
+    /// The fenced code blocks open in edit buffers (ADR 0286).
+    code_blocks: code_block::CodeBlocks,
     /// What the editor knows of the agent channel (ADR 0085).
     agent: agent::Agent,
     /// What commands asked of dictation, and its mark (ADR 0175).
@@ -483,6 +472,7 @@ impl Editor {
             save_over_asked: None,
             kills: kill::Kills::default(),
             global_marks: GlobalMarks::default(),
+            code_blocks: code_block::CodeBlocks::default(),
             agent: agent::Agent::default(),
             dictation: dictation::Dictation::default(),
             sessions: sessions::Sessions::default(),

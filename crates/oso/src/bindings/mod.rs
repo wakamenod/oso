@@ -378,10 +378,11 @@ pub fn sessions_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, agent_sessions::LIST).unwrap_or_default()
 }
 
-/// Markdown's own keymap, above the global one in a Markdown buffer (ADR 0115). Empty for a
-/// registry without its commands, as in tests that bring their own.
-pub fn markdown_keymap(registry: &Registry) -> Keymap {
-    Keymap::from_table(registry, markdown::MARKDOWN).unwrap_or_default()
+/// Markdown's own keymap, above the global one in a Markdown buffer (ADR 0115), and a code
+/// block's edit buffer's (ADR 0286). Empty for a registry without their commands, as in tests
+/// that bring their own.
+pub fn markdown_keymaps(registry: &Registry) -> [Keymap; 2] {
+    (markdown::TABLES).map(|table| Keymap::from_table(registry, table).unwrap_or_default())
 }
 
 /// image-mode's own keymap, above the global one in an image-mode buffer, a picture's file's
@@ -600,7 +601,7 @@ pub fn recovery_keymaps(registry: &Registry) -> (Keymap, Keymap) {
 mod tests {
     use super::{
         TABLES, agent_sessions, calendar, complete, global_keymap, image_keymaps, images, indent,
-        isearch, isearch_commands, isearch_keymap, jump, jump_keymap, markdown, markdown_keymap,
+        isearch, isearch_commands, isearch_keymap, jump, jump_keymap, markdown, markdown_keymaps,
         minibuffer, prefix, prefix_keymaps, prompt_keymaps, recovery, recovery_keymaps, review,
         review_keymap, rigid_commands, rigid_keymap, session_keymap, terminal, terminal_keymap,
         worktree_keymaps, worktrees,
@@ -644,9 +645,11 @@ mod tests {
         let registry = commands::registry();
         assert_eq!(rigid_keymap(&registry).len(), indent::RIGID.len());
         // Markdown's rows share the `C-c` prefix: count the sequences bound through it.
-        let mut markdown_bound = 0;
-        markdown_keymap(&registry).bindings(|_, _| markdown_bound += 1);
-        assert_eq!(markdown_bound, markdown::MARKDOWN.len());
+        for (keymap, table) in markdown_keymaps(&registry).iter().zip(markdown::TABLES) {
+            let mut bound = 0;
+            keymap.bindings(|_, _| bound += 1);
+            assert_eq!(bound, table.len());
+        }
         assert_eq!(rigid_commands(&registry).len(), indent::RIGID.len());
     }
 

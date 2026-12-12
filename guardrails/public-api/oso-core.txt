@@ -51,6 +51,8 @@ impl core::cmp::PartialEq for oso_core::buffer::EditError
 pub fn oso_core::buffer::EditError::eq(&self, &oso_core::buffer::EditError) -> bool
 impl core::convert::From<oso_core::buffer::EditError> for oso_core::command::CommandError
 pub fn oso_core::command::CommandError::from(oso_core::buffer::EditError) -> Self
+impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::CodeBlockError
+pub fn oso_core::editor::CodeBlockError::from(oso_core::buffer::EditError) -> Self
 impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::CommentError
 pub fn oso_core::editor::CommentError::from(oso_core::buffer::EditError) -> Self
 impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::IndentError
@@ -1810,6 +1812,26 @@ impl core::fmt::Debug for oso_core::editor::Chose
 pub fn oso_core::editor::Chose::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::Chose
 impl core::marker::StructuralPartialEq for oso_core::editor::Chose
+pub enum oso_core::editor::CodeBlockError
+pub oso_core::editor::CodeBlockError::Changed
+pub oso_core::editor::CodeBlockError::Edit(oso_core::buffer::EditError)
+pub oso_core::editor::CodeBlockError::NotForAgent
+pub oso_core::editor::CodeBlockError::NotInBlock
+pub oso_core::editor::CodeBlockError::NotLinked
+pub oso_core::editor::CodeBlockError::TooFar
+pub oso_core::editor::CodeBlockError::Unclosed
+impl core::clone::Clone for oso_core::editor::CodeBlockError
+pub fn oso_core::editor::CodeBlockError::clone(&self) -> oso_core::editor::CodeBlockError
+impl core::cmp::Eq for oso_core::editor::CodeBlockError
+impl core::cmp::PartialEq for oso_core::editor::CodeBlockError
+pub fn oso_core::editor::CodeBlockError::eq(&self, &oso_core::editor::CodeBlockError) -> bool
+impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::CodeBlockError
+pub fn oso_core::editor::CodeBlockError::from(oso_core::buffer::EditError) -> Self
+impl core::fmt::Debug for oso_core::editor::CodeBlockError
+pub fn oso_core::editor::CodeBlockError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_core::editor::CodeBlockError
+pub fn oso_core::editor::CodeBlockError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::CodeBlockError
 pub enum oso_core::editor::CommentAct
 pub oso_core::editor::CommentAct::Comment
 pub oso_core::editor::CommentAct::Toggle
@@ -4503,6 +4525,11 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::code_action_disabled(&self, usize) -> core::option::Option<bool>
 pub fn oso_core::editor::Editor::open_code_actions(&mut self, &[oso_core::editor::CodeActionItem]) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::take_code_action_hit(&mut self) -> core::option::Option<usize>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::code_block_source(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::buffer::BufferId>
+pub fn oso_core::editor::Editor::drop_code_block(&mut self) -> core::result::Result<(), oso_core::editor::CodeBlockError>
+pub fn oso_core::editor::Editor::markdown_edit_code_block(&mut self) -> core::result::Result<(), oso_core::editor::CodeBlockError>
+pub fn oso_core::editor::Editor::write_back_code_block(&mut self, bool) -> core::result::Result<(), oso_core::editor::CodeBlockError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::comment_dwim(&mut self, usize) -> core::result::Result<(), oso_core::editor::CommentError>
 pub fn oso_core::editor::Editor::comment_kill(&mut self, isize) -> core::result::Result<(), oso_core::editor::CommentError>

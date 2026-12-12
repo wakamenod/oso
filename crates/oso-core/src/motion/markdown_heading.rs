@@ -77,6 +77,43 @@ pub(crate) fn fenced_at(
         .collect()
 }
 
+/// The lines of a fenced code block: where its opening fence's line starts, and where its
+/// closing fence's does, `None` if the text ends first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct BlockLines {
+    pub(crate) open: usize,
+    pub(crate) close: Option<usize>,
+}
+
+/// The fenced code block that the line starting at `line` opens, is in or closes, fences read
+/// as the headings' are, for `C-c '` (ADR 0286, PR 3). One pass from the buffer's start to the
+/// block's end. `Some(None)` if the line is in no block; `None` if `budget` ran out first.
+pub(crate) fn code_block_at(
+    display: &DisplaySnapshot,
+    line: usize,
+    budget: &mut WalkBudget,
+) -> Option<Option<BlockLines>> {
+    let mut outline = Outline::new(display, budget);
+    if line > 0 {
+        outline.read_through(line - 1)?;
+    }
+    let (inside, opened) = (outline.fence.is_open(), outline.opened);
+    outline.read_through(line)?;
+    let open = match (inside, outline.fence.is_open()) {
+        (true, _) => opened,
+        (false, true) => line,
+        (false, false) => return Some(None),
+    };
+    while outline.fence.is_open() && !outline.done() {
+        outline.read(Until::Closed);
+    }
+    if outline.spent {
+        return None;
+    }
+    let close = (!outline.fence.is_open()).then_some(outline.last);
+    Some(Some(BlockLines { open, close }))
+}
+
 /// The headings of a buffer, read from its start as far as a motion needs them.
 struct Outline<'a> {
     display: &'a DisplaySnapshot,
@@ -86,6 +123,10 @@ struct Outline<'a> {
     /// Where the next line to read starts.
     next: usize,
     fence: FenceState,
+    /// Where the line that opened the open fenced code block starts.
+    opened: usize,
+    /// Where the last line read starts.
+    last: usize,
     /// The budget ran out.
     spent: bool,
 }
@@ -101,6 +142,8 @@ impl<'a> Outline<'a> {
             headings: Vec::new(),
             next: 0,
             fence: FenceState::default(),
+            opened: 0,
+            last: 0,
             spent: false,
         }
     }
@@ -333,6 +376,10 @@ impl<'a> Outline<'a> {
         let open = self.fence.is_open();
         let head = line.head();
         self.fence = self.fence.after(head, line.more);
+        self.last = line.start;
+        if !open && self.fence.is_open() {
+            self.opened = line.start;
+        }
         if open || line.lead > 0 {
             return;
         }
@@ -353,6 +400,8 @@ enum Until {
     Past(usize),
     /// Once this many headings are read.
     Headings(usize),
+    /// Once no fenced code block is open.
+    Closed,
 }
 
 impl Until {
@@ -360,6 +409,7 @@ impl Until {
         match self {
             Self::Past(line) => outline.next > line,
             Self::Headings(count) => outline.headings.len() >= count,
+            Self::Closed => !outline.fence.is_open(),
         }
     }
 }

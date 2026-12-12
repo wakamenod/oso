@@ -493,6 +493,7 @@ impl Editor {
             window.jumps_mut().forget(id);
         }
         self.global_marks.forget(id);
+        self.code_blocks.forget(id);
         if self.kill_asked == Some(id) {
             self.kill_asked = None;
         }

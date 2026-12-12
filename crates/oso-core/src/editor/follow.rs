@@ -23,6 +23,7 @@ impl Editor {
     pub(super) fn marks_follow(&mut self, buffer: BufferId, steps: &[Vec<OffsetEdit>]) {
         self.answers_follow(buffer, steps);
         self.global_marks.follow(buffer, steps);
+        self.code_blocks.follow(buffer, steps);
         self.dictation_spans_follow(buffer, steps);
         self.brought_closers.follow(buffer, steps);
     }
@@ -31,6 +32,7 @@ impl Editor {
     /// and dictation's spans, whose text is no longer known, go.
     pub(super) fn marks_reloaded(&mut self, buffer: BufferId, mut map: impl FnMut(usize) -> usize) {
         self.global_marks.map(buffer, &mut map);
+        self.code_blocks.map(buffer, &mut map);
         self.answers_reloaded(buffer, map);
         self.forget_dictation_spans(buffer);
         self.brought_closers.forget(buffer);
@@ -66,6 +68,7 @@ impl Editor {
             self.answers_follow(buffer, std::slice::from_ref(edits));
             self.global_marks
                 .follow(buffer, std::slice::from_ref(edits));
+            self.code_blocks.follow(buffer, std::slice::from_ref(edits));
         }
         match (span_steps, &batch) {
             (Some(steps), _) => self.dictation_spans_follow(buffer, steps),
