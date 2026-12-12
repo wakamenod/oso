@@ -303,9 +303,9 @@ impl Dispatcher {
                 let items = self.menu_candidates(editor);
                 editor.open_completion(extended::with_prefix(prompt, args.raw()), history, items)
             }
-            // `load-theme` completes over the themes the host draws with (ADR 0089).
+            // `load-theme` completes over the themes, drawing the one selected (ADR 0089, 0291).
             Kind::Complete { history } if matches!(spec, Some(ArgSpec::Theme { .. })) => {
-                editor.open_completion(prompt, history, editor.theme_candidates())
+                editor.open_theme_prompt(prompt, history)
             }
             // Sessions and spaces complete over what the host last listed (ADR 0121).
             Kind::Complete { history }

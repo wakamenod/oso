@@ -64,6 +64,43 @@ fn load_theme_completes_over_the_themes_and_f5_toggles_the_pair() {
 }
 
 #[test]
+fn load_theme_draws_the_theme_selected_and_keeps_it_only_on_ret() {
+    let (mut d, mut editor) = on(LINES);
+    editor.set_themes(
+        vec![("dark", "dark"), ("light", "light"), ("dusk", "dark")],
+        1,
+    );
+    let drawn = |editor: &Editor| (editor.drawn_theme_name(), editor.theme_name());
+    let load_theme = format!("M-x {} RET", typing("load-theme"));
+    send(&mut d, &mut editor, &load_theme);
+    assert_eq!(selected(&editor), Some("light"), "the current theme");
+    assert_eq!(drawn(&editor), (Some("light"), Some("light")));
+    // In ADR 0076's order: dark, dusk, light.
+    send(&mut d, &mut editor, "C-p");
+    assert_eq!(drawn(&editor), (Some("dusk"), Some("light")));
+    send(&mut d, &mut editor, &typing("zz"));
+    assert_eq!(
+        drawn(&editor),
+        (Some("light"), Some("light")),
+        "no match draws the chosen theme"
+    );
+    send(&mut d, &mut editor, "C-g");
+    assert!(editor.prompt().is_none());
+    assert_eq!(drawn(&editor), (Some("light"), Some("light")));
+    send(&mut d, &mut editor, &load_theme);
+    send(&mut d, &mut editor, "C-p C-p");
+    assert_eq!(drawn(&editor), (Some("dark"), Some("light")));
+    send(&mut d, &mut editor, "C-n RET");
+    assert!(editor.prompt().is_none());
+    assert_eq!(drawn(&editor), (Some("dusk"), Some("dusk")), "RET keeps it");
+    // The history puts `dusk` first; the prompt still opens on the current theme.
+    send(&mut d, &mut editor, "<f5>");
+    send(&mut d, &mut editor, &load_theme);
+    assert_eq!(drawn(&editor), (Some("dark"), Some("dark")));
+    send(&mut d, &mut editor, "C-g");
+}
+
+#[test]
 fn m_x_runs_the_command_typed() {
     let (mut d, mut editor) = on(LINES);
     send(&mut d, &mut editor, "M-x");

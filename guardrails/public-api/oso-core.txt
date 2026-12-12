@@ -4739,6 +4739,16 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_status_into(&self, oso_core::window::WindowId, &mut oso_core::editor::Status)
 pub fn oso_core::editor::Editor::status_into(&self, oso_core::window::WindowId, &mut oso_core::editor::Status)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::drawn_theme(&self) -> usize
+pub fn oso_core::editor::Editor::drawn_theme_name(&self) -> core::option::Option<&'static str>
+pub fn oso_core::editor::Editor::load_theme(&mut self, &str) -> core::result::Result<(), oso_core::editor::NoSuchTheme>
+pub fn oso_core::editor::Editor::open_theme_prompt(&mut self, impl core::convert::Into<alloc::string::String>, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::set_theme_pair(&mut self, [usize; 2])
+pub fn oso_core::editor::Editor::set_themes(&mut self, alloc::vec::Vec<(&'static str, &'static str)>, usize)
+pub fn oso_core::editor::Editor::theme(&self) -> usize
+pub fn oso_core::editor::Editor::theme_name(&self) -> core::option::Option<&'static str>
+pub fn oso_core::editor::Editor::toggle_theme(&mut self) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_window(&self, oso_core::window::WindowId) -> core::option::Option<(&oso_core::window::Window, &oso_core::buffer::Buffer, oso_core::frame::WindowRegions)>
 pub fn oso_core::editor::Editor::preview_behind(&self) -> core::option::Option<(oso_core::window::WindowId, oso_core::buffer::BufferId)>
 pub fn oso_core::editor::Editor::window_behind(&self) -> core::option::Option<oso_core::window::WindowId>
@@ -4932,14 +4942,6 @@ pub fn oso_core::editor::Editor::spaces_on(&self) -> bool
 pub fn oso_core::editor::Editor::take_session_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::SessionRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::listed_view(&self) -> core::option::Option<oso_core::editor::ListedView<'_>>
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::load_theme(&mut self, &str) -> core::result::Result<(), oso_core::editor::NoSuchTheme>
-pub fn oso_core::editor::Editor::set_theme_pair(&mut self, [usize; 2])
-pub fn oso_core::editor::Editor::set_themes(&mut self, alloc::vec::Vec<(&'static str, &'static str)>, usize)
-pub fn oso_core::editor::Editor::theme(&self) -> usize
-pub fn oso_core::editor::Editor::theme_candidates(&self) -> alloc::sync::Arc<[oso_core::complete::Candidate]>
-pub fn oso_core::editor::Editor::theme_name(&self) -> core::option::Option<&'static str>
-pub fn oso_core::editor::Editor::toggle_theme(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::loaded(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::refill_wraps(&mut self)
