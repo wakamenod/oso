@@ -61,9 +61,13 @@ impl App {
     /// What the restart would end that `oso-restart` asks about: the native sessions with
     /// background work, which agreeing to it agrees to end, and, named with git's runs and shell
     /// commands, what the question says of them (ADR 0127, Q7; ADR 0165, part 4b; ADR 0261).
+    /// A build that carries the sessions running ends no background work (ADR 0281).
     pub(in crate::app) fn restart_would_end(&self) -> (Vec<BufferId>, Option<String>) {
         let runs: Vec<BufferId> = self.editor.git_runs().collect();
-        let background: Vec<BufferId> = self.editor.background_sessions().collect();
+        let background: Vec<BufferId> = match crate::carry::native_carried::native_pipes() {
+            Some(_) => Vec::new(),
+            None => self.editor.background_sessions().collect(),
+        };
         let names = |ids: &[BufferId]| crate::commands::session::names(&self.editor, ids);
         // A shell command ends too: its pipe has no screen to carry (ADR 0261).
         let shells: Vec<BufferId> = self.editor.shell_runs().collect();
@@ -126,6 +130,7 @@ impl App {
     /// `oso-restart`'s does, then begins. What has background work now, in `agreed`, is what
     /// it was agreed to end.
     pub(in crate::app) fn restart_for_agent(&mut self, by: String, agreed: Vec<BufferId>) {
+        self.restart_asked_afresh();
         self.restart.agreed = agreed;
         self.restart.agent.by = Some(by);
         self.editor.set_restart_when_idle(true);

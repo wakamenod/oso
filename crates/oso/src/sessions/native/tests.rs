@@ -518,6 +518,18 @@ fn a_note_of_osos_own_is_a_row_that_does_not_fold() {
 }
 
 #[test]
+fn a_note_that_no_longer_holds_is_hidden() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    rows.note("Stopped.");
+    rows.note("Resumed");
+    rows.note("Carried over.");
+    assert_eq!(rows.hide_note("Stopped."), Some(RowChange::Changed(0)));
+    assert_eq!(rows.hide_note("Gone"), None);
+    assert!(!shown(&rows).contains("Stopped."), "{}", shown(&rows));
+    assert!(shown(&rows).contains("Carried over."), "{}", shown(&rows));
+}
+
+#[test]
 fn counts_and_durations_read_as_the_cli_says_them() {
     assert_eq!(tokens(999), "999");
     assert_eq!(tokens(20_215), "20.2k");

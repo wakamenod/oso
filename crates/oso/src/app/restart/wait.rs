@@ -35,14 +35,36 @@ impl App {
         holding.extend(self.editor.git_runs());
         holding.extend(self.file_operation_running());
         let named = crate::commands::session::names(&self.editor, &holding);
-        self.editor
-            .message(waiting_for(&named, self.others_starting()));
+        let waits = waiting_for(&named, self.others_starting());
+        self.editor.message(match self.restart_skewed() {
+            true => format!("the new oso cannot take a running session over: {waits}"),
+            false => waits,
+        });
         true
+    }
+
+    /// Whether the next restart carries the native sessions running, so that neither a turn nor
+    /// a card holds it (ADR 0281, section 3): if this build takes them over, and the new oso
+    /// did not refuse them.
+    pub(in crate::app) fn restart_carries_next(&self) -> bool {
+        crate::carry::native_carried::native_pipes().is_some() && !self.restart.skewed
+    }
+
+    /// Whether the restart waits because the new oso could not take the sessions over.
+    pub(in crate::app) fn restart_skewed(&self) -> bool {
+        self.restart.skewed
+    }
+
+    /// The person or an agent asks for a restart: the new oso is asked afresh whether it takes
+    /// the sessions over.
+    pub(in crate::app) fn restart_asked_afresh(&mut self) {
+        self.restart.skewed = false;
     }
 
     /// `oso-restart` ran, its question answered: what has background work now is what the
     /// person agreed to end (part 4b, amended 2026-11-29).
     pub(in crate::app) fn restart_asked_for(&mut self) {
+        self.restart_asked_afresh();
         self.restart.agreed = self.editor.background_sessions().collect();
         // The person's own restart replaces an agent's that waits (ADR 0230).
         self.agent_restart_dropped();
@@ -59,7 +81,10 @@ impl App {
         let named = crate::commands::session::names(&self.editor, &new);
         self.editor.set_restart_when_idle(false);
         self.restart.agreed.clear();
-        self.editor.message(started_while_waiting(&named));
+        self.editor.message(match self.restart_skewed() {
+            true => unasked_after_skew(&named),
+            false => started_while_waiting(&named),
+        });
         true
     }
 
@@ -140,6 +165,16 @@ fn unagreed(agreed: &[BufferId], now: impl IntoIterator<Item = BufferId>) -> Vec
 fn started_while_waiting(named: &str) -> String {
     format!(
         "oso-restart: background work started in {named} while it waited; everything stays here"
+    )
+}
+
+/// What the echo area says when the new oso could not take the native sessions over, and
+/// ending them would end background work in the buffers `named`, which no question named: a
+/// restart that carries them asks nothing of it (ADR 0281, section 3).
+fn unasked_after_skew(named: &str) -> String {
+    format!(
+        "oso-restart: the new oso cannot take a running session over, and ending it would end \
+         background work in {named}; everything stays here"
     )
 }
 

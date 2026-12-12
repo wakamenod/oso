@@ -38,6 +38,10 @@ pub(super) struct Restart {
     /// The restart ends the native sessions first, as the new oso cannot take them over
     /// running, or as this build never carries them (ADR 0281, section 6).
     old_way: bool,
+    /// The new oso could not take the native sessions over running: the restart waits for them
+    /// to be idle, as part 4b's, and ends them first (ADR 0281, section 6). Until the person or
+    /// an agent asks for another restart.
+    skewed: bool,
     /// In a new instance: the pair from the instance before, until the window is up.
     coming: Option<carry::coming::Inherited>,
     /// In a new instance: the pair is being read.
@@ -251,8 +255,12 @@ impl App {
             self.request_redraw();
             return;
         }
-        // Once it waited, a session may have left work running that no question named.
-        if self.background_since_asked() {
+        // A build that cannot take running sessions over carries none either: on Unix only,
+        // and a dev build's end-to-end flow says so with `OSO_DEV_NO_NATIVE_PIPES`.
+        let old_way = !self.restart_carries_next();
+        // Once it waited, a session may have left work running that no question named, which
+        // ending the sessions would end; a carried session's runs on.
+        if old_way && self.background_since_asked() {
             self.request_redraw();
             return;
         }
@@ -262,9 +270,7 @@ impl App {
         // An agent must not see or steer the restart (ADR 0133, T-agent). A call it made that
         // had not run is answered so, and its bridge holds it for the new instance (ADR 0281).
         self.stop_agent_channel_for_restart();
-        // A build that cannot take running sessions over carries none either: on Unix only,
-        // and a dev build's end-to-end flow says so with `OSO_DEV_NO_NATIVE_PIPES`.
-        self.restart.old_way = carry::native_carried::native_pipes().is_none();
+        self.restart.old_way = old_way;
         self.end_natives_then_start(start);
     }
 
@@ -515,19 +521,22 @@ impl App {
         {
             self.restart.browser_ending = None;
         }
-        // A new oso that cannot take the sessions over running: they end, and it starts again.
+        // A new oso that cannot take the sessions over running: the restart waits for them to be
+        // idle, ends them, and starts again (section 6). The channel is back meanwhile.
         let old_way = std::mem::take(&mut self.restart.old_way);
-        if why.contains(NATIVES_OLD_WAY)
-            && !old_way
-            && let Some(start) = self.restart.start.clone()
-        {
-            log::info!("oso-restart: {why}; again, ending the native sessions first");
+        if why.contains(NATIVES_OLD_WAY) && !old_way && !self.restart.skewed {
+            log::info!("oso-restart: {why}; it waits for the native sessions to be idle");
             self.resume_terminals();
             self.forget_export();
-            self.restart.old_way = true;
-            self.end_natives_then_start(start);
+            self.restart.skewed = true;
+            if std::mem::take(&mut self.restart.channel_was_on) {
+                self.start_agent_channel();
+            }
+            self.start_the_channel_held_off();
+            self.begin_restart();
             return;
         }
+        self.restart.skewed = false;
         self.agent_restart_dropped();
         self.resume_terminals();
         self.forget_export();

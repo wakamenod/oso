@@ -108,9 +108,11 @@ impl App {
         self.hosting.natives.permissions.asks.shown(key).is_some()
     }
 
-    /// Whether a request of native session `key`'s waits for an answer, shown or not.
-    pub(in crate::app) fn native_asks_wait(&self, key: SessionKey) -> bool {
-        self.hosting.natives.permissions.asks.count_waiting(key) > 0
+    /// The CLI's ids of native session `key`'s requests that wait for an answer, shown or not,
+    /// the oldest first.
+    pub(in crate::app) fn native_open_requests(&self, key: SessionKey) -> Vec<String> {
+        let asks = self.hosting.natives.permissions.asks.of(key);
+        asks.map(|ask| ask.request_id.clone()).collect()
     }
 
     /// Starts the sessions' socket on a thread of its own, unless it runs or starts: a native

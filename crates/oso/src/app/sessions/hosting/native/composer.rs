@@ -60,6 +60,9 @@ pub(super) struct Composing {
     walk: Option<past::Walk>,
     /// A turn is under way: what is sent now is queued.
     pub(super) busy: bool,
+    /// When the turn under way started, as far as the stream said it: what `oso-restart`
+    /// carries of it (ADR 0281).
+    pub(super) turn_since: Option<std::time::Instant>,
     /// A send that waits for a dictation's fix (ADR 0175, step 2).
     held: Option<held::Held>,
     /// What the log last said of the queue at debug, so that it says it once a change.

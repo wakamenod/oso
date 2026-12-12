@@ -26,7 +26,7 @@ use oso_core::rope::Rope;
 use serde_json::{Value, json};
 
 use crate::app::App;
-use crate::carry::native_carried::{self, MAX_NATIVE_CARRIED, NativeCarried, Turn};
+use crate::carry::native_carried::{self, CarriedAsk, MAX_NATIVE_CARRIED, NativeCarried, Turn};
 use crate::carry::pieces::Item;
 use crate::carry::terminals::CarriedBridge;
 use crate::carry::{Passed, Reply, base64};
@@ -122,8 +122,8 @@ impl App {
         Ok(())
     }
 
-    /// Why native session `key` cannot be carried now, if it cannot: its mode changes, or a
-    /// call of its waits for an answer.
+    /// Why native session `key` cannot be carried now, if it cannot: its mode changes. A call
+    /// that waits for an answer goes with it, asked again in the new instance.
     fn native_may_go(&self, key: SessionKey) -> Result<(), String> {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return Ok(());
@@ -131,9 +131,6 @@ impl App {
         let name = self.native_name(key);
         if native.mode.changing() {
             return Err(format!("cannot carry {name}: its mode is changing"));
-        }
-        if self.native_asks_wait(key) {
-            return Err(format!("cannot carry {name}: a call waits for an answer"));
         }
         Ok(())
     }
@@ -172,11 +169,20 @@ impl App {
                 items.push(Item(vec![Rope::from(text.as_str())]));
                 items.len() - 1
             };
-            let piped =
-                (self.hosting.natives.going.paused.get(&key)).is_some_and(|p| p.pipes.is_some());
-            if !piped {
+            let paused = self.hosting.natives.going.paused.get(&key);
+            if paused.is_none_or(|p| p.pipes.is_none()) {
                 return Err(format!(
                     "cannot carry {name}: its pipes cannot be handed over"
+                ));
+            }
+            let kept = paused.map(|p| &p.kept);
+            let open = self.native_open_requests(key);
+            if !open
+                .iter()
+                .all(|id| kept.is_some_and(|k| k.ask(id).is_some()))
+            {
+                return Err(format!(
+                    "cannot carry {name}: a request's line was not kept"
                 ));
             }
             let carried = (self.native_carried(key, &mut item))
@@ -207,7 +213,12 @@ impl App {
         resume.mode = native.mode.in_force_mode();
         let pid = native.stream.as_ref()?.pid()?;
         let started = oso_platform::process::start_time(pid).ok().flatten()?;
-        let busy = (self.editor.buffer(native.buffer)).is_some_and(|b| b.is_busy());
+        // A turn under way, or a card that waits for the person.
+        let running = native.composing.busy
+            || (self.editor.buffer(native.buffer)).is_some_and(|b| b.is_busy());
+        let ran = (native.composing.turn_since).filter(|_| running);
+        let ran_ms =
+            ran.map(|since| u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX));
         let background = self
             .editor
             .background_sessions()
@@ -216,23 +227,33 @@ impl App {
         let next_request = native.control.as_ref().map_or(1, |c| c.next_request());
         let sent: Vec<String> = native.rows.sending().map(|s| s.text.to_owned()).collect();
         let shows_todo = native.todo.list.shows();
+        let open = self.native_open_requests(key);
         let paused = self.hosting.natives.going.paused.get_mut(&key)?;
         let kept = std::mem::take(&mut paused.kept);
         let rest = std::mem::take(&mut paused.rest);
+        let asks = (open.into_iter())
+            .filter_map(|request_id| {
+                let line = kept.ask(&request_id)?.to_owned();
+                Some(CarriedAsk {
+                    item: item(line),
+                    request_id,
+                })
+            })
+            .collect();
         Some(NativeCarried {
             resume,
             process: CarriedBridge { pid, started },
             bridge,
             turn: Turn {
-                running: busy,
-                ran_ms: None,
+                running,
+                ran_ms,
                 compacting,
             },
             init: kept.init.map(&mut *item),
             control: kept.control.map(&mut *item),
             todo: kept.todo.filter(|_| shows_todo).map(&mut *item),
             next_request,
-            asks: Vec::new(),
+            asks,
             sent: sent.into_iter().map(&mut *item).collect(),
             background: u32::from(background),
             rest: (!rest.is_empty()).then(|| item(base64::base64(&rest))),
