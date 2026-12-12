@@ -1,8 +1,9 @@
 //! The backgrounds of a review window's rows in view (ADR 0122, "The views"): added and
 //! removed lines, changed lines paired across the sides (ADR 0199), the words refinement marked
 //! in them, headers, cards and a pane's filler rows,
-//! as cells for a frame; the refined words of a git status's rows in view, from its highlights (ADR 0127,
-//! step 1c); and an annotation's rows by their commit's age (ADR 0209).
+//! as cells for a frame; the bands and refined words of a git status's rows in view, from its
+//! highlights (ADR 0127, steps 1c and 1d); and an annotation's rows by their commit's age (ADR
+//! 0209).
 //!
 //! Must not depend on: `command` or `keymap`, or the renderer; this says which cells, and the
 //! renderer fills them.
@@ -116,6 +117,19 @@ fn band(kind: RowKind) -> Band {
     }
 }
 
+/// Adds the screen row `at` of `area` to `list`, growing its last rectangle if it ends there.
+fn push_row(list: &mut Vec<CellRect>, area: CellRect, at: usize) {
+    match list.last_mut() {
+        Some(last) if last.row + last.rows == at => last.rows += 1,
+        _ => list.push(CellRect {
+            row: at,
+            column: area.column,
+            rows: 1,
+            columns: area.columns,
+        }),
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Band {
     Added,
@@ -176,16 +190,7 @@ impl Editor {
                 Band::Filler => &mut out.fillers,
                 Band::None => continue,
             };
-            let at = area.row + index;
-            match list.last_mut() {
-                Some(last) if last.row + last.rows == at => last.rows += 1,
-                _ => list.push(CellRect {
-                    row: at,
-                    column: area.column,
-                    rows: 1,
-                    columns: area.columns,
-                }),
-            }
+            push_row(list, area, area.row + index);
             if pane && !now {
                 continue;
             }
@@ -220,9 +225,11 @@ impl Editor {
         out.spans = spans;
     }
 
-    /// The words refinement marked in the rows in view of a git status the window `id` shows
-    /// (ADR 0127, step 1c), from its highlights, into `out`'s refined lists: a status's lines
-    /// keep their text's colours and no band, and only the words take a background.
+    /// The bands and the words refinement marked in the rows in view of a git status the
+    /// window `id` shows, from its highlights, into `out`'s lists: a hunk's header and its added
+    /// and removed lines take a review's bands, known by their first character's face, which
+    /// only those lines start with (ADR 0127, step 1d), and the words their refined bands
+    /// (step 1c), the text keeping its colours over them.
     fn git_refined_cells(&self, window: WindowId, screen: &Screen, out: &mut ReviewCells) {
         let Some((shown_window, shown, regions)) = self.window_in_tree(window) else {
             return;
@@ -236,10 +243,22 @@ impl Editor {
         let Some(highlights) = shown.highlights() else {
             return;
         };
-        let (area, display) = (regions.text, shown.display());
+        let (area, display, text) = (regions.text, shown.display(), shown.text());
         // Each row's own part of its line only, in order, then one pass for each list.
         let (mut added, mut removed) = (Vec::new(), Vec::new());
-        for screen_row in screen.rows().iter().take(area.rows) {
+        for (index, screen_row) in screen.rows().iter().enumerate().take(area.rows) {
+            if screen_row.block.is_none() {
+                let line = display.buffer_point(screen_row.start).row;
+                let list = match highlights.at(text.line_start(line)) {
+                    Some(Highlight::DiffAdded) => Some(&mut out.added),
+                    Some(Highlight::DiffRemoved) => Some(&mut out.removed),
+                    Some(Highlight::DiffHunkHeader) => Some(&mut out.headers),
+                    _ => None,
+                };
+                if let Some(list) = list {
+                    push_row(list, area, area.row + index);
+                }
+            }
             for (run, highlight) in highlights.runs(screen_row.start..screen_row.end) {
                 let run = run.start.max(screen_row.start)..run.end.min(screen_row.end);
                 match highlight {

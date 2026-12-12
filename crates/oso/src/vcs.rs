@@ -25,6 +25,8 @@
 //!   after the person's `y`, still the same file ([`lock`]).
 //! - Files that may hold secrets (ADR 0028) show their name and counts: their hunks are never
 //!   read, and they stage as a whole.
+//! - A hunk on screen takes its file's syntax colours (step 1d, [`colours`]): each side of it,
+//!   its own lines, is parsed on the syntax threads, and its runs come back as a paint.
 //! - A commit runs on a thread of its own for the repository, `oso-vcs-run` ([`run`]), with the
 //!   repository's hooks and no time limit, until it ends or the person stops it; what needs no
 //!   git, its arguments, its message and the log's lines, is [`commit`]'s.
@@ -32,6 +34,7 @@
 pub(crate) mod agent;
 pub(crate) mod blame;
 pub(crate) mod branch;
+pub(crate) mod colours;
 pub(crate) mod commit;
 pub(crate) mod cut;
 pub(crate) mod discard;

@@ -1,0 +1,208 @@
+//! The faces of a hunk's lines in a status (ADR 0127, steps 1c and 1d): each line's sign in its
+//! diff face, its text in its side's syntax runs where the hunk has them, else in its diff
+//! face, and the words refinement marked over both.
+//!
+//! Must not depend on: `app`, `dispatch`, `commands`, git or the file system; these are pure
+//! functions of a hunk and the runs given.
+//!
+//! - A context line takes its new side's runs, a removed line its old side's, an added line its
+//!   new side's; a `\ No newline` line takes none.
+//! - Until a side is highlighted whole, its text in no syntax face keeps its line's diff face,
+//!   so that a partial report never shows text plain that later turns coloured; once it is,
+//!   such text takes the text's colour, as a review's sides do (ADR 0122, step 9).
+//! - A line that is not UTF-8 takes no runs: its side's offsets are its decoded text's, which
+//!   are not its bytes'.
+//! - The runs for a paint ([`hunk_runs`]) are those the layout writes, byte for byte, so a
+//!   paint replaces a hunk's lines' span and nothing else.
+
+use std::ops::Range;
+
+use oso_core::review::Side;
+use oso_core::syntax::Highlight;
+
+use super::write::Out;
+use crate::dired::rows::decoded_len;
+use crate::review::view::Projected;
+use crate::vcs::patch::Hunk;
+
+/// A hunk's two sides' runs, old then new, by their lines' numbers from 1.
+pub(crate) type Sides<'a> = [Option<&'a Projected>; 2];
+
+/// A line's runs from its side, and whether that side is whole.
+pub(crate) type LineRuns<'a> = Option<(&'a [(u32, Option<Highlight>)], bool)>;
+
+/// A line's pieces: each a byte range of it and its face.
+pub(crate) type Pieces = Vec<(Range<usize>, Option<Highlight>)>;
+
+/// Which side each of `lines`, a hunk's, shows, and its line's number there from 1: a context
+/// line its new side's. None for a `\ No newline` line or one with no sign.
+pub(crate) fn numbered(lines: &[Vec<u8>]) -> impl Iterator<Item = Option<(Side, u32)>> + '_ {
+    let (mut old, mut new) = (0u32, 0u32);
+    lines.iter().map(move |line| match line.first() {
+        Some(b' ') => {
+            old = old.saturating_add(1);
+            new = new.saturating_add(1);
+            Some((Side::New, new))
+        }
+        Some(b'-') => {
+            old = old.saturating_add(1);
+            Some((Side::Old, old))
+        }
+        Some(b'+') => {
+            new = new.saturating_add(1);
+            Some((Side::New, new))
+        }
+        _ => None,
+    })
+}
+
+/// The diff face of a line by its sign, and the face its refined words take.
+fn faces(line: &[u8]) -> (Option<Highlight>, Highlight) {
+    match line.first() {
+        Some(b'+') => (Some(Highlight::DiffAdded), Highlight::DiffRefineAdded),
+        Some(b'-') => (Some(Highlight::DiffRemoved), Highlight::DiffRefineRemoved),
+        Some(b'\\') => (Some(Highlight::GitDetail), Highlight::GitDetail),
+        _ => (None, Highlight::GitDetail),
+    }
+}
+
+/// The pieces of `line`, a hunk's line without its line break, each a byte range and its face,
+/// in order and covering it, into `out`, emptied first: `refined` are the spans refinement
+/// marked, from after its sign, and `syntax` its side's runs and whether that side is whole.
+pub(crate) fn pieces(
+    line: &[u8],
+    refined: &[Range<usize>],
+    syntax: LineRuns<'_>,
+    out: &mut Pieces,
+) {
+    out.clear();
+    let (face, refine) = faces(line);
+    let syntax = syntax.filter(|_| std::str::from_utf8(line).is_ok());
+    // The base: the sign in the line's face, then the side's runs, then the rest.
+    let mut base: Pieces = Vec::new();
+    match syntax {
+        Some((runs, done)) if !line.is_empty() => {
+            let plain = if done { None } else { face };
+            base.push((0..1, face));
+            let mut at = 1usize;
+            for (len, highlight) in runs {
+                let end = at.saturating_add(*len as usize).min(line.len());
+                if end > at {
+                    base.push((at..end, highlight.or(plain)));
+                }
+                at = end;
+            }
+            if at < line.len() {
+                base.push((at..line.len(), plain));
+            }
+        }
+        _ => base.push((0..line.len(), face)),
+    }
+    // The refined words over it, each in order, as the layout always marked them.
+    let mut spans = refined.iter().map(|span| {
+        let from = (span.start + 1).min(line.len());
+        (from, (span.end + 1).min(line.len()).max(from))
+    });
+    let mut next = spans.next();
+    for (range, highlight) in base {
+        let mut at = range.start;
+        while at < range.end {
+            while let Some((_, to)) = next
+                && to <= at
+            {
+                next = spans.next();
+            }
+            match next {
+                Some((from, to)) if from <= at => {
+                    let end = to.min(range.end);
+                    push(out, at..end, Some(refine));
+                    at = end;
+                }
+                Some((from, _)) if from < range.end => {
+                    push(out, at..from, highlight);
+                    at = from;
+                }
+                _ => {
+                    push(out, at..range.end, highlight);
+                    at = range.end;
+                }
+            }
+        }
+    }
+}
+
+fn push(out: &mut Pieces, range: Range<usize>, face: Option<Highlight>) {
+    if range.is_empty() {
+        return;
+    }
+    match out.last_mut() {
+        Some((last, kept)) if *kept == face && last.end == range.start => last.end = range.end,
+        _ => out.push((range, face)),
+    }
+}
+
+/// Writes `hunk`'s lines to `out` in their faces, with `sides`' runs, each with its line
+/// break, calling `each` with each line's index after it.
+pub(super) fn write_lines(
+    out: &mut Out,
+    hunk: &Hunk,
+    sides: Sides<'_>,
+    mut each: impl FnMut(usize),
+) {
+    let mut parts = Vec::new();
+    for ((index, line), number) in hunk.lines.iter().enumerate().zip(numbered(&hunk.lines)) {
+        let line = trim_break(line);
+        let refined = hunk.refined.get(&index).map_or(&[][..], Vec::as_slice);
+        pieces(line, refined, line_syntax(sides, number), &mut parts);
+        for (range, face) in &parts {
+            out.part(&line[range.clone()], *face);
+        }
+        out.end_line();
+        each(index);
+    }
+}
+
+/// The runs of `hunk`'s lines as the layout writes them, each line break one byte in no face,
+/// with `sides`' runs: what a paint lays over the hunk's lines' span.
+pub(crate) fn hunk_runs(hunk: &Hunk, sides: Sides<'_>) -> Vec<(usize, Option<Highlight>)> {
+    let mut runs: Vec<(usize, Option<Highlight>)> = Vec::new();
+    let mut add = |len: usize, face: Option<Highlight>| {
+        if len == 0 {
+            return;
+        }
+        match runs.last_mut() {
+            Some((last, kept)) if *kept == face => *last += len,
+            _ => runs.push((len, face)),
+        }
+    };
+    let mut parts = Vec::new();
+    for ((index, line), number) in hunk.lines.iter().enumerate().zip(numbered(&hunk.lines)) {
+        let line = trim_break(line);
+        let refined = hunk.refined.get(&index).map_or(&[][..], Vec::as_slice);
+        pieces(line, refined, line_syntax(sides, number), &mut parts);
+        for (range, face) in &parts {
+            add(decoded_len(&line[range.clone()]), *face);
+        }
+        add(1, None);
+    }
+    runs
+}
+
+/// The runs of the line `number` names, from `sides`, and whether its side is whole.
+pub(crate) fn line_syntax(sides: Sides<'_>, number: Option<(Side, u32)>) -> LineRuns<'_> {
+    let (side, number) = number?;
+    let projected = match side {
+        Side::Old => sides[0],
+        Side::New => sides[1],
+    }?;
+    Some((projected.line(number)?, projected.done))
+}
+
+/// A line without its line break, `\n` or `\r\n`.
+pub(crate) fn trim_break(line: &[u8]) -> &[u8] {
+    let line = line.strip_suffix(b"\n").unwrap_or(line);
+    line.strip_suffix(b"\r").unwrap_or(line)
+}
+
+#[cfg(test)]
+mod tests;

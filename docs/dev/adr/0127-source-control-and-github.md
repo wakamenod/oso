@@ -1,7 +1,7 @@
 # 0127. Source control and GitHub
 
 - Status: Accepted, amended by 0168, 0177, 0191, 0225, 0243 and 0284; "A message that a secret was yanked into, as
-  amended" (2026-11-28); extended by [ADR 0209](0209-annotating-a-file-with-git-blame.md), a
+  amended" (2026-11-28); step 1d, syntax colours in hunks, amends step 1c (2026-12-12); extended by [ADR 0209](0209-annotating-a-file-with-git-blame.md), a
   file's annotation (`C-x v g`)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
@@ -810,6 +810,75 @@ of `vcs/work.rs` its first commit.
   changes and untracked files over temporary repositories, a secret file with no copy, the
   record and writing back; the record's format, pruning and privacy, with property tests over
   any bytes; paths through links; the commands; and an end-to-end flow.
+
+### Step 1d: syntax colours in hunks
+
+A status's open hunks are drawn in their file's syntax colours, as a review's lines are (ADR
+0122, step 9). The author approved the plan and its one library item on 2026-12-12, through
+the coordinator, and chose (a) for each question: (Q1) the review's look: added and removed
+lines and hunk headers on a review's bands, the syntax colours over them, refined words on
+their bands; (Q2) one document for each side of a hunk; (Q3) the work on the status's own
+thread; (Q4) an amendment of this ADR. **This changes step 1c's "the line keeping its text's
+colour":** a hunk's added and removed lines now take bands, and their text the syntax colours.
+
+- **Where the colours come from:** a hunk's own lines, nothing more. Its old side is its
+  context and removed lines, its new side its context and added lines, each without its sign
+  or line break, each invalid sequence a U+FFFD. Each side is opened as a document no buffer
+  owns on the syntax threads, in the language of its path (the old path for the old side of a
+  rename), as a review's sides are: no blob or file of the work tree is read, no git runs. A
+  hunk starts where git cut it, so a line inside a string or comment that began above the hunk
+  may be coloured as code; a review, which parses whole files, has no such edge.
+- **The lines:** a context line takes its new side's runs, a removed line its old side's, an
+  added line its new side's, each after its sign, which keeps its diff face. Until a side is
+  highlighted whole, its text in no syntax face keeps its line's diff face; once it is, such
+  text takes the text's colour, as Q-A of ADR 0122's step 9 has it. Refined words keep their
+  refined face over the runs. A line that is not UTF-8 takes none.
+- **The bands:** `review_cells` fills a status's rows in view as a review's: a row whose line
+  starts in `DiffHunkHeader` takes the header band, `DiffAdded` the added band, `DiffRemoved`
+  the removed band. Only a hunk's lines start so in a status; the faces are the host's, not the
+  file's text. Syntax faces over these bands are those checked at 7:1 in ADR 0122's step 9.
+- **On the status's thread** (`vcs/colours.rs`): the host hands it a handle on the syntax
+  threads while `global-font-lock-mode` is on, and takes it back when it turns off, which
+  closes every document and paints the hunks back in their diff faces. The host tells it the
+  lines its windows show of the text put in, only when they or the text changed, and never
+  while a text waits to go in; a look at another text is dropped. The syntax threads know a
+  side by `SyntaxKey::Hunk`, the start of the status's thread and a number it never gives
+  twice, and the UI hands each report to that thread in O(1).
+- **What opens:** only hunks with lines on screen, those that came on screen last first, at
+  most 8 documents at once; a hunk that leaves the screen before it is done is closed, and its
+  work dropped. A side opens only in a language with a grammar, and only when every path it
+  names is judged ordinary by its name (ADR 0044); a status reads no hunks of a file that may
+  hold secrets or whose buffer withholds, so none is parsed. A side that failed, was lost or
+  refused stays in its diff faces while its hunk is known.
+- **A hunk is known by its lines** and its sides' languages, fingerprinted once a patch is
+  read: one read again after a staging, in either section, keeps its runs and opens nothing,
+  and one no longer in the text loses its runs and closes its documents.
+- **Reports:** reports that wait together count only the latest of each document. Until a
+  side is whole, only its lines on screen are projected; once it is, every line. A batch of
+  only colours runs no git and lays nothing out: it lays the hunks whose runs changed over the
+  last text's highlights, one replace over each hunk's lines, and sends that paint. The UI
+  puts it in at O(1) through `Editor::set_git_highlights`, only over the text it was laid
+  over, or in place of the highlights of that text while it waits to go in. A text laid out
+  takes every run held, so a refresh shows them at once.
+- **Bounds:** a side is at most what a status shows of a file, 256 KiB (`MAX_FILE_TEXT`), and
+  the syntax threads work on it in slices of 20 ms, the lines on screen first, within ADR
+  0172's limits; a line past 16 KiB is refused (ADR 0147). On the status's thread a side's
+  text costs its hunk's bytes, once, as it opens, and a projection its lines and runs. The runs
+  and lines held count toward 1,000,000; past it, those of the hunks seen longest ago and off
+  screen go, and a side that still does not fit stays in its diff faces. While git runs on the
+  status's thread, its colours wait.
+- **Library item** (approved): `Editor::set_git_highlights(BufferId, Highlights) ->
+  Option<Highlights>`, a paint for a status buffer's text that did not change, giving back what
+  it replaced or what does not fit.
+- **Tests:** a line's faces (the diff faces alone as before, a side's runs, plain text before
+  and after a side is whole, refined words over the runs, a line that is not UTF-8, the side
+  each line takes) and a paint's runs matching the layout's; the thread's colours with a
+  stand-in highlighter (what opens, with which text, language and verdict, and what never
+  does: a secret name, a file in no language, a header alone; the newest on screen first, the
+  cap and a full schedule; work dropped off screen; a report's runs in a paint and in the next
+  text, a partial report on screen only, a hunk read again keeping its runs, one gone closing,
+  a failed side never opened again, turning highlighting off, the budget, a look at another
+  text); the editor's paint and the bands of a status's rows.
 
 ### Step 6a: drafts and fixes from the session
 

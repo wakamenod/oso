@@ -22,6 +22,9 @@
 //!   prefixes, and a hunk is applied with no whitespace loosening, so that what was shown is
 //!   what goes in, or git refuses it.
 //! - What waits is taken as one batch: each staging in order, then one reading and one text.
+//!   What the host says of colours is taken first; a batch of only that runs no git and lays
+//!   nothing out, and sends a paint of the last text's highlights if its hunks' runs changed
+//!   (step 1d, [`super::colours`]).
 //! - What is at the index's lock is looked at before a staging or a discard; a stop that left
 //!   one, or a failure that names one there, is reported as [`Report::Locked`], so that the
 //!   person can take it away (ADR 0168).
@@ -36,6 +39,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
+use super::colours::{Colour, Colours};
 use super::layout::Built;
 use super::layout::{self, Head, Hunks, Laid, Section, View};
 use super::lock::{self, Lock, Noted, Seen};
@@ -72,6 +76,9 @@ pub(crate) enum Request {
         targets: Vec<Target>,
         view: View,
     },
+    /// What the host says of colours: its highlighter, what windows show, or a report of a
+    /// document the thread opened (step 1d).
+    Colour(Colour),
 }
 
 impl Request {
@@ -81,15 +88,17 @@ impl Request {
             | Self::Layout { generation, .. }
             | Self::Stage { generation, .. }
             | Self::Discard { generation, .. } => *generation,
+            Self::Colour(_) => 0,
         }
     }
 
-    fn view(&self) -> &View {
+    fn view(&self) -> Option<&View> {
         match self {
             Self::Read { view, .. }
             | Self::Layout { view, .. }
             | Self::Stage { view, .. }
-            | Self::Discard { view, .. } => view,
+            | Self::Discard { view, .. } => Some(view),
+            Self::Colour(_) => None,
         }
     }
 }
@@ -104,6 +113,11 @@ pub(crate) enum Report {
     Refused { why: String },
     /// Something failed: why, with no file's text.
     Failed { why: String },
+    /// The highlights of the text of `generation`, its hunks' new colours laid over them.
+    Paint {
+        generation: u64,
+        highlights: oso_core::syntax::Highlights,
+    },
     /// A staging or a discard was stopped and left the index's lock, or failed on one there:
     /// what is noted, and what the echo area says.
     Locked { noted: Noted, said: String },
@@ -119,6 +133,10 @@ impl fmt::Debug for Report {
             Self::Ran { said } => f.debug_struct("Ran").field("said", said).finish(),
             Self::Refused { why } => f.debug_struct("Refused").field("why", why).finish(),
             Self::Failed { why } => f.debug_struct("Failed").field("why", why).finish(),
+            Self::Paint { generation, .. } => f
+                .debug_struct("Paint")
+                .field("generation", generation)
+                .finish_non_exhaustive(),
             Self::Locked { said, .. } => f.debug_struct("Locked").field("said", said).finish(),
         }
     }
@@ -207,8 +225,12 @@ fn serve(
         }));
         if answered.is_err() {
             log::warn!("a git status's batch panicked");
+            // The host's highlighter stays: it is told once.
+            let mut colours = std::mem::take(&mut state.colours);
+            colours.reset();
             state = State {
                 state_dir: state_dir.clone(),
+                colours,
                 ..State::default()
             };
             reports.push(Report::Failed {
@@ -245,16 +267,31 @@ struct State {
     stop: Arc<AtomicBool>,
     /// Where the index's lock is, once git said.
     lock: Option<Lock>,
+    /// The hunks' syntax colours (step 1d).
+    colours: Colours,
 }
 
 impl State {
     fn answer(&mut self, batch: Vec<Request>, trusted: &TrustedRoot, out: &mut Vec<Report>) {
-        let Some(last) = batch.last() else {
+        let root = trusted.path();
+        let (colours, batch): (Vec<Request>, Vec<Request>) =
+            (batch.into_iter()).partition(|request| matches!(request, Request::Colour(_)));
+        let colours = colours.into_iter().filter_map(|request| match request {
+            Request::Colour(colour) => Some(colour),
+            _ => None,
+        });
+        self.colours.take_all(colours, root);
+        let Some(view) = batch.iter().rev().find_map(Request::view).cloned() else {
+            self.colours.schedule();
+            if let Some((generation, highlights)) = self.colours.paint() {
+                out.push(Report::Paint {
+                    generation,
+                    highlights,
+                });
+            }
             return;
         };
-        let root = trusted.path();
         let generation = batch.iter().map(Request::generation).max().unwrap_or(0);
-        let view = last.view().clone();
         let mut read = !self.read;
         for request in batch {
             match request {
@@ -291,6 +328,7 @@ impl State {
                     }
                     Err(why) => out.push(Report::Refused { why }),
                 },
+                Request::Colour(_) => {}
             }
         }
         if read && let Err(why) = self.read_status(trusted) {
@@ -301,7 +339,16 @@ impl State {
         let secret = |path: &[u8]| may_hold_secrets(root, path) || view.withheld.contains(path);
         let sections = layout::sections(&self.status, &self.unstaged, &self.staged, &secret);
         self.read_open_hunks(&view, &sections, trusted);
-        let laid = layout::lay_out(&self.head, &self.notes, sections, &self.hunks, &view);
+        let patches = self.hunks.values().filter_map(|hunks| match hunks {
+            Hunks::Patch(patch) => Some(patch),
+            Hunks::Note(_) | Hunks::Whole(_) => None,
+        });
+        self.colours.patches(patches);
+        let (head, notes, hunks) = (&self.head, &self.notes, &self.hunks);
+        let laid = layout::lay_out_coloured(head, notes, sections, hunks, &view, &self.colours);
+        let built = Arc::clone(&laid.built);
+        (self.colours).laid(built, laid.highlights.clone(), generation);
+        self.colours.schedule();
         out.push(Report::Laid {
             generation,
             laid: Box::new(laid),

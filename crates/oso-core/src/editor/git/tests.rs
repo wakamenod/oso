@@ -351,3 +351,111 @@ fn an_annotation_goes_in_and_fills_its_own_text_by_age() {
     editor.review_cells(window, &screen, &mut cells);
     assert!(cells.ages.iter().all(Vec::is_empty));
 }
+
+#[test]
+fn a_paint_replaces_a_status_s_highlights_and_keeps_its_text_and_point() {
+    let mut editor = Editor::default();
+    let id = editor.add_git_status(ProjectId(0), "*git: oso*");
+    editor.show(id);
+    let window = editor.window().id();
+    editor.set_git_text(id, text(), shown(3, vec![(window, 2)]));
+    let cursor = editor.window().selections.primary().cursor;
+    let mut painted = Highlights::new(TEXT.len());
+    painted.replace(0..4, [(4, Some(Highlight::Keyword))]);
+    let old = editor.set_git_highlights(id, painted);
+    assert_eq!(
+        old.and_then(|old| old.at(11)),
+        Some(Highlight::GitBranchLocal)
+    );
+    let buffer = editor.buffer(id).unwrap();
+    assert_eq!(buffer.text().to_string(), TEXT);
+    let highlights = buffer.highlights().expect("highlights");
+    assert_eq!(highlights.at(1), Some(Highlight::Keyword));
+    assert_eq!(highlights.at(11), None);
+    assert_eq!(editor.window().selections.primary().cursor, cursor);
+    assert_eq!(editor.git_outline(id).len(), 2);
+    // Ones that do not cover the text, or for another buffer, come back and change nothing.
+    let short = editor.set_git_highlights(id, Highlights::new(3));
+    assert_eq!(short.map(|short| short.len()), Some(3));
+    let other = editor.add_git_graph(ProjectId(0), "*graph: oso*");
+    let refused = editor.set_git_highlights(other, Highlights::new(TEXT.len()));
+    assert!(refused.is_some());
+    let highlights = editor.buffer(id).unwrap().highlights().expect("highlights");
+    assert_eq!(highlights.at(1), Some(Highlight::Keyword));
+}
+
+/// A status with an open file's hunk: its header, a context line, a removed and an added line,
+/// each after the sign in syntax faces, and a refined word on the added line.
+fn hunk_status() -> (crate::load::LoadSnapshot, GitShown) {
+    let lines: [&[(&str, Option<Highlight>)]; 6] = [
+        &[("M  a.rs", None)],
+        &[("@@ -1,2 +1,2 @@", Some(Highlight::DiffHunkHeader))],
+        &[
+            (" ", None),
+            ("fn", Some(Highlight::Keyword)),
+            (" a() {}", None),
+        ],
+        &[
+            ("-", Some(Highlight::DiffRemoved)),
+            ("let", Some(Highlight::Keyword)),
+            (" b = 1;", None),
+        ],
+        &[
+            ("+", Some(Highlight::DiffAdded)),
+            ("let", Some(Highlight::Keyword)),
+            (" b = ", None),
+            ("2", Some(Highlight::DiffRefineAdded)),
+            (";", None),
+        ],
+        &[("  ", None)],
+    ];
+    let mut text = String::new();
+    let mut runs = Vec::new();
+    for parts in lines {
+        for (part, face) in parts {
+            text.push_str(part);
+            runs.push((part.len(), *face));
+        }
+        text.push('\n');
+        runs.push((1, None));
+    }
+    let mut highlights = Highlights::new(text.len());
+    highlights.replace(0..text.len(), runs);
+    let shown = GitShown {
+        highlights,
+        outline: Vec::new(),
+        line: 0,
+        lines: Vec::new(),
+    };
+    (decode_all(text.as_bytes(), Default::default()), shown)
+}
+
+#[test]
+fn a_status_s_hunk_takes_a_review_s_bands_by_its_lines_first_face() {
+    let mut editor = Editor::default();
+    let id = editor.add_git_status(ProjectId(0), "*git: oso*");
+    editor.show(id);
+    let (text, shown) = hunk_status();
+    assert!(editor.set_git_text(id, text, shown).is_none());
+    let window = editor.window().id();
+    let mut screen = crate::window::Screen::default();
+    editor.screen_of(window, &mut screen);
+    let mut cells = crate::editor::ReviewCells::default();
+    editor.review_cells(window, &screen, &mut cells);
+    let area = editor.tiled_regions().text;
+    let rows = |list: &[crate::frame::CellRect]| -> Vec<(usize, usize, usize, usize)> {
+        list.iter()
+            .map(|rect| (rect.row, rect.column, rect.rows, rect.columns))
+            .collect()
+    };
+    let band = |line: usize| (area.row + line, area.column, 1, area.columns);
+    // The header, the removed line and the added line, each its row across the window; the
+    // file's row, a context line and the last are no hunk's change.
+    assert_eq!(rows(&cells.headers), [band(1)]);
+    assert_eq!(rows(&cells.removed), [band(3)]);
+    assert_eq!(rows(&cells.added), [band(4)]);
+    // The refined word, on its own band over the added one.
+    let at = area.column + "+let b = ".len();
+    assert_eq!(rows(&cells.refine_added), [(area.row + 4, at, 1, 1)]);
+    assert!(cells.refine_removed.is_empty() && cells.changed.is_empty());
+}

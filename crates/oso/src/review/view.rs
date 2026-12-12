@@ -70,6 +70,7 @@ use file::{File, Gone};
 use highlight::Highlighting;
 pub(crate) use highlight::{BufferSide, Highlighter, Progress};
 pub(crate) use panes::{PanePaint, PaneText};
+pub(crate) use project::{Projected, project};
 
 /// The most bytes a review's text holds: past it, files show their header alone.
 pub(crate) const MAX_TEXT: usize = 64 * 1024 * 1024;

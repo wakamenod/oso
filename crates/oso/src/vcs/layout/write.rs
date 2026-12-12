@@ -5,16 +5,17 @@
 //! pure function of what was read.
 
 use std::collections::HashMap;
-use std::ops::Range;
 use std::sync::Arc;
 
 use oso_core::editor::GitHeading;
 use oso_core::load::{Builder, LoadSnapshot};
 use oso_core::syntax::{Highlight, Highlights};
 
+use super::lines::{Sides, trim_break, write_lines};
 use super::{Built, File, Head, Hunks, MAX_FILE_TEXT, MAX_FILES, MAX_TEXT, Row, Section, View};
 use crate::dired::rows::{decoded_len, push_name};
 use crate::vcs::history::Log;
+use crate::vcs::patch::Patch;
 use crate::vcs::sequence::{Doing, Stop};
 
 /// A status's text, highlights, outline and table.
@@ -25,14 +26,40 @@ pub(crate) struct Laid {
     pub(crate) built: Arc<Built>,
 }
 
+/// What a layout colours a hunk's lines with: its sides' syntax runs (step 1d).
+pub(crate) trait HunkColours {
+    /// The runs of the `hunk`th hunk of `patch`, `file`'s in `section`, old side then new.
+    fn sides(&self, section: Section, file: &File, patch: &Arc<Patch>, hunk: usize) -> Sides<'_>;
+}
+
+/// No colours: every hunk's lines in their diff faces.
+impl HunkColours for () {
+    fn sides(&self, _: Section, _: &File, _: &Arc<Patch>, _: usize) -> Sides<'_> {
+        [None, None]
+    }
+}
+
 /// Lays out the status: `head`, `notes` under it, then the `sections`, folded and opened as
-/// `view` says, each open file's hunks from `hunks`.
+/// `view` says, each open file's hunks from `hunks`, in their diff faces.
+#[cfg(test)]
 pub(crate) fn lay_out(
     head: &Head,
     notes: &[String],
     sections: Vec<(Section, Vec<File>)>,
     hunks: &HashMap<(Section, Vec<u8>), Hunks>,
     view: &View,
+) -> Laid {
+    lay_out_coloured(head, notes, sections, hunks, view, &())
+}
+
+/// [`lay_out`], each hunk's lines in the syntax runs `colours` has for them (step 1d).
+pub(crate) fn lay_out_coloured(
+    head: &Head,
+    notes: &[String],
+    sections: Vec<(Section, Vec<File>)>,
+    hunks: &HashMap<(Section, Vec<u8>), Hunks>,
+    view: &View,
+    colours: &dyn HunkColours,
 ) -> Laid {
     let mut out = Out::default();
     let mut built = Built {
@@ -60,6 +87,7 @@ pub(crate) fn lay_out(
             out: &mut out,
             built: &mut built,
             outline: &mut outline,
+            colours,
         };
         cut |= shown.section(*section, files, hunks, view);
     }
@@ -68,6 +96,7 @@ pub(crate) fn lay_out(
             out: &mut out,
             built: &mut built,
             outline: &mut outline,
+            colours,
         };
         shown.log(*section, log, head.branch.upstream.as_deref(), view);
     }
@@ -97,6 +126,7 @@ struct Shown<'a> {
     out: &'a mut Out,
     built: &'a mut Built,
     outline: &'a mut Vec<GitHeading>,
+    colours: &'a dyn HunkColours,
 }
 
 impl Shown<'_> {
@@ -113,6 +143,7 @@ impl Shown<'_> {
             out,
             built,
             outline,
+            colours,
         } = self;
         let mut cut = false;
         if files.is_empty() {
@@ -168,7 +199,12 @@ impl Shown<'_> {
                     None => Hunks::Note("reading…".into()),
                 },
             };
-            file_hunks(out, built, outline, section, index, &shown);
+            let at = Place {
+                section,
+                file: index,
+                colours: &**colours,
+            };
+            file_hunks(out, built, outline, at, file, &shown);
         }
         if files.len() > MAX_FILES {
             out.part(
@@ -188,6 +224,7 @@ impl Shown<'_> {
             out,
             built,
             outline,
+            ..
         } = self;
         if log.commits.is_empty() {
             return;
@@ -401,14 +438,26 @@ fn file_line(out: &mut Out, file: &File) {
     out.end_line();
 }
 
+/// Where a file's hunks are laid: its section, its index there, and what colours them.
+struct Place<'a> {
+    section: Section,
+    file: usize,
+    colours: &'a dyn HunkColours,
+}
+
 fn file_hunks(
     out: &mut Out,
     built: &mut Built,
     outline: &mut Vec<GitHeading>,
-    section: Section,
-    file: usize,
+    at: Place<'_>,
+    shown_file: &File,
     hunks: &Hunks,
 ) {
+    let Place {
+        section,
+        file,
+        colours,
+    } = at;
     let detail = |out: &mut Out, rows: &mut Vec<Row>, text: &str, whole: bool| {
         out.part(b"    ", None);
         out.part(text.as_bytes(), Some(Highlight::GitDetail));
@@ -449,20 +498,20 @@ fn file_hunks(
             file,
             hunk: index,
         });
-        for (line_index, line) in hunk.lines.iter().enumerate() {
-            hunk_line(
-                out,
-                line,
-                hunk.refined.get(&line_index).map_or(&[], Vec::as_slice),
-            );
-            out.end_line();
-            built.rows.push(Row::Line {
+        let sides = colours.sides(section, shown_file, &patch, index);
+        let from = out.len;
+        write_lines(out, hunk, sides, |line| {
+            let row = Row::Line {
                 section,
                 file,
                 hunk: index,
-                line: line_index,
-            });
-        }
+                line,
+            };
+            built.rows.push(row);
+        });
+        built
+            .hunk_spans
+            .insert((section, file, index), from..out.len);
     }
     if left_out > 0 {
         let more = format!("… {left_out} more lines not shown");
@@ -482,33 +531,6 @@ fn file_hunks(
     }
     built.hunk_rows.insert((section, file), headers);
     built.patches.insert((section, file), patch);
-}
-
-/// Writes one of a hunk's lines in its face, the words refinement marked, `refined`, from after
-/// its `+` or `-`, in the refined one.
-fn hunk_line(out: &mut Out, line: &[u8], refined: &[Range<usize>]) {
-    let (face, refine) = match line.first() {
-        Some(b'+') => (Some(Highlight::DiffAdded), Highlight::DiffRefineAdded),
-        Some(b'-') => (Some(Highlight::DiffRemoved), Highlight::DiffRefineRemoved),
-        Some(b'\\') => (Some(Highlight::GitDetail), Highlight::GitDetail),
-        _ => (None, Highlight::GitDetail),
-    };
-    let line = trim_break(line);
-    let mut at = 0;
-    for span in refined {
-        let from = (span.start + 1).min(line.len()).max(at);
-        let to = (span.end + 1).min(line.len()).max(from);
-        out.part(&line[at..from], face);
-        out.part(&line[from..to], Some(refine));
-        at = to;
-    }
-    out.part(&line[at..], face);
-}
-
-/// A line without its line break, `\n` or `\r\n`.
-fn trim_break(line: &[u8]) -> &[u8] {
-    let line = line.strip_suffix(b"\n").unwrap_or(line);
-    line.strip_suffix(b"\r").unwrap_or(line)
 }
 
 /// The text built so far, with its runs of highlights.

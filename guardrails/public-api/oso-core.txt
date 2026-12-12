@@ -4209,6 +4209,7 @@ pub fn oso_core::editor::Editor::git_status_buffer(&self, oso_core::project::Pro
 pub fn oso_core::editor::Editor::git_status_of(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::project::ProjectId>
 pub fn oso_core::editor::Editor::git_statuses(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::buffer::BufferId, oso_core::project::ProjectId)>
 pub fn oso_core::editor::Editor::request_git(&mut self, oso_core::editor::GitRequest)
+pub fn oso_core::editor::Editor::set_git_highlights(&mut self, oso_core::buffer::BufferId, oso_core::syntax::Highlights) -> core::option::Option<oso_core::syntax::Highlights>
 pub fn oso_core::editor::Editor::set_git_running(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::set_git_text(&mut self, oso_core::buffer::BufferId, oso_core::load::LoadSnapshot, oso_core::editor::GitShown) -> core::option::Option<oso_core::syntax::Highlights>
 pub fn oso_core::editor::Editor::take_git_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::GitRequest>

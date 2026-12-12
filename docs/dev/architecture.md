@@ -1026,6 +1026,10 @@ The UI thread never blocks on I/O or parsing:
   review's thread shares as it reads each file, and `k` discards after keeping copies (`vcs/discard.rs` plans it,
   `vcs/keep.rs` runs it and writes copies back, `vcs/discarded.rs` is their record, glue in
   `app/vcs/discard.rs`; the record is read and copies written back on `oso-vcs-run`), step 1c.
+  Its hunks on screen take their file's syntax colours there too (`vcs/colours.rs`, glue in
+  `app/vcs/colours.rs`): each side of a hunk, its own lines, is a document no buffer owns on
+  the syntax threads under `SyntaxKey::Hunk`, whose reports the UI hands back to `oso-vcs`, and
+  its runs go in as a paint at O(1) (`Editor::set_git_highlights`), step 1d.
 - A commit runs on its repository's thread, `oso-vcs-run` (`crates/oso/src/vcs/run.rs`, glue in
   `app/vcs/runs.rs` and `app/vcs/commit.rs`), with the repository's hooks and no time limit, in
   a process group of its own (`crate::git`'s `long`), which `C-g` sends `SIGTERM` and then
