@@ -343,6 +343,7 @@ fn the_whole_record_is_bounded() {
             merge: None,
             landed: None,
             judged: None,
+            by_hand: false,
         });
     }
     let pulls = SpacePulls::recalled(items);

@@ -6,8 +6,8 @@
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
 //! and asks the host.
 //!
-//! Every one is `Person`: listing and `g` run `gh`, opening shows a page, and copying writes
-//! the clipboard. An agent reads the list's buffer through `text`, as data.
+//! Every one is `Person`: listing, `g` and `+` run `gh`, opening shows a page, copying writes
+//! the clipboard, and `D` forgets what the space waits on. An agent reads the list's buffer through `text`, as data.
 
 use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
@@ -21,6 +21,8 @@ pub const KEYS: &[(&str, &str)] = &[
     ("w", "space-pull-copy-link"),
     ("y", "space-pull-copy-link"),
     ("v", "space-pull-view"),
+    ("+", "space-pull-add"),
+    ("D", "space-pull-remove"),
     ("g", "space-pulls-refresh"),
     ("n", "next-line"),
     ("p", "previous-line"),
@@ -29,8 +31,8 @@ pub const KEYS: &[(&str, &str)] = &[
 ];
 
 /// What `?` says in `*pulls: SPACE*`.
-pub const KEYS_SAID: &str =
-    "RET/o open in the browser area  w/y copy its address  v *pr: #N*  g read again  q quit";
+pub const KEYS_SAID: &str = "RET/o open in the browser area  w/y copy its address  v *pr: #N*  \
+     + add one  D forget it  g read again  q quit";
 
 /// The pull request commands of spaces.
 pub const COMMANDS: &[Command] = &[
@@ -83,6 +85,29 @@ It needs a trusted project of its repository, as `*pr: #N*` runs `gh` there.",
         state: None,
     },
     Command {
+        name: "space-pull-add",
+        doc: "In `*pulls: SPACE*`, add a pull request the space waits on that oso did not find from its worktrees' branches (`+`).
+
+Such as the one that carries develop into main, or one in a repository of the space where it holds no worktree. Type its number, or `REPO#NUMBER` where the space has more than one repository, `REPO` its name as `*Spaces*` shows it. oso reads it once with `gh pr view` in that repository, which must be trusted, and keeps it with the others: read again while open, judged landed once merged, and counted toward the space's finish.",
+        args: ArgSpec::Text {
+            prompt: "Add pull request (NUMBER or REPO#NUMBER):",
+            history: "space-pull-add",
+        },
+        reach: Reach::Person,
+        run: space_pull_add,
+        state: None,
+    },
+    Command {
+        name: "space-pull-remove",
+        doc: "In `*pulls: SPACE*`, forget the pull request at point (`D`).
+
+It leaves the space's record, and GitHub is not touched. One found from a worktree's branch comes back at the next read; one added with `+` does not.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: space_pull_remove,
+        state: None,
+    },
+    Command {
         name: "space-pulls-keys",
         doc: "In `*pulls: SPACE*`, say the list's keys (`?`).",
         args: ArgSpec::None,
@@ -125,6 +150,18 @@ fn space_pull_copy_link(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> 
 
 fn space_pull_view(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     in_list(ctx, SpaceRequest::Pull(PullAct::View))
+}
+
+fn space_pull_add(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let typed = match ctx.answer().map(str::trim) {
+        Some(typed) if !typed.is_empty() => typed.to_owned(),
+        _ => return Err(CommandError::new("No pull request")),
+    };
+    in_list(ctx, SpaceRequest::PullAdd(typed))
+}
+
+fn space_pull_remove(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    in_list(ctx, SpaceRequest::Pull(PullAct::Forget))
 }
 
 fn space_pulls_keys(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

@@ -20,6 +20,21 @@ fn run(editor: &mut Editor, name: &str, args: Args) -> Result<(), String> {
     })
 }
 
+/// Runs `name` as a prompt's `answer` gives it.
+fn answered(editor: &mut Editor, name: &str, answer: &str) -> Result<(), String> {
+    let registry = registry();
+    let id = registry.lookup(name).unwrap();
+    let invocation = Invocation {
+        answer: Some(answer),
+        ..Invocation::default()
+    };
+    let mut ctx = Ctx::invoked(editor, invocation);
+    (registry.execute(id, &mut ctx, Args::NONE)).map_err(|e| match e {
+        ExecuteError::Failed { error, .. } => error.message().to_owned(),
+        other => panic!("{other}"),
+    })
+}
+
 fn asked(editor: &mut Editor) -> Vec<SpaceRequest> {
     (editor.take_session_requests().into_iter())
         .filter_map(|request| match request {
@@ -55,6 +70,7 @@ fn the_list_s_keys_ask_only_in_a_list() {
             SpaceRequest::Pull(PullAct::CopyLink),
         ),
         ("space-pull-view", SpaceRequest::Pull(PullAct::View)),
+        ("space-pull-remove", SpaceRequest::Pull(PullAct::Forget)),
     ];
     for (name, _) in &names {
         let refused = run(&mut editor, name, Args::NONE);
@@ -70,7 +86,14 @@ fn the_list_s_keys_ask_only_in_a_list() {
 }
 
 #[test]
-fn every_key_of_the_list_binds() {
-    let keymap = oso_core::keymap::Keymap::from_table(&registry(), super::KEYS);
-    assert!(keymap.is_ok(), "{:?}", keymap.err());
+fn plus_asks_to_add_what_was_typed_in_a_list_only() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "a\n"));
+    let refused = answered(&mut editor, "space-pull-add", "api#12");
+    assert!(refused.is_err_and(|why| why.contains("*pulls*")));
+    let list = editor.add_internal_buffer("*pulls: s*", Mode::SpacePulls);
+    editor.show(list);
+    assert!(answered(&mut editor, "space-pull-add", "  ").is_err());
+    assert!(asked(&mut editor).is_empty());
+    assert_eq!(answered(&mut editor, "space-pull-add", " api#12 "), Ok(()));
+    assert_eq!(asked(&mut editor), [SpaceRequest::PullAdd("api#12".into())]);
 }

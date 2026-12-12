@@ -99,7 +99,7 @@ const fn reads(name: &'static str) -> Tool {
 
 /// The tools, the reading ones first. A change here is a change of what an agent may do: the
 /// test below spells the table out, so that review sees it.
-pub const TOOLS: [Tool; 17] = [
+pub const TOOLS: [Tool; 18] = [
     reads("session_list"),
     reads("session_state"),
     // It runs git and `gh` with no question, as the author chose (ADR 0121, step 4).
@@ -221,6 +221,16 @@ pub const TOOLS: [Tool; 17] = [
     // `oso-restart`'s path, asked unless the person's configuration allows it (ADR 0230).
     restart::TOOL,
     space_new::TOOL,
+    // A space's orchestrator adds a pull request its space waits on to the record, with one
+    // `gh pr view` and no question: it changes only oso's record (ADR 0275, Q4).
+    Tool {
+        name: "space_pull_add",
+        reach: Reach::Change,
+        asks: Asks::No,
+        destructive: false,
+        outside: false,
+        starts: false,
+    },
 ];
 
 /// The tool named `name`.

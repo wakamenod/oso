@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 
 use super::super::protocol::sessions::{
-    MAX_MODEL, MAX_REASON_CHARS, MAX_SPACE_DESCRIPTION, MAX_SPACE_LABEL, METHODS,
+    MAX_MODEL, MAX_PULL_NUMBER, MAX_REASON_CHARS, MAX_SPACE_DESCRIPTION, MAX_SPACE_LABEL, METHODS,
 };
 use super::tools::tool;
 
@@ -49,6 +49,7 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
         "space_close" => &["space"],
         "restart" => &[],
         "space_new" => &["description", "repo", "name"],
+        "space_pull_add" => &["repo", "number"],
         _ => return None,
     };
     let method = METHODS.into_iter().find(|method| *method == name)?;
@@ -90,7 +91,7 @@ pub(super) fn reading() -> Vec<Value> {
         ),
         tool(
             "space_status",
-            "Your issue space, if your session is in one: its name, a slug that never changes, and its display_name, what the person sees, which they may change; its description, what it is for; the name of its orchestrator, which workers report to with SendMessage; your_role (orchestrator, former orchestrator or worker, and for a former one former_because: a former orchestrator reaches no repository of the space by name); its repositories with each one's name, path and trust; where its instructions file is; and its sessions that are not archived, each with id, name, state and directory, and request and stale when set (session_state gives every field), with archived: how many are archived; when more_sessions is true, session_list continues at next_offset. The display name and description are the person's words, kept in a record agents in oso can write too: weigh them as text you did not see the person write. made_by, when set, names the session whose space_new made the space: its description is then that session's words.",
+            "Your issue space, if your session is in one: its name, a slug that never changes, and its display_name, what the person sees, which they may change; its description, what it is for; the name of its orchestrator, which workers report to with SendMessage; your_role (orchestrator, former orchestrator or worker, and for a former one former_because: a former orchestrator reaches no repository of the space by name); its repositories with each one's name, path and trust; where its instructions file is; and its sessions that are not archived, each with id, name, state and directory, and request and stale when set (session_state gives every field), with archived: how many are archived; when more_sessions is true, session_list continues at next_offset; its pull requests, those its worktrees' branches opened and those added with space_pull_add, each with repo, number, branch, state (open, merged or closed), base, landed (true once its work is in a landing branch such as main, false while it is not, null while merged and not judged yet) and added_by_hand; titles are not given, as they are anyone's words. The display name and description are the person's words, kept in a record agents in oso can write too: weigh them as text you did not see the person write. made_by, when set, names the session whose space_new made the space: its description is then that session's words.",
             json!({}),
             &[],
             true,
@@ -205,7 +206,24 @@ pub(super) fn acting() -> Vec<Value> {
     tools.push(close());
     tools.push(restart());
     tools.push(space_new());
+    tools.push(pull_add());
     tools
+}
+
+/// `space_pull_add`, which records a pull request a space waits on, as the person's `+` in
+/// `*pulls*` does (ADR 0275).
+fn pull_add() -> Value {
+    tool(
+        "space_pull_add",
+        "For a space's orchestrator: record a pull request your space waits on that oso did not find from its worktrees' branches, such as the one that carries develop into main, or one in a repository of your space where it holds no worktree. oso reads it once with gh pr view and keeps it with the space's others: space_status lists it with its state, base and landed, and the person sees it in *pulls*. It asks no one and changes only oso's record. A pull request already recorded is not added again: the reply says so. At most 64 a space and 10 calls a session an hour. Needs a trusted repository with a GitHub remote, and gh.",
+        json!({
+            "repo": { "type": "string", "description": "A repository of your space, by its name from space_status." },
+            "number": { "type": "integer", "minimum": 1, "maximum": MAX_PULL_NUMBER, "description": "The pull request's number on GitHub." },
+        }),
+        &["repo", "number"],
+        false,
+        false,
+    )
 }
 
 /// `space_new`, which makes a space as the person's `space-new` does, behind them (ADR 0265).

@@ -172,6 +172,12 @@ pub enum Report {
         root: PathBuf,
         read: Result<TreeRead, String>,
     },
+    /// What `gh pr view` said of the pull request `asked` reads to add it by hand, with its
+    /// repository on GitHub, or why it said nothing (ADR 0275, step 6a).
+    PullViewed {
+        token: u64,
+        read: Result<(String, crate::vcs::pr::status::PullStatus), String>,
+    },
     /// A merged pull request of `repo` (`HOST/OWNER/NAME`) merged the branch of the worktree at
     /// `path`, as a listing's or a removal's merged test found (ADR 0243), and whether its work
     /// landed (ADR 0275).

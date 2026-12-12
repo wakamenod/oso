@@ -1318,6 +1318,11 @@ The UI thread never blocks on I/O or parsing:
   its orchestrator started by `launch_orchestrator` as the caller's start, from
   `SpaceWork::agent_made`, with `Then::MadeOrchestrator` holding the call's reply. `Guard`
   keeps each caller's spaces of the last hour.
+  `space_pull_add` ([ADR 0275](adr/0275-finishing-a-space-landed-work-leftovers-and-one-question.md))
+  is `app/sessions/tools/pull_add.rs`, which admits the current orchestrator only and hands
+  the read to the person's `+` (`app/sessions/watch/pane/pulls/list/hand.rs`): one
+  `Jobs::pull_view` (`gh pr view` on the worktree jobs), then `SpacePulls::add_by_hand`
+  (`sessions/spaces/pulls/hand.rs`), whose rules, record mark and agents' rate it holds.
   An orchestrator's `space_add_repo`
   ([ADR 0161](adr/0161-an-orchestrator-adds-a-repository-to-its-space.md)) is
   `app/sessions/tools/add_repo.rs`, its rules `sessions/tools/add_repo.rs`': its looks are

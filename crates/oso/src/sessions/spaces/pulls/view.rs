@@ -176,9 +176,10 @@ fn columns(pull: &SpacePull, seen: &Seen<'_>) -> [String; 5] {
     };
     let who = match pull.sessions.first() {
         Some((_, name)) => printable(name, MAX_COLUMN),
+        None if pull.by_hand => "added by hand".to_owned(),
         None => printable(&directory(&pull.worktree), MAX_COLUMN),
     };
-    let who = if (seen.gone)(pull) {
+    let who = if (seen.gone)(pull) && !pull.by_hand {
         format!("{who} (gone)")
     } else {
         who

@@ -63,6 +63,7 @@ fn pull(n: u8, number: u64) -> SpacePull {
         merge: None,
         landed: None,
         judged: None,
+        by_hand: false,
     }
 }
 
@@ -137,6 +138,20 @@ fn a_landed_one_is_written_and_read_back() {
     let mut value: serde_json::Value = serde_json::from_str(&text).unwrap();
     value.as_object_mut().unwrap().remove("landed");
     assert_eq!(parse_line(value.to_string().as_bytes()), None);
+}
+
+/// One added by hand is marked so, with no new version; a line without the mark was found, and
+/// a mark of another word is no line of this version.
+#[test]
+fn one_added_by_hand_is_marked_and_read_back() {
+    let mut hand = pull(1, 9);
+    hand.by_hand = true;
+    let text = line(&hand).unwrap();
+    assert!(text.contains("\"added\":\"hand\""), "{text}");
+    assert_eq!(parse_line(text.as_bytes()), Some(hand.clone()));
+    assert!(!line(&pull(1, 9)).unwrap().contains("added"));
+    let other = text.replace("\"added\":\"hand\"", "\"added\":\"agent\"");
+    assert_eq!(parse_line(other.as_bytes()), None);
 }
 
 /// Version 2 has a file of its own under a version line: version 1's, which an older build

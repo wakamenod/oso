@@ -17,6 +17,9 @@
 //!   it: so version 2 has a file of its own, and an older build keeps reading and writing
 //!   version 1's, which this one reads only while its own is missing. A file of another version
 //!   is not read, nor replaced.
+//! - **`"added": "hand"`** marks one added by hand (ADR 0275, step 6a), with no new version: a
+//!   build before it ignores the key, shows the pull request as found in its repository's root,
+//!   and drops only the mark when it writes the file.
 
 use std::collections::HashSet;
 use std::io;
@@ -166,6 +169,11 @@ fn parse_line(line: &[u8]) -> Option<SpacePull> {
         merge,
         landed,
         judged: time("judged")?,
+        by_hand: match object.get("added") {
+            None | Some(Value::Null) => false,
+            Some(Value::String(added)) if added == "hand" => true,
+            Some(_) => return None,
+        },
     })
 }
 
@@ -242,6 +250,9 @@ fn line(pull: &SpacePull) -> Option<String> {
         if let Some(value) = value {
             object.insert(key.into(), json!(value));
         }
+    }
+    if pull.by_hand {
+        object.insert("added".into(), json!("hand"));
     }
     Some(Value::Object(object).to_string())
 }

@@ -4,7 +4,8 @@
 //! then, when the person asked, the repository's open pull requests through `gh` (ADR 0127,
 //! step 5b-2), and the state of those a space's record calls open that the list left out
 //! (ADR 0243); and whether its merged ones landed, after a fetch of the landing branches if one
-//! is due for the person (ADR 0275).
+//! is due for the person (ADR 0275). And one pull request read by number, to add it to a
+//! space's record by hand (ADR 0275, step 6a).
 //!
 //! Must not depend on: `app` or `dispatch`; the report goes back as the other jobs' do.
 
@@ -56,6 +57,39 @@ impl Jobs {
             },
         );
     }
+
+    /// Reads pull request `number` of the repository `trust` names, by number, to add it to a
+    /// space's record by hand (ADR 0275, step 6a): one `gh pr view`, bounded as the tree's.
+    pub fn pull_view(&self, token: u64, trust: Trust, number: u64) {
+        let reading = self.reading();
+        self.on_repo(
+            trust,
+            false,
+            move |_, repo, send| {
+                let read = view_pull(repo, &reading, number);
+                send(Report::PullViewed { token, read });
+            },
+            move |why| Report::PullViewed {
+                token,
+                read: Err(why),
+            },
+        );
+    }
+}
+
+/// What `gh` says of `repo`'s pull request `number`, with the repository on GitHub.
+fn view_pull(
+    repo: &git::Repo,
+    reading: &Reading,
+    number: u64,
+) -> Result<(String, crate::vcs::pr::status::PullStatus), String> {
+    let gh = Gh::find(repo.main()).ok_or("gh is not found")?;
+    let gh_host = reading.gh_host.as_deref();
+    let (_, github) =
+        git::github_of(repo, &repo.remotes(), gh_host).ok_or("no remote on GitHub")?;
+    let (_, status) = (git::pull_statuses(&gh, &github, &[number], repo.hooks()).pop())
+        .ok_or("gh gave no answer")?;
+    Ok((github.as_str().to_owned(), status?))
 }
 
 /// The open pull requests of `repo`'s GitHub repository, then the state of those `asked`

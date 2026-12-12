@@ -1606,6 +1606,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     archive are `space-close`'s (`App::archive_space`, outside the tools' files). The caller's
     own space waits, in memory, for oso to see the caller at work after the call and then settled, at most 10 minutes
     and never past the channel's stop, then is checked again in full; a prompt injection's worst is stopping idle sessions the person resumes.
+  - `space_pull_add` ([ADR 0275](adr/0275-finishing-a-space-landed-work-leftovers-and-one-question.md))
+    lets a space's current orchestrator add a pull request of a trusted repository of its own
+    space to oso's record, with no question: one `gh pr view N --repo R`, through the tree's
+    reader in oso's own empty directory, bounded as ADR 0243's reads, and one record write. At
+    most 10 a session an hour, past the calls' own rate. The record keeps no title for agents:
+    `space_status` gives a pull request's number, branch, state, base and `landed`, each
+    escaped. The worst a prompt injection does is make the space wait on a pull request, which
+    the person's `D` forgets; no tool forgets one.
   - An agent's `worktree_remove` asks nothing once every check holds (the author's choice), and
     `worktree_list` runs git and `gh` without a question; both need a trusted project. A
     worktree whose branch check 5 finds not merged is removed only after the person's `y` to an

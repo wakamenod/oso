@@ -23,7 +23,7 @@ use crate::sessions::spaces::stored::now_ms;
 use crate::sessions::worktree::git::MergedPr;
 use crate::sessions::worktree::jobs::TreeRead;
 
-pub(in crate::app) use list::PullsList;
+pub(in crate::app) use list::{PullAdds, PullsList};
 
 impl Watch {
     /// The spaces' pull requests.

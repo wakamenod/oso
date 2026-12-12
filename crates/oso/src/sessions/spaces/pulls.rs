@@ -20,6 +20,7 @@
 //!   are kept for the judgment, and when it was last judged, so that a row says how old the
 //!   judgment is.
 
+mod hand;
 pub mod record;
 pub mod view;
 
@@ -32,6 +33,7 @@ use super::stored::SpaceId;
 use crate::sessions::identity::SessionId;
 pub(crate) use crate::vcs::pr::status::PullState;
 use crate::vcs::pr::status::PullStatus;
+pub use hand::{ADDS_AN_HOUR, AddRate, Added, for_agent, parse_added};
 
 /// The most pull requests a space keeps.
 pub const MAX_PER_SPACE: usize = 64;
@@ -84,6 +86,9 @@ pub struct SpacePull {
     pub landed: Option<u64>,
     /// When it was last judged landed or not, in ms since 1970.
     pub judged: Option<u64>,
+    /// Whether it was added by hand, by the person's `+` in `*pulls*` or an orchestrator's
+    /// `space_pull_add` (ADR 0275): its `worktree` is then its repository's root.
+    pub by_hand: bool,
 }
 
 impl SpacePull {
@@ -235,7 +240,7 @@ impl SpacePulls {
     /// checks; a worktree whose newest is open has none here.
     pub fn ended_lines(&self) -> HashMap<&Path, String> {
         let mut newest: HashMap<&Path, &SpacePull> = HashMap::new();
-        for pull in &self.items {
+        for pull in self.items.iter().filter(|pull| !pull.by_hand) {
             let kept = newest.entry(pull.worktree.as_path()).or_insert(pull);
             if (when(pull), pull.number) > (when(kept), kept.number) {
                 *kept = pull;
@@ -330,6 +335,7 @@ impl SpacePulls {
             merge: None,
             landed: None,
             judged: None,
+            by_hand: false,
         };
         let at = match self.position(repo, found.number) {
             Some(at) => {

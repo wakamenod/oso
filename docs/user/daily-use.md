@@ -719,6 +719,8 @@ These reads too happen at most once a minute per repository. A terminal session'
 | `RET`, `o` | Open the pull request at point in the browser area, the selection staying in the list; with the system's browser where oso has none. |
 | `w`, `y` | Copy its address. |
 | `v` | Show it in `*pr: #N*`, with its checks and threads; it needs a trusted project of its repository. |
+| `+` | Add a pull request the space waits on that oso did not find from its worktrees, such as the one that carries `develop` into `main`: type its number, or `REPO#NUMBER` when the space has more than one repository. oso reads it once with `gh pr view` in that repository, which needs a trusted project, and keeps it with the others; its row says `added by hand`. |
+| `D` | Forget the pull request at point. One added with `+` is gone; one a worktree's branch opened comes back at a read while the worktree is there. GitHub is not touched. |
 | `g` | Read them again, at most once a minute. |
 | `n`, `p`, `q`, `?` | The next and previous line, quit, and the keys. |
 
@@ -745,7 +747,8 @@ The orchestrator works through sessions: its tools name a repository of the spac
 `repo`, and it sees the space's sessions only. A worker it starts belongs to the space, and
 its brief says to report to the orchestrator by the space's name. `space_status` gives any
 session of the space the space, its repositories with their trust, and its sessions, and
-tells it its own part: orchestrator, worker, or former orchestrator. A former orchestrator,
+tells it its own part: orchestrator, worker, or former orchestrator, and the pull requests
+the space waits on. A former orchestrator,
 such as one you replaced and resumed, or one of a closed space, names no repository of the
 space; its refusals say why it is a former one, and it can still give a trusted repository's
 path to `worktree_list` and `worktree_remove`. With
@@ -1120,7 +1123,8 @@ tools besides oso's editing ones:
 | `space_add_repo` | For a space's orchestrator: add a repository's main checkout to its space, as the space menu's `a` does. Asks you first, unless the setting below allows it for a trusted repository oso already knows; any other always asks, and one oso does not trust joins restricted. Once it is trusted, oso types `/add-dir PATH` into the orchestrator and sends it once its turn ends, or resumes a native one with it, asking you nothing. |
 | `worktree_list` | List the repository's worktrees, as `M-x worktree-list` does. Given a trusted repository's path as `repo`, that repository's. |
 | `worktree_remove` | Remove a finished worktree of any repository oso trusts, under the same rules as `M-x worktree-remove`. A branch that has not landed, or a session of a space other than the agent's in it, asks you first. |
-| `space_status` | Read the session's issue space: its repositories, their trust, the orchestrator's name, its sessions. |
+| `space_status` | Read the session's issue space: its repositories, their trust, the orchestrator's name, its sessions, and its pull requests with their state, base and whether they landed, never their titles. |
+| `space_pull_add` | For a space's orchestrator: add a pull request its space waits on, of a repository of the space, as `+` in `*pulls*` does. oso reads it once with `gh pr view`; it asks nothing and changes only oso's record. At most 10 a session an hour. No tool forgets one: `D` in `*pulls*` does. |
 | `space_new` | Make a new space over one repository's main checkout, the caller's own if it names none, for what its description says, and start its orchestrator there, as `space-new` does but behind you: the space in front stays, and the new one shows in `*Spaces*` as made by that session. Asked as `space_add_repo` is: without asking only as `agents_start_without_asking` lets the session and for a repository oso already knows and trusts; one oso does not trust always asks and joins restricted. Its orchestrator is told the description as that session's words, not yours, and starts as a session that session started, so one made without asking asks you before each of its own starts. A session makes at most 2 spaces an hour, and at most 4 spaces agents made are open at once. |
 | `space_close` | Close an open space by its name, as `space-close` does: its idle sessions stop, its sessions are archived and their buffers closed, the space is archived, and its worktrees, branches, directory and conversations stay; `space-reopen` opens it again. Asks nothing; the echo area says which session closed which space. Refused, naming the session, while one of the space's sessions works, needs input, has text in its input box or still runs a shell in the background, and for a space you marked permanent. A session closing its own space closes it once its turn ends, checked again then; such a close is dropped if the turn does not end within 10 minutes, or if you turn the agent channel off or oso restarts. |
 | `draft_set` | Give back the commit message draft `C-c C-d` asked for. It goes in your message buffer; nothing is committed. |

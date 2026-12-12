@@ -25,7 +25,7 @@ use oso_core::project::ProjectId;
 use crate::app::App;
 use crate::sessions::list::{ClosedSpace, SpaceInput, SpaceRows, Tree, Worktree, space_rows};
 use crate::sessions::worker::Job;
-pub(super) use pulls::PullsList;
+pub(super) use pulls::{PullAdds, PullsList};
 
 /// What the app keeps of the tree's projects.
 #[derive(Debug, Default)]

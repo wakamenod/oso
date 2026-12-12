@@ -2,12 +2,17 @@
 //! space in front, every open space's with `C-u`, at once, and asks for the reads that are due;
 //! each answer lays the lists out again, point staying on its pull request. The list's keys act
 //! on the pull request at point: open it in the browser area, copy its address, show it in
-//! `*pr: #N*`; `o` and `y` on a row of `*Spaces*` do the first two, through `row`.
+//! `*pr: #N*`, or forget it; `+` adds one by hand (`hand`). `o` and `y` on a row of `*Spaces*`
+//! do the first two, through `row`.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 //!
 //! Nothing here waits on `gh`: the tree's reads run on the worktree jobs' threads, and the
 //! system's opener, where oso has no browser, on a thread of its own.
+
+mod hand;
+
+pub(in crate::app) use hand::PullAdds;
 
 use std::path::PathBuf;
 
@@ -116,6 +121,7 @@ impl App {
                     target.number
                 )),
             },
+            PullAct::Forget => self.forget_space_pull(&target.repo, target.number),
         }
     }
 

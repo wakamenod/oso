@@ -49,6 +49,7 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "space_close",
             "restart",
             "space_new",
+            "space_pull_add",
         ],
         browser(&[
             "browser_open",
