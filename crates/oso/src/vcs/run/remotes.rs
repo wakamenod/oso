@@ -43,6 +43,58 @@ const MAX_LIST: usize = 1024 * 1024;
 /// The most characters of a dropped commit's subject a question names.
 const MAX_SUBJECT: usize = 60;
 
+/// What a remote's request asks for, with the names `pass` passes on to the hooks of a run.
+pub(crate) enum RemoteRun {
+    /// Find where the push `want` asks for goes, with `switches`.
+    Plan { want: Want, switches: PushSwitches },
+    /// List the remote branches a pull's `e` picks from (ADR 0225).
+    PullSources,
+    /// Run `push`, planned.
+    Push { push: Push, pass: Vec<String> },
+    /// Pull from `from` as `how` says.
+    Pull {
+        how: PullHow,
+        from: Source,
+        pass: Vec<String>,
+    },
+    /// Fetch from `from`, pruning.
+    Fetch { from: FetchFrom, pass: Vec<String> },
+}
+
+/// What a remote's `request` comes to: a push's plan, or how its run ended.
+pub(super) fn answer(
+    found: Result<Git, String>,
+    request: RemoteRun,
+    watch: &Watch<'_>,
+    send: &mut impl FnMut(RunReport) -> bool,
+) -> RunReport {
+    let git = match found {
+        Ok(git) => git,
+        // A plan or a list says why there is none; a run did not start.
+        Err(why) => {
+            return match request {
+                RemoteRun::Plan { .. } => RunReport::Planned(Err(why)),
+                RemoteRun::PullSources => RunReport::Sources(Err(why)),
+                _ => RunReport::Ended(RunEnd::Refused(why)),
+            };
+        }
+    };
+    let git = &git;
+    let end = match request {
+        RemoteRun::Plan { want, switches } => {
+            return RunReport::Planned(plan(git, want, switches));
+        }
+        RemoteRun::PullSources => return RunReport::Sources(pull_sources(git)),
+        RemoteRun::Push {
+            push: planned,
+            pass,
+        } => push(git, &planned, &pass, watch, send),
+        RemoteRun::Pull { how, from, pass } => pull(git, (how, &from), &pass, watch, send),
+        RemoteRun::Fetch { from, pass } => fetch(git, from, &pass, watch, send),
+    };
+    super::ended(watch, end)
+}
+
 /// Where a push was asked to go (a pull's `e` lists its own, [`pull_sources`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Want {

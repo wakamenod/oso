@@ -39,7 +39,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use oso_core::editor::{CommitKind, CommitSwitches, FetchFrom, PullHow, PushSwitches};
+use oso_core::editor::{CommitKind, CommitSwitches};
 
 use super::branch::{BranchRead, BranchRun, Branches, DeletePlan};
 use super::commit;
@@ -47,7 +47,6 @@ use super::discarded::{self, Entry};
 use super::keep;
 use super::lock::{self, Id, Lock, Noted, Seen};
 use super::read::{find, hooks_dir};
-use super::remote::Push;
 use crate::git::{Ender, Git, TrustedRoot};
 
 mod branch;
@@ -59,7 +58,7 @@ mod sequence;
 mod stash;
 mod stream;
 
-pub(crate) use remotes::{Planned, Source, Want};
+pub(crate) use remotes::{Planned, RemoteRun, Source, Want};
 pub(crate) use stash::StashRun;
 use stream::stream;
 
@@ -118,24 +117,6 @@ pub(crate) enum RunRequest {
     /// Take away the index's lock if it is still the file `id`, as the person said `y`
     /// (ADR 0168).
     RemoveLock { id: Id },
-}
-
-/// What a remote's request asks for, with the names `pass` passes on to the hooks of a run.
-pub(crate) enum RemoteRun {
-    /// Find where the push `want` asks for goes, with `switches`.
-    Plan { want: Want, switches: PushSwitches },
-    /// List the remote branches a pull's `e` picks from (ADR 0225).
-    PullSources,
-    /// Run `push`, planned.
-    Push { push: Push, pass: Vec<String> },
-    /// Pull from `from` as `how` says.
-    Pull {
-        how: PullHow,
-        from: Source,
-        pass: Vec<String>,
-    },
-    /// Fetch from `from`, pruning.
-    Fetch { from: FetchFrom, pass: Vec<String> },
 }
 
 /// How a run ended.
@@ -360,7 +341,7 @@ fn answer(
             let done = keep::restore(&git, root, (&entry, secret), state, watch.stop);
             vec![RunReport::Restored(done)]
         }
-        (found, RunRequest::Remote(request)) => vec![remote(found, request, watch, &mut send)],
+        (found, RunRequest::Remote(run)) => vec![remotes::answer(found, run, watch, &mut send)],
         (found, RunRequest::BranchRead(read)) => vec![branch::read(found, read)],
         (Err(why), RunRequest::RemoveLock { .. }) => vec![RunReport::LockRemoved {
             said: format!("git: {why}"),
@@ -427,37 +408,6 @@ fn answer(
             vec![ended(watch, end)]
         }
     }
-}
-
-/// What a remote's `request` comes to: a push's plan, or how its run ended.
-fn remote(
-    found: Result<Git, String>,
-    request: RemoteRun,
-    watch: &Watch<'_>,
-    send: &mut impl FnMut(RunReport) -> bool,
-) -> RunReport {
-    let git = match found {
-        Ok(git) => git,
-        // A plan or a list says why there is none; a run did not start.
-        Err(why) => {
-            return match request {
-                RemoteRun::Plan { .. } => RunReport::Planned(Err(why)),
-                RemoteRun::PullSources => RunReport::Sources(Err(why)),
-                _ => RunReport::Ended(RunEnd::Refused(why)),
-            };
-        }
-    };
-    let git = &git;
-    let end = match request {
-        RemoteRun::Plan { want, switches } => {
-            return RunReport::Planned(remotes::plan(git, want, switches));
-        }
-        RemoteRun::PullSources => return RunReport::Sources(remotes::pull_sources(git)),
-        RemoteRun::Push { push, pass } => remotes::push(git, &push, &pass, watch, send),
-        RemoteRun::Pull { how, from, pass } => remotes::pull(git, (how, &from), &pass, watch, send),
-        RemoteRun::Fetch { from, pass } => remotes::fetch(git, from, &pass, watch, send),
-    };
-    ended(watch, end)
 }
 
 /// What discards in the repository at `root` kept, newest first, from the record under
