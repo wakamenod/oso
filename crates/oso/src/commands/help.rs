@@ -1,8 +1,9 @@
 //! Commands that tell the person which keys oso received and what a key runs: `view-lossage`
-//! (`C-h l`) and `describe-key` (`C-h k`) (ADR 0150). They only check where they run; the
-//! dispatcher, which holds the keys and the keymaps, answers them after they succeed, and shows
-//! their text with [`show_internal`], in another window as the author's Emacs shows help
-//! (ADR 0247).
+//! (`C-h l`) and `describe-key` (`C-h k`) (ADR 0150), and which keys work here:
+//! `describe-bindings` (`C-h b`) and `describe-mode` (`C-h m`, `?` in some modes) (ADR 0284).
+//! They only check where they run; the dispatcher, which holds the keys and the keymaps, answers
+//! them after they succeed, and shows their text with [`show_internal`], in another window as
+//! the author's Emacs shows help (ADR 0247).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
 //! and does not know its keys.
@@ -16,6 +17,10 @@ use oso_core::window::{Window, WindowId};
 pub(crate) const VIEW_LOSSAGE: &str = "view-lossage";
 /// The name of the command that reads a key sequence and says what it runs.
 pub(crate) const DESCRIBE_KEY: &str = "describe-key";
+/// The name of the command that lists the keys of the keymaps active now.
+pub(crate) const DESCRIBE_BINDINGS: &str = "describe-bindings";
+/// The name of the command that describes the current buffer's modes and their keys.
+pub(crate) const DESCRIBE_MODE: &str = "describe-mode";
 
 /// What `describe-key` says where secrets may be, where it reads no key.
 pub(crate) const SECRET: &str = "No key is described where secrets may be";
@@ -38,9 +43,31 @@ pub const COMMANDS: &[Command] = &[
         run: describe_key,
         state: None,
     },
+    Command {
+        name: DESCRIBE_BINDINGS,
+        doc: "List the keys that work here, from the keymaps active now, in `*Help*`.\n\nOne section for each keymap, the one that takes a key first at the top: the minor modes', the major mode's, your keys from the configuration's `[keys.global]` and the global keymap. A key a keymap above takes from one below is listed in both, marked in the lower one as shadowed by the keymap that takes it, and a key your keys leave undefined says so. A prefix key is listed as each sequence under it. Keys a terminal sends to its program are not listed; `C-h k` says where a key goes.\n\n`*Help*` shows in another window, which stays unselected; `q` there quits it.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: in_buffer,
+        state: None,
+    },
+    Command {
+        name: DESCRIBE_MODE,
+        doc: "Describe the current buffer's major mode and the minor modes on in it, each with its keys, in `*Help*`.\n\nEach key shows with its command's name and summary, from the keymaps active now, so a key a keymap above takes is marked as shadowed. `C-h b` lists every key that works here, the global ones and your own too.\n\n`*Help*` shows in another window, which stays unselected; `q` there quits it.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: in_buffer,
+        state: None,
+    },
 ];
 
 fn view_lossage(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)
+}
+
+/// `describe-bindings` and `describe-mode`: they read no key, so they run where secrets may be
+/// too, and say only which commands keys run.
+fn in_buffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)
 }
 

@@ -30,11 +30,8 @@ pub const FILES_KEYS: &[(&str, &str)] = &[
     ("g", "review-refresh"),
     ("s", "review-files"),
     ("q", "review-files"),
-    ("?", "review-files-keys"),
+    ("?", "describe-mode"),
 ];
-
-/// What the buffer `review-files-keys` shows is named.
-const KEYS_BUFFER: &str = "*Review files keys*";
 
 /// The command whose prompt opens holding the review's filter.
 const FILTER: &str = "review-filter";
@@ -90,14 +87,6 @@ pub const COMMANDS: &[Command] = &[
         },
         reach: Reach::Person,
         run: review_filter,
-        state: None,
-    },
-    Command {
-        name: "review-files-keys",
-        doc: "Show the keys of a review's files pane, each with what its command does, in `*Review files keys*`.",
-        args: ArgSpec::None,
-        reach: Reach::Look,
-        run: review_files_keys,
         state: None,
     },
 ];
@@ -288,15 +277,6 @@ fn review_filter(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor.message(said);
     ctx.request_redraw();
     Ok(())
-}
-
-fn review_files_keys(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    let text = super::keys::keys_text(
-        "Keys in a review's files pane",
-        FILES_KEYS,
-        "In the review, s selects the pane and / filters its files.",
-    );
-    super::keys::show_keys(ctx, KEYS_BUFFER, &text)
 }
 
 #[cfg(test)]

@@ -152,19 +152,6 @@ fn ret_and_spc_in_the_list_ask_for_its_rows_review() {
 }
 
 #[test]
-fn question_mark_lists_the_lists_keys() {
-    let (mut editor, _) = with_pull();
-    assert_eq!(run(&mut editor, "review-commits", Args::NONE).0, Ok(()));
-    assert_eq!(
-        run(&mut editor, "review-commits-keys", Args::NONE).0,
-        Ok(())
-    );
-    let text = editor.current().1.text().to_string();
-    assert!(text.starts_with("Keys in a pull request's commit list"));
-    assert!(text.contains("M-n     review-next-commit"), "{text}");
-}
-
-#[test]
 fn the_since_row_a_marked_range_and_the_checkpoint_ask_the_host() {
     let (mut editor, review) = with_pull();
     let mut commits = editor.review_commits(review).unwrap().clone();

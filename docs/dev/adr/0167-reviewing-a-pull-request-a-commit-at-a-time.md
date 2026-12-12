@@ -1,6 +1,6 @@
 # 0167. Reviewing a pull request a commit at a time
 
-- Status: Accepted, amended by 0184
+- Status: Accepted, amended by 0184 and 0284
 - Date: 2026-11-22
 
 ## Context

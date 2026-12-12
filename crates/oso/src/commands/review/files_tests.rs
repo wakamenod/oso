@@ -206,20 +206,11 @@ fn slash_keeps_a_filter_beside_the_review_and_opens_holding_it() {
 }
 
 #[test]
-fn g_refreshes_from_the_pane_and_question_mark_lists_its_keys() {
+fn g_refreshes_from_the_pane() {
     let (mut editor, review) = with_pane();
     assert_eq!(run(&mut editor, "review-refresh", Args::NONE).0, Ok(()));
     assert_eq!(
         editor.take_review_requests(),
         [oso_core::editor::ReviewRequest::Refresh(review)]
     );
-    assert_eq!(run(&mut editor, "review-files-keys", Args::NONE).0, Ok(()));
-    let (_, keys) = editor.current();
-    assert_eq!(keys.name(), "*Review files keys*");
-    let text = keys.text().to_string();
-    for (key, name) in super::FILES_KEYS {
-        assert!(text.contains(&format!("{key:<8}{name}")), "{key} {name}");
-    }
-    assert!(text.contains("Move the files pane's cursor to the Nth next file"));
-    assert!(text.contains("Read the review's files again now"));
 }

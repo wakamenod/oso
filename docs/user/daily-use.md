@@ -315,6 +315,16 @@ seconds later oso clears it from the clipboard, if nothing was copied since, and
 the secret copy from the clipboard". Quitting or restarting oso clears it at once. `C-y` in oso
 still yanks it from the kill ring.
 
+### Which keys work here
+
+`C-h b` lists the keys that work in the buffer you are in, in `*Help*` beside it: a section for
+each keymap, the one that takes a key first at the top. Your own keys from `[keys.global]` have
+their section above the global keys. A key a keymap above takes from one below is listed in
+both, marked `(shadowed by …)` in the lower one, so a key of yours that a mode takes says so,
+and a key you set to `false` shows as `undefined`. `C-h m` lists the mode's keys alone, each with
+what its command does. `?` shows it in a review, a git status and the lists that had their own
+key list, and `h` in Dired. `q` in `*Help*` closes it.
+
 ### The mouse
 
 A click on a window's text moves the cursor there. A drag selects the text from where you
@@ -980,7 +990,7 @@ In a review buffer:
 | `C-c C-c` | Gather your comments not sent yet into a message to the session, or to the space's orchestrator |
 | `Q` | Ask the space's orchestrator about the hunk or line at point, or the region's lines |
 | `q` | Put back the windows from before the review layout, or bury the review |
-| `?` | List these keys |
+| `?` | Describe the review's mode and its keys (`describe-mode`) |
 
 `A` and `x` work in a review of your work tree or index, not of a commit, branch or range, and
 on a modified file's hunks, not a new, deleted, renamed, binary or linked file's. `x` asks first

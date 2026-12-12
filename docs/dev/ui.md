@@ -1043,6 +1043,13 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   `C-h k` reads a key sequence and says in `*Help*` what it runs, without running it. Keys typed
   where secrets may be show as `<hidden>`, as do characters sent to a terminal
   ([ADR 0150](adr/0150-view-lossage-and-describe-key.md)).
+- `C-h b` lists in `*Help*` the keys of the keymaps active now, one section a keymap, the one
+  that takes a key first at the top: the minor modes', the major mode's, the user's
+  `[keys.global]` and the global keymap. A key a keymap above takes is marked shadowed in the
+  one below, and one the user leaves undefined says so. `C-h m` lists the major and minor modes'
+  keys with each command's summary; `?` runs it in a review, its files pane, a pull request's
+  commit list, a git status and `*pulls: SPACE*`, and `h` in Dired
+  ([ADR 0284](adr/0284-describe-bindings-and-describe-mode-from-the-live-keymaps.md)).
 
 ## Emergency copies
 

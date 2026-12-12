@@ -27,12 +27,8 @@ pub const KEYS: &[(&str, &str)] = &[
     ("n", "next-line"),
     ("p", "previous-line"),
     ("q", "quit-window"),
-    ("?", "space-pulls-keys"),
+    ("?", "describe-mode"),
 ];
-
-/// What `?` says in `*pulls: SPACE*`.
-pub const KEYS_SAID: &str = "RET/o open in the browser area  w/y copy its address  v *pr: #N*  \
-     + add one  D forget it  g read again  q quit";
 
 /// The pull request commands of spaces.
 pub const COMMANDS: &[Command] = &[
@@ -107,14 +103,6 @@ It leaves the space's record, and GitHub is not touched. One found from a worktr
         run: space_pull_remove,
         state: None,
     },
-    Command {
-        name: "space-pulls-keys",
-        doc: "In `*pulls: SPACE*`, say the list's keys (`?`).",
-        args: ArgSpec::None,
-        reach: Reach::Look,
-        run: space_pulls_keys,
-        state: None,
-    },
 ];
 
 fn ask(ctx: &mut Ctx<'_>, request: SpaceRequest) -> Result<(), CommandError> {
@@ -162,11 +150,6 @@ fn space_pull_add(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn space_pull_remove(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     in_list(ctx, SpaceRequest::Pull(PullAct::Forget))
-}
-
-fn space_pulls_keys(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    ctx.editor.message(KEYS_SAID);
-    Ok(())
 }
 
 #[cfg(test)]

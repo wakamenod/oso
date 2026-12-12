@@ -194,6 +194,7 @@ pub const KEYS: &[(&str, &str)] = &[
     (">", "dired-next-dirline"),
     ("<", "dired-prev-dirline"),
     ("?", "dired-summary"),
+    ("h", "describe-mode"),
     ("g", "dired-revert"),
     ("w", "dired-copy-filename-as-kill"),
     ("(", "dired-hide-details-mode"),
@@ -427,9 +428,9 @@ fn prev_dirline(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     dirline(ctx, args.count().saturating_neg())
 }
 
-/// What `?` says: dired's summary, but `h-elp`, as oso has no `describe-mode` yet.
+/// What `?` says: dired's summary.
 pub(super) const SUMMARY: &str =
-    "d-elete, u-ndelete, x-punge, f-ind, o-ther window, R-ename, C-opy";
+    "d-elete, u-ndelete, x-punge, f-ind, o-ther window, R-ename, C-opy, h-elp";
 
 fn summary(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     listing(ctx)?;
