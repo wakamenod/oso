@@ -1,7 +1,7 @@
 # 0195. A native session's requests over its own stream
 
-- Status: Accepted (the author, 2026-11-29, through the orchestrator session); amends 0121,
-  0165, 0181, 0182, 0186 and 0189
+- Status: Accepted (the author, 2026-11-29, through the orchestrator session), amended by 0281;
+  amends 0121, 0165, 0181, 0182, 0186 and 0189
 - Date: 2026-11-29
 
 ## Context
