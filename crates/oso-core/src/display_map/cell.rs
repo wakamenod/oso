@@ -202,6 +202,30 @@ pub(crate) fn is_mark(c: char) -> bool {
     GraphemeCursor::new(1, len, true).is_boundary(text, 0) == Ok(false)
 }
 
+/// Whether `c` is always a grapheme cluster of its own when the character after it is ASCII
+/// or another such one: kana, CJK ideographs, CJK punctuation and full-width forms, which
+/// `Clusters` reads without the segmenter, as it reads ASCII.
+///
+/// Each has the Grapheme_Cluster_Break value Other (UAX #29, Unicode Text Segmentation), as
+/// has all of ASCII but CR, LF and the controls, before which GB5 breaks anyway. Between two
+/// such characters, or one and the end of the text, no rule before GB999 applies: GB9, GB9a
+/// and GB9b need an Extend, ZWJ, SpacingMark or Prepend, GB6 to GB8 a Hangul jamo or
+/// syllable, GB9c a Linker or Extend before a consonant, GB11 a ZWJ before the second, and
+/// GB12 and GB13 regional indicators. So GB999 breaks there, whatever comes before. The marks
+/// that join kana, U+3099 and U+309A, U+302A to U+302F and U+FF9E and U+FF9F, are Extend
+/// and left out, so a character before one of them takes the segmenter.
+fn stands_alone(c: char) -> bool {
+    matches!(
+        c,
+        '\u{3000}'..='\u{3029}'
+            | '\u{3041}'..='\u{3096}'
+            | '\u{30a1}'..='\u{30ff}'
+            | '\u{3400}'..='\u{4dbf}'
+            | '\u{4e00}'..='\u{9fff}'
+            | '\u{ff01}'..='\u{ff60}'
+    )
+}
+
 mod first;
 pub(crate) use first::first_display_cluster;
 
@@ -364,7 +388,9 @@ impl Default for TabWidth {
 ///
 /// An ASCII character followed by another one is a cluster of its own
 /// (except `\r\n`): no ASCII character extends or prepends to a cluster.
-/// Only clusters that touch non-ASCII text go through full segmentation,
+/// So is kana, a CJK ideograph or punctuation or a full-width form followed by
+/// ASCII, another of those or the end ([`stands_alone`]). Only other clusters
+/// go through full segmentation,
 /// with one cursor for the whole text, so that runs of regional indicators
 /// (flags) are not rescanned for every cluster. The end of the last grapheme
 /// cluster is remembered until the scan reaches it, so a grapheme cluster
@@ -478,6 +504,22 @@ impl<'a> Clusters<'a> {
         None
     }
 
+    /// The end of the character at `start`, if it [stands alone](stands_alone) and so does
+    /// the one after it, or it ends the text: a cluster found without the segmenter. Not
+    /// inside a grapheme cluster already segmented, which a display cluster split out of it
+    /// may leave `start` in.
+    fn alone_end(&self, start: usize) -> Option<usize> {
+        if start < self.cursor.cur_cursor() {
+            return None;
+        }
+        let mut chars = self.text[start..].chars();
+        let c = chars.next().filter(|&c| stands_alone(c))?;
+        let next_alone = chars
+            .next()
+            .is_none_or(|next| next.is_ascii() || stands_alone(next));
+        next_alone.then(|| start + c.len_utf8())
+    }
+
     /// The end of the grapheme cluster that starts (or continues) at
     /// `start`. Whether an offset is a boundary depends only on the whole of
     /// `text`, before `start` too, and never on invalid bytes, so the end
@@ -532,6 +574,9 @@ impl<'a> Iterator for Clusters<'a> {
         {
             let (kind, cells) = classify_past_limit(c);
             (start + c.len_utf8(), kind, cells)
+        } else if let Some(end) = self.alone_end(start) {
+            let (kind, cells) = classify(&text[start..end]);
+            (end, kind, cells)
         } else {
             let mut cluster_end = self.cluster_end(start);
             // An invalid byte's U+FFFD is never part of a larger cluster.
@@ -898,8 +943,12 @@ mod tests {
     /// Pieces that join in every way the segmenter looks back over: flags,
     /// emoji after a ZWJ and Indic conjuncts, with what splits them apart.
     fn scan_text() -> impl Strategy<Value = String> {
-        const PIECES: [&str; 16] = [
+        const PIECES: [&str; 20] = [
             "a",
+            "あ",
+            "ア",
+            "。",
+            "\u{3099}",
             "\r\n",
             "\n",
             "\t",
@@ -926,6 +975,49 @@ mod tests {
                     .collect()
             },
         )
+    }
+
+    /// Every character read without the segmenter is a grapheme cluster of its own between
+    /// ASCII and the others, and the clusters of a text with it, before or after anything that
+    /// may join it (ZWJ, U+FE0F, marks, jamo, a flag, a Prepend), are those of the segmenter.
+    #[test]
+    fn characters_that_stand_alone_are_clusters_as_the_segmenter_finds() {
+        const AROUND: [&str; 14] = [
+            "",
+            "a",
+            "\r\n",
+            "日",
+            "\u{200d}",
+            "\u{fe0f}",
+            "\u{301}",
+            "\u{3099}",
+            "\u{903}",
+            "\u{1100}",
+            "\u{1161}",
+            "\u{1f1ef}",
+            "\u{600}",
+            "\u{94d}",
+        ];
+        let alone = (0..=0x10ffff)
+            .filter_map(char::from_u32)
+            .filter(|&c| stands_alone(c));
+        let none = InvalidBytes::new();
+        let mut text = String::new();
+        for c in alone {
+            for between in ["a", "日", "ア"] {
+                text.clear();
+                text.extend([between, c.encode_utf8(&mut [0; 4]), between]);
+                assert_eq!(text.graphemes(true).count(), 3, "{text:?}");
+            }
+            for around in AROUND {
+                for (before, after) in [(around, "a"), ("a", around), ("日", around)] {
+                    text.clear();
+                    text.extend([before, c.encode_utf8(&mut [0; 4]), after]);
+                    let got: Vec<_> = Clusters::new(&text).collect();
+                    assert_eq!(got, clusters_by_fresh_cursors(&text, &none), "{text:?}");
+                }
+            }
+        }
     }
 
     proptest! {
