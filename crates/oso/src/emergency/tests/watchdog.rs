@@ -56,7 +56,9 @@ fn a_hang_writes_copies_that_go_once_the_ui_thread_is_back() {
     let directory = scratch.copies();
     let emergency = published(&directory, &scratch_editor("a draft"));
     emergency.start_watchdog(Duration::from_millis(100));
+    let before = Instant::now();
     let scope = emergency.busy(Phase::Key);
+    let within = Instant::now();
     emergency.shared.busy.ran("dev-stall");
     assert!(until(|| recorded(&emergency)));
     assert_eq!(whys(&directory), [Some("hang")]);
@@ -64,9 +66,21 @@ fn a_hang_writes_copies_that_go_once_the_ui_thread_is_back() {
     // Still stuck: nothing to say yet, and the copies stay.
     assert_eq!(emergency.hang_ended(), None);
     drop(scope);
+    let least = within.elapsed();
     let said = emergency.hang_ended().unwrap();
+    let most = before.elapsed();
+    // The time it was stuck, which a slow machine makes seconds: between what this thread saw
+    // of it, give or take the millisecond the event's start is kept to.
+    let rest = said.strip_prefix("oso was stuck for ").expect(&said);
+    let (seconds, rest) = rest.split_once(' ').expect(&said);
+    let seconds: u64 = seconds.parse().expect(&said);
+    let slack = Duration::from_millis(2);
     assert!(
-        said.starts_with("oso was stuck for 0 s in a key event, which ran dev-stall"),
+        (least.saturating_sub(slack).as_secs()..=(most + slack).as_secs()).contains(&seconds),
+        "{said}: between {least:?} and {most:?}"
+    );
+    assert!(
+        rest.starts_with("s in a key event, which ran dev-stall"),
         "{said}"
     );
     assert!(!said.contains("a draft"), "{said}");
