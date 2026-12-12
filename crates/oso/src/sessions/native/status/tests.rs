@@ -7,7 +7,9 @@ use std::ops::{Deref, DerefMut};
 
 use proptest::prelude::*;
 
-use super::{StatusLine, display_name, dollars};
+use oso_core::diagnostic::Severity;
+
+use super::{Clock, StatusLine, display_name, dollars};
 use crate::sessions::native::mode::ModeState;
 use crate::sessions::native::wire::status_line::{Model, Usage};
 use crate::sessions::native::wire::{Event, parse};
@@ -66,10 +68,16 @@ fn fold(line: &mut Line, event: Event) {
     }
 }
 
+/// 2026-12-04T09:00:00Z, a Friday, in a zone an hour ahead of UTC's.
+const CLOCK: Clock = Clock {
+    now: 1_796_374_800,
+    offset: 3600,
+};
+
 fn shown(line: &Line) -> String {
     let mut out = String::new();
     line.status
-        .write(line.modes.in_force(), line.effort, &mut out);
+        .write(line.modes.in_force(), line.effort, CLOCK, &mut out);
     out
 }
 
@@ -117,6 +125,7 @@ fn before_its_turn_a_resumed_session_says_get_usages_cost_and_window() {
         five_hour: Some(63.0),
         seven_day: Some(28.0),
         cost_usd: Some(0.0),
+        ..Usage::default()
     });
     assert_eq!(
         shown(&line),
@@ -197,6 +206,7 @@ fn the_window_is_the_last_events_named_one_and_others_are_none() {
         five_hour: Some(10.0),
         seven_day: Some(28.0),
         cost_usd: None,
+        ..Usage::default()
     });
     let event = |kind: &str, used: &str| {
         format!(
@@ -378,10 +388,10 @@ proptest! {
 #[test]
 fn the_note_beside_the_footer_is_the_whole_without_the_model_and_the_mode() {
     let mut line = StatusLine::default();
-    assert_eq!(line.notes("", None, None), ["", ""]);
+    assert_eq!(line.notes("", (None, None), CLOCK).0, ["", ""]);
     let mark = "⇄ claude.ai · 2 queued";
-    assert_eq!(line.notes(mark, None, None), [mark, mark]);
-    let said = |line: &StatusLine, front| line.notes(front, Some("auto"), Some("high"));
+    assert_eq!(line.notes(mark, (None, None), CLOCK).0, [mark, mark]);
+    let said = |line: &StatusLine, front| line.notes(front, (Some("auto"), Some("high")), CLOCK).0;
     assert_eq!(said(&line, ""), ["auto", ""]);
     line.init_model = Some("claude-opus-5-5".to_owned());
     line.cost = Some(0.82);
@@ -392,4 +402,83 @@ fn the_note_beside_the_footer_is_the_whole_without_the_model_and_the_mode() {
     let mut model = String::new();
     line.write_model(Some("high"), &mut model);
     assert_eq!(model, "opus-5-5 high");
+}
+
+/// A rate limit's event for `kind`, `used` of it, resetting `at`, in seconds since the epoch.
+fn limit_event(kind: &str, used: &str, at: i64) -> String {
+    format!(
+        r#"{{"type":"rate_limit_event","rate_limit_info":{{"rateLimitType":"{kind}","resetsAt":{at},"unifiedWindows":{{"{kind}":{{"utilization":{used}}}}}}}}}"#
+    )
+}
+
+/// The window's reset is the local clock's: the time today, a weekday's within the week, and
+/// nothing gone by or further.
+#[test]
+fn the_reset_is_said_by_the_local_clock_within_the_week() {
+    let said = |ahead: i64| {
+        let mut line = Line::default();
+        read(
+            &mut line,
+            &limit_event("seven_day", "0.28", CLOCK.now + ahead),
+        );
+        shown(&line)
+    };
+    // 10:00 local now: 16:30 today, then 00:00 tomorrow, a Saturday.
+    assert_eq!(said(6 * 3600 + 1800), "7d 28% · resets 16:30");
+    assert_eq!(said(14 * 3600), "7d 28% · resets Sat 00:00");
+    assert_eq!(said(6 * 86_400 + 23 * 3600), "7d 28% · resets Fri 09:00");
+    assert_eq!(said(7 * 86_400), "7d 28% · resets Fri 10:00");
+    assert_eq!(said(7 * 86_400 + 1), "7d 28%", "more than a week away");
+    assert_eq!(said(0), "7d 28%", "gone by");
+    assert_eq!(said(-60), "7d 28%");
+}
+
+/// Before an event, the more used of `get_usage`'s windows resets as `get_usage` says.
+#[test]
+fn get_usages_window_resets_as_it_says() {
+    let mut line = Line::default();
+    line.usage_answered(Usage {
+        five_hour: Some(63.0),
+        seven_day: Some(28.0),
+        resets_at: [Some(CLOCK.now + 3600), Some(CLOCK.now + 86_400)],
+        cost_usd: None,
+    });
+    assert_eq!(shown(&line), "5h 63% · resets 11:00");
+    // As the recorded answer gives it: an RFC 3339 time.
+    let answer = r#"{"type":"control_response","response":{"subtype":"success","request_id":"oso-1","response":{"rate_limits":{"five_hour":{"utilization":20,"resets_at":"2026-12-04T13:00:00+00:00"},"seven_day":{"utilization":54,"resets_at":"2026-12-05T11:59:59.568255+00:00"}}}}}"#;
+    let mut line = Line::default();
+    read(&mut line, answer);
+    assert_eq!(shown(&line), "7d 54% · resets Sat 12:59");
+}
+
+/// The share is in a warning's face from 70% and a critical one's from 90%, counted back from
+/// the note's end, the same in the note beside the footer.
+#[test]
+fn the_share_is_toned_from_seventy_and_ninety_percent() {
+    let toned = |used: &str, at: i64| {
+        let mut line = Line::default();
+        read(&mut line, &limit_event("five_hour", used, at));
+        line.cost = Some(0.5);
+        let ([whole, beside], tone) = line.notes("2 queued", (Some("auto"), None), CLOCK);
+        let tone = tone.map(|(back, severity)| {
+            let part = |note: &str| note[note.len() - back.end..note.len() - back.start].to_owned();
+            assert_eq!(part(&whole), part(&beside));
+            (part(&whole), severity)
+        });
+        (whole, tone)
+    };
+    let later = CLOCK.now + 3600;
+    assert_eq!(toned("0.69", later).1, None);
+    assert_eq!(
+        toned("0.70", later),
+        (
+            "2 queued · auto · $0.50 · 5h 70% · resets 11:00".to_owned(),
+            Some(("5h 70%".to_owned(), Severity::Warning))
+        )
+    );
+    assert_eq!(
+        toned("0.93", CLOCK.now - 1).1,
+        Some(("5h 93%".to_owned(), Severity::Error)),
+        "with no reset said"
+    );
 }

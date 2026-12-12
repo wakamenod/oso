@@ -1,8 +1,9 @@
 //! A native session's status line (ADR 0165, part 3a): the model, its effort once noted, the
-//! permission mode, how much of the context is used, what the session cost and how much of the
-//! rate limit's window is used, from what the stream and the control layer say. The modeline's
-//! note shows its parts after the run's state, `Haiku 5.5 · default · ctx 3% · $0.82 · 7d 28%`,
-//! each once known; beside the session's footer, without the model and the mode, which that says.
+//! permission mode, how much of the context is used, what the session cost, how much of the
+//! rate limit's window is used and when it resets, from what the stream and the control layer
+//! say. The modeline's note shows its parts after the run's state, `Haiku 5.5 · default · ctx 3%
+//! · $0.82 · 7d 28% · resets Fri 14:00`, each once known; beside the session's footer, without
+//! the model and the mode, which that says.
 //!
 //! Must not depend on: threads, the stream or the UI; plain values over the events a caller
 //! gives.
@@ -17,7 +18,12 @@
 //! - The cost is the last `result`'s, which counts the session's earlier processes too
 //!   (measured); before one, `get_usage`'s, if it is more than nothing.
 //! - The window is the last `rate_limit_event`'s, as it names the window that binds; before one,
-//!   the more used of `get_usage`'s two. Only `five_hour` and `seven_day` are known.
+//!   the more used of `get_usage`'s two. Only `five_hour` and `seven_day` are known. Its share
+//!   is in `*usage*`'s looks, a warning's from [`WARN_AT`] and critical from [`CRITICAL_AT`]
+//!   (part 3a, amended), which the caller has the modeline draw ([`Tone`]).
+//! - Its reset is a time of the local clock, `resets 16:30` today, `resets Fri 14:00` within the
+//!   week, as the note is written again only when the stream says something, and a time left
+//!   would be stale by then. A reset gone by, or more than a week away, is not said.
 //! - The permission mode is `mode`'s (part 3b), which the caller gives the line to write.
 //! - What the stream gives is held to what reads as itself (`wire::status_line::readable`): a
 //!   model or mode that could not, or that the stream gave longer than 256 bytes, is not
@@ -26,9 +32,13 @@
 //!   right, in a narrow window: the two must agree, and no part may hold a dot like it.
 
 use std::fmt::Write;
+use std::ops::Range;
+
+use oso_core::diagnostic::Severity;
 
 use super::wire::status_line::{Kind, Model, Usage, readable};
 use super::wire::{Event, MAX_WINDOWS};
+use crate::sessions::usage_view::{CRITICAL_AT, WARN_AT};
 
 /// A synthetic answer's model: a local command's, which used no model.
 const SYNTHETIC: &str = "<synthetic>";
@@ -38,6 +48,43 @@ pub const SEPARATOR: &str = " · ";
 const MAX_COST: f64 = 1e6;
 /// The most a percentage may be and be shown.
 const MAX_PERCENT: f64 = 999.0;
+/// The furthest a reset may be and be said, in seconds: a week, the longest window, so that a
+/// weekday names the coming one.
+const MAX_RESET: i64 = 7 * 86_400;
+/// The days of the week, from 1970-01-01's, a Thursday.
+const WEEKDAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
+
+/// The part of a note in a severity's face, counted back from the note's end, as
+/// `Editor::set_mode_note_tone` takes it: the window's share, from 70% (part 3a, amended).
+pub type Tone = (Range<usize>, Severity);
+
+/// The instant a note is written at, and the local time zone's offset, for when a window resets.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Clock {
+    /// Seconds since the epoch.
+    pub now: i64,
+    /// The local time zone's, from UTC, in seconds.
+    pub offset: i32,
+}
+
+impl Clock {
+    /// When `at`, seconds since the epoch, is, by the local clock: `16:30` today, `Fri 14:00`
+    /// later; `None` once it is gone by, or more than [`MAX_RESET`] away.
+    fn said(self, at: i64) -> Option<String> {
+        let ahead = at.checked_sub(self.now)?;
+        if ahead <= 0 || ahead > MAX_RESET {
+            return None;
+        }
+        let local = |seconds: i64| seconds.saturating_add(i64::from(self.offset));
+        let (day, in_day) = (local(at).div_euclid(86_400), local(at).rem_euclid(86_400));
+        let time = format!("{:02}:{:02}", in_day / 3600, in_day % 3600 / 60);
+        if day == local(self.now).div_euclid(86_400) {
+            return Some(time);
+        }
+        let weekday = usize::try_from(day.rem_euclid(7)).unwrap_or(0);
+        Some(format!("{} {time}", WEEKDAYS[weekday]))
+    }
+}
 
 /// What a native session's status line knows.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -56,11 +103,14 @@ pub struct StatusLine {
     /// The cost a `result` gave, and `get_usage`'s.
     cost: Option<f64>,
     asked_cost: Option<f64>,
-    /// The last `rate_limit_event`'s window and its use, in percent.
-    limit: Option<(Window, f64)>,
-    /// `get_usage`'s windows, in percent.
-    usage: [Option<f64>; 2],
+    /// The last `rate_limit_event`'s window, its use, in percent, and when it resets.
+    limit: Option<Shared>,
+    /// `get_usage`'s windows, in percent, and when each resets.
+    usage: [Option<(f64, Option<i64>)>; 2],
 }
+
+/// A window, how much of it is used, in percent, and when it resets, in seconds since the epoch.
+type Shared = (Window, f64, Option<i64>);
 
 /// A rate limit's window that the line knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,8 +167,9 @@ impl StatusLine {
                 let Some(used) = used.filter(|used| reasonable(*used, MAX_PERCENT)) else {
                     return false;
                 };
-                let changed = self.limit != Some((window, used));
-                self.limit = Some((window, used));
+                let resets = limit.resets_at.and_then(|at| i64::try_from(at).ok());
+                let changed = self.limit != Some((window, used, resets));
+                self.limit = Some((window, used, resets));
                 changed
             }
             _ => false,
@@ -138,8 +189,15 @@ impl StatusLine {
 
     /// `get_usage` answered `usage`.
     pub fn usage_answered(&mut self, usage: Usage) {
-        let percent = |used: Option<f64>| used.filter(|used| reasonable(*used, MAX_PERCENT));
-        self.usage = [percent(usage.five_hour), percent(usage.seven_day)];
+        let percent = |used: Option<f64>, resets| {
+            used.filter(|used| reasonable(*used, MAX_PERCENT))
+                .map(|used| (used, resets))
+        };
+        let [five, seven] = usage.resets_at;
+        self.usage = [
+            percent(usage.five_hour, five),
+            percent(usage.seven_day, seven),
+        ];
         self.asked_cost = usage
             .cost_usd
             .filter(|cost| *cost > 0.0 && reasonable(*cost, MAX_COST));
@@ -160,19 +218,32 @@ impl StatusLine {
     }
 
     /// The whole note and the one beside the footer, which says the model and the mode itself, after
-    /// `front`, the parts before the line's; with `mode` and `effort` as [`Self::write`] has them.
-    pub fn notes(&self, front: &str, mode: Option<&str>, effort: Option<&str>) -> [String; 2] {
+    /// `front`, the parts before the line's, written at `clock`; with `mode` and `effort` as
+    /// [`Self::write`] has them. With them, the part of both in a severity's face: both end alike.
+    pub fn notes(
+        &self,
+        front: &str,
+        (mode, effort): (Option<&str>, Option<&str>),
+        clock: Clock,
+    ) -> ([String; 2], Option<Tone>) {
         let (mut whole, mut beside) = (front.to_owned(), front.to_owned());
-        self.write(mode, effort, &mut whole);
-        self.write_rest(&mut beside);
-        [whole, beside]
+        let tone = self.write(mode, effort, clock, &mut whole);
+        self.write_rest(clock, &mut beside);
+        ([whole, beside], tone)
     }
 
     /// The line's parts, joined by [`SEPARATOR`], into `out`, after what it holds, with `mode`
     /// as the permission mode, which `mode::ModeState` holds (part 3b), and `effort` as the
     /// effort level, which no stream field gives and `choice::Choice` notes (part 3c, the
-    /// author's Q-C1), shown after the model: nothing for a part not known.
-    fn write(&self, mode: Option<&str>, effort: Option<&str>, out: &mut String) {
+    /// author's Q-C1), shown after the model: nothing for a part not known. Returns the part
+    /// in a severity's face, as [`Self::write_rest`] does.
+    fn write(
+        &self,
+        mode: Option<&str>,
+        effort: Option<&str>,
+        clock: Clock,
+        out: &mut String,
+    ) -> Option<Tone> {
         if self.model().is_some() {
             part(out);
             self.write_model(effort, out);
@@ -181,7 +252,7 @@ impl StatusLine {
             part(out);
             out.push_str(mode);
         }
-        self.write_rest(out);
+        self.write_rest(clock, out)
     }
 
     /// The model, and `effort` after it, at the end of `out`: nothing while no model is known.
@@ -196,8 +267,10 @@ impl StatusLine {
         }
     }
 
-    /// The line's parts after the model and the mode, as [`Self::write`] does.
-    fn write_rest(&self, out: &mut String) {
+    /// The line's parts after the model and the mode, as [`Self::write`] does, with when the
+    /// window resets, as of `clock`. Returns the window's share, counted back from the end, with
+    /// the severity whose face draws it, from [`WARN_AT`].
+    fn write_rest(&self, clock: Clock, out: &mut String) -> Option<Tone> {
         if let Some(used) = self.context_used() {
             part(out);
             let _ = write!(out, "ctx {used:.0}%");
@@ -206,10 +279,22 @@ impl StatusLine {
             part(out);
             out.push_str(&dollars(cost));
         }
-        if let Some((window, used)) = self.window() {
+        let (window, used, resets) = self.window()?;
+        part(out);
+        let start = out.len();
+        let _ = write!(out, "{} {used:.0}%", window.label());
+        let end = out.len();
+        if let Some(at) = resets.and_then(|at| clock.said(at)) {
             part(out);
-            let _ = write!(out, "{} {used:.0}%", window.label());
+            out.push_str("resets ");
+            out.push_str(&at);
         }
+        let severity = match used {
+            used if used >= CRITICAL_AT => Severity::Error,
+            used if used >= WARN_AT => Severity::Warning,
+            _ => return None,
+        };
+        Some((out.len() - end..out.len() - start, severity))
     }
 
     /// How much of the shown model's context window is used, in percent, once both are known.
@@ -228,15 +313,18 @@ impl StatusLine {
         Some(percent.min(MAX_PERCENT))
     }
 
-    /// The window shown and its use: the last event's, else the more used of `get_usage`'s.
-    fn window(&self) -> Option<(Window, f64)> {
+    /// The window shown, its use and its reset: the last event's, else the more used of
+    /// `get_usage`'s.
+    fn window(&self) -> Option<Shared> {
         if self.limit.is_some() {
             return self.limit;
         }
+        let five = |(used, resets)| (Window::FiveHour, used, resets);
+        let seven = |(used, resets)| (Window::SevenDay, used, resets);
         match self.usage {
-            [Some(five), Some(seven)] if five > seven => Some((Window::FiveHour, five)),
-            [_, Some(seven)] => Some((Window::SevenDay, seven)),
-            [Some(five), None] => Some((Window::FiveHour, five)),
+            [Some(f), Some(s)] if f.0 > s.0 => Some(five(f)),
+            [_, Some(s)] => Some(seven(s)),
+            [Some(f), None] => Some(five(f)),
             [None, None] => None,
         }
     }

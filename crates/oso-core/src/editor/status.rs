@@ -128,6 +128,8 @@ pub struct Status {
     pub waits: String,
     /// Loading progress, the position, the major mode, the encoding and line endings.
     pub state: String,
+    /// The part of [`Self::state`] in a severity's face: a native session's usage (ADR 0165).
+    state_tone: Option<(Range<usize>, Severity)>,
     /// A web page's buffer's words after `Page`, its site, its path, its title and how far it
     /// has loaded, fitted to the row (ADR 0206, B2c), or nothing. The host draws them as
     /// [`Status::page_parts`] splits them.
@@ -169,22 +171,6 @@ impl Status {
             self.state,
             self.page
         )
-    }
-
-    /// [`Self::lsp_counts`] in three, each for its severity's face: ` E2`, ` W5`, then ` I1` with
-    /// the gap after it, which no face shows. A count that is zero is empty.
-    pub fn count_parts(&self) -> [(&str, Severity); 3] {
-        let [warnings, information] = self.count_starts;
-        // Nothing, rather than a panic, if the text was changed since it was made.
-        let part = |range: std::ops::Range<usize>| self.lsp_counts.get(range).unwrap_or_default();
-        [
-            (part(0..warnings), Severity::Error),
-            (part(warnings..information), Severity::Warning),
-            (
-                part(information..self.lsp_counts.len()),
-                Severity::Information,
-            ),
-        ]
     }
 
     /// The warnings that go first on the echo row: all of them in a frame with no
@@ -373,6 +359,7 @@ impl Editor {
             status.name.push_str(GAP);
             status.state.clear();
             status.state.push_str(super::behind::NOT_OPEN);
+            status.state_tone = None;
             status.restricted = "";
             status.counts = Counts::default();
             status.messages_in_view = None;
@@ -447,6 +434,7 @@ impl Editor {
         warnings_into(buffer, self.docks_hidden(id), &mut status.warnings);
         status.state.clear();
         let (note, named) = self.push_shown_state(&mut status.state, (id, window), buffer);
+        status.state_tone = note::tone(&status.state, note.clone(), named);
         self.review_status_into(window.buffer(), &mut status.state);
         // `Def` while a keyboard macro is recorded, as Emacs's (ADR 0113).
         if id == tiled && self.macro_recording() {
@@ -595,6 +583,7 @@ impl Editor {
 mod cut;
 mod note;
 mod page;
+mod parts;
 mod state;
 
 #[cfg(test)]
@@ -779,6 +768,63 @@ mod tests {
         // The name gives way to it, under its least.
         assert!(text_cells(&least.name) < 3 + MIN_NAME_CELLS + 2);
         assert_eq!(text_cells(&least.modeline()), 30);
+    }
+
+    #[test]
+    fn a_native_sessions_usage_is_drawn_in_its_tone_while_it_is_shown_whole() {
+        let name = "*claude: a session with a long name*";
+        let note = "2 queued · Haiku 5.5 · ctx 3% · 7d 74% · resets Fri 14:00";
+        // `7d 74%`, counted back from the note's end.
+        let tone = Some((
+            " · resets Fri 14:00".len().."7d 74% · resets Fri 14:00".len(),
+            Severity::Warning,
+        ));
+        let at = |columns| {
+            let mut editor = named_native(name, note, columns);
+            let id = editor.window().buffer();
+            editor.set_mode_note_tone(id, tone.clone());
+            status(&editor)
+        };
+        let wide = at(200);
+        assert_eq!(
+            wide.state_parts(),
+            [
+                ("1:0  Session 2 queued · Haiku 5.5 · ctx 3% · ", None),
+                ("7d 74%", Some(Severity::Warning)),
+                (" · resets Fri 14:00", None),
+            ]
+        );
+        // The reset goes first, and the usage stays toned; once it goes too, nothing is.
+        let least = 3 + MIN_NAME_CELLS + 2;
+        let fits = text_cells(&wide.modeline()) - text_cells(&wide.name) + least;
+        let less = at(fits - 1);
+        assert_eq!(less.state_parts()[1], ("7d 74%", Some(Severity::Warning)));
+        assert_eq!(less.state_parts()[2], ("", None));
+        let narrow = at(fits - 25);
+        assert!(!narrow.state.contains("7d"), "{narrow:?}");
+        assert_eq!(narrow.state_parts()[0].0, narrow.state);
+        assert_eq!(narrow.state_parts()[1], ("", None));
+        // Before what is before the note is dropped too, the toned part moves with the note.
+        let least = at(30);
+        assert_eq!(least.state_parts()[1], ("", None));
+    }
+
+    #[test]
+    fn a_note_whose_end_is_not_the_toned_ones_tones_nothing() {
+        let mut editor = native("ctx 3% · 7d 74%", 120);
+        let id = editor.window().buffer();
+        // More bytes back than the note holds, and an empty part.
+        editor.set_mode_note_tone(id, Some((0..99, Severity::Error)));
+        assert_eq!(status(&editor).state_parts()[1], ("", None));
+        editor.set_mode_note_tone(id, Some((3..3, Severity::Error)));
+        assert_eq!(status(&editor).state_parts()[1], ("", None));
+        editor.set_mode_note_tone(id, Some((0..3, Severity::Error)));
+        assert_eq!(
+            status(&editor).state_parts()[1],
+            ("74%", Some(Severity::Error))
+        );
+        editor.set_mode_note_tone(id, None);
+        assert_eq!(status(&editor).state_parts()[1], ("", None));
     }
 
     /// A native session in a project and a space, `columns` wide, with a session that is done and the

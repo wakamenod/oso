@@ -11,12 +11,13 @@
 //!   description is shown only as a completion row's annotation, which escapes what it holds:
 //!   its first line, cut to [`MAX_NAME`]. At most [`MAX_EFFORTS`] effort levels are kept of
 //!   one, each a word ([`Kind::Word`]), and one that is not is left out.
-//! - Of `get_usage`'s answer only the two named windows, `five_hour` and `seven_day`, and the
-//!   session's cost are read: its other windows go by names of the CLI's own, which say nothing
-//!   oso can show (measured, CLI 2.1.330).
+//! - Of `get_usage`'s answer only the two named windows, `five_hour` and `seven_day`, their
+//!   resets, and the session's cost are read: its other windows go by names of the CLI's own,
+//!   which say nothing oso can show (measured, CLI 2.1.330).
 
 use serde_json::{Map, Value};
 
+use super::usage_report::instant;
 use super::{MAX_NAME, name};
 
 /// The most models kept of one list.
@@ -46,6 +47,9 @@ pub struct Usage {
     /// How much of each named window is used, in percent, where it says.
     pub five_hour: Option<f64>,
     pub seven_day: Option<f64>,
+    /// When the five-hour window, then the seven-day one, resets, in seconds since the epoch,
+    /// where it says.
+    pub resets_at: [Option<i64>; 2],
     /// What the session cost so far, in US dollars, a resumed one's earlier processes included
     /// (measured).
     pub cost_usd: Option<f64>,
@@ -129,13 +133,13 @@ pub(super) fn usage(response: &Map<String, Value>) -> Option<Usage> {
     if limits.is_none() && session.is_none() {
         return None;
     }
-    let window = |key| {
-        let window = limits?.get(key)?.as_object()?;
-        window.get("utilization").and_then(Value::as_f64)
-    };
+    let window = |key| limits?.get(key)?.as_object();
+    let used = |key| window(key)?.get("utilization").and_then(Value::as_f64);
+    let resets = |key| window(key)?.get("resets_at")?.as_str().and_then(instant);
     Some(Usage {
-        five_hour: window("five_hour"),
-        seven_day: window("seven_day"),
+        five_hour: used("five_hour"),
+        seven_day: used("seven_day"),
+        resets_at: [resets("five_hour"), resets("seven_day")],
         cost_usd: session
             .and_then(|session| session.get("total_cost_usd"))
             .and_then(Value::as_f64),

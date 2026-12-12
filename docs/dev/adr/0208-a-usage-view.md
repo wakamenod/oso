@@ -1,6 +1,7 @@
 # 0208. A usage view
 
-- Status: Accepted (the author, 2026-12-01)
+- Status: Accepted (the author, 2026-12-01); "Its looks": a window's pace, by "The pace, as
+  amended" (the author, 2026-12-12)
 - Date: 2026-12-01
 
 ## Context
@@ -55,6 +56,19 @@ model is called.
   (the warning's amber) from 70% or when the CLI grades it a warning, `UsageCritical` (bright
   red) from 90% or when graded critical; the share in the same look past 70%. The free part,
   the reset times and oso's notes are `SessionQuiet`, the headings `SessionHeading`.
+- **The pace, as amended** (the author, 2026-12-12): a window of a length oso knows, `session`'s
+  five hours and a week's seven days (`weekly_*`, or a model's), whose reset is given within
+  that length, has a tick, `┃` in `SessionHeading`, on its bar's cell of the share of its time
+  gone by, in place of that cell's block; on a dim line of its own under the bar, from the bar's
+  column, `14% over pace`, `45% under pace`, or `on pace` within 5 points, so that the bar's line
+  fits a float of 75 columns (the author's (a) of 2026-12-12):
+
+  ```
+    Current week (all models)   54%  ████████┃██░░░░░░░░░  resets in 3d 23h
+                                     11% over pace
+  ```
+
+  A window of another kind, or with no reset, has neither.
 - **Who is asked:** the native session of the window the float came from (its transcript or
   composer), else the running one with the lowest key; each on tier 2 with its stream there.
   The request is `get_usage`, with `skip_behaviors` while the breakdown is off, under its own id
@@ -93,6 +107,9 @@ model is called.
 - **ADR 0165, part 3a, "`get_usage`":** "asked once a process" holds for the status line's own;
   `*usage*`'s is asked besides, under its own id, and its answer's windows and cost are noted on
   the line too.
+- **ADR 0165, part 3a, the window** (2026-12-12): the status line's share takes this view's
+  looks, from 70% and 90%, and its reset is said, by 0165's "The window's looks and reset, as
+  amended".
 
 ## Consequences
 

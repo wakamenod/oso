@@ -153,6 +153,21 @@ impl Editor {
         }
     }
 
+    /// Draws a part of the mode's note of `id`, and of the one beside its footer, in `tone`'s
+    /// severity's face: the part `range` counted back from the note's end, from `range.end`
+    /// bytes before it to `range.start` bytes before it, so that it names the same part in both
+    /// where both end alike (ADR 0165, part 3a, amended). The modeline draws it only while the
+    /// part is shown whole; `None` draws the note in the modeline's face.
+    pub fn set_mode_note_tone(
+        &mut self,
+        id: BufferId,
+        tone: Option<(std::ops::Range<usize>, crate::diagnostic::Severity)>,
+    ) {
+        if let Some(buffer) = self.buffer_mut(id) {
+            buffer.set_mode_note_tone(tone);
+        }
+    }
+
     /// Notes whether the program in the terminal buffer `id` reads a password (ADR 0120,
     /// Q17): while it does, the buffer counts as secret, so the agent channel waits while it
     /// is shown and secure input is on while it is selected. Nothing happens to a buffer that

@@ -4243,6 +4243,7 @@ pub fn oso_core::editor::Editor::set_copy_marks(&mut self, oso_core::buffer::Buf
 pub fn oso_core::editor::Editor::set_echo_off(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::set_hosts_session(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::set_mode_note(&mut self, oso_core::buffer::BufferId, alloc::string::String)
+pub fn oso_core::editor::Editor::set_mode_note_tone(&mut self, oso_core::buffer::BufferId, core::option::Option<(core::ops::range::Range<usize>, oso_core::diagnostic::Severity)>)
 pub fn oso_core::editor::Editor::set_running(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::set_session_turn(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::set_terminal_job(&mut self, oso_core::buffer::BufferId, bool)
@@ -5681,6 +5682,8 @@ pub oso_core::editor::Status::waits: alloc::string::String
 pub oso_core::editor::Status::warnings: alloc::string::String
 impl oso_core::editor::Status
 pub fn oso_core::editor::Status::count_parts(&self) -> [(&str, oso_core::diagnostic::Severity); 3]
+pub fn oso_core::editor::Status::state_parts(&self) -> [(&str, core::option::Option<oso_core::diagnostic::Severity>); 3]
+impl oso_core::editor::Status
 pub fn oso_core::editor::Status::echo_warnings(&self) -> &str
 pub fn oso_core::editor::Status::modeline(&self) -> alloc::string::String
 impl oso_core::editor::Status

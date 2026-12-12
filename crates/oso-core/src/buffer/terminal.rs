@@ -11,7 +11,10 @@
 //! agent channel reads it only where the person allowed it (ADR 0120, Q16). While its program
 //! reads a password it counts as secret, as a file that may hold secrets does (Q17).
 
+use std::ops::Range;
+
 use super::{Buffer, Mode};
+use crate::diagnostic::Severity;
 use crate::secret::Verdict;
 
 /// What a buffer's modeline says after its mode, as its host sets it.
@@ -20,6 +23,9 @@ pub(super) struct Notes {
     mode: String,
     /// In place of that in a window that shows the buffer's footer, if it has one (ADR 0170).
     beside_footer: Option<String>,
+    /// A part of either drawn in a severity's face, counted back from its end (ADR 0165, part
+    /// 3a, amended).
+    tone: Option<(Range<usize>, Severity)>,
     /// A web page's, in place of `mode`, once the host set it (ADR 0206, B2c).
     pub(super) page: Option<Box<super::PageLine>>,
 }
@@ -106,6 +112,16 @@ impl Buffer {
     /// Sets what [`Buffer::beside_footer`] says.
     pub(crate) fn set_beside_footer(&mut self, note: Option<String>) {
         self.notes.beside_footer = note;
+    }
+
+    /// The part of its mode's note, and of the one beside its footer, drawn in a severity's face,
+    /// counted back from the note's end, as [`crate::editor::Editor::set_mode_note_tone`] has it.
+    pub(crate) fn mode_note_tone(&self) -> Option<(Range<usize>, Severity)> {
+        self.notes.tone.clone()
+    }
+
+    pub(crate) fn set_mode_note_tone(&mut self, tone: Option<(Range<usize>, Severity)>) {
+        self.notes.tone = tone;
     }
 
     /// Whether the person let the agent channel read this terminal's rows, until its buffer
