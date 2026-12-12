@@ -3,9 +3,12 @@ source: crates/oso/src/sessions/usage_view/tests.rs
 expression: "shown(&draw(&recorded(), NOW, Asked::Session(\"api\"), true))"
 ---
 Claude Code usage · max
-  Current session             91%  ██████████████████░░  resets in 1h 17m
-  Current week (all models)   54%  ███████████░░░░░░░░░  resets in 3d 23h
-  Current week (Fable)         0%  ░░░░░░░░░░░░░░░░░░░░  resets in 3d 23h
+  Current session             91%  ██████████████┃███░░  resets in 1h 17m
+                                   17% over pace
+  Current week (all models)   54%  ████████┃██░░░░░░░░░  resets in 3d 23h
+                                   11% over pace
+  Current week (Fable)         0%  ░░░░░░░░┃░░░░░░░░░░░  resets in 3d 23h
+                                   43% under pace
 
 Session api
   $0.4131 · api 2m14s · wall 18m02s · +412 −87 lines
@@ -32,8 +35,13 @@ g asks again · b breakdown on or off · q closes
 ---
 SessionHeading: Claude Code usage · max
 UsageCritical:  91%
-UsageCritical: ██████████████████
-UsageBar: ███████████
+UsageCritical: ██████████████
+SessionHeading: ┃
+UsageCritical: ███
+UsageBar: ████████
+SessionHeading: ┃
+UsageBar: ██
+SessionHeading: ┃
 SessionHeading: Session api
 SessionHeading: What spends the limits
 SessionHeading: Last 24 hours

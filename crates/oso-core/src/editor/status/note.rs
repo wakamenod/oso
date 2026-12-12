@@ -12,6 +12,8 @@
 use std::ops::Range;
 
 use super::{MIN_NAME_CELLS, Status, text_cells};
+use crate::buffer::Buffer;
+use crate::diagnostic::Severity;
 
 /// The cells a native session's note takes at most.
 pub(super) const NATIVE_NOTE_CELLS: usize = 96;
@@ -49,13 +51,21 @@ fn fit(status: &mut Status, note: Option<Range<usize>>, others: usize, columns: 
     };
     let start = note.start;
     let before = text_cells(&status.state);
+    let bytes = status.state.len();
+    let end = note.end;
     drop_parts(&mut status.state, note, over);
+    // The toned part stays toned while it is shown: parts are dropped whole.
+    let end = end - (bytes - status.state.len());
+    status.state_tone = (status.state_tone.take()).filter(|(toned, _)| toned.end <= end);
     // Counted again whole, as a cluster may straddle a part's start.
     let others = others - (before - text_cells(&status.state)).min(others);
     let mut others = drop_names(status, others, MIN_NAME_CELLS, columns);
     if others + MIN_NAME_CELLS > columns {
         let before = text_cells(&status.state);
         status.state.replace_range(..start, "");
+        if let Some((toned, _)) = &mut status.state_tone {
+            *toned = toned.start - start..toned.end - start;
+        }
         others -= (before - text_cells(&status.state)).min(others);
     }
     others
@@ -92,4 +102,21 @@ fn drop_parts(state: &mut String, note: Range<usize>, over: usize) {
         end = at;
     }
     state.replace_range(end..note.end, "");
+}
+
+/// Where in `state` the part of a native session's note at `note` that `buffer` tones is, with
+/// its severity: only while the note there ends as `buffer`'s mode's note does, which the one
+/// beside its footer ends as too, so that a note cut to fit tones nothing.
+pub(super) fn tone(
+    state: &str,
+    note: Option<Range<usize>>,
+    buffer: &Buffer,
+) -> Option<(Range<usize>, Severity)> {
+    let (back, severity) = buffer.mode_note_tone()?;
+    let note = note?;
+    let whole = buffer.mode_note();
+    let tail = whole.get(whole.len().checked_sub(back.end)?..)?;
+    let shown = state.get(note.clone())?;
+    (back.start < back.end && shown.ends_with(tail))
+        .then(|| (note.end - back.end..note.end - back.start, severity))
 }

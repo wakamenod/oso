@@ -6,7 +6,7 @@
 use oso_core::syntax::Highlight;
 
 use super::{Asked, Drawn, amount, count, draw, note, time_left};
-use crate::sessions::native::wire::usage_report::{Money, Report};
+use crate::sessions::native::wire::usage_report::{Limit, Money, Report, Severity};
 use crate::sessions::native::wire::{Event, parse};
 
 /// A `get_usage` answer of CLI 2.1.332, scrubbed: its session's figures and a five-hour window
@@ -113,4 +113,59 @@ fn amounts_and_counts_read_as_people_write_them() {
     assert_eq!(count(Some(26_657)), "26,657");
     assert_eq!(count(Some(1_234_567)), "1,234,567");
     assert_eq!(count(None), "\u{2014}");
+}
+
+/// One window's lines, `percent` of `kind` used, resetting `left` seconds after [`NOW`]: its bar's,
+/// and its pace's, if it has one.
+fn window_line(kind: &str, percent: f64, left: Option<i64>) -> String {
+    let report = Report {
+        limits_apply: true,
+        limits: vec![Limit {
+            kind: kind.to_owned(),
+            model: None,
+            percent: Some(percent),
+            resets_at: left.map(|left| NOW + left),
+            severity: Severity::Normal,
+        }],
+        ..Report::default()
+    };
+    let text = draw(&report, NOW, Asked::Probe, false).text;
+    let lines: Vec<_> = text
+        .lines()
+        .skip(1)
+        .take_while(|line| !line.is_empty())
+        .collect();
+    lines.join("\n")
+}
+
+#[test]
+fn a_window_s_pace_is_a_tick_at_its_time_gone_by_and_how_far_its_use_is_from_it() {
+    // Half the five hours gone by: the tick on the 11th cell, after the ten half the use fills.
+    assert_eq!(
+        window_line("session", 50.0, Some(9000)),
+        "  Current session             50%  \u{2588}\u{2588}\u{2588}\u{2588}\u{2588}\u{2588}\u{2588}\u{2588}\u{2588}\u{2588}\u{2503}\u{2591}\u{2591}\u{2591}\u{2591}\u{2591}\u{2591}\u{2591}\u{2591}\u{2591}  resets in 2h 30m\n                                   on pace"
+    );
+    let line = window_line("weekly_all", 20.0, Some(2 * 86_400));
+    assert!(
+        line.ends_with("resets in 2d\n                                   51% under pace"),
+        "{line}"
+    );
+    // At its very end, the tick is on the last cell.
+    let line = window_line("weekly_all", 100.0, Some(1));
+    assert!(line.contains("\u{2588}\u{2503}  resets"), "{line}");
+    assert!(line.ends_with("on pace"), "{line}");
+}
+
+#[test]
+fn a_window_of_an_unknown_length_or_with_no_reset_or_one_further_than_it_has_no_pace() {
+    for line in [
+        window_line("monthly", 47.0, Some(9000)),
+        window_line("session", 47.0, None),
+        window_line("session", 47.0, Some(5 * 3600 + 1)),
+        window_line("session", 47.0, Some(0)),
+    ] {
+        assert!(!line.contains('\u{2503}'), "{line}");
+        assert!(!line.contains("pace"), "{line}");
+        assert_eq!(line.matches(['\u{2588}', '\u{2591}']).count(), 20, "{line}");
+    }
 }

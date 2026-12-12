@@ -1,16 +1,19 @@
 //! A native session's run state and its modeline note (ADR 0165): `starting`, nothing while
 //! it runs, or `interrupting` (step 2c), `stopped` or `failed`, `compacting` while a compaction
 //! is under way (`compacting`), how many of its messages wait (step 2), then its status line (part 3a, `status`), each part once known, joined by
-//! ` · `. The note is written here alone; a narrow modeline drops its parts from the right. Its
+//! ` · `, its window's share in a severity's face from 70% (part 3a, amended). The note is written
+//! here alone; a narrow modeline drops its parts from the right. Its
 //! footer's words are written with it (ADR 0170): the modeline of a window that shows the footer
 //! says the note without the model and the mode, which the footer says from the same values.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use crate::app::App;
 use crate::sessions::hosted::Run;
 use crate::sessions::native::footer::{Footer, Said};
-use crate::sessions::native::status::SEPARATOR;
+use crate::sessions::native::status::{Clock, SEPARATOR};
 use crate::sessions::worker::SessionKey;
 
 /// Where a native session's process is, as its modeline says it.
@@ -93,7 +96,13 @@ impl App {
         let in_mark = native.remote.mark().is_some_and(|alone| alone != mark);
         let mode = native.mode.in_force();
         let line = &native.status.line;
-        let [note, beside] = line.notes(&front, mode.filter(|_| !in_mark), effort);
+        let clock = Clock {
+            now: (SystemTime::now().duration_since(UNIX_EPOCH)).map_or(0, |since| {
+                i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+            }),
+            offset: self.editor.utc_offset().unwrap_or(0),
+        };
+        let ([note, beside], tone) = line.notes(&front, (mode.filter(|_| !in_mark), effort), clock);
         let mut model = String::new();
         line.write_model(effort, &mut model);
         let said = Said {
@@ -107,9 +116,12 @@ impl App {
         let buffer = native.buffer;
         // The note beside the footer is the whole's parts, and changes with the two.
         let same = native.status.footer.as_ref() == Some(&footer)
+            && native.status.tone == tone
             && (self.editor.buffer(buffer)).is_some_and(|b| b.mode_note() == note);
         if !same {
             native.status.footer = Some(footer);
+            native.status.tone.clone_from(&tone);
+            self.editor.set_mode_note_tone(buffer, tone);
             self.editor.set_mode_note(buffer, note);
             self.editor.set_footer(buffer, Some(beside));
         }

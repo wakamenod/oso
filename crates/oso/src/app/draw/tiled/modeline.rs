@@ -16,7 +16,8 @@ use oso_render::{Face, MarkedLines, PaneContent, Span};
 /// the space in front's name
 /// after the project (ADR 0159), then the sessions' marks, `⚠ N` and
 /// `● N` in their states' faces, as `*Spaces*` draws them (ADR 0121, ADR 0131), and the
-/// server's counts in their severities' faces (ADR 0138), and a web page's site bright and its path
+/// server's counts in their severities' faces (ADR 0138), a native session's usage in its
+/// severity's face (ADR 0165, part 3a, amended), and a web page's site bright and its path
 /// and title dim (ADR 0206, B2c). A name and the rest are shaped apart,
 /// so that neither changes how the other reads. A window that is not selected has its modeline
 /// in [`Face::ModelineInactive`] (ADR 0112).
@@ -34,6 +35,13 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
     let [errors, warnings, information] = status
         .count_parts()
         .map(|(text, severity)| (text, super::severity_face(severity).unwrap_or(face)));
+    // A native session's usage in its severity's face (ADR 0165, part 3a, amended).
+    let [before, usage, after] = status.state_parts().map(|(text, severity)| {
+        span(
+            text,
+            severity.and_then(super::severity_face).unwrap_or(face),
+        )
+    });
     // A page's site bright, its path and title dim (ADR 0206, B2c).
     let [words, site, path, title, loading] = status
         .page_parts()
@@ -69,7 +77,9 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
         span(information.0, information.1),
         // Dim too: what an agent's open or save left for the person (ADR 0118).
         span(&status.waits[..], Face::Prompt),
-        span(&status.state[..], face),
+        before,
+        usage,
+        after,
         words,
         site,
         path,
@@ -79,7 +89,7 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
 }
 
 /// How many spans a modeline is drawn in.
-pub(super) const MODELINE_SPANS: usize = 20;
+pub(super) const MODELINE_SPANS: usize = 22;
 
 /// The spans of [`modeline_spans`] that begin with a sessions' mark, `⚠` or `●`, or a blank
 /// while the marks blink off: each its row and its index.
@@ -126,4 +136,47 @@ pub(in crate::app) fn tiled_status<'a>(
     statuses
         .iter()
         .find_map(|(id, status)| (*id == tiled).then_some(status))
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::diagnostic::Severity;
+    use oso_core::editor::{Editor, Status};
+    use oso_core::frame::FrameSize;
+    use oso_render::Face;
+
+    use super::modeline_spans;
+
+    /// A native session's usage is drawn in its severity's face, and the rest of its note in the
+    /// modeline's (ADR 0165, part 3a, amended).
+    #[test]
+    fn a_native_sessions_toned_usage_is_drawn_in_its_severitys_face() {
+        let mut editor = Editor::default();
+        editor.set_frame_size(FrameSize {
+            rows: 10,
+            columns: 160,
+        });
+        let id = editor.add_native_session_buffer("*claude: s*");
+        editor.show(id);
+        editor.set_mode_note(id, "ctx 3% · 7d 93% · resets 16:30".to_owned());
+        let faces = |editor: &Editor| {
+            let mut status = Status::default();
+            editor.status_into(editor.window().id(), &mut status);
+            let spans = modeline_spans(&status);
+            (spans.iter())
+                .filter(|span| ["7d 93%", " · resets 16:30"].contains(&span.text))
+                .map(|span| (span.text.to_owned(), span.face))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(faces(&editor), [], "all of it in one span, untoned");
+        let back = " · resets 16:30".len().."7d 93% · resets 16:30".len();
+        editor.set_mode_note_tone(id, Some((back, Severity::Error)));
+        assert_eq!(
+            faces(&editor),
+            [
+                ("7d 93%".to_owned(), Face::DiagnosticError),
+                (" · resets 16:30".to_owned(), Face::Modeline),
+            ]
+        );
+    }
 }

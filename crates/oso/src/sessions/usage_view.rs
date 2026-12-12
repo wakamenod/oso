@@ -12,6 +12,10 @@
 //!   [`Highlight::UsageWarning`] from [`WARN_AT`] percent and [`Highlight::UsageCritical`]
 //!   from [`CRITICAL_AT`], or as the CLI grades it if that is worse; the rest dim.
 //! - When a window resets is said as the time left, from the minute to the day.
+//! - A window of a length oso knows, `session`'s five hours and a week's seven days, with its
+//!   reset, has its pace: a tick, [`TICK`], on the bar's cell of the share of its time gone by,
+//!   and on a line under the bar how far its use is over or under that share (ADR 0208,
+//!   amended).
 
 use std::fmt::Write as _;
 use std::ops::Range;
@@ -28,8 +32,14 @@ pub const BAR: usize = 20;
 pub const WARN_AT: f64 = 70.0;
 /// The share used from which a window is drawn as critical, in percent.
 pub const CRITICAL_AT: f64 = 90.0;
+/// What marks a window's pace on its bar.
+const TICK: &str = "\u{2503}";
+/// How far, in percentage points, a window's use may be from its pace and be on it.
+const ON_PACE: f64 = 5.0;
 /// The column a line's figures start at, after its title.
 const TITLE: usize = 29;
+/// The column a window's bar starts at: after its title, its share and two spaces.
+const BAR_COLUMN: usize = TITLE + 6;
 /// The most columns a line of the breakdown takes: the float is at most 100 wide, with a
 /// column of padding at each side.
 const WIDTH: usize = 94;
@@ -138,26 +148,69 @@ fn window(drawn: &mut Drawn, limit: &Limit, now: i64) {
         .map_or_else(|| "\u{2014}".to_owned(), |p| format!("{p:.0}%"));
     drawn.push(&format!("{shown:>4}"), look);
     drawn.text.push_str("  ");
-    let filled = limit.percent.map_or(0, |percent| {
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a share of the bar's cells, clamped to them"
-        )]
-        let cells = (percent / 100.0 * BAR as f64)
-            .round()
-            .clamp(0.0, BAR as f64) as usize;
-        cells
-    });
-    drawn.push(
-        &"\u{2588}".repeat(filled),
-        Some(look.unwrap_or(Highlight::UsageBar)),
-    );
-    drawn.quiet(&"\u{2591}".repeat(BAR - filled));
+    let filled = limit
+        .percent
+        .map_or(0, |percent| cells(percent / 100.0, f64::round));
+    let pace = pace(limit, now);
+    let used = Some(look.unwrap_or(Highlight::UsageBar));
+    let bar = |drawn: &mut Drawn, range: Range<usize>| {
+        let full = range.start..range.end.min(filled).max(range.start);
+        drawn.push(&"\u{2588}".repeat(full.len()), used);
+        drawn.quiet(&"\u{2591}".repeat(range.end - full.end));
+    };
+    match pace {
+        Some(share) => {
+            let tick = cells(share, f64::floor).min(BAR - 1);
+            bar(drawn, 0..tick);
+            drawn.push(TICK, Some(Highlight::SessionHeading));
+            bar(drawn, tick + 1..BAR);
+        }
+        None => bar(drawn, 0..BAR),
+    }
     if let Some(at) = limit.resets_at {
         drawn.quiet(&format!("  resets {}", time_left(at - now)));
     }
     drawn.text.push('\n');
+    // On a line of its own, under the bar, so that a float of 75 columns fits the bar's line.
+    if let (Some(share), Some(percent)) = (pace, limit.percent) {
+        drawn.text.push_str(&format!("{:BAR_COLUMN$}", ""));
+        let ahead = percent - share * 100.0;
+        match ahead {
+            ahead if ahead.abs() < ON_PACE => drawn.quiet("on pace"),
+            ahead if ahead > 0.0 => drawn.quiet(&format!("{ahead:.0}% over pace")),
+            ahead => drawn.quiet(&format!("{:.0}% under pace", -ahead)),
+        }
+        drawn.text.push('\n');
+    }
+}
+
+/// The bar's cells for `share` of it, from 0 to 1, rounded by `round`, clamped to the bar.
+fn cells(share: f64, round: fn(f64) -> f64) -> usize {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a share of the bar's cells, clamped to them"
+    )]
+    let cells = round(share * BAR as f64).clamp(0.0, BAR as f64) as usize;
+    cells
+}
+
+/// The share of `limit`'s window gone by at `now`, from 0 to 1, for a window whose length oso
+/// knows, with its reset within that length: `None` for any other.
+fn pace(limit: &Limit, now: i64) -> Option<f64> {
+    let length: i64 = match limit.kind.as_str() {
+        _ if limit.model.is_some() => 7 * 86_400,
+        "session" => 5 * 3600,
+        kind if kind.starts_with("weekly") => 7 * 86_400,
+        _ => return None,
+    };
+    let left = limit.resets_at?.checked_sub(now)?;
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a share of at most a week's seconds"
+    )]
+    let share = 1.0 - left as f64 / length as f64;
+    (0 < left && left <= length).then_some(share)
 }
 
 /// The look of a window's share used, `percent`, which the CLI grades `severity`: none while

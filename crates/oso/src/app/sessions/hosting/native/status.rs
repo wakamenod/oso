@@ -24,7 +24,7 @@ use oso_core::buffer::BufferId;
 use super::{Native, NativeSessions};
 use crate::app::App;
 use crate::sessions::native::footer::Footer;
-use crate::sessions::native::status::StatusLine;
+use crate::sessions::native::status::{StatusLine, Tone};
 use crate::sessions::native::usage::GetUsage;
 use crate::sessions::native::wire::Event;
 use crate::sessions::native::wire::control::{Answer, Request};
@@ -38,6 +38,8 @@ pub(super) struct StatusState {
     pub(super) line: StatusLine,
     /// What its footer says, once written (ADR 0170).
     pub(super) footer: Option<Footer>,
+    /// The part of its note in a severity's face, once written (part 3a, amended).
+    pub(super) tone: Option<Tone>,
     usage: GetUsage,
     /// An answer changed the line since the last event was noted.
     answered: bool,

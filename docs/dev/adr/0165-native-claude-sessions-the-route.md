@@ -1,6 +1,6 @@
 # 0165. Native Claude sessions: the route
 
-- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182, 0186, 0239 and 0281; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29); "The rows' look, as built" and part 1b-2b's `TAB` and `]`/`[`: a finished turn folds to one line, by 0200 (2026-11-29); a message from another session's row, live and read, and step 5's attachments of one, by 0200's "A message from another session, as amended" (2026-11-30); part 4d-2's `C-c C-t` in a TUI session's terminal is copy mode's, by 0203 (2026-11-30); part F's link look for the paths and addresses a reply writes, by 0207 (2026-11-30); the port table's usage float and part 3a's `get_usage`, asked at `claude-usage` too, by 0208 (2026-12-01); part 5a's earlier turns drawn in slices, not in one change, and what "The look: Markdown" and "The look: tables" say of them, by 0207's "Resumed turns drawn in slices, as amended" (2026-12-05); the port table's `/btw` row and step 5's `/btw`: tier 2's `side_question` only, with no tier 1 fork, by 0239 (2026-12-06); part 3e's to-do item in progress in a working session's green, not amber, by 0131's "Each state its own colour, as amended" (2026-12-07)
+- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182, 0186, 0239 and 0281; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29); "The rows' look, as built" and part 1b-2b's `TAB` and `]`/`[`: a finished turn folds to one line, by 0200 (2026-11-29); a message from another session's row, live and read, and step 5's attachments of one, by 0200's "A message from another session, as amended" (2026-11-30); part 4d-2's `C-c C-t` in a TUI session's terminal is copy mode's, by 0203 (2026-11-30); part F's link look for the paths and addresses a reply writes, by 0207 (2026-11-30); the port table's usage float and part 3a's `get_usage`, asked at `claude-usage` too, by 0208 (2026-12-01); part 5a's earlier turns drawn in slices, not in one change, and what "The look: Markdown" and "The look: tables" say of them, by 0207's "Resumed turns drawn in slices, as amended" (2026-12-05); the port table's `/btw` row and step 5's `/btw`: tier 2's `side_question` only, with no tier 1 fork, by 0239 (2026-12-06); part 3e's to-do item in progress in a working session's green, not amber, by 0131's "Each state its own colour, as amended" (2026-12-07); part 3a's window: its share in `*usage*`'s looks and its reset said, by "The window's looks and reset, as amended" (2026-12-12)
 - Date: 2026-11-21
 
 ## Context
@@ -1357,6 +1357,19 @@ As built:
     `get_usage`'s two. Other windows are not shown.
   - Amended 2026-11-24 ("The footer, as built"): a window that shows the session's footer says the
     note without the model, the effort and the mode.
+  - **The window's looks and reset, as amended** (the author, 2026-12-12): the window's share
+    takes `*usage*`'s looks ([ADR 0208](0208-a-usage-view.md)): the warning's amber from 70%
+    and red from 90%, its `WARN_AT` and `CRITICAL_AT`, in the modeline's diagnostic faces,
+    `DiagnosticWarning` and `DiagnosticError`, which are the same colours and whose contrast on
+    the modeline is checked already. Its reset follows as a part of its own, `7d 74% · resets
+    Fri 14:00`: by the local clock, `resets 16:30` today and the weekday's within the week, from
+    `rate_limit_event`'s `resetsAt` or `get_usage`'s `resets_at`. It is a time of the clock,
+    not a time left, as the note is written again only when the stream says something. A reset
+    gone by when the note is written, or more than a week away, is not said. A narrow modeline
+    drops the reset before the share. oso-core is given the toned part as a range counted back
+    from the note's end (`Editor::set_mode_note_tone`), which names the same part in the note
+    beside the footer, and draws it only while the part is shown whole
+    (`Status::state_parts`).
 - **What reads as itself:** a part holds ASCII alone: a model's id letters, digits and
   `._:/@[]-`, a mode or an effort level letters, digits, `-` and `_`, a listed model's name
   printable ASCII with its words one space apart. One that holds anything else, or is longer
@@ -1374,8 +1387,8 @@ As built:
   current after. Its answer comes through the control layer, as `interrupt`'s does. Refused,
   or unanswered within 10 s, it is logged; unanswered, it is forgotten, and a later answer is
   none. One whose process ended waits for nothing, and has no deadline. Tier 1 never asks. Of
-  its answer only `rate_limits.five_hour`, `rate_limits.seven_day` and
-  `session.total_cost_usd` are read.
+  its answer only `rate_limits.five_hour`, `rate_limits.seven_day` (each one's `utilization`
+  and, as amended on 2026-12-12, `resets_at`) and `session.total_cost_usd` are read.
 - **A narrow modeline** (oso-core's `editor/status.rs`): a native session's note takes at most
   96 cells, and its ` · ` parts drop whole from the right before its name would go under its
   least, the first part never (`editor/status/note.rs`). The host and oso-core must join and

@@ -2036,9 +2036,10 @@ a switch made with its command stands until that setting changes in the file
   refused while an edit the person changed waits. The plan's row then says ` · approved`,
   ` · approved, edited` or with the mode after it.
   The transcript's modeline says, after the run's state, the session's status (part 3a):
-  `Sonnet 5.5 · acceptEdits · ctx 25% · $1.20 · 7d 28%`, the model that answered last (and
-  its effort level once noted), the permission mode, the context used, what the session cost
-  and how much of the rate limit's window is used, each once known; a resumed session shows
+  `Sonnet 5.5 · acceptEdits · ctx 25% · $1.20 · 7d 28% · resets Fri 14:00`, the model that
+  answered last (and its effort level once noted), the permission mode, the context used, what
+  the session cost, how much of the rate limit's window is used, in `*usage*`'s amber from 70%
+  and red from 90%, and when it resets by the local clock, each once known; a resumed session shows
   its cost and window before its first turn, where the CLI answers `get_usage`. A narrow
   window drops them from the right. A window that shows the session's footer leaves the model and the
   mode to it: a row under the composer (ADR 0165, "The footer, as built"), `▶▶ accept edits on
