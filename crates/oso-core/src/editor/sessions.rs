@@ -285,8 +285,7 @@ pub enum SpaceRequest {
     /// Show the plan of the finish of the open space of this name, else of the space in front,
     /// in `*finish: SPACE*` (`space-finish`, ADR 0275).
     Finish(Option<String>),
-    /// Ask the person's one question of the plan `*finish: SPACE*` shows (`space-finish-go`,
-    /// its `x` and `y`).
+    /// Ask the one question of `*finish: SPACE*` (`space-finish-go`, its `x` and `y`).
     FinishGo,
     /// Read again the plan `*finish: SPACE*` shows (`space-finish-refresh`, its `g`).
     FinishRefresh,
@@ -299,6 +298,8 @@ pub enum SpaceRequest {
     DeleteGo,
     /// The plan of deleting spaces closed this many days ago or more, else 30 (ADR 0275).
     DeleteClosed(Option<u32>),
+    /// Move the worktree `M` asked about to the space of this name (ADR 0275, step 9).
+    MoveWorktree(String),
 }
 
 /// What is done with the pull request at point in `*pulls: SPACE*`, or with the one a row of
@@ -391,17 +392,16 @@ pub enum RowAction {
     Stop,
     /// Explain the last look at the session's screen.
     Explain,
-    /// Read a new name for the session, its current one in the prompt (`session-rename`,
-    /// ADR 0155).
+    /// Read a new name for the session (`session-rename`, ADR 0155).
     Rename,
-    /// Open or copy the address of the pull request of the worktree on the row, or of the one
-    /// above the session's; on an orchestrator's row, of the space's newest open one, else its
-    /// newest (ADR 0243).
+    /// Open or copy the address of the row's pull request, or its space's newest (ADR 0243).
     Pull(PullAct),
     /// On a space's row, show the plan of its finish, as `space-finish` does (ADR 0275).
     Finish,
     /// On a closed space's row, show the plan of its deletion (`space-delete`, ADR 0275).
     Delete,
+    /// On a linked worktree's row, read the space to move it to (ADR 0275, step 9).
+    Move,
 }
 
 /// What a key of a native session's transcript does at the row it is on (ADR 0165, step 1),

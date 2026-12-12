@@ -61,6 +61,13 @@ fn plan_name(name: &str) -> String {
     format!("*finish: {}*", printable(name))
 }
 
+impl Finishing {
+    /// The space this finish is of.
+    pub(in crate::app) fn space(&self) -> &SpaceId {
+        &self.space
+    }
+}
+
 impl App {
     /// `space-finish`: the plan of the open space of this name, else of the space in front, is
     /// read and shown. A permanent space is not finished; a finish that runs is not read again.

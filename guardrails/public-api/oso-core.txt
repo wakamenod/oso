@@ -3225,6 +3225,7 @@ pub oso_core::editor::RowAction::Delete
 pub oso_core::editor::RowAction::Explain
 pub oso_core::editor::RowAction::Finish
 pub oso_core::editor::RowAction::Fold
+pub oso_core::editor::RowAction::Move
 pub oso_core::editor::RowAction::Pin
 pub oso_core::editor::RowAction::Pull(oso_core::editor::PullAct)
 pub oso_core::editor::RowAction::Rename
@@ -3504,6 +3505,7 @@ pub oso_core::editor::SpaceRequest::FinishMark::line: usize
 pub oso_core::editor::SpaceRequest::FinishRefresh
 pub oso_core::editor::SpaceRequest::Instructions
 pub oso_core::editor::SpaceRequest::Issue(alloc::string::String)
+pub oso_core::editor::SpaceRequest::MoveWorktree(alloc::string::String)
 pub oso_core::editor::SpaceRequest::New(alloc::string::String)
 pub oso_core::editor::SpaceRequest::Pull(oso_core::editor::PullAct)
 pub oso_core::editor::SpaceRequest::PullAdd(alloc::string::String)

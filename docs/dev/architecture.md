@@ -1340,7 +1340,10 @@ The UI thread never blocks on I/O or parsing:
   buffer, its question and what is forgotten once a move is done.
   A space's duplicates are `sessions/spaces/duplicates.rs`; the person's question is
   `app/sessions/spaces/duplicate.rs`, and the marks are `sessions/list/tree/space.rs`'s
-  `Noted` and the worktree row's `branch_of_space`.
+  `Noted` and the worktree row's `branch_of_space`, over `Tree::branch_space`. `M`, moving a
+  worktree to another space (step 9), is `app/sessions/spaces/move_worktree.rs`: its prompt,
+  its question and the move of the records, the pull requests' through
+  `SpacePulls::move_worktree`.
   An orchestrator's `space_add_repo`
   ([ADR 0161](adr/0161-an-orchestrator-adds-a-repository-to-its-space.md)) is
   `app/sessions/tools/add_repo.rs`, its rules `sessions/tools/add_repo.rs`': its looks are

@@ -498,3 +498,33 @@ fn a_read_judges_what_it_knows_the_base_and_head_of() {
     assert_eq!(numbers, vec![20, 21]);
     assert!(read.to_judge(&[]).iter().all(|j| j.number == 21));
 }
+
+/// A worktree's move to another space (ADR 0275, step 9) takes the pull requests found in it,
+/// open or ended, and leaves another worktree's.
+#[test]
+fn a_moved_worktree_takes_its_pull_requests_along() {
+    let mut pulls = SpacePulls::default();
+    let fix = held(1, "fix", Some(1_000));
+    let other = held(1, "other", Some(1_000));
+    assert!(pulls.seen(REPO, &found(7, "fix", PullState::Open, None), &fix, 5));
+    assert!(pulls.seen(
+        REPO,
+        &found(8, "fix", PullState::Merged, Some(2_000)),
+        &fix,
+        5
+    ));
+    assert!(pulls.seen(REPO, &found(9, "other", PullState::Open, None), &other, 5));
+    let _ = pulls.take_unsaved();
+    assert_eq!(pulls.move_worktree(&fix.path, &space(2)), 2);
+    let numbers = |n| {
+        let mut kept: Vec<u64> = pulls.of_space(&space(n)).map(|p| p.number).collect();
+        kept.sort_unstable();
+        kept
+    };
+    assert_eq!(numbers(2), [7, 8]);
+    assert_eq!(numbers(1), [9]);
+    assert!(pulls.take_unsaved().is_some());
+    // Moved again to where they are, nothing changes.
+    assert_eq!(pulls.move_worktree(&fix.path, &space(2)), 0);
+    assert!(pulls.take_unsaved().is_none());
+}

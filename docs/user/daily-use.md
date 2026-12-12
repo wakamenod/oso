@@ -622,6 +622,7 @@ In `*Spaces*`:
 | `A` | Archive, or bring an archived session back. On a space, close it, as `C-c a S` `c` does, and go to `Archived spaces`; on a closed one, `RET` opens it again. |
 | `F` | On a space, show the plan of its finish, as `C-c a S` `f` does for the one in front. |
 | `D` | On a closed space, show the plan of its deletion, as `space-delete` does. |
+| `M` | On a linked worktree, move it to another open space, read with completion; the space its branch names (`branch of space X?`) comes first. Its sessions, archived ones too, and its pull requests go with it, and nothing on disk moves. A space that lacks its repository is asked about once, then given it. Refused while a session in it runs: stop it, move it, then resume it. |
 | `r` | Resume a stopped session. |
 | `k` | Stop the session. It asks first while the session works or needs input. |
 | `R` | Rename the session: the prompt holds its name, `M-p` empties it. |

@@ -52,6 +52,7 @@ impl App {
         self.hosting.spaces.close_asked = None;
         self.hosting.spaces.duplicate = None;
         self.forget_delete_asked();
+        self.forget_move_asked();
         self.forget_tidy_asked();
         self.forget_finish_asked();
         self.forget_review_offer();
@@ -128,6 +129,7 @@ impl App {
             || self.finish_confirmed()
             || self.duplicate_confirmed()
             || self.delete_confirmed()
+            || self.move_confirmed()
         {
             return;
         }

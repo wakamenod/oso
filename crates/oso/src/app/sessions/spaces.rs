@@ -16,6 +16,7 @@ mod handover;
 mod issue;
 mod lists;
 mod members;
+mod move_worktree;
 mod naming;
 mod native;
 mod new_space;
@@ -123,6 +124,8 @@ pub(in crate::app) struct SpaceWork {
     gates: native::SpaceGates,
     /// A space's finish, its plan read, shown or carried out (ADR 0275).
     pub(in crate::app) finish: Option<finish::Finishing>,
+    /// `M`'s prompt and question, moving a worktree to another space (ADR 0275, step 9).
+    pub(in crate::app) moves: move_worktree::WorktreeMoves,
 }
 
 impl SpaceWork {
@@ -144,6 +147,7 @@ impl App {
             SpaceRequest::Delete(name) => self.space_delete(&name),
             SpaceRequest::DeleteGo => self.delete_go(),
             SpaceRequest::DeleteClosed(days) => self.spaces_delete_closed(days),
+            SpaceRequest::MoveWorktree(name) => self.worktree_move_answered(&name),
             SpaceRequest::AddRepo(text) => self.add_repository(&text),
             SpaceRequest::RemoveRepo(name) => self.remove_repository(&name),
             SpaceRequest::UseRepo(name) => self.use_repository(&name),
@@ -575,6 +579,7 @@ impl App {
         self.forget_unanswered_issue();
         self.forget_unanswered_duplicate();
         self.forget_unanswered_delete();
+        self.forget_unanswered_move();
     }
 }
 
