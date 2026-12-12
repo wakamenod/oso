@@ -81,6 +81,11 @@ jobs:
           [[ "$RUNS" =~ ^[0-9]+$ ]] || { echo "::error::not a number of runs: $RUNS"; exit 1; }
           [[ "$FLOWS" =~ ^[A-Za-z0-9_:\ ]*$ ]] || { echo "::error::not a list of filters: $FLOWS"; exit 1; }
           read -ra filters <<< "$FLOWS"
+          # A filter that selects no flow would make each run pass with no tests.
+          for f in "${filters[@]}"; do
+            names=$(cargo test --locked -q -p oso --features dev --test e2e -- --ignored --list --format terse "$f")
+            [ -n "$names" ] || { echo "::error::no flow matches $f"; exit 1; }
+          done
           failed=0
           for run in $(seq 1 "$RUNS"); do
             echo "--- run $run of $RUNS"

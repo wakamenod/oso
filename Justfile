@@ -932,6 +932,13 @@ e2e-remote tests ref="":
         | jq -r 'select(.reason == "compiler-artifact" and .target.name == "e2e" and .profile.test) | .executable // empty' \
         | tail -n 1)
     [ -n "$exe" ] || { echo "error: cargo named no e2e test binary"; exit 1; }
+    # A filter that selects no flow, such as a misspelt name, would make a passing run of
+    # no tests. Listing runs no flow and opens no window.
+    for f in "${filters[@]}"; do
+        names=$("$exe" --ignored --list --format terse "$f") \
+            || { echo "error: the e2e binary could not list its flows"; exit 1; }
+        [ -n "$names" ] || { echo "error: no flow matches $f"; exit 1; }
+    done
     # The view helper beside oso (ADR 0231), where the ref has its `helper` feature.
     if grep -q '^helper = ' "$(dirname "$manifest")/crates/oso-view-helper/Cargo.toml" 2>/dev/null; then
         {{view_helper_build}} --manifest-path "$manifest" --target-dir "$PWD/$target"
