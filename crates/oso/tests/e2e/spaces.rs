@@ -1020,7 +1020,7 @@ impl PrivateRoot {
                 })
             })
             .expect("no private directory outside a repository");
-        let path = base.join(format!("oso-e2e-{}-{test}", std::process::id()));
+        let path = base.join(format!("oso-e2e-{}-{test}-root", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
