@@ -13,7 +13,8 @@
 //! - Drop the [`Slave`] once the child has started: while oso holds it, the
 //!   master never sees the terminal's end.
 //! - [`Master::wait`] waits for the master or a [`Waker`], so the thread that
-//!   owns a terminal sleeps until there is work.
+//!   owns a terminal sleeps until there is work. [`wait_readable`] waits so for any
+//!   readable descriptor, such as a pipe (ADR 0281).
 //!
 //! macOS and Linux only for now; elsewhere [`open`] and [`wake_pair`] return
 //! [`io::ErrorKind::Unsupported`]. ConPTY will fill `open`, `read`, `write`,
@@ -149,6 +150,21 @@ pub struct Wakeup(imp::Wakeup);
 pub fn wake_pair() -> io::Result<(Waker, Wakeup)> {
     let (waker, wakeup) = imp::wake_pair()?;
     Ok((Waker(waker), Wakeup(wakeup)))
+}
+
+/// Waits as [`Master::wait`] does, for any descriptor `poll` takes, such as a pipe's read end:
+/// until `fd` can be read or has ended, `wakeup` is woken, or `timeout` passes; forever if it is
+/// `None`. Empties `wakeup`. A signal may end the wait early with nothing ready. So a thread
+/// that reads a child's output can be stopped between reads, as a native session's reader is
+/// at `oso-restart` (ADR 0281). `writable` is never set.
+#[cfg(unix)]
+pub fn wait_readable(
+    fd: std::os::fd::BorrowedFd<'_>,
+    wakeup: &Wakeup,
+    timeout: Option<Duration>,
+) -> io::Result<Ready> {
+    use std::os::fd::AsRawFd;
+    unix::wait_fd(fd.as_raw_fd(), &wakeup.0, false, timeout)
 }
 
 impl Waker {

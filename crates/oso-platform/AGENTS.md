@@ -34,7 +34,10 @@ and `take_section` take what oso duplicated into the helper. With the
 picture's size from its header and draws it through ImageIO, for HEIC, HEIF and TIFF; it runs in
 the helper's sandbox, never in oso's process. Process spawning lives in `process`, and pseudo-terminals in
 `process::pty`, in every build (ADR 0120); a child started in a process group of its own can be
-sent `SIGTERM` or `SIGKILL` with what it started (`Child::signal_group`, ADR 0127), and one
+sent `SIGTERM` or `SIGKILL` with what it started (`Child::signal_group`, ADR 0127); a process oso
+did not start, handed over at `oso-restart`, is known by its ID and start time and signalled only
+while it still has that start (`process::Carried`, ADR 0281), and `pty::wait_readable` waits for
+any readable descriptor with a terminal's wakeup; and one
 started in a session of its own (`Spawn::own_session`, Unix only) has no controlling terminal
 to ask a passphrase on (ADR 0127, step 2). On macOS and Linux `process/unix.rs` starts each child
 with `posix_spawn`, which gets only the descriptors its file actions name; a terminal's child on

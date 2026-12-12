@@ -8,7 +8,7 @@ use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::process::ExitStatusExt;
 use std::time::{Duration, Instant};
 
-use super::{Master, Ready, Size, Slave, open, wake_pair};
+use super::{Master, Ready, Size, Slave, open, wait_readable, wake_pair};
 use crate::process::{Child, Executable, Sink, Source, Spawn, account_shell, spawn};
 
 const SIZE: Size = Size {
@@ -518,4 +518,39 @@ mod passed {
         request.pass_fd = Some(PassedFd::new(writer.as_fd()));
         assert!(spawn(&request).is_err());
     }
+}
+
+#[test]
+fn a_pipe_is_waited_for_until_it_can_be_read_is_woken_or_ends() {
+    use std::io::{Read, Write};
+    use std::os::fd::AsFd;
+    let (mut reader, mut writer) = io::pipe().unwrap();
+    let (waker, wakeup) = wake_pair().unwrap();
+    let short = Some(Duration::from_millis(20));
+    assert_eq!(
+        wait_readable(reader.as_fd(), &wakeup, short).unwrap(),
+        Ready::default(),
+        "nothing yet"
+    );
+    waker.wake().unwrap();
+    let woken = wait_readable(reader.as_fd(), &wakeup, None).unwrap();
+    assert!(woken.woken && !woken.readable, "{woken:?}");
+    assert_eq!(
+        wait_readable(reader.as_fd(), &wakeup, short).unwrap(),
+        Ready::default(),
+        "the wake was emptied"
+    );
+    writer.write_all(b"line\n").unwrap();
+    let ready = wait_readable(reader.as_fd(), &wakeup, None).unwrap();
+    assert!(ready.readable && !ready.writable, "{ready:?}");
+    let mut buf = [0; 16];
+    assert_eq!(reader.read(&mut buf).unwrap(), 5);
+    drop(writer);
+    assert!(
+        wait_readable(reader.as_fd(), &wakeup, None)
+            .unwrap()
+            .readable,
+        "its end"
+    );
+    assert_eq!(reader.read(&mut buf).unwrap(), 0);
 }
