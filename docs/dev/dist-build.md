@@ -222,7 +222,10 @@ The command takes the tag from GitHub, checks it (an annotated tag that names it
 and runs `just ghostty-vt`. Then it asks for `dist`'s keychain password and runs `just dist`
 with N as its build number (`OSO_DIST_NUMBER`, the app's `CFBundleVersion`, ADR 0212). That is
 oso's build alone, as CEF comes prebuilt, then notarization, which takes Apple's time, and the
-zip. At the end it prints the commit, the zip's path in `~/oso-dist/out/dist-N/` and its
+zip, which `just dist` then unpacks afresh and smoke-runs (ADR 0205, amendment of 2026-12-12):
+its files and libraries checked, and `oso --help`, `oso shell-integration zsh` and the view
+helper started from no window, with scratch folders and no environment of the dist user's. A
+failed smoke leaves no zip to publish, and says which run failed and how. At the end it prints the commit, the zip's path in `~/oso-dist/out/dist-N/` and its
 SHA-256. Whatever ends it, the keychain is locked and the work directory goes. `caffeinate`
 keeps the Mac awake on power: sleep locks the keychain and fails the build.
 
@@ -264,7 +267,9 @@ makes carries `com.apple.provenance`, and an unpacker that drops Mac metadata wo
 `._` entry as a file inside the sealed app. It unpacks it into a private folder and checks it
 again, as your user rather than the one that built it: the signature
 (`codesign --verify --strict --deep`), the stapled ticket, Gatekeeper's "Notarized Developer
-ID", the dist mark, the version and the CEF version. Then, with your `gh` login, it makes a
+ID", the dist mark, the version and the CEF version. It runs the same smoke as the build on
+the zip it is about to publish, as your user, with scratch folders: nothing of your home, oso
+state or settings is read. Then, with your `gh` login, it makes a
 draft release `dist-N` with the zip, reads it back, adds the line to `dists.txt` (the first
 publish makes the file), and makes the release public. It prints the SHA-256: it is the one
 step 5 printed.

@@ -2,7 +2,9 @@
 # Tests app-bundle.sh's and browser-bundle.sh's signing and checks on bundles of stand-in
 # programs (copies of /usr/bin/true) in a temporary directory, signed ad hoc: no keychain is
 # read. Every oso.app holds the view helper beside oso, signed on its own with the hardened
-# runtime and no entitlements (ADR 0231). `just script-tests` runs it, and so `just ci`.
+# runtime and no entitlements (ADR 0231). The smoke run of a dist's zip is tested on bundles
+# of stand-ins compiled here with cc, which act as oso and the view helper do from no window.
+# `just script-tests` runs it, and so `just ci`.
 set -euo pipefail
 
 case "$(uname -s)" in
@@ -130,5 +132,168 @@ refuse "check-zip: a plain ditto zip, with ._ entries" "AppleDouble or __MACOSX 
 ditto -c -k --sequesterRsrc --keepParent "$app" "$tmp/zip/sequestered.zip"
 refuse "check-zip: a __MACOSX folder" "AppleDouble or __MACOSX entries" \
     "$here/app-bundle.sh" check-zip "$tmp/zip/sequestered.zip"
+
+# The smoke run of a dist's zip (ADR 0205): stand-ins that act, by the name they are run as, as
+# oso and the view helper do from no window, compiled here in variants.
+smoke=$tmp/smoke
+mkdir -p "$smoke/src" "$smoke/bin" "$smoke/tmp"
+cat > "$smoke/src/stand-in.c" <<'C'
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#ifndef HELP_STATUS
+#define HELP_STATUS 0
+#endif
+#ifndef VIEW_STATUS
+#define VIEW_STATUS 2
+#endif
+#ifdef NEEDS_GONE
+void gone(void);
+#endif
+int main(int argc, char **argv) {
+    const char *name = strrchr(argv[0], '/');
+    name = name ? name + 1 : argv[0];
+#ifdef NEEDS_GONE
+    gone();
+#endif
+    /* Set by the test around every smoke run: a run must not see the caller's environment. */
+    if (getenv("OSO_SMOKE_TEST_LEAK")) return 3;
+    if (strcmp(name, "oso-view-helper") == 0) return fcntl(3, F_GETFD) == -1 ? VIEW_STATUS : 0;
+    if (strcmp(name, "oso") != 0) return 0;
+#ifdef HANG
+    for (;;) pause();
+#endif
+#ifdef CRASH
+    fputs("stand-in: crashing\n", stderr);
+    abort();
+#endif
+#ifdef WRITES_HOME
+    {
+        char path[1024];
+        snprintf(path, sizeof path, "%s/.left", getenv("HOME"));
+        FILE *f = fopen(path, "w");
+        if (f) fclose(f);
+    }
+#endif
+    if (argc == 2 && strcmp(argv[1], "--help") == 0) {
+        puts("usage: oso [--no-config] [FILE]");
+        return HELP_STATUS;
+    }
+    if (argc == 3 && strcmp(argv[1], "shell-integration") == 0) {
+        puts("# the zsh script");
+        return 0;
+    }
+    return 1;
+}
+C
+printf 'void gone(void) {}\n' > "$smoke/src/gone.c"
+cc -dynamiclib -install_name @rpath/libgone.dylib -o "$smoke/bin/libgone.dylib" "$smoke/src/gone.c"
+cc -dynamiclib -install_name '@rpath/Chromium Embedded Framework' -o "$smoke/bin/framework" \
+    "$smoke/src/gone.c"
+for variant in plain HELP_STATUS=1 VIEW_STATUS=0 CRASH HANG WRITES_HOME; do
+    cc -D"$variant" -o "$smoke/bin/$variant" "$smoke/src/stand-in.c"
+done
+cc -DNEEDS_GONE -o "$smoke/bin/NEEDS_GONE" "$smoke/src/stand-in.c" -L"$smoke/bin" -lgone \
+    -Wl,-rpath,@executable_path/../Frameworks
+
+# A dist's oso.app at $smoke/$1, with `oso` the stand-in variant $2 and the view helper $3
+# (plain by default); prints the app's path.
+smoke_app() {
+    local dir=$smoke/$1 app framework
+    mkdir -p "$dir/work"
+    app=$dir/oso.app
+    "$here/app-bundle.sh" assemble "$app" "$smoke/bin/$2" 1.2.3 "$dir/work" \
+        "$smoke/bin/${3:-plain}"
+    "$here/browser-bundle.sh" assemble "$app" "$smoke/bin/plain" 1.2.3
+    framework="$app/Contents/Frameworks/Chromium Embedded Framework.framework"
+    mkdir -p "$framework/Libraries" "$framework/Resources"
+    cp "$smoke/bin/framework" "$framework/Chromium Embedded Framework"
+    cp "$smoke/bin/framework" "$framework/Libraries/libcef_sandbox.dylib"
+    printf '1.2.3+gabcdef0+chromium-1.2.3.4\n' > "$app/Contents/Resources/cef-version"
+    printf 'cdn\n' > "$app/Contents/Resources/cef-source"
+    printf '1\n' > "$app/Contents/Resources/distribution"
+    echo "$app"
+}
+
+# Zips the app made by smoke_app for $1, as `just dist` does, and prints the zip's path.
+smoke_zip() {
+    "$here/app-bundle.sh" zip "$smoke/$1/oso.app" "$smoke/$1/oso.zip"
+    echo "$smoke/$1/oso.zip"
+}
+
+smoke_run() {
+    OSO_SMOKE_TEST_LEAK=1 TMPDIR=$smoke/tmp "$here/app-bundle.sh" smoke-with "$@"
+}
+
+smoke_app whole plain >/dev/null
+zip=$(smoke_zip whole)
+pass "smoke: a whole app starts, with descriptor 3 open in the caller" smoke_run "$zip" 10 3</dev/null
+pass "smoke: the scratch directory is gone after a pass" \
+    bash -c "[ -z \"\$(ls -A '$smoke/tmp')\" ]"
+pass "smoke: a whole app passes under the system's bash" \
+    env OSO_SMOKE_TEST_LEAK=1 TMPDIR="$smoke/tmp" /bin/bash "$here/app-bundle.sh" smoke-with "$zip" 10
+refuse "smoke: the limit is a number" "the limit is a number" smoke_run "$zip" 0
+
+for need in Contents/Resources/cef-version \
+    "Contents/Frameworks/Chromium Embedded Framework.framework/Libraries/libcef_sandbox.dylib" \
+    "Contents/Frameworks/oso Helper (Renderer).app/Contents/MacOS/oso Helper (Renderer)" \
+    Contents/MacOS/oso-view-helper; do
+    app=$(smoke_app "missing-${need//[^A-Za-z]/}" plain)
+    rm "$app/$need"
+    refuse "smoke: an app with no $need" "oso.app has no $need" \
+        smoke_run "$(smoke_zip "missing-${need//[^A-Za-z]/}")" 10
+done
+
+app=$(smoke_app gone-missing NEEDS_GONE)
+refuse "smoke: a library named by @rpath and not shipped" \
+    "Contents/MacOS/oso needs @rpath/libgone.dylib, which is not in the app" \
+    smoke_run "$(smoke_zip gone-missing)" 10
+app=$(smoke_app gone-shipped NEEDS_GONE)
+cp "$smoke/bin/libgone.dylib" "$app/Contents/Frameworks/libgone.dylib"
+pass "smoke: a library named by @rpath and shipped" smoke_run "$(smoke_zip gone-shipped)" 10
+app=$(smoke_app gone-absolute NEEDS_GONE)
+cp "$smoke/bin/libgone.dylib" "$app/Contents/Frameworks/libgone.dylib"
+install_name_tool -change @rpath/libgone.dylib /opt/homebrew/lib/libgone.dylib \
+    "$app/Contents/MacOS/oso" 2>/dev/null
+codesign --force --sign - "$app/Contents/MacOS/oso" 2>/dev/null
+refuse "smoke: a library by an absolute path outside the system" \
+    "needs /opt/homebrew/lib/libgone.dylib, which is neither the system's nor in the app" \
+    smoke_run "$(smoke_zip gone-absolute)" 10
+
+# A helper app's executable, whose name ends in `)`, which otool alone would read as an
+# archive's member: its libraries are checked too.
+app=$(smoke_app gone-renderer plain)
+renderer="$app/Contents/Frameworks/oso Helper (Renderer).app/Contents/MacOS/oso Helper (Renderer)"
+cp "$smoke/bin/NEEDS_GONE" "$renderer"
+refuse "smoke: a helper app's library not shipped" \
+    "oso Helper (Renderer) needs @rpath/libgone.dylib, which is not in the app" \
+    smoke_run "$(smoke_zip gone-renderer)" 10
+
+smoke_app help-fails HELP_STATUS=1 >/dev/null
+refuse "smoke: oso --help that fails" "oso --help ended with status 1" \
+    smoke_run "$(smoke_zip help-fails)" 10
+smoke_app crash CRASH >/dev/null
+refuse "smoke: oso that crashes, with what it said" "was ended by signal 6; its error output began:
+stand-in: crashing" smoke_run "$(smoke_zip crash)" 10
+smoke_app hang HANG >/dev/null
+refuse "smoke: oso that hangs" "oso --help ran past the limit and was stopped" \
+    smoke_run "$(smoke_zip hang)" 1
+smoke_app view plain VIEW_STATUS=0 >/dev/null
+refuse "smoke: a view helper that does not stop for want of its channel" \
+    "oso-view-helper with no channel ended with status 0" smoke_run "$(smoke_zip view)" 10
+smoke_app writes WRITES_HOME >/dev/null
+refuse "smoke: oso that writes into its home" "the runs wrote into the scratch home folder" \
+    smoke_run "$(smoke_zip writes)" 10
+pass "smoke: the scratch directory is gone after a failure" \
+    bash -c "[ -z \"\$(ls -A '$smoke/tmp')\" ]"
+
+mkdir -p "$smoke/two/in"
+ditto "$smoke/whole/oso.app" "$smoke/two/in/oso.app"
+printf 'x\n' > "$smoke/two/in/extra"
+ditto -c -k --norsrc --noextattr --noqtn --noacl "$smoke/two/in" "$smoke/two/two.zip"
+refuse "smoke: a zip with more than oso.app" "holds more than oso.app" \
+    smoke_run "$smoke/two/two.zip" 10
 
 exit "$failed"

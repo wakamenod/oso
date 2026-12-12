@@ -314,7 +314,8 @@ dist-release *args:
 # For Macs without the author's key: oso.app with the browser and the newest CEF of the builds
 # list, signed with the Developer ID that OSO_SIGN_IDENTITY names and a secure timestamp,
 # notarized through the notarytool keychain profile OSO_NOTARY_PROFILE names, stapled and
-# zipped (ADR 0205), with OSO_DIST_NUMBER as its build number (ADR 0212). Only the person runs
+# zipped, the zip then unpacked afresh and started from no window (ADR 0205), with
+# OSO_DIST_NUMBER as its build number (ADR 0212). Only the person runs
 # it, or the dist user's dist-build.sh for them: it uses their keychain.
 # Make target/dist/oso-VERSION-arm64.zip with the browser from a clean tree, signed with a Developer ID and notarized
 dist:
@@ -443,6 +444,9 @@ dist:
     name=oso-$crate-arm64.zip
     # No extended attribute goes into the zip, nor an AppleDouble `._` file for one.
     packaging/macos/app-bundle.sh zip "$app" "$work/$name"
+    # Unpacked afresh and started with scratch folders, as on a person's Mac: a missing file or
+    # a library the loader cannot find stops the dist here, with no zip in target/dist.
+    packaging/macos/app-bundle.sh smoke "$work/$name"
     mv -f "$work/$name" "$out/$name"
     sum=$(shasum -a 256 "$out/$name" | cut -d ' ' -f 1)
     printf '%s  %s\n' "$sum" "$name" > "$out/$name.sha256"
@@ -648,12 +652,13 @@ snapshots-pending:
     @if [ -n "$(git ls-files --cached --others -- 'crates/*.snap.new' 'crates/*.pending-snap')" ]; then echo "error: pending snapshots; run 'just snapshots' or delete them:"; git ls-files --cached --others -- 'crates/*.snap.new' 'crates/*.pending-snap'; exit 1; fi
 
 # The packaging scripts' tests, on sample text and throwaway ssh keys: nothing here reads a
-# keychain, only the bundle test signs, ad hoc, stand-in programs in a temporary directory, the
+# keychain, only the bundle test signs, ad hoc, stand-in programs in a temporary directory, and
+# compiles some with cc for the smoke run of a dist's zip, the
 # dist build's tag check fetches from a temporary repository, the dists index is written to
 # temporary files, the one-command release runs against stand-in ssh, sudo, caffeinate, gh and
 # just and a temporary repository, the nightly CEF job runs against a stand-in host and loads
 # nothing into launchd, and the CEF lists' tests and a self-built CEF's choice fetch nothing
-# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists and the nightly CEF job, a self-built CEF's choice and the pre-commit hook's match for git commit and its check of the work tree
+# Test the bundle's signing, check and smoke run, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists and the nightly CEF job, a self-built CEF's choice and the pre-commit hook's match for git commit and its check of the work tree
 script-tests:
     bash .claude/hooks/git-commit-test.sh
     bash .claude/hooks/pre-commit-test.sh

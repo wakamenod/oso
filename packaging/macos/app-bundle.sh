@@ -33,6 +33,18 @@
 #       metadata writes as a real file inside the sealed bundle, and the seal breaks.
 #   app-bundle.sh check-zip ZIP
 #       Fails if ZIP lists an AppleDouble `._` entry or a `__MACOSX` folder.
+#   app-bundle.sh smoke ZIP
+#       For a dist, with the browser (ADR 0205, ADR 0211): checks ZIP as check-zip does,
+#       unpacks it into a new scratch directory as an install would, and fails unless it holds
+#       oso.app alone, every file of smoke_needs is there, every library each Mach-O names is
+#       the system's or a file inside the app, and the app starts: `oso --help` prints the
+#       usage, `oso shell-integration zsh` a script, and the view helper, with no channel,
+#       stops with its own status 2. Each runs with no environment but a scratch HOME,
+#       OSO_STATE_DIR, XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR and TMPDIR, which must stay empty,
+#       for at most 30 s. Signatures are not its part: `just dist` and dist-publish.sh check
+#       them before. The scratch directory goes, whatever the end.
+#   app-bundle.sh smoke-with ZIP SECONDS
+#       `smoke` with SECONDS in place of 30, for app-bundle-test.sh.
 #
 # The identity's name is never printed: a Developer ID's holds the person's name and Team ID.
 set -euo pipefail
@@ -161,18 +173,23 @@ check_view_helper() {
     check_signature "$app/$view_helper"
 }
 
+is_mach_o() {
+    case "$(head -c 4 "$1" | xxd -p)" in
+        cffaedfe | cefaedfe | feedfacf | feedface | cafebabe | bebafeca) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 check() {
-    local app=$1 file magic
+    local app=$1 file
     codesign --verify --strict "$app" 2>/dev/null || die "$app does not verify"
     # The Mach-Os are oso's and the view helper's: anything else would run unsigned by this, or
     # unchecked.
     while IFS= read -r -d '' file; do
-        magic=$(head -c 4 "$file" | xxd -p)
-        case "$magic" in
-            cffaedfe | cefaedfe | feedfacf | feedface | cafebabe | bebafeca)
-                [ "$file" = "$app/Contents/MacOS/oso" ] || [ "$file" = "$app/$view_helper" ] \
-                    || die "$app holds another Mach-O: $file" ;;
-        esac
+        if is_mach_o "$file"; then
+            [ "$file" = "$app/Contents/MacOS/oso" ] || [ "$file" = "$app/$view_helper" ] \
+                || die "$app holds another Mach-O: $file"
+        fi
     done < <(find "$app" -type f -print0)
     check_signature "$app"
     check_view_helper "$app"
@@ -193,6 +210,224 @@ check_zip() {
         "entries, which would land as files in the sealed app, such as $(head -n 1 <<< "$bad")"
 }
 
+# What a dist's oso.app holds besides what its Mach-Os name: oso and the view helper (ADR
+# 0231), the browser's two helper apps, the CEF framework's library and its sandbox, which oso
+# and the helpers open (ADR 0206), and what oso reads from Contents/Resources. Other files of
+# the framework are CEF's to name: Chromium reports their lack only when the browser starts.
+smoke_needs() {
+    local frameworks=Contents/Frameworks name
+    local cef="$frameworks/Chromium Embedded Framework.framework"
+    printf '%s\n' Contents/Info.plist Contents/MacOS/oso "$view_helper" \
+        Contents/Resources/oso.icns Contents/Resources/cef-version \
+        Contents/Resources/cef-source Contents/Resources/distribution \
+        "$cef/Chromium Embedded Framework" "$cef/Libraries/libcef_sandbox.dylib"
+    for name in "oso Helper" "oso Helper (Renderer)"; do
+        printf '%s\n' "$frameworks/$name.app/Contents/Info.plist" \
+            "$frameworks/$name.app/Contents/MacOS/$name"
+    done
+}
+
+# The paths of the load commands `cmds` (|-separated) in the Mach-O `file`, one a line: the
+# libraries it needs, or its LC_RPATHs. otool reads it from its input: it takes a path that
+# ends in `)`, as `oso Helper (Renderer)` does, for a member of an archive. Its callers run it
+# in $( ) and pass its failure on with `|| exit 1`, as die only ends that subshell.
+load_paths() {
+    local file=$1 cmds=$2 said
+    said=$(otool -l /dev/stdin < "$file" 2>&1) || die "otool cannot read ${file#"$app_root"/}"
+    case "$said" in
+        *"Load command 0"*) ;;
+        *) die "otool reads no load command in ${file#"$app_root"/}" ;;
+    esac
+    awk -v cmds="|$cmds|" '
+        $1 == "cmd" { cmd = $2 }
+        ($1 == "name" || $1 == "path") && index(cmds, "|" cmd "|") {
+            sub(/^ *(name|path) /, ""); sub(/ \(offset [0-9]+\)$/, ""); print
+        }' <<< "$said"
+}
+
+# Whether the path is a file, not a link, inside the app, its folder taken through any link.
+in_app() {
+    local dir
+    dir=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P) || return 1
+    case "$dir/" in
+        "$app_root"/*) [ -f "$dir/$(basename "$1")" ] && [ ! -L "$dir/$(basename "$1")" ] ;;
+        *) return 1 ;;
+    esac
+}
+
+# `file`'s LC_RPATHs, each as `FOLDER<tab>RPATH`, FOLDER the one @loader_path stands for.
+rpaths_of() {
+    local file=$1 dir rpath paths
+    paths=$(load_paths "$file" LC_RPATH) || exit 1
+    dir=$(dirname "$file")
+    while IFS= read -r rpath; do
+        if [ -n "$rpath" ]; then printf '%s\t%s\n' "$dir" "$rpath"; fi
+    done <<< "$paths"
+}
+
+# Whether the dependency `dep` of the Mach-O `file` resolves: a system library by its absolute
+# path, or a file in the app by @loader_path, @executable_path (any of the app's executables'
+# folders) or @rpath (`file`'s own LC_RPATHs, `rpaths` as rpaths_of prints them, and the
+# executables', each from its own folder).
+resolves() {
+    local file=$1 dep=$2 rpaths=$3 base rpath exe rest
+    case "$dep" in
+        /usr/lib/* | /System/Library/*) return 0 ;;
+        @loader_path/*) in_app "$(dirname "$file")/${dep#@loader_path/}"; return ;;
+        @executable_path/*)
+            while IFS= read -r exe; do
+                in_app "$exe/${dep#@executable_path/}" && return 0
+            done <<< "$executable_dirs"
+            return 1 ;;
+        @rpath/*) rest=${dep#@rpath/} ;;
+        *) return 1 ;;
+    esac
+    while IFS=$'\t' read -r base rpath; do
+        case "$rpath" in
+            "") continue ;;
+            @loader_path | @loader_path/*) rpath=$base${rpath#@loader_path} ;;
+            @executable_path | @executable_path/*)
+                while IFS= read -r exe; do
+                    in_app "$exe${rpath#@executable_path}/$rest" && return 0
+                done <<< "$executable_dirs"
+                continue ;;
+            /usr/lib/* | /System/Library/*) return 0 ;;
+            /*) ;;
+            *) continue ;;
+        esac
+        in_app "$rpath/$rest" && return 0
+    done <<< "$rpaths"$'\n'"$executable_rpaths"
+    return 1
+}
+
+# The load commands that name a library a Mach-O needs.
+needs_cmds=LC_LOAD_DYLIB\|LC_LOAD_WEAK_DYLIB\|LC_REEXPORT_DYLIB\|LC_LOAD_UPWARD_DYLIB
+needs_cmds=$needs_cmds\|LC_LAZY_LOAD_DYLIB
+
+# The LC_RPATHs of the executables among `mach_os`, oso's and each helper app's, as rpaths_of.
+# Apart from smoke_links: bash 3.2, the system's, cannot read a case inside $( ).
+executables_rpaths() {
+    local app=$1 mach_os=$2 file
+    while IFS= read -r file; do
+        case "$file" in
+            "$app/Contents/MacOS/"* | "$app/Contents/Frameworks/"*.app/Contents/MacOS/*)
+                rpaths_of "$file" || exit 1 ;;
+        esac
+    done <<< "$mach_os"
+}
+
+# Every library each Mach-O in the app names is the system's or a file in the app.
+smoke_links() {
+    local app=$1 file dep mach_os deps rpaths
+    mach_os=$(find "$app" -type f -print0 | while IFS= read -r -d '' file; do
+        if is_mach_o "$file"; then printf '%s\n' "$file"; fi
+    done)
+    [ -n "$mach_os" ] || die "oso.app holds no Mach-O"
+    # The folders of the app's executables, oso's and each helper app's, and their rpaths.
+    executable_dirs=$(printf '%s\n' "$app/Contents/MacOS"
+        find "$app/Contents/Frameworks" -path '*.app/Contents/MacOS' -type d 2>/dev/null)
+    executable_rpaths=$(executables_rpaths "$app" "$mach_os") || exit 1
+    while IFS= read -r file; do
+        deps=$(load_paths "$file" "$needs_cmds") || exit 1
+        rpaths=$(rpaths_of "$file") || exit 1
+        while IFS= read -r dep; do
+            [ -n "$dep" ] || continue
+            resolves "$file" "$dep" "$rpaths" || case "$dep" in
+                @*) die "${file#"$app"/} needs $dep, which is not in the app" ;;
+                *) die "${file#"$app"/} needs $dep, which is neither the system's nor in the app" ;;
+            esac
+        done <<< "$deps"
+    done <<< "$mach_os"
+}
+
+# Runs the command with no environment but the scratch folders under `scratch`, from no input,
+# with descriptor 3 closed, for at most `limit` seconds, its output in scratch/out and
+# scratch/err. Returns its status, 128 + N when signal N ended it; sets timed_out when it ran
+# too long and was killed.
+run_scratch() {
+    local scratch=$1 limit=$2 pid tenths=0
+    shift 2
+    timed_out=0
+    env -i HOME="$scratch/home" OSO_STATE_DIR="$scratch/state" \
+        XDG_CONFIG_HOME="$scratch/config" CLAUDE_CONFIG_DIR="$scratch/claude" \
+        TMPDIR="$scratch/tmp/" PATH=/usr/bin:/bin LANG=C \
+        "$@" < /dev/null > "$scratch/out" 2> "$scratch/err" 3>&- &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ "$tenths" -ge $((limit * 10)) ]; then
+            timed_out=1
+            kill -KILL "$pid" 2>/dev/null || true
+            break
+        fi
+        sleep 0.1
+        tenths=$((tenths + 1))
+    done
+    wait "$pid" 2>/dev/null
+}
+
+# Fails, saying how the run `what` ended and the start of what it wrote to its error output.
+run_failed() {
+    local what=$1 status=$2 scratch=$3 how
+    if [ "$timed_out" = 1 ]; then
+        how="ran past the limit and was stopped"
+    elif [ "$status" -gt 128 ]; then
+        how="was ended by signal $((status - 128))"
+    else
+        how="ended with status $status"
+    fi
+    die "$what $how; its error output began:"$'\n'"$(head -n 20 "$scratch/err")"
+}
+
+smoke_runs() {
+    local app=$1 scratch=$2 limit=$3 status dir
+    status=0
+    run_scratch "$scratch" "$limit" "$app/Contents/MacOS/oso" --help || status=$?
+    [ "$status" = 0 ] && [ "$timed_out" = 0 ] || run_failed "oso --help" "$status" "$scratch"
+    head -n 1 "$scratch/out" | grep -q '^usage: oso ' || die "oso --help printed no usage"
+    status=0
+    run_scratch "$scratch" "$limit" "$app/Contents/MacOS/oso" shell-integration zsh || status=$?
+    [ "$status" = 0 ] && [ "$timed_out" = 0 ] \
+        || run_failed "oso shell-integration zsh" "$status" "$scratch"
+    [ -s "$scratch/out" ] || die "oso shell-integration zsh printed nothing"
+    # With no channel at descriptor 3, the view helper stops at once with status 2, before
+    # its sandbox: its own code ran. A library the loader cannot find ends it with a signal.
+    status=0
+    run_scratch "$scratch" "$limit" "$app/$view_helper" || status=$?
+    [ "$status" = 2 ] && [ "$timed_out" = 0 ] \
+        || run_failed "oso-view-helper with no channel" "$status" "$scratch"
+    for dir in home state config claude tmp; do
+        [ -z "$(ls -A "$scratch/$dir")" ] || die "the runs wrote into the scratch $dir" \
+            "folder: $(find "$scratch/$dir" -mindepth 1 -maxdepth 1 | head -n 3)"
+    done
+}
+
+smoke_with() (
+    zip=$1
+    limit=$2
+    [[ "$limit" =~ ^[1-9][0-9]{0,3}$ ]] || die "the limit is a number of seconds from 1"
+    [ -f "$zip" ] || die "no zip at $zip"
+    otool -h /usr/bin/true >/dev/null 2>&1 || die "needs otool, from the Command Line Tools"
+    check_zip "$zip"
+    scratch=$(mktemp -d "${TMPDIR:-/tmp}/oso-smoke.XXXXXX")
+    # shellcheck disable=SC2064 # the path is fixed now
+    trap "rm -rf '$scratch'" EXIT
+    mkdir "$scratch/unpacked" "$scratch/home" "$scratch/state" "$scratch/config" \
+        "$scratch/claude" "$scratch/tmp"
+    ditto -x -k --norsrc --noextattr --noqtn --noacl "$zip" "$scratch/unpacked" \
+        || die "$zip does not unpack"
+    [ "$(ls -A "$scratch/unpacked")" = oso.app ] || die "$zip holds more than oso.app"
+    app=$scratch/unpacked/oso.app
+    [ -d "$app" ] && [ ! -L "$app" ] || die "oso.app in $zip is not a folder"
+    app_root=$(cd "$app" && pwd -P)
+    app=$app_root
+    while IFS= read -r need; do
+        [ -f "$app/$need" ] && [ ! -L "$app/$need" ] || die "oso.app has no $need"
+    done < <(smoke_needs)
+    smoke_links "$app"
+    smoke_runs "$app" "$scratch" "$limit"
+    echo "smoke: $(basename "$zip") unpacks, holds its files, finds its libraries and starts"
+)
+
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command:$#" in
@@ -205,5 +440,7 @@ case "$command:$#" in
     kind:1) kind "$@" ;;
     zip:2) zip_app "$@" ;;
     check-zip:1) check_zip "$@" ;;
+    smoke:1) smoke_with "$1" 30 ;;
+    smoke-with:2) smoke_with "$@" ;;
     *) die "usage: see the comment at the top of $0" ;;
 esac
