@@ -230,9 +230,12 @@ fn session_send_diagnostics(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandErr
     let session = super::answer(ctx, "No session")?;
     let (window, buffer) = ctx.editor.current();
     let set = diagnosed(buffer)?;
+    // An inactive mark, as `M-<` leaves one, is no region: the whole buffer's.
+    let shown = window.selections.mark_active().is_active();
     let mut regions: Vec<_> = window
         .selections
         .iter()
+        .filter(|_| shown)
         .map(|selection| selection.range())
         .filter(|range| !range.is_empty())
         .collect();

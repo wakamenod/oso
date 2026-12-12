@@ -170,6 +170,38 @@ fn a_region_sends_its_lines_and_is_hidden_after() {
 }
 
 #[test]
+fn with_no_region_a_mark_left_behind_is_not_read() {
+    // M-< leaves the mark where point was, inactive: the commands read point's line alone.
+    let (mut editor, id) = shown(6);
+    let _ = run(&mut editor, "beginning-of-buffer", Args::NONE);
+    assert!(!editor.window().selections.mark_active().is_active());
+    for _ in 0..8 {
+        let _ = run(&mut editor, "next-line", Args::NONE);
+    }
+    assert_eq!(cursor(&editor), line_start(8));
+    let _ = run(&mut editor, "git-stage", Args::NONE);
+    let _ = run(&mut editor, "git-unstage", Args::NONE);
+    let here = GitLines {
+        first: 8,
+        last: 8,
+        region: false,
+    };
+    assert_eq!(
+        editor.take_git_requests(),
+        [
+            GitRequest::Stage {
+                buffer: id,
+                lines: vec![here]
+            },
+            GitRequest::Unstage {
+                buffer: id,
+                lines: vec![here]
+            },
+        ]
+    );
+}
+
+#[test]
 fn outside_a_status_the_commands_say_so() {
     let mut editor = editor("text");
     for name in ["git-stage", "git-toggle", "git-next-section", "git-refresh"] {
