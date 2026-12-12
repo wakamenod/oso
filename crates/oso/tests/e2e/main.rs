@@ -33,6 +33,7 @@ mod git_annotate;
 mod git_commit;
 mod git_discard;
 mod git_graph;
+mod git_merge_tag;
 mod git_pr;
 mod git_remote;
 mod git_sequence;

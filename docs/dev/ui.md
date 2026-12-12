@@ -577,8 +577,8 @@ planned.
     [Committing](#committing).
   - `push` on `P`, `pull` on `F` (with `- r` and `- m` from step 3a) and `fetch` on `f` in a
     git status (ADR 0127, step 2); see [Remotes](#remotes).
-  - `stash` on `z` and `branch` on `b` in a git status (ADR 0127, step 3b); see
-    [Stashes and branches](#stashes-and-branches).
+  - `stash` on `z` and `branch` on `b` in a git status (ADR 0127, step 3b), and `merge` on `m`
+    (step 3c); see [Stashes and branches](#stashes-and-branches).
   - `log` on `l` in a git status and in a graph (ADR 0127, step 4), and `graph-filter` on `f`
     in a graph (step 4c); see [Graph](#graph).
   - `agents` on `C-c a` ([ADR 0143](adr/0143-agent-keys-on-c-c-a-and-an-agents-menu.md)), in
@@ -948,8 +948,18 @@ output.
   - A prompt opens only while the person is still in that status with no prompt open; else the
     echo area says to ask again. A branch or a start picked goes to git as the ref listed, a
     remote's in full.
-- While something is stopped, checking out, making a branch to check out, applying and popping
-  are refused, naming `C-c C-c` and `C-c C-k`.
+- **Merging** (step 3c): `m` opens the merge menu, each head reading a branch in a prompt, as
+  `b b` lists them, but the one checked out; the run thread then plans it, and a question names
+  the branch, its commit, how many commits it brings and where it goes:
+  - `m` merges it with a merge commit (`git merge --no-ff`), its message `Merge branch 'NAME'`
+    (`Merge remote-tracking branch 'REMOTE/NAME'`, and ` into BRANCH` but into `main` or
+    `master`); a conflict stops it, as a pull's merge does.
+  - `s` squashes it into the index (`git merge --squash`) and commits nothing: `c c` commits it.
+    A conflict leaves its files under Unmerged paths, with no merge to abort.
+  - git is given the commit the question named, not the name. A branch already in `HEAD` is
+    refused before the question; once the branch or `HEAD` moved since it, the merge is.
+- While something is stopped, checking out, making a branch to check out, merging, applying and
+  popping are refused, naming `C-c C-c` and `C-c C-k`.
 
 ### Graph
 

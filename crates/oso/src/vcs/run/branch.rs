@@ -10,6 +10,7 @@
 //!   would drop then.
 //! - What moves `HEAD` (a checkout, a branch made to check out, a graph's detached checkout) is
 //!   refused while something is stopped, judged here just before git runs (step 4b).
+//! - A merge's plan is read here too, and the merge run by `merge` (step 3c).
 
 use std::ffi::OsStr;
 
@@ -32,6 +33,13 @@ pub(super) fn read(found: Result<Git, String>, read: BranchRead) -> RunReport {
             plan: found.and_then(|git| plan_delete(&git, &name)),
             name,
         },
+        BranchRead::PlanMerge {
+            name,
+            remote,
+            squash,
+        } => RunReport::MergePlanned(
+            found.and_then(|git| super::merge::plan(&git, name, remote, squash)),
+        ),
     }
 }
 
@@ -43,6 +51,9 @@ pub(super) fn run(
     watch: &Watch<'_>,
     send: &mut impl FnMut(RunReport) -> bool,
 ) -> RunEnd {
+    if let BranchRun::Merge(plan) = run {
+        return super::merge::run(git, plan, pass, watch, send);
+    }
     let words = match words(git, run) {
         Ok(words) => words,
         Err(why) => return RunEnd::Refused(why),
@@ -84,6 +95,8 @@ fn words(git: &Git, run: &BranchRun) -> Result<Vec<String>, String> {
             check_id(id)?;
             Ok(branch::detach_args(id))
         }
+        // Run by `merge::run`, above.
+        BranchRun::Merge(_) => Err("A merge runs on its own".to_owned()),
         BranchRun::Delete { name, tip } => {
             check_branch(name)?;
             let now = tip_of(git, &format!("refs/heads/{name}"));

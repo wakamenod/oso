@@ -1114,6 +1114,7 @@ project must be trusted.
 | `C-c C-s` / `C-c C-k` | Skip the commit it stopped at, or abort it, after a question |
 | `z` | The stash menu: `z` stash, `i` stash the staged changes alone, `x` stash keeping the staged ones, `a` apply, `p` pop, `k` drop the stash at point; `- u` takes untracked files (not with `i`) |
 | `b` | The branch menu: `b` check out, `c` make and check out, `n` make, `m` rename, `k` delete |
+| `m` | The merge menu: `m` merge a branch into this one with a merge commit, `s` squash it into the index for `c c` to commit; each asks first |
 | `l` | The log menu: `l` the graph of the branch, `a` of every ref, `o` of another; `C-x v l` from anywhere |
 | `N` | The pull request menu, through `gh`: `v` the branch's pull request, `k` its checks, `o` open it in the browser, `c` create one (`- d` a draft, `- b` into a base you name), `m` merge it, `l` the open ones, `i` the open issues (`C-x v i` from anywhere; there `w` starts a worktree session from one); `r` in a pull request's buffer, or on one in the list, reviews its changes |
 | `f u` / `f a` | Fetch the upstream's remote, or every remote |

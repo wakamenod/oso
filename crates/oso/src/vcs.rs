@@ -44,6 +44,7 @@ pub(crate) mod history;
 pub(crate) mod keep;
 pub(crate) mod layout;
 pub(crate) mod lock;
+pub(crate) mod merge;
 pub(crate) mod patch;
 pub(crate) mod pr;
 pub(crate) mod read;

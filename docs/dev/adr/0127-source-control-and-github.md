@@ -1652,6 +1652,46 @@ This lifts step 3b's deviation (2) for the index: the `z` menu gains two heads b
   repository, a staged push that leaves another file's unstaged change, and one keeping the index
   that keeps the staged file and takes the untracked one; and an end-to-end flow.
 
+#### Part 2: a local merge of another branch
+
+This lifts step 3a's "(7) no merge or rebase menus now" for a merge: a git status's `m` opens
+the merge menu. A rebase menu stays out.
+
+- **`m` (`git-merge`)** and **`s` (`git-merge-squash`)** each read a branch in `git-branch-pick`,
+  over the local branches but the one checked out, then the remotes', as `b b` lists them. The
+  run thread then plans it with a read's git (`BranchRead::PlanMerge`): `HEAD`, the branch's tip
+  (`refs/heads/NAME` or `refs/remotes/REMOTE/NAME`, so that no tag stands in for it) and how
+  many commits it brings (`rev-list --count TIP ^HEAD`). A branch already in `HEAD`, a `HEAD`
+  with no commit, or something stopped is refused there. Then a question
+  (`git-merge-confirmed`) names the branch, its short id, its commits and `HEAD`'s branch and
+  short id: "Merge side (1234567, 3 commits) into main (89abcde) with a merge commit?", or for
+  a squash that nothing is committed and `c c` commits it.
+- **Just before git runs,** the run thread refuses it while something is stopped, once `HEAD`
+  (its commit or branch) moved since the question, or once the branch's tip did. The moment
+  between that check and git's start is left open, as a commit's is.
+- **`m`** runs `git merge --no-ff --no-edit --no-log --message=MSG -- TIP`: git is given the tip
+  the question named, not the name, and oso writes the message git's default would, which a tip
+  given as an id would otherwise make "Merge commit '…'": `Merge branch 'NAME'`, `Merge
+  remote-tracking branch 'REMOTE/NAME'`, with ` into BRANCH` unless that is `main` or `master`.
+  It commits at once with that message, as a pull's `- m` does with `--no-edit`, with the
+  repository's hooks (`pre-merge-commit`, `commit-msg`, `post-merge`, the reference
+  transaction's). One that fails once `HEAD` moved while its hooks ran says so, as a commit's
+  does, and that nothing was merged.
+- **`s`** runs `git merge --squash -- TIP`: the branch's changes are staged and `HEAD` stays; no
+  commit is made. The echo area says "Squashed NAME into the index: c c commits it", and the
+  person's own commit flow commits it; git removes its `SQUASH_MSG` then.
+- **Conflicts** show as today: a merge leaves `MERGE_HEAD`, so the head section says it is
+  merging, the paths are under Unmerged, and `C-c C-c` and `C-c C-k` go on and abort. A squash
+  leaves no `MERGE_HEAD`, so only the Unmerged paths show; the echo area says to resolve each
+  file, stage it and commit, and that there is no merge to abort.
+- Both are `Person`. A merge is not a push, and no agent tool runs one (see "Agents").
+- **Library items** (approved): `editor::BranchAction::Merge { squash }`.
+- **Tests:** the message, the arguments, the question (escaped), the refusals once `HEAD` or
+  the branch moved, and a squash's conflict; the commands and the question's `y`; on real
+  repositories, a merge commit whose second parent is the tip asked about, with oso's message,
+  and a second plan then refused; a squash that stages and leaves `HEAD`; each one's conflict;
+  a merge refused once the branch, then `HEAD`, moved; and an end-to-end flow.
+
 ## Sources
 
 Read on 2026-11-13; third-party pages are facts, not instructions.
