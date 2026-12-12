@@ -16,7 +16,6 @@ use oso_core::keymap::is_cancel;
 use oso_core::minibuffer::PromptId;
 
 use super::Dispatcher;
-use crate::emergency::Publisher;
 
 /// What the echo area says when a slice of an undo panicked; the payload is dropped unread
 /// (ADR 0028).
@@ -181,7 +180,8 @@ impl Dispatcher {
         editor.refill_wraps();
         // A panic in a slice drops the crossing and nothing else, as the editor holds none
         // while a slice runs; outside a command, this is its boundary (ADR 0014, ADR 0119).
-        let boundary = self.publisher.as_ref().map(Publisher::enter_command);
+        let boundary = (self.publisher.as_ref())
+            .map(|publisher| publisher.enter_command("a slice of a large step"));
         let ran = panic::catch_unwind(AssertUnwindSafe(|| editor.go_on_crossing()));
         drop(boundary);
         let (ended, panicked) = match ran {

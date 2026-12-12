@@ -14,6 +14,7 @@ use oso_core::editor::Editor;
 use super::{Emergency, Entry, LIMITS, Report, Why, directory_problem, write};
 use crate::saver::Agreement;
 
+mod busy;
 mod hook;
 mod names;
 mod seal;

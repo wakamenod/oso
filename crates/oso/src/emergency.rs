@@ -39,6 +39,7 @@ use oso_platform::privacy::{PrivateDir, state_dir};
 
 use crate::saver::{Agreement, AgreementCell};
 
+mod busy;
 mod compare;
 mod copies;
 mod hook;
@@ -47,6 +48,7 @@ mod offer;
 mod publish;
 mod write;
 
+pub use busy::{BusyScope, Phase};
 pub use copies::open_copy;
 pub use offer::{CopiesEvent, CopyLoad, CopyWork, Offer};
 pub use publish::Publisher;
@@ -87,6 +89,7 @@ impl Emergency {
                 ui_thread: thread::current().id(),
                 in_command: AtomicBool::new(false),
                 panicked_in_command: AtomicBool::new(false),
+                busy: busy::Busy::new(),
                 agreement: AgreementCell::default(),
                 directory,
                 state: Mutex::default(),
@@ -98,6 +101,12 @@ impl Emergency {
     /// one process, and the hook is for all of it.
     pub fn install_hook(&self) {
         hook::install(Arc::clone(&self.shared));
+    }
+
+    /// The UI thread is handling an event of the kind `phase` until the scope is dropped: a
+    /// stall is logged as it ends (ADR 0279).
+    pub fn busy(&self, phase: Phase) -> BusyScope {
+        BusyScope::enter(&self.shared, phase)
     }
 
     /// The UI thread's way of keeping the state up to date.
@@ -176,6 +185,8 @@ struct Shared {
     /// This command has already panicked. A second panic comes during its unwinding, and the
     /// process aborts before any catch can run.
     panicked_in_command: AtomicBool,
+    /// When the UI thread went into handling an event, and what it ran there (ADR 0279).
+    busy: busy::Busy,
     /// What this instance has agreed to lose.
     agreement: AgreementCell,
     directory: Option<PathBuf>,

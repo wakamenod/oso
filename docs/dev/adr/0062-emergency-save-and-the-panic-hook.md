@@ -1,6 +1,6 @@
 # 0062. The emergency save, the panic hook and no core dumps
 
-- Status: Accepted
+- Status: Accepted, amended by 0279
 - Date: 2026-11-06
 
 ## Context

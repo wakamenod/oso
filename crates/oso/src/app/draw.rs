@@ -401,6 +401,7 @@ impl View {
 impl App {
     /// Opens the window, unless it is open already.
     pub(super) fn open_window(&mut self, event_loop: &Loop<'_>) {
+        let _busy = self.emergency.busy(crate::emergency::Phase::Start);
         if self.view.is_none() {
             if let Some(started) = self.started {
                 log::debug!("resumed {:?} after start", started.elapsed());

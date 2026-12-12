@@ -13,6 +13,7 @@ use oso_platform::window::Event;
 
 use super::shell::Loop;
 use super::{App, UserEvent};
+use crate::emergency::Phase;
 
 /// Whether `event` keeps what the app knows of the window true, rather than being input or a
 /// frame. Missing a change of modifiers would leave Control held after a leave is taken back,
@@ -22,6 +23,18 @@ fn keeps_state_true(event: &Event<'_>) -> bool {
         event,
         Event::ModifiersChanged(_) | Event::Resized { .. } | Event::ScaleFactorChanged(_)
     )
+}
+
+/// The kind of event `event` is, as a stall line names it (ADR 0279).
+fn phase_of(event: &Event<'_>) -> Phase {
+    match event {
+        Event::Key(_) | Event::Ime(_) | Event::ModifiersChanged(_) | Event::InputSource(_) => {
+            Phase::Key
+        }
+        Event::Mouse(_) | Event::Wheel { .. } => Phase::Mouse,
+        Event::RedrawRequested => Phase::Frame,
+        _ => Phase::Window,
+    }
 }
 
 /// Whether the window has the keyboard's focus after `event`, if it says: kept also while
@@ -106,6 +119,7 @@ impl App {
     /// A thread sent the event loop something.
     #[expect(clippy::too_many_lines, reason = "one arm for each event")]
     pub(super) fn handle_user_event(&mut self, event_loop: &Loop<'_>, event: UserEvent) {
+        let _busy = self.emergency.busy(Phase::Thread);
         self.begin_logging();
         match event {
             UserEvent::Load(buffer) => self.load_updated(buffer),
@@ -213,6 +227,7 @@ impl App {
 
     /// The event loop is about to wait for the next events.
     pub(super) fn before_waiting(&mut self, event_loop: &Loop<'_>) {
+        let _busy = self.emergency.busy(Phase::TurnEnd);
         self.begin_logging();
         self.check_leaving(event_loop);
         self.scan_if_a_file_has_loaded();
@@ -281,6 +296,7 @@ impl App {
 
     /// An event from the window.
     pub(super) fn handle_window_event(&mut self, event_loop: &Loop<'_>, event: Event<'_>) {
+        let _busy = self.emergency.busy(phase_of(&event));
         self.begin_logging();
         if let Some(focused) = focus_after(&event) {
             self.terminals.focused = focused;
