@@ -1,6 +1,6 @@
 //! A native session's run state and its modeline note (ADR 0165): `starting`, nothing while
-//! it runs, or `interrupting` (step 2c), `stopped` or `failed`, how many of its messages
-//! wait (step 2), then its status line (part 3a, `status`), each part once known, joined by
+//! it runs, or `interrupting` (step 2c), `stopped` or `failed`, `compacting` while a compaction
+//! is under way (`compacting`), how many of its messages wait (step 2), then its status line (part 3a, `status`), each part once known, joined by
 //! ` · `. The note is written here alone; a narrow modeline drops its parts from the right. Its
 //! footer's words are written with it (ADR 0170): the modeline of a window that shows the footer
 //! says the note without the model and the mode, which the footer says from the same values.
@@ -79,7 +79,11 @@ impl App {
             count => format!("{count} queued"),
         };
         let mark = native.remote.mark_with(strayed).unwrap_or_default();
-        let front = [mark.as_str(), state, &queued]
+        let compacting = match native.status.compacting.state.under_way() {
+            true => "compacting",
+            false => "",
+        };
+        let front = [mark.as_str(), state, compacting, &queued]
             .into_iter()
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()

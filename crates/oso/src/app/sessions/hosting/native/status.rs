@@ -43,6 +43,8 @@ pub(super) struct StatusState {
     answered: bool,
     /// The answer to `*usage*`'s request, by its id, until the app takes it (ADR 0208).
     pub(super) report: Option<(u64, Result<Box<Report>, String>)>,
+    /// A compaction under way, as `system/status` says it (`compacting`).
+    pub(super) compacting: super::compacting::Shown,
 }
 
 impl StatusState {
@@ -96,6 +98,8 @@ pub(super) fn status_event(native: &mut Native, event: &Event) -> (bool, Option<
     let changed = status.line.event(event) | std::mem::take(&mut status.answered);
     // A `/effort` the CLI took changes the effort shown (part 3c).
     let changed = native.choice.event(event) | changed;
+    // A compaction that started or ended changes the note.
+    let changed = super::compacting::compacting_event(native, event) | changed;
     (changed, ask(native))
 }
 

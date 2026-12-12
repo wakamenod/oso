@@ -3137,6 +3137,24 @@ composer was emptied and nothing showed until the replay.
 - **Not tested:** the app's own steps, past when a composer takes a text back, at an end during an interrupt, a stop, a switch and a restart;
   the e2e flow ends the process by itself.
 
+## A compaction under way, as built
+
+The author's choice of 2026-12-12. While the CLI compacts the conversation, its stream says
+`system/status` `compacting` and then nothing until the compaction ends: 50 to 81 s for the
+automatic compactions in one space orchestrator's transcript. The stream's other statuses showed
+no row, so the transcript stood still and looked stuck, though `*Spaces*` showed the session working.
+Now a line stands in the transcript's tail (ADR 0182), after the messages being sent and before the
+queue: `… Compacting the conversation · 42s`, with `…` in the face of what is under way and the rest
+dim. It counts whole seconds from the first `compacting`. The line is put again each second while a
+window shows the transcript, and after each batch of events, which changes nothing out of sight.
+The modeline's note says `compacting` meanwhile. The status that gives a `compact_result` ends it,
+as do the boundary, the turn's `result` and the process's end; `requesting` does not. A result
+other than `success` leaves an oso note, "Compacting the conversation failed.". The existing
+`── compacted ──` row is unchanged. An automatic compaction says `compacting` again as its summary
+streams, with a count of its characters (CLI 2.1.346); the count is not shown, as its field was not
+confirmed in a recording. A TUI session needs none of this: the TUI draws its own spinner line,
+which the screen rules read as working.
+
 ## Changes to accepted ADRs
 
 Each passage stays in its ADR as written; what holds now follows it.

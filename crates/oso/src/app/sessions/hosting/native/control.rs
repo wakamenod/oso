@@ -154,8 +154,9 @@ impl App {
     }
 
     /// When a native session's control layer, interrupt, mode switch, Remote Control request,
-    /// card or line focus, a request's reading or line, or `get_usage` is next due, if one is. A request that waits on a process that ended waits
-    /// for nothing.
+    /// card or line focus, a request's reading or line, `get_usage` or a compaction's line in
+    /// sight is next due, if one is. A request that waits on a process that ended waits for
+    /// nothing.
     pub(in crate::app) fn natives_deadline(&self) -> Option<Instant> {
         // A permission card that waits for point, too (step 2e-2).
         let card = [self.card_focus_deadline(), self.line_focus_deadline()];
@@ -175,11 +176,13 @@ impl App {
             .chain(self.usage_deadline())
             .chain(self.usage_view_deadline())
             .chain(self.side_deadline())
+            .chain(self.compacting_deadline())
             .min()
     }
 
     /// Carries out what is due of each native session's control layer, interrupt, mode switch,
-    /// Remote Control request, card or line focus, requests and `get_usage` at `now`.
+    /// Remote Control request, card or line focus, requests, `get_usage` and compaction's line
+    /// at `now`.
     pub(in crate::app) fn natives_due(&mut self, now: Instant) {
         self.card_focus_due(now);
         self.line_focus_due(now);
@@ -187,6 +190,7 @@ impl App {
         self.usage_due(now);
         self.usage_view_due(now);
         self.side_due(now);
+        self.compacting_due(now);
         let processes: Vec<_> = (self.hosting.natives.map.keys())
             .filter_map(|key| Some((*key, self.mode_process(*key)?)))
             .collect();
