@@ -13,7 +13,9 @@
 //!    the pair, then the state, which the new instance answers once its files are judged.
 //!    Any failure until then stops the new instance, and this one reads its terminals again.
 //! 3. The UI thread hands over a second descriptor of each master, and they go over the pair,
-//!    for the new instance to hold until this one has gone.
+//!    for the new instance to hold until this one has gone. Then the pipes of each native
+//!    session the state carries running, as many lines as they take (ADR 0281); the state
+//!    carries them only if the new instance said `native_pipes`.
 //! 4. The UI thread exits if nothing changed since the export, letting the terminals go,
 //!    nothing hung up. Otherwise, and after any failure since the import, the new instance is
 //!    told to [`STAY`] out of it: it gives the terminals up, and closes unless it was edited.
@@ -33,7 +35,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::fds::Fd;
-use super::pair::{STAGE_PIECE, TAKE_MASTERS, TAKE_STATE};
+use super::pair::{SESSIONS_A_LINE, STAGE_PIECE, TAKE_MASTERS, TAKE_PIPES, TAKE_STATE};
 use super::{Op, STATE_VERSION};
 
 /// How long the new instance may take to start and say [`HELLO`].
@@ -59,6 +61,9 @@ pub struct Hello {
     pub versions: (u64, u64),
     /// The terminal library it reads terminals with.
     pub library: Option<String>,
+    /// It takes running native sessions over with their pipes: it said `native_pipes: 1`
+    /// (ADR 0281). Anything else, or nothing, is no.
+    pub native_pipes: bool,
 }
 
 /// This instance's own UI thread, as the restart asks it.
@@ -134,10 +139,15 @@ fn order(here: &mut impl Here, there: &mut impl There) -> Ended {
     }
     let (state, _) = match here.ask(Op::ExportState {
         library: Some(hello.library.unwrap_or_default()),
+        native_pipes: hello.native_pipes,
     }) {
         Ok(exported) => exported,
         Err(why) => return Ended::Stopped(format!("cannot restart: {why}")),
     };
+    let carried = state["native_carried"].as_array().map_or(0, Vec::len);
+    if carried > 0 && !hello.native_pipes {
+        return stopped("the state carries running sessions it cannot take".into());
+    }
     let Some(generation) = state["generation"].as_u64() else {
         return stopped("the export reported no generation".into());
     };
@@ -185,10 +195,44 @@ fn order(here: &mut impl Here, there: &mut impl There) -> Ended {
             return Ended::Stayed(format!("the new oso did not take the terminals: {why}"));
         }
     }
+    if let Err(why) = hand_over_pipes(here, there, generation, carried) {
+        return Ended::Stayed(why);
+    }
     match here.exit(generation) {
         Ok(()) => Ended::Replaced,
         Err(why) => Ended::Stayed(why),
     }
+}
+
+/// Hands the pipes of the `carried` native sessions the export carries running to the new
+/// instance, at most [`SESSIONS_A_LINE`] sessions' a line, three each (ADR 0281).
+fn hand_over_pipes(
+    here: &mut impl Here,
+    there: &mut impl There,
+    generation: u64,
+    carried: usize,
+) -> Result<(), String> {
+    let mut first = 0;
+    while first < carried {
+        let count = (carried - first).min(SESSIONS_A_LINE);
+        let (_, pipes) = here.ask(Op::HandOverPipes {
+            generation,
+            first,
+            count,
+        })?;
+        if pipes.len() != 3 * count {
+            return Err(format!(
+                "{} pipes were handed over for {count} sessions",
+                pipes.len()
+            ));
+        }
+        let fields = json!({ "first": first, "count": count });
+        there
+            .ask(TAKE_PIPES, fields, pipes, HOLD_TIME)
+            .map_err(|why| format!("the new oso did not take the sessions' pipes: {why}"))?;
+        first += count;
+    }
+    Ok(())
 }
 
 mod start;

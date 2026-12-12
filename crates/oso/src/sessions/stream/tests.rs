@@ -56,11 +56,10 @@ fn lines(bytes: &[u8], capacity: usize) -> Vec<Result<Vec<u8>, usize>> {
     }
 }
 
-/// A writer's pause state, for a writer no pause reaches.
+/// A writer's pause state, for a writer no pause reaches: it wakes no reader, so it needs no
+/// wake pair, which exists only on Unix.
 fn pausing() -> Pausing {
-    let (read, _) = oso_platform::process::pty::wake_pair().unwrap();
-    let (err, _) = oso_platform::process::pty::wake_pair().unwrap();
-    Pausing::new([read, err])
+    Pausing::new(Vec::new())
 }
 
 /// Writes `lines` on `written`, as the writer does.

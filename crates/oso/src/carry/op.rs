@@ -21,11 +21,27 @@ pub enum Op {
     #[cfg(feature = "dev")]
     CheckHandover { terminals: bool },
     /// Report what a new instance needs to take over; with `terminals`, the name of the
-    /// terminal library the new instance reads, its terminals too.
-    ExportState { library: Option<String> },
+    /// terminal library the new instance reads, its terminals too. With `native_pipes`, the new
+    /// instance said it takes running native sessions over with their pipes, and only then may
+    /// the state carry them (ADR 0281).
+    ExportState {
+        library: Option<String>,
+        native_pipes: bool,
+    },
     /// Give the masters of the terminals the latest export carries, if the generation is still
     /// this one; the exit that follows lets them go.
     HandOverTerminals { generation: u64 },
+    /// Give the pipes of the native sessions the latest export carries running, entries
+    /// `first` to `first + count`, three each, if the generation is still this one (ADR 0281).
+    HandOverPipes {
+        generation: u64,
+        first: usize,
+        count: usize,
+    },
+    /// Take the pipes of the native sessions the import carried running, entries `first` to
+    /// `first + count`, three each, as the instance before has gone: the [`Op::ImportTerminals`]
+    /// that follows says so.
+    ImportPipes { first: usize, count: usize },
     /// Take the masters of the terminals the import carried, in their order, as the instance
     /// before has gone; `None` gives them up, as it kept them. Either says the same of the
     /// native sessions the import named, which resume once it has gone (ADR 0165, part 4c):
@@ -46,8 +62,8 @@ pub enum Op {
 /// The descriptors a request brought and those its reply takes, and who asked.
 #[derive(Debug, Default)]
 pub struct Passed {
-    /// What came with the request: only [`Op::ImportTerminals`] takes them, and the rest close
-    /// when the request is dropped.
+    /// What came with the request: only [`Op::ImportTerminals`] and [`Op::ImportPipes`] take
+    /// them, and the rest close when the request is dropped.
     pub brought: Vec<Fd>,
     /// What goes with the reply, which the UI thread puts.
     pub passing: Passing,

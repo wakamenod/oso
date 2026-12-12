@@ -1670,6 +1670,12 @@ Full details are in [`security.md`](security.md).
     Only the instance's parent gets terminals. A hosted session keeps its id, space and
     baseline, and its bridge finds the new instance through the `<pid>-follows` record
     beside its socket.
+  - The pipes of native sessions whose `claude -p` runs are to go the same way
+    ([ADR 0281](adr/0281-native-sessions-carried-over-oso-restart.md), step 4): after the
+    masters, at most 21 sessions' a request (`hand-over-pipes`, then `import-pipes` before
+    `import-terminals`), with `native_carried[]` in the state, and only to a new instance that
+    says `native_pipes`. Over `oso-restart`'s pair they go as `take-pipes` lines. No instance
+    says it or carries them until steps 5a and 5b.
   - The same state and order carry the installed oso over `oso-restart`; see "Restarting the
     installed oso" above.
 - **Control socket:** agents can send keys, run commands, read state and take

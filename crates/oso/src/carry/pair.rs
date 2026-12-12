@@ -1,6 +1,6 @@
 //! The socket pair `oso-restart` shares with the instance it starts (ADR 0133): one JSON
-//! object a line, each at most the dev socket's [`MAX_LINE`], descriptors only with the line
-//! that hands the masters over. No socket file names it, so only the two processes hold it.
+//! object a line, each at most the dev socket's [`MAX_LINE`], descriptors only with the lines
+//! that hand the masters and the native sessions' pipes over. No socket file names it, so only the two processes hold it.
 //!
 //! Must not depend on: `app`, the editor or the restart's order; this moves lines and
 //! descriptors, and [`super::going`] and [`super::coming`] judge them.
@@ -27,8 +27,9 @@ use super::fds::Fd;
 use super::fds::{Receiving, write_line};
 use crate::channel::wire::{MAX_LINE, read_line_within};
 
-/// What the new instance says first: its process id, the state versions it reads and the
-/// terminal library it reads terminals with.
+/// What the new instance says first: its process id, the state versions it reads, the
+/// terminal library it reads terminals with, and `native_pipes: 1` if it takes running native
+/// sessions over with their pipes (ADR 0281).
 pub const HELLO: &str = "hello";
 /// A piece of a carried text, for the import that follows (ADR 0090).
 pub const STAGE_PIECE: &str = "stage-piece";
@@ -37,6 +38,13 @@ pub const TAKE_STATE: &str = "take-state";
 /// The masters of the carried terminals come with this line, to hold until the instance going
 /// has gone.
 pub const TAKE_MASTERS: &str = "take-masters";
+/// The pipes of the native sessions the state carries running come with this line, at most
+/// [`SESSIONS_A_LINE`] sessions' a line, three each, to hold until the instance going has gone
+/// (ADR 0281).
+pub const TAKE_PIPES: &str = "take-pipes";
+/// The most sessions whose pipes go with one line, so that their descriptors stay within what
+/// one line may bring (`ControlStream::MAX_FDS`).
+pub const SESSIONS_A_LINE: usize = 21;
 /// The instance going stays, and keeps its terminals: what the new one took is not its.
 pub const STAY: &str = "stay";
 
@@ -210,6 +218,26 @@ mod tests {
         assert_eq!(message.say, "take-masters");
         assert_eq!(message.fields["count"], 1);
         assert_eq!(message.fds.len(), 1);
+    }
+
+    /// The most sessions' pipes one line brings, three each, fit what one line may bring.
+    #[test]
+    fn a_line_brings_the_pipes_of_21_sessions() {
+        const { assert!(3 * super::SESSIONS_A_LINE <= ControlStream::MAX_FDS) };
+        let (mut a, mut b) = pair();
+        let fds: Vec<_> = (0..3 * super::SESSIONS_A_LINE)
+            .map(|_| std::io::pipe().unwrap().1.into())
+            .collect();
+        a.send(
+            super::TAKE_PIPES,
+            json!({ "first": 0, "count": 21 }),
+            &fds,
+            SOON,
+        )
+        .unwrap();
+        let message = b.receive(SOON).unwrap().unwrap();
+        assert_eq!(message.say, "take-pipes");
+        assert_eq!(message.fds.len(), 63);
     }
 
     #[test]

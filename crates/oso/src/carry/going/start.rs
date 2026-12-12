@@ -253,6 +253,7 @@ impl There for NewInstance {
             library: message.fields["terminal_library"]
                 .as_str()
                 .map(str::to_owned),
+            native_pipes: message.fields.get("native_pipes").and_then(Value::as_u64) == Some(1),
         })
     }
 

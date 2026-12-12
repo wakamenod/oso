@@ -54,25 +54,28 @@ pub(super) fn item(event: Event, pid: u32) -> Item {
     }
 }
 
-/// A pipe, and the wakeup that ends a wait for it.
+/// A pipe, and the wakeup that ends a wait for it: none off Unix, where a read waits for the
+/// pipe.
 pub(super) struct Waiting {
     pub(super) pipe: File,
-    pub(super) wakeup: Wakeup,
+    pub(super) wakeup: Option<Wakeup>,
 }
 
 impl Waiting {
     /// Waits until the pipe can be read or has ended, or the wakeup is woken: whether it can.
     fn ready(&self) -> io::Result<bool> {
+        let Some(wakeup) = &self.wakeup else {
+            return Ok(true);
+        };
         #[cfg(unix)]
         {
             use std::os::fd::AsFd;
-            let ready =
-                oso_platform::process::pty::wait_readable(self.pipe.as_fd(), &self.wakeup, None)?;
+            let ready = oso_platform::process::pty::wait_readable(self.pipe.as_fd(), wakeup, None)?;
             Ok(ready.readable)
         }
         #[cfg(not(unix))]
         {
-            let _ = &self.wakeup;
+            let _ = wakeup;
             Ok(true)
         }
     }

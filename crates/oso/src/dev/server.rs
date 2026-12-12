@@ -322,6 +322,8 @@ mod tests {
             | UiOp::Restart(crate::carry::Op::ImportText(_))
             | UiOp::Restart(crate::carry::Op::HandOverTerminals { .. })
             | UiOp::Restart(crate::carry::Op::ImportTerminals { .. })
+            | UiOp::Restart(crate::carry::Op::HandOverPipes { .. })
+            | UiOp::Restart(crate::carry::Op::ImportPipes { .. })
             | UiOp::DevMessage(_) => Err("not in this fake".to_owned()),
             UiOp::Restart(crate::carry::Op::CheckHandover { .. })
             | UiOp::Restart(crate::carry::Op::ExportState { .. })

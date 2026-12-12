@@ -23,12 +23,19 @@ histories[]: item lengths name
 icons[]: height host rgba width
 kills[]: item pieces
 layout: across down run weight window
+# native_carried guards security properties (the mode, the remote state, open asks) with no
+# bump: only a reader that said `native_pipes` in its hello is sent it (ADR 0281, question 8).
+native_carried[]: asks background bridge control effort id init mode model next_request process remote rest sent todo turn
+native_carried[].asks[]: item request_id
+native_carried[].bridge: pid started
+native_carried[].process: pid started
+native_carried[].turn: compacting ran_ms running
 native_resumes[]: effort id mode model remote
 native_resumes[].remote: directory id place repository
 native_windows[]: composer id windows
 reviews[]: ask root scope slot windows
 reviews[].scope: base baseline from kind number revision to
-state: agent_restarts area areas buffers electric_indent electric_pair export float_at follows font_lock frame generation histories icons items kills layout native_remote_off native_resumes native_windows order pending_keys pid reviews selected spaces terminals theme version visual_aids windows
+state: agent_restarts area areas buffers electric_indent electric_pair export float_at follows font_lock frame generation histories icons items kills layout native_carried native_remote_off native_resumes native_windows order pending_keys pid reviews selected spaces terminals theme version visual_aids windows
 terminals[]: agent_reads char_mode columns encoding float item name pid rows session shell started
 terminals[].session: baseline bridge changed directory id launched_as name origin parent pinned root
 terminals[].session.bridge: pid started
