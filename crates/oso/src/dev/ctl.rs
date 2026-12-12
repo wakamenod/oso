@@ -60,7 +60,8 @@ methods:
                     '{\"pixels\": [0, -40], \"at\": {\"row\": 3, \"column\": 10}}'
   mouse JSON        presses or releases a button, or moves the pointer, at a pixel or
                     a cell, such as '{\"press\": \"left\", \"at\": {\"row\": 3, \"column\": 10}}',
-                    '{\"move\": true, \"at\": {\"row\": 3, \"column\": 20}, \"shift\": true}'
+                    '{\"move\": true, \"at\": {\"row\": 3, \"column\": 20}, \"shift\": true}';
+                    \"command\": true holds Command
 
 Secret-pattern files (ADR 0044): get-state and get-text return no text for them,
 and screenshot fails while one is shown.

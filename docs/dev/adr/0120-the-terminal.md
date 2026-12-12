@@ -1600,7 +1600,7 @@ Changes to accepted ADRs, each staying as written:
 
 Amended on 2026-12-12, with the author's answers through the orchestrator, before building step
 6's OSC 52 writes and OSC 8 links in three pull requests: A, OSC 52 writes; B, links in
-`oso-term`; C, links in the app. A and B are built (see below); C builds on this section.
+`oso-term`; C, links in the app. All three are built (see below).
 
 ### OSC 52 writes (Q8, as amended)
 
@@ -1657,7 +1657,8 @@ Amended on 2026-12-12, with the author's answers through the orchestrator, befor
   new page buffer in a split, or Brave for a site on `[browser] brave_sites`. Otherwise with the
   system's opener.
 - **The log (Q7f):** through `open_link_unlogged`, as a terminal is withheld from agents unless
-  the person lets the channel read it. The openers' guard lists the terminal's caller.
+  the person lets the channel read it. The openers' guard lists its one caller (see As built:
+  C).
 - `file:` targets on this host and `path:line` open in oso as `C-x C-f` would, as decided; where
   they show is proposed with C.
 - **Reach:** opening and copying a link are `Person`. The echo area's target goes through
@@ -1703,11 +1704,56 @@ Amended on 2026-12-12, with the author's answers through the orchestrator, befor
   rewritten, the view scrolled back), copy mode's runs over a soft wrap, the target's rules,
   and the manifest's check of the link bit and the viewport point.
 
+### As built: C, links in the app
+
+The author's answers before C was built (2026-12-12), each the one proposed:
+
+- **One rule for an address (Q1):** the reply's rule moved from the native transcript's
+  `visit.rs` into `app/opener/address.rs`, which both a reply and a terminal's link call, so
+  `open_link_unlogged` is still named once outside the task list, there. This replaces "may also
+  be called once from the terminal's link opener" above: a second copy of the rule could drift
+  from the first, and the guard would list three callers for one decision.
+- **Another scheme (Q2):** opening one says it and copies it, as an `http` link is copied,
+  "Not opened, not a plain https address; copied …".
+- **`file:` (Q3):** opens in the next window that is neither docked nor the side window, else in
+  a new one below, as a transcript's path does; a directory as its listing. Its host must be
+  empty, `localhost` or this machine's, its path absolute with no `.` or `..`, and its `%`
+  escapes UTF-8, as OSC 7's directory is read (ADR 0141). Whether it is there is looked at on a
+  thread of its own, at most 4 at once; a missing one is said, never made; any other `file:`
+  target is copied.
+- **Hover (Q4):** while the selected window's terminal shows a link, the window reports the
+  pointer's moves with no button held, as for a program's mode 1003. A move onto a link with
+  Command held shows its target. Pressing Command without moving shows nothing until the next
+  move.
+- **Command-click (Q5):** the link's, before a report to the program or a selection.
+
+What was built:
+
+- The grid keeps each row's links. Their cells are underlined where the program drew no double
+  line, and a copy's looks underline its links the same way.
+- `C-c RET` (`terminal-open-link`) in a terminal enters copy mode with point on the newest link
+  the view shows (`CopyAt::NewestLink`), and in the copy opens the one at point.
+  `terminal-copy-link` copies a link's target. Both are `Person`, and `C-c RET` no longer goes
+  to the program.
+- Point coming onto a link in the copy shows its target once, until it leaves it. A Command-click
+  opens the target the echo area showed last for that terminal, by a hover, a click or the copy,
+  and a key to the program forgets it.
+- What is said of a link goes through `echo_withheld_text` unless the person let the channel
+  read that terminal and its program reads no password; a copy of a target is secret then too.
+- The dev socket's `mouse` takes an optional `"command": true`, as it takes `"shift"`, in dev
+  builds only (the author's approval of this change to the control socket, 2026-12-12). The
+  end-to-end flow `terminal/links.rs` covers the keys, a `file:` link opened and one missing,
+  the `ftp` and `http` links copied, the hover, and a Command-click that shows a link and the
+  next that opens it.
+- Tests: the shared rule's (moved from the transcript's), the grid's underline and lookup, the
+  copy's newest link and underline, the commands' requests, and the flow above.
+
 Changes to accepted ADRs, each staying as written:
 
 - This ADR's table, "OSC 52 clipboard write" and "OSC 8 hyperlinks": as above. Its "Links (Q7)":
   `http` and other schemes as above. Q8's answer (a): with the person's input, the replacement and
   the secret rule above.
 - [ADR 0191](0191-local-tools-and-services.md) and [ADR 0198](0198-opening-links-and-paths-in-a-native-transcript.md),
-  the openers' callers: `open_link_unlogged` may also be called once from the terminal's link
-  opener (C).
+  the openers' callers: `open_link_unlogged` is named once in `app/opener/address.rs`, the one
+  rule for an address a person asks to open, which a native session's reply and a terminal's
+  link share, in place of the reply's `visit.rs` (C).

@@ -39,6 +39,12 @@ pub enum TerminalRequest {
     /// send `keys` to the terminal's program: the printable key or `RET` that left it, none for
     /// `q`, `C-g` or `M-w`.
     LeaveCopyMode { keys: Vec<KeyPress> },
+    /// An OSC 8 link (ADR 0120, "OSC 52 writes and links, as amended"): in a terminal's copy,
+    /// open the one at point; in a live terminal, enter copy mode at the newest on the screen.
+    OpenLink,
+    /// Copy the target of the link at point in a terminal's copy, or in a live terminal of
+    /// the newest on the screen, to the kill ring and the clipboard.
+    CopyLink,
 }
 
 /// Where copy mode puts the point in the copy (ADR 0203).
@@ -53,6 +59,8 @@ pub enum CopyAt {
     /// At the cursor, as for [`CopyAt::Cursor`], with `consult-line`'s search opened over the
     /// copy (`C-s`); giving the search up goes back to the terminal.
     Search,
+    /// At the start of the newest OSC 8 link the view shows, its target shown (`C-c RET`).
+    NewestLink,
 }
 
 /// What a command asks of the floating terminal (ADR 0202).

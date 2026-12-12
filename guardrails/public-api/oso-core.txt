@@ -1860,6 +1860,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::CommitKind
 pub enum oso_core::editor::CopyAt
 pub oso_core::editor::CopyAt::Cursor
 pub oso_core::editor::CopyAt::Mark
+pub oso_core::editor::CopyAt::NewestLink
 pub oso_core::editor::CopyAt::PreviousPrompt
 pub oso_core::editor::CopyAt::Search
 impl core::clone::Clone for oso_core::editor::CopyAt
@@ -3613,6 +3614,7 @@ pub fn oso_core::editor::TaskListAct::fmt(&self, &mut core::fmt::Formatter<'_>) 
 impl core::marker::Copy for oso_core::editor::TaskListAct
 impl core::marker::StructuralPartialEq for oso_core::editor::TaskListAct
 pub enum oso_core::editor::TerminalRequest
+pub oso_core::editor::TerminalRequest::CopyLink
 pub oso_core::editor::TerminalRequest::CopyMode
 pub oso_core::editor::TerminalRequest::CopyMode::at: oso_core::editor::CopyAt
 pub oso_core::editor::TerminalRequest::Float(oso_core::editor::FloatAsk)
@@ -3621,6 +3623,7 @@ pub oso_core::editor::TerminalRequest::LeaveCopyMode
 pub oso_core::editor::TerminalRequest::LeaveCopyMode::keys: alloc::vec::Vec<oso_core::key::KeyPress>
 pub oso_core::editor::TerminalRequest::Open
 pub oso_core::editor::TerminalRequest::Open::new: bool
+pub oso_core::editor::TerminalRequest::OpenLink
 pub oso_core::editor::TerminalRequest::Paste
 pub oso_core::editor::TerminalRequest::Paste::text: alloc::string::String
 pub oso_core::editor::TerminalRequest::PasteLines

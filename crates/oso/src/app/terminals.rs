@@ -27,6 +27,7 @@ mod dev_state;
 pub(crate) mod float;
 mod ime;
 mod input;
+pub(crate) mod links;
 mod mouse;
 mod snapshots;
 mod start;
@@ -59,6 +60,8 @@ pub(super) struct Host {
     pub(super) float_window: Option<(oso_core::window::WindowId, oso_core::window::WindowId)>,
     /// The terminals in copy mode and their copies (ADR 0203).
     pub(super) copies: copy::Copies,
+    /// The looks for a `file:` link's file under way (`links`).
+    pub(super) link_looks: links::Looks,
 }
 
 impl Host {
@@ -76,6 +79,7 @@ impl Host {
             float_at: float::FloatAt::default(),
             float_window: None,
             copies: copy::Copies::default(),
+            link_looks: links::Looks::default(),
         }
     }
 }
@@ -94,6 +98,8 @@ impl App {
                 TerminalRequest::Float(ask) => self.float_asked(ask),
                 TerminalRequest::CopyMode { at } => self.copy_asked(at),
                 TerminalRequest::LeaveCopyMode { keys } => self.copy_left(keys),
+                TerminalRequest::OpenLink => self.link_asked(true),
+                TerminalRequest::CopyLink => self.link_asked(false),
                 _ => {}
             }
         }
@@ -140,6 +146,8 @@ impl App {
             // program's clipboard writes reach the OS clipboard for a moment (ADR 0120, Q8).
             if matches!(send, TerminalSend::Keys(_) | TerminalSend::Text(_)) {
                 hosted.program_copy.person_input(Instant::now());
+                // A link shown before the key is shown again before a click opens it.
+                hosted.link_shown = None;
             }
         }
         // Typed while the shell is found: it goes once the terminal starts.

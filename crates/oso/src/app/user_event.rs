@@ -46,6 +46,10 @@ pub enum UserEvent {
     /// An address written in a native session's reply was opened, or a path written there
     /// looked for (ADR 0198).
     TranscriptVisit(sessions::VisitDone),
+    /// The system's opener started on an address a person asked for, or did not
+    /// (`opener::address`): what to say, and whether agents may read it.
+    #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+    AddressOpened { said: String, withheld: bool },
     /// Dictation's learning log was read, or not, by how often it had been emptied (step 4).
     DictationLog(Option<String>, u64),
     /// jejeje's thread looked for `je` or carried out a command's request (ADR 0191).
@@ -201,6 +205,8 @@ pub enum UserEvent {
     StoppedPast(SessionKey, Box<crate::sessions::native::past::Past>),
     /// A terminal's copy is built, for copy mode (ADR 0203).
     TerminalCopy(Box<terminals::copy::Built>),
+    /// The look for a `file:` link's file ended (ADR 0120, "OSC 52 writes and links").
+    TerminalLink(terminals::links::Looked),
     /// A terminal's start thread found the shell and started it, or could not.
     TerminalStarted(Box<crate::terminal::hosted::Started>),
     /// A thread of a restart of terminals found something (ADR 0120, step 11).

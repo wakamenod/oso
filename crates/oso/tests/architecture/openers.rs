@@ -1,16 +1,18 @@
 //! Where the openers of a service's pages and data may be called (ADR 0191): the one `http`
 //! address oso opens is a page of enghi's that `Route` builds, and an address opens unlogged
-//! only from the task list's `o` and from a native session's reply (ADR 0198), and in Brave
-//! only from the browser's site rule (ADR 0206, B4f). A file opens in the system's viewer only
-//! from pdf-view-mode's `C-c C-o` (ADR 0249).
+//! only from the task list's `o` and from an address a person asked for, in a native session's
+//! reply (ADR 0198) or a terminal's link (ADR 0120), and in Brave only from the browser's site
+//! rule (ADR 0206, B4f). A file opens in the system's viewer only from pdf-view-mode's `C-c C-o`
+//! (ADR 0249).
 //!
 //! Must not depend on: the file system or the other checks; it sees only tokens.
 //!
 //! - `open_loopback_link` is named only where it is defined and in `app/enghi.rs`, whose `open`
 //!   takes a `Route` and gives it the route's path, and there once.
 //! - `open_link_unlogged` is named only where it is defined, in `app/enghi/task_list.rs`, whose
-//!   `open_url` opens a row's own address, and in `app/sessions/hosting/native/visit.rs`, whose
-//!   `open_address` opens one written in a reply, once in each.
+//!   `open_url` opens a row's own address, and in `app/opener/address.rs`, whose `open_address`
+//!   opens one a person asked for in a native session's reply or a terminal's link (ADR 0120,
+//!   "OSC 52 writes and links, as amended"), once in each.
 //! - `open_in_brave` is named only where it is defined and in `app/browser/brave.rs`, whose
 //!   `start_brave` opens a page's address in Brave, and there once.
 //! - `open_file_in_viewer` is named only where it is defined and in `app/images/viewer.rs`,
@@ -30,7 +32,7 @@ pub const CALLERS: [(&str, &[&str]); 4] = [
         "open_link_unlogged",
         &[
             "crates/oso/src/app/enghi/task_list.rs",
-            "crates/oso/src/app/sessions/hosting/native/visit.rs",
+            "crates/oso/src/app/opener/address.rs",
         ],
     ),
     ("open_in_brave", &["crates/oso/src/app/browser/brave.rs"]),
@@ -101,7 +103,7 @@ mod tests {
 
     const ENGHI: &str = "fn open() { oso_platform::process::open_loopback_link(1, &p, None); }";
     const TASK_LIST: &str = "fn open_url() { process::open_link_unlogged(u, None); }";
-    const VISIT: &str = "fn open_address() { process::open_link_unlogged(u, None); }";
+    const ADDRESS: &str = "fn open_address() { process::open_link_unlogged(u, None); }";
     const BRAVE: &str = "fn start_brave() { process::open_in_brave(&url); }";
     const VIEWER: &str = "fn open_pdf_externally() { process::open_file_in_viewer(&p); }";
 
@@ -110,7 +112,7 @@ mod tests {
         let ok = files(&[
             ("crates/oso/src/app/enghi.rs", ENGHI),
             ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
-            ("crates/oso/src/app/sessions/hosting/native/visit.rs", VISIT),
+            ("crates/oso/src/app/opener/address.rs", ADDRESS),
             ("crates/oso/src/app/browser/brave.rs", BRAVE),
             ("crates/oso/src/app/images/viewer.rs", VIEWER),
             (
@@ -131,7 +133,7 @@ mod tests {
         let elsewhere = files(&[
             ("crates/oso/src/app/enghi.rs", ENGHI),
             ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
-            ("crates/oso/src/app/sessions/hosting/native/visit.rs", VISIT),
+            ("crates/oso/src/app/opener/address.rs", ADDRESS),
             ("crates/oso/src/app/browser/brave.rs", BRAVE),
             ("crates/oso/src/app/images/viewer.rs", VIEWER),
             (
@@ -164,7 +166,7 @@ mod tests {
         let twice = files(&[
             ("crates/oso/src/app/enghi.rs", &format!("{ENGHI} {ENGHI}")),
             ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
-            ("crates/oso/src/app/sessions/hosting/native/visit.rs", VISIT),
+            ("crates/oso/src/app/opener/address.rs", ADDRESS),
             ("crates/oso/src/app/browser/brave.rs", BRAVE),
             ("crates/oso/src/app/images/viewer.rs", VIEWER),
         ]);
@@ -179,7 +181,7 @@ mod tests {
         assert_eq!(
             problems(&missed),
             [
-                "crates/oso/src/app/sessions/hosting/native/visit.rs must call open_link_unlogged once, not 0 times",
+                "crates/oso/src/app/opener/address.rs must call open_link_unlogged once, not 0 times",
                 "crates/oso/src/app/browser/brave.rs must call open_in_brave once, not 0 times",
                 "crates/oso/src/app/images/viewer.rs must call open_file_in_viewer once, not 0 times",
             ]

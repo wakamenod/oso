@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: what was opened; the caller says it.
 
+pub(super) mod address;
+
 use std::thread;
 use std::time::{Duration, Instant};
 

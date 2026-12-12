@@ -15,6 +15,8 @@
 //! Must not depend on: how a frame is drawn. Nothing here logs the text.
 
 use std::collections::HashMap;
+use std::ops::Range;
+use std::sync::Arc;
 
 use oso_core::buffer::{BufferId, CopyMarks, Mode};
 use oso_core::display_map::TabWidth;
@@ -31,6 +33,7 @@ use crate::terminal::colors::{CopyLooks, LookRun, look_runs};
 use super::super::{App, UserEvent};
 
 mod float;
+mod links;
 
 /// What the echo area says on entering a copy.
 const ENTERED: &str =
@@ -59,6 +62,10 @@ struct Copying {
     buffer: Option<BufferId>,
     /// `C-s`'s search is open over it: giving it up goes back to the terminal.
     searching: bool,
+    /// Its OSC 8 links, byte ranges of its text with their targets, once it shows.
+    links: Vec<(Range<usize>, Arc<str>)>,
+    /// The link whose target the echo area last showed as point came onto it, by its index.
+    link_shown: Option<usize>,
 }
 
 /// A copy built off the UI thread.
@@ -74,8 +81,10 @@ pub(crate) struct Built {
     prompts: Vec<usize>,
     /// The terminal's columns, where the copy's rows break (ADR 0268, step 2).
     columns: usize,
-    /// The text's looks, as its terminal draws them (ADR 0268, step 2).
+    /// The text's looks, as its terminal draws them (ADR 0268, step 2), its links underlined.
     looks: Vec<LookRun>,
+    /// Its OSC 8 links, byte ranges of the text with their targets (ADR 0120, as amended).
+    links: Vec<(Range<usize>, Arc<str>)>,
     /// The scrollback's rows left out to keep within the bound.
     cut: usize,
     /// What the echo area says of where point went, when it did not go where asked.
@@ -161,6 +170,8 @@ impl App {
                 float,
                 buffer: None,
                 searching: false,
+                links: Vec::new(),
+                link_shown: None,
             },
         );
     }
@@ -205,6 +216,7 @@ impl App {
             prompts,
             columns,
             looks,
+            links,
             cut,
             note,
         } = built;
@@ -261,6 +273,7 @@ impl App {
         if let Some(copying) = self.terminals.copies.by_terminal.get_mut(&terminal) {
             copying.buffer = Some(copy);
             copying.searching = at == CopyAt::Search;
+            copying.links = links;
         }
         let said = match (note, cut) {
             (Some(note), _) => format!("{ENTERED}. {note}"),
@@ -331,6 +344,7 @@ impl App {
     /// is.
     pub(super) fn sync_copies(&mut self) {
         self.after_searches();
+        self.show_copy_link();
         self.drop_hidden_float_copy();
         let editor = &self.editor;
         (self.terminals.copies.by_terminal).retain(|_, copying| {
@@ -428,8 +442,7 @@ fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
         prompts,
         looks,
         columns,
-        // Copy mode does not show or open links yet (ADR 0120, "OSC 52 writes and links").
-        links: _,
+        links,
     } = copied;
     let starts: Vec<usize> = std::iter::once(0)
         .chain(text.match_indices('\n').map(|(at, _)| at + 1))
@@ -461,8 +474,21 @@ fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
                 }
             }
         }
+        (None, CopyAt::NewestLink) => {
+            let bottom = offset(Place {
+                line: view_top.line + rows,
+                byte: 0,
+            });
+            match links::newest_in(&links, top..bottom) {
+                Some(start) => (start, None),
+                None => {
+                    note = Some("No link on the screen");
+                    (at_cursor, None)
+                }
+            }
+        }
     };
-    let looks = look_runs(&text, &looks);
+    let looks = look_runs(&text, &links::underlined(&looks, &links));
     let text = decode_all(text.as_bytes(), TabWidth::default()).compared_with(&Rope::new());
     Built {
         terminal,
@@ -474,6 +500,7 @@ fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
         prompts,
         columns: usize::from(columns),
         looks,
+        links,
         cut,
         note,
     }
@@ -539,6 +566,32 @@ mod tests {
     }
 
     /// The terminal's looks are the copy's runs, a line feed that ends a run apart, as its
+    /// `C-c RET`: point on the newest link the view shows, its cells underlined; with none
+    /// shown, at the cursor, and the echo area says so.
+    #[test]
+    fn the_newest_link_shown_takes_point_and_its_cells_are_underlined() {
+        use oso_render::GridStyle;
+        use std::sync::Arc;
+        let text = "a old\nb new\nc\nd below";
+        let mut linked = copied(text, at(0, 0), Some(at(2, 0)));
+        linked.links = vec![
+            (2..5, Arc::from("https://old/")),
+            (8..11, Arc::from("https://new/")),
+            (16..21, Arc::from("https://below/")),
+        ];
+        let built = build(id(), linked.clone(), 3, CopyAt::NewestLink);
+        assert_eq!((built.point, built.note), (8, None));
+        assert_eq!(built.links.len(), 3);
+        let underlined: Vec<_> = (built.looks.iter())
+            .filter(|run| run.look.style.contains(GridStyle::UNDERLINE))
+            .map(|run| run.range())
+            .collect();
+        assert_eq!(underlined, [2..5, 8..11, 16..21]);
+        linked.links.truncate(0);
+        let none = build(id(), linked, 3, CopyAt::NewestLink);
+        assert_eq!((none.point, none.note), (12, Some("No link on the screen")));
+    }
+
     /// background goes on to the row's end.
     #[test]
     fn the_looks_are_the_copy_s_runs_and_a_line_s_end_goes_on() {

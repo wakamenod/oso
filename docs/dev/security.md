@@ -680,8 +680,8 @@ features beyond the browser (T11).
   The opener's spawn line logs no such address, only that one argument went, as the path
   holds enghi's ids and names.
   Every other address still opens only as `https`, through `open_link`; a task's or a
-  project's own address from enghi, and one a native session's reply writes (ADR 0198), go
-  through `open_link_unlogged`, which takes the same addresses and keeps them out of the spawn
+  project's own address from enghi, and one a native session's reply writes (ADR 0198) or a
+  terminal's OSC 8 link holds (ADR 0120, as amended), go through `open_link_unlogged`, which takes the same addresses and keeps them out of the spawn
   line; an architecture guard (`openers`) allows only the callers it lists, once each. In a
   build with the browser, a reply's plain `https` or `http` address (a loopback one too) opens
   in oso's browser instead, in the person's context, through the checks `browser-open` applies

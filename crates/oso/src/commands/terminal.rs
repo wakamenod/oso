@@ -5,7 +5,7 @@
 //! Must not depend on: winit, the GPU, `bindings` or the host's terminals; a command asks the
 //! host through `Editor::request_terminal`, and the host acts on the terminal after it.
 //!
-//! Copy mode's commands are in `copy` (ADR 0203).
+//! Copy mode's commands are in `copy` (ADR 0203), and those of OSC 8 links in `link`.
 //!
 //! Each is `Person`: it starts a process, or types into a program, which only a person does
 //! (ADR 0120, Q15), switches how a terminal reads keys, or gives or takes back an agent's leave
@@ -17,7 +17,9 @@ use oso_core::key::{Key, KeyPress, Modifiers};
 use oso_core::kill::FromClipboard;
 
 mod copy;
+mod link;
 pub use copy::COMMANDS as COPY_COMMANDS;
+pub use link::COMMANDS as LINK_COMMANDS;
 
 /// The terminal commands.
 pub const COMMANDS: &[Command] = &[
