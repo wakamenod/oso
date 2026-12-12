@@ -7,6 +7,7 @@
 use std::time::Instant;
 
 use super::Watch;
+use crate::sessions::list::Tree;
 use crate::sessions::spaces::Spaces;
 use crate::sessions::state::State;
 use crate::sessions::worker::SessionKey;
@@ -40,6 +41,11 @@ impl Watch {
     /// The spaces.
     pub(in crate::app) fn spaces(&self) -> &Spaces {
         &self.spaces
+    }
+
+    /// The tree `*Spaces*` shows, as it was last built: what a row's key reads (ADR 0275).
+    pub(in crate::app) fn tree(&self) -> &Tree {
+        self.list.tree()
     }
 
     /// The spaces, to hold a worktree in one or forget it.

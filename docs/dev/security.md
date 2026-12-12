@@ -1739,6 +1739,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     after that. The checks guard against losing work by mistake; they are no boundary against
     an agent that can write the repository's `.git`.
   - `*Brief*` is withheld from the agent channel, as `*Session explain*` is.
+- Moving a worktree to another space ([ADR 0275](adr/0275-finishing-a-space-landed-work-leftovers-and-one-question.md),
+  step 9; `M`, `worktree-move-to`) is the person's alone, with no tool, and changes records
+  only: the space that holds the worktree, its sessions' space and its pull requests'. It is
+  refused while a session in the worktree runs, as that one was given the old space's
+  directories. A moved session's link to the old space's orchestrator is dropped, so that the
+  old orchestrator no longer reaches it as its child; its resume leaves out the directories it
+  read as that orchestrator's worker. A space given the worktree's repository by the move must
+  trust it first.
 - Deleting a closed space ([ADR 0275](adr/0275-finishing-a-space-landed-work-leftovers-and-one-question.md),
   steps 8a and 8b) is the person's alone (`space-delete`, `D`, `spaces-delete-closed`, which
   never takes a permanent space; no tool), and its plan,

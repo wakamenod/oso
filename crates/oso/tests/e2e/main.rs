@@ -105,6 +105,7 @@ mod translucency;
 mod undo;
 mod usage;
 mod windows;
+mod worktree_move;
 mod worktree_resume;
 mod worktrees;
 mod wrap;

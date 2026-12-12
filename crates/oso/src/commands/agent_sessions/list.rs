@@ -34,7 +34,7 @@ pub const OPEN_MARK: char = '→';
 /// `[sessions] spinner = false`; a row waiting for the person blinks, unless `[sessions] blink
 /// = false`. Each key is named as the pane's keymap binds it, which a test of its table holds
 /// them to, and `?` itself goes unnamed.
-pub const LEGEND: &str = "⚠ needs input (blinks)  ✗ failed  ⠋ working (▶ when still)  ◆ ready for review  ● done  ○ idle  ■ stopped  → open  ⇄ claude.ai · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  g refresh  </> width  P pin  r resume  k stop  A archive  F finish  D delete  R rename  e explain  o open PR  y copy PR link";
+pub const LEGEND: &str = "⚠ needs input (blinks)  ✗ failed  ⠋ working (▶ when still)  ◆ ready for review  ● done  ○ idle  ■ stopped  → open  ⇄ claude.ai · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  g refresh  </> width  P pin  r resume  k stop  A archive  F finish  D delete  M move worktree  R rename  e explain  o open PR  y copy PR link";
 
 /// How many columns `<` and `>` take from or give to the pane, once each (ADR 0131).
 pub const PANE_STEP: isize = 4;
@@ -178,6 +178,12 @@ pub const COMMANDS: &[Command] = &[
         delete,
     ),
     row(
+        "sessions-move",
+        "On a linked worktree's row, move the worktree to another open space, read with completion; the space its branch names comes first (`M`).\n\nIts sessions, archived ones too, and its pull requests go with it. A space that lacks its repository is asked about once, then given it. Refused while a session in it runs: stop it first, and resume it after.",
+        Reach::Person,
+        move_worktree,
+    ),
+    row(
         "sessions-resume",
         "Resume the stopped session on this row, as `session-resume` does in its buffer.",
         Reach::Person,
@@ -298,6 +304,10 @@ fn finish(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn delete(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     on_row(ctx, RowAction::Delete)
+}
+
+fn move_worktree(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    on_row(ctx, RowAction::Move)
 }
 
 fn pull_open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

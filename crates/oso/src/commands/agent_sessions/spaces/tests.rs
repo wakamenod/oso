@@ -114,3 +114,18 @@ fn space_toggle_permanent_asks_the_host_and_is_the_person_s() {
         oso_core::command::Reach::Person
     );
 }
+
+/// `worktree-move-to` gives the host the space read, trimmed, and refuses an empty answer (ADR
+/// 0275, step 9).
+#[test]
+fn the_move_s_prompt_gives_the_space_read() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "a\n"));
+    assert!(run_answered(&mut editor, "worktree-move-to", Some(" Billing "), false).is_ok());
+    assert_eq!(
+        spaces_asked(&mut editor),
+        [SpaceRequest::MoveWorktree("Billing".to_owned())]
+    );
+    let refused = run_answered(&mut editor, "worktree-move-to", Some("  "), false);
+    assert_eq!(refused, Err("No space".to_owned()));
+    assert!(spaces_asked(&mut editor).is_empty());
+}

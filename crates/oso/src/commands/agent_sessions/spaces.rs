@@ -14,6 +14,8 @@
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{Editor, SessionRequest, SpaceRequest};
 
+use super::SPACES_LIST;
+
 /// The list `space-add-repo` completes over: the repositories oso knows, by path.
 pub const REPOSITORIES_LIST: &str = "space-repositories";
 
@@ -27,6 +29,9 @@ pub const SPACE_RENAME_TO: &str = "space-rename-to";
 /// The command whose prompt reads a space's issue, which the host opens for `space-new` and for
 /// `space-set-issue` (ADR 0275).
 pub const SPACE_ISSUE_TO: &str = "space-issue-to";
+
+/// The command whose prompt reads the space `M` moves a worktree to (ADR 0275, step 9).
+pub const WORKTREE_MOVE_TO: &str = "worktree-move-to";
 
 /// The list `space-reopen` completes over: the archived spaces.
 pub const ARCHIVED_LIST: &str = "spaces-archived";
@@ -61,6 +66,7 @@ const NEED_SPACES: &[&str] = &[
     SPACE_RENAME_TO,
     "space-set-issue",
     SPACE_ISSUE_TO,
+    WORKTREE_MOVE_TO,
     "space-instructions",
     "space-orchestrator-start",
     "space-orchestrator-replace",
@@ -217,6 +223,18 @@ It may be an issue's or pull request's address, `OWNER/REPO#N`, `#N` (read again
         state: None,
     },
     Command {
+        name: WORKTREE_MOVE_TO,
+        doc: "Move the worktree `M` asked about to the open space read in its prompt, with completion.",
+        args: ArgSpec::Listed {
+            list: SPACES_LIST,
+            prompt: "Move worktree to space:",
+            history: "space",
+        },
+        reach: Reach::Person,
+        run: worktree_move_to,
+        state: None,
+    },
+    Command {
         name: SPACE_RENAME_TO,
         doc: "Give the space `space-rename` asked about the display name read in its prompt.",
         args: ArgSpec::Text {
@@ -365,6 +383,14 @@ fn space_enter_duplicate(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError>
 
 fn space_set_issue(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, SpaceRequest::AskIssue)
+}
+
+fn worktree_move_to(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::super::not_in_prompt(ctx)?;
+    match ctx.answer().map(str::trim) {
+        Some(name) if !name.is_empty() => ask(ctx, SpaceRequest::MoveWorktree(name.to_owned())),
+        _ => Err(CommandError::new("No space")),
+    }
 }
 
 fn space_issue_to(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

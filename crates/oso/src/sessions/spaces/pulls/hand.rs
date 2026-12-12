@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use super::{MAX_BRANCH, MAX_PER_SPACE, PullState, SpacePull, SpacePulls, cut_title};
 use crate::sessions::identity::SessionId;
-use crate::sessions::spaces::stored::SpaceId;
+use crate::sessions::spaces::stored::{SpaceId, same};
 use crate::vcs::pr::status::PullStatus;
 
 /// The most pull requests a session adds with `space_pull_add` in [`WINDOW`].
@@ -120,6 +120,24 @@ impl SpacePulls {
         let gone = before - self.items.len();
         self.unsaved |= gone > 0;
         gone
+    }
+
+    /// Gives every pull request found in the worktree at `worktree` to space `to`, the
+    /// worktree's move there (ADR 0275, step 9): how many; past [`MAX_PER_SPACE`], the oldest
+    /// ended go first, an open one never.
+    pub fn move_worktree(&mut self, worktree: &Path, to: &SpaceId) -> usize {
+        let mut moved = 0;
+        for pull in &mut self.items {
+            if same(&pull.worktree, worktree) && &pull.space != to {
+                pull.space = to.clone();
+                moved += 1;
+            }
+        }
+        if moved > 0 {
+            self.unsaved = true;
+            self.bound();
+        }
+        moved
     }
 
     /// The space whose record holds pull request `number` of `repo`, if one does.

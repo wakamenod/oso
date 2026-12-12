@@ -294,7 +294,7 @@ in trusted repositories, and moving a space's directory on a delete. Sizes: **S*
   display name ends with `#123`; the rest comes as today (ADR 0159). The orchestrator's text
   asks for branches `<slug>/<task>`, as now; a worktree whose branch starts with another open
   space's slug is marked in `*Spaces*` (`branch of space X?`), and `M` on it moves it there
-  with ADR 0151's move.
+  (step 9; ADR 0151's move is a session's from outside oso, and cannot carry a worktree).
 - **Merging two spaces** (`space-merge-into`, `Person`): moves one space's worktrees,
   sessions and pull-request records into another and closes it. A later PR, only if the marks
   above are not enough (Q8).
@@ -673,6 +673,39 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
   NAME`, in a quiet tag of its own after the name, as a worktree's row has its branch. The name
   and the tag are each cut on their own, so a narrow pane never cuts the mark out of a row's
   middle; with less than 6 cells left after the name, the tag is left out.
+
+### Step 9, `M`: moving a worktree to another space (2026-12-12)
+
+The author's answers: Q-M1 (a), Q-M2 (a), Q-M3 (a), below.
+
+- **`M`** on a linked worktree's row of `*Spaces*` (`sessions-move`, `RowAction::Move`,
+  `Person`, no tool) opens `Move worktree to space:` (`worktree-move-to`), completing over the
+  open spaces; the space its branch names (`branch of space X?`) is in the prompt already. The
+  answer reaches the host as `SpaceRequest::MoveWorktree(NAME)`.
+- **What moves, in one step on the UI thread:** the worktree is held in that space and in no
+  other; every hosted session whose directory is in it, archived ones too, is recorded in that
+  space; and every pull request found in it is given to that space, `MAX_PER_SPACE` holding
+  as before. Nothing on disk moves: a linked worktree lives in its repository. The echo area
+  says what went: `Worktree tax moved to space Billing, with 1 session and 1 pull request`.
+  `M` from there moves it back.
+- **A moved session's parent:** a link to the old space's orchestrator, or an earlier one, is
+  dropped, so that the old orchestrator no longer reaches it as its child. A worker's own
+  children keep theirs. A resume never puts a session back in its parent's space (that is
+  only done for a session new to the table); the directories a worker also read are left out
+  of its resume, as they are its old orchestrator's, and the resume says so.
+- **Refused:** off a linked worktree's row (`M moves a worktree: on a linked worktree's row`);
+  while a hosted session in it runs, as it was given the old space's directories and
+  orchestrator (`stop it first`; resumed after the move, it reads the new space's); while a
+  finish of its space is open; into its own space, a closed one, or one holding
+  `MAX_WORKTREES`.
+- **Q-M1 (a), a space that lacks the worktree's repository:** one question, `Space Billing
+  doesn't have repo web: add it and move worktree tax?`, then the repository is added as a
+  member, as the old space keeps it. Refused when the space holds `MAX_MEMBERS`, or the
+  repository is not trusted.
+- **Q-M2 (a):** this step is here, and section 8's `M` points to it.
+- **Q-M3 (a):** no agent is told: the person moved it, and an orchestrator reads its space
+  again when asked. Agents see the result in `worktree_list`, `session_list` and
+  `space_status`.
 
 ## Questions for the author
 

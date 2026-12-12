@@ -5,6 +5,7 @@
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::time::Instant;
 
 use oso_core::syntax::Highlight;
@@ -13,8 +14,9 @@ use super::super::{
     Entry, Fold, Key, Line, List, PLACE_FROM, Rendered, Row, SPINNER, age, age_of, cells, cut,
     cut_middle, face, mark, order, pad,
 };
-use super::{INDENT, SpaceRows, Worktree, dir_name, worst};
+use super::{INDENT, SpaceRows, Tree, Worktree, dir_name, worst};
 use crate::sessions::recap::clean;
+use crate::sessions::spaces::SpaceId;
 use crate::sessions::state::State;
 
 /// The guides that hang a session from its worktree's row (ADR 0140): before a session that is
@@ -238,14 +240,32 @@ impl List {
     /// `branch of space X?` for a linked worktree of `space` whose branch starts with another
     /// open space's slug and `/`, as an orchestrator names its workers' branches (ADR 0275).
     fn branch_of_space(&self, space: &SpaceRows, worktree: &Worktree) -> Option<String> {
+        let other = self.tree.branch_space(&space.id, worktree)?;
+        Some(format!("branch of space {}?", clean(&other.name)))
+    }
+}
+
+impl Tree {
+    /// The other open space a linked worktree of space `space` may be of: the first whose slug
+    /// and `/` its branch starts with, as an orchestrator names its workers' branches (ADR
+    /// 0275). `M` offers it first (step 9).
+    pub fn branch_space(&self, space: &SpaceId, worktree: &Worktree) -> Option<&SpaceRows> {
         let branch = worktree.branch.as_deref().filter(|_| !worktree.primary)?;
         let branch = branch.strip_prefix("refs/heads/").unwrap_or(branch);
-        let other = self.tree.spaces.iter().find(|other| {
-            other.id != space.id
+        self.spaces.iter().find(|other| {
+            other.id != *space
                 && !other.noted.slug.is_empty()
                 && branch.starts_with(&format!("{}/", other.noted.slug))
-        })?;
-        Some(format!("branch of space {}?", clean(&other.name)))
+        })
+    }
+
+    /// The row of the worktree at `path` in open space `space`, with its project's root.
+    pub fn worktree_of(&self, space: &SpaceId, path: &Path) -> Option<(&Path, &Worktree)> {
+        let rows = self.spaces.iter().find(|rows| rows.id == *space)?;
+        rows.projects.iter().find_map(|project| {
+            let worktree = project.worktrees.iter().find(|w| w.path == path)?;
+            Some((project.root.as_path(), worktree))
+        })
     }
 }
 

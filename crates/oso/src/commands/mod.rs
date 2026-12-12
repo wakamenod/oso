@@ -761,6 +761,7 @@ mod tests {
         "space-rename-to",
         "space-set-issue",
         "space-issue-to",
+        "worktree-move-to",
         "space-enter-duplicate",
         "space-use-repo",
         "space-reopen",
@@ -787,6 +788,7 @@ mod tests {
         "spaces-delete-closed",
         "space-delete-go",
         "sessions-delete",
+        "sessions-move",
         "sessions-pull-open",
         "sessions-pull-copy-link",
         // Worktree sessions, which run git, gh and a session (ADR 0121).
