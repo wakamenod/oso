@@ -16,9 +16,11 @@ const WAITS: &str =
 
 /// The commands besides [`WINDOW_COMMANDS`] after which a window other than the one the agent's
 /// command runs in may be another size, or show or draw something else.
-const CHANGES_WINDOWS: [&str; 18] = [
+const CHANGES_WINDOWS: [&str; 20] = [
+    "apropos-command",
     "beginning-of-buffer-other-window",
     "describe-bindings",
+    "describe-function",
     "describe-mode",
     "end-of-buffer-other-window",
     "global-display-line-numbers-mode",

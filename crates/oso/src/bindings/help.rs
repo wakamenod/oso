@@ -1,5 +1,5 @@
-//! Default key bindings of the help commands (ADR 0033, ADR 0150, ADR 0284), and the keys of
-//! the help buffers (ADR 0247).
+//! Default key bindings of the help commands (ADR 0033, ADR 0150, ADR 0284, ADR 0290), and the
+//! keys of the help buffers (ADR 0247).
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -8,10 +8,13 @@ use oso_core::keymap::Keymap;
 
 /// Key sequences and the commands they run.
 pub const BINDINGS: &[(&str, &str)] = &[
+    ("C-h a", "apropos-command"),
     ("C-h b", "describe-bindings"),
+    ("C-h f", "describe-function"),
     ("C-h k", "describe-key"),
     ("C-h l", "view-lossage"),
     ("C-h m", "describe-mode"),
+    ("C-h w", "where-is"),
 ];
 
 /// The keys of `*Help*` and `*Lossage*`, above the global ones there, as Emacs's help-mode has

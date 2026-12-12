@@ -375,7 +375,7 @@ impl Dispatcher {
             ..invocation
         };
         let refused = self.refused(editor, id);
-        let mut ctx = Ctx::invoked(editor, invocation);
+        let (answer, mut ctx) = (invocation.answer, Ctx::invoked(editor, invocation));
         let boundary =
             (self.publisher.as_ref()).map(|publisher| publisher.enter(&self.registry, id));
         let result = match refused {
@@ -393,7 +393,7 @@ impl Dispatcher {
                 editor.end_undo_group();
                 // `session-help` says the keys the dispatcher holds (ADR 0132).
                 self.keymaps.session_help.answer(id, editor);
-                let _ = self.answer_view_lossage(id, editor) || self.answer_describe(id, editor);
+                self.answer_help(id, editor, answer);
                 self.image_yanks.note(id, self.from_socket);
             }
             Err(ExecuteError::Failed { error, .. }) => {
@@ -752,6 +752,8 @@ mod recent_tests;
 mod recovery_tests;
 #[cfg(test)]
 mod registers_tests;
+#[cfg(test)]
+mod registry_help_tests;
 #[cfg(test)]
 mod rename_tests;
 #[cfg(test)]

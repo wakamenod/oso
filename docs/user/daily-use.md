@@ -325,6 +325,12 @@ and a key you set to `false` shows as `undefined`. `C-h m` lists the mode's keys
 what its command does. `?` shows it in a review, a git status and the lists that had their own
 key list, and `h` in Dired. `q` in `*Help*` closes it.
 
+`C-h f` asks for a command's name and shows in `*Help*` what it does and which keys run it in
+the buffer you are in, your own keys among them. `C-h w` says just the keys, at the bottom of
+the window. `C-h a` asks for a word, a few words or a regular expression, and lists the
+commands whose names match in `*Apropos*`, each with its keys and what it does; `C-h f` then
+describes one.
+
 ### The mouse
 
 A click on a window's text moves the cursor there. A drag selects the text from where you

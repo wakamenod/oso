@@ -1,7 +1,8 @@
 //! Commands that tell the person which keys oso received and what a key runs: `view-lossage`
 //! (`C-h l`) and `describe-key` (`C-h k`) (ADR 0150), and which keys work here:
-//! `describe-bindings` (`C-h b`) and `describe-mode` (`C-h m`, `?` in some modes) (ADR 0284).
-//! They only check where they run; the dispatcher, which holds the keys and the keymaps, answers
+//! `describe-bindings` (`C-h b`) and `describe-mode` (`C-h m`, `?` in some modes) (ADR 0284),
+//! and what the registry holds: `describe-function` (`C-h f`), `where-is` (`C-h w`) and
+//! `apropos-command` (`C-h a`) (ADR 0290). They only check where they run; the dispatcher, which holds the keys and the keymaps, answers
 //! them after they succeed, and shows their text with [`show_internal`], in another window as
 //! the author's Emacs shows help (ADR 0247).
 //!
@@ -21,6 +22,12 @@ pub(crate) const DESCRIBE_KEY: &str = "describe-key";
 pub(crate) const DESCRIBE_BINDINGS: &str = "describe-bindings";
 /// The name of the command that describes the current buffer's modes and their keys.
 pub(crate) const DESCRIBE_MODE: &str = "describe-mode";
+/// The name of the command that describes a command and its keys.
+pub(crate) const DESCRIBE_FUNCTION: &str = "describe-function";
+/// The name of the command that says the keys that run a command.
+pub(crate) const WHERE_IS: &str = "where-is";
+/// The name of the command that lists the commands whose names match a pattern.
+pub(crate) const APROPOS_COMMAND: &str = "apropos-command";
 
 /// What `describe-key` says where secrets may be, where it reads no key.
 pub(crate) const SECRET: &str = "No key is described where secrets may be";
@@ -59,14 +66,48 @@ pub const COMMANDS: &[Command] = &[
         run: in_buffer,
         state: None,
     },
+    Command {
+        name: DESCRIBE_FUNCTION,
+        doc: "Read a command's name and describe it in `*Help*`: the keys that run it here and its documentation.\n\nThe prompt completes over every command, each with its shortest key here and its summary. The keys come from the keymaps active now, your `[keys.global]` among them, and through the menus they open. A command with no key here says `M-x` runs it.\n\n`*Help*` shows in another window, selected; `q` there quits it.",
+        args: ArgSpec::CommandName {
+            prompt: "Describe function: ",
+            history: "describe-function",
+        },
+        reach: Reach::Look,
+        run: in_buffer,
+        state: None,
+    },
+    Command {
+        name: WHERE_IS,
+        doc: "Read a command's name and say in the echo area which keys run it here.\n\nThe keys come from the keymaps active now, your `[keys.global]` among them, and through the menus they open, the fewest keys first. `C-h f` says the command's documentation too.",
+        args: ArgSpec::CommandName {
+            prompt: "Where is command: ",
+            history: "describe-function",
+        },
+        reach: Reach::Look,
+        run: in_buffer,
+        state: None,
+    },
+    Command {
+        name: APROPOS_COMMAND,
+        doc: "List the commands whose names match a pattern in `*Apropos*`, each with its keys here and its summary.\n\nThe pattern is a word, which a name contains, a list of words, at least two of which it contains, or a regexp, if it has a regexp's special characters (`^$*+?.[]\\(){}|`). A command with no key here shows `M-x ... RET`. With no match, the echo area says so. `C-h f` describes one of them.\n\n`*Apropos*` shows in another window, which stays unselected; `q` there quits it.",
+        args: ArgSpec::Text {
+            prompt: "Search for a command (word list or regexp): ",
+            history: "apropos",
+        },
+        reach: Reach::Look,
+        run: in_buffer,
+        state: None,
+    },
 ];
 
 fn view_lossage(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)
 }
 
-/// `describe-bindings` and `describe-mode`: they read no key, so they run where secrets may be
-/// too, and say only which commands keys run.
+/// `describe-bindings`, `describe-mode`, `describe-function`, `where-is` and
+/// `apropos-command`: they read no key, so they run where secrets may be too, and say only
+/// which commands there are and which keys run them.
 fn in_buffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)
 }

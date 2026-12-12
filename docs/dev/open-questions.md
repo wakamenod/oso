@@ -406,9 +406,12 @@ item notes when it must be settled.
     make, through `Editor::display_buffer`
     ([ADR 0245](adr/0245-q-deletes-a-window-made-for-display.md),
     [ADR 0247](adr/0247-help-in-another-window.md));
-  - after ADR 0247's help in another window: `C-h e` in another window, and `describe-function`,
-    `where-is` and `apropos-command` (`describe-bindings` and `describe-mode` came with
-    [ADR 0284](adr/0284-describe-bindings-and-describe-mode-from-the-live-keymaps.md));
+  - after ADR 0247's help in another window: `C-h e` in another window (`describe-bindings`
+    and `describe-mode` came with
+    [ADR 0284](adr/0284-describe-bindings-and-describe-mode-from-the-live-keymaps.md), and
+    `describe-function`, `where-is` and `apropos-command` with
+    [ADR 0290](adr/0290-describe-function-where-is-and-apropos-command.md)); `RET` on an
+    `*Apropos*` row to describe it, and a command's source location in `describe-function`;
   - repeating `C-x o` and the resize keys with their last key alone, as Emacs's `repeat-mode`;
   - drags on dividers and modelines, with mouse focus (a click selects a window since ADR 0120's
     step 4b-2);

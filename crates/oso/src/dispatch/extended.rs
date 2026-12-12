@@ -13,6 +13,8 @@
 //!
 //! [`Dispatcher::where_is`] names the key a message tells the person to press, the same way, and
 //! through the menus those layers open too (ADR 0143), which `M-x` lists as well.
+//! [`Dispatcher::keys_here`] gives every such key of each command, for the `where-is` and
+//! `describe-function` commands, which complete over every command shown (ADR 0290).
 //!
 //! A command or a menu the host hides until its feature is set up is left out of each list, and
 //! `where-is` names no key of a hidden command, through no hidden menu (ADR 0191).
@@ -32,7 +34,15 @@ use super::Dispatcher;
 
 impl Dispatcher {
     /// The commands `M-x` lists, opened over what `editor` shows now.
+    #[cfg(test)]
     pub(super) fn command_candidates(&self, editor: &Editor) -> Arc<[Candidate]> {
+        self.listed_commands(editor, false)
+    }
+
+    /// The commands a prompt that reads one lists: `M-x`'s, or with `every` each command the
+    /// host does not hide, as `describe-function` lists them (ADR 0290), one that reads the key
+    /// that ran it or is bound only in a keymap not active now among them.
+    pub(super) fn listed_commands(&self, editor: &Editor, every: bool) -> Arc<[Candidate]> {
         let reading = self.keymaps.reading(editor);
         let layers = self.keymaps.active(&reading, None, editor);
         // The shortest binding of each command, by keys and then by how it reads.
@@ -65,7 +75,8 @@ impl Dispatcher {
         self.registry
             .iter()
             .filter(|(id, command)| {
-                command.args != ArgSpec::Key && (shortest.contains_key(id) || !bound.contains(id))
+                let listed = shortest.contains_key(id) || !bound.contains(id);
+                every || command.args != ArgSpec::Key && listed
             })
             .filter(|(_, command)| self.lists(command.name) && !hidden.contains(&command.name))
             .map(|(id, command)| {
@@ -157,6 +168,43 @@ impl Dispatcher {
             }
         }
         shortest.remove(&()).map_or_else(fallback, |(_, text)| text)
+    }
+
+    /// Every key sequence that runs a command from the current buffer, each command's the
+    /// fewest keys first, as `where-is` and `describe-function` name them (ADR 0290): its
+    /// bindings in the layers active now that reach it, and the keys of the menus' heads that
+    /// run it, as [`Dispatcher::where_is`] finds the shortest. None for a command the host
+    /// hides, through no menu it hides.
+    pub(super) fn keys_here(&self, editor: &Editor) -> HashMap<CommandId, Vec<String>> {
+        let reading = self.keymaps.reading(editor);
+        let layers = self.keymaps.active(&reading, None, editor);
+        let hidden = editor.hidden_commands();
+        let mut found: HashMap<CommandId, Vec<Vec<KeyPress>>> = HashMap::new();
+        for keymap in layers.iter() {
+            keymap.bindings(|keys, id| {
+                if reaches(&layers, keys, Binding::Command(id)) {
+                    found.entry(id).or_default().push(keys.to_vec());
+                }
+            });
+        }
+        for (keys, id) in self.menu_heads(&layers, hidden) {
+            found.entry(id).or_default().push(keys);
+        }
+        let shown = |id: &CommandId| {
+            (self.registry.get(*id)).is_some_and(|command| !hidden.contains(&command.name))
+        };
+        (found.into_iter().filter(|(id, _)| shown(id)))
+            .map(|(id, keys)| {
+                let mut keys: Vec<(usize, String)> = (keys.iter())
+                    .map(|keys| (keys.len(), display_keys(keys).to_string()))
+                    .collect();
+                keys.sort_by(|(len, text), (other_len, other)| {
+                    (len, text.len(), text).cmp(&(other_len, other.len(), other))
+                });
+                keys.dedup();
+                (id, keys.into_iter().map(|(_, text)| text).collect())
+            })
+            .collect()
     }
 
     /// The keys of each command a menu's head runs, from the menus a key in `layers` opens and

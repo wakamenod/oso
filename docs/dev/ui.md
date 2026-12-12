@@ -1082,6 +1082,12 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   keys with each command's summary; `?` runs it in a review, its files pane, a pull request's
   commit list, a git status and `*pulls: SPACE*`, and `h` in Dired
   ([ADR 0284](adr/0284-describe-bindings-and-describe-mode-from-the-live-keymaps.md)).
+- `C-h f` reads a command's name and shows in `*Help*`, selected, the keys that run it here and
+  its documentation; `C-h w` says those keys in the echo area; `C-h a` lists in `*Apropos*`,
+  not selected, the commands whose names match a word, two of a list of words, or a regexp,
+  each with its keys and summary. The keys come from the keymaps active now and the menus
+  they open, the user's among them; commands the host hides are not there
+  ([ADR 0290](adr/0290-describe-function-where-is-and-apropos-command.md)).
 
 ## Emergency copies
 

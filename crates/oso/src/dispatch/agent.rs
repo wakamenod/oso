@@ -99,6 +99,22 @@ impl Dispatcher {
         ran
     }
 
+    /// Refuses `answer` for the command `name`, whose spec is `args`, if that reads a command's
+    /// name and `answer` is none the channel may list, so that a hidden one is not there
+    /// (ADR 0290, ADR 0191). The refusal names only `name`.
+    fn check_command_named(
+        &self,
+        editor: &Editor,
+        (name, args): (&str, ArgSpec),
+        answer: Option<&str>,
+    ) -> Result<(), Refused> {
+        let names = answer.is_some_and(|named| self.shows_command(editor, named));
+        if matches!(args, ArgSpec::CommandName { .. }) && !names {
+            return Err(Refused(format!("{name}: no command by that name")));
+        }
+        Ok(())
+    }
+
     /// [`Dispatcher::run_for_agent`], but for the cursor flash.
     fn run_agent_command(
         &mut self,
@@ -161,6 +177,7 @@ impl Dispatcher {
         }
         // Whatever the person's keys left stays theirs: the agent's command never takes it.
         let mapped = args::map(name, command.args, given, None).map_err(Refused)?;
+        self.check_command_named(editor, (name, command.args), mapped.answer.as_deref())?;
         let invocation = Invocation {
             answer: mapped.answer.as_deref(),
             ..Invocation::default()
