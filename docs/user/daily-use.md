@@ -1853,6 +1853,12 @@ and a negative one goes the other way.
 A heading is one to six `#` and then a space at a line's start. A `#` line inside fenced code is
 none, and neither is an underlined heading.
 
+`C-c C-c` aligns the table at the cursor: it pads each column's cells to the widest so that the
+pipes line up, a full-width character such as `日` counting two cells. The row under the header
+keeps its colons, `:--`, `:-:` and `--:`, and they say how the column's cells are padded. Rows
+with fewer cells get empty ones. The cursor stays in its cell, and one `C-z` takes it all back.
+A table is the lines around the cursor that start with `|`; one inside fenced code is none.
+
 ## Pictures in Org and Markdown files
 
 `C-c C-x C-v` in an Org file shows the picture each link names below the link's line, as Org's

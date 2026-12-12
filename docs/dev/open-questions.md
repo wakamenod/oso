@@ -559,7 +559,8 @@ item notes when it must be settled.
 - A right-to-left file in the `just perf` inputs, so its rows are measured
   ([ADR 0066](adr/0066-text-stays-in-logical-order.md)).
 - Org beyond [ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)'s display and
-  tangle: editing commands (`M-RET`, list and table editing, TODO cycling), opening a link
+  tangle: editing commands (`M-RET`, list and table editing, TODO cycling; Markdown's table
+  aligner takes another style for Org's tables, [ADR 0286](adr/0286-markdown-editing-headings-tables-and-code-blocks.md)), opening a link
   (`C-c C-o`, which would be `Person` and follow `browser_show`'s rules), `:tangle yes` with a
   fixed extension table, `:comments`, and whether `[org] startup-folded` is needed.
 - PDF on Linux and Windows: pdfium, a pure-Rust renderer (hayro) or the person's `mutool` or

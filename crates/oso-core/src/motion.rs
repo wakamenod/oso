@@ -31,6 +31,7 @@ mod text;
 
 pub use heading::{HeadingError, HeadingMotion, move_by_headings};
 pub use hidden::out_of_folds;
+pub(crate) use markdown_heading::fenced_at as markdown_fenced_at;
 pub use markdown_heading::move_by_markdown_headings;
 pub use mwim::{MwimLines, toggle_line_end, toggle_line_start};
 pub use page::forward_page;

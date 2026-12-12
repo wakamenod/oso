@@ -177,6 +177,7 @@ const TABLES: &[&[Command]] = &[
     macros::COMMANDS,
     mark::COMMANDS,
     markdown::heading::COMMANDS,
+    markdown::table::COMMANDS,
     menus::COMMANDS,
     buffers::COMMANDS,
     messages::COMMANDS,

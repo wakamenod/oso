@@ -86,6 +86,36 @@ Three Markdown editing features, each in its own pull request, in the Markdown k
   errors.
 - **Public items:** `motion::move_by_markdown_headings`.
 
+## PR 2 as built: aligning a table
+
+- `Editor::markdown_align_table` (`editor/indent/table.rs`) finds the run of rows around each
+  cursor's line, lines whose first byte past their blanks is `|`, reading at most 256 bytes of a
+  line to tell and at most 1 MiB of rows. A table in fenced code is none: motion's line reader
+  says whether a fence is open at each table's start (`motion::markdown_fenced_at`), in one pass
+  from the buffer's start for all of them, within a walk budget.
+- The aligner (`editor/indent/table/align.rs`) is crate-private, text to text, with a `Style`
+  that has only `Gfm` so far. Cells are split at pipes, `\` escaping the byte after it; what
+  follows the last pipe is a cell unless blank. Widths are display cells through
+  `display_map::Clusters`, a tab counting one. Columns are at least 3 wide. A separator row is one
+  whose every cell is dashes with optional colons; it is redrawn with its colons, and the first
+  one's colons pad the other rows: right-aligned with `--:`, centered with `:-:`, left
+  otherwise. Every row gets the widest row's cells and the first row's indentation.
+- It sits beside Markdown's other keys in `editor::indent`, as it lays out the blanks between a
+  table's pipes, not in a module of its own, so the layers are unchanged and `editor.rs` does not
+  grow past its size limit; Org's table editing can call it from there too.
+- All tables are one edit, one undo step; one already aligned is left alone. Each row gets the
+  table's first row's line break, so a CRLF table stays CRLF. Each cursor in a table goes to
+  the same place in its cell's text (from the blanks around it, to the text's edge), and the
+  others move with the edit; the selections are made again from those places, the mark ring
+  kept.
+- **Checked:** proptests that aligning twice changes nothing more, that every row's pipes are
+  at the same columns and its cells keep their text, and that a cursor lands on a character
+  boundary; unit tests of widths (CJK, a combining mark), colons, escaped pipes, ragged rows
+  and cursors; editor tests of several cursors and tables, fences, CRLF, undo, read-only and
+  other modes; dispatch tests of the key, undo and the message outside a table.
+- **Public items:** `editor::TableError` (`NotInTable`, `TooLarge`, `TooFar`, `Edit`) and
+  `Editor::markdown_align_table`.
+
 ## Consequences
 
 - Markdown and Org move by headings with the same keys and land in the same places.

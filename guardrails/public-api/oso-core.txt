@@ -55,6 +55,8 @@ impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::Comm
 pub fn oso_core::editor::CommentError::from(oso_core::buffer::EditError) -> Self
 impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::IndentError
 pub fn oso_core::editor::IndentError::from(oso_core::buffer::EditError) -> Self
+impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::TableError
+pub fn oso_core::editor::TableError::from(oso_core::buffer::EditError) -> Self
 impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::YankError
 pub fn oso_core::editor::YankError::from(oso_core::buffer::EditError) -> Self
 impl core::error::Error for oso_core::buffer::EditError
@@ -3562,6 +3564,23 @@ impl core::fmt::Debug for oso_core::editor::Step
 pub fn oso_core::editor::Step::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::Step
 impl core::marker::StructuralPartialEq for oso_core::editor::Step
+pub enum oso_core::editor::TableError
+pub oso_core::editor::TableError::Edit(oso_core::buffer::EditError)
+pub oso_core::editor::TableError::NotInTable
+pub oso_core::editor::TableError::TooFar
+pub oso_core::editor::TableError::TooLarge
+impl core::clone::Clone for oso_core::editor::TableError
+pub fn oso_core::editor::TableError::clone(&self) -> oso_core::editor::TableError
+impl core::cmp::Eq for oso_core::editor::TableError
+impl core::cmp::PartialEq for oso_core::editor::TableError
+pub fn oso_core::editor::TableError::eq(&self, &oso_core::editor::TableError) -> bool
+impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::TableError
+pub fn oso_core::editor::TableError::from(oso_core::buffer::EditError) -> Self
+impl core::fmt::Debug for oso_core::editor::TableError
+pub fn oso_core::editor::TableError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_core::editor::TableError
+pub fn oso_core::editor::TableError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::TableError
 pub enum oso_core::editor::TangleRequest
 pub oso_core::editor::TangleRequest::Confirmed
 pub oso_core::editor::TangleRequest::Forget(alloc::string::String)
@@ -4852,6 +4871,8 @@ pub fn oso_core::editor::Editor::macro_replaying(&self) -> bool
 pub fn oso_core::editor::Editor::macro_start(&mut self) -> core::result::Result<(), oso_core::editor::MacroError>
 pub fn oso_core::editor::Editor::macro_stop(&mut self, core::option::Option<&str>)
 pub fn oso_core::editor::Editor::macro_takes_text(&mut self, usize) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::markdown_align_table(&mut self) -> core::result::Result<(), oso_core::editor::TableError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::markdown_insert_list_item(&mut self, &str, usize) -> core::result::Result<(), oso_core::editor::IndentError>
 impl oso_core::editor::Editor
