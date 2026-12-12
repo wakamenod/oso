@@ -653,9 +653,10 @@ snapshots-pending:
 # temporary files, the one-command release runs against stand-in ssh, sudo, caffeinate, gh and
 # just and a temporary repository, the nightly CEF job runs against a stand-in host and loads
 # nothing into launchd, and the CEF lists' tests and a self-built CEF's choice fetch nothing
-# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists and the nightly CEF job, a self-built CEF's choice and the pre-commit hook's match for git commit
+# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists and the nightly CEF job, a self-built CEF's choice and the pre-commit hook's match for git commit and its check of the work tree
 script-tests:
     bash .claude/hooks/git-commit-test.sh
+    bash .claude/hooks/pre-commit-test.sh
     bash packaging/macos/app-bundle-test.sh
     bash packaging/macos/browser-bundle-test.sh
     python3 -I -B -m unittest discover -s packaging/cef

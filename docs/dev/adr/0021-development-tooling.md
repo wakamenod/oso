@@ -1,6 +1,6 @@
 # 0021. Development tooling
 
-- Status: Accepted, amended by 0043, 0080, 0174, 0188 and 0256
+- Status: Accepted, amended by 0043, 0080, 0174, 0188, 0256 and 0289
 - Date: 2026-11-03
 
 ## Context

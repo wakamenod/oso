@@ -1,6 +1,6 @@
 # 0256. One protected-file list, and a command match for `git commit`
 
-- Status: Accepted
+- Status: Accepted, amended by 0289
 - Date: 2026-12-09
 
 ## Context

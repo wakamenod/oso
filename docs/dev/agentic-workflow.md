@@ -57,6 +57,12 @@ The setup is recorded in
   `just ci` and a gitleaks scan of staged, unstaged and untracked changes.
   Block the commit if either fails, and, outside auto mode, ask the human if
   the commit touches a file that needs approval. The hook fails closed.
+  Before the checks, it blocks a commit that is not alone in its Bash call,
+  that takes more or less than the index (`-a`, paths, `GIT_INDEX_FILE`, ...),
+  or whose work tree differs from the index, so that `just ci` checks exactly
+  what is committed
+  ([ADR 0289](adr/0289-the-pre-commit-hook-checks-what-is-committed.md)); its
+  tests are in `pre-commit-test.sh`.
   `.claude/hooks/git-commit.awk` finds `git commit` run as a command, not
   named in text, and falls back to a loose match on nested code; its tests
   are in `git-commit-test.sh` (ADR 0256).
