@@ -3,6 +3,7 @@
 //! among them (the author's Q-b answer), and archived; then, once they ended, each worktree
 //! marked `x` removed by the job every removal uses, its checks run again there, one that
 //! changed kept and said; then the space closed, unless a session the plan kept still runs.
+//! An agent's call that asked for it is answered then, with what was done (`agent`).
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
@@ -10,7 +11,9 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use oso_core::minibuffer::PromptId;
 use oso_core::project::ProjectId;
+use serde_json::json;
 
 use super::super::printable;
 use crate::app::App;
@@ -31,13 +34,18 @@ pub(in crate::app) enum Phase {
     Reading,
     /// Its plan is shown.
     Ready,
-    /// Its question is open.
-    Asked,
+    /// Its question is open, in this prompt.
+    Asked(PromptId),
+    /// The person said `y` to an agent's finish of its own space, which waits for the
+    /// agent's turn to end (`agent`).
+    Waiting(super::agent::Waiting),
     /// The sessions it stopped are ending; then the worktrees in `queue` are removed.
     Stopping {
         keys: Vec<SessionKey>,
         until: Instant,
         queue: VecDeque<Removal>,
+        /// The worktrees the person agreed to remove that the plan read again keeps, and why.
+        changed: Vec<(PathBuf, String)>,
     },
     /// Its worktrees are being removed, one at a time: the one whose job runs, and the rest.
     Removing {
@@ -52,7 +60,10 @@ pub(in crate::app) enum Phase {
 impl Phase {
     /// Whether the finish is being carried out.
     pub(in crate::app) fn runs(&self) -> bool {
-        matches!(self, Self::Stopping { .. } | Self::Removing { .. })
+        matches!(
+            self,
+            Self::Waiting(_) | Self::Stopping { .. } | Self::Removing { .. }
+        )
     }
 }
 
@@ -69,7 +80,7 @@ pub(in crate::app) struct Removal {
 /// What the removals did.
 #[derive(Debug, Default)]
 pub(in crate::app) struct Done {
-    removed: usize,
+    removed: Vec<PathBuf>,
     kept: Vec<(PathBuf, String)>,
 }
 
@@ -88,12 +99,12 @@ impl App {
             (phase, _) if phase.runs() => {
                 return self.editor.message("The finish is under way".to_owned());
             }
-            (_, Some(plan)) => plan.question(),
+            (_, Some(plan)) => self.agent_question(plan),
         };
         match self.ask_confirm(question) {
-            Ok(_) => {
+            Ok(prompt) => {
                 if let Some(finishing) = self.hosting.spaces.finish.as_mut() {
-                    finishing.phase = Phase::Asked;
+                    finishing.phase = Phase::Asked(prompt);
                 }
             }
             Err(e) => self.editor.message(e.to_string()),
@@ -103,40 +114,71 @@ impl App {
     /// Forgets a finish's open question, as another opens.
     pub(in crate::app) fn forget_finish_asked(&mut self) {
         if let Some(finishing) = self.hosting.spaces.finish.as_mut()
-            && matches!(finishing.phase, Phase::Asked)
+            && matches!(finishing.phase, Phase::Asked(_))
         {
             finishing.phase = Phase::Ready;
         }
     }
 
     /// `y` to a finish's question: its sessions are stopped and archived, then its worktrees
-    /// removed once they ended. A session that became busy since the plan was read stops
-    /// nothing: `g` reads it again. Whether the question was a finish's.
+    /// removed once they ended; an agent's finish of its own space waits for the agent's turn
+    /// first. Whether the question was a finish's.
     pub(in crate::app) fn finish_confirmed(&mut self) -> bool {
         let Some(finishing) = self.hosting.spaces.finish.as_mut() else {
             return false;
         };
-        if !matches!(finishing.phase, Phase::Asked) {
+        if !matches!(finishing.phase, Phase::Asked(_)) {
             return false;
         }
         finishing.phase = Phase::Ready;
-        let (space, asked) = (finishing.space.clone(), finishing.busy.clone());
-        let Some(at) = self.watch.spaces().find(&space).filter(|&at| {
-            (self.watch.spaces().get(at)).is_some_and(|s| s.is_open() && !s.stored.permanent)
-        }) else {
-            self.editor
-                .message("That space is no longer open to finish".to_owned());
+        let Some(at) = self.open_to_finish() else {
             return true;
         };
+        let (plan, _) = self.finish_plan(at);
+        if !self.agent_finish_waits(&plan) {
+            self.finish_go_ahead();
+        }
+        true
+    }
+
+    /// The finish's space, if it is still open to finish; else that is said, and an agent's
+    /// call refused.
+    fn open_to_finish(&mut self) -> Option<usize> {
+        let space = self.hosting.spaces.finish.as_ref()?.space.clone();
+        let at = self.watch.spaces().find(&space).filter(|&at| {
+            (self.watch.spaces().get(at)).is_some_and(|s| s.is_open() && !s.stored.permanent)
+        });
+        if at.is_none() {
+            let why = "That space is no longer open to finish";
+            self.editor.message(why.to_owned());
+            self.refuse_agent_finish(why);
+        }
+        at
+    }
+
+    /// The finish carried out from the plan read again now: a session that became busy since
+    /// the plan was read stops nothing, and `g` reads it again.
+    pub(super) fn finish_go_ahead(&mut self) {
+        let Some(at) = self.open_to_finish() else {
+            return;
+        };
+        let finishing = self.hosting.spaces.finish.as_ref();
+        let asked = finishing.map_or_else(Vec::new, |f| f.busy.clone());
+        let agreed: Vec<PathBuf> = (finishing.and_then(|f| f.plan.as_ref()).into_iter())
+            .flat_map(|plan| plan.rows.iter())
+            .filter(|row| row.removes())
+            .map(|row| row.path.clone())
+            .collect();
         let (plan, busy) = self.finish_plan(at);
         if let Some(new) = busy.iter().find(|key| !asked.contains(key)) {
             let name =
                 (self.hosting.table().get(*new)).map_or_else(String::new, |s| s.name.clone());
-            self.editor.message(format!(
+            let why = format!(
                 "Session {} became busy since the plan was read: g reads it again",
                 printable(&name)
-            ));
-            return true;
+            );
+            self.editor.message(why.clone());
+            return self.refuse_agent_finish(&why);
         }
         let kept: Vec<&str> = (plan.sessions.kept.iter())
             .map(|r| r.name.as_str())
@@ -167,24 +209,39 @@ impl App {
                 })
             })
             .collect();
+        // A row the person agreed to remove that changed since is kept, and named.
+        let changed = (plan.rows.iter())
+            .filter(|row| !row.removes() && agreed.contains(&row.path))
+            .map(|row| {
+                let why = match &row.verdict {
+                    Verdict::Kept { why, .. } => why.as_str(),
+                    Verdict::Remove => "unmarked",
+                };
+                (
+                    row.path.clone(),
+                    format!("it changed since the plan: {why}"),
+                )
+            })
+            .collect();
         if let Some(finishing) = self.hosting.spaces.finish.as_mut() {
             finishing.plan = Some(plan);
             finishing.phase = Phase::Stopping {
                 keys: stopping,
                 until: Instant::now() + STOPPING,
                 queue,
+                changed,
             };
         }
         self.wake_after(STOPPING);
         self.editor
             .message("Finishing: stopping its sessions\u{2026}".to_owned());
         self.sync_finish();
-        true
     }
 
     /// After each event: once the sessions a finish stopped ended, or it waited long enough,
     /// its removals start.
     pub(in crate::app) fn sync_finish(&mut self) {
+        self.sync_agent_finish();
         let Some(finishing) = &self.hosting.spaces.finish else {
             return;
         };
@@ -199,14 +256,18 @@ impl App {
             return;
         }
         if let Some(finishing) = self.hosting.spaces.finish.as_mut()
-            && let Phase::Stopping { queue, .. } = &mut finishing.phase
+            && let Phase::Stopping { queue, changed, .. } = &mut finishing.phase
         {
             let queue = std::mem::take(queue);
+            let kept = std::mem::take(changed);
             finishing.phase = Phase::Removing {
                 token: None,
                 agreed: None,
                 queue,
-                done: Done::default(),
+                done: Done {
+                    removed: Vec::new(),
+                    kept,
+                },
             };
         }
         self.next_finish_removal();
@@ -281,7 +342,7 @@ impl App {
                         if let Some(Phase::Removing { done, .. }) =
                             self.hosting.spaces.finish.as_mut().map(|f| &mut f.phase)
                         {
-                            done.removed += 1;
+                            done.removed.push(path.clone());
                         }
                     }
                     Err(why) => self.finish_kept(&path, why),
@@ -329,9 +390,9 @@ impl App {
         };
         let kept_rows = (finishing.plan.iter())
             .flat_map(|plan| plan.rows.iter())
-            .filter(|row| !row.removes())
+            .filter(|row| !row.removes() && !done.kept.iter().any(|(path, _)| *path == row.path))
             .count();
-        let mut said = format!("removed {}", counted(done.removed, "worktree"));
+        let mut said = format!("removed {}", counted(done.removed.len(), "worktree"));
         let kept = kept_rows + done.kept.len();
         if kept > 0 {
             said.push_str(&format!(", kept {}", counted(kept, "worktree")));
@@ -367,6 +428,24 @@ impl App {
             "Space {} finished: {said}{closed}",
             printable(&name)
         ));
+        if let (Some(agent), Some(plan)) = (finishing.agent, &finishing.plan) {
+            let mut reply = super::agent::planned(plan);
+            reply["finished"] = json!(true);
+            reply["removed"] = json!(
+                done.removed
+                    .iter()
+                    .map(|p| p.display().to_string())
+                    .collect::<Vec<_>>()
+            );
+            reply["kept_at_removal"] = json!(
+                (done.kept.iter())
+                    .map(|(path, why)| json!({ "path": path.display().to_string(), "why": why }))
+                    .collect::<Vec<_>>()
+            );
+            reply["closed"] = json!(closed.starts_with("; the space is closed"));
+            reply["said"] = json!(text.trim_end());
+            agent.answer(Ok(reply));
+        }
         self.sessions_touched();
         self.request_redraw();
     }

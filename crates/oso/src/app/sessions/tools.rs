@@ -44,6 +44,7 @@ mod answer;
 mod archive;
 mod asks;
 mod close;
+mod finish;
 mod gone;
 mod moving;
 mod pull_add;
@@ -132,6 +133,11 @@ impl Tools {
 }
 
 impl Pending {
+    /// The connection the call came on.
+    pub(in crate::app) fn connection(&self) -> Connection {
+        self.connection
+    }
+
     pub(in crate::app) fn answer(self, reply: Reply) {
         let _ = self.reply.send(reply);
     }
@@ -309,6 +315,9 @@ impl App {
             (Call::Restart, Some(caller)) => self.tool_restart(pending, &tool, &caller),
             (call @ Call::SpaceNew { .. }, Some(c)) => {
                 self.tool_space_new(pending, &tool, &c, call)
+            }
+            (Call::SpaceFinish { space }, Some(c)) => {
+                self.tool_space_finish(pending, &tool, &c, &space);
             }
             (Call::SpacePullAdd { repo, number }, Some(c)) => {
                 self.tool_space_pull_add(pending, &tool, &c, (&repo, number));
@@ -522,7 +531,7 @@ impl App {
 
     /// Whether another agent's question waits for the person, or one of this tool's.
     fn agent_question_waits(&self) -> bool {
-        self.hosting.tools.question.is_some() || self.agent_asks()
+        self.hosting.tools.question.is_some() || self.agent_asks() || self.finish_waits_on_agent()
     }
 
     /// After each event: asks a tool's question once the person is free, takes the answer, and

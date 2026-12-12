@@ -99,7 +99,7 @@ const fn reads(name: &'static str) -> Tool {
 
 /// The tools, the reading ones first. A change here is a change of what an agent may do: the
 /// test below spells the table out, so that review sees it.
-pub const TOOLS: [Tool; 18] = [
+pub const TOOLS: [Tool; 19] = [
     reads("session_list"),
     reads("session_state"),
     // It runs git and `gh` with no question, as the author chose (ADR 0121, step 4).
@@ -228,6 +228,16 @@ pub const TOOLS: [Tool; 18] = [
         reach: Reach::Change,
         asks: Asks::No,
         destructive: false,
+        outside: false,
+        starts: false,
+    },
+    // Any hosted session asks the person to finish an open space, as `space-finish` does: the
+    // plan is the request, always answered by the person, who alone marks it (ADR 0275, Q5).
+    Tool {
+        name: "space_finish",
+        reach: Reach::Change,
+        asks: Asks::Each,
+        destructive: true,
         outside: false,
         starts: false,
     },

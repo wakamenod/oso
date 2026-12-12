@@ -153,7 +153,7 @@ impl App {
     }
 
     /// Whether session `key` is one of open space `at`'s.
-    fn in_space(&self, key: SessionKey, at: usize) -> bool {
+    pub(super) fn in_space(&self, key: SessionKey, at: usize) -> bool {
         (self.hosting.table().get(key)).is_some_and(|s| self.space_of_session(s) == Some(at))
     }
 

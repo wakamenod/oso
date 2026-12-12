@@ -6,6 +6,7 @@
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
+mod agent;
 mod run;
 
 use std::path::{Path, PathBuf};
@@ -42,6 +43,8 @@ pub(in crate::app) struct Finishing {
     /// The worktrees whose row the person's `m` turned, kept as the plan is read again.
     marks: Vec<PathBuf>,
     phase: run::Phase,
+    /// The agent's `space_finish` this plan is the request of, while it waits (`agent`).
+    agent: Option<agent::AgentAsk>,
 }
 
 /// A listing of one of the space's repositories.
@@ -120,6 +123,7 @@ impl App {
             busy: Vec::new(),
             marks,
             phase: run::Phase::Reading,
+            agent: None,
         });
         self.read_finish(at, &label);
         self.editor.show(buffer);

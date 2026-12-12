@@ -1323,6 +1323,11 @@ The UI thread never blocks on I/O or parsing:
   the read to the person's `+` (`app/sessions/watch/pane/pulls/list/hand.rs`): one
   `Jobs::pull_view` (`gh pr view` on the worktree jobs), then `SpacePulls::add_by_hand`
   (`sessions/spaces/pulls/hand.rs`), whose rules, record mark and agents' rate it holds.
+  `space_finish` is `app/sessions/tools/finish.rs`, which admits the call and hands it to
+  `space-finish`'s plan (`app/sessions/spaces/finish/agent.rs`): the plan is the request,
+  `Finishing::agent` holds the call, `sync_agent_finish` refuses it once the plan is left or its
+  question answered `n`, and `run::finish_close` answers it; an own space's finish waits in
+  `Phase::Waiting` for the caller's turn.
   An orchestrator's `space_add_repo`
   ([ADR 0161](adr/0161-an-orchestrator-adds-a-repository-to-its-space.md)) is
   `app/sessions/tools/add_repo.rs`, its rules `sessions/tools/add_repo.rs`': its looks are

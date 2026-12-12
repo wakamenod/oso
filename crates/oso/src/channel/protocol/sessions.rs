@@ -43,6 +43,8 @@
 //!   the name the person sees, is optional (ADR 0265).
 //! - `space_pull_add`: `{"repo": "api", "number": 12}`, a pull request of a repository of the
 //!   caller's space, by its name, that the space waits on (ADR 0275).
+//! - `space_finish`: `{"space": "fix-login"}`, an open space whose finish the person is asked
+//!   for, by the name the person sees or its slug (ADR 0275).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -51,8 +53,10 @@ use serde_json::{Map, Value};
 
 use super::{MAX_PATH, only, short};
 
+mod debug;
+
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 18] = [
+pub const METHODS: [&str; 19] = [
     "session_list",
     "session_state",
     "worktree_list",
@@ -71,6 +75,7 @@ pub const METHODS: [&str; 18] = [
     "restart",
     "space_new",
     "space_pull_add",
+    "space_finish",
 ];
 
 /// The longest brief a session takes, in bytes, as the person's `*Brief*` (ADR 0121).
@@ -201,6 +206,11 @@ pub enum Call {
         repo: String,
         number: u64,
     },
+    /// An open space whose finish the person is asked for, by the name the person sees or its
+    /// slug (ADR 0275).
+    SpaceFinish {
+        space: String,
+    },
 }
 
 /// How a session a tool starts runs (ADR 0121, "A start's mode, as amended").
@@ -256,6 +266,7 @@ impl Call {
             Self::Restart => "restart",
             Self::SpaceNew { .. } => "space_new",
             Self::SpacePullAdd { .. } => "space_pull_add",
+            Self::SpaceFinish { .. } => "space_finish",
         }
     }
 
@@ -275,7 +286,7 @@ impl Call {
                 Hold::Job(JOB_REPLY_WITHIN)
             }
             // An archive that stops a session may ask (ADR 0179), and so may a restart (ADR
-            // 0230).
+            // 0230); a finish waits for the person's answer, then for what it does (ADR 0275).
             Self::StartWorktree { .. }
             | Self::Start { .. }
             | Self::MoveToSpace { .. }
@@ -283,34 +294,8 @@ impl Call {
             | Self::SpaceAddRepo { .. }
             | Self::Archive { .. }
             | Self::Restart
-            | Self::SpaceNew { .. } => Hold::Person,
-        }
-    }
-}
-
-/// Its `Debug` gives a brief's or a draft's length only: they are the agent's text, and are
-/// never logged.
-impl std::fmt::Debug for Call {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let brief = |brief: Option<&String>| brief.map(|text| format!("{} bytes", text.len()));
-        match self {
-            Self::StartWorktree { brief: text, .. } => f
-                .debug_struct("StartWorktree")
-                .field("brief", &brief(Some(text)))
-                .finish_non_exhaustive(),
-            Self::Start { brief: text, .. } => f
-                .debug_struct("Start")
-                .field("brief", &brief(text.as_ref()))
-                .finish_non_exhaustive(),
-            Self::Answer { reason, .. } => f
-                .debug_struct("Answer")
-                .field("reason", &brief(reason.as_ref()))
-                .finish_non_exhaustive(),
-            Self::DraftSet { text, .. } => f
-                .debug_struct("DraftSet")
-                .field("text", &brief(Some(text)))
-                .finish_non_exhaustive(),
-            other => f.write_str(other.name()),
+            | Self::SpaceNew { .. }
+            | Self::SpaceFinish { .. } => Hold::Person,
         }
     }
 }
@@ -374,6 +359,9 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
                 number,
             })
         }),
+        "space_finish" => only(params, method, &["space"])
+            .and_then(|()| text(params, method, "space", MAX_SPACE_LABEL))
+            .map(|space| Call::SpaceFinish { space }),
         _ => return None,
     })
 }
@@ -650,6 +638,7 @@ mod tests {
             call("restart", json!({})),
             call("space_new", json!({ "description": "Fix the login" })),
             call("space_pull_add", json!({ "repo": "api", "number": 12 })),
+            call("space_finish", json!({ "space": "fix-login" })),
         ];
         assert_eq!(calls.len(), METHODS.len());
         for (call, method) in calls.into_iter().zip(METHODS) {
@@ -668,6 +657,17 @@ mod tests {
         assert!(call("space_close", json!({ "space": long })).is_err());
         assert!(call("space_close", json!({})).is_err());
         assert!(call("space_close", json!({ "space": "x", "force": true })).is_err());
+        // A finish names its space the same way, and waits for the person (ADR 0275).
+        let finish = call("space_finish", json!({ "space": "ログイン 🔧" })).unwrap();
+        assert_eq!(finish.hold(), Hold::Person);
+        assert!(
+            call(
+                "space_finish",
+                json!({ "space": "a".repeat(super::MAX_SPACE_LABEL + 1) })
+            )
+            .is_err()
+        );
+        assert!(call("space_finish", json!({ "space": "x", "marks": [] })).is_err());
         // A restart takes nothing: the question says only what oso knows (ADR 0230).
         assert!(matches!(call("restart", json!({})), Ok(Call::Restart)));
         assert!(call("restart", json!({ "why": "an install" })).is_err());

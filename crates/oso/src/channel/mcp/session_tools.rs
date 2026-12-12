@@ -50,6 +50,7 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
         "restart" => &[],
         "space_new" => &["description", "repo", "name"],
         "space_pull_add" => &["repo", "number"],
+        "space_finish" => &["space"],
         _ => return None,
     };
     let method = METHODS.into_iter().find(|method| *method == name)?;
@@ -207,7 +208,23 @@ pub(super) fn acting() -> Vec<Value> {
     tools.push(restart());
     tools.push(space_new());
     tools.push(pull_add());
+    tools.push(finish());
     tools
+}
+
+/// `space_finish`, which asks the person to finish an open space, as their `space-finish` does
+/// (ADR 0275).
+fn finish() -> Value {
+    tool(
+        "space_finish",
+        "Ask the person to finish an open oso space, as their space-finish does. oso reads its worktrees, fetching the main lines if that is due, and shows the person the plan: each worktree whose branch landed, with nothing uncommitted and nothing only on this machine, is removed (never with --force; its branch is kept), and every other is kept with why; its sessions are stopped, busy ones too, and archived; then the space is closed. The person always decides: they may change which worktrees go, then say yes or no. You cannot mark a worktree. A session holding the person's draft, or running a background shell, is never stopped, and keeps the space open. Your own space is finished once your turn ends, and you are stopped and archived with it: the reply says so, so end your turn then. Otherwise the reply comes once the finish is done or refused, and says what was removed, kept and why, stopped and archived, and whether the space closed. A permanent space is refused. Never use it to get around a refusal: tell the person instead.",
+        json!({
+            "space": { "type": "string", "maxLength": MAX_SPACE_LABEL, "description": "The open space: its display_name or its space (slug), as space_status gives them." },
+        }),
+        &["space"],
+        false,
+        true,
+    )
 }
 
 /// `space_pull_add`, which records a pull request a space waits on, as the person's `+` in
