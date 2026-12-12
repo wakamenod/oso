@@ -1,4 +1,4 @@
-//! Tests of the branch commands: what each head asks of the host, the prompts' answers, the
+//! Tests of the branch and merge commands: what each head asks of the host, the prompts' answers, the
 //! question's `y`, and refusals outside a status.
 //!
 //! Must not depend on: `app` or winit.
@@ -25,6 +25,8 @@ fn each_head_asks_for_its_action() {
         "git-branch-create",
         "git-branch-rename",
         "git-branch-delete",
+        "git-merge",
+        "git-merge-squash",
     ] {
         let (result, _) = run(&mut editor, name, Args::NONE);
         assert!(result.is_ok(), "{name}");
@@ -38,6 +40,8 @@ fn each_head_asks_for_its_action() {
             branch(BranchAction::Create { checkout: false }),
             branch(BranchAction::Rename),
             branch(BranchAction::Delete),
+            branch(BranchAction::Merge { squash: false }),
+            branch(BranchAction::Merge { squash: true }),
         ]
     );
 }
@@ -45,15 +49,17 @@ fn each_head_asks_for_its_action() {
 #[test]
 fn the_question_s_command_runs_only_as_its_y() {
     let (mut editor, _) = in_status();
-    let (result, _) = run(&mut editor, "git-branch-delete-confirmed", Args::NONE);
-    assert!(result.is_err());
+    for name in ["git-branch-delete-confirmed", "git-merge-confirmed"] {
+        let (result, _) = run(&mut editor, name, Args::NONE);
+        assert!(result.is_err(), "{name}");
+    }
     assert!(editor.take_git_requests().is_empty());
 }
 
 #[test]
 fn outside_a_status_the_heads_say_so() {
     let mut editor = editor("text\n");
-    for name in ["git-branch-checkout", "git-branch-delete"] {
+    for name in ["git-branch-checkout", "git-branch-delete", "git-merge"] {
         let (result, _) = run(&mut editor, name, Args::NONE);
         assert!(result.is_err(), "{name}");
     }

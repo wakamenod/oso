@@ -426,7 +426,7 @@ const JEJEJE: BuiltInMenu = BuiltInMenu {
 };
 
 /// The built-in menus, in the order their ids are given.
-const BUILT_IN: [&BuiltInMenu; 19] = [
+const BUILT_IN: [&BuiltInMenu; 20] = [
     &TOGGLES,
     &WINDOWS,
     &JUMPS,
@@ -439,6 +439,7 @@ const BUILT_IN: [&BuiltInMenu; 19] = [
     &vcs::FETCH,
     &vcs::STASH,
     &vcs::BRANCH,
+    &vcs::MERGE,
     &vcs::LOG,
     &vcs::PULL_REQUEST,
     &vcs::PULL_REQUEST_MERGE,

@@ -52,6 +52,7 @@ use crate::git::{Ender, Git, TrustedRoot};
 mod branch;
 mod graph;
 mod head;
+mod merge;
 mod pr;
 mod remotes;
 mod sequence;
@@ -161,6 +162,8 @@ pub(crate) enum RunReport {
         name: String,
         plan: Result<DeletePlan, String>,
     },
+    /// A merge's plan for its question, or why it is refused (step 3c).
+    MergePlanned(Result<super::merge::MergePlan, String>),
     /// The progress a remote's run shows now, as `Writing objects 42%`.
     Progress(String),
     /// A copy was written back: what the echo area says, or why not.
@@ -190,6 +193,7 @@ impl std::fmt::Debug for RunReport {
             Self::Sources(_) => f.write_str("Sources"),
             Self::Branches(_) => f.write_str("Branches"),
             Self::DeletePlanned { .. } => f.write_str("DeletePlanned"),
+            Self::MergePlanned(_) => f.write_str("MergePlanned"),
             Self::Progress(_) => f.write_str("Progress"),
             Self::Restored(_) => f.write_str("Restored"),
             Self::Began { .. } => f.write_str("Began"),

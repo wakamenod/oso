@@ -922,6 +922,10 @@ mod tests {
         "git-branch-pick",
         "git-branch-rename",
         "git-branch-start",
+        // Merging another branch, or squashing it into the index, with the hooks (step 3c).
+        "git-merge",
+        "git-merge-confirmed",
+        "git-merge-squash",
         // A file's annotation, which runs git and gives it a buffer's text (ADR 0209).
         "git-annotate",
         "git-annotate-changeset-diff",

@@ -134,6 +134,9 @@ pub enum BranchAction {
     Rename,
     /// Delete a branch read in a prompt, asking first if it is not merged (`b k`).
     Delete,
+    /// Merge a branch read in a prompt into the one checked out, after a question: with a
+    /// merge commit (`m m`), or staging its changes without one if `squash` (`m s`).
+    Merge { squash: bool },
     /// The branch or revision the prompt one of the others opened read.
     Picked(String),
     /// The new name the prompt one of the others opened read.

@@ -1,7 +1,7 @@
 //! The git status's built-in menus (ADR 0127): the commit, push, pull and fetch menus (steps
 //! 1b and 2), the stash and branch menus (step 3b), the log menu (step 4) and the pull request
-//! menu (step 5a), each reached from a key of the status, the log menu from a graph's too; and
-//! a graph's filter menu (step 4c), from its `f`.
+//! menu (step 5a), and the merge menu (step 3c), each reached from a key of the status, the log
+//! menu from a graph's too; and a graph's filter menu (step 4c), from its `f`.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; menus are data.
 
@@ -168,6 +168,21 @@ pub(super) const BRANCH: BuiltInMenu = BuiltInMenu {
             ],
         ),
     ],
+    describe: None,
+};
+
+/// Merging another branch into the one checked out (ADR 0127, step 3c), from a git status's
+/// `m`: each head reads the branch in a prompt, then asks.
+pub(super) const MERGE: BuiltInMenu = BuiltInMenu {
+    name: "merge",
+    title: "Merge",
+    groups: &[(
+        "Merge a branch into this one",
+        &[
+            exit("m", "git-merge", "with a merge commit"),
+            exit("s", "git-merge-squash", "squashed, not committed"),
+        ],
+    )],
     describe: None,
 };
 

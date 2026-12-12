@@ -17,6 +17,7 @@
 
 use oso_core::editor::row_text;
 
+use super::merge::MergePlan;
 use super::remote::check_branch;
 
 /// The most bytes of `git worktree list --porcelain -z` read.
@@ -29,6 +30,13 @@ pub(crate) enum BranchRead {
     List,
     /// Whether `name` may be deleted as it is, or asks first.
     PlanDelete { name: String },
+    /// What merging `name`, a remote's if `remote`, into `HEAD` comes to, squashing if
+    /// `squash` (step 3c).
+    PlanMerge {
+        name: String,
+        remote: bool,
+        squash: bool,
+    },
 }
 
 /// What a branch's run does, with the repository's own hooks.
@@ -48,6 +56,8 @@ pub(crate) enum BranchRun {
     Delete { name: String, tip: Option<String> },
     /// Check out the commit `id`, detached, from a graph after a question (step 4b).
     Detach { id: String },
+    /// Merge as `plan` says, after its question (step 3c).
+    Merge(MergePlan),
 }
 
 impl BranchRun {
@@ -59,14 +69,19 @@ impl BranchRun {
             Self::Rename { old, .. } => format!("git branch --move {old}"),
             Self::Delete { name, .. } => format!("git branch --delete {name}"),
             Self::Detach { id } => format!("git switch --detach {}", short(id)),
+            Self::Merge(plan) => plan.title(),
         }
     }
 
-    /// Whether it moves `HEAD`: what is refused while something is stopped (Q6).
+    /// Whether it moves `HEAD`, or merges into it: what is refused while something is stopped
+    /// (Q6).
     pub(crate) fn checks_out(&self) -> bool {
         matches!(
             self,
-            Self::Checkout { .. } | Self::Create { checkout: true, .. } | Self::Detach { .. }
+            Self::Checkout { .. }
+                | Self::Create { checkout: true, .. }
+                | Self::Detach { .. }
+                | Self::Merge(_)
         )
     }
 
@@ -89,6 +104,7 @@ impl BranchRun {
             Self::Rename { old, new } => format!("Renamed {old} to {new}"),
             Self::Delete { name, .. } => format!("Deleted {name}"),
             Self::Detach { id } => format!("Checked out {}, detached", short(id)),
+            Self::Merge(plan) => plan.done(),
         }
     }
 }

@@ -18,6 +18,9 @@
 //!   `y` runs `-D` only while the branch is where the question saw it.
 //! - The graph's `l o` lists the branches the same way, `HEAD` first, for the ref it shows
 //!   (step 4); its answer goes to the graph as the full ref listed, or as typed.
+//! - The merge menu's heads (step 3c) pick a branch the same way, but the one checked out; the
+//!   run thread plans the merge, and a question names it, its tip and where it goes before its
+//!   `y` runs it. A merge is refused while something is stopped (Q6).
 
 use std::sync::Arc;
 
@@ -34,6 +37,7 @@ use crate::commands::vcs::graph::GRAPH_REFS_LIST;
 use crate::git::TrustedRoot;
 use crate::vcs::branch::{self, BranchRead, BranchRun, Branches, DeletePlan};
 use crate::vcs::layout::Built;
+use crate::vcs::merge::MergePlan;
 use crate::vcs::run::RunRequest;
 use oso_core::project::ProjectId;
 
@@ -52,6 +56,10 @@ enum BranchHead {
     Delete,
     /// The ref a graph shows (step 4).
     Graph,
+    /// A branch to merge into the one checked out, squashing if `squash` (step 3c).
+    Merge {
+        squash: bool,
+    },
 }
 
 /// A name a prompt listed, and the ref git is given for it.
@@ -84,12 +92,12 @@ struct Prompted {
     reads: Reads,
 }
 
-/// A forced delete waiting for the `y` to the question `prompt`, asked over `status`.
+/// A forced delete or a merge waiting for the `y` to the question `prompt`, asked over
+/// `status`.
 struct Asked {
     status: BufferId,
     prompt: PromptId,
-    name: String,
-    tip: String,
+    run: BranchRun,
 }
 
 /// A repository's branch heads waiting: a list or a delete's plan from the run thread, a
@@ -98,6 +106,7 @@ struct Asked {
 pub(super) struct Branching {
     listing: Option<(BufferId, BranchHead)>,
     deleting: Option<BufferId>,
+    merging: Option<BufferId>,
     prompt: Option<Prompted>,
     asked: Option<Asked>,
 }
@@ -105,7 +114,7 @@ pub(super) struct Branching {
 impl Branching {
     /// Whether the run thread has a list or a plan to give back.
     pub(super) fn planning(&self) -> bool {
-        self.listing.is_some() || self.deleting.is_some()
+        self.listing.is_some() || self.deleting.is_some() || self.merging.is_some()
     }
 }
 
@@ -131,6 +140,7 @@ impl App {
             BranchAction::Create { checkout } => BranchHead::Create { checkout },
             BranchAction::Rename => BranchHead::Rename,
             BranchAction::Delete => BranchHead::Delete,
+            BranchAction::Merge { squash } => BranchHead::Merge { squash },
             BranchAction::Picked(text) | BranchAction::Named(text) => {
                 return match prompted {
                     Some(wait) => self.branch_answered(index, (&built, buffer), wait.reads, &text),
@@ -139,22 +149,16 @@ impl App {
             }
             BranchAction::Confirmed => {
                 return match asked {
-                    Some(Asked { name, tip, .. }) => {
-                        let run = BranchRun::Delete {
-                            name,
-                            tip: Some(tip),
-                        };
-                        self.run_branch(index, &built, run);
-                    }
+                    Some(Asked { run, .. }) => self.run_branch(index, &built, run),
                     None => self
                         .editor
-                        .message("The delete asked about is gone: b k asks again"),
+                        .message("What was asked about is gone: ask again"),
                 };
             }
         };
         let checks_out = matches!(
             head,
-            BranchHead::Checkout | BranchHead::Create { checkout: true }
+            BranchHead::Checkout | BranchHead::Create { checkout: true } | BranchHead::Merge { .. }
         );
         if checks_out && self.refused_while_stopped(&built) {
             return;
@@ -331,6 +335,16 @@ impl App {
                     self.gits.commits.repos[index].branches.deleting = Some(status);
                 }
             }
+            BranchHead::Merge { squash } => {
+                let read = BranchRead::PlanMerge {
+                    name: picked.name,
+                    remote: picked.remote,
+                    squash,
+                };
+                if self.ask_runner(index, RunRequest::BranchRead(read)) {
+                    self.gits.commits.repos[index].branches.merging = Some(status);
+                }
+            }
             // A start, and a graph's ref, are read by prompts of their own, not picked here.
             BranchHead::Create { .. } | BranchHead::Graph => {}
         }
@@ -362,11 +376,41 @@ impl App {
         let question = branch::delete_question(&name, dropped.as_ref());
         let yes = "git-branch-delete-confirmed";
         if let Some(prompt) = self.ask_bound(&question, yes, ["delete", "keep"]) {
+            let run = BranchRun::Delete {
+                name,
+                tip: Some(tip),
+            };
             self.gits.commits.repos[index].branches.asked = Some(Asked {
                 status,
                 prompt,
-                name,
-                tip,
+                run,
+            });
+        }
+    }
+
+    /// The run thread planned a merge in the repository at `index`: asks before it runs, if
+    /// the person is still where they asked (step 3c).
+    pub(super) fn merge_planned(&mut self, index: usize, plan: Result<MergePlan, String>) {
+        let Some(status) = self.gits.commits.repos[index].branches.merging.take() else {
+            return;
+        };
+        let plan = match plan {
+            Ok(plan) => plan,
+            Err(why) => return self.editor.message(one_line(&why, MAX_SAID)),
+        };
+        if !self.still_at(status) {
+            return self.editor.message("The merge was planned: m asks again");
+        }
+        let verbs = if plan.squash {
+            ["squash", "keep"]
+        } else {
+            ["merge", "keep"]
+        };
+        if let Some(prompt) = self.ask_bound(&plan.question(), "git-merge-confirmed", verbs) {
+            self.gits.commits.repos[index].branches.asked = Some(Asked {
+                status,
+                prompt,
+                run: BranchRun::Merge(plan),
             });
         }
     }
@@ -446,6 +490,13 @@ fn reads_for(head: BranchHead, branches: &Branches) -> (&'static str, &'static s
             pick(first.chain(others()).map(local).take(LISTED).collect())
         }
         BranchHead::Delete => pick(others().map(local).take(LISTED).collect()),
+        BranchHead::Merge { .. } => pick(
+            others()
+                .map(local)
+                .chain(branches.remote.iter().map(remote))
+                .take(LISTED)
+                .collect(),
+        ),
         BranchHead::Graph => {
             let shown = with_head(branches, local, remote);
             (GRAPH_REFS_LIST, "git-graph-of", Reads::Graph { shown })

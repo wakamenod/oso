@@ -464,6 +464,7 @@ pub const MENUS: &[(&str, &str)] = &[
     ("F", "pull"),
     ("f", "fetch"),
     ("l", "log"),
+    ("m", "merge"),
     ("N", "pull-request"),
     ("z", "stash"),
 ];

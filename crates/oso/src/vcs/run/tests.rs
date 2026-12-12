@@ -26,6 +26,7 @@ mod branch;
 mod graph;
 mod head;
 mod lock;
+mod merge;
 mod pr;
 mod remote;
 mod sequence;
@@ -81,6 +82,7 @@ pub(super) fn until_end(got: &mpsc::Receiver<RunReport>) -> (RunEnd, String, boo
             | RunReport::Sources(_)
             | RunReport::Branches(_)
             | RunReport::DeletePlanned { .. }
+            | RunReport::MergePlanned(_)
             | RunReport::Message(_)
             | RunReport::Subjects { .. }
             | RunReport::Discarded(_)

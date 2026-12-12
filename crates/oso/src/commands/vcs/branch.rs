@@ -1,5 +1,6 @@
 //! Source control's commands for branches (ADR 0127, step 3b): the branch menu's heads, the
-//! prompts they open in turn, and the question before a forced delete.
+//! prompts they open in turn, and the question before a forced delete; and the merge menu's
+//! heads and the question before a merge (step 3c).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command asks the host, which lists the
 //! branches and runs git on the repository's own thread. Every command here is `Person`: each
@@ -117,6 +118,24 @@ pub const COMMANDS: &[Command] = &[
         ArgSpec::None,
         delete_confirmed
     ),
+    command!(
+        "git-merge",
+        "In a git status, merge a branch read in a prompt into the one checked out, with a merge commit (the merge menu's `m`).\n\nIt completes over the local branches but the one checked out, then the remotes' ones, and asks first, naming the branch, its commit and how many commits it brings. It runs `git merge --no-ff` on that commit with the message `Merge branch 'NAME'`, and the repository's hooks. A conflict stops it: resolve each file, `s` stages it, `C-c C-c` goes on and `C-c C-k` aborts. It is refused while a merge, rebase, cherry-pick, revert or `git am` is stopped, and once `HEAD` or the branch moved since the question.",
+        ArgSpec::None,
+        merge
+    ),
+    command!(
+        "git-merge-squash",
+        "In a git status, squash a branch read in a prompt into the index of the one checked out (the merge menu's `s`).\n\nIt asks first, then runs `git merge --squash`: the branch's changes are staged and nothing is committed; `c c` commits them. A conflict leaves its files to resolve and stage, with no merge to abort.",
+        ArgSpec::None,
+        merge_squash
+    ),
+    command!(
+        "git-merge-confirmed",
+        "Merge or squash the branch the question before it named, after `y` to it.",
+        ArgSpec::None,
+        merge_confirmed
+    ),
 ];
 
 fn ask(ctx: &mut Ctx<'_>, action: BranchAction) -> Result<(), CommandError> {
@@ -164,6 +183,21 @@ fn picked(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn named(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let answer = answer(ctx)?;
     ask(ctx, BranchAction::Named(answer))
+}
+
+fn merge(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, BranchAction::Merge { squash: false })
+}
+
+fn merge_squash(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, BranchAction::Merge { squash: true })
+}
+
+fn merge_confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    if !ctx.confirmed() {
+        return Err(CommandError::new("No merge was asked about: m asks"));
+    }
+    ask(ctx, BranchAction::Confirmed)
 }
 
 fn delete_confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
