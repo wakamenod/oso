@@ -6,6 +6,7 @@
 use std::ffi::OsStr;
 use std::fs;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use oso_platform::process::Executable;
 
@@ -32,6 +33,10 @@ esac
 exit 0
 "#;
 
+/// The limit of each run of the stand-in, whose limit is not what is looked at: its first start
+/// can take seconds on a loaded macOS, which checks a new executable, past git's own limit.
+const ROOM: Duration = Duration::from_secs(60);
+
 /// A stand-in git in a directory of its own, going as `mode` says.
 struct Bench {
     dir: PathBuf,
@@ -51,7 +56,8 @@ impl Bench {
         fs::create_dir(&hooks).unwrap();
         let git = Git::new(&dir, &hooks)
             .unwrap()
-            .with_executable(Executable::absolute(link).unwrap());
+            .with_executable(Executable::absolute(link).unwrap())
+            .with_limit(ROOM);
         Bench {
             dir,
             git,

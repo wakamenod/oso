@@ -302,33 +302,43 @@ mod runs {
             "x",
         );
         assert!(run_within(&invented, ROOM).is_err());
-        let slow = scratch.ask(scratch.claude("cat > /dev/null; sleep 30 & wait"), "x");
+        // A child that holds the output open long past the bound: the run ends at its limit,
+        // killing it, rather than waiting for it. The bound leaves room for the stand-in's first
+        // start, which a loaded macOS can take seconds over; the words say the limit ended it.
+        let slow = scratch.ask(scratch.claude("cat > /dev/null; sleep 300 & wait"), "x");
         let started = Instant::now();
         assert_eq!(
             run_within(&slow, Duration::from_secs(1)),
             Err("no answer in 1 s".into())
         );
         assert!(
-            started.elapsed() < Duration::from_secs(10),
-            "killed at its limit"
+            started.elapsed() < ROOM,
+            "killed at its limit, not waited for"
         );
     }
 
     #[test]
     fn an_exit_stops_a_tidy_at_once() {
         let scratch = Scratch::new("stop");
-        let ask = scratch.ask(scratch.claude("cat > /dev/null; exec sleep 30"), "x");
+        // It says when it runs: its first start can take seconds on a loaded macOS, which is
+        // not what is timed here.
+        let ready = scratch.0.join("ready");
+        let body = format!(": > '{}'; cat > /dev/null; exec sleep 30", ready.display());
+        let ask = scratch.ask(scratch.claude(&body), "x");
         let running = std::sync::Arc::clone(&ask.running);
-        let started = Instant::now();
-        let run = std::thread::spawn(move || run_within(&ask, Duration::from_secs(20)));
-        while !running.lock().unwrap().started() {
+        let run = std::thread::spawn(move || run_within(&ask, ROOM));
+        let waited = Instant::now();
+        while !(running.lock().unwrap().started() && ready.exists()) {
             if run.is_finished() {
-                panic!("the run ended before its child was seen: {:?}", run.join());
+                panic!("the run ended before its child ran: {:?}", run.join());
             }
+            assert!(waited.elapsed() < ROOM, "its child never ran");
             std::thread::sleep(Duration::from_millis(10));
         }
+        let stopped = Instant::now();
         crate::sessions::oneshot::stop(&running);
         assert_eq!(run.join().unwrap(), Err("oso stopped it".into()));
-        assert!(started.elapsed() < Duration::from_secs(5));
+        // At once: long before its child's 30 s, and the run's own limit, would end it.
+        assert!(stopped.elapsed() < Duration::from_secs(5));
     }
 }
