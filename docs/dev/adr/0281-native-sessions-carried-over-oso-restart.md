@@ -1,0 +1,352 @@
+# 0281. Native sessions carried over `oso-restart`: their pipes handed over, their turns going on
+
+- Status: Accepted
+- Date: 2026-12-12
+
+## Context
+
+- A native session is `claude -p` with stream-json on its standard input and output, a pipe
+  child started through `oso-platform::process` ([ADR 0165](0165-native-claude-sessions-the-route.md)).
+  Its permission, question and plan asks come on its own stream as `can_use_tool`
+  ([ADR 0195](0195-a-native-sessions-requests-over-its-own-stream.md)).
+- `oso-restart` ([ADR 0133](0133-keeping-terminals-over-an-update.md)) already keeps terminals:
+  the instance going stops reading each PTY, and hands a second descriptor of each master to the
+  new instance over the private socket pair with `SCM_RIGHTS` (`carry/fds.rs`, `carry/going.rs`
+  step 3). The new instance reads only once the instance going has gone. A TUI session in a
+  terminal so keeps its turn, and its `oso mcp` bridge finds the new instance through the
+  follows record (`channel/mcp/follows.rs`).
+- A native session does not. ADR 0165 part 4b makes the restart wait until every native session
+  is idle and no card is open (`app/sessions/hosting/native/holds.rs`, `app/restart/wait.rs`).
+  Part 4c then ends each process (input closed, `SIGTERM` to its group, `SIGKILL` after 5 s;
+  `app/sessions/hosting/native/restarting.rs`), and the new instance runs `--resume`, carrying
+  the id, mode, model and effort (`carry/natives.rs`). Part 4b's amendment asks first about
+  background work, which the end kills. Q8 (a) said passing the pipes "comes later if wanted".
+- The cost, seen daily: a restart after an install waits for every agent's turn, which an
+  orchestrator's sessions may keep busy for a long time; a card left open holds it; and the
+  background shells and monitors a turn started are killed.
+- The romacs survey (oso-2's `romacs-survey-report.md`, section 1; romacs is GPL-3.0, read only,
+  nothing copied) compared two designs. (A) hands the pipes over at the restart, with no new
+  process. (B) keeps a host process per session that outlives the editor, which survives a crash
+  too but reopens ADR 0133's rejected option B (a process holding the person's full authority
+  while no oso runs, its own socket trust, its own update problem). The author chose (A) first
+  (2026-12-12, through oso-2's orchestrator). (B) may come later and is not decided here.
+- The survey also ran romacs's MCP relay: a call caught by an editor's restart is answered
+  "outcome unknown" if it was sent, and held, then "not executed", if it was made in the gap
+  (`crates/romacs-mcp/src/reconnect.rs:1-60` in romacs). oso's bridge today fails both with a
+  broken connection, and its agent cannot tell a call that ran from one that did not.
+
+### What was checked against `main` (1cd4815bd)
+
+- The survey's oso facts hold. Places that moved or were not named: the reader is
+  `sessions/stream.rs` (`oso-native-read` reads standard output with a blocking `BufReader`;
+  `oso-native-write` owns standard input; `oso-native-err` keeps stderr's end); the exit's kill
+  is `App::kill_native_sessions` (`hosting/native/end.rs`); the state is at version 6, and a field
+  that guards a security property bumps it (ADR 0133, "Versions"; `carry/tests/keys.txt`).
+- `system/init` comes with each turn, so a process carried mid-turn sends none until its next one.
+- `--include-partial-messages` is on: a block streams by deltas, and the whole message finds its
+  row again by its message id (`native/rows.rs`).
+- A request carries at most `ControlStream::MAX_FDS` (64) descriptors. A native session needs
+  three.
+- The PTY reader waits with `poll` and a wakeup pipe (`oso-platform` `process/pty/unix.rs`), so
+  an export can stop it between reads. The native reader has no such wait: it blocks in `read`.
+- A carried terminal's process is no child of the new instance: it is known by its id and its
+  start time (`oso-term` `thread/handoff.rs`, `process::start_time`), as a bridge's slot is (ADR
+  0121, "A bridge slot is kept for its first process, as amended").
+
+## Decision
+
+`oso-restart` hands each running native session's three pipes to the new instance, as it hands
+PTY masters. The `claude` process is the same one before and after; its turn, its open card and
+its background work go on. `--resume` stays only as the fallback.
+
+### 1. What the person sees
+
+- `M-x oso-restart` with a turn under way, or a card open, no longer waits for it. The new window
+  shows each carried session in its window (ADR 0165 part 4c-2), its earlier rows read again from
+  Claude Code's transcript (part 5a), then one note, "Carried over oso-restart.", and the turn
+  goes on: the spinner, the status line, the next rows.
+- A reply that was streaming at the moment of the restart shows whole once its message ends, not
+  delta by delta (question 7).
+- A card that was open shows again, with the same choices; answering it lets the turn go on.
+  Nothing answers it while no oso reads.
+- Part 4b's question about background work is not asked for a carried session: its background
+  work keeps running.
+- What still holds the restart, briefly, is in section 3. A draft or a queued message still
+  refuses it (ADR 0165 Q4-4).
+- When something fails, the echo area says which fallback was taken (section 6).
+- An agent in a carried session sees its oso tool calls caught in the gap answered as section 7
+  says.
+
+### 2. The instance going
+
+- **Which sessions.** Every native session whose `claude -p` runs, idle or not, that is not held
+  (section 3) and was given a message. One given no message is ended as today.
+- **Stopping the reader at a line boundary.** The reader waits for its pipe with a wakeup, as the
+  PTY reader does (`oso-platform`, section 8). The export asks each stream to pause. The reader
+  stops after a whole line, never part way through one, and hands on, through the same delivery
+  as its events, a `Paused` report with the bytes it read past that line (`rest`). The UI thread
+  has then applied every event before it. A pause not reached within the export's time, or a
+  `rest` over 1 MiB, stops the restart (question 3).
+- **The writer** writes what waits in its queue, then gives back standard input. A queue not
+  drained within the export's time stops the restart (question 3).
+- **The error reader** pauses the same way. What it kept of stderr's end stays here.
+- **The state** gains an optional field, `native_carried[]`, written by `carry` (one entry a
+  session, at most 64), with what the new instance cannot read again from the transcript:
+  - the session id, the process's id and start time, and its bridge's id and start time (the
+    ADR 0121 slot, as `terminals[].session.bridge`);
+  - the turn: under way or not, since when, and whether it compacts;
+  - the permission mode the process has now, as its stream last said (not the next start's,
+    `ModeState::carried`), the model and effort in use, and ADR 0181's remote state as it is;
+  - the last `system/init`'s fields that `wire::Init` keeps, and what the control layer kept of
+    `initialize` (its commands and models; nothing of the account);
+  - the next control request id, so that the new instance never reuses one;
+  - each open `can_use_tool`: its request id and the request's line as the CLI wrote it, sent as
+    a piece (`carry::pieces`), never what the card drew. The new instance makes the card again
+    from it, with ADR 0195's reader and rules;
+  - the texts oso sent that the CLI has not replayed yet (at most `MAX_WAITING`), so that their
+    replay is still the person's message (`Rows::sent`);
+  - the to-do strip's items and the background task count;
+  - `rest`, as a piece.
+- **The descriptors** go after the masters, in a new step of the order, `take-pipes`: standard
+  input, output and error of each entry, in the entry's order, at most 21 sessions (63
+  descriptors) a request. `oso dev`'s supervisor relays them the same way (`dev/restart.rs`): the
+  two orders stay one.
+- **The exit** leaves out of its kill every session whose pipes the new instance said it holds.
+  The instance going then closes its own copies by exiting.
+- **A restart that stays here** after the pause, for any reason, resumes each paused stream: the
+  reader goes on from `rest`, the writer takes its queue back, and nothing was lost. The new
+  instance drops the pipes it took, closing its copies only.
+
+### 3. What still holds the restart (amends ADR 0165 part 4b)
+
+- A turn under way, and a card open (`busy`), no longer hold it.
+- What still holds it, as each ends by itself in seconds and cannot be carried part way: a
+  process starting; an interrupt (its resume); a switch to or from the TUI; a stop oso is making;
+  a send that waits for a dictation's fix; a side question (`/btw`) under way; and a control
+  request oso sent and the CLI has not answered (a mode, a model, `get_usage`).
+- The wait itself, its echo, `C-g` and its 2 s hold are part 4b's, unchanged.
+
+### 4. The new instance
+
+- **It says it can.** Its `hello` adds `native_pipes: 1`. Only then does the instance going carry
+  native sessions (section 6, version skew).
+- **It holds the pipes** once `take-pipes` came, and reads nothing until the instance going has
+  gone, as for the masters (ADR 0133 step 2, order step 5). One instance reads each pipe at a time.
+- **Each entry is checked:** the record of sessions has the id as a native session with its
+  buffer; the process with that id still has the start time carried; and the three descriptors are
+  pipes. An entry that fails is not adopted: the new instance closes its copies, sends the process
+  `SIGTERM` if its start time still matches, and resumes the session with `--resume` as part 4c
+  does, saying why.
+- **Adopting.** The session's buffer reads its earlier rows from the transcript as part 5a does,
+  on `oso-native-past`, within its time. Then `rest`, then the stream, are read as any stream, by
+  a reader that knows the process only by id and start time (section 8). A message or a call whose
+  id the rows already show from the transcript is not shown again, by part 5b's ids; a delta
+  whose block began before the restart is dropped (question 7). The carried state sets the turn,
+  mode, model, effort, init, remote state, strip and the next request id.
+- **Cards.** Each carried `can_use_tool` is read again as if it had just come, and its card shown.
+  Its answer goes to the same process by the same request id.
+- **Trust.** Nothing new runs: the process runs already. Its trust was judged at its start; the
+  restart does not judge it again. A carried session whose project is no longer trusted is still
+  carried, as a carried terminal is.
+- **Its end.** The reader sees standard output end, then looks every 20 ms until the process
+  with that id and start time has gone, and says the end with no status (the new instance cannot
+  reap it: it is no child of it). It signals nothing of what is left of the group once the leader
+  has gone (question 6).
+- **A stop or an interrupt** signals the process, or its group while its leader is the process
+  carried, checking the start time just before.
+
+### 5. The agent channel and the bridge (amends ADR 0085, notes ADR 0121)
+
+- The agent channel is off during the restart and comes back as ADR 0133 says. Reach is unchanged:
+  `oso-restart` is `Person`, and an agent-asked restart stays as ADR 0230 gates it.
+- **A call oso had not started** when its channel stops is answered "not executed: oso is
+  restarting; call again" rather than having its connection cut.
+- **The bridge (`oso mcp`)**:
+  - A call written to oso that gets no response because the connection broke is answered, as an
+    error, "outcome unknown: oso restarted while this call ran. Look at the state before calling
+    it again." It is never sent again by the bridge.
+  - A call made while the bridge cannot connect is held, and connecting is tried again every
+    250 ms, for up to 20 s while a restart is likely (the instance it knew still runs, or a
+    follows record names one that does), else 2 s. If it connects, the call goes; if not, it is
+    answered "not executed: oso is restarting; call again shortly."
+  - `initialize`, `ping` and `tools/list` are answered by the bridge itself as today, and the tool
+    list does not change in the gap.
+  - No file is written to mark a restart: the follows record and the process ids say enough.
+- A carried native session's bridge keeps its slot (ADR 0121): the state carries its id and start
+  time, as for a terminal's session.
+
+### 6. Failures and version skew
+
+- **The new oso does not say `native_pipes`** (an older build): the instance going stops it, as a
+  refused version is stopped, and goes back to waiting as part 4b does, saying "the new oso cannot
+  take a running session over: oso-restart waits for claude: NAME to be idle". Once idle, it
+  restarts the way of today (part 4c): ends, carries `native_resumes`, and the new one resumes.
+  With no native session running, it restarts at once.
+- **An older instance going** never carries pipes: the new instance reads `native_resumes` as
+  today.
+- **Something fails before the new instance holds the pipes** (it does not start, refuses the
+  state, a pause or a writer not done in time): the restart stays here and says why, and every
+  stream reads again (question 3). No turn is ended.
+- **The process ends in the gap:** the new instance finds its output ended at once, and resumes
+  it with `--resume` as part 4c does, saying "claude ended during oso-restart: resumed".
+- **The new instance crashes after the old one has gone:** the pipes' oso ends close with it, and
+  each `claude` ends as it would if oso crashed today, as a carried terminal does. Option (B) is
+  what would survive it.
+- **The bridge is the old binary** for the life of a carried process, as it is for a carried
+  terminal's `claude`. An older bridge fails calls in the gap as today.
+- **No `STATE_VERSION` bump (question 8).** The new field carries security properties (the mode, the
+  remote state, an open ask), but only a reader that said `native_pipes` is sent it, so no older
+  build can drop them. `keys.txt` records the field at version 6.
+
+### 7. Security (REVIEW.md)
+
+- **The pipes are the person's full authority** over the session. They go only over the private
+  pair to the parent's own child, or through `oso dev`'s supervisor, exactly as PTY masters do
+  (ADR 0133's T-socket does not arise). Nothing listens.
+- **T-keep still does not arise:** while no oso runs, only the `claude` process itself holds its
+  pipes, as a terminal's program holds its PTY. No host process is added (option (B) stays
+  rejected, ADR 0133).
+- **No pid is signalled on its id alone:** every signal checks the start time just before. The
+  group is signalled only while its leader is the process carried (question 6).
+- **A carried ask is made again from the CLI's own line,** with the same reader and limits as a
+  live one, so the state cannot make a card show other than what the CLI asked. The state comes
+  only from the parent.
+- **The mode carried is the process's own.** The host shows what the CLI has, never a mode that
+  asks less.
+- **No new process path, no network, no new file written.** The transcript is read as part 5a reads
+  it.
+
+### 8. Code
+
+- `oso-platform::process`: a process known by id and start time (`Carried`: `signal`,
+  `signal_group` while it is the leader, `ended`); and the PTY's wait with a wakeup, made to serve
+  any readable descriptor. Both reuse the existing `poll` and `kill` call sites: no new `unsafe`
+  block is expected, but two are moved. No kqueue: polling every 20 ms after the end of output
+  costs nothing while the process runs (question 6).
+- `sessions/stream.rs`: `Stream` over either a child or a carried process; pause, resume and
+  adopt.
+- `carry`: `native_carried` (field, pieces, `take-pipes`, the batching), `hello`'s capability, both
+  orders.
+- `app/sessions/hosting/native`: holds narrowed, pause before export, the exit's kill, adopt,
+  fallbacks.
+- `channel/mcp` and `channel/server`: the gap's outcomes.
+- No new crate, no new crate edge, no new public trait. New public items in `oso-platform` (above).
+
+### Steps
+
+Each is one PR; sizes are rough, with tests.
+
+- **P0 (this ADR, and probes).** Two probes with the real CLI against a stub of the Messages API
+  on 127.0.0.1, with no login (see "P0, as measured"): (P1) a turn whose standard output is not
+  read for 30 s, then read by another process, loses and repeats no line; (P2) a `can_use_tool`
+  left unanswered for 5 min, then answered by another process, is still taken. The order of a
+  line's transcript write and its stdout line needs no probe: section 4 removes duplicates by id
+  in either order, and step 6's flows cover oso's side. Docs only. **S.**
+- **1. `oso-platform`: a carried process and a wait with wakeup.** **S** (~250 lines).
+- **2. The bridge's gap outcomes**, and "not executed" from a channel that stops. Independent of
+  the rest; it helps a terminal's TUI session today. **S–M** (~350).
+- **3. `Stream`: pause, resume, adopt, end without a child.** **M** (~500).
+- **4. `carry`: the field, `take-pipes`, the capability, both orders.** **M** (~600).
+- **5a. The new instance adopts** (says `native_pipes` only from here). **M–L** (~700).
+- **5b. The instance going carries**: holds narrowed, the pause, the exit's kill, the skew
+  fallback. **M** (~500).
+- **6. End-to-end flows** with the stand-in `claude`: a turn across `oso-restart`; a card answered
+  in the new instance; a process that ends in the gap; an older new instance (a dev hook that drops
+  `native_pipes`) waiting for idle; a bridge call in the gap. Docs: `architecture.md`, ADR 0165's
+  status line. **M** (~500).
+
+## P0, as measured
+
+Measured on 2026-12-12 with CLI 2.1.346 on macOS, against a throwaway stub of the Messages API on
+127.0.0.1. No login was used: a dummy `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` pointing at the
+stub, a scratch `CLAUDE_CONFIG_DIR` and directory (mode 0700), and
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING` and
+`DISABLE_AUTOUPDATER` set. The CLI looked for keychain items named after the scratch directory;
+a `security` stand-in first on `PATH` refused each lookup, so the keychain was never read. The CLI
+ran with ADR 0165's arguments and `--permission-prompt-tool stdio`. The stub and its files were
+deleted afterwards.
+
+- **P1: output left unread, then read by another process.** The stub streamed a reply of 600
+  numbered text deltas, one every 50 ms. The probe read up to the first delta, kept the 488
+  bytes its buffer held past that line (the `rest`), and read nothing for 30 s. It then passed
+  duplicates of standard input and output to a second process and closed its own copies. The
+  second process read on, and once the turn's `result` came, sent a second message on the input
+  it was given, which got its own `result`. Across the first reader, the `rest` and the second
+  reader, all 621 lines (560 KB, far beyond a pipe's buffer) parsed, and each of the 600 deltas
+  came exactly once. The whole message held all 600, and the CLI exited 0 when the input closed.
+  The stub finished sending 34 s after it started, during the pause: the CLI kept reading the
+  API while its output was blocked, holding what it had not written yet. It neither failed nor
+  timed out.
+- **P2: an ask left open, then answered by another process.** The stub's reply asked to `Write`
+  a file in the scratch directory. A `can_use_tool` came (`tool_name`, `input`, `tool_use_id`,
+  `description`, `display_name`, `permission_suggestions`). The probe answered nothing for 300 s,
+  and the process stayed alive and quiet. Then a second process, given duplicates of the pipes,
+  answered `allow` with the same request id. The CLI wrote the file, sent the tool's result to
+  the stub, ended the turn with `result` and exited 0. The CLI writes the answer back to its
+  output as a `control_response` line before the tool's result, which the new instance's reader
+  has to take as the stream's own.
+- **Not measured:** an ask left open for longer than 5 min; a real model's API stream; an output
+  left unread for longer than 30 s.
+
+## Changes to accepted ADRs
+
+- **ADR 0165, "Across an oso restart or update (Q8)" and Q8 (a):** "passing the pipes to the new
+  oso … is not done; it may come later" is done now. A running native session is carried, not
+  ended; "a turn in progress or a waiting card delays the restart" no longer holds.
+- **ADR 0165, part 4b:** a turn under way and a card open no longer hold the restart (section 3).
+  Its amendment "`oso-restart` asks about background work" holds only for a session not carried.
+- **ADR 0165, part 4c:** ending and resuming is the fallback only (section 6), and what an older
+  new instance gets.
+- **ADR 0133:** the pair carries native pipes after the masters, in `take-pipes`, under the same
+  rules (one reader at a time, the exit waits, a stay gives them back). T-keep and the rejection
+  of option B stand.
+- **ADR 0195:** an open request travels in the state and is shown again in the new instance.
+- **ADR 0085:** the bridge's outcomes for a call caught by a restart (section 5).
+
+## Consequences
+
+- A restart after an install no longer waits for agents, and loses no turn or background work.
+- Two instances share more state: a field of the native host that matters across the gap has to
+  be named in `native_carried` and pinned in `keys.txt`, or it is lost at the restart.
+- The new instance runs a process it cannot reap and gets no exit status for. Its end shows no
+  status.
+- A crash still ends every session's reader. Only option (B) would change that.
+
+## Alternatives considered
+
+- **(B) A host process per session that outlives oso** (romacs's design). It also survives a
+  crash and a quit, but holds the person's full authority while no oso runs, needs socket trust
+  of its own and has its own update problem: ADR 0133's rejected option B. Not now; its own ADR if
+  crash survival becomes the priority. Section 8's carried process and section 5's gap outcomes
+  would serve it as they are.
+- **Carry the rows instead of reading the transcript again.** Faster and exact, but a new
+  serialized form of every row type to keep in step, and ADR 0165 Q4-3 chose not to carry rows.
+- **Keep waiting for idle, and only resume faster.** No change for the case that costs.
+- **Bump `STATE_VERSION`** (question 8 (b)). It would make every restart to an older build refuse,
+  where the capability makes it fall back to today's way.
+
+## Questions
+
+The author chose the recommended answer, (a), on each, and accepted this ADR with its gates (the
+bridge's gap outcomes, the kill changes, `oso-platform`'s new public items and step 6's flows),
+on 2026-12-12, through oso-2's orchestrator. The options are kept as they were put.
+
+1. **Which sessions are carried.** (a) Every running one, idle too: no new process, background
+   work kept, one path. (b) Only those a turn or a card would hold; idle ones resumed as today.
+2. **What still holds the restart.** (a) Section 3's list; a draft or a queued message still
+   refuses it (Q4-4), the queue carried later if wanted. (b) Carry the queue now too.
+3. **A session that cannot be handed over** (pause or writer not done in time, `rest` over 1 MiB).
+   (a) The whole restart stays here and says why; nothing is lost. (b) That session is ended and
+   resumed, losing its turn.
+4. **An older new oso.** (a) Stop it, wait for idle as today, then restart today's way. (b) End
+   the sessions mid-turn and resume them.
+5. **The bridge's hold.** (a) 20 s while a restart is likely, 2 s otherwise, no marker file.
+   (b) romacs's 30 s, stretched by a marker file oso writes (a new file written).
+6. **What is left of a carried process's group once it ended by itself.** (a) Not signalled: once
+   the leader has gone, its group id cannot be told from a new one; leftovers live on, as after a
+   crash. (b) A kqueue exit watch (a new `unsafe` site) to signal it sooner, which narrows but does
+   not close the race, as launchd reaps the leader at once.
+7. **A reply streaming at the restart.** (a) It shows whole when its message ends. (b) Carry the
+   partial row so it keeps streaming.
+8. **The state version.** (a) No bump: the capability in `hello` keeps the field from older
+   readers. (b) Bump to 7.
