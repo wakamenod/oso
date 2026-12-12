@@ -1,6 +1,8 @@
 //! The key sequence `describe-key` reads, which resolves as a key that runs would, through a
 //! terminal's routing first and then the active keymaps, runs nothing and sends nothing, and
 //! is described in `*Help*` or the echo area (ADR 0150). Where secrets may be it reads nothing.
+//! `describe-bindings` and `describe-mode` list the keys of the keymaps active now in the same
+//! `*Help*` (ADR 0284, in `layers`).
 //!
 //! Must not depend on: `app` or winit.
 
@@ -13,14 +15,21 @@ use oso_core::keymap::{Resolution, display_keys};
 use super::Dispatcher;
 use super::lossage::typing_in_secret;
 use super::shown::masked;
-use crate::commands::help::{DESCRIBE_KEY, SECRET, show_internal};
+use crate::commands::help::{
+    DESCRIBE_BINDINGS, DESCRIBE_KEY, DESCRIBE_MODE, SECRET, show_internal,
+};
+
+mod layers;
 
 /// The internal buffer `describe-key` describes in.
 const HELP: &str = "*Help*";
 
-/// `describe-key`, and the sequence it reads.
+/// `describe-key`, and the sequence it reads, `describe-bindings` and `describe-mode`, and the
+/// `*Help*` they all show.
 pub(super) struct DescribeKey {
     command: Option<CommandId>,
+    bindings: Option<CommandId>,
+    mode: Option<CommandId>,
     /// The keys read so far, while it reads.
     reading: Option<Vec<KeyPress>>,
     buffer: Option<BufferId>,
@@ -30,6 +39,8 @@ impl DescribeKey {
     pub(super) fn new(registry: &Registry) -> Self {
         Self {
             command: registry.lookup(DESCRIBE_KEY),
+            bindings: registry.lookup(DESCRIBE_BINDINGS),
+            mode: registry.lookup(DESCRIBE_MODE),
             reading: None,
             buffer: None,
         }
@@ -61,13 +72,20 @@ impl Dispatcher {
         self.describe.reading.is_some()
     }
 
-    /// Starts reading if `id`, which ran without an error, is `describe-key`. Returns whether
-    /// it was.
-    pub(super) fn answer_describe_key(&mut self, id: CommandId) -> bool {
-        if Some(id) != self.describe.command {
+    /// Answers `id`, which ran without an error, if it is one of the describe commands:
+    /// `describe-key` starts reading, and `describe-bindings` and `describe-mode` show their
+    /// keys. Returns whether it was one.
+    pub(super) fn answer_describe(&mut self, id: CommandId, editor: &mut Editor) -> bool {
+        let id = Some(id);
+        if id == self.describe.command {
+            self.describe.reading = Some(Vec::new());
+        } else if id == self.describe.bindings {
+            self.show_layers(editor, layers::Scope::Bindings);
+        } else if id == self.describe.mode {
+            self.show_layers(editor, layers::Scope::Mode);
+        } else {
             return false;
         }
-        self.describe.reading = Some(Vec::new());
         true
     }
 

@@ -8,8 +8,8 @@
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
 //! and asks the host, which runs git on the status's thread. What a line names is the host's: a
 //! command says which lines it means, and the host reads its table, never the text. Every
-//! command that makes the host run git, or opens a file, is `Person` (ADR 0085); moving and the
-//! keys' list are `Look`.
+//! command that makes the host run git, or opens a file, is `Person` (ADR 0085); moving is
+//! `Look`. `?` runs `describe-mode`, which lists the keys the keymaps bind now (ADR 0284).
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
@@ -30,9 +30,6 @@ pub mod stash;
 /// Why a restricted project gets no status (ADR 0127, "Restricted projects").
 pub(crate) const RESTRICTED: &str =
     "The status runs git, which this project is not trusted to run: M-x trust-project";
-
-/// What the buffer `git-status-keys` shows is named.
-const KEYS_BUFFER: &str = "*Git keys*";
 
 macro_rules! command {
     ($name:literal, $doc:literal, $reach:ident, $args:expr, $run:ident) => {
@@ -140,17 +137,10 @@ pub const COMMANDS: &[Command] = &[
         ArgSpec::None,
         up_section
     ),
-    command!(
-        "git-status-keys",
-        "Show the keys of a git status, each with what its command does, in `*Git keys*`.",
-        Look,
-        ArgSpec::None,
-        status_keys
-    ),
 ];
 
 /// The keys of a git status and their commands, as magit's, which `bindings` binds in the
-/// status's keymap and `git-status-keys` lists.
+/// status's keymap.
 pub const KEYS: &[(&str, &str)] = &[
     ("TAB", "git-toggle"),
     ("s", "git-stage"),
@@ -170,7 +160,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("M-p", "git-previous-sibling"),
     ("^", "git-up-section"),
     ("q", "quit-window"),
-    ("?", "git-status-keys"),
+    ("?", "describe-mode"),
 ];
 
 /// The project `C-x g` and `C-x v l` show: the status's or the graph's when the selected window
@@ -466,26 +456,6 @@ fn up_section(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     move_by(ctx, 1, parent_head, parent_head)
 }
 
-fn status_keys(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    super::not_in_prompt(ctx)?;
-    let text = keys_text();
-    let shown = ctx
-        .editor
-        .buffer_named(KEYS_BUFFER)
-        .filter(|id| ctx.editor.buffer(*id).is_some_and(|b| b.is_internal()));
-    let id = match shown {
-        Some(id) => id,
-        None => ctx
-            .editor
-            .add_internal_buffer(KEYS_BUFFER, Mode::Fundamental),
-    };
-    ctx.editor.set_internal_text(id, &text);
-    let window = ctx.editor.window().id();
-    ctx.editor.show_in(window, id);
-    ctx.request_redraw();
-    Ok(())
-}
-
 /// The menus a git status's keys open, as `(keys, menu)`.
 pub const MENUS: &[(&str, &str)] = &[
     ("b", "branch"),
@@ -497,38 +467,6 @@ pub const MENUS: &[(&str, &str)] = &[
     ("N", "pull-request"),
     ("z", "stash"),
 ];
-
-/// The first line of the doc of the source-control command `name`, if it is one.
-fn summary_of(name: &str) -> Option<&'static str> {
-    let all = COMMANDS.iter().chain(commit::COMMANDS);
-    let all = all.chain(discard::COMMANDS).chain(remote::COMMANDS);
-    let all = all.chain(sequence::COMMANDS).chain(stash::COMMANDS);
-    let all = all.chain(branch::COMMANDS).chain(graph::COMMANDS);
-    let all = all.chain(blame::COMMANDS);
-    let all = all.chain(pr::COMMANDS).chain(pr::create::COMMANDS);
-    let mut all = all.chain(pr::issue::COMMANDS);
-    let found = all.find(|command| command.name == name)?;
-    found.doc.lines().next()
-}
-
-/// What `*Git keys*` says: each key, and its command's name and summary.
-fn keys_text() -> String {
-    let mut text = String::from("Keys in a git status\n\n");
-    for (keys, name) in KEYS {
-        let summary = summary_of(name);
-        // `q` is the buffers' own `quit-window`.
-        let summary = match (*name, summary) {
-            ("quit-window", _) => "Leave the status, showing the buffer shown before it.",
-            (_, summary) => summary.unwrap_or_default(),
-        };
-        text.push_str(&format!("{keys:<6}{name:<24}{summary}\n"));
-    }
-    for (keys, menu) in MENUS {
-        text.push_str(&format!("{keys:<6}{menu} menu\n"));
-    }
-    text.push_str("\nC-x g shows the status from any buffer of the project; C-x k kills it.\n");
-    text
-}
 
 #[cfg(test)]
 mod tests;

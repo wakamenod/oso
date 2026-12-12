@@ -173,13 +173,7 @@ fn m_ret_asks_for_the_row_s_own_side_whatever_the_prefix() {
 }
 
 #[test]
-fn ret_is_bound_and_listed_in_the_review_s_keys() {
+fn ret_is_bound_in_the_review_s_keys() {
     assert!(super::super::KEYS.contains(&("RET", "review-visit")));
     assert!(super::super::KEYS.contains(&("M-RET", "review-visit-side")));
-    let listed = super::super::keys::keys_text("t", super::super::KEYS, "f");
-    assert!(listed.contains("review-visit"), "{listed}");
-    assert!(
-        listed.contains("Open the file of the review's line"),
-        "{listed}"
-    );
 }

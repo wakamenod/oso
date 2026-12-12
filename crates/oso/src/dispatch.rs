@@ -393,7 +393,7 @@ impl Dispatcher {
                 editor.end_undo_group();
                 // `session-help` says the keys the dispatcher holds (ADR 0132).
                 self.keymaps.session_help.answer(id, editor);
-                let _ = self.answer_view_lossage(id, editor) || self.answer_describe_key(id);
+                let _ = self.answer_view_lossage(id, editor) || self.answer_describe(id, editor);
                 self.image_yanks.note(id, self.from_socket);
             }
             Err(ExecuteError::Failed { error, .. }) => {
@@ -633,6 +633,8 @@ mod cursor_tests;
 mod date_prompt_tests;
 #[cfg(test)]
 mod defun_tests;
+#[cfg(test)]
+mod describe_tests;
 #[cfg(test)]
 mod dictation_tests;
 #[cfg(test)]

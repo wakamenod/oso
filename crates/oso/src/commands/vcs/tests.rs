@@ -202,24 +202,6 @@ fn the_status_needs_a_trusted_project() {
 }
 
 #[test]
-fn the_keys_list_names_every_key_with_its_commands_summary() {
-    let text = super::keys_text();
-    for (keys, name) in super::KEYS {
-        assert!(text.contains(keys) && text.contains(name), "{keys} {name}");
-        let own = (super::COMMANDS.iter())
-            .chain(super::commit::COMMANDS)
-            .chain(super::discard::COMMANDS)
-            .chain(super::remote::COMMANDS)
-            .chain(super::sequence::COMMANDS)
-            .chain(super::stash::COMMANDS)
-            .chain(super::branch::COMMANDS)
-            .chain(super::graph::COMMANDS)
-            .any(|command| command.name == *name);
-        assert!(own || *name == "quit-window", "{name} has no summary");
-    }
-}
-
-#[test]
 fn the_keys_of_what_is_stopped_are_those_its_messages_name() {
     use crate::vcs::sequence::Step;
     for (step, name) in [
@@ -251,7 +233,6 @@ fn each_command_has_the_reach_it_needs() {
                 | "git-next-sibling"
                 | "git-previous-sibling"
                 | "git-up-section"
-                | "git-status-keys"
         );
         // Anything that makes the host run git or open a file is the person's (ADR 0085).
         let want = if looks { Reach::Look } else { Reach::Person };

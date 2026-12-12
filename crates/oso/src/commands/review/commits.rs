@@ -30,11 +30,8 @@ pub const COMMITS_KEYS: &[(&str, &str)] = &[
     ("g", "review-refresh"),
     ("l", "review-commits"),
     ("q", "review-commits"),
-    ("?", "review-commits-keys"),
+    ("?", "describe-mode"),
 ];
-
-/// What the buffer `review-commits-keys` shows is named.
-const KEYS_BUFFER: &str = "*Review commits keys*";
 
 /// The commands of a pull request's commits.
 pub const COMMANDS: &[Command] = &[
@@ -92,14 +89,6 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: review_checkpoint,
-        state: None,
-    },
-    Command {
-        name: "review-commits-keys",
-        doc: "Show the keys of a pull request's commit list, each with what its command does, in `*Review commits keys*`.",
-        args: ArgSpec::None,
-        reach: Reach::Look,
-        run: review_commits_keys,
         state: None,
     },
 ];
@@ -255,15 +244,6 @@ fn review_checkpoint(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         .request_review(ReviewRequest::Checkpoint { review });
     ctx.request_redraw();
     Ok(())
-}
-
-fn review_commits_keys(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    let text = super::keys::keys_text(
-        "Keys in a pull request's commit list",
-        COMMITS_KEYS,
-        "In a pull request's review or one of its commits', l shows the list, and M-n and M-p step through the commits.",
-    );
-    super::keys::show_keys(ctx, KEYS_BUFFER, &text)
 }
 
 #[cfg(test)]

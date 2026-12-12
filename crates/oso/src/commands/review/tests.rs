@@ -351,7 +351,7 @@ fn opening_asks_the_host_only_in_a_trusted_project() {
 }
 
 #[test]
-fn g_refreshes_q_buries_and_question_mark_lists_the_keys() {
+fn g_refreshes_and_q_buries() {
     let (mut editor, project) = in_project(true);
     let review = with_review(&mut editor, project);
     assert_eq!(run(&mut editor, "review-refresh", Args::NONE).0, Ok(()));
@@ -359,18 +359,6 @@ fn g_refreshes_q_buries_and_question_mark_lists_the_keys() {
         editor.take_review_requests(),
         [ReviewRequest::Refresh(review)]
     );
-    assert_eq!(run(&mut editor, "review-keys", Args::NONE).0, Ok(()));
-    let (_, keys) = editor.current();
-    assert_eq!(keys.name(), "*Review keys*");
-    let text = keys.text().to_string();
-    for (key, name) in super::KEYS {
-        assert!(text.contains(&format!("{key:<8}{name}")), "{key} {name}");
-    }
-    assert!(text.contains("Move every cursor to the header of the Nth next hunk"));
-    // A second `?` reuses the buffer.
-    let before = editor.buffers().count();
-    assert_eq!(run(&mut editor, "review-keys", Args::NONE).0, Ok(()));
-    assert_eq!(editor.buffers().count(), before);
     let buffer = editor.review_buffer(review).unwrap();
     let window = editor.window().id();
     editor.show_in(window, buffer);

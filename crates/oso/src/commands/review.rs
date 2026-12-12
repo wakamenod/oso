@@ -1,11 +1,11 @@
 //! The commands of a review (ADR 0122): opening one of a scope from the review menu or `M-x`,
 //! taking the session's baseline, and in a review buffer moving by hunk and file, reading the
-//! files again, burying it, the review layout's key (ADR 0160), listing its keys and killing it. Its comments' commands are in
+//! files again, burying it, the review layout's key (ADR 0160) and killing it. Its comments' commands are in
 //! `comments`, and jumping to the source in `visit`.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state.
-//! The review's keys are listed here, in [`KEYS`], which `bindings` binds, so that `?` says the
-//! keys that are bound.
+//! The review's keys are listed here, in [`KEYS`], which `bindings` binds; `?` there runs
+//! `describe-mode`, which lists the keys the keymaps bind now (ADR 0284).
 //!
 //! - Opening asks the host ([`ReviewRequest::Open`]), which runs git on a worker for a trusted
 //!   project only; every such command is `Person`, as it runs git (ADR 0085). `review-kill`
@@ -26,7 +26,7 @@ pub(crate) use menu::menu_heads;
 pub use menu::{review_menu, review_start_menu};
 
 /// The keys of a review buffer and their commands, which `bindings` binds in the review
-/// keymap and `review-keys` lists.
+/// keymap.
 pub const KEYS: &[(&str, &str)] = &[
     ("RET", "review-visit"),
     ("M-RET", "review-visit-side"),
@@ -58,7 +58,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("C-c C-c", "review-send"),
     ("Q", "review-ask"),
     ("q", "review-quit"),
-    ("?", "review-keys"),
+    ("?", "describe-mode"),
 ];
 
 /// Why a review cannot open in a restricted project (ADR 0122, "Restricted projects").
@@ -99,7 +99,6 @@ mod commits;
 mod context;
 mod decide;
 mod files;
-mod keys;
 mod motion;
 mod quit;
 mod saved;
@@ -252,14 +251,6 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Change,
         run: review_toggle_panes,
-        state: None,
-    },
-    Command {
-        name: "review-keys",
-        doc: "Show the keys of a review buffer, each with what its command does, in `*Review keys*`.",
-        args: ArgSpec::None,
-        reach: Reach::Look,
-        run: keys::review_keys,
         state: None,
     },
     person_command!(
