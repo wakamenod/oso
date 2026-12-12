@@ -151,6 +151,7 @@ impl Seen {
                 match value {
                     "panic" => Some("panic"),
                     "exit" => Some("exit"),
+                    "hang" => Some("hang"),
                     _ => None,
                 },
             ),
@@ -251,6 +252,12 @@ mod tests {
         assert_eq!(meta.shown(), "メモ 1.txt");
         assert!(meta.decoded_paths().is_empty());
         assert_eq!(meta.why, Some("exit"));
+    }
+
+    #[test]
+    fn a_hang_s_copy_says_why() {
+        let text = meta_text(&identity(None), None, 3, Why::Hang, 5);
+        assert_eq!(parse(text.as_bytes()).unwrap().why, Some("hang"));
     }
 
     fn with(line: &str) -> Option<Meta> {

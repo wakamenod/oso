@@ -41,14 +41,15 @@ pub(super) const META_HEADER: &str = "oso-emergency-copy 1";
 /// How many stems to try before giving up.
 const STEM_ATTEMPTS: u32 = 64;
 
-/// Writes a copy of `entry` in `directory`, saying through `ticks` that it gets somewhere.
+/// Writes a copy of `entry` in `directory`, saying through `ticks` that it gets somewhere,
+/// and returns its stem.
 pub(super) fn write_copy(
     directory: &Path,
     entry: &Entry,
     why: Why,
     now: SystemTime,
     ticks: &Ticks<'_>,
-) -> io::Result<()> {
+) -> io::Result<String> {
     write_copy_with(directory, entry, why, now, ticks, &file_meta::seal)
 }
 
@@ -60,7 +61,7 @@ pub(super) fn write_copy_with(
     now: SystemTime,
     ticks: &Ticks<'_>,
     seal: &dyn Fn(&File) -> io::Result<()>,
-) -> io::Result<()> {
+) -> io::Result<String> {
     let Some(text) = &entry.text else {
         return Err(io::Error::other("this text may not be copied"));
     };
@@ -94,7 +95,7 @@ pub(super) fn write_copy_with(
     // The copy is there either way, and all a failure could cost is a power cut's worth.
     ticks.before_sync();
     let _ = sync_directory(directory);
-    Ok(())
+    Ok(stem)
 }
 
 /// A temporary file with nothing in it, granting nothing beyond its mode. If it cannot be that, the

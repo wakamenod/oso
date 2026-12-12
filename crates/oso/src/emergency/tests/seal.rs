@@ -43,7 +43,7 @@ fn sealing(refuses_from: usize) -> (Vec<u64>, Scratch, io::Result<()>) {
             Ok(())
         },
     );
-    (lengths.into_inner(), scratch, written)
+    (lengths.into_inner(), scratch, written.map(drop))
 }
 
 #[test]
@@ -110,6 +110,7 @@ mod real_lists {
             std::time::SystemTime::now(),
             &Ticks(&ticks),
         )
+        .map(drop)
     }
 
     #[test]

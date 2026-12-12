@@ -79,6 +79,8 @@ pub(super) fn on_panic(shared: &Shared, location: String, out: impl Write + Send
         Place::OutsideCommand => {
             // After the copies, as a capture takes a lock of `std`'s that could be held, and
             // walks the stack, either of which must not stand before them.
+            // The watchdog writes no more: this waits on purpose (ADR 0279).
+            shared.stand_down();
             let report = shared.write_copies(Why::Panic);
             let stack = Backtrace::force_capture();
             let text = move || format!("oso panicked at {location}\n{stack}\n{report}");

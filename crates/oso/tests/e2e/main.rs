@@ -38,6 +38,7 @@ mod git_sequence;
 mod git_stash_branch;
 mod git_status;
 mod handover;
+mod hang;
 mod harness;
 mod highlight;
 mod images;

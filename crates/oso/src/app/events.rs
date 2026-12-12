@@ -225,10 +225,20 @@ impl App {
         self.editor.message(problem);
     }
 
+    /// The UI thread is back from a hang the watchdog wrote copies for: they are removed, and
+    /// the person is told, as the log may reach nobody (ADR 0279).
+    fn say_if_a_hang_ended(&mut self) {
+        if let Some(said) = self.emergency.hang_ended() {
+            log::error!("{said}");
+            self.editor.message(said);
+        }
+    }
+
     /// The event loop is about to wait for the next events.
     pub(super) fn before_waiting(&mut self, event_loop: &Loop<'_>) {
         let _busy = self.emergency.busy(Phase::TurnEnd);
         self.begin_logging();
+        self.say_if_a_hang_ended();
         self.check_leaving(event_loop);
         self.scan_if_a_file_has_loaded();
         // Before the projects, whose worktrees are checked against the record as it is now.

@@ -1096,6 +1096,7 @@ mod tests {
             "dev-panic",
             "dev-read-date",
             "dev-read-passphrase",
+            "dev-stall",
         ]);
         // They load CEF, start curl, tar and codesign, or restart oso (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]

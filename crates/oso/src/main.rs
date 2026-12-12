@@ -89,6 +89,7 @@ fn main() {
     let Options {
         args,
         emergency_directory,
+        hang_after,
         clipboard,
         config_file,
         restart_args,
@@ -130,6 +131,7 @@ fn main() {
         (restart.binary.as_deref()).and_then(|path| carry::notice::Identity::of(path).ok());
     let emergency = Emergency::new(emergency_directory);
     emergency.install_hook();
+    emergency.start_watchdog(hang_after.unwrap_or(emergency::HANG));
     app::run(started, |waker| {
         #[cfg(feature = "dev")]
         let dev = {
@@ -166,6 +168,9 @@ fn main() {
 struct Options {
     args: Vec<OsString>,
     emergency_directory: Option<PathBuf>,
+    /// How long the UI thread may be in one event before the watchdog writes copies, if not
+    /// 5 s (ADR 0279).
+    hang_after: Option<std::time::Duration>,
     clipboard: oso_platform::clipboard::Source,
     config_file: Option<PathBuf>,
     restart_args: Vec<OsString>,
@@ -175,16 +180,19 @@ struct Options {
 #[cfg(feature = "dev")]
 fn options(args: Vec<OsString>) -> Options {
     let (args, emergency_directory) = dev::take_emergency_dir(args);
+    let (args, hang_after) = dev::take_hang_after(args);
     let (args, clipboard) = dev::take_clipboard_option(args);
     let (args, config_file) = dev::take_config_file(args);
     let restart_args = dev::restart_args(
         emergency_directory.as_deref(),
+        hang_after,
         clipboard,
         config_file.as_deref(),
     );
     Options {
         args,
         emergency_directory,
+        hang_after,
         clipboard,
         config_file,
         restart_args,
@@ -197,6 +205,7 @@ fn options(args: Vec<OsString>) -> Options {
     Options {
         args,
         emergency_directory: None,
+        hang_after: None,
         clipboard: oso_platform::clipboard::Source::System,
         config_file: None,
         restart_args: Vec::new(),
