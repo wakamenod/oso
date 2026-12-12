@@ -452,6 +452,7 @@ fn a_call_that_waits_ends_when_the_agents_stdin_does() {
 
 mod browser;
 mod cancel;
+mod gap;
 mod target;
 
 /// A hosted session's bridge connects to the channel as MCP's `initialize` comes, saying it is

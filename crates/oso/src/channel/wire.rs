@@ -23,6 +23,10 @@ pub const MAX_LINE: usize = 1 << 20;
 /// The longest string `id`, in bytes. Ids are echoed, so this keeps responses small.
 pub const MAX_ID: usize = 256;
 
+/// What oso answers a request it had not handed on when its channel stops for `oso-restart`:
+/// the request did not run, and `oso mcp` holds it for the instance that takes over (ADR 0281).
+pub const RESTARTING: &str = "not executed: oso is restarting; call again";
+
 /// The most characters of a method name echoed in an error.
 const MAX_ECHO: usize = 64;
 

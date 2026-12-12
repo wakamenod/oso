@@ -57,7 +57,7 @@ const MCP_VERSIONS: [&str; 2] = ["2025-06-18", "2024-11-05"];
 const PROBE_EVERY: Duration = Duration::from_secs(5);
 
 /// What the bridge tells the agent about itself when it starts.
-const INSTRUCTIONS: &str = "Drives the person's oso editor through its agent channel. The person turns the channel on with M-x agent-channel-start and lets each connection in; until then, tool calls fail and say so. A refusal that says the person is busy means: wait, and try again. A change that waits for the person can be taken back with cancel. Commands that need a person at the keyboard are never run. Inside a session oso hosts, start parallel work with start_worktree_session, never with EnterWorktree, git worktree add or claude in a shell: oso shows the person every session and worktree it hosts and checks each one, and work started around it escapes both. A tool the person refused, or that oso refused, is a decision, not an obstacle: do not reach the same effect another way, such as git worktree add or remove --force, claude in a shell, or git push; tell the person instead. A session makes at most 30 session tool calls that ask or change a minute; past that, a call says how long to wait: wait that long, then try again, and do not reach its effect another way meanwhile.";
+const INSTRUCTIONS: &str = "Drives the person's oso editor through its agent channel. The person turns the channel on with M-x agent-channel-start and lets each connection in; until then, tool calls fail and say so. A refusal that says the person is busy means: wait, and try again. A change that waits for the person can be taken back with cancel. A call answered 'outcome unknown' may have run: look at the state before calling it again; one answered 'not executed' did not run. Commands that need a person at the keyboard are never run. Inside a session oso hosts, start parallel work with start_worktree_session, never with EnterWorktree, git worktree add or claude in a shell: oso shows the person every session and worktree it hosts and checks each one, and work started around it escapes both. A tool the person refused, or that oso refused, is a decision, not an obstacle: do not reach the same effect another way, such as git worktree add or remove --force, claude in a shell, or git push; tell the person instead. A session makes at most 30 session tool calls that ask or change a minute; past that, a call says how long to wait: wait that long, then try again, and do not reach its effect another way meanwhile.";
 
 /// A connection to the channel.
 trait Link {
@@ -77,6 +77,10 @@ enum Failed {
     Refused(String),
     /// The connection broke, or there is none: the next call connects again.
     Broken(String),
+    /// The call never reached oso: connecting or writing failed. It did not run (ADR 0281).
+    Unreached(String),
+    /// The call was sent and the connection broke before its response: it may have run.
+    Unknown(String),
     /// The agent cancelled the call: it gets no response, and the next call connects again.
     Cancelled,
 }
@@ -84,7 +88,9 @@ enum Failed {
 impl Failed {
     fn message(self) -> String {
         match self {
-            Self::Refused(why) | Self::Broken(why) => why,
+            Self::Refused(why) | Self::Broken(why) | Self::Unreached(why) | Self::Unknown(why) => {
+                why
+            }
             Self::Cancelled => "the agent cancelled the call".into(),
         }
     }
@@ -106,6 +112,8 @@ enum Which {
 struct Line {
     connect: Connect,
     link: Option<Box<dyn Link>>,
+    /// When its connection last broke under a call, which may hold the next (ADR 0281).
+    broke: gap::Broke,
 }
 
 impl Line {
@@ -113,6 +121,7 @@ impl Line {
         Self {
             connect,
             link: None,
+            broke: gap::Broke::default(),
         }
     }
 }
@@ -133,6 +142,8 @@ struct Bridge {
     /// The request whose move into a space the person agreed to, once its response is out
     /// (ADR 0151, step 2).
     moved: Option<Value>,
+    /// Whether a restart is likely to have taken oso away, so that a call is held (ADR 0281).
+    likely: gap::Likely,
 }
 
 /// The variable that names a hosted session to its bridge (ADR 0121, "The bridge and the
@@ -149,6 +160,7 @@ impl Bridge {
             interrupt: Arc::default(),
             session: None,
             moved: None,
+            likely: gap::never(),
         }
     }
 
@@ -304,14 +316,18 @@ impl Bridge {
             calls.in_flight = Some(id.clone());
             calls.cut = false;
         }
-        let result = self.call_waiting(which, method, params);
+        let result = self.call_through_gap(which, method, &params);
         let cut = {
             let mut calls = self.interrupt.lock();
             calls.in_flight = None;
             std::mem::take(&mut calls.cut)
         };
         // A cancel that lands as the call ends may have closed the connection all the same.
-        if (cut || matches!(result, Err(Failed::Broken(_))))
+        let lost = matches!(
+            result,
+            Err(Failed::Broken(_) | Failed::Unreached(_) | Failed::Unknown(_))
+        );
+        if (cut || lost)
             && let Some(line) = self.line(which)
         {
             line.link = None;
@@ -365,7 +381,7 @@ impl Bridge {
         if line.link.is_some() {
             return Ok(());
         }
-        let mut link = (line.connect)().map_err(Failed::Broken)?;
+        let mut link = (line.connect)().map_err(Failed::Unreached)?;
         if in_call {
             let mut calls = interrupt.lock();
             if calls.gone || calls.cut {
@@ -382,7 +398,13 @@ impl Bridge {
             Some(session) => json!({ "session": session }),
             None => json!({}),
         };
-        let version = link.call("version", params)?;
+        // Nothing ran if the connection broke before `version` answered.
+        let version = link
+            .call("version", params)
+            .map_err(|failed| match failed {
+                Failed::Unknown(why) => Failed::Unreached(why),
+                failed => failed,
+            })?;
         if version["protocol"] != PROTOCOL_VERSION {
             return Err(Failed::Broken(format!(
                 "this oso speaks the channel's protocol {}, and this oso mcp {PROTOCOL_VERSION}",
@@ -462,6 +484,10 @@ fn run(args: Vec<OsString>) -> i32 {
         .filter(|id| id.len() <= super::protocol::MAX_SESSION);
     let mut bridge =
         Bridge::new(Box::new(move || connect(&mut target, Socket::Agent))).for_session(session);
+    // A call caught in a restart of the instance `--pid` names is held for its successor.
+    if let Some(pid) = pid {
+        bridge = bridge.holding_with(Box::new(move || connecting::restart_likely(pid)));
+    }
     // Only the instance `--pid` names hosts the session the bridge asks for.
     if asks || claims {
         let Some(pid) = pid else {
@@ -545,6 +571,7 @@ fn serve<W: Write>(
 
 mod browser_tools;
 mod connecting;
+mod gap;
 mod moving;
 mod permission;
 mod session_tools;

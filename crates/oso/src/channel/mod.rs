@@ -88,6 +88,15 @@ where
     })
 }
 
+impl Channel {
+    /// Marks the channel as stopping for `oso-restart`, before it is dropped: a request read
+    /// but not handed on is answered that it did not run, so that `oso mcp` holds it for the
+    /// instance that takes over (ADR 0281).
+    pub fn restarting(&self) {
+        self.shared.restarting.store(true, Ordering::Release);
+    }
+}
+
 impl Drop for Channel {
     fn drop(&mut self) {
         self.shared.stop.store(true, Ordering::Release);

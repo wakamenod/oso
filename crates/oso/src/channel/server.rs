@@ -175,6 +175,8 @@ const NOT_EARLY: &str =
 pub struct Shared {
     /// The channel stopped: every thread ends.
     pub stop: AtomicBool,
+    /// It stops for `oso-restart`: a request not handed on is answered so (ADR 0281).
+    pub restarting: AtomicBool,
     /// Which socket this is.
     policy: Policy,
     /// Which run of the channel this is.
@@ -398,6 +400,7 @@ where
     let mut line = Some(first);
     while let Some(text) = line.take() {
         if shared.stop.load(Ordering::Acquire) {
+            restarting::answer(&text, &mut writer, shared);
             break;
         }
         let response = if rate.take(Instant::now()) {
@@ -588,6 +591,7 @@ mod admitting;
 mod held;
 mod limits;
 mod opening;
+mod restarting;
 
 use admitting::{Asked, ask, claimed};
 
