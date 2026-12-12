@@ -158,7 +158,7 @@ fn parse_object(object: &Map<String, Value>) -> Option<Stored> {
         Some(Value::String(id)) => Some(SessionId::parse(id)?),
         Some(_) => return None,
     };
-    let directory_kept = identity(object, "directory_identity", "directory_volume")?;
+    let directory_kept = identity(object, DIRECTORY_KEYS)?;
     let directory = match object.get("directory") {
         None | Some(Value::Null) => None,
         Some(Value::String(dir)) => Some(path(dir)?),
@@ -219,7 +219,7 @@ fn parse_made_by(value: &Value) -> Option<MadeBy> {
 /// A member's object: its root, and its identity if it has one.
 pub fn member(value: &Value) -> Option<Member> {
     let object = value.as_object()?;
-    let (identity, device) = identity(object, "identity", "volume")?;
+    let (identity, device) = identity(object, MEMBER_KEYS)?;
     Some(Member {
         root: path(object.get("root")?.as_str()?)?,
         identity,
@@ -231,30 +231,43 @@ pub fn member(value: &Value) -> Option<Member> {
 pub fn member_value(member: &Member) -> Option<Value> {
     let mut object = Map::new();
     object.insert("root".into(), json!(member.root.to_str()?));
-    put_identity(
-        &mut object,
-        (member.identity, member.device),
-        "identity",
-        "volume",
-    );
+    put_identity(&mut object, (member.identity, member.device), MEMBER_KEYS);
     Some(Value::Object(object))
 }
 
-/// The identity `object` keeps under `device`, `[device, inode]` as every build wrote it, and
-/// under `volume`, `{"uuid": "<uuid>", "inode": <n>}` since ADR 0204, which counts where both
-/// are, with the device the first then names; none when neither is: `Some((None, None))`.
-/// `None` for a value of another shape.
+/// The keys a kept identity is written under: its device and inode, its volume's (ADR 0204)
+/// and its birth time (ADR 0285).
+type Keys = (&'static str, &'static str, &'static str);
+/// A member's, and a directory a session also reads.
+const MEMBER_KEYS: Keys = ("identity", "volume", "born");
+/// A space's own directory.
+const DIRECTORY_KEYS: Keys = ("directory_identity", "directory_volume", "directory_born");
+
+/// The identity `object` keeps under `device`, `[device, inode]` as every build wrote it, with
+/// its birth time under `born` since ADR 0285, and under `volume`, `{"uuid": "<uuid>",
+/// "inode": <n>}` since ADR 0204, which counts where both are, with the device the first then
+/// names; none when neither is: `Some((None, None))`. `None` for a value of another shape.
 fn identity(
     object: &Map<String, Value>,
-    device: &str,
-    volume: &str,
+    (device, volume, born): Keys,
 ) -> Option<(Option<DirIdentity>, Option<u64>)> {
+    let born = match object.get(born) {
+        None | Some(Value::Null) => None,
+        Some(born) => Some(born.as_u64()?),
+    };
     let on_device = match object.get(device) {
         None | Some(Value::Null) => None,
-        Some(Value::Array(pair)) if pair.len() == 2 => Some(DirIdentity::Device {
-            device: pair[0].as_u64()?,
-            inode: pair[1].as_u64()?,
-        }),
+        Some(Value::Array(pair)) if pair.len() == 2 => {
+            let (device, inode) = (pair[0].as_u64()?, pair[1].as_u64()?);
+            Some(match born {
+                Some(born) => DirIdentity::Born {
+                    device,
+                    inode,
+                    born,
+                },
+                None => DirIdentity::Device { device, inode },
+            })
+        }
         Some(_) => return None,
     };
     let on_volume = match object.get(volume) {
@@ -266,27 +279,36 @@ fn identity(
         Some(_) => return None,
     };
     Some(match (on_volume, on_device) {
-        (Some(on_volume), Some(DirIdentity::Device { device, .. })) => {
+        (Some(on_volume), Some(DirIdentity::Device { device, .. })) if born.is_none() => {
             (Some(on_volume), Some(device))
         }
+        // No build writes both a volume and a birth time.
+        (Some(_), Some(DirIdentity::Born { .. })) => return None,
         (Some(on_volume), _) => (Some(on_volume), None),
         (None, on_device) => (on_device, None),
     })
 }
 
-/// Puts `identity` in `object` as [`identity`] reads it: a device's under `device`, a volume's
-/// under `volume` and, with the device it was read on where that is known, under `device` too,
-/// which the builds before ADR 0204 read: these leave out a space they cannot read whole, and
-/// write it no more (ADR 0204).
+/// Puts `identity` in `object` as [`identity`] reads it: a device's under `device`, a birth
+/// time's under `device` and `born`, a volume's under `volume` and, with the device it was read
+/// on where that is known, under `device` too, which the builds before ADR 0204 read: these
+/// leave out a space they cannot read whole, and write it no more (ADR 0204).
 fn put_identity(
     object: &mut Map<String, Value>,
     (identity, read_on): (Option<DirIdentity>, Option<u64>),
-    device: &str,
-    volume: &str,
+    (device, volume, born): Keys,
 ) {
     match identity {
         Some(DirIdentity::Device { device: dev, inode }) => {
             object.insert(device.into(), json!([dev, inode]));
+        }
+        Some(DirIdentity::Born {
+            device: dev,
+            inode,
+            born: at,
+        }) => {
+            object.insert(device.into(), json!([dev, inode]));
+            object.insert(born.into(), json!(at));
         }
         Some(DirIdentity::Volume {
             volume: uuid,
@@ -342,8 +364,7 @@ fn line(space: &Stored) -> Option<String> {
     put_identity(
         &mut object,
         (space.directory_identity, space.directory_device),
-        "directory_identity",
-        "directory_volume",
+        DIRECTORY_KEYS,
     );
     object.insert("archived".into(), json!(space.archived));
     if let Some(orchestrator) = &space.orchestrator {

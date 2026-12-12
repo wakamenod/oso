@@ -475,18 +475,18 @@ fn stranded_apart(candidates: Vec<super::record::Candidate>) -> Vec<super::ident
 /// and the next start looks again, so a mount that does not answer never holds the recall.
 const REKEY_WAIT: Duration = Duration::from_millis(500);
 
-/// ADR 0204's one migration of what `spaces` and `sessions`, read from `directory`, keep of a
-/// directory as its device and inode, which macOS may number otherwise after a restart: those
-/// that qualify take their volume's identity, and each record that changed is written at once.
-/// The looks run [`apart`], waited for at most [`REKEY_WAIT`]. Only macOS has volume
-/// identities, so elsewhere nothing is looked at.
+/// The one migration of ADR 0204 and ADR 0285 of what `spaces` and `sessions`, read from
+/// `directory`, keep of a directory as its device and inode, which macOS may number otherwise
+/// after a restart and Linux may give again: those that qualify take their volume's identity on
+/// macOS, their birth time on Linux, and each record that changed is written at once. The looks
+/// run [`apart`], waited for at most [`REKEY_WAIT`]. Elsewhere nothing is looked at.
 fn rekey_recalled(
     directory: &std::path::Path,
     spaces: &mut [super::spaces::Stored],
     sessions: &mut [super::record::Remembered],
 ) {
     use super::spaces::rekey;
-    if !cfg!(target_os = "macos") {
+    if !crate::git::MIGRATES {
         return;
     }
     let kept = rekey::kept_on_devices(spaces, sessions);
@@ -501,7 +501,7 @@ fn rekey_recalled(
     }
     let (spaces_changed, sessions_changed) = rekey::rekey(spaces, sessions, &migrated);
     log::info!(
-        "migrated {} kept directory identities (ADR 0204)",
+        "migrated {} kept directory identities (ADR 0204, ADR 0285)",
         migrated.len()
     );
     if spaces_changed {

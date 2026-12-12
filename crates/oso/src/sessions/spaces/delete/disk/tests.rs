@@ -96,7 +96,7 @@ fn one_gone_is_forgotten_and_one_replaced_is_kept() {
     let replaced = space(&scratch, "replaced", "");
     let path = replaced.directory.clone().unwrap();
     // Moved away, not removed: ext4 gives a removed directory's inode to the next one made,
-    // which a device and inode cannot tell apart (ADR 0204's follow-up).
+    // and within one clock tick its birth time too (ADR 0285).
     fs::rename(&path, scratch.0.join("away")).unwrap();
     fs::create_dir(&path).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();

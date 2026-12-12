@@ -143,3 +143,35 @@ fn a_directory_made_again_in_its_place_is_not_migrated() {
     rekey(&mut spaces, &mut [], &found);
     assert_eq!(spaces[0].members[0], kept);
 }
+
+/// ADR 0285: on Linux what qualifies, on its device still, takes its birth time in every
+/// record, with no device written beside it; what is gone keeps its own.
+#[cfg(target_os = "linux")]
+#[test]
+fn on_linux_what_qualifies_takes_its_birth_time_in_every_record() {
+    let dir = scratch("born");
+    let (a, gone) = (dir.0.join("a"), dir.0.join("gone"));
+    fs::create_dir(&a).unwrap();
+    fs::create_dir(&gone).unwrap();
+    if fs::symlink_metadata(&a).unwrap().created().is_err() {
+        return;
+    }
+    let gone_kept = before(&gone, 0);
+    fs::remove_dir(&gone).unwrap();
+    let mut stored = space(&dir.0, vec![before(&a, 0), gone_kept.clone()]);
+    stored.directory_identity = before(&dir.0, 0).identity;
+    let mut spaces = vec![stored];
+    let mut sessions = vec![session(vec![before(&a, 0)])];
+    let found = look(&kept_on_devices(&spaces, &sessions));
+    assert_eq!(found.len(), 2, "the directory and a; not what is gone");
+    assert_eq!(rekey(&mut spaces, &mut sessions, &found), (true, true));
+    let now = |path: &Path| crate::git::dir_identity(path, &fs::symlink_metadata(path).unwrap());
+    let stored = &spaces[0];
+    assert_eq!(stored.directory_identity, now(&dir.0));
+    assert_eq!(stored.directory_device, None);
+    assert_eq!(stored.members[0].identity, now(&a));
+    assert_eq!(stored.members[0].device, None);
+    assert_eq!(stored.members[1], gone_kept, "kept as it was");
+    assert_eq!(sessions[0].reads[0].identity, now(&a));
+    assert!(matches!(now(&a), Some(DirIdentity::Born { .. })));
+}

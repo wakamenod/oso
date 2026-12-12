@@ -376,7 +376,9 @@ pub(super) fn refusal_key(member: &Member) -> String {
     member.identity.map_or_else(
         || shown(&member.root),
         |identity| match identity {
-            DirIdentity::Device { device, inode } => format!("{device}:{inode}"),
+            DirIdentity::Device { device, inode } | DirIdentity::Born { device, inode, .. } => {
+                format!("{device}:{inode}")
+            }
             DirIdentity::Volume { volume, inode } => {
                 format!("{}:{inode}", oso_core::project::uuid_text(volume))
             }

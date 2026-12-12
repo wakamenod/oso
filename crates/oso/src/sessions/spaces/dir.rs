@@ -10,7 +10,8 @@
 //!   repaired: another user could have put hooks or a `CLAUDE.md` there.
 //! - The space's directory is mode `0700`, the person's own, not a link, as
 //!   [`PrivateDir`] has it, with the identity it had when it was made (its volume and inode on
-//!   macOS, else its device and inode, ADR 0204): one moved away, or another put in its place,
+//!   macOS, ADR 0204, its device, inode and birth time on Linux, ADR 0285, else its device and
+//!   inode): one moved away, or another put in its place,
 //!   is refused, as Claude Code keys its memory by the path.
 //! - No directory from the space's own up holds `.git`, and none above it holds a
 //!   `CLAUDE.md`, `CLAUDE.local.md` or `.claude` another user owns: Claude Code reads

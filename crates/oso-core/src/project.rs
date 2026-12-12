@@ -154,9 +154,13 @@ fn worktree_main(gitdir: &Path) -> Option<&Path> {
 pub enum DirIdentity {
     /// Its volume's UUID and its inode, which a restart of the machine keeps: macOS.
     Volume { volume: [u8; 16], inode: u64 },
-    /// Its device and inode: Linux, a volume with no UUID, and records written before
-    /// ADR 0204, whose device a restart may change on macOS.
+    /// Its device and inode: a file system that gives no birth time on Linux, a volume with
+    /// no UUID, and records written before ADR 0204, whose device a restart may change on
+    /// macOS, or before ADR 0285 on Linux.
     Device { device: u64, inode: u64 },
+    /// Its device, inode and birth time, in nanoseconds since the Unix epoch: Linux, whose
+    /// file systems give a removed directory's inode to the next one made (ADR 0285).
+    Born { device: u64, inode: u64, born: u64 },
 }
 
 /// Where a UUID's text has a hyphen: `8-4-4-4-12` hexadecimal digits.

@@ -7663,6 +7663,10 @@ pub fn oso_core::org::lines(&oso_core::rope::Rope, core::ops::range::Range<usize
 pub fn oso_core::org::show_context(&oso_core::rope::Rope, &oso_core::org::Outline, &oso_core::org::Hidden, usize, oso_core::org::Detail) -> oso_core::org::Shown
 pub mod oso_core::project
 pub enum oso_core::project::DirIdentity
+pub oso_core::project::DirIdentity::Born
+pub oso_core::project::DirIdentity::Born::born: u64
+pub oso_core::project::DirIdentity::Born::device: u64
+pub oso_core::project::DirIdentity::Born::inode: u64
 pub oso_core::project::DirIdentity::Device
 pub oso_core::project::DirIdentity::Device::device: u64
 pub oso_core::project::DirIdentity::Device::inode: u64

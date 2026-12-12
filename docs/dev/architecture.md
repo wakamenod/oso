@@ -1453,7 +1453,8 @@ read. See [ADR 0019](adr/0019-configuration.md).
   (`Editor::set_trust_list`) and asks it in `Editor::project_trusted`
   ([ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)). A root is
   kept by its `DirIdentity` (`git::dir_identity`): on macOS its volume's UUID and inode, which
-  a restart keeps; a line of a device and inode written before is migrated once, on a thread
+  a restart keeps, and on Linux its device, inode and birth time
+  ([ADR 0285](adr/0285-a-directorys-birth-time-on-linux.md)); a line of a device and inode written before is migrated once, on a thread
   of its own, `oso-trust-rekey` (`config/trust/migrate.rs`), as the spaces' and sessions'
   records are at recall on `oso-sessions-rekey` (`sessions::spaces::rekey`,
   `worker::rekey_recalled`, [ADR 0204](adr/0204-a-directorys-identity-that-a-restart-keeps.md)).
