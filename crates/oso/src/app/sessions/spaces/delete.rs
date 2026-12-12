@@ -1,7 +1,8 @@
-//! `space-delete` (ADR 0275, section 7, step 8a): the plan of deleting a closed space, read on
-//! a thread apart and shown in `*delete: spaces*`, withheld from the agent channel; its one
-//! question; then the move of each directory aside, on a thread apart, and only once it is
-//! done, the forgetting of the space's record, its pull requests and its archived sessions.
+//! `space-delete` and `spaces-delete-closed` (ADR 0275, section 7, steps 8a and 8b): the plan of
+//! deleting closed spaces, read on a thread apart and shown in `*delete: spaces*`, withheld from
+//! the agent channel; its one question; then the move of each directory aside, on a thread
+//! apart, and only once it is done, the forgetting of the space's record, its pull requests and
+//! its archived sessions.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
@@ -20,6 +21,10 @@ use crate::sessions::worker::{Job, SessionKey, SpaceJob};
 
 /// The plan's buffer's name.
 const PLAN: &str = "*delete: spaces*";
+/// How many days a space has been closed for `spaces-delete-closed` with no prefix argument.
+const DEFAULT_DAYS: u32 = 30;
+/// A day, in ms.
+const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 
 /// A deletion under way: its plan being read, shown, asked about or carried out.
 #[derive(Debug)]
@@ -53,32 +58,77 @@ impl App {
         if let Some(why) = self.delete_refusal(at) {
             return self.editor.message(why);
         }
+        self.show_delete_plan_of(&[at]);
+    }
+
+    /// `spaces-delete-closed`: the plan of deleting every closed space closed `days` or more
+    /// ago, 30 by default, but the permanent ones. One refused is listed as kept, with why.
+    pub(super) fn spaces_delete_closed(&mut self, days: Option<u32>) {
+        let days = days.unwrap_or(DEFAULT_DAYS);
+        let before = now_ms().saturating_sub(u64::from(days).saturating_mul(DAY_MS));
+        let spaces = self.watch.spaces();
+        let old: Vec<usize> = (0..spaces.iter().count())
+            .filter(|&at| {
+                spaces
+                    .get(at)
+                    .is_some_and(|s| !s.is_open() && !s.stored.permanent)
+            })
+            .filter(|&at| spaces.stored(at).is_some_and(|s| s.changed <= before))
+            .collect();
+        if old.is_empty() {
+            let days = if days == 1 {
+                "1 day".to_owned()
+            } else {
+                format!("{days} days")
+            };
+            return self.editor.message(format!(
+                "No space has been closed {days} or more, but permanent ones"
+            ));
+        }
+        self.show_delete_plan_of(&old);
+    }
+
+    /// Shows the plan of deleting spaces `ats`, closed, each one's disk read on a thread apart;
+    /// one refused is listed as kept, with why.
+    fn show_delete_plan_of(&mut self, ats: &[usize]) {
         if (self.hosting.spaces.delete.as_ref()).is_some_and(|d| d.running) {
             return (self.editor).message("A deletion is under way: wait for it to end".to_owned());
         }
-        let Some(stored) = self.watch.spaces().stored(at) else {
-            return;
-        };
-        let row = Row {
-            id: stored.id.clone(),
-            label: self.space_label(at),
-            issue: stored.issue.clone(),
-            changed: stored.changed,
-            looked: None,
-            done: None,
-        };
-        let state = self.hosting.directory.as_deref();
-        let look = Look {
-            directory: stored.directory.clone(),
-            identity: stored.directory_identity,
-            instructions: state.map(|state| probe::instructions_path(state, stored.id.as_str())),
-        };
         let today = disk::today(SystemTime::now());
-        self.send_space_job(SpaceJob::LookAside {
-            id: row.id.clone(),
-            look: look.clone(),
-            today: today.clone(),
-        });
+        let state = self.hosting.directory.clone();
+        let (mut rows, mut looks) = (Vec::new(), Vec::new());
+        for &at in ats {
+            let Some(stored) = self.watch.spaces().stored(at) else {
+                continue;
+            };
+            let refused = self.delete_refusal(at).map(|why| Looked {
+                place: disk::Place::Kept(why),
+                handoff: false,
+                instructions: Ok(0),
+            });
+            let look = Look {
+                directory: stored.directory.clone(),
+                identity: stored.directory_identity,
+                instructions: (state.as_deref())
+                    .map(|state| probe::instructions_path(state, stored.id.as_str())),
+            };
+            if refused.is_none() {
+                self.send_space_job(SpaceJob::LookAside {
+                    id: stored.id.clone(),
+                    look: look.clone(),
+                    today: today.clone(),
+                });
+            }
+            rows.push(Row {
+                id: stored.id.clone(),
+                label: self.space_label(at),
+                issue: stored.issue.clone(),
+                changed: stored.changed,
+                looked: refused,
+                done: None,
+            });
+            looks.push(look);
+        }
         let last = self.hosting.spaces.delete.take().map(|last| last.buffer);
         let kept = last.filter(|&b| self.editor.buffer(b).is_some_and(|b| b.is_internal()));
         let buffer = kept.unwrap_or_else(|| {
@@ -91,8 +141,8 @@ impl App {
         }
         self.hosting.spaces.delete = Some(Deleting {
             buffer,
-            rows: vec![row],
-            looks: vec![look],
+            rows,
+            looks,
             today,
             asked: None,
             running: false,

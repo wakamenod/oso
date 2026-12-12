@@ -143,6 +143,7 @@ impl App {
             SpaceRequest::EnterDuplicate => self.enter_duplicate(),
             SpaceRequest::Delete(name) => self.space_delete(&name),
             SpaceRequest::DeleteGo => self.delete_go(),
+            SpaceRequest::DeleteClosed(days) => self.spaces_delete_closed(days),
             SpaceRequest::AddRepo(text) => self.add_repository(&text),
             SpaceRequest::RemoveRepo(name) => self.remove_repository(&name),
             SpaceRequest::UseRepo(name) => self.use_repository(&name),

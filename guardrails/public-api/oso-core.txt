@@ -3493,6 +3493,7 @@ pub oso_core::editor::SpaceRequest::AskRename
 pub oso_core::editor::SpaceRequest::Close(alloc::string::String)
 pub oso_core::editor::SpaceRequest::Confirmed
 pub oso_core::editor::SpaceRequest::Delete(alloc::string::String)
+pub oso_core::editor::SpaceRequest::DeleteClosed(core::option::Option<u32>)
 pub oso_core::editor::SpaceRequest::DeleteGo
 pub oso_core::editor::SpaceRequest::Directory
 pub oso_core::editor::SpaceRequest::EnterDuplicate
