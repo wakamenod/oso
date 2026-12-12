@@ -178,6 +178,36 @@ fn provisional_rows_count_the_blocks_row() {
     );
 }
 
+#[test]
+fn a_provisional_row_where_two_folds_meet_goes_on_with_its_line() {
+    let rope = Rope::from("\nb\nc");
+    let mut map = DisplayMap::new(&rope, TabWidth::new(4));
+    assert!(map.fold(1..3, " ▼"));
+    let before = map.snapshot();
+    let wrap = WrapSnapshot::unwrapped(&before);
+    // The fold of the first line break meets the one after it: offset 1, where they meet,
+    // reads as column 0 of the line that starts at 0, but no line starts there.
+    assert!(map.fold(0..1, " ▼"));
+    let after = map.snapshot();
+    assert_eq!(after.row_count(), 1);
+    let edit = changed(&before, &after, 0..1);
+    let (spent, stale) = wrap.edited_within(&before, &after, &edit, &mut 0);
+    assert!(stale.is_some(), "provisional");
+    assert_eq!(
+        spent.tree.summary().lines,
+        1,
+        "a line, its provisional row going on"
+    );
+    // The next edit reads its rows by the display's lines.
+    let before = after;
+    let range = map.set_blocks(0..2, &[block(1, 1)]).expect("a block set");
+    let after = map.snapshot();
+    let edit = changed(&before, &after, range);
+    let fresh = WrapSnapshot::unwrapped(&after);
+    let edited = spent.edited(&before, &after, &edit);
+    assert_eq!(edited.tree.summary(), fresh.tree.summary());
+}
+
 /// One change to a text, its folds or its blocks.
 #[derive(Clone, Debug)]
 enum Change {
@@ -302,7 +332,9 @@ proptest! {
             wrap = wrap.edited(&before, &after, &edit);
             let mut left = budget;
             budgeted = budgeted.edited_within(&before, &after, &edit, &mut left).0;
-            // Provisional rows wrap nothing, but count each shown block's row and pixels at once.
+            // Provisional rows wrap nothing, but count each shown block's row and pixels at once,
+            // and end as many lines as the display has.
+            prop_assert_eq!(budgeted.tree.summary().lines, after.row_count(), "provisional lines");
             prop_assert_eq!(budgeted.block_rows(), wrap.block_rows(), "provisional");
             prop_assert_eq!(
                 budgeted.tree.summary().block_px,

@@ -564,7 +564,7 @@ pub(super) enum Fresh {
 /// Whether a line of `display` starts at `at`. Column 0 alone does not say so: an offset a fold
 /// hides reads as its fold's start, which may be a line's, as where a fold that ends there
 /// meets the next one (ADR 0229). O(log n).
-fn starts_line(display: &DisplaySnapshot, at: usize) -> bool {
+pub(super) fn starts_line(display: &DisplaySnapshot, at: usize) -> bool {
     let point = display.offset_to_display_point(at);
     point.column == 0 && display.display_point_to_offset(point, Bias::Left) == at
 }

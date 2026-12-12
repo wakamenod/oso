@@ -6,7 +6,7 @@
 //! Must not depend on: windows, the renderer or the rules of `breaks.rs`.
 
 use super::Row;
-use super::edit::Fresh;
+use super::edit::{Fresh, starts_line};
 use super::stream::below;
 use crate::display_map::{DisplayPoint, DisplaySnapshot};
 use crate::sum_tree::Bias;
@@ -41,8 +41,8 @@ pub(super) fn provisional(
             breaks == 0 || (breaks == 1 && last + 1 == end)
         };
         if single {
-            let ends_line =
-                end == display.len() || display.offset_to_display_point(end).column == 0;
+            // Column 0 alone does not make a line start: where two folds meet, an offset is at 0.
+            let ends_line = end == display.len() || starts_line(display, end);
             let line = display.offset_to_display_point(at).row;
             let below = match ends_line {
                 true => below(display, line, end),
