@@ -5,6 +5,7 @@
 
 use std::io;
 use std::process::ExitStatus;
+use std::time::Instant;
 
 /// One thing a terminal reports, in the order it happened. Text in it has been cleaned of
 /// control, bidi and invisible characters and cut to 256 bytes, except a clipboard write.
@@ -26,9 +27,15 @@ pub enum Event {
     Progress(Progress),
     /// OSC 133.
     Prompt(Prompt),
-    /// The text of an OSC 52, OSC 5522 or OSC 1337 `Copy` write, at most 1 MiB, for the
-    /// kill ring.
-    ClipboardWrite(String),
+    /// An OSC 52, OSC 5522 or OSC 1337 `Copy` write, for the kill ring, and for the OS
+    /// clipboard if the person's input came to the terminal shortly before (ADR 0120, Q8).
+    ClipboardWrite {
+        /// The text, at most 1 MiB.
+        text: String,
+        /// When the terminal's thread parsed it: a snapshot may be held back (a synchronized
+        /// update) or taken late (a terminal no window shows), so the host times it by this.
+        at: Instant,
+    },
     /// A paste of `lines` lines (as `str::lines` counts them, CR and CRLF read as LF) was not
     /// sent: it was not allowed lines, and the program had bracketed paste off when its
     /// thread wrote it, as when the program turned the mode off after the UI asked.

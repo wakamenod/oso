@@ -555,7 +555,7 @@ fn a_snapshot_keeps_the_latest_state_and_at_most_256_other_events() {
     let clips = next
         .events
         .iter()
-        .filter(|e| matches!(e, Event::ClipboardWrite(_)))
+        .filter(|e| matches!(e, Event::ClipboardWrite { .. }))
         .count();
     assert_eq!(clips, 1);
     assert_eq!(

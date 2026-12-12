@@ -20,6 +20,7 @@ use oso_term::{End, Palette, Start, Terminal};
 
 use super::colors::{CopyLooks, LookRun};
 use super::grid::Grid;
+use super::program_copy::ProgramCopy;
 use super::route::{Input, ToProgram};
 use super::shell::{self, Settings};
 
@@ -84,6 +85,8 @@ pub(crate) struct Hosted {
     pub live_asked: bool,
     /// Its copy's looks, while its copy shows (ADR 0268, step 2).
     pub copy_looks: CopyLooks,
+    /// When the person's input last came, for its program's clipboard writes (ADR 0120, Q8).
+    pub program_copy: ProgramCopy,
 }
 
 impl Hosted {
@@ -113,6 +116,7 @@ impl Hosted {
             waiting: Vec::new(),
             copy_looks: CopyLooks::default(),
             live_asked: false,
+            program_copy: ProgramCopy::default(),
         }
     }
 

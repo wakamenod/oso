@@ -3,7 +3,7 @@
 - Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173, 0183, 0202, 0203
   and 0261;
   0121's "A scrolled-back terminal's state, as amended" (2026-11-29); "The archive's CPU, as
-  amended" (2026-12-06)
+  amended" (2026-12-06); "OSC 52 writes and links, as amended" (2026-12-12)
 - Date: 2026-11-12
 
 ## Context
@@ -1595,3 +1595,93 @@ Changes to accepted ADRs, each staying as written:
 - This ADR's "As built", "The library's archive is built once per key … keyed by the sha256 of
   the lock, `build.rs`, the optimize mode, the target, the host and Zig's version": and the CPU
   level.
+
+## OSC 52 writes and links, as amended
+
+Amended on 2026-12-12, with the author's answers through the orchestrator, before building step
+6's OSC 52 writes and OSC 8 links in three pull requests: A, OSC 52 writes; B, links in
+`oso-term`; C, links in the app. A is built (see below); B and C build on this section.
+
+### OSC 52 writes (Q8, as amended)
+
+- **The person's input** is what the dispatcher sends a terminal's program as keys or an input
+  method's text (the dev socket's and a macro's replay are sent the same way), and a mouse
+  button pressed or let go that the program gets, as a copy by mouse in `tmux` or `vim` ends with
+  one. A paste, the wheel, motion and what oso sends itself (the floating terminal's `cd`, a
+  session's sends) are not.
+- **The 2 s** run from when the app sent that input to when the terminal's thread parsed the
+  write, which `Event::ClipboardWrite` carries as `at`: a synchronized update may hold a snapshot
+  back for up to 1 s, and a terminal no window shows is looked at a few times a second. A write
+  parsed before the input is not the input's.
+- **A write without the person's input takes the place of the program's last such write** while
+  that is still the newest kill, so a program that writes again and again holds one entry and
+  pushes out none of the person's kills. A write after the input is the person's copy: it
+  replaces nothing, and nothing replaces it.
+- **The echo area** says `Copied N bytes from NAME to the kill ring and the clipboard`, or
+  `Copied N bytes from NAME to the kill ring only: no key there in 2 s`, short enough for the
+  echo area of a window 100 columns wide. A write that took the place of the last is said in
+  the echo area only, not in `*Messages*`.
+- **Secret (Q8c, the author's revised answer, 2026-12-12):** no write is secret because of
+  where it came from, whether the agent channel may read that terminal or not, as the person's
+  own `M-w` from a terminal's copy is not. A write that comes while the program reads a password
+  (echo off) is secret, as `Editor::kill_new` rules for any terminal text then. The first
+  answer, a write without the person's input secret where the channel may not read the
+  terminal, was dropped: nearly every write would have been secret, and yanking a secret entry
+  makes the buffer it goes to secret ([ADR 0051](0051-m2-plan-decisions.md)).
+- **Which clipboard** a write names (OSC 52's `c`, `p`, `s` or none) is not looked at: each goes
+  to the one clipboard.
+- Where oso has no clipboard backend yet (Linux and Windows), only the kill ring gets a write.
+
+### Links (Q7, as amended)
+
+- **What a snapshot carries (B):** an OSC 8 target is read from the library for each cell that
+  has one (`ghostty_grid_ref_hyperlink_uri`), only on rows the library marks as holding links. A
+  row carries runs of columns and their target, each target shared within its terminal, and copy
+  mode's copy carries them as it carries looks. No patch to the library.
+- **`http` (Q7a):** as a native transcript's address ([ADR 0198](0198-opening-links-and-paths-in-a-native-transcript.md),
+  as amended 2026-12-02): a plain `https` address opens. An `http` one, and one whose host a
+  browser reads as another than it shows (a `%` escape, or a host of numbers), is copied to the
+  kill ring and the clipboard, and the echo area says why.
+- **Any other scheme (Q7b)** is shown and may be copied, never opened: no opener takes it, and
+  none is added.
+- **Showing the target (Q7c):** the echo area shows it cleaned as any shown text is, its scheme
+  and host whole and of the rest what fits. A target over 2048 bytes, the opener's limit, is
+  copied, not opened.
+- **Keys and the mouse (Q7d):** Command and the pointer over a link shows its target, and
+  Command-click opens a link whose target was shown; a click on one not shown yet shows it, and
+  the next click opens it. `C-c RET` in a live terminal enters copy mode with point on the
+  newest link on the screen, its target shown; in copy mode, point on a link shows its target and
+  `C-c RET` opens it. The link is underlined.
+- **Where `https` opens (Q7e):** in a build with oso's browser
+  ([ADR 0206](0206-a-browser-in-a-pane-through-cef.md)), as a native transcript's address does: a
+  new page buffer in a split, or Brave for a site on `[browser] brave_sites`. Otherwise with the
+  system's opener.
+- **The log (Q7f):** through `open_link_unlogged`, as a terminal is withheld from agents unless
+  the person lets the channel read it. The openers' guard lists the terminal's caller.
+- `file:` targets on this host and `path:line` open in oso as `C-x C-f` would, as decided; where
+  they show is proposed with C.
+- **Reach:** opening and copying a link are `Person`. The echo area's target goes through
+  `echo_withheld_text` unless the person let the channel read that terminal.
+- URLs and `path:line` found in the text, not marked by OSC 8, come in a later step.
+
+### As built: A, OSC 52 writes
+
+- `oso-term`'s policy gives a write's text to the terminal's thread, which stamps it with the
+  time it parsed it (`Event::ClipboardWrite { text, at }`); a snapshot still carries only the
+  newest.
+- `terminal::program_copy` holds each terminal's rule: when the person's input last came, and
+  the kill entry its program's last write without it made. The app records the input in
+  `terminal_send` (keys and text) and in the mouse's `report` (buttons, not the wheel).
+- `Editor::kill_new_from_program` puts the write in the ring, marks it for the clipboard only
+  when asked, and takes the place of the entry it is given while that is the newest.
+- Tests: the policy's rows (each of `c`, `p`, `s` and none), the rule's 2 s and its
+  replacement, the ring's, and the end-to-end flow `terminal/clipboard.rs`.
+
+Changes to accepted ADRs, each staying as written:
+
+- This ADR's table, "OSC 52 clipboard write" and "OSC 8 hyperlinks": as above. Its "Links (Q7)":
+  `http` and other schemes as above. Q8's answer (a): with the person's input, the replacement and
+  the secret rule above.
+- [ADR 0191](0191-local-tools-and-services.md) and [ADR 0198](0198-opening-links-and-paths-in-a-native-transcript.md),
+  the openers' callers: `open_link_unlogged` may also be called once from the terminal's link
+  opener (C).

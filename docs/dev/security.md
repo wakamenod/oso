@@ -1047,11 +1047,17 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   effect in `oso-term`, each with a test. A denied one is dropped without a reply. Text a sequence
   carries for oso to show has control, bidi and invisible characters dropped and is cut at 256 bytes.
 - OSC 52 clipboard reads are disabled. A write goes to the kill ring, and to the OS clipboard only
-  within 2 s of the person's key in that terminal.
+  when parsed within 2 s of the person's key, input method text or mouse button in that terminal.
+  A write without that takes the place of the program's last such write while it is still the
+  newest kill, so a program cannot push out the person's kills. One that comes while the program
+  reads a password is secret ([ADR 0120](adr/0120-the-terminal.md), "OSC 52 writes and links, as
+  amended").
 - Sequences that echo data back, such as title reporting, OSC 50 and `DECRQSS`, are disabled. Window
   moves and resizes are denied.
-- OSC 8 hyperlinks, URLs and `path:line` show the real target before opening: `http` and `https` with
-  the OS's opener, `file:` and `path:line` in oso, any other scheme asks.
+- OSC 8 hyperlinks, URLs and `path:line` show the real target before opening: a plain `https`
+  address as a native transcript's does (oso's browser, or the OS's opener, unlogged), `file:` and
+  `path:line` in oso; an `http` address, one whose host reads as another, and one over 2048 bytes
+  are copied, and any other scheme is only shown and copied, never opened (ADR 0120, as amended).
 - Kitty graphics are off until ADR 0120's step 12. Then: direct transmission only, never from a file
   or shared memory, at most 16 MiB and 4096 × 4096 pixels an image and 64 MiB a terminal, decoded as
   step 12 decides (T10). Sixel and iTerm2 images are denied.

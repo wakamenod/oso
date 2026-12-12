@@ -531,6 +531,12 @@ impl App {
                 .message("The terminal's input is full; mouse dropped");
             return Reported::Full;
         }
+        // A button is the person's input, for the program's clipboard writes (ADR 0120, Q8).
+        if let Some(hosted) = self.terminals.map.get_mut(buffer) {
+            hosted
+                .program_copy
+                .pointer(action, std::time::Instant::now());
+        }
         Reported::Sent
     }
 

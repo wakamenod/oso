@@ -44,6 +44,10 @@ mod table {
             match judge(effect) {
                 Verdict::Reply(bytes) => replies.extend(bytes),
                 Verdict::Event(event) => events.push(event),
+                Verdict::Clipboard(text) => events.push(Event::ClipboardWrite {
+                    text,
+                    at: std::time::Instant::now(),
+                }),
                 Verdict::Hold(_) | Verdict::Drop => {}
             }
         }
@@ -70,14 +74,18 @@ mod table {
         nothing(b"\x1b]52;p;?\x1b\\");
     }
 
+    /// Whichever clipboard a write names, it goes to the one (ADR 0120, Q8 as amended).
     #[test]
     fn osc_52_writes_reach_the_kill_ring() {
-        let (replies, events) = feed(b"\x1b]52;c;aGVsbG8=\x07");
-        assert!(replies.is_empty());
-        assert!(
-            matches!(&events[..], [Event::ClipboardWrite(t)] if t == "hello"),
-            "{events:?}"
-        );
+        for which in ["c", "p", "s", ""] {
+            let bytes = format!("\x1b]52;{which};aGVsbG8=\x07");
+            let (replies, events) = feed(bytes.as_bytes());
+            assert!(replies.is_empty());
+            assert!(
+                matches!(&events[..], [Event::ClipboardWrite { text: t, .. }] if t == "hello"),
+                "{which:?}: {events:?}"
+            );
+        }
     }
 
     #[test]
@@ -108,7 +116,7 @@ mod table {
                 String::from_utf8_lossy(&replies)
             );
             assert!(
-                matches!(&events[..], [Event::ClipboardWrite(t)] if t == "hello"),
+                matches!(&events[..], [Event::ClipboardWrite { text: t, .. }] if t == "hello"),
                 "{id}: {events:?}"
             );
         }
@@ -132,7 +140,7 @@ mod table {
                 String::from_utf8_lossy(&replies)
             );
             assert!(
-                matches!(&events[..], [Event::ClipboardWrite(t)] if t == "hello"),
+                matches!(&events[..], [Event::ClipboardWrite { text: t, .. }] if t == "hello"),
                 "{events:?}"
             );
         }

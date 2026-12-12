@@ -136,6 +136,11 @@ impl App {
         // And is typed text at its prompt, for the floating terminal's `cd` (ADR 0202).
         if let Some(hosted) = self.terminals.map.get_mut(buffer) {
             hosted.prompt.sent();
+            // Keys and an input method's text are the person's input, which lets the
+            // program's clipboard writes reach the OS clipboard for a moment (ADR 0120, Q8).
+            if matches!(send, TerminalSend::Keys(_) | TerminalSend::Text(_)) {
+                hosted.program_copy.person_input(Instant::now());
+            }
         }
         // Typed while the shell is found: it goes once the terminal starts.
         if let Some(hosted) = self.terminals.map.get_mut(buffer)
