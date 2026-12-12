@@ -100,18 +100,18 @@ impl App {
                 known: self.hosting.table.known().clone(),
             });
         }
-        if let Some((spaces, known)) = self.watch.spaces_mut().take_unsaved() {
+        if let Some((spaces, deleted, known)) = self.watch.spaces_mut().take_unsaved() {
             worker.send(Job::Space(crate::sessions::worker::SpaceJob::Remember {
                 directory: directory.clone(),
                 spaces,
+                deleted,
                 known,
             }));
         }
         // The spaces' pull requests (ADR 0243), keeping those of spaces this oso does not know.
         if let Some(pulls) = self.watch.pulls_mut().take_unsaved() {
-            let known = (self.watch.spaces().iter())
-                .map(|space| space.id().clone())
-                .collect();
+            // Deleted spaces' ids too, so that their pull requests leave the file (ADR 0275).
+            let known = self.watch.spaces().known_ids().clone();
             worker.send(Job::Space(
                 crate::sessions::worker::SpaceJob::RememberPulls {
                     directory: directory.clone(),

@@ -224,6 +224,7 @@ impl App {
         let crate::sessions::worker::Recalled {
             sessions: mut remembered,
             spaces,
+            deleted,
             migrated,
             readable,
             pulls,
@@ -234,6 +235,7 @@ impl App {
         // Spaces made from the sessions are kept at once, with the sessions' spaces, so that
         // they are made once; with none made, nothing is written.
         let made = migrated && !spaces.is_empty();
+        self.watch.spaces_mut().recall_deleted(deleted);
         self.watch.spaces_mut().recall(spaces, fresh, made);
         self.watch.spaces_mut().set_readable(readable);
         let archived = self.archive_stranded(&mut remembered, &stranded);

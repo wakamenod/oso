@@ -215,6 +215,7 @@ const TABLES: &[&[Command]] = &[
     agent_sessions::NATIVE_COMMANDS,
     agent_sessions::PULL_COMMANDS,
     agent_sessions::FINISH_COMMANDS,
+    agent_sessions::DELETE_COMMANDS,
     agent_sessions::COMPOSER_COMMANDS,
     agent_sessions::CARD_COMMANDS,
     agent_sessions::REQUEST_COMMANDS,
@@ -781,6 +782,10 @@ mod tests {
         "space-finish-refresh",
         "space-finish-mark",
         "sessions-finish",
+        // Deleting a closed space, which moves its directory aside (ADR 0275).
+        "space-delete",
+        "space-delete-go",
+        "sessions-delete",
         "sessions-pull-open",
         "sessions-pull-copy-link",
         // Worktree sessions, which run git, gh and a session (ADR 0121).

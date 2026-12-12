@@ -294,6 +294,10 @@ pub enum SpaceRequest {
     /// Mark the worktree on this line of `*finish: SPACE*` removed, or kept
     /// (`space-finish-mark`, its `m`).
     FinishMark { line: usize },
+    /// Show the plan of deleting this closed space in `*delete: spaces*` (ADR 0275).
+    Delete(String),
+    /// Ask the one question of `*delete: spaces*` (`space-delete-go`, its `x` and `y`).
+    DeleteGo,
 }
 
 /// What is done with the pull request at point in `*pulls: SPACE*`, or with the one a row of
@@ -395,6 +399,8 @@ pub enum RowAction {
     Pull(PullAct),
     /// On a space's row, show the plan of its finish, as `space-finish` does (ADR 0275).
     Finish,
+    /// On a closed space's row, show the plan of its deletion (`space-delete`, ADR 0275).
+    Delete,
 }
 
 /// What a key of a native session's transcript does at the row it is on (ADR 0165, step 1),

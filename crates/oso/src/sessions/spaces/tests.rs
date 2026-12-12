@@ -292,7 +292,7 @@ fn a_worktree_is_held_by_one_space_and_forgotten_when_removed() {
     assert!(!spaces.get(a).unwrap().stored.holds_worktree(path));
     assert!(spaces.get(b).unwrap().stored.holds_worktree(path));
     assert_eq!(spaces.get(b).unwrap().stored.changed, 3);
-    let (kept, known) = spaces.take_unsaved().expect("changed");
+    let (kept, _, known) = spaces.take_unsaved().expect("changed");
     assert_eq!(kept.len(), 2);
     assert_eq!(known.len(), 2);
     assert!(spaces.take_unsaved().is_none(), "written once");

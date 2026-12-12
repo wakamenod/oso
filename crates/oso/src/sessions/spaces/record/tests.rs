@@ -11,6 +11,11 @@ use std::path::{Path, PathBuf};
 use proptest::prelude::*;
 
 use super::{FILE, Kept, MAX_SPACES, line, parse, parse_line, read, write};
+
+/// The spaces alone of what `parse` reads.
+fn parse_spaces(bytes: &[u8]) -> Vec<Stored> {
+    parse(bytes).0
+}
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::{Member, SpaceId, Stored};
 
@@ -55,7 +60,7 @@ fn space(n: u8) -> Stored {
 /// What the file holds, which must have been read.
 fn held(scratch: &Scratch) -> Vec<Stored> {
     match read(&scratch.oso()) {
-        Kept::Read(spaces) => spaces,
+        Kept::Read(spaces, _) => spaces,
         other => panic!("not read: {other:?}"),
     }
 }
@@ -99,12 +104,15 @@ fn what_is_written_is_read_back_and_no_file_is_none() {
     });
     full.permanent = true;
     let spaces = [full, space(2)];
-    write(&scratch.oso(), &spaces, &known(&[1, 2])).unwrap();
-    assert_eq!(read(&scratch.oso()), Kept::Read(spaces.to_vec()));
-    write(&scratch.oso(), &[], &known(&[1, 2])).unwrap();
+    write(&scratch.oso(), &spaces, &[], &known(&[1, 2])).unwrap();
     assert_eq!(
         read(&scratch.oso()),
-        Kept::Read(Vec::new()),
+        Kept::Read(spaces.to_vec(), Vec::new())
+    );
+    write(&scratch.oso(), &[], &[], &known(&[1, 2])).unwrap();
+    assert_eq!(
+        read(&scratch.oso()),
+        Kept::Read(Vec::new(), Vec::new()),
         "an empty file is kept spaces"
     );
 }
@@ -121,10 +129,10 @@ fn a_space_s_maker_is_read_only_whole() {
     };
     let maker = SessionId::from_random([5; 16]);
     let whole = line(&format!(r#"{{"name":"oso-2","id":"{}"}}"#, maker.as_str()));
-    let back = super::parse(whole.as_bytes());
+    let back = parse_spaces(whole.as_bytes());
     let made_by = back[0].made_by.as_ref().unwrap();
     assert_eq!((made_by.name.as_str(), &made_by.id), ("oso-2", &maker));
-    assert_eq!(super::parse(line("null").as_bytes())[0].made_by, None);
+    assert_eq!(parse_spaces(line("null").as_bytes())[0].made_by, None);
     let wrong = [
         r#""oso-2""#.to_owned(),
         r#"{"name":"oso-2"}"#.to_owned(),
@@ -139,7 +147,7 @@ fn a_space_s_maker_is_read_only_whole() {
     ];
     for made_by in wrong {
         assert!(
-            super::parse(line(&made_by).as_bytes()).is_empty(),
+            parse_spaces(line(&made_by).as_bytes()).is_empty(),
             "{made_by}"
         );
     }
@@ -148,20 +156,21 @@ fn a_space_s_maker_is_read_only_whole() {
 #[test]
 fn another_instances_spaces_are_kept_and_ours_replace_theirs() {
     let scratch = Scratch::new("theirs");
-    write(&scratch.oso(), &[space(1), space(2)], &known(&[1, 2])).unwrap();
+    write(&scratch.oso(), &[space(1), space(2)], &[], &known(&[1, 2])).unwrap();
     let mut changed = space(2);
     changed.display = "renamed".into();
     // This instance knows 2 and 3, not 1.
     write(
         &scratch.oso(),
         &[changed.clone(), space(3)],
+        &[],
         &known(&[2, 3]),
     )
     .unwrap();
     let back = held(&scratch);
     assert_eq!(back, [changed, space(3), space(1)]);
     // A space this instance knew and no longer has goes.
-    write(&scratch.oso(), &[space(3)], &known(&[1, 2, 3])).unwrap();
+    write(&scratch.oso(), &[space(3)], &[], &known(&[1, 2, 3])).unwrap();
     assert_eq!(held(&scratch), [space(3)]);
 }
 
@@ -319,7 +328,7 @@ fn at_most_the_cap_is_written() {
             )
         })
         .collect();
-    write(&scratch.oso(), &many, &HashSet::new()).unwrap();
+    write(&scratch.oso(), &many, &[], &HashSet::new()).unwrap();
     assert_eq!(held(&scratch).len(), MAX_SPACES);
 }
 
@@ -334,7 +343,7 @@ fn a_file_that_may_not_be_read_is_not_replaced() {
         Kept::Refused,
         "refused, and not made again"
     );
-    assert!(write(&scratch.oso(), &[space(1)], &known(&[1])).is_err());
+    assert!(write(&scratch.oso(), &[space(1)], &[], &known(&[1])).is_err());
     assert_eq!(std::fs::metadata(&file).unwrap().len(), 600 * 1024);
 }
 
@@ -385,7 +394,7 @@ fn made_line() -> impl Strategy<Value = String> {
 }
 
 fn check_parsed(bytes: &[u8]) -> Result<(), TestCaseError> {
-    let spaces = parse(bytes);
+    let spaces = parse_spaces(bytes);
     prop_assert!(spaces.len() <= MAX_SPACES);
     for space in &spaces {
         prop_assert!(space.name.len() <= crate::sessions::spaces::stored::MAX_NAME);
@@ -424,14 +433,14 @@ fn of_a_space_both_instances_have_the_one_changed_last_is_kept() {
     let mut theirs = space(1);
     theirs.changed += 10;
     theirs.display = "theirs".into();
-    write(&scratch.oso(), &[theirs.clone()], &known(&[1])).unwrap();
+    write(&scratch.oso(), &[theirs.clone()], &[], &known(&[1])).unwrap();
     // A stale copy does not bring back what the other changed.
-    write(&scratch.oso(), &[space(1)], &known(&[1])).unwrap();
+    write(&scratch.oso(), &[space(1)], &[], &known(&[1])).unwrap();
     assert_eq!(held(&scratch), [theirs.clone()]);
     let mut ours = theirs;
     ours.changed += 1;
     ours.display = "ours".into();
-    write(&scratch.oso(), &[ours.clone()], &known(&[1])).unwrap();
+    write(&scratch.oso(), &[ours.clone()], &[], &known(&[1])).unwrap();
     assert_eq!(held(&scratch), [ours]);
 }
 
@@ -443,7 +452,7 @@ fn a_space_too_large_for_the_file_is_left_out_and_the_rest_kept() {
     large.worktrees = (0..150)
         .map(|n| PathBuf::from(format!("{long}{n}")))
         .collect();
-    write(&scratch.oso(), &[large, space(2)], &known(&[1, 2])).unwrap();
+    write(&scratch.oso(), &[large, space(2)], &[], &known(&[1, 2])).unwrap();
     assert_eq!(held(&scratch), [space(2)]);
 }
 
@@ -457,8 +466,39 @@ fn a_permanent_mark_is_written_only_when_set() {
     marked.permanent = true;
     let text = line(&marked).unwrap();
     assert!(text.contains("\"permanent\":true"), "{text}");
-    assert!(super::parse(text.as_bytes())[0].permanent);
-    assert!(!super::parse(plain.as_bytes())[0].permanent);
+    assert!(parse_spaces(text.as_bytes())[0].permanent);
+    assert!(!parse_spaces(plain.as_bytes())[0].permanent);
     let wrong = text.replace("\"permanent\":true", "\"permanent\":\"yes\"");
-    assert!(super::parse(wrong.as_bytes()).is_empty());
+    assert!(parse_spaces(wrong.as_bytes()).is_empty());
+}
+
+/// A deleted space's line keeps its slug and drops the space, from this instance's write and
+/// from another's that still has it (ADR 0275, Q8-3).
+#[test]
+fn a_deleted_space_stays_out_and_keeps_its_slug() {
+    use crate::sessions::spaces::deleted::Deleted;
+    let scratch = Scratch::new("deleted");
+    write(&scratch.oso(), &[space(1), space(2)], &[], &known(&[1, 2])).unwrap();
+    let gone = Deleted {
+        id: space(1).id,
+        slug: space(1).name,
+        on: 5,
+    };
+    write(
+        &scratch.oso(),
+        &[space(2)],
+        std::slice::from_ref(&gone),
+        &known(&[1, 2]),
+    )
+    .unwrap();
+    assert_eq!(
+        read(&scratch.oso()),
+        Kept::Read(vec![space(2)], vec![gone.clone()])
+    );
+    // Another instance still has it, and knows of no deletion: it does not come back.
+    write(&scratch.oso(), &[space(1), space(2)], &[], &known(&[1, 2])).unwrap();
+    assert_eq!(read(&scratch.oso()), Kept::Read(vec![space(2)], vec![gone]));
+    // A line that is half a deleted space's holds nothing.
+    let (spaces, deleted) = parse(br#"{"deleted":"x","slug":"a","on":1}"#);
+    assert!(spaces.is_empty() && deleted.is_empty());
 }

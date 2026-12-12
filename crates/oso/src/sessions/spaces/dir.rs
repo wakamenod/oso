@@ -163,6 +163,17 @@ pub fn make(
 ///
 /// A [`Refusal`].
 pub fn check(path: &Path, made: Option<DirIdentity>, members: &[Member]) -> Result<(), Refusal> {
+    movable(path, made)?;
+    usable(path, members)
+}
+
+/// Checks the space's directory `path`, made with identity `made`, before it is moved aside
+/// (ADR 0275): the one oso made, private, the person's own, under a root others cannot change.
+///
+/// # Errors
+///
+/// A [`Refusal`].
+pub fn movable(path: &Path, made: Option<DirIdentity>) -> Result<(), Refusal> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -186,7 +197,7 @@ pub fn check(path: &Path, made: Option<DirIdentity>, members: &[Member]) -> Resu
         Ok(None) => return Err(Refusal::Missing(path.to_owned())),
         Err(e) => return Err(Refusal::Refused(path.to_owned(), e)),
     }
-    usable(path, members)
+    Ok(())
 }
 
 /// Refuses a `root` that someone else can change, or the way to it.

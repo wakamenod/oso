@@ -111,6 +111,8 @@ pub enum Job {
 pub struct Recalled {
     pub sessions: Vec<super::record::Remembered>,
     pub spaces: Vec<super::spaces::Stored>,
+    /// The spaces deleted (ADR 0275), which the spaces leave out.
+    pub deleted: Vec<super::spaces::deleted::Deleted>,
     pub migrated: bool,
     /// Whether the `spaces` file could be read, or was missing: if not, sessions are placed
     /// in this instance only, and keep the spaces their record names.
@@ -132,6 +134,8 @@ pub enum SpaceJob {
     Remember {
         directory: PathBuf,
         spaces: Vec<super::spaces::Stored>,
+        /// The spaces deleted (ADR 0275), merged with the file's.
+        deleted: Vec<super::spaces::deleted::Deleted>,
         known: std::collections::HashSet<super::spaces::SpaceId>,
     },
     /// Keep the spaces' pull requests in this state directory, keeping those of the spaces not
@@ -185,6 +189,18 @@ pub enum SpaceJob {
         id: super::spaces::SpaceId,
         handoff: PathBuf,
         from: super::identity::SessionId,
+    },
+    /// What closed space `id`'s deletion would do on the disk `today`, for its plan (ADR 0275).
+    LookAside {
+        id: super::spaces::SpaceId,
+        look: super::spaces::delete::disk::Look,
+        today: String,
+    },
+    /// Move closed space `id`'s directory aside `today`, and copy its instructions there.
+    MoveAside {
+        id: super::spaces::SpaceId,
+        look: super::spaces::delete::disk::Look,
+        today: String,
     },
 }
 
@@ -253,6 +269,16 @@ pub enum Out {
     SpaceSummarized {
         id: super::spaces::SpaceId,
         named: Result<super::spaces::summary::Named, String>,
+    },
+    /// What closed space `id`'s deletion would do on the disk, for its plan (ADR 0275).
+    AsideLooked {
+        id: super::spaces::SpaceId,
+        looked: super::spaces::delete::disk::Looked,
+    },
+    /// What moving closed space `id`'s directory aside did, or why nothing was done.
+    MovedAside {
+        id: super::spaces::SpaceId,
+        moved: Result<super::spaces::delete::disk::Moved, String>,
     },
     /// This local rule was the slowest of [`DROP_AFTER`] late looks in a row, so it is no
     /// longer used until the rules load again.
@@ -480,7 +506,8 @@ fn rekey_recalled(
     );
     if spaces_changed {
         let known = spaces.iter().map(|space| space.id.clone()).collect();
-        if let Err(e) = super::spaces::record::write(directory, spaces, &known) {
+        // The file's deleted spaces stay, as the write merges them with none of ours.
+        if let Err(e) = super::spaces::record::write(directory, spaces, &[], &known) {
             log::warn!("could not keep the spaces' migrated identities: {e}");
         }
     }
@@ -499,8 +526,9 @@ fn keep_records(job: SpaceJob) -> Option<SpaceJob> {
         SpaceJob::Remember {
             directory,
             spaces,
+            deleted,
             known,
-        } => super::spaces::record::keep(&directory, &spaces, &known),
+        } => super::spaces::record::keep(&directory, &spaces, &deleted, &known),
         SpaceJob::RememberPulls {
             directory,
             pulls,

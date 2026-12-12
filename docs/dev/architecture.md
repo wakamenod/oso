@@ -1333,6 +1333,11 @@ The UI thread never blocks on I/O or parsing:
   A space's issue (ADR 0275, section 8) is `sessions/spaces/issue.rs`, its forms, address and
   names, and `app/sessions/spaces/issue.rs`, `space-issue-to`'s prompt, the read of a remote for
   `#N` on the worktree jobs' pool (`Jobs::github_of`) and `o` and `y` on a space's row.
+  A closed space's deletion (ADR 0275, section 7) is `sessions/spaces/delete.rs`, its plan's
+  rows and words, `sessions/spaces/delete/disk.rs`, the look and the move aside on a thread
+  apart (`SpaceJob::LookAside`, `SpaceJob::MoveAside`), `sessions/spaces/forget.rs` and
+  `deleted.rs`, the record's deleted spaces, and `app/sessions/spaces/delete.rs`, the plan's
+  buffer, its question and what is forgotten once a move is done.
   A space's duplicates are `sessions/spaces/duplicates.rs`; the person's question is
   `app/sessions/spaces/duplicate.rs`, and the marks are `sessions/list/tree/space.rs`'s
   `Noted` and the worktree row's `branch_of_space`.

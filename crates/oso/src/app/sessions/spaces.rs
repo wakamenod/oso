@@ -9,6 +9,7 @@
 mod add_dir;
 mod agent;
 mod closing;
+mod delete;
 mod duplicate;
 mod finish;
 mod handover;
@@ -101,6 +102,8 @@ pub(in crate::app) struct SpaceWork {
     pub(in crate::app) close_asked: Option<SpaceId>,
     /// A `space-new` that duplicates another space, asked about (ADR 0275).
     pub(in crate::app) duplicate: Option<duplicate::Asked>,
+    /// A deletion of closed spaces, its plan read, shown or carried out (ADR 0275).
+    pub(in crate::app) delete: Option<delete::Deleting>,
     /// The orchestrators being stopped for a successor, by key: what starts once each ended.
     pub(in crate::app) replacing: HashMap<crate::sessions::worker::SessionKey, handover::Successor>,
     /// The spaces whose replacement's probe is out: a second asks nothing.
@@ -138,6 +141,8 @@ impl App {
             SpaceRequest::AskIssue => self.ask_space_issue(),
             SpaceRequest::Issue(typed) => self.space_issue_answered(&typed),
             SpaceRequest::EnterDuplicate => self.enter_duplicate(),
+            SpaceRequest::Delete(name) => self.space_delete(&name),
+            SpaceRequest::DeleteGo => self.delete_go(),
             SpaceRequest::AddRepo(text) => self.add_repository(&text),
             SpaceRequest::RemoveRepo(name) => self.remove_repository(&name),
             SpaceRequest::UseRepo(name) => self.use_repository(&name),
@@ -568,6 +573,7 @@ impl App {
         }
         self.forget_unanswered_issue();
         self.forget_unanswered_duplicate();
+        self.forget_unanswered_delete();
     }
 }
 

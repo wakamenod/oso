@@ -198,6 +198,8 @@ impl App {
                 handoff,
                 transcript,
             } => self.handover_looked(&id, &from, (handoff, transcript)),
+            Out::AsideLooked { id, looked } => self.aside_looked(&id, looked),
+            Out::MovedAside { id, moved } => self.aside_moved(&id, moved),
             Out::SpaceIds(fresh) => {
                 if self.watch.spaces_mut().give_ids(fresh) {
                     self.sessions_touched();

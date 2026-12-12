@@ -113,6 +113,15 @@ impl SpacePulls {
         Some(self.items.remove(at))
     }
 
+    /// Forgets every pull request of `space`, deleted (ADR 0275): how many were kept.
+    pub fn forget_space(&mut self, space: &SpaceId) -> usize {
+        let before = self.items.len();
+        self.items.retain(|pull| &pull.space != space);
+        let gone = before - self.items.len();
+        self.unsaved |= gone > 0;
+        gone
+    }
+
     /// The space whose record holds pull request `number` of `repo`, if one does.
     pub fn space_of(&self, repo: &str, number: u64) -> Option<SpaceId> {
         let at = self.position(repo, number)?;
