@@ -95,7 +95,9 @@ fn one_gone_is_forgotten_and_one_replaced_is_kept() {
     assert_eq!((moved.to, moved.instructions), (None, Ok(false)));
     let replaced = space(&scratch, "replaced", "");
     let path = replaced.directory.clone().unwrap();
-    fs::remove_dir(&path).unwrap();
+    // Moved away, not removed: ext4 gives a removed directory's inode to the next one made,
+    // which a device and inode cannot tell apart (ADR 0204's follow-up).
+    fs::rename(&path, scratch.0.join("away")).unwrap();
     fs::create_dir(&path).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
     assert!(matches!(look(&replaced, "20261212").place, Place::Kept(_)));
