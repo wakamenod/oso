@@ -200,8 +200,9 @@ model (Q5):
 - **`b` branch menu:** `b` checkout (completing local branches, then remote ones, which create a
   tracking branch), `c` create here or at a revision, `n` create without checkout, `m` rename,
   `k` delete. Deleting runs `git branch -d`; a branch that is not merged asks again, naming the
-  commits only it holds, before `git branch -D`. A branch checked out in a worktree is refused,
-  pointing at `worktree-remove`.
+  commits only it holds, before a forced delete (`git update-ref -d` with the tip the question
+  saw since 2026-12-13; see "Follow-up: a forced branch delete git refuses once moved"). A
+  branch checked out in a worktree is refused, pointing at `worktree-remove`.
 - **`P` push menu:** `p` push to the push remote, `u` to the upstream (setting it when there is
   none), `e` elsewhere; switch `-f` for `--force-with-lease` with the expected tip given, which
   asks, naming the remote commits it would drop (`git log HEAD..REMOTE/BRANCH`). Never `--force`.
@@ -640,7 +641,9 @@ request.
   amend, extend or reword before the first commit, an empty message, a second message for the
   repository while one is open, and a second run while one goes (Q8): "git runs in this
   repository already: $ in its status shows it, C-g stops it". So a hook is never named for a
-  commit git would have refused anyway.
+  commit git would have refused anyway. A run while another worktree of the repository runs
+  git is refused on the run thread (see "Follow-up: one run at a time across a repository's
+  worktrees").
 - **The run:** each repository has a thread, `oso-vcs-run`, which the status's thread does not
   share: a status killed while git runs leaves the run going. It runs `git -c
   core.commentChar=# commit --cleanup=strip --file=-` with the message on standard input and
@@ -1155,7 +1158,8 @@ deleting a remote's branch (Q8).
   status shows no branches (the graph, step 4, will). (2) `z i` (the index alone) and `z w`
   (the work tree alone) are not here. (3) Checking out a remote's branch whose local name exists
   is left to git, which refuses it. (4) The milliseconds between finding a stash's selector and
-  git's pop or drop, and between a forced delete's tip check and `git branch -D`, are left open.
+  git's pop or drop, and between a forced delete's tip check and `git branch -D`, are left open
+  (the latter closed since; see "Follow-up: a forced branch delete git refuses once moved").
   (5) A checkout runs the repository's `post-checkout` hook and filters, as git's own does.
 - **Library items** (approved): `editor::{StashAction, BranchAction}`, `GitRequest::{Stash,
   Branch}`.
@@ -1620,6 +1624,70 @@ it, but would leave the repository's hooks out. The idea is romacs's
   a rewording after an agent's commit, a rewording and a new commit on another branch, a squash
   whose commit an agent rewrote, a squash after a fixup on top, which runs, and an amend whose
   hook lands a commit, which git fails and the run says as a move of `HEAD`.
+
+### Follow-up: a forced branch delete git refuses once moved
+
+A forced delete read the branch's tip, compared it with the one its question named, then ran
+`git branch -D`: a commit landing on the branch between the two was dropped with it. It now runs
+`git update-ref -d refs/heads/NAME TIP`, with the tip the question saw, as a tag's delete does
+(step 3c): git refuses it once the branch is elsewhere, and the echo area says "NAME moved since
+the question: b k asks again". A delete that needs no question still runs `git branch -d`.
+
+`update-ref` knows nothing of branches, so what `git branch -D` did beside the delete is oso's
+now:
+
+- Just before git runs, the run thread refuses a branch a worktree has checked out, the one
+  here included, as the plan does, and one a worktree's rebase or bisect started from: the
+  `head-name` of `rebase-merge` or `rebase-apply`, or `BISECT_START`, in the main repository's
+  git directory or a linked worktree's. A checkout between that look and git's run is left
+  open, as it is in `git branch -D`.
+- Once the delete went well, `git config --remove-section branch.NAME` drops the branch's
+  upstream and the like, with the plain git; a branch with no section is left as it is.
+
+The idea is romacs's (<https://github.com/romacs-org/romacs>, GPL; read for ideas only, none of
+its code copied).
+
+- **Library items:** none.
+- **Tests:** the delete's arguments, the configuration's section, a rebase's and a bisect's
+  branch, and the moved branch's words; on a real repository, a forced delete git refuses once
+  the branch moved, one that goes and takes its section with it, and one refused as it runs
+  while a worktree checked the branch out, a linked worktree rebases it or a bisect started
+  from it.
+
+### Follow-up: one run at a time across a repository's worktrees
+
+A linked worktree's top has a `.git` file of its own, so it is a project's root of its own
+(ADR 0114, ADR 0163): two worktrees of one repository were two projects, each with its own run
+thread and its own "one run at a time" (Q8). A fetch in one and a push, a branch's or a tag's
+run in the other could go at once and race for the refs, the packed refs and the configuration
+they share.
+
+The run threads the app starts now share a set of the repositories a run goes in, each known by
+its git common directory (`rev-parse --path-format=absolute --git-common-dir`, made sure of),
+which a main checkout and its linked worktrees have in common; each thread asks git once. A run
+takes its repository's slot just before git starts and gives it back as it ends, so that the
+claim is one step on the run thread, not a look from the UI thread at what another thread
+reported. A run that finds the slot taken is refused, not queued: "git runs in another worktree
+of this repository: $ in its status shows it". Where git does not say, the worktree's top is
+the key, as before.
+
+- What takes the slot: every long run (a commit, a step of what is stopped, a stash's, a
+  branch's, a tag's, a graph's, a pull request's) and a push, a pull or a fetch. What does not:
+  plans and lists, the message an amend starts from, the subjects, a discard's restore and a
+  lock's removal. What a worktree keeps alone, its index and its lock, stays with each
+  project's own check, as staging from its status does.
+- **Known gap:** git that runs outside these threads takes no slot: a worktree session's jobs
+  (`git worktree add` and `remove`, the branch a session's worktree makes) and a review's
+  fetches. Each races a run here as before.
+
+The idea is romacs's (<https://github.com/romacs-org/romacs>, GPL; read for ideas only, none of
+its code copied).
+
+- **Library items:** none.
+- **Tests:** on a real repository with a linked worktree, each with its run thread and one set
+  of slots: a branch's run and a fetch in the worktree refused while the main checkout's commit
+  goes, a list read meanwhile, and a run once it ended; a run in another repository while one
+  goes.
 
 ### Step 3c: stash parts, a local merge, and tags
 

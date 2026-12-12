@@ -6,13 +6,17 @@
 //!
 //! - Reads use the plain git; the runs that change refs have the repository's own hooks
 //!   (`post-checkout`, the reference transaction's), as a commit does.
-//! - A forced delete is refused if the branch moved since its question, which named what it
-//!   would drop then.
+//! - A forced delete is `git update-ref -d` with the tip its question saw, which named what it
+//!   would drop then, so that git refuses it once the branch moved; just before it, oso refuses
+//!   a branch a worktree has checked out or a worktree's rebase or bisect started from, which
+//!   `update-ref`, unlike `git branch -D`, does not. Once it went well, the branch's section of
+//!   the configuration goes, with the plain git.
 //! - What moves `HEAD` (a checkout, a branch made to check out, a graph's detached checkout) is
 //!   refused while something is stopped, judged here just before git runs (step 4b).
 //! - A merge's plan is read here too, and the merge run by `merge` (step 3c).
 
 use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 
 use super::super::branch::{self, BranchRead, BranchRun, Branches, DeletePlan};
 use super::super::remote::check_branch;
@@ -20,10 +24,13 @@ use super::remotes::{MAX_LISTED, current_branch, dropped, tip_of};
 use super::sequence::refused_while_stopped;
 use super::stream::{ended_as, stream};
 use super::{RunEnd, RunReport, Watch};
-use crate::git::{Git, for_git};
+use crate::git::{Git, MAX_SHORT, for_git};
 
 /// The most bytes of a list of branches read.
 const MAX_LIST: usize = 1024 * 1024;
+/// The most linked worktrees whose rebase or bisect a forced delete looks at; past them it is
+/// refused, as oso cannot tell.
+const MAX_WORKTREES: usize = 1024;
 
 /// What `read` reports, with `found`, the plain git, or why there is none.
 pub(super) fn read(found: Result<Git, String>, read: BranchRead) -> RunReport {
@@ -63,7 +70,26 @@ pub(super) fn run(
         Ok(streamed) => streamed,
         Err(why) => return RunEnd::Refused(why),
     };
-    ended_as(streamed, &title, |tail| branch::failed(&title, tail))
+    match run {
+        BranchRun::Delete { name, tip: Some(_) } => {
+            let end = ended_as(streamed, &title, |tail| {
+                branch::delete_failed(name, &title, tail)
+            });
+            if matches!(end, RunEnd::Done) {
+                drop_section(git, name);
+            }
+            end
+        }
+        _ => ended_as(streamed, &title, |tail| branch::failed(&title, tail)),
+    }
+}
+
+/// Drops `name`'s section of the configuration, as `git branch -D` does; a branch with none
+/// is left as it is, and a failure is not the delete's.
+fn drop_section(git: &Git, name: &str) {
+    let words = branch::section_args(name);
+    let words: Vec<&OsStr> = words.iter().map(OsStr::new).collect();
+    let _ = git.output(&words, &[], MAX_SHORT);
 }
 
 /// git's arguments for `run`, once its names pass and a forced delete's branch is where its
@@ -99,11 +125,11 @@ fn words(git: &Git, run: &BranchRun) -> Result<Vec<String>, String> {
         BranchRun::Merge(_) => Err("A merge runs on its own".to_owned()),
         BranchRun::Delete { name, tip } => {
             check_branch(name)?;
-            let now = tip_of(git, &format!("refs/heads/{name}"));
-            if tip.is_some() && now != *tip {
-                return Err(format!("{name} moved since the question: b k asks again"));
+            if let Some(tip) = tip {
+                check_id(tip)?;
+                refuse_in_use(git, name)?;
             }
-            Ok(branch::delete_args(name, tip.is_some()))
+            Ok(branch::delete_args(name, tip.as_deref()))
         }
     }
 }
@@ -148,16 +174,7 @@ fn list(git: &Git) -> Result<Branches, String> {
 /// a worktree has it checked out.
 fn plan_delete(git: &Git, name: &str) -> Result<DeletePlan, String> {
     check_branch(name)?;
-    let words = ["worktree", "list", "--porcelain", "-z"].map(OsStr::new);
-    let listed = git
-        .run(&words, &[], branch::MAX_WORKTREE_LIST)
-        .map_err(|e| e.to_string())?;
-    if let Some(path) = branch::checked_out_in(&listed, name) {
-        let here = (std::path::Path::new(&path).canonicalize().ok())
-            .zip(git.top().canonicalize().ok())
-            .is_some_and(|(a, b)| for_git(&a) == for_git(&b));
-        return Err(branch::checked_out(name, &path, here));
-    }
+    refuse_checked_out(git, name)?;
     let full = format!("refs/heads/{name}");
     let tip = tip_of(git, &full).ok_or_else(|| format!("No branch {name}"))?;
     let upstream = format!("{full}@{{upstream}}");
@@ -172,4 +189,60 @@ fn plan_delete(git: &Git, name: &str) -> Result<DeletePlan, String> {
         dropped: dropped(git, &only),
         tip,
     })
+}
+
+/// Refuses `name` while a worktree has it checked out.
+fn refuse_checked_out(git: &Git, name: &str) -> Result<(), String> {
+    let words = ["worktree", "list", "--porcelain", "-z"].map(OsStr::new);
+    let listed = git
+        .run(&words, &[], branch::MAX_WORKTREE_LIST)
+        .map_err(|e| e.to_string())?;
+    if let Some(path) = branch::checked_out_in(&listed, name) {
+        let here = (Path::new(&path).canonicalize().ok())
+            .zip(git.top().canonicalize().ok())
+            .is_some_and(|(a, b)| for_git(&a) == for_git(&b));
+        return Err(branch::checked_out(name, &path, here));
+    }
+    Ok(())
+}
+
+/// Refuses `name`, as `git branch -D` would, while a worktree has it checked out or a
+/// worktree's rebase or bisect started from it: what `update-ref` does not look at.
+fn refuse_in_use(git: &Git, name: &str) -> Result<(), String> {
+    refuse_checked_out(git, name)?;
+    let words = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
+    let common = PathBuf::from(
+        git.line(&words)
+            .ok_or("git did not say where the repository is")?,
+    );
+    let mut dirs = vec![common.clone()];
+    if let Ok(linked) = std::fs::read_dir(common.join("worktrees")) {
+        for entry in linked {
+            if dirs.len() > MAX_WORKTREES {
+                return Err("This repository has too many worktrees to look at".to_owned());
+            }
+            dirs.push(entry.map_err(|e| e.to_string())?.path());
+        }
+    }
+    let read = |path: PathBuf| read_short(&path);
+    let held = dirs.into_iter().any(|dir| {
+        let bisect = read(dir.join("BISECT_START"));
+        ["rebase-merge", "rebase-apply"]
+            .iter()
+            .any(|rebase| branch::held_by(name, &read(dir.join(rebase).join("head-name")), &bisect))
+    });
+    if held {
+        return Err(branch::held(name));
+    }
+    Ok(())
+}
+
+/// The first [`MAX_SHORT`] bytes of a file git keeps, or none if it is not there.
+fn read_short(path: &Path) -> Vec<u8> {
+    use std::io::Read as _;
+    let mut out = Vec::new();
+    if let Ok(file) = std::fs::File::open(path) {
+        let _ = file.take(MAX_SHORT as u64).read_to_end(&mut out);
+    }
+    out
 }

@@ -45,6 +45,9 @@ pub(in crate::app) struct Commits {
     pub(super) serial: u64,
     /// The discards asked about, and the lists of what they kept (step 1c).
     pub(super) discards: super::discard::Discards,
+    /// The repositories git runs in now, by their git common directory, which every run
+    /// thread shares, so that worktrees of one repository run one at a time.
+    pub(super) slots: crate::vcs::run::Slots,
 }
 
 /// A commit's message being written.

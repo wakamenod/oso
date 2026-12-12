@@ -25,7 +25,9 @@
 //! - A failure names the hooks that may have made it, from the hooks directory git says it
 //!   uses (`core.hooksPath` respected).
 //! - One request at a time; the UI refuses a second run while one is under way (ADR 0127,
-//!   step 1b, Q8).
+//!   step 1b, Q8). Worktrees of one repository are projects of their own, each with its
+//!   thread: a run takes its repository's slot first, which they share, and is refused while
+//!   another worktree's run holds it (`slot`).
 //! - What is at the index's lock is looked at as each request begins; a stop that left a lock,
 //!   or a failure whose output names one that is there, is reported before the run's end, and
 //!   a failure on the lock says so in place of a hook's name (ADR 0168). The lock is taken
@@ -57,11 +59,13 @@ mod merge;
 mod pr;
 mod remotes;
 mod sequence;
+mod slot;
 mod stash;
 mod stream;
 mod tag;
 
 pub(crate) use remotes::{Planned, RemoteRun, Source, Want};
+pub(crate) use slot::Slots;
 pub(crate) use stash::StashRun;
 use stream::stream;
 
@@ -236,15 +240,17 @@ struct Watch<'a> {
     root: &'a TrustedRoot,
     ender: &'a Mutex<Option<Ender>>,
     named_lock: Cell<bool>,
+    /// The repository's slot, which a run takes before git starts.
+    slot: &'a slot::Slot,
 }
 
 impl Runner {
     /// Starts the thread for the project at `root`, with the hooks directory under `state` that
     /// the status's thread uses, handing each report to `send`, which says `false` once the
-    /// event loop has gone.
+    /// event loop has gone; its runs take their repository's slot in `slots`.
     pub(crate) fn start(
         root: TrustedRoot,
-        state: Option<PathBuf>,
+        (state, slots): (Option<PathBuf>, Slots),
         send: impl FnMut(RunReport) -> bool + Send + 'static,
     ) -> std::io::Result<Runner> {
         let (requests, queue) = mpsc::channel();
@@ -254,11 +260,13 @@ impl Runner {
         thread::Builder::new()
             .name("oso-vcs-run".into())
             .spawn(move || {
+                let repository = slot::Slot::new(slots);
                 let watch = Watch {
                     stop: &flag,
                     root: &root,
                     ender: &slot,
                     named_lock: Cell::new(false),
+                    slot: &repository,
                 };
                 serve(&queue, send, &watch, state.as_deref());
             })?;
@@ -396,6 +404,11 @@ fn long_run(
     watch: &Watch<'_>,
     mut send: impl FnMut(RunReport) -> bool,
 ) -> RunEnd {
+    // Held until the run ended, its own steps after git's too.
+    let _claim = match watch.slot.claim(git) {
+        Ok(claim) => claim,
+        Err(why) => return RunEnd::Refused(why),
+    };
     match request {
         RunRequest::Commit {
             kind,

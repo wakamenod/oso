@@ -5,7 +5,7 @@
 
 use super::{
     check_start, checked_out, checked_out_in, checkout_args, create_args, delete_args,
-    delete_question, failed, names, rename_args,
+    delete_failed, delete_question, failed, held_by, names, rename_args, section_args,
 };
 
 #[test]
@@ -31,8 +31,35 @@ fn each_run_says_what_git_does() {
     );
     assert_eq!(create_args("x", "main", false), ["branch", "x", "main"]);
     assert_eq!(rename_args("a", "b"), ["branch", "--move", "a", "b"]);
-    assert_eq!(delete_args("x", false), ["branch", "-d", "x"]);
-    assert_eq!(delete_args("x", true), ["branch", "-D", "x"]);
+    assert_eq!(delete_args("x", None), ["branch", "-d", "x"]);
+    assert_eq!(
+        delete_args("x/y", Some("ab12")),
+        ["update-ref", "-d", "refs/heads/x/y", "ab12"]
+    );
+    assert_eq!(
+        section_args("x.y"),
+        ["config", "--remove-section", "branch.x.y"]
+    );
+}
+
+#[test]
+fn a_rebase_or_a_bisect_holds_the_branch_it_started_from() {
+    assert!(held_by("own", b"refs/heads/own\n", b""));
+    assert!(held_by("own", b"", b"own\n"));
+    assert!(!held_by("own", b"refs/heads/own-2\n", b"main\n"));
+    assert!(!held_by("own", b"refs/remotes/x/own", b"0123abc"));
+    assert!(!held_by("own", b"", b""));
+}
+
+#[test]
+fn a_forced_delete_refused_by_git_says_the_branch_moved() {
+    let title = "git update-ref -d refs/heads/own";
+    let moved = "fatal: cannot lock ref 'refs/heads/own': is at 1234 but expected 5678";
+    assert_eq!(
+        delete_failed("own", title, moved),
+        "own moved since the question: b k asks again"
+    );
+    assert!(!delete_failed("own", title, "fatal: other").contains("moved"));
 }
 
 #[test]
