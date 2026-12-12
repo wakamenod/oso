@@ -34,6 +34,7 @@ use serde_json::Value;
 use super::super::format::PageEntry;
 use super::super::format::icons::{self, IconEntry};
 use super::super::format::page::add as add_pages;
+use super::super::native_carried::{self, CarriedAsk, NativeCarried, Turn};
 use super::super::native_windows::{self, Shown};
 use super::super::natives::{self, NativeResume, RemoteResume};
 use super::super::reviews::{self, ReviewEntry};
@@ -66,6 +67,7 @@ pub(super) fn every_key() -> Value {
     add_browser(&mut state, &pages);
     add_terminal(&mut state);
     add_natives(&mut state, &editor, scratch);
+    add_native_carried(&mut state);
     add_float_at(&mut state, "bottom");
     add_agent_restarts(&mut state, true, Some("work"));
     // The reviews, which `export` adds from the editor's.
@@ -269,6 +271,48 @@ fn add_natives(state: &mut Value, editor: &Editor, scratch: BufferId) {
         transcript: scratch,
     };
     native_windows::add(state, editor, &[shown]);
+}
+
+/// Adds a native session carried running (ADR 0281), its six items after the others.
+fn add_native_carried(state: &mut Value) {
+    let items = state["items"].as_array_mut().unwrap();
+    let first = items.len();
+    items.extend((0..6).map(|_| Value::from(8)));
+    let started = |secs| SystemTime::UNIX_EPOCH + Duration::from_secs(secs);
+    let carried = NativeCarried {
+        resume: NativeResume {
+            id: "89abcdef-0123-4567-89ab-0123456789ab".to_owned(),
+            mode: Some(PermissionMode::Plan),
+            model: Some("model".to_owned()),
+            effort: Some("high".to_owned()),
+            remote: None,
+        },
+        process: CarriedBridge {
+            pid: 4400,
+            started: started(1_700_000_300),
+        },
+        bridge: Some(CarriedBridge {
+            pid: 4401,
+            started: started(1_700_000_301),
+        }),
+        turn: Turn {
+            running: true,
+            ran_ms: Some(1500),
+            compacting: false,
+        },
+        init: Some(first),
+        control: Some(first + 1),
+        todo: Some(first + 2),
+        next_request: 7,
+        asks: vec![CarriedAsk {
+            request_id: "q1".to_owned(),
+            item: first + 3,
+        }],
+        sent: vec![first + 4],
+        background: 1,
+        rest: Some(first + 5),
+    };
+    native_carried::add(state, vec![native_carried::entry(&carried).unwrap()]);
 }
 
 /// Adds a review of each scope, with its slot and the window below it.

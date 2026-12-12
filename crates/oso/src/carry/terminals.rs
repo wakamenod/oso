@@ -140,7 +140,7 @@ fn utf8(path: &std::path::Path) -> Result<&str, String> {
         .ok_or_else(|| "cannot hand over a session whose directory is not UTF-8".to_owned())
 }
 
-fn micros(at: SystemTime) -> Option<u64> {
+pub(super) fn micros(at: SystemTime) -> Option<u64> {
     let since = at.duration_since(SystemTime::UNIX_EPOCH).ok()?;
     u64::try_from(since.as_micros()).ok()
 }
@@ -259,7 +259,7 @@ fn parse_session(session: &Map<String, Value>) -> Result<SessionState, String> {
 }
 
 /// A session's bridge process: its id, never the first process's, and when it started.
-fn parse_bridge(bridge: &Map<String, Value>) -> Result<CarriedBridge, String> {
+pub(super) fn parse_bridge(bridge: &Map<String, Value>) -> Result<CarriedBridge, String> {
     let pid = (bridge.get("pid").and_then(Value::as_u64))
         .and_then(|pid| u32::try_from(pid).ok())
         .filter(|&pid| pid > 1)

@@ -104,7 +104,8 @@ pub enum UiOp {
     },
     /// A request of a restart, as `oso-restart`'s pair asks it too (ADR 0120, step 11; ADR
     /// 0133): `check-handover`, `export-state`, `hand-over-terminals`, `import-terminals`,
-    /// `import-state`, `export-text` and `import-text`.
+    /// `hand-over-pipes`, `import-pipes` (ADR 0281), `import-state`, `export-text` and
+    /// `import-text`.
     Restart(Op),
     /// Say this in the echo area and `*Messages*`: what `oso dev` has to tell, such as
     /// build errors.
@@ -254,9 +255,9 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
                 .and_then(Value::as_bool)
                 .ok_or_else(|| bad(&id, "input-source needs a boolean \"japanese\"".into()))?,
         },
-        "export-state" => UiOp::Restart(Op::ExportState {
-            library: carry::terminals::library(params).map_err(|m| bad(&id, m))?,
-        }),
+        "export-state" | "hand-over-pipes" | "import-pipes" => {
+            parse_carry(method, params).map_err(|m| bad(&id, m))?
+        }
         "hand-over-terminals" => UiOp::Restart(Op::HandOverTerminals {
             generation: parse_u64(params, method, "generation").map_err(|m| bad(&id, m))?,
         }),
@@ -337,6 +338,28 @@ fn parse_u64(params: &Map<String, Value>, method: &str, name: &str) -> Result<u6
         .get(name)
         .and_then(Value::as_u64)
         .ok_or_else(|| format!("{method} needs a non-negative integer parameter {name:?}"))
+}
+
+/// `export-state`, with the terminal library and whether native sessions running go too; or
+/// `hand-over-pipes` or `import-pipes`: which carried native sessions' pipes, and for
+/// `hand-over-pipes` the generation they go only if still current (ADR 0281).
+fn parse_carry(method: &str, params: &Map<String, Value>) -> Result<UiOp, String> {
+    if method == "export-state" {
+        return Ok(UiOp::Restart(Op::ExportState {
+            library: carry::terminals::library(params)?,
+            native_pipes: params.get("native_pipes").and_then(Value::as_bool) == Some(true),
+        }));
+    }
+    let (first, count) = carry::native_carried::batch(params)?;
+    Ok(UiOp::Restart(if method == "import-pipes" {
+        Op::ImportPipes { first, count }
+    } else {
+        Op::HandOverPipes {
+            generation: parse_u64(params, method, "generation")?,
+            first,
+            count,
+        }
+    }))
 }
 
 /// The `text` parameter of `dev-message`.
@@ -1140,19 +1163,63 @@ mod tests {
         );
     }
 
+    /// The native sessions' pipes (ADR 0281): asked for in an export, handed over and taken in
+    /// batches of at most 21 sessions, within the 64 a state carries.
+    #[test]
+    fn parses_the_pipes_methods() {
+        use crate::carry::Op;
+        let restart = |op| Method::Ui(UiOp::Restart(op));
+        assert_eq!(
+            parsed(r#"{"method": "export-state", "params": {"native_pipes": true}}"#).method,
+            restart(Op::ExportState {
+                library: None,
+                native_pipes: true
+            })
+        );
+        assert_eq!(
+            parsed(r#"{"method": "hand-over-pipes", "params": {"generation": 9, "first": 21, "count": 2}}"#)
+                .method,
+            restart(Op::HandOverPipes {
+                generation: 9,
+                first: 21,
+                count: 2
+            })
+        );
+        assert_eq!(
+            parsed(r#"{"method": "import-pipes", "params": {"first": 0, "count": 21}}"#).method,
+            restart(Op::ImportPipes {
+                first: 0,
+                count: 21
+            })
+        );
+        for bad in [
+            r#"{"method": "hand-over-pipes", "params": {"first": 0, "count": 1}}"#,
+            r#"{"method": "import-pipes", "params": {"first": 0, "count": 0}}"#,
+            r#"{"method": "import-pipes", "params": {"first": 0, "count": 22}}"#,
+            r#"{"method": "import-pipes", "params": {"first": 60, "count": 5}}"#,
+            r#"{"method": "import-pipes", "params": {"first": -1, "count": 1}}"#,
+        ] {
+            assert!(!error(bad).1.is_empty(), "{bad}");
+        }
+    }
+
     #[test]
     fn parses_the_handoff_methods() {
         use crate::carry::Op;
         let restart = |op| Method::Ui(UiOp::Restart(op));
         assert_eq!(
             parsed(r#"{"method": "export-state"}"#).method,
-            restart(Op::ExportState { library: None })
+            restart(Op::ExportState {
+                library: None,
+                native_pipes: false
+            })
         );
         assert_eq!(
             parsed(r#"{"method": "export-state", "params": {"terminals": {"library": "x"}}}"#)
                 .method,
             restart(Op::ExportState {
-                library: Some("x".into())
+                library: Some("x".into()),
+                native_pipes: false
             })
         );
         assert_eq!(

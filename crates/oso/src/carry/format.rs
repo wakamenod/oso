@@ -8,15 +8,13 @@
 //! format changes can still hand over.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::path::PathBuf;
 
-use oso_core::buffer::{Baseline, ChangedBy, FileFacts, FileStamp};
-use oso_core::decode::{FileInfo, LineEnding};
+use oso_core::buffer::{ChangedBy, FileFacts};
 use oso_core::key::{KeyPress, KeySequence};
 use oso_core::kill;
 use oso_core::minibuffer::{HISTORY_LENGTH, MAX_ENTRY_BYTES};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use super::layout::{Windows, parse_windows};
 use super::pieces::MAX_CARRIED;
@@ -43,19 +41,25 @@ pub const MAX_HISTORIES: usize = 64;
 pub const MAX_HISTORY_NAME: usize = 64;
 
 /// The most items one state may carry: each buffer's text, kill entry, history and terminal.
-pub const MAX_ITEMS: usize =
-    MAX_BUFFERS + kill::MAX_ENTRIES + MAX_HISTORIES + super::terminals::MAX_TERMINALS;
+pub const MAX_ITEMS: usize = MAX_BUFFERS
+    + kill::MAX_ENTRIES
+    + MAX_HISTORIES
+    + super::terminals::MAX_TERMINALS
+    + super::native_carried::MAX_NATIVE_ITEMS;
 
 /// The largest window side, in pixels: the largest texture wgpu's default
 /// limits allow, since the surface follows the window.
 pub const MAX_FRAME_SIDE: u32 = 8192;
 
 pub(super) mod agent_restarts;
+mod facts;
 pub mod icons;
 mod listing;
 pub(super) mod page;
 mod selections;
 
+pub use facts::facts_state;
+use facts::parse_facts;
 pub use listing::ListingEntry;
 pub use page::PageEntry;
 
@@ -103,6 +107,8 @@ pub struct State {
     pub icons: Vec<icons::IconEntry>,
     /// The native sessions it resumes once the instance before has gone (ADR 0165, part 4c).
     pub native_resumes: Vec<super::natives::NativeResume>,
+    /// The native sessions it carries running, whose pipes come after the import (ADR 0281).
+    pub native_carried: Vec<super::native_carried::NativeCarried>,
     /// The conversations turned off for Remote Control, or all where it says so (ADR 0189).
     pub native_remote_off: Result<Vec<String>, ()>,
     /// The native sessions its windows showed (ADR 0165, part 4c-2).
@@ -179,53 +185,6 @@ pub struct HistoryState {
     pub lengths: Vec<usize>,
 }
 
-/// What a carried buffer's entry says beside its item. An error if a path is not UTF-8.
-pub fn facts_state(item: usize, facts: &FileFacts) -> Result<Value, String> {
-    Ok(json!({
-        "item": item,
-        "bom": facts.info.bom,
-        "line_ending": match facts.info.line_ending {
-            LineEnding::Lf => "lf",
-            LineEnding::Crlf => "crlf",
-        },
-        "binary": facts.info.binary,
-        "baseline": match &facts.baseline {
-            None => Value::Null,
-            Some(baseline) => json!({
-                "location": utf8(&baseline.location)?,
-                "file": baseline.file.map(stamp_state),
-            }),
-        },
-        "changed_on_disk": facts.changed_on_disk,
-        "save_over": facts.save_over.map(stamp_state),
-        "own_spelling": facts.own_spelling.as_deref().map(utf8).transpose()?,
-    }))
-}
-
-fn utf8(path: &Path) -> Result<&str, String> {
-    path.to_str().ok_or_else(|| {
-        format!(
-            "cannot hand over a path that is not UTF-8: {}",
-            path.display()
-        )
-    })
-}
-
-fn stamp_state(stamp: FileStamp) -> Value {
-    let (before_epoch, since) = match stamp.modified.duration_since(SystemTime::UNIX_EPOCH) {
-        Ok(since) => (false, since),
-        Err(e) => (true, e.duration()),
-    };
-    json!({
-        "secs": since.as_secs(),
-        "nanos": since.subsec_nanos(),
-        "before_epoch": before_epoch,
-        "len": stamp.len,
-        "mode": stamp.mode,
-        "identity": stamp.identity.map(|(device, inode)| json!([device, inode])),
-    })
-}
-
 /// Reads a state, checking everything before anything changes.
 pub fn parse(state: &Value) -> Result<State, String> {
     let state = state.as_object().ok_or("the state is not an object")?;
@@ -278,6 +237,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
     let order = super::order::parse(state, entries)?;
     let reviews = super::reviews::parse(state, windows.windows.len());
     let (agent_restarts_ask, restarted_by) = agent_restarts::parse(state);
+    let (native_resumes, native_carried) = super::native_carried::parse_both(state, &mut items)?;
     Ok(State {
         export,
         native_windows: super::native_windows::parse(state, windows.windows.len()),
@@ -301,7 +261,8 @@ pub fn parse(state: &Value) -> Result<State, String> {
         area: super::area::parse(state, entries),
         areas: super::area::parse_away(state, entries),
         icons: icons::parse(state),
-        native_resumes: super::natives::parse(state),
+        native_resumes,
+        native_carried,
         native_remote_off: super::natives::parse_turned_off(state),
         float_at: super::look::parse_float_at(state),
         agent_restarts_ask,
@@ -341,6 +302,11 @@ impl Items {
             lengths,
             claimed: HashSet::new(),
         })
+    }
+
+    /// The length of `item`, which the state has.
+    pub(super) fn len_of(&self, item: usize) -> usize {
+        self.lengths.get(item).copied().unwrap_or(0)
     }
 
     /// Claims the item named in `object`, whose length must be the sum of `parts`, if given.
@@ -481,69 +447,6 @@ fn parse_buffer(entry: &Value, items: &mut Items, version: u64) -> Result<Buffer
     })
 }
 
-fn parse_facts(text: &Map<String, Value>) -> Result<FileFacts, String> {
-    let line_ending = match text.get("line_ending").and_then(Value::as_str) {
-        Some("lf") => LineEnding::Lf,
-        Some("crlf") => LineEnding::Crlf,
-        _ => return Err("a buffer's line ending is not understood".into()),
-    };
-    let baseline = match text.get("baseline") {
-        None | Some(Value::Null) => None,
-        Some(Value::Object(baseline)) => Some(Baseline {
-            location: optional_path(baseline, "location")?.ok_or("a baseline has no location")?,
-            file: optional_stamp(baseline, "file")?,
-        }),
-        Some(_) => return Err("a buffer's baseline is not an object".into()),
-    };
-    Ok(FileFacts {
-        info: FileInfo {
-            bom: flag(text, "bom")?,
-            line_ending,
-            binary: flag(text, "binary")?,
-        },
-        baseline,
-        changed_on_disk: flag(text, "changed_on_disk")?,
-        save_over: optional_stamp(text, "save_over")?,
-        own_spelling: optional_path(text, "own_spelling")?,
-    })
-}
-
-fn optional_stamp(object: &Map<String, Value>, name: &str) -> Result<Option<FileStamp>, String> {
-    let stamp = match object.get(name) {
-        None | Some(Value::Null) => return Ok(None),
-        Some(Value::Object(stamp)) => stamp,
-        Some(_) => return Err(format!("{name} is not a file stamp")),
-    };
-    let since = Duration::new(
-        u64_of(stamp, "secs")?,
-        u32::try_from(u64_of(stamp, "nanos")?)
-            .ok()
-            .filter(|&nanos| nanos < 1_000_000_000)
-            .ok_or("a stamp's nanos are not a fraction")?,
-    );
-    let modified = if flag(stamp, "before_epoch")? {
-        SystemTime::UNIX_EPOCH.checked_sub(since)
-    } else {
-        SystemTime::UNIX_EPOCH.checked_add(since)
-    }
-    .ok_or("a stamp's time is out of range")?;
-    let identity = match stamp.get("identity") {
-        None | Some(Value::Null) => None,
-        Some(identity) => match identity.as_array().map(Vec::as_slice) {
-            Some([device, inode]) => device.as_u64().zip(inode.as_u64()),
-            _ => None,
-        }
-        .map(Some)
-        .ok_or("a stamp's identity is not a device and an inode")?,
-    };
-    Ok(Some(FileStamp {
-        identity,
-        modified,
-        len: u64_of(stamp, "len")?,
-        mode: u32::try_from(u64_of(stamp, "mode")?).map_err(|_| "a stamp's mode is too large")?,
-    }))
-}
-
 /// An absolute path, or `None` if it is missing or null.
 pub(super) fn optional_path(
     object: &Map<String, Value>,
@@ -599,14 +502,14 @@ pub(super) fn size(object: &Map<String, Value>, name: &str) -> Result<usize, Str
         .ok_or_else(|| format!("{name} is not a size"))
 }
 
-fn u64_of(object: &Map<String, Value>, name: &str) -> Result<u64, String> {
+pub(super) fn u64_of(object: &Map<String, Value>, name: &str) -> Result<u64, String> {
     object
         .get(name)
         .and_then(Value::as_u64)
         .ok_or_else(|| format!("{name} is not a number"))
 }
 
-fn flag(object: &Map<String, Value>, name: &str) -> Result<bool, String> {
+pub(super) fn flag(object: &Map<String, Value>, name: &str) -> Result<bool, String> {
     object
         .get(name)
         .and_then(Value::as_bool)

@@ -7,10 +7,12 @@
 //! - It speaks first, once its window is up: [`HELLO`], naming the state versions it reads and
 //!   its terminal library.
 //! - Each ask of the instance going is answered. The masters that come with
-//!   [`TAKE_MASTERS`] are held, not read: the terminals take them only once the pair has ended
-//!   and the instance going is no longer this one's parent, so that only one instance reads
-//!   each PTY. If it stays ([`STAY`]), or does not go within [`GONE_TIME`] of the end, they are
-//!   given up and the terminals end with their last screen. The native sessions the state
+//!   [`TAKE_MASTERS`], and the pipes of the native sessions carried running that come with
+//!   [`TAKE_PIPES`] (ADR 0281), are held, not read: the terminals and the sessions take them
+//!   only once the pair has ended and the instance going is no longer this one's parent, so
+//!   that only one instance reads each PTY and each pipe. If it stays ([`STAY`]), or does not go
+//!   within [`GONE_TIME`] of the end, they are given up and the terminals end with their last
+//!   screen; so are pipes that did not all come. The native sessions the state
 //!   names resume once it has gone so too, terminals or none (ADR 0165, part 4c).
 //! - What comes over the pair comes only from the parent: the pair is the one this process
 //!   inherited, whose peer was its parent when it started.
@@ -24,7 +26,9 @@ use std::time::{Duration, Instant};
 use serde_json::{Map, Value, json};
 
 use super::fds::{Fd, Passing};
-use super::pair::{HELLO, Message, Pair, STAGE_PIECE, STAY, TAKE_MASTERS, TAKE_STATE};
+use super::pair::{
+    HELLO, Message, Pair, SESSIONS_A_LINE, STAGE_PIECE, STAY, TAKE_MASTERS, TAKE_PIPES, TAKE_STATE,
+};
 use super::pieces::CarriedPiece;
 use super::{Asked, Op, Passed, Reply, STATE_VERSION, parse};
 
@@ -61,6 +65,7 @@ fn serve(mut pair: Pair, parent: u32, post: impl Fn(Asked) -> bool) {
         terminals: 0,
         natives: false,
         masters: Vec::new(),
+        pipes: Held::default(),
     };
     loop {
         let message = match pair.receive(ASK_TIME) {
@@ -95,6 +100,19 @@ struct Coming<P> {
     natives: bool,
     /// Their masters, held until the instance going has gone.
     masters: Vec<Fd>,
+    /// The pipes of the native sessions the state carries running (ADR 0281).
+    pipes: Held,
+}
+
+/// The pipes of the native sessions a state carries running, held until the instance going has
+/// gone: three for each, in the state's order.
+#[derive(Default)]
+struct Held {
+    /// How many sessions the state carries running.
+    carried: usize,
+    /// Those whose pipes came so far, and their pipes.
+    came: usize,
+    fds: Vec<Fd>,
 }
 
 impl<P: Fn(Asked) -> bool> Coming<P> {
@@ -108,12 +126,28 @@ impl<P: Fn(Asked) -> bool> Coming<P> {
                 }
                 let state = parse(fields.get("state").ok_or("no state came")?)?;
                 let terminals = state.terminals.len();
-                let natives = !state.native_resumes.is_empty();
+                let carried = state.native_carried.len();
+                let natives = !state.native_resumes.is_empty() || carried > 0;
                 let reply = self.ask(Op::ImportState(Box::new(state)), Vec::new())?;
                 self.generation = reply["generation"].as_u64();
                 self.terminals = terminals;
                 self.natives = natives;
+                self.pipes.carried = carried;
                 Ok(reply)
+            }
+            TAKE_PIPES => {
+                let (first, count) = super::native_carried::batch(&fields)?;
+                let pipes = &mut self.pipes;
+                if self.generation.is_none()
+                    || first != pipes.came
+                    || first + count > pipes.carried
+                    || fds.len() != 3 * count
+                {
+                    return Err("the pipes do not match the sessions carried".into());
+                }
+                pipes.fds.extend(fds);
+                pipes.came += count;
+                Ok(json!({ "holding": pipes.came }))
             }
             TAKE_MASTERS => {
                 let count = fields.get("count").and_then(Value::as_u64);
@@ -151,6 +185,7 @@ impl<P: Fn(Asked) -> bool> Coming<P> {
     /// closes unless it was changed since the import.
     fn left(&mut self) {
         drop(std::mem::take(&mut self.masters));
+        drop(std::mem::take(&mut self.pipes));
         let _ = (self.post)(Asked::PreviousStays {
             generation: self.generation,
         });
@@ -183,6 +218,9 @@ impl<P: Fn(Asked) -> bool> Coming<P> {
                 std::thread::sleep(GONE_LOOK);
             }
         };
+        if gone {
+            self.import_pipes();
+        }
         let op = Op::ImportTerminals {
             count: gone.then_some(count),
         };
@@ -192,6 +230,28 @@ impl<P: Fn(Asked) -> bool> Coming<P> {
                 "oso-restart: the terminals or native sessions carried here did not take over: \
                  {why}"
             );
+        }
+    }
+}
+
+impl<P: Fn(Asked) -> bool> Coming<P> {
+    /// Gives the UI thread the pipes held, the instance going having gone, as many sessions' at
+    /// once as one line brought; none unless every session's came, as the restart then did
+    /// not get that far, and they close.
+    fn import_pipes(&mut self) {
+        let Held { carried, came, fds } = std::mem::take(&mut self.pipes);
+        if carried == 0 || came != carried {
+            return;
+        }
+        let mut fds = fds.into_iter();
+        for first in (0..carried).step_by(SESSIONS_A_LINE) {
+            let count = (carried - first).min(SESSIONS_A_LINE);
+            let brought = fds.by_ref().take(3 * count).collect();
+            if let Err(why) = self.ask(Op::ImportPipes { first, count }, brought) {
+                log::warn!(
+                    "oso-restart: the sessions carried here did not take their pipes: {why}"
+                );
+            }
         }
     }
 }

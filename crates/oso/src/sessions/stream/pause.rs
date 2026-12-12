@@ -37,8 +37,8 @@ pub struct Pipes {
 pub(super) struct Pausing {
     state: Mutex<State>,
     changed: Condvar,
-    /// The reader's and the error reader's.
-    wakers: [Waker; 2],
+    /// The reader's and the error reader's; none off Unix, where their reads wait for the pipe.
+    wakers: Vec<Waker>,
 }
 
 #[derive(Debug, Default)]
@@ -69,7 +69,7 @@ impl State {
 }
 
 impl Pausing {
-    pub(super) fn new(wakers: [Waker; 2]) -> Self {
+    pub(super) fn new(wakers: Vec<Waker>) -> Self {
         Self {
             state: Mutex::default(),
             changed: Condvar::new(),

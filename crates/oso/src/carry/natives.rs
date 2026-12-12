@@ -67,24 +67,24 @@ const MAX_REMOTE_DIRECTORY: usize = 4096;
 
 /// The state's field for `resumes`, the first [`MAX_NATIVE_RESUMES`].
 pub(super) fn state(resumes: &[NativeResume]) -> Value {
-    resumes
-        .iter()
-        .take(MAX_NATIVE_RESUMES)
-        .map(|resume| {
-            json!({
-                "id": resume.id,
-                "mode": resume.mode.map(PermissionMode::name),
-                "model": resume.model,
-                "effort": resume.effort,
-                "remote": resume.remote.as_ref().map(|remote| json!({
-                    "id": remote.id,
-                    "directory": remote.directory,
-                    "place": remote.place,
-                    "repository": remote.repository,
-                })),
-            })
-        })
-        .collect()
+    resumes.iter().take(MAX_NATIVE_RESUMES).map(entry).collect()
+}
+
+/// What the state says of `resume`: its id, mode, model, effort and remote state, which a
+/// carried session's entry says too (`native_carried`).
+pub(super) fn entry(resume: &NativeResume) -> Value {
+    json!({
+        "id": resume.id,
+        "mode": resume.mode.map(PermissionMode::name),
+        "model": resume.model,
+        "effort": resume.effort,
+        "remote": resume.remote.as_ref().map(|remote| json!({
+            "id": remote.id,
+            "directory": remote.directory,
+            "place": remote.place,
+            "repository": remote.repository,
+        })),
+    })
 }
 
 /// Adds `resumes` to the exported `state`, unless they would not fit: they never refuse the
@@ -161,7 +161,7 @@ pub(super) fn session_id(value: &Value) -> Option<String> {
         .then(|| id.to_owned())
 }
 
-fn parse_entry(entry: &Map<String, Value>) -> Option<NativeResume> {
+pub(super) fn parse_entry(entry: &Map<String, Value>) -> Option<NativeResume> {
     let id = session_id(entry.get("id")?)?;
     // A field that is there is a string that reads, or null.
     let text = |name: &str, longest: usize| match entry.get(name) {

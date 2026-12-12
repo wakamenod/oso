@@ -18,12 +18,20 @@ struct FakeHere {
     refuse_hand_over: bool,
     refuse_exit: bool,
     refuse_export: bool,
+    /// How many pipes each hand-over of pipes gives short; whether it is refused.
+    pipes_short: usize,
+    refuse_pipes: bool,
+    /// What the export was told of the new instance's pipes.
+    native_pipes: Option<bool>,
 }
 
 impl Here for FakeHere {
     fn ask(&mut self, op: Op) -> Result<(Value, Vec<Fd>), String> {
         self.log
             .push(format!("here {op:?}").chars().take(40).collect());
+        if let Op::ExportState { native_pipes, .. } = op {
+            self.native_pipes = Some(native_pipes);
+        }
         match op {
             Op::ExportState { .. } if self.refuse_export => Err("a password is read".into()),
             Op::ExportState { .. } => Ok((self.state.clone(), Vec::new())),
@@ -33,6 +41,8 @@ impl Here for FakeHere {
             )),
             Op::HandOverTerminals { .. } if self.refuse_hand_over => Err("edited".into()),
             Op::HandOverTerminals { .. } => Ok((json!({}), Vec::new())),
+            Op::HandOverPipes { .. } if self.refuse_pipes => Err("a session ended".into()),
+            Op::HandOverPipes { count, .. } => Ok((json!({}), pipes(3 * count - self.pipes_short))),
             _ => Err("not asked here".into()),
         }
     }
@@ -70,9 +80,12 @@ impl There for FakeThere {
         _fds: Vec<Fd>,
         patience: std::time::Duration,
     ) -> Result<Value, String> {
-        let at = fields
+        let mut at = fields
             .get("offset")
             .map_or(String::new(), |o| format!(" {o}"));
+        if let (Some(first), Some(count)) = (fields.get("first"), fields.get("count")) {
+            at = format!(" {first}+{count} with {}", _fds.len());
+        }
         self.log
             .push(format!("there {say}{at} within {}s", patience.as_secs()));
         if self.refuse == Some(say) {
@@ -94,7 +107,27 @@ fn hello() -> Option<Hello> {
     Some(Hello {
         versions: (2, STATE_VERSION),
         library: Some("lib".into()),
+        native_pipes: false,
     })
+}
+
+/// A new instance that takes running native sessions over with their pipes (ADR 0281).
+fn hello_pipes() -> Option<Hello> {
+    hello().map(|hello| Hello {
+        native_pipes: true,
+        ..hello
+    })
+}
+
+/// `n` descriptors to stand for the pipes, which are never read.
+#[cfg(unix)]
+fn pipes(n: usize) -> Vec<Fd> {
+    (0..n).map(|_| std::io::pipe().unwrap().0.into()).collect()
+}
+
+#[cfg(not(unix))]
+fn pipes(_: usize) -> Vec<Fd> {
+    Vec::new()
 }
 
 fn state(items: &[u64], terminals: usize) -> Value {
@@ -161,6 +194,7 @@ fn a_new_instance_that_says_nothing_or_reads_older_states_is_stopped() {
         Some(Hello {
             versions: (2, STATE_VERSION - 1),
             library: None,
+            native_pipes: false,
         }),
     ] {
         let mut here = FakeHere {
@@ -267,4 +301,94 @@ fn an_app_launched_instance_gives_the_new_one_the_marker() {
     assert!(oso_platform::process::may_pass(crate::launch::MARKER));
     assert!(super::app_marker(false).is_empty());
     assert!(super::Start::this_binary(Vec::new(), true, true).launched_as_app);
+}
+
+/// A state with `carried` native sessions carried running.
+fn carrying(carried: usize) -> Value {
+    let mut state = state(&[], 0);
+    state["native_carried"] = json!(vec![json!({}); carried]);
+    state
+}
+
+/// The pipes of the native sessions carried running go after the state, at most 21 sessions'
+/// a line, three descriptors each, before the exit (ADR 0281).
+#[cfg(unix)]
+#[test]
+fn the_pipes_go_in_lines_of_at_most_21_sessions_before_the_exit() {
+    let mut here = FakeHere {
+        state: carrying(22),
+        ..FakeHere::default()
+    };
+    let mut there = FakeThere {
+        hello: hello_pipes(),
+        ..FakeThere::default()
+    };
+    assert_eq!(run(&mut here, &mut there), Ended::Replaced);
+    let hold = super::HOLD_TIME.as_secs();
+    assert_eq!(
+        there.log[1..],
+        [
+            format!("there take-pipes 0+21 with 63 within {hold}s"),
+            format!("there take-pipes 21+1 with 3 within {hold}s"),
+        ]
+    );
+    assert_eq!(here.native_pipes, Some(true));
+    assert_eq!(here.log.last().unwrap(), "here exit 7");
+}
+
+/// A new instance that did not say `native_pipes` is never asked to take pipes, and an export
+/// that carries sessions running all the same stops the restart before the state goes.
+#[test]
+fn a_new_instance_that_cannot_take_pipes_is_sent_none() {
+    let mut here = FakeHere {
+        state: state(&[], 0),
+        ..FakeHere::default()
+    };
+    let mut there = FakeThere {
+        hello: hello(),
+        ..FakeThere::default()
+    };
+    assert_eq!(run(&mut here, &mut there), Ended::Replaced);
+    assert_eq!(here.native_pipes, Some(false));
+    assert!(!there.log.iter().any(|line| line.contains("take-pipes")));
+    let mut here = FakeHere {
+        state: carrying(1),
+        ..FakeHere::default()
+    };
+    let mut there = FakeThere {
+        hello: hello(),
+        ..FakeThere::default()
+    };
+    let Ended::Stopped(why) = run(&mut here, &mut there) else {
+        panic!("not stopped");
+    };
+    assert!(why.contains("cannot take"), "{why}");
+    assert!(!there.log.iter().any(|line| line.contains("take-state")));
+}
+
+/// A hand-over of pipes that is refused or short, or pipes the new instance does not take,
+/// keep this instance: the new one is told to stay.
+#[cfg(unix)]
+#[test]
+fn pipes_refused_short_or_not_taken_keep_this_instance() {
+    for (refuse_pipes, pipes_short, refuse) in [
+        (true, 0, None),
+        (false, 1, None),
+        (false, 0, Some("take-pipes")),
+    ] {
+        let mut here = FakeHere {
+            state: carrying(2),
+            refuse_pipes,
+            pipes_short,
+            ..FakeHere::default()
+        };
+        let mut there = FakeThere {
+            hello: hello_pipes(),
+            refuse,
+            ..FakeThere::default()
+        };
+        assert!(matches!(run(&mut here, &mut there), Ended::Stayed(_)));
+        assert_eq!(there.log.last().unwrap(), "there stay");
+        assert!(!here.log.iter().any(|line| line.starts_with("here exit")));
+    }
 }

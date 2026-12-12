@@ -354,7 +354,8 @@ Built on 2026-12-12. The author approved (a) and (b) below through oso-2's orche
 - **Waiting.** The reader and the error reader wait for their pipe with step 1's
   `wait_readable` and a wakeup each (two pairs of descriptors a session), and read only once it
   can be read. Off Unix a read waits for the pipe, as before, and a pause waits for the next
-  output.
+  output: no wake pair is made there, as none could be woken (fixed in step 4, after #1109 had
+  the stream make them everywhere and so fail to start on Windows).
 - **The error reader** keeps its pipe once it has ended, so that a pause still takes it, until
   the stream ends.
 - **Adopting** (`Stream::adopt`, Unix only) refuses a descriptor that is not a pipe, reads `rest`
@@ -377,6 +378,50 @@ Built on 2026-12-12. The author approved (a) and (b) below through oso-2's orche
   paused; a stream adopted from a paused one, reading its `rest` and writing to the same process,
   with no status at its end; a stop during a pause; only pipes adopted. Today's stream tests carry
   over, the line reader's among them.
+
+## Step 4, as built: the field, `take-pipes`, the capability and both orders
+
+Built on 2026-12-12. The author chose (a) and (a) below through oso-2's orchestrator, on
+2026-12-12, and confirmed question 8's "no bump". Nothing says `native_pipes` and no export
+writes `native_carried` yet: steps 5a and 5b do. Until then every restart runs as before.
+
+- **(a) The CLI's own lines.** `init`, `control` and `todo` are items holding the lines the CLI
+  wrote (`system/init`, the `initialize` response, the last TodoWrite), as an open ask's is, read
+  again by the same readers in step 5a. A state can then make nothing a live line could not.
+- **(a) `ImportPipes`, then `ImportTerminals`.** Once the instance going has gone, the new one's
+  UI thread is asked `ImportPipes { first, count }` for each batch, then `ImportTerminals`, which
+  still says that it has gone. Both orders use the same ops, and the dev socket's 64 descriptors
+  a request hold.
+- **What crosses the pair.** The hello may say `native_pipes: 1`; only the number 1 counts. The
+  export is told so (`ExportState { native_pipes }`). After the masters, `take-pipes {first,
+  count}` brings the pipes of entries `first..first + count`, three each (stdin, stdout,
+  stderr), at most 21 sessions (63 descriptors) a line (`pair::SESSIONS_A_LINE`). The new
+  instance refuses, closing what came, a line before the state, one not starting at the next
+  entry, one past the entries, or one not bringing 3·count descriptors. A refusal, or a hand-over
+  that gives fewer, keeps the instance going (`Stayed`). An export that carries sessions to a new
+  instance that did not say `native_pipes` stops it before the state goes: step 5b must not export
+  them then.
+- **Held until gone.** The new instance holds the pipes beside the masters and gives them to its
+  UI thread only once the instance going has gone, and only if every entry's came; otherwise they
+  close, as on a `stay`.
+- **`oso dev`.** The supervisor reads `native_pipes: 1` from the new instance's `version`, asks
+  the old one's export with `native_pipes: true`, takes the pipes with `hand-over-pipes
+  {generation, first, count}` after the masters, and gives them with `import-pipes {first,
+  count}` once it has stopped, before `import-terminals`. Both methods are dev-only and parent
+  only, as the masters' are. The descriptors' steps moved to `dev/restart/handed.rs`.
+- **The field.** `native_carried[]`, at most 64 entries, each the `native_resumes` entry's keys
+  with `process` and `bridge` as `terminals[].session.bridge` writes them (`{pid, started}` in
+  microseconds), `turn {running, ran_ms, compacting}`, `next_request`, `background`, and the items
+  `init`, `control`, `todo`, `asks[] {request_id, item}`, `sent[]` and `rest`. A state refuses
+  as a whole: more than 64 entries, an item named twice, missing or too long (a line 16 MiB,
+  a text sent 64 KiB, `rest` 1 MiB), more than 16 asks or texts, or a session carried twice or
+  both carried and named to resume. An entry whose values do not read is left out, and step 5a
+  resumes its session. `keys.txt` records the field at version 6.
+- **The app** refuses `HandOverPipes` and `ImportPipes` until steps 5a and 5b; what came with
+  them closes.
+- **Code.** `carry/native_carried.rs` (the field, `batch`), `carry/format/facts.rs` (moved out
+  of `format.rs`, which had no room), `pair.rs`, `going.rs`, `going/start.rs`, `coming.rs`,
+  `op.rs`; `dev/protocol.rs`, `dev/restart.rs` and `dev/restart/handed.rs`.
 
 ## Changes to accepted ADRs
 

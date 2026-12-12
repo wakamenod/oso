@@ -46,7 +46,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use oso_platform::process::pty::wake_pair;
+use oso_platform::process::pty::{Waker, Wakeup, wake_pair};
 use oso_platform::process::{Child, Signal};
 
 use serde_json::Value;
@@ -146,6 +146,17 @@ pub struct Stream {
     pausing: Arc<Pausing>,
 }
 
+/// A wake pair for the reader and one for the error reader, so that a pause ends their waits
+/// (ADR 0281, step 3); none off Unix, where a read waits for its pipe and a pause for the next
+/// output.
+fn readers_wakes() -> std::io::Result<[Option<(Waker, Wakeup)>; 2]> {
+    if cfg!(unix) {
+        Ok([Some(wake_pair()?), Some(wake_pair()?)])
+    } else {
+        Ok([None, None])
+    }
+}
+
 impl Stream {
     /// Reads `child`'s stream on threads of their own, handing what they read to `deliver`,
     /// then writes `initialize` and `first` as the person's first message, if any. `child` was started with
@@ -210,15 +221,15 @@ impl Stream {
         deliver: Deliver,
     ) -> std::io::Result<Self> {
         let process = Arc::new(process);
-        let wakes = wake_pair().and_then(|read| Ok((read, wake_pair()?)));
-        let ((read_waker, read_wakeup), (err_waker, err_wakeup)) = match wakes {
-            Ok(wakes) => wakes,
+        let [(read_waker, read_wakeup), (err_waker, err_wakeup)] = match readers_wakes() {
+            Ok(wakes) => wakes.map(Option::unzip),
             Err(e) => {
                 process.abandon();
                 return Err(e);
             }
         };
-        let pausing = Arc::new(Pausing::new([read_waker, err_waker]));
+        let wakers = [read_waker, err_waker].into_iter().flatten().collect();
+        let pausing = Arc::new(Pausing::new(wakers));
         let reaped = Arc::new(AtomicBool::new(false));
         let (input, lines) = Queue::new();
         let stream = Self {

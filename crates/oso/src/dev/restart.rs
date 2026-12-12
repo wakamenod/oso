@@ -22,6 +22,10 @@
 //! new one resumes them once it has gone, told so with `import-terminals`, with no master
 //! when no terminal goes (ADR 0165, part 4c). `oso-restart` ends them before its order starts.
 //!
+//! Native sessions whose `claude` runs go with their pipes, when the new instance says it
+//! takes them (ADR 0281): the old instance hands the supervisor each one's three after the
+//! masters, and they reach the new instance before `import-terminals`, once the old has gone.
+//!
 //! Running terminals go too (ADR 0120, step 11). After the import, the old instance hands
 //! the supervisor a descriptor for each PTY's master, and the `exit` that follows lets the
 //! terminals go there; only once it has gone do the masters reach the new instance. So one
@@ -34,6 +38,7 @@ use serde_json::{Value, json};
 
 use super::fds::Fd;
 use super::protocol::MAX_DEV_MESSAGE as MAX_MESSAGE;
+use handed::{Handed, give_masters, take_masters, take_pipes};
 
 /// The method that reports an instance's generation, or why its text would not
 /// survive a restart.
@@ -245,12 +250,7 @@ pub fn hand_over<I: Instance>(
         return no_window(new, reason);
     }
     let ready = started.elapsed();
-    // The terminals go too if the new instance says which library it reads them with.
-    let library = new
-        .call("version", None)
-        .ok()
-        .and_then(|version| version["terminal_library"].as_str().map(str::to_owned));
-    let params = library.map(|library| json!({ "terminals": { "library": library } }));
+    let (params, native_pipes) = export_params(&mut new);
     let (state, generation) = match old
         .call("export-state", params)
         .and_then(|state| generation_in(&state).map(|generation| (state, generation)))
@@ -265,6 +265,12 @@ pub fn hand_over<I: Instance>(
         }
         Err(reason) => return give_up(new, format!("export failed: {reason}")),
     };
+    if AfterGone::of(&state).carried > 0 && !native_pipes {
+        return give_up(
+            new,
+            "it carries sessions the new instance cannot take".into(),
+        );
+    }
     if let Err(reason) = carry(old, &mut new, &state) {
         if old.gone() {
             return Handover::Beside {
@@ -285,11 +291,7 @@ pub fn hand_over<I: Instance>(
         }
     }
     let imported = started.elapsed();
-    let terminals = state["terminals"].as_array().map_or(0, Vec::len);
-    // Native sessions it names resume in the new instance once the old has gone (ADR 0165,
-    // part 4c).
-    let natives = (state["native_resumes"].as_array()).is_some_and(|named| !named.is_empty());
-    let replaced = stop_old(old, new, generation, AfterGone { terminals, natives });
+    let replaced = stop_old(old, new, generation, AfterGone::of(&state));
     if matches!(replaced, Handover::Replaced(_)) {
         log::info!(
             "oso dev: checked {checked:?}, new window {:?}, export {:?}, import {:?}, \
@@ -309,9 +311,25 @@ pub fn hand_over<I: Instance>(
 struct AfterGone {
     terminals: usize,
     natives: bool,
+    /// How many native sessions it carried running, whose pipes go after it has gone (ADR
+    /// 0281).
+    carried: usize,
 }
 
 impl AfterGone {
+    /// What `state` carries for after the old instance has gone. Native sessions it names
+    /// resume in the new instance then (ADR 0165, part 4c), and those it carries running
+    /// take their pipes (ADR 0281).
+    fn of(state: &Value) -> Self {
+        let count = |key: &str| state[key].as_array().map_or(0, Vec::len);
+        let carried = count("native_carried");
+        Self {
+            terminals: count("terminals"),
+            natives: count("native_resumes") > 0 || carried > 0,
+            carried,
+        }
+    }
+
     /// Whether the new instance is to be told that the old has gone, or stays.
     fn any(self) -> bool {
         self.terminals > 0 || self.natives
@@ -326,8 +344,11 @@ fn stop_old<I: Instance>(
     generation: u64,
     carried: AfterGone,
 ) -> Handover<I> {
-    let masters = match take_masters(old, generation, carried.terminals) {
-        Ok(masters) => masters,
+    let masters = match take_masters(old, generation, carried.terminals).and_then(|masters| {
+        let pipes = take_pipes(old, generation, carried.carried)?;
+        Ok(Handed { masters, pipes })
+    }) {
+        Ok(handed) => handed,
         Err(reason) => return give_up_terminals(new, reason, carried),
     };
     match old.stop(generation) {
@@ -364,38 +385,19 @@ fn stop_old<I: Instance>(
     }
 }
 
-/// The masters of the `count` terminals the export carries, from `old`, if the generation is
-/// still `generation`; none for none.
-fn take_masters<I: Instance>(
-    old: &mut I,
-    generation: u64,
-    count: usize,
-) -> Result<Vec<Fd>, String> {
-    if count == 0 {
-        return Ok(Vec::new());
+/// What the old instance's `export-state` is asked for, and whether the new instance takes
+/// native sessions' pipes: the terminals go too if it says which library it reads them with,
+/// and native sessions running if it says `native_pipes: 1` (ADR 0281).
+fn export_params<I: Instance>(new: &mut I) -> (Option<Value>, bool) {
+    let version = new.call("version", None).ok();
+    let library = (version.as_ref())
+        .and_then(|version| version["terminal_library"].as_str().map(str::to_owned));
+    let native_pipes = version.is_some_and(|version| version["native_pipes"].as_u64() == Some(1));
+    let mut params = library.map(|library| json!({ "terminals": { "library": library } }));
+    if native_pipes {
+        params.get_or_insert_with(|| json!({}))["native_pipes"] = json!(true);
     }
-    let params = json!({ "generation": generation });
-    let (_, masters) = old.call_passing("hand-over-terminals", Some(params), Vec::new())?;
-    if masters.len() != count {
-        return Err(format!(
-            "the old instance handed over {} masters for {count} terminals",
-            masters.len()
-        ));
-    }
-    Ok(masters)
-}
-
-/// Gives the new instance the masters of the terminals it took over, now that the old one
-/// has gone, and with them word to resume the native sessions it named, with no master if
-/// it took no terminal. If it does not take them they close, and the terminals end.
-fn give_masters<I: Instance>(new: &mut I, masters: Vec<Fd>, carried: AfterGone) {
-    if masters.is_empty() && !carried.natives {
-        return;
-    }
-    let params = json!({ "count": masters.len() });
-    if let Err(reason) = new.call_passing("import-terminals", Some(params), masters) {
-        log::warn!("oso dev: the new instance did not take the terminals: {reason:?}");
-    }
+    (params, native_pipes)
 }
 
 /// Tells the new instance that the terminals it took over stay with the old one.
@@ -525,6 +527,8 @@ where
     true
 }
 
+mod handed;
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -566,6 +570,9 @@ mod tests {
         /// How many masters `import-terminals` brought, and whether it was told they stay.
         given: Option<usize>,
         abandoned: bool,
+        /// Whether it says it takes native sessions' pipes; what each `import-pipes` brought.
+        native_pipes: bool,
+        piped: Vec<(u64, u64, usize)>,
     }
 
     impl Fake {
@@ -587,6 +594,29 @@ mod tests {
                 masters: 0,
                 given: None,
                 abandoned: false,
+                native_pipes: false,
+                piped: Vec::new(),
+            }
+        }
+
+        /// An instance whose export carries `count` native sessions running, if asked to.
+        #[cfg(unix)]
+        fn with_sessions(name: &'static str, log: &Log, count: usize) -> Self {
+            Self {
+                export: Ok(json!({
+                    "version": 6, "generation": EXPORTED, "export": 3, "items": [],
+                    "native_carried": vec![json!({}); count],
+                })),
+                ..Self::new(name, log)
+            }
+        }
+
+        /// A new instance that takes native sessions' pipes (ADR 0281).
+        #[cfg(unix)]
+        fn taking_pipes(name: &'static str, log: &Log) -> Self {
+            Self {
+                native_pipes: true,
+                ..Self::new(name, log)
             }
         }
 
@@ -659,15 +689,23 @@ mod tests {
 
         fn call(&mut self, method: &str, params: Option<Value>) -> Result<Value, String> {
             if method == "version" {
-                return Ok(json!({ "terminal_library": self.library }));
+                let pipes = self.native_pipes.then_some(1);
+                return Ok(json!({ "terminal_library": self.library, "native_pipes": pipes }));
             }
             self.note(method);
             match method {
                 "export-state" if self.library.is_none() => {
-                    let asked = params.is_some_and(|p| p["terminals"]["library"] == "lib");
+                    let params = params.unwrap_or_default();
+                    let asked = params["terminals"]["library"] == "lib";
                     let mut export = self.export.clone();
-                    if !asked && let Ok(state) = &mut export {
-                        state.as_object_mut().unwrap().remove("terminals");
+                    if let Ok(state) = &mut export {
+                        let state = state.as_object_mut().unwrap();
+                        if !asked {
+                            state.remove("terminals");
+                        }
+                        if params["native_pipes"] != true {
+                            state.remove("native_carried");
+                        }
                     }
                     export
                 }
@@ -722,6 +760,17 @@ mod tests {
                 "import-terminals" => {
                     assert_eq!(params.unwrap()["count"], fds.len());
                     self.given = Some(fds.len());
+                    Ok((Value::Null, Vec::new()))
+                }
+                "hand-over-pipes" => {
+                    let count = params.unwrap()["count"].as_u64().unwrap();
+                    let pipes = (0..3 * count).map(|_| pipe_end()).collect();
+                    Ok((Value::Null, pipes))
+                }
+                "import-pipes" => {
+                    let params = params.unwrap();
+                    let (first, count) = (params["first"].as_u64(), params["count"].as_u64());
+                    self.piped.push((first.unwrap(), count.unwrap(), fds.len()));
                     Ok((Value::Null, Vec::new()))
                 }
                 other => panic!("{other}"),
@@ -806,6 +855,68 @@ mod tests {
                 "new import-terminals",
             ]
         );
+    }
+
+    /// The pipes of native sessions running reach the new instance only once the old one has
+    /// stopped, at most 21 sessions' a call, before `import-terminals` (ADR 0281).
+    #[cfg(unix)]
+    #[test]
+    fn sessions_pipes_reach_the_new_instance_only_once_the_old_one_has_stopped() {
+        let log = log();
+        let mut old = Fake::with_sessions("old", &log, 22);
+        let new = Fake::taking_pipes("new", &log);
+        let Handover::Replaced(new) = handed_over(&mut old, new) else {
+            panic!("not replaced");
+        };
+        assert_eq!(new.piped, [(0, 21, 63), (21, 1, 3)]);
+        assert_eq!(new.given, Some(0), "told the old one has gone");
+        assert_eq!(
+            *log.borrow(),
+            [
+                "old check-handover",
+                "new ready?",
+                "old export-state",
+                "new import-state",
+                "old hand-over-pipes",
+                "old hand-over-pipes",
+                "old stop 8",
+                "new import-pipes",
+                "new import-pipes",
+                "new import-terminals",
+            ]
+        );
+    }
+
+    /// A new instance that does not say it takes pipes is sent none: the old instance is not
+    /// asked for them, and its export carries no session running.
+    #[cfg(unix)]
+    #[test]
+    fn a_new_instance_that_takes_no_pipes_gets_none() {
+        let log = log();
+        let mut old = Fake::with_sessions("old", &log, 2);
+        let new = Fake::new("new", &log);
+        let Handover::Replaced(new) = handed_over(&mut old, new) else {
+            panic!("not replaced");
+        };
+        assert!(new.piped.is_empty());
+        assert!(!log.borrow().iter().any(|l| l.contains("pipes")), "{log:?}");
+    }
+
+    /// An exit refused keeps the sessions' pipes with the old instance: the new one is given
+    /// none, and told what it took stays.
+    #[cfg(unix)]
+    #[test]
+    fn a_refused_exit_keeps_the_sessions_pipes_with_the_old_instance() {
+        let log = log();
+        let mut old = Fake {
+            stop: Err(NotStopped::Refused("exit refused".into())),
+            ..Fake::with_sessions("old", &log, 1)
+        };
+        let new = Fake::taking_pipes("new", &log);
+        assert!(matches!(handed_over(&mut old, new), Handover::Failed(_)));
+        let log = log.borrow();
+        assert!(!log.iter().any(|l| l == "new import-pipes"), "{log:?}");
+        assert!(log.contains(&"old hand-over-pipes".to_owned()));
     }
 
     #[cfg(unix)]
