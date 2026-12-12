@@ -63,10 +63,10 @@ impl List {
         if !space.noted.issue.is_empty() && !ends {
             name.push_str(&format!("  {}", clean(&space.noted.issue)));
         }
-        // Another space with the same issue (ADR 0275, section 8).
-        if let Some(other) = &space.noted.also_in {
-            name.push_str(&format!("  \u{29c9} also in {}", clean(other)));
-        }
+        // Another space with the same issue: a tag of its own, which a cut name never takes
+        // the mark from (ADR 0275, section 8).
+        let also_in =
+            (space.noted.also_in.as_ref()).map(|other| format!("\u{29c9} {}", clean(other)));
         let line = Line::Space(space.id.clone());
         let face = if front {
             Highlight::SessionFront
@@ -78,7 +78,7 @@ impl List {
         let at = out.lines.len();
         let right_cells = section(
             out,
-            (&head, &name, Some(face)),
+            (&head, &name, Some(face), also_in.as_deref()),
             roll(&all),
             (width, blink == Some(true)),
             line,
@@ -202,7 +202,7 @@ impl List {
         let count = Some((closed.len().to_string(), Highlight::SessionQuiet));
         section(
             out,
-            (&head, "Archived spaces", None),
+            (&head, "Archived spaces", None, None),
             count,
             (width, false),
             Line::Header(Group::ArchivedSpaces),

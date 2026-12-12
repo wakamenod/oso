@@ -108,7 +108,7 @@ impl Spaces {
     }
 
     /// The other spaces kept that share the issue of the space at `at`, by what the person sees
-    /// them called: what `*Spaces*` marks its row with (`⧉ also in NAME`).
+    /// them called: what `*Spaces*` marks its row with (`⧉ NAME`).
     pub fn sharing_issue(&self, at: usize) -> Vec<String> {
         let Some(issue) = self.spaces.get(at).map(|s| key(&s.stored.issue)) else {
             return Vec::new();

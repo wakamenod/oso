@@ -676,7 +676,7 @@ area and `y` copies its address: oso builds it and never fetches the issue, and 
 `github.com` or the host `GH_HOST` names. A new space for an issue another space has, open or
 closed, or named as an open space but for a `-2`, asks first: `y` makes another, `n` enters the
 one there, reopening it if it is closed. `*Spaces*` marks each space that shares its issue with
-another, `⧉ also in NAME`, and a worktree whose branch starts with another open space's slug
+another with a quiet `⧉ NAME` after its name, and a worktree whose branch starts with another open space's slug
 and `/`, as an orchestrator names its workers' branches, `branch of space NAME?`. A space has two names: a display name, which
 `*Spaces*`, the modeline and `C-c a j` show and you can change at any time to any text, wide
 characters and emoji too; and a slug, lower-case ASCII, which never changes. The slug names the

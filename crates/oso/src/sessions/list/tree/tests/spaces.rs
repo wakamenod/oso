@@ -421,7 +421,7 @@ fn a_permanent_space_says_so_on_its_row() {
     assert!(lasting < issue, "{text:?}");
 }
 
-/// A space sharing its issue with another is marked `⧉ also in NAME`, and a worktree whose
+/// A space sharing its issue with another is marked `⧉ NAME`, and a worktree whose
 /// branch starts with another open space's slug and `/` is marked as maybe that space's (ADR
 /// 0275, section 8).
 #[test]
@@ -450,9 +450,18 @@ fn a_shared_issue_and_another_space_s_branch_are_marked() {
     list.set_tree(tree);
     let text = shown(&list, &[], 80);
     assert!(
-        text[1].starts_with(" ▾ Login #12  \u{29c9} also in Login again #12 "),
+        text[1].starts_with(" ▾ Login #12  \u{29c9} Login again #12 "),
         "{text:?}"
     );
+    // Narrow, the name and the tag are each cut on their own: the mark stays first in its tag.
+    let narrow = shown(&list, &[], 30);
+    assert!(
+        narrow[1].starts_with(" ▾ Login #12  \u{29c9} Lo"),
+        "{narrow:?}"
+    );
+    // Narrower still, the tag is left out, and the name is never cut for it.
+    let narrowest = shown(&list, &[], 20);
+    assert!(narrowest[1].starts_with(" ▾ Login #12 ─"), "{narrowest:?}");
     assert!(
         (text.iter()).any(|row| row.starts_with("   ▸ x  billing/tax, branch of space Billing?")),
         "{text:?}"
