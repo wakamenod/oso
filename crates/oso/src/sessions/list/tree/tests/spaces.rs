@@ -423,7 +423,7 @@ fn a_permanent_space_says_so_on_its_row() {
 
 /// A space sharing its issue with another is marked `⧉ NAME`, and a worktree whose
 /// branch starts with another open space's slug and `/` is marked as maybe that space's (ADR
-/// 0275, section 8).
+/// 0275, section 8), `space NAME?`, before its branch.
 #[test]
 fn a_shared_issue_and_another_space_s_branch_are_marked() {
     let mut login = space(
@@ -463,7 +463,20 @@ fn a_shared_issue_and_another_space_s_branch_are_marked() {
     let narrowest = shown(&list, &[], 20);
     assert!(narrowest[1].starts_with(" ▾ Login #12 ─"), "{narrowest:?}");
     assert!(
-        (text.iter()).any(|row| row.starts_with("   ▸ x  billing/tax, branch of space Billing?")),
+        (text.iter()).any(|row| row.starts_with("   ▸ x  space Billing?  billing/tax ")),
         "{text:?}"
+    );
+    // Narrow, the mark keeps its room, and the branch after it is left out first.
+    let narrow = shown(&list, &[], 30);
+    assert!(
+        (narrow.iter())
+            .any(|row| row.starts_with("   ▸ x  space Billing? ") && !row.contains("billing/")),
+        "{narrow:?}"
+    );
+    // Narrower, the mark is cut on its own, its start kept.
+    let narrower = shown(&list, &[], 24);
+    assert!(
+        (narrower.iter()).any(|row| row.starts_with("   ▸ x  space") && row.contains('…')),
+        "{narrower:?}"
     );
 }

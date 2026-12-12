@@ -703,6 +703,10 @@ The author's answers: Q-M1 (a), Q-M2 (a), Q-M3 (a), below.
   member, as the old space keeps it. Refused when the space holds `MAX_MEMBERS`, or the
   repository is not trusted.
 - **Q-M2 (a):** this step is here, and section 8's `M` points to it.
+- **The worktree's mark, as a tag** (the author's (a), 2026-12-12): `space X?`, not `branch
+  of space X?`, in a quiet tag of its own right after the worktree's name, before its branch
+  and pull request. Each is cut on its own: the mark keeps its room, and the branch is cut or
+  left out first, as the duplicate's `⧉ NAME` tag is. The *Spaces* legend says what it means.
 - **Q-M3 (a):** no agent is told: the person moved it, and an orchestrator reads its space
   again when asked. Agents see the result in `worktree_list`, `session_list` and
   `space_status`.

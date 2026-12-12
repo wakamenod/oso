@@ -60,11 +60,11 @@ fn row_with(state: &Value, text: &str) -> Option<usize> {
     list(state).lines().position(|row| row.contains(text))
 }
 
-/// The worktree's row, if it is marked as maybe space Billing's: the tag is cut in its middle to
-/// the pane's width, as `tax  billing/tax, b…illing?`, its start and its end kept.
+/// The worktree's row, if it is marked as maybe space Billing's, its mark before its branch.
 fn marked(state: &Value) -> Option<usize> {
-    let marked = |row: &str| row.contains("tax  billing/tax, b") && row.contains("illing?");
-    list(state).lines().position(marked)
+    list(state)
+        .lines()
+        .position(|row| row.contains("tax  space Billing?"))
 }
 
 /// `*Spaces*`, its row holding `text` at point once it is there.
@@ -116,7 +116,7 @@ fn a_worktree_moves_to_the_space_its_branch_names_with_its_session() {
     });
 
     // On it, the prompt holds Billing, and `RET` moves the worktree with its session.
-    point_at_row(&mut app, "tax  billing/tax");
+    point_at_row(&mut app, "tax  space Billing?");
     app.send_keys("M");
     app.wait_for("the prompt, holding Billing", |state| {
         asks(state).is_some_and(|prompt| prompt.starts_with("Move worktree to space:"))
