@@ -453,6 +453,8 @@ pub fn commands<'a>(commands: impl Iterator<Item = &'a Command>) -> Value {
                     ArgSpec::Number { .. } => "number",
                     ArgSpec::Line { .. } => "line",
                     ArgSpec::Text { .. } => "text",
+                    // A registered command's name, given as text (ADR 0290).
+                    ArgSpec::CommandName { .. } => "command name",
                     ArgSpec::TextOnPrefix { .. } => "optional text",
                     // One character, given as text (ADR 0190).
                     ArgSpec::CountAndChar { .. } => "character",

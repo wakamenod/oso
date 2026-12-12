@@ -1,6 +1,6 @@
 # 0247. Help in another window, which `q` closes
 
-- Status: Accepted
+- Status: Accepted, amended by 0290
 - Date: 2026-12-07
 
 ## Context
@@ -137,7 +137,8 @@ What the probes showed, under `-Q` and with the author's base action:
   wants it (Q3 (b)).
 - `*Git keys*` through the display, if wanted.
 - `describe-function`, `describe-variable`, `describe-mode`, `where-is` and `apropos`, each
-  shown through it.
+  shown through it. `describe-mode` came with ADR 0284; `describe-function`, `where-is` and
+  `apropos-command` with [ADR 0290](0290-describe-function-where-is-and-apropos-command.md).
 - A compilation-like buffer in the mode list when oso has one.
 
 ## Alternatives considered

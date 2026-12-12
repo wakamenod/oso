@@ -85,6 +85,15 @@ pub enum ArgSpec {
         prompt: &'static str,
         history: &'static str,
     },
+    /// A command's name, read as [`ArgSpec::Command`] reads one but not run: the prompt says
+    /// `prompt`, completes over every command the host does not hide and takes only one of
+    /// them, kept in the history named `history`, as `describe-function` reads it (ADR 0290).
+    /// The agent channel gives the name as text. The command reads it with
+    /// [`Ctx::answer`](super::Ctx::answer).
+    CommandName {
+        prompt: &'static str,
+        history: &'static str,
+    },
     /// A theme's name, read in a prompt that says `prompt` and completes over the themes the
     /// host draws with, kept in the history named `history` (ADR 0089). The command reads it
     /// with [`Ctx::answer`](super::Ctx::answer).

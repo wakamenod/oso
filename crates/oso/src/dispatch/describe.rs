@@ -2,7 +2,8 @@
 //! terminal's routing first and then the active keymaps, runs nothing and sends nothing, and
 //! is described in `*Help*` or the echo area (ADR 0150). Where secrets may be it reads nothing.
 //! `describe-bindings` and `describe-mode` list the keys of the keymaps active now in the same
-//! `*Help*` (ADR 0284, in `layers`).
+//! `*Help*` (ADR 0284, in `layers`), and `describe-function`, `where-is` and `apropos-command`
+//! say what the registry holds (ADR 0290, in `registry`).
 //!
 //! Must not depend on: `app` or winit.
 
@@ -16,23 +17,30 @@ use super::Dispatcher;
 use super::lossage::typing_in_secret;
 use super::shown::masked;
 use crate::commands::help::{
-    DESCRIBE_BINDINGS, DESCRIBE_KEY, DESCRIBE_MODE, SECRET, show_internal,
+    APROPOS_COMMAND, DESCRIBE_BINDINGS, DESCRIBE_FUNCTION, DESCRIBE_KEY, DESCRIBE_MODE, SECRET,
+    WHERE_IS, show_internal,
 };
 
 mod layers;
+mod registry;
 
 /// The internal buffer `describe-key` describes in.
 const HELP: &str = "*Help*";
 
-/// `describe-key`, and the sequence it reads, `describe-bindings` and `describe-mode`, and the
-/// `*Help*` they all show.
+/// `describe-key`, and the sequence it reads, `describe-bindings`, `describe-mode`,
+/// `describe-function`, `where-is` and `apropos-command`, the `*Help*` they show and
+/// `*Apropos*`.
 pub(super) struct DescribeKey {
     command: Option<CommandId>,
     bindings: Option<CommandId>,
     mode: Option<CommandId>,
+    function: Option<CommandId>,
+    where_is: Option<CommandId>,
+    apropos_command: Option<CommandId>,
     /// The keys read so far, while it reads.
     reading: Option<Vec<KeyPress>>,
     buffer: Option<BufferId>,
+    apropos: Option<BufferId>,
 }
 
 impl DescribeKey {
@@ -41,8 +49,12 @@ impl DescribeKey {
             command: registry.lookup(DESCRIBE_KEY),
             bindings: registry.lookup(DESCRIBE_BINDINGS),
             mode: registry.lookup(DESCRIBE_MODE),
+            function: registry.lookup(DESCRIBE_FUNCTION),
+            where_is: registry.lookup(WHERE_IS),
+            apropos_command: registry.lookup(APROPOS_COMMAND),
             reading: None,
             buffer: None,
+            apropos: None,
         }
     }
 }
@@ -72,17 +84,36 @@ impl Dispatcher {
         self.describe.reading.is_some()
     }
 
-    /// Answers `id`, which ran without an error, if it is one of the describe commands:
-    /// `describe-key` starts reading, and `describe-bindings` and `describe-mode` show their
-    /// keys. Returns whether it was one.
-    pub(super) fn answer_describe(&mut self, id: CommandId, editor: &mut Editor) -> bool {
-        let id = Some(id);
+    /// Answers `id`, which ran without an error with `answer` read for it, if it is
+    /// `view-lossage` or one of the describe commands.
+    pub(super) fn answer_help(&mut self, id: CommandId, editor: &mut Editor, answer: Option<&str>) {
+        let _ = self.answer_view_lossage(id, editor) || self.answer_describe(id, editor, answer);
+    }
+
+    /// Answers `id`, which ran without an error with `answer` read for it, if it is one of the
+    /// describe commands: `describe-key` starts reading, `describe-bindings` and
+    /// `describe-mode` show their keys, and `describe-function`, `where-is` and
+    /// `apropos-command` say what they read the name or the pattern of. Returns whether it was
+    /// one.
+    fn answer_describe(
+        &mut self,
+        id: CommandId,
+        editor: &mut Editor,
+        answer: Option<&str>,
+    ) -> bool {
+        let (id, answer) = (Some(id), answer.unwrap_or_default());
         if id == self.describe.command {
             self.describe.reading = Some(Vec::new());
         } else if id == self.describe.bindings {
             self.show_layers(editor, layers::Scope::Bindings);
         } else if id == self.describe.mode {
             self.show_layers(editor, layers::Scope::Mode);
+        } else if id == self.describe.function {
+            self.describe_function(editor, answer);
+        } else if id == self.describe.where_is {
+            self.say_where_is(editor, answer);
+        } else if id == self.describe.apropos_command {
+            self.apropos(editor, answer);
         } else {
             return false;
         }

@@ -164,6 +164,9 @@ pub fn map(
         (ArgSpec::Line { .. }, _) => Err(format!("{name} needs a line")),
         (ArgSpec::Text { .. }, Given::Text(text)) => answered(text.to_owned()),
         (ArgSpec::Text { .. }, _) => Err(format!("{name} needs text")),
+        // A command's name, which the channel checks against the registry (ADR 0290).
+        (ArgSpec::CommandName { .. }, Given::Text(text)) => answered(text.to_owned()),
+        (ArgSpec::CommandName { .. }, _) => Err(format!("{name} needs a command's name")),
         // Given text stands for what `C-u` would ask; none runs it at once.
         (ArgSpec::TextOnPrefix { .. }, Given::Text(text)) => answered(text.to_owned()),
         (ArgSpec::TextOnPrefix { .. }, Given::Nothing) => plain(Args::NONE),

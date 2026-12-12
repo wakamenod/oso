@@ -579,6 +579,9 @@ pub oso_core::command::ArgSpec::CodeAction
 pub oso_core::command::ArgSpec::Command
 pub oso_core::command::ArgSpec::Command::history: &'static str
 pub oso_core::command::ArgSpec::Command::prompt: &'static str
+pub oso_core::command::ArgSpec::CommandName
+pub oso_core::command::ArgSpec::CommandName::history: &'static str
+pub oso_core::command::ArgSpec::CommandName::prompt: &'static str
 pub oso_core::command::ArgSpec::ConversationSearch
 pub oso_core::command::ArgSpec::ConversationSearch::history: &'static str
 pub oso_core::command::ArgSpec::Count

@@ -11,11 +11,9 @@
 //! checks again what is true by then. The slash commands' prompt on a `/model` or `/effort`
 //! the composer begins with reads its argument instead (`slash`, ADR 0165, part 3c).
 
-use oso_core::buffer::EditError;
 use oso_core::command::{ArgSpec, Args, CommandId, Effects, ExecuteError, Invocation, Prefix};
 use oso_core::editor::{CompletionStyle, Editor};
-use oso_core::kill::FromClipboard;
-use oso_core::minibuffer::{Kind, Outcome, PromptError, PromptId};
+use oso_core::minibuffer::{Kind, Outcome, PromptId};
 
 use super::branches::BasePrompt;
 use super::{Dispatcher, Step, extended};
@@ -23,6 +21,7 @@ use paths::First;
 
 mod buffer;
 mod char;
+mod kill;
 mod line;
 mod mark;
 mod note;
@@ -250,6 +249,7 @@ impl Dispatcher {
             Some(ArgSpec::Command { prompt, history } | ArgSpec::Theme { prompt, history }) => {
                 (prompt, Kind::Complete { history })
             }
+            Some(ArgSpec::CommandName { prompt, history }) => (prompt, Kind::Complete { history }),
             Some(ArgSpec::Listed {
                 prompt, history, ..
             }) => (prompt, Kind::Complete { history }),
@@ -288,13 +288,15 @@ impl Dispatcher {
         let (prompt, kind) = kind;
         let label =
             (self.registry.get(id)).and_then(|c| crate::commands::prompt_label(editor, c.name));
-        // `M-x` completes over the commands, and runs the one named in its place (ADR 0076).
+        // `M-x` completes over the commands, and runs the one named in its place (ADR 0076);
+        // `describe-function` over every command shown, and runs none (ADR 0290).
         let runs_answer = matches!(spec, Some(ArgSpec::Command { .. }));
+        let names_one = matches!(spec, Some(ArgSpec::CommandName { .. }));
         // `open-menu` completes over the menus, and opens the one named in its place (ADR 0117).
         let opens_menu = matches!(spec, Some(ArgSpec::Menu { .. }));
         let opened = match kind {
-            Kind::Complete { history } if runs_answer => {
-                let items = self.command_candidates(editor);
+            Kind::Complete { history } if runs_answer || names_one => {
+                let items = self.listed_commands(editor, names_one);
                 editor.open_completion(extended::with_prefix(prompt, args.raw()), history, items)
             }
             Kind::Complete { history } if opens_menu => {
@@ -358,60 +360,6 @@ impl Dispatcher {
             ..Effects::default()
         };
         (effects, Ok(()))
-    }
-
-    /// Keeps the command `id` waiting for the clipboard, unless it is `M-y` where it could not
-    /// yank, which refuses before it reads anything (ADR 0091).
-    fn wait_unless_refused(
-        &mut self,
-        editor: &mut Editor,
-        (id, spec): (CommandId, ArgSpec),
-        args: Args,
-        invocation: &Invocation<'_>,
-    ) {
-        if matches!(spec, ArgSpec::KillEntry { .. }) {
-            let refused = if editor.prompt().is_some() {
-                Some("Not in the minibuffer".to_owned())
-            } else {
-                let read_only = editor.current().1.read_only();
-                read_only.map(|reason| EditError::ReadOnly(reason).to_string())
-            };
-            if let Some(refused) = refused {
-                editor.message(refused);
-                return;
-            }
-        }
-        self.wait_for_clipboard(editor, id, args, invocation);
-    }
-
-    /// Takes what the clipboard held into the ring, as a yank does, and opens the `M-y` list
-    /// for the command `id` (ADR 0091).
-    pub(super) fn read_kill(
-        &mut self,
-        editor: &mut Editor,
-        (id, prefix): (CommandId, Option<Prefix>),
-        prompt: &'static str,
-        answer: &FromClipboard,
-    ) -> Effects {
-        if let FromClipboard::Text {
-            text,
-            concealed,
-            fingerprint,
-        } = answer
-        {
-            editor.take_from_clipboard(text.clone(), *concealed, *fingerprint);
-        }
-        match editor.open_kill_list(prompt) {
-            Ok(prompt) => self.reading.push(Reading::run(id, prefix, prompt)),
-            Err(PromptError::Invalid) => editor.message("Kill ring is empty"),
-            Err(error) => editor.prompt_says(error.to_string()),
-        }
-        // As a command's end: the window behind draws the selected kill put in (ADR 0233, PR F).
-        editor.follow_cursor();
-        Effects {
-            redraw: true,
-            ..Effects::default()
-        }
     }
 
     /// Runs what `reading` waited for, now that its prompt answered `text`, from a buffer that
