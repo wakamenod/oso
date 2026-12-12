@@ -334,7 +334,9 @@ mod tests {
 
     use proptest::prelude::*;
 
-    use super::super::tests::{cases, check_against, floor_boundary, text_strategy};
+    use super::super::tests::{
+        cases, check_against, floor_boundary, has_long_cluster, text_strategy,
+    };
     use super::*;
 
     /// Where each chunk's text lives, to tell a shared chunk from a copy.
@@ -408,6 +410,27 @@ mod tests {
         assert!(addresses(&source).is_disjoint(&addresses(&rope)));
     }
 
+    #[test]
+    fn a_kill_that_splits_a_long_cluster_at_a_seam_is_copied_back() {
+        // The input proptest shrank to. A family emoji with tag characters, longer than a
+        // chunk, is split between two tags, and that split is where the killed text's first
+        // chunk ends.
+        let text = concat!(
+            "日本語aa👍a\r\n日本語\r\naa日本語a日本語aaaaaa👍🏽a日本語aaaa日本語a\r\n\r\n\r\n",
+            "日本語aa日本語aaa日本語a👍👍🏽a👍",
+            "👨\u{200d}👩\u{200d}👧\u{e0041}\u{200c}\u{e0041}\u{e0041}",
+            "日本語🇯🇵\u{e0041}👍日本語aa\r\n👍🏽a日本語👍日本語a日本語aaaaa日本語aaaa👍🏽a👍a\r\n",
+            "日本語👨\u{200d}👩\u{200d}👧aa👨\u{200d}👩\u{200d}👧",
+        );
+        let range = 144..272;
+        assert!(has_long_cluster(&text[range.clone()]));
+        let (rope, killed, edit) = kill_and_graft(text, range.clone());
+        check_against(&rope, text);
+        assert!(edit.new.start <= range.start && range.end <= edit.new.end);
+        assert!(killed.tree().iter().count() >= 3);
+        assert!(addresses(&killed).is_disjoint(&addresses(&rope)));
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig { cases: cases(), ..ProptestConfig::default() })]
 
@@ -448,7 +471,9 @@ mod tests {
             check_against(&rope, &text);
             let chunks = killed.tree().iter().count();
             let shared = addresses(&killed).intersection(&addresses(&rope)).count();
-            if range.len() >= GRAFT_BYTES && chunks >= 3 {
+            // A cluster longer than a chunk is split between characters, and a seam there is
+            // no cluster boundary, so such a kill may be copied back instead.
+            if range.len() >= GRAFT_BYTES && chunks >= 3 && !has_long_cluster(&text) {
                 prop_assert_eq!(shared, chunks - 2);
             }
         }
