@@ -273,6 +273,15 @@ impl Rows {
         self.push(Kind::Note(text.to_owned()), 0, false)
     }
 
+    /// Hides the last note that says `text`, as one that no longer holds: the stopped
+    /// session's note, once its process is taken over (ADR 0281). The row that changed, if any.
+    pub fn hide_note(&mut self, text: &str) -> Option<RowChange> {
+        let at = (self.rows.iter())
+            .rposition(|row| matches!(&row.kind, Kind::Note(note) if note == text))?;
+        self.rows[at].hidden = true;
+        Some(RowChange::Changed(at))
+    }
+
     /// Folds `event` in, and says which rows changed: once each, in their order.
     pub fn apply(&mut self, event: Event) -> Vec<RowChange> {
         let mut changes = match event {

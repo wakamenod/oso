@@ -28,6 +28,10 @@ use crate::sessions::start::NativeOrder;
 use crate::sessions::start::connect::{self, Connect};
 use crate::sessions::worker::SessionKey;
 
+/// The note a native session brought back with no process shows; hidden once a process
+/// carried over `oso-restart` is taken over (ADR 0281).
+pub(super) const STOPPED_NOTE: &str = "Stopped. Its conversation is kept by Claude Code.";
+
 /// A new transcript buffer called `buffer`, whose long lines wrap until the person truncates
 /// them there (ADR 0165).
 fn new_transcript(editor: &mut Editor, buffer: String) -> BufferId {
@@ -248,9 +252,7 @@ impl App {
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             // Kept in the record, so it had a conversation.
             native.spoke = true;
-            let change = native
-                .rows
-                .note("Stopped. Its conversation is kept by Claude Code.");
+            let change = native.rows.note(STOPPED_NOTE);
             draw(&mut self.editor, native, [change]);
         }
         self.native_stopped_unread(key);

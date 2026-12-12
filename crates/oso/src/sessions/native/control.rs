@@ -89,6 +89,12 @@ impl Control {
         self.last_id = self.last_id.max(next.saturating_sub(1));
     }
 
+    /// Whether a request of oso's waits for its answer, `initialize` too: what a process
+    /// carried over `oso-restart` cannot take with it (ADR 0281, section 3).
+    pub fn waits(&self) -> bool {
+        !self.waiting.is_empty() || matches!(self.initialize, Initialize::Waiting(_))
+    }
+
     /// Whether `request` goes as a request now: else it falls back to tier 1.
     pub fn has(&self, request: Request) -> bool {
         let initialized = self.initialize == Initialize::Answered;

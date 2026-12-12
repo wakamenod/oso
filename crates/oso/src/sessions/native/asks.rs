@@ -470,6 +470,11 @@ impl Asks {
             .map(|ask| (ask.key, ask.call.tool_use_id.as_str()))
     }
 
+    /// Session `key`'s requests that wait, the oldest first.
+    pub fn of(&self, key: SessionKey) -> impl Iterator<Item = &Ask> {
+        (self.waiting.iter()).filter(move |ask| ask.key == key)
+    }
+
     /// Session `key`'s request that is shown, if one is.
     pub fn shown(&self, key: SessionKey) -> Option<&Ask> {
         (self.waiting.iter()).find(|ask| ask.key == key && ask.shown.is_some())

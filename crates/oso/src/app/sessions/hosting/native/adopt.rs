@@ -229,6 +229,9 @@ impl App {
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.may_have_gone_on = true;
             native.rows.turn_goes_on(entry.turn.running);
+            // It is not stopped: its process runs on here.
+            let hidden = native.rows.hide_note(super::buffer::STOPPED_NOTE);
+            super::draw(&mut self.editor, native, hidden);
         }
         let id = (self.hosting.table.get(key)).map(|session| session.id.clone());
         let past = id.and_then(|id| self.native_wants_past(key, &id));

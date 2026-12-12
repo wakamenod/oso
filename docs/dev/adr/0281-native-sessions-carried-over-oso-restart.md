@@ -125,6 +125,10 @@ its background work go on. `--resume` stays only as the fallback.
   a send that waits for a dictation's fix; a side question (`/btw`) under way; and a control
   request oso sent and the CLI has not answered (a mode, a model, `get_usage`).
 - The wait itself, its echo, `C-g` and its 2 s hold are part 4b's, unchanged.
+- *Amended 2026-12-13 (the author's choice):* a message in a session's queue holds it too. No
+  restart carries a queue, and one waiting would refuse it; each message goes once the turn
+  ends, and is then carried as a text sent and not replayed. So the wait lasts at most the
+  turn under way, and only while something is queued.
 
 ### 4. The new instance
 
@@ -551,6 +555,38 @@ skew fallback wait for idle.
   `oso-restart` keeps its process (the same id, still running, no second start), the next
   message goes to it and its answer is drawn, and its transcript is drawn again before the note
   that it was carried. Step 6 has the others.
+
+## Step 5b-2, as built: the holds narrowed, and the skew waits
+
+Built on 2026-12-13.
+
+- **The holds** (`app/sessions/hosting/native/holds.rs`) are section 3's while the next restart
+  carries the sessions (`restart_carries_next`: this build says `native_pipes`, and no new oso
+  refused them): a turn and a card no longer hold it; a control request of oso's that waits
+  (`Control::waits`), a side question under way, and a message queued do. Where the sessions
+  end, the holds are part 4b's, whole.
+- **A turn under way is carried:** under way if the stream says so or a card waits, with how
+  long it ran from when the stream said it started (`Composing::turn_since`), and whether it
+  compacts. Each request that waits for an answer goes as the CLI's own `can_use_tool` line:
+  the reader keeps the last 16 by their request ids (`Kept`), as many as a session may have
+  waiting, and the export takes those still open. One whose line was not kept refuses the
+  export.
+- **Background work** is asked about, by `oso-restart` and an agent's restart, only where this
+  build ends the sessions; the restart's look for work started while it waited is made only
+  then too.
+- **The skew (section 6):** the export's refusal no longer starts the restart again at once.
+  The restart stays, marked: the channel comes back, and it begins again, waiting as part 4b's
+  does for the sessions to be idle, saying "the new oso cannot take a running session over:
+  oso-restart waits for NAME to be idle". Once idle, it ends them first. Background work then
+  running, which no question named, refuses it, saying so: nothing is ended unasked. The mark
+  holds until the person or an agent asks for another restart.
+- **No stopped note:** the new instance brings each session back from the record as stopped,
+  saying "Stopped. Its conversation is kept by Claude Code.", before it takes one over. Taken
+  over, that note is hidden (`Rows::hide_note`): its process runs on.
+- **End to end** (`sessions::native::carried_mid_turn`): a session whose call waits for the
+  person, over a real `oso-restart`: neither the turn nor the card holds it; the new instance
+  asks again from the CLI's line, `y` answers it, and the same process streams on and ends the
+  turn, with no second start, and the transcript does not say it stopped.
 
 ## Changes to accepted ADRs
 

@@ -1590,7 +1590,9 @@ interrupted, or while git or a file operation runs, `oso-restart` waits for it f
 ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), part 4b): `Editor::restart_when_idle`
 holds the wait, so `C-g` and `C-x C-c` cancel it, and the host begins the restart once
 nothing has held it for 2 s (`app/restart/wait.rs`, with `IdleClock`). Terminals do
-not hold it, as they are carried. The restart then stops each native session's process,
+not hold it, as they are carried; nor, where the native sessions are carried running, does a
+turn or a card (ADR 0281, section 3, `native/holds.rs`). Where they are not, the restart then
+stops each native session's process,
 waits for each end as an event, and names the sessions in the state (`carry::natives`); the
 new instance resumes them once the instance going has gone, which `import-terminals` says
 with no terminal too, and a restart that stays resumes them here (part 4c,
@@ -1687,7 +1689,9 @@ Full details are in [`security.md`](security.md).
     within the terminals' export, writes its entry, hands over copies of its pipes and leaves
     its process out of the exit's kill (`app/sessions/hosting/native/going.rs`). A new instance
     that does not say `native_pipes` gets the sessions ended and resumed: under `oso-restart`,
-    the restart starts again and ends them first.
+    the restart waits for them to be idle, as before, and ends them first. While the sessions
+    are carried, a turn or a card does not hold the restart, and a turn's open requests go as
+    the CLI's own lines (step 5b-2).
   - The same state and order carry the installed oso over `oso-restart`; see "Restarting the
     installed oso" above.
 - **Control socket:** agents can send keys, run commands, read state and take

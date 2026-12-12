@@ -117,6 +117,7 @@ impl Composing {
         if busy != self.busy {
             let how = if busy { "started" } else { "ended" };
             log::debug!(target: TARGET, "native session {key}: a turn {how}, as {by}");
+            self.turn_since = busy.then(std::time::Instant::now);
         }
         self.busy = busy;
     }
