@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use super::find::{clean, device_name, elsewhere, far_start};
 use super::{Entry, How, Look, Looked, Place, called, find};
 
+mod opened;
+
 /// An empty directory of this test's own.
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("oso-visit-{}-{name}", std::process::id()));
