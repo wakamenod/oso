@@ -26,6 +26,7 @@ use super::super::App;
 use super::super::sessions::Typing;
 use super::reads_a_password;
 use place::{text_place, whole};
+use route::{PressGoes, route_press};
 
 /// A cell of a terminal's screen, and the pointer in pixels from the screen's top left:
 /// `(row, column, x, y)`.
@@ -87,52 +88,6 @@ impl Pointing {
     fn released(&self, button: MouseButton) -> Option<Drag> {
         let (pressed, drag) = self.pressed?;
         (pressed == button).then_some(drag)
-    }
-}
-
-/// Where a press goes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PressGoes {
-    /// oso holds input: nothing happens.
-    Dropped,
-    /// It only selects the window under it.
-    SelectWindow,
-    /// It selects the text buffer's window under it, and moves point to its cell (ADR 0183).
-    Point,
-    /// It begins a selection of cells.
-    Selection,
-    /// The program gets it.
-    Report,
-    /// Nothing more: a text window, or no terminal's text, under a selected window.
-    Nothing,
-}
-
-/// What a press does: oso `holding` input, on a window `selected` or not, of a `terminal` or
-/// not, over its text or not (`in_text`), for a program that wants `reports`, with `shift`
-/// held, of the `left` button or another.
-fn route_press(
-    holding: bool,
-    selected: bool,
-    terminal: bool,
-    in_text: bool,
-    reports: bool,
-    shift: bool,
-    left: bool,
-) -> PressGoes {
-    if holding {
-        PressGoes::Dropped
-    } else if !terminal && in_text && left && !shift {
-        PressGoes::Point
-    } else if !selected {
-        PressGoes::SelectWindow
-    } else if !terminal || !in_text {
-        PressGoes::Nothing
-    } else if reports && !shift {
-        PressGoes::Report
-    } else if left {
-        PressGoes::Selection
-    } else {
-        PressGoes::Nothing
     }
 }
 
@@ -243,6 +198,10 @@ impl App {
         buffer: BufferId,
         (button, at, held): (MouseButton, Position, Held),
     ) -> Drag {
+        // Command and a click on a link: the link's, before a report or a selection.
+        if button == MouseButton::Left && self.link_pressed(window, buffer, at, held) {
+            return Drag::Nothing;
+        }
         match goes {
             PressGoes::Selection => {
                 if let Some((row, column, ..)) = self.cell_in(window, buffer, at)
@@ -344,6 +303,7 @@ impl App {
             None => {
                 let window = self.editor.tiled().0.id();
                 let buffer = self.editor.tiled().0.buffer();
+                self.link_hovered(window, buffer, at, held);
                 let wants = self.wants_every_motion(buffer)
                     && !held.contains(Held::SHIFT)
                     && !self.oso_holds_input()
@@ -564,9 +524,11 @@ impl App {
     }
 
     /// Asks the window for the pointer's moves with no button held only while the selected
-    /// window's program wants every motion (mode 1003), so that it otherwise costs nothing.
+    /// window's program wants every motion (mode 1003), or its terminal shows a link, which
+    /// Command and the pointer show (`link`), so that it otherwise costs nothing.
     pub(in crate::app) fn want_pointer_motion(&mut self) {
-        let wanted = self.wants_every_motion(self.editor.tiled().0.buffer());
+        let buffer = self.editor.tiled().0.buffer();
+        let wanted = self.wants_every_motion(buffer) || self.hovers_for_links(buffer);
         if wanted != self.terminals.pointer.motion
             && let Some(view) = &self.view
         {
@@ -594,7 +556,9 @@ fn term_button(button: MouseButton) -> Button {
 }
 
 mod float;
+mod link;
 mod place;
 mod popup;
+mod route;
 #[cfg(test)]
 mod tests;

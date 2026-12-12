@@ -10,7 +10,7 @@ use std::ops::Range;
 use std::path::PathBuf;
 
 use oso_core::key::{KeyPress, KeySequence};
-use oso_platform::window::{MouseAction, MouseButton, Position, Wheel};
+use oso_platform::window::{MouseAction, Position, Wheel};
 use serde_json::{Map, Value};
 
 use crate::channel::wire::short;
@@ -54,11 +54,13 @@ pub use crate::carry::Reply;
 pub use clipboard::ClipboardOp;
 use clipboard::parse_clipboard;
 use folds::{parse_fold, parse_set_blocks};
+use mouse::parse_mouse;
 pub use native_keys::{Native, NativeKey};
 use native_keys::{parse_native_click, parse_native_keys};
 
 mod clipboard;
 mod folds;
+mod mouse;
 mod native_keys;
 
 /// A method and its parsed parameters.
@@ -132,6 +134,8 @@ pub enum UiOp {
         action: MouseAction,
         at: WheelAt,
         shift: bool,
+        /// Command held, as over a terminal's link (ADR 0120, "OSC 52 writes and links").
+        command: bool,
     },
     /// Take the keyboard's focus, or lose it, as the window system would say: a display with
     /// no window manager, such as Xvfb, may never give it (ADR 0121's seen sessions).
@@ -543,46 +547,6 @@ fn parse_at(
     Ok(at)
 }
 
-/// `mouse`: one of "press" or "release" with "left", "middle" or "right", or "move": true,
-/// "at" a pixel or a cell, and an optional "shift": true (ADR 0120, step 4b-2).
-fn parse_mouse(params: &Map<String, Value>) -> Result<UiOp, String> {
-    const USAGE: &str = "mouse takes one of \"press\" or \"release\" with \"left\", \"middle\" \
-                         or \"right\", or \"move\": true; \"at\" of {\"x\", \"y\"} in pixels or \
-                         {\"row\", \"column\"}; and an optional \"shift\": true";
-    let button = |value: &Value| match value.as_str() {
-        Some("left") => Ok(MouseButton::Left),
-        Some("middle") => Ok(MouseButton::Middle),
-        Some("right") => Ok(MouseButton::Right),
-        _ => Err(USAGE),
-    };
-    let action = match (
-        params.get("press"),
-        params.get("release"),
-        params.get("move"),
-    ) {
-        (Some(pressed), None, None) => MouseAction::Press(button(pressed)?),
-        (None, Some(released), None) => MouseAction::Release(button(released)?),
-        (None, None, Some(Value::Bool(true))) => MouseAction::Moved,
-        _ => return Err(USAGE.into()),
-    };
-    let number = |value: Option<&Value>| {
-        value
-            .and_then(Value::as_f64)
-            .filter(|n| n.abs() <= MAX_WHEEL)
-            .ok_or(USAGE)
-    };
-    let at = parse_at(params, number, USAGE)?.ok_or(USAGE)?;
-    let shift = match params.get("shift") {
-        None => false,
-        Some(Value::Bool(shift)) => *shift,
-        Some(_) => return Err(USAGE.into()),
-    };
-    if params.len() != 2 + usize::from(params.contains_key("shift")) {
-        return Err(USAGE.into());
-    }
-    Ok(UiOp::Mouse { action, at, shift })
-}
-
 /// A required parameter that is a non-negative integer.
 pub(super) fn parse_size(
     params: &Map<String, Value>,
@@ -760,20 +724,31 @@ mod tests {
     }
 
     #[test]
-    fn mouse_takes_an_action_a_place_and_shift() {
+    fn mouse_takes_an_action_a_place_shift_and_command() {
         let mouse = |params: &str| parse(&format!(r#"{{"method": "mouse", "params": {params}}}"#));
         let op = |params: &str| match mouse(params).unwrap().method {
-            Method::Ui(UiOp::Mouse { action, at, shift }) => (action, at, shift),
+            Method::Ui(UiOp::Mouse {
+                action,
+                at,
+                shift,
+                command,
+            }) => (action, at, shift, command),
             other => panic!("{other:?}"),
         };
         let cell = WheelAt::Cell { row: 2, column: 5 };
         assert_eq!(
             op(r#"{"press": "left", "at": {"row": 2, "column": 5}}"#),
-            (MouseAction::Press(MouseButton::Left), cell, false)
+            (MouseAction::Press(MouseButton::Left), cell, false, false)
         );
         assert_eq!(
             op(r#"{"release": "right", "at": {"row": 2, "column": 5}, "shift": true}"#),
-            (MouseAction::Release(MouseButton::Right), cell, true)
+            (MouseAction::Release(MouseButton::Right), cell, true, false)
+        );
+        assert_eq!(
+            op(
+                r#"{"press": "left", "at": {"row": 2, "column": 5}, "shift": false, "command": true}"#
+            ),
+            (MouseAction::Press(MouseButton::Left), cell, false, true)
         );
         assert_eq!(
             op(r#"{"move": true, "at": {"x": 1.5, "y": 2}}"#).0,
@@ -785,6 +760,7 @@ mod tests {
             r#"{"press": "left", "release": "left", "at": {"row": 0, "column": 0}}"#,
             r#"{"move": false, "at": {"row": 0, "column": 0}}"#,
             r#"{"press": "left", "at": {"row": 0, "column": 0}, "shift": 1}"#,
+            r#"{"press": "left", "at": {"row": 0, "column": 0}, "command": "yes"}"#,
             r#"{"press": "left", "at": {"row": 0, "column": 0}, "more": 1}"#,
         ] {
             assert!(mouse(bad).is_err(), "{bad}");

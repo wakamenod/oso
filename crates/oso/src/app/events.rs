@@ -137,6 +137,11 @@ impl App {
             UserEvent::DictationForgot(forgot) => self.dictation_forgot(forgot),
             UserEvent::PromptHistory(event) => self.prompt_history_event(event),
             UserEvent::TranscriptVisit(done) => self.transcript_visit_done(done),
+            #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+            UserEvent::AddressOpened { said, withheld } => {
+                self.say_address(said, withheld);
+                self.request_redraw();
+            }
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
             UserEvent::Jejeje(done) => self.jejeje_done(done),
             UserEvent::Shell(event) => self.shell_event(event),
@@ -207,6 +212,7 @@ impl App {
             UserEvent::Terminal(buffer) => self.terminal_ready(buffer),
             UserEvent::TerminalStarted(started) => self.terminal_started(*started),
             UserEvent::TerminalCopy(built) => self.copy_built(*built),
+            UserEvent::TerminalLink(looked) => self.terminal_link_looked(looked),
             UserEvent::Carry(event) => self.carry_event(event),
             UserEvent::Restart(asked) => self.restart_asked(event_loop, asked),
             UserEvent::BinaryChanged(found) => self.binary_found(&found),

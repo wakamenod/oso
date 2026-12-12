@@ -87,6 +87,9 @@ pub(crate) struct Hosted {
     pub copy_looks: CopyLooks,
     /// When the person's input last came, for its program's clipboard writes (ADR 0120, Q8).
     pub program_copy: ProgramCopy,
+    /// The link target the echo area showed last, which a Command-click opens; a key to the
+    /// program forgets it (ADR 0120, "OSC 52 writes and links, as amended", Q7d).
+    pub link_shown: Option<std::sync::Arc<str>>,
 }
 
 impl Hosted {
@@ -117,6 +120,7 @@ impl Hosted {
             copy_looks: CopyLooks::default(),
             live_asked: false,
             program_copy: ProgramCopy::default(),
+            link_shown: None,
         }
     }
 

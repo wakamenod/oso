@@ -1208,6 +1208,13 @@ terminal did, in its colors and at its width, and its modeline says `Copy`.
   picked and stays in the copy, `C-g` goes back to the terminal. `C-r` stays your shell's.
 - `C-SPC` in a terminal enters it with the mark at the cursor, and a mouse drag with what you
   dragged over as the region.
+- Links a program marks (OSC 8), such as `ls --hyperlink`'s file names, are underlined.
+  `C-c RET` in a terminal enters the copy on the newest link on the screen and shows where it
+  leads; in the copy, point on a link shows it and `C-c RET` opens it. With Command held, the
+  pointer over a link shows where it leads, and a click opens a link already shown. A plain
+  `https` link opens in the browser, and a `file:` link on this machine in the next window. Any
+  other, such as an `http` one, is copied to the kill ring and the clipboard instead, and the
+  echo area says why. `M-x terminal-copy-link` copies where a link leads.
 - `C-c M-p` and `C-c M-n` go between prompts, and `C-a` to a prompt's input, where your shell
   marks its prompts. oso's shell integration does that: load it last in your shell's startup
   file, after a prompt theme such as starship.

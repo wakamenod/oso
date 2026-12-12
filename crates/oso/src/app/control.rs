@@ -19,7 +19,7 @@ use super::shell::Loop;
 use crate::dev;
 
 mod state;
-use oso_platform::window::{Held, ImeEvent, InputSource, Mouse, MouseAction, Position, Wheel};
+use oso_platform::window::{Held, ImeEvent, InputSource, Mouse, Position, Wheel};
 
 impl App {
     /// Answers a control socket request on the UI thread.
@@ -127,7 +127,7 @@ impl App {
             dev::UiOp::Ime(report) => self.report_ime(event_loop, report, received),
             dev::UiOp::Clipboard(op) => self.memory_clipboard(op),
             dev::UiOp::Wheel { delta, at } => self.dev_wheel(delta, at),
-            dev::UiOp::Mouse { action, at, shift } => self.dev_mouse(action, at, shift),
+            op @ dev::UiOp::Mouse { .. } => self.dev_mouse(op),
             dev::UiOp::Focus(focused) => Ok(self.dev_focus(focused)),
             dev::UiOp::WindowFocus => {
                 self.terminals.focused = true;
@@ -394,9 +394,19 @@ impl App {
 
     /// The result of `mouse`: a button pressed or released, or the pointer moved, as the
     /// window would report it (ADR 0120, step 4b-2).
-    fn dev_mouse(&mut self, action: MouseAction, at: dev::WheelAt, shift: bool) -> dev::Reply {
+    fn dev_mouse(&mut self, op: dev::UiOp) -> dev::Reply {
+        let dev::UiOp::Mouse {
+            action,
+            at,
+            shift,
+            command,
+        } = op
+        else {
+            return Err("not a mouse op".into());
+        };
         let at = self.dev_place(at).ok_or("the window is not open yet")?;
-        let held = if shift { Held::SHIFT } else { Held::NONE };
+        let held = |on: bool, key: Held| if on { key } else { Held::NONE };
+        let held = held(shift, Held::SHIFT) | held(command, Held::LOGO);
         let _ = self.handle_mouse(Mouse { action, at, held });
         Ok(json!({ "mouse": true }))
     }

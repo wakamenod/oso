@@ -25,8 +25,8 @@ pub const FLOAT: &[(&str, &str)] = &[
 
 /// Key sequences and the commands they run, in a terminal's buffer only: ghostel's
 /// `C-c C-t` for copy mode, `C-c C-j` for semi-char mode, `C-c M-d` for char mode, `C-c M-p` for
-/// the prompt before, and `C-SPC`, copy mode with the mark set (ADR 0203), in a session's
-/// terminal too. `C-c <left>` and `C-c <right>` are oso's layout undo and redo, as Emacs's
+/// the prompt before, `C-c RET`, copy mode at the newest OSC 8 link (ADR 0120, as amended), and
+/// `C-SPC`, copy mode with the mark set (ADR 0203), in a session's terminal too. `C-c <left>` and `C-c <right>` are oso's layout undo and redo, as Emacs's
 /// `winner-mode` keeps them over a terminal's `C-c` (ADR 0280); any other `C-c` key goes to the
 /// program.
 pub const TERMINAL: &[(&str, &str)] = &[
@@ -36,6 +36,7 @@ pub const TERMINAL: &[(&str, &str)] = &[
     ("C-c M-d", "terminal-char-mode"),
     ("C-c M-p", "terminal-previous-prompt"),
     ("C-c M-n", "terminal-next-prompt"),
+    ("C-c RET", "terminal-open-link"),
     ("C-SPC", "terminal-copy-mode-set-mark"),
     ("C-s", "terminal-copy-mode-search"),
     ("C-q", "terminal-send-next-key"),
@@ -48,7 +49,7 @@ pub const TERMINAL: &[(&str, &str)] = &[
 /// with its fast exit: `q`, `C-g`, `C-c C-t` and `C-c C-j` go back to the terminal, `M-w` and
 /// `C-w` copy the region and go back, and `RET` and every key that types a character go back
 /// and send it to the program. `C-a` goes to a prompt's input, and `C-c M-p` and `C-c M-n`
-/// between prompts. Every other key moves, searches and marks as in any buffer.
+/// between prompts. `C-c RET` opens the link at point. Every other key moves, searches and marks as in any buffer.
 pub const COPY: &[(&str, &str)] = &[
     ("q", "terminal-copy-mode-exit"),
     ("C-g", "terminal-copy-mode-exit"),
@@ -60,6 +61,7 @@ pub const COPY: &[(&str, &str)] = &[
     ("C-a", "terminal-copy-beginning-of-input-or-line"),
     ("C-c M-p", "terminal-previous-prompt"),
     ("C-c M-n", "terminal-next-prompt"),
+    ("C-c RET", "terminal-open-link"),
 ];
 
 /// The command every key that types a character runs in a terminal's copy.

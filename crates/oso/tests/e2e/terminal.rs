@@ -17,6 +17,7 @@ mod clipboard;
 mod copy;
 mod float;
 mod integration;
+mod links;
 mod mouse;
 mod oso_restart;
 mod quit_idle;

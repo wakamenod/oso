@@ -13,7 +13,7 @@ use std::ops::Range;
 
 use oso_platform::process::pty::Size;
 use oso_render::{GridCell, GridCursor, GridCursorShape, GridRow, GridStyle};
-use oso_term::{Cursor, CursorShape, Modes, Row, Snapshot};
+use oso_term::{Cursor, CursorShape, Link, Modes, Row, Snapshot};
 
 use super::colors;
 use super::selection::{Selection, Spot};
@@ -27,6 +27,8 @@ struct Kept {
     graphemes: Vec<(u16, Range<u32>)>,
     /// The row goes on in the next, soft-wrapped.
     wrapped: bool,
+    /// Its OSC 8 links, in column order (ADR 0120, "OSC 52 writes and links, as amended").
+    links: Vec<Link>,
     /// The columns its cells are marked selected in, and those cells' styles unmarked.
     selected: Option<Range<u16>>,
     unmarked: Vec<GridStyle>,
@@ -288,6 +290,26 @@ impl Grid {
         })
     }
 
+    /// The link whose cells hold the screen's cell `row`, `column`, if any.
+    pub(crate) fn link_at(&self, row: u16, column: u16) -> Option<&Link> {
+        let kept = self.rows.get(usize::from(row))?;
+        kept.links
+            .iter()
+            .find(|link| link.columns.contains(&column))
+    }
+
+    /// The newest link on the screen: the last of the lowest row that holds one.
+    pub(crate) fn newest_link(&self) -> Option<(u16, &Link)> {
+        let (row, kept) =
+            (self.rows.iter().enumerate().rev()).find(|(_, kept)| !kept.links.is_empty())?;
+        Some((u16::try_from(row).ok()?, kept.links.last()?))
+    }
+
+    /// Whether any row on the screen holds a link.
+    pub(crate) fn shows_links(&self) -> bool {
+        self.rows.iter().any(|kept| !kept.links.is_empty())
+    }
+
     /// The cursor's cell, whether the program shows it or not, for the input method's
     /// preedit and candidate window (ADR 0120, Input).
     pub(crate) fn cursor_cell(&self) -> (u16, u16) {
@@ -502,6 +524,16 @@ fn fill(kept: &mut Kept, row: &Row, generation: u64) {
     kept.graphemes.clear();
     kept.graphemes.extend(row.graphemes.iter().cloned());
     kept.wrapped = row.wrapped;
+    kept.links.clone_from(&row.links);
+    // A link's cells are underlined, where the program drew no line of its own.
+    for link in &row.links {
+        let columns = usize::from(link.columns.start)..usize::from(link.columns.end);
+        for cell in kept.cells.get_mut(columns).into_iter().flatten() {
+            if !cell.style.contains(GridStyle::DOUBLE_UNDERLINE) {
+                cell.style = cell.style.with(GridStyle::UNDERLINE);
+            }
+        }
+    }
     // Fresh cells hold no marks; `Grid::mark` puts them back.
     kept.selected = None;
     kept.unmarked.clear();
@@ -560,6 +592,46 @@ mod tests {
             dropped_events: 0,
             copied: None,
         }
+    }
+
+    #[test]
+    fn a_links_cells_are_underlined_found_and_the_newest_is_the_lowest_rows_last() {
+        use oso_term::{Link, Underline};
+        let link = |columns: std::ops::Range<u16>, target: &str| Link {
+            columns,
+            target: std::sync::Arc::from(target),
+        };
+        let mut first = row(0, "ab cd");
+        first.links = vec![link(0..2, "https://a/"), link(3..5, "https://b/")];
+        first.cells[3].underline = Underline::Double;
+        let mut grid = Grid::default();
+        assert!(!grid.shows_links());
+        grid.apply(&snapshot(size(3, 5), vec![first, row(1, "plain")]));
+        let mut rows: Vec<GridRow<'_>> = Vec::new();
+        grid.rows_into(&mut rows);
+        let underlined: Vec<bool> = (rows[0].cells.iter())
+            .map(|cell| cell.style.contains(GridStyle::UNDERLINE))
+            .collect();
+        assert_eq!(
+            underlined,
+            [true, true, false, false, true],
+            "a double line stays"
+        );
+        assert!(rows[0].cells[3].style.contains(GridStyle::DOUBLE_UNDERLINE));
+        assert!(!rows[1].cells[0].style.contains(GridStyle::UNDERLINE));
+        assert_eq!(grid.link_at(0, 1).map(|l| &*l.target), Some("https://a/"));
+        assert_eq!(grid.link_at(0, 2), None);
+        assert_eq!(grid.link_at(1, 0), None);
+        let newest = grid
+            .newest_link()
+            .map(|(row, l)| (row, l.target.to_string()));
+        assert_eq!(newest, Some((0, "https://b/".to_owned())));
+        assert!(grid.shows_links());
+        grid.apply(&snapshot(size(3, 5), vec![row(0, "gone!")]));
+        assert!(
+            !grid.shows_links(),
+            "a row sent again without its links has none"
+        );
     }
 
     fn generations(grid: &Grid) -> Vec<u64> {

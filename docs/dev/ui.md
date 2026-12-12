@@ -1590,8 +1590,13 @@ step 3):
   `C-r` stays the program's. `C-SPC` enters it with the mark set at the cursor, `C-c M-p` at the input of the prompt before, and a mouse drag, released,
   with the cells dragged over as the region; a click enters nothing. In the copy, `C-a` goes to a
   prompt's input on its line, else the line's start, and `C-c M-p` and `C-c M-n` between
-  prompts, where the shell marks them with OSC 133 (else the echo area says it marks none). From
-  the floating terminal, the copy shows in the float, in the terminal's place, at its place and
+  prompts, where the shell marks them with OSC 133 (else the echo area says it marks none).
+  A program's OSC 8 links are underlined in the terminal and its copy. `C-c RET` in a terminal
+  enters the copy on the newest link the view shows; in the copy, point on a link shows its
+  target and `C-c RET` opens it, or copies what does not open, saying why. Command and the
+  pointer over a link show its target, and a Command-click opens one already shown, before any
+  report to the program ([ADR 0120](adr/0120-the-terminal.md), "OSC 52 writes and links, as
+  amended"). From the floating terminal, the copy shows in the float, in the terminal's place, at its place and
   size, and the window beneath is not touched; going back shows the terminal there again
   ([ADR 0268](adr/0268-terminal-copy-mode-in-the-float-and-with-the-terminals-look.md)). There
   the float takes a tiled window's keys, with `` C-` `` and `C-M-p` over them; isearch and jumps

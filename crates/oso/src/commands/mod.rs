@@ -225,6 +225,7 @@ const TABLES: &[&[Command]] = &[
     sexp::COMMANDS,
     terminal::COMMANDS,
     terminal::COPY_COMMANDS,
+    terminal::LINK_COMMANDS,
     text_motion::COMMANDS,
     theme::COMMANDS,
     transpose::COMMANDS,
@@ -809,6 +810,7 @@ mod tests {
         // (ADR 0120, Q16).
         "terminal-allow-agent-read",
         "terminal-char-mode",
+        "terminal-copy-link",
         "terminal-copy-mode",
         "terminal-copy-mode-copy",
         "terminal-copy-mode-exit",
@@ -822,6 +824,9 @@ mod tests {
         "terminal-float-toggle-cd",
         "terminal-float-window-toggle",
         "terminal-next-prompt",
+        // A link opens a page or the system's opener, and its target is the program's
+        // (ADR 0120, "OSC 52 writes and links, as amended").
+        "terminal-open-link",
         "terminal-paste-lines",
         "terminal-previous-prompt",
         "terminal-send-interrupt",

@@ -464,7 +464,8 @@ the dev control socket ([ADR 0023](adr/0023-control-socket-protocol-and-restart.
   moved, null for a buffer that may hold secrets ([ADR 0112](adr/0112-window-splits.md)).
 - `mouse` presses or releases a button (`"press"` or `"release"`: `"left"`, `"middle"` or
   `"right"`) or moves the pointer (`"move": true`), `at` a pixel or a cell as for `wheel`,
-  with `"shift": true` or not. A terminal's state in `get-state` says its program's `mouse`
+  with `"shift": true` and `"command": true` or not (Command for a terminal's links, ADR
+  0120, "OSC 52 writes and links, as amended"). A terminal's state in `get-state` says its program's `mouse`
   mode ([ADR 0120](adr/0120-the-terminal.md), step 4b-2).
 - `focus` with `focused` gives the window the keyboard's focus, or takes it away, as the
   window system would. Xvfb on CI has no window manager, and may say oso's window lost the
