@@ -174,6 +174,15 @@ impl App {
         self.agent.channel.is_some() || self.agent.starting
     }
 
+    /// Stops the channel for `oso-restart`: a request it had not handed on is answered that it
+    /// did not run, so that `oso mcp` holds it for the instance that takes over (ADR 0281).
+    pub(in crate::app) fn stop_agent_channel_for_restart(&mut self) {
+        if let Some(channel) = &self.agent.channel {
+            channel.restarting();
+        }
+        self.stop_agent_channel();
+    }
+
     pub(in crate::app) fn stop_agent_channel(&mut self) {
         self.agent.on_for_sessions = false;
         if self.agent.starting {

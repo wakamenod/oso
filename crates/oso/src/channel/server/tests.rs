@@ -18,6 +18,7 @@ use crate::channel::protocol::{Op, PROTOCOL_VERSION};
 use crate::channel::wire::{request, response_result};
 
 mod early;
+mod restarting;
 
 /// A scratch control directory with the channel listening in it, and what reaches the UI.
 struct Running {

@@ -245,8 +245,9 @@ impl App {
         self.editor.set_restart_when_idle(false);
         self.restart.agreed.clear();
         self.restart.channel_was_on = self.agent_channel_on();
-        // An agent must not see or steer the restart (ADR 0133, T-agent).
-        self.stop_agent_channel();
+        // An agent must not see or steer the restart (ADR 0133, T-agent). A call it made that
+        // had not run is answered so, and its bridge holds it for the new instance (ADR 0281).
+        self.stop_agent_channel_for_restart();
         // The native sessions that run end first, and the new instance resumes them
         // (ADR 0165, part 4c).
         self.restart.ended = self.end_natives_for_restart();

@@ -288,6 +288,48 @@ deleted afterwards.
 - **Not measured:** an ask left open for longer than 5 min; a real model's API stream; an output
   left unread for longer than 30 s.
 
+## Step 2, as built: the bridge's outcomes for a call caught in the gap
+
+Built on 2026-12-12. The author approved the agent channel's changes through oso-2's orchestrator:
+"not executed" for a request not handed on, the two outcomes and the hold, and one sentence of
+the bridge's instructions.
+
+- **When a call is held (the author's (a), 2026-12-12), amending section 5.** Section 5 held a
+  call while the instance `--pid` named still runs or a follows record names one. A hosted
+  session's bridge always has `--pid`, so a call would also have been held 20 s each time the
+  person turned the channel off. Now a call is held only if its line's connection broke under a
+  call within the last 60 s, and a restart is likely as section 5 says. A bridge that never
+  connected, or whose connection broke longer ago, fails at once as before. A hold that runs out
+  forgets the break, so the next call fails at once: a person who turns the channel off costs
+  an agent at most one hold. `channel/mcp/gap.rs`.
+- **What is held.** A call that never reached oso, because connecting or writing failed, or that
+  oso answered with its restart refusal. It is sent again every 250 ms for up to 20 s, and the
+  agent's cancel or end stops the hold. A connection whose `version` call broke before its answer
+  counts as not reached, as no tool ran.
+- **The words.** A call sent with no response: "outcome unknown: the connection to oso broke
+  while this call ran (oso may have restarted), so it may or may not have run. Look at the state
+  before calling it again." It is never sent again. A hold that runs out: "not executed: oso is
+  restarting; call again shortly." The bridge's instructions add: "A call answered 'outcome
+  unknown' may have run: look at the state before calling it again; one answered 'not executed'
+  did not run."
+- **oso's side.** `oso-restart` stops the agent channel through
+  `App::stop_agent_channel_for_restart`, which marks it (`Channel::restarting`) before it drops
+  it. The serve loop then answers a request it read but had not handed to the UI with "not
+  executed: oso is restarting; call again" (`channel::wire::RESTARTING`,
+  `channel/server/restarting.rs`), and closes the connection. Any other stop closes it with no
+  word, as before. A request handed to the UI whose wait the stop cuts gets no answer: it may
+  have run.
+- **Known limit.** A request still on its way when the channel's reader saw the stop gets no
+  answer, so the bridge reports it as outcome unknown although it did not run. The window is one
+  read of the reader's.
+- **Tests.** `channel::mcp::gap` (what did not run, what broke, the minute), `channel::mcp::
+  tests::gap` (unknown and never sent again; held until the new instance takes it; the
+  restart refusal held; a hold that runs out, and the next call not held; no hold when never
+  connected or no restart is likely; a cancel during a hold), and `channel::server::tests` (the
+  restart's answer to a request read but not handed on, and none for another stop). Under test
+  the hold is 300 ms and the retry 20 ms.
+- **New public items:** none. `oso` is a binary; nothing in `guardrails/public-api` changed.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165, "Across an oso restart or update (Q8)" and Q8 (a):** "passing the pipes to the new

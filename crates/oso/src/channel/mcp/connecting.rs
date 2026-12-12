@@ -24,12 +24,14 @@ impl Link for SocketLink {
         let id = self.next_id;
         self.next_id += 1;
         let request = json!({ "id": id, "method": method, "params": params });
-        let broken = |e: io::Error| Failed::Broken(format!("the connection to oso broke: {e}"));
-        writeln!(self.writer, "{request}").map_err(broken)?;
+        // Not written, it never reached oso; written, it may have run (ADR 0281).
+        writeln!(self.writer, "{request}")
+            .map_err(|e| Failed::Unreached(format!("the connection to oso broke: {e}")))?;
+        let lost = |e: io::Error| Failed::Unknown(format!("the connection to oso broke: {e}"));
         let mut line = Vec::new();
         // The person may take as long as they like to let this connection in.
-        if read_bounded_line(&mut self.reader, &mut line).map_err(broken)? == 0 {
-            return Err(Failed::Broken("oso closed the connection".into()));
+        if read_bounded_line(&mut self.reader, &mut line).map_err(lost)? == 0 {
+            return Err(Failed::Unknown("oso closed the connection".into()));
         }
         if line.last() != Some(&b'\n') {
             return Err(Failed::Broken(
@@ -124,6 +126,13 @@ impl Target {
             }
         }
     }
+}
+
+/// Whether a restart is likely to have taken away the instance `pid`, which `--pid` named: it
+/// still runs, its channel off while it hands over, or a follows record names one that took
+/// over from it (ADR 0281). It writes nothing.
+pub(super) fn restart_likely(pid: u32) -> bool {
+    matches!(oso_platform::process::start_time(pid), Ok(Some(_))) || follower(pid).is_some()
 }
 
 /// What the agent is told when connecting fails with `e`; `given` if `--pid` named the
