@@ -265,6 +265,7 @@ impl App {
             RunReport::Branches(read) => self.branches_listed(index, read),
             RunReport::DeletePlanned { name, plan } => self.delete_planned(index, name, plan),
             RunReport::MergePlanned(plan) => self.merge_planned(index, plan),
+            RunReport::Tag(report) => self.tag_reported(index, report),
             RunReport::Ended(end) => self.run_ended(index, end),
             RunReport::Discarded(read) => self.discarded_read(index, read),
             RunReport::Restored(done) => self.restored(index, done),

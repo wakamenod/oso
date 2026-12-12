@@ -48,6 +48,7 @@ mod runs;
 mod sequence;
 mod stash;
 mod status;
+mod tag;
 
 pub(crate) use blame::BlameEvent;
 pub(crate) use graph::GraphEvent;
@@ -197,6 +198,7 @@ impl App {
             requests::Concern::Sequence => self.git_sequence_request(request),
             requests::Concern::Stash => self.git_stash_request(request),
             requests::Concern::Branch => self.git_branch_request(request),
+            requests::Concern::Tag => self.git_tag_request(request),
             requests::Concern::Graph => self.git_graph_request(request),
             requests::Concern::Blame => self.git_blame_request(request),
             requests::Concern::Pr => self.git_pr_request(request),

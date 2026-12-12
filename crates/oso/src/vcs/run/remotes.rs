@@ -413,7 +413,7 @@ fn tracking(git: &Git, branch: &str) -> Tracking {
 
 /// The remotes `git remote` lists, at most [`MAX_LISTED`], each a name with no control
 /// character.
-fn remotes(git: &Git) -> Result<Vec<String>, String> {
+pub(super) fn remotes(git: &Git) -> Result<Vec<String>, String> {
     let out = git
         .run(&[OsStr::new("remote")], &[], MAX_LIST)
         .map_err(|e| e.to_string())?;

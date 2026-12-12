@@ -2188,6 +2188,9 @@ pub oso_core::editor::GitRequest::Status
 pub oso_core::editor::GitRequest::Status::project: oso_core::project::ProjectId
 pub oso_core::editor::GitRequest::Stop
 pub oso_core::editor::GitRequest::Stop::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::GitRequest::Tag
+pub oso_core::editor::GitRequest::Tag::action: oso_core::editor::TagAction
+pub oso_core::editor::GitRequest::Tag::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::GitRequest::Toggle
 pub oso_core::editor::GitRequest::Toggle::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::GitRequest::Toggle::line: usize
@@ -3635,6 +3638,21 @@ pub fn oso_core::editor::TableError::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::fmt::Display for oso_core::editor::TableError
 pub fn oso_core::editor::TableError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::TableError
+pub enum oso_core::editor::TagAction
+pub oso_core::editor::TagAction::Confirmed
+pub oso_core::editor::TagAction::Delete
+pub oso_core::editor::TagAction::DeleteRemote
+pub oso_core::editor::TagAction::Picked(alloc::string::String)
+pub oso_core::editor::TagAction::Push
+pub oso_core::editor::TagAction::Remote(alloc::string::String)
+impl core::clone::Clone for oso_core::editor::TagAction
+pub fn oso_core::editor::TagAction::clone(&self) -> oso_core::editor::TagAction
+impl core::cmp::Eq for oso_core::editor::TagAction
+impl core::cmp::PartialEq for oso_core::editor::TagAction
+pub fn oso_core::editor::TagAction::eq(&self, &oso_core::editor::TagAction) -> bool
+impl core::fmt::Debug for oso_core::editor::TagAction
+pub fn oso_core::editor::TagAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::TagAction
 pub enum oso_core::editor::TangleRequest
 pub oso_core::editor::TangleRequest::Confirmed
 pub oso_core::editor::TangleRequest::Forget(alloc::string::String)

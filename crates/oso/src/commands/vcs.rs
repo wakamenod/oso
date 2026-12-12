@@ -26,6 +26,7 @@ pub mod pr;
 pub mod remote;
 pub mod sequence;
 pub mod stash;
+pub mod tag;
 
 /// Why a restricted project gets no status (ADR 0127, "Restricted projects").
 pub(crate) const RESTRICTED: &str =
@@ -186,6 +187,7 @@ pub fn listed_takes_input(list: &str) -> bool {
     remote::listed_takes_input(list)
         || branch::listed_takes_input(list)
         || graph::listed_takes_input(list)
+        || tag::listed_takes_input(list)
 }
 
 /// The status buffer the selected window shows, or why the command means nothing here.
@@ -471,6 +473,7 @@ pub const MENUS: &[(&str, &str)] = &[
     ("l", "log"),
     ("m", "merge"),
     ("N", "pull-request"),
+    ("t", "tag"),
     ("z", "stash"),
 ];
 

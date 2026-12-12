@@ -244,6 +244,7 @@ const TABLES: &[&[Command]] = &[
     vcs::sequence::COMMANDS,
     vcs::stash::COMMANDS,
     vcs::branch::COMMANDS,
+    vcs::tag::COMMANDS,
     vcs::graph::COMMANDS,
     vcs::graph::filters::COMMANDS,
     vcs::blame::COMMANDS,
@@ -926,6 +927,13 @@ mod tests {
         "git-merge",
         "git-merge-confirmed",
         "git-merge-squash",
+        // Tags deleted, pushed and deleted from a remote, after a question (step 3c).
+        "git-tag-confirmed",
+        "git-tag-delete",
+        "git-tag-delete-remote",
+        "git-tag-pick",
+        "git-tag-push",
+        "git-tag-remote",
         // A file's annotation, which runs git and gives it a buffer's text (ADR 0209).
         "git-annotate",
         "git-annotate-changeset-diff",

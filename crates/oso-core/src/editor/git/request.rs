@@ -121,6 +121,24 @@ pub enum StashAction {
     Confirmed,
 }
 
+/// What the tag menu's head asks, or what a prompt or a question it opened gave back (ADR
+/// 0127, step 3c).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TagAction {
+    /// Delete a local tag read in a prompt, after a question (`t k`).
+    Delete,
+    /// Push a tag read in a prompt to a remote, after a question (`t p`).
+    Push,
+    /// Delete a tag read in a prompt from a remote, after a question (`t K`).
+    DeleteRemote,
+    /// The tag the prompt one of the others opened read.
+    Picked(String),
+    /// The remote the prompt a push or a remote's delete opened read.
+    Remote(String),
+    /// What the question before it asked about, after the person's `y`.
+    Confirmed,
+}
+
 /// What the branch menu's head asks, or what a prompt or a question it opened gave back (ADR
 /// 0127, step 3b).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -390,6 +408,9 @@ pub enum GitRequest {
         buffer: BufferId,
         action: BranchAction,
     },
+    /// What the tag menu's head `action` asks in the repository of the status `buffer` (step
+    /// 3c).
+    Tag { buffer: BufferId, action: TagAction },
     /// Show the graph of `project`'s commits that `scope` names, in its graph buffer (step 4).
     Graph {
         project: ProjectId,

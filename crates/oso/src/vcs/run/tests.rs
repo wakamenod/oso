@@ -31,6 +31,7 @@ mod pr;
 mod remote;
 mod sequence;
 mod stash;
+mod tag;
 
 /// A repository with a first commit, its own identity and no signing, its files as written:
 /// a machine's `core.autocrlf`, as Windows' runners set, would turn `\n` into `\r\n` on checkout.
@@ -83,6 +84,7 @@ pub(super) fn until_end(got: &mpsc::Receiver<RunReport>) -> (RunEnd, String, boo
             | RunReport::Branches(_)
             | RunReport::DeletePlanned { .. }
             | RunReport::MergePlanned(_)
+            | RunReport::Tag(_)
             | RunReport::Message(_)
             | RunReport::Subjects { .. }
             | RunReport::Discarded(_)
