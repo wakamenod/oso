@@ -28,4 +28,8 @@ impl Backend for NoClipboard {
     fn has_type(&mut self, _: &str) -> Option<bool> {
         None
     }
+
+    fn clear(&mut self) -> Option<i64> {
+        None
+    }
 }

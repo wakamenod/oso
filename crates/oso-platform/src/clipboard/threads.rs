@@ -15,6 +15,14 @@
 //! worker has one, or [`ImageContents::NoAnswer`] at the give-up time, when its worker is left
 //! behind in the same way. A look at the types alone ([`Event::HasType`]) is a read too, answered
 //! within its own, shorter time, as a held key waits on it.
+//!
+//! A write that asks to be cleared leaves the front a clear: the write's id, the change count
+//! after it and when it is due (ADR 0283). A newer write that reaches the clipboard drops it.
+//! When it is due, the front hands the worker the count, which empties the clipboard only if
+//! its count is still that one, so a worker that takes over from one left behind can do it
+//! too. A clear waits in the front while a read is out, after the write held there, as a
+//! write does. An exit's clear goes to the worker in order behind the writes before it, so it
+//! finds the last of them on the clipboard.
 
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
@@ -29,6 +37,7 @@ use super::{Backend, Contents, Event, Fingerprint, Found, ImageContents, MAX_IMA
 pub(super) struct WriteJob {
     pub(super) id: u64,
     pub(super) concealed: bool,
+    pub(super) clear_after: Option<Duration>,
     pub(super) text: MakeText,
 }
 
@@ -38,6 +47,24 @@ enum Job {
     Read,
     ReadImage,
     HasType(&'static str),
+    /// Empty the clipboard if its count is still `count`, the write `id`'s.
+    ClearIf {
+        id: u64,
+        count: i64,
+    },
+    /// Empty the clipboard now if it still holds the write `id`: the worker's own last write
+    /// if that is the one, else `count`, the front's due clear for it, if any.
+    ClearNow {
+        id: u64,
+        count: Option<i64>,
+    },
+}
+
+/// A clear a write asked for, due `at`.
+struct Clear {
+    at: Instant,
+    id: u64,
+    count: i64,
 }
 
 /// What reaches the front: from the host, or from a worker of a given generation.
@@ -46,9 +73,17 @@ pub(super) enum Message {
     Read,
     ReadImage,
     HasType(&'static str),
+    ClearNow(u64),
     Written {
         id: u64,
         fingerprint: Fingerprint,
+        /// The change count after it, if the system has one.
+        count: Option<i64>,
+        clear_after: Option<Duration>,
+    },
+    Cleared {
+        id: u64,
+        cleared: bool,
     },
     Found {
         worker: u64,
@@ -96,6 +131,8 @@ pub(super) fn start(
         worker: 0,
         reading: None,
         pending: None,
+        clear: None,
+        pending_clear: None,
     };
     front.new_worker()?;
     thread::Builder::new()
@@ -133,6 +170,10 @@ struct Front {
     reading: Option<Reading>,
     /// The newest write, held while the worker is on a read.
     pending: Option<WriteJob>,
+    /// The clear the last write that reached the clipboard asked for, until it is due.
+    clear: Option<Clear>,
+    /// A clear held while the worker is on a read, to go after `pending`.
+    pending_clear: Option<Job>,
 }
 
 impl Front {
@@ -152,7 +193,7 @@ impl Front {
     }
 
     /// When the front must act next with no message: answer for a read, or give up on it.
-    fn deadline(&self) -> Option<Instant> {
+    fn read_deadline(&self) -> Option<Instant> {
         self.reading.as_ref().map(|reading| {
             reading.since
                 + match reading.reads {
@@ -164,6 +205,69 @@ impl Front {
         })
     }
 
+    /// When the front must act next with no message: for a read, or a clear that is due.
+    fn deadline(&self) -> Option<Instant> {
+        let clear = self.clear.as_ref().map(|clear| clear.at);
+        [self.read_deadline(), clear].into_iter().flatten().min()
+    }
+
+    /// The time has come for a read or a clear, or both.
+    fn tick(&mut self, report: &impl Fn(Event)) {
+        let now = Instant::now();
+        if self.clear.as_ref().is_some_and(|clear| clear.at <= now)
+            && let Some(Clear { id, count, .. }) = self.clear.take()
+        {
+            self.send_clear(Job::ClearIf { id, count });
+        }
+        if self.read_deadline().is_some_and(|at| at <= now) {
+            self.late(report);
+        }
+    }
+
+    /// The write `id` reached the clipboard, which counts `count` after it: it replaces the
+    /// clear before it, and leaves one of its own if it asked to be cleared.
+    fn written(
+        &mut self,
+        id: u64,
+        count: Option<i64>,
+        clear_after: Option<Duration>,
+        report: &impl Fn(Event),
+    ) {
+        self.clear = None;
+        match (clear_after, count) {
+            (Some(after), Some(count)) => {
+                self.clear = Some(Clear {
+                    at: Instant::now() + after,
+                    id,
+                    count,
+                });
+            }
+            // No clipboard to clear.
+            (Some(_), None) => report(Event::Cleared { id, cleared: false }),
+            (None, _) => {}
+        }
+    }
+
+    /// The host asks to clear the write `id` now. The due clear goes with it: its count is the
+    /// one to look for, if it is this write's.
+    fn clear_now(&mut self, id: u64) {
+        let count = self
+            .clear
+            .take()
+            .filter(|clear| clear.id == id)
+            .map(|clear| clear.count);
+        self.send_clear(Job::ClearNow { id, count });
+    }
+
+    /// Hands the worker a clear, or holds it while a read is out.
+    fn send_clear(&mut self, job: Job) {
+        if self.reading.is_some() {
+            self.pending_clear = Some(job);
+        } else {
+            self.send(job);
+        }
+    }
+
     fn run(mut self, inbox: &Receiver<Message>, report: &impl Fn(Event)) {
         loop {
             let message = match self.deadline() {
@@ -171,7 +275,7 @@ impl Front {
                     match inbox.recv_timeout(at.saturating_duration_since(Instant::now())) {
                         Ok(message) => message,
                         Err(RecvTimeoutError::Timeout) => {
-                            self.late(report);
+                            self.tick(report);
                             continue;
                         }
                         Err(RecvTimeoutError::Disconnected) => return,
@@ -195,7 +299,18 @@ impl Front {
                 Message::ReadImage => self.start_read(Job::ReadImage, Reads::Image),
                 Message::HasType(_) if self.reading.is_some() => report(Event::HasType(None)),
                 Message::HasType(name) => self.start_read(Job::HasType(name), Reads::Types),
-                Message::Written { id, fingerprint } => report(Event::Written { id, fingerprint }),
+                Message::ClearNow(id) => self.clear_now(id),
+                Message::Written {
+                    id,
+                    fingerprint,
+                    count,
+                    clear_after,
+                } => {
+                    report(Event::Written { id, fingerprint });
+                    self.written(id, count, clear_after, report);
+                }
+                // From any worker, as one left behind may still have cleared.
+                Message::Cleared { id, cleared } => report(Event::Cleared { id, cleared }),
                 Message::Found { worker, contents } if worker == self.worker => {
                     if self.reading.take().is_some_and(|reading| !reading.answered) {
                         report(Event::Read(contents));
@@ -270,6 +385,9 @@ impl Front {
         if let Some(write) = self.pending.take() {
             self.send(Job::Write(write));
         }
+        if let Some(clear) = self.pending_clear.take() {
+            self.send(clear);
+        }
     }
 }
 
@@ -287,6 +405,8 @@ fn run_worker(
         hash: keys.hash_one(text),
     };
     let mut own = None;
+    // The last write, if it asked to be cleared: its id and the change count after it.
+    let mut own_clear: Option<(u64, i64)> = None;
     // A job taken from the queue while looking for a newer write.
     let mut next = None;
     loop {
@@ -300,17 +420,34 @@ fn run_worker(
                 while let Ok(later) = work.try_recv() {
                     match later {
                         Job::Write(newer) => write = newer,
-                        read @ (Job::Read | Job::ReadImage | Job::HasType(_)) => {
-                            next = Some(read);
+                        other => {
+                            next = Some(other);
                             break;
                         }
                     }
                 }
                 let text = (write.text)();
                 own = backend.write(&text, write.concealed);
+                own_clear = write.clear_after.and(own).map(|count| (write.id, count));
                 Message::Written {
                     id: write.id,
                     fingerprint: fingerprint(&text),
+                    count: own,
+                    clear_after: write.clear_after,
+                }
+            }
+            Job::ClearIf { id, count } => Message::Cleared {
+                id,
+                cleared: clear_if(&mut *backend, Some(count), &mut own, &mut own_clear),
+            },
+            Job::ClearNow { id, count } => {
+                // The worker's own last write, if it is that one, else the front's count.
+                let mine = own_clear
+                    .filter(|&(of, _)| of == id)
+                    .map(|(_, count)| count);
+                Message::Cleared {
+                    id,
+                    cleared: clear_if(&mut *backend, mine.or(count), &mut own, &mut own_clear),
                 }
             }
             Job::Read => Message::Found {
@@ -346,4 +483,21 @@ fn run_worker(
             return;
         }
     }
+}
+
+/// Empties the clipboard if its change count is still `count`, and says whether it did. What
+/// the clipboard holds then, nothing, counts as its own, so a read after it reads no text, and
+/// no write of its own is left to clear.
+fn clear_if(
+    backend: &mut (dyn Backend + Send),
+    count: Option<i64>,
+    own: &mut Option<i64>,
+    own_clear: &mut Option<(u64, i64)>,
+) -> bool {
+    if count.is_none() || backend.change_count() != count {
+        return false;
+    }
+    *own = backend.clear();
+    *own_clear = None;
+    true
 }

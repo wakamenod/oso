@@ -1,8 +1,12 @@
 //! The OS clipboard: handing what a kill took to the clipboard's threads, and a yank the
-//! answer to its read (ADR 0074).
+//! answer to its read (ADR 0074). A secret copy, a kill the editor marks secret, asks the
+//! clipboard to clear it after [`SECRET_CLEAR_AFTER`] if it still holds it, and an exit waits a
+//! moment for that to be done at once (ADR 0283).
 //!
 //! Must not depend on: key presses or how a frame is drawn. The clipboard is read and
 //! written on its own threads, never here, and the text a kill took is joined there too.
+
+use std::time::{Duration, Instant};
 
 use oso_core::command::Effects;
 use oso_core::kill::{self, Fingerprint, FromClipboard};
@@ -26,6 +30,75 @@ pub enum ClipboardEvent {
     HasType(Option<bool>),
     /// A read did not return, and the clipboard was started anew.
     NotAnswering,
+    /// What became of the clear the write `id` asked for: `cleared` if the clipboard still held
+    /// it and was emptied (ADR 0283).
+    Cleared { id: u64, cleared: bool },
+}
+
+/// How long a secret copy stays on the clipboard, if nothing is copied after it (ADR 0283), as
+/// `pass` clears its own.
+pub(super) const SECRET_CLEAR_AFTER: Duration = Duration::from_secs(45);
+
+/// How long an exit waits for a secret copy to be cleared from the clipboard.
+const EXIT_CLEAR_WAIT: Duration = Duration::from_millis(200);
+
+/// A secret copy on the clipboard whose clear has not answered yet, and an exit that waits
+/// for it (ADR 0283).
+#[derive(Debug, Default)]
+pub(super) struct SecretCopy {
+    /// The last write handed to the clipboard, if it was secret and its clear has not answered.
+    id: Option<u64>,
+    /// When an exit that waits for the clear goes on without its answer.
+    exit_held: Option<Instant>,
+}
+
+/// What an exit does about a secret copy.
+#[derive(Debug, PartialEq, Eq)]
+enum Hold {
+    /// Go: no secret copy is waiting, or the wait is over.
+    Go,
+    /// Ask the clipboard to clear the write `id` now, and wait.
+    Ask(u64),
+    /// Wait for the answer.
+    Wait,
+}
+
+impl SecretCopy {
+    /// The write `id` was handed to the clipboard, secret or not. A newer write takes the
+    /// place of the one before, whose clear no longer matters.
+    fn handed(&mut self, id: u64, secret: bool) {
+        self.id = secret.then_some(id);
+    }
+
+    /// The clear for the write `id` answered. Whether it is the one an exit waits on.
+    fn answered(&mut self, id: u64) -> bool {
+        let waited = self.id == Some(id);
+        if waited {
+            self.id = None;
+        }
+        waited && self.exit_held.is_some()
+    }
+
+    /// Whether an exit at `now` waits: it asks for the clear the first time, and waits at most
+    /// [`EXIT_CLEAR_WAIT`] for its answer.
+    fn hold_exit(&mut self, now: Instant) -> Hold {
+        let Some(id) = self.id else {
+            self.exit_held = None;
+            return Hold::Go;
+        };
+        match self.exit_held {
+            None => {
+                self.exit_held = Some(now + EXIT_CLEAR_WAIT);
+                Hold::Ask(id)
+            }
+            Some(until) if now < until => Hold::Wait,
+            Some(_) => {
+                log::warn!("leaving before the clipboard answered: a secret copy may stay on it");
+                *self = Self::default();
+                Hold::Go
+            }
+        }
+    }
 }
 
 /// Starts the clipboard's threads over `source`, reporting through `waker`. Text from
@@ -45,6 +118,7 @@ pub(super) fn start(source: Source, waker: Waker) -> Option<Clipboard> {
             Event::Image(contents) => ClipboardEvent::Image(contents),
             Event::HasType(present) => ClipboardEvent::HasType(present),
             Event::NotAnswering => ClipboardEvent::NotAnswering,
+            Event::Cleared { id, cleared } => ClipboardEvent::Cleared { id, cleared },
         };
         waker.send(UserEvent::Clipboard(event));
     };
@@ -137,12 +211,53 @@ impl App {
         effects
     }
 
-    /// Hands the clipboard the newest kill, if a command has killed since.
+    /// Hands the clipboard the newest kill, if a command has killed since. A secret one is
+    /// cleared from it after [`SECRET_CLEAR_AFTER`] if it still holds it (ADR 0283).
     pub(super) fn write_clipboard(&mut self) {
         let write = self.editor.take_clipboard_write();
         if let (Some(write), Some(clipboard)) = (write, &self.clipboard) {
-            let (id, concealed) = (write.id, write.secret);
-            clipboard.write(id, concealed, Box::new(move || write.text()));
+            let (id, secret) = (write.id, write.secret);
+            self.secret_copy.handed(id, secret);
+            let clear_after = secret.then_some(SECRET_CLEAR_AFTER);
+            clipboard.write(id, secret, clear_after, Box::new(move || write.text()));
+        }
+    }
+
+    /// Whether the exit waits for a secret copy to be cleared from the clipboard: it asks the
+    /// clipboard to clear it now, and waits at most [`EXIT_CLEAR_WAIT`] (ADR 0283).
+    pub(super) fn clipboard_holds_exit(&mut self) -> bool {
+        let Some(clipboard) = &self.clipboard else {
+            return false;
+        };
+        match self.secret_copy.hold_exit(Instant::now()) {
+            Hold::Go => false,
+            Hold::Ask(id) => {
+                clipboard.clear_now(id);
+                true
+            }
+            Hold::Wait => true,
+        }
+    }
+
+    /// When an exit that waits for the clipboard goes on: `None` with none waiting.
+    pub(super) fn clipboard_exit_deadline(&self) -> Option<Instant> {
+        self.secret_copy.exit_held
+    }
+
+    /// Goes, if an exit waits for the clipboard and its time is up.
+    pub(super) fn exit_after_clipboard(&mut self, event_loop: &Loop<'_>) {
+        if self.secret_copy.exit_held.is_some() {
+            self.go(event_loop);
+        }
+    }
+
+    /// As the process ends with no exit oso agreed to: asks the clipboard to clear a secret copy
+    /// at once, with no wait, which it may not get to before the process goes (ADR 0283).
+    pub(super) fn clear_secret_copy_now(&mut self) {
+        if let (Some(clipboard), Hold::Ask(id)) =
+            (&self.clipboard, self.secret_copy.hold_exit(Instant::now()))
+        {
+            clipboard.clear_now(id);
         }
     }
 
@@ -164,13 +279,60 @@ impl App {
                 self.editor.message("The clipboard is not answering");
                 self.request_redraw();
             }
+            ClipboardEvent::Cleared { id, cleared } => {
+                let exit_waits = self.secret_copy.answered(id);
+                if cleared {
+                    self.editor
+                        .message("Cleared the secret copy from the clipboard");
+                    self.request_redraw();
+                }
+                if exit_waits {
+                    self.go(event_loop);
+                }
+            }
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::may_read;
+    use std::time::Instant;
+
+    use super::{EXIT_CLEAR_WAIT, Hold, SecretCopy, may_read};
+
+    #[test]
+    fn only_the_last_write_if_secret_holds_an_exit() {
+        let now = Instant::now();
+        let mut copy = SecretCopy::default();
+        assert_eq!(copy.hold_exit(now), Hold::Go, "nothing copied");
+        copy.handed(1, true);
+        copy.handed(2, false);
+        assert_eq!(copy.hold_exit(now), Hold::Go, "a plain copy after it");
+        copy.handed(3, true);
+        assert!(!copy.answered(2), "not the one waited on");
+        assert!(!copy.answered(3), "no exit waits");
+        assert_eq!(copy.hold_exit(now), Hold::Go, "already answered");
+    }
+
+    #[test]
+    fn an_exit_asks_once_and_waits_for_the_answer_or_its_time() {
+        let now = Instant::now();
+        let mut copy = SecretCopy::default();
+        copy.handed(7, true);
+        assert_eq!(copy.hold_exit(now), Hold::Ask(7));
+        assert_eq!(copy.hold_exit(now), Hold::Wait);
+        assert!(copy.answered(7), "the exit waits on it");
+        assert_eq!(copy.hold_exit(now), Hold::Go);
+
+        copy.handed(8, true);
+        assert_eq!(copy.hold_exit(now), Hold::Ask(8));
+        assert_eq!(
+            copy.hold_exit(now + EXIT_CLEAR_WAIT),
+            Hold::Go,
+            "time is up"
+        );
+        assert_eq!(copy.hold_exit(now), Hold::Go, "and it is not asked again");
+    }
 
     #[test]
     fn the_socket_never_reads_the_system_clipboard() {

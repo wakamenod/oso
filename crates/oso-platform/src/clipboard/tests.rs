@@ -11,9 +11,9 @@ use std::time::Instant;
 use super::threads::{Factory, Timing};
 use super::*;
 
-const MAX: usize = 16;
+pub(super) const MAX: usize = 16;
 
-fn memory() -> (Clipboard, Receiver<Event>) {
+pub(super) fn memory() -> (Clipboard, Receiver<Event>) {
     let (tx, rx) = mpsc::channel();
     let clipboard = Clipboard::start(Source::Memory, MAX, move |event| {
         let _ = tx.send(event);
@@ -22,11 +22,11 @@ fn memory() -> (Clipboard, Receiver<Event>) {
     (clipboard, rx)
 }
 
-fn next(events: &Receiver<Event>) -> Event {
+pub(super) fn next(events: &Receiver<Event>) -> Event {
     events.recv_timeout(Duration::from_secs(5)).unwrap()
 }
 
-fn read(clipboard: &Clipboard, events: &Receiver<Event>) -> Contents {
+pub(super) fn read(clipboard: &Clipboard, events: &Receiver<Event>) -> Contents {
     clipboard.read();
     match next(events) {
         Event::Read(contents) => contents,
@@ -42,13 +42,13 @@ fn read_image(clipboard: &Clipboard, events: &Receiver<Event>) -> ImageContents 
     }
 }
 
-fn write(
+pub(super) fn write(
     clipboard: &Clipboard,
     events: &Receiver<Event>,
     id: u64,
     text: &'static str,
 ) -> Fingerprint {
-    clipboard.write(id, false, Box::new(move || text.to_owned()));
+    clipboard.write(id, false, None, Box::new(move || text.to_owned()));
     match next(events) {
         Event::Written {
             id: written,
@@ -107,7 +107,7 @@ fn text_over_the_bound_is_not_read() {
 #[test]
 fn a_concealed_write_reaches_the_clipboard_marked() {
     let (clipboard, events) = memory();
-    clipboard.write(1, true, Box::new(|| "secret".to_owned()));
+    clipboard.write(1, true, None, Box::new(|| "secret".to_owned()));
     let _ = next(&events);
     assert_eq!(
         clipboard.memory().unwrap().get(),
@@ -117,7 +117,7 @@ fn a_concealed_write_reaches_the_clipboard_marked() {
 
 /// A clipboard over `backend` for its first worker, and one that holds nothing for any
 /// worker after it.
-fn over(
+pub(super) fn over(
     backend: impl Backend + Send + 'static,
     timing: Timing,
     report: impl Fn(Event) + Send + 'static,
@@ -128,7 +128,7 @@ fn over(
 }
 
 /// A clipboard that holds nothing.
-struct Empty;
+pub(super) struct Empty;
 
 impl Backend for Empty {
     fn change_count(&mut self) -> Option<i64> {
@@ -149,6 +149,10 @@ impl Backend for Empty {
 
     fn has_type(&mut self, _: &str) -> Option<bool> {
         Some(false)
+    }
+
+    fn clear(&mut self) -> Option<i64> {
+        None
     }
 }
 
@@ -177,6 +181,10 @@ impl Backend for Slow {
     fn has_type(&mut self, _: &str) -> Option<bool> {
         let _ = self.0.recv();
         Some(true)
+    }
+
+    fn clear(&mut self) -> Option<i64> {
+        None
     }
 }
 
@@ -260,6 +268,10 @@ impl Backend for Gate {
     fn has_type(&mut self, _: &str) -> Option<bool> {
         Some(false)
     }
+
+    fn clear(&mut self) -> Option<i64> {
+        None
+    }
 }
 
 #[test]
@@ -274,11 +286,11 @@ fn a_newer_write_replaces_one_not_yet_started_and_a_read_stays_after_it() {
     let clipboard = over(backend, TIMING, move |event| {
         let _ = tx.send(event);
     });
-    clipboard.write(1, false, Box::new(|| "one".to_owned()));
+    clipboard.write(1, false, None, Box::new(|| "one".to_owned()));
     // Once the backend waits in the first write, these queue behind it.
     thread::sleep(Duration::from_millis(50));
-    clipboard.write(2, false, Box::new(|| "two".to_owned()));
-    clipboard.write(3, false, Box::new(|| "three".to_owned()));
+    clipboard.write(2, false, None, Box::new(|| "two".to_owned()));
+    clipboard.write(3, false, None, Box::new(|| "three".to_owned()));
     clipboard.read();
     thread::sleep(Duration::from_millis(50));
     open.send(()).unwrap();
@@ -309,7 +321,7 @@ fn a_read_that_never_returns_is_left_behind_and_a_new_worker_takes_over() {
     clipboard.read();
     assert!(matches!(next(&events), Event::Read(Contents::NoAnswer)));
     // A write while the read is out waits in the front, not behind the read.
-    clipboard.write(7, false, Box::new(|| "after".to_owned()));
+    clipboard.write(7, false, None, Box::new(|| "after".to_owned()));
     assert!(matches!(next(&events), Event::NotAnswering));
     assert!(matches!(next(&events), Event::Written { id: 7, .. }));
     assert_eq!(

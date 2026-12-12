@@ -147,6 +147,8 @@ pub struct App {
     ime: ime::ImeState,
     /// The OS clipboard's threads, or none if they could not start (ADR 0074).
     clipboard: Option<oso_platform::clipboard::Clipboard>,
+    /// A secret copy on the clipboard whose clear has not answered (ADR 0283).
+    secret_copy: clipboard::SecretCopy,
     /// The dictation under way, and text waiting for a composition to end (ADR 0175).
     dictations: dictation::Dictations,
     /// jejeje: whether `je` was found, and its thread (ADR 0191).
@@ -335,6 +337,7 @@ impl App {
             next_statuses: Vec::new(),
             ime: ime::ImeState::default(),
             clipboard,
+            secret_copy: clipboard::SecretCopy::default(),
             dictations: dictation::Dictations::default(),
             jejeje: jejeje::Jejeje::default(),
             shells: shell_command::Shells::default(),

@@ -18,6 +18,9 @@ impl core::fmt::Debug for oso_platform::clipboard::Contents
 pub fn oso_platform::clipboard::Contents::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_platform::clipboard::Contents
 pub enum oso_platform::clipboard::Event
+pub oso_platform::clipboard::Event::Cleared
+pub oso_platform::clipboard::Event::Cleared::cleared: bool
+pub oso_platform::clipboard::Event::Cleared::id: u64
 pub oso_platform::clipboard::Event::HasType(core::option::Option<bool>)
 pub oso_platform::clipboard::Event::Image(oso_platform::clipboard::ImageContents)
 pub oso_platform::clipboard::Event::NotAnswering
@@ -75,12 +78,13 @@ impl core::marker::Copy for oso_platform::clipboard::Source
 impl core::marker::StructuralPartialEq for oso_platform::clipboard::Source
 pub struct oso_platform::clipboard::Clipboard
 impl oso_platform::clipboard::Clipboard
+pub fn oso_platform::clipboard::Clipboard::clear_now(&self, u64)
 pub fn oso_platform::clipboard::Clipboard::has_type(&self, &'static str)
 pub fn oso_platform::clipboard::Clipboard::memory(&self) -> core::option::Option<&oso_platform::clipboard::MemoryClipboard>
 pub fn oso_platform::clipboard::Clipboard::read(&self)
 pub fn oso_platform::clipboard::Clipboard::read_image(&self)
 pub fn oso_platform::clipboard::Clipboard::start(oso_platform::clipboard::Source, usize, impl core::ops::function::Fn(oso_platform::clipboard::Event) + core::marker::Send + 'static) -> std::io::error::Result<Self>
-pub fn oso_platform::clipboard::Clipboard::write(&self, u64, bool, oso_platform::clipboard::MakeText)
+pub fn oso_platform::clipboard::Clipboard::write(&self, u64, bool, core::option::Option<core::time::Duration>, oso_platform::clipboard::MakeText)
 impl core::fmt::Debug for oso_platform::clipboard::Clipboard
 pub fn oso_platform::clipboard::Clipboard::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::ops::drop::Drop for oso_platform::clipboard::Clipboard

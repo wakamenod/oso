@@ -102,4 +102,14 @@ impl Backend for MemoryClipboard {
     fn has_type(&mut self, name: &str) -> Option<bool> {
         Some(self.with(|held| held.types.iter().any(|held| held == name)))
     }
+
+    fn clear(&mut self) -> Option<i64> {
+        Some(self.with(|held| {
+            held.text = None;
+            held.image = None;
+            held.types.clear();
+            held.count += 1;
+            held.count
+        }))
+    }
 }

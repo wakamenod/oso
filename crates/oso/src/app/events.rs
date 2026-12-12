@@ -423,6 +423,7 @@ impl App {
             frame,
             self.leaving.next_wake(),
             self.tangle_exit_deadline(),
+            self.clipboard_exit_deadline(),
             self.flash.next_wake(),
             self.jump_timer.next_wake(),
             self.diagnostic_at_point_deadline(),
