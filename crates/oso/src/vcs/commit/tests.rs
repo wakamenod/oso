@@ -269,3 +269,72 @@ fn the_ring_steps_back_and_forth_within_what_it_keeps() {
     assert_eq!(ring.step(Some(1), false), Some(0));
     assert_eq!(ring.step(Some(0), false), None, "back to the person's own");
 }
+
+#[test]
+fn a_rewrite_of_head_is_refused_once_head_or_its_branch_moved() {
+    let at = |id: &str, branch: Option<&str>| super::Head {
+        id: Some(id.to_owned()),
+        branch: branch.map(|name| name.as_bytes().to_vec()),
+    };
+    let was = at("1111111aaaa", Some("main"));
+    let moved = at("2222222bbbb", Some("main"));
+    for kind in [CommitKind::Amend, CommitKind::Extend, CommitKind::Reword] {
+        assert_eq!(super::moved(kind, &was, &was, true), None);
+        let said = super::moved(kind, &was, &moved, true).expect("refused");
+        assert!(said.starts_with("HEAD moved since"), "{said}");
+        assert!(said.contains("(was 1111111, now 2222222)"), "{said}");
+    }
+    let said = super::moved(CommitKind::Reword, &was, &moved, true).unwrap();
+    assert!(said.contains("this message opened") && said.ends_with("c w asks again"));
+    let said = super::moved(CommitKind::Extend, &was, &moved, true).unwrap();
+    assert!(said.contains("the status was read") && said.ends_with("c e asks again"));
+    // A new commit, a fixup and a squash add one: a commit on top since is no reason.
+    for kind in [CommitKind::New, CommitKind::Fixup, CommitKind::Squash] {
+        assert_eq!(super::moved(kind, &was, &moved, true), None);
+    }
+    let said = super::moved(CommitKind::Squash, &was, &moved, false).unwrap();
+    assert!(
+        said.starts_with("The commit is no longer under HEAD"),
+        "{said}"
+    );
+    assert_eq!(super::moved(CommitKind::New, &was, &moved, false), None);
+}
+
+#[test]
+fn any_commit_is_refused_on_another_branch_or_a_detached_head() {
+    let was = super::Head {
+        id: Some("1111111aaaa".to_owned()),
+        branch: Some(b"main".to_vec()),
+    };
+    let other = super::Head {
+        branch: Some(b"agent\nwork".to_vec()),
+        ..was.clone()
+    };
+    let detached = super::Head {
+        branch: None,
+        ..was.clone()
+    };
+    let kinds = [
+        CommitKind::New,
+        CommitKind::Amend,
+        CommitKind::Extend,
+        CommitKind::Reword,
+        CommitKind::Fixup,
+        CommitKind::Squash,
+    ];
+    for kind in kinds {
+        let said = super::moved(kind, &was, &other, true).expect("refused");
+        // A branch's name is shown on one line.
+        assert!(said.starts_with("HEAD is on agent"), "{said}");
+        assert!(
+            !said.contains('\n') && said.contains("not on main"),
+            "{said}"
+        );
+        let said = super::moved(kind, &was, &detached, true).expect("refused");
+        assert!(
+            said.starts_with("HEAD is detached now, not on main"),
+            "{said}"
+        );
+        assert!(super::moved(kind, &detached, &other, true).is_some());
+    }
+}

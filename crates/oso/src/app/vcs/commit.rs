@@ -29,7 +29,7 @@ use crate::commands::vcs::RESTRICTED;
 use crate::commands::vcs::commit::SECRET_MESSAGE;
 use crate::git::TrustedRoot;
 use crate::vcs::Built;
-use crate::vcs::commit::{self, Ring, Staged};
+use crate::vcs::commit::{self, Head, Ring, Staged};
 use crate::vcs::layout::Section;
 use crate::vcs::run::RunRequest;
 
@@ -61,6 +61,8 @@ pub(super) struct Draft {
     pub(super) asked: Option<super::agent::Asked>,
     /// The commit a squash is for (step 2).
     target: Option<String>,
+    /// Where `HEAD` was as it opened, which the commit is refused away from.
+    head: Head,
 }
 
 impl App {
@@ -168,12 +170,17 @@ impl App {
                 "Nothing staged: s stages a change, or -e in the commit menu commits nothing",
             );
         }
+        // What the status showed: the commit is refused if HEAD moved from it since.
+        let head = Head {
+            id: built.branch.oid.clone(),
+            branch: built.branch.head.clone(),
+        };
         match kind {
             CommitKind::Extend | CommitKind::Fixup => {
-                self.run_commit(index, (kind, switches), None, None, target);
+                self.run_commit(index, (kind, switches), None, None, (target, head));
             }
             CommitKind::New | CommitKind::Squash => {
-                self.open_draft(project, kind, switches, "");
+                self.open_draft(project, (kind, switches), "", head);
                 if let Some(draft) = self.gits.commits.drafts.last_mut() {
                     draft.target = target;
                 }
@@ -187,13 +194,14 @@ impl App {
         }
     }
 
-    /// Shows a new message buffer for the commit `kind` of `project`, starting from `message`.
+    /// Shows a new message buffer for the commit `kind` of `project`, starting from `message`,
+    /// with `HEAD` at `head`.
     pub(super) fn open_draft(
         &mut self,
         project: ProjectId,
-        kind: CommitKind,
-        switches: CommitSwitches,
+        (kind, switches): (CommitKind, CommitSwitches),
         message: &str,
+        head: Head,
     ) {
         let built = (self.gits.open.iter())
             .find(|open| open.project == project)
@@ -223,6 +231,7 @@ impl App {
             lit: None,
             asked: None,
             target: None,
+            head,
         });
         self.highlight_drafts();
         self.editor
@@ -257,13 +266,15 @@ impl App {
             ..
         } = self.gits.commits.drafts[at];
         let target = self.gits.commits.drafts[at].target.clone();
+        let head = self.gits.commits.drafts[at].head.clone();
         let Some(index) = self.repo_of(project) else {
             return self.editor.message(RESTRICTED);
         };
         if self.gits.commits.repos[index].run.is_some() {
             return self.editor.message(RUNNING);
         }
-        self.run_commit(index, (kind, switches), Some(message), Some(buffer), target);
+        let on = (target, head);
+        self.run_commit(index, (kind, switches), Some(message), Some(buffer), on);
     }
 
     fn cancel_commit(&mut self, buffer: BufferId) {

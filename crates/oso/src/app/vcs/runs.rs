@@ -29,7 +29,7 @@ use super::Ask;
 use crate::commands::review::{MAX_NAME, one_line};
 use crate::commands::vcs::RESTRICTED;
 use crate::git::TrustedRoot;
-use crate::vcs::commit;
+use crate::vcs::commit::{self, Head};
 use crate::vcs::run::{RunEnd, RunReport, RunRequest, Runner};
 
 /// Why a second run in a repository is refused (ADR 0127, step 1b, Q8).
@@ -130,14 +130,15 @@ pub(super) struct Pending {
 
 impl App {
     /// Starts the commit `kind` in the repository at `index`, with `message` if it takes one,
-    /// held by `draft`; a fixup or a squash for the commit `target`.
+    /// held by `draft`; a fixup or a squash for the commit `target`; refused if `HEAD` moved
+    /// from `head`.
     pub(super) fn run_commit(
         &mut self,
         index: usize,
         (kind, switches): (CommitKind, CommitSwitches),
         message: Option<String>,
         draft: Option<BufferId>,
-        target: Option<String>,
+        (target, head): (Option<String>, Head),
     ) {
         let request = RunRequest::Commit {
             kind,
@@ -145,6 +146,7 @@ impl App {
             message: message.clone().map(String::into_bytes),
             pass: self.pass_env(),
             target,
+            head,
         };
         if !self.ask_runner(index, request) {
             return;
@@ -232,7 +234,9 @@ impl App {
                 self.editor
                     .clear_echo_saying("Reading the last commit's message…");
                 match read {
-                    Ok(text) => self.open_draft(project, pending.kind, pending.switches, &text),
+                    Ok((text, head)) => {
+                        self.open_draft(project, (pending.kind, pending.switches), &text, head);
+                    }
                     // Echoed, not logged: git's words may quote the repository.
                     Err(why) => self
                         .editor

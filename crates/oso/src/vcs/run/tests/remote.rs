@@ -11,7 +11,7 @@ use std::time::Duration;
 use oso_core::editor::{CommitKind, CommitSwitches, FetchFrom, PullHow, PushSwitches};
 
 use super::super::{Planned, RemoteRun, RunEnd, RunReport, RunRequest, Source, Want};
-use super::{repo, runner, subject, until_end};
+use super::{head_of, repo, runner, subject, until_end};
 use crate::review::tests::{Repo, Template};
 
 /// A repository with a first commit and an empty bare remote, `origin`, beside it: a copy of
@@ -230,6 +230,8 @@ fn a_fetch_and_a_fast_forward_pull_take_the_remote_s_commits() {
 fn a_fixup_and_a_squash_are_made_for_an_earlier_commit() {
     let repo = repo("run-fixup");
     let first = text(&repo, &["rev-parse", "HEAD"]);
+    // Both asked for at the first commit: the fixup on top since does not refuse the squash.
+    let head = head_of(&repo);
     let (runner, got) = runner(&repo);
     for (kind, message, file, want) in [
         (CommitKind::Fixup, None, "b.txt", "fixup! first"),
@@ -248,6 +250,7 @@ fn a_fixup_and_a_squash_are_made_for_an_earlier_commit() {
             message,
             pass: Vec::new(),
             target: Some(first.clone()),
+            head: head.clone(),
         }));
         let (end, output, _) = until_end(&got);
         assert_eq!(end, RunEnd::Done, "{output}");

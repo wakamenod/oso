@@ -52,6 +52,7 @@ use crate::git::{Ender, Git, TrustedRoot};
 
 mod branch;
 mod graph;
+mod head;
 mod pr;
 mod remotes;
 mod sequence;
@@ -81,12 +82,14 @@ pub(crate) enum RunRequest {
     Restore { entry: Entry, secret: bool },
     /// Make the commit `kind` with `switches`, `message` on standard input if it takes one, and
     /// the names `pass` passes on to its hooks; a fixup or a squash for the commit `target`.
+    /// Refused if `HEAD` moved from `head` since it was asked for ([`commit::moved`]).
     Commit {
         kind: CommitKind,
         switches: CommitSwitches,
         message: Option<Vec<u8>>,
         pass: Vec<String>,
         target: Option<String>,
+        head: commit::Head,
     },
     /// A push's plan, or a push, a pull or a fetch (step 2).
     Remote(RemoteRun),
@@ -152,8 +155,8 @@ pub(crate) enum RunEnd {
 
 /// What the thread found.
 pub(crate) enum RunReport {
-    /// `HEAD`'s message, or why it could not be read.
-    Message(Result<String, String>),
+    /// `HEAD`'s message and where `HEAD` was as it was read, or why it could not be read.
+    Message(Result<(String, commit::Head), String>),
     /// The last subjects, newest first, none if they could not be read; and the request's id,
     /// or why there is none.
     Subjects {
@@ -403,8 +406,12 @@ fn answer(
                 message,
                 pass,
                 target,
+                head,
             },
         ) => {
+            if let Err(why) = head::check(&git, kind, &head, target.as_deref()) {
+                return vec![ended(watch, RunEnd::Refused(why))];
+            }
             let run = Commit {
                 git: git.with_own_hooks(&pass),
                 kind,
@@ -497,21 +504,16 @@ fn ended(watch: &Watch<'_>, end: RunEnd) -> RunReport {
     RunReport::Ended(end)
 }
 
-/// `HEAD`'s message, as git keeps it.
-fn message(git: &Git) -> Result<String, String> {
-    let words = [
-        "log",
-        "-1",
-        "--no-show-signature",
-        "--format=%B",
-        "HEAD",
-        "--",
-    ];
+/// `HEAD`'s message, as git keeps it, and where `HEAD` is: the message is its commit's.
+fn message(git: &Git) -> Result<(String, commit::Head), String> {
+    let head = head::read(git)?;
+    let id = head.id.as_deref().unwrap_or("HEAD");
+    let words = ["log", "-1", "--no-show-signature", "--format=%B", id, "--"];
     let words: Vec<&OsStr> = words.iter().map(OsStr::new).collect();
     let out = git
         .run(&words, &[], commit::MAX_MESSAGE)
         .map_err(|e| e.to_string())?;
-    Ok(String::from_utf8_lossy(&out).into_owned())
+    Ok((String::from_utf8_lossy(&out).into_owned(), head))
 }
 
 /// The last subjects, newest first, each as git gives it, lossily: none before the first
