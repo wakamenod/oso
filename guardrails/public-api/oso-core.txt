@@ -7334,6 +7334,7 @@ pub fn oso_core::motion::line_after_fraction(&oso_core::display_map::DisplaySnap
 pub fn oso_core::motion::line_end(&oso_core::display_map::DisplaySnapshot, usize) -> usize
 pub fn oso_core::motion::line_start(&oso_core::display_map::DisplaySnapshot, usize) -> usize
 pub fn oso_core::motion::move_by_headings(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, oso_core::motion::HeadingMotion, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<(), oso_core::motion::HeadingError>
+pub fn oso_core::motion::move_by_markdown_headings(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, oso_core::motion::HeadingMotion, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<(), oso_core::motion::HeadingError>
 pub fn oso_core::motion::move_clusters(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<(), oso_core::motion::Edge>
 pub fn oso_core::motion::move_line_end(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize)
 pub fn oso_core::motion::move_line_start(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize)
