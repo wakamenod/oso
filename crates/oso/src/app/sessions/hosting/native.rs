@@ -457,6 +457,7 @@ impl App {
             Out::Past(past) => self.native_past(key, *past),
             // A call's request, with what it shows made on the reader's thread (ADR 0195).
             Out::Asked(requested) => self.native_asked(key, *requested),
+            Out::Paused { .. } => self.native_paused(key),
             Out::Ended { status, stderr } => {
                 if self.hosting.natives.remotes.ending.remove(&key) {
                     self.sessions_touched();

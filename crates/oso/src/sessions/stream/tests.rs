@@ -2,27 +2,70 @@
 //!
 //! Must not depend on: a process; these tests read from bytes in memory.
 
-use std::io::BufReader;
+use std::io::Read;
 use std::sync::Mutex;
 use std::sync::mpsc;
 
 use serde_json::{Value, json};
 
-use super::{
-    Item, Line, MAX_ANSWERS, MAX_WAITING, NotSent, Out, Queue, batch, next_line, offer, write,
-};
+use super::batch::batch;
+use super::pause::Pausing;
+use super::read::{Item, Next, Pending};
+use super::write::{Line, Queue, offer};
+use super::{MAX_ANSWERS, MAX_WAITING, NotSent, Out};
 use crate::sessions::native::asks::Made;
 use crate::sessions::native::wire::permission::Request;
 use crate::sessions::native::wire::{self, Event, MAX_LINE};
 
-fn lines(bytes: &[u8], capacity: usize) -> Vec<Result<Vec<u8>, usize>> {
-    let mut reader = BufReader::with_capacity(capacity, bytes);
-    let mut line = Vec::new();
-    let mut read = Vec::new();
-    while let Some(long) = next_line(&mut reader, &mut line).unwrap() {
-        read.push(long.map_or_else(|| Ok(line.clone()), Err));
+#[cfg(unix)]
+mod pause;
+
+/// Bytes read at most `capacity` at a time.
+struct Trickle<'a>(&'a [u8], usize);
+
+impl Read for Trickle<'_> {
+    fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.1.min(into.len()).min(self.0.len());
+        into[..n].copy_from_slice(&self.0[..n]);
+        self.0 = &self.0[n..];
+        Ok(n)
     }
-    read
+}
+
+/// The lines read from `bytes`, read `capacity` at a time: each a line, or the length of one
+/// skipped.
+fn lines(bytes: &[u8], capacity: usize) -> Vec<Result<Vec<u8>, usize>> {
+    let mut pending = Pending::default();
+    let mut from = Trickle(bytes, capacity);
+    let mut read = Vec::new();
+    let mut push = |next| match next {
+        Next::Line(line) => read.push(Ok(line)),
+        Next::Long(length) => read.push(Err(length)),
+        Next::More => unreachable!(),
+    };
+    loop {
+        match pending.next() {
+            Next::More => {
+                if pending.fill(&mut from).unwrap() == 0 {
+                    pending.last().into_iter().for_each(&mut push);
+                    return read;
+                }
+            }
+            next => push(next),
+        }
+    }
+}
+
+/// A writer's pause state, for a writer no pause reaches.
+fn pausing() -> Pausing {
+    let (read, _) = oso_platform::process::pty::wake_pair().unwrap();
+    let (err, _) = oso_platform::process::pty::wake_pair().unwrap();
+    Pausing::new([read, err])
+}
+
+/// Writes `lines` on `written`, as the writer does.
+fn write(written: Written, lines: &super::write::Lines) {
+    super::write::write(written, lines, &pausing(), |_| None);
 }
 
 #[test]
@@ -69,7 +112,7 @@ fn events_go_on_in_batches_then_the_end() {
         .iter()
         .map(|out| match out {
             Out::Events(events) => events.len(),
-            Out::Ended { .. } | Out::Past(_) | Out::Asked(_) => 0,
+            Out::Ended { .. } | Out::Past(_) | Out::Asked(_) | Out::Paused { .. } => 0,
         })
         .sum();
     assert_eq!(events, 3);
@@ -112,7 +155,7 @@ fn a_batch_holds_at_most_its_most() {
         .iter()
         .filter_map(|out| match out {
             Out::Events(events) => Some(events.len()),
-            Out::Ended { .. } | Out::Past(_) | Out::Asked(_) => None,
+            Out::Ended { .. } | Out::Past(_) | Out::Asked(_) | Out::Paused { .. } => None,
         })
         .collect();
     assert!(
@@ -246,7 +289,7 @@ fn a_request_goes_on_with_its_block_after_the_events_before_it() {
         },
     })
     .to_string();
-    let item = super::item(wire::parse(line.as_bytes()), 42);
+    let item = super::read::item(wire::parse(line.as_bytes()), 42);
     let Item::Asked(requested) = item else {
         panic!("a request");
     };
@@ -260,7 +303,7 @@ fn a_request_goes_on_with_its_block_after_the_events_before_it() {
     let refused = json!({ "type": "control_request", "request_id": "q2", "request": hook });
     let refused = refused.to_string();
     assert!(matches!(
-        super::item(wire::parse(refused.as_bytes()), 42),
+        super::read::item(wire::parse(refused.as_bytes()), 42),
         Item::Event(Event::Request(request)) if matches!(*request, Request::Unsupported { .. })
     ));
 
@@ -288,7 +331,7 @@ fn a_request_goes_on_with_its_block_after_the_events_before_it() {
             Out::Events(events) => events.iter().map(|event| format!("{event:?}")).collect(),
             Out::Asked(requested) => vec![format!("asked {}", requested.asked.request_id)],
             Out::Ended { .. } => vec!["ended".to_owned()],
-            Out::Past(_) => vec![],
+            Out::Past(_) | Out::Paused { .. } => vec![],
         })
         .collect();
     assert_eq!(
