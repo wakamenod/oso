@@ -181,6 +181,7 @@ pub const LIST: &[(&str, &str)] = &[
     ("P", "sessions-pin"),
     ("A", "sessions-archive"),
     ("F", "sessions-finish"),
+    ("D", "sessions-delete"),
     ("r", "sessions-resume"),
     ("k", "session-stop"),
     ("R", "session-rename"),

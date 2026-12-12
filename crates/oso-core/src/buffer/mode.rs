@@ -125,6 +125,8 @@ pub enum Mode {
     /// `*finish: SPACE*`, the plan a space's finish carries out once the person says `y`
     /// (ADR 0275).
     SpaceFinish,
+    /// `*delete: spaces*`, the plan of deleting closed spaces (ADR 0275).
+    SpaceDelete,
     /// A review's buffer (ADR 0122).
     Review,
     /// A review's files pane: one row a file (ADR 0122, step 6b).
@@ -359,6 +361,7 @@ impl Mode {
             Self::Worktrees => "Worktrees",
             Self::SpacePulls => "Pulls",
             Self::SpaceFinish => "Finish",
+            Self::SpaceDelete => "Delete Spaces",
             Self::Review => "Review",
             Self::ReviewFiles => "Review Files",
             Self::ReviewCommits => "Review Commits",
@@ -456,6 +459,7 @@ impl Mode {
             | Self::Worktrees
             | Self::SpacePulls
             | Self::SpaceFinish
+            | Self::SpaceDelete
             | Self::PdfOutline
             | Self::PdfOccur
             | Self::Help
@@ -552,6 +556,7 @@ impl Mode {
             | Self::Worktrees
             | Self::SpacePulls
             | Self::SpaceFinish
+            | Self::SpaceDelete
             | Self::PdfOutline
             | Self::PdfOccur
             | Self::Help

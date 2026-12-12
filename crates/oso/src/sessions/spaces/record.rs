@@ -23,6 +23,7 @@ use oso_core::project::{DirIdentity, parse_uuid, uuid_text};
 use oso_platform::privacy::PrivateDir;
 use serde_json::{Map, Value, json};
 
+use super::deleted::{self, Deleted};
 use super::stored::{
     MAX_DESCRIPTION, MAX_DISPLAY, MAX_EARLIER, MAX_ISSUE, MAX_MADE_BY, MAX_MEMBERS, MAX_OLD_TITLE,
     MAX_WORKTREES, MadeBy, Member, SpaceId, Stored, clean_display, cut_bytes, slug,
@@ -50,8 +51,8 @@ const MAX_PATH: usize = 4096;
 pub enum Kept {
     /// There is none, so the spaces are made from the sessions, once.
     Missing,
-    /// What it held.
-    Read(Vec<Stored>),
+    /// What it held: the spaces, and those deleted (ADR 0275).
+    Read(Vec<Stored>, Vec<Deleted>),
     /// It may not be read, which is logged: it is not replaced, and the sessions' spaces stay
     /// as their record names them.
     Refused,
@@ -60,7 +61,7 @@ pub enum Kept {
 /// What the file in `state_dir` holds.
 pub fn read(state_dir: &Path) -> Kept {
     match read_checked(state_dir) {
-        Ok(Some(spaces)) => Kept::Read(spaces),
+        Ok(Some((spaces, deleted))) => Kept::Read(spaces, deleted),
         Ok(None) => Kept::Missing,
         Err(e) => {
             log::warn!("not reading the spaces: {e}");
@@ -71,13 +72,15 @@ pub fn read(state_dir: &Path) -> Kept {
 
 /// What the file holds: `None` if there is none, and an error if there is one that may not be
 /// read, which a write must then not replace.
-fn read_checked(state_dir: &Path) -> io::Result<Option<Vec<Stored>>> {
+fn read_checked(state_dir: &Path) -> io::Result<Option<(Vec<Stored>, Vec<Deleted>)>> {
     Ok(read_file(state_dir, FILE, MAX_BYTES)?.map(|bytes| parse(&bytes)))
 }
 
-/// The spaces in the file's bytes, the last of an id kept, at most [`MAX_SPACES`].
-fn parse(bytes: &[u8]) -> Vec<Stored> {
+/// The spaces in the file's bytes, the last of an id kept, at most [`MAX_SPACES`], and the
+/// deleted ones, at most [`super::deleted::MAX_DELETED`]: no space deleted is kept.
+fn parse(bytes: &[u8]) -> (Vec<Stored>, Vec<Deleted>) {
     let mut spaces: Vec<Stored> = Vec::new();
+    let mut deleted: Vec<Deleted> = Vec::new();
     // Each id's place, so that a file of many lines costs one look a line.
     let mut places: std::collections::HashMap<SpaceId, usize> = std::collections::HashMap::new();
     let mut bad = 0;
@@ -85,7 +88,16 @@ fn parse(bytes: &[u8]) -> Vec<Stored> {
         if line.iter().all(u8::is_ascii_whitespace) {
             continue;
         }
-        let Some(space) = parse_line(line) else {
+        let object = serde_json::from_slice::<Value>(line).ok();
+        let object = object.as_ref().and_then(Value::as_object);
+        if let Some(object) = object.filter(|object| deleted::is_deleted(object)) {
+            match deleted::parse(object) {
+                Some(one) => deleted.push(one),
+                None => bad += 1,
+            }
+            continue;
+        }
+        let Some(space) = object.and_then(parse_object) else {
             bad += 1;
             continue;
         };
@@ -100,14 +112,21 @@ fn parse(bytes: &[u8]) -> Vec<Stored> {
     if bad > 0 {
         log::warn!("left out {bad} lines of the spaces that hold no space");
     }
+    let deleted = deleted::merged(&deleted, &[]);
+    spaces.retain(|space| deleted.iter().all(|gone| gone.id != space.id));
     spaces.truncate(MAX_SPACES);
-    spaces
+    (spaces, deleted)
 }
 
 /// One line's space, if it is whole and valid.
+#[cfg(all(test, unix))]
 fn parse_line(line: &[u8]) -> Option<Stored> {
     let value: Value = serde_json::from_slice(line).ok()?;
-    let object = value.as_object()?;
+    parse_object(value.as_object()?)
+}
+
+/// One line's object's space, if it is whole and valid.
+fn parse_object(object: &Map<String, Value>) -> Option<Stored> {
     let text = |key: &str, most: usize| match object.get(key) {
         None => Some(String::new()),
         Some(Value::String(text)) if text.len() <= most && all_plain(text) => Some(text.clone()),
@@ -353,8 +372,17 @@ fn line(space: &Stored) -> Option<String> {
 /// out. At most [`MAX_SPACES`], ours first, and [`MAX_BYTES`] in all, a space too large to fit
 /// left out, so that the file can always be read back. A file there that may not be read is
 /// not replaced.
-pub fn write(state_dir: &Path, spaces: &[Stored], known: &HashSet<SpaceId>) -> io::Result<()> {
-    let theirs = read_checked(state_dir)?.unwrap_or_default();
+/// The deleted spaces, ours and the file's, are written after them as room is left, and none of
+/// them is written as a space (ADR 0275).
+pub fn write(
+    state_dir: &Path,
+    spaces: &[Stored],
+    deleted: &[Deleted],
+    known: &HashSet<SpaceId>,
+) -> io::Result<()> {
+    let (theirs, theirs_deleted) = read_checked(state_dir)?.unwrap_or_default();
+    let deleted = deleted::merged(deleted, &theirs_deleted);
+    let gone = |space: &Stored| deleted.iter().any(|gone| gone.id == space.id);
     let directory = PrivateDir::open(state_dir)?;
     let newer = |ours: &Stored| {
         theirs
@@ -368,7 +396,9 @@ pub fn write(state_dir: &Path, spaces: &[Stored], known: &HashSet<SpaceId>) -> i
         .filter(|space| !known.contains(&space.id))
         .filter(|space| spaces.iter().all(|ours| ours.id != space.id))
         .cloned();
-    let all: Vec<Stored> = spaces.iter().map(newer).chain(kept).collect();
+    let all: Vec<Stored> = (spaces.iter().map(newer).chain(kept))
+        .filter(|space| !gone(space))
+        .collect();
     let mut text = String::new();
     let most = usize::try_from(MAX_BYTES).unwrap_or(usize::MAX);
     for line in all.iter().filter_map(line).take(MAX_SPACES) {
@@ -378,12 +408,19 @@ pub fn write(state_dir: &Path, spaces: &[Stored], known: &HashSet<SpaceId>) -> i
         text.push_str(&line);
         text.push('\n');
     }
+    for line in deleted.iter().map(deleted::line) {
+        if text.len() + line.len() + 1 > most {
+            break;
+        }
+        text.push_str(&line);
+        text.push('\n');
+    }
     replace_file(&directory, FILE, PART, &text)
 }
 
 /// [`write`]s, saying in the log when it could not.
-pub fn keep(state_dir: &Path, spaces: &[Stored], known: &HashSet<SpaceId>) {
-    if let Err(e) = write(state_dir, spaces, known) {
+pub fn keep(state_dir: &Path, spaces: &[Stored], deleted: &[Deleted], known: &HashSet<SpaceId>) {
+    if let Err(e) = write(state_dir, spaces, deleted, known) {
         log::warn!("could not keep the spaces: {e}");
     }
 }

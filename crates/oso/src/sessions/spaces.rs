@@ -15,11 +15,14 @@
 
 mod areas;
 mod candidates;
+pub mod delete;
+pub mod deleted;
 pub mod dir;
 pub mod duplicates;
 pub mod edit;
 pub mod finish;
 pub mod first;
+mod forget;
 mod front;
 pub mod issue;
 pub mod kept;
@@ -128,6 +131,9 @@ pub enum Zoom {
     Out,
 }
 
+/// What the `spaces` file is to keep: the spaces, those deleted, and the ids this instance had.
+pub type Unsaved = (Vec<Stored>, Vec<deleted::Deleted>, HashSet<SpaceId>);
+
 /// Every space oso knows, and the one whose tree is in the frame.
 #[derive(Debug, Default)]
 pub struct Spaces {
@@ -146,6 +152,8 @@ pub struct Spaces {
     recalled: bool,
     /// The ids of every space this instance had, for a write to keep another's.
     known: HashSet<SpaceId>,
+    /// The spaces deleted, whose slugs are not given again (ADR 0275).
+    deleted: Vec<deleted::Deleted>,
     /// Whether spaces are off, and the side of the switch out of the frame (ADR 0194).
     switch: plain::Switch,
     /// The browser areas of the sides out of the frame (ADR 0253).
@@ -168,6 +176,9 @@ impl Spaces {
             taken.insert(skeleton(space.label()));
         }
         for mut space in stored {
+            if self.is_deleted(&space.id) {
+                continue;
+            }
             if self.known.insert(space.id.clone()) {
                 // Two instances that made a space of one name each keep both: the later gets
                 // another name, so that every space can be named, while it has no directory.
@@ -232,7 +243,7 @@ impl Spaces {
 
     /// What the file is to keep, and the ids this instance had, if a space changed since it
     /// was last written; then it counts as written.
-    pub fn take_unsaved(&mut self) -> Option<(Vec<Stored>, HashSet<SpaceId>)> {
+    pub fn take_unsaved(&mut self) -> Option<Unsaved> {
         if !std::mem::take(&mut self.unsaved) {
             return None;
         }
@@ -241,7 +252,7 @@ impl Spaces {
             .iter()
             .map(|space| space.stored.clone())
             .collect();
-        Some((stored, self.known.clone()))
+        Some((stored, self.deleted.clone(), self.known.clone()))
     }
 
     /// Every space, in the order they were made or recalled.

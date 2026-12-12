@@ -17,6 +17,7 @@
 
 mod card;
 mod composer;
+mod delete;
 mod finish;
 mod list;
 mod mode;
@@ -31,6 +32,7 @@ pub use card::{CARD_NOTE, COMMANDS as CARD_COMMANDS, PLAN_CONFIRMED};
 pub use composer::{
     COMMANDS as COMPOSER_COMMANDS, EFFORT_LIST, MODEL_LIST, SLASH_LIST, composer_argument,
 };
+pub use delete::{COMMANDS as DELETE_COMMANDS, KEYS as DELETE_KEYS};
 pub use finish::{COMMANDS as FINISH_COMMANDS, KEYS as FINISH_KEYS};
 pub use list::COMMANDS as LIST_COMMANDS;
 /// What `?` says in `*Spaces*`, for the test that holds it to the pane's keymap.

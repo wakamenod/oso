@@ -287,13 +287,14 @@ impl Spaces {
     pub fn slug_taken(&self, name: &str, at: Option<usize>) -> bool {
         // Only a name with `-was-` in it can be an earlier orchestrator's.
         let earlier = name.to_ascii_lowercase().contains("-was-");
-        (self.spaces.iter().enumerate()).any(|(other, space)| {
+        let kept = (self.spaces.iter().enumerate()).any(|(other, space)| {
             let slug = &space.stored.name;
             (Some(other) != at && slug == name)
                 || (earlier && is_earlier_name(slug, name))
                 // A slug another space has may be `name`'s earlier orchestrator's.
                 || (slug.contains("-was-") && is_earlier_name(name, slug))
-        })
+        });
+        kept || self.deleted_slug(name)
     }
 
     /// Gives space `at` the names a summary of its description gave (ADR 0159, step 2): `slug`

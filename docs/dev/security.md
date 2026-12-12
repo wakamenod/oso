@@ -1733,6 +1733,21 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     after that. The checks guard against losing work by mistake; they are no boundary against
     an agent that can write the repository's `.git`.
   - `*Brief*` is withheld from the agent channel, as `*Session explain*` is.
+- Deleting a closed space ([ADR 0275](adr/0275-finishing-a-space-landed-work-leftovers-and-one-question.md),
+  step 8a) is the person's alone (`space-delete`, `D`; no tool), and its plan,
+  `*delete: spaces*`, is withheld from the agent channel. It is refused for an open space, one
+  whose record holds a worktree, and one with a session not archived or still open. It deletes
+  no file of the space's: on a thread apart, the directory is checked as a start checks it (the
+  one oso made, by its identity, private and the person's own, under a root others cannot
+  change) and moved by one rename, which follows no link and replaces nothing, into `.deleted`
+  beside it, made `0700` or refused when it is looser or not the person's. One missing is only
+  forgotten; one replaced is never moved. The space's instructions are copied whole, `0600`,
+  into a new `instructions.md` there, never over a file, and only then is oso's own file
+  removed; a copy that fails keeps it. Only once the move is done are the space's record, its
+  pull requests and its archived sessions' records forgotten. oso never removes anything in
+  `.deleted`. The record keeps the deleted space's id and slug, so a new space never takes the
+  slug, whose path Claude Code keys its memory and transcripts by, and another instance's write
+  does not bring the space back.
 - `claude` hosts a Claude Code session in a terminal
   ([ADR 0121](adr/0121-agent-sessions-and-spaces.md)). Its command line is built from parts oso
   controls, never from text an agent gave, and passes no permission option, so a session starts

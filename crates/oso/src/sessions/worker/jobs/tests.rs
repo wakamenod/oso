@@ -554,7 +554,7 @@ fn a_recall_migrates_the_identities_kept_and_writes_them_back() {
     };
     let stored = Stored::of_repository(SpaceId::from_random([5; 16]), "s".into(), member, 1);
     let known = [stored.id.clone()].into_iter().collect();
-    spaces::record::write(&state, std::slice::from_ref(&stored), &known).unwrap();
+    spaces::record::write(&state, std::slice::from_ref(&stored), &[], &known).unwrap();
     let mut spaces = vec![stored];
     crate::sessions::worker::rekey_recalled(&state, &mut spaces, &mut []);
     let now = crate::git::dir_identity(&repo, &meta);
@@ -563,7 +563,7 @@ fn a_recall_migrates_the_identities_kept_and_writes_them_back() {
     assert_eq!(spaces[0].members[0].device, Some(meta.dev()));
     assert_eq!(
         spaces::record::read(&state),
-        spaces::record::Kept::Read(spaces)
+        spaces::record::Kept::Read(spaces, Vec::new())
     );
     let _ = fs::remove_dir_all(&base);
 }

@@ -32,14 +32,16 @@ fn recall(directory: Option<&Path>) -> Out {
     let mut sessions = directory
         .map(crate::sessions::record::read)
         .unwrap_or_default();
-    let kept = directory.map_or(Kept::Read(Vec::new()), spaces::record::read);
+    let kept = directory.map_or(Kept::Read(Vec::new(), Vec::new()), spaces::record::read);
     let (migrated, readable) = (kept == Kept::Missing, kept != Kept::Refused);
-    let mut spaces = match kept {
-        Kept::Read(spaces) => spaces,
-        Kept::Refused => Vec::new(),
+    let (mut spaces, deleted) = match kept {
+        Kept::Read(spaces, deleted) => (spaces, deleted),
+        Kept::Refused => (Vec::new(), Vec::new()),
         Kept::Missing => {
             let mut ids = || space_ids(1).pop();
-            spaces::migrate::from_sessions(&mut sessions, &mut ids, spaces::stored::now_ms())
+            let now = spaces::stored::now_ms();
+            let made = spaces::migrate::from_sessions(&mut sessions, &mut ids, now);
+            (made, Vec::new())
         }
     };
     if let Some(directory) = directory
@@ -56,6 +58,7 @@ fn recall(directory: Option<&Path>) -> Out {
     Out::Recalled(super::Recalled {
         sessions,
         spaces,
+        deleted,
         migrated,
         readable,
         pulls: directory
@@ -77,6 +80,8 @@ pub(super) fn runs_apart(job: &SpaceJob) -> bool {
             | SpaceJob::Instructions { .. }
             | SpaceJob::Summarize { .. }
             | SpaceJob::Handover { .. }
+            | SpaceJob::LookAside { .. }
+            | SpaceJob::MoveAside { .. }
     )
 }
 
@@ -138,6 +143,14 @@ pub(super) fn space_job(job: SpaceJob) -> Vec<Out> {
                 id,
                 named: run.unwrap_or_else(|_| Err("its run failed".to_owned())),
             }
+        }
+        SpaceJob::LookAside { id, look, today } => {
+            let looked = spaces::delete::disk::look(&look, &today);
+            Out::AsideLooked { id, looked }
+        }
+        SpaceJob::MoveAside { id, look, today } => {
+            let moved = spaces::delete::disk::move_aside(&look, &today);
+            Out::MovedAside { id, moved }
         }
         SpaceJob::Handover { id, handoff, from } => {
             let file = std::fs::symlink_metadata(&handoff).is_ok_and(|meta| meta.is_file());

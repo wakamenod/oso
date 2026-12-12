@@ -457,6 +457,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Worktrees
         | Mode::SpacePulls
         | Mode::SpaceFinish
+        | Mode::SpaceDelete
         | Mode::PdfOutline
         | Mode::PdfOccur
         | Mode::Review

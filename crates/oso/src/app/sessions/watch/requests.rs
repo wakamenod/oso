@@ -352,6 +352,9 @@ impl App {
         let Some(row) = self.sessions_line(line).cloned() else {
             return;
         };
+        if matches!(action, RowAction::Finish | RowAction::Delete) {
+            return self.space_plan_on_row(&row, action);
+        }
         let key = match row {
             _ if action == RowAction::Rename && !matches!(row, Line::Session(_)) => {
                 return self
@@ -407,18 +410,6 @@ impl App {
             Line::ClosedSpace(_) if action == RowAction::Archive => {
                 return self.editor.message("RET opens it again");
             }
-            // The plan of its finish (ADR 0275), as `space-finish` shows the one in front's.
-            Line::Space(id) if action == RowAction::Finish => {
-                if let Some(at) = self.watch.spaces.find(&id) {
-                    self.space_finish_at(at);
-                }
-                return;
-            }
-            _ if action == RowAction::Finish => {
-                return self
-                    .editor
-                    .message("F finishes a space: on an open space's row");
-            }
             Line::ClosedSpace(_) | Line::Title => return,
             // A repository's row folds on `RET` too, as its worktrees are what it holds.
             Line::Space(_) | Line::Repository(..) | Line::Worktree(..) => {
@@ -435,6 +426,28 @@ impl App {
             Line::Session(Key::Hosted(key)) => key,
         };
         self.on_session(key, action);
+    }
+
+    /// `F` or `D` on a row of `*Spaces*`: the plan of the finish of the open space on it, or of
+    /// the deletion of the closed one (ADR 0275), as `space-finish` and `space-delete` show them.
+    fn space_plan_on_row(&mut self, row: &Line, action: RowAction) {
+        let found = |id| self.watch.spaces.find(id);
+        match (row, action) {
+            (Line::Space(id), RowAction::Finish) => {
+                if let Some(at) = found(id) {
+                    self.space_finish_at(at);
+                }
+            }
+            (Line::ClosedSpace(id), RowAction::Delete) => {
+                if let Some(at) = found(id) {
+                    self.space_delete_at(at);
+                }
+            }
+            (_, RowAction::Finish) => {
+                (self.editor).message("F finishes a space: on an open space's row")
+            }
+            _ => (self.editor).message("D deletes a space: on a closed space's row"),
+        }
     }
 
     /// Does `action` to hosted session `key`, from its row or from its own terminal's session
@@ -467,7 +480,7 @@ impl App {
             // A row's pull request is its worktree's, which a row of `*Spaces*` names.
             RowAction::Pull(_) => self.editor.message("o and y act on a row of *Spaces*"),
             // A space's row only, which `on_row` takes.
-            RowAction::Finish => {}
+            RowAction::Finish | RowAction::Delete => {}
         }
     }
 

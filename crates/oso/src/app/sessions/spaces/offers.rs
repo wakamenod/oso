@@ -51,6 +51,7 @@ impl App {
         self.hosting.spaces.replace_asked = None;
         self.hosting.spaces.close_asked = None;
         self.hosting.spaces.duplicate = None;
+        self.forget_delete_asked();
         self.forget_tidy_asked();
         self.forget_finish_asked();
         self.forget_review_offer();
@@ -126,6 +127,7 @@ impl App {
             || self.tidy_confirmed()
             || self.finish_confirmed()
             || self.duplicate_confirmed()
+            || self.delete_confirmed()
         {
             return;
         }

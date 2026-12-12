@@ -619,6 +619,43 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
   and a linked worktree's row `branch of space NAME?` where its branch starts with another open
   space's slug and `/`.
 
+### Step 8a, as built (2026-12-12)
+
+- **`space-delete`** (`Person`; by completion over the closed spaces, or `D` on a closed
+  space's row of `*Spaces*`, `sessions-delete`, `RowAction::Delete`) reaches the host as
+  `SpaceRequest::Delete(NAME)`. `*delete: spaces*` is an internal buffer of a new mode,
+  `Mode::SpaceDelete`, withheld from the agent channel, the one shape for one space and for
+  `spaces-delete-closed` (8b), the author's Q8-1 (a). `x` or `y` there is `space-delete-go`
+  (`SpaceRequest::DeleteGo`), which asks once through `space-confirm`; `q` leaves. There is no
+  marking and no tool.
+- **Refused** for an open space, one whose record holds a worktree, and one with a session not
+  archived, still running, or whose buffer is still open; checked again at `y`.
+- **The plan** is read on a thread apart (`SpaceJob::LookAside`): the space's issue, "closed N
+  days ago" from the record's `changed` (Q8-5 (a)), whether `handoff.md` is a file in its
+  directory, its instructions' line count, and where its directory goes, or why it is kept.
+- **The move** (`SpaceJob::MoveAside`, `sessions/spaces/delete/disk.rs`): the directory is
+  checked as a start checks it (`dir::movable`, the first half of `dir::check`: the one oso
+  made, by its identity, private, under a root others cannot change), then moved by one rename
+  that follows no link and replaces nothing (`Directory::rename_to`, `replace` false) into
+  `.deleted` beside it (Q8-2 (a)), made `0700` by `PrivateDir`, as `SLUG-YYYYMMDD`, then `-2`
+  and on where the name is taken. A directory already gone is only forgotten; any other
+  refusal keeps the space, said on its row.
+- **The instructions** (Q8-4 (b)): after the rename, copied whole into a new `instructions.md`,
+  `0600`, never over a file; only then is oso's file removed. A copy that fails keeps the file,
+  and the plan says so. A file over 1 MiB is not copied.
+- **What is forgotten** once the move is done: the space (`Spaces::delete`), its pull requests
+  (`SpacePulls::forget_space`) and its sessions' records (`forget_started_session`). The ids
+  stay known, so the next writes drop their lines; the pull requests' write now keeps only the
+  spaces this instance never knew, deleted ones included.
+- **Tombstones** (Q8-3 (a), `sessions/spaces/deleted.rs`): the `spaces` record keeps a line
+  `{"deleted": ID, "slug": SLUG, "on": MS}` for each deleted space, at most 128, the newest
+  first, after the spaces as room is left. A new space's slug skips them (`slug_taken`), and no
+  space with a deleted id is read or written, so another instance's write does not bring it
+  back. A build before 8a leaves those lines out, logging how many, and its next write drops
+  them: a slug may then be given again.
+- **The API** changed from the plan in one line: `SpaceRequest::Delete` takes the name, not an
+  `Option`, as a row's `D` goes through `RowAction::Delete`.
+
 ## Questions for the author
 
 Each has a recommendation, marked first.
@@ -645,6 +682,24 @@ Q7 (a), Q8 (a).
   deleted, as dired's `D`; (c) left where it is, only the record forgotten.
 - **Q8. Merging spaces.** (a) Not now: the duplicate warning and marks first (recommended);
   (b) build `space-merge-into` with step 7.
+
+On 2026-12-12, for step 8, through the orchestrator session: Q8-1 (a), Q8-3 (a), Q8-4 (b); Q8-2
+(a), Q8-5 (a) and Q8-6 (a) were the orchestrator's calls.
+
+- **Q8-1. The plan's shape.** (a) `*delete: spaces*` for one space and for the bulk alike
+  (recommended); (b) a question alone for one space.
+- **Q8-2. Where `.deleted` is.** (a) Beside the directory, so one rename on one file system
+  even after `[spaces] root` changed (recommended); (b) under the root in force.
+- **Q8-3. A deleted space's slug.** A new space of the same name would take the same path, and
+  Claude Code keys memory and transcripts by it. (a) Tombstones in the record, which also stop
+  another instance's write bringing the space back (recommended); (b) skip only the names in
+  `.deleted`; (c) accept it.
+- **Q8-4. The instructions.** (a) Removed with the record; (b) copied into the moved directory
+  as `instructions.md`, then removed.
+- **Q8-5. "Closed 30 days".** (a) From the record's `changed` (recommended); (b) a new `closed`
+  field.
+- **Q8-6. The split.** (a) 8a the deletion of one space, 8b `spaces-delete-closed`
+  (recommended); (b) one.
 
 On 2026-12-12, for step 6, through the orchestrator session: Q6-1 (a), Q6-2 (B), Q6-4 (a); Q6-3
 (a) was the orchestrator's call.
