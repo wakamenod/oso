@@ -37,6 +37,7 @@ fn landed() -> Looked {
         shell: Vec::new(),
         gh_pending: None,
         removing: false,
+        forecast: None,
         looked_at: std::time::Instant::now(),
     }
 }

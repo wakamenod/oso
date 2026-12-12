@@ -268,6 +268,11 @@ impl App {
                 merged,
                 ..
             } => self.worktree_merged(token, &path, merged),
+            Report::Forecast {
+                token,
+                path,
+                forecast,
+            } => self.worktree_forecast(token, &path, forecast),
             Report::Pulls { token, pulls } => self.worktree_pulls(token, &pulls),
             Report::TreePulls { root, read } => self.tree_pulls(root, read),
             Report::PullViewed { token, read } => self.pull_viewed(token, read),

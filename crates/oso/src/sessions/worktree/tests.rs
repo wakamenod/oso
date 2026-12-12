@@ -535,6 +535,7 @@ fn a_rows_look_leaves_gh_for_later_and_skips_it_for_a_branch_never_pushed() {
     );
 }
 
+mod forecast;
 mod jobs;
 mod landed;
 mod leftovers;

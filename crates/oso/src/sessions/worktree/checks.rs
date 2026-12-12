@@ -19,6 +19,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use super::facts::RepoFacts;
+use super::forecast::Forecast;
 use super::git::{MAX_LISTING, Repo, run, said};
 use super::leftovers::Leftovers;
 use super::merged::{self, Local, Merged};
@@ -179,6 +180,9 @@ pub struct Looked {
     pub gh_pending: Option<String>,
     /// A removal of it ran when the job looked.
     pub removing: bool,
+    /// Whether its branch would merge into its landing branch cleanly, once a listing
+    /// forecast it (ADR 0287).
+    pub forecast: Option<Forecast>,
     /// When the job began to read its changes.
     pub looked_at: Instant,
 }
@@ -329,6 +333,7 @@ pub fn look(
         shell: held.shell.clone(),
         gh_pending: None,
         removing: false,
+        forecast: None,
     };
     let git = repo.in_worktree(&looked.listed.path);
     let stop = |looked: &Looked| depth == Depth::UntilRefused && first(looked, held).is_some();
@@ -568,6 +573,7 @@ mod tests {
             shell: Vec::new(),
             gh_pending: None,
             removing: false,
+            forecast: None,
             looked_at: std::time::Instant::now(),
         }
     }

@@ -16,16 +16,16 @@
 //!   word before git removes it. git then runs with no time limit, on a thread of its own
 //!   (`remove`).
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicU64;
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use super::checks::{self, Check, Depth, Held, HostedSession, Looked, Removal, Unmerged};
+use super::checks::{self, Check, Depth, Looked, Removal, Unmerged};
 use super::create::{self, Created, Order, Step};
 use super::facts::RepoFacts;
+use super::forecast::{self, Forecast};
 use super::git::{Repo, said};
 use super::landing::{Due, Fetches, Landing};
 use super::merged::Merged;
@@ -42,59 +42,6 @@ use reading::{Reading, stale};
 /// Why a job refuses a repository whose main checkout is not trusted.
 pub const MAIN_UNTRUSTED: &str =
     "Worktree sessions need the main repository trusted: trust-project it first";
-
-/// What the UI thread holds when a job is asked for, for every worktree it may meet: buffers
-/// with unsaved changes, unsent briefs and hosted sessions, by path.
-#[derive(Clone, Debug, Default)]
-pub struct Snapshot {
-    /// The files of buffers with unsaved changes.
-    pub unsaved: Vec<PathBuf>,
-    /// The worktree paths unsent briefs are for.
-    pub briefs: Vec<PathBuf>,
-    /// The hosted sessions that run, neither failed nor stopped, with their screen's half of
-    /// check 4.
-    pub sessions: Vec<HostedSession>,
-    /// The process ids of the `claude`s oso hosts.
-    pub hosted: Vec<u32>,
-}
-
-impl Snapshot {
-    /// What it holds about the worktree at `path`, with `idle` the process ids the registry
-    /// calls idle and `shell` those it says run a background shell: a hosted session is busy
-    /// unless both halves say it is not, and one settled on screen whose registry says `shell`
-    /// is named apart, so that the refusal says why (ADR 0179).
-    pub fn held(&self, path: &Path, (idle, shell): (&HashSet<u32>, &HashSet<u32>)) -> Held {
-        let (shells, busy): (Vec<&HostedSession>, Vec<&HostedSession>) = self
-            .sessions
-            .iter()
-            .filter(|session| session.directory.starts_with(path))
-            .filter(|session| {
-                let registry_idle = session.pid.is_some_and(|pid| idle.contains(&pid));
-                checks::busy(session, registry_idle)
-            })
-            .partition(|session| {
-                session.settled && session.pid.is_some_and(|p| shell.contains(&p))
-            });
-        let names = |sessions: Vec<&HostedSession>| sessions.iter().map(|s| s.shown()).collect();
-        let review = (self.sessions.iter())
-            .filter(|session| session.review && session.directory.starts_with(path))
-            .filter(|session| {
-                !busy
-                    .iter()
-                    .chain(&shells)
-                    .any(|b| std::ptr::eq(*b, *session))
-            })
-            .map(|session| session.name.clone())
-            .collect();
-        Held {
-            unsaved: self.unsaved.iter().filter(|f| f.starts_with(path)).count(),
-            unsent: self.briefs.iter().any(|b| b.starts_with(path)),
-            busy: names(busy),
-            shell: names(shells),
-            review,
-        }
-    }
-}
 
 /// The app's word that a removal whose checks hold may go on, once it has cleared the
 /// worktree. Dropping it calls the removal off.
@@ -198,6 +145,13 @@ pub enum Report {
         merged: Merged,
         clean: Option<Instant>,
     },
+    /// Whether a listed row's branch, not landed, would merge into its landing branch cleanly
+    /// (ADR 0287), after `gh`'s answers.
+    Forecast {
+        token: u64,
+        path: PathBuf,
+        forecast: Forecast,
+    },
     /// Whether the work of the session `key`, whose turn ended with changes since its
     /// baseline, is merged (ADR 0121, "Merged work is not ready for review, as amended"), for
     /// the app's judgment `judgment`.
@@ -299,6 +253,8 @@ pub struct Jobs {
     landing: Arc<Mutex<Landing>>,
     /// When each repository was last fetched for a landed judgment.
     fetches: Fetches,
+    /// What listings forecast, by the pair of tips (ADR 0287).
+    forecasts: forecast::Cache,
     /// The newest listing's number: an older listing stops.
     listing: Arc<AtomicU64>,
     /// The removals asked for and not yet ended.
@@ -330,6 +286,7 @@ impl Jobs {
             registry,
             landing: Arc::default(),
             fetches: Fetches::default(),
+            forecasts: forecast::Cache::default(),
             listing: Arc::default(),
             removals: remove::Removals::default(),
             send: Arc::new(send),
@@ -593,6 +550,7 @@ mod judge;
 mod list;
 mod reading;
 mod remove;
+mod snapshot;
 mod tree;
 
 #[cfg(test)]
@@ -600,6 +558,7 @@ pub use remove::Phase;
 pub use remove::{Running, Stop, for_agent};
 #[cfg(all(test, unix))]
 pub use remove::{STOPPED_BEFORE_GIT, STOPPED_IN_GIT};
+pub use snapshot::Snapshot;
 
 #[cfg(test)]
 mod tests {

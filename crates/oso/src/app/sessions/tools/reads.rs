@@ -421,6 +421,12 @@ impl App {
                     row.looked.gh_pending = None;
                 }
             }
+            Report::Forecast { path, forecast, .. } => {
+                if let Some(row) = (listing.rows.iter_mut()).find(|r| r.looked.listed.path == path)
+                {
+                    row.looked.forecast = Some(forecast);
+                }
+            }
             Report::ListEnded { .. } => {
                 let reply = self.listing_reply(&listing, false);
                 return listing.pending.answer(Ok(reply));

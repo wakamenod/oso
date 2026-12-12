@@ -1247,7 +1247,11 @@ The UI thread never blocks on I/O or parsing:
   at most 2 threads, beside the sessions worker so that its rules never wait on git.
   - The jobs list branches, make a worktree (`create.rs`: brief and hand-off facts, `git
     worktree add`, `.worktreeinclude`'s copies), list worktrees row by row (`checks::look`,
-    rendered by `list.rs`), and check and remove one (`checks.rs`, `merged.rs`).
+    rendered by `list.rs`), and check and remove one (`checks.rs`, `merged.rs`). A listing
+    ends with the merge forecast of each row not merged (`forecast.rs`, `git merge-tree` with
+    an object directory of its own, cached by the pair of tips; [ADR
+    0287](adr/0287-a-merge-forecast-for-worktrees.md)), for the person's listing and an
+    agent's.
   - Every git run is the shared runner (`crate::git`, ADR 0127 as built); `gh` runs through
     its bounded collector. A removal's `git worktree remove` alone has no time limit and runs
     on a thread of its own, `oso-sessions-remove`, so that a kill never leaves a worktree half

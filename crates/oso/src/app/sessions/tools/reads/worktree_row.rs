@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use super::super::shown;
 use crate::sessions::worktree::checks::{self, Held, Looked};
+use crate::sessions::worktree::merged::Merged;
 
 /// One row of a listing an agent waits for.
 #[derive(Debug)]
@@ -45,6 +46,21 @@ fn others_in_it(row: &ListedRow) -> Option<String> {
     }
 }
 
+/// `looked`'s merge forecast as JSON, `null` when it was not forecast or its branch is merged.
+fn forecast_json(looked: &Looked) -> Value {
+    let (Some(forecast), Some(Merged::No(_))) = (&looked.forecast, &looked.merged) else {
+        return Value::Null;
+    };
+    match &forecast.result {
+        Ok(conflicts) => json!({
+            "into": forecast.into,
+            "conflicts": conflicts.count,
+            "files": conflicts.files,
+        }),
+        Err(why) => json!({ "into": forecast.into, "unknown": why }),
+    }
+}
+
 /// `row` as JSON; `cut` when the reply went before `gh` answered, `scoped` for an
 /// orchestrator's listing, which names no session outside its space.
 pub(super) fn worktree_row_json(row: &ListedRow, cut: bool, scoped: bool) -> Value {
@@ -72,6 +88,9 @@ pub(super) fn worktree_row_json(row: &ListedRow, cut: bool, scoped: bool) -> Val
         "upstream": left.and_then(|left| left.upstream),
         "stashes": left.map(|left| left.stashes),
         "no_remote": left.map(|left| left.no_remote),
+        // Whether its branch, not merged, would merge into its landing branch cleanly (ADR
+        // 0287): conflicted tracked files' names, never what git ignores.
+        "merge_forecast": forecast_json(looked),
         "sessions": row.sessions,
         "other_sessions": looked.external,
         "unsaved_buffers": row.held.unsaved,
@@ -142,6 +161,7 @@ mod tests {
                 shell: Vec::new(),
                 gh_pending: None,
                 removing: false,
+                forecast: None,
                 looked_at: Instant::now(),
             },
             held: Held::default(),
@@ -165,10 +185,40 @@ mod tests {
         assert_eq!(json["stashes"], 1);
         assert_eq!(json["no_remote"], false);
         assert!(!json.to_string().contains(".env"), "{json}");
+        assert!(json["merge_forecast"].is_null(), "{json}");
         // Not read: every field is null.
         let json = worktree_row_json(&row(None, Vec::new()), false, false);
         for key in ["unpushed", "upstream", "stashes", "no_remote"] {
             assert!(json[key].is_null(), "{key}: {json}");
         }
+    }
+
+    #[test]
+    fn a_branch_not_merged_gives_its_forecast_and_a_merged_one_null() {
+        use crate::sessions::worktree::forecast::{Conflicts, Forecast};
+        use crate::sessions::worktree::merged::Merged;
+        let mut open = row(None, Vec::new());
+        open.looked.merged = Some(Merged::No("not merged".into()));
+        open.looked.forecast = Some(Forecast {
+            into: Some("origin/main".into()),
+            result: Ok(Conflicts {
+                count: 1,
+                files: vec!["a.rs".into()],
+            }),
+        });
+        let json = worktree_row_json(&open, false, false);
+        assert_eq!(
+            json["merge_forecast"],
+            serde_json::json!({ "into": "origin/main", "conflicts": 1, "files": ["a.rs"] })
+        );
+        open.looked.forecast = Some(Forecast {
+            into: None,
+            result: Err("no landing branch".into()),
+        });
+        let json = worktree_row_json(&open, false, false);
+        assert_eq!(json["merge_forecast"]["unknown"], "no landing branch");
+        assert!(json["merge_forecast"]["into"].is_null());
+        open.looked.merged = Some(Merged::Ancestor("origin/main".into()));
+        assert!(worktree_row_json(&open, false, false)["merge_forecast"].is_null());
     }
 }

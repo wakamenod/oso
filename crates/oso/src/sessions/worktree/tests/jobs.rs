@@ -431,8 +431,9 @@ fn removals_run_off_the_pool_and_hold_their_worktree() {
     assert!(!one.exists() && !two.exists());
 }
 
-/// An agent's listing ends with a report saying so, and one stopped before it ran lists
-/// nothing (ADR 0121, step 6).
+/// An agent's listing ends with a report saying so, after the forecast of a branch not merged
+/// (ADR 0287), and one stopped before it ran lists nothing (ADR 0121, step 6). A space finish's
+/// listing forecasts nothing.
 #[test]
 fn an_agents_listing_says_when_it_ends_and_stops_when_told() {
     let s = Scratch::new("agent-listing");
@@ -442,8 +443,24 @@ fn an_agents_listing_says_when_it_ends_and_stops_when_told() {
     jobs.list_for_agent(1, trust(&s.root, &[&s.root]), Snapshot::default(), go);
     assert!(matches!(next(&got), Report::Listed { result: Ok(1), .. }));
     assert!(matches!(next(&got), Report::Row { token: 1, .. }));
+    // Its branch is not merged: it is forecast against the local main (ADR 0287).
+    match next(&got) {
+        Report::Forecast {
+            token: 1, forecast, ..
+        } => {
+            assert_eq!(forecast.into.as_deref(), Some("main"));
+            assert_eq!(forecast.result.map(|c| c.count), Ok(0));
+        }
+        other => panic!("{other:?}"),
+    }
     assert!(matches!(next(&got), Report::ListEnded { token: 1 }));
     let stopped = Arc::new(AtomicBool::new(true));
     jobs.list_for_agent(2, trust(&s.root, &[&s.root]), Snapshot::default(), stopped);
     assert!(matches!(next(&got), Report::ListEnded { token: 2 }));
+    // A space finish's listing forecasts nothing.
+    let go = Arc::new(AtomicBool::new(false));
+    jobs.list_for_finish(3, trust(&s.root, &[&s.root]), Snapshot::default(), go);
+    assert!(matches!(next(&got), Report::Listed { result: Ok(1), .. }));
+    assert!(matches!(next(&got), Report::Row { token: 3, .. }));
+    assert!(matches!(next(&got), Report::ListEnded { token: 3 }));
 }

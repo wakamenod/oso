@@ -487,6 +487,7 @@ impl App {
             | Report::Listed { token, .. }
             | Report::Row { token, .. }
             | Report::Merged { token, .. }
+            | Report::Forecast { token, .. }
             | Report::ListEnded { token }
             | Report::Removed { token, .. }
             | Report::Checked { token, .. } => *token,
