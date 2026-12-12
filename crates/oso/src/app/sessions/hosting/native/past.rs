@@ -185,6 +185,8 @@ impl App {
         let Some(waiting) = native.notes_after_past.take() else {
             return;
         };
+        // Nothing was read: a turn a carried process runs has no rows to leave open.
+        native.rows.turn_goes_on(false);
         let from = native.rows.rows().len();
         for note in &waiting {
             native.rows.note(note);

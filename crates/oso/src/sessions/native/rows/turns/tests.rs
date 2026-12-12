@@ -433,3 +433,43 @@ fn an_mcp_tool_is_named_without_its_server() {
     assert_eq!(short_name("mcp__"), "mcp__");
     assert_eq!(short_name("Bash"), "Bash");
 }
+
+/// The earlier turns of a session whose process came over `oso-restart` running its last leave
+/// that one under way: its call still waits for an answer, as an open ask finds it, and the
+/// stream's result folds it. Read with no process, the call is unfinished (ADR 0281).
+#[test]
+fn the_last_earlier_turn_goes_on_while_a_carried_process_runs_it() {
+    let read_past = |goes_on: bool| {
+        let mut rows = Rows::new(PathBuf::from("/w"));
+        if goes_on {
+            rows.turn_goes_on(true);
+        }
+        let mut line = call("a", "Bash");
+        line["message"]["role"] = json!("assistant");
+        let call = super::super::super::wire::transcript::said(
+            line.to_string().as_bytes(),
+            super::super::super::wire::transcript::Shows::Message,
+        );
+        let prompt = Said::Prompt {
+            images: Default::default(),
+            text: "One".into(),
+            uuid: None,
+        };
+        rows.past_at(vec![prompt, call.unwrap().unwrap()], &[], true);
+        rows
+    };
+    assert!(read_past(false).waiting_call("a").is_none());
+    let mut rows = read_past(true);
+    assert_eq!(
+        rows.waiting_call("a").map(|tool| tool.name.as_str()),
+        Some("Bash")
+    );
+    read(&mut rows, &answer("a"));
+    read(&mut rows, &text("m2", "Done."));
+    read(&mut rows, &result(4_000));
+    let text = shown(&rows);
+    assert!(text.contains("〉 One\n\n▸ Worked"), "{text}");
+    // The next read is as before.
+    rows.past_at(Vec::new(), &[], false);
+    assert!(!rows.goes_on);
+}

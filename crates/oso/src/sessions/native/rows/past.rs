@@ -127,6 +127,11 @@ impl Rows {
                 changes.add(change);
             }
         }
+        // A process that came over `oso-restart` runs the last on: its calls wait still, and
+        // its result folds it (ADR 0281).
+        if std::mem::take(&mut self.goes_on) {
+            return changes.into_iter().collect();
+        }
         // No process runs them now.
         for change in self.unfinish_turn() {
             changes.add(change);
@@ -136,6 +141,12 @@ impl Rows {
             changes.add(change);
         }
         changes.into_iter().collect()
+    }
+
+    /// Whether the next read of the earlier turns leaves the last one under way, as a process
+    /// that came over `oso-restart` runs it on (ADR 0281); a turn's end forgets it.
+    pub fn turn_goes_on(&mut self, on: bool) {
+        self.goes_on = on;
     }
 
     /// Notes whose the session's first message is when an agent's tool started it, for the

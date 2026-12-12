@@ -144,6 +144,13 @@ pub fn add(state: &mut Value, entries: Vec<Value>) {
     }
 }
 
+/// What this build says of itself as `native_pipes`, in `oso-restart`'s hello and `oso dev`'s
+/// `version`: 1, as it takes running native sessions over with their pipes, on Unix only, where
+/// a carried process's pipes can be read (ADR 0281); nothing elsewhere.
+pub fn native_pipes() -> Option<u64> {
+    cfg!(unix).then_some(1)
+}
+
 /// Which carried sessions' pipes one `take-pipes` line, or one `hand-over-pipes` or
 /// `import-pipes` request, names: entries `first` to `first + count`, at least one and at
 /// most [`super::pair::SESSIONS_A_LINE`].
