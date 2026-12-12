@@ -249,7 +249,11 @@ fn a_session_comes_back_only_where_it_was() {
         judge(&root, &scratch.root, Some(&state), &connect)
     };
     assert_eq!(again(at), Ok(Some(at)));
-    let elsewhere = (at.directory.0, at.directory.1 + 1);
+    // Neither the directory nor its repository, whose `.git` is often the next inode.
+    let elsewhere = (1..)
+        .map(|n| (at.directory.0, at.directory.1 + n))
+        .find(|id| *id != at.directory && Some(*id) != at.repository)
+        .unwrap();
     for place in [
         Place {
             directory: elsewhere,
