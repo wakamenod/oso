@@ -163,6 +163,8 @@ impl App {
 
     /// Has every exported terminal read again, and forgets their masters here.
     pub(in crate::app) fn resume_terminals(&mut self) {
+        // The native sessions an export paused go on with them (ADR 0281).
+        self.resume_paused_natives();
         if let Some(exporting) = self.handover.going.exporting.take() {
             let _ = exporting
                 .reply

@@ -57,6 +57,7 @@ mod composer;
 mod control;
 mod drawing;
 mod end;
+mod going;
 mod holds;
 mod interrupting;
 mod keys;
@@ -160,6 +161,8 @@ pub(in crate::app) struct NativeSessions {
     usage: usage_view::UsageView,
     /// Each session's `*btw: NAME*`, and the session a side question is read for (ADR 0239).
     side: side::Floats,
+    /// The sessions a restart carries running, in the instance going (ADR 0281).
+    going: going::Going,
 }
 
 /// A native session's buffer, rows and process.
@@ -460,7 +463,7 @@ impl App {
             Out::Past(past) => self.native_past(key, *past),
             // A call's request, with what it shows made on the reader's thread (ADR 0195).
             Out::Asked(requested) => self.native_asked(key, *requested),
-            Out::Paused { .. } => self.native_paused(key),
+            Out::Paused { rest, kept } => self.native_paused(key, rest, *kept),
             Out::Ended { status, stderr } => {
                 let status = self.carried_end(key, status);
                 if self.hosting.natives.remotes.ending.remove(&key) {

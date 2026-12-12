@@ -276,6 +276,15 @@ impl ModeState {
         self.shown().filter(|_| self.heard)
     }
 
+    /// The mode the process that runs now said it is in, if it is one: what a process carried
+    /// over `oso-restart` has (ADR 0281), never the next start's.
+    pub fn in_force_mode(&self) -> Option<PermissionMode> {
+        match self.said {
+            Some(Said::Mode(mode)) if self.heard => Some(mode),
+            _ => None,
+        }
+    }
+
     /// Whether the process that runs now said a mode that cannot be shown.
     pub fn unshown(&self) -> bool {
         self.heard && self.said.is_none()

@@ -132,7 +132,8 @@ fn in_a_worktree(flow: &Flow) -> (App, String, PathBuf) {
 /// As [`in_a_worktree`], the session started with `model`, if given; and its first run and the
 /// question asked.
 fn in_a_worktree_with(flow: &Flow, model: Option<&str>) -> (App, String, PathBuf, (Run, String)) {
-    let (mut app, _) = flow.start();
+    // A restart ends the session first and resumes it (ADR 0281, section 6).
+    let (mut app, _) = flow.start_with(&[("OSO_DEV_NO_NATIVE_PIPES", "1".as_ref())]);
     app.run_command("claude", None).unwrap();
     let run = run_in(flow, &flow.repo);
     let mut bridge = Bridge::start(flow, &run);

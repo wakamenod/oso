@@ -116,7 +116,11 @@ impl Flow {
         let mut app = App::start_with_config_and_env(
             &self.project,
             &self.config,
-            &[("HOME", home.as_os_str())],
+            // A restart ends the sessions first and resumes them (ADR 0281, section 6).
+            &[
+                ("HOME", home.as_os_str()),
+                ("OSO_DEV_NO_NATIVE_PIPES", "1".as_ref()),
+            ],
         );
         app.wait_until_ready();
         app
@@ -558,6 +562,7 @@ mod answers;
 mod card_focus;
 mod cards;
 mod carried;
+mod carried_idle;
 mod compose;
 mod composed;
 mod follow;

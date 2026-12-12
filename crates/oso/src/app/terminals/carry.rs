@@ -84,11 +84,12 @@ pub(crate) enum CarryEvent {
 
 impl App {
     /// `export-state` with terminals: the state, once every running terminal has written
-    /// its own, for the new instance reading `library`. Only the parent may ask. Returns the
+    /// its own, for the new instance reading `library`, and every native session it carries
+    /// has paused, if it said `native_pipes` (ADR 0281). Only the parent may ask. Returns the
     /// reply if it is ready now.
     pub(in crate::app) fn export_with_terminals(
         &mut self,
-        library: &str,
+        (library, native_pipes): (&str, bool),
         parent: bool,
         reply: mpsc::Sender<Reply>,
     ) -> Option<(mpsc::Sender<Reply>, Reply)> {
@@ -98,6 +99,9 @@ impl App {
         self.resume_terminals();
         let carried: Vec<BufferId> = self.editor.running_terminals().collect();
         if let Err(why) = self.terminals_may_go(&carried) {
+            return Some((reply, Err(why)));
+        }
+        if let Err(why) = self.natives_for_export(native_pipes) {
             return Some((reply, Err(why)));
         }
         // As `export-state` without terminals saves them: what oso-restart always asks.
@@ -179,6 +183,7 @@ impl App {
     /// Takes what the terminals' threads and the base64 thread sent for the export waiting,
     /// and replies once it is all there, or once something fails.
     pub(in crate::app) fn carry_terminals(&mut self) {
+        let natives_paused = self.natives_paused();
         let Some(exporting) = self.handover.going.exporting.as_mut() else {
             return;
         };
@@ -212,7 +217,7 @@ impl App {
             };
             return self.export_failed(why);
         }
-        if !exporting.asked.is_empty() {
+        if !exporting.asked.is_empty() || !natives_paused {
             return;
         }
         if let Some(why) = self.exported_fault() {
@@ -303,12 +308,17 @@ impl App {
     }
 
     /// Replies to the export waiting with the state and its terminals.
-    fn export_done(&mut self, items: Vec<Item>) {
+    fn export_done(&mut self, mut items: Vec<Item>) {
         let Some(mut exporting) = self.handover.going.exporting.take() else {
             return;
         };
-        // The state now, the kills filling what the texts and the terminals leave.
-        let taken = items.iter().map(Item::len).sum();
+        let natives = match self.natives_to_carry() {
+            Ok(natives) => natives,
+            Err(why) => return self.export_given_up(exporting, items, why),
+        };
+        // The state now, the kills filling what the texts, the terminals and the native
+        // sessions leave.
+        let taken = items.iter().chain(natives.items()).map(Item::len).sum();
         let (mut state, mut texts) = match self.export_texts(Some((&exporting.carried, taken))) {
             Ok(exported) => exported,
             Err(why) => return self.export_given_up(exporting, items, why),
@@ -340,6 +350,8 @@ impl App {
             pieces::drop_later((texts, carried));
             return self.export_given_up(exporting, items, why);
         }
+        // The native sessions' items follow the terminals'.
+        natives.add(&mut state, first, &mut items);
         let lengths: Vec<Value> = items.iter().map(|item| json!(item.len())).collect();
         if let Some(all) = state["items"].as_array_mut() {
             all.extend(lengths);
@@ -399,6 +411,7 @@ impl App {
     fn export_given_up(&mut self, exporting: Exporting, items: Vec<Item>, why: String) {
         let _ = exporting.reply.send(Err(why));
         self.resume_carried(&exporting.carried);
+        self.resume_paused_natives();
         pieces::drop_later((exporting, items));
     }
 

@@ -182,6 +182,12 @@ its background work go on. `--resume` stays only as the fallback.
   take a running session over: oso-restart waits for claude: NAME to be idle". Once idle, it
   restarts the way of today (part 4c): ends, carries `native_resumes`, and the new one resumes.
   With no native session running, it restarts at once.
+  - *Amended 2026-12-12 (`oso dev`'s order; the author's choice):* `oso dev`'s supervisor asks
+    the new instance's `version` before the export, and a new instance that does not say
+    `native_pipes` gets the sessions as today, without the wait for idle: the export carries
+    none running, the exit ends them, and the state resumes them (part 4c under `oso dev`).
+    A turn under way then ends with the old instance, as it does today. Only `oso-restart`'s
+    pair waits for idle.
 - **An older instance going** never carries pipes: the new instance reads `native_resumes` as
   today.
 - **Something fails before the new instance holds the pipes** (it does not start, refuses the
@@ -497,6 +503,54 @@ it changes nothing in use yet: the export reads no flag and writes no `native_ca
   (`control`) is read again, and with none, the CLI's own answer, if it comes on the stream, is
   still taken by its fixed id, after the wait too. With none in 10 s, tier 2 is off, as in the
   instance before.
+
+## Step 5b-1, as built: the instance going carries its sessions
+
+Built on 2026-12-12. Step 5b is two PRs: 5b-1 carries the sessions, with the restart's holds
+unchanged, so that each one carried is idle; 5b-2 narrows the holds (section 3) and has the
+skew fallback wait for idle.
+
+- **The reader keeps the CLI's lines** (`sessions/stream/kept.rs`): the last `system/init`
+  line, the answer to `initialize`, and the main thread's last `TodoWrite` call with its result
+  (question 1 (a)). It hands them on with the pause, as `rest` goes.
+- **The pause is part of the terminals' export** (`export_with_terminals`), which both orders
+  ask for whenever the new instance has a terminal library, as every build that says
+  `native_pipes` does. Each session that would resume (section 2) pauses, and the export
+  replies once every terminal has written its state and every stream has paused, within the
+  same 8 s. It refuses, and the restart stays, if one is starting, if its mode is changing,
+  if a request of its waits for an answer, or past 64 sessions.
+- **The entry** (`app/sessions/hosting/native/going.rs`): the mode the process said, never the
+  next start's (`ModeState::in_force_mode`); the process's id and start time, and the bridge's
+  slot; the turn, under way as the buffer is busy; the kept lines, the texts sent and not
+  replayed, and `rest`, as items after the terminals'; the next request id; background as 0 or
+  1, the count the editor keeps being a flag. No ask, as none waits, and no `ran_ms`. The items
+  are read as the terminals' are: by the parent only.
+- **`hand-over-pipes`** gives close-on-exec copies of the paused pipes, of the latest export
+  and its generation, to the parent or the pair only. An `exit` with a generation is refused,
+  and every stream goes on, if a session the export carried was not handed over. The exit's kill
+  leaves out each one handed over, and does not tell it it is off (ADR 0181): its process runs on
+  in the new instance, and this one's copies close as it exits.
+- **A restart that stays here**, at any point after the pause, has each paused stream go on
+  where it stopped, as the terminals read again (`resume_terminals`).
+- **`oso-restart` no longer ends the sessions before its thread starts** on Unix. If the new
+  instance does not say `native_pipes`, the export refuses with a fixed reason, and the
+  restart starts again at once, ending the sessions first and resuming them in the new
+  instance (part 4c): in 5b-1 they are idle, as the holds are part 4b's. Where this build
+  says no `native_pipes` (not Unix, or a dev build with `OSO_DEV_NO_NATIVE_PIPES`), it ends
+  them first from the start, as its new instance will not say it either. A dev build's hook
+  makes the hello and `version` say nothing, so the end-to-end flows of part 4c test that way
+  unchanged, with no new instance started and stopped first.
+- **What it found.** `oso-restart` writes the records the new instance reads before it starts
+  it, and that write killed every native session's process, as the exit's does: harmless while
+  they had ended first, but a carried one was gone before the export. While a restart that
+  carries them starts, that write kills none; the exit's still kills each one not handed over.
+  The mark that keeps them is set for that write alone and cleared before the new instance is
+  started, so a spawn that fails or a restart that stays leaves them running here, and a later
+  exit kills them as before.
+- **End to end** (`sessions::native::carried_idle`): an idle session over a real
+  `oso-restart` keeps its process (the same id, still running, no second start), the next
+  message goes to it and its answer is drawn, and its transcript is drawn again before the note
+  that it was carried. Step 6 has the others.
 
 ## Changes to accepted ADRs
 

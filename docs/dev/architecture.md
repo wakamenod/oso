@@ -1600,8 +1600,9 @@ again within the import, or once the record of sessions is read (part 4c-2, `win
 A native session's stream can pause, and be adopted by the instance that takes it over
 ([ADR 0281](adr/0281-native-sessions-carried-over-oso-restart.md), step 3): its writer writes
 what waits, then its readers stop between lines (`sessions/stream/pause.rs`), and the process it
-adopts is known by its id and start time (`sessions/stream/process.rs`). The restart does not
-use it yet.
+adopts is known by its id and start time (`sessions/stream/process.rs`). The reader keeps the
+CLI's own lines the new instance reads again (`sessions/stream/kept.rs`), and hands them on with
+the pause. `oso-restart` pauses each native session that runs (step 5b-1).
 
 When the window gains focus, a thread of `carry::notice` looks at the binary's path off the UI
 thread. Once the file there is not the one this instance started from (device, inode,
@@ -1674,16 +1675,19 @@ Full details are in [`security.md`](security.md).
     Only the instance's parent gets terminals. A hosted session keeps its id, space and
     baseline, and its bridge finds the new instance through the `<pid>-follows` record
     beside its socket.
-  - The pipes of native sessions whose `claude -p` runs are to go the same way
-    ([ADR 0281](adr/0281-native-sessions-carried-over-oso-restart.md), step 4): after the
+  - The pipes of native sessions whose `claude -p` runs go the same way
+    ([ADR 0281](adr/0281-native-sessions-carried-over-oso-restart.md), steps 4 and 5b): after the
     masters, at most 21 sessions' a request (`hand-over-pipes`, then `import-pipes` before
     `import-terminals`), with `native_carried[]` in the state, and only to a new instance that
     says `native_pipes`. Over `oso-restart`'s pair they go as `take-pipes` lines. The new
     instance takes each session over (`app/sessions/hosting/native/adopt.rs`): its transcript
     read again, then its stream where the instance before stopped, its cards made again from
     the CLI's own lines; one that fails a check is resumed instead. On Unix, the new
-    instance's hello and `version` say `native_pipes`; no instance carries a session until
-    step 5b.
+    instance's hello and `version` say `native_pipes`. The instance going pauses each session
+    within the terminals' export, writes its entry, hands over copies of its pipes and leaves
+    its process out of the exit's kill (`app/sessions/hosting/native/going.rs`). A new instance
+    that does not say `native_pipes` gets the sessions ended and resumed: under `oso-restart`,
+    the restart starts again and ends them first.
   - The same state and order carry the installed oso over `oso-restart`; see "Restarting the
     installed oso" above.
 - **Control socket:** agents can send keys, run commands, read state and take
