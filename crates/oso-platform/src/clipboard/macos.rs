@@ -12,6 +12,9 @@
 //! Nothing is read from a pasteboard marked concealed, and an image read while another app
 //! wrote the pasteboard is dropped, as it may not be the one the concealed check saw.
 //!
+//! Clearing empties the general pasteboard with `clearContents`, which leaves it holding no
+//! item at all, rather than writing empty text (ADR 0283).
+//!
 //! Whether it carries a type is asked of its list of types alone, which the pasteboard server
 //! keeps: no app is asked for what it promised, and nothing is read (ADR 0175).
 //!
@@ -143,6 +146,16 @@ impl Backend for Pasteboard {
                     .types()
                     .is_some_and(|types| types.containsObject(&name)),
             )
+        })
+    }
+
+    fn clear(&mut self) -> Option<i64> {
+        autoreleasepool(|_| {
+            // It returns the change count after it.
+            NSPasteboard::generalPasteboard()
+                .clearContents()
+                .try_into()
+                .ok()
         })
     }
 }

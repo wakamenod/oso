@@ -1,6 +1,6 @@
 # 0074. The kill ring and the clipboard
 
-- Status: Accepted, amended by 0085, 0090, 0091, 0098, 0142 and 0175
+- Status: Accepted, amended by 0085, 0090, 0091, 0098, 0142, 0175 and 0283
 - Date: 2026-11-08
 
 ## Context

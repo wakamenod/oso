@@ -23,6 +23,13 @@
 //! TIFF, which macOS apps often put there alone. Its bytes are copied, never decoded here. An
 //! image read waits up to [`GIVE_UP`] for its answer, as nothing waits on it.
 //!
+//! A write may ask to be cleared after a while, as a secret's is (ADR 0283): once that time
+//! has passed, the clipboard is emptied if its change count is still the one that write left,
+//! so a copy made since, by oso or another app, stays. Only the count is looked at, never what
+//! the clipboard holds. [`Clipboard::clear_now`] does it at once, for an exit. Neither is
+//! atomic: the system has no way to clear only if nothing changed, so a copy another app
+//! makes in the moment between the look and the clear goes too.
+//!
 //! Whether the clipboard carries a type, such as the marker an app puts beside text it pastes
 //! itself, is asked on the same worker ([`Clipboard::has_type`]): only the list of types is
 //! looked at, never what they hold, and the answer comes within [`TYPE_TIMEOUT`], as a key waits
@@ -227,6 +234,15 @@ pub enum Event {
     HasType(Option<bool>),
     /// A read did not return within [`GIVE_UP`]; a new worker has taken over.
     NotAnswering,
+    /// What became of the clear the write `id` asked for, when its time came or on
+    /// [`Clipboard::clear_now`] (ADR 0283).
+    Cleared {
+        /// The id the host gave the write.
+        id: u64,
+        /// The clipboard still held that write and was emptied. False if anything wrote it
+        /// since, or this system has no clipboard to clear.
+        cleared: bool,
+    },
 }
 
 /// What a backend found on reading.
@@ -260,6 +276,8 @@ trait Backend {
     /// Whether the clipboard carries the type `name`, looking at its list of types alone; `None`
     /// with no clipboard.
     fn has_type(&mut self, name: &str) -> Option<bool>;
+    /// Empties the clipboard. Returns the change count after it.
+    fn clear(&mut self) -> Option<i64>;
 }
 
 /// Text a write computes on the backend's thread, so that joining it costs the UI thread
@@ -329,13 +347,26 @@ impl Clipboard {
     /// Puts the text `text` makes on the clipboard, marked concealed if `concealed`, and
     /// reports [`Event::Written`] with `id`. Writes happen in order, and one not yet
     /// started when a newer one comes is dropped, with no report.
-    pub fn write(&self, id: u64, concealed: bool, text: MakeText) {
+    ///
+    /// With `clear_after`, the clipboard is emptied that long after the write if it still
+    /// holds it, and [`Event::Cleared`] says whether it did (ADR 0283). A newer write that
+    /// reaches the clipboard drops the clear with no report, as the clipboard no longer
+    /// holds this one.
+    pub fn write(&self, id: u64, concealed: bool, clear_after: Option<Duration>, text: MakeText) {
         // A send fails only once the threads have ended, with the process.
         let _ = self.messages.send(Message::Write(WriteJob {
             id,
             concealed,
+            clear_after,
             text,
         }));
+    }
+
+    /// Empties the clipboard at once if it still holds the write `id`, which asked to be
+    /// cleared, after any write before this call, and reports [`Event::Cleared`] with `id`
+    /// (ADR 0283). For an exit, which waits on the answer for a moment.
+    pub fn clear_now(&self, id: u64) {
+        let _ = self.messages.send(Message::ClearNow(id));
     }
 
     /// Reads the clipboard, and reports [`Event::Read`] within [`READ_TIMEOUT`].
@@ -380,5 +411,7 @@ fn system() -> Box<dyn Backend + Send> {
     Box::new(none::NoClipboard)
 }
 
+#[cfg(test)]
+mod clear_tests;
 #[cfg(test)]
 mod tests;

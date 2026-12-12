@@ -308,6 +308,13 @@ and so do a zoom and a review's layout. Moving the cursor or selecting another w
 change. The layouts are not kept over a quit or a restart. The keys work in a terminal too; to
 send them to its program, type `C-q C-c <left>`.
 
+A copy or kill from a file that may hold secrets (such as `.env` or a `.pem` key), from a terminal
+while it asks for a password, or from text yanked from one, goes to the clipboard marked
+concealed, which clipboard managers that honour the marker leave out of their history. 45
+seconds later oso clears it from the clipboard, if nothing was copied since, and says "Cleared
+the secret copy from the clipboard". Quitting or restarting oso clears it at once. `C-y` in oso
+still yanks it from the kill ring.
+
 ### The mouse
 
 A click on a window's text moves the cursor there. A drag selects the text from where you

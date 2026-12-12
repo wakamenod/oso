@@ -966,7 +966,9 @@ an ASCII one.
   clipboard only on a yank, on its own thread, and while a dictation's text is due looks only
   at its list of types, to drop TypeWhisper's own Command-V
   ([ADR 0175](adr/0175-dictation-through-typewhisper.md)). A kill from a buffer that may hold secrets
-  goes there marked concealed for clipboard managers, never shows over the socket, and
+  goes there marked concealed for clipboard managers, is cleared from it after 45 s if the
+  clipboard's change count says it still holds that copy, and at once on an exit
+  ([ADR 0283](adr/0283-clearing-a-secret-copy-from-the-clipboard.md)), never shows over the socket, and
   makes the buffer it is yanked into secret, also after a round trip through another app;
   query-replace and `insert` refuse a text it was yanked into unless the buffer counts as secret,
   a brief or a commit's or pull request's message that it was put in is not sent, committed
@@ -1051,7 +1053,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   A write without that takes the place of the program's last such write while it is still the
   newest kill, so a program cannot push out the person's kills. One that comes while the program
   reads a password is secret ([ADR 0120](adr/0120-the-terminal.md), "OSC 52 writes and links, as
-  amended").
+  amended"), and is cleared from the clipboard as any secret copy is
+  ([ADR 0283](adr/0283-clearing-a-secret-copy-from-the-clipboard.md)).
 - Sequences that echo data back, such as title reporting, OSC 50 and `DECRQSS`, are disabled. Window
   moves and resizes are denied.
 - OSC 8 hyperlinks, URLs and `path:line` show the real target before opening: a plain `https`

@@ -218,9 +218,10 @@ impl App {
     }
 
     /// Ends the event loop, as this instance has agreed to, so that nothing is written: once
-    /// the tangles the person's saves started have ended (ADR 0228, step 7).
+    /// the tangles the person's saves started have ended (ADR 0228, step 7), and a secret copy
+    /// on the clipboard has been cleared or a moment has passed (ADR 0283).
     pub(super) fn go(&mut self, event_loop: &Loop<'_>) {
-        if self.tangles_hold_exit() {
+        if self.tangles_hold_exit() || self.clipboard_holds_exit() {
             if let Some(view) = &self.view {
                 view.window.set_visible(false);
             }
@@ -241,6 +242,9 @@ impl App {
     /// running now may or may not finish, and nobody can tell, so its buffer gets a copy too.
     pub(super) fn ending(&mut self) {
         self.emergency.on_exit();
+        // A secret copy on the clipboard, if no agreed exit cleared it, as the OS ends oso
+        // (ADR 0283).
+        self.clear_secret_copy_now();
         // The sessions, spaces and recent files changed last are written before the process goes
         // (ADR 0121, ADR 0148).
         self.flush_records();
@@ -272,13 +276,17 @@ impl App {
     /// Whether this instance has agreed to go. Nothing that could still be lost with the
     /// process may be accepted from then on.
     pub(super) fn is_leaving(&self, event_loop: &Loop<'_>) -> bool {
-        event_loop.exiting() || self.leaving.is_under_way() || self.tangle_exit_deadline().is_some()
+        event_loop.exiting()
+            || self.leaving.is_under_way()
+            || self.tangle_exit_deadline().is_some()
+            || self.clipboard_exit_deadline().is_some()
     }
 
     /// Acts on a save that has held an exit for too long.
     pub(super) fn check_leaving(&mut self, event_loop: &Loop<'_>) {
         self.answer_session_end(event_loop);
         self.exit_after_tangles(event_loop);
+        self.exit_after_clipboard(event_loop);
         match self.leaving.check_deadline(&self.editor, Instant::now()) {
             None | Some(AfterSave::KeepWaiting) => {}
             Some(AfterSave::Exit) => {
