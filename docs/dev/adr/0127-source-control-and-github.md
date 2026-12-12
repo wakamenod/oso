@@ -200,8 +200,9 @@ model (Q5):
 - **`b` branch menu:** `b` checkout (completing local branches, then remote ones, which create a
   tracking branch), `c` create here or at a revision, `n` create without checkout, `m` rename,
   `k` delete. Deleting runs `git branch -d`; a branch that is not merged asks again, naming the
-  commits only it holds, before `git branch -D`. A branch checked out in a worktree is refused,
-  pointing at `worktree-remove`.
+  commits only it holds, before a forced delete (`git update-ref -d` with the tip the question
+  saw since 2026-12-13; see "Follow-up: a forced branch delete git refuses once moved"). A
+  branch checked out in a worktree is refused, pointing at `worktree-remove`.
 - **`P` push menu:** `p` push to the push remote, `u` to the upstream (setting it when there is
   none), `e` elsewhere; switch `-f` for `--force-with-lease` with the expected tip given, which
   asks, naming the remote commits it would drop (`git log HEAD..REMOTE/BRANCH`). Never `--force`.
@@ -1155,7 +1156,8 @@ deleting a remote's branch (Q8).
   status shows no branches (the graph, step 4, will). (2) `z i` (the index alone) and `z w`
   (the work tree alone) are not here. (3) Checking out a remote's branch whose local name exists
   is left to git, which refuses it. (4) The milliseconds between finding a stash's selector and
-  git's pop or drop, and between a forced delete's tip check and `git branch -D`, are left open.
+  git's pop or drop, and between a forced delete's tip check and `git branch -D`, are left open
+  (the latter closed since; see "Follow-up: a forced branch delete git refuses once moved").
   (5) A checkout runs the repository's `post-checkout` hook and filters, as git's own does.
 - **Library items** (approved): `editor::{StashAction, BranchAction}`, `GitRequest::{Stash,
   Branch}`.
@@ -1620,6 +1622,35 @@ it, but would leave the repository's hooks out. The idea is romacs's
   a rewording after an agent's commit, a rewording and a new commit on another branch, a squash
   whose commit an agent rewrote, a squash after a fixup on top, which runs, and an amend whose
   hook lands a commit, which git fails and the run says as a move of `HEAD`.
+
+### Follow-up: a forced branch delete git refuses once moved
+
+A forced delete read the branch's tip, compared it with the one its question named, then ran
+`git branch -D`: a commit landing on the branch between the two was dropped with it. It now runs
+`git update-ref -d refs/heads/NAME TIP`, with the tip the question saw, as a tag's delete does
+(step 3c): git refuses it once the branch is elsewhere, and the echo area says "NAME moved since
+the question: b k asks again". A delete that needs no question still runs `git branch -d`.
+
+`update-ref` knows nothing of branches, so what `git branch -D` did beside the delete is oso's
+now:
+
+- Just before git runs, the run thread refuses a branch a worktree has checked out, the one
+  here included, as the plan does, and one a worktree's rebase or bisect started from: the
+  `head-name` of `rebase-merge` or `rebase-apply`, or `BISECT_START`, in the main repository's
+  git directory or a linked worktree's. A checkout between that look and git's run is left
+  open, as it is in `git branch -D`.
+- Once the delete went well, `git config --remove-section branch.NAME` drops the branch's
+  upstream and the like, with the plain git; a branch with no section is left as it is.
+
+The idea is romacs's (<https://github.com/romacs-org/romacs>, GPL; read for ideas only, none of
+its code copied).
+
+- **Library items:** none.
+- **Tests:** the delete's arguments, the configuration's section, a rebase's and a bisect's
+  branch, and the moved branch's words; on a real repository, a forced delete git refuses once
+  the branch moved, one that goes and takes its section with it, and one refused as it runs
+  while a worktree checked the branch out, a linked worktree rebases it or a bisect started
+  from it.
 
 ### Step 3c: stash parts, a local merge, and tags
 

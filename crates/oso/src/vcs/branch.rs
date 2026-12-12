@@ -13,7 +13,12 @@
 //! - A branch checked out in a worktree is not deleted: git refuses it, and oso says so first,
 //!   pointing at `worktree-remove` (Q8).
 //! - Deleting runs `git branch -d`; one that is not merged asks first, naming the commits only
-//!   it holds, at most [`super::remote::MAX_DROPPED`], before `git branch -D`.
+//!   it holds, at most [`super::remote::MAX_DROPPED`], then runs `git update-ref -d` with the
+//!   tip the question saw, so that git itself refuses once the branch moved, and drops the
+//!   branch's section of the configuration, as `git branch -D` would.
+//! - `update-ref` does not refuse a branch in use, as `git branch -D` does: oso refuses one
+//!   checked out in a worktree, and one a worktree's rebase or bisect started from
+//!   ([`held_by`]), just before it runs.
 
 use oso_core::editor::row_text;
 
@@ -52,7 +57,7 @@ pub(crate) enum BranchRun {
     },
     /// Rename `old` to `new`.
     Rename { old: String, new: String },
-    /// Delete `name`, with `-D` while it is still on `tip` if that is given.
+    /// Delete `name`; forced, while it is still on `tip`, if that is given.
     Delete { name: String, tip: Option<String> },
     /// Check out the commit `id`, detached, from a graph after a question (step 4b).
     Detach { id: String },
@@ -67,7 +72,8 @@ impl BranchRun {
             Self::Checkout { name, .. } => format!("git switch {name}"),
             Self::Create { name, .. } => format!("git branch {name}"),
             Self::Rename { old, .. } => format!("git branch --move {old}"),
-            Self::Delete { name, .. } => format!("git branch --delete {name}"),
+            Self::Delete { name, tip: None } => format!("git branch --delete {name}"),
+            Self::Delete { name, tip: Some(_) } => format!("git update-ref -d refs/heads/{name}"),
             Self::Detach { id } => format!("git switch --detach {}", short(id)),
             Self::Merge(plan) => plan.title(),
         }
@@ -185,10 +191,55 @@ pub(crate) fn rename_args(old: &str, new: &str) -> Vec<String> {
     vec!["branch".into(), "--move".into(), old.into(), new.into()]
 }
 
-/// What deleting `name` runs, with `-D` if `force`.
-pub(crate) fn delete_args(name: &str, force: bool) -> Vec<String> {
-    let flag = if force { "-D" } else { "-d" };
-    vec!["branch".into(), flag.into(), name.into()]
+/// What deleting `name` runs: `git branch -d`, or with `tip`, the commit its question saw,
+/// `git update-ref -d`, which git refuses once the branch is elsewhere.
+pub(crate) fn delete_args(name: &str, tip: Option<&str>) -> Vec<String> {
+    match tip {
+        None => vec!["branch".into(), "-d".into(), name.into()],
+        Some(tip) => vec![
+            "update-ref".into(),
+            "-d".into(),
+            format!("refs/heads/{name}"),
+            tip.into(),
+        ],
+    }
+}
+
+/// What drops `name`'s section of the configuration (its upstream, its merge and the like)
+/// once a forced delete went well, as `git branch -D` does.
+pub(crate) fn section_args(name: &str) -> Vec<String> {
+    vec![
+        "config".into(),
+        "--remove-section".into(),
+        format!("branch.{name}"),
+    ]
+}
+
+/// Whether a worktree's rebase or bisect started from `branch`, by what git keeps in that
+/// worktree's directory: `head_name`, a rebase's `head-name` (`refs/heads/NAME`), or
+/// `bisect_start`, `BISECT_START` (the branch's short name, or an id). `git branch -D` refuses
+/// such a branch; `update-ref` does not.
+pub(crate) fn held_by(branch: &str, head_name: &[u8], bisect_start: &[u8]) -> bool {
+    let line = |bytes: &[u8]| -> Option<String> {
+        let text = std::str::from_utf8(bytes).ok()?;
+        Some(text.lines().next().unwrap_or("").trim_end().to_owned())
+    };
+    line(head_name).is_some_and(|at| at == format!("refs/heads/{branch}"))
+        || line(bisect_start).is_some_and(|at| at == branch)
+}
+
+/// Why `branch` is not deleted while a worktree's rebase or bisect started from it.
+pub(crate) fn held(branch: &str) -> String {
+    format!("{branch} is being rebased or bisected in a worktree: finish or abort that first")
+}
+
+/// What the echo area says once the forced delete of `branch`, called `title`, failed with
+/// `output`: a branch that moved since the question says so.
+pub(crate) fn delete_failed(branch: &str, title: &str, output: &str) -> String {
+    if output.contains("cannot lock ref") {
+        return format!("{branch} moved since the question: b k asks again");
+    }
+    failed(title, output)
 }
 
 /// Refuses a start that git could read as an option or that holds a control character.

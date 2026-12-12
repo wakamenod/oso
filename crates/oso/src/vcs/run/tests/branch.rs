@@ -1,6 +1,7 @@
 //! A repository's run thread over branches: the list a prompt is given, checking out a local
 //! branch and a remote's, making one at a start, renaming, a delete that is merged, one that
-//! asks first and is refused once the branch moved, and one checked out in a worktree.
+//! asks first and is refused once the branch moved, one checked out in a worktree, and a forced
+//! one refused as it runs while the branch is checked out, rebased or bisected.
 //!
 //! Must not depend on: `app`, `dispatch` or winit.
 
@@ -173,20 +174,31 @@ fn a_merged_branch_deletes_and_one_not_merged_asks_and_is_refused_once_moved() {
         name: "own".into(),
         tip: Some(tip),
     };
+    let moved = text(&repo, &["rev-parse", "own"]);
     ask(&runner, delete(tip));
     let (end, _, _) = until_end(&got);
     assert!(
-        matches!(&end, RunEnd::Refused(why) if why.contains("moved")),
+        matches!(&end, RunEnd::Failed { said, .. } if said == "own moved since the question: b k asks again"),
         "{end:?}"
     );
+    assert_eq!(text(&repo, &["rev-parse", "own"]), moved);
     let Ok(DeletePlan::Unmerged { tip, dropped }) = planned(&runner, &got, "own") else {
         panic!("not merged");
     };
     assert_eq!(dropped.map(|(_, count)| count), Some(2));
-    ask(&runner, delete(tip));
+    // Its section of the configuration goes with it, as `git branch -D` drops it.
+    repo.git(&["config", "branch.own.description", "kept"]);
+    ask(&runner, delete(tip.clone()));
     let (end, output, _) = until_end(&got);
     assert_eq!(end, RunEnd::Done, "{output}");
-    assert!(output.contains("$ git branch -D own"), "{output}");
+    assert!(
+        output.contains(&format!("$ git update-ref -d refs/heads/own {tip}")),
+        "{output}"
+    );
+    let (gone, _) = repo.git_ran(&["rev-parse", "--verify", "--quiet", "refs/heads/own"]);
+    assert!(!gone, "the branch is gone");
+    let (section, _) = repo.git_ran(&["config", "--get", "branch.own.description"]);
+    assert!(!section, "its section is gone");
     // The one checked out here is refused.
     let refused = planned(&runner, &got, "main").unwrap_err();
     assert!(refused.contains("checked out here"), "{refused}");
@@ -207,6 +219,52 @@ fn a_branch_checked_out_in_a_worktree_is_not_deleted() {
     let (runner, got) = runner(&repo);
     let refused = planned(&runner, &got, "side").unwrap_err();
     assert!(refused.contains("worktree-remove"), "{refused}");
+}
+
+#[test]
+fn a_forced_delete_is_refused_as_it_runs_while_the_branch_is_in_use() {
+    let repo = repo("branch-in-use");
+    repo.git(&["checkout", "-q", "-b", "own"]);
+    change(&repo, "b\n", "only here");
+    repo.git(&["checkout", "-q", "main"]);
+    let (runner, got) = runner(&repo);
+    let Ok(DeletePlan::Unmerged { tip, .. }) = planned(&runner, &got, "own") else {
+        panic!("not merged");
+    };
+    let delete = || BranchRun::Delete {
+        name: "own".into(),
+        tip: Some(tip.clone()),
+    };
+    let refused = |want: &str| {
+        let (end, _, _) = until_end(&got);
+        assert!(
+            matches!(&end, RunEnd::Refused(why) if why.contains(want)),
+            "{end:?}"
+        );
+    };
+    // A worktree checks it out after the question.
+    let other = crate::git::for_git(&repo.dir.join("wt"));
+    let other = other.to_str().unwrap();
+    repo.git(&["worktree", "add", "-q", other, "own"]);
+    ask(&runner, delete());
+    refused("worktree-remove");
+    repo.git(&["worktree", "remove", "--force", other]);
+    // A rebase in a linked worktree, and a bisect here, started from it, as git keeps them.
+    repo.git(&["worktree", "add", "-q", "--detach", other, "main"]);
+    let linked = repo.root.join(".git/worktrees/wt/rebase-merge");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("head-name"), "refs/heads/own\n").unwrap();
+    ask(&runner, delete());
+    refused("being rebased or bisected");
+    std::fs::remove_dir_all(&linked).unwrap();
+    std::fs::write(repo.root.join(".git/BISECT_START"), "own\n").unwrap();
+    ask(&runner, delete());
+    refused("being rebased or bisected");
+    std::fs::remove_file(repo.root.join(".git/BISECT_START")).unwrap();
+    assert_eq!(text(&repo, &["rev-parse", "own"]), tip);
+    ask(&runner, delete());
+    let (end, output, _) = until_end(&got);
+    assert_eq!(end, RunEnd::Done, "{output}");
 }
 
 #[test]
