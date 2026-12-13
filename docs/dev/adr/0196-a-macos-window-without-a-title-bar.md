@@ -1,6 +1,6 @@
 # 0196. A macOS window without a title bar
 
-- Status: Accepted (the author, 2026-11-29)
+- Status: Accepted (the author, 2026-11-29), amended by 0298
 - Date: 2026-11-29
 
 ## Context

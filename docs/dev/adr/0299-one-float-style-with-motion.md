@@ -1,0 +1,185 @@
+# 0299. One float style for every float, with a short motion on open
+
+- Status: Accepted (the author, 2026-12-13, through the orchestrator)
+- Date: 2026-12-13
+
+## Context
+
+The second polish item from the author's romacs comparison
+(<https://github.com/romacs-org/romacs>, prior art for the look only). There, every transient
+surface shares one radius, padding, shadow and edge, and opens with a short fade and rise.
+oso has two float looks and no motion.
+
+What oso does today (`crates/oso-render/src/scene/panel.rs:41-90`, sizes in
+`crates/oso-render/src/theme.rs:122-139`):
+
+| Look | Who uses it | Shape |
+|---|---|---|
+| **Prompt panel** (ADR 0075, 0241) | prompts, questions, the page line | radius 8 pt, a 1 pt hairline in `Face::FloatBorder`, a shadow (down 10 pt, sigma 14 pt), a lit fill `BgPrompt` (dark `#343a52`) |
+| **Bordered panel** (ADR 0076:156-158) | completion and `M-x` (`draw/float.rs:389`), date prompt, menus (`draw/menu.rs:470`), in-buffer popup (`draw/float/popup.rs:89`), hover (`draw/float/hover.rs:48`), buffer floats and **floating terminals** (`draw/float/buffer.rs:142`) | square, a 5 pt border in `PanelStyle::border`, the text's background, **no shadow**, a square selected bar |
+
+- **ADR 0202:96 says floating terminals have "the shadow".** The code draws none for a
+  bordered panel (`panel.rs:53-57`).
+- **The author chose the bordered look once.** ADR 0076:416-419 records that a centred,
+  rounded, shadowed panel with a field was turned down for "a plain list in a border, with the
+  count first". ADR 0241:170-171 later found that border "as faint as today's panel" on
+  near-black. So the layout of the list was the author's choice; the faint frame was not.
+- **Nothing animates** but the flash, which steps down in three frames on purpose: drawing a
+  frame every 16 ms raised key p99 from 2.7 to 25 ms (ADR 0105:18-24). Frames are now paced
+  by the display (ADR 0258), and a key's frame no longer waits behind another's (0258, as
+  amended).
+- **The system's "reduce motion" setting is not read** anywhere (ADR 0131:198).
+- **Over a web page,** a float is drawn over a snapshot of the page, which can take up to
+  150 ms to arrive (ADR 0206, B3c).
+
+## Decision
+
+### One style
+
+- **Every float has the same frame:** all four corners rounded at `R` = 8 pt, a 1 device-pixel
+  edge in `Face::FloatEdge`, and the shadow. A float attached to the frame's top edge keeps
+  square top corners (ADR 0075).
+- **The fill has two roles, not two looks:**
+  - **Prompts and questions** keep the lit `BgPrompt` fill the author chose (ADR 0241).
+  - **Lists, menus, popups and hover** take `BgFloat` (dark `#181a22`), one step above the
+    text's background.
+  - **Buffer floats and floating terminals** keep the text's background inside, as their rows
+    are a buffer's or a terminal's, with the same edge, radius and shadow around them.
+- **The 5 pt border goes.** The edge carries the shape on dark themes, and the shadow carries
+  it on light ones.
+- **Inside, nothing changes:** completion keeps its plain list with the count first, the
+  annotations' column and no field (ADR 0076). Only the selected bar changes: from a square bar
+  to ADR 0075's rounded band (radius 4 pt, inset 6 pt across), as the menu's chips already are.
+- **`Face::FloatEdge`:** the fill lightened in OKLab until it keeps 1.6:1 on the fill and 3:1
+  on the text's background. It is derived per theme, and a theme test checks it. In `dark` this
+  is about `#3a4058`.
+- **One `FloatStyle`** in `oso-render` replaces `PanelStyle`'s border fields and the
+  `Panel::border` flag. `Panel` gains `fill: FloatFill` (`Prompt`, `Surface`, `Content`)
+  instead.
+
+### Motion
+
+- **On open:** 100 ms, ease-out cubic. Opacity goes from 0 to 1 and the float rises 4 pt into
+  place (a `PixelGrid::moved` offset, ADR 0246).
+- **On close: none.** The float is gone in the next frame, and its input with it. A fade-out
+  would show a stale float over a buffer the closing key has just changed.
+- **What opens with motion:** prompts, completion, menus, the in-buffer popup, hover, buffer
+  floats and a floating terminal when it shows. A float that changes size or place while open
+  (completion narrowing, `C-M-p` moving a terminal) moves at once.
+- **Input never waits for motion.** The float takes keys from its first frame. A key pressed
+  during the motion ends it: the key's frame draws the float in place.
+- **Over a page,** the motion starts at the float's first frame, after the snapshot or its
+  150 ms wait. It does not start over a blank.
+- **How it is drawn:** an opacity and an offset for each float pane, applied to its rounded
+  boxes, rectangles and glyphs. There is no offscreen pass. While the opacity is under 1, the
+  text behind shows through a little, for at most 100 ms.
+- **Frames:** one deadline on the event loop's wait, as the blink of the modeline's marks
+  uses (ADR 0121), and frames at the display's pace (ADR 0258): at most 12 frames at 120 Hz.
+- **Reduced motion:** `[ui] motion = true` by default. `false` turns motion off. The macOS
+  setting "Reduce motion" turns it off too, read through a new function in
+  `oso-platform::window`. Linux and Windows read only the setting.
+
+### Shadow
+
+- **One shadow for every float:** down 10 pt, sigma 14 pt (today's prompt shadow), in the
+  palette's `Shadow`. A light theme keeps its lighter shadow.
+- Where the shadow reaches a web page that the float does not cover, the page's native view
+  hides it, as it does today. Where the float covers the page, the shadow falls on the
+  snapshot (ADR 0206, B3c).
+
+### Performance
+
+- No new pass. Each float gains one rounded box with a shadow, where the bordered ones had two
+  square boxes. The shadow's quad reaches 3 sigma (42 pt) past the float, so a large completion
+  float covers more fragments. That is on the GPU and is checked by `perf-remote`.
+- Budget: key p99 while a float opens and is typed into must stay within `just perf`'s
+  thresholds. A new perf scenario, "type into `M-x` from its first frame", is added to
+  `crates/oso/examples/perf/`. That directory is protected, so it gets its own PR.
+
+## Questions for the author (recommended answer first)
+
+1. **Which frame wins?** (a) The prompt's rounded edge and shadow for every float, and
+   completion's plain list kept inside (recommended). (b) Completion's 5 pt border for every
+   float, rounded, with a shadow. (c) Leave completion as it is, and unify only menus, popups,
+   hover and terminals on the prompt's look.
+2. **Fills:** a lit `BgPrompt` for prompts, `BgFloat` for lists and menus, and the text's
+   background for buffers and terminals (recommended); or `BgFloat` for every float.
+3. **The selected row:** a rounded band inset from the edges (recommended), or the square bar
+   across the panel.
+4. **Motion:** 100 ms fade and 4 pt rise on open, none on close (recommended); or no motion
+   at all; or romacs' 90 ms fade-out as well.
+5. **Reduced motion:** `[ui] motion`, plus the macOS setting (recommended); or the setting only.
+6. **Completion's size** (62% of the columns, 18 rows; romacs has 42% and 12): leave it out of
+   this ADR (recommended). It is taste, and it can be tried alone with two constants.
+
+### Answers (the author, 2026-12-13, through the orchestrator)
+
+1. The prompt's rounded edge and shadow for every float, with completion's plain list kept
+   inside.
+2. Fills by role: `BgPrompt` for prompts, `BgFloat` for lists and menus, the text's background
+   for buffers and terminals.
+3. A rounded band inset from the edges.
+4. 100 ms on open, none on close.
+5. `[ui] motion`, plus the macOS setting.
+6. Completion's size stays out of this ADR.
+
+## Changes to accepted ADRs
+
+- **ADR 0075:** the panel's look holds for every float, not for prompts only. Its sizes stay.
+- **ADR 0076:156-158 and 168:** completion's panel is filled with `BgFloat`, framed by the
+  shared edge, rounded, and shadowed. Its selected row is the rounded band. Its layout stays.
+- **ADR 0117:227 and 770, ADR 0193:55, ADR 0138:2035 (hover), ADR 0238's popup:** each
+  "completion's look" now means the shared style above.
+- **ADR 0202:96:** the floating terminal now has the shadow it says it has. Until this lands,
+  an erratum bullet there says the code draws none.
+- **ADR 0241:** unchanged but for the motion. Its fill is the prompt role's fill.
+
+## REVIEW.md gates
+
+- **`unsafe`:** reading "Reduce motion" may need an `unsafe` AppKit call in `oso-platform`,
+  with a `// SAFETY:` comment. It is outside `oso-core`, but it is a gate.
+- **Protected files:** the new perf scenario lives in `crates/oso/examples/perf/`.
+- No dependency, process spawning, file writing, socket or channel change.
+
+## Pull requests
+
+1. **Erratum** on ADR 0202:96. This is docs only, and goes to `main`.
+2. **One style:** `FloatStyle`, `FloatFill`, `Face::FloatEdge`, the rounded band, the shadow
+   for every float. This is render and draw code only, and it changes each float's scene tests.
+3. **Perf scenario** for typing into a float from its first frame. Protected path, own PR.
+4. **Motion:** per-pane opacity and offset, the deadline, `[ui] motion`, and "Reduce motion" in
+   `oso-platform`.
+5. **Docs:** `docs/user/daily-use.md`, `docs/user/ui.md`'s floats section.
+
+## Verification without window runs on the MacBook
+
+- **Scene tests (fake atlas, no GPU)** for each float kind: one rounded box with the shared
+  radius, edge and shadow, the fill of its role, and the rounded band. The `translucent_tests`
+  pattern shows they stay opaque over a translucent frame.
+- **Theme tests:** `FloatEdge` keeps 1.6:1 on every fill and 3:1 on the text's background.
+- **Motion as a pure function:** opacity and offset at t = 0, 50, 100 ms. A key ends the
+  motion. With motion off, a float's first frame is its last. The deadline count is at most 12.
+- **On the Mac mini, with your OK:** `verify-in-app` screenshots of each float at 1x and 2x,
+  read by me; `perf-remote` with the new scenario before and after PR 4; the e2e flows for
+  prompts, completion, menus and the floating terminal.
+
+## Consequences
+
+- oso's floats read as one family, and floating terminals get the shadow ADR 0202 promised.
+- Completion loses its strong 5 pt frame. On near-black the edge and shadow must carry the
+  float, and that is a taste call to make from screenshots.
+- Motion adds up to 12 frames per open. Typing never waits for them, and the system setting
+  and `[ui] motion` turn them off.
+- Floats over a page still sit on its snapshot. ADR 0206's option B would let the shadow fall
+  on the live page, and it is not proposed here.
+
+## Alternatives considered
+
+- **An offscreen pass per float for a true fade:** text behind would not show through during
+  the fade, but it costs a pass and a texture per float on every frame of the motion.
+- **A fade-out on close:** symmetric, but the float would cover the buffer the closing key has
+  just changed, and the frames would compete with that key's.
+- **Stepped motion, as the flash has:** fewer frames, but three steps in 100 ms read as a
+  stutter, not as motion. ADR 0258 has removed the cost that made the flash step.
+- **A glow in the accent colour, as romacs has:** more striking, but it adds a second shadow
+  per float, and it competes with the focus edge of ADR 0298.

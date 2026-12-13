@@ -218,7 +218,9 @@ item notes when it must be settled.
   it leaves. `C-h e` going back and the `Place` behind it go then. How the modeline shows long names
   ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)). M2-19 decides the first three:
   `C-x b` lists it, nobody kills it, and `C-h e` goes back through the window's places
-  ([ADR 0088](adr/0088-switching-and-killing-buffers.md)); long names stay cut, as ADR 0063 says.
+  ([ADR 0088](adr/0088-switching-and-killing-buffers.md)); long names stay cut, as ADR 0063 says,
+  and in the pane header in the middle, keeping the extension
+  ([ADR 0300](adr/0300-a-pane-header-in-place-of-the-modeline.md)).
 - `S-RET`, `S-DEL` and other shifted named keys with no binding do nothing. Emacs falls back to
   the unshifted key, so holding Shift a moment too long still types. Decide whether
   `KeyResolver` does the same, or record that oso differs.
@@ -413,7 +415,9 @@ item notes when it must be settled.
     [ADR 0290](adr/0290-describe-function-where-is-and-apropos-command.md)); `RET` on an
     `*Apropos*` row to describe it, and a command's source location in `describe-function`;
   - repeating `C-x o` and the resize keys with their last key alone, as Emacs's `repeat-mode`;
-  - drags on dividers and modelines, with mouse focus (a click selects a window since ADR 0120's
+  - drags on dividers and modelines, with mouse focus (with cards, on the gaps between windows,
+    [ADR 0298](adr/0298-panes-as-cards.md), and on headers,
+    [ADR 0300](adr/0300-a-pane-header-in-place-of-the-modeline.md)) (a click selects a window since ADR 0120's
     step 4b-2);
   - after ADR 0269's drag: scrolling while a drag goes past a window's edge, Shift-click,
     double and triple clicks, a click that acts on a list's row, and selecting a description's
@@ -493,6 +497,15 @@ item notes when it must be settled.
 
 ## Later
 
+- The UI polish ADRs' loose ends:
+  - a page is neither dimmed nor rounded while it is a native view
+    ([ADR 0298](adr/0298-panes-as-cards.md)); ADR 0206's options B or C would change that;
+  - completion's size, 62% of the columns and 18 rows, left out of
+    [ADR 0299](adr/0299-one-float-style-with-motion.md) as a taste question;
+  - two Lucide SVGs to add, each after the author's yes: `circle-x` for errors
+    ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)) and a lock for
+    read-only buffers ([ADR 0300](adr/0300-a-pane-header-in-place-of-the-modeline.md));
+  - whether toasts become the default, once the author has tried them (ADR 0301).
 - A log the person can find for an oso started from the Dock or Finder, whose standard error is
   `/dev/null`: `log::warn!` and `log::error!` lines are lost there, as were an `oso-restart`'s
   slow exit and its given-up terminals ([ADR 0296](adr/0296-a-restart-waits-for-the-oso-before-to-end.md)

@@ -1,6 +1,6 @@
 # 0045. Text-grid snapshots
 
-- Status: Accepted, amended by 0089, 0097 and 0100
+- Status: Accepted, amended by 0089, 0097, 0100 and 0300
 - Date: 2026-11-04
 
 ## Context
