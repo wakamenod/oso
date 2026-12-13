@@ -1,6 +1,6 @@
 # 0248. A draft in a terminal session's input box asks on removal
 
-- Status: Accepted
+- Status: Accepted, amended by 0315 (the question opens when the person goes to it; `C-g` leaves it waiting)
 - Date: 2026-12-07
 
 ## Context

@@ -1,6 +1,7 @@
 # 0301. Errors that look like errors, and messages as toasts
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator)
+- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0315 (over a
+  selected page, messages go to the echo row; step B2 waits for live-page floats)
 - Date: 2026-12-13
 
 ## Context

@@ -1,0 +1,428 @@
+# 0315. Where floats appear, what they say, and how they are answered
+
+- Status: Accepted (the author, 2026-12-13, through the orchestrator): every question as
+  recommended, (a); Q7 as put again for a selected page with no header
+- Date: 2026-12-13
+
+## Context
+
+The author wants the layout of oso's floats designed as a whole before more of them are built
+(2026-12-13, through the orchestrator). Each float so far was decided by its own ADR, and each
+picked its own place, its own keys and its own words. ADR 0299 gave them one frame; this ADR
+gives them one layout and one answer model. The browser's page layout (another session) and
+the pane cards (ADR 0298) follow it where they touch floats.
+
+### Sketches of the proposal
+
+Four sketches come first. They show places, not one moment: several of these floats never
+show together.
+
+**A. The places, in one window.** Every float is placed in an *anchor*: the window it is
+about (the selected window, or the window of whoever asks). The numbers are the families
+below.
+
+```
+╭─ main.rs · oso ─────────────────────────────────────── header ─╮
+│ fn main() {                           ╭──────────────────────╮ │  ⑤ tell: a toast at the
+│     let x = 1;                        │ ✓ Saved main.rs      │ │    anchor's top right
+│                                       ╰──────────────────────╯ │
+│   ╭─ Find file ──────────────────────────────────────╮         │  ① ask: centred on the
+│   │ ~/src/oso/                                       │         │    anchor, at the
+│   │ ┌──────────────────────────────────────────────┐ │         │    completion row; the
+│   │ │ crates/█                      ↵ crates/oso/  │ │         │    default shown dim
+│   │ └──────────────────────────────────────────────┘ │         │
+│   │ 3/120                                            │         │
+│   │ ▌crates/oso/                                     │         │
+│   │  crates/oso-core/                                │         │
+│   ╰─ RET open · TAB insert · C-g leave ──────────────╯         │  keys on the bottom edge
+│     foo.ba█                                                    │
+│       ╭──────────────────╮                                     │  ③ at point: under the
+│       │ bar      fn()    │                                     │    cursor, unchanged
+│ ╭─ C-x ──────────────────────────────────────────────────────╮ │  ⑥ card: the key list,
+│ │ b switch-to-buffer   f find-file   4 +other window   …     │ │    the search line, at
+│ ╰────────────────────────────────────────────────────────────╯ │    the anchor's bottom
+╰────────────────────────────────────────────────────────────────╯
+```
+
+**B. A browser area at the right.** The selected window, `main.rs`, is too narrow for a
+completion float, so the anchor falls back to the *editing area*: the tiled area less the
+browser area (ADR 0234, 0253). Nothing reaches the page, so it stays live. Views (②) are
+centred on the editing area too.
+
+```
+ ┌─────────────── editing area ───────────────┐ ┌──── browser area ─────┐
+ │╭─ main.rs ────────╮ ╭─ notes.md ──────────╮│ │╭─ example.com ───────╮│
+ ││    ╭─ Switch to buffer ──────────────╮   ││ ││                     ││
+ ││    │ ┌──────────────────────────────┐│   ││ ││  live page:         ││
+ ││    │ │ ma█                          ││   ││ ││  no float of the    ││
+ ││    │ └──────────────────────────────┘│   ││ ││  editing area       ││
+ ││    │ 2/14                            │   ││ ││  reaches it         ││
+ ││    │ ▌main.rs                        │   ││ ││                     ││
+ ││    │  Makefile                       │   ││ ││                     ││
+ ││    ╰─ RET switch · C-g leave ────────╯   ││ ││                     ││
+ │╰──────────────────╯ ╰─────────────────────╯│ │╰─────────────────────╯│
+ └────────────────────────────────────────────┘ └───────────────────────┘
+```
+
+**C. The page is the selected window.** A selected page has no header: it fills its window
+inside the focus edge. A one-row ask about the page, such as find in page, reads where
+isearch reads (the echo row today), so nothing covers the page and it stays live (top). A
+float with a list covers the page and, until floats can be drawn over a live page, freezes it
+into a snapshot (bottom). Its place is the same either way.
+
+```
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃   the live page, its matches marked inside the page                  ┃
+┃                                                                      ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ Find in page: kanji█   2/9                        RET next · C-g leave    ← the echo row, as isearch
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃░░░░░╭─ Open address ───────────────────────────────────╮░░░░░░░░░░░░░┃
+┃░░░░░│ ┌──────────────────────────────────────────────┐ │░░░░░░░░░░░░░┃
+┃░░░░░│ │ https://ex█                                  │ │░░░░░░░░░░░░░┃
+┃░░░░░│ └──────────────────────────────────────────────┘ │░░░░░░░░░░░░░┃
+┃░░░░░│ 3/40                                             │░░░░░░░░░░░░░┃
+┃░░░░░╰─ RET open · C-g leave ───────────────────────────╯░░░░░░░░░░░░░┃
+┃░░ snapshot today; the live page once floats can be drawn over it░░░░░┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+```
+
+**D. Requests from others.** A request is drawn in the asker's window and takes no key by
+itself. The source is a chip on the top edge, in the request accent. In a window that is not
+selected, a request is only a notice.
+
+```
+┌─ selected: session "fix-ci" ────────────────┐  ┌─ not selected: "docs" ──────────┐
+│╭─ fix-ci ──────────────────────────────────╮│  │╭─ docs ────────────────────────╮│
+││ ● I will run the tests in both crates.    ││  ││ ● Reading the ADRs…           ││
+││ ╭─ Which crates? ───── ◆ Claude fix-ci ─╮ ││  ││                               ││
+││ │ Scope   Which crates should I test?   │ ││  ││                               ││
+││ │  1 ☑ oso-core                         │ ││  ││                               ││
+││ │  2 ☐ oso-render                       │ ││  ││                               ││
+││ │  ✎ Other…                             │ ││  ││                               ││
+││ │                                       │ ││  ││                               ││
+││ ╰─ ↵ Send 1 · 1-9 pick · q hide ────────╯ ││  ││ ⚠ waits on you · C-c C-j      ││
+││ ╭─ ⚠ waits on you ──────────────────────╮ ││  ││         ╭────────────────────╮││
+││ │ █                                     │ ││  ││         │ ✎ draft · "…" · i  │││
+││ ╰─ C-c C-c answers the request ─────────╯ ││  ││         ╰────────────────────╯││
+│╰───────────────────────────────────────────╯│  │╰───────────────────────────────╯│
+└─────────────────────────────────────────────┘  └─────────────────────────────────┘
+```
+
+And a request asked through the question float, with its source and its keys:
+
+```
+  ╭─ Remove a worktree ─────────────────────────── ◆ Agent worker-3 ─╮
+  │ Remove worktree "float-layout" and keep its branch? 2 commits    │
+  │ are not on main.                                                 │
+  │                                                                  │
+  │                         ⟨ y ⟩ remove   ⟨ n ⟩ keep   ⟨ ? ⟩ details │
+  ╰─ C-g leaves it waiting ──────────────────────────────────────────╯
+```
+
+### What oso has today
+
+From the code at `origin/main` (2026-12-13) and the accepted ADRs. "Built" says whether the
+code has it; four accepted ADRs on floats are not built yet (0299's style and motion, 0301's
+toasts, 0308's floating composer, 0310's questions float).
+
+| # | Float | Built | Where (anchor, size) | What it shows | Answered by | Takes keys | Covers |
+|---|---|---|---|---|---|---|---|
+| 1 | **Prompt** (text, number, passphrase, draft) 0072, 0075, 0241 | yes | tiled area, centred across; top on the completion float's top row; 60% of columns, ≥ 40; moves up when short; the PDF search sits low | label (≤ 3 rows), answer field, ` [message]`, `[2]` depth; default hidden | `RET`, `C-g`, `M-p`/`M-n` (`M-n` inserts the default); mouse dropped | yes, modal | windows beneath, hollow cursor |
+| 2 | **Question** (y/n, y/n/w) 0072, 0075, 0220, 0221, 0248 | yes | as 1; the label takes up to half the rows | label, key chips with verbs; `Agent:` or `Page HOST says` prefix | `y`, `n`, `w`, `?` (agent details); `C-g` runs nothing, or refuses for a minute (0220); `RET`/`SPC` never | yes; an agent's waits 500 ms quiet | as 1 |
+| 3 | **Completion** (`M-x`, `C-x b`, files, xrefs, kill list) 0076, 0236 | yes | tiled area, centred both ways; 62%, ≥ 40; 18 rows fixed; preview column when wide | count `n/N`, label, field, rows with annotations, preview | `C-n`/`C-p`, `TAB`, `RET` (selected), `M-RET` (typed), `C-g` | yes | as 1 |
+| 4 | **Date prompt** 0193 | yes | the completion place, 8 calendar rows | month grid, today and default marked | `S-arrows`, `<`/`>`, `RET` (empty gives the default), `C-g` | yes | as 1 |
+| 5 | **Menu** 0117 | yes | tiled area, centred, fitted to content | title, describe line, grouped heads with key chips, `q quit`, marked default | head keys, `RET` (default), `q`/`C-g`; foreign key warns, exits or runs; mouse dropped | yes | windows; never with a prompt |
+| 6 | **Key list** (after a prefix) 0117 step 6 | no | frame bottom, full width, above the echo row, ≤ ¼ of the rows | keys and names, pages | none: keys go on; `C-h` pages | no | bottom rows of every window |
+| 7 | **Buffer float** (`*usage*`, side questions, result lists, `*Pages*`, bookmarks, tasks) 0193, 0239, 0253 | yes | tiled area, centred, 100 cols/75% × 30 rows/60%; or the completion place | the buffer; no title, no key hint | its mode's keys; `q`/`C-g`; any other key closes it and acts beneath; press outside closes | yes (selected window) | windows; hidden under a prompt, menu, search |
+| 8 | **Floating terminal** 0202, 0268, 0297 | yes | tiled area: top, centre or bottom (`C-M-p` cycles); 62% × 62%, ≥ 100 cols | the terminal; a name pill planned (0300) | the terminal's keys; oso's other keys hide it and act beneath; press outside hides | yes | windows; hidden under a prompt |
+| 9 | **Completion popup at point** 0238 | yes | selected window, under the cursor row or above; ≤ 60 cols, ≤ 10 rows | candidates, annotations, first row marked | `C-n`/`C-p`, `TAB`/`RET`, `C-g`; typing narrows; click inserts | no (a transient keymap) | text near the cursor, never its row |
+| 10 | **Hover at point** | yes | as 9; ≤ 80 × 20 | the server's Markdown, its name dim | `C-v`/`M-v`, `C-g`; any command or press closes | no | as 9 |
+| 11 | **Echo row** 0063, 0301 A | yes (not a float) | frame bottom | messages, errors with `✕`, keys in progress, search | the next key clears it | no | nothing |
+| 12 | **Toast** 0301 B | no | selected window's top right, under its header; bottom right if the cursor is there; ≤ ½ the columns, ≥ 30, ≤ 2 rows; over a page: the header's right group | the echo's text; error edge | the next key clears it | no | text at the top right |
+| 13 | **Request block and line** (a native session's permission) 0182, 0309 | yes (docked) | docked in the session window: the line takes the empty composer's place | block in the transcript; ` y allow  n deny  N deny, saying why  RET its input  i write` | `y`/`n`/`N`/`RET`/`i`; `C-g` leaves, the request waits; no digits | point moves there by itself (not with a Japanese input source) | nothing (carved rows) |
+| 14 | **Questions float** 0310 | no | centred over the session window; ≤ 80 cols; window height − 4 | title `Claude asks · …`, each question, numbered options, `✎ Other…`, footer of keys | `C-n`/`C-p`, `RET`/`SPC`, digits pick, `C-c C-c` sends, `C-c C-k` declines, `q`/`C-g` hide and keep picks | only after `C-c C-j`; never opens itself | the transcript |
+| 15 | **Composer float** 0308 (today a dock, 0170) | no | the transcript's bottom, its width less 1 cell a side; 1–10 rows + edges | state words on the top edge (0304), send key on the bottom edge (0305) | a window: editing keys, `C-c C-c` | yes, as a window | the transcript's last rows |
+| 16 | **Draft pill** 0308 | no | over the transcript's last row in view, at the right; ≤ ½ width | `✎ draft · "…" · 93 chars · i` | a click | no | one row |
+| 17 | **Page dialogs** (alert, confirm, prompt, sign-in, upload) 0206 B4e | yes | as 1 and 2 | `Page HOST says: …` | as 1 and 2; the first 500 ms of keys dropped | yes, only while the page has the keys | the page: frozen into a snapshot |
+| 18 | **Find in page, address prompt** 0206 | yes | as 1 and 3 | as 1 and 3 | as 1 and 3 | yes | the page: frozen; the snapshot retaken per match |
+| 19 | **A page in a buffer float** (calendar) 0206 | yes | as 7 | a live page view | the page | yes | windows |
+
+How each looks over what lies beneath:
+
+| Beneath | Today |
+|---|---|
+| **A page** | A page is a native view above oso's one drawing layer (ADR 0206). Any float pixel over a page's text, its shadow's reach included, freezes the page: a snapshot is asked, the float waits up to 150 ms for it (shown over a blank background past that), and the page is a still picture until the float goes. Centred floats at 60–62% of the tiled area cross a page in the browser area at the right whenever one is open. Toasts are kept off pages (0301). Hints draw inside the page and keep it live. |
+| **A terminal** | Drawn in oso's layer, so every float draws over it, live. A prompt hides a floating terminal. |
+| **A transcript** | Floats draw over it. 0308 puts the composer over its last rows and keeps the newest row above it while following; 0310 centres the questions float over it, which 0180 had turned down because it "covers what the question is about". |
+
+### Where floats disagree
+
+| Topic | What differs |
+|---|---|
+| **Anchor** | Prompts, completion, menus, buffer floats and the terminal use the whole tiled area; toasts, the questions float and the composer use one window; the key list the whole frame. With a browser area, the first group crosses the page and freezes it, though the float is not about it. |
+| **Vertical place** | Upper third (prompts, completion), centre (menus, buffer floats, questions float), top/centre/bottom (terminal), bottom (key list, composer, the low search prompt), top right (toast), at point (popup, hover). Some are a choice; others only fell out that way. |
+| **Look** | Two looks are live: the prompt's rounded panel with a shadow, and completion's square 5 pt border for everything else. ADR 0299 unifies them but is not built. |
+| **Title** | Prompts and questions have a label; menus a title; the questions float a title; buffer floats and the terminal none (a pill is planned for the terminal). |
+| **Source** | Agent questions start with `Agent:`; page dialogs with `Page HOST says:`; native requests with `⚠ Bash asks to run`; the questions float with `Claude asks`. Four forms, and none says which session or space. |
+| **Default** | Prompts hide it (`M-n` inserts it); the date prompt and menus mark it; completion and the popup mark the first row; questions have none by rule (0072). An empty `RET` gives the default in some prompts and not in others. |
+| **Key hints** | Questions and menus show chips; the composer its edges; the questions float a footer; completion, buffer floats and the terminal show none. |
+| **`C-g`** | Closes and runs nothing (prompts, questions, menus, views); refuses for a minute (0220's agent question); leaves and keeps the request waiting (0182, 0310). |
+| **`q`** | Closes a view or menu; hides the questions float and keeps its picks; is text in a prompt. |
+| **Digits** | Text in prompts; never an answer on the request line (0182: "it is text"); a pick in the questions float (0310); a pick on 0180's card (superseded). |
+| **Foreign keys** | A view closes and replays the key beneath; a menu warns, exits or runs it; a question says `Answer y or n`; the popup closes and lets it through. |
+| **Taking keys by itself** | Questions open only from the person's command (0072); the questions float and side answers never open themselves (0310, 0239); but 0182 moves point to a request line at once, and an agent's question opens in the prompt float after 500 ms of quiet. |
+| **Mouse** | Prompts and menus drop presses; views close on a press outside; the popup inserts on a click; hover closes on any press. |
+| **Nesting** | One prompt shows (innermost); a prompt hides a buffer float and the terminal; 0310's `Other…` opens a prompt, which hides the questions float it came from, and 0310 does not say so. |
+
+## Decision
+
+### Families
+
+Every float belongs to one of six families. A new float names its family and inherits the
+family's place, content rules and keys; its own ADR says only what differs.
+
+| Family | Members | Opened by |
+|---|---|---|
+| ① **Ask** | prompts, questions, completion, date, menus | the person's own command |
+| ② **View** | buffer floats, floating terminals, a page in a float | the person's own command |
+| ③ **At point** | completion popup, hover | typing, or a command at point |
+| ④ **Request** | an agent's question, a session's permission request, the questions float, a page's dialog | someone else: an agent, a session, a page |
+| ⑤ **Tell** | toasts, the keys-in-progress toast, notices of a waiting request | oso, to say something |
+| ⑥ **Card** | the key list after a prefix, the search line (0301 B2), the composer and its pill (0308) | the window's own state |
+
+### Placement
+
+**The anchor.** Each float is placed inside an anchor rectangle:
+
+- **The window it is about:** the selected window for ①, ③, ⑤ and ⑥; the asker's window for ④
+  (a session's window, a page's window). The rectangle is the window's text area under its
+  header (ADR 0300), inside its card (ADR 0298). A selected page has no header, so its
+  rectangle is its whole text area inside the focus edge.
+- **The editing area, when the window is too narrow:** the tiled area less the browser area
+  (ADR 0234, 0253). An ask whose window has fewer columns than its float needs (64 for a list,
+  44 for a prompt, plus 2 columns a side) uses the editing area instead.
+- **Views use the editing area,** as they are not about one window.
+- **The tiled area only when there is no editing area** (every tiled window is in the browser
+  area).
+- **The headers stay in view.** The editing area and the tiled area, used as anchors, start
+  below the headers on the tiled area's top row (ADR 0314, proposed), so no float covers a
+  window's header. A float that cannot fit below them gives up its own rows first, as
+  0075's small frames do, and is no longer attached over the top edge.
+
+**Where in the anchor:**
+
+| Family | Place | Size |
+|---|---|---|
+| ① Ask | centred across; top on the completion row (0241), moving up when short | today's shares (60% for a prompt, 62% for a list) of the anchor, at least 44 / 64 columns |
+| ② View | centred; the terminal keeps top, centre and bottom (`C-M-p`) | today's caps and shares, of the editing area |
+| ③ At point | under or over the cursor row (unchanged) | unchanged |
+| ④ Request | the asker's window: a question at the ask place of that window; the questions float centred there (0310); the request line docked (0182) | as its family member |
+| ⑤ Tell | the anchor's top right, under its header; bottom right when the cursor is there (0301) | as 0301 |
+| ⑥ Card | the anchor's bottom edge, its width | the key list up to ¼ of the anchor's rows |
+
+**Focused and unfocused windows.**
+
+- Only floats of the selected window take keys. A float belongs to its anchor window and moves
+  with it when the windows change.
+- An unselected window shows no ask, view or toast. A request there is a notice in the window
+  (0309's `⚠ waits on you · C-c C-j`), never a float.
+- When oso is not the front application, floats stay drawn and are not dimmed (0298, 0260
+  dim the panes beneath).
+
+**Over a page** (what the browser's layout must allow):
+
+1. **A float's place never depends on what is beneath.** Only how it is drawn does: today over a
+   snapshot, later over the live page. So live-page floats change no place.
+2. **Floats about another window never reach a page,** shadow included, because their anchor is
+   that window or the editing area. This alone stops most freezes.
+3. **When the page is the selected window,** asks with rows (the address prompt, a list) are
+   placed on it like on any window and freeze it until live-page floats exist.
+4. **One-row asks about a selected page and its messages** (find in page, the hint letters, a
+   download's end) read and show on the echo row, as isearch and messages do today, since a
+   selected page has no header to hold them. Nothing then covers the page (question 7). Once
+   floats can be drawn over a live page, they take the card and tell places like everywhere
+   else.
+5. **0301's step B2,** which removes the echo row under `"toast"`, waits for live-page floats,
+   so that a selected page's messages always have a place that does not freeze it.
+6. **A page's dialogs are requests (④):** their source is the page's host, they are placed in
+   the page's window, and they take keys only while the page has them (0206, as today).
+
+### Content
+
+- **Title.** An ask keeps its label inside (0075). A view's title is its buffer's name, on its top
+  edge, as the terminal's pill (0300). A request's title is what is asked, verb first. A tell has
+  none; its text is its title.
+- **Source.** Shown only when it is not the person: a chip at the right of the top edge, `◆ Agent
+  worker-3`, `◆ Claude fix-ci`, `◆ Page example.com`, with the frame's edge in the request accent
+  (the colour of 0309's `⚠`). It replaces the `Agent:` and `Page HOST says:` prefixes in what is
+  drawn; `get-state`, `screen` and the agent channel keep today's label text, so nothing they
+  report changes.
+- **Default.** An ask with a default shows it at the field's right, dim, with `↵`, while the field
+  is empty; an empty `RET` takes it; `M-n` still inserts it. A list's selected row and a menu's
+  marked head are their defaults, as today. A question has no default (0072).
+- **Keys.** Every ask, view and request says its keys on its bottom edge, in the words of 0305:
+  `RET open · TAB insert · C-g leave`. A question keeps its chips in its own row. Tells and cards
+  say no keys, but a notice says the one key that goes to its request.
+- **Withheld text** follows today's rules unchanged: a float shows what its family shows, and a
+  secret buffer's rules apply to everything in it.
+
+### The answer model
+
+| | ① Ask | ① Question | ② View | ③ At point | ④ Request | ⑤ Tell, ⑥ Card |
+|---|---|---|---|---|---|---|
+| **Takes keys** | when it opens | when it opens | when it opens | no (transient keymap) | only once the person goes to it (`C-c C-j`) | never |
+| **`RET`** | the field, the selected row, or the shown default | nothing | its mode's | inserts | takes the marked choice | — |
+| **Letters, digits** | text | `y`, `n` (and a third) | its mode's | text narrows | `y`/`n` on a question; digits pick where no field has point | — |
+| **`C-g`** | leaves, nothing runs | leaves, nothing runs | closes | closes | hides it; it keeps waiting | — |
+| **`q`** | text | `Answer y or n` | closes | closes, then acts as `q` | hides it | — |
+| **Another key** | goes to the field | `Answer y or n` | closes it and acts beneath | closes it and acts beneath | goes to the field, or `Answer …` | acts as usual; the toast goes |
+| **Mouse** | inside acts; outside nothing | as ask | inside acts; outside closes | a click inserts; outside commits and closes | as ask | a click on a notice goes to its request |
+
+Two rules carry it:
+
+- **Nothing someone else opened takes the keys by itself.** 0072 already holds it for questions
+  and 0310 for the questions float; this extends it to 0182's request line and to agents'
+  questions (question 5).
+- **`C-g` never answers.** It leaves: an ask closes and runs nothing; a request hides and waits
+  (question 6).
+
+### Nesting
+
+- One ask shows at a time (the innermost, with `[2]`), as 0072 says.
+- An ask opened from a view or a request hides it while it reads and brings it back after, as a
+  prompt hides a buffer float today; 0310's `Other…` follows this.
+- Tells and cards never hide anything; an ask hides the key list.
+
+## Questions for the author (recommended answer first)
+
+1. **The anchor of asks** (prompts, completion, menus).
+   (a) The selected window, falling back to the editing area when it is narrower than the float
+   needs (recommended): the float sits over what it is about and stays off pages.
+   (b) The editing area always: one place for every ask, off pages, but not over the window when
+   windows are split side by side.
+   (c) The tiled area, as today: crosses a page in the browser area and freezes it.
+2. **The anchor of views** (buffer floats, floating terminals).
+   (a) The editing area (recommended). (b) The selected window. (c) The tiled area, as today.
+3. **The vertical place of asks.** (a) The completion row, as today (recommended). (b) The
+   anchor's top edge. (c) The anchor's centre, where menus are now, and menus stay there.
+4. **Showing a default.** (a) Dim at the field's right with `↵`; an empty `RET` takes it
+   (recommended). (b) In the label, `Find file (default main.rs):`. (c) Hidden, as today.
+5. **Requests from others take no keys by themselves.**
+   (a) Yes: an agent's question and a session's request show in the asker's window, or as a
+   notice, and `C-c C-j` goes to them (recommended); this changes 0182's point move and when an
+   agent's question opens (0220). (b) As today: the request line takes point, and an agent's
+   question opens in the prompt float after 500 ms of quiet.
+6. **`C-g` on a request.** (a) Hides it, and it waits; `n` refuses (recommended). (b) Refuses,
+   as 0220's agent question does today.
+7. **One-row asks and messages over a selected page,** which has no header, until floats can be
+   drawn over a live page. (a) On the echo row, as isearch and messages are today, so the page
+   stays live; 0301's B2 waits for live-page floats (recommended). (b) At the card and tell
+   places, as anywhere, freezing the page while they show. (c) A header row shown over the page
+   while one reads, which resizes the page each time.
+8. **The source.** (a) A chip on the top edge and the edge in the request accent (recommended).
+   (b) A prefix in the label, as today.
+9. **Key hints on the bottom edge** of every ask, view and request. (a) Yes (recommended). (b)
+   Only where they are today: questions, menus, the composer.
+10. **The key list after a prefix.** (a) The bottom of the selected window, its width
+    (recommended): it stays off pages and near the cursor. (b) The frame's bottom, full width,
+    as 0117 says. (c) Centred, as menus.
+11. **Digits.** (a) Pick an option wherever no field has point: menus, the questions float, a
+    request's choices (recommended). (b) Only in the questions float, as 0310 says.
+
+### Answers (the author, 2026-12-13, through the orchestrator)
+
+1. Asks are placed on the selected window, and on the editing area when it is too narrow.
+2. Views are placed on the editing area.
+3. Asks keep the completion row.
+4. A default shows dim at the field's right with `↵`, and an empty `RET` takes it.
+5. Requests from others take no keys by themselves; `C-c C-j` goes to them.
+6. `C-g` hides a request, and it waits; `n` refuses.
+7. A selected page has no header (the browser's layout), so the question was put again. The
+   author chose (a): one-row asks and messages over a selected page go on the echo row until
+   floats can be drawn over a live page; then they take the card and toast places, and 0301's
+   step B2 can go ahead.
+8. The source is a chip on the top edge, with the edge in the request accent.
+9. Every ask, view and request says its keys on its bottom edge.
+10. The key list is at the bottom of the selected window, its width.
+11. Digits pick wherever no field has point.
+
+## Migration order
+
+Each step is one pull request and changes what the person sees in one way.
+
+1. **One anchor, no visible change.** `Editor::float_anchor(family)` in `oso-core` gives the
+   anchor rectangle for a family, and every placement function in `frame` and `minibuffer`
+   takes that rectangle instead of the frame's layout. Prompts, completion, the date prompt,
+   menus, buffer floats and the terminal move to it, with the tiled area as the anchor for now.
+   The popup and hover are already placed in their window's text area and stay as they are.
+2. **The editing area** (Q2, and Q1 (b) or the fallback of (a)): views and asks avoid the browser
+   area. Pages in the browser area stop freezing.
+3. **The window anchor** (Q1 (a)) with its fallback.
+4. **One style** (0299 PR 2, already accepted): the edges this ADR writes on need it.
+5. **Edges:** a view's title, a request's source chip, the keys on the bottom edge (Q8, Q9).
+6. **Defaults shown** (Q4).
+7. **Requests** (Q5, Q6, Q11): no key taken by itself, `C-g` leaves, digits.
+8. **Tells and cards:** 0301's toasts (B1) and the key list (0117 step 6) on the anchor (Q10).
+9. **A selected page's one-row asks and messages** on the echo row (Q7), with the browser's
+   layout work.
+10. **0308 and 0310** are built on this scheme when their turn comes; they need no change to
+    their decisions but their anchor's name.
+
+## Changes to accepted ADRs
+
+Each holds as the author answered.
+
+- **0072, 0075, 0241** (Q1, Q3): "centred across the tiled area" becomes "centred across the
+  anchor". With 0314, a float that reaches the top no longer hangs from the
+  frame's top edge over row 0: it stops under the top row's headers.
+- **0076** (Q1): completion's place and width are the anchor's.
+- **0117** (Q1, Q10): menus are centred on the anchor; the key list is at the anchor's bottom.
+- **0193, 0202, 0297** (Q2): buffer floats and floating terminals are placed on the editing
+  area.
+- **0182** (Q5): point no longer moves to a request line by itself. (Q11): digits pick a
+  request's choices.
+- **0220, 0221, 0248** (Q5, Q6): an agent's question opens when the person goes to it, and `C-g`
+  leaves it waiting.
+- **0206 B4e** (Q8): a page's question shows its host as a source chip; its label text in
+  `get-state` is unchanged. (Q7): find in page reads on the echo row.
+- **0301** (Q7): "Over a web page … the message goes to that window's header's right group
+  instead of a toast" now reads: while the selected window shows a page, the message goes to
+  the echo row, as a selected page has no header. Step B2 (no echo row under `"toast"`) waits
+  until floats can be drawn over a live page.
+- **0301**, otherwise: its toast place, under the selected window's header, is already this
+  ADR's tell place.
+- **0314** (proposed): this ADR keeps its rule that floats leave the top row's headers in view.
+
+## REVIEW.md gates
+
+- **Public API:** `Editor::float_anchor` and `frame::FloatFamily` are new public items in
+  `oso-core`, and `frame::float_regions` and `minibuffer::layout` take the anchor (step 1), so the
+  public-API snapshot changes.
+- **Agent channel and socket:** none planned. Labels keep their text; the source chip is drawn,
+  not reported. If the author wants `get-state` to report a float's family or source, that is a
+  separate gate.
+- **Protected files:** e2e flows that check where a float sits may need new cells (step 2, 3).
+- No dependency, `unsafe`, process or file writing.
+
+## Consequences
+
+- One float has one place for its family, so a new float costs no layout decision.
+- Floats stay off pages they are not about; the freezes the person sees come down to the pages
+  they are working on.
+- Requests never take a key the person meant for something else.
+- With windows split side by side, asks move with the selected window instead of sitting in the
+  frame's middle; the eye follows the cursor's window.
+
+## Alternatives considered
+
+- **Every ask at the frame's top edge, as the first float was (0072):** one fixed place, but far
+  from a cursor in a lower window, and over a page in the browser area.
+- **Every float centred on the frame:** simple, and the current habit, but it crosses the
+  browser area and freezes pages.
+- **Moving a float away from a page instead of anchoring it:** keeps today's places, but the
+  float jumps when a page opens, and the place depends on what is beneath.
+- **Requests taking keys after a quiet wait, as now:** fast to answer, but a key typed in another
+  window can still meet the request first.
+- **A title row inside every float:** clearer, but costs a row in every prompt, which 0075 sized.

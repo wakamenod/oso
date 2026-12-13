@@ -1,6 +1,6 @@
 # 0076. Completion and `M-x`
 
-- Status: Accepted, amended by 0089, 0096, 0112, 0114, 0116, 0143 and 0299
+- Status: Accepted, amended by 0089, 0096, 0112, 0114, 0116, 0143, 0299 and 0315 (placed in the anchor)
 - Date: 2026-11-08
 
 ## Context
