@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
   recommended, except Q3, where they chose each space's own, and Q11, where they chose to keep
-  every shell.
+  every shell. Amended by 0315 (placed on the editing area).
 - Date: 2026-12-13
 
 ## Context

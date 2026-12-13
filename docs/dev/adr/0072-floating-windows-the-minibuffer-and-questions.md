@@ -1,6 +1,6 @@
 # 0072. Floating windows, the minibuffer and questions
 
-- Status: Accepted, amended by 0085, 0076, 0090, 0091, 0112, 0113, 0116, 0158, 0191, 0206 (B7b, and B4e: a page's questions), 0207 and 0233
+- Status: Accepted, amended by 0085, 0076, 0090, 0091, 0112, 0113, 0116, 0158, 0191, 0206 (B7b, and B4e: a page's questions), 0207, 0233 and 0315 (places a float in its anchor; requests take no keys by themselves)
 - Date: 2026-11-08
 
 ## Context

@@ -1,6 +1,6 @@
 # 0202. The floating terminal, as the author's popterm
 
-- Status: Accepted (the author, 2026-11-30, through the orchestrator); built; amended by 0268, 0269, 0297, 0299 and 0300
+- Status: Accepted (the author, 2026-11-30, through the orchestrator); built; amended by 0268, 0269, 0297, 0299, 0300 and 0315 (placed on the editing area)
 - Date: 2026-11-30
 
 ## Context

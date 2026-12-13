@@ -1,6 +1,6 @@
 # 0241. The prompt float opens where completion does, on a fill that stands out
 
-- Status: Accepted, amended by 0299; "Where a prompt floats, as amended" (2026-12-07)
+- Status: Accepted, amended by 0299 and 0315 (centred on the anchor, under the top row's headers); "Where a prompt floats, as amended" (2026-12-07)
 - Date: 2026-12-06
 
 ## Context
