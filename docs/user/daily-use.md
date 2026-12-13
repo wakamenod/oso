@@ -2131,7 +2131,7 @@ when no more fit, the page you used least recently gives its window, and the ech
 | `C-c w q` | Hide the area, or show it again as it was |
 | `C-S-h` / `C-S-l` | On a page in the area: make it 3 columns wider / narrower |
 | `C-x }` / `C-x {` | The same, in an area window |
-| `C-x 0` | Close the page's window; on the last one, hide the area |
+| `C-x 0` | Close the page's window and select another of the area's; on the last one, hide the area |
 
 The area holds pages only: `C-x b` or `C-x C-f` of a file there shows it at the left instead.
 `C-x 1` at the left keeps the area, and `C-x 1`, `C-x 2` and `C-x 3` in it act inside the area.

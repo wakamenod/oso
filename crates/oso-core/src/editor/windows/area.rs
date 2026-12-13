@@ -121,6 +121,18 @@ impl Stack {
         };
         self.splits.iter().min_by_key(|id| used(*id))
     }
+
+    /// The window used most recently, but for `but`: selected or given a page last.
+    fn most_used(&self, but: WindowId) -> Option<WindowId> {
+        let used = |id: WindowId| {
+            (self.uses.iter())
+                .find_map(|(other, at)| (*other == id).then_some(*at))
+                .unwrap_or(0)
+        };
+        (self.splits.iter())
+            .filter(|id| *id != but)
+            .max_by_key(|id| used(*id))
+    }
 }
 
 impl Area {
@@ -339,20 +351,33 @@ impl Editor {
     }
 
     /// Deletes the selected window of the browser area, as `C-x 0` there does: the area's
-    /// others take its rows, and on its last window the area hides, keeping it. The tree's
-    /// window selected last is selected. Ends isearch.
+    /// others take its rows, and the selection stays in the area, on the area's window
+    /// selected most recently, or with none of them selected yet, the one used most recently
+    /// (the author's choice, 2026-12-13). On its last window the area hides, keeping it, and
+    /// the tree's window selected last is selected. Ends isearch.
     pub(in crate::editor) fn delete_area_window(&mut self) {
         let id = self.tiled_id();
-        let Some(stack) = &mut self.area.stack else {
+        let Some(stack) = &self.area.stack else {
             return;
         };
         if stack.splits.iter().nth(1).is_none() {
             self.set_area_shown(false);
             return;
         }
-        stack.splits.remove(id, &self.frame);
-        stack.uses.retain(|(other, _)| *other != id);
+        let next = (self.recent.iter())
+            .copied()
+            .find(|other| *other != id && stack.splits.contains(*other))
+            .or_else(|| stack.most_used(id));
         self.isearch_exit();
+        // Selected first, so that the window going hands the selection to no tree window.
+        if let Some(next) = next {
+            self.note_area_use(next);
+            self.make_tiled(next);
+        }
+        if let Some(stack) = &mut self.area.stack {
+            stack.splits.remove(id, &self.frame);
+            stack.uses.retain(|(other, _)| *other != id);
+        }
         self.drop_window(id);
         self.lay_out(self.frame.size());
     }

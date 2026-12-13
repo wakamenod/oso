@@ -245,7 +245,8 @@ impl Editor {
     /// open prompt. Nothing changes.
     ///
     /// In the side window, it hides the side window (ADR 0121); in the browser area, it deletes
-    /// the area's window, and hides the area on its last (ADR 0234).
+    /// the area's window, selecting another of the area's, and hides the area on its last
+    /// (ADR 0234).
     pub fn delete_window(&mut self) -> Result<(), SoleWindow> {
         if self.side_selected() {
             self.hide_side_window();

@@ -1,7 +1,8 @@
 # 0234. A browser area at the frame's right
 
 - Status: Accepted (the author, 2026-12-06), amended by 0253; amended 2026-12-07 (splits in the
-  area, see "Amendment (2026-12-07)")
+  area, see "Amendment (2026-12-07)"); amended 2026-12-13 (`C-x 0` keeps the selection in the
+  area, see "Amendment (2026-12-13)")
 - Date: 2026-12-06
 
 ## Context
@@ -49,7 +50,7 @@ What the author's Emacs does, probed with `emacs -Q --batch` (32.0.50) on a 200Ã
 - **Links and agents always open pages there** (see "Where new pages go"), and touch no other
   window or buffer. No other operation switches an area window to another buffer.
 - **It is not there until a page needs it.** It shows when a link or agent opens a page, and
-  when the person toggles it on (`C-c t w`).
+  when the person toggles it on (`C-c t w`, `C-c w q` since ADR 0253).
 
 ### Its width
 
@@ -133,8 +134,10 @@ What stays as it is:
 - **`C-x o`** visits the area's windows after the tree's, top to bottom, as Emacs's
   `other-window` visits side windows. **`windmove-right`** from the tree's right edge and a click
   reach them; `windmove-left` from the area reaches the tree.
-- **`C-x 0` in an area window** deletes it; the area's other windows share its rows. On the
-  area's last window it hides the area, which keeps that window and its page for `C-c t w`. Page
+- **`C-x 0` in an area window** deletes it; the area's other windows share its rows, and one of
+  them is selected (amended 2026-12-13; see "Amendment (2026-12-13)"). On the area's last window
+  it hides the area, which keeps that window and its page for `C-c t w` (`C-c w q` since ADR
+  0253). Page
   buffers stay in the buffer list. `C-x 0` in the tree's only window is refused as today.
 - **`C-x 1` in the tree** keeps the area, as the side window does today. This matches Emacs only
   for side windows with the `no-delete-other-windows` parameter: plain Emacs's
@@ -144,10 +147,13 @@ What stays as it is:
   (2026-12-07)").
 - **`C-x ^`, `C-x -` and `C-x +` in an area window** act on the area's rows only; in the tree,
   on the tree only.
-- **Hiding while selected:** `C-c t w` or `C-x 0` with an area window selected selects the
-  tree's window selected last.
+- **Hiding while selected:** `C-c t w` (`C-c w q` since ADR 0253) or `C-x 0` on the area's last
+  window, with an area window selected, selects the tree's window selected last.
 
 ### Toggling: `C-c t w`
+
+ADR 0253 moved the toggle to `C-c w q`, the web menu's "hide or show", and took it off the
+toggles menu; whitespace went back to `C-c t w`. The rest of this section stands.
 
 - **`window-toggle-side-windows`**, Emacs's name, on the toggles menu as "browser area", with
   `[x]` while the area shows (Q1). `global-whitespace-mode`, on `w` before, moves to `W`, and
@@ -418,3 +424,25 @@ hides it, `C-x 1` in the tree keeps it, the width keys and the toggle.
 - **No e2e flow,** as for PR 4: the e2e builds have no browser to make a page. The unit tests
   split, select, resize, swap and carry the area; the person's flow is checked in the app with
   the browser.
+
+## Amendment (2026-12-13): `C-x 0` keeps the selection in the area
+
+The author reported that `C-x 0` in the browser area left the area. With two or more area
+windows, `C-x 0` in one deleted it and the others took its rows, but the tree's window selected
+last was selected, even right after `C-x 3` inside the area. The Decision said where the
+selection goes only when the area hides. The author chose, on 2026-12-13, to keep it in the
+area, as the 2026-12-07 amendment has the other window commands act inside the area as in the
+tree.
+
+- **`C-x 0` in an area window that leaves others in the area selects one of them:** the one
+  selected most recently, or, when none of them was ever selected (pages placed by links), the
+  one used most recently, that is selected or given a page last.
+- **`C-x 0` on the area's last window** hides the area and selects the tree's window selected
+  last, as before. `C-x 0` in a tree window never selects an area window, as before.
+- **Emacs differs:** its `delete-window` from a side window selects a main window, since
+  `get-mru-window` skips dedicated windows and side windows are dedicated (probed with `emacs -Q
+  --batch`, 32.0.50). Emacs refuses to split a side window, though, and the area takes splits.
+- **The toggle's key:** "Toggling: `C-c t w`" and the bullets that name `C-c t w` above predate
+  ADR 0253, which moved the toggle to `C-c w q`; each now says so.
+- **No public API change:** `Editor::delete_window` keeps its signature. **No e2e flow,** as
+  for PR 4: the e2e builds have no browser to make a page. Unit tests cover the selection.

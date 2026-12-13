@@ -1,5 +1,6 @@
-//! The person's splits inside the browser area (ADR 0234, amendment of 2026-12-07): C-x 2, 3 and
-//! 1 there, where new pages go among columns, the area's width and its splits over a restart.
+//! The person's splits inside the browser area (ADR 0234, amendment of 2026-12-07): C-x 2, 3, 1
+//! and 0 there, where new pages go among columns, the area's width and its splits over a
+//! restart.
 //!
 //! Must not depend on: the host's window or the browser.
 
@@ -50,6 +51,61 @@ fn c_x_2_and_c_x_3_split_an_area_window_inside_the_area() {
         Err(crate::frame::TooSmall)
     );
     assert_eq!(editor.area_windows(), [a, b, c]);
+}
+
+#[test]
+fn c_x_0_after_c_x_3_in_the_area_selects_the_window_it_split() {
+    let mut editor = editor(40, 200);
+    let first = selected(&editor);
+    let a = placed(&mut editor, "*web: a*");
+    editor.select_window(a);
+    let whole = outer(&editor, a);
+    let b = editor.split_area_window(Way::Across, true).unwrap();
+    editor.delete_window().unwrap();
+    assert_eq!(editor.area_windows(), [a]);
+    assert_eq!(
+        selected(&editor),
+        a,
+        "never the tree's window selected before it"
+    );
+    assert_eq!(outer(&editor, a), whole);
+    assert!(editor.window_by_id(b).is_none());
+    editor.delete_window().unwrap();
+    assert!(!editor.area_shown());
+    assert_eq!(selected(&editor), first);
+}
+
+#[test]
+fn c_x_0_in_the_area_selects_its_window_selected_last_else_used_last() {
+    let mut editor = editor(40, 200);
+    let first = selected(&editor);
+    let a = placed(&mut editor, "*web: a*");
+    let b = placed(&mut editor, "*web: b*");
+    editor.select_window(a);
+    editor.select_window(b);
+    let c = placed(&mut editor, "*web: c*");
+    assert_eq!(selected(&editor), b);
+    // `c` was given a page after `a` was selected: selection goes first.
+    editor.delete_window().unwrap();
+    assert_eq!(editor.area_windows(), [a, c]);
+    assert_eq!(selected(&editor), a);
+    editor.delete_window().unwrap();
+    assert_eq!(selected(&editor), c);
+    editor.delete_window().unwrap();
+    assert!(!editor.area_shown());
+    assert_eq!(selected(&editor), first);
+}
+
+#[test]
+fn c_x_0_in_the_area_with_its_others_never_selected_selects_the_one_used_last() {
+    let mut editor = editor(40, 200);
+    let a = placed(&mut editor, "*web: a*");
+    let b = placed(&mut editor, "*web: b*");
+    let c = placed(&mut editor, "*web: c*");
+    editor.select_window(b);
+    editor.delete_window().unwrap();
+    assert_eq!(editor.area_windows(), [a, c]);
+    assert_eq!(selected(&editor), c, "given its page after a's");
 }
 
 #[test]
