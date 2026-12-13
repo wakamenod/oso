@@ -68,7 +68,7 @@ fn a_narrow_frame_gives_it_no_cells_and_never_selects_it() {
     let first = selected(&editor);
     let side = editor.show_side_window(list, 32);
     let regions = *editor.regions(side).unwrap();
-    assert_eq!(regions.text.columns + regions.modeline.columns, 0);
+    assert_eq!(regions.text.columns + regions.header.columns, 0);
     assert_eq!(editor.regions(first).unwrap().text.columns, 30);
     editor.select_window(side);
     assert_eq!(selected(&editor), first);

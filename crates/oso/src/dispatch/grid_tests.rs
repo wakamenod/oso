@@ -109,7 +109,7 @@ fn flashing_grid(editor: &Editor, flashing: bool) -> String {
             .or_else(|| editor.drawn_window(*id).map(|(_, _, regions)| regions));
         let window = drawn.as_ref().unwrap_or(window);
         let (text, divider) = (window.text, window.divider.map_or(0, |d| d.columns));
-        let rows = text.rows + window.modeline.rows;
+        let rows = text.rows + window.header.rows;
         let columns = window.gutter.columns + text.columns + divider;
         if several {
             let selected = if *id == tiled { ", selected" } else { "" };
@@ -138,7 +138,7 @@ fn flashing_grid(editor: &Editor, flashing: bool) -> String {
         ];
         let edge = if status.selected { '=' } else { '-' };
         let start = lines.len();
-        draw_spans(&modeline, window.modeline, edge, &mut lines);
+        draw_spans(&modeline, window.header, edge, &mut lines);
         if window.divider.is_some()
             && let Some(line) = lines.get_mut(start)
         {

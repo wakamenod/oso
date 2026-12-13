@@ -22,7 +22,8 @@ pub(super) fn carrier(
     }
     (editor.frame().windows().iter()).find_map(|(id, regions)| {
         let window = editor.window_by_id(*id)?;
-        let holds = (regions.text.row..regions.modeline.row).contains(&inside.row)
+        let holds = (regions.text.row..regions.body().row + regions.body().rows)
+            .contains(&inside.row)
             && (regions.gutter.column..regions.text.column + regions.text.columns)
                 .contains(&inside.column);
         let its = window.docked().is_none() && window.buffer() == transcript && holds;

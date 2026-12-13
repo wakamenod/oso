@@ -4682,6 +4682,7 @@ pub fn oso_core::editor::Editor::restore_positions_in(&mut self, oso_core::windo
 pub fn oso_core::editor::Editor::set_frame_size(&mut self, oso_core::frame::FrameSize) -> bool
 pub fn oso_core::editor::Editor::set_pixel_grid(&mut self, oso_core::frame::PixelGrid)
 pub fn oso_core::editor::Editor::set_view_size(&mut self, oso_core::window::ViewSize) -> bool
+pub fn oso_core::editor::Editor::set_window_line(&mut self, oso_core::frame::WindowLine) -> bool
 pub fn oso_core::editor::Editor::tiled_regions(&self) -> oso_core::frame::WindowRegions
 pub fn oso_core::editor::Editor::top_row(&self) -> usize
 pub fn oso_core::editor::Editor::window_mut_of(&mut self, oso_core::window::WindowId) -> core::option::Option<(&mut oso_core::window::Window, &oso_core::buffer::Buffer)>
@@ -6188,6 +6189,22 @@ impl core::hash::Hash for oso_core::frame::Way
 pub fn oso_core::frame::Way::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::frame::Way
 impl core::marker::StructuralPartialEq for oso_core::frame::Way
+pub enum oso_core::frame::WindowLine
+pub oso_core::frame::WindowLine::Header
+pub oso_core::frame::WindowLine::Modeline
+impl core::clone::Clone for oso_core::frame::WindowLine
+pub fn oso_core::frame::WindowLine::clone(&self) -> oso_core::frame::WindowLine
+impl core::cmp::Eq for oso_core::frame::WindowLine
+impl core::cmp::PartialEq for oso_core::frame::WindowLine
+pub fn oso_core::frame::WindowLine::eq(&self, &oso_core::frame::WindowLine) -> bool
+impl core::default::Default for oso_core::frame::WindowLine
+pub fn oso_core::frame::WindowLine::default() -> oso_core::frame::WindowLine
+impl core::fmt::Debug for oso_core::frame::WindowLine
+pub fn oso_core::frame::WindowLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::frame::WindowLine
+pub fn oso_core::frame::WindowLine::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::frame::WindowLine
+impl core::marker::StructuralPartialEq for oso_core::frame::WindowLine
 pub struct oso_core::frame::Bound
 pub oso_core::frame::Bound::least: usize
 pub oso_core::frame::Bound::max: usize
@@ -6341,10 +6358,12 @@ impl core::marker::StructuralPartialEq for oso_core::frame::TooSmall
 pub struct oso_core::frame::WindowRegions
 pub oso_core::frame::WindowRegions::divider: core::option::Option<oso_core::frame::CellRect>
 pub oso_core::frame::WindowRegions::gutter: oso_core::frame::CellRect
-pub oso_core::frame::WindowRegions::modeline: oso_core::frame::CellRect
+pub oso_core::frame::WindowRegions::header: oso_core::frame::CellRect
 pub oso_core::frame::WindowRegions::text: oso_core::frame::CellRect
 impl oso_core::frame::WindowRegions
 pub fn oso_core::frame::WindowRegions::area(&self) -> oso_core::frame::CellRect
+pub fn oso_core::frame::WindowRegions::body(&self) -> oso_core::frame::CellRect
+pub fn oso_core::frame::WindowRegions::outer(&self) -> oso_core::frame::CellRect
 impl core::clone::Clone for oso_core::frame::WindowRegions
 pub fn oso_core::frame::WindowRegions::clone(&self) -> oso_core::frame::WindowRegions
 impl core::cmp::Eq for oso_core::frame::WindowRegions

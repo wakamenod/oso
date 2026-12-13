@@ -8,11 +8,12 @@
 use std::time::Duration;
 
 use oso_core::editor::{IndentOnSave, TrimOnSave, VisualAids};
+use oso_core::frame::WindowLine;
 use oso_core::indent;
 use oso_core::jump::Keys;
 
 use super::Settings;
-use crate::sessions::tools::StartLimit;
+use super::launch_only::{AgentStarts, spelled};
 
 /// How long a jump reads its string after the last key where `[jump] timeout` says nothing,
 /// as avy's `avy-timeout-seconds`.
@@ -68,108 +69,6 @@ pub struct Changes {
     pub read_sites_refused: Option<String>,
 }
 
-/// Whether sessions oso hosts may start sessions without asking, and how many each, as
-/// `[sessions]` says at oso's start (ADR 0135).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AgentStarts {
-    /// `agents_start_without_asking`.
-    pub on: bool,
-    /// `agents_start_limit`.
-    pub limit: StartLimit,
-}
-
-impl Default for AgentStarts {
-    fn default() -> Self {
-        Self {
-            on: false,
-            limit: StartLimit::Most(super::settings::AGENTS_START_LIMIT),
-        }
-    }
-}
-
-impl AgentStarts {
-    /// What `sessions` asks for.
-    fn of(sessions: &super::settings::Sessions) -> Self {
-        Self {
-            on: sessions.agents_start_without_asking,
-            limit: sessions.agents_start_limit(),
-        }
-    }
-}
-
-/// What a launch's look applies of the settings that widen what agents may do and apply only
-/// from oso's start: what an agent's restart would apply (ADR 0230).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct LaunchOnly {
-    /// `[agent-channel] start`, from a file no group can change.
-    pub channel_start: bool,
-    /// `[sessions] agents_start_without_asking` and `agents_start_limit`.
-    pub starts: AgentStarts,
-    /// `[sessions] agents_restart_without_asking`, from a file no group can change.
-    pub restarts: bool,
-    /// `[browser] agent_read_sites`, from a file no group can change (ADR 0293): what the
-    /// person is asked about at the start, if it is wider than what they said `y` to.
-    pub read_sites: Vec<String>,
-}
-
-impl LaunchOnly {
-    /// What a launch's look of `in_force`, from a file a group can change or not, applies.
-    pub fn of(in_force: &InForce, group_writes: bool) -> Self {
-        let starts = AgentStarts::of(&in_force.sessions);
-        Self {
-            channel_start: in_force.agent_channel_start && !group_writes,
-            starts: AgentStarts {
-                on: starts.on && !group_writes,
-                ..starts
-            },
-            restarts: in_force.sessions.agents_restart_without_asking && !group_writes,
-            read_sites: if group_writes {
-                Vec::new()
-            } else {
-                in_force.agent_read_sites.clone()
-            },
-        }
-    }
-
-    /// Each of these settings that `next` applies otherwise, as `config.toml` spells it.
-    pub fn changed(&self, next: &Self) -> Vec<String> {
-        let mut changed = Vec::new();
-        if self.channel_start != next.channel_start {
-            changed.push(format!("[agent-channel] start = {}", next.channel_start));
-        }
-        if self.starts.on != next.starts.on {
-            let on = next.starts.on;
-            changed.push(format!("[sessions] agents_start_without_asking = {on}"));
-        }
-        if self.starts.limit != next.starts.limit {
-            let limit = spelled(next.starts.limit);
-            changed.push(format!("[sessions] agents_start_limit = {limit}"));
-        }
-        if self.restarts != next.restarts {
-            let on = next.restarts;
-            changed.push(format!("[sessions] agents_restart_without_asking = {on}"));
-        }
-        if self.read_sites != next.read_sites {
-            let sites: Vec<String> = (next.read_sites.iter())
-                .map(|site| format!("\"{site}\""))
-                .collect();
-            changed.push(format!(
-                "[browser] agent_read_sites = [{}]",
-                sites.join(", ")
-            ));
-        }
-        changed
-    }
-}
-
-/// `limit` as `config.toml` spells it.
-fn spelled(limit: StartLimit) -> String {
-    match limit {
-        StartLimit::Most(most) => most.to_string(),
-        StartLimit::Unlimited => "\"none\"".to_owned(),
-    }
-}
-
 /// When a look came.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Look {
@@ -204,6 +103,8 @@ pub struct InForce {
     pub inactive_dim: u8,
     /// `[ui] pane_cards`: each tiled window is a card with an edge (ADR 0298).
     pub pane_cards: bool,
+    /// `[ui] window_line`: where each window's status row goes (ADR 0300).
+    pub window_line: WindowLine,
     /// Whether the agent channel starts at launch.
     pub agent_channel_start: bool,
     /// What a save cleans of whitespace: nothing, the lines edited since, or the whole buffer
@@ -315,6 +216,7 @@ impl InForce {
             // `[ui] inactive_dim`'s default, in hundredths (ADR 0298).
             inactive_dim: 12,
             pane_cards: true,
+            window_line: WindowLine::default(),
             agent_channel_start: false,
             trim_whitespace: TrimOnSave::Off,
             indent_on_save: IndentOnSave::Off,
@@ -377,6 +279,7 @@ impl InForce {
                 .unwrap_or(compiled.unfocused_translucency),
             inactive_dim: settings.ui.inactive_dim.unwrap_or(compiled.inactive_dim),
             pane_cards: or(settings.ui.pane_cards, compiled.pane_cards),
+            window_line: settings.ui.window_line.unwrap_or(compiled.window_line),
             agent_channel_start: settings
                 .agent_channel_start
                 .unwrap_or(compiled.agent_channel_start),
@@ -603,11 +506,11 @@ mod tests {
     use oso_core::editor::{IndentOnSave, TrimOnSave, VisualAids};
     use oso_core::indent;
 
-    use super::{
-        AgentStarts, Changes, HIDDEN_PAGES, InForce, JUMP_TIMEOUT, JumpInForce, LaunchOnly, Look,
-    };
+    use super::super::launch_only::LaunchOnly;
+    use super::{AgentStarts, Changes, HIDDEN_PAGES, InForce, JUMP_TIMEOUT, JumpInForce, Look};
     use crate::config::Settings;
     use crate::sessions::tools::StartLimit;
+    use oso_core::frame::WindowLine;
     use std::time::Duration;
 
     use oso_core::jump::Keys;
@@ -631,6 +534,7 @@ mod tests {
                 unfocused_translucency: 40,
                 inactive_dim: 12,
                 pane_cards: true,
+                window_line: WindowLine::Modeline,
                 agent_channel_start: false,
                 trim_whitespace: TrimOnSave::Off,
                 indent_on_save: IndentOnSave::Off,
@@ -706,6 +610,7 @@ mod tests {
                 unfocused_translucency: Some(25),
                 inactive_dim: Some(20),
                 pane_cards: Some(false),
+                window_line: Some(WindowLine::Header),
             },
             agent_channel_start: Some(true),
             save: Save {
@@ -743,6 +648,7 @@ mod tests {
                 unfocused_translucency: 25,
                 inactive_dim: 20,
                 pane_cards: false,
+                window_line: WindowLine::Header,
                 agent_channel_start: true,
                 trim_whitespace: TrimOnSave::All,
                 indent_on_save: IndentOnSave::Edited,

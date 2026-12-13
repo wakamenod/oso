@@ -458,10 +458,8 @@ impl App {
         configuration.in_force = now;
         configuration.applied = true;
         let stand_in_refused = configuration.take_stand_in(look.group_writes);
-        self.editor
-            .set_trim_whitespace(configuration.in_force.trim_whitespace);
-        self.editor
-            .set_indent_on_save(configuration.in_force.indent_on_save);
+        (self.editor).set_trim_whitespace(configuration.in_force.trim_whitespace);
+        (self.editor).set_indent_on_save(configuration.in_force.indent_on_save);
         self.editor.set_migemo(configuration.in_force.migemo);
         // For the Org buffers opened from now on, as `org-startup-indented` (ADR 0237).
         (self.editor).set_org_startup_indented(configuration.in_force.org_startup_indented);
@@ -481,6 +479,8 @@ impl App {
         let jump = &configuration.in_force.jump;
         self.editor.set_jump_keys(jump.keys.clone());
         self.jump_timer.set_timeout(jump.timeout);
+        // Laid out again only when it changes, as on a resize (ADR 0300).
+        (self.editor).set_window_line(configuration.in_force.window_line);
         // `[sessions.notify]` applies from the next change of a session's state.
         self.watch
             .set_toggles(configuration.in_force.sessions.notify);

@@ -266,7 +266,7 @@ fn of_two_windows_on_the_session_the_one_selected_last_carries_the_docks() {
     let inside = |editor: &Editor, window| {
         let host = *editor.regions(window).unwrap();
         let docked = editor.regions(composer).unwrap().text;
-        docked.row >= host.text.row + host.text.rows && docked.row < host.modeline.row
+        docked.row >= host.text.row + host.text.rows && docked.row < host.header.row
     };
     assert!(inside(&editor, first));
     editor.select_window(second);

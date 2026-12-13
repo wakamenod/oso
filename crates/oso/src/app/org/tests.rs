@@ -329,7 +329,7 @@ fn the_question_lists_its_targets_in_a_window_below_that_goes_with_it() {
         editor.frame().regions(first).unwrap(),
         editor.frame().regions(window).unwrap(),
     );
-    assert_eq!(below.text.row, above.modeline.row + 1);
+    assert_eq!(below.text.row, above.header.row + 1);
     // Fitted to its 2 rows, wide enough for the scratch paths not to wrap.
     assert_eq!(below.text.rows, 2, "{listed:?}");
     let mut screen = Screen::default();

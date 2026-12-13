@@ -283,10 +283,11 @@ fn lone_columns(editor: &Editor) -> Option<usize> {
         return None;
     }
     let tree = editor.tree_window();
-    // A docked window has no modeline, and one the frame has no room for no cells.
-    // Nor the browser area's (ADR 0234).
+    // Not a docked window, nor one the frame has no room for, nor the browser area's (ADR 0234).
     let others = (editor.frame().windows().iter()).any(|(id, regions)| {
-        *id != tree && Some(*id) != side && !editor.in_area(*id) && regions.modeline.rows > 0
+        let docked = (editor.window_by_id(*id)).is_some_and(|window| window.docked().is_some());
+        let cells = regions.outer().rows > 0 && regions.outer().columns > 0;
+        *id != tree && Some(*id) != side && !editor.in_area(*id) && !docked && cells
     });
     let columns = editor
         .frame()

@@ -273,7 +273,13 @@ pub(super) fn shows_review(editor: &Editor, id: WindowId) -> bool {
 pub(super) fn in_tree(editor: &Editor, id: WindowId) -> bool {
     Some(id) != editor.side_window()
         && (editor.frame().windows().iter())
-            .any(|(window, regions)| *window == id && regions.modeline.rows > 0)
+            .any(|(window, regions)| *window == id && tiled_with_room(editor, *window, regions))
+}
+
+/// Whether `window`, laid out at `regions`, is a tiled window with room for a status row: not
+/// docked, nor too short (ADR 0170, ADR 0300).
+fn tiled_with_room(editor: &Editor, window: WindowId, regions: &WindowRegions) -> bool {
+    regions.outer().rows >= 2 && (editor.window_by_id(window)).is_some_and(|w| w.docked().is_none())
 }
 
 /// Makes the window `slot` two fifths of the row it is in, by the windows beside it, leaving
@@ -312,9 +318,9 @@ fn row_of(editor: &Editor, slot: WindowId) -> Option<((usize, usize), usize)> {
     let (top, bottom) = rows(regions);
     let (mut left, mut right) = span(regions);
     let own = right - left;
-    for (_, other) in windows.iter().filter(|(id, _)| Some(*id) != side) {
+    for (id, other) in windows.iter().filter(|(id, _)| Some(*id) != side) {
         let (other_top, other_bottom) = rows(other);
-        if other_top < bottom && top < other_bottom && other.modeline.rows > 0 {
+        if other_top < bottom && top < other_bottom && tiled_with_room(editor, *id, other) {
             let (start, end) = span(other);
             left = left.min(start);
             right = right.max(end);
@@ -369,15 +375,12 @@ fn share(part: usize, whole: usize) -> Option<u16> {
 
 /// The columns a window takes, its divider's too: from its left edge to its right.
 pub(super) fn span(regions: &WindowRegions) -> (usize, usize) {
-    let left = regions.modeline.column;
-    let divider = regions.divider.map_or(0, |divider| divider.columns);
-    (left, left + regions.modeline.columns + divider)
+    let outer = regions.outer();
+    (outer.column, outer.column + outer.columns)
 }
 
-/// The rows a window takes, its modeline's too.
+/// The rows a window takes, its status row's too (ADR 0300).
 pub(super) fn rows(regions: &WindowRegions) -> (usize, usize) {
-    (
-        regions.text.row,
-        regions.modeline.row + regions.modeline.rows,
-    )
+    let outer = regions.outer();
+    (outer.row, outer.row + outer.rows)
 }

@@ -1826,6 +1826,20 @@ parted by the space between their edges, where a divider line was. To go back to
 pane_cards = false  # true by default
 ```
 
+## The modeline at the top
+
+Each window's modeline can go at its top instead, as a header, where it also parts stacked
+windows:
+
+```toml
+[ui]
+window_line = "header"  # "modeline", at the bottom, by default for now
+```
+
+The row says what it said at the bottom. A window that shows a web page has no header: the page
+fills it. Floats and the minibuffer's completion stay clear of the headers on the top row. A
+change applies at once.
+
 ## Windows not in use
 
 With two windows or more, every window but the one you type in dims a little: its text, line

@@ -12,9 +12,10 @@ use std::path::Path;
 use toml::de::DeTable;
 
 use super::checked::{Unread, read};
-use super::in_force::{InForce, LaunchOnly};
+use super::in_force::InForce;
 use super::problems::Found;
 use super::{Settings, settings, tear_down};
+use crate::sessions::tools::StartLimit;
 
 /// What the next start would apply, as `file` is now: with the file's checks, a file that is
 /// missing, refused or does not parse applies the compiled-in values, as a launch does.
@@ -46,11 +47,114 @@ fn of_text(text: &str, group_writes: bool) -> LaunchOnly {
     LaunchOnly::of(&InForce::of(&read, &[]), group_writes)
 }
 
+/// Whether sessions oso hosts may start sessions without asking, and how many each, as
+/// `[sessions]` says at oso's start (ADR 0135).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AgentStarts {
+    /// `agents_start_without_asking`.
+    pub on: bool,
+    /// `agents_start_limit`.
+    pub limit: StartLimit,
+}
+
+impl Default for AgentStarts {
+    fn default() -> Self {
+        Self {
+            on: false,
+            limit: StartLimit::Most(settings::AGENTS_START_LIMIT),
+        }
+    }
+}
+
+impl AgentStarts {
+    /// What `sessions` asks for.
+    pub(super) fn of(sessions: &settings::Sessions) -> Self {
+        Self {
+            on: sessions.agents_start_without_asking,
+            limit: sessions.agents_start_limit(),
+        }
+    }
+}
+
+/// What a launch's look applies of the settings that widen what agents may do and apply only
+/// from oso's start: what an agent's restart would apply (ADR 0230).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LaunchOnly {
+    /// `[agent-channel] start`, from a file no group can change.
+    pub channel_start: bool,
+    /// `[sessions] agents_start_without_asking` and `agents_start_limit`.
+    pub starts: AgentStarts,
+    /// `[sessions] agents_restart_without_asking`, from a file no group can change.
+    pub restarts: bool,
+    /// `[browser] agent_read_sites`, from a file no group can change (ADR 0293): what the
+    /// person is asked about at the start, if it is wider than what they said `y` to.
+    pub read_sites: Vec<String>,
+}
+
+impl LaunchOnly {
+    /// What a launch's look of `in_force`, from a file a group can change or not, applies.
+    pub fn of(in_force: &InForce, group_writes: bool) -> Self {
+        let starts = AgentStarts::of(&in_force.sessions);
+        Self {
+            channel_start: in_force.agent_channel_start && !group_writes,
+            starts: AgentStarts {
+                on: starts.on && !group_writes,
+                ..starts
+            },
+            restarts: in_force.sessions.agents_restart_without_asking && !group_writes,
+            read_sites: if group_writes {
+                Vec::new()
+            } else {
+                in_force.agent_read_sites.clone()
+            },
+        }
+    }
+
+    /// Each of these settings that `next` applies otherwise, as `config.toml` spells it.
+    pub fn changed(&self, next: &Self) -> Vec<String> {
+        let mut changed = Vec::new();
+        if self.channel_start != next.channel_start {
+            changed.push(format!("[agent-channel] start = {}", next.channel_start));
+        }
+        if self.starts.on != next.starts.on {
+            let on = next.starts.on;
+            changed.push(format!("[sessions] agents_start_without_asking = {on}"));
+        }
+        if self.starts.limit != next.starts.limit {
+            let limit = spelled(next.starts.limit);
+            changed.push(format!("[sessions] agents_start_limit = {limit}"));
+        }
+        if self.restarts != next.restarts {
+            let on = next.restarts;
+            changed.push(format!("[sessions] agents_restart_without_asking = {on}"));
+        }
+        if self.read_sites != next.read_sites {
+            let sites: Vec<String> = (next.read_sites.iter())
+                .map(|site| format!("\"{site}\""))
+                .collect();
+            changed.push(format!(
+                "[browser] agent_read_sites = [{}]",
+                sites.join(", ")
+            ));
+        }
+        changed
+    }
+}
+
+/// `limit` as `config.toml` spells it.
+pub(super) fn spelled(limit: StartLimit) -> String {
+    match limit {
+        StartLimit::Most(most) => most.to_string(),
+        StartLimit::Unlimited => "\"none\"".to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::LaunchOnly;
     use super::of_text;
     use crate::config::Builtin;
-    use crate::config::in_force::{InForce, LaunchOnly};
+    use crate::config::in_force::InForce;
     use crate::sessions::tools::StartLimit;
 
     /// What the whole parse and a launch's look make of `text`.

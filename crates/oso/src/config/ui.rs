@@ -1,9 +1,11 @@
 //! `[ui]`: how oso's own marks look: as images, the default, or as their characters (ADR
 //! 0231); how translucent the background is while the window is unfocused (ADR 0257); and
-//! whether windows are cards, and how far a window not in use is dimmed (ADR 0298).
+//! whether windows are cards, and how far a window not in use is dimmed (ADR 0298); and
+//! where each window's status row goes (ADR 0300).
 //!
 //! Must not depend on: `app` or the file system; nothing is looked at here.
 
+use oso_core::frame::WindowLine;
 use toml::Spanned;
 use toml::de::DeValue;
 
@@ -35,6 +37,9 @@ pub struct Ui {
     /// `pane_cards`: whether each tiled window is a card with an edge, the default, or windows
     /// are parted by a divider as before (ADR 0298).
     pub pane_cards: Option<bool>,
+    /// `window_line`: `"header"` puts each window's status row at its top, and `"modeline"`
+    /// at its bottom (ADR 0300).
+    pub window_line: Option<WindowLine>,
 }
 
 /// `[ui]`.
@@ -45,7 +50,18 @@ pub(super) fn ui(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Ui {
     };
     for (name, value) in entries {
         match name.get_ref().as_ref() {
-            "marks" => ui.marks = marks(value, found).or(ui.marks),
+            "marks" => ui.marks = choice(value, ("marks", ["images", "text"]), found).or(ui.marks),
+            "window_line" => {
+                let line = choice(value, ("window_line", ["header", "modeline"]), found);
+                let line = line.map(|top| {
+                    if top {
+                        WindowLine::Header
+                    } else {
+                        WindowLine::Modeline
+                    }
+                });
+                ui.window_line = line.or(ui.window_line);
+            }
             "unfocused_translucency" => {
                 let most = ("unfocused_translucency", MAX_TRANSLUCENCY);
                 ui.unfocused_translucency =
@@ -64,11 +80,16 @@ pub(super) fn ui(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Ui {
     ui
 }
 
-/// `[ui] marks`' value: `"images"` or `"text"`.
-fn marks(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<bool> {
+/// `[ui] name`'s value, one of two words: `Some(true)` for the first, `Some(false)` for the
+/// second, as `marks` and `window_line` take.
+fn choice(
+    value: &Spanned<DeValue<'_>>,
+    (name, [first, second]): (&str, [&str; 2]),
+    found: &mut Found,
+) -> Option<bool> {
     match value.get_ref() {
-        DeValue::String(text) if text == "images" => Some(true),
-        DeValue::String(text) if text == "text" => Some(false),
+        DeValue::String(text) if text == first => Some(true),
+        DeValue::String(text) if text == second => Some(false),
         other => {
             let what = match other {
                 DeValue::String(text) => quoted(cut(text.as_ref())).to_string(),
@@ -76,7 +97,7 @@ fn marks(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<bool> {
             };
             found.at(
                 value.span().start,
-                format_args!("[ui] marks takes \"images\" or \"text\", not {what}"),
+                format_args!("[ui] {name} takes \"{first}\" or \"{second}\", not {what}"),
             );
             None
         }

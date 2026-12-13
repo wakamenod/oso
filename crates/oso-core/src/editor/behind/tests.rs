@@ -267,7 +267,7 @@ fn the_stand_in_takes_the_gutter_its_buffer_needs_in_the_windows_area() {
     let (_, _, regions) = editor.drawn_window(id).unwrap();
     assert_eq!(regions.area(), own.area());
     assert!(regions.gutter.columns > own.gutter.columns);
-    assert_eq!(regions.modeline, own.modeline);
+    assert_eq!(regions.header, own.header);
 }
 
 #[test]

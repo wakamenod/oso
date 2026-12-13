@@ -284,8 +284,8 @@ fn window_state(
         "area": {
             "row": area.row,
             "column": area.column,
-            // To its modeline's bottom: a host's rows given to its docks too (ADR 0170).
-            "rows": (regions.modeline.row + regions.modeline.rows).saturating_sub(area.row),
+            // To its bottom: a host's rows given to its docks too (ADR 0170), and a modeline's.
+            "rows": (regions.outer().row + regions.outer().rows).saturating_sub(area.row),
             "columns": area.columns,
         },
         "buffer": window.buffer().get(),

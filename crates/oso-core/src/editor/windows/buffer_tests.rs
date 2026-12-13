@@ -345,7 +345,7 @@ fn the_agent_segment_goes_to_the_bottom_modeline_too_while_a_float_covers_the_se
         vec![crate::complete::Candidate::new("forward-char", "", "")].into();
     editor.open_completion("M-x", "command", items).unwrap();
     let float = editor.prompt_layout().unwrap().regions.outer;
-    let modeline = editor.regions(top).unwrap().modeline;
+    let modeline = editor.regions(top).unwrap().header;
     assert!(float.row <= modeline.row && modeline.row < float.row + float.rows);
     assert!(says(&editor, top), "still the selected one's");
     assert!(says(&editor, bottom), "and the bottom one's, in sight");

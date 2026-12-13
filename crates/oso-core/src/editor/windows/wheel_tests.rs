@@ -41,7 +41,7 @@ fn the_wheel_picks_the_window_whose_text_gutter_or_modeline_is_under_the_pointer
     for id in [left, right, lower] {
         let regions = *editor.regions(id).unwrap();
         assert!(regions.gutter.columns > 0, "line numbers are on");
-        for part in [regions.text, regions.gutter, regions.modeline] {
+        for part in [regions.text, regions.gutter, regions.header] {
             let (row, column) = (part.row + part.rows - 1, part.column + part.columns - 1);
             assert_eq!(editor.wheel_window(Some((part.row, part.column))), id);
             assert_eq!(editor.wheel_window(Some((row, column))), id);
