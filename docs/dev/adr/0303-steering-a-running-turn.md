@@ -1,7 +1,7 @@
 # 0303. Steering a running turn
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
-  recommended; the author confirmed the three keys by name.
+  recommended; the author confirmed the three keys by name. Step 1 measured (2026-12-13).
 - Date: 2026-12-13
 
 ## Context
@@ -164,12 +164,47 @@ Approved by the author on 2026-12-13 (Q4), as stated here.
 1. **Measure** (no code): on the current CLI, with `--model haiku`, a scratch directory and a
    made-up task with a few tool calls, write a second user message mid-turn, with and without
    `priority`: is it read in the same turn, when is it replayed, does `result` list it in
-   `user_message_uuids`, what does a slash command do. Recorded in this ADR's "As measured".
+   `user_message_uuids`, what does a slash command do. Recorded below, in "Step 1, as measured".
 2. **Native steering:** `Queue` gains the steer outcome and `C-u C-u C-c C-c`; the being-sent `↳` and its
    `✗` rule; the version check and fallback; the modeline. Unit tests in `sessions::native::queue`
    and the tail; one e2e flow with the fake `claude` that writes a message mid-turn and replays it.
 3. **TUI keys:** check `Ctrl+Enter` and `Ctrl+X Enter` reach a TUI session; a unit test of the
    terminal's key encoding under the kitty flags the CLI pushes.
+
+## Step 1, as measured (2026-12-13)
+
+Six runs of CLI 2.1.346, `--model haiku`, in an empty scratch directory, with
+`-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages
+--replay-user-messages --no-session-persistence --setting-sources=project --strict-mcp-config
+--tools Bash --allowedTools 'Bash(sleep:*)'`; $0.0054 in all. The task ran `sleep 2` three times,
+one call each, then said `DONE`; the second message ("Also: end your final reply with the word
+BANANA.") was written as the first `tool_use` came. Each message carried `"session_id": ""` and
+`"parent_tool_use_id": null`, as the SDKs' do.
+
+| Case | Written mid-turn | What the CLI did |
+|---|---|---|
+| A | no `priority` | Read at the next tool boundary, in the same turn: its replay (`isReplay: true`) came 2.3 s after the write, right after the `tool_result`; one `result` (4 turns) answered both, ending `DONE … BANANA` |
+| B | `"priority": "next"` | As A; the field is taken on raw standard input |
+| C | `"priority": "later"` | Not read in the turn: after its `result`, a new `system/init`, the replay, and a second turn with its own `result` |
+| D | `"priority": "now"` | The turn cut about 0.3 s after the write, its `result` `subtype: success`, `is_error: false`, `terminal_reason: aborted_streaming`; the process stayed, and the message started a new turn, which did the task again |
+| E | `/context` | Not taken into the turn: it ran after the turn's `result`, as its own `result` (0 turns, no replay line), its answer as assistant text |
+| F | no `priority`, while the turn only wrote text | Not read in that turn: it started the next, replayed at its start |
+
+Not seen in any case: `result.user_message_uuids` (null) and a stream event's
+`user_message_uuid`. Nothing on standard error; every process ended with status 0.
+
+What it settles for this decision:
+
+- A steer is a write while a turn runs; `"priority": "next"` is sent, though the default is the
+  same.
+- The replay comes when Claude reads the message, so section 2's `↳` line stands until then and
+  the person's row lands where Claude took it.
+- Q5 (a) is what the CLI does: a steer the turn ended before reading starts the next turn.
+- A slash command waits for the turn's end in the CLI itself, as section 1 queues it in oso.
+- With no uuid lists, oso matches a replay by the text it wrote, as "Being sent" does.
+- `"now"` is a same-process interrupt whose cut turn reads `success`; a later use of it must
+  judge the turn by `terminal_reason`, not `subtype` (left for later, as "Alternatives
+  considered" says).
 
 ## Verification without window runs
 
