@@ -1,7 +1,7 @@
 # 0303. Steering a running turn
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
-  recommended; the author confirmed the three keys by name. Step 1 measured (2026-12-13).
+  recommended; the author confirmed the three keys by name. Step 1 measured (2026-12-13). Amended by 0305 (the composer says beforehand which kind `C-c C-c` will be).
 - Date: 2026-12-13
 
 ## Context

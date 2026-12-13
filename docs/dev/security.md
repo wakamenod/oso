@@ -1917,6 +1917,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     from the composer, which is withheld from agents, is written while a native turn runs, and
     Claude reads it after the current tool calls. No tool steers; an orchestrator's
     `SendMessage` already reaches a running turn, framed by the CLI.
+  - A call's questions in one float ([ADR 0310](adr/0310-all-of-a-calls-questions-in-one-float.md),
+    accepted, not yet built; until it is, the questions rule above holds): `C-c C-j` alone opens
+    it, a buffer withheld from agents that `screen` names but does not show. Picks, by `RET`,
+    `SPC` or a digit, send nothing and are not gated. One send carries every answer, under the
+    questions' whole gate, 500 ms since the float opened and since the last pick. In a call of one
+    single-choice question the pick is the send, and that key is itself gated: a pick within the
+    gate, a macro's or a held key's repeat picks and sends nothing. A digit picks nothing in the
+    float's first 500 ms.
   - A native session's prompt suggestion is Claude's text, which a file Claude read can
     steer: `C-c C-s` or `M-n` puts it into the composer escaped as composed text, unsent, so a
     suggested `/command` or `@PATH` runs only if the person takes the escape out; after a draft

@@ -1,0 +1,268 @@
+# 0308. The composer floats over the transcript, with a send mark, key hints and a draft pill
+
+- Status: Accepted (the author, 2026-12-13, through the orchestrator): Q1 (b), reversing ADR
+  0170's choice of a dock over a float; Q2 to Q5 (a); Q6 (b); Q7 to Q10 (a). The public-API
+  signature is approved when the implementing PR reaches it.
+- Date: 2026-12-13
+
+## Context
+
+The author asked for more of romacs' agent UI after ADRs 0304–0307 (2026-12-13, through the
+orchestrator): the floating composer with its `↪ steer` mark and key hints (survey screenshot
+`03-floating-composer.png`), and the draft pill left when the composer is hidden
+(`04-draft-pill.png`). The author asked for them to be designed together with ADR 0303's steering
+and ADR 0305's send words, in ADR 0299's one float style. romacs is GPL-3.0, read for ideas only.
+
+romacs' composer is a glass card floating over the chat's bottom edge. Its header has the
+session's chip, a state such as `↪ steer`, a mode badge, and key hints. Its rim takes the mode's
+colour. `ESC` hides it, and a hidden draft leaves a pill: `draft (93 chars) · type or g to
+resume`. In the survey's screenshot that pill covers the chat's divider, which hides that line's
+keys.
+
+### What oso does today
+
+- **The composer is a docked window,** an editable buffer whose rows the host gives up at its
+  bottom, from 1 to 10 rows (ADR 0170). ADR 0170 chose a dock over a float because floats cover
+  text, are not windows, and take no editing (ADR 0170, "Alternatives considered").
+- **Its rect is carved from the host's,** so no pane on the tiled layer overlaps another
+  (ADR 0170, "Drawing"; ADR 0061). The docks go top to bottom: strip, card or request line,
+  composer. The footer row is under them.
+- **It is drawn with two rules,** one above and one below its text, in `Face::Prompt`, and `›`
+  in its gutter on the first row (`app/draw/tiled/composer.rs:1-23`, `:42-63`).
+- **There is no hiding it.** `C-c C-o` goes back to the transcript and leaves the composer in
+  place (`commands/agent_sessions/composer.rs:153-154`). `i` goes to it (`:161-162`). Its rows
+  go only when the host is short (the modeline says `docked hidden`), or when the request's line
+  takes an empty composer's place (ADR 0182).
+- **The footer** is a drawn row under the docks: the mode and its key at the left, and the
+  model at the right (`app/draw/tiled/footer.rs:1-9`).
+- **ADR 0299 (accepted)** gives every float one frame: radius 8 pt, a 1 device-pixel edge in
+  `Face::FloatEdge`, one shadow, and a fill by role (`BgPrompt` for prompts). It also gives the
+  open motion. **ADR 0298 (accepted)** makes each tiled window a card.
+- **ADR 0304 and 0305 (proposed)** say the session's state, and what `C-c C-c` does, on the
+  composer's edges.
+
+## The author's answers (2026-12-13)
+
+Through the space's orchestrator:
+
+- **Q1 (b):** the composer is a real float over the transcript's last rows, as in romacs. This
+  reverses ADR 0170's choice of a dock over a float, and the author decided it knowing that.
+- **Q2 (a):** the prompt's fill, `BgPrompt`.
+- **Q3 (a):** the edge takes the mode's colour, and is `FloatEdge` in manual mode.
+- **Q4 (a):** the five send marks.
+- **Q5 (a):** `C-u C-c C-o` hides it; `i` or `C-c C-o` brings it back.
+- **Q6 (b):** the draft pill is a small float over the transcript's last row, as in romacs. This
+  was not the recommendation (the footer row); the author accepts that it covers a row.
+- **Q7 (a):** only the composer floats. The strip, the request line and the footer stay carved
+  rows under it.
+- **Q8 (a):** the host's text width, less a cell on each side.
+- **Q9 (a):** while following, blank rows under the last row keep the newest row above the float.
+- **Q10 (a):** the float rises when it comes back after hiding.
+- **The public-API gate:** the exact signature (the composer's rect in `FrameLayout` and the
+  docked-window API) goes to the author through the orchestrator when the implementing PR reaches
+  it, and is approved then.
+
+## Decision
+
+### A window that floats (Q1)
+
+- **The composer stays a window, with its buffer,** and keeps everything ADR 0170 gives a docked
+  window: it is kept per host buffer and carried by the window selected last; it takes keys,
+  selections, the cursor, soft wrap, search and the mark; `C-x o` and windmove reach it; the
+  tree's commands act on the host; it is left out of the buffer order; and agents are kept out of
+  it.
+- **Only its place changes:** its rect is no longer carved from the host's. It lies over the
+  host's text area, at its bottom, on `Layer::FLOAT`, in ADR 0299's frame: radius 8 pt, a
+  1 device-pixel edge, the float shadow, and the `BgPrompt` fill (Q2).
+- **Its size:**
+  - The width is the host's text width less one cell at each side (Q8).
+  - The height is its text's rows (1 to 10, as today) plus its two edge rows.
+  - It grows and shrinks as its text does.
+- **What it floats over:** the transcript's text rows only. The strip, the card or request line,
+  and the footer stay carved rows under the host's text, in that order, so the float stands
+  above them (Q7).
+- **The transcript's end stays readable** (Q9):
+  - While the window follows the end (ADR 0165, "Following the end"), the view keeps blank
+    rows under the transcript's last row, as many as the float is high, so the last row shows
+    just above the float.
+  - Once the person scrolls up, the float covers the rows under it, as any float does.
+  - `M->` goes back to following.
+- **A short host:** when the host keeps fewer than 4 text rows above the float, the float hides
+  and leaves its pill (below), as ADR 0170 hides docks.
+- **Input and the mouse:** a click in the float selects the composer, and a click in the
+  transcript selects the transcript. The wheel scrolls the window under the pointer: the
+  composer over the float, the transcript elsewhere.
+- **Motion** (Q10): the float rises as ADR 0299 has it when it comes back after `C-u C-c C-o`,
+  or after a short host gave it up. It does not move when the session's buffer is shown in a
+  window, as it is then part of that window.
+- **Its edges carry words:** ADR 0304's state words on the top edge at the left, like a legend,
+  and ADR 0305's key hints on the bottom edge at the right. The edge is in the mode's colour,
+  `FloatEdge` in manual mode (Q3). The rules go.
+
+  ```
+   … the transcript's rows …
+   ╭─ ⠹ working 1m 32s · Bash · C-c C-k interrupts ─────────────────────╮
+   │ ↳ also rename the helper                                           │
+   ╰──────── C-c C-c steers · C-u C-u C-c C-c queues · C-u C-c C-c interrupts ─╯
+   ▸ Tasks (2/5)  [/] Run the tests                          C-c C-t list
+    ⏸ manual mode on (S-TAB to cycle)                             opus-4-5
+  ```
+
+### The send mark (Q4)
+
+The gutter's mark on the first row says what `C-c C-c` will do, in the face of its kind:
+
+| Mark | `C-c C-c` … |
+|---|---|
+| `›` | sends (idle) |
+| `↳` | steers into the turn under way (ADR 0303; the same mark the steered message has in the tail) |
+| `⏸` | queues: behind the person's messages, a slash command, a CLI that cannot be steered, starting or ended |
+| `✎` | puts back a queued message being edited |
+| `?` | answers the request that waits (ADR 0182) |
+
+The mark and ADR 0305's words come from one function, so they cannot disagree.
+
+### Hiding it, and the draft pill (Q5, Q6)
+
+- **`C-u C-c C-o`** goes back to the transcript and hides the float. Its buffer and text are kept.
+  `i` in the transcript, or `C-c C-o` there, brings it back with point where it was. `C-c C-o`
+  without the prefix keeps today's meaning.
+- **A hidden composer with a draft leaves a pill** (Q6, the author's choice): a small float of one
+  row over the transcript's last row in view, at the right, above the carved docks, in ADR 0299's
+  frame with the `BgFloat` fill:
+
+  ```
+   … the transcript's rows …                ╭ ✎ draft · "also rename the…" · 93 chars · i ╮
+   ▸ Tasks (2/5)  [/] Run the tests                                        C-c C-t list
+    ⏸ manual mode on (S-TAB to cycle)                                          opus-4-5
+  ```
+
+  - It covers the part of one transcript row that it stands over. While the window follows the
+    end, one blank row under the last row keeps the newest row clear of it, as Q9 does for the
+    composer.
+  - It is at most half the host's text width. Its first words are cut at 20 cells, with control
+    characters as spaces. A secret composer shows only `✎ draft · secret · i`. When it is narrow,
+    the first words drop first, then the length.
+  - A click on it brings the composer back, as `i` does. It takes no other input.
+  - It does not move or fade: it shows as the composer hides and goes as it comes back.
+  - It shows too when a short host gave the composer's float up (above), as long as the host has
+    a text row.
+- **An empty composer that is hidden** leaves no pill.
+- **When the request's line takes the composer's place** (ADR 0182, an empty composer), the
+  float hides as the dock was undocked, and comes back as the request goes.
+- **The draft is not carried** over a restart, as ADR 0170 says of the composer's text. This is
+  unchanged.
+
+### What agents and sockets see
+
+- The composer stays withheld and left out (ADR 0294, ADR 0170). Its float is one more pane that
+  the agent's picture paints over by default.
+- The host's area, as `state` and `screen` give it, does not change with the float's height.
+- The dev socket's `get-state` gives `composer: {hidden, mark, pill, rect}` for e2e flows. It is
+  dev-only.
+
+## Questions
+
+The options as they were put, the recommended first. The answers are in "The author's answers".
+
+1. **Float or card.** (a) A card drawn in its docked rows, covering nothing. (b) A real float over
+   the transcript's last rows, as romacs has it. (c) Today's rules.
+2. **The fill.** (a) `BgPrompt`. (b) `BgFloat`. (c) The text's background, with the edge alone.
+3. **The edge's colour.** (a) The mode's colour, `FloatEdge` in manual mode. (b) Always
+   `FloatEdge`.
+4. **The send mark.** (a) The five marks. (b) Always `›`.
+5. **The hide key.** (a) `C-u C-c C-o`, with `i` or `C-c C-o` to come back. (b) A key the author
+   names. (c) No hiding.
+6. **The pill.** (a) In the footer row, between the mode and the model. (b) A small float over the
+   transcript's last row, at the right, as romacs places it. (c) The pane header's right group.
+7. **The docks' order.** (a) Only the composer floats; the strip, the request line and the footer
+   stay carved under it. (b) The strip and the line float too.
+8. **Width.** (a) The host's text width, less a cell each side. (b) At most 100 columns, centred.
+9. **The transcript's end.** (a) Blank rows under the last row while following. (b) None.
+10. **Motion.** (a) The float rises when it comes back after hiding. (b) No motion.
+
+## Changes to accepted ADRs
+
+- **ADR 0170, "Alternatives considered"** ("A float at the window's bottom edge: floats cover
+  text, are not windows, and take no editing"): reversed for the composer, by the author's Q1.
+  The composer is a window that floats over its host's text.
+- **ADR 0170, "A docked window"** and "Drawing" ("laid out inside a tiled window ... from rows the
+  host gives up"; "Its rect is carved from the host's, so no pane overlaps"): the composer's rect
+  lies over the host's text, on the float layer. The strip, card and line keep theirs. Its
+  rules go, and its edges carry ADR 0304's and 0305's words.
+- **ADR 0170, "Rows"** (the composer's padding rows, D2): the composer has edge rows of its own,
+  and a short host hides it rather than giving up its padding.
+- **ADR 0170, D3:** the composer is apart from the transcript by its frame and shadow.
+- **ADR 0061:** a window's panes may be on the float layer. The tiled layer still has no overlap.
+- **ADR 0165, "Following the end":** a window that follows keeps blank rows under the end, as
+  many as the composer's float is high.
+- **ADR 0182, "The line":** the line stands under the composer's float when both show.
+- **ADR 0299, "One style":** the composer takes it, with the prompt's fill.
+
+## Changes to proposed ADRs
+
+ADR 0304's "upper rule" and ADR 0305's "lower rule" are the float's top and bottom edges. 0305's
+rule colour is the edge's colour (Q3). 0304 Q1 and 0305 Q1 are answered by this ADR's Q1, and
+0305 Q3 by its Q3.
+
+## REVIEW.md gates
+
+- **The agent channel:** none. The composer stays withheld and left out, and its pane is painted
+  over. No tool changes. `C-u C-c C-o` is `native-composer-transcript` with a prefix (`Person`).
+- **The control socket:** `get-state`'s `composer` (dev builds only).
+- **`just public-api`:** `oso-core`'s frame layout lists the composer's rect over its host's.
+  `FrameLayout` and the docked-window API (`Window::docked`, `Editor::dock_window`) are approved
+  signatures (ADR 0170, "Public API"). Whether the floating place is a new `DockSlot` mode or a
+  field of the layout goes to the author with the signature, before the snapshot is regenerated.
+- **Not touched:** dependencies, `unsafe`, process spawning, file writing, the trust model.
+
+## Pull requests
+
+1. **The layout:** the composer's rect over the host's text, on the float layer; hits, the wheel,
+   the short host, the end's blank rows. Layout tests and the public-API snapshot.
+2. **The look:** ADR 0299's frame, edge colour by mode, and the words on its edges (ADR 0304,
+   0305). Scene tests and text-grid snapshots.
+3. **The send mark,** with ADR 0305's function.
+4. **Hiding and the pill:** `C-u C-c C-o`, the pill's float, its blank row while following, the request
+   line's place, and `get-state`'s `composer`.
+5. **Docs:** `docs/user/sessions.md`, `docs/dev/display-model.md`.
+
+## Verification without window runs on the MacBook
+
+- **Layout tests:** the float's rect over the host's text; 1 to 10 text rows; the short host;
+  the strip, line and footer under it; selection and `C-x o` order unchanged.
+- **Unit tests:** the mark for each send outcome, agreeing with ADR 0305's words; the pill's text,
+  its cut, and the secret case; hide and show keep point and text; following keeps the last row
+  above the float.
+- **Scene tests (fake atlas):** the float's box, shadow and edge colour per tone at 1x and 2x;
+  the words on the edges.
+- **Text-grid snapshots:** following, scrolled up, hidden with a pill, and a short host.
+- **Sight tests:** `screen` and `state` give no composer rows, and the host's area does not change
+  with the float's height.
+- **e2e** with the fake `claude` (CI or `just e2e-remote`), covering the input path and the
+  rendering pipeline:
+  - type, hide, read `composer.pill` from `get-state`, `i`, send;
+  - the mark goes `›` to `↳` while the fake's turn runs;
+  - a click in the float selects the composer.
+- **`verify-in-app` screenshots on the Mac mini** with the orchestrator's OK: the look at 1x and
+  2x, light and dark.
+- **`perf-remote`:** key-to-present while typing in the composer stays within today's thresholds.
+
+## Consequences
+
+- The transcript keeps its whole height, and the composer reads as a place of its own, as in
+  romacs. It says before the key is pressed what the key will do.
+- The float covers the transcript's last rows while the person reads above the end. Following
+  the end keeps the newest row in view.
+- A window may now lie over another window's text. The layout, the hits and the picture learn
+  this, which ADR 0170 had avoided.
+- The person can put a draft aside, and see by its pill that it waits. The pill covers part of a
+  row, which the author accepted.
+
+## Alternatives considered
+
+- **A card in its docked rows** (this ADR's first draft, Q1 (a)): it covers nothing, but the
+  author chose romacs' float.
+- **A float that is not a window,** as prompts are: it would lose what ADR 0170 gives the
+  composer as a window (search, the mark, selection, `C-x o`).
+- **`ESC` to hide,** as romacs: `ESC` is Meta's prefix in oso's keymaps.

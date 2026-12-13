@@ -1,6 +1,6 @@
 # 0061. Panes: drawing a frame as a list with clipping and layers
 
-- Status: Accepted, amended by 0111, 0165 and 0170
+- Status: Accepted, amended by 0111, 0165, 0170 and 0308
 - Date: 2026-11-05
 
 ## Context
