@@ -38,6 +38,7 @@ impl Dispatcher {
         }
         let id = window.buffer();
         let session = buffer.hosts_session();
+        let float = in_float(editor, id);
         // `C-c` and a key the terminal's keymap does not bind after it send both (ADR 0120). In a
         // session's terminal they send nothing: a `C-c` would interrupt Claude Code or clear
         // its draft (ADR 0132, Q2).
@@ -45,7 +46,7 @@ impl Dispatcher {
         // (ADR 0132): its global and user `C-c` keys must not apply after it either.
         let pending_c_c =
             self.resolver.pending() == [route::C_C] && (self.prefix.is_none() || session);
-        if pending_c_c && !is_cancel(key) && !self.binds_c_c(buffer, key) {
+        if pending_c_c && !is_cancel(key) && !self.binds_c_c(buffer, float, key) {
             self.resolver.reset();
             self.forget_keys(editor);
             // The echo area no longer shows `C-c-`, which only an input of oso's would clear.
@@ -96,10 +97,10 @@ impl Dispatcher {
         }
     }
 
-    /// Whether `C-c` and `key` are oso's in the terminal `buffer`: its keymap binds them, or in
-    /// a session's, the user's `[keys.session]` binds them over it, and does not leave them
-    /// undefined (ADR 0132, step 2).
-    fn binds_c_c(&self, buffer: &Buffer, key: KeyPress) -> bool {
+    /// Whether `C-c` and `key` are oso's in the terminal `buffer`: its keymap binds them, or the
+    /// floating terminal's while it shows there (ADR 0297), or in a session's, the user's
+    /// `[keys.session]` binds them over it, and does not leave them undefined (ADR 0132, step 2).
+    fn binds_c_c(&self, buffer: &Buffer, float: bool, key: KeyPress) -> bool {
         let keys = [route::C_C, key];
         let user = buffer
             .hosts_session()
@@ -108,7 +109,10 @@ impl Dispatcher {
         match user {
             Some(Binding::Undefined) => false,
             Some(_) => true,
-            None => self.keymaps.terminal_keys(buffer).lookup(&keys).is_some(),
+            None => {
+                self.keymaps.terminal_keys(buffer).lookup(&keys).is_some()
+                    || (float && self.keymaps.terminal_float.lookup(&keys).is_some())
+            }
         }
     }
 
@@ -124,7 +128,8 @@ impl Dispatcher {
         let session = buffer.hosts_session();
         let pending_c_c =
             self.resolver.pending() == [route::C_C] && (self.prefix.is_none() || session);
-        if pending_c_c && !is_cancel(key) && !self.binds_c_c(buffer, key) {
+        let float = in_float(editor, window.buffer());
+        if pending_c_c && !is_cancel(key) && !self.binds_c_c(buffer, float, key) {
             return Some(if session {
                 "is undefined (C-c C-c sends C-c)"
             } else {
@@ -135,7 +140,7 @@ impl Dispatcher {
         let state = State {
             oso_busy: self.oso_busy(editor),
             session,
-            float: in_float(editor, window.buffer()),
+            float,
             ..state.unwrap_or_default()
         };
         match route::route(state, key) {

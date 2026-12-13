@@ -190,7 +190,7 @@ As the answers above.
   `Option<String>`, the name `C-u` gave. `FloatAsk::Show(String)` is added. `FloatAsk` is no
   longer `Copy`.
 
-## Steps 2 and 3 of the Decision, as built (one pull request)
+## Step 1's sides and step 2, as built (one pull request)
 
 - **The side:** the host keeps each floating terminal's side (`AreaSide`, as ADR 0253's areas
   are keyed), each side's last one shown and each side's split window. It checks the side in
@@ -212,6 +212,20 @@ As the answers above.
   the state is taken, so a carried floating terminal's side waits until they are read. A
   terminal whose space is then closed, deleted or unknown comes back as an ordinary terminal,
   and the log says so. There is still no version bump.
+
+## Step 3, as built
+
+- **The keys:** `C-c C-n` and `C-c C-p` are in `FLOAT` only. In a terminal, `C-c` and a key its
+  own keymap does not bind go to the program (ADR 0120). While the float shows the terminal,
+  that check also reads `FLOAT`. So the two keys are oso's in the float, and the program's in a
+  tiled window, as before. In the floating terminal's copy they are oso's too, since its keys
+  include `FLOAT` (ADR 0268).
+- **`FloatAsk`** gains `Next` and `Previous`. `terminal-float-find` came in step 1.
+- **The turn:** the side's live floating terminals in the order they were made, and around. The
+  one in the float, its copy there, or the one in the split window gives way to the next in the
+  same place. With none showing, the one after or before the side's last one shown shows in the
+  float. With one and it showing, the echo area says "No other floating terminal". With none,
+  it says "No floating terminal".
 
 ## Consequences
 
