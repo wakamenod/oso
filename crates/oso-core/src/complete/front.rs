@@ -37,6 +37,33 @@ impl Candidates {
         self.exact = exact_in(&self.items, &self.matches, Some(input));
     }
 
+    /// Puts the matches `score` gives a score ahead of the rest, the lowest score first, a tie
+    /// in the order they show, and the rest after them as they show, for a list in the order
+    /// given (ADR 0295): the items the person chose before. An exact match of the input still
+    /// shows first of all. Call it after [`Candidates::prefix_first`].
+    pub(crate) fn chosen_first(&mut self, score: impl Fn(usize) -> Option<i64>) {
+        debug_assert!(self.given_order, "for a list in the order given");
+        let mut chosen: Vec<(i64, usize, u32)> = (self.matches.iter().enumerate())
+            .filter_map(|(place, &index)| Some((score(index as usize)?, place, index)))
+            .collect();
+        if chosen.is_empty() {
+            return;
+        }
+        chosen.sort_unstable();
+        let mut order: Vec<u32> = chosen.iter().map(|&(_, _, index)| index).collect();
+        let mut taken = vec![false; self.items.len()];
+        for &index in &order {
+            taken[index as usize] = true;
+        }
+        order.extend(self.matches.iter().filter(|&&index| !taken[index as usize]));
+        if order.iter().eq(self.matches.iter()) {
+            return;
+        }
+        self.matches = order.into();
+        let input = self.input.as_deref().filter(|input| !input.is_empty());
+        self.exact = exact_in(&self.items, &self.matches, input);
+    }
+
     /// Moves the `rows` rows shown `by` rows, down the list for a positive `by`, no further than
     /// its first and last rows, and keeps the selection among them, as point stays in a
     /// window's view: for the wheel over the popup (ADR 0269). Whether they moved.

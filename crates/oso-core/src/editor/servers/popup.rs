@@ -199,11 +199,13 @@ impl Editor {
             self.free_on_the_worker(Box::new(answer.items));
             return Err((!stale).then_some("No completions"));
         }
+        let mode = buffer.mode().name();
         let mut popup = popup_of(buffer, (window.id(), cursor), answer);
         let text = buffer.text();
         let word = text_of(text, popup.followed[popup.ident]..cursor);
         popup.matched.set_input_with(&word, None);
         popup.matched.prefix_first();
+        chosen_first(&mut popup, &mut self.servers.history, mode);
         if popup.matched.is_empty() {
             self.free_on_the_worker(Box::new(popup));
             return Err(Some("No completions"));
@@ -306,6 +308,7 @@ impl Editor {
         }));
         let inserted = self.apply_edits(id, &edits).map_err(Some);
         if inserted.is_ok() {
+            self.record_chosen(id, popup, item);
             self.say_extra_changed(id, &edits, main.len());
             self.note_inserted(popup, item, (began, before), &edits);
         }
@@ -335,11 +338,13 @@ impl Editor {
             return;
         };
         let word = text_of(buffer.text(), ident..cursor);
+        let mode = buffer.mode().name();
         let Some(popup) = &mut self.servers.popup else {
             return;
         };
         popup.matched.set_input_with(&word, None);
         popup.matched.prefix_first();
+        chosen_first(popup, &mut self.servers.history, mode);
         if popup.matched.is_empty() {
             self.close_completion_popup();
         }
@@ -448,6 +453,31 @@ fn ranges_now(buffer: &Buffer, cursor: usize, answer: &CompletionPopupAnswer) ->
     ranges
 }
 
+/// Puts the items `history` holds for `mode` first in `popup`'s matches (ADR 0295).
+fn chosen_first(popup: &mut CompletionPopup, history: &mut CompletionHistories, mode: &str) {
+    let Some(scores) = history.scores(mode) else {
+        return;
+    };
+    let shown = &popup.shown;
+    popup
+        .matched
+        .chosen_first(|item| scores.get(shown.get(item)?.text()).copied());
+}
+
+impl Editor {
+    /// Records that the person chose `popup`'s item `item`, which went into the buffer `id`,
+    /// unless that may hold secrets (ADR 0295).
+    fn record_chosen(&mut self, id: BufferId, popup: &CompletionPopup, item: usize) {
+        let Some(buffer) = self.buffer(id).filter(|buffer| !buffer.is_secret()) else {
+            return;
+        };
+        let mode = buffer.mode().name();
+        if let Some(label) = popup.shown.get(item) {
+            self.servers.history.record(mode, label.text());
+        }
+    }
+}
+
 /// The popup over `answer` in `buffer`, shown by the window `window` with its primary cursor at
 /// `cursor`: the identifier and the replaced text's start, the items' ranges kept only on the
 /// cursor's line, around it and near it, their edits besides their own as given, and what is
@@ -509,6 +539,7 @@ fn popup_of(
 
 mod expand;
 mod extra;
+mod history;
 mod mouse;
 mod preview;
 mod text;
@@ -517,6 +548,11 @@ mod typed;
 use text::{moved_to, others_with_word, shown_text, text_holds, text_of, word_start};
 
 pub(in crate::editor) use extra::Inserted;
+pub(in crate::editor) use history::CompletionHistories;
+pub use history::{
+    COMPLETION_HISTORY_LENGTH, COMPLETION_HISTORY_MODES, COMPLETION_LABEL_MAX, CompletionChosen,
+    completion_label_kept, completion_mode_kept,
+};
 pub(in crate::editor) use preview::Preview;
 pub use typed::CompletionTyped;
 

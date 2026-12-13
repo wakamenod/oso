@@ -112,6 +112,8 @@ impl App {
         // And to the recent files (ADR 0148).
         self.sync_recent_files();
         self.sync_prompt_history();
+        // What the person chose from the completion popup (ADR 0295).
+        self.sync_completion_history();
         // At once, not at the next wait: a buffer that turned secret gets no slice after this.
         self.drop_syntax();
     }
@@ -136,6 +138,7 @@ impl App {
             UserEvent::DictationFix(id, answer) => self.dictation_fixed(id, answer),
             UserEvent::DictationForgot(forgot) => self.dictation_forgot(forgot),
             UserEvent::PromptHistory(event) => self.prompt_history_event(event),
+            UserEvent::CompletionHistory(event) => self.completion_history_event(event),
             UserEvent::TranscriptVisit(done) => self.transcript_visit_done(done),
             #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
             UserEvent::AddressOpened { said, withheld } => {

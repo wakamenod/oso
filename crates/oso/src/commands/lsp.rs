@@ -2,7 +2,8 @@
 //! starting it, starting it again, and stopping it; moving to its diagnostics (step 6), and
 //! the list of the project's (step 6b); going to a definition, and back and forward through
 //! the window's jumps (step 8), and to the references or one of several definitions, through
-//! their list (step 8b); completion at point (step 9); and describing what is at point in a
+//! their list (step 8b); completion at point (step 9), and clearing the history of the items
+//! chosen from its popup (ADR 0295); and describing what is at point in a
 //! float, which its own keys scroll and close (step 10).
 //!
 //! Must not depend on: winit, the GPU, `bindings` or the host's servers; a command asks the
@@ -159,6 +160,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "completion-history-clear",
+        doc: "Take every item you chose from the completion popup out of its history, in oso's memory and in its file.\n\nThe items chosen before show first in the popup, by how recently and how often you chose them, each major mode apart; after this none does. Other instances of oso do not write back what was cleared.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: clear_completion_history,
+        state: None,
+    },
+    Command {
         name: "lsp-go-back",
         doc: "Go back to the place the last jump to a definition left, as Emacs's `xref-go-back`.\n\nEach window keeps its own history of 64 places; `lsp-go-forward` goes forward again.",
         args: ArgSpec::None,
@@ -275,6 +284,11 @@ fn find_references(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 /// Asks the host for the completions at the primary cursor; the popup opens with the answer.
+fn clear_completion_history(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    (ctx.editor).request_server(oso_core::editor::ServerRequest::ClearCompletionHistory);
+    Ok(())
+}
+
 fn complete_at_point(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     if ctx.editor.current().1.is_secret() {
@@ -447,6 +461,16 @@ mod tests {
                 ServerRequest::Restart(id),
                 ServerRequest::ShutDown(id)
             ]
+        );
+    }
+
+    #[test]
+    fn the_completion_history_clear_asks_the_host_in_any_buffer() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("*scratch*", ""));
+        run(&mut editor, "completion-history-clear").unwrap();
+        assert_eq!(
+            editor.take_server_requests(),
+            [ServerRequest::ClearCompletionHistory]
         );
     }
 

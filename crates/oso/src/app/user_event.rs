@@ -43,6 +43,8 @@ pub enum UserEvent {
     DictationForgot(dictation::Forgot),
     /// The prompt history's thread read or wrote it (ADR 0165, step 2).
     PromptHistory(sessions::PromptHistoryEvent),
+    /// The completion history's thread read or wrote it (ADR 0295).
+    CompletionHistory(super::completion_history::CompletionHistoryEvent),
     /// An address written in a native session's reply was opened, or a path written there
     /// looked for (ADR 0198).
     TranscriptVisit(sessions::VisitDone),

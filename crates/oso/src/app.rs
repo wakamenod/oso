@@ -18,6 +18,7 @@ mod browser;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 mod browser_update;
 mod clipboard;
+mod completion_history;
 mod completions;
 mod configuration;
 #[cfg(feature = "dev")]
@@ -178,6 +179,8 @@ pub struct App {
     theme_writer: theme_file::Writer,
     /// The recent files' stamps, the person's visits loading, and their threads (ADR 0148).
     recent: recent_files::RecentFiles,
+    /// The items the person chose from the completion popup, and their thread (ADR 0295).
+    chosen: completion_history::Chosen,
     /// The renderer's themes, each a name and what it is, the default first: made once, as
     /// making them resolves every theme's colours.
     themes: Vec<(&'static str, &'static str)>,
@@ -316,6 +319,7 @@ impl App {
             tangle: org::Tangle::new(&waker),
             org_outlines: None,
             recent: recent_files::RecentFiles::start(theme_directory.clone()),
+            chosen: completion_history::Chosen::default(),
             waker,
             loads: Vec::new(),
             disk,

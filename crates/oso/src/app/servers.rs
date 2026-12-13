@@ -259,6 +259,8 @@ impl App {
                 ServerRequest::Complete(at) => {
                     self.lsp_ask(at, oso_lsp::server::AskKind::Completion, agent);
                 }
+                // The person's only: the command is `Person` (ADR 0295).
+                ServerRequest::ClearCompletionHistory => self.clear_completion_history(),
                 // The person's only: the commands are `Person` (step 14, Q10).
                 ServerRequest::Rename(at) => self.lsp_rename(at),
                 ServerRequest::RenameTo(name) => self.rename_to(&name),

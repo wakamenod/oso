@@ -14,19 +14,17 @@
 //!   had at all, as on some file systems, it goes on without.
 
 use std::fmt::Write as _;
-use std::fs::{self, File, OpenOptions, TryLockError};
+use std::fs;
 use std::io;
 use std::path::Path;
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use oso_platform::file_meta;
 use oso_platform::privacy::PrivateDir;
 use serde_json::{Value, json};
 
 use super::{Entry, History, MAX_ENTRIES, MAX_STAMP};
 use crate::sessions::native::queue::MAX_MESSAGE;
-use crate::sessions::record::{read_file, replace_file};
+use crate::sessions::record::{lock_file, read_file, replace_file};
 
 const FILE: &str = "prompt-history";
 /// Where a write goes first, so that the file is whole or not there.
@@ -60,7 +58,7 @@ pub fn read(directory: &Path) -> io::Result<History> {
 /// If the file may not be read or replaced, or, as `WouldBlock`, another instance holds it.
 pub fn write(directory: &Path, ours: &History, clears: bool) -> io::Result<History> {
     let private = PrivateDir::open(directory)?;
-    let _lock = lock(&private)?;
+    let _lock = lock_file(&private, LOCK, LOCK_WAIT)?;
     let theirs = match read(directory) {
         Err(_) if clears => {
             match fs::remove_file(private.path().join(FILE)) {
@@ -79,37 +77,6 @@ pub fn write(directory: &Path, ours: &History, clears: bool) -> io::Result<Histo
     }
     replace_file(&private, FILE, PART, &text(&merged))?;
     Ok(merged)
-}
-
-/// Holds the lock in `directory` until the file given is dropped, waiting at most
-/// [`LOCK_WAIT`] for another instance; none if it cannot be had at all.
-fn lock(directory: &PrivateDir) -> io::Result<Option<File>> {
-    let path = directory.path().join(LOCK);
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    // There already, or not to be had, which the opening says.
-    let _ = options.open(&path);
-    let Ok(Some((file, _))) = file_meta::open_regular_here(&path) else {
-        return Ok(None);
-    };
-    let until = Instant::now() + LOCK_WAIT;
-    loop {
-        match file.try_lock() {
-            Ok(()) => return Ok(Some(file)),
-            Err(TryLockError::WouldBlock) if Instant::now() < until => {
-                thread::sleep(Duration::from_millis(20));
-            }
-            Err(TryLockError::WouldBlock) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::WouldBlock,
-                    "another oso holds it",
-                ));
-            }
-            Err(TryLockError::Error(_)) => return Ok(None),
-        }
-    }
 }
 
 /// The file's text of `history`, at most [`MAX_BYTES`]: the oldest that do not fit go.

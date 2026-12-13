@@ -91,6 +91,8 @@ top rows take clicks as any other row does
   open; a press outside it closes it, and then acts beneath. The completion popup inserts a
   clicked row and scrolls its rows under the wheel; a press or a turn elsewhere inserts its
   previewed row first (ADR 0238). The description at point keeps a press over it.
+- The completion popup puts the items the person put in before first, per major mode, by
+  recency and frequency, after an exact match of the word (ADR 0295).
 
 ### Scrolling and the window's rows
 
