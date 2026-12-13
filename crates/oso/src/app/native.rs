@@ -135,6 +135,7 @@ impl Window {
             }
             NativeKey::Return => PostedKey::Return(Held::NONE),
             NativeKey::Backspace => PostedKey::Backspace,
+            NativeKey::Escape => PostedKey::Escape,
             NativeKey::Eisu => PostedKey::Eisu,
             NativeKey::Kana => PostedKey::Kana,
         };
@@ -152,6 +153,13 @@ impl Window {
     #[cfg(all(feature = "browser", target_arch = "aarch64"))]
     pub(super) fn focus_oso(&self) {
         self.0.focus_oso();
+    }
+
+    /// What the view with the keyboard inside a page's view says of its text now, or `None`
+    /// while no page's view has it (ADR 0313).
+    #[cfg(all(feature = "browser", target_arch = "aarch64"))]
+    pub(super) fn child_input(&self) -> Option<platform::ChildInput> {
+        self.0.child_input()
     }
 
     /// Sets up the renderer for this window, `width` x `height` pixels, drawing text

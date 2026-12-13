@@ -79,6 +79,8 @@ pub(super) fn make(hooks: &'static Hooks) -> *mut cef_client_t {
         display: std::ptr::null_mut(),
         load: std::ptr::null_mut(),
         focus: std::ptr::null_mut(),
+        // An extension's own page leaves its keys to CEF: no field of it is left for oso.
+        keyboard: std::ptr::null_mut(),
         permission: permissions::make(hooks),
         download: std::ptr::null_mut(),
     })

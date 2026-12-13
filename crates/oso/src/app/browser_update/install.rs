@@ -263,7 +263,8 @@ impl App {
                 | BrowserRequest::BookmarkDeleteConfirmed
                 | BrowserRequest::Calendar
                 | BrowserRequest::Version { .. }
-                | BrowserRequest::QuoteNext => {}
+                | BrowserRequest::QuoteNext
+                | BrowserRequest::LeaveField(_) => {}
             }
         }
         let closed = self

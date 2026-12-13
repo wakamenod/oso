@@ -101,6 +101,7 @@ pub oso_browser::scripts::Call::JudgeLanguages
 pub oso_browser::scripts::Call::JudgeLanguages::nonce: &'a str
 pub oso_browser::scripts::Call::JudgeLanguages::origin: &'a str
 pub oso_browser::scripts::Call::JudgeLanguages::path: &'a str
+pub oso_browser::scripts::Call::LeaveField
 pub oso_browser::scripts::Call::PageText
 pub oso_browser::scripts::Call::PageText::nonce: &'a str
 impl<'a> core::clone::Clone for oso_browser::scripts::Call<'a>

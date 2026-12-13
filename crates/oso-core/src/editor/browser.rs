@@ -63,6 +63,9 @@ pub enum BrowserRequest {
     OpenInBrave(BufferId),
     /// Send the next key to the selected page as it is, though oso keeps it (`browser-quote-key`).
     QuoteNext,
+    /// Take the focus from the field of the page buffer's page, as `C-g` with nothing else to
+    /// cancel does there (ADR 0313).
+    LeaveField(BufferId),
     /// Copy, cut, paste, select all, undo or redo in the page buffer's page, where its focus is
     /// (`browser-copy` and its kin).
     Edit { page: BufferId, edit: PageEdit },

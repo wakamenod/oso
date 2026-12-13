@@ -18,6 +18,7 @@
 //!   too: the letters for link hints, history, reloading, copying the address and Brave (Q11),
 //!   for reading an address (B4a), and Vimium's for scrolling, `g` being the prefix of `g g`.
 
+use oso_core::buffer::PageKeys;
 use oso_core::editor::Editor;
 use oso_core::key::{Key, KeyPress, Modifiers};
 
@@ -34,6 +35,33 @@ impl Dispatcher {
             || edit_key(key)
             || find_key(key)
             || (!text_field && self.keymaps.page().lookup(&[key]).is_some())
+    }
+
+    /// Where the keys typed over the selected page go now, for its modeline (ADR 0313): to oso,
+    /// while anything of oso's that takes every key is open or the page does not have the
+    /// keyboard; else as the next key after `C-q` if `quoted`; else to the page's field if its
+    /// focus is in one it says it takes text in, `text_field`; else to oso's page keys and the
+    /// page.
+    pub(crate) fn page_keys(
+        &self,
+        editor: &Editor,
+        has_keyboard: bool,
+        quoted: bool,
+        text_field: bool,
+    ) -> PageKeys {
+        if !has_keyboard
+            || self.oso_busy(editor)
+            || self.keymaps.hinting
+            || self.page_kept_from_keys(editor)
+        {
+            PageKeys::Oso
+        } else if quoted {
+            PageKeys::Quoted
+        } else if text_field {
+            PageKeys::Field
+        } else {
+            PageKeys::Page
+        }
     }
 
     /// Link hints are up on the selected page, or not (B4b): while they are, their keymap reads
@@ -148,6 +176,25 @@ mod tests {
         ] {
             assert!(!oso_keeps(key(name)), "{name}");
         }
+    }
+
+    #[test]
+    fn where_the_keys_go_is_oso_while_it_holds_them_then_c_q_a_field_or_the_page() {
+        use oso_core::buffer::PageKeys;
+        let mut d = Dispatcher::new();
+        let mut editor = Editor::default();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        assert_eq!(d.page_keys(&editor, true, false, false), PageKeys::Page);
+        assert_eq!(d.page_keys(&editor, true, false, true), PageKeys::Field);
+        assert_eq!(d.page_keys(&editor, true, true, true), PageKeys::Quoted);
+        assert_eq!(d.page_keys(&editor, false, false, true), PageKeys::Oso);
+        d.set_page_hints(true);
+        assert_eq!(d.page_keys(&editor, true, false, true), PageKeys::Oso);
+        d.set_page_hints(false);
+        // A key sequence under way holds the keys too.
+        let _ = d.handle_key(&mut editor, key("C-x"));
+        assert_eq!(d.page_keys(&editor, true, false, true), PageKeys::Oso);
     }
 
     #[test]

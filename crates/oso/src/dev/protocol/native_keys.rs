@@ -1,8 +1,8 @@
 //! The control socket's `post-native-keys` and `post-native-click` methods (ADR 0206, B3a, B3b): keys the window layer posts
 //! to oso's own event queue, which AppKit then sends as it sends the person's, through the keys
 //! oso takes from a web page first and into the page's view. Never to the system, and only a few
-//! keys: letters and digits with Control, Shift or Meta, `RET`, `DEL`, and `<eisu>` and
-//! `<kana>`, the input source keys of a Japanese keyboard. The window layer checks the set again.
+//! keys: letters and digits with Control, Shift or Meta, `RET`, `DEL`, `ESC` (ADR 0313), and
+//! `<eisu>` and `<kana>`, the input source keys of a Japanese keyboard. The window layer checks the set again.
 //!
 //! Must not depend on: the app or the window layer; the app carries the op out.
 
@@ -34,6 +34,8 @@ pub enum NativeKey {
     },
     Return,
     Backspace,
+    /// Escape, with nothing held.
+    Escape,
     /// `英数`.
     Eisu,
     /// `かな`.
@@ -82,6 +84,7 @@ fn native_key(name: &str) -> Result<NativeKey, String> {
     match key.key {
         Key::Named(NamedKey::Return) if modifiers.is_empty() => Ok(NativeKey::Return),
         Key::Named(NamedKey::Backspace) if modifiers.is_empty() => Ok(NativeKey::Backspace),
+        Key::Named(NamedKey::Escape) if modifiers.is_empty() => Ok(NativeKey::Escape),
         Key::Char(c) if c.is_ascii_graphic() || c == ' ' => Ok(NativeKey::Char {
             c,
             control: modifiers.contains(Modifiers::CONTROL),
@@ -114,7 +117,7 @@ mod tests {
             shift: false,
         };
         assert_eq!(
-            parse("C-x f RET DEL <kana> <eisu>").unwrap(),
+            parse("C-x f RET DEL ESC <kana> <eisu>").unwrap(),
             [
                 NativeKey::Char {
                     c: 'x',
@@ -125,6 +128,7 @@ mod tests {
                 plain('f'),
                 NativeKey::Return,
                 NativeKey::Backspace,
+                NativeKey::Escape,
                 NativeKey::Kana,
                 NativeKey::Eisu,
             ]
@@ -138,7 +142,7 @@ mod tests {
                 shift: false
             }]
         );
-        for refused in ["s-a", "TAB", "<f5>", "ESC", "M-RET", "<up>", "あ"] {
+        for refused in ["s-a", "TAB", "<f5>", "C-ESC", "M-RET", "<up>", "あ"] {
             assert!(parse(refused).is_err(), "{refused}");
         }
         assert!(parse("").is_err());

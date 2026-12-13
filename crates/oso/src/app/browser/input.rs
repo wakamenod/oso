@@ -54,6 +54,9 @@ impl App {
             return false;
         }
         if std::mem::take(&mut self.browser.quoted) {
+            // A key the page takes brings no event of oso's after it, so the modeline says now
+            // that the quoting is over (ADR 0313).
+            self.write_page_placeholders();
             return false;
         }
         let Some(key) = keys::from_event(input, held) else {
@@ -72,7 +75,7 @@ impl App {
     }
 
     /// Whether the page oso gave the keyboard has it now.
-    fn page_has_keyboard(&self) -> bool {
+    pub(super) fn page_has_keyboard(&self) -> bool {
         let engine = self.browser.engine.borrow();
         let Some(focus) = engine.focus else {
             return false;

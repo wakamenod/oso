@@ -188,6 +188,23 @@ impl core::hash::Hash for oso_core::buffer::Mode
 pub fn oso_core::buffer::Mode::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::buffer::Mode
 impl core::marker::StructuralPartialEq for oso_core::buffer::Mode
+pub enum oso_core::buffer::PageKeys
+pub oso_core::buffer::PageKeys::Field
+pub oso_core::buffer::PageKeys::Oso
+pub oso_core::buffer::PageKeys::Page
+pub oso_core::buffer::PageKeys::Quoted
+pub oso_core::buffer::PageKeys::Unsaid
+impl core::clone::Clone for oso_core::buffer::PageKeys
+pub fn oso_core::buffer::PageKeys::clone(&self) -> oso_core::buffer::PageKeys
+impl core::cmp::Eq for oso_core::buffer::PageKeys
+impl core::cmp::PartialEq for oso_core::buffer::PageKeys
+pub fn oso_core::buffer::PageKeys::eq(&self, &oso_core::buffer::PageKeys) -> bool
+impl core::default::Default for oso_core::buffer::PageKeys
+pub fn oso_core::buffer::PageKeys::default() -> oso_core::buffer::PageKeys
+impl core::fmt::Debug for oso_core::buffer::PageKeys
+pub fn oso_core::buffer::PageKeys::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::buffer::PageKeys
+impl core::marker::StructuralPartialEq for oso_core::buffer::PageKeys
 pub enum oso_core::buffer::PageMark
 pub oso_core::buffer::PageMark::Agent
 pub oso_core::buffer::PageMark::Lent
@@ -518,6 +535,7 @@ pub fn oso_core::buffer::FileStamp::fmt(&self, &mut core::fmt::Formatter<'_>) ->
 impl core::marker::Copy for oso_core::buffer::FileStamp
 impl core::marker::StructuralPartialEq for oso_core::buffer::FileStamp
 pub struct oso_core::buffer::PageLine
+pub oso_core::buffer::PageLine::keys: oso_core::buffer::PageKeys
 pub oso_core::buffer::PageLine::loading: core::option::Option<u8>
 pub oso_core::buffer::PageLine::mark: oso_core::buffer::PageMark
 pub oso_core::buffer::PageLine::origin: alloc::string::String
@@ -1759,6 +1777,7 @@ pub oso_core::editor::BrowserRequest::Hints::new_page: bool
 pub oso_core::editor::BrowserRequest::Hints::page: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::InstallAnswer(bool)
 pub oso_core::editor::BrowserRequest::InstallQuestion
+pub oso_core::editor::BrowserRequest::LeaveField(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::Lend(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::LendConfirmed
 pub oso_core::editor::BrowserRequest::LendTo(alloc::string::String)

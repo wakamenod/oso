@@ -171,6 +171,13 @@ impl Window {
     pub fn child_has_focus(&self) -> bool {
         self.state.child_has_focus()
     }
+
+    /// What the view that has the keyboard inside a child view says of its text now, as a key
+    /// pressed there is told ([`ChildInput`]), or `None` while no child view has the keyboard:
+    /// asked between keys, to show where they would go (ADR 0313).
+    pub fn child_input(&self) -> Option<ChildInput> {
+        self.state.focused_child_input()
+    }
 }
 
 /// A view in the window for another's views, such as an embedded browser's page, on the main
@@ -450,6 +457,14 @@ impl State {
             log::debug!("no view had the keyboard: oso's takes it");
             window.makeFirstResponder(Some(oso));
         }
+    }
+
+    fn focused_child_input(&self) -> Option<ChildInput> {
+        if !self.child_has_focus() {
+            return None;
+        }
+        let (window, _, _) = self.window.get()?;
+        Some(autoreleasepool(|_| self.child_input(window)))
     }
 
     fn child_has_focus(&self) -> bool {
