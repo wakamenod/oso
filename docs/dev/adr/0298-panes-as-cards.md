@@ -1,7 +1,8 @@
 # 0298. Panes as cards: gaps, rounded edges, a focus edge, dimmed inactive panes
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); amended the same day:
-  a window not in use keeps one contrast tier under each floor (see the amendment)
+  a window not in use keeps one contrast tier under each floor (see the amendment); amended by
+  0313 (a page dims by `D` too, Q6)
 - Date: 2026-12-13
 
 ## Context

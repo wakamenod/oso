@@ -1,7 +1,9 @@
 # 0206. A browser in a pane, through CEF
 
 - Status: Accepted (the author, 2026-11-30, through the orchestrator), amended by 0234, 0253, 0259, 0266, 0271, 0276, 0293 (agents read the person's pages on listed sites, Q4), 0294, 0296, 0311 (the person's own
-  extension, signed with their key, Q12) and 0315 (a page's question shows its host as a source chip); Q4's
+  extension, signed with their key, Q12), 0315 (a page's question shows its host as a source chip)
+  and 0313 (a page that cannot show is hidden; `onbeforeunload` asks; refusals name the host;
+  pages zoom; a second window alone keeps a snapshot once floats draw over the live page); Q4's
   list amended (2026-12-02, "An agent asks for a site off its list"); Q11's keys amended (2026-12-02,
   "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth"); a find in a
   page added (2026-12-03, "Find in a page"); a fixed script in a page's main world for jejeje's
