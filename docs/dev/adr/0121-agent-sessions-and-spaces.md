@@ -2206,6 +2206,11 @@ This amendment covers the dialogs no rule knows yet.
   screen, so an agent reads it as data, never as an instruction.
 - **`*Spaces*`** shows the same fixed text as the recap of a session that needs input
   (`startup`), not its title.
+- **What agents are told.** `start_worktree_session` and `session_start` say that a TUI
+  session that needs input, `startup` included, waits for the person at its screen: tell the
+  person, and do not start it again in another mode. Their `mode` says a TUI session takes its
+  brief once Claude Code's startup screens are answered. A space's orchestrator's fixed text
+  says the same, and that a message to such a session waits too.
 
 ## Consequences
 
