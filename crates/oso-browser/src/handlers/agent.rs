@@ -158,7 +158,7 @@ pub(super) fn make(hooks: &'static Hooks, shared: &ClientData) -> AgentObjects {
             get_auth_credentials: Some(get_auth_credentials),
             on_certificate_error: Some(navigation::on_certificate_error),
             on_select_client_certificate: Some(navigation::on_select_client_certificate),
-            on_render_process_terminated: Some(super::on_render_process_terminated),
+            on_render_process_terminated: Some(super::renderer::on_render_process_terminated),
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
             ..unsafe { std::mem::zeroed() }
         },
@@ -198,6 +198,7 @@ pub(super) fn make(hooks: &'static Hooks, shared: &ClientData) -> AgentObjects {
         display: shared.display,
         load: shared.load,
         focus: shared.focus,
+        keyboard: shared.keyboard,
         permission: shared.permission,
         download,
     });

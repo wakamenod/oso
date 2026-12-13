@@ -207,6 +207,7 @@ pub oso_browser::scripts::Call::JudgeLanguages
 pub oso_browser::scripts::Call::JudgeLanguages::nonce: &'a str
 pub oso_browser::scripts::Call::JudgeLanguages::origin: &'a str
 pub oso_browser::scripts::Call::JudgeLanguages::path: &'a str
+pub oso_browser::scripts::Call::LeaveField
 pub oso_browser::scripts::Call::PageText
 pub oso_browser::scripts::Call::PageText::nonce: &'a str
 impl<'a> core::clone::Clone for oso_browser::scripts::Call<'a>
@@ -499,6 +500,7 @@ pub oso_browser::Event::Download
 pub oso_browser::Event::Download::id: u32
 pub oso_browser::Event::Download::page: oso_browser::PageId
 pub oso_browser::Event::Download::state: oso_browser::DownloadState
+pub oso_browser::Event::Escaped(oso_browser::PageId)
 pub oso_browser::Event::Favicon
 pub oso_browser::Event::Favicon::icon: core::option::Option<oso_browser::Favicon>
 pub oso_browser::Event::Favicon::page: oso_browser::PageId

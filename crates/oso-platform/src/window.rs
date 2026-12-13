@@ -201,14 +201,16 @@ pub struct ChildInput {
 
 /// A key the dev socket posts to the app's own queue, which then sends it as AppKit sends a
 /// key the person pressed, child views included. Only these: printable ASCII with Control,
-/// Shift or Command (a letter only, and not `q`, `w`, `h` or `m`), Return, Backspace, and the
-/// input source keys of a Japanese keyboard. Never Option, never system-wide.
+/// Shift or Command (a letter only, and not `q`, `w`, `h` or `m`), Return, Backspace, Escape,
+/// and the input source keys of a Japanese keyboard. Never Option, never system-wide.
 #[cfg(all(feature = "dev", target_os = "macos"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PostedKey {
     Char(char, Held),
     Return(Held),
     Backspace,
+    /// Escape, with nothing held (ADR 0313).
+    Escape,
     /// `英数`.
     Eisu,
     /// `かな`.

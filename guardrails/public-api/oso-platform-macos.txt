@@ -1066,6 +1066,7 @@ pub enum oso_platform::window::PostedKey
 pub oso_platform::window::PostedKey::Backspace
 pub oso_platform::window::PostedKey::Char(char, oso_platform::window::Held)
 pub oso_platform::window::PostedKey::Eisu
+pub oso_platform::window::PostedKey::Escape
 pub oso_platform::window::PostedKey::Kana
 pub oso_platform::window::PostedKey::Return(oso_platform::window::Held)
 impl core::clone::Clone for oso_platform::window::PostedKey
@@ -1304,6 +1305,7 @@ pub struct oso_platform::window::Window
 impl oso_platform::window::Window
 pub fn oso_platform::window::Window::add_child_view(&self) -> oso_platform::window::ChildView
 pub fn oso_platform::window::Window::child_has_focus(&self) -> bool
+pub fn oso_platform::window::Window::child_input(&self) -> core::option::Option<oso_platform::window::ChildInput>
 pub fn oso_platform::window::Window::focus_oso(&self)
 impl oso_platform::window::Window
 pub fn oso_platform::window::Window::discard_composition(&self)

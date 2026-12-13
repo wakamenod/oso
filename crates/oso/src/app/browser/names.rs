@@ -13,7 +13,7 @@
 
 use std::fmt::Write as _;
 
-use oso_core::buffer::{PageLine, PageMark, PageSecurity};
+use oso_core::buffer::{PageKeys, PageLine, PageMark, PageSecurity};
 use oso_core::display_map::cell::is_invisible;
 
 /// The name of a page buffer for `address`: `*web*` alone if the page is `withheld` from agents
@@ -177,6 +177,7 @@ pub(super) fn page_line(page: &ShownPage<'_>) -> PageLine {
         path,
         title: note_title(page.title),
         loading: page.loading,
+        keys: PageKeys::Unsaid,
     }
 }
 

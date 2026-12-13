@@ -5,16 +5,16 @@
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
 
-use oso_core::buffer::{BufferId, Mode};
+use oso_core::buffer::{BufferId, Mode, PageKeys};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::{Editor, GitRequest, Quit};
+use oso_core::editor::{BrowserRequest, Editor, GitRequest, Quit};
 use oso_core::minibuffer::Third;
 
 /// The session commands.
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "keyboard-quit",
-        doc: "Cancel what is in progress, one thing at a time.\n\nA pending prefix key or prefix argument goes first, in the key resolver. Then the region is hidden, then the innermost prompt or question closes, and runs nothing, and then isearch takes away a failing part, or else ends where it began. In a git status or its log, it also stops what git runs there. With nothing else to do, it cancels an exit or an `oso-restart` that waits.",
+        doc: "Cancel what is in progress, one thing at a time.\n\nA pending prefix key or prefix argument goes first, in the key resolver. Then the region is hidden, then the innermost prompt or question closes, and runs nothing, and then isearch takes away a failing part, or else ends where it began. On a web page whose keys go to a field, it leaves the field. In a git status or its log, it also stops what git runs there. With nothing else to do, it cancels an exit or an `oso-restart` that waits.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: keyboard_quit,
@@ -68,6 +68,15 @@ fn keyboard_quit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     // the host says (ADR 0127, step 1b).
     if quit == Quit::Nothing {
         let (window, buffer) = ctx.editor.current();
+        // On a web page whose keys go to a field, it leaves the field, so that the page's keys
+        // are oso's again (ADR 0313).
+        let in_field = (buffer.page_line()).is_some_and(|line| line.keys == PageKeys::Field);
+        if in_field {
+            let buffer = window.buffer();
+            ctx.editor
+                .request_browser(BrowserRequest::LeaveField(buffer));
+            return Ok(());
+        }
         if matches!(buffer.mode(), Mode::GitStatus | Mode::GitLog) {
             let buffer = window.buffer();
             ctx.editor.request_git(GitRequest::Stop { buffer });
@@ -296,6 +305,28 @@ mod tests {
     use oso_core::buffer::Replacement;
     use oso_core::command::{Args, Effects};
     use oso_core::minibuffer::Kind;
+
+    #[test]
+    fn keyboard_quit_leaves_a_page_s_field_with_nothing_else_to_cancel() {
+        use oso_core::buffer::{PageKeys, PageLine};
+        use oso_core::editor::BrowserRequest;
+        let mut editor = editor("");
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        let line = |keys| PageLine {
+            keys,
+            ..PageLine::default()
+        };
+        editor.set_page_line(page, line(PageKeys::Page));
+        let _ = run(&mut editor, "keyboard-quit", Args::NONE);
+        assert!(editor.take_browser_requests().is_empty());
+        editor.set_page_line(page, line(PageKeys::Field));
+        let _ = run(&mut editor, "keyboard-quit", Args::NONE);
+        assert_eq!(
+            editor.take_browser_requests(),
+            vec![BrowserRequest::LeaveField(page)]
+        );
+    }
 
     #[test]
     fn keyboard_quit_changes_nothing() {

@@ -2070,6 +2070,11 @@ that scrolls on its own, or the whole page. A site's own keys on these letters, 
 GitHub's `j` and `k`, reach it after `C-q`. `C-x`, `M-x`, `C-c`, `C-g`, `C-u` and `C-h` are
 always oso's.
 
+The selected page's modeline ends with where your keys go: `field` while you type in a field of
+the page, `page` while the keys above work, `oso` while a prompt, link hints, a menu or a key
+sequence of oso's takes them, and `C-q` after `C-q`. To leave a field, press `ESC`; if the page
+uses `ESC` itself there, as to close its own menu, press `C-g`.
+
 A page belongs to the space you opened it in, or to spaces off. `C-c w t`, or `T` or `C-c t`
 on a page, lists this space's pages in a float, a row each with its title and its address, the
 most recently used first. `RET` goes to the chosen page: to the window that shows it, or else

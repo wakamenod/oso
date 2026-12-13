@@ -52,6 +52,7 @@ mod find;
 mod hints;
 mod history;
 mod input;
+mod leave;
 mod names;
 mod other;
 mod own;
@@ -72,6 +73,7 @@ mod submit;
 mod text;
 mod times;
 mod version;
+mod visits;
 mod world;
 
 use std::cell::RefCell;
@@ -171,6 +173,8 @@ pub(super) struct Browser {
     text_reading: Option<text::Reading>,
     texts: Vec<text::Shown>,
     text_generation: u64,
+    /// A page's field being left, as `ESC` or `C-g` asked (ADR 0313).
+    leaving: Option<world::Calls<leave::Step>>,
     /// Downloads on their way, and what was refused each page since its last load (B4d).
     downloads: Vec<downloads::Going>,
     refused: Vec<(PageId, String)>,
@@ -219,6 +223,7 @@ impl Browser {
             text_reading: None,
             texts: Vec::new(),
             text_generation: 0,
+            leaving: None,
             downloads: Vec::new(),
             refused: Vec::new(),
             questions: questions::PageQuestions::default(),
@@ -387,6 +392,7 @@ impl App {
                 | BrowserRequest::CopyAddress(_)
                 | BrowserRequest::Edit { .. }
                 | BrowserRequest::QuoteNext => self.page_request(&request),
+                BrowserRequest::LeaveField(buffer) => self.leave_field_of(buffer),
                 BrowserRequest::OpenInBrave(buffer) => self.page_in_brave(buffer),
                 BrowserRequest::Lend(_)
                 | BrowserRequest::EndLoan(_)
@@ -465,6 +471,7 @@ impl App {
             self.hints_page_loads(page);
             self.find_page_loads(page);
             self.text_page_loads(page);
+            self.leave_page_loads(page);
             self.browser.refused.retain(|(refused, _)| *refused != page);
         }
     }
@@ -494,12 +501,13 @@ impl App {
             Event::Loading { page, loading } => self.page_load_told(page, loading),
             Event::Progress { page, percent } => self.page_progress(page, percent),
             Event::Answered { page, id, answer } => {
-                // A hint's answer, else a find's, else a page text's, else a submit's, else an
-                // agent's, else a snapshot's.
+                // A hint's answer, else a find's, else a page text's, else a leaving's, else a
+                // submit's, else an agent's, else a snapshot's.
                 let answer = self
                     .hint_answered(page, id, answer)
                     .or_else(|answer| self.find_answered(page, id, answer))
                     .or_else(|answer| self.text_answered(page, id, answer))
+                    .or_else(|answer| self.leave_answered(page, id, answer))
                     .or_else(|answer| self.submit_answered(page, id, answer))
                     .or_else(|answer| self.agent_answered(page, id, answer));
                 if let Err(answer) = answer {
@@ -512,6 +520,7 @@ impl App {
                 log::info!("oso-process-spawn: CEF starts its {kind:?} helper {program:?}");
             }
             Event::Refused { page, refusal } => self.refused_told(page, &refusal),
+            Event::Escaped(page) => self.page_escaped(page),
             event @ Event::AgentRefused { .. } => self.agent_page_refused(event),
             Event::AgentReady => self.sync_pages(),
             event @ (Event::FaviconAddresses { .. } | Event::Favicon { .. }) => {
@@ -558,40 +567,5 @@ impl App {
         self.questions_page_moved(id);
         self.loan_moved(id, &address);
         self.page_address(id, address);
-    }
-
-    /// Puts the address `id` shows in the history, with its title, once a load has ended: a
-    /// page that only changes its address or its title, with no load, moves nothing (B4a).
-    fn remember_visit(&mut self, id: PageId) {
-        self.browser.history.take_read();
-        let engine = self.browser.engine.borrow();
-        let Some(page) = (engine.pages.iter()).find(|page| page.id == Some(id)) else {
-            return;
-        };
-        // An agent's page is never in the history (B6a), nor one opened from text withheld
-        // from agents (ADR 0198).
-        if page.loading.is_none() && page.agent.is_none() && !page.withheld {
-            let (address, title) = page.carried();
-            self.browser.history.visit(address, title);
-        }
-    }
-
-    /// Gives the history's entry for the address `id` shows the page's new title, which often
-    /// comes after its load ended; the entry stays where it is.
-    fn retitle_visit(&mut self, id: PageId) {
-        let engine = self.browser.engine.borrow();
-        if let Some(page) = (engine.pages.iter()).find(|page| page.id == Some(id))
-            && page.agent.is_none()
-            && !page.withheld
-        {
-            let (address, title) = page.carried();
-            self.browser.history.retitle(address, title);
-        }
-    }
-
-    /// Asks the history's thread to write it now, before oso goes or restarts: the answer comes
-    /// once it has.
-    pub(super) fn browser_history_flush(&mut self) -> Option<std::sync::mpsc::Receiver<()>> {
-        self.browser.history.flush()
     }
 }

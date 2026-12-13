@@ -30,6 +30,9 @@ const FIND: &str = include_str!("scripts/find.js");
 /// isolated world, and `fill`, called in the page's main world on its document.
 const JUDGE: &str = include_str!("scripts/judge.js");
 
+/// Leaving a field (ADR 0313): an object made anew at each call, with `leave`.
+const LEAVE: &str = include_str!("scripts/leave.js");
+
 /// The strings a find looks for, any of them, each as it is: what the person typed or what
 /// migemo makes of it. `Debug` prints how many, never what they are.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -142,6 +145,9 @@ pub enum Call<'a> {
     /// End the find: take the marks away, and with `keep` select the current match where the
     /// page is, else scroll back to where it was when the find began; answers `{}`.
     FindEnd { keep: bool },
+    /// Take the focus from the element that has it, a field the person types in, so that the
+    /// page's keys are oso's again (ADR 0313); answers `{}`.
+    LeaveField,
     /// Read the languages the submit form of the document at `origin` and `path` offers (ADR
     /// 0227); answers `{"nonce": …, "languages": [[value, label], …], "cut": bool}`, at most
     /// 500, each value and label at most 200 characters, or `"wrongPage"` or `"noForm"` true.
@@ -257,6 +263,7 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
             (FIND, format!("step({backward}, {})", json_string(nonce)))
         }
         Call::FindEnd { keep } => (FIND, format!("end({keep})")),
+        Call::LeaveField => (LEAVE, "leave()".to_owned()),
         Call::JudgeLanguages {
             origin,
             path,
@@ -384,6 +391,14 @@ fn json_arguments(values: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{Call, FIND, FindStrings, HINTS, awaited, expression, on_element};
+
+    #[test]
+    fn leaving_a_field_is_an_object_made_anew_and_its_leave() {
+        let leave = expression(&Call::LeaveField);
+        assert!(leave.starts_with("// oso's leaving of a field"), "{leave}");
+        assert!(leave.ends_with("}).leave()"), "{leave}");
+        assert!(!leave.contains("globalThis"), "{leave}");
+    }
 
     #[test]
     fn a_call_is_the_script_then_the_call_with_its_arguments_escaped() {

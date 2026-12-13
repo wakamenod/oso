@@ -7,9 +7,10 @@
 use super::{base, data, leak};
 use crate::capi::{
     _cef_client_t, _cef_dialog_handler_t, _cef_display_handler_t, _cef_download_handler_t,
-    _cef_focus_handler_t, _cef_jsdialog_handler_t, _cef_life_span_handler_t, _cef_load_handler_t,
-    _cef_permission_handler_t, _cef_request_handler_t, cef_client_t, cef_dialog_handler_t,
-    cef_display_handler_t, cef_download_handler_t, cef_focus_handler_t, cef_jsdialog_handler_t,
+    _cef_focus_handler_t, _cef_jsdialog_handler_t, _cef_keyboard_handler_t,
+    _cef_life_span_handler_t, _cef_load_handler_t, _cef_permission_handler_t,
+    _cef_request_handler_t, cef_client_t, cef_dialog_handler_t, cef_display_handler_t,
+    cef_download_handler_t, cef_focus_handler_t, cef_jsdialog_handler_t, cef_keyboard_handler_t,
     cef_life_span_handler_t, cef_load_handler_t, cef_permission_handler_t, cef_request_handler_t,
 };
 
@@ -22,6 +23,7 @@ pub(super) struct ClientData {
     pub(super) display: *mut cef_display_handler_t,
     pub(super) load: *mut cef_load_handler_t,
     pub(super) focus: *mut cef_focus_handler_t,
+    pub(super) keyboard: *mut cef_keyboard_handler_t,
     pub(super) permission: *mut cef_permission_handler_t,
     pub(super) download: *mut cef_download_handler_t,
 }
@@ -38,6 +40,7 @@ pub(super) fn make(data: ClientData) -> *mut cef_client_t {
             get_display_handler: Some(get_display_handler),
             get_load_handler: Some(get_load_handler),
             get_focus_handler: Some(get_focus_handler),
+            get_keyboard_handler: Some(get_keyboard_handler),
             get_permission_handler: Some(get_permission_handler),
             get_download_handler: Some(get_download_handler),
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
@@ -67,6 +70,13 @@ unsafe extern "C" fn get_load_handler(this: *mut _cef_client_t) -> *mut _cef_loa
 unsafe extern "C" fn get_focus_handler(this: *mut _cef_client_t) -> *mut _cef_focus_handler_t {
     // SAFETY: as in `get_life_span_handler`.
     unsafe { data::<_, ClientData>(this) }.focus
+}
+
+unsafe extern "C" fn get_keyboard_handler(
+    this: *mut _cef_client_t,
+) -> *mut _cef_keyboard_handler_t {
+    // SAFETY: as in `get_life_span_handler`.
+    unsafe { data::<_, ClientData>(this) }.keyboard
 }
 
 unsafe extern "C" fn get_request_handler(this: *mut _cef_client_t) -> *mut _cef_request_handler_t {

@@ -19,7 +19,7 @@ use super::{Buffer, Mode};
 /// for them; the site's are in `origin`, `path` and `title`, which the host cleaned: no
 /// control, bidi or invisible character. The modeline shows them in this order; narrowed,
 /// `title` gives way first, then `path`, then the buffer's name down to its least, then
-/// `origin`, and oso's words and `loading` never.
+/// `origin`, and oso's words, `loading` and `keys` never.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PageLine {
     pub mark: PageMark,
@@ -33,6 +33,8 @@ pub struct PageLine {
     pub title: String,
     /// How far it has loaded, in percent, while it loads.
     pub loading: Option<u8>,
+    /// Where the keys go, said only for the page the selected window shows (ADR 0313).
+    pub keys: PageKeys,
 }
 
 /// Whose page it is, as its modeline says first.
@@ -62,6 +64,36 @@ pub enum PageSecurity {
     NotSecure,
     /// `certificate refused` (B4d).
     CertificateRefused,
+}
+
+/// Where the keys typed over a page go, as its modeline says last (ADR 0313).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PageKeys {
+    /// Nothing: the page is not in the selected window.
+    #[default]
+    Unsaid,
+    /// `field`: to a field in the page one types in, all but oso's kept keys.
+    Field,
+    /// `page`: oso's page keys, and the rest to the page.
+    Page,
+    /// `oso`: to oso, as a prompt, link hints, a menu, a key sequence or a prefix argument
+    /// holds them, or the page does not have the keyboard.
+    Oso,
+    /// `C-q`: the next key goes to the page as it is.
+    Quoted,
+}
+
+impl PageKeys {
+    /// What the modeline says.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Unsaid => "",
+            Self::Field => "field",
+            Self::Page => "page",
+            Self::Oso => "oso",
+            Self::Quoted => "C-q",
+        }
+    }
 }
 
 impl PageMark {

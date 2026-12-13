@@ -22,7 +22,9 @@
 //!   and whether it loads and how far (`load`, `display`); the addresses of its icon, and the
 //!   icon oso asked for, read within bounds (`favicons`).
 //! - A null browser from CEF is ignored: what CEF hands over is checked, not trusted.
-//! - A page takes the keyboard only when oso lets it (`focus`, B3a).
+//! - A page's renderer that ends is told to oso, and why (`renderer`).
+//! - A page takes the keyboard only when oso lets it (`focus`, B3a), and `ESC` it leaves
+//!   unhandled in a field is told to oso (`keyboard`, ADR 0313).
 //! - The agent's pages have a client of their own, over a request context of their own, which
 //!   loads only the agent's sites and refuses every question a page could ask (`agent`, B6a).
 //! - A page's main frame and its new windows never go to a site oso sends to Brave; oso is told
@@ -49,6 +51,7 @@ mod fedcm;
 pub(crate) mod files;
 mod focus;
 mod foreign;
+mod keyboard;
 mod load;
 mod navigation;
 mod permissions;
@@ -56,6 +59,7 @@ pub(crate) mod popups;
 mod prediction;
 mod process;
 mod refusal;
+mod renderer;
 
 use std::ffi::c_int;
 use std::path::PathBuf;
@@ -65,11 +69,10 @@ use std::time::{Duration, Instant};
 
 use crate::capi::{
     _cef_browser_settings_t, _cef_client_t, _cef_dictionary_value_t, _cef_frame_t,
-    _cef_life_span_handler_t, _cef_request_handler_t, _cef_window_info_t, cef_app_t,
-    cef_base_ref_counted_t, cef_browser_t, cef_client_t, cef_dev_tools_message_observer_t,
-    cef_download_image_callback_t, cef_life_span_handler_t, cef_popup_features_t,
-    cef_registration_t, cef_request_handler_t, cef_string_t, cef_task_t, cef_termination_status_t,
-    cef_window_open_disposition_t,
+    _cef_life_span_handler_t, _cef_window_info_t, cef_app_t, cef_base_ref_counted_t, cef_browser_t,
+    cef_client_t, cef_dev_tools_message_observer_t, cef_download_image_callback_t,
+    cef_life_span_handler_t, cef_popup_features_t, cef_registration_t, cef_request_handler_t,
+    cef_string_t, cef_task_t, cef_window_open_disposition_t,
 };
 use crate::strings::CefText;
 use crate::table::Table;
@@ -127,6 +130,9 @@ pub enum Event {
     },
     /// The page's dialogs no longer stand, as it navigated: oso takes their prompts away (B4e).
     DialogsReset(PageId),
+    /// `ESC` was pressed in a field of the page, which left it unhandled: oso takes it as leaving
+    /// the field (ADR 0313).
+    Escaped(PageId),
     /// A site, or a proxy, asks for a user name and a password (B4e), which
     /// [`crate::Cef::answer_auth`] gives. A site's text.
     Auth {
@@ -344,7 +350,7 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
             get_auth_credentials: Some(dialogs::get_auth_credentials),
             on_certificate_error: Some(navigation::on_certificate_error),
             on_select_client_certificate: Some(navigation::on_select_client_certificate),
-            on_render_process_terminated: Some(on_render_process_terminated),
+            on_render_process_terminated: Some(renderer::on_render_process_terminated),
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
             ..unsafe { std::mem::zeroed() }
         },
@@ -358,6 +364,7 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
         display: display::make(hooks),
         load: load::make(hooks),
         focus: focus::make(hooks),
+        keyboard: keyboard::make(hooks),
         permission: permissions::make(hooks),
         download: downloads::make(hooks),
     };
@@ -555,53 +562,12 @@ unsafe extern "C" fn on_before_close(
     (hooks.events)(Event::Closed(page));
 }
 
-unsafe extern "C" fn on_render_process_terminated(
-    this: *mut _cef_request_handler_t,
-    browser: *mut cef_browser_t,
-    status: cef_termination_status_t,
-    code: c_int,
-    _: *const cef_string_t,
-) {
-    // SAFETY: as in `do_close`.
-    let hooks: &Hooks = unsafe { data::<_, navigation::RequestData>(this) }.0;
-    // SAFETY: as in `do_close`.
-    let page = unsafe { id_of(browser) };
-    // SAFETY: CEF gave it with a reference, which nothing else uses.
-    unsafe { give_back(browser) };
-    let Some(page) = page else {
-        return;
-    };
-    (hooks.events)(Event::RendererGone {
-        page,
-        why: termination(status),
-        code,
-    });
-}
-
-/// Why a renderer ended, in words.
-fn termination(status: cef_termination_status_t) -> &'static str {
-    use crate::capi::{
-        TS_ABNORMAL_TERMINATION, TS_EVICTED_FOR_MEMORY, TS_INTEGRITY_FAILURE, TS_LAUNCH_FAILED,
-        TS_PROCESS_CRASHED, TS_PROCESS_OOM, TS_PROCESS_WAS_KILLED,
-    };
-    match status {
-        TS_ABNORMAL_TERMINATION => "it ended abnormally",
-        TS_PROCESS_WAS_KILLED => "it was killed",
-        TS_PROCESS_CRASHED => "it crashed",
-        TS_PROCESS_OOM => "it ran out of memory",
-        TS_LAUNCH_FAILED => "it did not start",
-        TS_INTEGRITY_FAILURE => "its code failed an integrity check",
-        TS_EVICTED_FOR_MEMORY => "it was ended to free memory",
-        _ => "for a reason CEF did not name",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::ffi::c_int;
 
-    use super::{base, leak, termination};
-    use crate::capi::{TS_PROCESS_CRASHED, cef_base_ref_counted_t, cef_life_span_handler_t};
+    use super::{base, leak};
+    use crate::capi::{cef_base_ref_counted_t, cef_life_span_handler_t};
 
     #[test]
     fn an_object_lives_however_it_is_counted() {
@@ -617,12 +583,6 @@ mod tests {
             assert_eq!((base.release.unwrap())(object), 0);
             assert_eq!((base.has_at_least_one_ref.unwrap())(object), 1);
         }
-    }
-
-    #[test]
-    fn a_renderer_s_end_is_said() {
-        assert_eq!(termination(TS_PROCESS_CRASHED), "it crashed");
-        assert_eq!(termination(99), "for a reason CEF did not name");
     }
 }
 

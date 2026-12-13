@@ -1,11 +1,11 @@
 //! A web page's modeline after `Page` (ADR 0206, B2c): oso's words, the page's site and path,
-//! its title, and how far it has loaded, fitted to the row.
+//! its title, how far it has loaded, and where the keys go (ADR 0313), fitted to the row.
 //!
 //! Must not depend on: `command`, `keymap`, or the host's window, threads or I/O.
 //!
 //! - What the site wrote can push off nothing of oso's: its words, written here from
-//!   `PageMark` and `PageSecurity`, and `loading` stay whole, and the site's `origin` goes only
-//!   last, keeping its end, where a host's most telling labels are, so
+//!   `PageMark`, `PageSecurity` and `PageKeys`, and `loading` stay whole, and the site's
+//!   `origin` goes only last, keeping its end, where a host's most telling labels are, so
 //!   `accounts.example.com.evil.test` never shows as `accounts.example.com…`.
 //! - The title gives way first, then the path, then the buffer's name: beside a site, which
 //!   names the host as well, all of it at once, before the site is cut; with none, down to its
@@ -28,7 +28,7 @@ const LOADING: &str = "loading ";
 impl Status {
     /// [`Self::page`] in five, each with whether the host draws it dim: oso's words, the site
     /// bright, the path and the title dim, as Chromium dims all but the host, so that no title
-    /// passes for a site, then how far it has loaded.
+    /// passes for a site, then how far it has loaded and where the keys go.
     pub fn page_parts(&self) -> [(&str, bool); 5] {
         let [origin, path, title, tail] = self.page_starts;
         // Nothing, rather than a panic, if the text was changed since it was made.
@@ -69,16 +69,7 @@ pub(super) fn fit(
         }
     }
     let words = text_cells(page);
-    // `  loading 40%`: ASCII, so its bytes are its cells.
-    let tail = line.loading.map_or(0, |percent| {
-        let digits = match percent {
-            0..=9 => 1,
-            10..=99 => 2,
-            _ => 3,
-        };
-        GAP.len() + LOADING.len() + digits + "%".len()
-    });
-    let fixed = words + tail;
+    let fixed = words + tail_cells(line);
     // The space between the marker and the name goes with the name.
     let others = others.saturating_sub(1);
     let origin = text_cells(&line.origin);
@@ -142,11 +133,39 @@ pub(super) fn fit(
         keep_start_from(page, title_at, left);
     }
     let tail_at = page.len();
+    push_tail(page, line);
+    status.page_starts = [origin_at, path_at, title_at, tail_at];
+    name_cells
+}
+
+/// The cells of what ends a page's line, which never gives way: `  loading 40%` while it loads,
+/// then `  field` or the like where the keys go. ASCII, so its bytes are its cells.
+fn tail_cells(line: &PageLine) -> usize {
+    let loading = line.loading.map_or(0, |percent| {
+        let digits = match percent {
+            0..=9 => 1,
+            10..=99 => 2,
+            _ => 3,
+        };
+        GAP.len() + LOADING.len() + digits + "%".len()
+    });
+    let keys = match line.keys.word() {
+        "" => 0,
+        word => GAP.len() + word.len(),
+    };
+    loading + keys
+}
+
+/// Writes what ends a page's line, as [`tail_cells`] counts it.
+fn push_tail(page: &mut String, line: &PageLine) {
     if let Some(percent) = line.loading {
         let _ = write!(page, "{GAP}{LOADING}{percent}%");
     }
-    status.page_starts = [origin_at, path_at, title_at, tail_at];
-    name_cells
+    let keys = line.keys.word();
+    if !keys.is_empty() {
+        page.push_str(GAP);
+        page.push_str(keys);
+    }
 }
 
 #[cfg(test)]
@@ -154,7 +173,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::super::text_cells;
-    use crate::buffer::{PageLine, PageMark, PageSecurity};
+    use crate::buffer::{PageKeys, PageLine, PageMark, PageSecurity};
     use crate::editor::{Editor, Status};
     use crate::frame::FrameSize;
 
@@ -233,6 +252,36 @@ mod tests {
                 .contains("Page  read  https  github.com"),
             "{}",
             shown(NAME, &read, 120).modeline()
+        );
+    }
+
+    #[test]
+    fn where_the_keys_go_comes_last_and_stays_whole() {
+        for (keys, word) in [
+            (PageKeys::Field, "field"),
+            (PageKeys::Page, "page"),
+            (PageKeys::Oso, "oso"),
+            (PageKeys::Quoted, "C-q"),
+        ] {
+            let line = PageLine {
+                loading: Some(40),
+                keys,
+                ..github()
+            };
+            let wide = shown(NAME, &line, 120);
+            let end = format!("Fix it  loading 40%  {word}");
+            assert!(wide.modeline().ends_with(&end), "{}", wide.modeline());
+            assert_eq!(wide.page_parts()[4].0, format!("  loading 40%  {word}"));
+            let narrow = shown(NAME, &line, 40);
+            let end = format!("  loading 40%  {word}");
+            assert!(narrow.page.ends_with(&end), "{}", narrow.page);
+            assert!(narrow.page.starts_with("  https  "), "{}", narrow.page);
+        }
+        let unsaid = shown(NAME, &github(), 120);
+        assert!(
+            unsaid.modeline().ends_with("Fix it"),
+            "{}",
+            unsaid.modeline()
         );
     }
 

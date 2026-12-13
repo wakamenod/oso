@@ -125,6 +125,7 @@ fn make(key: PostedKey) -> Option<Made> {
         PostedKey::Eisu => Some(plain(0x66, "")),
         PostedKey::Kana => Some(plain(0x68, "")),
         PostedKey::Backspace => Some(plain(0x33, "\u{7f}")),
+        PostedKey::Escape => Some(plain(0x35, "\u{1b}")),
         // Command comes with letters only.
         PostedKey::Return(held) if held.contains(Held::LOGO) => None,
         PostedKey::Return(held) => {
@@ -267,5 +268,10 @@ mod tests {
         }
         assert_eq!(make(PostedKey::Kana).unwrap().code, 0x68);
         assert_eq!(make(PostedKey::Eisu).unwrap().code, 0x66);
+        let escape = make(PostedKey::Escape).unwrap();
+        assert_eq!(
+            (escape.code, escape.flags, escape.text.as_str()),
+            (0x35, NSEventModifierFlags::empty(), "\u{1b}")
+        );
     }
 }
