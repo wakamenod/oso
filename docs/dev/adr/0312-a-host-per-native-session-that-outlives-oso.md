@@ -1,0 +1,557 @@
+# 0312. A host per native session that outlives oso (ADR 0281's option B)
+
+- Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 1
+- Date: 2026-12-13
+
+## Context
+
+- [ADR 0281](0281-native-sessions-carried-over-oso-restart.md) (option A, built 2026-12-13) hands
+  a native session's three pipes to the new instance at `oso-restart`. The `claude -p` process,
+  its turn, its open card and its background work go on. A crash still ends every session: the
+  pipes' oso ends close, and each `claude` ends (ADR 0281, section 6, "The new instance crashes
+  after the old one has gone"; Consequences).
+- The author chose "A first, B later after trying A" (2026-12-12). A is in daily use. They now
+  want B designed: a process per session that outlives oso, so that a session survives a crash,
+  a Force Quit, and a new instance that dies after the old one has gone.
+- B reopens [ADR 0133](0133-keeping-terminals-over-an-update.md)'s rejected option B, a host
+  that outlives oso. 0133 rejected it for three costs:
+  - **T-keep:** while no oso runs, the host holds every program's input and output, and anything
+    that reaches it can read or type into every terminal;
+  - **socket trust of its own:** a listening socket, and the proof that the peer is the person's
+    oso;
+  - **its own update problem:** the host is the old binary until it restarts, and macOS does not
+    expect an app's helper to outlive it.
+  It said such a host "deserves its own ADR if crashes or the parser's isolation become the
+  priority". ADR 0281 section 7 kept the rejection ("No host process is added").
+- What is different for a native session than for a PTY:
+  - There is no terminal parser (T-parse) and no shell. The stream is JSON lines from one
+    `claude` process, which oso already reads as untrusted.
+  - A same-user process can already run `claude` itself with the person's login, and read every
+    transcript under Claude Code's directory. What a session's host holds that such a process
+    cannot make for itself is narrower: this conversation's context in a running process, the
+    permission mode the person gave it, the open asks it waits on, and the person's belief that
+    the rows in oso are this session's own (section 10).
+  - A session is one process with a clear end. A host can live exactly as long as its `claude`,
+    which bounds the update problem.
+- ADR 0281's parts that B reuses: a process known by id and start time
+  (`sessions/stream/process.rs`, `Carried`); the reader that keeps the CLI's own lines
+  (`sessions/stream/kept.rs`); the takeover that reads the transcript, then the stream, and drops
+  what the rows already hold by message id (step 5a-1, Q2); the bridge's gap outcomes ("outcome
+  unknown", "not executed", `channel/mcp/gap.rs`); and the follows record
+  (`channel/mcp/follows.rs`).
+
+## Decision
+
+Each native session's `claude -p` runs under a small host process, `oso-session-host`, that oso
+starts for it. The host is `claude`'s parent and owns its pipes. oso talks to the host over a
+socket. When oso crashes, the host keeps the session running, keeps the lines no oso has taken
+yet, and waits for an oso to attach. A new oso of the same state directory attaches at its
+start, replays what it missed, and the session goes on as after `oso-restart`.
+
+### 1. The host
+
+- **One per `claude` process** (question 2). The host starts one `claude` and ends with it. A
+  resume, a fork or a hand-back from the TUI is a new process and gets a new host. No host
+  serves two sessions, and none starts a second process.
+- **A binary of its own** (question 3): `oso-session-host`, from a new crate of that name, a
+  library (the wire) and a binary. It depends on `oso-platform` only. It ships in `oso.app` beside
+  oso and the view helper, signed as they are, and oso finds it as it finds the view helper
+  ([ADR 0231](0231-images-and-pdfs.md)).
+- **What it owns:**
+  - the `claude` process: it spawned it, it reaps it, it alone may signal it by id;
+  - its standard input, output and error;
+  - the stream log (section 3), in memory;
+  - one metadata blob, at most 64 KiB, that its owner sets and the next owner reads; the host
+    never reads it (section 3);
+  - a listening socket in oso's private directory (section 4), and the one connection of its
+    owner.
+- **What it never does:** parse the stream (it splits lines at `\n`, and nothing more); write a
+  line of its own to `claude`'s input; answer a request; start a second process; write a file;
+  open a network connection; read the person's configuration. It has no authority `claude`
+  does not already have: it adds only the ability to keep `claude` running without oso.
+
+### 2. How it starts
+
+- **Spawned by oso, never by launchd** (question 1). oso judges trust on the start thread
+  exactly as today ([ADR 0165](0165-native-claude-sessions-the-route.md), part 4a; ADR 0176 for
+  a space's directory), then spawns the host through `oso-platform::process`, in a session of
+  its own (`setsid`), with no controlling terminal, directory `/`, and the standard streams on
+  `/dev/null`. No launch agent, no plist, nothing that runs at login.
+- **The first connection is inherited.** The host gets one end of a socket pair as descriptor
+  3, as `oso-restart`'s child does ([ADR 0133](0133-keeping-terminals-over-an-update.md)). Its
+  first owner is the oso that started it, proven by the pair alone. On it, oso sends the start
+  spec: `claude`'s absolute path as oso resolved it, its arguments, its whole environment (the
+  allowlist oso applies today, by value), its directory, and the metadata blob.
+- **The host then** binds its listening socket, spawns `claude` through
+  `oso-platform::process` in a process group of its own, as oso does today, and on macOS enters
+  its sandbox (section 10, question 9). It reports `claude`'s id and start time, and oso holds
+  them as it holds a carried process's.
+- **The look before the spawn** moves from just before `claude`'s spawn to just before the
+  host's. The host spawns `claude` at once, with nothing between.
+- **When the host cannot start** (its binary missing or failing its signature check, the
+  socket not made, the disk full), oso starts `claude` itself as today and says so once: "this
+  session will not survive an oso crash: its host did not start (REASON)".
+- **Opt-out:** `[sessions] host = false` starts every session as today (question 1). Off Unix,
+  and on Linux until its step, there is no host.
+
+### 3. The stream log
+
+- **Every line gets a sequence number,** in one count: the CLI's output lines, the lines oso
+  wrote to its input, its standard error in pieces, and the end with its status.
+- **The input.** oso sends a whole line in a frame. The host writes it whole to `claude`'s
+  input, then logs it as written. A frame cut short by a crash is dropped whole: the CLI never
+  gets part of a line. An answer to a `can_use_tool` is such a line.
+- **Acks.** The owner acks a sequence number once its UI thread has applied every line up to
+  it, batched (every 100 ms or 64 lines).
+- **Pins.** The owner pins the lines a new owner needs and no transcript holds: the last
+  `system/init`, the answer to `initialize`, each open `can_use_tool`, the last `TodoWrite` call
+  and its result, and each text sent and not yet replayed. These are what `kept.rs` keeps today
+  and ADR 0281 carries in `native_carried`. At most 64 pins; the owner unpins a line once it no
+  longer matters (an ask answered, a text replayed).
+- **The floor.** The owner sets a floor: the first line of the turn under way. Lines at or past
+  the floor are kept, so a new owner can see the turn from its start.
+- **What is dropped:** a line that is acked, unpinned and below the floor.
+- **The bound (question 8):** 32 MiB a host. Past it, the host first drops acked lines at or
+  past the floor, oldest first, and marks the gap (a new owner then relies on the transcript for
+  what it lost, by message id, as ADR 0281 step 5a-1 does). It never drops an unacked or pinned
+  line: when those alone reach the bound, it stops reading `claude`'s output until an owner
+  acks. The CLI holds what it has not written (ADR 0281, P1). A line over 16 MiB (`MAX_LINE`) is
+  dropped and logged as a skipped line of N bytes, as oso's reader skips one today.
+- **Standard error:** the last 64 KiB, never pinned.
+- **The metadata blob** holds what oso needs back that no line says: the session's id and
+  display name, the mode, model and effort as oso last knew them, the bridge's binding (ADR
+  0121's slot, `{pid, started}`), the turn's start, and the id of the oso that started the
+  session (for the follows record, section 7). The reader validates it as `native_carried`'s
+  entries are validated, and the stream's own word wins: a mode the stream says is taken over a
+  blob's, and never one that asks less (ADR 0281, section 7).
+
+### 4. Attaching
+
+- **The socket:** `<host pid>-host.sock`, in oso's private directory: `$XDG_RUNTIME_DIR/oso`,
+  else `oso-<uid>` in the temporary directory, created `0700` and refused if it is a link,
+  another user's, looser, or carries an access list (ADR 0032, ADR 0065). The socket is `0600`.
+  The name follows the directory's `<pid>-<name>` rule, and is short: a session id would pass
+  the 104 bytes of a macOS socket address under a deep `TMPDIR`.
+- **Both ends prove the other** (question 6):
+  - the same user (`getpeereid` / `SO_PEERCRED`), as every oso socket;
+  - on macOS, the peer runs code signed by the certificate that signed this process, checked on
+    the running process by its audit token (`LOCAL_PEERTOKEN`), not on the file its path names.
+    A build signed ad hoc, or a Linux build, checks instead that the peer runs the executable
+    the host was told at its start (`proc_pidpath`, `/proc/<pid>/exe`), and that the file passes
+    ADR 0133 Q3's checks (owned by the person or root, writable by no one else up to the root);
+  - the host refuses a peer descended from its own `claude` (it walks the peer's parents), so a
+    session cannot attach to its own host, or stop it with the CLI below;
+  - the peer names its state directory's identity (device and inode), and the host its own;
+    an oso attaches only hosts of its own state directory. This also keeps dev and e2e
+    instances, with scratch state directories, away from the person's hosts.
+- **What the proof means:** the peer runs oso's own code, so it does only what oso does. It is
+  no boundary against code that can run as the person and inject into oso, which the hardened
+  runtime refuses for a signed build.
+- **One owner at a time.** A second connection is refused while the owner's is open: no steal.
+  The only hand-over is `oso-restart`'s (section 6), where the old owner detaches first.
+- **Finding hosts.** At its start, once its record of sessions is read, oso lists the
+  `*-host.sock` in its private directory, connects to each, and attaches every host of its
+  state directory that is orphaned and whose session its record has as a native session. A
+  host whose session the record lacks is not attached; it is listed (section 8).
+- **Taking the stream over** (as ADR 0281 step 5a-1, with the host in place of the carried
+  state):
+  1. the host's hello: its protocol versions, the session id, `claude`'s id and start time or
+     its end and status, the metadata blob, the floor and the pins;
+  2. oso reads the session's earlier rows from the transcript, within its time;
+  3. the host replays the pinned lines, then every line from the floor, each with its number,
+     then the live lines; a gap marker where it dropped some;
+  4. oso reads them as a taken-over stream: a message whose id the rows hold is dropped, open
+     asks become cards again through the live reader (`stream::asked`), the input lines it
+     logged tell which texts were sent and which answers were given, and one note says "Kept
+     running while oso was not (N min).";
+  5. oso acks, sets its pins and floor anew, and writes the blob.
+  Nothing is lost: a line leaves the log only once acked by an owner that applied it. Nothing is
+  doubled: the new owner starts with no lines, and the transcript's rows are matched by id.
+
+### 5. How it ends
+
+- **`claude` ends.** The host reaps it; it alone can, so the id is not reused while it waits.
+  It logs the end with its status and pins it. Once its owner acks the end, it exits. A stop
+  or an interrupt oso asks for is signalled by the host, to the process or its group, by
+  today's rules (`SIGTERM`, `SIGKILL` after 5 s): the end now has a status again, unlike a
+  carried process's.
+- **The orphan timeout (question 4).** The host is orphaned when its owner's connection ends
+  without a detach. After 30 min orphaned with no oso attached, it ends `claude` as a stop does
+  (input closed, `SIGTERM` to the group, `SIGKILL` after 5 s), keeps the end in its log, and
+  exits. A `claude` that ended while orphaned keeps its host until the timeout, so that the next
+  oso can show how it ended. While orphaned, the session runs on as the person left it: its
+  turn, its mode, its background work. An ask waits: nothing answers it.
+- **A quit** (`C-x C-c`) ends every session as today, through its host, and each host exits
+  (question 5). Only a crash, a Force Quit, a kill and `oso-restart` leave a host running.
+- **Logout and reboot.** launchd sends the host `SIGTERM` with the person's other processes. It
+  ends `claude` as a stop does, within launchd's grace, and exits. At the next start no host is
+  found, and each session shows stopped, as after a crash today.
+- **`SIGTERM` from anyone** (Activity Monitor, `kill`) does the same. `SIGHUP` and `SIGINT` are
+  ignored: the host has no terminal.
+
+### 6. `oso-restart`, and ADR 0281's carry
+
+- **A hosted session is not carried by its pipes** (question 7). The instance going acks, then
+  detaches each host with "restarting". The new instance attaches at its start, as after a
+  crash. The restart's only path for a hosted session is section 4's, so every restart tests the
+  path a crash needs.
+- **What stays from ADR 0281:** its holds (section 3) still apply where they keep a line from
+  being cut (a control request oso sent and the CLI has not answered); `native_carried` stays
+  for a session with no host (opt-out, no host binary, a session started before this ADR), and
+  its section 6 for skew.
+- **The capability.** The new instance's hello says `session_hosts: 1`. An older new instance,
+  which does not, cannot attach: the instance going then does as ADR 0281 section 6's skew does
+  for its sessions (waits for idle, ends them, the new one resumes them), and never leaves a host
+  orphaned on purpose.
+- **A detach for a restart** starts the orphan timeout as any detach does. The restart's own
+  failures (the new instance does not start) leave the instance going attached: it never
+  detached.
+
+### 7. The agent channel and the bridge while no oso runs
+
+- **The host listens only for oso.** It speaks the host protocol alone: no MCP, no channel
+  method, nothing an agent reaches. The `oso mcp` binary is oso's code, but the host refuses a
+  peer descended from its `claude` (section 4), and no oso command line attaches or writes.
+- **The bridge** is `claude`'s child and lives on. While no oso runs, its calls fail as ADR 0281
+  step 2 has them: none is held, as no restart is likely, so each is "not executed", or
+  "outcome unknown" if the crash cut a call already sent.
+- **After the attach,** the new oso writes the follows record naming the oso the blob says
+  started the session (`channel/mcp/follows.rs`), so the bridge finds the new instance. Its
+  claim is judged as ADR 0121's: the bridge's parent is the session's `claude`, now known by the
+  id and start time its host reports, and held unreaped by that host; the slot is bound to the
+  process the blob names, as a carried terminal's is, and the permission slot with it (ADR 0281,
+  step 6). With no binding in the blob, the first claim after the attach binds it, as at a
+  session's start.
+- **Reach is unchanged.** Starting, stopping and attaching need no new agent tool. No MCP tool
+  is added, so the bridge's tool count does not change.
+
+### 8. What the person sees
+
+- **In the session:** the note "Kept running while oso was not (N min)." where the attach
+  begins, as "Carried over oso-restart." is today.
+- **At start:** "Reattached N sessions that kept running while oso was not." in the echo area,
+  and in `*Messages*` each one's name.
+- **A command, `session-hosts`** (reach `Look` to list, `Person` to stop): every host in the
+  private directory, of any state directory, with its session, its state directory, whether
+  attached, how long orphaned, and why one is not attached (another instance's, another state
+  directory's, unverified, a protocol this oso does not speak). `k` stops one, after a question.
+- **From a shell, while no oso runs:** `oso hosts` lists them, and `oso hosts stop ID` or
+  `--all` stops them. It runs oso's binary as a client, under section 4's proof, and can only
+  list and stop: never attach, read the stream or write a line. Each host also shows as
+  `oso-session-host` in Activity Monitor, inside `oso.app`.
+- **Spaces** shows a hosted session as any native session. One whose host is unreachable shows
+  that reason in its row, and `session-stop` stops it.
+
+### 9. Failures
+
+- **The host crashes.** `claude`'s input ends and its output breaks, so it ends. oso sees the
+  connection end with no end logged, says "claude's host ended unexpectedly", and checks
+  `claude` by id and start time; one still running after 5 s gets `SIGTERM`, by `Carried`'s
+  rules. The session shows stopped, and is not resumed by itself (as ADR 0281, section 6, as
+  amended).
+- **oso crashes while attaching.** The host is orphaned again; nothing was acked, so nothing is
+  lost.
+- **A host that stalls** (does not read its socket): oso's writes have a 2 s deadline; past it,
+  oso treats the host as unreachable and lists it.
+- **Version skew between host and oso.**
+  - The protocol's hello gives a range of versions. Versions are additive. oso speaks every
+    version from 1; dropping one takes an ADR. The hello and `stop` are frozen in every version.
+  - A host older than oso: attached in its version.
+  - A host newer than oso (a downgrade): not attached; listed as "from a newer oso", and
+    `stop` ends it. The session then resumes with `--resume` when the person asks.
+  - The host's binary replaced by an update: the running host is the old code, and lives no
+    longer than its `claude`. It is never replaced in place.
+  - A restart into an older new instance: section 6.
+- **The disk is full.** The host writes no file; its socket is an inode only. If it cannot be
+  made, the host refuses to start, and section 2's fallback runs. oso's own writes (the follows
+  record) fail as they fail today, logged.
+- **Two osos.**
+  - Same state directory: each host has one owner. An instance attaches at its start only the
+    orphaned hosts; another live instance's hosts are not touched. Two starting together: the
+    first to attach wins, the other is refused and lists it as another instance's.
+  - A host orphaned while another instance of the same state directory runs (its own instance
+    crashed): that instance does not take it by itself. `session-hosts` lists it, and the person
+    may attach it with `a` there (`Person`).
+  - Other state directories (dev builds, e2e): never attached; listed, and stoppable.
+- **The host cannot be verified** (signature, executable, state directory): not attached,
+  listed with the reason. oso never signals a host it could not verify but by the person's `k`,
+  checked by id and start time.
+
+### 10. Trust and security (REVIEW.md)
+
+- **What the host may do:** start one `claude` with the spec its first owner gave, move whole
+  lines both ways, keep its log in memory, signal its `claude` or its group on its owner's
+  request or its own end, and listen on one `0600` socket in a `0700` directory.
+- **What it must not do:** parse the stream; answer, approve or write anything of its own; spawn
+  again; write a file; open a network connection (no network code, `deny.toml` unchanged);
+  accept a peer that fails section 4; outlive its `claude` by more than the orphan timeout.
+- **The sandbox (question 9).** On macOS, once `claude` runs, the host enters a sandbox of its
+  own through `oso-platform::sandbox`, as the view helper does: no file write, no network, no
+  process exec, signals only to its children, its socket only. `claude` was spawned before, so
+  it does not inherit it. A host exploited through its socket then reaches only its own
+  session.
+- **T-keep, as it arises now.** While no oso runs, each host holds its session's input. What a
+  process that reaches it could do: type into the conversation, answer its open asks (approve a
+  tool call), stop it, and read its stream. What it gains over what a same-user process has
+  already: a running conversation's context and mode (a session in `bypassPermissions` or
+  `auto` acts without asks), credentials that `claude` holds in memory and the keychain would
+  otherwise ask about, and rows the person will later read as the session's own. It cannot
+  reach other sessions (one host each), oso's buffers (the host has none), or anything `claude`
+  could not do. Reaching it needs the person's user and oso's own signed code.
+- **Unattended authority** is the larger new risk: an agent acting after the person believes
+  oso ended. It is bounded by the 30 min timeout, a quit that ends sessions, the note and echo
+  at the next start, `oso hosts`, and Activity Monitor.
+- **T-socket.** A listening socket in release builds, while no oso runs. Bounded as the
+  sessions' socket is: one owner, the proof both ways, frames bounded (16 MiB a line, 64 KiB a
+  blob), a peer that sends nothing in 2 s closed, at most 4 pending connections.
+- **T-parse.** The host parses only its own framing. The stream is parsed in oso, as today.
+- **T-exec and updates.** oso spawns the host from beside its own executable, after the
+  signature check; no update runs a host. The host never execs.
+- **Process spawning** gains a second spawner: the host spawns `claude` through
+  `oso-platform::process`, with the environment oso chose. Logged as every spawn.
+
+### 11. TUI sessions
+
+Out of scope. A TUI session's `claude` runs in a terminal whose PTY master oso holds; keeping it
+is ADR 0133's option B with a terminal engine and T-parse, and needs its own ADR. A session
+handed to the TUI (ADR 0165 part 4d-1) leaves its host as its process ends.
+
+### 12. Cost
+
+- **Per idle host:** one process blocked in `poll` on five descriptors (output, error, the
+  listener, the owner's connection, a signal pipe), with one timer only while orphaned: no CPU.
+  Memory: a small Rust binary, expected 1–3 MiB resident (to be measured in P0), plus its log:
+  the pins (tens of KiB: the `initialize` answer is the largest) and the turn under way (usually
+  under 1 MiB, at most 32 MiB).
+- **At 64 sessions,** about 100–200 MiB resident at worst, usually far less.
+- **Per line:** one more read, write and socket hop: microseconds, against a stream of KiB to a
+  few MiB a second. No keystroke goes through a host but a sent message.
+- **oso:** acks and pins, a few frames a second while a turn streams.
+
+### 13. Code
+
+- **New crate `oso-session-host`** (library: the wire; binary: the host). Edges:
+  `oso-session-host → oso-platform`, `oso → oso-session-host` (the wire). Needs this ADR (ADR
+  0038), `Cargo.toml`, `Cargo.lock`, `guardrails/layers.txt`, a public API snapshot, and
+  `packaging/` to bundle and sign the binary: all protected.
+- **`oso-platform`:** a running peer's code identity by audit token (`control::unix::peer`,
+  `signature`; new `unsafe` with `// SAFETY:`); a spawn from a spec whose environment is given
+  whole; the host's sandbox profile. New public items.
+- **`oso`:** `sessions/stream` gains a third process kind, a hosted one, over the host's
+  socket; `kept.rs` becomes pins; `app/sessions/hosting/native` starts through the host,
+  attaches at start, detaches at a restart, and falls back; `carry` leaves hosted sessions out
+  of `native_carried` and says `session_hosts`; `channel/mcp/follows.rs` and the bridge's
+  admission; the `session-hosts` command; the `oso hosts` command line.
+- **No new dependency.** No dev code in the host.
+
+### Steps
+
+Each is one PR; sizes are rough, with tests.
+
+- **P0 (this ADR, and probes).** Docs only. Probes, with the real CLI against a stub of the
+  Messages API on 127.0.0.1 and no login, as ADR 0281's P0:
+  - (P1) a process in its own session, started by `oso.app` launched from Finder, outlives the
+    app's `SIGKILL` and Force Quit;
+  - (P2) the audit-token signature check passes for a host whose `oso.app` was replaced by an
+    install, and works inside the sandbox;
+  - (P3) `claude -p` whose output is not read for 30 min, then read, loses and repeats nothing
+    (ADR 0281 measured 30 s);
+  - (P4) a session under a host whose oso has gone still gets the folder access macOS gave oso;
+  - (P5) an idle host's resident memory, and a line's added latency.
+- **1. `oso-platform`:** the peer's code identity, the spawn from a spec, the sandbox profile.
+  **S–M** (~400 lines).
+- **2. `oso-session-host`:** spawn, log, pins, acks, floor, bound, socket, proof, orphan
+  timeout, signals, `SIGTERM`, the sandbox; unit tests over real pipes with `cat` standing in
+  for `claude`, as ADR 0281 step 3's. **L** (~1,200).
+- **3. oso starts through a host** behind a dev hook, `OSO_DEV_SESSION_HOST`: the hosted
+  stream, acks and pins from the reader, the blob, the fallback. **M–L** (~800).
+- **4. Attaching at start:** discovery, the proof, the replay, the note, cards again, the
+  follows record and the bridge's slot. **L** (~900).
+- **5. `oso-restart` through detach and attach,** the capability, an older new instance, the
+  quit. **M** (~500).
+- **6. What the person sees:** `session-hosts`, `oso hosts`, the echo, Spaces' reason.
+  **M** (~500).
+- **7. End-to-end flows** with the stand-in `claude -p`, then `[sessions] host` on by default.
+  The test kills only its own oso child, by the id it spawned, with `SIGKILL`, and stops only
+  its own hosts (its scratch state and runtime directories) at the end:
+  - `hosted_crash_mid_turn`: a reply under way; oso killed; a new oso on the same state
+    directory reattaches; the same `claude` id, the first half drawn once, the rest streamed,
+    the note shown;
+  - `hosted_crash_with_ask`: a card open; oso killed; the card shown again and answered; the
+    same process goes on;
+  - `hosted_crash_sent`: a message sent just before the kill is shown once, as sent;
+  - `hosted_orphan_timeout`: with a dev hook making it 2 s, no oso: `claude` ended, the host
+    gone, the next start shows the session stopped;
+  - `hosted_host_killed`: the host killed: the session stopped, said so, `claude` gone;
+  - `hosted_two_osos`: two starts race for one orphaned host: one owner, the other lists it;
+  - `hosted_skew`: a dev hook makes the host say a newer protocol: listed, stopped by `k`;
+  - `hosted_bridge`: a bridge call across the kill: "not executed" while none runs, then
+    answered by the new oso, unasked;
+  - `hosted_restart`: `oso-restart` with a turn under way, through detach and attach.
+  **M–L** (~900).
+- **8. Linux,** after a probe of systemd's user scopes. Its own PR.
+
+## P0, as measured
+
+Measured on 2026-12-13 on the Mac mini (arm64, macOS 26), with throwaway programs in scratch
+directories, all deleted afterwards. Only the probes' own processes were signalled. P5 moved
+to step 2 (the author's choice, through oso-2's orchestrator), to be measured on the host
+itself.
+
+- **P1: a process in its own session outlives its app.** A throwaway app bundle, signed ad hoc
+  and started by LaunchServices (`open -n`), spawned a child that called `setsid` and wrote a
+  line every second. `SIGKILL` of the app's process alone, as Force Quit sends: 60 s later the
+  child still ran, its parent now `launchd`, its lines going on. `SIGTERM` of the app alone: the
+  same. So section 2's spawn in a session of its own is enough; no launch agent is needed.
+- **P2, its sandbox half (the author's choice: the certificate half waits for step 1).** A
+  host stand-in, signed ad hoc, spawned its one child, bound its socket, then entered a sandbox,
+  under each of two profiles: one allowing by default and denying file writes, IP networking,
+  binding, exec and fork; one denying by default and allowing file reads, Mach lookups, process
+  information, signals to its children and inbound Unix sockets. Under both: a file write and a
+  spawn were denied; `accept`, the peer's audit token (`LOCAL_PEERTOKEN`) and `proc_pidpath`
+  worked; `SecCodeCopyGuestWithAttributes` by the audit token, `SecCodeCheckValidity` and the
+  dynamic signing information (with the cdhash) all succeeded; and `SIGTERM` to its own child
+  worked, the child reaped with that signal. Section 10's sandbox holds as written.
+  - **Not measured:** the signing certificate's requirement on a running peer whose bundle an
+    install replaced. The Mac mini's signing key could not be used from a session with no
+    person at it (`errSecInternalComponent`), and nothing was changed to allow it. Step 1
+    measures it with the installed oso.
+- **P3: output left unread for 30 min, then read by another process.** CLI 2.1.269, with
+  ADR 0281's P0 setup: a stub of the Messages API on 127.0.0.1, a dummy key, a scratch
+  configuration directory, telemetry, updates and other traffic off, and a `security` stand-in
+  that refused every lookup, so no keychain was read and no login used. The CLI ran with oso's
+  native arguments and `--permission-prompt-tool=stdio`. The stub streamed 600 numbered text
+  deltas, one every 50 ms. The first reader stopped at the first delta and read nothing for
+  1,800 s; a second process was then given duplicates of standard input and output, and the
+  first closed its copies. Across both, all 621 lines (162 KB) parsed and each of the 600 deltas
+  came exactly once. A second message, written by the second process, got its own `result`, and
+  the CLI exited 0 when its input closed. The stub finished sending about 35 s into the pause:
+  the CLI held what it had not written for the rest of it. So a host that stops reading at its
+  bound (section 3) loses nothing over at least 30 min.
+- **P4: a child's folder access is charged to the app that started it, after the app has
+  gone.** The same app, its executable a compiled launcher, had its `setsid` child read a
+  scratch file in `~/Documents`. TCC charged the request to the app's bundle (its responsible
+  process), not to the child, and raised a prompt; with no person at the Mac mini, the read
+  waited, and the probe stopped there ("prompted / denied"). After `SIGKILL` of the app, the
+  child's request was still the bundle's. So a host and its `claude` carry `oso.app`'s grants
+  after oso has gone, and a prompt they raise names oso. (A first run, whose executable was a
+  shell script, was charged to `/bin/sh`, a platform binary, which TCC denies unasked: oso's
+  own executable is compiled, so that case does not arise.) The probe's TCC entries were reset
+  afterwards.
+
+## Changes to accepted ADRs
+
+- **ADR 0133, "Alternatives considered", option B "Rejected for now":** lifted for native
+  sessions only. Hosts keep no PTY; T-keep now arises for native sessions, bounded as section 10
+  says. A PTY host stays rejected.
+- **ADR 0281, section 7, "No host process is added (option (B) stays rejected, ADR 0133)":** a
+  host is added per native session. Its section 2's carry of pipes is for sessions with no host;
+  a hosted session restarts by detach and attach (section 6). Its Consequences' "A crash still
+  ends every session's reader" holds only for those.
+- **ADR 0165, Code and part 4c:** a native session's `claude` is the host's child, not oso's.
+  Ending and resuming stays the fallback.
+- **ADR 0121, "The bridge and the channel" and "A bridge slot is kept for its first process,
+  as amended":** a bridge's parent may be a session's `claude` that its verified host holds
+  unreaped, known by id and start time, as well as one oso holds as its child.
+- **ADR 0010 and ADR 0047 (process spawning):** a second process spawns through
+  `oso-platform::process`: the host, once, for its `claude`.
+- **ADR 0085:** unchanged in reach. The channel and the bridge's outcomes apply as section 7
+  says.
+
+## Consequences
+
+- A native session survives an oso crash, a Force Quit and a failed restart, for 30 min, with
+  its turn, cards and background work.
+- `oso-restart` and a crash share one path, which every restart exercises.
+- A carried session's end has a status again, and its group can be signalled safely, as its
+  parent, the host, holds it unreaped (ADR 0281's question 6 no longer arises for hosted
+  sessions).
+- A new binary, crate, socket and protocol to keep in step for as long as a host may live.
+- An agent may act for up to 30 min after oso has gone. The person sees it only at the next
+  start, in `oso hosts`, or in Activity Monitor.
+- One process more per session.
+
+## Alternatives considered
+
+- **Only option A (today).** No new process or socket, but a crash ends every session.
+- **A holder of descriptors** (question 10 (b)). No hop and no log: the host
+  holds copies of the pipes and is the parent, and the new oso reads where the pipe is. But a
+  crash loses what the dead oso had read and not applied (a line in part, an open ask), leaves no
+  pins, and a write cut by the crash leaves part of a line on the CLI's input. The new oso would
+  have to interrupt every turn under way.
+- **One host per person,** a daemon for every session. One process, but one socket and process
+  for every session's authority, a crash of it ends them all, and its life is no session's: the
+  update problem returns whole.
+- **A launch agent** (a plist in `~/Library/LaunchAgents`). It survives what a spawned process
+  may not, but writes a file that runs at login, and outlives every oso by design.
+- **A subcommand of `oso` as the host** (question 3 (b)). No new crate, but each host maps the
+  whole editor, CEF's frameworks included, and every parser oso has.
+- **A journal on disk.** It survives the host's crash, but writes every line of
+  every session to disk, which [ADR 0165](0165-native-claude-sessions-the-route.md) leaves to
+  Claude Code's own transcript, and the stream holds what secret buffers withhold no less than
+  the transcript.
+- **A host that understands turns and asks.** It needs no pins, but puts a
+  JSON parser and the stream's meaning in a process with the session's authority.
+- **Replacing the host in place on an update,** by exec. A host lives no
+  longer than its `claude`, so a new binary comes with the next process.
+
+## The author's choices
+
+The author chose (a) on every question on 2026-12-13, through oso-2's orchestrator, and
+accepted this ADR:
+
+- **Q1 (a), explicitly:** ADR 0133's rejection of option B is lifted for native sessions.
+  Hosts run on macOS, on by default once step 7 passes, and `[sessions] host = false` opts out.
+- **Q4 (a):** the orphan timeout is 30 min.
+- **Q5 (a):** a quit ends every session as today.
+- **Q2, Q3, Q6, Q7, Q8, Q9 and Q10 (a):** one host per `claude` process; a crate and binary of
+  its own; the peer proven by user and signing certificate, refusing `claude`'s descendants;
+  `oso-restart` by detach and attach; a 32 MiB log; the sandbox; the host relays and keeps the
+  log.
+
+The gates are approved at build time: the author approves the exact text of each protected
+file's diff (`Cargo.toml`, `Cargo.lock`, `guardrails/layers.txt`, the public API snapshots,
+`packaging/`, `crates/*/tests/`) and of any new `unsafe`, through oso-2's orchestrator, before
+its commit.
+
+## Questions
+
+The options are kept as they were put, with the recommended option first.
+
+1. **The trust decision: lift ADR 0133's rejection of option B for native sessions.**
+   (a) Yes: hosts for native sessions on macOS, on by default once step 7 passes, with
+   `[sessions] host = false` to opt out. (b) Yes, but opt-in until it has run for a while.
+   (c) No: keep A only.
+2. **One host per what.**
+   (a) Per `claude` process: it ends with its session, and one exploited reaches one session.
+   (b) One per person, for every session.
+3. **The host's binary.**
+   (a) A new crate and binary, `oso-session-host`, depending on `oso-platform` only, bundled
+   and signed beside oso. (b) A hidden subcommand of `oso`: no new crate, but each host maps the
+   whole editor.
+4. **The orphan timeout.**
+   (a) 30 min, then `claude` is ended. (b) 5 min: a crash and a relaunch only. (c) None: until
+   logout. (d) A setting, default 30 min.
+5. **A quit.**
+   (a) `C-x C-c` ends every session as today; only a crash, a kill and `oso-restart` leave
+   hosts. (b) A quit may leave them running.
+6. **How a peer is proven.**
+   (a) Same user, and on macOS the same signing certificate on the running process by its
+   audit token; for an ad hoc or Linux build, the same executable passing ADR 0133 Q3's checks;
+   a peer descended from the session's `claude` refused. (b) Same user only, by the directory's
+   `0700`. (c) (a) and a secret in the keychain.
+7. **`oso-restart` for a hosted session.**
+   (a) Detach and attach, as after a crash: one path, tested by every restart; ADR 0281's carry
+   only for sessions with no host. (b) Keep carrying, handing the host's connection over the
+   pair, and attach only after a crash.
+8. **The log's bound.**
+   (a) 32 MiB a host; acked lines past the floor dropped first with a gap marked; unacked and
+   pinned lines never dropped, and the host stops reading at the bound. (b) 8 MiB, the same
+   rules.
+9. **Sandboxing the host on macOS once `claude` runs.**
+   (a) Yes, as the view helper: no file write, no network, no exec, signals to its children
+   only. (b) No.
+10. **Relay, or only hold the pipes.**
+    (a) The host relays whole lines and keeps the log (section 3). (b) It only keeps copies of
+    the pipes; a crash may lose a line or an open ask, and the new oso
+    interrupts any turn under way.
