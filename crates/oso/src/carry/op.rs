@@ -94,6 +94,17 @@ pub enum Asked {
     /// In the new instance: the one before stays after all. The terminals it carried are given
     /// up, and it closes if nothing changed since the import, whose generation this is.
     PreviousStays { generation: Option<u64> },
+    /// In the new instance: the pair has ended with the masters and pipes held, and the
+    /// instance before, `pid`, has not gone yet (ADR 0296). The carried terminals wait for it
+    /// with no time limit; `long` once it has been [`NOTICE_AFTER`](super::coming::NOTICE_AFTER),
+    /// for the person to be told.
+    BeforeLingers { pid: u32, long: bool },
+    /// In the new instance: the instance before has gone after a wait the person was told of,
+    /// `took` after the pair ended, with its exit's record if it wrote one that reads.
+    BeforeGone {
+        took: std::time::Duration,
+        record: Option<super::exit_record::Record>,
+    },
     /// In the new instance: the pair has ended, and the restart is over here.
     Over,
 }

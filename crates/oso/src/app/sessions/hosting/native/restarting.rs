@@ -221,6 +221,17 @@ impl App {
         (self.hosting.natives.resuming.resumes).retain(|resume| resume.id != id);
     }
 
+    /// The new instance: how many native sessions the import named, to resume or take over
+    /// once the instance before has gone.
+    pub(in crate::app) fn natives_waiting(&self) -> usize {
+        let resuming = &self.hosting.natives.resuming;
+        let adopting = &resuming.adopting;
+        let resumed = (resuming.resumes.iter())
+            .filter(|resume| !adopting.holds(&resume.id))
+            .count();
+        resumed + adopting.carried_count()
+    }
+
     /// The new instance: the instance before has gone, if `gone`, and the sessions named
     /// resume once the record is read; or it stays, and none does.
     pub(in crate::app) fn natives_before_gone(&mut self, gone: bool) {

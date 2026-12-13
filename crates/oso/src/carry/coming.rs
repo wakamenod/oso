@@ -10,10 +10,12 @@
 //!   [`TAKE_MASTERS`], and the pipes of the native sessions carried running that come with
 //!   [`TAKE_PIPES`] (ADR 0281), are held, not read: the terminals and the sessions take them
 //!   only once the pair has ended and the instance going is no longer this one's parent, so
-//!   that only one instance reads each PTY and each pipe. If it stays ([`STAY`]), or does not go
-//!   within [`GONE_TIME`] of the end, they are given up and the terminals end with their last
-//!   screen; so are pipes that did not all come. The native sessions the state
-//!   names resume once it has gone so too, terminals or none (ADR 0165, part 4c).
+//!   that only one instance reads each PTY and each pipe. They wait for that with no time
+//!   limit while it lives, and the UI thread is told it lingers, and past [`NOTICE_AFTER`]
+//!   that the person is to be told (ADR 0296). If it stays ([`STAY`]), they are given up and
+//!   the terminals end with their last screen; so are pipes that did not all come. The native
+//!   sessions the state names resume once it has gone so too, terminals or none (ADR 0165,
+//!   part 4c).
 //! - What comes over the pair comes only from the parent: the pair is the one this process
 //!   inherited, whose peer was its parent when it started.
 
@@ -25,6 +27,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 
+use super::exit_record::Record;
 use super::fds::{Fd, Passing};
 use super::pair::{
     HELLO, Message, Pair, SESSIONS_A_LINE, STAGE_PIECE, STAY, TAKE_MASTERS, TAKE_PIPES, TAKE_STATE,
@@ -38,11 +41,27 @@ const OLDEST_STATE: u64 = 2;
 /// How long the instance going may take between two asks.
 const ASK_TIME: Duration = Duration::from_secs(60);
 
-/// How long after the pair ends the instance going may take to be gone.
-pub const GONE_TIME: Duration = Duration::from_secs(10);
+/// How long after the pair ends the instance going is looked for often; past that the look
+/// slows, and the person is told it has not gone (ADR 0296).
+pub const NOTICE_AFTER: Duration = Duration::from_secs(10);
 
-/// How often its going is looked for meanwhile.
-const GONE_LOOK: Duration = Duration::from_millis(50);
+/// How the instance going is waited for once the pair has ended.
+#[derive(Clone, Copy, Debug)]
+struct Waits {
+    /// How often its going is looked for until `notice`.
+    look: Duration,
+    /// How often after.
+    later: Duration,
+    /// When the person is told it has not gone.
+    notice: Duration,
+}
+
+/// The waits `oso-restart` uses.
+const WAITS: Waits = Waits {
+    look: Duration::from_millis(50),
+    later: Duration::from_millis(250),
+    notice: NOTICE_AFTER,
+};
 
 /// How long the UI thread may take to answer.
 const UI_TIME: Duration = Duration::from_secs(30);
@@ -198,10 +217,22 @@ impl<P: Fn(Asked) -> bool> Coming<P> {
     }
 
     /// The pair has ended: once the instance going is no longer `parent`'s, as `parent_now`
-    /// tells, the terminals take their masters and the native sessions named resume; if it is
-    /// still there after [`GONE_TIME`], or no masters came for the terminals, they are given
-    /// up, and the sessions stay stopped.
-    fn ended(mut self, parent: u32, parent_now: impl Fn() -> u32) {
+    /// tells, the terminals take their masters and the native sessions named resume. They wait
+    /// for that with no time limit (ADR 0296). If no masters came for the terminals, they are
+    /// given up, and the sessions stay stopped.
+    fn ended(self, parent: u32, parent_now: impl Fn() -> u32) {
+        self.ended_with(parent, parent_now, WAITS, before_exit_record);
+    }
+
+    /// [`Coming::ended`], waiting as `waits` says, and reading the instance going's exit
+    /// record with `record` once it has gone after a wait the person was told of.
+    fn ended_with(
+        mut self,
+        parent: u32,
+        parent_now: impl Fn() -> u32,
+        waits: Waits,
+        record: impl FnOnce(u32) -> Option<Record>,
+    ) {
         if self.terminals == 0 && !self.natives {
             return;
         }
@@ -212,18 +243,7 @@ impl<P: Fn(Asked) -> bool> Coming<P> {
         } else {
             self.natives
         };
-        let gone = came && {
-            let since = Instant::now();
-            loop {
-                if parent_now() != parent {
-                    break true;
-                }
-                if since.elapsed() >= GONE_TIME {
-                    break false;
-                }
-                std::thread::sleep(GONE_LOOK);
-            }
-        };
+        let gone = came && self.wait_gone(parent, &parent_now, waits, record);
         if gone {
             self.import_pipes();
         }
@@ -241,6 +261,46 @@ impl<P: Fn(Asked) -> bool> Coming<P> {
 }
 
 impl<P: Fn(Asked) -> bool> Coming<P> {
+    /// Waits until the instance going, `parent`, is no longer this process's parent, as
+    /// `parent_now` tells, with no time limit: the UI thread hears that it lingers, and past
+    /// `waits.notice` that the person is to be told, then how long it took and its exit's
+    /// record, read with `record`. False only if the UI thread has gone meanwhile.
+    fn wait_gone(
+        &self,
+        parent: u32,
+        parent_now: &impl Fn() -> u32,
+        waits: Waits,
+        record: impl FnOnce(u32) -> Option<Record>,
+    ) -> bool {
+        if parent_now() != parent {
+            return true;
+        }
+        let lingers = |long| (self.post)(Asked::BeforeLingers { pid: parent, long });
+        if !lingers(false) {
+            return false;
+        }
+        let since = Instant::now();
+        let mut told = false;
+        loop {
+            std::thread::sleep(if told { waits.later } else { waits.look });
+            if parent_now() != parent {
+                break;
+            }
+            if !told && since.elapsed() >= waits.notice {
+                told = true;
+                if !lingers(true) {
+                    return false;
+                }
+            }
+        }
+        if told {
+            let took = since.elapsed();
+            let record = record(parent);
+            let _ = (self.post)(Asked::BeforeGone { took, record });
+        }
+        true
+    }
+
     /// Gives the UI thread the pipes held, the instance going having gone, as many sessions' at
     /// once as one line brought; none unless every session's came, as the restart then did
     /// not get that far, and they close.
@@ -325,6 +385,13 @@ pub fn spawn(
             let _ = post(Asked::Over);
         })
         .map(drop)
+}
+
+/// The exit record the instance going, `pid`, wrote in the state directory, if one reads
+/// (ADR 0296).
+fn before_exit_record(pid: u32) -> Option<Record> {
+    let state = oso_platform::privacy::state_dir()?;
+    super::exit_record::read(&state, pid)
 }
 
 /// This process's parent now.

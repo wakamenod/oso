@@ -10,6 +10,7 @@
 
 mod agent;
 mod channel;
+mod lingers;
 mod wait;
 
 pub(super) use agent::AgentRestart;
@@ -51,6 +52,8 @@ pub(super) struct Restart {
     /// In a new instance: the instance before's process id, which may still be ending its
     /// browser after the pair has closed (ADR 0206, B2).
     before: Option<u32>,
+    /// In a new instance: the instance before, still there after the pair ended (ADR 0296).
+    lingering: Option<u32>,
     /// Who asked for the agent channel while a restart held it off: it starts once the
     /// restart is over (ADR 0133, T-agent).
     channel_wanted: Option<Wanted>,
@@ -506,7 +509,10 @@ impl App {
             Asked::PreviousStays { generation } => {
                 self.left_by_the_one_before(event_loop, generation);
             }
+            Asked::BeforeLingers { pid, long } => self.before_lingers(pid, long),
+            Asked::BeforeGone { took, record } => self.before_ended_late(took, record.as_ref()),
             Asked::Over => {
+                self.restart.lingering = None;
                 self.restart.taking_over = false;
                 self.start_the_channel_held_off();
             }

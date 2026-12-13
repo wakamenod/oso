@@ -4,18 +4,22 @@
 //! emergency copies (ADR 0062).
 //!
 //! Must not depend on: key presses or how a frame is drawn. Files are written on the
-//! saver's threads, never here.
+//! saver's threads, never here; a restart's exit record on its own (ADR 0296).
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Acted, BufferId};
 
 use super::shell::Loop;
 use super::{App, UserEvent};
+use crate::carry::exit_record::{Recorder, Step};
 use crate::saver::{self, AfterSave, SaveReport};
 use oso_platform::window::Held;
 #[cfg(target_os = "macos")]
 use oso_platform::window::{Event, QuitAnswer, QuitReason};
+
+/// How long an exit waits for its record's last write (ADR 0296).
+const EXIT_RECORD_WAIT: Duration = Duration::from_millis(100);
 
 impl App {
     /// Starts a thread for each save a command queued. Each ends in a [`UserEvent::Save`].
@@ -241,27 +245,29 @@ impl App {
     /// and the process goes with this call, so what is at risk is written here. A save
     /// running now may or may not finish, and nobody can tell, so its buffer gets a copy too.
     pub(super) fn ending(&mut self) {
-        self.emergency.on_exit();
+        // A restart's exit times each step, in a record the new instance reads (ADR 0296).
+        let mut exit = self.exit_recorder();
+        exit.step(Step::Emergency, || self.emergency.on_exit());
         // A secret copy on the clipboard, if no agreed exit cleared it, as the OS ends oso
         // (ADR 0283).
-        self.clear_secret_copy_now();
+        exit.step(Step::Clipboard, || self.clear_secret_copy_now());
         // The sessions, spaces and recent files changed last are written before the process goes
         // (ADR 0121, ADR 0148).
-        self.flush_records();
+        exit.step(Step::Records, || self.flush_records());
         // Servers end with oso, with no wait (ADR 0138).
-        self.quit_servers();
+        exit.step(Step::Servers, || self.quit_servers());
         // git's runs end with oso, a hook and what it started too (ADR 0127, Q7).
-        self.end_git_runs();
+        exit.step(Step::Git, || self.end_git_runs());
         // So do shell commands, and what they started (ADR 0261).
-        self.end_shell_commands();
+        exit.step(Step::Shell, || self.end_shell_commands());
         // A dictation that records gets a stop, waiting at most 300 ms for it to have gone
         // (ADR 0175).
-        self.leave_dictation();
+        exit.step(Step::Dictation, || self.leave_dictation());
         // A test under way ends with its group, waiting at most 300 ms (ADR 0191).
-        self.leave_jejeje();
+        exit.step(Step::Jejeje, || self.leave_jejeje());
         // The browser's pages close, at most 1 s, and CEF ends (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        self.end_browser();
+        self.end_browser(&mut exit);
         // A dist's trial this instance holds and never settled, as its browser never started,
         // is tried again at the next start, not taken for a failure (ADR 0212). Never a test's:
         // it must not touch the person's state directory.
@@ -269,7 +275,20 @@ impl App {
         if !cfg!(test)
             && let Some(state) = oso_platform::privacy::state_dir()
         {
-            oso_browser::update::release_trial(&state.join("browser"));
+            exit.step(Step::Trial, || {
+                oso_browser::update::release_trial(&state.join("browser"));
+            });
+        }
+        exit.finish(EXIT_RECORD_WAIT);
+    }
+
+    /// What times this exit's steps: one that writes the record if this is an `oso-restart`'s
+    /// exit, never a test's, as it must not touch the person's state directory; one that is off
+    /// otherwise.
+    fn exit_recorder(&self) -> Recorder {
+        match oso_platform::privacy::state_dir() {
+            Some(state) if !cfg!(test) && self.restart_going() => Recorder::start(state),
+            _ => Recorder::off(),
         }
     }
 

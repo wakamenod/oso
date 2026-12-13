@@ -1,6 +1,6 @@
 # 0281. Native sessions carried over `oso-restart`: their pipes handed over, their turns going on
 
-- Status: Accepted; built in steps P0 to 6 (2026-12-13); section 6's "the process ends in the gap" amended to what was built (2026-12-13)
+- Status: Accepted, amended by 0296; built in steps P0 to 6 (2026-12-13); section 6's "the process ends in the gap" amended to what was built (2026-12-13)
 - Date: 2026-12-12
 
 ## Context

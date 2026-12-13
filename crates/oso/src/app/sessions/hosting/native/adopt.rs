@@ -74,6 +74,11 @@ pub(in crate::app) struct Adopting {
 }
 
 impl Adopting {
+    /// How many sessions are carried running, to be taken over.
+    pub(in crate::app::sessions::hosting::native) fn carried_count(&self) -> usize {
+        self.carried.len()
+    }
+
     /// Whether session `id` is carried running, to be taken over once the instance before has
     /// gone, or is being taken over.
     pub(in crate::app::sessions::hosting::native) fn holds(&self, id: &str) -> bool {

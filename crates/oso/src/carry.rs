@@ -53,6 +53,7 @@ pub mod base64;
 pub mod binary;
 mod changed;
 pub mod coming;
+pub mod exit_record;
 pub mod fds;
 mod format;
 pub mod going;

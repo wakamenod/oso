@@ -122,6 +122,8 @@ pub enum Told {
     Install(InstallEvent),
     /// The loading thread checked and loaded CEF's framework, or could not, and why.
     Loaded(Box<Result<Loaded, String>>),
+    /// The loading thread still waits for the instance before, this process id, to go.
+    WaitsForBefore(u32),
     /// CEF told something.
     Cef(Event),
     /// A page's snapshot was read and decoded (B3c).
@@ -242,6 +244,8 @@ impl Browser {
 #[derive(Default)]
 struct Engine {
     phase: Phase,
+    /// While loading: the instance before, which the loading thread still waits for (ADR 0296).
+    before_waited: Option<u32>,
     cef: Option<Cef>,
     /// The pump, while CEF runs.
     pump: Option<Pump>,
@@ -320,6 +324,7 @@ impl App {
             Told::Extensions(checked) => self.browser_extensions_checked(&checked),
             Told::Install(event) => self.browser_install_event(event),
             Told::Loaded(loaded) => self.browser_loaded(*loaded),
+            Told::WaitsForBefore(pid) => self.browser.engine.borrow_mut().before_waited = Some(pid),
             Told::Cef(event) => {
                 // CEF is at work: the pump's fallback is short again (B2).
                 if let Ok(mut engine) = self.browser.engine.try_borrow_mut() {

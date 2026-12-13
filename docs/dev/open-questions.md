@@ -493,6 +493,12 @@ item notes when it must be settled.
 
 ## Later
 
+- A log the person can find for an oso started from the Dock or Finder, whose standard error is
+  `/dev/null`: `log::warn!` and `log::error!` lines are lost there, as were an `oso-restart`'s
+  slow exit and its given-up terminals ([ADR 0296](adr/0296-a-restart-waits-for-the-oso-before-to-end.md)
+  records that exit's steps only). Decide where such a log goes (a file in the state directory,
+  macOS's unified log), its size and rotation, and what the log gate keeps out of it
+  ([ADR 0078](adr/0078-load-times-and-log-lines-around-a-secret-buffer.md)).
 - The picture flows' tolerance (`PICTURE_LEVELS` in `crates/oso/tests/e2e/png.rs`, 8 levels)
   was measured only on macOS, where a solid picture is drawn exact: 0 levels. Measure Linux's
   lavapipe from a CI run with `Png::stray`, then tighten the tolerance to what both show.
