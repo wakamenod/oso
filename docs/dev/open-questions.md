@@ -467,9 +467,11 @@ item notes when it must be settled.
   history, the kill ring and macros.
 - A conflict-resolution view (smerge-style) for the source-control buffer, and replying to or
   resolving pull request review threads ([ADR 0127](adr/0127-source-control-and-github.md)).
-- Check on the current Claude Code CLI before ADR 0128 step 1: that a `SendMessage` wakes an idle
-  session, how long an MCP tool call may block, and how its agent teams place teammates
-  ([ADR 0128](adr/0128-orchestration-and-automations.md)).
+- Check on the current Claude Code CLI before ADR 0128 step 1: how long an MCP tool call may
+  block, and how its agent teams place teammates
+  ([ADR 0128](adr/0128-orchestration-and-automations.md)). That a `SendMessage` starts a turn in
+  an idle session is settled (ADR 0200), and oso now wakes an orchestrator itself
+  ([ADR 0302](adr/0302-a-workers-turn-end-wakes-its-orchestrator.md)).
 - Check before ADR 0126 step 3 that a `statusLine` given with `--settings` overrides the person's
   own for that session only ([ADR 0126](adr/0126-sessions-and-worktrees-in-depth.md)).
 - After ADR 0121 step 6 lands, rename the hosted session's table entry,
