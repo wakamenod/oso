@@ -17,6 +17,12 @@ use super::tracked;
 const WAITS: &str = "the new oso cannot take a running session over: oso-restart waits for \
                      *claude: proj* to be idle";
 
+/// What the echo area says as the channel comes on for hosted sessions' oso tools.
+const SESSIONS_CHANNEL: &str = "Agent channel on for the session's oso tools";
+
+/// What it says as the channel comes on as the person's own.
+const PERSONS_CHANNEL: &str = "Agent channel on: each agent asks you first";
+
 /// Waits until `*Messages*` says `what`: the echo gives way at once to the channel's coming
 /// back on.
 fn said_in_messages(app: &mut App, what: &str) {
@@ -51,8 +57,19 @@ fn an_older_new_oso_has_the_restart_wait_for_the_turn_then_resume_the_session() 
     let before = sockets();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
-    said_in_messages(&mut old, WAITS);
     refused_one_gone(&before);
+    // The channel came back meanwhile, and the echo area still says why the restart waits.
+    // Read before any key, which would clear it.
+    old.wait_for("the wait said again", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.contains(WAITS))
+    });
+    // It came back as it was, only for the session's oso tools.
+    said_in_messages(&mut old, WAITS);
+    let said = messages(&mut old);
+    assert_eq!(said.matches(SESSIONS_CHANNEL).count(), 2, "{said}");
+    assert!(!said.contains(PERSONS_CHANNEL), "{said}");
     assert_eq!(tracked(&old.state()), "working", "the turn goes on");
 
     // The turn ends here; then the session ends, and the new instance resumes it.

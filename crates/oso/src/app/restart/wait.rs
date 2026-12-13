@@ -43,6 +43,14 @@ impl App {
         true
     }
 
+    /// Says again what a restart that waits waits for, after something else took the echo area,
+    /// such as the agent channel's coming back on: nothing if none waits.
+    pub(in crate::app) fn say_restart_waits(&mut self) {
+        if self.editor.restart_when_idle() {
+            self.wait_to_restart();
+        }
+    }
+
     /// Whether the next restart carries the native sessions running, so that neither a turn nor
     /// a card holds it (ADR 0281, section 3): if this build takes them over, and the new oso
     /// did not refuse them.
