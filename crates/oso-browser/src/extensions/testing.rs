@@ -1,5 +1,6 @@
-//! What the extensions' tests share: two packages made for them, of an extension of their own,
-//! proved by a stand-in publisher, and a scratch `browser/` directory.
+//! What the extensions' tests share: packages made for them, of an extension of their own,
+//! proved by a stand-in publisher, and of the person's own (ADR 0311), proved by its developer
+//! key alone, and a scratch `browser/` directory.
 //!
 //! Must not depend on: anything but its parent's types.
 
@@ -20,6 +21,14 @@ pub(super) const PACKAGE: &[u8] = include_bytes!("testdata/test.crx");
 pub(super) const NEWER: &[u8] = include_bytes!("testdata/test-1.2.4.crx");
 /// Version 1.2.5, whose manifest names a `key` of its own.
 pub(super) const KEYED: &[u8] = include_bytes!("testdata/test-keyed.crx");
+
+/// The ID the person's own test extension's developer key gives (ADR 0311).
+pub(super) const OWN_ID: &str = "mkloblkloejdobchdalfekajpjeopmab";
+/// Its version 2.0.0, signed by its developer key alone, asking for native messaging and every
+/// host, files among them; `testdata/make.py` made it.
+pub(super) const OWN: &[u8] = include_bytes!("testdata/own.crx");
+/// Its version 2.0.1, whose manifest names its developer key.
+pub(super) const OWN_KEYED: &[u8] = include_bytes!("testdata/own-keyed.crx");
 
 /// The SHA-256 of the stand-in publisher's key.
 pub(super) const PUBLISHER: [u8; 32] = [

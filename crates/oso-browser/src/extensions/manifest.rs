@@ -210,6 +210,28 @@ impl Manifest {
         self.0.get("key").is_some()
     }
 
+    /// Whether the `key` it names is `key` (base64): `None` if it names none. The person's own
+    /// extension may name its developer key, to keep its ID where it is loaded unpacked
+    /// elsewhere (ADR 0311), but no other.
+    pub(super) fn names_key(&self, key: &str) -> Option<bool> {
+        let named = self.0.get("key")?;
+        Some(named.as_str() == Some(key))
+    }
+
+    /// Takes native messaging out of what it may ask for (ADR 0311): `nativeMessaging` goes from
+    /// its permissions and those it may ask for later. oso names no host for it anyway; only
+    /// 1Password's has a manifest (B5b-2).
+    pub(super) fn leave_out_native_messaging(&mut self) {
+        let Value::Object(fields) = &mut self.0 else {
+            return;
+        };
+        for name in ["permissions", "optional_permissions"] {
+            if let Some(Value::Array(permissions)) = fields.get_mut(name) {
+                permissions.retain(|permission| permission.as_str() != Some("nativeMessaging"));
+            }
+        }
+    }
+
     /// Writes it to `manifest.json` in `dir` with `key` (base64), in place of the file there.
     ///
     /// # Errors
@@ -275,6 +297,30 @@ mod tests {
         let scratch = Scratch::new("extmanifest");
         fs::write(scratch.path().join("manifest.json"), manifest).unwrap();
         scratch
+    }
+
+    #[test]
+    fn an_own_extension_keeps_its_developer_key_alone_and_no_native_messaging() {
+        let scratch = dir(
+            "{\"version\":\"1\",\"key\":\"QUJD\",\"permissions\":[\"storage\",\"nativeMessaging\"],\"optional_permissions\":[\"nativeMessaging\",\"tabs\"]}",
+        );
+        let mut manifest = Manifest::read(scratch.path()).unwrap();
+        assert_eq!(manifest.names_key("QUJD"), Some(true));
+        assert_eq!(manifest.names_key("QUJE"), Some(false));
+        manifest.leave_out_native_messaging();
+        manifest.write_with_key(scratch.path(), "QUJD").unwrap();
+        let written: serde_json::Value =
+            serde_json::from_slice(&fs::read(scratch.path().join("manifest.json")).unwrap())
+                .unwrap();
+        assert_eq!(written["permissions"], serde_json::json!(["storage"]));
+        assert_eq!(written["optional_permissions"], serde_json::json!(["tabs"]));
+        let none = dir("{\"version\":\"1\"}");
+        assert_eq!(Manifest::read(none.path()).unwrap().names_key("QUJD"), None);
+        let number = dir("{\"version\":\"1\",\"key\":7}");
+        assert_eq!(
+            Manifest::read(number.path()).unwrap().names_key("QUJD"),
+            Some(false)
+        );
     }
 
     #[test]

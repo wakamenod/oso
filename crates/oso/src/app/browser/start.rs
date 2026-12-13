@@ -238,7 +238,7 @@ fn find_and_load(
             log_file: log.join("cef.log"),
             keychain,
             extensions: (extensions.loaded.iter())
-                .map(|loaded| (loaded.id.to_owned(), loaded.dir.clone()))
+                .map(|loaded| (loaded.id.clone(), loaded.dir.clone()))
                 .collect(),
         },
         took: started.elapsed(),
@@ -265,7 +265,7 @@ fn load_beside_extensions(
     let prepare = || {
         let started = Instant::now();
         (
-            extensions::prepare(browser, names, probe),
+            extensions::prepare(browser, names, &[], probe),
             started.elapsed(),
         )
     };

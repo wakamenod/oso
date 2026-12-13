@@ -30,13 +30,17 @@ the one called in a page's own world (`devtools::Request::FillOn`, ADR 0227).
   in `src/scripts/`, called with escaped strings: no arbitrary CDP method or script reaches a
   page from here. What a page answers is untrusted bytes, read by the tip crate.
 - `extensions` loads only the extensions in `EXTENSIONS`, each pinned by its Chrome Web Store
-  ID. A package is trusted only by its CRX3 proofs (every one verified, the pinned ID's
-  developer key, the store's publisher key), never by a hash kept on disk: it is verified again
-  and unpacked afresh at each start of CEF. Adding an extension to the list is a decision of
-  ADR 0206 (Q12), not a code change alone. CEF loads only them (`--load-extension` with
+  ID, and the person's own that `config.toml` names (ADR 0311), each pinned by the ID it names.
+  A package is trusted only by its CRX3 proofs (every one verified, the pinned ID's developer
+  key, and for every extension in `EXTENSIONS` the store's publisher key; only an own extension
+  may lack it, and which a package needs is an explicit `Publishers`, never an empty list),
+  never by a hash kept on disk: it is verified again and unpacked afresh at each start of CEF.
+  Adding an extension to `EXTENSIONS` is a decision of ADR 0206 (Q12), not a code change alone.
+  `extensions` never reads a private key. CEF loads only them (`--load-extension` with
   `--disable-extensions-except`, or `--disable-extensions`), and a frame loads
   `chrome-extension:` only with their IDs. An unpacked extension reaches no file: its
-  manifest's `<all_urls>` becomes `*://*/*` and `file:` patterns go. The declarative rulesets
+  manifest's `<all_urls>` becomes `*://*/*` and `file:` patterns go. An own extension also
+  loses `nativeMessaging`. The declarative rulesets
   it does not enable go from its manifest and uBlock Origin Lite's `ruleset-details.json`
   (`extensions::rulesets`, B5c), only when both are as expected. A browser oso did not make
   gets `handlers::foreign`'s client, which loads nothing and closes it. The only native

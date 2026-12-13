@@ -3,13 +3,14 @@
 //! header that holds no ZIP end-of-directory token, its protocol buffer read strictly, every
 //! proof's signature checked over `CRX3 SignedData\0`, the signed header's length and bytes, and
 //! the archive, the developer's key named by the ID oso pins, and a proof by a publisher key oso
-//! names, the Chrome Web Store's. The SHA-256 of that message is taken once, for every proof.
+//! names, the Chrome Web Store's, but for the person's own extension (ADR 0311), which needs
+//! none ([`Publishers::Own`]). The SHA-256 of that message is taken once, for every proof.
 //!
 //! Must not depend on: `store`, `answer` or `manifest`; callers give the file and what it must
 //! be.
 
 use std::fs::{File, OpenOptions};
-use std::io::{self, Read as _, Write as _};
+use std::io::{self, Read, Write as _};
 use std::path::Path;
 
 use oso_platform::signature::{KeyKind, Sha256, verify_digest};
@@ -35,12 +36,26 @@ const PROOF_SIGNATURE: u64 = 2;
 /// The signed header's one field.
 const CRX_ID: u64 = 1;
 
+/// Which publisher's proof a package needs. Explicit, so that no empty list of publishers can
+/// ever stand for "none needed".
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Publishers<'a> {
+    /// A proof by one of these keys, by the SHA-256 of their `SubjectPublicKeyInfo`: the
+    /// Chrome Web Store's for a pinned extension, the stand-in's for the dev probe. None given
+    /// proves nothing, so an empty list refuses every package.
+    OneOf(&'a [[u8; 32]]),
+    /// None: the person's own extension, proved by its developer key alone (ADR 0311).
+    Own,
+}
+
 /// A package that verified.
 #[derive(Debug)]
 pub(super) struct Verified {
     /// The developer's public key, as DER `SubjectPublicKeyInfo`: what `manifest.json`'s `key`
     /// holds, in base64, for an unpacked copy to keep the package's ID.
     pub(super) developer_key: Vec<u8>,
+    /// The SHA-256 of the whole package as read, to tell two packs apart.
+    pub(super) sha256: [u8; 32],
     /// Where the ZIP archive starts in the file.
     #[cfg_attr(not(test), expect(dead_code, reason = "the tests read it"))]
     pub(super) archive: u64,
@@ -65,9 +80,9 @@ pub(super) struct Header<'a> {
 }
 
 /// Verifies the package at `path` as the one with the ID `id` (32 letters `a` to `p`), proved
-/// by one of `publishers`, the SHA-256s of keys' `SubjectPublicKeyInfo`; and, with
-/// `archive_to`, writes its ZIP archive there, a new file, from the same reading, so that what
-/// is unpacked is what was verified. The caller removes that file if this fails.
+/// as `publishers` asks; and, with `archive_to`, writes its ZIP archive there, a new file,
+/// from the same reading, so that what is unpacked is what was verified. The caller removes
+/// that file if this fails.
 ///
 /// # Errors
 ///
@@ -75,12 +90,30 @@ pub(super) struct Header<'a> {
 pub(super) fn verify(
     path: &Path,
     id: &str,
-    publishers: &[[u8; 32]],
+    publishers: Publishers<'_>,
     archive_to: Option<&Path>,
 ) -> Result<Verified, String> {
-    let unreadable = |e: io::Error| format!("the package could not be read: {e}");
+    let file = File::open(path).map_err(unreadable)?;
+    verify_reading(file, id, publishers, archive_to)
+}
+
+/// Why a package could not be read.
+fn unreadable(e: io::Error) -> String {
+    format!("the package could not be read: {e}")
+}
+
+/// [`verify`] of a package read from `file`, from its start.
+///
+/// # Errors
+///
+/// Why it is refused, in words for the person.
+pub(super) fn verify_reading(
+    mut file: impl Read,
+    id: &str,
+    publishers: Publishers<'_>,
+    archive_to: Option<&Path>,
+) -> Result<Verified, String> {
     let unwritable = |e: io::Error| format!("its archive could not be written: {e}");
-    let mut file = File::open(path).map_err(unreadable)?;
     let mut archive = match archive_to {
         Some(to) => Some(
             OpenOptions::new()
@@ -108,22 +141,10 @@ pub(super) fn verify(
     file.read_exact(&mut bytes)
         .map_err(|_| "its header is cut short".to_owned())?;
     let header = parse(&bytes)?;
-    let declared = id_of(header.crx_id);
-    if declared != id {
-        return Err(format!("it is another extension's package ({declared})"));
-    }
-    let developer = header
-        .proofs
-        .iter()
-        .find(|proof| id_of(&sha256(proof.key)[..16]) == declared)
-        .ok_or("it has no proof by its developer's key")?;
-    if !header
-        .proofs
-        .iter()
-        .any(|proof| publishers.contains(&sha256(proof.key)))
-    {
-        return Err("it has no proof by the Chrome Web Store".to_owned());
-    }
+    let developer = developer_proof(&header, id, publishers)?;
+    let mut whole = Sha256::new();
+    whole.update(&start);
+    whole.update(&bytes);
     let mut hasher = Sha256::new();
     hasher.update(CONTEXT);
     let signed_size = u32::try_from(header.signed.len()).map_err(|_| "its header is too large")?;
@@ -135,6 +156,7 @@ pub(super) fn verify(
             Ok(0) => break,
             Ok(read) => {
                 hasher.update(&chunk[..read]);
+                whole.update(&chunk[..read]);
                 if let Some(archive) = &mut archive {
                     archive.write_all(&chunk[..read]).map_err(unwritable)?;
                 }
@@ -152,8 +174,45 @@ pub(super) fn verify(
     }
     Ok(Verified {
         developer_key: developer.key.to_vec(),
+        sha256: whole.finish(),
         archive: 12 + u64::from(size),
     })
+}
+
+/// The proof by the developer key of the package whose `header` this is, which must declare
+/// `id`, and, if `publishers` asks for one, a proof by one of them too.
+///
+/// # Errors
+///
+/// Why it is refused, in words for the person.
+fn developer_proof<'h>(
+    header: &'h Header<'h>,
+    id: &str,
+    publishers: Publishers<'_>,
+) -> Result<&'h Proof<'h>, String> {
+    let declared = id_of(header.crx_id);
+    let developer = header
+        .proofs
+        .iter()
+        .find(|proof| id_of(&sha256(proof.key)[..16]) == declared);
+    if declared != id {
+        return Err(match (publishers, developer) {
+            (Publishers::Own, Some(_)) => format!(
+                "the package is signed by the key of ID {declared}, not {id} as config.toml says"
+            ),
+            _ => format!("it is another extension's package ({declared})"),
+        });
+    }
+    let developer = developer.ok_or("it has no proof by its developer's key")?;
+    if let Publishers::OneOf(publishers) = publishers
+        && !header
+            .proofs
+            .iter()
+            .any(|proof| publishers.contains(&sha256(proof.key)))
+    {
+        return Err("it has no proof by the Chrome Web Store".to_owned());
+    }
+    Ok(developer)
 }
 
 /// Reads a header's protocol buffer: its proofs and its signed header, which must name a

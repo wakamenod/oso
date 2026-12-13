@@ -6,8 +6,10 @@
 //! afresh into a directory of that start's own, for `--load-extension`: Chromium writes into a
 //! loaded extension's directory, and a process of the same user could change one kept, so
 //! nothing unpacked is trusted from one start to the next, and leaves out of that copy the
-//! declarative rulesets the extension does not enable (B5c). [`native_hosts`] writes the one
-//! native messaging manifest oso allows, 1Password's, only while 1Password is listed (B5b).
+//! declarative rulesets the extension does not enable (B5c). The person's own extensions
+//! ([`Own`], ADR 0311) are verified by their developer key alone, from where the person keeps
+//! their packages, and unpacked the same way. [`native_hosts`] writes the one native messaging
+//! manifest oso allows, 1Password's, only while 1Password is listed (B5b).
 //!
 //! Must not depend on: `crate`, the root, which only wires.
 
@@ -16,6 +18,7 @@ mod check;
 mod crx;
 mod host;
 mod manifest;
+mod own;
 mod prepare;
 mod rulesets;
 mod store;
@@ -29,7 +32,8 @@ use std::fmt;
 pub use check::{Fetched, Report, check};
 pub use host::native_hosts;
 pub use manifest::Page;
-pub use prepare::{Loaded, Prepared, prepare};
+pub use own::{Own, verify_own};
+pub use prepare::{Loaded, Prepared, Source, prepare};
 
 /// An extension oso may load.
 #[derive(Debug, PartialEq, Eq)]
@@ -42,7 +46,8 @@ pub struct Extension {
     pub id: &'static str,
 }
 
-/// The extensions oso may load, and no other (ADR 0206, Q12): each from the Chrome Web Store.
+/// The extensions oso pins (ADR 0206, Q12): each from the Chrome Web Store. Beside them, only
+/// the person's own load ([`Own`], ADR 0311).
 pub const EXTENSIONS: &[Extension] = &[
     Extension {
         name: "ublock-origin-lite",

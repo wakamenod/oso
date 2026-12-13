@@ -139,7 +139,7 @@ impl App {
     /// extension's title or a host.
     pub(super) fn extension_opened(&mut self, address: String) {
         let title = self.extension_title(&address);
-        match judged(&address, title) {
+        match judged(&address, title.as_deref()) {
             Err(refused) => {
                 self.editor.echo(refused);
                 self.request_redraw();
@@ -157,12 +157,12 @@ impl App {
 
     /// The name of the loaded extension whose page `address` is, if it is one's: page buffers
     /// are named after it rather than its ID.
-    pub(super) fn extension_title(&self, address: &str) -> Option<&'static str> {
+    pub(super) fn extension_title(&self, address: &str) -> Option<String> {
         let id = id_of(address)?;
         let engine = self.browser.engine.borrow();
         (engine.extensions.loaded.iter())
             .find(|loaded| loaded.id.eq_ignore_ascii_case(id))
-            .map(|loaded| loaded.title)
+            .map(|loaded| loaded.title.clone())
     }
 }
 
