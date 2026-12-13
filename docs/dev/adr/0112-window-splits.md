@@ -1,6 +1,7 @@
 # 0112. Window splits
 
-- Status: Accepted, amended by 0122, 0160, 0165, 0170, 0171, 0183, 0235, 0245, 0280, 0298 and 0300
+- Status: Accepted, amended by 0122, 0160, 0165, 0170, 0171, 0183, 0235, 0245, 0280, 0298, 0300
+  and 0314 (a window not selected shows fewer segments in its header)
 - Date: 2026-11-12
 
 ## Context
