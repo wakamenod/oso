@@ -79,6 +79,7 @@ fn with_a_name_and_every_fact() {
         plans: &plans,
         uncommitted: &uncommitted,
         touched: &touched,
+        wakes: false,
     };
     let expected = format!(
         "{HEAD}\n\
@@ -109,6 +110,24 @@ fn a_name_without_facts() {
         text,
         format!(
             "{HEAD}\nThis work was handed to you by session lead; report back with SendMessage (to: lead): what you finished, what is left, and anything in oso or the environment that stopped you. If SendMessage finds no lead, oso may be restarting it: send again in a minute.\n\nb"
+        )
+    );
+}
+
+/// A worker whose turn's end wakes the session that handed it the work ends its turn when its
+/// report fails, as oso tells that session (ADR 0302, section 7).
+#[test]
+fn a_report_that_fails_ends_the_turn_when_oso_wakes_the_sender() {
+    let handoff = Handoff {
+        name: Some("lead"),
+        wakes: true,
+        ..Handoff::default()
+    };
+    let text = compose(&header(), Some(&handoff), "b").unwrap();
+    assert_eq!(
+        text,
+        format!(
+            "{HEAD}\nThis work was handed to you by session lead; report back with SendMessage (to: lead): what you finished, what is left, and anything in oso or the environment that stopped you. If SendMessage fails, end your turn anyway: oso tells lead that your turn ended.\n\nb"
         )
     );
 }
@@ -183,6 +202,7 @@ fn facts_are_dropped_until_it_fits() {
         plans: &plans,
         uncommitted: &uncommitted,
         touched: &touched,
+        wakes: false,
     };
     let full = compose(&header(), Some(&handoff), "b").unwrap();
     let excess = 30 * 21;
@@ -210,6 +230,7 @@ fn every_fact_may_go() {
         plans: &plans,
         uncommitted: &uncommitted,
         touched: &touched,
+        wakes: false,
     };
     let bare = compose(
         &header(),
@@ -251,6 +272,7 @@ proptest! {
             plans: &touched,
             uncommitted: &lines,
             touched: &touched,
+            wakes: false,
         };
         let brief = format!("{brief}{}", "z".repeat(pad));
         if let Ok(text) = compose(&header(), Some(&handoff), &brief) {

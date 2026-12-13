@@ -168,6 +168,12 @@ impl Configuration {
         (!sessions.no_wakes).then(|| sessions.wake_rule())
     }
 
+    /// `[sessions] wake` in force, the rule a worker given none has, whether wakes are on or
+    /// off (ADR 0302).
+    pub(super) fn default_wake_rule(&self) -> crate::sessions::wake::Rule {
+        self.in_force.sessions.wake_rule()
+    }
+
     /// `[sessions] steer_worktrees` in force: whether a session oso starts gets the hook that
     /// steers Claude away from its own worktree tools (ADR 0121, Q15).
     pub(super) fn steer_worktrees(&self) -> bool {

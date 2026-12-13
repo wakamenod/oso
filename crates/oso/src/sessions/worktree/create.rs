@@ -49,6 +49,9 @@ pub struct Handover {
     pub space: Option<String>,
     /// The directories the new session also reads (ADR 0136, step 4b).
     pub reads: Vec<PathBuf>,
+    /// oso wakes it at the new session's turn's end, which the report-back line says (ADR
+    /// 0302, section 7).
+    pub wakes: bool,
 }
 
 /// What to make.
@@ -423,6 +426,7 @@ struct Facts {
     plans: Vec<PathBuf>,
     uncommitted: Vec<String>,
     touched: Vec<PathBuf>,
+    wakes: bool,
 }
 
 impl Facts {
@@ -461,6 +465,7 @@ impl Facts {
             plans,
             uncommitted,
             touched,
+            wakes: from.wakes,
         }
     }
 
@@ -472,6 +477,7 @@ impl Facts {
             plans: &self.plans,
             uncommitted: &self.uncommitted,
             touched: &self.touched,
+            wakes: self.wakes,
         }
     }
 }

@@ -149,6 +149,8 @@ fn initializes_without_connecting_and_lists_its_tools() {
     assert_eq!(hint("move_to_space", "destructiveHint"), false);
     assert_eq!(hint("session_answer", "readOnlyHint"), false);
     assert_eq!(hint("session_answer", "destructiveHint"), false);
+    assert_eq!(hint("session_wake", "readOnlyHint"), false);
+    assert_eq!(hint("session_wake", "destructiveHint"), false);
     assert_eq!(
         asked.borrow().connects,
         0,

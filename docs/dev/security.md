@@ -1610,6 +1610,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     running session was started with or Claude Code's registry gives it, ASCII case aside.
     A registry name counts only from the entry of the session's own `claude`, and only a clean
     one.
+  - `session_wake` ([ADR 0302](adr/0302-a-workers-turn-end-wakes-its-orchestrator.md)) asks
+    nothing and counts toward the rate, as `session_rename` does. Only a space's current
+    orchestrator calls it, and only on a worker of its own space, so a rule shapes only the wakes
+    oso writes to the caller: more or fewer of its own turns, never more reach. It writes one of
+    five fixed words to the worker's `wake` in the sessions record. A start's `wake` is taken
+    only from a space's current orchestrator, else the whole start is refused before the person
+    is asked. No agent turns wakes on or off: the person's `session-wakes-toggle` and
+    `[sessions] wakes = false` do.
   - `session_archive` ([ADR 0179](adr/0179-agents-archive-sessions.md)) archives a row in
     `session_rename`'s scope, never the caller, an orchestrator, current or earlier, a pinned or
     an archived session; the person's `A` brings it back, and no agent unarchives. A stopped

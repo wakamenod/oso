@@ -278,6 +278,14 @@ impl App {
         let Some(pending) = self.hosting.tools.starts.remove(&key) else {
             return;
         };
+        // Its wake rule, before any end of its turn can be seen (ADR 0302).
+        if started.is_ok()
+            && let Some(rule) = pending.wake
+            && let Some(session) = self.hosting.table.get_mut(key)
+        {
+            session.wake.rule = Some(rule);
+            self.remember_sessions();
+        }
         let session = self.hosting.table.get(key);
         let reply = match (started, session) {
             (Ok(()), Some(session)) => {

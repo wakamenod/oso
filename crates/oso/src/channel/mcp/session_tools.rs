@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::super::protocol::sessions::{
     MAX_MODEL, MAX_PULL_NUMBER, MAX_REASON_CHARS, MAX_SPACE_DESCRIPTION, MAX_SPACE_ISSUE,
-    MAX_SPACE_LABEL, METHODS,
+    MAX_SPACE_LABEL, METHODS, WAKES,
 };
 use super::tools::tool;
 
@@ -29,6 +29,7 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
             "with_dirs",
             "model",
             "mode",
+            "wake",
         ],
         "session_start" => &[
             "directory",
@@ -38,6 +39,7 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
             "with_dirs",
             "model",
             "mode",
+            "wake",
         ],
         "space_status" => &[],
         "draft_set" => &["kind", "id", "text"],
@@ -52,6 +54,7 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
         "space_new" => &["description", "repo", "name", "issue", "duplicate"],
         "space_pull_add" => &["repo", "number"],
         "space_finish" => &["space"],
+        "session_wake" => &["session", "wake"],
         _ => return None,
     };
     let method = METHODS.into_iter().find(|method| *method == name)?;
@@ -123,6 +126,15 @@ fn model() -> Value {
 }
 
 /// What `mode` says of itself (ADR 0121, "A start's mode, as amended").
+/// A start's `wake` (ADR 0302).
+fn start_wake() -> Value {
+    json!({
+        "type": "string",
+        "enum": WAKES,
+        "description": "For a space's orchestrator: which of the new session's turn ends wake you, as session_wake sets it; the person's default if not given.",
+    })
+}
+
 fn mode() -> Value {
     json!({
         "type": "string",
@@ -156,6 +168,7 @@ pub(super) fn acting() -> Vec<Value> {
                 "with_dirs": with_dirs(),
                 "model": model(),
                 "mode": mode(),
+                "wake": start_wake(),
             }),
             &["branch", "brief"],
             false,
@@ -172,6 +185,7 @@ pub(super) fn acting() -> Vec<Value> {
                 "with_dirs": with_dirs(),
                 "model": model(),
                 "mode": mode(),
+                "wake": start_wake(),
             }),
             &[],
             false,
@@ -200,17 +214,27 @@ pub(super) fn acting() -> Vec<Value> {
             false,
         ),
     ];
-    tools.push(resume());
-    tools.push(rename());
-    tools.push(add_repo());
-    tools.push(archive());
-    tools.push(answer());
-    tools.push(close());
-    tools.push(restart());
-    tools.push(space_new());
-    tools.push(pull_add());
-    tools.push(finish());
+    let rest = [
+        resume, rename, add_repo, archive, answer, close, restart, space_new, pull_add, finish,
+        wake,
+    ];
+    tools.extend(rest.map(|tool| tool()));
     tools
+}
+
+/// `session_wake`, which sets which turn ends of a worker wake its orchestrator (ADR 0302).
+fn wake() -> Value {
+    tool(
+        "session_wake",
+        "For a space's orchestrator: choose which turn ends of a worker of your space wake you. When a worker's turn ends, oso writes a short note of its own into your session, after your turn and the person's messages: the worker's name, how its turn ended, its time and cost, and whether it sent you a SendMessage; never the worker's words. `end` wakes you on each end, failed or not; `failure` only on a failed one, listing the others in the next note; `all` once every worker with `all` has ended; `quiet` never, listing each end in the next note; `none` keeps nothing. A worker started without `wake` follows the person's default. The person can change a worker's rule, and turn your wakes off; the reply says when they are off. Nothing is asked and nothing runs.",
+        json!({
+            "session": { "type": "string", "description": "A worker's id or name, from session_list. Where sessions share a name, give name@space, with its space as session_list gives it." },
+            "wake": { "type": "string", "enum": WAKES, "description": "Which of its turn ends wake you." },
+        }),
+        &["session", "wake"],
+        false,
+        false,
+    )
 }
 
 /// `space_finish`, which asks the person to finish an open space, as their `space-finish` does

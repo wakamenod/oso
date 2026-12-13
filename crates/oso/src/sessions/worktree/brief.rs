@@ -69,6 +69,9 @@ pub struct Handoff<'a> {
     pub uncommitted: &'a [String],
     /// The files it touched recently.
     pub touched: &'a [PathBuf],
+    /// oso wakes it at the new session's turn's end (ADR 0302, section 7): the report-back
+    /// line says to end the turn anyway when `SendMessage` fails.
+    pub wakes: bool,
 }
 
 /// Why a brief cannot be sent.
@@ -259,12 +262,22 @@ pub fn compose(
         head.push('\n');
         head.push_str(&line);
     }
-    if let Some(name) = handoff.and_then(|handoff| handoff.name) {
+    if let Some(handoff) = handoff
+        && let Some(name) = handoff.name
+    {
         let name = clean(name);
+        let retry = match handoff.wakes {
+            true => format!(
+                "If SendMessage fails, end your turn anyway: oso tells {name} that your turn ended."
+            ),
+            false => format!(
+                "If SendMessage finds no {name}, oso may be restarting it: send again in a minute."
+            ),
+        };
         head.push_str(&format!(
             "\nThis work was handed to you by session {name}; report back with SendMessage (to: {name}): \
              what you finished, what is left, and anything in oso or the environment that stopped you. \
-             If SendMessage finds no {name}, oso may be restarting it: send again in a minute."
+             {retry}"
         ));
     }
     // The header and the facts are text oso composed from names and paths others chose: escaped

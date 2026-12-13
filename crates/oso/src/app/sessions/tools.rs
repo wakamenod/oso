@@ -58,6 +58,7 @@ mod space;
 pub(in crate::app) mod space_new;
 mod starting;
 mod trust;
+mod wake;
 
 pub(in crate::app) use add_repo::AddLook;
 pub(in crate::app) use question::Question;
@@ -117,6 +118,8 @@ pub(in crate::app) struct Pending {
     /// The mode it asked for, which its reply says when it was not given (ADR 0121, "A start's
     /// mode, as amended").
     mode: Option<RunMode>,
+    /// The wake rule it asked for, set on its session as it starts (ADR 0302).
+    wake: Option<crate::sessions::wake::Rule>,
 }
 
 impl Tools {
@@ -251,6 +254,7 @@ impl App {
             tool: tool.name,
             unasked: false,
             mode: None,
+            wake: None,
         };
         if caller.is_none() && !tool.outside {
             return pending.answer(Err(format!(
@@ -304,6 +308,9 @@ impl App {
                 call @ (Call::Resume { .. } | Call::Rename { .. } | Call::Archive { .. }),
                 Some(caller),
             ) => {
+                self.carry_on_session(pending, &tool, call, &caller);
+            }
+            (call @ Call::Wake { .. }, Some(caller)) => {
                 self.carry_on_session(pending, &tool, call, &caller);
             }
             (Call::SpaceAddRepo { path }, Some(caller)) => {
@@ -367,8 +374,12 @@ impl App {
                 with_dirs,
                 model,
                 mode,
+                wake,
             } => {
                 pending.mode = mode;
+                if let Err(why) = wake_of(&mut pending, &caller, wake) {
+                    return pending.answer(Err(why.into()));
+                }
                 let (caller, with) = match self.scoped_with(caller, repo.as_deref(), &with_dirs) {
                     Ok(scoped) => scoped,
                     Err(why) => return pending.answer(Err(why)),
@@ -392,8 +403,12 @@ impl App {
                 with_dirs,
                 model,
                 mode,
+                wake,
             } => {
                 pending.mode = mode;
+                if let Err(why) = wake_of(&mut pending, &caller, wake) {
+                    return pending.answer(Err(why.into()));
+                }
                 let (caller, with) = match self.scoped_with(caller, repo.as_deref(), &with_dirs) {
                     Ok(scoped) => scoped,
                     Err(why) => return pending.answer(Err(why)),
@@ -421,6 +436,9 @@ impl App {
             }
             Call::Archive { session } => {
                 self.tool_session_archive(pending, tool, caller, &session);
+            }
+            Call::Wake { session, wake } => {
+                self.tool_session_wake(pending, tool, caller, (&session, wake));
             }
             _ => pending.answer(Err("that call names no session".into())),
         }
@@ -551,4 +569,25 @@ impl App {
 /// A path as a tool's reply gives it.
 fn shown(path: &Path) -> String {
     path.display().to_string()
+}
+
+/// Puts a start's `wake` on `pending`, to be set on its session as it starts: only from its
+/// space's current orchestrator (ADR 0302).
+///
+/// # Errors
+///
+/// That the caller is no space's current orchestrator, for the agent.
+fn wake_of(
+    pending: &mut Pending,
+    caller: &Caller,
+    wake: Option<&'static str>,
+) -> Result<(), &'static str> {
+    let Some(name) = wake else {
+        return Ok(());
+    };
+    if !caller.orchestrator() {
+        return Err(rules::wake::START_NOT_ORCHESTRATOR);
+    }
+    pending.wake = crate::sessions::wake::Rule::parse(name);
+    Ok(())
 }
