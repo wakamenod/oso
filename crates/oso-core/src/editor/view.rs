@@ -11,11 +11,17 @@ use crate::buffer::Buffer;
 use crate::display_map::wrap_map::RowHeights;
 use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
 use crate::frame::{
-    self, CellRect, FloatFamily, FrameLayout, FrameSize, PixelGrid, WindowLine, WindowRegions,
+    self, CellRect, FLOAT_EDGE, FloatFamily, FrameLayout, FrameSize, LIST_COLUMNS, PROMPT_COLUMNS,
+    PixelGrid, WindowLine, WindowRegions,
 };
 use crate::motion;
 use crate::selection::{MarkActive, SelectionSet};
 use crate::window::{self, Screen, Scroll, ViewSize, ViewTop, Window, WindowId};
+
+/// The fewest rows of text a window gives an ask's float on it (ADR 0315): a prompt's with one
+/// row of label, unsqueezed, its padding, gap and answer's row. In fewer, as a docked
+/// composer's, it goes on the editing area.
+const ASK_ROWS: usize = 5;
 
 #[cfg(test)]
 mod anchor_tests;
@@ -197,12 +203,38 @@ impl Editor {
         &self.frame
     }
 
-    /// The rectangle a float of `family` is placed in, its anchor (ADR 0315). Every family
-    /// has the editing area for now; a later step of ADR 0315 moves asks to the selected
-    /// window.
+    /// The rectangle a float of `family` is placed in, its anchor (ADR 0315). An ask's is the
+    /// selected window, or the one beneath the prompts, where it has room for the float; a
+    /// view's, or an ask's without that room, the editing area.
     pub fn float_anchor(&self, family: FloatFamily) -> CellRect {
         match family {
-            FloatFamily::Ask | FloatFamily::View => self.editing_area(),
+            FloatFamily::Ask => self.ask_anchor(PROMPT_COLUMNS),
+            FloatFamily::List => self.ask_anchor(LIST_COLUMNS),
+            FloatFamily::View => self.editing_area(),
+        }
+    }
+
+    /// The selected tiled window's gutter and text, under its header and above its modeline,
+    /// as floats centre on both (ADR 0097, ADR 0315), while they have `least` columns and
+    /// [`FLOAT_EDGE`] a side, and [`ASK_ROWS`] rows; the editing area otherwise, or the tiled
+    /// area, over the browser area's pages, when the editing area is too narrow too.
+    fn ask_anchor(&self, least: usize) -> CellRect {
+        let regions = self.tiled_regions();
+        let (gutter, text) = (regions.gutter, regions.text);
+        let window = CellRect {
+            column: gutter.column,
+            columns: gutter.columns + text.columns,
+            ..text
+        };
+        if window.columns >= least + 2 * FLOAT_EDGE && window.rows >= ASK_ROWS {
+            window
+        } else {
+            let editing = self.editing_area();
+            if editing.columns >= least + 2 * FLOAT_EDGE {
+                editing
+            } else {
+                self.frame.tiled()
+            }
         }
     }
 

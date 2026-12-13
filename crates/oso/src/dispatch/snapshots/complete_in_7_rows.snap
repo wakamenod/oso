@@ -11,10 +11,10 @@ keys: M-x
 │                                                                                │
 --- test  1:0  Fundamental  UTF-8 LF                                             -
 "                                                                                "
-float at row 0, column 15: 5 x 49
-│ 1/28  M-x                                       │
-:           ^                                     :
-│>undo (C-z)     Undo the last N changes to the … │
-│ yank (C-y)     Insert the newest kill at every… │
-│ insert         Insert text at every cursor, as… │
-│ newline (RET)  Insert a line break at every cu… │
+float at row 0, column 8: 5 x 64
+│ 1/28  M-x                                                      │
+:           ^                                                    :
+│>undo (C-z)     Undo the last N changes to the buffer (redo th… │
+│ yank (C-y)     Insert the newest kill at every cursor, or wha… │
+│ insert         Insert text at every cursor, as one undo step.  │
+│ newline (RET)  Insert a line break at every cursor, N times, … │

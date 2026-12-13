@@ -100,8 +100,11 @@ top rows take clicks as any other row does
   paper, 0.12 by default (ADR 0298). In use are the selected window, or the one beneath a
   prompt or a buffer float, and the windows of its card: a dock and its host (ADR 0170). Each
   face keeps one contrast tier under its floor; faded text and floats are not dimmed.
-- The minibuffer, completion and buffer floats are placed in the editing area, the tiled area
-  less the browser area, whatever the layout, so none reaches a page there (ADR 0315).
+- Prompts, completion and menus are placed on the selected window, its gutter and text, when
+  it has room for them: 44 columns for a prompt, 64 for a list, 2 a side, and 5 rows. Otherwise
+  they go on the editing area, the tiled area less the browser area, as buffer floats always
+  do, so they reach a page only when that page is the window they are about, or when the
+  editing area is too narrow for them as well and they take the whole tiled area (ADR 0315).
 - The wheel scrolls the window under the pointer without selecting it, its gutter and
   modeline included. Over a divider, the echo area or the margins it scrolls the selected
   window, over a prompt's float the window under it, and over a float that shows a buffer,
@@ -142,7 +145,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   [ADR 0241](adr/0241-the-prompt-float-opens-where-completion-does.md)). It is a panel in a
   fill of its own, clearly lighter than the text in the dark themes and darker in the light
   one, with rounded corners, a soft shadow and a hairline.
-- It takes **60% of the frame's columns**, at least 40 and never closer than 2 to an edge,
+- It takes **60% of its anchor's columns** (ADR 0315), at least 44 and never closer than 2 to
+  an edge,
   with 2 columns of padding at its sides. It does not change while typing.
 - A row of padding is above the label, which has rows of its own. Below it, after a row of
   padding, the answer is typed in a field with a thin accent outline, and a row of padding
@@ -199,8 +203,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - **A passphrase** shows one `*` per character, keeps no undo and enters no history.
 - `C-g` does one thing at a time: a pending prefix, then the region, then the innermost
   prompt.
-- **Completion** ([ADR 0076](adr/0076-completion-and-m-x.md)) floats at the **center** of the
-  frame: 62% of its width, and always as tall as **18 candidate rows** and the answer's row
+- **Completion** ([ADR 0076](adr/0076-completion-and-m-x.md)) floats at the **center** of its
+  anchor (ADR 0315): 62% of its width, at least 64 columns, and always as tall as **18 candidate rows** and the answer's row
   (configurable once configuration exists), however many match. The other prompts open with
   their top on its top row (ADR 0241). A count such as `3/57`, the label and the answer share
   the first row, with no field around the answer, and the candidates follow on the rows right
@@ -553,7 +557,7 @@ behind the float ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-autho
 
 ## Menus
 
-Hydra/transient-style menus float at the **center** of the tiled area, as they do
+Hydra/transient-style menus float at the **center** of their anchor (ADR 0315), as they do
 with hydra-posframe today ([ADR 0117](adr/0117-menus.md)). Steps 1 to 3 are built: menus
 from `config.toml`, the open menu with its float, and the built-in menus. The key list is
 planned.

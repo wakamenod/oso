@@ -1,7 +1,9 @@
 # 0315. Where floats appear, what they say, and how they are answered
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): every question as
-  recommended, (a); Q7 as put again for a selected page with no header
+  recommended, (a); Q7 as put again for a selected page with no header. Amended 2026-12-14
+  (step 3): the window's gutter and text, a 5-row minimum, and the tiled area past a too
+  narrow editing area
 - Date: 2026-12-13
 
 ## Context
@@ -197,15 +199,15 @@ family's place, content rules and keys; its own ADR says only what differs.
 **The anchor.** Each float is placed inside an anchor rectangle:
 
 - **The window it is about:** the selected window for ①, ③, ⑤ and ⑥; the asker's window for ④
-  (a session's window, a page's window). The rectangle is the window's text area under its
-  header (ADR 0300), inside its card (ADR 0298). A selected page has no header, so its
-  rectangle is its whole text area inside the focus edge.
-- **The editing area, when the window is too narrow:** the tiled area less the browser area
+  (a session's window, a page's window). The rectangle is the window's gutter and text under
+  its header (ADR 0300) and above its modeline, inside its card (ADR 0298). A selected page
+  has no header, so its rectangle is its whole text area inside the focus edge.
+- **The editing area, when the window is too small:** the tiled area less the browser area
   (ADR 0234, 0253). An ask whose window has fewer columns than its float needs (64 for a list,
-  44 for a prompt, plus 2 columns a side) uses the editing area instead.
+  44 for a prompt, plus 2 columns a side), or fewer than 5 rows, uses the editing area instead.
 - **Views use the editing area,** as they are not about one window.
 - **The tiled area only when there is no editing area** (every tiled window is in the browser
-  area).
+  area), or when it is too narrow for an ask's float as well: the ask then crosses the page.
 - **The headers stay in view.** The editing area and the tiled area, used as anchors, start
   below the headers on the tiled area's top row (ADR 0314, proposed), so no float covers a
   window's header. A float that cannot fit below them gives up its own rows first, as

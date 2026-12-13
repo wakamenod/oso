@@ -56,27 +56,27 @@ keys: M-y
 │                                                                                                    │
 -** test  1:1  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 1, column 19: 19 x 62
-│ 1/2 Yank from kill ring:                                     │
-:                          ^                                   :
-│>econd                                                        │
-│ first⤶  2 lines                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 1, column 18: 19 x 64
+│ 1/2 Yank from kill ring:                                       │
+:                          ^                                     :
+│>econd                                                          │
+│ first⤶  2 lines                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: C-n
 │sfirst                                                                                              │
@@ -105,27 +105,27 @@ keys: C-n
 │                                                                                                    │
 -** test  1:1  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 1, column 19: 19 x 62
-│ 2/2 Yank from kill ring:                                     │
-:                          ^                                   :
-│ econd                                                        │
-│>first⤶  2 lines                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 1, column 18: 19 x 64
+│ 2/2 Yank from kill ring:                                       │
+:                          ^                                     :
+│ econd                                                          │
+│>first⤶  2 lines                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: C-g
 │s line                                                                                              │

@@ -425,6 +425,47 @@ mod tests {
         assert_eq!(covers(&editor), [], "a wide floating terminal");
     }
 
+    /// A prompt asked on a page in the browser area wide enough for it goes on that page, as
+    /// on any window, and covers it until floats can be drawn over a live page (ADR 0315,
+    /// rule 3); asked on the window beside it, it does not.
+    #[test]
+    fn a_prompt_on_a_selected_page_covers_it_and_one_beside_it_does_not() {
+        use oso_core::buffer::Buffer;
+        use oso_core::minibuffer::Kind;
+        let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", "fn main() {}\n"));
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 42,
+            columns: 200,
+        });
+        let tree = editor.window().id();
+        let page = editor.add_page_buffer("*web: example.com*");
+        let window = editor.place_page(page).unwrap().window();
+        let pages = [PageDrawn {
+            window,
+            shows: PageShows::Shot(None),
+        }];
+        let covers = |editor: &Editor| {
+            let mut statuses = Vec::new();
+            statuses_into(editor, &mut statuses);
+            let mut found = Vec::new();
+            with_panes(editor, &statuses, &mut Cells::default(), |list| {
+                covered(editor, &pages, list, &mut found);
+            });
+            found
+        };
+        editor.select_window(window);
+        editor
+            .open_prompt("Ask: ", Kind::Text { history: None })
+            .unwrap();
+        assert_eq!(covers(&editor), [window], "on the page");
+        editor.quit();
+        editor.select_window(tree);
+        editor
+            .open_prompt("Ask: ", Kind::Text { history: None })
+            .unwrap();
+        assert_eq!(covers(&editor), [], "beside it");
+    }
+
     #[test]
     fn another_window_shows_the_snapshot_dimmed_under_its_line_and_no_float_covers_it() {
         let mut editor = Editor::default();

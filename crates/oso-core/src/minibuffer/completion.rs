@@ -35,7 +35,7 @@ pub(crate) fn completion_layout(
     previews: bool,
 ) -> PromptLayout {
     let regions = completion_regions(area, ROWS, previews);
-    centred_layout(regions, label, message, count_cells(total, cut))
+    centred_layout((area, regions), label, message, count_cells(total, cut))
 }
 
 /// Where a date prompt that says `label` goes in `area`, its anchor, with `message` at
@@ -44,13 +44,13 @@ pub(crate) fn completion_layout(
 /// candidates' place.
 pub(crate) fn date_layout(area: CellRect, label: &str, message: Option<&str>) -> PromptLayout {
     let regions = completion_regions(area, CALENDAR_ROWS, false);
-    centred_layout(regions, label, message, 0)
+    centred_layout((area, regions), label, message, 0)
 }
 
-/// The parts of a float at the center in `regions`: a count of `count` cells, the label and the
-/// answer on its first row.
+/// The parts of a float at the center in `regions` of `anchor`: a count of `count` cells, the
+/// label and the answer on its first row.
 fn centred_layout(
-    regions: FloatRegions,
+    (anchor, regions): (CellRect, FloatRegions),
     label: &str,
     message: Option<&str>,
     count: usize,
@@ -80,6 +80,7 @@ fn centred_layout(
         (cells_of(message) + 3).min(left.saturating_sub(MIN_INPUT_COLUMNS))
     });
     PromptLayout {
+        anchor,
         regions,
         label: if label_columns > 0 {
             std::iter::once(0..shown.len()).collect()

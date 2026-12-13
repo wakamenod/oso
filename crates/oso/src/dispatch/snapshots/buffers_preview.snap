@@ -28,27 +28,27 @@ keys: C-x b
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 1, column 19: 19 x 62
-│ 1/4 Switch to buffer:                                        │
-:                       ^                                      :
-│>.env        may hold secrets                                 │
-│ plan.md            14  Fundamental                           │
-│ *Messages*          0  Fundamental                           │
-│ test                6  Fundamental                           │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 1, column 18: 19 x 64
+│ 1/4 Switch to buffer:                                          │
+:                       ^                                        :
+│>.env        may hold secrets                                   │
+│ plan.md            14  Fundamental                             │
+│ *Messages*          0  Fundamental                             │
+│ test                6  Fundamental                             │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: C-n
 │budget                                                                                              │
@@ -76,27 +76,27 @@ keys: C-n
 │                                                                                                    │
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 "                                                                                                    "
-float at row 1, column 19: 19 x 62
-│ 2/4 Switch to buffer:                                        │
-:                       ^                                      :
-│ .env                0  Fundamental  /tmp/.env                │
-│>plan.md            14  Fundamental                           │
-│ *Messages*          0  Fundamental                           │
-│ test                6  Fundamental                           │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 1, column 18: 19 x 64
+│ 2/4 Switch to buffer:                                          │
+:                       ^                                        :
+│ .env                0  Fundamental  /tmp/.env                  │
+│>plan.md            14  Fundamental                             │
+│ *Messages*          0  Fundamental                             │
+│ test                6  Fundamental                             │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: C-g
 │notes                                                                                               │

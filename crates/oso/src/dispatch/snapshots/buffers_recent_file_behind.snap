@@ -28,27 +28,27 @@ keys: C-x b
 │                                                                                                    │
 -%% *Messages*  1:0  Fundamental  UTF-8 LF                                                           -
 "                                                                                                    "
-float at row 1, column 19: 19 x 62
-│ 1/4 Switch to buffer:                                        │
-:                       ^                                      :
-│>*Messages*               0  Fundamental                      │
-│ plan.md                 14  Fundamental                      │
-│ ~/notes/todo.md  file                                        │
-│ ~/src/main.rs    file                                        │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 1, column 18: 19 x 64
+│ 1/4 Switch to buffer:                                          │
+:                       ^                                        :
+│>*Messages*               0  Fundamental                        │
+│ plan.md                 14  Fundamental                        │
+│ ~/notes/todo.md  file                                          │
+│ ~/src/main.rs    file                                          │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: C-n C-n
 │budget                                                                                              │
@@ -76,27 +76,27 @@ keys: C-n C-n
 │                                                                                                    │
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 "                                                                                                    "
-float at row 1, column 19: 19 x 62
-│ 3/4 Switch to buffer:                                        │
-:                       ^                                      :
-│ *Messages*               0  Fundamental                      │
-│ plan.md                 14  Fundamental                      │
-│>~/notes/todo.md  file                                        │
-│ ~/src/main.rs    file                                        │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 1, column 18: 19 x 64
+│ 3/4 Switch to buffer:                                          │
+:                       ^                                        :
+│ *Messages*               0  Fundamental                        │
+│ plan.md                 14  Fundamental                        │
+│>~/notes/todo.md  file                                          │
+│ ~/src/main.rs    file                                          │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: C-M-n
 │budget                                                                                              │
@@ -124,27 +124,27 @@ keys: C-M-n
 │                                                                                                    │
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 "                                                                                                    "
-float at row 1, column 19: 19 x 62
-│ 3/4 Switch to buffer:                                        │
-:                       ^                                      :
-│ *Messages*               0  Fundamental                      │
-│ plan.md                 14  Fundamental                      │
-│>~/notes/todo.md  file                                        │
-│ ~/src/main.rs    file                                        │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 1, column 18: 19 x 64
+│ 3/4 Switch to buffer:                                          │
+:                       ^                                        :
+│ *Messages*               0  Fundamental                        │
+│ plan.md                 14  Fundamental                        │
+│>~/notes/todo.md  file                                          │
+│ ~/src/main.rs    file                                          │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: read
 │# Todo                                                                                              │
@@ -172,27 +172,27 @@ keys: read
 │                                                                                                    │
 -%% todo.md  not open                                                                                -
 "                                                                                                    "
-float at row 1, column 19: 19 x 62
-│ 3/4 Switch to buffer:                                        │
-:                       ^                                      :
-│ *Messages*               0  Fundamental                      │
-│ plan.md                 14  Fundamental                      │
-│>~/notes/todo.md  file                                        │
-│ ~/src/main.rs    file                                        │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 1, column 18: 19 x 64
+│ 3/4 Switch to buffer:                                          │
+:                       ^                                        :
+│ *Messages*               0  Fundamental                        │
+│ plan.md                 14  Fundamental                        │
+│>~/notes/todo.md  file                                          │
+│ ~/src/main.rs    file                                          │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: C-p
 │budget                                                                                              │
@@ -220,24 +220,24 @@ keys: C-p
 │                                                                                                    │
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 "                                                                                                    "
-float at row 1, column 19: 19 x 62
-│ 2/4 Switch to buffer:                                        │
-:                       ^                                      :
-│ *Messages*               0  Fundamental                      │
-│>plan.md                 14  Fundamental                      │
-│ ~/notes/todo.md  file                                        │
-│ ~/src/main.rs    file                                        │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 1, column 18: 19 x 64
+│ 2/4 Switch to buffer:                                          │
+:                       ^                                        :
+│ *Messages*               0  Fundamental                        │
+│>plan.md                 14  Fundamental                        │
+│ ~/notes/todo.md  file                                          │
+│ ~/src/main.rs    file                                          │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │

@@ -34,27 +34,27 @@ keys: M-x
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 19: 19 x 62
-│ 1/28  M-x                                                    │
-:           ^                                                  :
-│>undo (C-z)             Undo the last N changes to the buffe… │
-│ yank (C-y)             Insert the newest kill at every curs… │
-│ insert                 Insert text at every cursor, as one … │
-│ newline (RET)          Insert a line break at every cursor,… │
-│ find-file (C-x C-f)    Visit a file, its path read with com… │
-│ goto-line (M-g g)      Move point to the start of line N, c… │
-│ kill-line (C-k)        Kill the rest of the line at every c… │
-│ kill-word (M-d)        Kill from every cursor to the end of… │
-│ next-line (C-n)        Move point N lines down (up if N is … │
-│ undo-redo (C-M-z)      Redo the last N undone changes (undo… │
-│ edit-lines (C-x SPC)   Put a cursor on each line from the m… │
-│ load-theme             Draw with the theme named in a promp… │
-│ write-file (C-x C-w)   Write the buffer to a file, its path… │
-│ beacon-mode (C-c t b)  Toggle the cursor flash after a larg… │
-│ delete-char (C-d)      Delete the N characters after every … │
-│ kill-buffer (C-x k)    Kill a buffer, read with completion,… │
-│ next-buffer (M-/)      Go the other way from `previous-buff… │
-│ save-buffer (C-x C-s)  Save the buffer to its file, if it i… │
+float at row 4, column 18: 19 x 64
+│ 1/28  M-x                                                      │
+:           ^                                                    :
+│>undo (C-z)             Undo the last N changes to the buffer … │
+│ yank (C-y)             Insert the newest kill at every cursor… │
+│ insert                 Insert text at every cursor, as one un… │
+│ newline (RET)          Insert a line break at every cursor, N… │
+│ find-file (C-x C-f)    Visit a file, its path read with compl… │
+│ goto-line (M-g g)      Move point to the start of line N, cou… │
+│ kill-line (C-k)        Kill the rest of the line at every cur… │
+│ kill-word (M-d)        Kill from every cursor to the end of t… │
+│ next-line (C-n)        Move point N lines down (up if N is ne… │
+│ undo-redo (C-M-z)      Redo the last N undone changes (undo i… │
+│ edit-lines (C-x SPC)   Put a cursor on each line from the mar… │
+│ load-theme             Draw with the theme named in a prompt,… │
+│ write-file (C-x C-w)   Write the buffer to a file, its path r… │
+│ beacon-mode (C-c t b)  Toggle the cursor flash after a large … │
+│ delete-char (C-d)      Delete the N characters after every cu… │
+│ kill-buffer (C-x k)    Kill a buffer, read with completion, t… │
+│ next-buffer (M-/)      Go the other way from `previous-buffer… │
+│ save-buffer (C-x C-s)  Save the buffer to its file, if it is … │
 
 keys: f o r w
 │# Notes                                                                                             │
@@ -88,30 +88,30 @@ keys: f o r w
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 19: 19 x 62
-│ 1/3   M-x forw                                               │
-:               ^                                              :
-│>forward-char (C-f)     Move point N characters forward (bac… │
-: ****                                                         :
-│ forward-word (M-f)     Move point to the end of the next wo… │
-: ****                                                         :
-│ isearch-forward (C-s)  Search forward as you type.           │
-:         ****                                                 :
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 4, column 18: 19 x 64
+│ 1/3   M-x forw                                                 │
+:               ^                                                :
+│>forward-char (C-f)     Move point N characters forward (backw… │
+: ****                                                           :
+│ forward-word (M-f)     Move point to the end of the next word… │
+: ****                                                           :
+│ isearch-forward (C-s)  Search forward as you type.             │
+:         ****                                                   :
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: C-n
 │# Notes                                                                                             │
@@ -145,30 +145,30 @@ keys: C-n
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 19: 19 x 62
-│ 2/3   M-x forw                                               │
-:               ^                                              :
-│ forward-char (C-f)     Move point N characters forward (bac… │
-: ****                                                         :
-│>forward-word (M-f)     Move point to the end of the next wo… │
-: ****                                                         :
-│ isearch-forward (C-s)  Search forward as you type.           │
-:         ****                                                 :
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 4, column 18: 19 x 64
+│ 2/3   M-x forw                                                 │
+:               ^                                                :
+│ forward-char (C-f)     Move point N characters forward (backw… │
+: ****                                                           :
+│>forward-word (M-f)     Move point to the end of the next word… │
+: ****                                                           :
+│ isearch-forward (C-s)  Search forward as you type.             │
+:         ****                                                   :
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: SPC , w
 │# Notes                                                                                             │
@@ -202,28 +202,28 @@ keys: SPC , w
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 19: 19 x 62
-│ 1/1   M-x forw ,w                                            │
-:                  ^                                           :
-│>forward-word (M-f)  Move point to the end of the next word,… │
-: ****    *                                                    :
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 4, column 18: 19 x 64
+│ 1/1   M-x forw ,w                                              │
+:                  ^                                             :
+│>forward-word (M-f)  Move point to the end of the next word, N… │
+: ****    *                                                      :
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: C-a C-SPC C-e
 │# Notes                                                                                             │
@@ -257,29 +257,29 @@ keys: C-a C-SPC C-e
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 19: 19 x 62
-│ 1/1   M-x forw ,w                                            │
-:                  ^                                           :
-+           *******                                            +
-│>forward-word (M-f)  Move point to the end of the next word,… │
-: ****    *                                                    :
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 4, column 18: 19 x 64
+│ 1/1   M-x forw ,w                                              │
+:                  ^                                             :
++           *******                                              +
+│>forward-word (M-f)  Move point to the end of the next word, N… │
+: ****    *                                                      :
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: C-g C-g
 │# Notes                                                                                             │

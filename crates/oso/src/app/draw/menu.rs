@@ -99,7 +99,7 @@ impl MenuCells {
         menu.notes_into(editor, &mut self.notes);
         menu.checks_into(editor, &mut self.checks);
         menu.prefix_into(&mut self.prefix);
-        let area = editor.float_anchor(FloatFamily::Ask);
+        let area = editor.float_anchor(FloatFamily::List);
         let layout_for = (menu.generation(), area, cells_of(&self.prefix));
         let other_menu = self
             .layout_for
@@ -455,7 +455,7 @@ pub(super) fn panes<'a>(
     // shadow cut to it.
     list.push(Pane {
         id: PaneId(PANEL),
-        region: editor.float_anchor(FloatFamily::Ask),
+        region: editor.float_anchor(FloatFamily::List),
         layer: Layer::FLOAT,
         background: None,
         panel: Some(Panel {

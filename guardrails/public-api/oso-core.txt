@@ -6142,6 +6142,7 @@ impl core::marker::Copy for oso_core::frame::BadTiling
 impl core::marker::StructuralPartialEq for oso_core::frame::BadTiling
 pub enum oso_core::frame::FloatFamily
 pub oso_core::frame::FloatFamily::Ask
+pub oso_core::frame::FloatFamily::List
 pub oso_core::frame::FloatFamily::View
 impl core::clone::Clone for oso_core::frame::FloatFamily
 pub fn oso_core::frame::FloatFamily::clone(&self) -> oso_core::frame::FloatFamily
@@ -7425,6 +7426,7 @@ pub fn oso_core::minibuffer::PromptId::fmt(&self, &mut core::fmt::Formatter<'_>)
 impl core::marker::Copy for oso_core::minibuffer::PromptId
 impl core::marker::StructuralPartialEq for oso_core::minibuffer::PromptId
 pub struct oso_core::minibuffer::PromptLayout
+pub oso_core::minibuffer::PromptLayout::anchor: oso_core::frame::CellRect
 pub oso_core::minibuffer::PromptLayout::count: oso_core::frame::CellRect
 pub oso_core::minibuffer::PromptLayout::field: oso_core::frame::CellRect
 pub oso_core::minibuffer::PromptLayout::field_room: oso_core::frame::CellRect
