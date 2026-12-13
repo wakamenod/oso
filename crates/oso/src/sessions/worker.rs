@@ -51,8 +51,10 @@ pub type SessionKey = u64;
 pub enum Job {
     /// The rules in force from now, for every session (ADR 0121, Q4).
     Rules(Arc<RuleSet>),
-    /// A session started or was resumed.
-    Start(SessionKey),
+    /// A session started or was resumed: `true` for its `claude` spawned now, whose start
+    /// waits for a screen a rule knows ("A start that shows no prompt, as amended"); `false`
+    /// for one carried over a restart, which runs already.
+    Start(SessionKey, bool),
     /// A native session started or was resumed (ADR 0165): its state comes from its stream,
     /// and is idle from its start. Or its process came over `oso-restart` with a turn under way
     /// for so long (ADR 0281).
@@ -214,8 +216,10 @@ pub enum Out {
     Externals(Vec<externals::External>),
     /// These watched projects' worktrees changed: they are listed again (ADR 0131).
     WorktreesMoved(Vec<PathBuf>),
-    /// A session's recap changed (ADR 0121, step 3): cleaned and cut, the screen's text.
-    Recap(SessionKey, String),
+    /// A session's recap changed (ADR 0121, step 3): cleaned and cut, the screen's text, and
+    /// whether it is the dialog's question, which the matched needs-input rule's own `recap`
+    /// found, not the title ("A start that shows no prompt, as amended").
+    Recap(SessionKey, String, bool),
     /// Whether a hold rule matched a session's newest look changed, or `None`, the newest
     /// look ran out of time and its state holds the last (ADR 0121, step 5): a send waits
     /// for a look judged in time, and is refused while a full-screen view holds the state.

@@ -115,7 +115,7 @@ impl App {
         // The worker judges only the sessions it was told of, as a start tells it: without
         // this, every screen of a carried session is dropped and its state never judged.
         if let Some(worker) = &self.sessions {
-            worker.send(Job::Start(key));
+            worker.send(Job::Start(key, false));
         }
         // It stands where the session runs (ADR 0141).
         self.editor

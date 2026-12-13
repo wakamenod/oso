@@ -65,7 +65,10 @@ No rule gives done, ready for review, failed or stopped:
   changes since the session's baseline that are not merged (ADR 0121);
 - failed and stopped come from the process.
 
-When no rule matches, the session counts as idle.
+When no rule matches, the session counts as idle. A session oso just started whose screen no
+rule has matched for 20 s needs input, with the reason `startup`: oso sets that reason itself,
+and no rule can name it (ADR 0121, "A start that shows no prompt, as amended"). If a new
+startup dialog brings that state, write a rule for it.
 
 ### Regions
 

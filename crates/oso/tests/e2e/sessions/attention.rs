@@ -21,9 +21,13 @@ const SPINNER: &str = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 
 /// The fake: it prints `screen` each time a flow writes it, cleared first, and exits with
 /// the status the flow writes to `go`. `DIR` is the flow's scratch directory.
+/// It draws an empty prompt box (two rules of 20 `─` around `❯ `) at its start, as the TUI does,
+/// so that its start is not taken for one held at a startup screen (ADR 0121, "A start that
+/// shows no prompt, as amended").
 const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 printf 'fake ready\n'
+printf '%s\n' '────────────────────' '❯ ' '────────────────────'
 while [ ! -f "$dir/go" ]; do
   if [ -f "$dir/screen" ]; then
     printf '\033[2J\033[H'

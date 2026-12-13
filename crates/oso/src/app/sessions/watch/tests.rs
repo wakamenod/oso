@@ -6,9 +6,9 @@
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use super::{marks, since_ms};
+use super::{Known, Watch, marks, since_ms};
 use crate::sessions::list::{Entry, Key};
-use crate::sessions::state::{Reason, State};
+use crate::sessions::state::{Reason, STARTUP_QUESTION, State};
 
 fn entry(key: u64, state: State, archived: bool) -> Entry {
     Entry {
@@ -301,4 +301,51 @@ fn a_mark_whose_row_went_goes() {
         "point on two's row, no mark on three's"
     );
     assert!(!window.selections.mark_active().is_active());
+}
+
+/// An agent's `question`: a start's fixed text, or a recognised dialog's own recap, and only
+/// while the session needs input; never the title a recap falls back to.
+#[test]
+fn a_question_is_a_dialogs_own_recap_or_a_starts_fixed_text() {
+    let mut watch = Watch::default();
+    let mut know = |key, state, recap: &str, asked| {
+        let known = Known {
+            state,
+            since: Instant::now(),
+            recap: recap.to_owned(),
+            asked,
+        };
+        watch.known.insert(key, known);
+    };
+    know(
+        1,
+        State::NeedsInput(Reason::Permission),
+        "Do you want to proceed?",
+        true,
+    );
+    know(
+        2,
+        State::NeedsInput(Reason::Dialog),
+        "✳ Fix the parser",
+        false,
+    );
+    know(
+        3,
+        State::NeedsInput(Reason::Startup),
+        "✳ Claude Code",
+        false,
+    );
+    know(4, State::Working, "Do you want to proceed?", true);
+    know(5, State::NeedsInput(Reason::Dialog), "", true);
+    assert_eq!(
+        watch.question(1).as_deref(),
+        Some("Do you want to proceed?")
+    );
+    assert_eq!(watch.question(2), None, "the title is no question");
+    assert_eq!(watch.question(3).as_deref(), Some(STARTUP_QUESTION));
+    assert_eq!(watch.question(4), None, "only while it needs input");
+    assert_eq!(watch.question(5), None);
+    assert_eq!(watch.question(6), None, "not known");
+    assert!(!STARTUP_QUESTION.contains('\n'));
+    assert!(STARTUP_QUESTION.chars().count() <= crate::sessions::recap::MAX_CHARS);
 }

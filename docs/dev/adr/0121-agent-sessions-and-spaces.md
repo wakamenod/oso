@@ -10,7 +10,7 @@
   that a secret was yanked into, as amended" (2026-11-28); "A bridge slot is kept for its first
   process, as amended" (2026-11-29, twice); the permission slot by 0195 (2026-11-29); "A
   scrolled-back terminal's state, as amended" (2026-11-29); "A page of `session_list`, as
-  amended" (2026-12-09)
+  amended" (2026-12-09); "A start that shows no prompt, as amended" (2026-12-13)
 - Date: 2026-11-12
 
 ## Context
@@ -210,7 +210,7 @@ question under [Questions](#questions), but Q14 (see [The author's choices](#the
 
 | State | Meaning |
 |---|---|
-| **needs input** | a known dialog is open: `permission`, `question`, `plan`, `elicitation` (MCP), `dialog` (other known dialogs). The reason is carried. |
+| **needs input** | a known dialog is open: `permission`, `question`, `plan`, `elicitation` (MCP), `dialog` (other known dialogs). The reason is carried. Or `startup`: a fresh start showed nothing any rule knows for 20 s ("A start that shows no prompt, as amended"). |
 | **failed** | the process ended with a non-zero status or a signal oso did not send |
 | **working** | a turn is under way |
 | **ready for review** | the turn ended and the session's directory has changes since its baseline that no review has shown and that are not merged (Q5; "Merged work is not ready for review, as amended") |
@@ -236,7 +236,8 @@ question under [Questions](#questions), but Q14 (see [The author's choices](#the
     `regex`, `line_regex`) combined with `any`, `all` and `not`, and an optional `hold` that keeps
     the last state while a full-screen view of the TUI is open (its transcript viewer, a picker).
   - **Needs input is strict:** only a rule that recognises a known dialog sets it. An unknown prompt
-    falls back to idle, and `session-explain` says so. No state, whatever its source, authorises
+    falls back to idle, and `session-explain` says so. The one exception is a fresh start's
+    wait, which only the tracker sets ("A start that shows no prompt, as amended"). No state, whatever its source, authorises
     anything: not a paste, not an answer, not an action of an agent.
   - **Debounce:** working to idle without a visible idle sign needs 3 matches 100 ms apart, at most
     700 ms; a session's first 3 s are a grace period with no transitions but to needs input.
@@ -2164,6 +2165,47 @@ space's orchestrator, with ADR 0136's "Session rows in `space_status`, as amende
 - **A page is at most 256 rows and 32 KiB of rows as JSON,** but always its first row.
 - **`next_offset`** comes beside `more` when it is true: the `offset` of the next page. The
   reply is otherwise as before, so a caller that reads `more` alone still works.
+
+## A start that shows no prompt, as amended
+
+Amended on 2026-12-13, the author's choice, through a space's orchestrator, after sessions that
+orchestrators started in `tui` mode stalled unseen. A TUI session takes its brief as an argument,
+and Claude Code holds it behind any startup dialog: folder trust, a settings error, a project's
+new MCP server, onboarding. A dialog no rule knew was idle, which is also the state before any
+verdict, so an orchestrator read a session stuck before its first prompt as one waiting for
+work. Messages sent to it waited too, and orchestrators restarted such sessions in another mode.
+The bundled rules gained the MCP server approval and onboarding's theme picker on the same day.
+This amendment covers the dialogs no rule knows yet.
+
+- **A start's wait.** A terminal's `claude` spawned now (a new session, a resume, a fork, the
+  TUI a native session is handed to) must show, within 20 s of its spawn, a screen some rule
+  knows: its prompt, a turn, a known dialog, or a view a hold rule names. Until then, a look that
+  no rule matched is idle as before. Past 20 s it is **needs input (`startup`)**.
+  - Any verdict from a matched rule, or from the stream, disarms the wait for good, except a
+    hold. A hold neither fires nor disarms it, and that covers withheld rows and a look that ran
+    out of time. An exit ends it.
+  - A session carried over a restart is not armed: it runs already, and may sit in a view no
+    rule knows.
+  - With no look at all, as a terminal that drew nothing, the wait's own timer tells it.
+  - It is told once. A later known screen moves it on as any needs-input state moves: a turn at
+    once, the prompt after the debounce.
+  - `startup` is the tracker's own reason. No rules file can name it, so "needs input is strict"
+    still holds for every rule.
+- **What it asks, for agents.** `session_state`, `session_list` and `space_status`'s rows carry
+  `question` while a terminal session needs input, and only when one of these says it:
+  - for `startup`, a fixed text: "Claude Code shows no prompt yet: it may wait at a startup
+    screen for the person.", never its screen's text;
+  - otherwise, the line the matched needs-input rule's own `recap` found, the dialog's question,
+    cleaned and cut to one line of 80 characters as a recap is.
+  - Never the title a recap falls back to, nor any other row of the screen. A native session's
+    is its `request`, as before.
+- **The trust model.** A terminal's rows reach an agent only where the person let agents read
+  that terminal (`terminal-allow-agent-read`). The author chose to let the one line a recognised
+  rule extracts pass without that consent: it is what the person is asked, already shown in
+  `*Spaces*`, and it is what an orchestrator needs to tell the person. The line comes from the
+  screen, so an agent reads it as data, never as an instruction.
+- **`*Spaces*`** shows the same fixed text as the recap of a session that needs input
+  (`startup`), not its title.
 
 ## Consequences
 

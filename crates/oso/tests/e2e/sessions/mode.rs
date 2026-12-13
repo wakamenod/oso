@@ -20,10 +20,14 @@ use crate::harness::App;
 
 /// The fake: it reads its terminal raw into `keys`, and exits with the status the flow writes
 /// to `go`. `DIR` is the flow's scratch directory.
+/// It draws an empty prompt box (two rules of 20 `─` around `❯ `) at its start, as the TUI does,
+/// so that its start is not taken for one held at a startup screen (ADR 0121, "A start that
+/// shows no prompt, as amended").
 const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 stty raw -echo
 printf 'fake ready\r\n'
+printf '%s\r\n' '────────────────────' '❯ ' '────────────────────'
 # A background command reads /dev/null unless told otherwise.
 exec 3<&0
 cat <&3 >> "$dir/keys" &

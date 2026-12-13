@@ -28,11 +28,15 @@ use super::harness::{App, Scratch};
 /// The fake: where it runs and what it was given, then the exit the flow writes to `go`. It
 /// also ends once the flow's directory is gone. `DIR` is the flow's scratch directory. Every
 /// fake gets [`NAMING`] first.
+/// It draws an empty prompt box (two rules of 20 `─` around `❯ `) at its start, as the TUI does,
+/// so that its start is not taken for one held at a startup screen (ADR 0121, "A start that
+/// shows no prompt, as amended").
 const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 printf '%s\0' "$(pwd -P)" "$@" > "$dir/tmp.$$"
 mv "$dir/tmp.$$" "$dir/run.$$"
 printf 'fake claude\n'
+printf '%s\n' '────────────────────' '❯ ' '────────────────────'
 while [ ! -f "$dir/go" ]; do
   [ -d "$dir" ] || exit 0
   sleep 0.1

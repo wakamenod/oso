@@ -56,14 +56,18 @@ impl Recap {
 }
 
 /// The recap of `evidence`, which `verdict` was given on, or `None` to keep the last one: the
-/// verdict holds, or the deadline passed. The rules in `dropped` are passed over.
+/// verdict holds, or the deadline passed. The rules in `dropped` are passed over. With it,
+/// whether it is the dialog's question: what the needs-input rule that matched found with its
+/// own `recap`, never the title it falls back to. Only such a recap is an agent's `question`
+/// ("A start that shows no prompt, as amended").
 pub fn recap(
     rules: &RuleSet,
     verdict: &Verdict,
     evidence: &Evidence,
     dropped: &HashSet<String>,
     deadline: &Deadline,
-) -> Option<String> {
+) -> Option<(String, bool)> {
+    let asking = matches!(verdict.target, Target::NeedsInput(_));
     let found = match (verdict.target, &verdict.by) {
         (Target::Hold, _) => return None,
         (Target::NeedsInput(_), Ok(matched)) => {
@@ -96,7 +100,13 @@ pub fn recap(
         }
         _ => None,
     };
-    Some(found.unwrap_or_else(|| clean(without_spinner(&evidence.region(Region::Title)))))
+    Some(match found {
+        Some(found) => (found, asking),
+        None => (
+            clean(without_spinner(&evidence.region(Region::Title))),
+            false,
+        ),
+    })
 }
 
 /// `title` without the spinner a CLI puts before it while it works, and the blanks after it: it

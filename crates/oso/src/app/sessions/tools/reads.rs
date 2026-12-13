@@ -281,6 +281,14 @@ impl App {
             "external": false,
             "you": caller.map(|caller| &caller.id) == Some(&session.id),
         });
+        // What it asks the person while it needs input: a recognised dialog's question, or a
+        // start's fixed text; never other screen text ("A start that shows no prompt, as
+        // amended"). A native session's is its `request`.
+        if matches!(known, Some(crate::sessions::state::State::NeedsInput(_)))
+            && let Some(question) = self.watch.question(session.key)
+        {
+            listed["question"] = json!(question);
+        }
         // Its state may be old: its terminal is scrolled back and its live screen could not be
         // read (ADR 0121, Q6 as amended).
         if self.stale_screen(session) {

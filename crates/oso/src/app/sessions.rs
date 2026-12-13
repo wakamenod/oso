@@ -231,7 +231,7 @@ impl App {
                 self.session_changed(key, change);
             }
             // Its text is the screen's: never logged.
-            Out::Recap(key, recap) => self.session_recapped(key, recap),
+            Out::Recap(key, recap, asked) => self.session_recapped(key, recap, asked),
             Out::Externals(live) => {
                 // What Claude Code calls oso's own running sessions (ADR 0155).
                 if self.watch.polls() {

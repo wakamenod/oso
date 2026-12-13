@@ -9,13 +9,28 @@ use std::time::Instant;
 use super::Watch;
 use crate::sessions::list::Tree;
 use crate::sessions::spaces::Spaces;
-use crate::sessions::state::State;
+use crate::sessions::state::{Reason, STARTUP_QUESTION, State};
 use crate::sessions::worker::SessionKey;
 
 impl Watch {
     /// The state the worker last told of session `key`, if it told one.
     pub(in crate::app) fn state(&self, key: SessionKey) -> Option<State> {
         self.known.get(&key).map(|known| known.state)
+    }
+
+    /// What session `key` asks the person, for agents ("A start that shows no prompt, as
+    /// amended"): while it needs input, the fixed text of a start that shows no prompt, or the
+    /// dialog's question a needs-input rule's own `recap` found, cleaned and cut to one line of
+    /// [`MAX_CHARS`](crate::sessions::recap::MAX_CHARS). Never the title, nor any other row.
+    pub(in crate::app) fn question(&self, key: SessionKey) -> Option<String> {
+        let known = self.known.get(&key)?;
+        match known.state {
+            State::NeedsInput(Reason::Startup) => Some(STARTUP_QUESTION.to_owned()),
+            State::NeedsInput(_) if known.asked && !known.recap.is_empty() => {
+                Some(known.recap.clone())
+            }
+            _ => None,
+        }
     }
 
     /// Since when session `key` is in the state the worker last told of it.
