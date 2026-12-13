@@ -17,7 +17,8 @@ impl Editor {
     /// string goes on, on the echo row (ADR 0158).
     pub fn cursor_area(&self, grid: PixelGrid) -> Option<PixelRect> {
         if self.isearch().is_some() {
-            return Some(grid.rect(self.search_cell()?));
+            let cell = self.search_cell()?;
+            return Some(self.frame.grid_of(grid, cell).rect(cell));
         }
         let (window, buffer) = self.current();
         let display = buffer.display();
@@ -27,6 +28,8 @@ impl Editor {
         let heights = self.row_heights();
         let place = window.cursor_px((&display, heights), self.preedit.as_ref())?;
         let region = self.selected_region();
+        // On the window's own grid under cards, or the floats' (ADR 0298).
+        let grid = self.selected_grid(grid);
         // In its row's cells, a scaled line's wider (ADR 0246).
         let (columns, width) = row_cells(grid, region.columns, place.scaled, heights);
         let start = point.column.max(place.origin);
@@ -53,7 +56,9 @@ impl Editor {
         out.clear();
         let preedit = self.preedit.as_ref()?;
         if self.isearch().is_some() {
-            let first = grid.rect(self.search_cell()?);
+            let cell = self.search_cell()?;
+            let grid = self.frame.grid_of(grid, cell);
+            let first = grid.rect(cell);
             let echo = self.frame.echo;
             let [right, _] = grid.cell(0, (echo.column + echo.columns) as i64);
             preedit.char_positions(grid.cell_width(), out);
@@ -72,6 +77,7 @@ impl Editor {
         let place = window
             .cursor_px((&display, heights), Some(preedit))
             .filter(|place| place.row < region.rows)?;
+        let grid = self.selected_grid(grid);
         // In its row's cells, a scaled line's wider (ADR 0246).
         let (columns, width) = row_cells(grid, region.columns, place.scaled, heights);
         // Left of the text area when its start is scrolled off; past a line's prefix.

@@ -16,6 +16,7 @@ use oso_platform::window::{Held, MouseButton, Position};
 use super::super::super::App;
 use super::place::drag_place;
 use super::{Drag, PressGoes, route_press, text_place};
+use crate::app::cards::{float_grid, text_grid};
 
 impl App {
     /// Whether the pointer `at` is over the buffer float, while it shows and no menu hides it.
@@ -45,6 +46,7 @@ impl App {
         let Some((text, grid)) = self.float_text().zip(self.grid()) else {
             return;
         };
+        let grid = float_grid(&self.editor, grid);
         let in_text = grid.cell_at(at.x, at.y).is_some_and(|(row, column)| {
             (text.row..text.row + text.rows).contains(&row)
                 && (text.column..text.column + text.columns).contains(&column)
@@ -101,9 +103,10 @@ impl App {
                 .regions(window)
                 .map(|regions| regions.text)
         };
-        let Some((y, x)) =
-            (self.grid().zip(text)).and_then(|(grid, text)| drag_place(grid, text, at))
-        else {
+        let Some((y, x)) = (self.grid().zip(text)).and_then(|(grid, text)| {
+            let grid = text_grid(&self.editor, grid, (window, text));
+            drag_place(grid, text, at)
+        }) else {
             return false;
         };
         let moved = self.editor.drag_point(window, y, x);

@@ -601,6 +601,16 @@ pub oso_render::MarkedLines::marks: &'a [(usize, usize)]
 pub struct oso_render::Masked<'a>
 pub oso_render::Masked::cursor: usize
 pub oso_render::Masked::text: &'a str
+pub struct oso_render::Origins<'a>
+pub oso_render::Origins::cells: &'a [(oso_core::frame::CellRect, [u32; 2])]
+pub oso_render::Origins::floats: [u32; 2]
+impl<'a> core::clone::Clone for oso_render::Origins<'a>
+pub fn oso_render::Origins<'a>::clone(&self) -> oso_render::Origins<'a>
+impl<'a> core::default::Default for oso_render::Origins<'a>
+pub fn oso_render::Origins<'a>::default() -> oso_render::Origins<'a>
+impl<'a> core::fmt::Debug for oso_render::Origins<'a>
+pub fn oso_render::Origins<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for oso_render::Origins<'a>
 pub struct oso_render::Pane<'a>
 pub oso_render::Pane::background: core::option::Option<oso_render::Face>
 pub oso_render::Pane::bands: oso_render::Bands
@@ -642,7 +652,7 @@ pub oso_render::Panel::selected: core::option::Option<oso_core::frame::CellRect>
 pub struct oso_render::RenderState
 impl oso_render::RenderState
 pub fn oso_render::RenderState::acquire(&mut self, &dyn core::ops::function::Fn() -> (u32, u32)) -> core::result::Result<oso_render::Acquired, oso_render::RenderError>
-pub fn oso_render::RenderState::draw(&mut self, oso_render::Drawable, &[oso_render::Pane<'_>], &dyn core::ops::function::Fn() -> (u32, u32)) -> oso_render::Redraw
+pub fn oso_render::RenderState::draw(&mut self, oso_render::Drawable, (&[oso_render::Pane<'_>], oso_render::Origins<'_>), &dyn core::ops::function::Fn() -> (u32, u32)) -> oso_render::Redraw
 impl oso_render::RenderState
 pub fn oso_render::RenderState::background_alpha(&self) -> f32
 pub fn oso_render::RenderState::cell_metrics(&self) -> oso_platform::text::CellMetrics
@@ -654,12 +664,13 @@ pub fn oso_render::RenderState::pixel_grid(&self) -> oso_core::frame::PixelGrid
 pub fn oso_render::RenderState::presented_frames(&self) -> u64
 pub fn oso_render::RenderState::resize(&mut self, u32, u32) -> oso_render::Redraw
 pub fn oso_render::RenderState::set_background_alpha(&mut self, f32) -> oso_render::Redraw
+pub fn oso_render::RenderState::set_cards(&mut self, core::option::Option<oso_core::frame::cards::Cards>) -> oso_render::Redraw
 pub fn oso_render::RenderState::set_text_system(&mut self, alloc::boxed::Box<dyn oso_platform::text::TextSystem>, alloc::boxed::Box<dyn oso_platform::text::TextSystem>) -> oso_render::Redraw
 pub fn oso_render::RenderState::set_theme(&mut self, &str) -> core::option::Option<oso_render::Redraw>
 pub fn oso_render::RenderState::surface_size(&self) -> (u32, u32)
 impl oso_render::RenderState
-pub fn oso_render::RenderState::capture(&mut self, &[oso_render::Pane<'_>], core::option::Option<oso_core::frame::PixelRect>) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
-pub fn oso_render::RenderState::capture_as_presented(&mut self, &[oso_render::Pane<'_>], core::option::Option<oso_core::frame::PixelRect>) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
+pub fn oso_render::RenderState::capture(&mut self, (&[oso_render::Pane<'_>], oso_render::Origins<'_>), core::option::Option<oso_core::frame::PixelRect>) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
+pub fn oso_render::RenderState::capture_as_presented(&mut self, (&[oso_render::Pane<'_>], oso_render::Origins<'_>), core::option::Option<oso_core::frame::PixelRect>) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
 pub fn oso_render::RenderState::capture_sized(&mut self, &[oso_render::Pane<'_>], u32, u32) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
 impl oso_render::RenderState
 pub fn oso_render::RenderState::gpu_info(&self) -> oso_render::GpuInfo

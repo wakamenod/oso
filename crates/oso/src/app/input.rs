@@ -13,6 +13,7 @@ use oso_core::window::{WheelRemainder, WindowId};
 use oso_platform::window::{Held, KeyInput, Position, Wheel};
 
 use super::App;
+use super::cards::float_grid;
 use super::sessions::Typing;
 use super::shell::Loop;
 #[cfg(feature = "dev")]
@@ -278,7 +279,8 @@ impl App {
         }
         let view = self.view.as_ref()?;
         let grid = view.render_state.pixel_grid();
-        let cell = at.and_then(|at| grid.cell_at(at.x, at.y));
+        // Through the window's own grid under cards (ADR 0298).
+        let cell = at.and_then(|at| self.editor.frame().cell_at(grid, at.x, at.y));
         // Over a request's line, the transcript above it (ADR 0182).
         let window = self.wheel_over_request(self.editor.wheel_window(cell));
         // Positive deltas move the content down and right: the view moves the other
@@ -367,7 +369,8 @@ impl App {
         grid: oso_core::frame::PixelGrid,
         at: Option<Position>,
     ) -> Option<bool> {
-        if !float && !over_shifted(self.editor.hover_layout(), grid, at) {
+        let hover = (self.editor.hover_layout(), float_grid(&self.editor, grid));
+        if !float && !over_shifted(hover.0, hover.1, at) {
             return None;
         }
         let moved = rows != 0

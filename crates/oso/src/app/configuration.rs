@@ -116,6 +116,11 @@ impl Configuration {
         self.in_force.pane_cards
     }
 
+    /// `[ui] pane_gap`: the gap between cards and around them, in points (ADR 0298).
+    pub(super) fn pane_gap(&self) -> u8 {
+        self.in_force.pane_gap
+    }
+
     /// `[git]` in force, for the next run of git with hooks (ADR 0127, step 1b).
     pub(super) fn git(&self) -> &crate::config::GitSettings {
         &self.in_force.git
@@ -515,6 +520,8 @@ impl App {
         self.remember_theme();
         // A new `[sessions] pane_width` replaces what `<` and `>` left (ADR 0131).
         self.set_pane_width(self.configuration.in_force.sessions.pane_width);
+        // `[ui] pane_cards` and `pane_gap` at once, laid out again if they change (ADR 0298).
+        self.sync_cards();
         let dictionary = self.configuration.in_force.migemo_dictionary.clone();
         self.set_migemo_dictionary(dictionary.as_deref());
         self.servers_follow_configuration();

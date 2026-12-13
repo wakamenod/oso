@@ -8,7 +8,9 @@
 #[cfg(feature = "dev")]
 use crate::FrameTimes;
 use crate::atlas::RasterBudget;
-use crate::{GLYPH_FLOOR, GLYPH_TIME, MAX_RETRIES, Pane, Redraw, RenderError, RenderState};
+use crate::{
+    GLYPH_FLOOR, GLYPH_TIME, MAX_RETRIES, Origins, Pane, Redraw, RenderError, RenderState,
+};
 
 /// What to do after asking the surface for the next texture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -161,7 +163,9 @@ impl RenderState {
         }
     }
 
-    /// Draws `panes` into `drawable`, from [`Self::acquire`], and presents it.
+    /// Draws `panes` into `drawable`, from [`Self::acquire`], and presents it. Under cards
+    /// ([`Self::set_cards`]) they are placed at `origins` (ADR 0298); without, those are not
+    /// read.
     ///
     /// `window_size` is as in [`Self::acquire`].
     ///
@@ -170,7 +174,7 @@ impl RenderState {
     pub fn draw(
         &mut self,
         drawable: Drawable,
-        panes: &[Pane<'_>],
+        (panes, origins): (&[Pane<'_>], Origins<'_>),
         window_size: &dyn Fn() -> (u32, u32),
     ) -> Redraw {
         let started = std::time::Instant::now();
@@ -179,7 +183,7 @@ impl RenderState {
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
         let alpha = self.background_alpha;
-        let work = self.prepare_frame(&mut encoder, panes, &mut budget, alpha);
+        let work = self.prepare_frame(&mut encoder, (panes, origins), &mut budget, alpha);
         let prepared = started.elapsed();
         log::trace!("frame prepared in {prepared:?}");
 

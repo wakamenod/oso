@@ -17,6 +17,7 @@ mod agent;
 mod browser;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 mod browser_update;
+mod cards;
 mod clipboard;
 mod completion_history;
 mod completions;

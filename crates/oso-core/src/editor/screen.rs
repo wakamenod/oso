@@ -12,7 +12,7 @@ use std::ops::Range;
 use super::{Editor, Preview};
 use crate::buffer::BufferId;
 use crate::display_map::wrap_map::RowHeights;
-use crate::frame::CellRect;
+use crate::frame::{CellRect, PixelGrid};
 use crate::window::{Rows, Screen, ScreenSource, Scroll, Window, WindowId};
 
 impl Editor {
@@ -151,6 +151,27 @@ impl Editor {
         let window = &self.windows[self.selected];
         let display = self.shown(window).display();
         window.screen_into((&display, self.preedit.as_ref()), self.row_heights(), out);
+    }
+
+    /// Where every float's grid has the frame's cell `(0, 0)` under cards: on the grid of the
+    /// selected tiled window, which they are about (ADR 0298, ADR 0315), so that one at point is
+    /// on its cursor's; the frame's margin without cards.
+    pub fn float_origin(&self) -> [u32; 2] {
+        let text = self.tiled_regions().text;
+        self.frame.origin_at(text.row, text.column)
+    }
+
+    /// `grid` on the grid of [`Self::selected_region`] under cards: a prompt's or a buffer
+    /// float's at [`Self::float_origin`], a tiled window's at its own (ADR 0298).
+    pub(super) fn selected_grid(&self, grid: PixelGrid) -> PixelGrid {
+        if self.frame.cards().is_none() {
+            return grid;
+        }
+        if self.prompt_layout().is_some() || self.buffer_float_layout().is_some() {
+            grid.with_origin(self.float_origin())
+        } else {
+            self.frame.grid_of(grid, self.tiled_regions().text)
+        }
     }
 
     /// The area the selected window is drawn in: the innermost prompt's answer while one is

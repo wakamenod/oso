@@ -29,6 +29,7 @@ pub use pane::{
     PaneId, PaneImage, PaneRows, Panel, Placement, RowPicture, Rules, Shown, Span, TextMarks,
     TextView,
 };
+pub use scene::Origins;
 pub use sprite::{Sprite, Sprites};
 pub use surface::{Acquired, Drawable};
 use text::TextSystems;
@@ -38,7 +39,7 @@ use std::sync::Arc;
 
 use wgpu::CompositeAlphaMode as M;
 
-use oso_core::frame::{FrameSize, PixelGrid};
+use oso_core::frame::{Cards, FrameSize, PixelGrid};
 use oso_platform::text::{CellMetrics, TextSystem};
 
 /// New glyphs a frame rasterizes whatever the time, so text fills in however slow a frame is
@@ -153,6 +154,8 @@ pub struct RenderState {
     /// The surface's alpha modes, and the presented frames' background alpha (ADR 0257).
     alpha_modes: Vec<M>,
     background_alpha: f32,
+    /// The cards the host lays its windows out as, none on the one grid (ADR 0298).
+    cards: Option<Cards>,
     painter: Painter,
     /// The built-in themes, and which one is drawn (ADR 0089).
     themes: Vec<Theme>,
@@ -295,6 +298,7 @@ impl RenderState {
             config,
             alpha_modes: surface_caps.alpha_modes,
             background_alpha: 1.0,
+            cards: None,
             painter,
             themes,
             theme: 0,
@@ -399,6 +403,16 @@ impl RenderState {
         Redraw::Needed
     }
 
+    /// Draws the frames to come under `cards`, each window's cells at the origin the frame's
+    /// layout gives them, as the editor lays them out (ADR 0298); on the one grid for none.
+    pub fn set_cards(&mut self, cards: Option<Cards>) -> Redraw {
+        if cards == self.cards {
+            return Redraw::NotNeeded;
+        }
+        self.cards = cards;
+        Redraw::Needed
+    }
+
     /// The presented frames' background alpha, as [`Self::set_background_alpha`] left it.
     pub fn background_alpha(&self) -> f32 {
         self.background_alpha
@@ -430,16 +444,17 @@ impl RenderState {
         true
     }
 
-    /// Shapes, rasterizes and uploads what one frame of `panes` draws, with at
+    /// Shapes, rasterizes and uploads what one frame of `panes` draws, at `origins` under cards, with at
     /// most `budget` new glyphs, its background at `alpha` (ADR 0257), its uploads recorded into
     /// `encoder`. Touches the queue, not the surface. Returns what it did.
     fn prepare_frame(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
-        panes: &[Pane<'_>],
+        (panes, origins): (&[Pane<'_>], Origins<'_>),
         budget: &mut RasterBudget,
         alpha: f32,
     ) -> paint::FrameWork {
+        self.painter.place(self.cards, origins);
         let systems = TextSystems {
             base: &mut *self.text_system,
             scaled: &mut *self.scaled_system,

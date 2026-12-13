@@ -33,6 +33,12 @@ fn lay(splits: &Splits, surface: [u32; 2], cell: [u32; 2], cards: Cards) -> Fram
     frame
 }
 
+/// The cell under the pixel at `x` and `y`, on a grid of the frame's cells without cards.
+fn at(frame: &FrameLayout, x: f64, y: f64) -> Option<(usize, usize)> {
+    let grid = PixelGrid::new(frame.cell_width as f32, frame.cell_height as f32);
+    frame.cell_at(grid, x, y)
+}
+
 /// `A` with `splits` made in turn: each splits the `n`th window so far `way`, the new window
 /// next of `B`, `C` and `D`.
 fn tree(made: &[(usize, Way)]) -> Splits {
@@ -126,7 +132,7 @@ fn two_windows_side_by_side_are_a_gap_apart_and_each_has_its_own_origin() {
     let hit = frame.hit_at(gap, y).unwrap();
     assert_eq!((hit.window, hit.part), (A, Part::Divider));
     let padding = f64::from(b.x + 2);
-    assert_eq!(frame.cell_at(padding, y).unwrap().1, first);
+    assert_eq!(at(&frame, padding, y).unwrap().1, first);
     assert_eq!(frame.hit_at(padding, y).unwrap().window, B);
 }
 
@@ -140,11 +146,7 @@ fn a_gap_between_stacked_windows_hits_the_upper_one() {
         .hit_at(f64::from(a.x + 50), f64::from(a.y + a.h + 4))
         .unwrap();
     assert_eq!((hit.window, hit.part), (A, Part::Divider));
-    assert_eq!(
-        frame.cell_at(5.0, 5.0),
-        None,
-        "the frame's margin is no cell"
-    );
+    assert_eq!(at(&frame, 5.0, 5.0), None, "the frame's margin is no cell");
 }
 
 /// The side window at the tree's left and the browser area at its right are cards of their
@@ -194,7 +196,7 @@ fn no_cards_keeps_the_one_grid_and_its_margin() {
     );
     assert_eq!(frame.cards(), None);
     assert_eq!(frame.origin_at(3, 15), MARGIN);
-    assert_eq!(frame.cell_at(8.0 + 2.5, 8.0 + 4.5), Some((4, 2)));
+    assert_eq!(at(&frame, 8.0 + 2.5, 8.0 + 4.5), Some((4, 2)));
     assert!(frame.regions(A).unwrap().divider.is_some());
 }
 
@@ -245,7 +247,7 @@ proptest! {
                 let [x, y] = regions.origin();
                 let x = f64::from(x) + (column as f64 + 0.5) * f64::from(cell[0]);
                 let y = f64::from(y) + (row as f64 + 0.5) * f64::from(cell[1]);
-                prop_assert_eq!(frame.cell_at(x, y), Some((row, column)));
+                prop_assert_eq!(at(&frame, x, y), Some((row, column)));
             }
         }
         for (i, (a, one)) in shown.iter().enumerate() {

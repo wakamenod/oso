@@ -22,7 +22,11 @@ impl App {
         };
         state["ime"] = dev::ime_state(&self.editor, &facts);
         state["clipboard"] = json!({ "waiting": self.dispatcher.waits_for_clipboard() });
-        let grid = self.view.as_ref().map(|v| v.render_state.pixel_grid());
+        let base = self.view.as_ref().map(|v| v.render_state.pixel_grid());
+        // Under cards, the selected window's own grid, which flows click its cells by (ADR 0298).
+        let text = self.editor.tiled_regions().text;
+        let selected = (self.editor.tiled().0.id(), text);
+        let grid = base.map(|grid| crate::app::cards::text_grid(&self.editor, grid, selected));
         state["grid"] = dev::grid_state(grid);
         // Logical pixels to physical ones, for flows that size in logical pixels, as inline
         // images are (ADR 0246, PR 8).
@@ -33,7 +37,8 @@ impl App {
         state["background_alpha"] =
             json!(alpha.map(|alpha| (f64::from(alpha) * 1000.0).round() / 1000.0));
         // Where the cursor and the floats at its row are in pixels (ADR 0246).
-        dev::add_pixels(&self.editor, grid, &mut state);
+        let floats = base.map(|grid| crate::app::cards::float_grid(&self.editor, grid));
+        dev::add_pixels(&self.editor, floats, &mut state);
         // A menu hides a buffer float (ADR 0193).
         if self.dispatcher.menu_open() && !state["float"].is_null() {
             state["float"]["shown"] = json!(false);

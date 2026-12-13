@@ -35,6 +35,7 @@ mod echo;
 mod float;
 mod images;
 mod menu;
+mod origins;
 mod pages;
 mod spaces;
 mod thumbs;
@@ -89,6 +90,8 @@ pub(super) struct Cells {
     /// frame showed, for the host after it (ADR 0231, step 8).
     pub(super) thumbs: std::collections::HashMap<u64, ThumbDrawn>,
     pub(super) thumbs_seen: Vec<u64>,
+    /// Room for where each window's cells start under cards, for the renderer (ADR 0298).
+    origins: Vec<(CellRect, [u32; 2])>,
 }
 
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -450,14 +453,6 @@ impl App {
         }
     }
 
-    /// Tells the editor how many whole cells the window holds, and where they are.
-    fn update_frame_size(&mut self) {
-        if let Some(view) = &self.view {
-            self.editor.set_pixel_grid(view.render_state.pixel_grid());
-            self.editor.set_frame_size(view.render_state.frame_size());
-        }
-    }
-
     /// Asks for a frame if the modeline or the echo area would read differently from
     /// the last frame drawn or asked for. Comparing the text means no caller has anything
     /// to get wrong, and a load's progress asks only when its number changes. What was
@@ -491,7 +486,8 @@ impl App {
         let window_size = || view.window.inner_size();
         statuses_into(&self.editor, &mut self.statuses);
         let presented = view.render_state.presented_frames();
-        let fits = view.render_state.frame_size() == self.editor.frame().size();
+        let surface = view.render_state.surface_size();
+        let fits = (self.editor.frame()).fits(view.render_state.frame_size(), surface);
         #[cfg(feature = "dev")]
         let rendering = Instant::now();
         let render_state = &mut view.render_state;
@@ -508,30 +504,26 @@ impl App {
                 let open_menu = self.dispatcher.menu();
                 let (bands, natives) = (self.watch.pane_bands(), &self.hosting.natives);
                 let shown = (&self.editor, &self.terminals.map, bands, Some(natives));
-                Ok(with_frame(
-                    shown,
-                    open_menu.as_ref(),
-                    &self.statuses,
-                    cells,
-                    |panes| render_state.draw(drawable, panes, &window_size),
-                ))
+                Ok(cells.with_origins(&self.editor, |cells, origins| {
+                    with_frame(shown, open_menu.as_ref(), &self.statuses, cells, |panes| {
+                        render_state.draw(drawable, (panes, origins), &window_size)
+                    })
+                }))
             }
             Some(Ok(Acquired::NotNow(redraw))) => Ok(redraw),
             Some(Err(e)) => Err(e),
             None => return,
         };
         view.note_present(presented);
-        // Recovering from a surface error can configure it to a new size before
-        // `Resized` says so, and panes stop at their regions, so the editor catches
-        // up now.
+        // Panes stop at their regions, so the editor catches up now.
         let size = view.render_state.frame_size();
+        let caught_up = origins::catch_up(&mut self.editor, size, view.render_state.surface_size());
         // Every glyph of it, at the size it was laid out for, before and after.
         let whole = fits
             && matches!(result, Ok(Redraw::NotNeeded))
             && view.render_state.presented_frames() > presented
-            && size == self.editor.frame().size();
-        if size != self.editor.frame().size() {
-            self.editor.set_frame_size(size);
+            && !caught_up;
+        if caught_up {
             view.window.request_redraw();
         }
         match result {

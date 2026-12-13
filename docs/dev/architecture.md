@@ -234,7 +234,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   that window or one that moves it; `Editor::scroll_view` leaves it too beneath a
   prompt or a composition (ADR 0069, ADR 0072). The wheel scrolls the window under the pointer
   without selecting it (over a terminal it may go to the program instead, ADR 0120): the app turns the pointer's pixel into a cell with
-  `PixelGrid::cell_at`, and `Editor::wheel_window` into a window
+  `FrameLayout::cell_at`, through each window's own grid under cards (ADR 0298), and
+  `Editor::wheel_window` into a window
   ([ADR 0112](adr/0112-window-splits.md)). A click finds its window the same way, so
   over a float it gets the tiled window beneath, and selects it; a left press on a text
   buffer's text also moves point to the cell under it, read through the rows the frame draws

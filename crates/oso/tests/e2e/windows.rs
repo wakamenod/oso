@@ -24,12 +24,12 @@ fn columns(window: &Value) -> u64 {
 }
 
 /// The pixels drawn at the top of the frame's right part, where only a right window's first
-/// rows of text are: clear of the divider in the middle and of the modelines at the bottom.
+/// rows of text are: clear of the cards' edges in the middle and of the modelines at the bottom.
 fn drawn_at_the_top_right(shot: &Png) -> usize {
     shot.drawn_in(shot.width * 53 / 100..shot.width, 0..shot.height / 10)
 }
 
-/// The pixels drawn at the top of the frame's middle, where a divider between two halves is.
+/// The pixels drawn at the top of the frame's middle, where the edges of two halves' cards are.
 fn drawn_at_the_top_middle(shot: &Png) -> usize {
     shot.drawn_in(
         shot.width * 49 / 100..shot.width * 51 / 100,
@@ -55,13 +55,17 @@ fn c_x_3_draws_both_windows_and_a_key_goes_to_the_selected_one() {
     let split = windows(&state);
     assert_eq!(split.len(), 2);
     assert_eq!(split[1]["selected"], true, "the new window is selected");
-    assert_eq!(
-        columns(&split[0]) + 1 + columns(&split[1]),
-        whole,
-        "the divider takes a column"
+    // Cards, on by default, are a gap and their padding apart, which take a column or more
+    // (ADR 0298, PR 3).
+    assert!(
+        columns(&split[0]) + columns(&split[1]) < whole,
+        "the gap between the cards takes a column or more"
     );
     let two = app.screenshot();
-    assert!(drawn_at_the_top_middle(&two) > 0, "the divider is drawn");
+    assert!(
+        drawn_at_the_top_middle(&two) > 0,
+        "the cards' edges are drawn"
+    );
     // Only a system with a text backend draws text (ADR 0036): when Linux gets one this fails,
     // and this line should change with it.
     assert_eq!(

@@ -1,6 +1,7 @@
 //! `[ui]`: how oso's own marks look: as images, the default, or as their characters (ADR
 //! 0231); how translucent the background is while the window is unfocused (ADR 0257); and
-//! whether windows are cards, and how far a window not in use is dimmed (ADR 0298); and
+//! whether windows are cards, the gap between them, and how far a window not in use is dimmed
+//! (ADR 0298); and
 //! where each window's status row goes (ADR 0300).
 //!
 //! Must not depend on: `app` or the file system; nothing is looked at here.
@@ -11,7 +12,7 @@ use toml::de::DeValue;
 
 use super::problems::{Found, cut, quoted};
 use super::settings::switch;
-use super::{table, type_name, unknown};
+use super::{table, type_name, unknown, whole_in};
 
 /// The most `unfocused_translucency` takes, in hundredths: the text stays readable.
 pub(crate) const MAX_TRANSLUCENCY: u8 = 90;
@@ -19,6 +20,9 @@ pub(crate) const MAX_TRANSLUCENCY: u8 = 90;
 /// The most `inactive_dim` takes, in hundredths, as far as the themes' floors are tested
 /// (ADR 0298).
 pub(crate) const MAX_INACTIVE_DIM: u8 = 30;
+
+/// The points `pane_gap` takes: the gap between cards and the frame's margin (ADR 0298).
+pub(crate) const PANE_GAPS: std::ops::RangeInclusive<u8> = 0..=16;
 
 /// `[ui]`: how oso's own marks look (ADR 0231), and the background while unfocused (ADR 0257).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -37,6 +41,8 @@ pub struct Ui {
     /// `pane_cards`: whether each tiled window is a card with an edge, the default, or windows
     /// are parted by a divider as before (ADR 0298).
     pub pane_cards: Option<bool>,
+    /// `pane_gap`: the gap between cards and around them, in points, within [`PANE_GAPS`].
+    pub pane_gap: Option<u8>,
     /// `window_line`: `"header"` puts each window's status row at its top, and `"modeline"`
     /// at its bottom (ADR 0300).
     pub window_line: Option<WindowLine>,
@@ -73,6 +79,12 @@ pub(super) fn ui(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Ui {
             }
             "pane_cards" => {
                 ui.pane_cards = switch(value, "[ui]", "pane_cards", found).or(ui.pane_cards);
+            }
+            "pane_gap" => {
+                let (least, most) = (PANE_GAPS.start(), PANE_GAPS.end());
+                let takes =
+                    format!("[ui] pane_gap takes a whole number of points from {least} to {most}");
+                ui.pane_gap = whole_in(value, found, PANE_GAPS, &takes).or(ui.pane_gap);
             }
             other => unknown(found, name.span().start, other, "[ui]"),
         }

@@ -43,7 +43,15 @@ pub(super) fn draw_edge(
     face: Face,
 ) {
     let room = draws.rounded.len() < MAX_ROUNDED;
+    // Under cards the edge is the padding outside the cells (ADR 0298).
+    let pad = draws.placing.padding();
     if let Some(rect) = layout.frame_cells(region).filter(|_| room) {
+        let rect = PixelRect {
+            x: rect.x - pad,
+            y: rect.y - pad,
+            width: rect.width + 2.0 * pad,
+            height: rect.height + 2.0 * pad,
+        };
         let colour = draws.theme.foreground(face);
         draws
             .rounded

@@ -41,6 +41,8 @@ pub fn grid_state(grid: Option<PixelGrid>) -> Value {
 /// `popup.px` and `hover.px`, the completion popup's and the description's panels, shifted to
 /// the row's pixel edge. Nothing before the window opens, nor while a buffer that may hold
 /// secrets shows, as the cursor is left out then.
+///
+/// `grid` is the floats' grid: under cards that of the window they are about (ADR 0298).
 pub fn add_pixels(editor: &Editor, grid: Option<PixelGrid>, state: &mut Value) {
     let Some(grid) = grid.filter(|_| !editor.shows_secret()) else {
         return;

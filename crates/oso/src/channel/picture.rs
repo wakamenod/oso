@@ -189,6 +189,8 @@ pub fn plan(
         if seen == Seen::LeftOut {
             continue;
         }
+        // On the window's own grid under cards (ADR 0298).
+        let grid = editor.frame().grid_of(grid, regions.area());
         let area = Rect::of(grid.rect(regions.area()), surface);
         let why = refusal(seen);
         windows.push((
@@ -229,7 +231,8 @@ pub fn plan(
 }
 
 /// Where the floats of `panes` are, each with a cell's margin, so that neither their text nor
-/// their panel's edge shows (ADR 0259): every pane at [`Layer::FLOAT`] and up.
+/// their panel's edge shows (ADR 0259): every pane at [`Layer::FLOAT`] and up, on `grid` as the
+/// floats are placed, under cards that of the window they are about (ADR 0298).
 pub fn covers(panes: &[Pane<'_>], grid: PixelGrid, surface: (u32, u32)) -> Vec<Rect> {
     let cell = grid.rect(CellRect {
         row: 0,
