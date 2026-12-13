@@ -466,6 +466,17 @@ impl App {
     /// What every page's buffer says of the browser itself, if it does not run.
     fn browser_state(&self) -> Option<String> {
         let engine = self.browser.engine.borrow();
+        // The instance before still ends its browser (ADR 0296).
+        let before = match engine.phase {
+            Phase::Off if self.restart_holds() => self.restart_lingering(),
+            Phase::Loading => engine.before_waited,
+            _ => None,
+        };
+        if let Some(pid) = before {
+            return Some(format!(
+                "The browser starts once the oso before (pid {pid}) has ended."
+            ));
+        }
         match &engine.phase {
             Phase::Off if self.restart_holds() => {
                 Some("The browser starts once the restart is over.".into())

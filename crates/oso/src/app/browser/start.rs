@@ -86,9 +86,24 @@ impl Spans {
     }
 }
 
-/// How long the instance before may take to go, after this one has taken over: its pages
-/// close in 1 s at most, then `CefShutdown`, among the rest of its exit.
-const BEFORE_GOES: Duration = Duration::from_secs(5);
+/// How the loading thread waits for the instance before to go, after this one has taken over:
+/// its pages close in 1 s at most, then `CefShutdown`, among the rest of its exit, which has no
+/// time limit. It waits with none either (ADR 0296); past `tell`, each page says so.
+#[derive(Clone, Copy, Debug)]
+struct BeforeWaits {
+    /// How often it is looked for until `tell`.
+    look: Duration,
+    /// How often after.
+    later: Duration,
+    tell: Duration,
+}
+
+/// The waits a restart's new instance uses.
+const BEFORE_WAITS: BeforeWaits = BeforeWaits {
+    look: Duration::from_millis(20),
+    later: Duration::from_millis(250),
+    tell: Duration::from_secs(5),
+};
 
 /// Starts the thread that loads the framework; it tells the UI thread what came of it. `own`
 /// is this process's executable as read at start, before any swap (step B7b); `before`, the
@@ -105,7 +120,10 @@ pub(super) fn load(
     let started = std::thread::Builder::new()
         .name("oso-browser-load".into())
         .spawn(move || {
-            let loaded = wait_for(before).and_then(|()| find_and_load(own, &extensions, asked));
+            wait_for(before, parent_id, BEFORE_WAITS, |pid| {
+                waker.send(UserEvent::Browser(Told::WaitsForBefore(pid)));
+            });
+            let loaded = find_and_load(own, &extensions, asked);
             waker.send(UserEvent::Browser(Told::Loaded(Box::new(loaded))));
         });
     if let Err(e) = started {
@@ -113,25 +131,37 @@ pub(super) fn load(
     }
 }
 
-/// Waits until the instance `before` this one has gone: it ends its CEF as it exits, after
-/// this one took over, and the profile is one process's (ADR 0206, B2). Its going makes this
-/// process launchd's child.
-fn wait_for(before: Option<u32>) -> Result<(), String> {
+/// Waits until the instance `before` this one has gone, as `parent_now` tells: it ends its CEF
+/// as it exits, after this one took over, and the profile is one process's (ADR 0206, B2). Its
+/// going makes this process launchd's child. There is no time limit (ADR 0296): past
+/// `waits.tell`, `told` hears it is still waited for, once.
+fn wait_for(
+    before: Option<u32>,
+    parent_now: impl Fn() -> u32,
+    waits: BeforeWaits,
+    told: impl FnOnce(u32),
+) {
     let Some(before) = before else {
-        return Ok(());
+        return;
     };
     let started = Instant::now();
-    while std::os::unix::process::parent_id() == before {
-        if started.elapsed() >= BEFORE_GOES {
-            return Err("the oso before this one has not ended its browser yet".into());
+    let mut told = Some(told);
+    while parent_now() == before {
+        let long = started.elapsed() >= waits.tell;
+        if long && let Some(told) = told.take() {
+            told(before);
         }
-        std::thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(if long { waits.later } else { waits.look });
     }
     let waited = started.elapsed();
-    if waited >= Duration::from_millis(20) {
+    if waited >= waits.look {
         log::info!("the browser waited {waited:?} for the oso before to go");
     }
-    Ok(())
+}
+
+/// This process's parent now.
+fn parent_id() -> u32 {
+    std::os::unix::process::parent_id()
 }
 
 /// Finds `oso.app` and the state directory, and checks and loads the framework, after judging a
@@ -329,6 +359,7 @@ impl App {
         if !matches!(engine.phase, Phase::Loading) {
             return;
         }
+        engine.before_waited = None;
         match loaded {
             Ok(mut loaded) => {
                 drop(engine);
@@ -541,7 +572,40 @@ mod tests {
 
     use std::time::{Duration, Instant};
 
-    use super::{AT_MOST, QUIET, app_of, keychain_for, start_at};
+    use super::{AT_MOST, BeforeWaits, QUIET, app_of, keychain_for, start_at, wait_for};
+
+    /// Waits short enough for a test: pages told after 20 ms.
+    const QUICK: BeforeWaits = BeforeWaits {
+        look: Duration::from_millis(1),
+        later: Duration::from_millis(2),
+        tell: Duration::from_millis(20),
+    };
+
+    /// The loading thread waits for the instance before with no time limit, and tells the
+    /// pages once, past `tell` (ADR 0296).
+    #[test]
+    fn the_browser_waits_for_the_oso_before_however_long_and_says_so_once() {
+        let started = Instant::now();
+        let parent_now = || {
+            if started.elapsed() < Duration::from_millis(80) {
+                7
+            } else {
+                1
+            }
+        };
+        let mut told = Vec::new();
+        wait_for(Some(7), parent_now, QUICK, |pid| told.push(pid));
+        assert!(started.elapsed() >= Duration::from_millis(80));
+        assert_eq!(told, [7]);
+    }
+
+    #[test]
+    fn the_browser_does_not_wait_with_no_oso_before_or_once_it_has_gone() {
+        let mut told = Vec::new();
+        wait_for(None, || 7, QUICK, |pid| told.push(pid));
+        wait_for(Some(7), || 1, QUICK, |pid| told.push(pid));
+        assert!(told.is_empty());
+    }
 
     #[test]
     fn cef_starts_once_input_has_paused_or_at_most_two_seconds_after_its_load() {

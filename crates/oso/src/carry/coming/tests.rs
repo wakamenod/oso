@@ -3,10 +3,12 @@
 //! Must not depend on: processes or windows.
 
 use std::cell::{Cell, RefCell};
+use std::time::{Duration, Instant};
 
 use serde_json::{Map, json};
 
-use super::{Coming, Held, piece};
+use super::{Coming, Held, Waits, piece};
+use crate::carry::exit_record::Record;
 use crate::carry::pair::{Message, STAGE_PIECE, TAKE_MASTERS, TAKE_PIPES};
 use crate::carry::{Asked, Op};
 
@@ -37,6 +39,16 @@ impl Ui {
                 }
                 Asked::PreviousStays { generation } => {
                     self.asked.borrow_mut().push(format!("left {generation:?}"));
+                }
+                Asked::BeforeLingers { pid, long } => {
+                    let long = if long { " long" } else { "" };
+                    self.asked.borrow_mut().push(format!("lingers {pid}{long}"));
+                }
+                Asked::BeforeGone { record, .. } => {
+                    let of = record.map(|record| record.pid);
+                    self.asked
+                        .borrow_mut()
+                        .push(format!("gone, record of {of:?}"));
                 }
                 other => self.asked.borrow_mut().push(format!("{other:?}")),
             }
@@ -108,7 +120,10 @@ fn held_masters_are_taken_only_once_the_parent_has_gone() {
         if looks.get() < 3 { 10 } else { 1 }
     });
     assert_eq!(looks.get(), 3);
-    assert_eq!(*ui.asked.borrow(), ["terminals Some(1) with 1"]);
+    assert_eq!(
+        *ui.asked.borrow(),
+        ["lingers 10", "terminals Some(1) with 1"]
+    );
 }
 
 #[test]
@@ -157,7 +172,10 @@ fn named_native_sessions_resume_with_no_terminal_once_the_parent_has_gone() {
         looks.set(looks.get() + 1);
         if looks.get() < 2 { 10 } else { 1 }
     });
-    assert_eq!(*ui.asked.borrow(), ["terminals Some(0) with 0"]);
+    assert_eq!(
+        *ui.asked.borrow(),
+        ["lingers 10", "terminals Some(0) with 0"]
+    );
 }
 
 /// `n` pipes' write ends, to bring with a line, and their read ends, which read their end once
@@ -251,6 +269,7 @@ fn held_pipes_go_to_the_ui_only_once_the_parent_has_gone() {
     assert_eq!(
         *ui.asked.borrow(),
         [
+            "lingers 10",
             "pipes 0+21 with 63",
             "pipes 21+1 with 3",
             "terminals Some(0) with 0"
@@ -277,4 +296,106 @@ fn held_pipes_close_when_it_stays_does_not_go_or_not_all_came() {
         *ui.asked.borrow(),
         ["left Some(4)", "terminals Some(0) with 0"]
     );
+}
+
+/// Waits short enough for a test: the notice after 20 ms.
+const QUICK: Waits = Waits {
+    look: Duration::from_millis(1),
+    later: Duration::from_millis(2),
+    notice: Duration::from_millis(20),
+};
+
+/// An instance going that lingers past the notice keeps everything carried: there is no time
+/// limit, and once it has gone the UI thread hears how long it took, with its exit's record,
+/// before the masters (ADR 0296).
+#[test]
+fn a_parent_that_lingers_past_the_notice_still_hands_everything_over() {
+    let ui = Ui::default();
+    let (reader, writer) = std::io::pipe().unwrap();
+    let coming = Coming {
+        post: ui.post(),
+        generation: Some(4),
+        terminals: 1,
+        natives: true,
+        masters: vec![writer.into()],
+        pipes: Held::default(),
+    };
+    let started = Instant::now();
+    let parent_now = || {
+        if started.elapsed() < Duration::from_millis(60) {
+            10
+        } else {
+            1
+        }
+    };
+    let read = Cell::new(None);
+    coming.ended_with(10, parent_now, QUICK, |pid| {
+        read.set(Some(pid));
+        Some(Record {
+            pid,
+            steps: Vec::new(),
+        })
+    });
+    assert_eq!(read.get(), Some(10), "the record of the instance going");
+    assert_eq!(
+        *ui.asked.borrow(),
+        [
+            "lingers 10",
+            "lingers 10 long",
+            "gone, record of Some(10)",
+            "terminals Some(1) with 1"
+        ]
+    );
+    drop(reader);
+}
+
+/// A wait the person was not told of reads no record and says nothing of it.
+#[test]
+fn a_short_wait_reads_no_record() {
+    let ui = Ui::default();
+    let (_reader, writer) = std::io::pipe().unwrap();
+    let coming = Coming {
+        post: ui.post(),
+        generation: Some(4),
+        terminals: 1,
+        natives: false,
+        masters: vec![writer.into()],
+        pipes: Held::default(),
+    };
+    let looks = Cell::new(0);
+    let parent_now = || {
+        looks.set(looks.get() + 1);
+        if looks.get() < 3 { 10 } else { 1 }
+    };
+    coming.ended_with(10, parent_now, QUICK, |_| unreachable!("no record is read"));
+    assert_eq!(
+        *ui.asked.borrow(),
+        ["lingers 10", "terminals Some(1) with 1"]
+    );
+}
+
+/// Once the UI thread has gone, the wait ends and what was held closes.
+#[test]
+fn the_wait_ends_with_the_ui_thread() {
+    let posts = Cell::new(0);
+    let post = |_: Asked| {
+        posts.set(posts.get() + 1);
+        false
+    };
+    let (reader, writer) = std::io::pipe().unwrap();
+    let coming = Coming {
+        post,
+        generation: Some(4),
+        terminals: 1,
+        natives: false,
+        masters: vec![writer.into()],
+        pipes: Held::default(),
+    };
+    coming.ended_with(10, || 10, QUICK, |_| None);
+    assert_eq!(
+        posts.get(),
+        2,
+        "the word that it lingers, then the given-up masters"
+    );
+    assert!(closed(vec![reader]));
 }

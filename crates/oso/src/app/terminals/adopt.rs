@@ -234,7 +234,8 @@ impl App {
         }
     }
 
-    /// Before the event loop waits: masters that never came leave their terminals ended.
+    /// Before the event loop waits: masters that never came leave their terminals ended, and
+    /// the person is told.
     pub(in crate::app) fn coming_terminals_due(&mut self) {
         if self
             .handover
@@ -243,8 +244,26 @@ impl App {
             .is_some_and(|since| since.elapsed() >= MASTERS_TIME)
         {
             log::warn!("restart: the carried terminals' masters did not come");
+            let count = self.handover.coming.terminals.len();
             self.abandon_terminals();
+            self.editor.message(format!(
+                "oso-restart: gave up {} carried here, as their masters did not come in {} s: \
+                 each keeps its last screen",
+                crate::app::handover::counted(count, "terminal"),
+                MASTERS_TIME.as_secs()
+            ));
         }
+    }
+
+    /// The restart's thread holds the carried terminals' masters until the instance before has
+    /// gone, with no time limit (ADR 0296): they no longer wait on [`MASTERS_TIME`].
+    pub(in crate::app) fn carried_masters_held(&mut self) {
+        self.handover.coming.since = None;
+    }
+
+    /// How many carried terminals still wait for their masters.
+    pub(in crate::app) fn terminals_waiting(&self) -> usize {
+        self.handover.coming.terminals.len()
     }
 
     /// When the event loop wakes for the carried terminals.

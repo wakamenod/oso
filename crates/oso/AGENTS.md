@@ -37,7 +37,7 @@ often, so it must rebuild within 2 s.
   ADR 0165, part 4c) and the windows that showed them (`native_windows`, part 4c-2). `oso dev`'s supervisor asks them over the dev
   socket; `oso-restart`'s thread (`going`) plays the supervisor over a socket pair with the
   instance it starts (`pair`), whose own thread (`coming`) answers, after the binary's check
-  (`binary`). `notice`'s thread looks at the binary again on focus. A dev build's
+  (`binary`). `exit_record` times a restart's exit and keeps its record for the new instance (ADR 0296). `notice`'s thread looks at the binary again on focus. A dev build's
   `OSO_DEV_RESTART_FAIL` stops such a restart short, for end-to-end flows.
 - `src/launch.rs` takes the login shell's environment when oso starts as `oso.app`, before any
   thread, and does nothing otherwise (ADR 0187). Nothing from the configuration, a project or an

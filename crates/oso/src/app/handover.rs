@@ -182,11 +182,33 @@ impl App {
     /// and stay stopped otherwise, or if the masters do not match.
     fn before_gone(&mut self, count: Option<usize>, passed: Passed) -> Reply {
         let parent = passed.parent;
+        let (terminals, natives) = (self.terminals_waiting(), self.natives_waiting());
         let taken = self.import_terminals(count, passed);
         if parent {
-            self.natives_before_gone(count.is_some() && taken.is_ok());
+            let gone = count.is_some() && taken.is_ok();
+            self.natives_before_gone(gone);
+            if !gone {
+                self.say_carried_given_up(terminals, natives);
+            }
         }
         taken
+    }
+
+    /// Says that what was carried here was given up, the restart's thread having found it
+    /// could not take it over (ADR 0296), if anything was.
+    fn say_carried_given_up(&mut self, terminals: usize, natives: usize) {
+        let lost: Vec<String> = [(terminals, "terminal"), (natives, "claude session")]
+            .into_iter()
+            .filter(|&(count, _)| count > 0)
+            .map(|(count, what)| counted(count, what))
+            .collect();
+        if !lost.is_empty() {
+            self.editor.message(format!(
+                "oso-restart: could not take over {} from the oso before: the terminals keep \
+                 their last screen and the sessions stay stopped",
+                lost.join(" and ")
+            ));
+        }
     }
 
     /// The exit of a restart, checked here on the UI thread, and nothing runs after it, so no
@@ -324,5 +346,13 @@ impl App {
         self.editor.message(text);
         self.request_redraw();
         Ok(Value::Null)
+    }
+}
+
+/// `count` of `what`, in words: `1 terminal`, `2 terminals`.
+pub(in crate::app) fn counted(count: usize, what: &str) -> String {
+    match count {
+        1 => format!("1 {what}"),
+        n => format!("{n} {what}s"),
     }
 }

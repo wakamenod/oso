@@ -18,7 +18,8 @@
 //!   is closed within the same wait, never shown: its view is the spare one, taken out once
 //!   CEF says it closes. CEF does not end while it makes one.
 //! - `CefShutdown` itself is not bounded: a call on the main thread cannot be. Its time is
-//!   logged before and after.
+//!   logged before and after, and on a restart's exit written in its exit record as each step's
+//!   is (ADR 0296).
 //! - Once CEF has ended, Chromium's own records of the pages shown are deleted from its
 //!   profile on a thread of their own (ADR 0206, "Chromium's own records"); an exit waits for
 //!   that at most [`FORGET_WAIT`], and the next start deletes what is left.
@@ -28,6 +29,8 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use oso_browser::{Cef, PageId};
+
+use crate::carry::exit_record::{Recorder, Step};
 
 use super::super::App;
 use super::{Engine, Phase};
@@ -42,16 +45,20 @@ const CLOSE_STEP: Duration = Duration::from_millis(2);
 const FORGET_WAIT: Duration = Duration::from_millis(250);
 
 impl App {
-    /// On exit: ends CEF if it runs, its pages closed first.
-    pub(in crate::app) fn end_browser(&mut self) {
+    /// On exit: ends CEF if it runs, its pages closed first, each step timed by `exit`
+    /// (ADR 0296).
+    pub(in crate::app) fn end_browser(&mut self, exit: &mut Recorder) {
         let mut engine = self.browser.engine.borrow_mut();
         let Some(cef) = engine.cef.take() else {
             return;
         };
-        match close_in_time(&mut engine, &cef) {
+        match exit.step(Step::BrowserPages, || close_in_time(&mut engine, &cef)) {
             Ok(()) => {
-                if let Some(forgotten) = shut_down(&mut engine, cef) {
-                    let _ = forgotten.recv_timeout(FORGET_WAIT);
+                let forgotten = exit.step(Step::CefShutdown, || shut_down(&mut engine, cef));
+                if let Some(forgotten) = forgotten {
+                    exit.step(Step::BrowserRecords, || {
+                        let _ = forgotten.recv_timeout(FORGET_WAIT);
+                    });
                 }
             }
             Err(why) => {
