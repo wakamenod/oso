@@ -7,6 +7,7 @@
 
 use crate::pane::Face;
 
+mod edges;
 mod faces;
 mod order;
 mod palettes;
@@ -258,10 +259,13 @@ impl Theme {
         };
         let faded = FACES.map(|face| faded(source, face));
         let inactive_cap = FACES.map(|face| inactive_cap(source, face));
+        let mut foreground = colors(|(fg, _)| fg);
+        foreground[index(Face::PaneEdge)] = edges::edge(source);
+        foreground[index(Face::PaneEdgeFocused)] = edges::focused(source);
         Self {
             name: source.name,
             kind: source.kind,
-            foreground: colors(|(fg, _)| fg),
+            foreground,
             faded,
             inactive_cap,
             background: colors(|(_, bg)| bg),
@@ -845,6 +849,10 @@ pub(crate) mod tests {
             Face::Divider => &[(Face::Text, MARK)],
             // An error on the echo row, read as a label (ADR 0301).
             Face::EchoError => &[(Face::Text, LABEL)],
+            // The edge of the card in use, a focus indicator: WCAG 1.4.11's 3:1 (ADR 0298).
+            // Another card's edge is decoration, with no floor.
+            Face::PaneEdgeFocused => &[(Face::Text, MARK)],
+            Face::PaneEdge => &[],
             Face::Float => &[(Face::Float, READ)],
             Face::Question => &[(Face::Float, READ)],
             Face::Warning => &[
@@ -2376,7 +2384,10 @@ pub(crate) mod tests {
         for theme in themes() {
             for face in FACES {
                 let (ink, paper) = (theme.foreground(face), theme.background(face));
-                if contrast(ink, paper) < 3.0 {
+                // A card's edge is a line, which no dim mixes, and every edge is the inactive
+                // one while unfocused (ADR 0298).
+                let edge = matches!(face, Face::PaneEdge | Face::PaneEdgeFocused);
+                if contrast(ink, paper) < 3.0 || edge {
                     continue;
                 }
                 let at = |t| contrast(unfocused_ink(ink, paper, dim_at(t)), paper);

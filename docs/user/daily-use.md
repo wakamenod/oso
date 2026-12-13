@@ -1795,6 +1795,19 @@ have the default background. Cells a program colours, inverse cells and selected
 opaque, and so does a terminal in a float. A change to the setting applies at once, even while
 the window is unfocused. Linux and Windows builds ignore it: the window stays opaque there.
 
+## Windows as cards
+
+Each window is drawn as a card: a thin rounded edge goes around its text, line numbers and
+modeline. With two windows or more, the window you type in has a blue edge, and the others a
+faint one. With a prompt or a float open, the window it came from keeps the blue edge, and
+while oso's window is not the one you are using, every edge is faint. Side by side windows are
+parted by the space between their edges, where a divider line was. To go back to the divider:
+
+```toml
+[ui]
+pane_cards = false  # true by default
+```
+
 ## Windows not in use
 
 With two windows or more, every window but the one you type in dims a little: its text, line

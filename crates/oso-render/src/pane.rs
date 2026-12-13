@@ -35,6 +35,8 @@ pub struct Layer(pub u8);
 impl Layer {
     /// The regions of the frame's layout, which never overlap (ADR 0057).
     pub const TILED: Self = Self(0);
+    /// The cards' edges, over the tiled windows they surround and under the floats (ADR 0298).
+    pub const EDGE: Self = Self(2);
     /// A float's panel, over the tiled regions (ADR 0072, ADR 0075).
     pub const FLOAT: Self = Self(16);
     /// What a float shows, over its panel.
@@ -245,6 +247,10 @@ pub enum PaneContent<'a> {
     /// The line between side by side windows: one pixel wide down the middle of the pane's
     /// column, in [`Face::Divider`] (ADR 0112).
     Divider,
+    /// A card's edge around the pane's cells (ADR 0298): a rounded outline one device pixel
+    /// wide, just outside them, in the face's foreground, with no fill. Its pane goes in
+    /// [`Layer::EDGE`], over the windows it surrounds.
+    Edge(Face),
     /// A terminal's cell grid (ADR 0120).
     Grid(GridView<'a>),
     /// A column of signs, one a row from the pane's top: a bar in the face's foreground, a third

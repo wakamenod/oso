@@ -18,6 +18,33 @@ pub(super) fn point(cell_height: f32) -> f32 {
     cell_height / 16.0
 }
 
+/// A card's corner's radius, in points (ADR 0298).
+const CARD_RADIUS: f32 = 6.0;
+
+/// A card's edge around `rect` (ADR 0298): one device pixel of `colour`, just outside it,
+/// rounded at [`CARD_RADIUS`], with no fill and no shadow, for cells `cell_height` pixels high.
+pub(super) fn edge(rect: PixelRect, colour: [f32; 4], cell_height: f32) -> Option<Rounded> {
+    let radius = whole(CARD_RADIUS, point(cell_height));
+    // Its outline and a pixel past it, that the edge's antialiasing has room.
+    let reach = 2.0;
+    let clip = PixelRect {
+        x: rect.x - reach,
+        y: rect.y - reach,
+        width: rect.width + 2.0 * reach,
+        height: rect.height + 2.0 * reach,
+    };
+    Rounded {
+        rect: corners(rect),
+        radii: [radius; 4],
+        fill: [0.0; 4],
+        outline: colour,
+        shadow: [0.0; 4],
+        params: [1.0, 0.0, 0.0, 0.0],
+        bounds: [0.0; 4],
+    }
+    .cut(reach, 0.0, clip)
+}
+
 /// `size` points in whole pixels, at least one.
 fn whole(size: f32, pt: f32) -> f32 {
     (size * pt).round().max(1.0)

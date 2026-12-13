@@ -53,7 +53,7 @@ mod rules;
 mod shaping;
 mod text_pane;
 
-use boxes::{draw_divider, fill_cursor, line_width, outline, pane_cursor};
+use boxes::{draw_divider, draw_edge, fill_cursor, line_width, outline, pane_cursor};
 
 use highlight::{CellRows, RowFaces};
 use image_pane::{draw_icons, draw_image};
@@ -503,6 +503,7 @@ fn draw_pane<G: GlyphSource>(
             );
         }
         PaneContent::Divider
+        | PaneContent::Edge(_)
         | PaneContent::Signs(_)
         | PaneContent::Rule { .. }
         | PaneContent::Icons(_) => draw_shapes(draws, pane, &unscrolled, metrics),
@@ -556,6 +557,7 @@ fn draw_behind(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: Cel
 fn draw_shapes(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: CellMetrics) {
     match pane.content {
         PaneContent::Divider => draw_divider(draws, layout, pane.region),
+        PaneContent::Edge(face) => draw_edge(draws, (layout, metrics), pane.region, face),
         PaneContent::Signs(signs) => {
             draw_signs(draws, signs, (layout, pane.rows.screen()), pane.region);
         }
@@ -599,6 +601,8 @@ mod placed_tests;
 #[cfg(test)]
 mod peek_tests;
 
+#[cfg(test)]
+mod edge_tests;
 #[cfg(test)]
 mod inactive_tests;
 #[cfg(test)]

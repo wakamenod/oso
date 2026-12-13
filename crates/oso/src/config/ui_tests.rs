@@ -1,6 +1,6 @@
 //! The tests of `[ui]` in [`parse`](super::parse): `marks`' two values, and what is reported of
 //! a bad one (ADR 0231); `unfocused_translucency`'s range (ADR 0257) and `inactive_dim`'s
-//! (ADR 0298).
+//! (ADR 0298), and `pane_cards`' switch.
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
@@ -139,5 +139,19 @@ fn ui_inactive_dim_out_of_range_is_clamped_and_another_type_ignored() {
                     .to_owned()
             ]
         )
+    );
+}
+
+#[test]
+fn ui_pane_cards_takes_true_or_false() {
+    let f = Fixture::new();
+    assert_eq!(f.parse("[ui]\n").settings.ui.pane_cards, None);
+    let off = f.parse("[ui]\npane_cards = false\n");
+    assert_eq!(off.settings.ui.pane_cards, Some(false));
+    let bad = f.parse("[ui]\npane_cards = \"yes\"\n");
+    assert_eq!(bad.settings.ui.pane_cards, None);
+    assert_eq!(
+        messages(&bad),
+        ["2:14: [ui] pane_cards takes true or false, not a string"]
     );
 }

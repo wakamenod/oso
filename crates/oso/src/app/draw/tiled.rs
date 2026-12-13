@@ -38,6 +38,7 @@ mod behind;
 mod composer;
 pub(super) mod copy_float;
 mod copy_looks;
+pub(super) mod edges;
 pub(super) mod footer;
 mod ids;
 pub(super) mod in_use;
@@ -409,7 +410,8 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
             content,
         ));
     }
-    for (id, regions) in windows {
+    // With cards, side by side windows are parted by their edges instead (ADR 0298).
+    for (id, regions) in windows.iter().filter(|_| !drawn.looks.pane_cards) {
         divider(*id, regions, list);
     }
 }
