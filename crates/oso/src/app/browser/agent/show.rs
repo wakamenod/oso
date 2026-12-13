@@ -233,28 +233,43 @@ fn keepable(host: &str) -> bool {
     if std::env::var("OSO_DEV_SHOW_KEEP_HOST").is_ok_and(|kept| kept == host) {
         return true;
     }
+    !on_this_machine(host)
+}
+
+/// Whether `host`, in ASCII and lowercased, is on the person's own machine as Chromium reads
+/// hosts: any name under `localhost`, every address of `127.0.0.0/8` and `::1`, the
+/// unspecified ones, an IPv4 address mapped into IPv6, and an IPv4 address in a form other
+/// than four decimal parts (`127.1`, `0x7f.1`, `2130706433`). A name a resolver maps there is
+/// not known.
+pub(super) fn on_this_machine(host: &str) -> bool {
     let host = host.strip_suffix('.').unwrap_or(host);
     if host == "localhost" || host.ends_with(".localhost") {
-        return false;
+        return true;
     }
     let local_v4 = |ip: Ipv4Addr| ip.is_loopback() || ip.is_unspecified();
     if let Some(inner) = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
-        return inner.parse::<Ipv6Addr>().is_ok_and(|ip| {
-            !(ip.is_loopback() || ip.is_unspecified() || ip.to_ipv4().is_some_and(local_v4))
+        // One that is no address is taken as the machine's, as before: never kept or read.
+        return inner.parse::<Ipv6Addr>().ok().is_none_or(|ip| {
+            ip.is_loopback() || ip.is_unspecified() || ip.to_ipv4().is_some_and(local_v4)
         });
     }
     // A host whose last part is a number is an IPv4 address to Chromium (WHATWG URL).
+    if is_numeric(host) {
+        return host.parse::<Ipv4Addr>().ok().is_none_or(local_v4);
+    }
+    false
+}
+
+/// Whether Chromium reads `host` as an IPv4 address: its last part is a number, decimal or
+/// `0x` hexadecimal (WHATWG URL).
+pub(super) fn is_numeric(host: &str) -> bool {
     let last = host.rsplit('.').next().unwrap_or(host);
-    let numeric = !last.is_empty()
+    !last.is_empty()
         && (last.bytes().all(|b| b.is_ascii_digit())
             || last
                 .strip_prefix("0x")
                 .or_else(|| last.strip_prefix("0X"))
-                .is_some_and(|hex| hex.bytes().all(|b| b.is_ascii_hexdigit())));
-    if numeric {
-        return host.parse::<Ipv4Addr>().is_ok_and(|ip| !local_v4(ip));
-    }
-    true
+                .is_some_and(|hex| hex.bytes().all(|b| b.is_ascii_hexdigit())))
 }
 
 /// Whether the page last shown unasked, at `last`, is too recent for another `now`.

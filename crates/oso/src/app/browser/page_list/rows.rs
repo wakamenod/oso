@@ -60,6 +60,8 @@ pub(super) enum Whose {
     Person,
     /// The person's, lent to an agent (B6c).
     Lent,
+    /// The person's, which agents may read unlent (ADR 0293).
+    Read,
     /// An agent's (B6a).
     Agent,
 }
@@ -258,6 +260,7 @@ fn mark(row: &Row) -> String {
     let whose = match row.whose {
         Whose::Person => None,
         Whose::Lent => Some("lent"),
+        Whose::Read => Some("read"),
         Whose::Agent => Some("agent"),
     };
     let shown = match row.shown {

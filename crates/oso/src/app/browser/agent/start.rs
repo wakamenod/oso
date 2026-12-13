@@ -31,7 +31,6 @@ use oso_core::minibuffer::PromptId;
 
 use super::super::super::App;
 use super::super::Phase;
-use super::NO_PAGE;
 use crate::app::agent::AGENT_VERBS;
 use crate::channel::protocol::browser::Ask;
 use crate::channel::{Connection, Reply};
@@ -111,7 +110,8 @@ impl App {
             if self.agent_lent_of(connection, page) {
                 return Err(super::LENT_OPEN.into());
             }
-            self.agent_page_of(connection, page).ok_or(NO_PAGE)?;
+            (self.agent_page_of(connection, page))
+                .ok_or_else(|| self.agent_unheld(connection, page))?;
         }
         if oso_browser::brave_site(address, self.configuration.brave_sites()).is_some() {
             return Err("the person sends that site to Brave: it does not open in oso".into());

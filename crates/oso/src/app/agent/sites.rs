@@ -1,7 +1,8 @@
 //! The files the person keeps under the state directory for themselves, which the agent channel
 //! never opens, changes or saves, by any name a link gives them, in every build, as a build
 //! without the browser shares the state directory with one that has it: the hosts the person
-//! lets agents open or show them (ADR 0206), in `browser/`, and the Org files whose tangle
+//! lets agents open or show them (ADR 0206) and the sites whose pages of theirs they let agents
+//! read (ADR 0293), in `browser/`, and the Org files whose tangle
 //! targets the person said yes to (ADR 0228), in `org/`.
 //!
 //! Must not depend on: the browser or Org; this knows the files' names and nothing of what they
@@ -34,6 +35,13 @@ pub(in crate::app) const SHOW_SITES: Names = Names {
     part: "show-sites.part",
 };
 
+/// `[browser] agent_read_sites` as the person said `y` to it (ADR 0293).
+pub(in crate::app) const READ_SITES: Names = Names {
+    directory: "browser",
+    file: "read-sites",
+    part: "read-sites.part",
+};
+
 /// The Org files whose tangle targets the person said yes to, with their targets.
 pub(in crate::app) const TANGLE_FILES: Names = Names {
     directory: "org",
@@ -42,7 +50,7 @@ pub(in crate::app) const TANGLE_FILES: Names = Names {
 };
 
 /// Every list.
-const LISTS: [&Names; 3] = [&AGENT_SITES, &SHOW_SITES, &TANGLE_FILES];
+const LISTS: [&Names; 4] = [&AGENT_SITES, &SHOW_SITES, &READ_SITES, &TANGLE_FILES];
 
 /// Every list's file and its part in the state directory, which the agent channel never
 /// saves, whatever name a save reaches them by. Asks the environment, not the disk; none in
@@ -107,7 +115,7 @@ mod tests {
     #[test]
     fn both_files_and_their_parts_are_never_saved_for_agents_in_any_build() {
         let files = files_in(Path::new("/x"));
-        assert_eq!(files.len(), 6);
+        assert_eq!(files.len(), 8);
         assert!(
             files.iter().all(|file| is_remembered_file(file)),
             "{files:?}"
@@ -123,6 +131,8 @@ mod tests {
             "agent-sites.part",
             "show-sites",
             "show-sites.part",
+            "read-sites",
+            "read-sites.part",
         ] {
             assert!(
                 is_remembered_file(&Path::new("/x/browser").join(name)),

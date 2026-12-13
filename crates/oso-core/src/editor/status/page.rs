@@ -223,6 +223,17 @@ mod tests {
             narrow.page
         );
         assert!(narrow.page.ends_with("  loading 40%"), "{}", narrow.page);
+        let read = PageLine {
+            mark: PageMark::Read,
+            ..github()
+        };
+        assert!(
+            shown(NAME, &read, 120)
+                .modeline()
+                .contains("Page  read  https  github.com"),
+            "{}",
+            shown(NAME, &read, 120).modeline()
+        );
     }
 
     #[test]

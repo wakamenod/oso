@@ -16,7 +16,7 @@ use oso_core::buffer::BufferId;
 
 use super::super::super::App;
 use super::reading::OUTLINE;
-use super::{LENT_OPEN, MOST_PAGES, NO_PAGE};
+use super::{LENT_OPEN, MOST_PAGES};
 use crate::channel::protocol::browser::Ask;
 use crate::channel::server::ANSWER_WITHIN;
 use crate::channel::{Connection, Reply};
@@ -52,7 +52,7 @@ impl App {
                     buffer
                 }
                 None => {
-                    let _ = reply.send(Err(NO_PAGE.into()));
+                    let _ = reply.send(Err(self.agent_unheld(connection, page).into()));
                     return;
                 }
             },
@@ -168,7 +168,10 @@ impl App {
     /// CEF said `id` started or stopped loading: an open of an agent's page is answered once its
     /// load ends, with its read, and a reading of it ends when another starts.
     pub(in crate::app::browser) fn agent_page_loading(&mut self, id: PageId, loading: bool) {
-        let Some(buffer) = self.agent_buffer(id).or_else(|| self.lent_buffer(id)) else {
+        let buffer = (self.agent_buffer(id))
+            .or_else(|| self.lent_buffer(id))
+            .or_else(|| self.readable_buffer(id));
+        let Some(buffer) = buffer else {
             return;
         };
         if loading {

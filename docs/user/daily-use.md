@@ -2015,6 +2015,29 @@ not typed or used the mouse for 5 seconds, so that your first page opens at once
 240 MB and a few helper processes while it waits. `[browser] start = "first-page"` starts it
 only when a page asks for it, and `"ahead"` starts it ahead even if you have not used it lately.
 
+Agents read and act on a page of yours only while you lend it (`a`). To let every agent read
+your pages on some sites unlent, list them in `config.toml`:
+
+```toml
+[browser]
+agent_read_sites = ["github.com", "docs.rs", "127.0.0.1:8765"]
+```
+
+A host takes its subdomains, and only the port it names if it names one; `https` pages only,
+or `http` on your own machine when you name its host. `["*"]` is every `https` site but your
+own machine. Agents may then read those pages' text and take their pictures, signed in as you,
+but never click, type, open anything in them or close them. A field's value is left out of
+what they read, but a picture shows what you typed. Pages opened from text agents may not read,
+file pages (`W`) and the calendar are never read. The modeline and the page list show `read`
+on such a page, and `*Browser log*` names the agent at each read.
+
+The setting applies only from oso's start, and only after you say `y`: when it lists more than
+you said `y` to last, oso asks, naming the sites, once its window has had the keyboard for
+3 seconds with nothing typed. Until then, and after `n`,
+only what you said `y` to before applies. A change while oso runs narrows what applies at once,
+and a wider list waits for the next start. A page's text may be written by anyone: an agent
+that reads your mail may meet words meant to steer it, so list only sites you would show it.
+
 `M-x oso-version` says which oso and which browser you run, in the echo area and `*Messages*`,
 as `oso 0.1.0 (dist-3), CEF 160.0.2+g958fac9, Chromium 160.0.8195.7`; `(dist-N)` only in a
 dist. The versions are those of the CEF library loaded. Before the browser has loaded, it names

@@ -37,6 +37,7 @@ fn of_text(text: &str, group_writes: bool) -> LaunchOnly {
                     read.agent_channel_start = settings::agent_channel(value, &mut found);
                 }
                 "sessions" => read.sessions = settings::sessions(value, &mut found),
+                "browser" => read.browser = super::browser::browser(value, &mut found),
                 _ => {}
             }
         }
@@ -76,6 +77,8 @@ mod tests {
             "[agent-channel]\nstart = true\n",
             "[sessions]\nagents_start_without_asking = true\nagents_start_limit = \"none\"\n",
             "[sessions]\nagents_restart_without_asking = true\n",
+            "[browser]\nagent_read_sites = [\"docs.rs\"]\n",
+            "[browser]\nagent_read_sites = [\"*\", \"x\"]\nagent_sites = 1\n",
             "[sessions]\nagents_restart_without_asking = \"yes\"\n",
             "[agent-channel]\nstart = true\n[sessions]\nagents_restart_without_asking = true\n\
              agents_start_limit = 2\n[keys]\n\"C-x z\" = \"no-such-command\"\n",

@@ -19,6 +19,9 @@
 //!   fragment, which may hold a token.
 //! - The person may lend a page of their own to an agent (`lending`, B6c), which it then reads
 //!   and acts on as its own, but opens nothing in and never closes.
+//! - Every connection may read, and take the picture of, the person's pages on the sites
+//!   `[browser] agent_read_sites` lists, once the person said `y` to it (`readable`, ADR 0293),
+//!   but not act on them.
 
 mod acting;
 mod documents;
@@ -28,6 +31,7 @@ mod finding;
 mod lending;
 mod logging;
 mod opening;
+mod readable;
 mod reading;
 mod remembered;
 mod settling;
@@ -100,6 +104,8 @@ pub(super) struct AgentWork {
     /// unasked.
     shown: remembered::Remembered,
     shown_unasked: Option<Instant>,
+    /// `[browser] agent_read_sites`, as asked for, said `y` to and applied (ADR 0293).
+    read_sites: readable::ReadSites,
 }
 
 impl AgentWork {
@@ -108,7 +114,8 @@ impl AgentWork {
     pub(super) fn new(directory: Option<std::path::PathBuf>) -> Self {
         Self {
             remembered: remembered::Remembered::start(directory.clone(), &remembered::AGENT_SITES),
-            shown: remembered::Remembered::start(directory, &remembered::SHOW_SITES),
+            shown: remembered::Remembered::start(directory.clone(), &remembered::SHOW_SITES),
+            read_sites: readable::ReadSites::new(directory),
             ..Self::default()
         }
     }
@@ -222,8 +229,9 @@ impl App {
     /// `browser_pages`: `connection`'s pages, and the sites it may open.
     fn agent_pages_listed(&self, connection: Connection) -> Value {
         let engine = self.browser.engine.borrow();
+        let read_sites = self.browser.agent.read_sites.applied();
         let pages: Vec<Value> = (engine.pages.iter())
-            .filter(|page| lending::holds(page, connection))
+            .filter(|page| lending::holds(page, connection) || readable::readable(page, read_sites))
             .map(|page| self.agent_page_fields(page))
             .collect();
         json!({
@@ -231,12 +239,14 @@ impl App {
             "most": MOST_PAGES,
             "sites": self.configuration.agent_sites(),
             "hosts": self.browser.agent.remembered.hosts(),
+            "read_sites": read_sites,
             "untrusted": fence::UNTRUSTED,
         })
     }
 
     /// What an agent is told of `page`: its id, its address and title, cleaned, whether it
-    /// loads, and what it was refused since it last loaded.
+    /// loads, what it was refused since it last loaded, and whether it is the person's, lent,
+    /// or theirs unlent, which agents only read (ADR 0293).
     fn agent_page_fields(&self, page: &super::pages::Page) -> Value {
         let (address, title) = page.carried();
         let refused = self.agent_refused_since(page.buffer, 0);
@@ -247,12 +257,14 @@ impl App {
             "loading": page.loading.is_some() || page.id.is_none(),
             "refused": refused,
             "lent": page.loan.is_some(),
+            "read_only": page.agent.is_none() && page.loan.is_none(),
         })
     }
 
     /// `browser_close`: kills the buffer of `connection`'s page `page`, which closes it.
     fn agent_close_page(&mut self, connection: Connection, page: u64) -> Reply {
-        let buffer = self.agent_page_of(connection, page).ok_or(NO_PAGE)?;
+        let buffer = (self.agent_page_of(connection, page))
+            .ok_or_else(|| self.agent_unheld(connection, page))?;
         // A page the person lent stays theirs: only its loan ends (the author's Q4 (a)).
         if self.agent_lent_of(connection, page) {
             self.end_loan(buffer, "the agent gave it back");
@@ -262,6 +274,29 @@ impl App {
         self.editor.kill_buffer(buffer);
         self.sync_pages();
         Ok(json!({ "closed": true }))
+    }
+
+    /// The buffer of the page `page` that `connection` may read and take the picture of: its
+    /// own, one lent to it, or the person's on a site `[browser] agent_read_sites` lists (ADR
+    /// 0293).
+    fn agent_readable_of(&self, connection: Connection, page: u64) -> Option<BufferId> {
+        let engine = self.browser.engine.borrow();
+        let read_sites = self.browser.agent.read_sites.applied();
+        (engine.pages.iter())
+            .find(|open| {
+                open.buffer.get() == page
+                    && (lending::holds(open, connection) || readable::readable(open, read_sites))
+            })
+            .map(|open| open.buffer)
+    }
+
+    /// Why `connection` may not act on the page `page`: it may only read it, or it has none.
+    fn agent_unheld(&self, connection: Connection, page: u64) -> &'static str {
+        if self.agent_readable_of(connection, page).is_some() {
+            READ_ONLY
+        } else {
+            NO_PAGE
+        }
     }
 
     /// The buffer of `connection`'s page `page`, if it has one by that id.
@@ -280,11 +315,17 @@ impl App {
         })
     }
 
-    /// The agents' pages and the pages lent to them, while open.
+    /// The agents' pages, the pages lent to them and those they may read, while open.
     fn agent_live_pages(&self) -> Vec<BufferId> {
         let engine = self.browser.engine.borrow();
+        let read_sites = self.browser.agent.read_sites.applied();
         (engine.pages.iter())
-            .filter(|page| (page.agent.is_some() || page.loan.is_some()) && !page.gone)
+            .filter(|page| {
+                (page.agent.is_some()
+                    || page.loan.is_some()
+                    || readable::readable(page, read_sites))
+                    && !page.gone
+            })
             .map(|page| page.buffer)
             .collect()
     }
@@ -324,6 +365,7 @@ impl App {
     /// page is left, so that the next starts in a new one.
     pub(super) fn open_agent_browsers(&mut self) {
         self.ask_to_start_browser();
+        self.read_sites_due();
         self.sync_agent_sites();
         self.open_agent_views();
         self.loans_due();
@@ -481,6 +523,9 @@ impl App {
 
 /// What a refusal says of a page that is not the agent's.
 const NO_PAGE: &str = "no page of yours has that id: see browser_pages";
+
+/// What an act on a page of the person's that agents only read is told (ADR 0293).
+const READ_ONLY: &str = "the person's page: agents may read it and take its picture, as their [browser] agent_read_sites lets, but not act on it, open anything in it or close it; ask the person to lend it (a on the page)";
 
 /// What a `browser_open` in a lent page is told.
 const LENT_OPEN: &str = "the person lent you this page: it opens no address of yours; open a page of your own with browser_open and no page";

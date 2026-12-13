@@ -2325,7 +2325,14 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   `browser-lend-page`, `Person`, after a `y` that names the agent and says it acts as them and
   sees what the page shows), to one connection, for one host and port: the loan ends when the
   page's main frame shows another, when the agent leaves or the channel stops, when the page
-  closes, at a restart and when the person ends it. On a lent page the agent acts in the
+  closes, at a restart and when the person ends it. Besides loans, every connection may read,
+  and take the picture of, the person's pages on the sites `[browser] agent_read_sites` lists
+  (ADR 0293), never act on them: the setting applies only from oso's start, from a file no group
+  can change, and only what the person said `y` to at a start, kept in `browser/read-sites` (the
+  same kind of file as `browser/agent-sites`); a later change only narrows it. An agent that
+  writes files as the person can write that record too, so it saves a question and is no lock.
+  Such a page's tree gives no field's value, its picture shows what the person typed, its text
+  is untrusted, and each read is a row in `*Browser log*` naming the agent. On a lent page the agent acts in the
   person's request context, with their cookies; it opens no address there and does not close
   the page, its tree gives no field's value, and it fills no password field nor one whose
   `autocomplete` names a payment card's part. Its picture shows what the page shows, values

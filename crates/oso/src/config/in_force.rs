@@ -60,6 +60,12 @@ pub struct Changes {
     pub spaces_off: bool,
     /// What to say of a changed `[spaces] enabled`, which applies from the next start.
     pub spaces_later: Option<String>,
+    /// `[browser] agent_read_sites` as the file gives it now, on the launch's look, none from
+    /// a file a group can change, or on a later one that changed it: the app applies the
+    /// launch's once the person said `y`, and of a later one only what narrows it (ADR 0293).
+    pub read_sites: Option<Vec<String>>,
+    /// What to say of `[browser] agent_read_sites` at the launch: not applied.
+    pub read_sites_refused: Option<String>,
 }
 
 /// Whether sessions oso hosts may start sessions without asking, and how many each, as
@@ -93,7 +99,7 @@ impl AgentStarts {
 
 /// What a launch's look applies of the settings that widen what agents may do and apply only
 /// from oso's start: what an agent's restart would apply (ADR 0230).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LaunchOnly {
     /// `[agent-channel] start`, from a file no group can change.
     pub channel_start: bool,
@@ -101,6 +107,9 @@ pub struct LaunchOnly {
     pub starts: AgentStarts,
     /// `[sessions] agents_restart_without_asking`, from a file no group can change.
     pub restarts: bool,
+    /// `[browser] agent_read_sites`, from a file no group can change (ADR 0293): what the
+    /// person is asked about at the start, if it is wider than what they said `y` to.
+    pub read_sites: Vec<String>,
 }
 
 impl LaunchOnly {
@@ -114,6 +123,11 @@ impl LaunchOnly {
                 ..starts
             },
             restarts: in_force.sessions.agents_restart_without_asking && !group_writes,
+            read_sites: if group_writes {
+                Vec::new()
+            } else {
+                in_force.agent_read_sites.clone()
+            },
         }
     }
 
@@ -134,6 +148,15 @@ impl LaunchOnly {
         if self.restarts != next.restarts {
             let on = next.restarts;
             changed.push(format!("[sessions] agents_restart_without_asking = {on}"));
+        }
+        if self.read_sites != next.read_sites {
+            let sites: Vec<String> = (next.read_sites.iter())
+                .map(|site| format!("\"{site}\""))
+                .collect();
+            changed.push(format!(
+                "[browser] agent_read_sites = [{}]",
+                sites.join(", ")
+            ));
         }
         changed
     }
@@ -254,6 +277,10 @@ pub struct InForce {
     /// `[browser] agent_sites`: the hosts an agent's pages may load (ADR 0206, B6a); none
     /// unless listed.
     pub agent_sites: Vec<String>,
+    /// `[browser] agent_read_sites`: the sites whose pages of the person's agents may read
+    /// unlent (ADR 0293); none unless listed. Applied only from oso's start, once the person
+    /// said `y`; a later look only narrows what applies.
+    pub agent_read_sites: Vec<String>,
     /// `[browser] start`: whether CEF starts ahead of the first page ("Starting ahead"); `None`
     /// leaves it to whether the browser was used lately. Read while oso is idle, so that a
     /// change applies at once.
@@ -319,6 +346,7 @@ impl InForce {
                 .collect(),
             brave_sites: Vec::new(),
             agent_sites: Vec::new(),
+            agent_read_sites: Vec::new(),
             browser_start: None,
         }
     }
@@ -393,6 +421,8 @@ impl InForce {
                 .unwrap_or(compiled.browser_extensions),
             brave_sites: (settings.browser.brave_sites.clone()).unwrap_or(compiled.brave_sites),
             agent_sites: (settings.browser.agent_sites.clone()).unwrap_or(compiled.agent_sites),
+            agent_read_sites: (settings.browser.agent_read_sites.clone())
+                .unwrap_or(compiled.agent_read_sites),
             browser_start: settings.browser.start.or(compiled.browser_start),
         }
     }
@@ -427,6 +457,7 @@ impl InForce {
         };
         let (agent_starts, agent_starts_later) = self.agent_starts(before, look, name);
         let (agent_restarts, agent_restarts_later) = self.agent_restarts(before, look, name);
+        let (read_sites, read_sites_refused) = self.read_sites(before, look, name);
         // The state at oso's start; a later change never switches the frame under the person,
         // and a restart's state carries its own (ADR 0194).
         let enabled = self.spaces.enabled();
@@ -451,7 +482,32 @@ impl InForce {
             agent_restarts_later,
             spaces_off,
             spaces_later,
+            read_sites,
+            read_sites_refused,
         }
+    }
+
+    /// `[browser] agent_read_sites` on this look (ADR 0293): the launch's, none from a file a
+    /// group can change, which is said; a later look's only if it changed it, for the app to
+    /// narrow what applies by.
+    fn read_sites(
+        &self,
+        before: &Self,
+        look: Look,
+        name: &str,
+    ) -> (Option<Vec<String>>, Option<String>) {
+        let now = &self.agent_read_sites;
+        if look.launch {
+            if !now.is_empty() && look.group_writes {
+                let refused = format!(
+                    "{name}: [browser] agent_read_sites not applied: other users in a group can \
+                     change it"
+                );
+                return (Some(Vec::new()), Some(refused));
+            }
+            return (Some(now.clone()), None);
+        }
+        ((*now != before.agent_read_sites).then(|| now.clone()), None)
     }
 
     /// Whether agents restart oso without asking, decided at the launch's look only and never
@@ -599,6 +655,7 @@ mod tests {
                 browser_extensions: vec!["ublock-origin-lite".to_owned()],
                 brave_sites: Vec::new(),
                 agent_sites: Vec::new(),
+                agent_read_sites: Vec::new(),
                 browser_start: None,
             }
         );
@@ -706,6 +763,7 @@ mod tests {
                 browser_extensions: vec!["ublock-origin-lite".to_owned()],
                 brave_sites: Vec::new(),
                 agent_sites: Vec::new(),
+                agent_read_sites: Vec::new(),
                 browser_start: None,
             }
         );
@@ -743,6 +801,8 @@ mod tests {
             agent_restarts_later: None,
             spaces_off: false,
             spaces_later: None,
+            read_sites: None,
+            read_sites_refused: None,
         };
         assert_eq!(changes(&compiled, &compiled, LATER), none);
         let off = Some(AgentStarts {
@@ -754,9 +814,44 @@ mod tests {
             Changes {
                 agent_starts: off,
                 agent_restarts: Some(false),
+                read_sites: Some(Vec::new()),
                 ..none
             }
         );
+    }
+
+    #[test]
+    fn read_sites_come_at_the_launch_never_from_a_group_s_file_and_later_only_when_changed() {
+        let before = InForce::compiled(THEMES);
+        let mut now = before.clone();
+        now.agent_read_sites = vec!["docs.rs".to_owned()];
+        let launch = changes(&now, &before, LAUNCH);
+        assert_eq!(launch.read_sites, Some(vec!["docs.rs".to_owned()]));
+        assert_eq!(launch.read_sites_refused, None);
+        let group = Look {
+            group_writes: true,
+            ..LAUNCH
+        };
+        let refused = changes(&now, &before, group);
+        assert_eq!(refused.read_sites, Some(Vec::new()));
+        assert!(
+            (refused.read_sites_refused.as_deref())
+                .is_some_and(|said| said.contains("agent_read_sites not applied")),
+            "{refused:?}"
+        );
+        assert_eq!(
+            changes(&now, &before, LATER).read_sites,
+            Some(vec!["docs.rs".to_owned()])
+        );
+        assert_eq!(changes(&now, &now, LATER).read_sites, None);
+        // What a restart would apply names it.
+        let launched = LaunchOnly::of(&before, false);
+        let next = LaunchOnly::of(&now, false);
+        assert_eq!(
+            launched.changed(&next),
+            ["[browser] agent_read_sites = [\"docs.rs\"]"]
+        );
+        assert_eq!(LaunchOnly::of(&now, true).read_sites, Vec::<String>::new());
     }
 
     #[test]
