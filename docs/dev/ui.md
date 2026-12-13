@@ -100,7 +100,8 @@ top rows take clicks as any other row does
   paper, 0.12 by default (ADR 0298). In use are the selected window, or the one beneath a
   prompt or a buffer float, and the windows of its card: a dock and its host (ADR 0170). Each
   face keeps one contrast tier under its floor; faded text and floats are not dimmed.
-- The minibuffer and completion float over the whole tiled area, whatever the layout.
+- The minibuffer, completion and buffer floats are placed in the editing area, the tiled area
+  less the browser area, whatever the layout, so none reaches a page there (ADR 0315).
 - The wheel scrolls the window under the pointer without selecting it, its gutter and
   modeline included. Over a divider, the echo area or the margins it scrolls the selected
   window, over a prompt's float the window under it, and over a float that shows a buffer,

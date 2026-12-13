@@ -451,10 +451,11 @@ pub(super) fn panes<'a>(
         content: PaneContent::Lines(rows),
         dim: 0.0,
     };
-    // A completion's panel, at the center of the tiled area (ADR 0117 step 2).
+    // A completion's panel, at the center of its anchor (ADR 0117 step 2, ADR 0315), its
+    // shadow cut to it.
     list.push(Pane {
         id: PaneId(PANEL),
-        region: editor.frame().tiled(),
+        region: editor.float_anchor(FloatFamily::Ask),
         layer: Layer::FLOAT,
         background: None,
         panel: Some(Panel {

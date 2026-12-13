@@ -14,7 +14,7 @@ use std::ops::Range;
 
 use oso_core::complete::{self, Candidates};
 use oso_core::editor::{Editor, Preview};
-use oso_core::frame::{CellRect, FloatRegions};
+use oso_core::frame::{CellRect, FloatFamily, FloatRegions};
 use oso_core::minibuffer::{self, Kind, PromptLayout};
 use oso_core::window::Screen;
 use oso_render::{
@@ -371,11 +371,11 @@ pub(super) fn panes<'a>(
     } else {
         &[]
     };
-    // The panel's pane is the window's gutter and text beneath, which its shadow stays in, as
-    // floats centre on both (ADR 0075, ADR 0097).
+    // The panel's pane is its anchor, which its shadow stays in, so it never reaches a page
+    // in the browser area (ADR 0315).
     list.push(Pane {
         id: PaneId(3),
-        region: editor.frame().tiled(),
+        region: editor.float_anchor(FloatFamily::Ask),
         layer: Layer::FLOAT,
         background: None,
         panel: Some(Panel {
