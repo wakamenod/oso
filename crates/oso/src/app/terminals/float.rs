@@ -33,6 +33,7 @@ const WINDOW_SHARE: Percent = Percent::new(30);
 
 mod several;
 mod sides;
+mod turns;
 
 pub(super) use several::Asking;
 
@@ -113,6 +114,8 @@ impl App {
             FloatAsk::WindowToggle(new) => self.float_toggle(asking(Shows::Window, false), new),
             FloatAsk::CyclePosition => self.float_cycle_position(),
             FloatAsk::Show(name) => self.float_picked(&name),
+            FloatAsk::Next => self.float_turn(true),
+            FloatAsk::Previous => self.float_turn(false),
         }
         self.list_floats();
         self.request_redraw();

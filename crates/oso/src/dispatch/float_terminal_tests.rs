@@ -1,6 +1,7 @@
 //! The floating terminal's keys through the dispatcher (ADR 0202): `` C-` `` asks the host for
-//! it from anywhere, a terminal's program never gets it, `C-M-p` moves it only while it shows,
-//! and another key of oso's hides it and does what it does beneath.
+//! it from anywhere, a terminal's program never gets it, `C-M-p` moves it and `C-c C-n` and
+//! `C-c C-p` turn to another only while it shows, and another key of oso's hides it and does
+//! what it does beneath.
 //!
 //! Must not depend on: `app`, winit or the terminal's thread; the host's part is the requests
 //! the editor holds.
@@ -107,6 +108,36 @@ fn c_m_p_in_a_terminal_not_in_the_float_goes_to_its_program() {
     let (mut dispatcher, mut editor) = in_terminal();
     send(&mut dispatcher, &mut editor, "C-M-p");
     assert_eq!(sent(&mut dispatcher, &mut editor), keys("C-M-p"));
+    assert!(float_asks(&mut dispatcher, &mut editor).is_empty());
+}
+
+/// `C-c C-n` and `C-c C-p` show the next and the previous floating terminal while the float
+/// shows one (ADR 0297), and its program gets neither key.
+#[test]
+fn c_c_c_n_and_c_c_c_p_in_the_float_ask_the_next_and_the_previous() {
+    let (mut dispatcher, mut editor, terminal) = in_float();
+    send(&mut dispatcher, &mut editor, "C-c C-n");
+    assert!(sent(&mut dispatcher, &mut editor).is_empty());
+    assert_eq!(float_asks(&mut dispatcher, &mut editor), [FloatAsk::Next]);
+    send(&mut dispatcher, &mut editor, "C-c C-p");
+    assert!(sent(&mut dispatcher, &mut editor).is_empty());
+    assert_eq!(
+        float_asks(&mut dispatcher, &mut editor),
+        [FloatAsk::Previous]
+    );
+    // Only the host shows another.
+    assert_eq!(editor.buffer_float(), Some(terminal));
+    // Another `C-c` key is still the program's.
+    send(&mut dispatcher, &mut editor, "C-c C-x");
+    assert_eq!(sent(&mut dispatcher, &mut editor), keys("C-c C-x"));
+}
+
+/// Outside the float, a terminal's `C-c C-n` and `C-c C-p` are its program's, as before.
+#[test]
+fn c_c_c_n_and_c_c_c_p_in_a_terminal_not_in_the_float_go_to_its_program() {
+    let (mut dispatcher, mut editor) = in_terminal();
+    send(&mut dispatcher, &mut editor, "C-c C-n C-c C-p");
+    assert_eq!(sent(&mut dispatcher, &mut editor), keys("C-c C-n C-c C-p"));
     assert!(float_asks(&mut dispatcher, &mut editor).is_empty());
 }
 

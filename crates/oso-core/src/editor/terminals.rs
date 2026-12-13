@@ -81,6 +81,11 @@ pub enum FloatAsk {
     WindowToggle(Option<String>),
     /// `terminal-float-find`: show the floating terminal of this name, as the prompt lists it.
     Show(String),
+    /// `terminal-float-next`: show the side's next floating terminal, in the order they were
+    /// made, in place of the one that shows, and from the last one after the first.
+    Next,
+    /// `terminal-float-previous`: as [`FloatAsk::Next`], the one before.
+    Previous,
 }
 
 impl Editor {

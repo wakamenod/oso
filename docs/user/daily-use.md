@@ -1283,6 +1283,10 @@ columns, and 62% high.
   name, `1` for `*float-terminal*`, with the one shown last first, so `` C-` `` `RET` shows it
   again. `C-~` and ``C-M-` `` ask the same way.
 - `M-x terminal-float-find` always asks.
+- `C-c C-n` and `C-c C-p` in the float show the next and the previous one in its place, in the
+  order they were made, and around. In a tiled terminal they stay the program's keys. With
+  `M-x terminal-float-next` or `terminal-float-previous`, the one in the window below the frame
+  gives way too, and with none showing, the one after or before the last one shown shows.
 - They all show at the same place, which `C-M-p` moves. When one ends, the others stay.
 - Each space has its own floating terminals, and so do spaces off. In a space, the first is
   `*float-terminal: SPACE*`, after the space's name, and the next `*float-terminal: SPACE*<2>`.

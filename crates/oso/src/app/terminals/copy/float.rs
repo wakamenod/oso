@@ -47,6 +47,14 @@ impl App {
             .map(|copying| (shown, copying.window))
     }
 
+    /// The terminal whose copy the float shows, while it shows one.
+    pub(in crate::app) fn float_copy_terminal(&self) -> Option<BufferId> {
+        let (shown, _) = self.float_copy_shown()?;
+        (self.terminals.copies.by_terminal.iter())
+            .find(|(_, copying)| copying.float && copying.buffer == Some(shown))
+            .map(|(terminal, _)| *terminal)
+    }
+
     /// Drops the floating terminal's copy once the float no longer shows it: `` C-` ``, a press
     /// outside it, or a command that left it closed the float.
     pub(super) fn drop_hidden_float_copy(&mut self) {

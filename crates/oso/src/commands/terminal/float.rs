@@ -1,8 +1,9 @@
 //! The floating terminals' commands (ADR 0202, ADR 0297), as the author's popterm: `` C-` ``
 //! shows and hides one, asking which one while several are hidden, and with `C-u` starts a new
 //! one by the name it asks for; `C-~` with a `cd`, ``C-M-` `` in a window below the frame,
-//! `C-M-p` moves the float, and `terminal-float-find` always asks. Their names, as the prompts
-//! give them, are here too.
+//! `C-M-p` moves the float, `terminal-float-find` always asks, and `terminal-float-next` and
+//! `terminal-float-previous` go through them in turn. Their names, as the prompts give them,
+//! are here too.
 //!
 //! Must not depend on: winit, the GPU, `bindings` or the host's terminals; a command asks the
 //! host through `Editor::request_terminal`, and the host lists the floating terminals for the
@@ -81,6 +82,22 @@ pub const COMMANDS: &[Command] = &[
         run: float_find,
         state: None,
     },
+    Command {
+        name: "terminal-float-next",
+        doc: "Show the next floating terminal in place of the one that shows.\n\nIt goes through this space's floating terminals, or those of spaces off, in the order they were made, and from the last to the first. One showing in the float or in the window below the frame gives way to the next there; with none showing, the one after the last one shown shows in the float. A copy that shows leaves copy mode first.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: float_next,
+        state: None,
+    },
+    Command {
+        name: "terminal-float-previous",
+        doc: "Show the previous floating terminal in place of the one that shows.\n\nAs `terminal-float-next`, in the other direction, and from the first to the last.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: float_previous,
+        state: None,
+    },
 ];
 
 fn float_toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -109,6 +126,16 @@ fn float_find(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     };
     let name = name.to_owned();
     ask(ctx, FloatAsk::Show(name))
+}
+
+fn float_next(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::super::not_in_prompt(ctx)?;
+    ask(ctx, FloatAsk::Next)
+}
+
+fn float_previous(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::super::not_in_prompt(ctx)?;
+    ask(ctx, FloatAsk::Previous)
 }
 
 /// The name `C-u`'s prompt gave, the next free number for an empty one, or none without

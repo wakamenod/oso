@@ -843,6 +843,8 @@ mod tests {
         // The floating terminal starts a shell and takes the person's keys (ADR 0202).
         "terminal-float-cycle-position",
         "terminal-float-find",
+        "terminal-float-next",
+        "terminal-float-previous",
         "terminal-float-toggle",
         "terminal-float-toggle-cd",
         "terminal-float-window-toggle",

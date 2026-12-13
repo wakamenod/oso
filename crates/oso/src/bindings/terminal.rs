@@ -15,12 +15,15 @@ pub const BINDINGS: &[(&str, &str)] = &[
 
 /// The floating terminal's keys while it shows (ADR 0202), below its terminal's, in place of
 /// the global keymap: any other key of oso's hides it and does what it does beneath, as in any
-/// buffer float (ADR 0193). `C-M-p` reaches here only while it shows.
+/// buffer float (ADR 0193). `C-M-p` reaches here only while it shows, and so do `C-c C-n` and
+/// `C-c C-p`, which show the next and the previous one in its place (ADR 0297).
 pub const FLOAT: &[(&str, &str)] = &[
     ("C-`", "terminal-float-toggle"),
     ("C-~", "terminal-float-toggle-cd"),
     ("C-M-`", "terminal-float-window-toggle"),
     ("C-M-p", "terminal-float-cycle-position"),
+    ("C-c C-n", "terminal-float-next"),
+    ("C-c C-p", "terminal-float-previous"),
 ];
 
 /// Key sequences and the commands they run, in a terminal's buffer only: ghostel's
