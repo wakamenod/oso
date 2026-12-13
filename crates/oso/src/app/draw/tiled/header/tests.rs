@@ -1,0 +1,237 @@
+//! Tests of a window's header (ADR 0300, ADR 0314): its pill, its right group and its hairline,
+//! what a narrow row drops and in which order, what a window not selected keeps, and its panes.
+//!
+//! Must not depend on: the window or the renderer; a status's layout and a frame's panes are read.
+
+use oso_core::buffer::{Buffer, Replacement};
+use oso_core::editor::{Editor, Status};
+use oso_core::frame::{FrameSize, Way, WindowLine};
+use oso_render::{Face, Layer, PaneContent};
+
+use super::{Header, header};
+use crate::app::draw::tiled::modeline::statuses_into;
+use crate::app::draw::{Cells, with_panes};
+
+fn editor(buffer: Buffer, columns: usize) -> Editor {
+    let mut editor = Editor::with_buffer(buffer);
+    editor.set_frame_size(FrameSize { rows: 10, columns });
+    editor
+}
+
+fn status_of(editor: &Editor) -> Status {
+    let mut status = Status::default();
+    editor.drawn_status_into(editor.window().id(), &mut status);
+    status
+}
+
+/// The header's text, and its spans' that are not blank, with their faces.
+fn text(header: &Header<'_>) -> String {
+    header.spans.iter().map(|span| span.text).collect()
+}
+
+fn faces<'a>(header: &Header<'a>) -> Vec<(&'a str, Face)> {
+    (header.spans.iter())
+        .filter(|span| !span.text.trim().is_empty())
+        .map(|span| (span.text, span.face))
+        .collect()
+}
+
+/// A session's buffer, selected, whose note says its usage.
+fn session(columns: usize) -> Editor {
+    let mut editor = Editor::default();
+    editor.set_frame_size(FrameSize { rows: 10, columns });
+    let id = editor.add_native_session_buffer("*claude: s*");
+    editor.show(id);
+    editor.set_mode_note(id, "ctx 3% · 7d 93% · resets 16:30".to_owned());
+    editor
+}
+
+#[test]
+fn the_pill_is_at_the_left_the_rest_at_the_right_and_a_hairline_between() {
+    let editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
+    let status = status_of(&editor);
+    let laid = header(&status, 80);
+    let text = text(&laid);
+    assert_eq!(text.chars().count(), 80, "{text:?}");
+    assert!(text.starts_with(" main.txt  Fundamental   "), "{text:?}");
+    assert!(
+        text.ends_with("   1:0 "),
+        "no UTF-8 LF, which goes without saying: {text:?}"
+    );
+    assert_eq!(laid.pill, (1, "main.txt  Fundamental".len()));
+    assert_eq!(laid.pill_face, Face::Modeline);
+    // A blank from each group either side of it.
+    let start = 1 + laid.pill.1 + 2;
+    assert_eq!(laid.hairline, Some((start, 80 - start - "1:0 ".len() - 1)));
+    assert_eq!(
+        faces(&laid),
+        [
+            ("main.txt", Face::Modeline),
+            ("Fundamental", Face::Prompt),
+            ("1:0", Face::Text),
+        ]
+    );
+}
+
+#[test]
+fn an_encoding_other_than_utf_8_lf_is_said() {
+    let editor = editor(Buffer::from_bytes("dos.txt", b"a\r\nb\r\n"), 80);
+    let status = status_of(&editor);
+    let laid = header(&status, 80);
+    assert!(
+        text(&laid).ends_with("   1:0  UTF-8 CRLF "),
+        "{:?}",
+        text(&laid)
+    );
+}
+
+#[test]
+fn a_modified_buffer_has_its_mark_in_the_pill() {
+    let mut editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
+    let id = editor.window().buffer();
+    let edit = Replacement {
+        range: 0..0,
+        text: "a",
+    };
+    editor.apply_edits(id, &[edit]).unwrap();
+    let status = status_of(&editor);
+    let laid = header(&status, 80);
+    assert!(
+        text(&laid).starts_with(" ● main.txt  Fundamental "),
+        "{:?}",
+        text(&laid)
+    );
+    assert_eq!(laid.pill, (1, "● main.txt  Fundamental".chars().count()));
+}
+
+/// The right group's parts go first, then the mode, then the position; the name never.
+#[test]
+fn a_narrow_row_drops_the_mode_then_the_position_and_keeps_the_name() {
+    let editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
+    let status = status_of(&editor);
+    let shown = |columns| {
+        let laid = header(&status, columns);
+        let text = text(&laid);
+        assert!(
+            text.chars().count() <= columns.max(6),
+            "{columns}: {text:?}"
+        );
+        text.split_whitespace()
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shown(28), ["main.txt", "Fundamental", "1:0"]);
+    assert_eq!(shown(27), ["main.txt", "1:0"], "the mode first");
+    assert_eq!(shown(15), ["main.txt", "1:0"]);
+    assert_eq!(shown(14), ["main.txt"], "then the position");
+    assert_eq!(shown(11), ["main.txt"], "the name never");
+    assert_eq!(
+        shown(10),
+        ["ma….txt"],
+        "then it is cut in its middle, its extension kept"
+    );
+    assert_eq!(shown(2), ["…xt"], "to three cells at least");
+}
+
+/// A note is cut at its end before the mode drops (ADR 0314).
+#[test]
+fn a_session_s_note_is_cut_at_its_end_before_the_mode_drops() {
+    let editor = session(100);
+    let status = status_of(&editor);
+    let full = text(&header(&status, 100));
+    assert!(
+        full.ends_with("   1:0  ctx 3% · 7d 93% · resets 16:30 "),
+        "{full:?}"
+    );
+    let cut = text(&header(&status, 45));
+    assert!(cut.ends_with("Session  1:0  ctx 3% · 7d 9… "), "{cut:?}");
+    assert_eq!(cut.chars().count(), 45);
+    let narrow = text(&header(&status, 25));
+    assert!(
+        !narrow.contains("Session") && !narrow.contains("ctx"),
+        "{narrow:?}"
+    );
+    assert!(
+        narrow.contains("*claude: s*") && narrow.ends_with("1:0 "),
+        "{narrow:?}"
+    );
+}
+
+/// A session's toned usage keeps its severity's face in the note.
+#[test]
+fn a_session_s_toned_usage_keeps_its_face() {
+    let mut editor = session(100);
+    let id = editor.window().buffer();
+    let back = " · resets 16:30".len().."7d 93% · resets 16:30".len();
+    editor.set_mode_note_tone(id, Some((back, oso_core::diagnostic::Severity::Error)));
+    let status = status_of(&editor);
+    let laid = header(&status, 100);
+    assert!(
+        faces(&laid).contains(&("7d 93%", Face::DiagnosticError)),
+        "{:?}",
+        faces(&laid)
+    );
+}
+
+/// A window not selected keeps its pill, the mode in it, its warnings and its error and warning
+/// counts only (ADR 0314), on the float's face.
+#[test]
+fn a_window_not_selected_keeps_its_pill_and_drops_its_position() {
+    let mut editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
+    let first = editor.window().id();
+    editor.split_window(Way::Across, false).unwrap();
+    let mut status = Status::default();
+    editor.select_window(editor.frame().windows()[1].0);
+    editor.drawn_status_into(first, &mut status);
+    assert!(!status.selected);
+    let laid = header(&status, 40);
+    assert_eq!(laid.pill_face, Face::Float);
+    assert_eq!(
+        faces(&laid),
+        [("main.txt", Face::Float), ("Fundamental", Face::Prompt)],
+        "no position: {:?}",
+        text(&laid)
+    );
+}
+
+/// The header's panes: the pill and the hairline in the tiled layer, under its text, which has
+/// no background of its own (ADR 0300).
+#[test]
+fn a_header_draws_its_pill_and_hairline_under_its_text() {
+    let mut editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
+    editor.set_window_line(WindowLine::Header);
+    let mut statuses = Vec::new();
+    statuses_into(&editor, &mut statuses);
+    let row = editor.frame().regions(editor.window().id()).unwrap().header;
+    assert_eq!(row.row, 0);
+    let drawn = with_panes(&editor, &statuses, &mut Cells::default(), |panes| {
+        (panes.iter())
+            .filter(|pane| pane.region.row == row.row && pane.region.rows == 1)
+            .map(|pane| {
+                let what = match pane.content {
+                    PaneContent::Pill(face) => format!("pill {face:?}"),
+                    PaneContent::Rule { ink, above, below } => {
+                        format!("rule {ink:?} {above:?} {below:?}")
+                    }
+                    PaneContent::MarkedLines(_) => "text".to_owned(),
+                    _ => "other".to_owned(),
+                };
+                (what, pane.layer, pane.region.column, pane.background)
+            })
+            .collect::<Vec<_>>()
+    });
+    let start = 1 + "main.txt  Fundamental".len() + 2;
+    assert_eq!(
+        drawn,
+        [
+            ("pill Modeline".to_owned(), Layer::TILED, 1, None),
+            (
+                "rule Divider Text Text".to_owned(),
+                Layer::TILED,
+                start,
+                None
+            ),
+            ("text".to_owned(), Layer(Layer::TILED.0 + 1), 0, None),
+        ]
+    );
+}

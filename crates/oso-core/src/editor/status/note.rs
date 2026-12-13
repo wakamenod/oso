@@ -63,6 +63,8 @@ fn fit(status: &mut Status, note: Option<Range<usize>>, others: usize, columns: 
     if others + MIN_NAME_CELLS > columns {
         let before = text_cells(&status.state);
         status.state.replace_range(..start, "");
+        // The mode went with what was before the note.
+        status.state_at = super::state::StateAt::default();
         if let Some((toned, _)) = &mut status.state_tone {
             *toned = toned.start - start..toned.end - start;
         }

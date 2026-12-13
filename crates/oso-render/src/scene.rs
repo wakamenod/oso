@@ -53,15 +53,15 @@ mod rules;
 mod shaping;
 mod text_pane;
 
-use boxes::{draw_divider, draw_edge, fill_cursor, line_width, outline, pane_cursor};
+use boxes::{draw_shapes, fill_cursor, line_width, outline, pane_cursor};
 
 use highlight::{CellRows, RowFaces};
-use image_pane::{draw_icons, draw_image};
+use image_pane::draw_image;
 use labels::{Covered, Keys, Over};
 use lines::{draw_line_pane, draw_lines};
-use marks::{Fade, draw_signs};
+use marks::Fade;
 
-use rules::{between, draw_rule, draw_rules};
+use rules::{between, draw_rules};
 pub(crate) use shaping::RowWork;
 use shaping::Shaping;
 use text_pane::{draw_text_pane, preedit_lines};
@@ -504,6 +504,7 @@ fn draw_pane<G: GlyphSource>(
         }
         PaneContent::Divider
         | PaneContent::Edge(_)
+        | PaneContent::Pill(_)
         | PaneContent::Signs(_)
         | PaneContent::Rule { .. }
         | PaneContent::Icons(_) => draw_shapes(draws, pane, &unscrolled, metrics),
@@ -550,28 +551,6 @@ fn draw_behind(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: Cel
     draw_panel(draws, pane, metrics);
     if !matches!(&pane.content, PaneContent::Text(_)) {
         draw_rules(draws, pane, layout, metrics);
-    }
-}
-
-/// Draws a pane whose content has no text in `layout`: shapes, or a list's icons.
-fn draw_shapes(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: CellMetrics) {
-    match pane.content {
-        PaneContent::Divider => draw_divider(draws, layout, pane.region),
-        PaneContent::Edge(face) => draw_edge(draws, (layout, metrics), pane.region, face),
-        PaneContent::Signs(signs) => {
-            draw_signs(draws, signs, (layout, pane.rows.screen()), pane.region);
-        }
-        PaneContent::Icons(icons) => draw_icons(draws, icons, layout, pane.region),
-        PaneContent::Rule { ink, above, below } => {
-            let faces = [above, ink, below];
-            draw_rule(draws, (layout, pane.layer), pane.region, faces, metrics);
-        }
-        PaneContent::Text(_)
-        | PaneContent::Lines(_)
-        | PaneContent::MarkedLines(_)
-        | PaneContent::Masked(_)
-        | PaneContent::Grid(_)
-        | PaneContent::Image(_) => {}
     }
 }
 

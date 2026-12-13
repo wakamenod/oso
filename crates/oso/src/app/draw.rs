@@ -193,6 +193,7 @@ pub(super) fn with_frame<R>(
         behind: &spans.2,
         labels: &spans.3,
         modelines: &rows.0,
+        status_rows: &spans.0,
         gutters: &rows.1,
         statuses,
         placeholders: (&hints, &hint_lines),
@@ -1125,6 +1126,7 @@ mod tests {
                         }
                         PaneContent::Divider => "divider".to_owned(),
                         PaneContent::Edge(face) => format!("edge {face:?}"),
+                        PaneContent::Pill(face) => format!("pill {face:?}"),
                         PaneContent::Rule { .. } => "rule".to_owned(),
                         PaneContent::Masked(_) => String::new(),
                         PaneContent::Grid(_) => "grid".to_owned(),
@@ -1154,8 +1156,8 @@ mod tests {
         let [left, right] = [first, second].map(|id| *editor.regions(id).unwrap());
         let ids: Vec<_> = panes.iter().map(|pane| pane.0.0).collect();
         // The texts, the selected one's last, then the gutters, the modelines, the divider and
-        // the echo area. Each window has twelve ids, the others for what is drawn in some alone.
-        assert_eq!(ids, [28, 16, 17, 29, 18, 30, 19, ECHO.0]);
+        // the echo area. Each window has fourteen ids, the others for what is drawn in some alone.
+        assert_eq!(ids, [30, 16, 17, 31, 18, 32, 19, ECHO.0]);
         assert_eq!(panes[0].1, right.text);
         assert_eq!(panes[0].3, "Hollow", "the other");
         assert_eq!(panes[1].1, left.text);
@@ -1178,7 +1180,7 @@ mod tests {
         // Deleted, the first gives its cells to the second, which keeps its ids.
         editor.delete_window().unwrap();
         let ids: Vec<_> = split_panes(&editor).iter().map(|pane| pane.0.0).collect();
-        assert_eq!(ids, [28, 29, 30, ECHO.0]);
+        assert_eq!(ids, [30, 31, 32, ECHO.0]);
     }
 
     /// With cards, side by side windows are parted by their edges, and no divider (ADR 0298).
@@ -1222,7 +1224,7 @@ mod tests {
         let panes = split_panes(&editor);
         let tiled: Vec<_> = panes.iter().filter(|pane| pane.0.0 >= 16).collect();
         // The window the prompt came from, the first, has its text last.
-        assert_eq!((tiled[0].0.0, tiled[1].0.0), (28, 16));
+        assert_eq!((tiled[0].0.0, tiled[1].0.0), (30, 16));
         assert_eq!(tiled[0].3, "Hollow");
         assert_eq!(tiled[1].3, "Hollow");
         assert_eq!(tiled[4].2, Some(Face::ModelineInactive));

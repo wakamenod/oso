@@ -391,7 +391,10 @@ fn a_recent_files_name_whose_mark_joins_its_space_is_cut_as_it_is_drawn() {
         .map(|cluster| cluster.cells)
         .sum();
     assert!(cells <= 80, "{modeline}");
-    assert!(status.name.ends_with("n…  "), "{:?}", status.name);
+    // Cut in its middle, as a buffer's name is (ADR 0300).
+    let name = &status.name;
+    let cut = name.contains('…') && name.starts_with("%% \u{1e023}") && name.ends_with("n  ");
+    assert!(cut, "{name:?}");
 }
 
 #[test]

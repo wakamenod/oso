@@ -1,5 +1,6 @@
 //! Tests of a card's edge (ADR 0298): one rounded outline just outside its pane's cells, in its
-//! face's foreground, with no fill and no shadow.
+//! face's foreground, with no fill and no shadow; and a header's pill (ADR 0300), a filled box
+//! the row high.
 //!
 //! Must not depend on: `capture`, `paint` or a font backend; a fake text system shapes.
 
@@ -45,4 +46,26 @@ fn an_edge_in_another_face_takes_that_face_s_colour() {
     );
     let colours: Vec<_> = scene.rounded().iter().map(|r| r.outline).collect();
     assert_eq!(colours, [theme().foreground(Face::PaneEdge)]);
+}
+
+#[test]
+fn a_header_s_pill_fills_its_row_and_reaches_past_its_cells_across() {
+    let mut scene = Scene::new(LIMITS, theme());
+    let pill = pane(
+        4,
+        rect(1, 2, 1, 4),
+        Layer::TILED.0,
+        PaneContent::Pill(Face::Modeline),
+    );
+    build(&mut scene, &[pill], &mut FakeAtlas::default());
+    let [rounded] = scene.rounded() else {
+        panic!("{:?}", scene.rounded());
+    };
+    // Its cells are at x 28 and y 28, 40 x 20 px; 6 points round to 8 px across, and its corners'
+    // 5 to 6.
+    assert_eq!(rounded.rect, [20.0, 28.0, 56.0, 20.0]);
+    assert_eq!(rounded.radii, [6.0; 4]);
+    assert_eq!(rounded.fill, theme().background(Face::Modeline));
+    assert_eq!((rounded.outline, rounded.shadow), ([0.0; 4], [0.0; 4]));
+    assert_eq!(rounded.bounds, [20.0, 28.0, 76.0, 48.0], "kept to its row");
 }

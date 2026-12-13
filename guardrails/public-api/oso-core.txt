@@ -5867,6 +5867,23 @@ impl core::fmt::Display for oso_core::editor::SoleWindow
 pub fn oso_core::editor::SoleWindow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::SoleWindow
 impl core::marker::StructuralPartialEq for oso_core::editor::SoleWindow
+pub struct oso_core::editor::StateSplit<'a>
+pub oso_core::editor::StateSplit::after: &'a str
+pub oso_core::editor::StateSplit::before: &'a str
+pub oso_core::editor::StateSplit::encoding: &'a str
+pub oso_core::editor::StateSplit::mode: &'a str
+pub oso_core::editor::StateSplit::note: [(&'a str, core::option::Option<oso_core::diagnostic::Severity>); 3]
+impl<'a> core::clone::Clone for oso_core::editor::StateSplit<'a>
+pub fn oso_core::editor::StateSplit<'a>::clone(&self) -> oso_core::editor::StateSplit<'a>
+impl<'a> core::cmp::Eq for oso_core::editor::StateSplit<'a>
+impl<'a> core::cmp::PartialEq for oso_core::editor::StateSplit<'a>
+pub fn oso_core::editor::StateSplit<'a>::eq(&self, &oso_core::editor::StateSplit<'a>) -> bool
+impl<'a> core::default::Default for oso_core::editor::StateSplit<'a>
+pub fn oso_core::editor::StateSplit<'a>::default() -> oso_core::editor::StateSplit<'a>
+impl<'a> core::fmt::Debug for oso_core::editor::StateSplit<'a>
+pub fn oso_core::editor::StateSplit<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for oso_core::editor::StateSplit<'a>
+impl<'a> core::marker::StructuralPartialEq for oso_core::editor::StateSplit<'a>
 pub struct oso_core::editor::Status
 pub oso_core::editor::Status::agent: &'static str
 pub oso_core::editor::Status::agent_connected: bool
@@ -5890,7 +5907,9 @@ pub oso_core::editor::Status::waits: alloc::string::String
 pub oso_core::editor::Status::warnings: alloc::string::String
 impl oso_core::editor::Status
 pub fn oso_core::editor::Status::count_parts(&self) -> [(&str, oso_core::diagnostic::Severity); 3]
+pub fn oso_core::editor::Status::name_parts(&self) -> (&str, &str)
 pub fn oso_core::editor::Status::state_parts(&self) -> [(&str, core::option::Option<oso_core::diagnostic::Severity>); 3]
+pub fn oso_core::editor::Status::state_split(&self) -> oso_core::editor::StateSplit<'_>
 impl oso_core::editor::Status
 pub fn oso_core::editor::Status::echo_warnings(&self) -> &str
 pub fn oso_core::editor::Status::modeline(&self) -> alloc::string::String
@@ -7488,6 +7507,7 @@ pub const oso_core::minibuffer::VERBS: [&str; 2]
 pub fn oso_core::minibuffer::annotation_column<'a>(impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>, usize) -> usize
 pub fn oso_core::minibuffer::candidate_row(&str, &str, &str, usize, usize) -> oso_core::minibuffer::CandidateRow
 pub fn oso_core::minibuffer::cells_of(&str) -> usize
+pub fn oso_core::minibuffer::cut_middle(&str, usize) -> core::option::Option<(&str, &str)>
 pub fn oso_core::minibuffer::cut_to(&str, usize) -> (&str, &'static str)
 pub fn oso_core::minibuffer::fit_message(&str, usize) -> (&str, &'static str)
 pub fn oso_core::minibuffer::layout(oso_core::frame::CellRect, &str, oso_core::minibuffer::Kind, core::option::Option<&str>) -> oso_core::minibuffer::PromptLayout

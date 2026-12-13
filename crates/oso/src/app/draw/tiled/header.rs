@@ -1,0 +1,522 @@
+//! A tiled window's header (ADR 0300, ADR 0314): its status row at its top, as spans in fixed
+//! places, and where its pill and its hairline go.
+//!
+//! Must not depend on: key presses or commands; a frame only reads the editor's state.
+//!
+//! - **Left:** the warnings, then the pill: the modified mark (`●`, or `%` while read-only, as
+//!   the lock waits for its picture), the name and the mode, dimmed.
+//! - **Right:** the frame's marks, the position, the language server and its counts, a note
+//!   (a terminal's title, a session's usage), what waits for the person, the project, the
+//!   space, the encoding unless it is `UTF-8 LF`, and `Def`, two blanks between them.
+//! - **Between:** a hairline, over the blanks the two groups leave.
+//! - **A narrow row** drops the encoding, what waits, the space, the project, the note (cut at
+//!   its end first), the mode, the server's state and the position, in that order. The
+//!   warnings, the pill's name and mark, the counts and the frame's marks stay.
+//! - **A window not selected** keeps its warnings, its pill and its error and warning counts.
+
+use oso_core::display_map::text_clusters;
+use oso_core::editor::{ServerFace, Status};
+use oso_core::frame::{CellRect, WindowRegions};
+use oso_core::minibuffer::{cells_of, cut_middle};
+use oso_core::window::WindowId;
+use oso_render::{Bands, Face, Layer, MarkedLines, Pane, PaneContent, PaneRows, Rules, Span};
+
+use super::Looks;
+use super::ids::{Part, pane_id};
+use super::modeline::{MODELINE_SPANS, modeline_spans};
+
+/// The header's text, over its pill and its hairline.
+const OVER_TILED: Layer = Layer(Layer::TILED.0 + 1);
+
+/// A window's status row: its modeline's spans, or its header's when the row is at its top
+/// (ADR 0300).
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a frame keeps its rows in room it reuses; a box would allocate a header a frame"
+)]
+pub(in crate::app::draw) enum StatusRow<'a> {
+    Modeline([Span<'a>; MODELINE_SPANS]),
+    Header(Header<'a>),
+}
+
+impl<'a> StatusRow<'a> {
+    /// `status`' row in a window's `regions`.
+    pub(super) fn of(status: &'a Status, regions: &WindowRegions) -> Self {
+        if regions.header.rows > 0 && regions.header.row < regions.text.row {
+            Self::Header(header(status, regions.header.columns))
+        } else {
+            Self::Modeline(modeline_spans(status))
+        }
+    }
+
+    pub(super) fn spans(&self) -> &[Span<'a>] {
+        match self {
+            Self::Modeline(spans) => spans,
+            Self::Header(header) => &header.spans,
+        }
+    }
+}
+
+/// Pushes window `id`'s header in `region` onto `list`, its text `lines` as `header` lays them
+/// out: the pill, then the hairline, in the edges' ink with cards and the divider's without,
+/// under the text, which has no background of its own. A sessions' mark draws as an image
+/// unless `[ui] marks = "text"` (ADR 0231).
+pub(super) fn panes<'a>(
+    (id, region): (WindowId, CellRect),
+    (header, lines): (&Header<'_>, &'a [&'a [Span<'a>]]),
+    looks: Looks,
+    list: &mut Vec<Pane<'a>>,
+) {
+    let ink = if looks.pane_cards {
+        Face::PaneEdge
+    } else {
+        Face::Divider
+    };
+    if region.rows == 0 || region.columns == 0 {
+        return;
+    }
+    let pane = |part, region, layer, content| Pane {
+        id: pane_id(id, part),
+        region,
+        layer,
+        background: None,
+        panel: None,
+        bands: Bands::NONE,
+        rules: Rules::NONE,
+        rows: PaneRows::Grid,
+        content,
+        dim: 0.0,
+    };
+    let cells = |(column, columns): (usize, usize)| CellRect {
+        column: region.column + column,
+        columns: columns.min(region.columns.saturating_sub(column)),
+        rows: 1,
+        ..region
+    };
+    let pill = cells(header.pill);
+    if pill.columns > 0 {
+        let content = PaneContent::Pill(header.pill_face);
+        list.push(pane(Part::Pill, pill, Layer::TILED, content));
+    }
+    if let Some(hairline) = header.hairline.map(cells) {
+        let content = PaneContent::Rule {
+            ink,
+            above: Face::Text,
+            below: Face::Text,
+        };
+        list.push(pane(Part::Hairline, hairline, Layer::TILED, content));
+    }
+    let marks = if looks.marks_as_text {
+        &[][..]
+    } else {
+        HEADER_MARKS
+    };
+    let content = PaneContent::MarkedLines(MarkedLines { lines, marks });
+    list.push(pane(Part::Modeline, region, OVER_TILED, content));
+}
+
+/// How many spans a header is drawn in: each in its place, empty where it says nothing.
+pub(super) const HEADER_SPANS: usize = AT_SEGMENTS + SEGMENTS * PER_SEGMENT;
+
+/// The spans of [`Header::spans`] that begin with a sessions' mark, as the modeline's do: each
+/// its row and its index.
+const HEADER_MARKS: &[(usize, usize)] = &[(0, AT_WAITING), (0, AT_DONE)];
+
+/// Blanks to fill the row between the groups with, cut to the cells they take.
+const BLANKS: &str = concat!(
+    "                                                                ",
+    "                                                                ",
+    "                                                                ",
+    "                                                                ",
+);
+
+/// The gap between two segments of the right group, and the pill's name and mode.
+const GAP: &str = "  ";
+
+/// What a cut note ends with, and what stands for a cut name's middle.
+const CUT: &str = "…";
+
+/// The cells a name keeps at least when it is cut: a cell of each end and the cut.
+const MIN_NAME_CELLS: usize = 3;
+
+/// The encoding that goes without saying (ADR 0300, Q3).
+const DEFAULT_ENCODING: &str = "UTF-8 LF";
+
+/// The places of the spans: the left group, the blanks between, then the right group.
+const AT_WARNINGS: usize = 0;
+const AT_LEAD: usize = 1;
+const AT_MARK: usize = 2;
+const AT_NAME: usize = 3;
+const AT_MODE_GAP: usize = 4;
+const AT_MODE: usize = 5;
+const AT_TRAIL: usize = 6;
+const AT_BETWEEN: usize = 7;
+const AT_AGENT: usize = 8;
+const AT_WAITING: usize = 10;
+const AT_DONE: usize = 11;
+/// The right group's segments from here on, each its spans and the gap after them.
+const AT_SEGMENTS: usize = 12;
+const PER_SEGMENT: usize = SEGMENT_SPANS + 1;
+
+/// The spans a segment of the right group takes at most: a note's three parts and its cut.
+const SEGMENT_SPANS: usize = 4;
+
+/// The right group's segments.
+const SEGMENTS: usize = 10;
+/// Where the note is among them.
+const NOTE_AT: usize = 3;
+
+/// The ranks of the segments in the order a narrow row drops them, from the first (ADR 0300);
+/// 0 never drops.
+const ENCODING: u8 = 1;
+const WAITS: u8 = 2;
+const SPACE: u8 = 3;
+const PROJECT: u8 = 4;
+const NOTE: u8 = 5;
+const MODE: u8 = 6;
+const SERVER: u8 = 7;
+const POSITION: u8 = 8;
+
+/// `span` again: a [`Span`] is not `Copy`.
+fn again<'a>(span: &Span<'a>) -> Span<'a> {
+    Span {
+        text: span.text,
+        face: span.face,
+    }
+}
+
+/// `N` empty spans in `face`.
+fn blank<'a, const N: usize>(face: Face) -> [Span<'a>; N] {
+    std::array::from_fn(|_| Span { text: "", face })
+}
+
+/// A segment of the right group: its spans, and its rank in the order a narrow row drops them.
+struct Segment<'a> {
+    spans: [Span<'a>; SEGMENT_SPANS],
+    rank: u8,
+}
+
+impl Segment<'_> {
+    /// The cells its spans take.
+    fn cells(&self) -> usize {
+        self.spans.iter().map(|span| cells_of(span.text)).sum()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.spans.iter().all(|span| span.text.is_empty())
+    }
+}
+
+/// A header laid out in a row of its cells.
+pub(in crate::app::draw) struct Header<'a> {
+    pub(super) spans: [Span<'a>; HEADER_SPANS],
+    /// The pill's cells from the row's left edge: its first column and how many it takes.
+    pub(super) pill: (usize, usize),
+    /// The pill's face, whose background fills it.
+    pub(super) pill_face: Face,
+    /// The hairline's cells from the row's left edge, if there is room for one.
+    pub(super) hairline: Option<(usize, usize)>,
+}
+
+/// `status`'s header in a row of `columns` cells.
+pub(super) fn header(status: &Status, columns: usize) -> Header<'_> {
+    let span = |text, face| Span { text, face };
+    let (name_face, plain) = if status.selected {
+        (Face::Modeline, Face::Text)
+    } else {
+        (Face::Float, Face::Prompt)
+    };
+    let warnings = status.warnings.trim_end();
+    let (marker, name) = status.name_parts();
+    let mark = mark_of(marker);
+    let frame = frame_marks(status);
+    let frame_cells: usize = frame.iter().map(|span| cells_of(span.text)).sum();
+    let mut segments = right_group(status, plain);
+    let mut mode = status.state_split().mode;
+    let mut name_cells = cells_of(name);
+    let left = |mode: &str, name_cells: usize| {
+        let warnings = cells_of(warnings) + usize::from(!warnings.is_empty());
+        let mode = if mode.is_empty() {
+            0
+        } else {
+            GAP.len() + cells_of(mode)
+        };
+        (warnings, cells_of(mark) + name_cells + mode)
+    };
+    // Two blanks at least between the groups: the pill's after it, and one more.
+    let width = |segments: &[Segment<'_>], mode: &str, name_cells: usize| {
+        let (warnings, pill) = left(mode, name_cells);
+        warnings + 1 + pill + 2 + frame_cells + right_cells(segments)
+    };
+    // Drop what does not fit, the lowest rank first.
+    for rank in ENCODING..=POSITION {
+        if width(&segments, mode, name_cells) <= columns {
+            break;
+        }
+        match rank {
+            MODE => mode = "",
+            NOTE => {
+                let note = std::mem::replace(&mut segments[NOTE_AT].spans, blank(plain));
+                let room = columns.saturating_sub(width(&segments, mode, name_cells) + GAP.len());
+                if note.iter().any(|span| !span.text.is_empty()) && room >= 2 {
+                    segments[NOTE_AT].spans = cut(&note, room, plain);
+                }
+            }
+            _ => (segments.iter_mut())
+                .filter(|segment| segment.rank == rank)
+                .for_each(|segment| segment.spans = blank(plain)),
+        }
+    }
+    // Then the name is cut in its middle, its extension kept (ADR 0300), but to a cell or
+    // two; the mode has gone by then, so its spans take the cut and the name's end.
+    let over = width(&segments, mode, name_cells).saturating_sub(columns);
+    let cut_name = cut_middle(name, name_cells.saturating_sub(over).max(MIN_NAME_CELLS));
+    let (name, end) = cut_name.unwrap_or((name, ""));
+    if cut_name.is_some() {
+        name_cells = cells_of(name) + 1 + cells_of(end);
+    }
+    let mut spans: [Span<'_>; HEADER_SPANS] = blank(plain);
+    let (warnings_cells, pill_cells) = left(mode, name_cells);
+    let pill = (
+        mark,
+        name,
+        if cut_name.is_some() {
+            (CUT, end)
+        } else {
+            ("", mode)
+        },
+    );
+    place_left(&mut spans, (warnings, pill), (name_face, plain));
+    for (at, mark) in (AT_AGENT..=AT_DONE).zip(frame) {
+        spans[at] = mark;
+    }
+    place(&mut spans, &segments, plain);
+    let left_cells = warnings_cells + 1 + pill_cells + 1;
+    let between = columns.saturating_sub(left_cells + frame_cells + right_cells(&segments));
+    spans[AT_BETWEEN] = span(&BLANKS[..between.min(BLANKS.len())], plain);
+    Header {
+        spans,
+        pill: (warnings_cells + 1, pill_cells),
+        pill_face: name_face,
+        // The hairline keeps a blank from each group.
+        hairline: (between >= 3).then(|| (left_cells + 1, between - 2)),
+    }
+}
+
+/// The pill's mark for a status's `marker`, as Emacs's: `●` once modified, and `%` while
+/// read-only, until the lock has its picture (ADR 0300).
+fn mark_of(marker: &str) -> &'static str {
+    match marker {
+        "**" => "● ",
+        "%%" => "% ",
+        "%*" => "%● ",
+        _ => "",
+    }
+}
+
+/// Puts the left group into its places in `spans`: `warnings`, then the pill's mark, name and
+/// mode, the name in `name_face` and the mode dimmed; or, for a name cut in its middle, the cut
+/// and the name's end where the mode goes.
+fn place_left<'a>(
+    spans: &mut [Span<'a>; HEADER_SPANS],
+    (warnings, (mark, name, (cut, rest))): (&'a str, (&'a str, &'a str, (&'a str, &'a str))),
+    (name_face, plain): (Face, Face),
+) {
+    let span = |text, face| Span { text, face };
+    spans[AT_WARNINGS] = span(warnings, Face::Warning);
+    spans[AT_LEAD] = span(if warnings.is_empty() { " " } else { "  " }, plain);
+    spans[AT_MARK] = span(mark, name_face);
+    spans[AT_NAME] = span(name, name_face);
+    if !cut.is_empty() {
+        spans[AT_MODE_GAP] = span(cut, name_face);
+        spans[AT_MODE] = span(rest, name_face);
+    } else if !rest.is_empty() {
+        spans[AT_MODE_GAP] = span(GAP, name_face);
+        spans[AT_MODE] = span(rest, Face::Prompt);
+    }
+    spans[AT_TRAIL] = span(" ", plain);
+}
+
+/// The cells the right group's segments take, two blanks between them and one after the last.
+fn right_cells(segments: &[Segment<'_>]) -> usize {
+    let shown = segments.iter().filter(|segment| !segment.is_empty());
+    let (count, cells) = shown.fold((0, 0), |(count, cells), segment| {
+        (count + 1, cells + segment.cells())
+    });
+    if count == 0 {
+        0
+    } else {
+        cells + GAP.len() * (count - 1) + 1
+    }
+}
+
+/// `note`'s spans cut at their end to `room` cells, [`CUT`] last, a cluster whole.
+fn cut<'a>(
+    note: &[Span<'a>; SEGMENT_SPANS],
+    room: usize,
+    plain: Face,
+) -> [Span<'a>; SEGMENT_SPANS] {
+    let mut left = room - 1;
+    let mut spans = blank(plain);
+    for (at, span) in note.iter().enumerate() {
+        let cells = cells_of(span.text);
+        if cells <= left {
+            spans[at] = again(span);
+            left -= cells;
+            continue;
+        }
+        let end = (text_clusters(span.text, 0))
+            .take_while(|cluster| cluster.column + cluster.cells <= left)
+            .last()
+            .map_or(0, |cluster| cluster.offset + cluster.text.len());
+        spans[at] = Span {
+            text: &span.text[..end],
+            face: span.face,
+        };
+        spans[(at + 1).min(SEGMENT_SPANS - 1)] = Span {
+            text: CUT,
+            face: plain,
+        };
+        break;
+    }
+    spans
+}
+
+/// Puts `segments` into their places in `spans`, two blanks after each but the last shown,
+/// which gets one.
+fn place<'a>(spans: &mut [Span<'a>; HEADER_SPANS], segments: &[Segment<'a>], plain: Face) {
+    let last = segments.iter().rposition(|segment| !segment.is_empty());
+    for (at, segment) in segments.iter().enumerate() {
+        let start = AT_SEGMENTS + at * PER_SEGMENT;
+        for (place, span) in spans[start..].iter_mut().zip(&segment.spans) {
+            *place = again(span);
+        }
+        let gap = match last {
+            _ if segment.is_empty() => "",
+            Some(last) if last == at => " ",
+            _ => GAP,
+        };
+        spans[start + SEGMENT_SPANS] = Span {
+            text: gap,
+            face: plain,
+        };
+    }
+}
+
+/// The frame's marks: `Agent`, a dictation's, and the sessions' that need the person or are
+/// done, each with its gap, as the modeline draws them (ADR 0085, ADR 0121, ADR 0175).
+fn frame_marks(status: &Status) -> [Span<'_>; 4] {
+    let agent = if status.agent_connected {
+        Face::Warning
+    } else {
+        Face::Prompt
+    };
+    let dictation = if status.dictation.starts_with('●') {
+        Face::Dictation
+    } else {
+        Face::Prompt
+    };
+    let sessions = &status.sessions[..];
+    let (waiting, done) = sessions.split_at(sessions.find('●').unwrap_or(sessions.len()));
+    [
+        Span {
+            text: status.agent,
+            face: agent,
+        },
+        Span {
+            text: status.dictation,
+            face: dictation,
+        },
+        Span {
+            text: waiting,
+            face: Face::SessionAlert,
+        },
+        Span {
+            text: done,
+            face: Face::SessionDone,
+        },
+    ]
+}
+
+/// The right group's segments, in their order, each in its faces and with no blank at either
+/// end. A window not selected keeps only its error and warning counts (ADR 0314).
+fn right_group<'a>(status: &'a Status, plain: Face) -> [Segment<'a>; SEGMENTS] {
+    let none = || Span {
+        text: "",
+        face: plain,
+    };
+    let one = |text: &'a str, face, rank| Segment {
+        spans: [
+            Span {
+                text: text.trim(),
+                face,
+            },
+            none(),
+            none(),
+            none(),
+        ],
+        rank,
+    };
+    let [errors, warnings, information] = status.count_parts().map(|(text, severity)| Span {
+        text,
+        face: super::severity_face(severity).unwrap_or(plain),
+    });
+    if !status.selected {
+        return std::array::from_fn(|at| match at {
+            2 => trimmed([again(&errors), again(&warnings), none(), none()], 0),
+            _ => Segment {
+                spans: blank(plain),
+                rank: 0,
+            },
+        });
+    }
+    let split = status.state_split();
+    let server = match status.lsp_face {
+        ServerFace::Dim => Face::Prompt,
+        ServerFace::Plain => plain,
+        ServerFace::Warning => Face::Warning,
+    };
+    let [a, toned, c] = split.note.map(|(text, severity)| Span {
+        text,
+        face: severity.and_then(super::severity_face).unwrap_or(plain),
+    });
+    let encoding = split.encoding.trim();
+    let encoding = if encoding == DEFAULT_ENCODING {
+        ""
+    } else {
+        encoding
+    };
+    [
+        one(split.before, plain, POSITION),
+        one(&status.lsp, server, SERVER),
+        trimmed([errors, warnings, information, none()], 0),
+        trimmed([a, toned, c, none()], NOTE),
+        one(&status.waits, Face::Prompt, WAITS),
+        one(&status.project, plain, PROJECT),
+        one(status.restricted, Face::Prompt, PROJECT),
+        one(&status.space, Face::Prompt, SPACE),
+        one(encoding, plain, ENCODING),
+        one(split.after, plain, 0),
+    ]
+}
+
+/// A segment of `spans`, with no blank before its first text nor after its last.
+fn trimmed<'a>(mut spans: [Span<'a>; SEGMENT_SPANS], rank: u8) -> Segment<'a> {
+    if let Some(first) = spans.iter_mut().find(|span| !span.text.trim().is_empty()) {
+        first.text = first.text.trim_start();
+    }
+    if let Some(last) = spans
+        .iter_mut()
+        .rev()
+        .find(|span| !span.text.trim().is_empty())
+    {
+        last.text = last.text.trim_end();
+    }
+    for span in spans.iter_mut().filter(|span| span.text.trim().is_empty()) {
+        span.text = "";
+    }
+    Segment { spans, rank }
+}
+
+#[cfg(test)]
+mod tests;
