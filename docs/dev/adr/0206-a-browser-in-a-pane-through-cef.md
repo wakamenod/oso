@@ -11,7 +11,8 @@
   Chromium's shared database deleted with its records (the author, 2026-12-06, "Chromium's own
   records"); a page's address in its modeline, which narrows V5 to the buffer's name (the
   author, 2026-12-07, "A page's address in its modeline"); FedCM blocked for the whole profile
-  (the author, 2026-12-07, "FedCM")
+  (the author, 2026-12-07, "FedCM"); Chromium's copy of the app at each start turned off (the
+  author, 2026-12-13, "Chromium's copy of `oso.app`")
 - Date: 2026-11-30
 
 ## Context
@@ -3801,3 +3802,29 @@ every profile oso's browser uses.
 - **Not reported upstream** for now (the author, 2026-12-07). Should CEF fix its Alloy tab, or
   Chromium check the window, the block can go, with a check that the chooser shows.
 
+
+### Chromium's copy of `oso.app`
+
+A permission given in System Settings to programs oso runs, such as Screen & System Audio
+Recording, did not stay, and the "oso" row there had a generic icon (macOS 26). The author's
+decision (2026-12-13, through the orchestrator): Chromium's copy is turned off.
+
+- **The cause:** at each start of the browser process, Chromium's `CodeSignCloneManager`
+  (`chrome/browser/mac/code_sign_clone_manager.mm`, crbug.com/338582873) copies the app with
+  `clonefile`, as `oso.app.bundle` in a new directory under the per-user
+  `/private/var/folders/…/X/<bundle id>.code_sign_clone/`, and makes the copy's main executable
+  a hard link to the running one. The running oso's executable then has two names: `lsof` gave
+  first the installed path, then the copy's, for one process; after `just install`, only the
+  copy's is left. TCC names the responsible app by that path, and `tccd` logged that
+  LaunchServices refused the copy as an app (OSStatus -10811). Only a clean quit deletes a copy,
+  so they also piled up: dozens in two weeks, about 19 GB. How `oso-restart` starts the next
+  instance is not the cause: any start makes a copy.
+- **The fix:** `MacAppCodeSignClone` in the `--disable-features` of `handlers::process`, checked
+  by a unit test. Chromium declares `BASE_FEATURE(kMacAppCodeSignClone,
+  base::FEATURE_ENABLED_BY_DEFAULT)`, and the two-argument form names a feature after its
+  identifier without the `k` (`base/feature.h`); branch 7339 spells out `"MacAppCodeSignClone"`.
+- **The cost:** between an install that replaces `oso.app` and the restart, the running oso's
+  on-disk signature no longer matches its code. Chromium's own check of it already fails
+  without effect (B0, -67030).
+- **By hand:** the copies made so far, and the System Settings row recorded under one, which
+  is removed with "−" before the permission is given again.

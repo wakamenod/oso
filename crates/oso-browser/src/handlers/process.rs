@@ -81,7 +81,11 @@ const MOCK_KEYCHAIN: &str = "use-mock-keychain";
 /// Bluetooth (ADR 0206, "Bluetooth"), and WebUSB and WebHID reach devices oso's browser has no
 /// use for (ADR 0206, "Devices and the local network"). The rest reach Google with no page
 /// asking (ADR 0206, "What CEF reaches on its own"): a preconnect to the default search engine,
-/// the network time query, and AI Mode's eligibility check.
+/// the network time query, and AI Mode's eligibility check. `MacAppCodeSignClone` is
+/// Chromium's copy of `oso.app` at each start, whose main executable is a hard link to the
+/// running one: macOS then names the running oso by that throwaway copy, so a permission given
+/// to what oso runs lands on it and does not stay, and a copy left by an oso that did not quit
+/// cleanly stays until a reboot (ADR 0206, "Chromium's copy of `oso.app`").
 const DISABLED_FEATURES: &[&str] = &[
     "MediaRouter",
     "DialMediaRouteProvider",
@@ -91,6 +95,7 @@ const DISABLED_FEATURES: &[&str] = &[
     "PreconnectToSearch",
     "NetworkTimeServiceQuerying",
     "AimEnabled",
+    "MacAppCodeSignClone",
 ];
 
 /// The page APIs oso takes out of Blink: Web Bluetooth, and digital credentials, whose
@@ -441,6 +446,15 @@ mod tests {
         }
         let webrtc = "LocalNetworkAccessChecksWebRTC";
         assert!(names_of("enable-features").contains(&webrtc));
+    }
+
+    #[test]
+    fn chromium_makes_no_copy_of_the_app() {
+        // ADR 0206, "Chromium's copy of `oso.app`": the feature's name, which Chromium derives
+        // from `kMacAppCodeSignClone`, is off, and nothing turns it on.
+        let clone = "MacAppCodeSignClone";
+        assert!(names_of("disable-features").contains(&clone));
+        assert!(!names_of("enable-features").contains(&clone));
     }
 
     #[test]
