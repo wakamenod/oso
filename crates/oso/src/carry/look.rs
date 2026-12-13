@@ -101,19 +101,83 @@ pub(super) fn parse_float_at(state: &Map<String, Value>) -> Option<String> {
     (at.len() <= MAX_FLOAT_AT).then(|| at.to_owned())
 }
 
-/// Adds to the exported `state` the buffer's name of the floating terminal shown last
-/// (ADR 0297), which the prompt lists first.
-pub(crate) fn add_float_last(state: &mut Value, name: &str) {
-    state["float_last"] = json!(name);
+/// Adds to the exported `state` each side's floating terminal shown last (ADR 0297), which
+/// the prompt lists first: the side's key and the buffer's name.
+pub(crate) fn add_float_last(state: &mut Value, lasts: &[(String, String)]) {
+    let lasts: Vec<Value> = (lasts.iter())
+        .map(|(side, name)| json!({ "side": side, "name": name }))
+        .collect();
+    state["float_last"] = Value::Array(lasts);
 }
 
-/// The longest name of the floating terminal shown last a state is read with: a buffer's name
-/// is at most this long.
+/// The longest buffer's name or side's key of a floating terminal shown last a state is read
+/// with.
 const MAX_FLOAT_LAST: usize = 1024;
 
-/// The buffer's name of the floating terminal the state says showed last (ADR 0297): a string
-/// no longer than a buffer's name, else none, as it never refuses a restart.
-pub(super) fn parse_float_last(state: &Map<String, Value>) -> Option<String> {
-    let name = state.get("float_last")?.as_str()?;
-    (name.len() <= MAX_FLOAT_LAST).then(|| name.to_owned())
+/// The most sides a state's `float_last` is read for.
+const MAX_FLOAT_LASTS: usize = 256;
+
+/// Each side's floating terminal the state says showed last (ADR 0297), by the side's key and
+/// the buffer's name; an empty key for the side in front, as a state that named one name gave
+/// it. What is not read so is left out, as it never refuses a restart.
+pub(super) fn parse_float_last(state: &Map<String, Value>) -> Vec<(String, String)> {
+    let short = |text: &str| text.len() <= MAX_FLOAT_LAST;
+    match state.get("float_last") {
+        Some(Value::String(name)) if short(name) => vec![(String::new(), name.clone())],
+        Some(Value::Array(lasts)) => (lasts.iter().take(MAX_FLOAT_LASTS))
+            .filter_map(|last| {
+                let side = last.get("side")?.as_str().filter(|side| short(side))?;
+                let name = last.get("name")?.as_str().filter(|name| short(name))?;
+                Some((side.to_owned(), name.to_owned()))
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::{add_float_last, parse_float_last};
+
+    fn read(state: &Value) -> Vec<(String, String)> {
+        parse_float_last(state.as_object().unwrap())
+    }
+
+    #[test]
+    fn each_side_s_floating_terminal_shown_last_reads_back() {
+        let lasts = vec![
+            ("plain".to_owned(), "*float-terminal*<2>".to_owned()),
+            (
+                "0123456789abcdef0123456789abcdef".to_owned(),
+                "*float-terminal: a*".to_owned(),
+            ),
+        ];
+        let mut state = json!({});
+        add_float_last(&mut state, &lasts);
+        assert_eq!(read(&state), lasts);
+    }
+
+    #[test]
+    fn one_name_is_the_side_in_front_s_and_what_is_not_read_is_left_out() {
+        // As a state that named one name gave it.
+        let state = json!({ "float_last": "*float-terminal*" });
+        assert_eq!(
+            read(&state),
+            [(String::new(), "*float-terminal*".to_owned())]
+        );
+        let state = json!({ "float_last": [
+            { "side": "plain" },
+            { "side": 3, "name": "x" },
+            { "side": "none", "name": "y".repeat(1025) },
+            { "side": "none", "name": "*float-terminal*" },
+        ] });
+        assert_eq!(
+            read(&state),
+            [("none".to_owned(), "*float-terminal*".to_owned())]
+        );
+        assert!(read(&json!({ "float_last": 7 })).is_empty());
+        assert!(read(&json!({})).is_empty());
+    }
 }

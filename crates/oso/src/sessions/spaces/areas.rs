@@ -73,14 +73,8 @@ impl Spaces {
     }
 
     /// Whether `side` is the side in front, as [`Self::area_side`] would say, with no copy: the
-    /// host asks after every event.
-    #[cfg_attr(
-        not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")),
-        expect(
-            dead_code,
-            reason = "only a build with the browser keeps the sides' widths"
-        )
-    )]
+    /// host asks after every event, for the sides' widths and their floating terminals
+    /// (ADR 0297).
     pub fn is_area_side(&self, side: &AreaSide) -> bool {
         let current = || self.current.and_then(|at| self.spaces.get(at));
         match side {

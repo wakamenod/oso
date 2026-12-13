@@ -102,9 +102,11 @@ impl App {
         let buffer = self.editor.add_terminal_buffer(&terminal.name);
         // One whose session did not come back still runs its `claude`: `terminal` never
         // switches to it (ADR 0156).
-        // A floating terminal's comes back as one, each of them (ADR 0202, ADR 0297).
+        // A floating terminal's comes back as one, each of them (ADR 0202, ADR 0297); its side
+        // is known once the spaces are (`resolve_carried_floats`).
         if terminal.float && terminal.is_shell() {
             self.terminals.map.add_float(buffer);
+            (self.terminals.float_carried).insert(buffer, terminal.float_side.clone());
         } else if terminal.is_shell() {
             self.terminals.map.add_shell(buffer);
         } else {

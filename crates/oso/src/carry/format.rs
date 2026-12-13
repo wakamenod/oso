@@ -116,8 +116,9 @@ pub struct State {
     /// Where the floating terminal showed, by its name, if the state said (ADR 0202). One this
     /// build does not know is the app's to leave.
     pub float_at: Option<String>,
-    /// The buffer's name of the floating terminal shown last, if the state said (ADR 0297).
-    pub float_last: Option<String>,
+    /// Each side's floating terminal shown last, by the side's key and the buffer's name; an
+    /// empty key for the side in front (ADR 0297).
+    pub float_last: Vec<(String, String)>,
     /// Whether agents' restarts ask, as `agent-restarts-ask` left them (ADR 0230).
     pub agent_restarts_ask: bool,
     /// The session whose restart of oso this is, if an agent's (ADR 0230).

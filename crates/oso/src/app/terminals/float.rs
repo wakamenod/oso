@@ -32,6 +32,7 @@ const LEAST_COLUMNS: usize = 100;
 const WINDOW_SHARE: Percent = Percent::new(30);
 
 mod several;
+mod sides;
 
 pub(super) use several::Asking;
 
@@ -129,17 +130,22 @@ impl App {
     /// terminal, and the window selected before it. One that shows another buffer since is an
     /// ordinary window.
     fn float_window(&self) -> Option<(WindowId, WindowId)> {
-        let (split, before) = self.terminals.float_window?;
+        if self.terminals.float_window.is_empty() {
+            return None;
+        }
+        let (split, before) = *self.terminals.float_window.get(&self.float_side())?;
         let shows = (self.editor.window_by_id(split))
             .is_some_and(|window| self.terminals.map.is_float(window.buffer()));
         (shows && self.editor.frame().regions(split).is_some()).then_some((split, before))
     }
 
-    /// Forgets the split window once it shows another buffer or is gone: it is an ordinary
-    /// window from then on, which no key of the floating terminal's deletes.
+    /// Forgets the side in front's split window once it shows another buffer or is gone: it
+    /// is an ordinary window from then on, which no key of the floating terminal's deletes.
+    /// Another side's is out of the frame with its tree, and kept (ADR 0297).
     pub(super) fn forget_float_window(&mut self) {
-        if self.terminals.float_window.is_some() && self.float_window().is_none() {
-            self.terminals.float_window = None;
+        if !self.terminals.float_window.is_empty() && self.float_window().is_none() {
+            let side = self.float_side();
+            self.terminals.float_window.remove(&side);
         }
     }
 
@@ -150,14 +156,29 @@ impl App {
     /// float while it shows a terminal's copy leaves copy mode (ADR 0268).
     fn float_toggle(&mut self, asking: Asking, new: Option<String>) {
         let hid = self.hide_floats();
+        let base = self.float_base();
         if let Some(name) = new {
-            return self.float_start(asking, &commands_float::buffer_name(&name));
+            let name = commands_float::buffer_name(&base, &name);
+            // Another side's, or a buffer that is none, may have the name (ADR 0297, Q10).
+            if self
+                .editor
+                .buffers()
+                .any(|(_, buffer)| buffer.name() == name)
+            {
+                return self
+                    .editor
+                    .message(format!("A buffer is named {name} already"));
+            }
+            return self.float_start(asking, &name);
         }
         if hid {
             return;
         }
         match self.live_floats()[..] {
-            [] => self.float_start(asking, commands_float::NAME),
+            [] => {
+                let name = self.free_float_name(&base);
+                self.float_start(asking, &name);
+            }
             [id] => self.float_show(asking, id),
             _ => self.ask_which_float(asking),
         }
@@ -243,9 +264,9 @@ impl App {
                 self.close_float_window(split, before);
             }
         }
-        if self.terminals.float_last == Some(id) {
-            self.terminals.float_last = None;
-        }
+        self.terminals.float_last.retain(|_, last| *last != id);
+        self.terminals.float_sides.remove(&id);
+        self.terminals.float_carried.remove(&id);
         self.editor.kill_buffer(id);
         // Dropping it hangs it up; its thread finishes on its own.
         drop(self.terminals.map.retain(|kept| kept != id));
@@ -285,7 +306,8 @@ impl App {
         }
         let (window, _) = self.float_shown()?;
         self.terminals.map.selected(id, window);
-        self.terminals.float_last = Some(id);
+        let side = self.float_side();
+        self.terminals.float_last.insert(side, id);
         Some(window)
     }
 
@@ -297,8 +319,11 @@ impl App {
             Ok(split) => {
                 self.editor.show(id);
                 self.terminals.map.selected(id, split);
-                self.terminals.float_window = Some((split, before));
-                self.terminals.float_last = Some(id);
+                let side = self.float_side();
+                self.terminals
+                    .float_window
+                    .insert(side.clone(), (split, before));
+                self.terminals.float_last.insert(side, id);
                 Some(split)
             }
             Err(too_small) => {
@@ -310,7 +335,8 @@ impl App {
 
     /// Deletes the split window, and selects the window selected before it again.
     fn close_float_window(&mut self, split: WindowId, before: WindowId) {
-        self.terminals.float_window = None;
+        let side = self.float_side();
+        self.terminals.float_window.remove(&side);
         self.editor.select_window(split);
         if let Err(sole) = self.editor.delete_window() {
             self.editor.message(sole.to_string());
@@ -331,6 +357,9 @@ impl App {
         let project = self.terminal_project();
         let id = self.editor.add_terminal_buffer(name);
         self.terminals.map.add_float(id);
+        // The side in front's from now on, as long as it runs (ADR 0297).
+        let side = self.float_side();
+        self.terminals.float_sides.insert(id, side);
         // It stands where it starts until its program says otherwise (ADR 0141).
         if let Some(cwd) = &cwd {
             self.editor.set_buffer_directory(id, cwd.clone());

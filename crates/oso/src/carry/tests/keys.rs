@@ -71,7 +71,10 @@ pub(super) fn every_key() -> Value {
     add_natives(&mut state, &editor, scratch);
     add_native_carried(&mut state);
     add_float_at(&mut state, "bottom");
-    add_float_last(&mut state, "*float-terminal*<2>");
+    add_float_last(
+        &mut state,
+        &[("plain".to_owned(), "*float-terminal*<2>".to_owned())],
+    );
     add_agent_restarts(&mut state, true, Some("work"));
     // The reviews, which `export` adds from the editor's.
     add_reviews(&mut state);
@@ -246,7 +249,8 @@ fn add_terminal(state: &mut Value) {
         char_mode: true,
         session: Some(session),
         shell: Some(false),
-        float: false,
+        float: true,
+        float_side: Some("plain".to_owned()),
     })
     .unwrap();
     terminals::add(state, vec![entry], 4300, &[4000]);

@@ -18,6 +18,7 @@ buffers[].text: baseline binary bom changed_on_disk item line_ending own_spellin
 buffers[].text.baseline: file location
 buffers[].text.baseline.file: before_epoch identity len mode nanos secs
 buffers[].text.save_over: before_epoch identity len mode nanos secs
+float_last[]: name side
 frame: height width x y
 histories[]: item lengths name
 icons[]: height host rgba width
@@ -36,7 +37,7 @@ native_windows[]: composer id windows
 reviews[]: ask root scope slot windows
 reviews[].scope: base baseline from kind number revision to
 state: agent_restarts area areas buffers electric_indent electric_pair export float_at float_last follows font_lock frame generation histories icons items kills layout native_carried native_remote_off native_resumes native_windows order pending_keys pid reviews selected spaces terminals theme version visual_aids windows
-terminals[]: agent_reads char_mode columns encoding float item name pid rows session shell started
+terminals[]: agent_reads char_mode columns encoding float float_side item name pid rows session shell started
 terminals[].session: baseline bridge changed directory id launched_as name origin parent pinned root
 terminals[].session.bridge: pid started
 visual_aids: current_line flash line_numbers whitespace

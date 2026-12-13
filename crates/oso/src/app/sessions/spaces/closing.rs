@@ -100,10 +100,9 @@ impl App {
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         let pages = self.close_space_pages(&id);
         #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
-        let pages = {
-            let _ = id;
-            0
-        };
+        let pages = 0;
+        // Its floating terminals go on as ordinary terminals (ADR 0297, Q11).
+        self.space_floats_closed(&id);
         for &key in &idle {
             if quietly {
                 self.stop_quietly(key);

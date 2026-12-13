@@ -46,8 +46,11 @@ pub struct TerminalState {
     /// Whether it runs the person's shell, which `terminal` may switch to (ADR 0156); `None`
     /// in a state from before, which says only whether it ran a session.
     pub shell: Option<bool>,
-    /// Whether it is the floating terminal's (ADR 0202); false in a state from before.
+    /// Whether it is a floating terminal's (ADR 0202); false in a state from before.
     pub float: bool,
+    /// The side a floating terminal belongs to, by its key (ADR 0297): a space's id, `plain`
+    /// or `none`. None in a state from before, or one too long to be a side's key.
+    pub float_side: Option<String>,
 }
 
 impl TerminalState {
@@ -124,6 +127,7 @@ pub fn entry(terminal: &TerminalState) -> Result<Value, String> {
         "session": session,
         "shell": terminal.shell,
         "float": terminal.float,
+        "float_side": terminal.float_side,
     }))
 }
 
@@ -219,8 +223,16 @@ fn parse_entry(entry: &Map<String, Value>, items: &mut Items) -> Result<Terminal
             Some(_) => return Err("a terminal's shell is not a boolean".into()),
         },
         float: switch(entry, "float")?,
+        // Never refused: what it says is a hint, as an unknown side is (ADR 0297).
+        float_side: (entry.get("float_side").and_then(Value::as_str))
+            .filter(|key| key.len() <= MAX_SIDE_KEY)
+            .map(str::to_owned),
     })
 }
+
+/// The longest side's key a floating terminal's `float_side` is read with: a space's id is 32
+/// hex digits.
+const MAX_SIDE_KEY: usize = 64;
 
 fn parse_session(session: &Map<String, Value>) -> Result<SessionState, String> {
     // A session's id is 36 characters (ADR 0121); the app reads it as one.
@@ -396,6 +408,7 @@ mod tests {
             }),
             shell,
             float: false,
+            float_side: None,
         }
     }
 
@@ -477,6 +490,23 @@ mod tests {
         assert!(!parsed(json!([entry.clone()])).unwrap()[0].float);
         entry["float"] = json!("yes");
         assert!(parsed(json!([entry])).unwrap_err().contains("float"));
+    }
+
+    /// A floating terminal's side reads back (ADR 0297); one that is no string, or too long to
+    /// be a side's key, reads as none and refuses nothing.
+    #[test]
+    fn a_floating_terminal_s_side_reads_back_and_refuses_nothing() {
+        let written = TerminalState {
+            float: true,
+            float_side: Some("0123456789abcdef0123456789abcdef".into()),
+            ..terminal(false)
+        };
+        let mut entry = entry(&written).unwrap();
+        assert_eq!(parsed(json!([entry.clone()])).unwrap(), vec![written]);
+        for odd in [json!(3), json!("x".repeat(65)), json!(null)] {
+            entry["float_side"] = odd;
+            assert_eq!(parsed(json!([entry.clone()])).unwrap()[0].float_side, None);
+        }
     }
 
     #[test]

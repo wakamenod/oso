@@ -210,6 +210,14 @@ fn text_and_an_input_method_s_commit_in_the_float_go_to_its_program_and_keep_it(
     assert_eq!(editor.buffer(file).unwrap().text().to_string(), before);
 }
 
+/// Gives the side in front's floating terminals' names, as the host lists them.
+fn list(editor: &mut Editor, names: &[&str]) {
+    let items: std::sync::Arc<[oso_core::complete::Candidate]> = (names.iter())
+        .map(|name| oso_core::complete::Candidate::new(*name, "", ""))
+        .collect();
+    editor.set_listed(crate::commands::terminal::float::LIST, items);
+}
+
 #[test]
 fn c_u_on_each_key_asks_a_new_floating_terminal_s_name_offering_the_next_number() {
     for (key, made) in [
@@ -218,7 +226,7 @@ fn c_u_on_each_key_asks_a_new_floating_terminal_s_name_offering_the_next_number(
         ("C-M-`", FloatAsk::WindowToggle),
     ] {
         let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", ""));
-        editor.add_terminal_buffer("*float-terminal*");
+        list(&mut editor, &["1"]);
         let mut dispatcher = Dispatcher::new();
         send(&mut dispatcher, &mut editor, &format!("C-u {key}"));
         let label = editor.prompt().map(|prompt| prompt.label().to_owned());
@@ -250,9 +258,10 @@ fn c_u_on_each_key_asks_a_new_floating_terminal_s_name_offering_the_next_number(
 }
 
 #[test]
-fn a_name_taken_or_with_an_angle_bracket_starts_nothing() {
+fn a_name_the_side_has_or_with_an_angle_bracket_starts_nothing() {
     let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", ""));
-    editor.add_terminal_buffer("*float-terminal*<build>");
+    // The side in front's list, as the host gives it, has one named `build`.
+    list(&mut editor, &["build"]);
     let mut dispatcher = Dispatcher::new();
     send(&mut dispatcher, &mut editor, "C-u C-` b u i l d RET");
     assert!(float_asks(&mut dispatcher, &mut editor).is_empty());

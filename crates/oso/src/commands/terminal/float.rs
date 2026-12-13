@@ -14,7 +14,8 @@
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{Editor, FloatAsk, TerminalRequest};
 
-/// The first floating terminal's buffer's name, whose name in the prompts is `1`.
+/// The first floating terminal's buffer's name with spaces off or no space, whose name in the
+/// prompts is `1`.
 pub(crate) const NAME: &str = "*float-terminal*";
 
 /// The list the host keeps of the floating terminals by their names, the last one shown first,
@@ -29,7 +30,7 @@ const NEW_HISTORY: &str = "float-terminal-name";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "terminal-float-toggle",
-        doc: "Show a floating terminal, or hide the one that shows.\n\nA floating terminal shows in a float over the windows: 62% of the frame wide, at least 100 columns, and 62% high, at the top, the center or the bottom. With none, it starts `*float-terminal*`, a shell as `terminal` starts one; with one, it shows it; with several, it asks which one, the last one shown first. With a prefix argument, it always starts a new one, asking for its name: `RET` takes the next free number, and `build` names it `*float-terminal*<build>`. Hidden, a floating terminal's program keeps running. Its keys go to its program as in any terminal; another key of oso's hides it and does what it does in the window beneath. Once its shell ends, its buffer goes and the echo area says how it ended.",
+        doc: "Show a floating terminal, or hide the one that shows.\n\nA floating terminal shows in a float over the windows: 62% of the frame wide, at least 100 columns, and 62% high, at the top, the center or the bottom. Each space has its own floating terminals, and so do spaces off. With none, it starts `*float-terminal*`, or in a space `*float-terminal: SPACE*`, a shell as `terminal` starts one; with one, it shows it; with several, it asks which one, the last one shown first. With a prefix argument, it always starts a new one, asking for its name: `RET` takes the next free number, and `build` names it `*float-terminal*<build>`. A space's close leaves its floating terminals running as ordinary terminals. Hidden, a floating terminal's program keeps running. Its keys go to its program as in any terminal; another key of oso's hides it and does what it does in the window beneath. Once its shell ends, its buffer goes and the echo area says how it ended.",
         args: ArgSpec::TextOnPrefix {
             prompt: NEW_PROMPT,
             history: NEW_HISTORY,
@@ -70,7 +71,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "terminal-float-find",
-        doc: "Show the floating terminal named, asking which one.\n\nThe prompt lists the floating terminals by their names, `1` for `*float-terminal*` and `build` for `*float-terminal*<build>`, the last one shown first, each with the directory it stands in. The one picked shows in the float, or where the key that asked showed it.",
+        doc: "Show the floating terminal named, asking which one.\n\nThe prompt lists this space's floating terminals, or those of spaces off, by their names, `1` for `*float-terminal*` and `build` for `*float-terminal*<build>`, the last one shown first, each with the directory it stands in. The one picked shows in the float, or where the key that asked showed it.",
         args: ArgSpec::Listed {
             list: LIST,
             prompt: "Floating terminal: ",
@@ -111,7 +112,7 @@ fn float_find(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 /// The name `C-u`'s prompt gave, the next free number for an empty one, or none without
-/// `C-u`. Refuses a name no floating terminal can take.
+/// `C-u`. Refuses a name no floating terminal can take, and one the side in front's list has.
 fn new_name(ctx: &Ctx<'_>) -> Result<Option<String>, CommandError> {
     super::super::not_in_prompt(ctx)?;
     let Some(typed) = ctx.answer() else {
@@ -124,10 +125,9 @@ fn new_name(ctx: &Ctx<'_>) -> Result<Option<String>, CommandError> {
     if let Some(why) = refused(&name) {
         return Err(CommandError::new(why));
     }
-    if taken(ctx.editor, &buffer_name(&name)) {
+    if listed(ctx.editor, &name) {
         return Err(CommandError::new(format!(
-            "A buffer is named {} already",
-            buffer_name(&name)
+            "A floating terminal is named {name} already"
         )));
     }
     Ok(Some(name))
@@ -139,26 +139,41 @@ fn ask(ctx: &mut Ctx<'_>, ask: FloatAsk) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// The buffer's name of the floating terminal named `name` in the prompts: `1` is
-/// `*float-terminal*`, and any other is `*float-terminal*<name>`.
-pub(crate) fn buffer_name(name: &str) -> String {
+/// The base of a floating terminal's buffer's name in a space named `space` (ADR 0297, Q10),
+/// or with spaces off or no space: `*float-terminal: SPACE*`, or `*float-terminal*`. Control
+/// characters in the space's name are left out.
+pub(crate) fn base_name(space: Option<&str>) -> String {
+    match space {
+        Some(space) => {
+            let space: String = space.chars().filter(|c| !c.is_control()).collect();
+            format!("*float-terminal: {space}*")
+        }
+        None => NAME.to_owned(),
+    }
+}
+
+/// The buffer's name of the floating terminal named `name` in the prompts, on a side whose
+/// base is `base` ([`base_name`]): `1` is the base itself, and any other is `base<name>`.
+pub(crate) fn buffer_name(base: &str, name: &str) -> String {
     match name {
-        "1" => NAME.to_owned(),
-        name => format!("{NAME}<{name}>"),
+        "1" => base.to_owned(),
+        name => format!("{base}<{name}>"),
     }
 }
 
 /// The name in the prompts of the floating terminal whose buffer is named `buffer`: what
 /// [`buffer_name`] made it from, else the whole name, renamed since.
 pub(crate) fn short_name(buffer: &str) -> &str {
-    if buffer == NAME {
-        return "1";
+    if !buffer.starts_with(NAME.trim_end_matches('*')) {
+        return buffer;
     }
-    (buffer.strip_prefix(NAME))
-        .and_then(|rest| rest.strip_prefix('<'))
-        .and_then(|rest| rest.strip_suffix('>'))
-        .filter(|name| refused(name).is_none())
-        .unwrap_or(buffer)
+    if let Some(rest) = buffer.strip_suffix('>')
+        && let Some((_, name)) = rest.rsplit_once("*<")
+        && refused(name).is_none()
+    {
+        return name;
+    }
+    if buffer.ends_with('*') { "1" } else { buffer }
 }
 
 /// Why no floating terminal can be named `name`, if none can.
@@ -172,16 +187,18 @@ fn refused(name: &str) -> Option<&'static str> {
     }
 }
 
-/// Whether a buffer is named `name`.
-fn taken(editor: &Editor, name: &str) -> bool {
-    editor.buffers().any(|(_, buffer)| buffer.name() == name)
+/// Whether the side in front's list, as the host gave it, has a floating terminal named
+/// `name`.
+fn listed(editor: &Editor, name: &str) -> bool {
+    (editor.listed_candidates(LIST).iter()).any(|candidate| candidate.text() == name)
 }
 
-/// The least number from 1 up that names no buffer yet, as `C-u`'s prompt offers it.
+/// The least number from 1 up that no floating terminal in the side in front's list is named,
+/// as `C-u`'s prompt offers it.
 pub(crate) fn next_free(editor: &Editor) -> String {
     (1_u64..)
         .map(|number| number.to_string())
-        .find(|name| !taken(editor, &buffer_name(name)))
+        .find(|name| !listed(editor, name))
         .unwrap_or_default()
 }
 
@@ -203,19 +220,30 @@ pub(crate) fn listed_in_given_order(list: &str) -> bool {
 mod tests {
     use oso_core::editor::Editor;
 
-    use super::{buffer_name, next_free, refused, short_name};
+    use oso_core::complete::Candidate;
+
+    use super::{base_name, buffer_name, next_free, refused, short_name};
 
     #[test]
     fn names_go_from_the_prompt_to_the_buffer_and_back() {
-        for (name, buffer) in [
-            ("1", "*float-terminal*"),
-            ("2", "*float-terminal*<2>"),
-            ("build", "*float-terminal*<build>"),
-            ("日本", "*float-terminal*<日本>"),
+        let plain = base_name(None);
+        let space = base_name(Some("login\u{1b}-timeout"));
+        assert_eq!(space, "*float-terminal: login-timeout*");
+        for (base, name, buffer) in [
+            (&plain, "1", "*float-terminal*"),
+            (&plain, "2", "*float-terminal*<2>"),
+            (&plain, "build", "*float-terminal*<build>"),
+            (&plain, "日本", "*float-terminal*<日本>"),
+            (&space, "1", "*float-terminal: login-timeout*"),
+            (&space, "build", "*float-terminal: login-timeout*<build>"),
         ] {
-            assert_eq!(buffer_name(name), buffer);
+            assert_eq!(buffer_name(base, name), buffer);
             assert_eq!(short_name(buffer), name);
         }
+        // A space whose name has `*<` in it.
+        let odd = base_name(Some("a*<b"));
+        assert_eq!(short_name(&buffer_name(&odd, "2")), "2");
+        assert_eq!(short_name(&odd), "1");
         // Renamed since: the whole name.
         assert_eq!(short_name("*shell*"), "*shell*");
         assert_eq!(short_name("*float-terminal*<a<b>"), "*float-terminal*<a<b>");
@@ -231,14 +259,20 @@ mod tests {
     }
 
     #[test]
-    fn the_next_free_number_skips_the_names_taken() {
+    fn the_next_free_number_skips_the_names_the_side_s_list_has() {
         let mut editor = Editor::default();
+        let list = |editor: &mut Editor, names: &[&str]| {
+            let items: std::sync::Arc<[Candidate]> = (names.iter())
+                .map(|name| Candidate::new(*name, "", ""))
+                .collect();
+            editor.set_listed(super::LIST, items);
+        };
         assert_eq!(next_free(&editor), "1");
-        editor.add_terminal_buffer("*float-terminal*");
+        list(&mut editor, &["1"]);
         assert_eq!(next_free(&editor), "2");
-        editor.add_terminal_buffer("*float-terminal*<3>");
+        list(&mut editor, &["1", "3", "build"]);
         assert_eq!(next_free(&editor), "2");
-        editor.add_terminal_buffer("*float-terminal*<2>");
+        list(&mut editor, &["2", "1", "3"]);
         assert_eq!(next_free(&editor), "4");
     }
 }
