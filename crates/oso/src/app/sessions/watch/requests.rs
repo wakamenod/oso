@@ -365,6 +365,11 @@ impl App {
                     .editor
                     .message("R renames a session; the space menu's n renames a space");
             }
+            _ if matches!(action, RowAction::Wake(_) | RowAction::WakesToggle)
+                && !matches!(row, Line::Session(_)) =>
+            {
+                return self.editor.message("Wakes are a session's: on its row");
+            }
             Line::Header(_) if action == RowAction::Fold => {
                 return self.watch.list.fold(&row);
             }
@@ -459,6 +464,8 @@ impl App {
             RowAction::Stop => self.stop_session(key),
             RowAction::Explain => self.explain_session(key),
             RowAction::Rename => self.ask_session_rename(key),
+            RowAction::Wake(name) => self.set_session_wake(key, name),
+            RowAction::WakesToggle => self.toggle_session_wakes(key),
             // A row's pull request is its worktree's, which a row of `*Spaces*` names.
             RowAction::Pull(_) => self.editor.message("o and y act on a row of *Spaces*"),
             // A space's row only, which `on_row` takes.

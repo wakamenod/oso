@@ -465,6 +465,7 @@ fn starting_editor() -> Editor {
         .copied();
     editor.set_hidden_commands(hidden.collect());
     editor.set_home(home());
+    crate::commands::agent_sessions::list_wake_rules(&mut editor);
     if let Ok(directory) = std::env::current_dir() {
         editor.set_start_directory(directory);
     }

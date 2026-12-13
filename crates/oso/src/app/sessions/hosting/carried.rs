@@ -81,6 +81,7 @@ impl App {
                     reads: Vec::new(),
                     // The record's, once it is read (`Table::recall`).
                     model: None,
+                    wake: Default::default(),
                 }]);
                 *back.first()?
             }

@@ -70,6 +70,7 @@ fn session(n: u8, place: &Path) -> Remembered {
         space: None,
         reads: Vec::new(),
         model: None,
+        wake: Default::default(),
     }
 }
 

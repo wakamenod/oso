@@ -6,8 +6,9 @@
 //! the UI thread.
 //!
 //! - It holds each session's id, name, directory, project root, parent, how it started (ADR
-//!   0135), pin and archive marks, when it last changed, its baseline and the model a tool
-//!   started it with (ADR 0121). No screen text, no transcript text and no brief.
+//!   0135), pin and archive marks, when it last changed, its baseline, the model a tool
+//!   started it with (ADR 0121), and its own wake rule and wakes turned off (ADR 0302). No
+//!   screen text, no transcript text and no brief.
 //! - It is read only if the directory is private and the file a regular one of this user's
 //!   with one name, at most [`MAX_BYTES`] and [`MAX_SESSIONS`] sessions. A line that does not
 //!   hold a whole, valid session is left out, and only how many were is logged.
@@ -78,6 +79,9 @@ pub struct Remembered {
     /// The model a tool started it with, its own `--model` (ADR 0121, "A start's model, as
     /// amended"): one that `is_model` takes.
     pub model: Option<String>,
+    /// Its own wake rule, `wake`, and its wakes turned off, `"wakes": false` (ADR 0302, step
+    /// 2b): each written only when set.
+    pub wake: super::wake::Own,
 }
 
 /// What is remembered in `state_dir`. Anything the rules above refuse gives nothing.
@@ -212,6 +216,14 @@ fn parse_line(line: &[u8]) -> Option<Remembered> {
         Some(_) => return None,
         None => None,
     };
+    let rule = match optional("wake")? {
+        Some(name) => Some(super::wake::Rule::parse(name)?),
+        None => None,
+    };
+    let wakes = match object.get("wakes") {
+        Some(on) => on.as_bool()?,
+        None => true,
+    };
     Some(Remembered {
         id: SessionId::parse(text("id")?)?,
         name: name.to_owned(),
@@ -227,6 +239,7 @@ fn parse_line(line: &[u8]) -> Option<Remembered> {
         space,
         reads,
         model,
+        wake: super::wake::Own { rule, off: !wakes },
     })
 }
 
@@ -272,6 +285,12 @@ fn line(session: &Remembered) -> Option<String> {
     }
     if let Some(model) = &session.model {
         object.insert("model".into(), json!(model));
+    }
+    if let Some(rule) = session.wake.rule {
+        object.insert("wake".into(), json!(rule.name()));
+    }
+    if session.wake.off {
+        object.insert("wakes".into(), json!(false));
     }
     Some(Value::Object(object).to_string())
 }
@@ -508,6 +527,7 @@ mod tests {
             space: None,
             reads: Vec::new(),
             model: None,
+            wake: Default::default(),
         }
     }
 
@@ -602,6 +622,11 @@ mod tests {
         full.baseline = Some("a".repeat(40));
         // The model a tool started it with (ADR 0121, "A start's model, as amended").
         full.model = Some("claude-opus-5-5[1m]".to_owned());
+        // Its own wake rule, and its wakes turned off (ADR 0302, step 2b).
+        full.wake = crate::sessions::wake::Own {
+            rule: Some(crate::sessions::wake::Rule::Failure),
+            off: true,
+        };
         full.space = Some(crate::sessions::spaces::SpaceId::from_random([7; 16]));
         full.reads = vec![
             crate::sessions::spaces::Member {
@@ -780,6 +805,19 @@ mod tests {
                 r#"{{"id":"{}","name":"a","directory":"/w","changed":1,"model":3}}"#,
                 id(7)
             ),
+            // A wake rule that is none of the five, or no word; wakes that are no flag.
+            format!(
+                r#"{{"id":"{}","name":"a","directory":"/w","changed":1,"wake":"always"}}"#,
+                id(8)
+            ),
+            format!(
+                r#"{{"id":"{}","name":"a","directory":"/w","changed":1,"wake":3}}"#,
+                id(10)
+            ),
+            format!(
+                r#"{{"id":"{}","name":"a","directory":"/w","changed":1,"wakes":"no"}}"#,
+                id(11)
+            ),
         ];
         std::fs::write(scratch.oso().join(FILE), lines.join("\n")).unwrap();
         assert_eq!(read(&scratch.oso()), std::slice::from_ref(&one));
@@ -790,6 +828,50 @@ mod tests {
             "{text}"
         );
         assert_eq!(read(&scratch.oso()), [one]);
+    }
+
+    #[test]
+    fn a_wake_is_written_only_when_set() {
+        use crate::sessions::wake::{Own, Rule};
+        let scratch = Scratch::new("wake");
+        let mut worker = session(1);
+        worker.wake.rule = Some(Rule::Failure);
+        let mut orchestrator = session(2);
+        orchestrator.wake.off = true;
+        let plain = session(3);
+        let sessions = [worker, orchestrator, plain];
+        write(&scratch.oso(), &sessions, &known(&[1, 2, 3])).unwrap();
+        let text = std::fs::read_to_string(scratch.oso().join(FILE)).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        let line = |n: u8| {
+            *lines
+                .iter()
+                .find(|l| l.contains(&id(n).to_string()))
+                .unwrap()
+        };
+        assert!(line(1).ends_with(r#","wake":"failure"}"#), "{}", line(1));
+        assert!(!line(1).contains(r#""wakes""#), "{}", line(1));
+        assert!(line(2).ends_with(r#","wakes":false}"#), "{}", line(2));
+        assert!(!line(2).contains(r#""wake":"#), "{}", line(2));
+        assert!(!line(3).contains(r#""wake"#), "{}", line(3));
+        assert_eq!(read(&scratch.oso()), sessions);
+        // A `true` that is read means on, as an absent one does.
+        std::fs::write(
+            scratch.oso().join(FILE),
+            format!(
+                r#"{{"id":"{}","name":"a","directory":"/w","changed":1,"wakes":true,"wake":"none"}}"#,
+                id(4)
+            ),
+        )
+        .unwrap();
+        let read_back = read(&scratch.oso());
+        assert_eq!(
+            read_back[0].wake,
+            Own {
+                rule: Some(Rule::None),
+                off: false
+            }
+        );
     }
 
     #[test]

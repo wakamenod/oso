@@ -76,6 +76,9 @@ pub struct Hosted {
     /// The model a tool started it with, its own `--model` on each of its lines (ADR 0121, "A
     /// start's model, as amended"), kept in the record.
     pub model: Option<String>,
+    /// Its own wake rule, and its wakes turned off as an orchestrator (ADR 0302), kept in the
+    /// record.
+    pub wake: crate::sessions::wake::Own,
     pub pinned: bool,
     /// Archived with `C-x k`: not brought back at start, until step 3's list restores it.
     pub archived: bool,
@@ -142,6 +145,7 @@ impl Hosted {
             space: self.space.clone(),
             reads: self.reads.clone(),
             model: self.model.clone(),
+            wake: self.wake,
         }
     }
 
@@ -239,6 +243,7 @@ impl Table {
             space: None,
             reads: Vec::new(),
             model: new.model,
+            wake: crate::sessions::wake::Own::default(),
             pinned: false,
             archived: false,
             native: new.native,
@@ -275,6 +280,10 @@ impl Table {
                     if held.model.is_none() {
                         held.model = session.model;
                     }
+                    // A restart does not carry it: the record's (ADR 0302, step 2b).
+                    if held.wake == crate::sessions::wake::Own::default() {
+                        held.wake = session.wake;
+                    }
                 }
                 continue;
             }
@@ -299,6 +308,7 @@ impl Table {
                 space: session.space,
                 reads: session.reads,
                 model: session.model,
+                wake: session.wake,
                 pinned: session.pinned,
                 native: session.native,
                 archived: session.archived,
@@ -569,6 +579,7 @@ mod tests {
             space: None,
             reads: Vec::new(),
             model: None,
+            wake: Default::default(),
         }
     }
 
