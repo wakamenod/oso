@@ -38,6 +38,18 @@ fn a_dialog_is_recapped_by_its_question() {
             include_str!("../screens/plan-approval.txt"),
             "Plan: append \"bye\" to README.md",
         ),
+        (
+            include_str!("../screens/mcp-approval.txt"),
+            "New MCP server found in this project: tracker",
+        ),
+        (
+            include_str!("../screens/mcp-approval-many.txt"),
+            "2 new MCP servers found in this project",
+        ),
+        (
+            include_str!("../screens/onboarding-theme.txt"),
+            "Choose the text style that looks best with your terminal",
+        ),
     ];
     for (text, expected) in cases {
         assert_eq!(of(text).as_deref(), Some(expected));
