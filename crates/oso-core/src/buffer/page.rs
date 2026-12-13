@@ -17,9 +17,10 @@ use super::{Buffer, Mode};
 /// What a page buffer's modeline says after `Page` (ADR 0206, B2c). oso's own words come from
 /// `mark` and `security`, which the modeline writes itself, so that no site's text can stand
 /// for them; the site's are in `origin`, `path` and `title`, which the host cleaned: no
-/// control, bidi or invisible character. The modeline shows them in this order; narrowed,
-/// `title` gives way first, then `path`, then the buffer's name down to its least, then
-/// `origin`, and oso's words, `loading` and `keys` never.
+/// control, bidi or invisible character. The modeline shows them in this order (ADR 0313);
+/// narrowed, `title` gives way first, then the downloads' percent, then `path`, then the
+/// buffer's name, then `zoom`, then `origin` is cut, and oso's words, `loading`, `keys` and the
+/// downloads' count never go.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PageLine {
     pub mark: PageMark,
@@ -35,6 +36,21 @@ pub struct PageLine {
     pub loading: Option<u8>,
     /// Where the keys go, said only for the page the selected window shows (ADR 0313).
     pub keys: PageKeys,
+    /// The page's zoom in percent, only when it is not 100 (ADR 0313).
+    pub zoom: Option<u16>,
+    /// The frame's downloads under way, said only for the page the selected window shows
+    /// (ADR 0313).
+    pub downloads: Option<PageDownloads>,
+}
+
+/// The frame's downloads under way, as a page's modeline says them last: `↓2 45%`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PageDownloads {
+    /// How many; never dropped.
+    pub count: u32,
+    /// How far they have come together, in percent, when their sizes are known; it gives way
+    /// after the title.
+    pub percent: Option<u8>,
 }
 
 /// Whose page it is, as its modeline says first.

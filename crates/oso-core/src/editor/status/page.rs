@@ -1,15 +1,16 @@
 //! A web page's modeline after `Page` (ADR 0206, B2c): oso's words, the page's site and path,
-//! its title, how far it has loaded, and where the keys go (ADR 0313), fitted to the row.
+//! its title, how far it has loaded, where the keys go, its zoom and the frame's downloads (ADR
+//! 0313), fitted to the row.
 //!
 //! Must not depend on: `command`, `keymap`, or the host's window, threads or I/O.
 //!
-//! - What the site wrote can push off nothing of oso's: its words, written here from
-//!   `PageMark`, `PageSecurity` and `PageKeys`, and `loading` stay whole, and the site's
-//!   `origin` goes only last, keeping its end, where a host's most telling labels are, so
-//!   `accounts.example.com.evil.test` never shows as `accounts.example.com…`.
-//! - The title gives way first, then the path, then the buffer's name: beside a site, which
-//!   names the host as well, all of it at once, before the site is cut; with none, down to its
-//!   least.
+//! - What the site wrote can push off none of what oso must say: its words, written here from
+//!   `PageMark`, `PageSecurity` and `PageKeys`, `loading` and the downloads' count stay whole,
+//!   and the site's `origin` goes only last, keeping its end, where a host's most telling
+//!   labels are, so `accounts.example.com.evil.test` never shows as `accounts.example.com…`.
+//! - The rest gives way in ADR 0313's order: the title first, then the path, then the
+//!   downloads' percent, then the buffer's name (beside a site, which names the host as well,
+//!   all of it at once; with none, down to its least), then the zoom.
 
 use std::fmt::Write;
 use std::ops::Range;
@@ -24,11 +25,14 @@ const PATH_CELLS: usize = 48;
 const LEAST_SHOWN: usize = 2;
 /// What precedes how far a page has loaded.
 const LOADING: &str = "loading ";
+/// What precedes the count of the frame's downloads.
+const DOWNLOADS: &str = "↓";
 
 impl Status {
     /// [`Self::page`] in five, each with whether the host draws it dim: oso's words, the site
     /// bright, the path and the title dim, as Chromium dims all but the host, so that no title
-    /// passes for a site, then how far it has loaded and where the keys go.
+    /// passes for a site, then how far it has loaded, where the keys go, the zoom and the
+    /// downloads.
     pub fn page_parts(&self) -> [(&str, bool); 5] {
         let [origin, path, title, tail] = self.page_starts;
         // Nothing, rather than a panic, if the text was changed since it was made.
@@ -69,7 +73,8 @@ pub(super) fn fit(
         }
     }
     let words = text_cells(page);
-    let fixed = words + tail_cells(line);
+    let tail = Tail::of(line);
+    let fixed = words + tail.kept;
     // The space between the marker and the name goes with the name.
     let others = others.saturating_sub(1);
     let origin = text_cells(&line.origin);
@@ -82,35 +87,43 @@ pub(super) fn fit(
     let mut left = columns.saturating_sub(others + kept + fixed);
 
     let page = &mut status.page;
-    let room = left.saturating_sub(GAP.len());
-    // A site cut to its mark alone says nothing.
-    let site = origin > 0 && (room >= LEAST_SHOWN || origin <= room);
-    if site {
-        page.push_str(GAP);
-    }
-    let origin_at = page.len();
-    if site {
-        page.push_str(&line.origin);
-        keep_end_from(page, origin_at, room);
-        left -= (GAP.len() + text_cells(&page[origin_at..])).min(left);
+    let (origin_at, site) = push_site(page, &line.origin, &mut left);
+    // The zoom gives way after the name, which says less beside the site.
+    let zoom = tail.zoom > 0 && tail.zoom <= left;
+    if zoom {
+        left -= tail.zoom;
     }
 
     // Beside a site, which names the host too, the name whole or not at all: cut, it would tell
-    // less than the site. With no site, its least, and more as there is room.
+    // less than the site. With no site, its least, and more as there is room. It goes before
+    // the zoom, so not to come back once the zoom went.
+    let zoom_kept = zoom || tail.zoom == 0;
     let name_cells = if origin == 0 {
-        let more = (name - least).min(left);
+        let more = if zoom_kept {
+            (name - least).min(left)
+        } else {
+            0
+        };
         left -= more;
         least + more
-    } else if site && left > name {
+    } else if site && zoom_kept && left > name {
         left -= 1 + name;
         name
     } else {
         0
     };
 
+    // The downloads' percent, oso's words, gives way after the path, the site's (the author,
+    // 2026-12-14), and before the name, so it needs the name.
+    let named = origin == 0 || name_cells > 0;
+    let percent = tail.percent > 0 && named && tail.percent <= left;
+    if percent {
+        left -= tail.percent;
+    }
+
     let path_at = page.len();
-    // The path gives way before the name.
-    let path = if site && name_cells > 0 {
+    // The path gives way before the percent, so it needs it, and the name.
+    let path = if site && name_cells > 0 && (percent || tail.percent == 0) {
         line.path.as_str()
     } else {
         ""
@@ -122,8 +135,9 @@ pub(super) fn fit(
     }
 
     let title_at = page.len();
-    // The title gives way first, so beside a site it goes before the name.
-    let title = origin == 0 || name_cells > 0;
+    // The title gives way first, before the path is cut, which takes its room first, and before
+    // the percent and the name, which it needs.
+    let title = named && (percent || tail.percent == 0);
     let title_text = line.title.trim();
     if title && !title_text.is_empty() && left >= GAP.len() + LEAST_SHOWN {
         // Cut with the gap, as the title's span is drawn: a mark at the title's start joins the
@@ -133,39 +147,90 @@ pub(super) fn fit(
         keep_start_from(page, title_at, left);
     }
     let tail_at = page.len();
-    push_tail(page, line);
+    push_tail(page, line, zoom, percent);
     status.page_starts = [origin_at, path_at, title_at, tail_at];
     name_cells
 }
 
-/// The cells of what ends a page's line, which never gives way: `  loading 40%` while it loads,
-/// then `  field` or the like where the keys go. ASCII, so its bytes are its cells.
-fn tail_cells(line: &PageLine) -> usize {
-    let loading = line.loading.map_or(0, |percent| {
-        let digits = match percent {
-            0..=9 => 1,
-            10..=99 => 2,
-            _ => 3,
-        };
-        GAP.len() + LOADING.len() + digits + "%".len()
-    });
-    let keys = match line.keys.word() {
-        "" => 0,
-        word => GAP.len() + word.len(),
-    };
-    loading + keys
+/// Writes the site, cut from its start to what is `left`, unless that would leave its cut's
+/// mark alone, and gives where it starts and whether it was written.
+fn push_site(page: &mut String, origin: &str, left: &mut usize) -> (usize, bool) {
+    let cells = text_cells(origin);
+    let room = left.saturating_sub(GAP.len());
+    // A site cut to its mark alone says nothing.
+    let site = cells > 0 && (room >= LEAST_SHOWN || cells <= room);
+    if site {
+        page.push_str(GAP);
+    }
+    let at = page.len();
+    if site {
+        page.push_str(origin);
+        keep_end_from(page, at, room);
+        *left -= (GAP.len() + text_cells(&page[at..])).min(*left);
+    }
+    (at, site)
 }
 
-/// Writes what ends a page's line, as [`tail_cells`] counts it.
-fn push_tail(page: &mut String, line: &PageLine) {
-    if let Some(percent) = line.loading {
-        let _ = write!(page, "{GAP}{LOADING}{percent}%");
+/// The cells of what ends a page's line, oso's words all: what never gives way, `  loading
+/// 40%` while it loads, `  field` or the like where the keys go and the downloads' `  ↓2`; and
+/// what does, the zoom's `  120%` and the downloads' ` 45%`.
+struct Tail {
+    kept: usize,
+    zoom: usize,
+    percent: usize,
+}
+
+impl Tail {
+    fn of(line: &PageLine) -> Self {
+        let loading = line.loading.map_or(0, |percent| {
+            GAP.len() + LOADING.len() + digits(percent.into()) + "%".len()
+        });
+        let keys = match line.keys.word() {
+            "" => 0,
+            word => GAP.len() + word.len(),
+        };
+        let count = line.downloads.map_or(0, |downloads| {
+            GAP.len() + text_cells(DOWNLOADS) + digits(downloads.count)
+        });
+        let zoom = line
+            .zoom
+            .map_or(0, |zoom| GAP.len() + digits(zoom.into()) + "%".len());
+        let percent = (line.downloads)
+            .and_then(|downloads| downloads.percent)
+            .map_or(0, |percent| " ".len() + digits(percent.into()) + "%".len());
+        Self {
+            kept: loading + keys + count,
+            zoom,
+            percent,
+        }
+    }
+}
+
+/// Writes what ends a page's line, as [`Tail`] counts it, the zoom and the downloads' percent
+/// where there was room.
+fn push_tail(page: &mut String, line: &PageLine, zoom: bool, percent: bool) {
+    if let Some(loaded) = line.loading {
+        let _ = write!(page, "{GAP}{LOADING}{loaded}%");
     }
     let keys = line.keys.word();
     if !keys.is_empty() {
         page.push_str(GAP);
         page.push_str(keys);
     }
+    if let Some(zoomed) = line.zoom.filter(|_| zoom) {
+        let _ = write!(page, "{GAP}{zoomed}%");
+    }
+    if let Some(downloads) = line.downloads {
+        let _ = write!(page, "{GAP}{DOWNLOADS}{}", downloads.count);
+        if let Some(done) = downloads.percent.filter(|_| percent) {
+            let _ = write!(page, " {done}%");
+        }
+    }
+}
+
+/// The digits of `n`, as written.
+fn digits(n: u32) -> usize {
+    n.checked_ilog10().map_or(1, |log| log as usize + 1)
 }
 
 #[cfg(test)]
@@ -173,7 +238,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::super::text_cells;
-    use crate::buffer::{PageKeys, PageLine, PageMark, PageSecurity};
+    use crate::buffer::{PageDownloads, PageKeys, PageLine, PageMark, PageSecurity};
     use crate::editor::{Editor, Status};
     use crate::frame::FrameSize;
 
@@ -283,6 +348,85 @@ mod tests {
             "{}",
             unsaid.modeline()
         );
+    }
+
+    /// `github()` loading, with the keys in a field, zoomed and downloading.
+    fn full() -> PageLine {
+        PageLine {
+            loading: Some(40),
+            keys: PageKeys::Field,
+            zoom: Some(120),
+            downloads: Some(PageDownloads {
+                count: 2,
+                percent: Some(45),
+            }),
+            ..github()
+        }
+    }
+
+    #[test]
+    fn the_zoom_and_the_downloads_come_after_where_the_keys_go() {
+        let wide = shown(NAME, &full(), 160);
+        assert!(
+            wide.modeline().ends_with(
+                "https  github.com/rust-lang/rust/pull/1  Fix it  loading 40%  field  120%  ↓2 45%"
+            ),
+            "{}",
+            wide.modeline()
+        );
+        assert_eq!(wide.page_parts()[4].0, "  loading 40%  field  120%  ↓2 45%");
+        // Unset, their slots take nothing.
+        assert!(shown(NAME, &github(), 160).modeline().ends_with("Fix it"));
+        let counted = PageLine {
+            downloads: Some(PageDownloads {
+                count: 1,
+                percent: None,
+            }),
+            ..github()
+        };
+        assert!(
+            shown(NAME, &counted, 160)
+                .modeline()
+                .ends_with("Fix it  ↓1"),
+            "{}",
+            shown(NAME, &counted, 160).modeline()
+        );
+    }
+
+    #[test]
+    fn narrowed_the_title_then_the_path_then_the_percent_then_the_name_then_the_zoom_go() {
+        // The widest each part still shows at, narrowing a column at a time: once gone, a part
+        // stays gone.
+        let mut gone = [None; 5];
+        // At 44 columns, oso's words that never go and the least of the site fill the row.
+        for columns in (44..=160).rev() {
+            let status = shown(NAME, &full(), columns);
+            let [_, site, path, title, tail] = status.page_parts();
+            let shows = [
+                !title.0.is_empty(),
+                !path.0.is_empty(),
+                tail.0.ends_with(" 45%"),
+                status.name.contains("*web: github.com*"),
+                tail.0.contains("  120%"),
+            ];
+            for (part, shows) in shows.into_iter().enumerate() {
+                match (gone[part], shows) {
+                    (None, false) => gone[part] = Some(columns),
+                    (Some(at), true) => panic!("part {part} came back at {columns} after {at}"),
+                    _ => {}
+                }
+            }
+            // oso's words that never go, and the site, cut at most.
+            assert!(status.page.starts_with("  https  "), "{}", status.page);
+            assert!(
+                tail.0.starts_with("  loading 40%  field") && tail.0.contains("  ↓2"),
+                "{}",
+                tail.0
+            );
+            assert!(!site.0.is_empty(), "{columns}");
+        }
+        let gone = gone.map(|at| at.expect("every part goes by 44 columns"));
+        assert!(gone.windows(2).all(|pair| pair[0] > pair[1]), "{gone:?}");
     }
 
     #[test]
@@ -439,20 +583,29 @@ mod tests {
             title in "\\PC{0,40}",
             path in "/[a-z0-9/]{0,80}",
             loading in proptest::option::of(0u8..=100),
+            zoom in proptest::option::of(1u16..=500),
+            downloads in proptest::option::of((1u32..2000, proptest::option::of(0u8..=100))),
             origin in "[a-z0-9.-]{1,120}|[例え日本語ｗ]{1,12}\\.jp|(e\u{301}x){1,20}\\.test",
         ) {
-            let line = PageLine { path, title, loading, origin, mark: PageMark::Agent, ..github() };
+            let downloads = downloads.map(|(count, percent)| PageDownloads { count, percent });
+            let line = PageLine {
+                path, title, loading, origin, zoom, downloads, mark: PageMark::Agent, ..github()
+            };
             let status = shown(NAME, &line, columns);
             let [words, site, shown_path, _, tail] = status.page_parts();
             prop_assert_eq!(words.0.trim_end(), "  agent  https");
-            prop_assert_eq!(tail.0, line.loading.map_or(String::new(), |n| format!("  loading {n}%")));
+            // What never gives way of the tail: how far it loaded, and how many downloads.
+            let loaded = line.loading.map_or(String::new(), |n| format!("  loading {n}%"));
+            let count = line.downloads.map_or(String::new(), |d| format!("  ↓{}", d.count));
+            prop_assert!(tail.0.starts_with(&loaded), "{:?}", tail.0);
+            prop_assert!(tail.0.contains(&count), "{:?}", tail.0);
             // The site is whole, or its end after the cut's mark, in no more cells than it had.
             let kept = site.0.strip_prefix('…').unwrap_or(site.0);
             prop_assert!(line.origin.ends_with(kept), "{:?}", site.0);
             prop_assert!(site.0 == line.origin || site.0.is_empty() || site.0.starts_with('…'));
             prop_assert!(shown_path.0.is_empty() || line.path.starts_with(shown_path.0.trim_end_matches('…')));
             // Below oso's words, `Page` and `loading`, nothing more gives way.
-            let least = 2 + 2 + 4 + text_cells(words.0) + text_cells(tail.0);
+            let least = 2 + 2 + 4 + text_cells(words.0) + text_cells(&loaded) + text_cells(&count);
             prop_assert!(text_cells(&status.modeline()) <= columns.max(least), "{}", status.modeline());
             prop_assert!(!status.page.ends_with(' '), "{:?}", status.page);
             // Beside a site, the name is whole or gone, and the path and the title go before it.
