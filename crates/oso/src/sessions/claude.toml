@@ -1,5 +1,6 @@
 # The rules that tell a hosted Claude Code session's state from its screen (ADR 0121).
-# Written against the TUI of Claude Code 2.1.322 and the screens in `screens/`; the format is in
+# Written against the TUI of Claude Code 2.1.322 and the screens in `screens/`, the startup dialogs
+# (`mcp-server-approval`, `onboarding-theme`) against 2.1.346; the format is in
 # docs/dev/agent-rules.md. A rule in agent-rules/claude.toml, in oso's configuration directory,
 # replaces the one here of the same name, and `disable = true` there removes one.
 #
@@ -57,6 +58,22 @@ line_regex = ['(?i)^\s*enter to select\b.*\besc to cancel\s*$']
 recap = '^\s*([^❯\s].*\?)\s*$'
 recap_region = "prompt_box"
 
+# Before the first prompt: a project's `.mcp.json` names servers the person has not answered for.
+# One server's footer is `enter to confirm · esc to reject`, several servers' `space to select ·
+# esc to reject all`; neither is `esc to cancel`. The brief waits behind it.
+[[rule]]
+name = "mcp-server-approval"
+state = "needs_input"
+reason = "dialog"
+priority = 915
+region = "after_last_rule"
+line_regex = [
+    '(?i)^\s*(?:new MCP server|\d+ new MCP servers) found in\b',
+    '(?i)\besc to reject(?: all)?\s*$',
+    '^\s*❯\s+\S',
+]
+recap = '(?i)^\s*((?:new MCP server|\d+ new MCP servers) found in\b.*)$'
+
 [[rule]]
 name = "select-dialog"
 state = "needs_input"
@@ -72,8 +89,26 @@ state = "needs_input"
 reason = "dialog"
 priority = 900
 region = "after_last_rule"
-line_regex = ['(?i)^\s*enter to confirm\s+·\s+esc to cancel\s*$', '^\s*❯\s+\S']
+line_regex = ['(?i)^\s*enter to confirm\s+·\s+esc to (?:cancel|reject)\s*$', '^\s*❯\s+\S']
 recap = '^\s*([^❯\s].*\?)\s*$'
+
+# Onboarding's first step, before the first prompt, with a new configuration directory: the theme
+# picker. It draws no rule of `─`, only the preview's `╌`, so no region below a rule reads it; it
+# is told by its own lines on a screen with no rule at all, which the TUI's prompt box always has
+# once it runs, so no model's output passes for it. The brief waits behind it.
+[[rule]]
+name = "onboarding-theme"
+state = "needs_input"
+reason = "dialog"
+priority = 880
+region = "bottom(40)"
+line_regex = [
+    '(?i)^\s*Choose the text style that looks best with your terminal\s*$',
+    '(?i)^\s*To change this later, run /theme\s*$',
+    '^\s*❯\s+\S',
+]
+not = [{ line_regex = ['^\s*─{3,}'] }]
+recap = '^\s*(Choose the text style that looks best with your terminal)\s*$'
 
 # The transcript viewer (ctrl+o) hides a dialog that waits behind it, and says so in its footer,
 # the screen's last row. It does not say which dialog.

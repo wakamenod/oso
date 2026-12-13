@@ -9,6 +9,10 @@
 //! and the banners no rule reads are placeholders or cut, and two screens are cut to the rows
 //! their rules read. Its title stayed `✳ …` throughout, so the title's spinner is not what
 //! these screens are told by.
+//!
+//! The startup screens `mcp-approval`, `mcp-approval-many` and `onboarding-theme` were recorded
+//! from Claude Code 2.1.346 in a terminal 100 columns by 40 rows, with a scratch configuration
+//! directory, scrubbed the same way; the servers' names are placeholders.
 
 use super::engine::evaluate_unhurried;
 use super::rules::RuleSet;
@@ -141,6 +145,28 @@ const SCREENS: &[(&str, &str, &str, Target, &str)] = &[
         "✳ Fixture ping",
         IDLE,
         "prompt",
+    ),
+    // Before the first prompt, which waits behind each of these.
+    (
+        "mcp-approval",
+        include_str!("screens/mcp-approval.txt"),
+        "",
+        Target::NeedsInput(Reason::Dialog),
+        "mcp-server-approval",
+    ),
+    (
+        "mcp-approval-many",
+        include_str!("screens/mcp-approval-many.txt"),
+        "",
+        Target::NeedsInput(Reason::Dialog),
+        "mcp-server-approval",
+    ),
+    (
+        "onboarding-theme",
+        include_str!("screens/onboarding-theme.txt"),
+        "",
+        Target::NeedsInput(Reason::Dialog),
+        "onboarding-theme",
     ),
 ];
 
@@ -294,4 +320,29 @@ fn every_bundled_needs_input_rule_outranks_every_hold_rule() {
             assert!(rule.priority < lowest_need, "{} ranks too high", rule.name);
         }
     }
+}
+
+#[test]
+fn a_confirm_dialog_that_rejects_with_esc_needs_input() {
+    // A dialog no rule of its own knows, with the footer of one server's approval.
+    let text = include_str!("screens/mcp-approval.txt").replace(
+        "New MCP server found in this project: tracker",
+        "Use the widget?",
+    );
+    let verdict = evaluate_unhurried(&RuleSet::bundled(), &Evidence::from_text(&text));
+    assert_eq!(verdict.target, Target::NeedsInput(Reason::Dialog));
+    assert_eq!(verdict.by.unwrap().name, "confirm-dialog");
+}
+
+#[test]
+fn the_theme_pickers_lines_under_a_prompt_box_are_no_dialog() {
+    // A model that quotes the picker, in a running TUI, whose prompt box draws rules.
+    let picker = include_str!("screens/onboarding-theme.txt");
+    let text = format!("{picker}\n{}", include_str!("screens/idle-start.txt"));
+    let verdict = evaluate_unhurried(&RuleSet::bundled(), &Evidence::from_text(&text));
+    assert!(
+        !matches!(verdict.target, Target::NeedsInput(_)),
+        "{:?}",
+        verdict.by
+    );
 }
