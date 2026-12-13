@@ -26,6 +26,7 @@ use oso_platform::control::Peer;
 
 mod admit;
 mod browser;
+mod held;
 mod open;
 mod picture;
 mod rows;
@@ -578,6 +579,7 @@ impl App {
         self.ask_about_a_connection();
         self.close_orphaned_questions();
         self.progress_agent_opens();
+        self.show_held_file();
         self.reply_to_long_saves();
         self.track_follow_up_questions();
         let status = match (&self.agent.channel, self.agent.connected.is_empty()) {

@@ -23,22 +23,12 @@ use super::Echo;
 use super::Phase;
 use super::pages::Page;
 use super::pixels::points;
-use crate::channel::Connection;
 use crate::sessions::spaces::AreaSide;
 
 /// The most pages a session opened away kept open past `[browser] hidden_pages` until seen.
 pub(super) const MOST_UNSEEN: usize = 8;
 
 impl App {
-    /// The side `connection`'s page goes to instead of the side in front, and that space's
-    /// place among the spaces: its hosted session's space, while spaces are on and it is open
-    /// and not in front.
-    pub(super) fn session_space_away(&self, connection: Connection) -> Option<(AreaSide, usize)> {
-        let session = self.hosting.table().by_connection(connection)?;
-        let at = self.space_of_session(session)?;
-        Some((self.watch.spaces().away_side(at)?, at))
-    }
-
     /// Opens `address` in a new page buffer of `side`'s, the space at `at`, placed in its area
     /// away, unseen, if it is an `http:` or `https:` address of at most 2 KiB that a page may
     /// open; the echo area says its host and the space. Whether a page buffer opened.

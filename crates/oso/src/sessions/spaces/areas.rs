@@ -111,15 +111,8 @@ impl Spaces {
     }
 
     /// Space `at`'s side while it is away: open, with spaces on and another side in front, as
-    /// a page its hosted session shows goes there (ADR 0253). None when the page goes to the
-    /// side in front.
-    #[cfg_attr(
-        not(any(
-            test,
-            all(feature = "browser", target_os = "macos", target_arch = "aarch64")
-        )),
-        expect(dead_code, reason = "only a build with the browser shows pages")
-    )]
+    /// a page its hosted session shows goes there (ADR 0253), and a file its `open` brings
+    /// (ADR 0292). None when the page or file goes to the side in front.
     pub fn away_side(&self, at: usize) -> Option<AreaSide> {
         if self.is_off() {
             return None;
