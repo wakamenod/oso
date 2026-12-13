@@ -24,6 +24,7 @@ pub mod finish;
 pub mod first;
 mod forget;
 mod front;
+mod held;
 pub mod issue;
 pub mod kept;
 pub mod migrate;
@@ -68,6 +69,9 @@ pub struct Space {
     stamp: u64,
     pub last_session: Option<BufferId>,
     pub last_file: Option<BufferId>,
+    /// A file the agent's `open` brought while it was away, to show beside its session once it
+    /// is in front (ADR 0292).
+    held: Option<held::Held>,
 }
 
 impl Space {
@@ -80,6 +84,7 @@ impl Space {
             stamp: 0,
             last_session: None,
             last_file: None,
+            held: None,
         }
     }
 

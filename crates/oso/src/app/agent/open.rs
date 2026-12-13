@@ -5,6 +5,10 @@
 //!
 //! Must not depend on: sockets, threads or the loader's internals; it visits as the app
 //! does, and watches the buffer.
+//!
+//! - A hosted session's file, while its space is open and not in front, is not shown in the
+//!   frame: its space holds it, to show beside the session once it is in front, and the echo area
+//!   says so in one line (ADR 0292).
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -86,7 +90,7 @@ impl App {
             .find(|(_, buffer)| !buffer.agent_pending() && buffer.path() == Some(path.as_path()))
             .map(|(id, _)| id);
         if let Some(open) = open {
-            let _ = reply.send(self.show_open_for_agent(open, line, jump));
+            let _ = reply.send(self.show_open_for_agent(connection, open, line, jump));
             return;
         }
         if self.agent.opening.len() >= MAX_OPENING {
@@ -158,7 +162,8 @@ impl App {
                     if let Some(opened) = self.agent.opened.get_mut(&opening.connection) {
                         *opened = opened.saturating_sub(1);
                     }
-                    self.show_open_for_agent(open, opening.line, opening.jump)
+                    let jump = opening.jump;
+                    self.show_open_for_agent(opening.connection, open, opening.line, jump)
                 }
                 Next::Show => self.show_agents_file(&opening),
             };
@@ -188,7 +193,13 @@ impl App {
     /// it may be shown: judged ordinary, read, and the person not in the middle of something,
     /// with no native session's request where it would be shown.
     /// Its mark stays as it is: a buffer the person visited stays theirs (ADR 0094).
-    fn show_open_for_agent(&mut self, open: BufferId, line: Option<usize>, jump: bool) -> Reply {
+    fn show_open_for_agent(
+        &mut self,
+        connection: Connection,
+        open: BufferId,
+        line: Option<usize>,
+        jump: bool,
+    ) -> Reply {
         let refused = match self.editor.buffer(open) {
             None => Some("the file could not be opened"),
             Some(buffer) => reusable(buffer),
@@ -197,7 +208,7 @@ impl App {
             self.agent_log("open: refused");
             return Err(why.into());
         }
-        self.show_for_agent(open, line, jump)
+        self.show_for_agent(connection, open, line, jump)
     }
 
     /// Shows a file the channel opened, which is judged ordinary and read, and goes to its
@@ -212,13 +223,28 @@ impl App {
         if let Some(buffer) = self.editor.buffer_mut(opening.buffer) {
             buffer.set_agent_pending(false);
         }
-        self.show_for_agent(opening.buffer, opening.line, opening.jump)
+        self.show_for_agent(
+            opening.connection,
+            opening.buffer,
+            opening.line,
+            opening.jump,
+        )
     }
 
     /// Shows `buffer` for the agent, at `line` if given, and replies with it. `goto-line`
     /// leaves one cursor, as it does for the person, so in a buffer the person already had open
     /// it ends their several cursors there.
-    fn show_for_agent(&mut self, buffer: BufferId, line: Option<usize>, jump: bool) -> Reply {
+    /// A hosted session's file whose space is away goes to that space instead (ADR 0292).
+    fn show_for_agent(
+        &mut self,
+        connection: Connection,
+        buffer: BufferId,
+        line: Option<usize>,
+        jump: bool,
+    ) -> Reply {
+        if let Some((_, at)) = self.session_space_away(connection) {
+            return self.hold_for_space(at, buffer, line);
+        }
         let before = self.editor.view_sample();
         if jump {
             self.editor.keep_xref_start();

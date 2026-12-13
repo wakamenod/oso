@@ -1,6 +1,6 @@
 # 0094. Buffers already open, and switching buffers, for the agent channel
 
-- Status: Accepted, amended by 0095
+- Status: Accepted, amended by 0095 and 0292
 - Date: 2026-11-09
 
 ## Context

@@ -13,7 +13,9 @@ use oso_core::editor::Editor;
 use super::place;
 use crate::app::App;
 use crate::app::sessions::spaces::scratch;
+use crate::channel::Connection;
 use crate::sessions::hosted::Hosted;
+use crate::sessions::spaces::AreaSide;
 use crate::sessions::spaces::first::first_session;
 use crate::sessions::worker::{Job, SessionKey, SpaceJob};
 
@@ -153,6 +155,18 @@ impl App {
         {
             self.sessions_touched();
         }
+    }
+
+    /// The side `connection`'s page or file goes to instead of the side in front, and that
+    /// space's place among the spaces: its hosted session's space, while spaces are on and it
+    /// is open and not in front (ADR 0253, ADR 0292).
+    pub(in crate::app) fn session_space_away(
+        &self,
+        connection: Connection,
+    ) -> Option<(AreaSide, usize)> {
+        let session = self.hosting.table().by_connection(connection)?;
+        let at = self.space_of_session(session)?;
+        Some((self.watch.spaces.away_side(at)?, at))
     }
 
     /// The space hosted session `session` is in: the one its record names, else the one it
