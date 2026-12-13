@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use super::past::Index;
 use super::placed::Placed;
 use super::remote::Remote;
-use super::render::{Face, GUIDE, Rendered, render, sending_rows, tables, tail};
+use super::render::{Face, GUIDE, PictureLine, Rendered, render, sending_rows, tables, tail};
 use super::rows::{Changes, Kind, Row, RowChange, Rows};
 use super::turns::target;
 use super::wire::{parse, transcript};
@@ -118,9 +118,14 @@ fn line_start(buffer: &str, start: usize, lines: usize) -> usize {
 /// of a nested one, and only a prompt's or a change's lines start in a band's face.
 fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
     let guides = GUIDE.repeat(usize::from(row.depth));
-    // A finished turn's line, oso's alone, ends the row before the turn's (ADR 0200).
+    // A finished turn's line, oso's alone, ends the row before the turn's (ADR 0200), the
+    // labels of its pictures, oso's too, after it.
     let mut text = rendered.text.as_str();
     if row.worked.is_some() {
+        let labels = (rendered.pictures.iter())
+            .find(|(_, line)| matches!(line, PictureLine::Turn(_) | PictureLine::TurnMore))
+            .map_or(text.len(), |(range, _)| range.start);
+        text = &text[..labels];
         let line = text
             .trim_end_matches('\n')
             .rfind('\n')

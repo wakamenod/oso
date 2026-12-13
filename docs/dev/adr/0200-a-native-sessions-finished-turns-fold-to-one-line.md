@@ -1,6 +1,6 @@
 # 0200. A native session's finished turns fold to one line
 
-- Status: Accepted (the author, 2026-11-29); "A message from another session, as amended" (2026-11-30)
+- Status: Accepted (the author, 2026-11-29); "A message from another session, as amended" (2026-11-30); "A folded turn's pictures, as amended" (2026-12-13)
 - Date: 2026-11-29
 
 ## Context
@@ -121,12 +121,72 @@ passed over, so what its turn did folded to a line that ended the turn before, a
 - **Agents:** none: the transcript stays withheld from them.
 - **Public items:** none. The faces are the brief's.
 
+## A folded turn's pictures, as amended
+
+Amended on 2026-12-13, the author's choice through the space's orchestrator. The author could
+not see six mockups their orchestrator read for them: a `Read` of a picture showed its label and
+thumbnail while the turn ran (ADR 0231, step 8), and the fold hid them with the call. Other
+agents' UIs keep a picture the agent showed in the conversation without opening anything. The
+author also found the thumbnails, at most 400 logical px tall, too small to read a screenshot or
+a mockup with text.
+
+- **What stays:** while a turn is folded, the pictures its own calls' results brought show under
+  its line, in the order they came: each a label line, `image · NAME · SIZE` three columns in,
+  with its picture in a block below, as under a call. A subagent's stay in its call's, as the
+  agent itself did not show them. The person's own pictures were never folded.
+- **How many:** at most six of the whole turn, then `… N more images`, where `RET` opens the
+  turn, each call showing its own six. `RET` on a label opens the kept file in image-mode
+  beside the session, as on a call's. `TAB` on a label opens the turn, as on its line.
+- **Open:** an opened turn shows each picture under its call only, never twice.
+- **Where:** still no row is added or moved: the labels are drawn after the line, at the end of
+  the row before the turn's rows. The line's row keeps a copy of their labels, without bytes; a
+  late result that brings pictures to a folded turn adds them, and its line's row is drawn again.
+  `]`/`[` and `TAB` find the line above them.
+- **When:** wherever a turn folds: live with its result, an earlier turn read from the
+  transcript, and a turn carried over `oso-restart` once its result comes.
+- **Size (amends ADR 0231, step 8b's fit):** every picture in a transcript, a call's, the
+  person's or a folded turn's, shows a picture's pixel to a logical pixel, as a browser shows it,
+  but at most as wide as the widest window's text past the label's column and as tall as that
+  window's text but two lines, to scale. A 1x mockup on a 2x screen is drawn twice its pixels,
+  its words at the size it was made for; a 2x screenshot reaches the window's width first. The
+  400 logical px cap goes. Its pixels are still asked for at most at their own size (`Decode`'s
+  `max_width` and `max_height`), and drawn enlarged; only pictures a frame shows are decoded,
+  within `SHOWN_BUDGET`, as before. The fit is done again when the window's height changes too.
+- **Keys:** none new. `C-c C-x C-v` turns every block off and on, the labels staying; `RET` on
+  a label opens the picture in image-mode, whose zoom shows it larger.
+- **Privacy:** nothing new is read or kept: these are the labels and the kept files the open
+  turn showed. The transcript stays withheld from agents (ADR 0231, Q5); the dev socket's rows
+  give the labels, as before. A picture taken while a turn ran stays in sight once it ends.
+- **Cost:** no work per frame. Drawing a folded turn's line draws at most six labels more. The
+  thumbnails' fit walks one more row of labels for each folded turn with pictures, when it runs;
+  their sizes were read before, for every kept picture. A picture as large as a window costs
+  more pixels than a 400 px one, but only while shown. Checked in a dev build's 800×600 window at
+  a scale of 1, a 2880×1800 screenshot and an 800×500 mockup each fitted to 742×464, 1.4 MB of
+  pixels each, where the 400 px cap gave 640×400, 1.0 MB. At the largest, a window's worth on a
+  2x screen, about 2770×1736, 19 MB, of which a screen shows one or two, within `SHOWN_BUDGET`'s
+  256 MiB; the 400 px cap gave 1280×800, 4 MB.
+- **A thumbnail shown again:** one scrolled back into view whose pixels the cache gave stayed
+  empty until the next frame, as no answer asked for one; a frame is drawn for them now (found
+  in the check above; it was so before this amendment too).
+- **Public items:** none. The e2e flow `native/pictures.rs` ends the turn and finds the
+  `Read`'s label and block under the folded line; its blocks are the picture's height times the
+  scale.
+
+### Changes to accepted ADRs
+
+- **This ADR's "What folds" and "Where":** a folded turn's own calls' pictures stay in sight
+  under its line, as above.
+- **ADR 0231, "What shows", "How many", "Unfolding" and step 8b's "Fit":** a call's six and its
+  `… N more images` hold while its turn runs or is open; folded, the turn shows six of all its
+  calls'. The 400 logical px cap is replaced by the size above.
+
 ## Consequences
 
 - A finished turn is a few lines: its message, its line, its reply and its result.
 - A failure, a denial or an answered question of a finished turn shows only once the turn is
   opened; its line does not count them.
-- What a folded turn says cannot be found with `C-s` until it is opened.
+- What a folded turn says cannot be found with `C-s` until it is opened, but the pictures it
+  brought are in sight (as amended 2026-12-13).
 - Which turns the person opened is not kept across a restart: every earlier turn is read folded.
 
 ## Alternatives considered

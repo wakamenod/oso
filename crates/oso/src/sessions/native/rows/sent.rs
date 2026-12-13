@@ -267,6 +267,7 @@ impl Rows {
         for mut result in message.results {
             let id = result.tool_use_id.clone();
             let mut changed = false;
+            let pictures = !result.images.is_empty();
             changes.extend(self.update_call(&id, |tool| {
                 if !matches!(tool.state, ToolState::Denied(_)) {
                     tool.state = if result.error {
@@ -290,6 +291,10 @@ impl Rows {
             // A change shows open: the person sees what was changed without a key.
             if let Some(&(row, _)) = self.calls.get(&id).filter(|_| changed) {
                 self.rows[row].folded = false;
+                // Pictures that came after its turn folded show under its line (ADR 0200).
+                if pictures {
+                    changes.extend(self.turn_pictures_of(row));
+                }
             }
         }
         // A subagent's prompt is its tool call's input, shown there.

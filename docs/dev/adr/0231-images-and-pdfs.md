@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); step 8 as built (2026-12-07); amended by 0245 and 0251
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); step 8 as built (2026-12-07); amended by 0245, 0251 and 0200 (a folded turn's pictures, 2026-12-13)
 - Date: 2026-12-06
 
 ## Context
@@ -266,14 +266,18 @@ The author's Emacs client for Claude Code shows a transcript's images:
   - A label line is the text: "image · NAME · SIZE". NAME is the file a Read named, or else
     the kept file's name.
   - Below it, a block holds the thumbnail: at most 400 logical px tall, at most the width of
-    the text column, to scale, never enlarged.
+    the text column, to scale, never enlarged. (Since ADR 0200's "A folded turn's pictures", a
+    picture's pixel to a logical pixel, within the window's text width and its height but two
+    lines.)
   - The block appears once the helper has read the picture's size. Until then the label line
     shows alone.
 - **Animations:** an animated GIF or WebP shows its first frame, still (Q7). `RET` in
   image-mode plays it once.
 - **How many:** at most 6 images per tool call, then a line "… N more images". `RET` on that
   line shows them all.
-- **Unfolding:** a tool call that brought an image is unfolded.
+- **Unfolding:** a tool call that brought an image is unfolded. (Since ADR 0200's "A folded
+  turn's pictures", a finished turn folded to one line shows its calls' pictures under that line,
+  six of them, then `… N more images`.)
 - **Opening one larger:** `RET` or a click on the label or the thumbnail opens the kept file in
   image-mode beside the session, as the transcript opens any file it names.
 - **On and off:** one command turns the thumbnails off and on. The labels stay either way.
@@ -1439,7 +1443,10 @@ turns' bytes as its label, not its base64 (Q6); `C-c C-x C-v` turns the thumbnai
     until its size is read, and for good if it cannot be.
   - **Fit:** at the widest tiled window that shows the transcript, as wide as that window's
     text past the label's column and one cell, at most 400 logical pixels tall, to scale,
-    never enlarged, turned as its EXIF orientation says. Its block takes as many rows as that
+    never enlarged, turned as its EXIF orientation says. (Replaced by ADR 0200's "A folded turn's
+    pictures": a picture's pixel to a logical pixel, as wide as that window's text past the
+    label's column and as tall as its text but two lines at most, to scale, and fitted again when
+    the window's height changes.) Its block takes as many rows as that
     height reaches, at most 255. Every window shows the same rows; a narrower one cuts the
     picture at its right edge. (Since ADR 0246's PR 5, its block is exactly that height in
     physical pixels, one row, so no blank band is left under a short picture.)

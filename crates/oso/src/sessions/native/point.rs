@@ -150,7 +150,7 @@ mod tests {
     use std::path::Path;
 
     use super::super::placed::Placed;
-    use super::super::rows::{Kind, Row, Tool, ToolState, Worked};
+    use super::super::rows::{Kind, Row, Tool, ToolState, TurnPictures, Worked};
     use super::super::wire::{Hunk, ToolInput, ToolResult, TurnResult};
     use super::{Wanted, call, first_line, markdown, slot, step, whole};
     use crate::sessions::native::render::render;
@@ -295,6 +295,7 @@ mod tests {
             millis: None,
             calls: 1,
             tools: vec![("Bash".to_owned(), 1)],
+            pictures: TurnPictures::default(),
         }));
         let placed = placed(&rows);
         let line = placed.start(1)

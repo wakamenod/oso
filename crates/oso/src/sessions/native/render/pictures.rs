@@ -9,11 +9,14 @@
 //!   them all. Pictures past what `wire` read are counted on a line of their own.
 //! - The label's words are oso's; a name or an address, which come from the model or a tool,
 //!   is dim, as on a call's line.
+//! - A folded turn shows its own calls' pictures under its line, at most six, as the rows keep
+//!   them, then `… N more images`, where `RET` opens the turn (ADR 0200, as amended).
 
 use std::ops::Range;
 use std::path::Path;
 
 use super::{Face, Rendered, capped, one_line};
+use crate::sessions::native::rows::TurnPictures;
 use crate::sessions::native::wire::MAX_NAME;
 use crate::sessions::native::wire::images::{Image, Images, Source};
 
@@ -27,7 +30,14 @@ pub enum PictureLine {
     Shown(usize),
     /// `… N more images`, which shows them all.
     More,
+    /// The label of a folded turn's `n`th picture, under its line.
+    Turn(usize),
+    /// A folded turn's `… N more images`, which opens the turn.
+    TurnMore,
 }
+
+/// Where a folded turn's pictures start their text, and their thumbnails.
+pub const TURN_COLUMN: usize = 3;
 
 /// The labels of `images`, each line after `body`: all, or the first [`SHOWN`] and a line
 /// that says how many more. `read` is the file a `Read` named, which names a result's one
@@ -70,6 +80,29 @@ pub(super) fn labels(
             &format!("… {unread} more {}, not read\n", plural(unread)),
             None,
         );
+    }
+}
+
+/// The labels of a folded turn's pictures, under its line: those it keeps, then a line that
+/// says how many more.
+pub(super) fn turn_labels(out: &mut Rendered, pictures: &TurnPictures) {
+    let body = " ".repeat(TURN_COLUMN);
+    for (n, (image, read)) in pictures.shown.iter().enumerate() {
+        let start = out.text.len();
+        out.put(&body, Some(Face::Dim));
+        label(out, image, read.as_deref().and_then(read_name));
+        out.pictures
+            .push((start..out.text.len(), PictureLine::Turn(n)));
+        out.put("\n", None);
+    }
+    if pictures.more > 0 {
+        let start = out.text.len();
+        out.put(&body, Some(Face::Dim));
+        let more = pictures.more;
+        out.put(&format!("… {more} more {}", plural(more)), None);
+        out.pictures
+            .push((start..out.text.len(), PictureLine::TurnMore));
+        out.put("\n", None);
     }
 }
 
