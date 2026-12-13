@@ -4716,8 +4716,10 @@ pub fn oso_core::editor::Editor::region_cells(&self, oso_core::window::WindowId,
 pub fn oso_core::editor::Editor::regions(&self, oso_core::window::WindowId) -> core::option::Option<&oso_core::frame::WindowRegions>
 pub fn oso_core::editor::Editor::restore_positions(&mut self, oso_core::selection::SelectionSet, oso_core::window::Scroll)
 pub fn oso_core::editor::Editor::restore_positions_in(&mut self, oso_core::window::WindowId, oso_core::selection::SelectionSet, oso_core::window::Scroll)
+pub fn oso_core::editor::Editor::set_cards(&mut self, core::option::Option<oso_core::frame::Cards>) -> bool
 pub fn oso_core::editor::Editor::set_frame_size(&mut self, oso_core::frame::FrameSize) -> bool
 pub fn oso_core::editor::Editor::set_pixel_grid(&mut self, oso_core::frame::PixelGrid)
+pub fn oso_core::editor::Editor::set_surface(&mut self, u32, u32) -> bool
 pub fn oso_core::editor::Editor::set_view_size(&mut self, oso_core::window::ViewSize) -> bool
 pub fn oso_core::editor::Editor::set_window_line(&mut self, oso_core::frame::WindowLine) -> bool
 pub fn oso_core::editor::Editor::tiled_regions(&self) -> oso_core::frame::WindowRegions
@@ -6291,6 +6293,22 @@ impl core::hash::Hash for oso_core::frame::Bound
 pub fn oso_core::frame::Bound::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::frame::Bound
 impl core::marker::StructuralPartialEq for oso_core::frame::Bound
+pub struct oso_core::frame::Cards
+pub oso_core::frame::Cards::gap: u32
+pub oso_core::frame::Cards::padding: u32
+impl core::clone::Clone for oso_core::frame::Cards
+pub fn oso_core::frame::Cards::clone(&self) -> oso_core::frame::Cards
+impl core::cmp::Eq for oso_core::frame::Cards
+impl core::cmp::PartialEq for oso_core::frame::Cards
+pub fn oso_core::frame::Cards::eq(&self, &oso_core::frame::Cards) -> bool
+impl core::default::Default for oso_core::frame::Cards
+pub fn oso_core::frame::Cards::default() -> oso_core::frame::Cards
+impl core::fmt::Debug for oso_core::frame::Cards
+pub fn oso_core::frame::Cards::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::frame::Cards
+pub fn oso_core::frame::Cards::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::frame::Cards
+impl core::marker::StructuralPartialEq for oso_core::frame::Cards
 pub struct oso_core::frame::CellRect
 pub oso_core::frame::CellRect::column: usize
 pub oso_core::frame::CellRect::columns: usize
@@ -6332,6 +6350,11 @@ impl core::marker::Copy for oso_core::frame::FloatRegions
 impl core::marker::StructuralPartialEq for oso_core::frame::FloatRegions
 pub struct oso_core::frame::FrameLayout
 pub oso_core::frame::FrameLayout::echo: oso_core::frame::CellRect
+impl oso_core::frame::FrameLayout
+pub fn oso_core::frame::FrameLayout::cards(&self) -> core::option::Option<oso_core::frame::Cards>
+pub fn oso_core::frame::FrameLayout::cell_at(&self, f64, f64) -> core::option::Option<(usize, usize)>
+pub fn oso_core::frame::FrameLayout::origin_at(&self, usize, usize) -> [u32; 2]
+pub fn oso_core::frame::FrameLayout::origins(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::frame::CellRect, [u32; 2])> + '_
 impl oso_core::frame::FrameLayout
 pub fn oso_core::frame::FrameLayout::cell_height(&self) -> u32
 pub fn oso_core::frame::FrameLayout::regions(&self, oso_core::window::WindowId) -> core::option::Option<&oso_core::frame::WindowRegions>
@@ -6434,6 +6457,7 @@ pub oso_core::frame::WindowRegions::text: oso_core::frame::CellRect
 impl oso_core::frame::WindowRegions
 pub fn oso_core::frame::WindowRegions::area(&self) -> oso_core::frame::CellRect
 pub fn oso_core::frame::WindowRegions::body(&self) -> oso_core::frame::CellRect
+pub fn oso_core::frame::WindowRegions::origin(&self) -> [u32; 2]
 pub fn oso_core::frame::WindowRegions::outer(&self) -> oso_core::frame::CellRect
 impl core::clone::Clone for oso_core::frame::WindowRegions
 pub fn oso_core::frame::WindowRegions::clone(&self) -> oso_core::frame::WindowRegions

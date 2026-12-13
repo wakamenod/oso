@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: `editor`, `command`, or any GPU or window-system type.
 
-use super::CellRect;
+use super::{CellRect, MARGIN};
 use crate::window::WindowId;
 
 /// Where each tiled window's status row goes (ADR 0300): `[ui] window_line`.
@@ -31,6 +31,9 @@ pub struct WindowRegions {
     pub divider: Option<CellRect>,
     /// All its cells, as [`Self::outer`] says.
     pub(crate) outer: CellRect,
+    /// Where the frame's cell `(0, 0)` is on its grid, in physical pixels, as
+    /// [`Self::origin`] says.
+    pub(crate) origin: [u32; 2],
 }
 
 impl WindowRegions {
@@ -51,6 +54,7 @@ impl WindowRegions {
         header: CellRect::EMPTY,
         divider: None,
         outer: CellRect::EMPTY,
+        origin: MARGIN,
     };
 
     /// Regions of `gutter` and `text` alone, which are all its cells: a float's, or a docked
@@ -66,7 +70,15 @@ impl WindowRegions {
                 columns: gutter.columns + text.columns,
                 ..text
             },
+            origin: MARGIN,
         }
+    }
+
+    /// Where the frame's cell `(0, 0)` is on its grid, in physical pixels: the frame's margin,
+    /// or under cards an origin of its own, so that its cells start inside its card's padding
+    /// (ADR 0298). A docked window has its host's.
+    pub fn origin(&self) -> [u32; 2] {
+        self.origin
     }
 
     /// Whether the frame had room for it: a window it has none for gets empty regions.

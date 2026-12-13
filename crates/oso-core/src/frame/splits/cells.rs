@@ -4,7 +4,7 @@
 //! Must not depend on: `editor`, `command`, or any GPU or window-system type; these are pure
 //! functions of cells.
 
-use super::super::{CellRect, FrameSize, WindowRegions, fitting_gutter};
+use super::super::{CellRect, FrameSize, MARGIN, WindowRegions, fitting_gutter};
 
 /// A window's regions in `area`: a divider at its right while a window is to its right, its
 /// status row at its bottom, which the frame moves to its top for a header (ADR 0300), and its
@@ -53,6 +53,7 @@ pub(in crate::frame) fn window_regions(
         },
         divider,
         outer: area,
+        origin: MARGIN,
     }
 }
 
