@@ -128,14 +128,16 @@ The page line's segments, in `Status` order:
 |---|---|---|
 | security | `https`, `not secure`, `certificate refused`, `failed`, `ended` | never |
 | site | the spoof-checked site (B2c) | never; cut from its start, as now |
-| path | the address's path, dim | 3rd |
+| path | the address's path, dim | 2nd |
 | title | the page's title, dim | 1st |
 | loading | `loading 40%` (Q2) | never |
 | keys | `field`, `page`, `oso`, or `C-q` after `C-q` (Q3), the selected window's only | never |
 | zoom | `120%`, when not 100% | 4th |
-| downloads | `↓1 45%`, frame-wide (Q11) | 2nd: the percent; the count never drops |
+| downloads | `↓1 45%`, frame-wide (Q11) | 3rd: the percent; the count never drops |
 
-What the site wrote never pushes off oso's words. The site keeps its end, so
+What the site wrote never pushes off oso's words, so the path goes before the downloads'
+percent (the author, 2026-12-14, at L2). The buffer's name, beside a site, goes after the
+percent and before the zoom, all of it at once. The site keeps its end, so
 `accounts.example.com.evil.test` never shows as `accounts.example.com…`.
 
 **When the page cannot show** (the browser is starting or off, the renderer has ended, a load

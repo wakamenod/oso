@@ -534,7 +534,22 @@ impl core::fmt::Debug for oso_core::buffer::FileStamp
 pub fn oso_core::buffer::FileStamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::buffer::FileStamp
 impl core::marker::StructuralPartialEq for oso_core::buffer::FileStamp
+pub struct oso_core::buffer::PageDownloads
+pub oso_core::buffer::PageDownloads::count: u32
+pub oso_core::buffer::PageDownloads::percent: core::option::Option<u8>
+impl core::clone::Clone for oso_core::buffer::PageDownloads
+pub fn oso_core::buffer::PageDownloads::clone(&self) -> oso_core::buffer::PageDownloads
+impl core::cmp::Eq for oso_core::buffer::PageDownloads
+impl core::cmp::PartialEq for oso_core::buffer::PageDownloads
+pub fn oso_core::buffer::PageDownloads::eq(&self, &oso_core::buffer::PageDownloads) -> bool
+impl core::default::Default for oso_core::buffer::PageDownloads
+pub fn oso_core::buffer::PageDownloads::default() -> oso_core::buffer::PageDownloads
+impl core::fmt::Debug for oso_core::buffer::PageDownloads
+pub fn oso_core::buffer::PageDownloads::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::buffer::PageDownloads
+impl core::marker::StructuralPartialEq for oso_core::buffer::PageDownloads
 pub struct oso_core::buffer::PageLine
+pub oso_core::buffer::PageLine::downloads: core::option::Option<oso_core::buffer::PageDownloads>
 pub oso_core::buffer::PageLine::keys: oso_core::buffer::PageKeys
 pub oso_core::buffer::PageLine::loading: core::option::Option<u8>
 pub oso_core::buffer::PageLine::mark: oso_core::buffer::PageMark
@@ -542,6 +557,7 @@ pub oso_core::buffer::PageLine::origin: alloc::string::String
 pub oso_core::buffer::PageLine::path: alloc::string::String
 pub oso_core::buffer::PageLine::security: oso_core::buffer::PageSecurity
 pub oso_core::buffer::PageLine::title: alloc::string::String
+pub oso_core::buffer::PageLine::zoom: core::option::Option<u16>
 impl core::clone::Clone for oso_core::buffer::PageLine
 pub fn oso_core::buffer::PageLine::clone(&self) -> oso_core::buffer::PageLine
 impl core::cmp::Eq for oso_core::buffer::PageLine
