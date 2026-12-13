@@ -9,7 +9,10 @@
 //!   [`REST`] has passed with three identifier characters typed and nothing moved, as
 //!   `corfu-auto` with `corfu-auto-prefix` 3 does. With the popup open on a list the server said
 //!   is incomplete, it asks again at once. Only the person's typing (the dispatcher's note).
-//! - An ask the host makes by itself says nothing of no answer or of a failed one.
+//! - An ask the host makes by itself says nothing of no answer or of a failed one. A trigger
+//!   character's, answered with no items or failed while nothing moved, asks once more at once:
+//!   a server may answer from the text before the character went in, as ruby-lsp does while its
+//!   worker is busy, and by then it has the character.
 //! - An answer for another revision, cursor, window or buffer, or once a prompt opened, is
 //!   dropped: the editor judges it, as it opens the popup.
 //! - A row shows its label, then its kind's word and its detail's first line, which the editor
@@ -56,6 +59,10 @@ impl App {
                 let at = self.editor.ask_at();
                 self.ask_completions(index, at, Invoked::Incomplete);
             }
+            return;
+        }
+        if completions.items.is_empty() && self.trigger_asks_again(index, asked, &asker) {
+            self.freer.free(completions);
             return;
         }
         let Completions {
@@ -125,6 +132,7 @@ impl App {
     /// incomplete list; three identifier characters ask once the typing rests.
     fn typed(&mut self, at: AskAt) {
         self.servers.typing_rest = None;
+        self.servers.trigger_again = None;
         let Some(index) = self.completing_server(at.buffer) else {
             return;
         };
@@ -144,6 +152,9 @@ impl App {
             None if triggers => Some(Invoked::Character(typed.last)),
             None => None,
         };
+        if let Some(Invoked::Character(typed)) = invoked {
+            self.servers.trigger_again = Some((at, typed));
+        }
         match invoked {
             Some(invoked) => self.ask_completions(index, at, invoked),
             None if typed.word_clusters >= PREFIX => {
@@ -173,6 +184,32 @@ impl App {
     /// When typing that waits asks, for the loop's wake.
     pub(in crate::app) fn completion_deadline(&self) -> Option<Instant> {
         self.servers.typing_rest.map(|(_, due)| due)
+    }
+
+    /// `taken`'s ask failed: a trigger character's asks once more while nothing moved. Says
+    /// whether it did.
+    pub(super) fn trigger_failed(
+        &mut self,
+        index: usize,
+        taken: Option<(BufferId, Asker)>,
+    ) -> bool {
+        taken.is_some_and(|(asked, asker)| {
+            self.still_there(asked, &asker) && self.trigger_asks_again(index, asked, &asker)
+        })
+    }
+
+    /// After `asker`'s ask about `asked` found nothing or failed, while nothing moved: if it was
+    /// a trigger character's, asks server `index` once more, and says whether it did.
+    fn trigger_asks_again(&mut self, index: usize, asked: BufferId, asker: &Asker) -> bool {
+        let at = asker.at(asked);
+        let again =
+            (self.servers.trigger_again).filter(|(typed_at, _)| asker.quiet() && *typed_at == at);
+        let Some((at, typed)) = again else {
+            return false;
+        };
+        self.servers.trigger_again = None;
+        self.ask_completions(index, at, Invoked::Character(typed));
+        true
     }
 
     /// Asks server `index` for completions at `at`, by itself, saying nothing of no answer.

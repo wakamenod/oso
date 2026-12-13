@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260 and 0269
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260 and 0269; "A trigger character asks again, as amended" (2026-12-13)
 - Date: 2026-11-15
 
 ## Context
@@ -2360,3 +2360,21 @@ The table gains two rows ([ADR 0192](0192-c-c-plus-plus-ruby-and-bash.md), step 
 An entry may name helpers, the programs its server runs itself, which oso finds and names in
 its settings, and may skip some files of its modes; a gate's `Found` carries the run's
 settings and lines for the person.
+
+## A trigger character asks again, as amended
+
+Amended on 2026-12-13, with the author's choice through the coordinator. The author typed
+`G = Array.` in a Ruby file with ruby-lsp running, and no popup opened, while `C-M-i` there
+listed `Array`'s methods. ruby-lsp 0.26 parses a document when its reader thread reads a
+request, but applies `textDocument/didChange` later, on its worker. While the worker is busy,
+as with the pull of diagnostics that follows the typing's rest, the completion asked right
+after the `.` is read before the `.` goes in, and is answered from the text without it: no
+items. Step 9b's ask by itself says nothing of that, so nothing showed.
+
+What holds now: a trigger character's ask that is answered with no items, or fails, while
+nothing moved since it was asked, asks once more at once, with the same trigger character, and
+only once. By the time the first answer comes, the server has had the change, so the second is
+read against the text with the character. An ask `C-M-i` makes, and the ask of typing that
+rested, do not ask again. The second ask, as the first, says nothing of no answer or of a
+failure (`app/servers/complete.rs`). Tested by the end-to-end flow
+`a_trigger_characters_empty_or_failed_answer_asks_once_more`.

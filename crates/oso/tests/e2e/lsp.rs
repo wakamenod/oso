@@ -1629,6 +1629,81 @@ fn typing_opens_the_completion_popup_and_a_resolved_use_line_goes_in_with_it() {
     lsp_log_with(&mut app, "main.rs", "resolved with 1 more edits", 1);
 }
 
+/// A trigger character's ask answered with no items, or failed, asks once more at once, as a
+/// server may answer from the text before the character went in (ruby-lsp while its worker is
+/// busy); the second answer opens the popup. Only once: two empty answers in a row open
+/// nothing and ask no third time.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_trigger_characters_empty_or_failed_answer_asks_once_more() {
+    let scratch = Scratch::new("lsp-completion-trigger-again");
+    set_mode(scratch.path(), 0o700);
+    let root = project(&scratch, "proj-lsp", &["main.rs"]);
+    let items = json!([
+        {"label": "len", "kind": 2, "sortText": "1"},
+        {"label": "abcdef", "kind": 3, "sortText": "2"},
+    ]);
+    let method = "textDocument/completion";
+    let completion = |n: usize, step: Value| json!({"method": method, "nth": n, "do": [step]});
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "completionProvider": {"triggerCharacters": ["."]},
+        }}}]},
+        completion(1, json!({"reply": []})),
+        completion(2, json!({"reply": items})),
+        completion(3, json!({"error": {"code": -32603, "message": "stale"}})),
+        completion(4, json!({"reply": items})),
+        completion(5, json!({"reply": []})),
+        completion(6, json!({"reply": []})),
+        {"method": "textDocument/completion", "do": [{"reply": items}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let config = config(&scratch, &rules);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app = App::start_with_file_config_and_env(
+        &root.join("src/main.rs"),
+        scratch.path(),
+        &config,
+        &[],
+    );
+    app.wait_until_ready();
+    lsp_log_with(&mut app, "main.rs", "] initialized in ", 1);
+    let asked = "asked textDocument/completion";
+
+    // An empty answer: asked again, and the second answer's items show.
+    app.send_keys("M-> x .");
+    let state = app.wait_for("the popup after an empty answer", |state| {
+        !state["popup"].is_null()
+    });
+    assert_eq!(state["popup"]["rows"], json!(["len", "abcdef"]), "{state}");
+    app.send_keys("C-g");
+    app.wait_for("closed", |state| state["popup"].is_null());
+    // The log is read in its own buffer, so only once no answer is awaited.
+    lsp_log_with(&mut app, "main.rs", asked, 2);
+
+    // A failed answer: the same, and nothing is said of the failure.
+    app.send_keys("RET y .");
+    let state = app.wait_for("the popup after a failed answer", |state| {
+        !state["popup"].is_null()
+    });
+    assert_eq!(state["popup"]["rows"], json!(["len", "abcdef"]), "{state}");
+    let echo = state["echo"].as_str().unwrap_or_default();
+    assert!(!echo.contains("stale"), "{state}");
+    app.send_keys("C-g");
+    app.wait_for("closed", |state| state["popup"].is_null());
+    lsp_log_with(&mut app, "main.rs", asked, 4);
+
+    // Two empty answers: no popup, and no third ask.
+    app.send_keys("RET z .");
+    std::thread::sleep(Duration::from_millis(1000));
+    assert!(app.state()["popup"].is_null(), "nothing to show");
+    let log = lsp_log_with(&mut app, "main.rs", "answered with 0 completions", 3);
+    assert_eq!(log.matches(asked).count(), 6, "{log}");
+}
+
 /// The fake server's script for typed completion: two items, a `.` trigger, and a `use` line
 /// from the first resolve only.
 fn typed_completion_script() -> Value {
