@@ -18,14 +18,6 @@
 //!   sliding windows as the session tools' rate has (ADR 0178). Past them it waits, joined;
 //!   nothing waits for the person to type.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "ADR 0302's step 2 calls it; this step is the rules alone"
-    )
-)]
-
 pub mod notice;
 
 #[cfg(test)]
@@ -90,6 +82,10 @@ pub enum State {
     TurnEnded,
     Failed(Failure),
     /// It stopped, not by the person.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "a TUI worker's end is ADR 0302's step 4")
+    )]
     Stopped,
 }
 
@@ -107,7 +103,18 @@ pub enum Failure {
     ProcessEnded(Option<i32>),
     ApiError,
     /// The plan's limit, with the local time it resets, if known.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "oso reads no rate_limit_event's status yet (ADR 0302, step 2a)"
+        )
+    )]
     UsageLimit(Option<ClockTime>),
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "a TUI worker's end is ADR 0302's step 4")
+    )]
     DidNotStart,
 }
 
@@ -284,6 +291,10 @@ impl Wakes {
 
     /// Whether the waiting wake holds an end of `worker`, for the workers strip's `in the wake`
     /// (ADR 0307). A worker counted past [`MAX_WORKERS`] is not known by its id.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "ADR 0307's workers strip calls it")
+    )]
     pub fn holds(&self, worker: &SessionId) -> bool {
         self.waiting.iter().any(|e| &e.ending.worker == worker)
     }

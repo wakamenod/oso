@@ -161,6 +161,13 @@ impl Configuration {
             .then_some(!self.in_force.sessions.no_prompt_history)
     }
 
+    /// `[sessions] wakes` and `wake` in force (ADR 0302): the rule a worker given none wakes its
+    /// space's orchestrator by, or `None` while wakes are off. Each look applies it.
+    pub(super) fn wake_rule(&self) -> Option<crate::sessions::wake::Rule> {
+        let sessions = &self.in_force.sessions;
+        (!sessions.no_wakes).then(|| sessions.wake_rule())
+    }
+
     /// `[sessions] steer_worktrees` in force: whether a session oso starts gets the hook that
     /// steers Claude away from its own worktree tools (ADR 0121, Q15).
     pub(super) fn steer_worktrees(&self) -> bool {

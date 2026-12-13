@@ -34,7 +34,7 @@
 //! - Its process ended before `oso-restart`, and resumed by the new instance, is
 //!   `restarting`'s (part 4c); what a resume says of how it went is `resumed`'s.
 //! - An orchestrator's resume with a repository added to its space is `adding`'s
-//!   (ADR 0176, part O-2).
+//!   (ADR 0176, part O-2); a worker's turn end, and the wake it gives, `wakes`' (ADR 0302).
 //! - Its side of a switch to the TUI, and its transcript set aside meanwhile, are
 //!   `switching`'s (part 4d).
 //! - Its earlier turns, read from Claude Code's transcript at a start whose rows hold none of
@@ -84,6 +84,7 @@ mod switching;
 mod todo;
 mod usage_view;
 mod visit;
+mod wakes;
 mod widths;
 mod windows;
 
@@ -163,6 +164,8 @@ pub(in crate::app) struct NativeSessions {
     side: side::Floats,
     /// The sessions a restart carries running, in the instance going (ADR 0281).
     going: going::Going,
+    /// The workers' ends that wait to wake their spaces' orchestrators (ADR 0302).
+    waking: wakes::Waking,
 }
 
 /// A native session's buffer, rows and process.
@@ -248,6 +251,8 @@ struct Native {
     earlier: past::Earlier,
     /// Its side questions (ADR 0239).
     side: crate::sessions::native::side::Side,
+    /// Its turn as it goes, and the ends that may wake (ADR 0302).
+    turn: wakes::Turn,
 }
 
 impl Native {
@@ -514,6 +519,7 @@ impl App {
         let (marked, mut stray) = (native.remote.mark(), None);
         let mut follows = Vec::new();
         for mut event in events {
+            wakes::watch_turn(native, &event);
             suggested |= suggesting::suggestion_event(native, &event);
             recap::recap_event(native, &event, seen);
             noted |= control::control_event(native, &mut event, &mut follows, resumable);

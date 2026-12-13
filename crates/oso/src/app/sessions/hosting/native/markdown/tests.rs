@@ -116,6 +116,7 @@ pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Nat
         stopped_past: super::super::stopped::StoppedPast::None,
         earlier: Default::default(),
         side: Default::default(),
+        turn: Default::default(),
     }
 }
 

@@ -22,7 +22,8 @@
 //!   the turn's rows ([`worked`], ADR 0200), with the labels of the pictures the turn's own calls
 //!   brought under it.
 //! - A message from another session is one dim line that names it, open its words three columns
-//!   in on a brief's band (`peer`, ADR 0200).
+//!   in on a brief's band (`peer`, ADR 0200); oso's wake, folded to one line, open its words
+//!   three columns in, in oso's dim face (`wake`, ADR 0302).
 
 use std::fmt::Write as _;
 use std::ops::Range;
@@ -37,6 +38,7 @@ mod reply;
 mod runs;
 mod sending;
 mod tools;
+mod wake;
 mod worked;
 
 pub use pictures::{PictureLine, TURN_COLUMN, picture_at};
@@ -188,6 +190,20 @@ fn blank_mark(mark: &str, empty: bool) -> &str {
     }
 }
 
+/// Puts the row of a message that starts a turn and is not the person's, another session's
+/// (ADR 0200) or oso's wake (ADR 0302), folded or open, for a window `width` cells wide.
+fn not_the_persons(out: &mut Rendered, row: &Row, width: usize) {
+    match &row.kind {
+        Kind::Peer { from, body } => {
+            peer::peer_row(out, (from.as_deref(), body), row.folded, width)
+        }
+        Kind::Wake { summary, body } => {
+            wake::wake_row(out, (summary.as_deref(), body), row.folded, width);
+        }
+        _ => {}
+    }
+}
+
 /// `row` as it shows, its paths relative to `directory`, for a window `width` cells wide.
 pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
     // In a folded turn: its line is the row before's (ADR 0200).
@@ -244,9 +260,7 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
         },
         Kind::Note(text) => out.lines(text, &follow, Some(Face::Dim), Some(Face::Dim)),
         Kind::Pictures(images) => pictures::labels(&mut out, images, (None, true), "   "),
-        Kind::Peer { from, body } => {
-            peer::peer_row(&mut out, (from.as_deref(), body), row.folded, width);
-        }
+        Kind::Peer { .. } | Kind::Wake { .. } => not_the_persons(&mut out, row, width),
         Kind::Compacted { pre, post } => compacted(&mut out, *pre, *post),
         Kind::Result(result) => {
             let failed = result.error && !interrupted(result);

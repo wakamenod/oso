@@ -47,6 +47,10 @@ impl Notice {
         self.items.len() + self.more
     }
 
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "a TUI orchestrator's wake is ADR 0302's step 4")
+    )]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -65,6 +69,10 @@ impl Notice {
 
     /// The note as one line of at most [`LINE_MAX`] bytes, for a terminal: as many workers as fit,
     /// then `and N more`.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "a TUI orchestrator's wake is ADR 0302's step 4")
+    )]
     pub fn line(&self) -> String {
         let total = self.len();
         let mut line = String::from(LINE_HEADER);

@@ -41,6 +41,7 @@ mod problems;
 mod projects;
 mod save;
 mod session_mode;
+mod session_wake;
 mod settings;
 mod source;
 mod spaces;

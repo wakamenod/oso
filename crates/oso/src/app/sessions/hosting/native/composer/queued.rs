@@ -1,7 +1,9 @@
 //! A native session's queue in its transcript (ADR 0165, step 2): its rows, grey at the
 //! transcript's end after its rows, which new rows go in above, and what the keys on a queued
 //! row do: `RET` takes the message back, `e` edits it in its place, `d` drops it and
-//! `M-<up>`/`M-<down>` move it, point with it.
+//! `M-<up>`/`M-<down>` move it, point with it. The first of an idle session's queue goes from
+//! here, after each event; oso's waiting wake stands under the rows, and `d` on it drops it
+//! (ADR 0302).
 //!
 //! Must not depend on: key presses or how a frame is drawn; the composer's keys ask.
 
@@ -83,10 +85,18 @@ impl App {
     /// Draws native session `key`'s queue as grey rows at its transcript's end, when they
     /// changed, and says how many wait in its modeline.
     pub(in crate::app::sessions::hosting::native) fn draw_queue(&mut self, key: SessionKey) {
+        let wake = self.wake_row(key);
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
-        let rows = queue_rows(&native.composing.queue);
+        let mut rows = queue_rows(&native.composing.queue);
+        // oso's wake waits after the person's messages (ADR 0302).
+        if let Some(wake) = wake {
+            if rows.is_empty() {
+                rows.push_str("Queued\n");
+            }
+            rows.push_str(&wake);
+        }
         if rows == native.tail.text(Part::Queue).0 {
             self.write_native_note(key);
             return;
@@ -113,6 +123,50 @@ impl App {
         self.write_native_note(key);
     }
 
+    /// After each event: each native session that is idle, with messages waiting the rules let
+    /// go, is written its queue's first.
+    pub(in crate::app::sessions::hosting::native) fn send_waiting_queues(&mut self) {
+        let waiting: Vec<SessionKey> = (self.hosting.natives.map.iter())
+            .filter(|(_, native)| !native.composing.queue.is_empty())
+            .map(|(key, _)| *key)
+            .collect();
+        for key in waiting {
+            let Some(turn) = self.turn(key) else {
+                continue;
+            };
+            self.log_queue(key, turn);
+            let Some(native) = self.hosting.natives.map.get_mut(&key) else {
+                continue;
+            };
+            let Some(text) = native.composing.queue.idle(turn) else {
+                continue;
+            };
+            // Refused, it goes back first and the queue waits: the person drops it.
+            if native.commands.refused(&text).is_some() {
+                native.composing.queue.failed(Some(text));
+                super::queue_log::not_written(key, true, "was refused as a /clear");
+                self.editor.message(
+                    "The first queued message would /clear, which oso does not follow: d on its row drops it",
+                );
+                self.draw_queue(key);
+                continue;
+            }
+            let buffer = native.buffer;
+            self.editor.refill_wraps();
+            if !self.deliver(key, &text) {
+                self.not_sent(key, Some(text));
+            }
+            self.draw_queue(key);
+            if self
+                .editor
+                .windows()
+                .any(|window| window.buffer() == buffer)
+            {
+                self.request_redraw();
+            }
+        }
+    }
+
     /// The queued message whose row is at `offset` of native session `key`'s transcript; the
     /// queue's heading names the first.
     pub(super) fn queued_at(&self, key: SessionKey, offset: usize) -> Option<u64> {
@@ -128,6 +182,23 @@ impl App {
         (native.composing.queue.waiting())
             .nth(at)
             .map(|queued| queued.id)
+    }
+
+    /// Whether `offset` of native session `key`'s transcript is on the wake's row, which
+    /// stands after the queued messages' rows.
+    pub(super) fn on_wake_row(&self, key: SessionKey, offset: usize) -> bool {
+        let Some(native) = self.hosting.natives.map.get(&key) else {
+            return false;
+        };
+        let place = native.part_place(Part::Queue);
+        if !place.contains(&offset) || self.wake_row(key).is_none() {
+            return false;
+        }
+        let Some(text) = self.editor.buffer(native.buffer).map(Buffer::text) else {
+            return false;
+        };
+        let line = text.offset_to_point(offset).row - text.offset_to_point(place.start).row;
+        line == native.composing.queue().waiting().len() + 1
     }
 
     /// `C-c C-q`: point to the queue's row `at`, from 0, in the transcript.

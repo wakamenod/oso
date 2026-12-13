@@ -1347,6 +1347,8 @@ prompt_history = false               # keep what you send native sessions in no 
 archive_closes_buffers = false       # keep an archived session's buffers open (closed by default)
 pane_width = 52                      # the *Spaces* pane's columns, 24 to 80 (44 by default)
 mode = "tui"                         # new sessions host Claude Code's TUI in a terminal ("native" by default, in trusted projects)
+wakes = false                        # a worker's turn end wakes its space's orchestrator no more (on by default)
+wake = "failure"                     # which ends wake it: "end", "failure", "all", "quiet" or "none" ("end" by default)
 
 [sessions.notify]                    # which states ask for your attention
 needs_input = true
@@ -1372,6 +1374,18 @@ The `[sessions.notify]` values shown are the defaults.
 as oso did before [native sessions](#native-sessions), the default. A session oso hosts keeps
 the mode it ran in when you resume it or move it into a space, and a TUI session carried over
 `oso-restart` stays one.
+
+When a worker a space's orchestrator started ends its turn, oso tells the orchestrator in one
+note of its own, so the orchestrator can go on: which workers ended or failed, how long they took,
+what that turn cost and whether they sent it a `SendMessage`. No word a worker wrote is in it. The
+note waits until the orchestrator's turn ended, your queued messages went, no request waits on
+you, the queue is not paused, and you have not typed into its composer for 20 seconds while it
+holds text; and it goes at most once a minute and 20 times an hour. It shows in the transcript as
+`▸ Woken by oso`, never as your message; while it waits it stands under the queue, and `d` on it
+drops it. `wake` chooses which ends wake it: `end`, each one; `failure`, only a failed one; `all`,
+once every worker with `all` has ended; `quiet`, none, but each is listed in the next note; `none`,
+nothing. `wakes = false` turns it off, and drops a note that waits. For now this is for native
+orchestrators and native workers.
 
 `agents_start_without_asking` lets a session you started, with a key or a `y`, start sessions
 through `start_worktree_session` and `session_start`, and a space's orchestrator resume a stopped
