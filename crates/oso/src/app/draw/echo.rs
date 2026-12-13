@@ -24,24 +24,32 @@ fn composed(status: &Status) -> Option<std::ops::Range<usize>> {
     status.composed.clone().filter(|range| !range.is_empty())
 }
 
-/// What the echo area says, its warnings first, and what comes after a composition last.
-pub(super) fn spans(status: &Status) -> [Span<'_>; 3] {
+/// The mark before a line that says something failed, so that colour alone does not say it
+/// (ADR 0301).
+const ERROR_MARK: &str = "✕ ";
+
+/// What the echo area says, its warnings first, then an error's mark, and what comes after a
+/// composition last. An error is in [`Face::EchoError`], its mark too (ADR 0301).
+pub(super) fn spans(status: &Status) -> [Span<'_>; 4] {
     let end = status.echo.len();
     let (before, after) = composed(status).map_or((end, end), |range| (range.start, range.end));
     let span = |text, face| Span { text, face };
+    let (mark, face) = if status.echo_error {
+        (ERROR_MARK, Face::EchoError)
+    } else {
+        ("", Face::Text)
+    };
     [
         span(status.echo_warnings(), Face::Warning),
-        span(
-            status.echo.get(..before).unwrap_or(&status.echo),
-            Face::Text,
-        ),
-        span(status.echo.get(after..).unwrap_or_default(), Face::Text),
+        span(mark, face),
+        span(status.echo.get(..before).unwrap_or(&status.echo), face),
+        span(status.echo.get(after..).unwrap_or_default(), face),
     ]
 }
 
 /// Their lines: what is before a composition, then what is after it.
-pub(super) fn lines<'a>(spans: &'a [Span<'a>; 3]) -> [&'a [Span<'a>]; 2] {
-    let (before, after) = spans.split_at(2);
+pub(super) fn lines<'a>(spans: &'a [Span<'a>; 4]) -> [&'a [Span<'a>]; 2] {
+    let (before, after) = spans.split_at(3);
     [before, after]
 }
 
@@ -117,7 +125,7 @@ fn cells(text: &str) -> usize {
 mod tests {
     use oso_core::buffer::Buffer;
     use oso_core::display_map::Preedit;
-    use oso_core::editor::Editor;
+    use oso_core::editor::{Editor, Status};
     use oso_core::frame::FrameSize;
 
     use super::*;
@@ -143,6 +151,21 @@ mod tests {
                 })
                 .collect()
         })
+    }
+
+    #[test]
+    fn an_error_is_drawn_in_the_error_face_after_its_mark() {
+        let faces = |status: &Status| spans(status).map(|span| (span.text.to_owned(), span.face));
+        let mut status = Status::default();
+        status.echo = "C-x C-z is undefined".into();
+        status.echo_error = true;
+        let error = faces(&status);
+        assert_eq!(error[1], ("✕ ".into(), Face::EchoError));
+        assert_eq!(error[2], ("C-x C-z is undefined".into(), Face::EchoError));
+        status.echo_error = false;
+        let plain = faces(&status);
+        assert_eq!(plain[1], (String::new(), Face::Text));
+        assert_eq!(plain[2], ("C-x C-z is undefined".into(), Face::Text));
     }
 
     #[test]

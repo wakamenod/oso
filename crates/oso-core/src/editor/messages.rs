@@ -1,5 +1,5 @@
-//! The messages the editor keeps, the echo area's line and `*Messages*`, and going to
-//! and from that buffer (ADR 0053, ADR 0063).
+//! The messages the editor keeps, the echo area's line and `*Messages*` (ADR 0053,
+//! ADR 0063). Going to and from that buffer is `internal_places`'.
 //!
 //! Must not depend on: `command`, `keymap`, or the host's window, threads or I/O.
 //!
@@ -20,8 +20,6 @@
 use super::follow::Selected;
 use super::{Editor, Isearch};
 use crate::buffer::{BufferId, Replacement};
-use crate::selection::SelectionSet;
-use crate::window::{Scroll, WindowId};
 
 /// The messages the editor keeps, as Emacs's `message-log-max`.
 const MAX_MESSAGES: usize = 1000;
@@ -75,6 +73,8 @@ pub(super) struct Echo {
     /// It was said around such a buffer or by a command that got a passphrase, so the control
     /// socket leaves it out.
     pub(super) withheld: bool,
+    /// It says that something failed, so the host draws it as an error (ADR 0301).
+    error: bool,
 }
 
 /// `text` as a row of an internal buffer shows it, escaped as in [`log_text`], so that a name
@@ -104,23 +104,30 @@ impl Editor {
     /// command says can depend on the text. So does the agent channel's around a buffer
     /// withheld from it, and the channel does not read that echo.
     pub fn message(&mut self, text: impl Into<String>) {
-        self.say(text.into(), true);
+        self.say(text.into(), true, false);
+    }
+
+    /// As [`Editor::message`], for a message that says something failed, such as a command's
+    /// error: the echo area draws it as one (ADR 0301). The control socket and the agent
+    /// channel read it as any message.
+    pub fn error(&mut self, text: impl Into<String>) {
+        self.say(text.into(), true, true);
     }
 
     /// As [`Editor::message`], with no log line: for text that comes from outside oso, such as
     /// a language server's, which may quote what it read and must not reach the log
     /// (ADR 0138).
     pub fn message_unlogged(&mut self, text: impl Into<String>) {
-        self.say(text.into(), false);
+        self.say(text.into(), false, false);
     }
 
-    fn say(&mut self, text: String, logged: bool) {
+    fn say(&mut self, text: String, logged: bool, error: bool) {
         if let Some(left_secret) = self.command_left_secret {
             if left_secret {
                 return;
             }
             if self.shows_secret() || self.passphrase_command || self.agent_near_withheld() {
-                self.set_echo(text);
+                self.set_echo_as(text, false, error);
                 return;
             }
         }
@@ -133,6 +140,7 @@ impl Editor {
             text,
             goes_with_the_window: false,
             withheld: false,
+            error,
         });
         // Last, so that the log and the echo area have it if this panics. Outside a command
         // that is a panic like any other: the hook writes the emergency copies, and the process
@@ -216,34 +224,37 @@ impl Editor {
     /// says nothing, and what waits behind keys in progress is not replaced by what
     /// they echo, such as "Quit", which says less.
     pub fn echo(&mut self, text: impl Into<String>) {
-        self.echo_alone(text.into(), false);
+        self.echo_alone(text.into(), false, false);
+    }
+
+    /// As [`Editor::echo`], for text that says something failed, such as an undefined key:
+    /// the echo area draws it as an error (ADR 0301).
+    pub fn echo_error(&mut self, text: impl Into<String>) {
+        self.echo_alone(text.into(), false, true);
     }
 
     /// Shows `text` in the echo area alone, as [`Editor::echo`] does, and leaves it out of
     /// what the control socket and the agent channel read: for text out of a buffer withheld
     /// from agents, such as a native session's recap (ADR 0165).
     pub fn echo_withheld_text(&mut self, text: impl Into<String>) {
-        self.echo_alone(text.into(), true);
+        self.echo_alone(text.into(), true, false);
     }
 
     /// [`Editor::echo`]'s rule, the echo `withheld` from the socket whatever it is around.
-    fn echo_alone(&mut self, text: String, withheld: bool) {
+    fn echo_alone(&mut self, text: String, withheld: bool, error: bool) {
         let waiting = !self.keys_in_progress.is_empty() && self.echo.is_some();
         if !waiting && self.command_left_secret != Some(true) {
-            self.set_echo_as(text, withheld);
+            self.set_echo_as(text, withheld, error);
         }
     }
 
-    fn set_echo(&mut self, text: impl Into<String>) {
-        self.set_echo_as(text.into(), false);
-    }
-
-    fn set_echo_as(&mut self, text: String, withheld: bool) {
+    fn set_echo_as(&mut self, text: String, withheld: bool, error: bool) {
         let secret = self.shows_secret() || self.passphrase_command;
         self.put_echo(Echo {
             text: capped(text),
             goes_with_the_window: self.shows_secret(),
             withheld: withheld || secret || self.agent_near_withheld(),
+            error,
         });
     }
 
@@ -395,116 +406,21 @@ impl Editor {
         self.echo.as_ref().map_or("", |echo| &echo.text)
     }
 
+    /// Whether `line`, what the echo row says, is a message that says something failed
+    /// (ADR 0301): not keys in progress, nor an undo's progress, a jump's or isearch's line
+    /// shown in its place.
+    pub(super) fn echo_line_is_error(&self, line: &str) -> bool {
+        self.keys_in_progress.is_empty()
+            && self
+                .echo
+                .as_ref()
+                .is_some_and(|echo| echo.error && echo.text == line)
+    }
+
     /// The internal buffer that keeps every message, one per row, oldest first, as the
     /// log shows them.
     pub fn messages_buffer(&self) -> BufferId {
         self.messages_buffer
-    }
-
-    /// Where the window `id` goes back to through the internal buffers it has gone to, if it is
-    /// on one and that buffer still exists, for a state handoff of every window (ADR 0112).
-    pub fn place_behind_internal_of(
-        &self,
-        id: WindowId,
-    ) -> Option<(BufferId, &SelectionSet, Scroll)> {
-        let window = self.window_by_id(id)?;
-        if !self.shown(window).is_internal() {
-            return None;
-        }
-        let first = *window.way_back().first()?;
-        let buffer = self.buffer(first)?;
-        if buffer.is_internal() {
-            return None;
-        }
-        let (_, place) = window.places().find(|(id, _)| *id == first)?;
-        Some((first, &place.selections, place.scroll))
-    }
-
-    /// Puts `selections` and `scroll` in the place the tiled window keeps for `buffer`, which
-    /// it no longer shows, for positions a state handoff brought that waited for their file
-    /// (ADR 0090). Showing it again clips them to its text. Returns whether the window keeps
-    /// such a place.
-    pub fn restore_kept_place(
-        &mut self,
-        buffer: BufferId,
-        selections: SelectionSet,
-        scroll: Scroll,
-    ) -> bool {
-        self.restore_kept_place_in(self.tiled_id(), buffer, selections, scroll)
-    }
-
-    /// [`Editor::restore_kept_place`] for the window `id`, selected or not (ADR 0112).
-    pub fn restore_kept_place_in(
-        &mut self,
-        id: WindowId,
-        buffer: BufferId,
-        selections: SelectionSet,
-        scroll: Scroll,
-    ) -> bool {
-        let Some(index) = self.window_index(id) else {
-            return false;
-        };
-        match self.windows[index].places_mut().get_mut(buffer) {
-            Some(place) => {
-                place.selections = selections;
-                place.scroll = scroll;
-                place.tail = false;
-                true
-            }
-            None => false,
-        }
-    }
-
-    /// Shows the internal buffer `id`, to come back from later. If the window has already come
-    /// through it, this goes back to it, so that going between two of them cannot grow the way.
-    pub(super) fn go_to_internal(&mut self, id: BufferId) {
-        // From the side window, the tree's window selected last goes there (ADR 0121).
-        let index = self.leave_side_at();
-        let window = &mut self.windows[index];
-        let shown = window.buffer();
-        let way_back = window.way_back_mut();
-        match way_back.iter().position(|other| *other == id) {
-            Some(index) => way_back.truncate(index),
-            None => way_back.push(shown),
-        }
-        self.show(id);
-    }
-
-    /// Goes back to where the window was before the internal buffer it is on, or to
-    /// `*scratch*` if that buffer has gone.
-    pub(super) fn leave_internal(&mut self) {
-        let index = self.leave_side_at();
-        let back = self.windows[index].way_back_mut().pop();
-        self.go_back(back);
-    }
-
-    /// Shows `back` where the window was in it, or `*scratch*` if it has gone.
-    pub(super) fn go_back(&mut self, back: Option<BufferId>) {
-        match back.filter(|id| self.buffer(*id).is_some()) {
-            Some(id) => self.show(id),
-            None => {
-                let scratch = self.scratch();
-                self.show(scratch);
-            }
-        }
-    }
-
-    /// Shows `*Messages*` in the selected window, with its last row in view. From
-    /// `*Messages*`, goes back to where the window was. Does nothing while a prompt is open,
-    /// as a prompt's window always shows its own buffer (ADR 0072).
-    pub fn toggle_messages(&mut self) {
-        if !self.prompts.is_empty() {
-            return;
-        }
-        self.leave_side();
-        if self.window().buffer() != self.messages_buffer {
-            self.go_to_internal(self.messages_buffer);
-            let (window, buffer) = self.current_mut();
-            window.selections = SelectionSet::new(buffer.text().len());
-            self.follow_cursor();
-            return;
-        }
-        self.leave_internal();
     }
 
     /// Adds a row to `*Messages*`, and takes the oldest one out once it holds
@@ -603,9 +519,9 @@ mod tests {
     use super::super::test_buffers::secret_buffer;
     use super::*;
     use crate::buffer::{Buffer, EditError, ReadOnly};
-    use crate::editor::MESSAGES;
-    use crate::selection::{Goal, Selection};
-    use crate::window::ViewSize;
+    use crate::editor::{MESSAGES, Status};
+    use crate::selection::{Goal, Selection, SelectionSet};
+    use crate::window::{Scroll, ViewSize};
     use std::panic::{AssertUnwindSafe, catch_unwind};
     use std::path::PathBuf;
 
@@ -621,6 +537,42 @@ mod tests {
     /// An editor showing a file that may hold secrets.
     fn on_a_secret() -> Editor {
         Editor::with_buffer(secret_buffer())
+    }
+
+    /// The echo row's line and whether it is drawn as an error (ADR 0301).
+    fn shown(editor: &Editor) -> (String, bool) {
+        let mut status = Status::default();
+        editor.status_into(editor.tiled().0.id(), &mut status);
+        (status.echo, status.echo_error)
+    }
+
+    #[test]
+    fn an_error_is_drawn_as_one_until_the_next_key_and_a_message_is_not() {
+        let mut editor = Editor::default();
+        editor.error("Search failed");
+        assert_eq!(shown(&editor), ("Search failed".into(), true));
+        assert!(
+            messages_text(&editor).contains("Search failed"),
+            "logged as a message"
+        );
+        editor.clear_echo();
+        assert_eq!(shown(&editor), (String::new(), false));
+        editor.message("Mark set");
+        assert_eq!(shown(&editor), ("Mark set".into(), false));
+        editor.echo_error("C-x C-z is undefined");
+        assert_eq!(shown(&editor), ("C-x C-z is undefined".into(), true));
+        editor.echo("plain");
+        assert_eq!(shown(&editor), ("plain".into(), false));
+        // Keys in progress show in its place, and are no error; it comes back once they end.
+        editor.echo_error("No mark set");
+        editor.set_keys_in_progress("C-x-");
+        assert_eq!(shown(&editor), ("C-x-".into(), false));
+        editor.set_keys_in_progress("");
+        assert_eq!(shown(&editor), ("No mark set".into(), true));
+        // Taken out and put back, it is still one.
+        let kept = editor.keep_echo();
+        editor.put_back_echo(kept);
+        assert!(shown(&editor).1);
     }
 
     #[test]

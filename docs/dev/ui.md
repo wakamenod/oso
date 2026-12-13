@@ -1066,6 +1066,10 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
 
 - A single line at the bottom of the frame shows messages such as "Saved"
   and errors, including caught command panics, until the next key.
+- An error is drawn in the error face, after a `✕` mark: a command that failed, an unknown
+  command, a caught panic and an undefined key. Other messages keep the text's face. The mark
+  and the face are only drawn: the control socket and the agent channel read the line as before
+  ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)).
 - The minibuffer no longer lives there, so the line is for messages only, and for
   what is being typed: `C-x-` or `C-u 5-`, which comes ahead of any message.
 - Every message is also appended to the `*Messages*` buffer, which `C-h e` shows, and until

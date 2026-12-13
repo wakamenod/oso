@@ -758,6 +758,8 @@ pub(crate) mod tests {
             Face::ModelineInactive => &[(Face::ModelineInactive, LABEL)],
             // A line to notice on the text's background (ADR 0112).
             Face::Divider => &[(Face::Text, MARK)],
+            // An error on the echo row, read as a label (ADR 0301).
+            Face::EchoError => &[(Face::Text, LABEL)],
             Face::Float => &[(Face::Float, READ)],
             Face::Question => &[(Face::Float, READ)],
             Face::Warning => &[

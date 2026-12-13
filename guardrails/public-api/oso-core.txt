@@ -4446,23 +4446,21 @@ pub fn oso_core::editor::Editor::begin_command(&mut self)
 pub fn oso_core::editor::Editor::clear_echo(&mut self)
 pub fn oso_core::editor::Editor::clear_echo_saying(&mut self, &str)
 pub fn oso_core::editor::Editor::echo(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn oso_core::editor::Editor::echo_error(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_unless_news(&mut self, &str, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_withheld(&self) -> bool
 pub fn oso_core::editor::Editor::echo_withheld_text(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::end_command(&mut self)
+pub fn oso_core::editor::Editor::error(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::keys_withheld(&self) -> bool
 pub fn oso_core::editor::Editor::message(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::message_unlogged(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::messages_buffer(&self) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::note(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::note_unlogged(&mut self, impl core::convert::Into<alloc::string::String>)
-pub fn oso_core::editor::Editor::place_behind_internal_of(&self, oso_core::window::WindowId) -> core::option::Option<(oso_core::buffer::BufferId, &oso_core::selection::SelectionSet, oso_core::window::Scroll)>
-pub fn oso_core::editor::Editor::restore_kept_place(&mut self, oso_core::buffer::BufferId, oso_core::selection::SelectionSet, oso_core::window::Scroll) -> bool
-pub fn oso_core::editor::Editor::restore_kept_place_in(&mut self, oso_core::window::WindowId, oso_core::buffer::BufferId, oso_core::selection::SelectionSet, oso_core::window::Scroll) -> bool
 pub fn oso_core::editor::Editor::set_keys_in_progress(&mut self, &str)
 pub fn oso_core::editor::Editor::shows_keys_in_progress(&self) -> bool
 pub fn oso_core::editor::Editor::shows_secret(&self) -> bool
-pub fn oso_core::editor::Editor::toggle_messages(&mut self)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::ask_at(&self) -> oso_core::editor::AskAt
 pub fn oso_core::editor::Editor::keep_xref_start(&mut self)
@@ -5074,6 +5072,11 @@ pub fn oso_core::editor::Editor::turn_pair(&mut self, oso_core::window::WindowId
 pub fn oso_core::editor::Editor::unpair(&mut self, oso_core::window::WindowId) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::peek(&self, oso_core::buffer::BufferId, usize, usize, usize) -> core::option::Option<oso_core::editor::Peek>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::place_behind_internal_of(&self, oso_core::window::WindowId) -> core::option::Option<(oso_core::buffer::BufferId, &oso_core::selection::SelectionSet, oso_core::window::Scroll)>
+pub fn oso_core::editor::Editor::restore_kept_place(&mut self, oso_core::buffer::BufferId, oso_core::selection::SelectionSet, oso_core::window::Scroll) -> bool
+pub fn oso_core::editor::Editor::restore_kept_place_in(&mut self, oso_core::window::WindowId, oso_core::buffer::BufferId, oso_core::selection::SelectionSet, oso_core::window::Scroll) -> bool
+pub fn oso_core::editor::Editor::toggle_messages(&mut self)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::preview_cells(&self, &oso_core::window::Screen, &mut oso_core::editor::MatchCells)
 impl oso_core::editor::Editor
@@ -5830,6 +5833,7 @@ pub oso_core::editor::Status::composed: core::option::Option<core::ops::range::R
 pub oso_core::editor::Status::counts: oso_core::diagnostic::Counts
 pub oso_core::editor::Status::dictation: &'static str
 pub oso_core::editor::Status::echo: alloc::string::String
+pub oso_core::editor::Status::echo_error: bool
 pub oso_core::editor::Status::lsp: alloc::string::String
 pub oso_core::editor::Status::lsp_counts: alloc::string::String
 pub oso_core::editor::Status::lsp_face: oso_core::editor::ServerFace

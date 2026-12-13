@@ -67,6 +67,7 @@ mod gutter;
 mod hidden;
 mod images;
 mod indent;
+mod internal_places;
 mod isearch;
 mod jejeje;
 mod jump;

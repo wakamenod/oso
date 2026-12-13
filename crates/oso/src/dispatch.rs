@@ -398,12 +398,12 @@ impl Dispatcher {
             }
             Err(ExecuteError::Failed { error, .. }) => {
                 editor.end_undo_group();
-                editor.message(error.message());
+                editor.error(error.message());
             }
             Err(ExecuteError::Panicked { .. }) => editor.end_undo_group_after_panic(),
             Err(error @ ExecuteError::UnknownId(_)) => {
                 editor.end_undo_group();
-                editor.message(error.to_string());
+                editor.error(error.to_string());
             }
         }
         editor.end_command();
@@ -425,7 +425,7 @@ impl Dispatcher {
         }
         if let Err(error @ ExecuteError::Panicked { .. }) = &result {
             // This names the command and nothing else (ADR 0028).
-            editor.message(error.to_string());
+            editor.error(error.to_string());
             // What it changed may be visible.
             effects.redraw = true;
         }
@@ -558,7 +558,7 @@ impl Dispatcher {
                     editor.prompt_says(crate::commands::answer_hint(editor));
                 } else {
                     let keys = masked(keys, reads_passphrase(editor));
-                    editor.echo(format!("{keys} is undefined"));
+                    editor.echo_error(format!("{keys} is undefined"));
                 }
                 self.note_undefined_and_forget(editor);
                 return Effects::default();

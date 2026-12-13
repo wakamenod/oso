@@ -138,6 +138,9 @@ pub struct Status {
     page_starts: [usize; 4],
     /// The echo area's line, as it comes from a message.
     pub echo: String,
+    /// [`Self::echo`] says that something failed, so the host draws it as an error
+    /// (ADR 0301). The control socket and the agent channel are not told.
+    pub echo_error: bool,
     /// Where in [`Self::echo`] text is composed in isearch, in bytes: what an input method is
     /// composing, after the search string, or empty while it composes nothing (ADR 0158).
     /// `None` while the line is not isearch's.
@@ -401,14 +404,13 @@ impl Editor {
             self.tiled_id()
         };
         let Some((window, buffer, regions)) = found else {
-            let mut echo = std::mem::take(&mut status.echo);
-            echo.clear();
-            let composed = self.write_echo_line(self.frame.echo.columns, &mut echo);
+            // The echo area alone, its string's room kept.
+            let echo = std::mem::take(&mut status.echo);
             *status = Status {
                 echo,
-                composed,
                 ..Status::default()
             };
+            self.echo_into(status);
             return;
         };
         let agent = self.agent_channel();
@@ -487,6 +489,7 @@ impl Editor {
         let columns = (self.frame.echo.columns).saturating_sub(text_cells(status.echo_warnings()));
         status.echo.clear();
         status.composed = self.write_echo_line(columns, &mut status.echo);
+        status.echo_error = self.echo_line_is_error(&status.echo);
     }
 
     /// Writes the name of the space in front, cut, with a gap after it, into `out` when the
