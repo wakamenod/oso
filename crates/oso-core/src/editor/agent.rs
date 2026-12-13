@@ -8,6 +8,7 @@
 
 use super::Editor;
 use crate::buffer::{Buffer, BufferId, ChangedBy};
+use crate::frame::FloatFamily;
 use crate::minibuffer::{self, Kind, PromptError, PromptId};
 
 /// The name of the internal buffer that lists the channel's requests.
@@ -198,7 +199,7 @@ impl Editor {
         };
         let depth = self.prompts.len() + 1;
         let label = prompt_label(question.to_owned(), kind, from_agent, depth);
-        !minibuffer::layout(&self.frame, &label, kind, None).label_cut
+        !minibuffer::layout(self.float_anchor(FloatFamily::Ask), &label, kind, None).label_cut
     }
 
     /// Adds a row to `*Agent*`, which is made the first time. `row` is one line, which the

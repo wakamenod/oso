@@ -12,6 +12,7 @@
 
 use super::Editor;
 use crate::buffer::{Buffer, Replacement};
+use crate::frame::FloatFamily;
 use crate::minibuffer::{
     self, Kind, MAX_DEPTH, Outcome, Prompt, PromptError, PromptId, PromptLayout,
 };
@@ -460,7 +461,7 @@ impl Editor {
             match prompt.candidates() {
                 // A prompt that completes floats at the center (ADR 0076).
                 Some(candidates) => minibuffer::completion_layout(
-                    &self.frame,
+                    self.float_anchor(FloatFamily::Ask),
                     &prompt.label,
                     message,
                     (candidates.total(), cut),
@@ -471,9 +472,11 @@ impl Editor {
                     self.draft_prompt_layout(&prompt.label, message)
                 }
                 // A date prompt floats at a completion's place, its calendar below (ADR 0193).
-                None if matches!(prompt.kind, Kind::Date { .. }) => {
-                    minibuffer::date_layout(&self.frame, &prompt.label, message)
-                }
+                None if matches!(prompt.kind, Kind::Date { .. }) => minibuffer::date_layout(
+                    self.float_anchor(FloatFamily::Ask),
+                    &prompt.label,
+                    message,
+                ),
                 None => self.text_prompt_layout(prompt, message),
             }
         });

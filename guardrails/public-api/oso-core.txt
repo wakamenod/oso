@@ -4671,6 +4671,7 @@ pub fn oso_core::editor::Editor::cursor_search_waits(&self) -> bool
 pub fn oso_core::editor::Editor::drop_cursor_search(&mut self)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::deactivate_mark(&mut self) -> bool
+pub fn oso_core::editor::Editor::float_anchor(&self, oso_core::frame::FloatFamily) -> oso_core::frame::CellRect
 pub fn oso_core::editor::Editor::follow_cursor(&mut self) -> bool
 pub fn oso_core::editor::Editor::frame(&self) -> &oso_core::frame::FrameLayout
 pub fn oso_core::editor::Editor::other_cursor_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
@@ -6119,6 +6120,20 @@ impl core::fmt::Display for oso_core::frame::BadTiling
 pub fn oso_core::frame::BadTiling::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::frame::BadTiling
 impl core::marker::StructuralPartialEq for oso_core::frame::BadTiling
+pub enum oso_core::frame::FloatFamily
+pub oso_core::frame::FloatFamily::Ask
+pub oso_core::frame::FloatFamily::View
+impl core::clone::Clone for oso_core::frame::FloatFamily
+pub fn oso_core::frame::FloatFamily::clone(&self) -> oso_core::frame::FloatFamily
+impl core::cmp::Eq for oso_core::frame::FloatFamily
+impl core::cmp::PartialEq for oso_core::frame::FloatFamily
+pub fn oso_core::frame::FloatFamily::eq(&self, &oso_core::frame::FloatFamily) -> bool
+impl core::fmt::Debug for oso_core::frame::FloatFamily
+pub fn oso_core::frame::FloatFamily::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::frame::FloatFamily
+pub fn oso_core::frame::FloatFamily::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::frame::FloatFamily
+impl core::marker::StructuralPartialEq for oso_core::frame::FloatFamily
 pub enum oso_core::frame::FloatPlace
 pub oso_core::frame::FloatPlace::Bottom
 pub oso_core::frame::FloatPlace::Bottom::columns: oso_core::frame::Bound
@@ -6378,7 +6393,7 @@ impl core::marker::StructuralPartialEq for oso_core::frame::WindowRegions
 pub const oso_core::frame::MIN_LIST_COLUMNS: usize
 pub fn oso_core::frame::cursor_rect(oso_core::frame::CellRect, &oso_core::window::Screen, oso_core::display_map::DisplayPoint, usize) -> core::option::Option<oso_core::frame::CellRect>
 pub fn oso_core::frame::fitting_gutter(oso_core::frame::FrameSize, usize) -> usize
-pub fn oso_core::frame::float_regions(&oso_core::frame::FrameLayout, usize) -> oso_core::frame::FloatRegions
+pub fn oso_core::frame::float_regions(oso_core::frame::CellRect, usize) -> oso_core::frame::FloatRegions
 pub fn oso_core::frame::match_cells(oso_core::frame::CellRect, &oso_core::window::Screen, &oso_core::display_map::DisplaySnapshot, &[core::ops::range::Range<usize>], &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::frame::other_cursor_cells(oso_core::frame::CellRect, &oso_core::window::Screen, &oso_core::display_map::DisplaySnapshot, &oso_core::selection::SelectionSet, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::frame::region_cells(oso_core::frame::CellRect, &oso_core::window::Screen, &oso_core::display_map::DisplaySnapshot, &oso_core::selection::SelectionSet, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
@@ -7437,7 +7452,7 @@ pub fn oso_core::minibuffer::candidate_row(&str, &str, &str, usize, usize) -> os
 pub fn oso_core::minibuffer::cells_of(&str) -> usize
 pub fn oso_core::minibuffer::cut_to(&str, usize) -> (&str, &'static str)
 pub fn oso_core::minibuffer::fit_message(&str, usize) -> (&str, &'static str)
-pub fn oso_core::minibuffer::layout(&oso_core::frame::FrameLayout, &str, oso_core::minibuffer::Kind, core::option::Option<&str>) -> oso_core::minibuffer::PromptLayout
+pub fn oso_core::minibuffer::layout(oso_core::frame::CellRect, &str, oso_core::minibuffer::Kind, core::option::Option<&str>) -> oso_core::minibuffer::PromptLayout
 pub fn oso_core::minibuffer::mask(&oso_core::rope::Rope, usize, usize) -> (usize, usize)
 pub fn oso_core::minibuffer::parse_number(&str) -> core::option::Option<i64>
 pub mod oso_core::motion

@@ -1,12 +1,23 @@
-//! Where a float goes over the frame: a prompt's panel at the top of the tiled window and a
+//! Where a float goes over the frame: a prompt's panel at the top of its anchor and a
 //! completion's list centred in it, both on the window's gutter and text together, so that line
 //! numbers never move one (ADR 0072, ADR 0075, ADR 0076, ADR 0097); a float at point under
 //! or over the cursor's row, in the window's text area (ADR 0138); and a float that shows a
-//! buffer, at a place its owner gives (ADR 0193).
+//! buffer, at a place its owner gives (ADR 0193). Each is placed in an *anchor*, the rectangle
+//! its family is given (ADR 0315); the caller chooses it, and this module only places in it.
 //!
 //! Must not depend on: `editor`, `command`, or any GPU or window-system type.
 
-use super::{CellRect, FrameLayout};
+use super::CellRect;
+
+/// What a float is, for where it goes (ADR 0315): each family is placed in the anchor the
+/// editor gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FloatFamily {
+    /// What the person's own command reads: a prompt, a question, completion, a date, a menu.
+    Ask,
+    /// What the person's own command shows: a buffer float, a floating terminal.
+    View,
+}
 
 /// The cells a float takes over the frame (ADR 0072, ADR 0075).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -81,46 +92,46 @@ const FLOAT_EDGE: usize = 2;
 /// The columns of padding on each side of what a float shows, while it is wide enough.
 const FLOAT_SIDE: usize = 2;
 
-/// Where a float with `rows` rows of label goes over the tiled area in `frame`, centered across
-/// it whatever the windows' layout, with its top on the row a completion's float starts on
-/// (ADR 0026, ADR 0075, ADR 0097, ADR 0112, ADR 0241). It takes 60% of those columns, at least
+/// Where a float with `rows` rows of label goes in `area`, its anchor (ADR 0315), centered
+/// across it whatever the windows' layout, with its top on the row a completion's float starts
+/// on (ADR 0026, ADR 0075, ADR 0097, ADR 0112, ADR 0241). It takes 60% of those columns, at least
 /// 40, and never comes closer than 2 to an edge. A row of padding comes above the label, and
 /// below it a row of padding, the answer's row and a row of padding, with 2 columns of padding
 /// on each side. A float that does not fit below that row moves up as far as it must; on the
-/// tiled area's top row it hangs from the top edge, where the margin above pads it instead.
+/// anchor's top row it hangs from the top edge, where the margin above pads it instead.
 /// There a small frame gives up the padding below first, then the gap, then the label's rows;
 /// with one row of text left, the label and the answer share it. It is never taller than the
-/// tiled area, so the bottom modelines and the echo area stay in view.
-pub fn float_regions(frame: &FrameLayout, rows: usize) -> FloatRegions {
-    answer_regions(frame, rows, (0, false))
+/// anchor, so the bottom modelines and the echo area stay in view.
+pub fn float_regions(area: CellRect, rows: usize) -> FloatRegions {
+    answer_regions(area, rows, (0, false))
 }
 
 /// [`float_regions`] for a float whose answer will take `extra` rows more than one, as a review
 /// draft's does (ADR 0122): placed as high as that height needs, which the caller then grows
-/// into. With `low`, its bottom is a row above the tiled area's instead, its top padded, for a
+/// into. With `low`, its bottom is a row above the anchor's instead, its top padded, for a
 /// prompt whose owner asked for it (ADR 0241, as amended).
 pub(crate) fn float_regions_for(
-    frame: &FrameLayout,
+    area: CellRect,
     rows: usize,
     (extra, low): (usize, bool),
 ) -> FloatRegions {
-    answer_regions(frame, rows, (extra, low))
+    answer_regions(area, rows, (extra, low))
 }
 
 /// The share of the frame's columns a completion's float takes, in hundredths.
 const COMPLETION_HUNDREDTHS: usize = 62;
 
-/// Where a completion's float goes, centered in the tiled area in `frame`
-/// (ADR 0076, ADR 0097, ADR 0112): the answer's row and `candidates` rows right below it, with no padding rows, as tall
-/// whatever matches. It takes 62% of the columns, at least 40, and never comes closer than 2 to
-/// an edge, with a column of padding at each side. A small frame gives up candidate rows. It is
-/// never taller than the tiled area.
+/// Where a completion's float goes, centered in `area`, its anchor (ADR 0076, ADR 0097,
+/// ADR 0112, ADR 0315): the answer's row and `candidates` rows right below it, with no padding
+/// rows, as tall whatever matches. It takes 62% of the columns, at least 40, and never comes
+/// closer than 2 to an edge, with a column of padding at each side. A small anchor gives up
+/// candidate rows. It is never taller than the anchor.
 pub(crate) fn completion_regions(
-    frame: &FrameLayout,
+    area: CellRect,
     candidates: usize,
     previews: bool,
 ) -> FloatRegions {
-    let text = frame.tiled();
+    let text = area;
     let columns = float_columns(text.columns, COMPLETION_HUNDREDTHS, 100);
     let side = usize::from(columns >= 5);
     let (row, rows) = completion_rows(text, candidates);
@@ -175,7 +186,7 @@ fn completion_rows(text: CellRect, candidates: usize) -> (usize, usize) {
     (text.row + (text.rows - rows) / 2, rows)
 }
 
-/// A share of the tiled area, in hundredths: at most 100 (ADR 0193).
+/// A share of a float's anchor, in hundredths: at most 100 (ADR 0193).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Percent(u8);
 
@@ -192,7 +203,7 @@ impl Percent {
 }
 
 /// How many columns or rows of text a buffer float shows: at most `max`, and at most `share`
-/// of the tiled area's, but at least `least`, as the floating terminal's 100 columns are
+/// of its anchor's, but at least `least`, as the floating terminal's 100 columns are
 /// (ADR 0193, ADR 0202). The room the frame leaves caps it all the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Bound {
@@ -213,28 +224,28 @@ impl Bound {
 /// text holds (ADR 0193).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FloatPlace {
-    /// Centred on the tiled area, with columns and rows of text each a cap and a share.
+    /// Centred on its anchor, with columns and rows of text each a cap and a share.
     Centred { columns: Bound, rows: Bound },
     /// At a completion's float's centre and as wide (ADR 0076), with `rows` rows of text.
     CompletionPlace { rows: usize },
-    /// Centred across the tiled area and at its top, as [`FloatPlace::Centred`] is sized
+    /// Centred across its anchor and at its top, as [`FloatPlace::Centred`] is sized
     /// (ADR 0202).
     Top { columns: Bound, rows: Bound },
-    /// Centred across the tiled area and at its bottom, as [`FloatPlace::Centred`] is sized
+    /// Centred across its anchor and at its bottom, as [`FloatPlace::Centred`] is sized
     /// (ADR 0202).
     Bottom { columns: Bound, rows: Bound },
 }
 
-/// The rows a buffer float keeps from the top and the bottom of the tiled area.
+/// The rows a buffer float keeps from the top and the bottom of its anchor.
 const BUFFER_FLOAT_EDGE_ROWS: usize = 1;
 
-/// Where a buffer float at `place` goes over the tiled area in `frame` (ADR 0193): its text
+/// Where a buffer float at `place` goes in `area`, its anchor (ADR 0193, ADR 0315): its text
 /// with a column of padding at each side, as a completion's float has, and no padding rows.
-/// It never comes closer than 2 columns or 1 row to an edge, nor is it taller than the tiled
-/// area; a small frame gives up rows first. At the top or the bottom (ADR 0202), it keeps that
+/// It never comes closer than 2 columns or 1 row to an edge, nor is it taller than the anchor;
+/// a small one gives up rows first. At the top or the bottom (ADR 0202), it keeps that
 /// one row from its edge. `candidates` and `preview` are empty.
-pub(crate) fn buffer_float_regions(frame: &FrameLayout, place: FloatPlace) -> FloatRegions {
-    let text = frame.tiled();
+pub(crate) fn buffer_float_regions(area: CellRect, place: FloatPlace) -> FloatRegions {
+    let text = area;
     let (columns, wanted_rows) = match place {
         FloatPlace::Centred { columns, rows }
         | FloatPlace::Top { columns, rows }
@@ -401,8 +412,8 @@ fn float_side(columns: usize) -> usize {
 
 /// [`float_regions`]: the label's rows, the gap, the answer and its padding, for an answer of
 /// `extra` rows more than one.
-fn answer_regions(frame: &FrameLayout, rows: usize, (extra, low): (usize, bool)) -> FloatRegions {
-    let text = frame.tiled();
+fn answer_regions(area: CellRect, rows: usize, (extra, low): (usize, bool)) -> FloatRegions {
+    let text = area;
     let columns = float_columns(text.columns, FLOAT_TENTHS, 10);
     let side = float_side(columns);
     let rows = rows.max(1);
@@ -419,7 +430,7 @@ fn answer_regions(frame: &FrameLayout, rows: usize, (extra, low): (usize, bool))
     // where the rows below would not hold it, its answer grown included (ADR 0241). On the top
     // row it hangs from the edge, and the margin above pads it (ADR 0075).
     let bottom = text.row + text.rows;
-    // Low, its bottom a row above the tiled area's, as a buffer float's at the bottom.
+    // Low, its bottom a row above the anchor's, as a buffer float's at the bottom.
     let wanted = if low {
         bottom.saturating_sub(height + 1 + BUFFER_FLOAT_EDGE_ROWS)
     } else {

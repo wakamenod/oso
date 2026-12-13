@@ -61,7 +61,10 @@ fn it_is_a_window_of_its_own_over_the_tiled_one_which_it_selects_again_as_it_clo
     assert!(editor.frame().windows().iter().all(|(w, _)| *w == tiled));
     // At the place its owner gave, its window as large as its text.
     let regions = editor.buffer_float_layout().unwrap();
-    assert_eq!(regions, buffer_float_regions(editor.frame(), RESULTS));
+    assert_eq!(
+        regions,
+        buffer_float_regions(editor.float_anchor(FloatFamily::View), RESULTS)
+    );
     assert_eq!(editor.window().size(), regions.inner.view_size());
     // The agent channel never reads it.
     assert!(editor.buffer(id).unwrap().withheld_from_agents());
@@ -139,7 +142,10 @@ fn its_size_is_fixed_whatever_its_text_and_follows_the_frame() {
         columns: 100,
     });
     let after = editor.buffer_float_layout().unwrap();
-    assert_eq!(after, buffer_float_regions(editor.frame(), RESULTS));
+    assert_eq!(
+        after,
+        buffer_float_regions(editor.float_anchor(FloatFamily::View), RESULTS)
+    );
     assert_eq!(editor.window().size(), after.inner.view_size());
 }
 

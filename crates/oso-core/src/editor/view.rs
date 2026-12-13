@@ -1,6 +1,7 @@
 //! The editor's frame and its tiled windows' views: laying out the frame,
-//! scrolling to follow the cursor and for the wheel, and the cells its regions take
-//! (ADR 0040, ADR 0057, ADR 0058, ADR 0071, ADR 0112).
+//! scrolling to follow the cursor and for the wheel, the cells its regions take, and the
+//! anchor each family of floats is placed in (ADR 0040, ADR 0057, ADR 0058, ADR 0071,
+//! ADR 0112, ADR 0315).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's window; the rules for
 //! scrolling are pure functions elsewhere, and this applies them to the state.
@@ -9,7 +10,9 @@ use super::Editor;
 use crate::buffer::Buffer;
 use crate::display_map::wrap_map::RowHeights;
 use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
-use crate::frame::{self, CellRect, FrameLayout, FrameSize, PixelGrid, WindowLine, WindowRegions};
+use crate::frame::{
+    self, CellRect, FloatFamily, FrameLayout, FrameSize, PixelGrid, WindowLine, WindowRegions,
+};
 use crate::motion;
 use crate::selection::{MarkActive, SelectionSet};
 use crate::window::{self, Screen, Scroll, ViewSize, ViewTop, Window, WindowId};
@@ -190,6 +193,15 @@ impl Editor {
     /// The frame's regions.
     pub fn frame(&self) -> &FrameLayout {
         &self.frame
+    }
+
+    /// The rectangle a float of `family` is placed in, its anchor (ADR 0315). Every family
+    /// has the tiled area for now; the steps of ADR 0315 move asks to the selected window and
+    /// views to the area left of the browser.
+    pub fn float_anchor(&self, family: FloatFamily) -> CellRect {
+        match family {
+            FloatFamily::Ask | FloatFamily::View => self.frame.tiled(),
+        }
     }
 
     /// `window`'s regions, if it is a tiled window (ADR 0112).

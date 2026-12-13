@@ -16,7 +16,7 @@
 use super::{BufferFloat, FloatRefused, Shows};
 use crate::buffer::{BufferId, Mode};
 use crate::editor::Editor;
-use crate::frame::{CellRect, FloatPlace, WindowRegions, buffer_float_regions};
+use crate::frame::{CellRect, FloatFamily, FloatPlace, WindowRegions, buffer_float_regions};
 use crate::window::WindowId;
 
 impl Editor {
@@ -104,7 +104,7 @@ impl Editor {
         if float.shows != Shows::TerminalCopy || float.window != id {
             return None;
         }
-        let text = buffer_float_regions(&self.frame, float.place).inner;
+        let text = buffer_float_regions(self.float_anchor(FloatFamily::View), float.place).inner;
         Some(WindowRegions::bare(CellRect { columns: 0, ..text }, text))
     }
 

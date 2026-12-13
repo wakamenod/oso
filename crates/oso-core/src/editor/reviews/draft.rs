@@ -16,6 +16,7 @@
 use super::{Editor, ReviewId};
 use crate::buffer::{BufferId, Replacement};
 use crate::display_map::cell::is_invisible;
+use crate::frame::FloatFamily;
 use crate::kill::Piece;
 use crate::minibuffer::{self, CUT, Kind, PromptError, PromptId, PromptLayout};
 use crate::review::{Anchor, Author, CommentError, CommentId, Side};
@@ -121,16 +122,21 @@ impl Editor {
         label: &str,
         message: Option<&str>,
     ) -> PromptLayout {
-        let columns = minibuffer::layout(&self.frame, label, Kind::Draft, message)
-            .input
-            .columns;
+        let columns = minibuffer::layout(
+            self.float_anchor(FloatFamily::Ask),
+            label,
+            Kind::Draft,
+            message,
+        )
+        .input
+        .columns;
         let rows = self
             .innermost_draft()
             .and_then(|_| self.buffer(self.prompt()?.buffer))
             .map_or(1, |buffer| {
                 minibuffer::draft_rows(&buffer.display(), columns)
             });
-        minibuffer::draft_layout(&self.frame, label, message, rows)
+        minibuffer::draft_layout(self.float_anchor(FloatFamily::Ask), label, message, rows)
     }
 
     /// The rows of the innermost prompt's window under `layout`: its answer's for a draft, one

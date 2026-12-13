@@ -11,6 +11,7 @@
 
 use super::Editor;
 use crate::buffer::{Buffer, BufferId, Mode};
+use crate::frame::FloatFamily;
 use crate::minibuffer::{self, Prompt, PromptId, PromptLayout};
 use crate::window::WindowId;
 
@@ -300,7 +301,13 @@ impl Editor {
         message: Option<&str>,
     ) -> PromptLayout {
         let place = (0, prompt.low);
-        minibuffer::layout_for(&self.frame, &prompt.label, prompt.kind, message, place)
+        minibuffer::layout_for(
+            self.float_anchor(FloatFamily::Ask),
+            &prompt.label,
+            prompt.kind,
+            message,
+            place,
+        )
     }
 
     /// Shows the picture of the image-mode buffer `id` as its file's text, in Fundamental mode

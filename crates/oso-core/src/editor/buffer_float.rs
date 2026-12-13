@@ -30,7 +30,9 @@ use std::fmt;
 use super::Editor;
 use super::follow::Selected;
 use crate::buffer::{BufferId, Replacement};
-use crate::frame::{CellRect, FloatPlace, FloatRegions, WindowRegions, buffer_float_regions};
+use crate::frame::{
+    CellRect, FloatFamily, FloatPlace, FloatRegions, WindowRegions, buffer_float_regions,
+};
 use crate::selection::SelectionSet;
 use crate::syntax::{Highlight, Highlights, Splice};
 use crate::window::{Screen, ViewSize, WindowId};
@@ -219,7 +221,10 @@ impl Editor {
             .map(crate::window::Window::buffer);
         let mut window = self.new_window(buffer);
         let id = window.id();
-        window.set_size(Self::float_view(&buffer_float_regions(&self.frame, place)));
+        window.set_size(Self::float_view(&buffer_float_regions(
+            self.float_anchor(FloatFamily::View),
+            place,
+        )));
         let at = self.tiled_count();
         self.windows.insert(at, window);
         if self.selected >= at {
@@ -292,7 +297,7 @@ impl Editor {
         let float = self.buffer_float.as_ref()?;
         // A search beneath it keeps the window beneath selected; one in it keeps it shown.
         let shown = self.prompts.is_empty() && self.windows[self.selected].id() == float.window;
-        shown.then(|| buffer_float_regions(&self.frame, float.place))
+        shown.then(|| buffer_float_regions(self.float_anchor(FloatFamily::View), float.place))
     }
 
     /// The buffer float's window `id`, the buffer it shows and its regions, its text area
@@ -440,7 +445,10 @@ impl Editor {
         let (Some(float), Some(index)) = (self.buffer_float, self.buffer_float_index()) else {
             return;
         };
-        let size = Self::float_view(&buffer_float_regions(&self.frame, float.place));
+        let size = Self::float_view(&buffer_float_regions(
+            self.float_anchor(FloatFamily::View),
+            float.place,
+        ));
         self.windows[index].set_size(size);
         if index != self.selected {
             self.follow_window(index);

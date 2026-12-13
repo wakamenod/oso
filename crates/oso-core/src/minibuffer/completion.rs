@@ -1,4 +1,4 @@
-//! Where the parts of a prompt that completes go in its float, centered in the frame
+//! Where the parts of a prompt that completes go in its float, centered in its anchor
 //! (ADR 0076): the count, the label and the answer on one row, with the candidates' rows right
 //! below it, and a date prompt's, with its calendar's rows there (ADR 0193).
 //!
@@ -6,7 +6,7 @@
 
 use super::{MIN_INPUT_COLUMNS, PromptLayout, cells_of, cut_to};
 use crate::complete::ROWS;
-use crate::frame::{CellRect, FloatRegions, FrameLayout, completion_regions};
+use crate::frame::{CellRect, FloatRegions, completion_regions};
 
 /// The rows of a date prompt's calendar under its answer (ADR 0193): the month's name, the
 /// weekdays' and six weeks, so that it keeps one height whatever the month.
@@ -21,29 +21,29 @@ fn count_cells(total: usize, cut: bool) -> usize {
     2 * total.max(1).to_string().len() + 1 + usize::from(cut)
 }
 
-/// Where a prompt that says `label` and completes over `total` candidates goes in a frame laid
-/// out as `frame`, with `message` at the end of its answer, `cut` if the list left some out. The
+/// Where a prompt that says `label` and completes over `total` candidates goes in `area`, its
+/// anchor (ADR 0315), with `message` at the end of its answer, `cut` if the list left some out. The
 /// answer's row holds the count first, kept as wide as the widest count, then the label, cut with `…` to a third of the row
 /// at most, then the answer with a message at its end, which leaves it at least 8 columns.
 /// There is no field around the answer. The float has [`ROWS`] candidate rows below, however
 /// many match.
 pub(crate) fn completion_layout(
-    frame: &FrameLayout,
+    area: CellRect,
     label: &str,
     message: Option<&str>,
     (total, cut): (usize, bool),
     previews: bool,
 ) -> PromptLayout {
-    let regions = completion_regions(frame, ROWS, previews);
+    let regions = completion_regions(area, ROWS, previews);
     centred_layout(regions, label, message, count_cells(total, cut))
 }
 
-/// Where a date prompt that says `label` goes in a frame laid out as `frame`, with `message` at
+/// Where a date prompt that says `label` goes in `area`, its anchor, with `message` at
 /// the end of its answer (ADR 0193): at a completion's place, its answer's row as a
 /// completion's with no count, and [`CALENDAR_ROWS`] rows of its calendar below in the
 /// candidates' place.
-pub(crate) fn date_layout(frame: &FrameLayout, label: &str, message: Option<&str>) -> PromptLayout {
-    let regions = completion_regions(frame, CALENDAR_ROWS, false);
+pub(crate) fn date_layout(area: CellRect, label: &str, message: Option<&str>) -> PromptLayout {
+    let regions = completion_regions(area, CALENDAR_ROWS, false);
     centred_layout(regions, label, message, 0)
 }
 
@@ -127,7 +127,7 @@ mod tests {
             },
             0,
         );
-        let layout = completion_layout(&frame, "M-x", Some("No match"), (340, false), false);
+        let layout = completion_layout(frame.tiled(), "M-x", Some("No match"), (340, false), false);
         let inner = layout.regions.inner;
         assert_eq!(
             layout.count,
@@ -156,7 +156,7 @@ mod tests {
             0,
         );
         let label = "a label much longer than half of the float's row, by far and away";
-        let layout = completion_layout(&frame, label, None, (3, false), false);
+        let layout = completion_layout(frame.tiled(), label, None, (3, false), false);
         assert!(layout.label_cut);
         assert_eq!(layout.label_cells.columns, layout.regions.inner.columns / 3);
     }
@@ -172,7 +172,7 @@ mod tests {
             message in proptest::option::of("[a-z]{0,30}"),
         ) {
             let frame = frame_layout(FrameSize { rows, columns }, 0);
-            let layout = completion_layout(&frame, &label, message.as_deref(), (total, false), false);
+            let layout = completion_layout(frame.tiled(), &label, message.as_deref(), (total, false), false);
             let outer = layout.regions.outer;
             let parts = [
                 layout.count,

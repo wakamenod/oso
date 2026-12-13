@@ -26,7 +26,7 @@ pub use cut::{cells_of, cut_to, fit_message};
 use crate::buffer::BufferId;
 use crate::complete::Candidates;
 use crate::date::Date;
-use crate::frame::{CellRect, FloatRegions, FrameLayout, float_regions, float_regions_for};
+use crate::frame::{CellRect, FloatRegions, float_regions, float_regions_for};
 use crate::rope::Rope;
 use crate::window::WindowId;
 
@@ -54,12 +54,12 @@ pub const MAX_ENTRY_BYTES: usize = 4096;
 /// by `…`. A question's takes the rows it needs, up to `question_rows`.
 pub const MAX_LABEL_ROWS: usize = 3;
 
-/// The most rows a question's text takes in `frame`: as many as it needs, so that the person
+/// The most rows a question's text takes in `area`, its float's anchor: as many as it needs, so that the person
 /// reads every word before answering (the author, 2026-12-05), but never more than half the
-/// text area, and never fewer than [`MAX_LABEL_ROWS`]; past them it is cut, and ended by `…`.
+/// anchor, and never fewer than [`MAX_LABEL_ROWS`]; past them it is cut, and ended by `…`.
 /// A frame too short for them gives up rows as ADR 0075 says.
-fn question_rows(frame: &FrameLayout) -> usize {
-    (frame.tiled().rows / 2).max(MAX_LABEL_ROWS)
+fn question_rows(area: CellRect) -> usize {
+    (area.rows / 2).max(MAX_LABEL_ROWS)
 }
 
 /// The columns a prompt that reads an answer leaves for it, past the end of its text.
@@ -418,16 +418,16 @@ struct Label {
     one_row: bool,
 }
 
-/// Cuts `body` into the rows a float in `frame` shows of it, and places them: on rows of
+/// Cuts `body` into the rows a float in `area` shows of it, and places them: on rows of
 /// their own, or first on a float of one row.
-fn place_label(frame: &FrameLayout, body: &str, kind: Kind, place: (usize, bool)) -> Label {
+fn place_label(area: CellRect, body: &str, kind: Kind, place: (usize, bool)) -> Label {
     // The width does not depend on the rows, nor whether there is one.
-    let probe = float_regions(frame, 1);
+    let probe = float_regions(area, 1);
     let one_row = probe.inner.rows <= 1;
     let (width, most) = if one_row {
         (label_width(kind, probe.inner.columns), 1)
     } else if kind.is_question() {
-        (probe.inner.columns, question_rows(frame))
+        (probe.inner.columns, question_rows(area))
     } else {
         (probe.inner.columns, MAX_LABEL_ROWS)
     };
@@ -437,7 +437,7 @@ fn place_label(frame: &FrameLayout, body: &str, kind: Kind, place: (usize, bool)
     } else {
         rows_of(body, width, most)
     };
-    let regions = float_regions_for(frame, rows.len(), place);
+    let regions = float_regions_for(area, rows.len(), place);
     let inner = regions.inner;
     let shown = if one_row {
         inner.rows
@@ -471,21 +471,21 @@ fn place_label(frame: &FrameLayout, body: &str, kind: Kind, place: (usize, bool)
     }
 }
 
-/// Where a prompt with `label` floats in a frame laid out as `frame`, and where its label,
+/// Where a prompt with `label` floats in `area`, its anchor (ADR 0315), and where its label,
 /// its answer, a message and a question's keys go in it (ADR 0075). The label takes rows of
 /// its own, cut into them once, and the float is as tall as they are. The answer's row comes
 /// below, with a message at its end that leaves the answer at least 8 columns. A question
 /// has its keys there instead. A float of one row puts the label first on it, as ADR 0072
 /// did.
-pub fn layout(frame: &FrameLayout, label: &str, kind: Kind, message: Option<&str>) -> PromptLayout {
-    layout_for(frame, label, kind, message, (0, false))
+pub fn layout(area: CellRect, label: &str, kind: Kind, message: Option<&str>) -> PromptLayout {
+    layout_for(area, label, kind, message, (0, false))
 }
 
 /// [`layout`] for an answer that will take `extra` rows more than one, as a review draft's does
 /// (ADR 0122): the float is placed as high as that height needs (ADR 0241); or with `low`, at
-/// the tiled area's bottom (ADR 0241, as amended).
+/// the anchor's bottom (ADR 0241, as amended).
 pub(crate) fn layout_for(
-    frame: &FrameLayout,
+    area: CellRect,
     label: &str,
     kind: Kind,
     message: Option<&str>,
@@ -503,7 +503,7 @@ pub(crate) fn layout_for(
         cut: label_cut,
         cells: label_cells,
         one_row,
-    } = place_label(frame, body, kind, place);
+    } = place_label(area, body, kind, place);
     let inner = regions.inner;
     let row = inner.row + inner.rows.saturating_sub(1);
     let label_columns = label_cells.columns;
@@ -594,7 +594,7 @@ pub(crate) fn question_end(third: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frame::{FrameSize, single as frame_layout};
+    use crate::frame::{FrameLayout, FrameSize, single as frame_layout};
 
     /// A frame whose floats are `columns` wide, as 60% of it gives.
     fn frame(columns: usize) -> FrameLayout {
@@ -605,7 +605,7 @@ mod tests {
             },
             0,
         );
-        assert_eq!(float_regions(&frame, 1).outer.columns, columns);
+        assert_eq!(float_regions(frame.tiled(), 1).outer.columns, columns);
         frame
     }
 
@@ -646,7 +646,7 @@ mod tests {
     #[test]
     fn a_short_prompt_takes_a_row_and_the_answer_the_row_after_the_gap() {
         let kind = Kind::Number { history: None };
-        let layout = layout(&frame(60), "Go to line: ", kind, None);
+        let layout = layout(frame(60).tiled(), "Go to line: ", kind, None);
         let inner = layout.regions.inner;
         assert_eq!(
             (layout.label.len(), layout.label.first()),
@@ -677,7 +677,12 @@ mod tests {
     #[test]
     fn a_message_takes_the_end_of_the_answers_row() {
         let kind = Kind::Number { history: None };
-        let layout = layout(&frame(60), "Go to line: ", kind, Some("Not a number"));
+        let layout = layout(
+            frame(60).tiled(),
+            "Go to line: ",
+            kind,
+            Some("Not a number"),
+        );
         let inner = layout.regions.inner;
         assert_eq!(layout.message.columns, 15);
         assert_eq!(layout.message.column + 15, inner.column + inner.columns);
@@ -691,9 +696,9 @@ mod tests {
     #[test]
     fn a_long_question_breaks_at_clusters_and_takes_the_rows_it_needs() {
         let frame = frame(40);
-        let width = float_regions(&frame, 1).inner.columns;
+        let width = float_regions(frame.tiled(), 1).inner.columns;
         let text = "あ".repeat(width * 2);
-        let layout = layout(&frame, &text, QUESTION, None);
+        let layout = layout(frame.tiled(), &text, QUESTION, None);
         assert_eq!(
             layout.regions.inner.rows, 6,
             "the label's four rows, the gap and the keys"
@@ -710,7 +715,7 @@ mod tests {
             "all of it shows"
         );
         assert_eq!(layout.input.columns, 0, "nothing is typed in a question");
-        let short = super::layout(&frame, "Exit? (y or n)", QUESTION, None);
+        let short = super::layout(frame.tiled(), "Exit? (y or n)", QUESTION, None);
         assert_eq!(short.label.len(), 1);
         assert_eq!(short.label[0], 0..5, "the keys stand for `(y or n)`");
     }
@@ -718,17 +723,17 @@ mod tests {
     #[test]
     fn a_question_is_cut_past_half_the_text_area_and_a_prompt_after_three_rows() {
         let frame = frame(40);
-        let most = question_rows(&frame);
+        let most = question_rows(frame.tiled());
         assert_eq!(most, frame.tiled().rows / 2);
         assert!(most > MAX_LABEL_ROWS);
-        let width = float_regions(&frame, 1).inner.columns;
+        let width = float_regions(frame.tiled(), 1).inner.columns;
         let text = "あ".repeat(width * most);
-        let layout = layout(&frame, &text, QUESTION, None);
+        let layout = layout(frame.tiled(), &text, QUESTION, None);
         assert_eq!(layout.label.len(), most);
         assert!(layout.label_cut);
         // The last row leaves a cell for the `…`.
         assert!(cells_of(&text[layout.label[most - 1].clone()]) < width);
-        let prompt = super::layout(&frame, &text, Kind::Number { history: None }, None);
+        let prompt = super::layout(frame.tiled(), &text, Kind::Number { history: None }, None);
         assert_eq!(prompt.label.len(), MAX_LABEL_ROWS);
         assert!(prompt.label_cut);
         // A frame too short for half gives up rows as ADR 0075 says, but takes three first.
@@ -739,12 +744,12 @@ mod tests {
             },
             0,
         );
-        assert_eq!(question_rows(&short), MAX_LABEL_ROWS);
+        assert_eq!(question_rows(short.tiled()), MAX_LABEL_ROWS);
     }
 
     #[test]
     fn a_questions_keys_and_verbs_end_its_last_row() {
-        let layout = layout(&frame(40), "Exit? (y or n)", QUESTION, None);
+        let layout = layout(frame(40).tiled(), "Exit? (y or n)", QUESTION, None);
         let inner = layout.regions.inner;
         let end = inner.column + inner.columns;
         let [y, n, _] = layout.keys;
@@ -757,7 +762,7 @@ mod tests {
         assert_eq!(yes.column, y.column + 3);
         assert_eq!(n.column, yes.column + 5 + KEY_GAP);
         assert_eq!((no.column, no.column + no.columns), (n.column + 3, end));
-        let asked = super::layout(&frame(40), "Exit?", QUESTION, Some("Answer y or n"));
+        let asked = super::layout(frame(40).tiled(), "Exit?", QUESTION, Some("Answer y or n"));
         assert_eq!(asked.message.column, inner.column);
         assert!(asked.message.column + asked.message.columns < asked.keys[0].column);
     }
@@ -774,7 +779,7 @@ mod tests {
             no: None,
         };
         let label = format!("Exit?{QUESTION_END_THIRD}");
-        let layout = layout(&frame(40), &label, third, None);
+        let layout = layout(frame(40).tiled(), &label, third, None);
         let inner = layout.regions.inner;
         let [y, n, w] = layout.keys;
         let [_, no, wait] = layout.verbs;
@@ -784,7 +789,7 @@ mod tests {
         assert_eq!((w.columns, wait.columns), (3, 5));
         assert_eq!(wait.column + wait.columns, inner.column + inner.columns);
         // Without one, the third key and verb take nothing.
-        let two = super::layout(&frame(40), "Exit? (y or n)", QUESTION, None);
+        let two = super::layout(frame(40).tiled(), "Exit? (y or n)", QUESTION, None);
         assert_eq!((two.keys[2].columns, two.verbs[2].columns), (0, 0));
         // Where the verbs do not fit, the three keys still do.
         let small = frame_layout(
@@ -794,7 +799,7 @@ mod tests {
             },
             0,
         );
-        let narrow = super::layout(&small, &label, third, None);
+        let narrow = super::layout(small.tiled(), &label, third, None);
         assert_eq!(narrow.verbs.map(|verb| verb.columns), [0; 3]);
         assert_eq!(narrow.keys.map(|key| key.columns), [3; 3]);
     }
@@ -805,7 +810,7 @@ mod tests {
         for rows in 0..8 {
             for columns in 1..40 {
                 let frame = frame_layout(FrameSize { rows, columns }, 0);
-                let layout = layout(&frame, &label, QUESTION, Some("Answer y or n"));
+                let layout = layout(frame.tiled(), &label, QUESTION, Some("Answer y or n"));
                 let inner = layout.regions.inner;
                 let end = inner.column + inner.columns;
                 let all = layout
@@ -844,7 +849,7 @@ mod tests {
             for rows in 0..8 {
                 for columns in 0..80 {
                     let frame = frame_layout(FrameSize { rows, columns }, 0);
-                    let layout = layout(&frame, &label, QUESTION, Some("Answer y or n"));
+                    let layout = layout(frame.tiled(), &label, QUESTION, Some("Answer y or n"));
                     let inner = layout.regions.inner;
                     let [y, n, _] = layout.keys;
                     let at = format!("{rows}x{columns} {name:?}");
@@ -877,7 +882,7 @@ mod tests {
         );
         let name = "n".repeat(40);
         let label = format!("Save over {name}? It changed on disk since it was read.");
-        let layout = layout(&frame, &label, QUESTION, None);
+        let layout = layout(frame.tiled(), &label, QUESTION, None);
         assert_eq!(layout.label.len(), 1);
         let row = &label[layout.label[0].clone()];
         assert!(
@@ -893,7 +898,7 @@ mod tests {
             },
             0,
         );
-        let layout = super::layout(&narrow, &label, QUESTION, None);
+        let layout = super::layout(narrow.tiled(), &label, QUESTION, None);
         let row = &label[layout.label[0].clone()];
         assert!(row.starts_with("Save over nnnn"), "{row}");
     }
@@ -908,7 +913,7 @@ mod tests {
             },
             0,
         );
-        let layout = layout(&frame, "\u{202e}", QUESTION, None);
+        let layout = layout(frame.tiled(), "\u{202e}", QUESTION, None);
         let [y, n, _] = layout.keys;
         assert_eq!((y.columns, n.columns), (3, 3));
         assert!(layout.label_cells.column + layout.label_cells.columns < y.column);
@@ -924,13 +929,13 @@ mod tests {
             0,
         );
         let kind = Kind::Number { history: None };
-        let layout = layout(&frame, "Go to line: ", kind, None);
+        let layout = layout(frame.tiled(), "Go to line: ", kind, None);
         let inner = layout.regions.inner;
         assert_eq!(inner.rows, 1);
         assert_eq!(layout.label_cells.columns, 12);
         assert_eq!(layout.input.column, inner.column + 12);
         assert_eq!(layout.field.columns, 0, "no field on a shared row");
-        let asked = super::layout(&frame, "Exit? (y or n)", QUESTION, None);
+        let asked = super::layout(frame.tiled(), "Exit? (y or n)", QUESTION, None);
         assert_eq!(asked.keys[0].column, inner.column + inner.columns - 7);
         assert_eq!(asked.verbs[0].columns, 0);
     }
@@ -945,7 +950,7 @@ mod tests {
             0,
         );
         let text = "word ".repeat(40);
-        let layout = layout(&frame, &text, Kind::Number { history: None }, None);
+        let layout = layout(frame.tiled(), &text, Kind::Number { history: None }, None);
         assert_eq!(layout.regions.inner.rows, 2);
         assert_eq!(layout.label.len(), 1);
         assert_eq!(layout.label[0].start, 0, "the first row of three");
