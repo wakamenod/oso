@@ -89,11 +89,19 @@ pub fn page_list_keymap(registry: &Registry) -> Keymap {
     }
 }
 
-/// A web page buffer's own keymap, above the global one (ADR 0206, B3a). Empty in a build
-/// without the browser, and for a registry without its commands.
+/// A web page buffer's own keymap, above the global one (ADR 0206, B3a), with `?` for the key
+/// card (ADR 0313). Empty in a build without the browser, and for a registry without its
+/// commands.
 pub fn page_keymap(registry: &Registry) -> Keymap {
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    return Keymap::from_table(registry, crate::commands::browser::page::KEYS).unwrap_or_default();
+    {
+        let Ok(mut keymap) = Keymap::from_table(registry, crate::commands::browser::page::KEYS)
+        else {
+            return Keymap::default();
+        };
+        super::bind_menus(&mut keymap, registry, super::menus::PAGE_MENU_KEYS);
+        keymap
+    }
     #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
     {
         let _ = registry;
