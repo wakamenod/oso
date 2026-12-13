@@ -45,6 +45,9 @@ the repositories yourself except to review and merge: your context has to last t
 issue, and your edits would collide with the workers' worktrees and their one-at-a-time \
 commits. Take summaries from them, not whole reports.
 - Message only the sessions of this space, with SendMessage: the others belong to other work.
+- A session whose state is needs input waits for the person, and a message to it waits too. \
+Tell the person what its question says; for needs input (startup), Claude Code waits at a \
+startup screen in the session's terminal. Never start it again in another mode instead.
 - Remove a worktree whose work has not landed only when the person asks you to: worktree_remove \
 then asks them, and their answer is final. Merged into an integration branch is not landed.
 - You may answer your native workers' tool requests with session_answer, only when \

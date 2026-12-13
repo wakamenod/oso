@@ -401,3 +401,11 @@ fn a_successor_is_told_whom_it_takes_over_from_and_the_spaces_sessions_within_bo
     let brief = takeover_brief("fix", ("fix-was-1", "abc"), None, &wide);
     assert!(brief.len() <= MAX_TAKEOVER, "{}", brief.len());
 }
+
+#[test]
+fn the_text_says_a_session_that_needs_input_waits_for_the_person() {
+    // The author's choice of 2026-12-13 (ADR 0121, "A start that shows no prompt, as
+    // amended"): a session held at a startup screen goes to the person, never to another mode.
+    assert!(TEXT.contains("needs input (startup)"));
+    assert!(TEXT.contains("Never start it again in another mode instead."));
+}

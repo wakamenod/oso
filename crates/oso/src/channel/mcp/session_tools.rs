@@ -127,7 +127,7 @@ fn mode() -> Value {
     json!({
         "type": "string",
         "enum": ["native", "tui"],
-        "description": "How the new session runs: native, claude -p shown in oso's own buffer, or tui, Claude Code's terminal UI in a terminal buffer; the person's [sessions] mode if not given. A native session starts only in a trusted project and with a brief; asked otherwise, it starts as tui, and the reply's mode and note say so. It is the session's own: its resumes and oso-restart run it the same way.",
+        "description": "How the new session runs: native, claude -p shown in oso's own buffer, or tui, Claude Code's terminal UI in a terminal buffer; the person's [sessions] mode if not given. A native session starts only in a trusted project and with a brief; asked otherwise, it starts as tui, and the reply's mode and note say so. It is the session's own: its resumes and oso-restart run it the same way. A tui session takes its brief once Claude Code's startup screens are answered, which may need the person.",
     })
 }
 
@@ -146,7 +146,7 @@ pub(super) fn acting() -> Vec<Value> {
         ),
         tool(
             "start_worktree_session",
-            "Start a new agent session in a new worktree of your session's repository, or of `repo` for a space's orchestrator, on a branch, with a brief as its first prompt. The person is asked first, unless their configuration lets your session start sessions without asking; the call returns once the session starts, and its `asked` says which happened. The brief gets the hand-off facts and a line saying to report back to you. Use this, never EnterWorktree or git worktree add.",
+            "Start a new agent session in a new worktree of your session's repository, or of `repo` for a space's orchestrator, on a branch, with a brief as its first prompt. The person is asked first, unless their configuration lets your session start sessions without asking; the call returns once the session starts, and its `asked` says which happened. The brief gets the hand-off facts and a line saying to report back to you. Use this, never EnterWorktree or git worktree add. A tui session that shows needs input (startup), or any needs input, waits for the person at its screen (its question says what it asks): tell the person, and do not start it again in another mode.",
             json!({
                 "branch": { "type": "string", "description": "The branch: an existing local one, or a new one." },
                 "base": { "type": "string", "description": "Where a new branch starts; the commit your session is on if not given." },
@@ -163,7 +163,7 @@ pub(super) fn acting() -> Vec<Value> {
         ),
         tool(
             "session_start",
-            "Start a new agent session in your session's repository, or one of its linked worktrees (`repo`'s for a space's orchestrator), with an optional brief as its first prompt. The person is asked first, unless their configuration lets your session start sessions without asking; the call returns once the session starts, and its `asked` says which happened.",
+            "Start a new agent session in your session's repository, or one of its linked worktrees (`repo`'s for a space's orchestrator), with an optional brief as its first prompt. The person is asked first, unless their configuration lets your session start sessions without asking; the call returns once the session starts, and its `asked` says which happened. A tui session that shows needs input (startup), or any needs input, waits for the person at its screen (its question says what it asks): tell the person, and do not start it again in another mode.",
             json!({
                 "directory": { "type": "string", "description": "An absolute path: the repository's root or a linked worktree's; your session's if not given, or `repo`'s root for a space's orchestrator." },
                 "name": { "type": "string" },
