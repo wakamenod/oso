@@ -205,7 +205,7 @@ mod tests {
         editor.show(page);
         for name in [
             "f", "F", "j", "k", "d", "u", "g", "G", "H", "L", "r", "&", "w", "o", "O", "t", "a",
-            "C-q", "C-x",
+            "?", "C-q", "C-x",
         ] {
             assert!(
                 d.page_takes(&editor, key(name), false),
@@ -220,7 +220,10 @@ mod tests {
                 "{name} outside a field"
             );
         }
-        for name in ["f", "g", "j", "G", "H", "r", "w", "a", "M-b", "C-v", "C-i"] {
+        // In a field, `?` is the field's, not the key card's (ADR 0313).
+        for name in [
+            "f", "g", "j", "G", "H", "r", "w", "a", "?", "M-b", "C-v", "C-i",
+        ] {
             assert!(!d.page_takes(&editor, key(name), true), "{name} in a field");
         }
         for name in ["C-x", "M-x", "C-g", "C-q"] {

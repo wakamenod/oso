@@ -246,3 +246,66 @@ fn the_graph_filter_menu_names_each_value_set() {
     assert_eq!(since.text, "3 days ago");
     assert_eq!(notes.heads.len(), 2, "a switch shows its state, not a note");
 }
+
+/// The page menu, the key card (ADR 0313), in a build with the browser.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+mod page {
+    use oso_core::buffer::{PageLine, PageSecurity};
+    use oso_core::editor::Editor;
+    use oso_core::key::KeySequence;
+    use oso_core::keymap::Binding;
+    use oso_core::menu::Open;
+
+    use super::super::web::{PAGE, describe_page};
+    use super::super::{PAGE_MENU_KEYS, built_in_menus};
+    use super::built_in;
+    use crate::{bindings, commands};
+
+    #[test]
+    fn the_key_card_s_heads_are_the_page_s_own_keys_and_question_mark_opens_it() {
+        for head in PAGE.groups.iter().flat_map(|(_, heads)| *heads) {
+            assert!(
+                commands::browser::page::KEYS.contains(&(head.keys, head.command)),
+                "{} {} is not a page key",
+                head.keys,
+                head.command
+            );
+        }
+        let registry = commands::registry();
+        let keymap = bindings::browser::page_keymap(&registry);
+        let menus = built_in_menus(&registry);
+        for (keys, name) in PAGE_MENU_KEYS {
+            let keys: KeySequence = keys.parse().unwrap();
+            assert_eq!(
+                keymap.lookup(&keys.0),
+                Some(Binding::Menu(menus.lookup(name).unwrap()))
+            );
+        }
+    }
+
+    #[test]
+    fn the_key_card_says_the_page_s_security_site_and_path() {
+        let registry = commands::registry();
+        let menus = built_in_menus(&registry);
+        let open = Open::new(built_in(&menus, "page").clone());
+        let mut editor = Editor::default();
+        assert_eq!(describe_page(&editor, &open).line, None, "not a page");
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        assert_eq!(describe_page(&editor, &open).line, None, "no line yet");
+        editor.set_page_line(
+            page,
+            PageLine {
+                security: PageSecurity::Https,
+                origin: "example.com".into(),
+                path: "/a/b?c".into(),
+                title: "A title".into(),
+                ..PageLine::default()
+            },
+        );
+        assert_eq!(
+            describe_page(&editor, &open).line.as_deref(),
+            Some("https  example.com/a/b?c")
+        );
+    }
+}

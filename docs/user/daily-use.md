@@ -2062,6 +2062,7 @@ letter is the page's.
 | `a` | Lend the page to an agent, or end its loan |
 | `T`, `C-c t` | The list of this space's pages, as `C-c w t` |
 | `D` | Bookmark the page |
+| `?` | The key card: these keys by what they do, under the page's security, site and path; each runs from there too |
 | `C-q` | Send the next key to the page as it is |
 | `M-c` `M-v` `C-w` `M-a` `M-z` `M-Z` | Copy, paste, cut, select all, undo, redo, in a field or not |
 

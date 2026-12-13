@@ -450,10 +450,10 @@ const BUILT_IN: [&BuiltInMenu; 21] = [
     &vcs::GRAPH_FILTER,
 ];
 
-/// The built-in menus of a build with the browser (ADR 0253), after the others, so that the
-/// others' ids are the same in every build.
+/// The built-in menus of a build with the browser (ADR 0253, ADR 0313), after the others, so
+/// that the others' ids are the same in every build.
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-const BROWSER_BUILT_IN: &[&BuiltInMenu] = &[&web::WEB];
+const BROWSER_BUILT_IN: &[&BuiltInMenu] = &[&web::WEB, &web::PAGE];
 #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
 const BROWSER_BUILT_IN: &[&BuiltInMenu] = &[];
 
@@ -468,6 +468,11 @@ fn every_built_in() -> impl Iterator<Item = &'static BuiltInMenu> {
 pub const BROWSER_MENU_KEYS: &[(&str, &str)] = &[("C-c w", "web")];
 #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
 pub const BROWSER_MENU_KEYS: &[(&str, &str)] = &[];
+
+/// The keys bound to built-in menus in a page buffer's own keymap: `?`, the page menu, the key
+/// card (ADR 0313), which a field's `?` never reaches.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub const PAGE_MENU_KEYS: &[(&str, &str)] = &[("?", "page")];
 
 /// Every key bound to a built-in menu in the default global keymap of this build.
 pub fn default_menu_keys() -> Vec<(&'static str, &'static str)> {
