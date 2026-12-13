@@ -15,7 +15,6 @@
 use super::{CellRect, FrameLayout, WindowRegions};
 use crate::window::WindowId;
 use cells::distribute;
-pub(super) use cells::window_regions;
 pub use tiling::{BadTiling, Tiling};
 
 /// The fewest text rows each half of a split keeps, above its modeline.
@@ -458,7 +457,7 @@ impl Node {
         out: &mut Vec<(WindowId, WindowRegions)>,
     ) {
         match self {
-            Self::Window(id) => out.push((*id, window_regions(area, right, gutter(*id)))),
+            Self::Window(id) => out.push((*id, cells::window_regions(area, right, gutter(*id)))),
             Self::Run(run) => {
                 let last = run.children.len().saturating_sub(1);
                 let needs_right = |i: usize| right || (run.way == Way::Across && i < last);
@@ -594,8 +593,9 @@ impl Run {
 }
 
 mod aside;
-mod cells;
+pub(super) mod cells;
 mod pair;
+pub(super) mod px;
 mod stack;
 #[cfg(test)]
 mod tests;

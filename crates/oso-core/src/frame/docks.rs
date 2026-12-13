@@ -93,7 +93,11 @@ impl FrameLayout {
                 ..area
             };
             row += usize::from(padded);
-            let docked = docked_regions(CellRect { row, rows, ..area }, ask.gutter);
+            let docked = WindowRegions {
+                // Its host's grid: it is inside its host's card (ADR 0298).
+                origin: regions.origin,
+                ..docked_regions(CellRect { row, rows, ..area }, ask.gutter)
+            };
             row += rows;
             if padded {
                 let below = CellRect { row, ..above };

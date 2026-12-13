@@ -33,11 +33,13 @@
 use crate::display_map::wrap_map::RowHeights;
 use crate::window::{ViewSize, WindowId};
 
+mod cards;
 mod cells;
 pub(crate) mod docks;
 mod float;
 mod regions;
 mod splits;
+pub use cards::Cards;
 pub(crate) use cells::match_cells_at;
 pub(crate) use cells::match_cells_on_row;
 pub use cells::{cursor_rect, match_cells, other_cursor_cells, region_cells};
@@ -54,16 +56,18 @@ pub(crate) use float::{
 pub(crate) use regions::{Hit, Part};
 pub use regions::{WindowLine, WindowRegions};
 pub(crate) use splits::Splits;
-use splits::window_regions;
+use splits::cells::window_regions;
 pub use splits::{BadTiling, Side, Tiling, TooSmall, Way};
 
 /// The rows a frame reserves below the text area: the modeline and the echo
 /// area.
 const RESERVED_ROWS: usize = 2;
 
-// Top-left margin, in physical pixels.
+// Top-left margin, in physical pixels, without cards (ADR 0298).
 const MARGIN_X: f32 = 8.0;
 const MARGIN_Y: f32 = 8.0;
+/// The same margin, in whole physical pixels: where the frame's cell `(0, 0)` is on its grid.
+pub(crate) const MARGIN: [u32; 2] = [8, 8];
 
 /// A frame's size in whole cells. Either may be 0, for a surface smaller than
 /// one cell.
@@ -140,6 +144,12 @@ pub struct FrameLayout {
     /// A cell's width, and a scaled line's cell's width and height, likewise (ADR 0246).
     cell_width: u32,
     scaled_cell: [u32; 2],
+    /// Whether the tiled windows are cards, with pixel gaps between them (ADR 0298), and the
+    /// surface's size in physical pixels, which they are laid out on.
+    cards: Option<Cards>,
+    surface: [u32; 2],
+    /// Where the frame's cell `(0, 0)` is on the echo area's grid, under cards (ADR 0298).
+    echo_origin: [u32; 2],
 }
 
 impl FrameLayout {
@@ -335,6 +345,9 @@ pub(crate) fn layout(
         cell_height: 1,
         cell_width: 1,
         scaled_cell: [1, 1],
+        cards: None,
+        surface: [0, 0],
+        echo_origin: MARGIN,
     };
     layout_into(&mut frame, size, (splits, None, None), keep, gutter);
     frame
@@ -368,6 +381,31 @@ pub(crate) fn layout_into(
     keep: WindowId,
     gutter: impl Fn(WindowId) -> usize,
 ) {
+    if let Some(cards) = frame.cards() {
+        cards::lay_out(frame, cards, (splits, side, area), keep, &gutter);
+    } else {
+        lay_out_cells(frame, size, (splits, side, area), keep, &gutter);
+    }
+    if frame.line == WindowLine::Header {
+        for (_, regions) in &mut frame.windows {
+            *regions = regions.header_on_top();
+        }
+    }
+    frame.docks_hidden.clear();
+    frame.docked_in.clear();
+    frame.around.clear();
+    frame.index();
+}
+
+/// [`layout_into`] on one grid of cells, with a divider between side by side windows.
+fn lay_out_cells(
+    frame: &mut FrameLayout,
+    size: FrameSize,
+    (splits, side, area): (&Splits, Option<SideColumns>, Option<AreaColumns<'_>>),
+    keep: WindowId,
+    gutter: &dyn Fn(WindowId) -> usize,
+) {
+    frame.echo_origin = MARGIN;
     let echo_rows = size.rows.saturating_sub(1).min(1);
     let tiled_rows = size.rows - echo_rows;
     let rows = |row, rows| CellRect {
@@ -423,15 +461,6 @@ pub(crate) fn layout_into(
             None => (frame.windows).extend(area.splits.iter().map(|id| (id, WindowRegions::EMPTY))),
         }
     }
-    if frame.line == WindowLine::Header {
-        for (_, regions) in &mut frame.windows {
-            *regions = regions.header_on_top();
-        }
-    }
-    frame.docks_hidden.clear();
-    frame.docked_in.clear();
-    frame.around.clear();
-    frame.index();
 }
 
 /// The columns the browser area takes at the right of `tree`, the tiled area the side window

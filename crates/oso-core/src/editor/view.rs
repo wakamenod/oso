@@ -11,8 +11,8 @@ use crate::buffer::Buffer;
 use crate::display_map::wrap_map::RowHeights;
 use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
 use crate::frame::{
-    self, CellRect, FLOAT_EDGE, FloatFamily, FrameLayout, FrameSize, LIST_COLUMNS, PROMPT_COLUMNS,
-    PixelGrid, WindowLine, WindowRegions,
+    self, Cards, CellRect, FLOAT_EDGE, FloatFamily, FrameLayout, FrameSize, LIST_COLUMNS,
+    PROMPT_COLUMNS, PixelGrid, WindowLine, WindowRegions,
 };
 use crate::motion;
 use crate::selection::{MarkActive, SelectionSet};
@@ -25,6 +25,8 @@ const ASK_ROWS: usize = 5;
 
 #[cfg(test)]
 mod anchor_tests;
+#[cfg(test)]
+mod cards_tests;
 #[cfg(test)]
 mod line_tests;
 mod scroll;
@@ -50,6 +52,23 @@ impl Editor {
         }
         self.frame.set_line(line);
         self.set_frame_size(self.frame.size())
+    }
+
+    /// Lays the tiled windows out as cards, with `cards`' pixel gaps and padding around them,
+    /// each on a grid of its own (ADR 0298), or in cells on one grid while `None`, a divider
+    /// between side by side windows. The frame is laid out again, as on a resize. Returns
+    /// whether the view moved.
+    pub fn set_cards(&mut self, cards: Option<Cards>) -> bool {
+        self.frame.set_cards(cards);
+        self.set_frame_size(self.frame.size())
+    }
+
+    /// Takes the surface's size in physical pixels, which cards are laid out on (ADR 0298): the
+    /// frame is laid out again under cards, its size the cells they hold. Returns whether the
+    /// view moved.
+    pub fn set_surface(&mut self, width: u32, height: u32) -> bool {
+        self.frame.set_surface(width, height);
+        self.frame.cards().is_some() && self.set_frame_size(self.frame.size())
     }
 
     /// The tiled windows that show a page, which have no header (ADR 0314); none under the
