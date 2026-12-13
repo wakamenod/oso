@@ -4910,6 +4910,9 @@ pub fn oso_core::editor::Editor::set_jump_keys(&mut self, oso_core::jump::Keys)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::jump_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::JumpCells)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::keep_echo(&mut self) -> oso_core::editor::KeptEcho
+pub fn oso_core::editor::Editor::put_back_echo(&mut self, oso_core::editor::KeptEcho) -> core::option::Option<alloc::string::String>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::kill_list_open(&self) -> bool
 pub fn oso_core::editor::Editor::kill_preview(&self, u64, usize, usize) -> alloc::vec::Vec<alloc::string::String>
 pub fn oso_core::editor::Editor::open_kill_list(&mut self, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
@@ -5317,6 +5320,9 @@ impl core::default::Default for oso_core::editor::JumpCells
 pub fn oso_core::editor::JumpCells::default() -> oso_core::editor::JumpCells
 impl core::fmt::Debug for oso_core::editor::JumpCells
 pub fn oso_core::editor::JumpCells::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::KeptEcho(_)
+impl core::fmt::Debug for oso_core::editor::KeptEcho
+pub fn oso_core::editor::KeptEcho::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::LabelCells
 pub oso_core::editor::LabelCells::cells: oso_core::frame::CellRect
 pub oso_core::editor::LabelCells::keys: core::ops::range::Range<usize>

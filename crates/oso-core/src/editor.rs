@@ -76,6 +76,7 @@ mod listings;
 mod macros;
 mod marks;
 mod messages;
+mod messages_kept;
 mod migemo;
 mod order;
 mod org_band;
@@ -152,6 +153,7 @@ pub use listings::{
 };
 pub use macros::{MAX_MACRO_EVENTS, MAX_MACRO_TEXT, MacroError, MacroEvent};
 pub use messages::row_text;
+pub use messages_kept::KeptEcho;
 pub use migemo::PageFind;
 pub use org_visibility::{
     ORG_OUTLINE_LIMIT, OrgCall, OrgCommand, OrgDone, OrgEdit, OrgOutlineRequest, OrgPrefix,

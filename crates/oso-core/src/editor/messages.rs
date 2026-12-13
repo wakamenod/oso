@@ -68,13 +68,13 @@ fn capped(mut text: String) -> String {
 
 /// The echo area's line, until the next key.
 pub(super) struct Echo {
-    text: String,
+    pub(super) text: String,
     /// It was said around a buffer that may hold secrets, or a file not yet judged, so it
     /// goes when the window moves on, for good.
     goes_with_the_window: bool,
     /// It was said around such a buffer or by a command that got a passphrase, so the control
     /// socket leaves it out.
-    withheld: bool,
+    pub(super) withheld: bool,
 }
 
 /// `text` as a row of an internal buffer shows it, escaped as in [`log_text`], so that a name
@@ -621,6 +621,25 @@ mod tests {
     /// An editor showing a file that may hold secrets.
     fn on_a_secret() -> Editor {
         Editor::with_buffer(secret_buffer())
+    }
+
+    #[test]
+    fn a_kept_echo_comes_back_and_what_was_said_meanwhile_is_given_unless_withheld() {
+        let mut editor = Editor::default();
+        editor.echo("the person's line");
+        let kept = editor.keep_echo();
+        assert_eq!(echo(&editor), "");
+        editor.message("Mark set");
+        let said = editor.put_back_echo(kept);
+        assert_eq!(said.as_deref(), Some("Mark set"));
+        assert_eq!(echo(&editor), "the person's line");
+        // Nothing said meanwhile; and a withheld line is not given.
+        let kept = editor.keep_echo();
+        assert_eq!(editor.put_back_echo(kept), None);
+        let kept = editor.keep_echo();
+        editor.echo_withheld_text("a recap");
+        assert_eq!(editor.put_back_echo(kept), None);
+        assert_eq!(echo(&editor), "the person's line");
     }
 
     #[test]
