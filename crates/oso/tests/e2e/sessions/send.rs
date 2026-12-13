@@ -19,6 +19,9 @@ use crate::harness::App;
 
 /// The fake: raw mode with no echo, bracketed paste on, its input logged to `input.NAME`, and
 /// `screen.NAME` printed each time a flow writes it. `DIR` is the flow's scratch directory.
+/// It draws an empty prompt box (two rules of 20 `─` around `❯ `) at its start, as the TUI does,
+/// so that its start is not taken for one held at a startup screen (ADR 0121, "A start that
+/// shows no prompt, as amended").
 const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 name=''
@@ -28,6 +31,7 @@ done
 stty raw -echo opost onlcr
 printf '\033[?2004h'
 printf 'fake ready %s\n' "$name"
+printf '%s\n' '────────────────────' '❯ ' '────────────────────'
 exec 3<&0
 cat <&3 > "$dir/input.$name" &
 reader=$!

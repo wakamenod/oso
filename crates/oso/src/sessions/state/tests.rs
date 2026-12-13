@@ -5,7 +5,10 @@
 
 use std::time::{Duration, Instant};
 
-use super::{CONFIRM_AT_MOST, CONFIRM_EVERY, Change, Exit, GRACE, Reason, State, Target, Tracker};
+use super::{
+    CONFIRM_AT_MOST, CONFIRM_EVERY, Change, Exit, GRACE, Reason, STARTUP_WAIT, State, Target,
+    Tracker,
+};
 
 const IDLE: Target = Target::Idle { visible: false };
 const SIGN: Target = Target::Idle { visible: true };
@@ -298,4 +301,89 @@ fn a_carried_process_works_since_its_turn_began_or_is_idle() {
     );
     let mut idle = Tracker::stream(now);
     assert_eq!(state(idle.begun_for(None, now)), Some(State::Idle));
+}
+
+const STARTUP: State = State::NeedsInput(Reason::Startup);
+
+#[test]
+fn a_fresh_start_that_shows_nothing_known_needs_input_after_its_wait() {
+    let start = Instant::now();
+    let mut tracker = Tracker::fresh(start);
+    assert_eq!(
+        tracker.due(),
+        Some(start + STARTUP_WAIT),
+        "woken when the wait ends"
+    );
+    assert_eq!(tracker.unknown(start + ms(500)), None, "in grace");
+    assert_eq!(state(tracker.unknown(start + GRACE)), Some(State::Idle));
+    assert_eq!(tracker.unknown(start + STARTUP_WAIT - ms(1)), None);
+    let change = tracker.unknown(start + STARTUP_WAIT).unwrap();
+    assert_eq!(change.state, STARTUP);
+    assert!(!change.turn_ended, "a start is no turn");
+    assert_eq!(tracker.due(), None, "nothing waits once it fired");
+    assert_eq!(
+        tracker.unknown(start + STARTUP_WAIT + ms(500)),
+        None,
+        "told once"
+    );
+    // The person answers the screen: the prompt or a turn moves it on.
+    assert_eq!(
+        state(tracker.verdict(Target::Working, start + STARTUP_WAIT + ms(900))),
+        Some(State::Working)
+    );
+    assert_eq!(
+        tracker.unknown(start + STARTUP_WAIT * 2),
+        None,
+        "a turn disarmed it"
+    );
+}
+
+#[test]
+fn a_screen_a_rule_knows_disarms_the_wait_for_good() {
+    let start = Instant::now();
+    for target in [IDLE, SIGN, Target::Working, PERMISSION] {
+        let mut tracker = Tracker::fresh(start);
+        tracker.verdict(target, start + GRACE);
+        assert!(
+            tracker.due().is_none_or(|due| due < start + STARTUP_WAIT),
+            "{target:?}"
+        );
+        assert_ne!(
+            state(tracker.unknown(start + STARTUP_WAIT)),
+            Some(STARTUP),
+            "{target:?}"
+        );
+        assert_ne!(tracker.state(), STARTUP, "{target:?}");
+    }
+}
+
+#[test]
+fn a_hold_neither_fires_nor_disarms_the_wait() {
+    let start = Instant::now();
+    let mut tracker = Tracker::fresh(start);
+    assert_eq!(tracker.verdict(Target::Hold, start + STARTUP_WAIT), None);
+    assert_eq!(tracker.state(), State::Idle);
+    assert_eq!(state(tracker.unknown(start + STARTUP_WAIT)), Some(STARTUP));
+}
+
+#[test]
+fn a_carried_or_native_session_and_an_exit_never_wait_for_a_start() {
+    let start = Instant::now();
+    let later = start + STARTUP_WAIT * 2;
+    let mut carried = Tracker::new(start);
+    assert_eq!(carried.due(), None);
+    assert_eq!(state(carried.unknown(later)), Some(State::Idle));
+    let mut native = Tracker::stream(start);
+    assert_ne!(state(native.unknown(later)), Some(STARTUP));
+    let mut ended = Tracker::fresh(start);
+    ended.exited(Exit::Stopped, start + ms(10));
+    assert_eq!(ended.due(), None);
+    assert_eq!(ended.unknown(later), None);
+}
+
+#[test]
+fn startup_is_the_trackers_own_reason_never_a_rules() {
+    assert_eq!(STARTUP.to_string(), "needs input (startup)");
+    assert_eq!(Reason::parse("startup"), None);
+    assert_eq!(Reason::parse("dialog"), Some(Reason::Dialog));
 }

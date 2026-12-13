@@ -22,10 +22,15 @@ pub enum Reason {
     Elicitation,
     /// Another known dialog.
     Dialog,
+    /// A fresh start showed nothing any rule knows for [`STARTUP_WAIT`]: Claude Code may wait
+    /// at a startup screen for the person ("A start that shows no prompt, as amended"). Only
+    /// the tracker sets it; no rules file can name it.
+    Startup,
 }
 
 impl Reason {
-    /// The reason a rules file names, if it is one.
+    /// The reason a rules file names, if it is one: never [`Reason::Startup`], which only the
+    /// tracker gives.
     pub fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "permission" => Self::Permission,
@@ -44,6 +49,7 @@ impl Reason {
             Self::Plan => "plan",
             Self::Elicitation => "elicitation",
             Self::Dialog => "dialog",
+            Self::Startup => "startup",
         }
     }
 }
@@ -129,6 +135,15 @@ pub struct Change {
 /// No transition but to needs input this long after a session starts (ADR 0121).
 pub const GRACE: Duration = Duration::from_secs(3);
 
+/// How long a fresh start may show nothing any rule knows before it needs input (startup): no
+/// prompt, no turn, no known dialog ("A start that shows no prompt, as amended").
+pub const STARTUP_WAIT: Duration = Duration::from_secs(20);
+
+/// What `question` says of a session that needs input (startup): fixed, never its screen's text,
+/// and within a recap's 80 characters.
+pub const STARTUP_QUESTION: &str =
+    "Claude Code shows no prompt yet: it may wait at a startup screen for the person.";
+
 /// How far apart the idle verdicts that confirm a turn's end are.
 pub const CONFIRM_EVERY: Duration = Duration::from_millis(100);
 
@@ -161,6 +176,9 @@ pub struct Tracker {
     /// Its verdicts come from a native session's stream (ADR 0165), which says what is true at
     /// once: no grace period holds them back.
     stream: bool,
+    /// A fresh spawn that no rule has recognised a screen of yet: past [`STARTUP_WAIT`], a
+    /// screen no rule knows needs input (startup). Any verdict but a hold disarms it for good.
+    armed: bool,
 }
 
 impl Tracker {
@@ -175,6 +193,17 @@ impl Tracker {
             held_back: false,
             told: false,
             stream: false,
+            armed: false,
+        }
+    }
+
+    /// A terminal's `claude` spawned at `now` (a new session, a resume or a fork), which
+    /// should show its prompt, a turn or a known dialog within [`STARTUP_WAIT`]: as
+    /// [`Tracker::new`], armed. A session carried over a restart is not one.
+    pub fn fresh(now: Instant) -> Self {
+        Self {
+            armed: true,
+            ..Self::new(now)
         }
     }
 
@@ -223,10 +252,10 @@ impl Tracker {
     pub fn due(&self) -> Option<Instant> {
         let confirm = self.pending.map(|p| p.last + CONFIRM_EVERY);
         let grace = self.held_back.then_some(self.started + GRACE);
-        match (confirm, grace) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        }
+        // Once it fired, nothing waits: the state stays until a rule says otherwise.
+        let startup = (self.armed && self.state != State::NeedsInput(Reason::Startup))
+            .then_some(self.started + STARTUP_WAIT);
+        [confirm, grace, startup].into_iter().flatten().min()
     }
 
     /// Whether the debounce waits: for `session-explain`.
@@ -235,8 +264,30 @@ impl Tracker {
         self.pending.map(|p| p.count)
     }
 
-    /// The rules' verdict on the screen at `now`.
+    /// A look at `now` that no rule knew: idle, as [`Tracker::verdict`] has it, or, for an
+    /// armed start past [`STARTUP_WAIT`], needs input (startup).
+    pub fn unknown(&mut self, now: Instant) -> Option<Change> {
+        if matches!(self.state, State::Failed | State::Stopped) {
+            return None;
+        }
+        if self.armed && now >= self.started + STARTUP_WAIT {
+            self.pending = None;
+            self.held_back = false;
+            return self.become_(State::NeedsInput(Reason::Startup), now);
+        }
+        self.judge(Target::Idle { visible: false }, now)
+    }
+
+    /// The rules' verdict on the screen at `now`, from a rule that matched or a stream. Any
+    /// but a hold, which a view or withheld rows give, disarms the start's wait.
     pub fn verdict(&mut self, target: Target, now: Instant) -> Option<Change> {
+        if target != Target::Hold {
+            self.armed = false;
+        }
+        self.judge(target, now)
+    }
+
+    fn judge(&mut self, target: Target, now: Instant) -> Option<Change> {
         if matches!(self.state, State::Failed | State::Stopped) {
             return None;
         }
@@ -301,6 +352,7 @@ impl Tracker {
     pub fn exited(&mut self, exit: Exit, now: Instant) -> Option<Change> {
         self.pending = None;
         self.held_back = false;
+        self.armed = false;
         let next = match exit {
             Exit::Stopped => State::Stopped,
             Exit::Failed => State::Failed,

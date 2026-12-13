@@ -21,6 +21,9 @@ use super::harness::{App, Scratch};
 /// A stand-in `claude`: what it was given and the variable `[sessions] env` passes, written
 /// whole with a rename so that a flow never reads it half written, then a wait. `DIR` is the
 /// flow's scratch directory.
+/// It draws an empty prompt box (two rules of 20 `─` around `❯ `) at its start, as the TUI does,
+/// so that its start is not taken for one held at a startup screen (ADR 0121, "A start that
+/// shows no prompt, as amended").
 const FAKE: &str = r#"#!/bin/sh
 {
   for a in "$@"; do printf 'arg %s\n' "$a"; done
@@ -28,6 +31,7 @@ const FAKE: &str = r#"#!/bin/sh
 } > 'DIR'/tmp.$$
 mv 'DIR'/tmp.$$ 'DIR'/run.$$
 printf 'fake claude\n'
+printf '%s\n' '────────────────────' '❯ ' '────────────────────'
 while :; do sleep 1; done
 "#;
 

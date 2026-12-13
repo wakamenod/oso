@@ -29,7 +29,7 @@ use crate::app::App;
 use crate::commands::agent_sessions::{MENTION_LIST, SEND_LIST, too_large};
 use crate::sessions::list::{Entry, Key};
 use crate::sessions::send::{self, Standing, TooLarge};
-use crate::sessions::state::State;
+use crate::sessions::state::{Reason, STARTUP_QUESTION, State};
 use crate::sessions::worker::SessionKey;
 
 /// What is sent to a session, which says how it is escaped.
@@ -349,7 +349,12 @@ impl App {
     /// What session `key`'s row says under its name: who messaged it, while the person has
     /// not seen it since, then its recap.
     pub(super) fn row_recap(&self, key: SessionKey) -> String {
-        let recap = self.watch.known.get(&key).map_or("", |known| &known.recap);
+        let known = self.watch.known.get(&key);
+        // A start that shows no prompt: the fixed text, never the title its screen gives.
+        let recap = match known.map(|known| known.state) {
+            Some(State::NeedsInput(Reason::Startup)) => STARTUP_QUESTION,
+            _ => known.map_or("", |known| &known.recap),
+        };
         match self.watch.sending.from.get(&key) {
             Some((from, true)) if recap.is_empty() => format!("message from {from}"),
             Some((from, true)) => format!("message from {from} · {recap}"),

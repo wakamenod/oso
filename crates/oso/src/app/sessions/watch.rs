@@ -44,6 +44,9 @@ struct Known {
     state: State,
     since: Instant,
     recap: String,
+    /// Whether `recap` is the dialog's question, which a needs-input rule's own `recap` found,
+    /// not the title: only then is it an agent's `question`.
+    asked: bool,
 }
 
 /// Step 3's state of agent sessions.
@@ -147,13 +150,15 @@ impl App {
     /// The worker found that session `key` changed state.
     pub(in crate::app) fn session_changed(&mut self, key: SessionKey, change: Change) {
         let known = self.watch.known.remove(&key);
-        let recap = known.map(|known| known.recap).unwrap_or_default();
+        let (recap, asked) =
+            known.map_or_else(Default::default, |known| (known.recap, known.asked));
         self.watch.known.insert(
             key,
             Known {
                 state: change.state,
                 since: change.since,
                 recap,
+                asked,
             },
         );
         self.attend(key, change.state);
@@ -172,10 +177,11 @@ impl App {
         self.watch.stale = true;
     }
 
-    /// The worker found session `key`'s recap changed.
-    pub(in crate::app) fn session_recapped(&mut self, key: SessionKey, recap: String) {
+    /// The worker found session `key`'s recap changed, and whether it is the dialog's question.
+    pub(in crate::app) fn session_recapped(&mut self, key: SessionKey, recap: String, asked: bool) {
         if let Some(known) = self.watch.known.get_mut(&key) {
             known.recap = recap;
+            known.asked = asked;
         } else {
             self.watch.known.insert(
                 key,
@@ -183,6 +189,7 @@ impl App {
                     state: State::Idle,
                     since: Instant::now(),
                     recap,
+                    asked,
                 },
             );
         }

@@ -25,6 +25,9 @@ use super::worktrees::{Flow, keys, terminal};
 /// screen a flow writes to `screen` printed, and, once the flow wrote `bridge.PID`, that script
 /// run as its child over the FIFO `in.PID`, writing to `out.PID`. `DIR` is the scratch
 /// directory.
+/// It draws an empty prompt box (two rules of 20 `─` around `❯ `) at its start, as the TUI does,
+/// so that its start is not taken for one held at a startup screen (ADR 0121, "A start that
+/// shows no prompt, as amended").
 pub(super) const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 printf '%s\0' "$(pwd -P)" "$@" > "$dir/tmp.$$"
@@ -33,6 +36,7 @@ mv "$dir/tmp.$$" "$dir/run.$$"
 stty raw -echo opost onlcr
 printf '\033[?2004h'
 printf 'fake ready\n'
+printf '%s\n' '────────────────────' '❯ ' '────────────────────'
 exec 3<&0
 cat <&3 > "$dir/input" &
 reader=$!

@@ -44,12 +44,16 @@ use super::worktrees::{DEADLINE, Flow, asks, keys, terminal};
 /// exits with the status the flow writes to `go.PID`, or to `go` for every run, and ends once
 /// the flow's directory is gone. `DIR` is the flow's scratch directory.
 /// Asked to name a space, it does as every fake does (`worktrees::NAMING`).
+/// It draws an empty prompt box (two rules of 20 `─` around `❯ `) at its start, as the TUI does,
+/// so that its start is not taken for one held at a startup screen (ADR 0121, "A start that
+/// shows no prompt, as amended").
 pub(super) const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 printf '%s\0' "$(pwd -P)" "$@" > "$dir/tmp.$$"
 mkfifo "$dir/in.$$"
 mv "$dir/tmp.$$" "$dir/run.$$"
 printf 'fake claude\n'
+printf '%s\n' '────────────────────' '❯ ' '────────────────────'
 bridged=
 while [ ! -f "$dir/go" ] && [ ! -f "$dir/go.$$" ]; do
   [ -d "$dir" ] || exit 0

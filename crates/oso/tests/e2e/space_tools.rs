@@ -168,8 +168,8 @@ fn an_orchestrator_works_through_the_repositories_of_its_space() {
         "{said}"
     );
 
-    // The other repository trusted now; its `/add-dir` waits for an input box the fake never
-    // shows, and nothing is asked (ADR 0185).
+    // The other repository trusted now; its `/add-dir` waits for a terminal that takes a paste,
+    // which the fake's never does, as it turns no bracketed paste on; nothing is asked (ADR 0185).
     app.open_file(&other.join("notes.md"));
     trust_restricted(&mut app, "other");
     app.wait_for("other trusted", |state| {

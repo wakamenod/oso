@@ -125,7 +125,7 @@ impl App {
             directory.display()
         ));
         if let Some(worker) = &self.sessions {
-            worker.send(Job::Start(key));
+            worker.send(Job::Start(key, true));
         }
         true
     }

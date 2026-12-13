@@ -208,8 +208,9 @@ fn moving(test: &str) -> Moving {
     });
     let members = &space(&state, "fix-login-error").unwrap()["members"];
     assert_eq!(members.as_array().map(Vec::len), Some(2), "{members}");
-    // The space's running orchestrator gets the trusted repository it just took once it shows
-    // an empty input box, which the fake never does; nothing is asked (ADR 0185).
+    // The space's running orchestrator gets the trusted repository it just took once its
+    // terminal takes a paste into an empty input box, which the fake's never does, as it turns
+    // no bracketed paste on; nothing is asked (ADR 0185).
     Moving {
         flow,
         app,

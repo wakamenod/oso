@@ -8,7 +8,8 @@ use std::fs;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::{Core, MAX_EXPLAIN_BYTES};
+use super::Core;
+use super::explaining::MAX_EXPLAIN_BYTES;
 use crate::sessions::engine::UNHURRIED;
 use crate::sessions::rules::{BUDGET, RuleSet, Source, parse};
 use crate::sessions::screen::Evidence;
@@ -53,7 +54,7 @@ fn states(found: &[Out]) -> Vec<State> {
 /// A core with session 1 started at `start`, past its grace period and working.
 fn working(start: Instant) -> (Core, Instant) {
     let mut core = core();
-    core.handle(Job::Start(1), start);
+    core.handle(Job::Start(1, false), start);
     let at = start + GRACE;
     core.handle(screen("esc to interrupt"), at);
     assert_eq!(states(&core.tick(at)), [State::Working]);
@@ -65,7 +66,7 @@ fn nothing_waits_with_no_screen_and_a_screen_is_judged_at_once() {
     let start = Instant::now();
     let mut core = core();
     assert_eq!(core.due(), None);
-    core.handle(Job::Start(1), start);
+    core.handle(Job::Start(1, false), start);
     assert_eq!(core.due(), None, "no timer for a session with nothing new");
     let (core, at) = working(start);
     assert_eq!(core.due(), None, "nothing waits once judged");
@@ -82,7 +83,7 @@ fn only_a_session_told_of_is_judged() {
     let at = start + GRACE;
     assert!(core.tick(at).is_empty(), "no session 1 yet: nothing judged");
     assert_eq!(core.due(), None);
-    core.handle(Job::Start(1), at);
+    core.handle(Job::Start(1, false), at);
     core.handle(screen("esc to interrupt"), at);
     let found = core.tick(at);
     assert!(
@@ -104,7 +105,7 @@ fn only_a_session_told_of_is_judged() {
 fn a_still_idle_screen_is_told_idle_when_the_grace_ends() {
     let start = Instant::now();
     let mut core = core();
-    core.handle(Job::Start(1), start);
+    core.handle(Job::Start(1, false), start);
     core.handle(screen("> "), start + ms(10));
     assert!(states(&core.tick(start + ms(10))).is_empty(), "in grace");
     assert_eq!(core.due(), Some(start + GRACE), "woken when the grace ends");
@@ -232,7 +233,7 @@ fn too_slow(start: Instant) -> (Core, Arc<RuleSet>, Instant) {
     let parsed = parse(RULES, Source::Bundled);
     let rules = Arc::new(RuleSet::merged(parsed, Default::default()));
     let mut core = Core::with_budget(Arc::clone(&rules), Duration::ZERO);
-    core.handle(Job::Start(1), start);
+    core.handle(Job::Start(1, false), start);
     (core, rules, start + GRACE)
 }
 
@@ -295,7 +296,7 @@ fn a_local_rule_late_three_looks_in_a_row_is_dropped_until_the_rules_load() {
     let local = parse(RULES, Source::Local);
     let rules = Arc::new(RuleSet::merged(Default::default(), local));
     let mut core = Core::with_budget(Arc::clone(&rules), Duration::ZERO);
-    core.handle(Job::Start(1), start);
+    core.handle(Job::Start(1, false), start);
     let at = start + GRACE;
     core.handle(screen("esc to interrupt"), at);
     let (found, at) = look_again(&mut core, at, 3);
@@ -350,13 +351,13 @@ fn a_recap_is_told_only_when_it_changes() {
         found
             .into_iter()
             .filter_map(|out| match out {
-                Out::Recap(1, recap) => Some(recap),
+                Out::Recap(1, recap, _) => Some(recap),
                 _ => None,
             })
             .collect()
     };
     let mut at = Instant::now();
-    core.handle(Job::Start(1), at);
+    core.handle(Job::Start(1, false), at);
     for (text, told) in [
         ("Reading · esc to interrupt", &["Reading"][..]),
         ("Reading · 2s · esc to interrupt", &[]),
@@ -388,7 +389,7 @@ fn the_first_look_in_time_and_each_change_of_hold_are_told() {
             .collect()
     };
     let mut at = Instant::now();
-    core.handle(Job::Start(1), at);
+    core.handle(Job::Start(1, false), at);
     for (text, told) in [
         ("❯ ", &[false][..]),
         ("❯ hello", &[]),
@@ -419,7 +420,7 @@ fn a_session_is_told_judged_only_by_looks_in_time_and_told_when_one_runs_late() 
         parse(RULES, Source::Local),
     ));
     let mut core = Core::with_budget(Arc::clone(&rules), Duration::ZERO);
-    core.handle(Job::Start(1), start);
+    core.handle(Job::Start(1, false), start);
     let at = start + GRACE;
     // Late from the start, until the slow local rule is dropped: never judged.
     core.handle(screen("esc to interrupt"), at);
@@ -567,3 +568,5 @@ fn a_recall_migrates_the_identities_kept_and_writes_them_back() {
     );
     let _ = fs::remove_dir_all(&base);
 }
+
+mod startup;

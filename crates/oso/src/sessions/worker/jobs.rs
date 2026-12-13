@@ -4,16 +4,12 @@
 //! Must not depend on: `app` or `dispatch`.
 
 use std::collections::{HashMap, HashSet};
-use std::io::Read as _;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use oso_platform::file_meta::open_for_reading;
-
 use super::{DROP_AFTER, EVALUATE_EVERY, Job, Out, SLOW_AFTER, SessionKey, SpaceJob};
-use crate::sessions::engine::{Fallback, evaluate, evaluate_within};
-use crate::sessions::explain;
+use crate::sessions::engine::{Fallback, evaluate_within};
 use crate::sessions::messages::{Seen, senders};
 use crate::sessions::recap::recap;
 use crate::sessions::rules::{BUDGET, Deadline, RuleSet, Source};
@@ -185,9 +181,6 @@ fn space_ids(count: usize) -> Vec<spaces::SpaceId> {
     ids
 }
 
-/// The largest saved screen `session-explain-file` reads.
-pub const MAX_EXPLAIN_BYTES: u64 = 256 * 1024;
-
 /// One hosted session on the worker.
 #[derive(Debug)]
 struct Session {
@@ -201,10 +194,14 @@ struct Session {
     /// The last verdict, which a wake-up of the debounce or the grace period gives again: a
     /// screen that has not changed is not judged twice.
     last: Option<Target>,
+    /// Whether no rule matched that verdict: a start's wait reads it again when it is due.
+    last_unknown: bool,
     /// How many looks in a row ran out of time: each doubles the wait before the next.
     late: u32,
-    /// The recap last told the app; none is told yet while it is empty.
+    /// The recap last told the app, and whether it was the dialog's question; none is told
+    /// yet while it is empty.
     recap: String,
+    asked: bool,
     /// The message lines of the last look judged in time.
     messages: Seen,
     /// Whether the last look matched a hold rule; `None` before the first look judged in
@@ -242,6 +239,18 @@ impl Session {
         self.held = Some(held);
         (sent_by, changed)
     }
+}
+
+/// A look's recap `found`, kept in `recap` and `asked` and given back if either changed.
+fn kept(
+    recap: &mut String,
+    asked: &mut bool,
+    found: Option<(String, bool)>,
+) -> Option<(String, bool)> {
+    let (found, now_asked) = found.filter(|(found, now)| (found, *now) != (&*recap, *asked))?;
+    recap.clone_from(&found);
+    *asked = now_asked;
+    Some((found, now_asked))
 }
 
 /// The longest wait between two judgements of a session whose rules keep running out of time.
@@ -315,8 +324,10 @@ impl Core {
             fresh: false,
             judged: None,
             last: None,
+            last_unknown: false,
             late: 0,
             recap: String::new(),
+            asked: false,
             messages: Seen::default(),
             held: None,
         };
@@ -338,8 +349,13 @@ impl Core {
                 }
                 return Vec::new();
             }
-            Job::Start(key) => {
-                self.started(key, Tracker::new(now));
+            Job::Start(key, fresh) => {
+                let tracker = if fresh {
+                    Tracker::fresh(now)
+                } else {
+                    Tracker::new(now)
+                };
+                self.started(key, tracker);
                 return Vec::new();
             }
             // Idle from its start: a first message's `Working` follows it. Or a turn carried over
@@ -467,25 +483,26 @@ impl Core {
                     // The recap and the message lines share one budget after the verdict.
                     let deadline = Deadline::after(*budget);
                     let found = recap(rules, &verdict, evidence, dropped, &deadline);
-                    if let Some(found) = found.filter(|found| *found != session.recap) {
-                        session.recap.clone_from(&found);
-                        recapped = Some(found);
-                    }
+                    recapped = kept(&mut session.recap, &mut session.asked, found);
                     (sent_by, judged) = session.after_look(rules, verdict.target, &deadline);
                 }
                 session.last = Some(verdict.target);
-                verdict.target
+                session.last_unknown = matches!(verdict.by, Err(Fallback::NoRule));
+                Some(verdict.target)
             } else {
-                let Some(last) = session.last else {
-                    continue;
-                };
-                last
+                // A start's wait with no look judged yet: nothing a rule knows was seen.
+                session.last
             };
-            if let Some(change) = session.tracker.verdict(target, now) {
+            // With no look judged yet, only a start's wait is due here.
+            let change = match target {
+                Some(target) if !session.last_unknown => session.tracker.verdict(target, now),
+                _ => session.tracker.unknown(now),
+            };
+            if let Some(change) = change {
                 found.push(Out::Changed(key, change));
             }
-            if let Some(recap) = recapped {
-                found.push(Out::Recap(key, recap));
+            if let Some((recap, asked)) = recapped {
+                found.push(Out::Recap(key, recap, asked));
             }
             found.extend(sent_by.map(|from| Out::Message(key, from)));
             found.extend(judged.map(|held| Out::Judged(key, held)));
@@ -501,47 +518,6 @@ impl Core {
         self.sessions
             .get_mut(&key)
             .and_then(|session| work(&mut session.tracker))
-    }
-
-    /// Reads the saved screen at `path` and explains it with the rules in force.
-    /// The explanation of session `key`'s last look, judged again with the rules in force.
-    fn explain(&self, key: SessionKey, there: bool) -> Out {
-        match self.sessions.get(&key).and_then(|s| s.evidence.as_ref()) {
-            Some(evidence) => {
-                let verdict = evaluate(&self.rules, evidence);
-                let what = "the session's screen";
-                Out::Explained(
-                    Some(key),
-                    explain::text(what, &self.rules, evidence, &verdict),
-                    there,
-                )
-            }
-            None => Out::Unexplained(
-                Some(key),
-                "Nothing of that session's screen was looked at yet".into(),
-                there,
-            ),
-        }
-    }
-
-    fn explain_file(&self, path: &Path, there: bool) -> Out {
-        match read_screen(path) {
-            Ok(text) => {
-                let shown = path.display().to_string();
-                let evidence = Evidence::from_text(&text);
-                let verdict = evaluate_within(&self.rules, &evidence, self.budget, &HashSet::new());
-                Out::Explained(
-                    None,
-                    explain::text(&shown, &self.rules, &evidence, &verdict),
-                    there,
-                )
-            }
-            Err(why) => Out::Unexplained(
-                None,
-                format!("Cannot explain that screen file: {why}"),
-                there,
-            ),
-        }
     }
 }
 
@@ -574,27 +550,7 @@ fn drops(streak: &mut Option<(String, u32)>, slowest: &str, rules: &RuleSet) -> 
             .any(|rule| rule.name == slowest && rule.source == Source::Local)
 }
 
-/// The text of the regular file at `path`, of at most [`MAX_EXPLAIN_BYTES`], invalid UTF-8
-/// replaced.
-fn read_screen(path: &Path) -> Result<String, String> {
-    let (file, metadata) = match open_for_reading(path) {
-        Ok(Some(opened)) => opened,
-        Ok(None) => return Err("it is not a regular file".to_owned()),
-        Err(e) => return Err(e.to_string()),
-    };
-    let too_large = || format!("it is larger than {} KiB", MAX_EXPLAIN_BYTES / 1024);
-    if metadata.len() > MAX_EXPLAIN_BYTES {
-        return Err(too_large());
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_EXPLAIN_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > MAX_EXPLAIN_BYTES {
-        return Err(too_large());
-    }
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
-}
+mod explaining;
 
 #[cfg(test)]
 mod tests;

@@ -21,6 +21,9 @@ use super::harness::{App, Scratch};
 /// The fake: what it was given, its registry entry, the bridge, then the exit the flow
 /// writes to `go`. `DIR` is the flow's scratch directory. What it was given is written whole,
 /// with a rename, so that a flow never reads a run half written.
+/// It draws an empty prompt box (two rules of 20 `─` around `❯ `) at its start, as the TUI does,
+/// so that its start is not taken for one held at a startup screen (ADR 0121, "A start that
+/// shows no prompt, as amended").
 const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 {
@@ -45,6 +48,7 @@ printf '{"pid":%s,"sessionId":"%s","cwd":"%s","startedAt":%s000,"name":"%s","kin
 mv "$entry.tmp" "$entry"
 trap 'rm -f "$entry"' EXIT
 printf 'fake claude %s\n' "$name"
+printf '%s\n' '────────────────────' '❯ ' '────────────────────'
 if [ -f "$dir/bridge" ]; then
   oso=$(printf '%s' "$cfg" | sed -n 's/.*"command":"\([^"]*\)".*/\1/p')
   pid=$(printf '%s' "$cfg" | sed -n 's/.*"--pid","\([0-9]*\)".*/\1/p')

@@ -20,7 +20,7 @@ fn of(text: &str) -> Option<String> {
     let evidence = Evidence::new(text.lines(), TITLE, None);
     let verdict = evaluate_unhurried(&rules, &evidence);
     let deadline = Deadline::after(UNHURRIED);
-    recap(&rules, &verdict, &evidence, &HashSet::new(), &deadline)
+    recap(&rules, &verdict, &evidence, &HashSet::new(), &deadline).map(|(recap, _)| recap)
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn the_titles_spinner_is_no_part_of_the_recap() {
         .map(|title| {
             let evidence = Evidence::new(screen.lines(), title, None);
             let verdict = evaluate_unhurried(&rules, &evidence);
-            recap(&rules, &verdict, &evidence, &HashSet::new(), &deadline)
+            recap(&rules, &verdict, &evidence, &HashSet::new(), &deadline).map(|(recap, _)| recap)
         })
         .collect();
     let done = Some("Date to now.txt".to_owned());
@@ -144,7 +144,7 @@ fn under_title(title: &str) -> (Option<String>, Option<String>) {
     let verdict = evaluate_unhurried(&rules, &evidence);
     let by = verdict.by.as_ref().ok().map(|matched| matched.name.clone());
     (
-        recap(&rules, &verdict, &evidence, &HashSet::new(), &deadline),
+        recap(&rules, &verdict, &evidence, &HashSet::new(), &deadline).map(|(recap, _)| recap),
         by,
     )
 }
@@ -197,5 +197,36 @@ fn a_run_of_frames_and_its_blanks_go_and_a_name_stays() {
         "◔ quarter",
     ] {
         assert_eq!(without_spinner(kept), kept);
+    }
+}
+
+#[test]
+fn only_a_dialogs_own_recap_is_its_question_never_the_title() {
+    let asked = |text: &str| {
+        let rules = RuleSet::bundled();
+        let evidence = Evidence::new(text.lines(), TITLE, None);
+        let verdict = evaluate_unhurried(&rules, &evidence);
+        let deadline = Deadline::after(UNHURRIED);
+        recap(&rules, &verdict, &evidence, &HashSet::new(), &deadline)
+    };
+    let question = |text| asked(text).filter(|(_, asked)| *asked).map(|(q, _)| q);
+    assert_eq!(
+        question(include_str!("../screens/permission-bash.txt")).as_deref(),
+        Some("Do you want to proceed?")
+    );
+    assert_eq!(
+        question(include_str!("../screens/mcp-approval.txt")).as_deref(),
+        Some("New MCP server found in this project: tracker")
+    );
+    // A dialog whose rule finds no question falls back to the title, which is no question.
+    let trust = asked(include_str!("../screens/start-trust.txt"));
+    assert_eq!(trust, Some((TITLE.to_owned(), false)));
+    // Nor is a working or idle screen's title, nor an unknown screen's.
+    for text in [
+        include_str!("../screens/working.txt"),
+        include_str!("../screens/idle-start.txt"),
+        "Press any key to go on",
+    ] {
+        assert!(asked(text).is_some_and(|(_, asked)| !asked), "{text}");
     }
 }

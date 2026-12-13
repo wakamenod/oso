@@ -7,7 +7,7 @@
 use serde_json::Value;
 
 /// What `space_status` gives of a session whose row `session_json` made `full`: its id, name,
-/// state and directory, its request and `stale` when it has them, and its `messaging_name` only
+/// state and directory, its request, `question` and `stale` when it has them, and its `messaging_name` only
 /// when it is not its name. `session_state` gives every field.
 pub(super) fn short_row(full: Value) -> Value {
     let Value::Object(mut full) = full else {
@@ -19,7 +19,7 @@ pub(super) fn short_row(full: Value) -> Value {
             short.insert(key.to_owned(), value);
         }
     }
-    for key in ["request", "stale"] {
+    for key in ["request", "question", "stale"] {
         if let Some(value) = full.remove(key).filter(|value| !value.is_null()) {
             short.insert(key.to_owned(), value);
         }
@@ -103,13 +103,16 @@ mod tests {
             short_row(full("w1")),
             json!({ "id": "id-w1", "name": "w1", "state": "working", "directory": "~/w" })
         );
-        // A request, `stale` and a messaging name that differs are kept; a null request is not.
+        // A request, a question, `stale` and a messaging name that differs are kept; a null
+        // request is not.
         let mut row = full("w2");
         row["request"] = json!({ "id": "r1", "tool": "Bash" });
+        row["question"] = json!("Do you want to proceed?");
         row["stale"] = json!("scrolled back");
         row["messaging_name"] = json!("w2-old");
         let short = short_row(row);
         assert_eq!(short["request"]["id"], "r1");
+        assert_eq!(short["question"], "Do you want to proceed?");
         assert_eq!(short["stale"], "scrolled back");
         assert_eq!(short["messaging_name"], "w2-old");
         let mut row = full("w3");

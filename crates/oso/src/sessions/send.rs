@@ -214,6 +214,7 @@ pub fn refusal(name: &str, standing: Standing) -> Option<String> {
         Reason::Plan => "is asking to approve a plan",
         Reason::Elicitation => "has an MCP server asking for input",
         Reason::Dialog => "shows a dialog",
+        Reason::Startup => "is waiting at a startup screen",
     };
     Some(format!("{name} {what}; answer it first"))
 }
