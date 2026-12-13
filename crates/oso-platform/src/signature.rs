@@ -6,7 +6,9 @@
 //! installing a CEF build into a copy of `oso.app` (step B7b), who signed this process and
 //! whether code has the hardened runtime and exactly the entitlements asked for. And, for the
 //! browser's extensions (step B5), a SHA-256 fed a part at a time and whether a public key
-//! signed a digest, as a CRX's proofs are checked.
+//! signed a digest, as a CRX's proofs are checked. And whether the process at the other end of a
+//! socket runs code so signed, judged on the running process (`peer`), for a session's host and
+//! oso (ADR 0312). In every macOS build.
 //!
 //! Must not depend on: `clipboard`, `control`, `file_meta`, `privacy`, `process`, `text` or
 //! `window`.
@@ -22,9 +24,11 @@ use std::ptr::{self, NonNull};
 mod code;
 mod der;
 mod keys;
+mod peer;
 
 pub use code::{Signer, check_entitlements, own_signer, own_team};
 pub use keys::{KeyKind, verify_digest};
+pub use peer::check_peer_signed_like_this_app;
 
 type OsStatus = i32;
 
@@ -145,6 +149,10 @@ pub enum SignatureError {
     /// The code's entitlements are not the ones asked for, or cannot be read as a dictionary
     /// of `true`s.
     Entitlements(String),
+    /// The system names no process at the other end of a socket, or no code it runs.
+    PeerUnknown,
+    /// The process at the other end of a socket runs another program than the one named.
+    OtherProgram,
 }
 
 impl fmt::Display for SignatureError {
@@ -161,6 +169,8 @@ impl fmt::Display for SignatureError {
             Self::Invalid(status) => write!(f, "its signature is not valid (status {status})"),
             Self::NoHardenedRuntime => f.write_str("it is signed without the hardened runtime"),
             Self::Entitlements(why) => write!(f, "its entitlements are wrong: {why}"),
+            Self::PeerUnknown => f.write_str("the process at the other end is not known"),
+            Self::OtherProgram => f.write_str("the process at the other end runs another program"),
         }
     }
 }

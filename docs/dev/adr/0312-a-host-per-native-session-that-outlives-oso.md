@@ -1,6 +1,7 @@
 # 0312. A host per native session that outlives oso (ADR 0281's option B)
 
-- Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 1
+- Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 4; step 1 as
+  built (2026-12-13)
 - Date: 2026-12-13
 
 ## Context
@@ -438,6 +439,52 @@ itself.
   shell script, was charged to `/bin/sh`, a platform binary, which TCC denies unasked: oso's
   own executable is compiled, so that case does not arise.) The probe's TCC entries were reset
   afterwards.
+
+## Step 1, as built
+
+Built on 2026-12-13, in `oso-platform`. The author's choices, through oso-2's orchestrator,
+are marked.
+
+- **The peer's code identity:** `signature::check_peer_signed_like_this_app(socket,
+  executable)`, in `signature/peer.rs`. It reads the peer's audit token (`LOCAL_PEERTOKEN`),
+  looks up the code that process runs by the token (`SecCodeCopyGuestWithAttributes`), and
+  checks it, as it runs, against "signed by the certificate that signed this process"
+  (`SecCodeCheckValidity`). A process signed ad hoc has no certificate to compare: the
+  peer's code need then only be valid, and its program, as `proc_pidpath` names it by the
+  token's process ID, must be `executable`. The path is read before the code is checked, so
+  a process that took a gone peer's ID is never judged as it: the check by the token then
+  fails. New errors: `PeerUnknown` (no token, or no code for it) and `OtherProgram`.
+  `control::unix::peer` is unchanged.
+- **`signature` is in every macOS build**, no longer behind the `browser` feature, as the host
+  and oso check each other with it (the author approved the change to `lib.rs`, and the text
+  of `crates/oso-platform/Cargo.toml`'s comment and `crates/oso-platform/AGENTS.md`).
+- **No spawn from a spec (the author's choice).** The host spawns `claude` with
+  `process::Spawn` as it is: its `set`, `inherit` and `own_session` say all a host needs.
+  Section 13's "a spawn from a spec whose environment is given whole" is not built.
+- **The sandbox:** `sandbox::Profile::SessionHost` and `sandbox::SESSION_HOST_PROFILE`, the
+  profile that denies by default, measured in P2, macOS only; Linux and Windows refuse it, so
+  a host there fails closed until step 8.
+  - **Signals to others too (the author's choice, by measurement).** Under `(allow signal
+    (target children))` alone, the host's `SIGTERM` to its child's process group reached the
+    child but not the child's own child, which ran on; without the sandbox, the same signal
+    reached both. `(target others)` alone refused the child. So the profile allows both, and
+    section 10's "signals only to its children" holds no more: the sandbox lets the host
+    signal any process of its user, as the system does. What the host signals stays its
+    code's to decide: its `claude` by ID, or that process's group (section 5).
+  - The host cannot remove its own socket once sandboxed: the next instance to bind there
+    removes it as stale, as `ControlDir::listen` does today.
+- **Tests:** the peer check over a socket pair to the test binary itself, with its own path
+  and another; a descriptor that is no socket. And a child of the test binary that binds a
+  sessions' socket, starts a child and a process group with a grandchild (each the test
+  binary), enters the profile, and then must take a connection, judge its peer and stop the
+  child and the whole group, while a file write and a spawn fail. The layers apply to test
+  modules too: `signature` and `sandbox` may use neither `process` nor `control`, and
+  `control` may not use `process`. So the socket-pair test is `control`'s, the sandbox test
+  is `process`'s, with its socket made through `libc`, and a test with a peer signed by Apple,
+  which would spawn from `signature`, was dropped.
+- **The certificate half of P2 moved to step 4 (the author's choice):** measured there with two
+  real dist builds on the Mac mini, one replacing the other, with no throwaway signing and no
+  use of the signing key outside the dist's own.
 
 ## Changes to accepted ADRs
 
