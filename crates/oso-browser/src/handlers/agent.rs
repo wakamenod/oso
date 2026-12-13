@@ -168,7 +168,7 @@ pub(super) fn make(hooks: &'static Hooks, shared: &ClientData) -> AgentObjects {
         cef_jsdialog_handler_t {
             base: super::base::<cef_jsdialog_handler_t>(),
             on_jsdialog: Some(on_jsdialog),
-            on_before_unload_dialog: Some(super::dialogs::on_before_unload_dialog),
+            on_before_unload_dialog: Some(super::dialogs::leave_at_once),
             on_reset_dialog_state: None,
             on_dialog_closed: None,
         },
