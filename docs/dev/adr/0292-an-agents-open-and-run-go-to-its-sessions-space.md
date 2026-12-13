@@ -1,6 +1,7 @@
 # 0292. An agent's open and run go to its session's space
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator)
+- Status: Accepted (the author, 2026-12-13, through the orchestrator); step 1 amended by
+  step 2, the same day
 - Date: 2026-12-13
 
 ## Context
@@ -33,20 +34,24 @@ session's `goto-line` or insert lands in the person's view.
 - **Loaded and judged as before:** the same checks, limits and deadline, and the same
   refusals.
 - **Not shown in the frame:** no window, selection, point or layout of the space in front
-  changes. The space holds the file, the one opened last replacing any it held. The ones before
-  stay open buffers, as several `find-file`s leave them. The file is also the space's last file,
-  which a space never entered shows beside its last session (ADR 0121).
+  changes.
+- **Shown in its space's tree at once** (as amended with step 2), through a visit (step 2), at
+  its line. It goes in the tree's window that already shows it; else the selected window if it
+  shows no session; else the first window in the tree's order that shows none. With none free,
+  the selected window splits side by side, the session at the left, the file at the right.
+  Where the frame has no room to split, the file takes the selected window. The file's window
+  becomes the tree's selected one, so that what the agent runs next in the space acts on it.
+  First, if no window of the tree shows the session a switch to the space shows (ADR 0254: its
+  orchestrator, else its first session), the tree's selected window shows it, as the switch
+  would. The switch then finds it shown and only selects its window, and the file stays in
+  view. A space never entered gets its first tree for it.
 - **The person sees** one line in the echo area: "Opened NAME in space SPACE", the buffer's
   name only. `*Agent*` gets a line too. There is no focus change and no flash.
-- **The agent hears** the buffer, its name, the space, `"shown": false`, and that the file
-  shows beside its session once the person goes to that space.
-- **Once the space is in front,** by whatever way in, the file shows after what that way
-  showed (ADR 0254's orchestrator included), at its line. It goes in the tree's window that
-  already shows it; else the selected window if it shows no session; else the first window in
-  the tree's order that shows none. With none free, the selected window splits side by side,
-  the session staying at the left and selected, the file at the right. Where the frame has no
-  room to split, the file takes the selected window. While a prompt is open the file waits.
-  A file killed meanwhile shows nothing.
+- **The agent hears** the buffer, its name, the space, `"shown": false`, and that the file is
+  shown in its space, its window selected there.
+- **As first built,** the space held the file and showed it only once the space was in front.
+  The agent's next command then acted on whatever the space's tree had selected, not on the
+  file, so the author chose to show it at once.
 - What opening a file starts waits for the person as for a file shown
   ([ADR 0118](0118-what-an-agents-open-or-save-starts.md)).
 
@@ -71,13 +76,22 @@ and never touch the front's view.
   menu; starts work that shows later (loads, greps, compiles, shells, terminals, a language
   server's answers, pages); acts on the browser area; changes spaces or the frame; or undoes
   across events ([ADR 0119](0119-undoing-large-steps-in-slices.md)). The agent hears: "NAME
-  runs only while space SPACE is in front (why); use `open` for files, or ask the person to go
-  to space SPACE". A test runs each listed command in a visit and checks that the front's
-  windows, selection, point and echo area stay as they were and that nothing was asked or
-  queued.
-- **The echo area:** what the command said goes to the reply and `*Agent*`, not the echo area.
+  runs only while space SPACE is in front: it may ask the person, start work that shows later,
+  or act on the frame or the browser area; use `open` for files, or ask the person to go to
+  space SPACE". A test runs each listed command in a visit and checks that the front's windows,
+  selection, point, buffer order and text stay as they were and that no prompt, float, menu or
+  search opened.
+- **The echo area:** what the command said goes to the reply (`said`), not the echo area,
+  whose line is put back as it was. A question a command opens is closed with the visit, and
+  the command is refused: it needs the space in front.
 - **`state`** from an away session reads its space's tree, its windows and selected buffer,
   with its space and `"in_front": false`.
+- **`screen`** ([ADR 0294](0294-the-screen-as-text-for-agents.md)) from an away session reads
+  its space's tree through a visit as `state` does, its text's first line naming the space.
+  What it shows follows `channel/sight.rs`'s rule as in front, applied to that tree: a window
+  the agent may not read says its kind alone, and a buffer that may hold secrets shown there, or
+  a composition or the kills open, withholds every window's rows. The person's echo line is
+  out of the frame for the visit, so it is never told.
 - **`screenshot`** from an away session is refused: a picture can only show the space in
   front.
 - **A buffer shown in both spaces** may be changed by an away session, as by any agent's
@@ -87,24 +101,31 @@ and never touch the front's view.
 ## Changes to accepted ADRs
 
 - [ADR 0085](0085-agent-channel-and-oso-mcp.md), `open`: "visits … in the selected window".
-  Now in the selected window of the session's space when that space is away. `run` from such
-  a session runs on that space's tree (step 2).
+  Now, for a session whose space is away, beside the session in that space's tree, its window
+  selected there. `run` from such a session runs on that space's tree, for the commands
+  listed; `state` reads that tree; `screenshot` is refused.
+- [ADR 0294](0294-the-screen-as-text-for-agents.md): `screen` from such a session gives that
+  space's tree, not the frame in front, by the same rule.
 - [ADR 0094](0094-buffers-already-open-and-switching-for-the-agent.md): a buffer already open
-  that `open` shows for an away session is held for its space the same way.
-- [ADR 0254](0254-a-space-switch-shows-its-orchestrator-and-the-open-sessions-mark.md): after
-  a switch shows the orchestrator, a file the space holds shows beside it.
+  that `open` shows for an away session is shown in its space the same way.
+- [ADR 0254](0254-a-space-switch-shows-its-orchestrator-and-the-open-sessions-mark.md): a
+  switch to a space finds the file an agent opened there beside the session it shows.
 
 ## Consequences
 
 - An orchestrator can open files and work in its own space while the person is elsewhere, and
   finds nothing of its own in the person's view.
-- Step 1 adds a held file to each space (`sessions/spaces/held.rs`) and shows it after every
-  event once its space is in front (`app/agent/held.rs`). `App::session_space_away` moves from
+- `sessions/spaces/visit.rs` makes a visit, `sessions/spaces/beside.rs` places a file beside
+  the session, and `app/agent/away.rs` holds the commands that run away and answers `run`,
+  `open`, `state`, `screen` and `screenshot` for an away session. `App::session_space_away` moves from
   the browser's code to `app/sessions/watch/placing.rs`, as `open` asks it in builds without
   the browser too.
-- A held file is not carried over a restart; the buffer is.
-- Step 2 swaps two trees per away command. The swap lays out only the windows of each tree, and
-  the session tools' limit of calls a minute bounds how often.
+- oso-core gains `Editor::keep_echo` and `Editor::put_back_echo` with `KeptEcho`: the echo
+  area's line taken out and put back exactly, and what was said meanwhile.
+- A visit swaps two trees per away request. The swap lays out only the windows of each tree,
+  and the session tools' limit of calls a minute bounds how often.
+- A large undo or redo run away goes on over later events in the buffer (ADR 0119). Its
+  progress line shows in the front's echo area.
 
 ## Alternatives considered
 

@@ -41,8 +41,10 @@
 //! resumed, is told by `space_status` it is a former one and why, and a call that needs a
 //! project says it runs in none instead of calling its project untrusted (ADR 0223).
 //! The orchestrator's `open` while another space is in front leaves the front's windows as
-//! they were, says so in the echo area, and shows the file beside the orchestrator once its
-//! space is in front again (ADR 0292).
+//! they were, says so in the echo area, and shows the file beside the orchestrator in its own
+//! space; its `change` then acts on that file there, its `state` reads its own space, and a
+//! command that needs its space in front and `screenshot` are refused, the front still as it
+//! was; once its space is in front the file shows as the agent left it (ADR 0292).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: which repository
 //! `repo` names and the scope have their own tests.
@@ -286,8 +288,34 @@ fn an_orchestrators_open_goes_to_its_own_space_while_another_is_in_front() {
         "no window, buffer or cursor moved"
     );
 
-    // Its space in front again shows it beside the orchestrator, which stays selected. The
-    // space prompt lists it by its display name.
+    // Its next command acts on the file, in its own space; `state` reads that space.
+    let (changed, error) =
+        bridge.tool_when_free("change", &json!({ "name": "insert", "arg": "X" }));
+    assert!(!error, "{changed}");
+    assert_eq!(changed["in_front"], false, "{changed}");
+    let (own, error) = bridge.tool_when_free("state", &json!({}));
+    assert!(!error, "{own}");
+    assert_eq!(own["in_front"], false, "{own}");
+    let selected = (own["windows"].as_array().into_iter().flatten())
+        .find(|window| window["selected"] == true)
+        .map(|window| window["buffer"].clone());
+    assert_eq!(selected, Some(opened["buffer"].clone()), "{own}");
+    assert!(own["text"].to_string().contains("Xtwo"), "{own}");
+    // What needs its space in front is refused, naming that.
+    let (said, error) = bridge.tool_when_free("look", &json!({ "name": "describe-mode" }));
+    assert!(
+        error && said.to_string().contains("runs only while space"),
+        "{said}"
+    );
+    let (said, error) = bridge.tool_when_free("screenshot", &json!({}));
+    assert!(error && said.to_string().contains("not in front"), "{said}");
+    let state = app.state();
+    assert_eq!(state["sessions"]["space"], "second");
+    assert_eq!(tree_windows(&state), before, "the front still as it was");
+
+    // Its space in front again shows it beside the orchestrator, as the agent left it, the
+    // switch selecting the orchestrator (ADR 0254). The space prompt lists it by its display
+    // name.
     app.send_keys("C-c a j");
     answer_listed(&mut app, "Space:", "Fix login");
     app.wait_for("its space in front", |state| {
@@ -304,8 +332,8 @@ fn an_orchestrators_open_goes_to_its_own_space_while_another_is_in_front() {
         (shown[0].0.as_str(), shown[0].2),
         ("*claude: fix-login*", true)
     );
-    // At line 2, after "one\n".
-    assert_eq!(shown[1], ("notes.md".to_owned(), 4, false), "{state}");
+    // At line 2, after "one\n" and the "X" put in.
+    assert_eq!(shown[1], ("notes.md".to_owned(), 5, false), "{state}");
     flow.exit_with(0);
 }
 

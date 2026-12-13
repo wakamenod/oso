@@ -25,8 +25,8 @@ use oso_core::minibuffer::PromptId;
 use oso_platform::control::Peer;
 
 mod admit;
+mod away;
 mod browser;
-mod held;
 mod open;
 mod picture;
 mod rows;
@@ -288,7 +288,7 @@ impl App {
                         self.agent_open(connection, path, line, false, reply)
                     }
                     Op::Diagnostics(of) => self.agent_diagnostics(of, reply),
-                    Op::Picture { window } => self.agent_picture(window, reply),
+                    Op::Picture { window } => self.agent_picture(connection, window, reply),
                     // Each replies when it can: at once, after a job, or after the person's
                     // answer and what it started (ADR 0121, step 6).
                     Op::Session(call) => self.session_tool(connection, call, reply),
@@ -408,8 +408,8 @@ impl App {
     /// Answers a request of a connection the person let in.
     fn agent_op(&mut self, connection: Connection, op: Op) -> Reply {
         match op {
-            Op::State { buffer_offset } => self.agent_state(buffer_offset),
-            Op::Screen => self.agent_screen(),
+            Op::State { buffer_offset } => self.agent_state_for(connection, buffer_offset),
+            Op::Screen => self.agent_screen_for(connection),
             Op::Commands => {
                 self.agent_log_often("commands");
                 Ok(channel::state::commands(
@@ -458,15 +458,19 @@ impl App {
             self.agent_log(&format!("run: refused: {}", refused.0));
             return (Err(refused.0), Vec::new());
         }
+        let away = match self.runs_away(connection, name) {
+            Ok(away) => away,
+            Err(why) => return (Err(why), Vec::new()),
+        };
         if let Some(why) = self.run_waits(name) {
             self.agent_log_often(why);
             return (Err(why.into()), Vec::new());
         }
-        self.agent_run_now(event_loop, connection, name, arg.as_ref(), reach)
+        self.agent_run_in(event_loop, connection, away, (name, arg.as_ref(), reach))
     }
 
     /// [`Self::agent_run`], once nothing makes the channel wait.
-    fn agent_run_now(
+    pub(super) fn agent_run_now(
         &mut self,
         event_loop: &Loop<'_>,
         connection: Connection,
@@ -580,7 +584,6 @@ impl App {
         self.ask_about_a_connection();
         self.close_orphaned_questions();
         self.progress_agent_opens();
-        self.show_held_file();
         self.reply_to_long_saves();
         self.track_follow_up_questions();
         let status = match (&self.agent.channel, self.agent.connected.is_empty()) {

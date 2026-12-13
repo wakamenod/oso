@@ -8,6 +8,8 @@
 
 use std::time::Instant;
 
+use oso_core::buffer::BufferId;
+
 use crate::app::App;
 use crate::sessions::list::Key;
 use crate::sessions::worker::SessionKey;
@@ -23,10 +25,25 @@ impl App {
                 return;
             }
         }
-        let orchestrator = self.orchestrator_of(at).filter(|&key| self.is_of(key, at));
-        if let Some(key) = orchestrator.or_else(|| self.topmost_of(at)) {
+        if let Some(key) = self.switch_session(at) {
             self.show_session(key);
         }
+    }
+
+    /// The session a switch to space `at` shows: its orchestrator, else the first session of
+    /// its rows that can be shown.
+    fn switch_session(&mut self, at: usize) -> Option<SessionKey> {
+        let orchestrator = self.orchestrator_of(at).filter(|&key| self.is_of(key, at));
+        orchestrator.or_else(|| self.topmost_of(at))
+    }
+
+    /// The buffer of the session a switch to space `at` shows, if it has one (ADR 0292): a
+    /// file an agent opens in the space while it is away goes beside it, so that the switch
+    /// finds it shown and keeps the file in view.
+    pub(in crate::app) fn switch_session_buffer(&mut self, at: usize) -> Option<BufferId> {
+        let key = self.switch_session(at)?;
+        let buffer = self.hosting.table().get(key)?.buffer?;
+        self.editor.buffer(buffer).is_some().then_some(buffer)
     }
 
     /// Whether hosted session `key` is space `at`'s, as `show_session` places it.

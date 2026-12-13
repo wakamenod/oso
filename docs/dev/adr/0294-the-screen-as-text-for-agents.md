@@ -1,6 +1,6 @@
 # 0294. The screen as text for agents
 
-- Status: Accepted
+- Status: Accepted, amended by 0292
 - Date: 2026-12-13
 
 ## Context

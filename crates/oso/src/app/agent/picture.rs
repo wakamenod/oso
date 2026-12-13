@@ -17,8 +17,19 @@ use crate::channel::sight;
 
 impl App {
     /// The channel's `picture`, of the window `window` alone if given: planned and submitted
-    /// here, finished on a thread of its own, which replies.
-    pub(super) fn agent_picture(&mut self, window: Option<u64>, reply: Sender<Reply>) {
+    /// here, finished on a thread of its own, which replies. Refused for a session whose space
+    /// is away, as it shows only the space in front.
+    pub(super) fn agent_picture(
+        &mut self,
+        connection: crate::channel::Connection,
+        window: Option<u64>,
+        reply: Sender<Reply>,
+    ) {
+        // A picture shows only the space in front (ADR 0292).
+        if let Some(why) = self.picture_away(connection) {
+            let _ = reply.send(Err(why));
+            return;
+        }
         let asked = match window {
             Some(window) => format!("picture of window {window}"),
             None => "picture".to_owned(),

@@ -6,9 +6,8 @@
 //! Must not depend on: sockets, threads or the loader's internals; it visits as the app
 //! does, and watches the buffer.
 //!
-//! - A hosted session's file, while its space is open and not in front, is not shown in the
-//!   frame: its space holds it, to show beside the session once it is in front, and the echo area
-//!   says so in one line (ADR 0292).
+//! - A hosted session's file, while its space is open and not in front, is shown in that
+//!   space's tree, not the frame's, and the echo area says so in one line (ADR 0292).
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -243,7 +242,7 @@ impl App {
         jump: bool,
     ) -> Reply {
         if let Some((_, at)) = self.session_space_away(connection) {
-            return self.hold_for_space(at, buffer, line);
+            return self.open_in_space(at, buffer, line);
         }
         let before = self.editor.view_sample();
         if jump {
