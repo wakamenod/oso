@@ -1917,8 +1917,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     worker wrote, as the model reads it as a user message. A worker's words still come only as
     the CLI's framed `SendMessage`, and no transcript text reaches an agent. It goes only while
     the orchestrator is idle, after the person's queued messages and requests; into a terminal
-    orchestrator it is typed under all of the `/add-dir` path's conditions above, as one line.
-    At most 1 a minute and 20 an hour per orchestrator; `[sessions] wakes = false` in the
+    orchestrator it is typed under all of the `/add-dir` path's conditions above, as one line,
+    a `Line` that only `Notice::line` makes, and submitted only while the box holds it alone.
+    The ends that wait cross `oso-restart` as values in the restart's state, with no version
+    bump, as they guard nothing: an older build drops them. At most 1 a minute and 20 an hour per orchestrator; `[sessions] wakes = false` in the
     person's `config.toml`, never a record agents can write, turns every wake off. A woken turn
     has no more reach than a turn a peer's message starts.
   - Steering ([ADR 0303](adr/0303-steering-a-running-turn.md)): only the person's own text

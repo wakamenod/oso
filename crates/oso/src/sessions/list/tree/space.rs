@@ -55,6 +55,10 @@ impl List {
         if space.permanent {
             name.push_str(" (permanent)");
         }
+        // Workers' ends wait for its orchestrator, which does not run (ADR 0302, section 4).
+        if space.wake_waits {
+            name.push_str(" (wake waits)");
+        }
         // Its issue, where its name does not end with its `#N` (ADR 0275, section 8).
         let issue = crate::sessions::spaces::issue::Issue::parse(&space.noted.issue);
         let ends = issue

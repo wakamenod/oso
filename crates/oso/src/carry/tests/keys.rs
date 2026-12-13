@@ -39,6 +39,7 @@ use super::super::native_windows::{self, Shown};
 use super::super::natives::{self, NativeResume, RemoteResume};
 use super::super::reviews::{self, ReviewEntry};
 use super::super::terminals::{self, CarriedBridge, SessionState, TerminalState};
+use super::super::wakes::{self, CarriedEnd, SpaceWakes};
 use super::super::{
     Frame, STATE_VERSION, add_agent_restarts, add_float_at, add_float_last, area, export,
 };
@@ -278,6 +279,28 @@ fn add_natives(state: &mut Value, editor: &Editor, scratch: BufferId) {
         transcript: scratch,
     };
     native_windows::add(state, editor, &[shown]);
+    // The wakes that wait, after the windows (ADR 0302, section 8).
+    let end = CarriedEnd {
+        worker: SESSION.to_owned(),
+        name: "fix-login".to_owned(),
+        state: "process_ended".to_owned(),
+        exit: Some(1),
+        resets: Some((14, 5)),
+        took_ms: Some(42_000),
+        cost_usd: Some(0.31),
+        reported: Some(true),
+        ends: 1,
+        wakes: true,
+        barrier: false,
+    };
+    let space = SpaceWakes {
+        space: "0123456789abcdef0123456789abcdef".to_owned(),
+        ends: vec![end],
+        more: 0,
+        more_wakes: false,
+        sent_ago_ms: vec![10_000],
+    };
+    wakes::add(state, &[space]);
 }
 
 /// Adds a native session carried running (ADR 0281), its six items after the others.

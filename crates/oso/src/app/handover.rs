@@ -80,6 +80,8 @@ impl App {
         carry::natives::add(state, &self.native_resumes());
         carry::natives::add_turned_off(state, &self.remote_turned_off());
         carry::native_windows::add(state, &self.editor, &self.native_transcripts());
+        // The wakes that wait, which never refuse it either (ADR 0302, section 8).
+        carry::wakes::add(state, &self.wakes_to_carry());
     }
 
     /// Adds to the exported `state` where the floating terminals show (ADR 0202), and the one

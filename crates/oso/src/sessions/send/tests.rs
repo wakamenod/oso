@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use oso_core::editor::{SendExcerpt, SendPart};
 
 use super::{
-    Command, InputBox, MAX_BYTES, NoBox, Standing, TooLarge, compose, fence, holds_command,
-    input_box, place, refusal,
+    Command, InputBox, MAX_BYTES, NoBox, Standing, TooLarge, compose, fence, holds_line, input_box,
+    place, refusal,
 };
 use crate::sessions::state::{Reason, State};
 
@@ -513,16 +513,16 @@ fn the_box_holds_the_command_only_when_it_holds_it_alone_with_no_menu_under_it()
         screen(&format!("talk\n{rule}\n{rows}\n{rule}\n{under}"))
     };
     let hint = "  ? for shortcuts";
-    assert!(holds_command(
+    assert!(holds_line(
         &boxed(&["❯\u{a0}/add-dir /src/my web"], hint),
-        &command
+        command.as_str()
     ));
     // Wrapped at its space, indented as the TUI goes on a row.
     let wrapped = boxed(&["❯\u{a0}/add-dir /src/my", "  web"], hint);
-    assert!(holds_command(&wrapped, &command));
+    assert!(holds_line(&wrapped, command.as_str()));
     // Wrapped inside a word, as a long path with no space is.
     let inside = boxed(&["❯\u{a0}/add-dir /src/m", "  y web", ""], hint);
-    assert!(holds_command(&inside, &command));
+    assert!(holds_line(&inside, command.as_str()));
     for other in [
         // A blank the box lost, or a break where the command has none, is other text.
         boxed(&["❯\u{a0}/add-dir /src/myweb"], hint),
@@ -547,8 +547,8 @@ fn the_box_holds_the_command_only_when_it_holds_it_alone_with_no_menu_under_it()
         ),
         screen(&at_root("❯ /add-dir /src/my web")),
     ] {
-        assert!(!holds_command(&other, &command), "{other:?}");
+        assert!(!holds_line(&other, command.as_str()), "{other:?}");
     }
     let working = screen(include_str!("../screens/working.txt"));
-    assert!(!holds_command(&working, &command));
+    assert!(!holds_line(&working, command.as_str()));
 }

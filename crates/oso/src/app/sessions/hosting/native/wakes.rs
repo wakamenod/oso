@@ -1,6 +1,7 @@
-//! A native worker's turn end wakes its space's native orchestrator (ADR 0302, step 2a): the end
-//! is kept for the space, and its wake is written to the orchestrator's standard input once
-//! nothing holds it, as oso's own row, never the person's.
+//! A worker's turn end wakes its space's orchestrator (ADR 0302, steps 2a and 4): the end is
+//! kept for the space, and its wake is written to a native orchestrator's standard input once
+//! nothing holds it, as oso's own row, never the person's, or typed into a TUI one's input box
+//! (`tui`).
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 //!
@@ -8,8 +9,8 @@
 //!   says.
 //! - A worker is a hosted session whose `parent` is an orchestrator of its space, current or
 //!   earlier, and that is no orchestrator itself; its end is kept for the space, and goes to the
-//!   space's current orchestrator while it runs natively. A TUI orchestrator's wake waits (step
-//!   4).
+//!   space's current orchestrator while it runs. A stopped orchestrator's wake waits, and the
+//!   space's row in *Spaces* says so.
 //! - A worker's rule is its own, given with `session-wake` and kept in the sessions record, else
 //!   `[sessions] wake` (step 2b). With `[sessions] wakes = false` no end is kept, and a waiting
 //!   wake is dropped, said once; with one orchestrator's wakes off (`session-wakes-toggle`), the
@@ -17,11 +18,14 @@
 //! - It goes after the person's: never while a turn runs or the orchestrator is not running,
 //!   while the person's messages wait, a request waits on the person, the queue is paused, or
 //!   the person typed in the last 20 s into a composer that holds text.
-//! - The `all` barrier counts native workers only, as only their ends are seen here.
+//! - The `all` barrier counts the workers whose turn runs, native or TUI.
 //! - The log says, at debug under its own target, what each end came to and why a wake waits:
 //!   keys and flags, no name and no text.
 
-use std::collections::HashMap;
+mod carried;
+mod tui;
+
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use super::Native;
@@ -48,6 +52,11 @@ pub(super) struct Waking {
     why: HashMap<SpaceId, Why>,
     /// The earliest a wake that waits on the clock may go.
     retry: Option<Instant>,
+    /// The TUI sessions whose turn the person interrupted: its end is theirs.
+    interrupted: HashSet<SessionKey>,
+    /// Whether a wake waits on a TUI orchestrator's box or turn, which may change with no
+    /// event, as a terminal no window shows takes its screen before the loop waits.
+    on_tui: bool,
 }
 
 /// A native session's turn as it goes, and its ends not yet kept.
@@ -85,7 +94,7 @@ impl App {
     /// Native session `key`'s process ended, `failed` with `status` and not as the person or a
     /// resume asked: a worker's failure is kept as its turn's end, and any end may free the
     /// ends that waited for it.
-    pub(super) fn wake_on_process_end(
+    pub(in crate::app::sessions::hosting) fn wake_on_process_end(
         &mut self,
         key: SessionKey,
         failed: bool,
@@ -230,7 +239,7 @@ impl App {
             .collect()
     }
 
-    /// Whether a native worker of space `at` other than `key` is in a turn.
+    /// Whether a worker of space `at` other than `key`, native or TUI, is in a turn.
     fn workers_working(&self, at: usize, key: SessionKey) -> bool {
         (self.hosting.table().iter())
             .filter(|session| session.key != key)
@@ -238,13 +247,15 @@ impl App {
             .any(|session| {
                 (self.hosting.natives.map.get(&session.key))
                     .is_some_and(|native| native.composing.busy)
+                    || self.tui_working(session.key)
             })
     }
 
     /// After each event, once the person's queues went: each space's wake that is due goes to
-    /// its native orchestrator, if nothing holds it.
+    /// its running orchestrator, native or TUI, if nothing holds it.
     pub(super) fn send_waiting_wakes(&mut self) {
         self.keep_turn_ends();
+        self.hosting.natives.waking.on_tui = false;
         if self.hosting.natives.waking.spaces.is_empty() {
             return;
         }
@@ -258,48 +269,66 @@ impl App {
             .map(|(id, _)| id.clone())
             .collect();
         for id in due {
-            let Some(at) = self.watch.spaces().find(&id) else {
-                continue;
-            };
-            // A stopped or TUI orchestrator's wake waits.
-            let Some(key) = (self.live_orchestrator(at))
-                .filter(|key| self.hosting.natives.map.contains_key(key))
-            else {
-                continue;
-            };
-            let holds = self.wake_holds(key, now);
-            let waking = &mut self.hosting.natives.waking;
-            let Some(wakes) = waking.spaces.get_mut(&id) else {
-                continue;
-            };
-            match wakes.next(holds, now) {
-                Next::Nothing => {
-                    waking.why.remove(&id);
+            self.send_wake(&id, now);
+        }
+    }
+
+    /// Space `id`'s due wake goes to its running orchestrator now, unless something holds it.
+    fn send_wake(&mut self, id: &SpaceId, now: Instant) {
+        let Some(at) = self.watch.spaces().find(id) else {
+            return;
+        };
+        // A stopped orchestrator's wake waits.
+        let Some(key) = self.live_orchestrator(at) else {
+            return;
+        };
+        let native = self.hosting.natives.map.contains_key(&key);
+        let holds = if native {
+            self.wake_holds(key, now)
+        } else {
+            self.tui_wake_holds(key)
+        };
+        let waking = &mut self.hosting.natives.waking;
+        let Some(wakes) = waking.spaces.get_mut(id) else {
+            return;
+        };
+        let changed = match wakes.next(holds, now) {
+            Next::Nothing => waking.why.remove(id).is_some(),
+            Next::Wait(why) => {
+                let changed = waking.why.insert(id.clone(), why) != Some(why);
+                if changed {
+                    log::debug!(target: TARGET, "space {at}'s wake waits: {why:?}");
                 }
-                Next::Wait(why) => {
-                    if waking.why.insert(id.clone(), why) != Some(why) {
-                        log::debug!(target: TARGET, "space {at}'s wake waits: {why:?}");
-                    }
-                    if let Why::Typing(left) | Why::Minute(left) | Why::Hour(left) = why {
-                        let at = now + left;
-                        waking.retry = Some(waking.retry.map_or(at, |retry| retry.min(at)));
-                    }
+                if let Why::Typing(left) | Why::Minute(left) | Why::Hour(left) = why {
+                    let at = now + left;
+                    waking.retry = Some(waking.retry.map_or(at, |retry| retry.min(at)));
+                } else if !native {
+                    // A terminal's box may empty with no event: looked at before each wait.
+                    waking.on_tui = true;
                 }
-                Next::Go => {
-                    waking.why.remove(&id);
-                    let Some(notice) = wakes.take(now) else {
-                        continue;
-                    };
-                    log::debug!(target: TARGET, "space {at}'s wake goes to {key:?}");
-                    if !self.write_wake(key, &notice.text(), &notice.summary()) {
-                        self.editor
-                            .message("oso's wake was not written; the ends it held are lost");
-                    }
-                    // Its row, also when only the clock brought it.
-                    self.request_redraw();
-                }
+                changed
             }
+            Next::Go => {
+                waking.why.remove(id);
+                let Some(notice) = wakes.take(now) else {
+                    return;
+                };
+                log::debug!(target: TARGET, "space {at}'s wake goes to {key:?}");
+                if !native {
+                    self.type_wake(key, id, &notice);
+                } else if !self.write_wake(key, &notice.text(), &notice.summary()) {
+                    self.editor
+                        .message("oso's wake was not written; the ends it held are lost");
+                }
+                // Its row, also when only the clock brought it.
+                self.request_redraw();
+                true
+            }
+        };
+        if native {
             self.draw_queue(key);
+        } else if changed {
+            self.sessions_views_stale();
         }
     }
 
@@ -358,7 +387,7 @@ impl App {
         self.draw_queue(key);
     }
 
-    /// The space native session `key` is the current orchestrator of.
+    /// The space session `key` is the current orchestrator of.
     fn wake_space_for(&self, key: SessionKey) -> Option<SpaceId> {
         let id = &self.hosting.table().get(key)?.id;
         let spaces = self.watch.spaces();
@@ -383,9 +412,9 @@ impl App {
         ))
     }
 
-    /// What native orchestrator `key`'s modeline says of its wake: how long it waits past the
-    /// rates (ADR 0302, section 5).
-    pub(super) fn wake_note(&self, key: SessionKey) -> Option<String> {
+    /// What orchestrator `key`'s modeline says of its wake: how long it waits past the rates
+    /// (ADR 0302, section 5).
+    pub(in crate::app) fn wake_note(&self, key: SessionKey) -> Option<String> {
         let id = self.wake_space_for(key)?;
         if (self.hosting.table().get(key)).is_some_and(|session| session.wake.off) {
             return Some("wakes off".to_owned());
@@ -466,20 +495,31 @@ impl App {
     }
 
     /// Before the loop waits: a wake that waited on the clock looks again once its time came,
-    /// with no event to bring it.
+    /// and one that waits on a TUI orchestrator each time, with no event to bring either.
     pub(in crate::app) fn wakes_due(&mut self) {
-        if self.wakes_deadline().is_some_and(|at| at <= Instant::now()) {
+        let clock = self.wakes_deadline().is_some_and(|at| at <= Instant::now());
+        if clock || self.hosting.natives.waking.on_tui {
             self.send_waiting_wakes();
         }
     }
 
-    /// Space `at`'s orchestrator's queue, which shows the wake, is drawn again, if it is native.
+    /// Space `at`'s orchestrator's queue, which shows the wake, is drawn again, if it is native;
+    /// a TUI one's modeline and the space's row in *Spaces* are, with the list.
     fn draw_wake(&mut self, at: usize) {
         if let Some(key) = self.orchestrator_of(at)
             && self.hosting.natives.map.contains_key(&key)
         {
             self.draw_queue(key);
         }
+        self.sessions_views_stale();
+    }
+
+    /// Whether ends wait for space `id` while its orchestrator does not run, as its row in
+    /// *Spaces* says (ADR 0302, section 4).
+    pub(in crate::app) fn wake_waits_stopped(&self, id: &SpaceId) -> bool {
+        let waits = (self.hosting.natives.waking.spaces.get(id)).is_some_and(|w| !w.is_empty());
+        waits
+            && (self.watch.spaces().find(id)).is_some_and(|at| self.live_orchestrator(at).is_none())
     }
 
     fn draw_wakes_of_all(&mut self) {

@@ -74,6 +74,7 @@ mod restore;
 pub mod reviews;
 pub mod terminals;
 mod waits;
+pub mod wakes;
 pub use allowed::{exit_allowed, generation, import_allowed};
 
 use pieces::{Exported, Item, MAX_CARRIED};

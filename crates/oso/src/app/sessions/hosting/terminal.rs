@@ -197,6 +197,9 @@ impl App {
         if let Some(worker) = &self.sessions {
             worker.send(Job::Exited(key, exit));
         }
+        // A worker's failure wakes its orchestrator; oso's stop or a switch is a clean end
+        // (ADR 0302, step 4).
+        self.wake_on_tui_exit(key, exit, status);
         self.remember_sessions();
         // Taken back natively, after the event (ADR 0165, part 4d-2).
         if self.tui_end_comes_back(key, end, stopped) {
@@ -295,6 +298,10 @@ impl App {
             }
             if ran && let Some(worker) = &self.sessions {
                 worker.send(Job::Exited(key, Exit::Stopped));
+            }
+            // Gone, it holds no `all` barrier (ADR 0302, step 4).
+            if ran {
+                self.wake_on_tui_exit(key, Exit::Stopped, None);
             }
         }
         self.prune_sessions();

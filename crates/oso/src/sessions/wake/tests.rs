@@ -64,7 +64,7 @@ fn end_wakes_on_every_end() {
 }
 
 #[test]
-fn failure_wakes_only_on_a_failed_or_stopped_end() {
+fn failure_wakes_only_on_a_failed_end() {
     let mut wakes = Wakes::default();
     assert_eq!(
         wakes.ended(ended(1, "a"), Rule::Failure, false),
@@ -73,7 +73,11 @@ fn failure_wakes_only_on_a_failed_or_stopped_end() {
     assert!(!wakes.due());
     assert_eq!(wakes.len(), 1, "kept as quiet");
     assert_eq!(
-        wakes.ended(end(2, "b", State::Stopped), Rule::Failure, false),
+        wakes.ended(
+            end(2, "b", State::Failed(Failure::ApiError)),
+            Rule::Failure,
+            false
+        ),
         Kept::Wakes
     );
     let mut wakes = Wakes::default();
@@ -296,9 +300,9 @@ fn the_summary_names_what_waits() {
     let mut wakes = Wakes::default();
     wakes.ended(ended(1, "fix-login"), Rule::End, false);
     wakes.ended(failed(2, "docs-pass"), Rule::End, false);
-    wakes.ended(end(3, "tidy", State::Stopped), Rule::End, false);
+    wakes.ended(ended(3, "tidy"), Rule::End, false);
     assert_eq!(
         wakes.summary(),
-        "fix-login ended, docs-pass failed, tidy stopped"
+        "fix-login ended, docs-pass failed, tidy ended"
     );
 }

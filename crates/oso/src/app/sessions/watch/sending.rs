@@ -44,6 +44,9 @@ pub(in crate::app) enum Outgoing<'a> {
     /// (`sessions::send::Command`): as it is, so that it runs as one. A terminal's only: a
     /// native session's composer is refused it.
     Command(&'a send::Command),
+    /// oso's own wake line (`sessions::wake::notice::Line`, ADR 0302): as it is, a terminal's
+    /// only.
+    Wake(&'a crate::sessions::wake::notice::Line),
 }
 
 impl<'a> Outgoing<'a> {
@@ -53,6 +56,7 @@ impl<'a> Outgoing<'a> {
             Self::Composed(text) => send::for_claude(text, next),
             Self::Reference(text) => send::reference(text, next),
             Self::Command(command) => std::borrow::Cow::Borrowed(command.as_str()),
+            Self::Wake(line) => std::borrow::Cow::Borrowed(line.as_str()),
         }
     }
 
@@ -61,6 +65,7 @@ impl<'a> Outgoing<'a> {
         match self {
             Self::Composed(text) | Self::Reference(text) => text.len(),
             Self::Command(command) => command.as_str().len(),
+            Self::Wake(line) => line.as_str().len(),
         }
     }
 }

@@ -96,6 +96,8 @@ pub struct SpaceRows {
     pub permanent: bool,
     /// Its slug and issue, and the other space sharing it, for its rows (ADR 0275).
     pub noted: space::Noted,
+    /// Whether workers' ends wait for its orchestrator, which does not run (ADR 0302).
+    pub wake_waits: bool,
 }
 
 /// A closed space, listed in `Archived spaces`.
@@ -475,6 +477,7 @@ impl Tree {
                 made_by: None,
                 permanent: false,
                 noted: space::Noted::default(),
+                wake_waits: false,
             })
             .collect();
         Self {

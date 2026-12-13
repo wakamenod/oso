@@ -97,6 +97,7 @@ mod space_move;
 mod space_new;
 mod space_pulls;
 mod space_tools;
+mod space_wake_tui;
 mod spaces;
 mod starts;
 mod starts_wait;

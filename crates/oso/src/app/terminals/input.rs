@@ -14,6 +14,8 @@ use crate::terminal::paste;
 
 impl App {
     pub(super) fn send_keys(&mut self, buffer: BufferId, keys: &[KeyPress]) {
+        // The person's interrupt of a TUI session's turn wakes no one (ADR 0302, step 4).
+        self.note_tui_interrupt(buffer, keys);
         let Some(terminal) = self
             .terminals
             .map

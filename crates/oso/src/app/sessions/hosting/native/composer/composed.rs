@@ -143,9 +143,16 @@ impl App {
         text: Outgoing<'_>,
         show: bool,
     ) -> Result<BufferId, String> {
-        // `claude -p` runs no `/add-dir`, which the composer's send would carry unescaped.
-        if let Outgoing::Command(_) = text {
-            return Err("A native session takes no slash command of oso's".to_owned());
+        // `claude -p` runs no `/add-dir`, which the composer's send would carry unescaped; a
+        // native orchestrator's wake goes on its standard input, never into its composer.
+        match text {
+            Outgoing::Command(_) => {
+                return Err("A native session takes no slash command of oso's".to_owned());
+            }
+            Outgoing::Wake(_) => {
+                return Err("A native session's wake goes to it, not its composer".to_owned());
+            }
+            Outgoing::Composed(_) | Outgoing::Reference(_) => {}
         }
         let transcript = (self.hosting.natives.map.get(&key)).map(|native| native.buffer);
         let transcript = transcript.ok_or_else(|| "That session is gone".to_owned())?;
