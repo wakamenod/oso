@@ -27,6 +27,7 @@ mod request;
 mod search;
 mod send;
 mod spaces;
+mod wake;
 
 pub use card::{CARD_NOTE, COMMANDS as CARD_COMMANDS, PLAN_CONFIRMED};
 pub use composer::{
@@ -51,6 +52,10 @@ pub use spaces::{
     ARCHIVED_LIST, CLOSE_LIST, COMMANDS as SPACE_COMMANDS, MEMBERS_LIST, REPOSITORIES_LIST,
     SPACE_ISSUE_TO, SPACE_RENAME_TO, SPACES_OFF, WORKTREE_MOVE_TO, needs_spaces,
 };
+pub use wake::{COMMANDS as WAKE_COMMANDS, list_rules as list_wake_rules};
+// The host's test checks the names against its rules (ADR 0302).
+#[cfg(test)]
+pub use wake::WAKE_RULES;
 
 use std::path::PathBuf;
 

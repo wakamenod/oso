@@ -42,6 +42,16 @@ pub const IN_AN_HOUR: usize = 20;
 /// How long the person must have typed nothing in a composer that holds text before a wake goes.
 pub const TYPING_QUIET: Duration = Duration::from_secs(20);
 
+/// What a session keeps of wakes in the sessions record (ADR 0302, step 2b): its own rule, as a
+/// worker, and, as an orchestrator, whether the person turned its wakes off.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Own {
+    /// Its rule; `None` follows `[sessions] wake`.
+    pub rule: Option<Rule>,
+    /// Its wakes are off: no end of its workers is kept for it.
+    pub off: bool,
+}
+
 /// What a worker's turn ends wake (ADR 0302, section 3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rule {

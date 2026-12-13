@@ -19,6 +19,7 @@ mod native;
 mod side;
 mod trees;
 
+pub use native::NativeAction;
 pub(super) use native::takes_session_flags;
 use side::SideWindow;
 pub use trees::WindowTree;
@@ -402,117 +403,12 @@ pub enum RowAction {
     Delete,
     /// On a linked worktree's row, read the space to move it to (ADR 0275, step 9).
     Move,
-}
-
-/// What a key of a native session's transcript does at the row it is on (ADR 0165, step 1),
-/// or a key of its composer (step 2), its card (step 2e-2), its request's line (ADR 0182) or its
-/// plan's edit (part 3d) does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NativeAction {
-    /// Fold or unfold the row, or in a row of several calls shown open, the call; on a finished
-    /// turn's line, the turn (ADR 0200). With `all`, as `C-u TAB`, open every finished turn, or
-    /// with none folded, fold them all.
-    Toggle { all: bool },
-    /// Show the whole result of the call, read-only, in `*result: NAME*`; on a queued
-    /// message's row (step 2), take it back into the composer.
-    Open,
-    /// Open the address or the file written in a reply at this byte of point's line, or else
-    /// what [`NativeAction::Open`] does (ADR 0198).
-    Visit(usize),
-    /// Copy the Markdown of the reply, as Claude wrote it, to the kill ring and the clipboard.
-    CopyMarkdown,
-    /// Move to the start of the person's message this many after, before if negative.
-    Prompt(isize),
-    /// Move to the start of the tool row this many after, before if negative.
-    Tool(isize),
-    /// From the composer (ADR 0165, step 2): send its text, or queue it while a turn runs;
-    /// while a queued message is edited there, put it back in its place.
-    Send,
-    /// From the composer: interrupt the turn, then send its text ahead of the queue.
-    SendNow,
-    /// From the composer: cancel the edit of a queued message, or interrupt the turn; from
-    /// `*plan: NAME*` (part 3d): give the plan's edit up, back to its card.
-    Cancel,
-    /// From the composer: the message sent this many before, in any native session, after if
-    /// negative.
-    History(isize),
-    /// From the composer: put in the past prompt its list picked, at point, not sent.
-    PastPrompt,
-    /// From the composer: back to the transcript.
-    Transcript,
-    /// From the transcript: to the composer.
-    Compose,
-    /// To the first queued message's row.
-    Queue,
-    /// From the transcript or the composer: put the CLI's prompt suggestion at the end of the
-    /// composer, not sent.
-    Suggestion,
-    /// On a queued message's row: edit it in the composer, in its place.
-    EditQueued,
-    /// On a queued message's row: drop it.
-    DropQueued,
-    /// On a queued message's row: move it this many places, up if negative.
-    MoveQueued(isize),
-    /// From a request's line (ADR 0182): allow the call; from a plan's card (step 2e-2): approve it.
-    Allow,
-    /// From a line or a card: deny the call, decline the questions, or keep planning.
-    Deny,
-    /// From a line or a card: deny, with a note the host reads in the minibuffer.
-    Note,
-    /// From a question's answer input (ADR 0182): move the mark this many options on, back if
-    /// negative; past the last option, to the input.
-    Choice(isize),
-    /// From a question's answer input: mark or unmark the marked option of a question that takes
-    /// several.
-    Mark,
-    /// From a question's answer input: take the marked option, or give those marked; on the
-    /// input, a line break.
-    Take,
-    /// From the transcript or the composer: to the request that waits, its line or its card
-    /// (ADR 0182).
-    Request,
-    /// From a request's line: show the transcript this many pages on, back if negative;
-    /// `isize::MIN` goes to the start of the request's block and `isize::MAX` to its end.
-    ReadOn(isize),
-    /// From a request's line: allow the call though not all of it was read, after `y` to a
-    /// question, whose answer is [`NativeAction::Confirmed`].
-    Unread,
-    /// Turns this many pages of the permission card at point on, back if negative (ADR 0180).
-    Page(isize),
-    /// From the transcript or the composer (ADR 0165, part 3b): switch the session to its
-    /// next permission mode.
-    CycleMode,
-    /// From the transcript or the composer (step 3, part 3e): open the session's to-do strip
-    /// to its rows, or fold it back to one line.
-    Todo,
-    /// From the transcript or the composer (ADR 0231, step 8): turn the thumbnails of the
-    /// pictures its messages brought off, or back on; their label lines stay either way.
-    Pictures,
-    /// From a plan's card (part 3d): edit the plan in `*plan: NAME*`, in place of the
-    /// transcript.
-    EditPlan,
-    /// From a plan's card, approve the plan as Claude wrote it; from `*plan: NAME*`, as the
-    /// person edited it. The session's permission mode then is the approval's.
-    Approve(Approval),
-    /// `y` to the question a native session's plan card or `*plan: NAME*` asked before
-    /// an approval (ADR 0165 part 3d), or a request's line before a call not all read runs (ADR
-    /// 0182): the host answers the call it asked about, if that call still waits.
-    Confirmed,
-    /// From the transcript or the composer: turn Remote Control on for the session, after a question,
-    /// or off (ADR 0181).
-    RemoteControl,
-    /// `y` to the question before it is turned on.
-    RemoteConfirmed,
-    /// Copy the session's address on claude.ai, once it has one.
-    RemoteAddress,
-    /// From `*btw: NAME*` (ADR 0239): read another side question, and ask it.
-    SideQuestionAsk,
-    /// From `*btw: NAME*`: cancel the side question being answered.
-    SideQuestionCancel,
-    /// From `*btw: NAME*`: copy the last answer's Markdown, as the model wrote it.
-    SideQuestionCopy,
-    /// From `*btw: NAME*`: forget the session's side questions, so the next starts afresh.
-    SideQuestionClear,
+    /// Give the session the rule its turn ends wake its space's orchestrator by
+    /// (`session-wake`, ADR 0302): one of the rules' names, which the host checks again.
+    Wake(&'static str),
+    /// Turn the wakes of the space's orchestrator, which the session is, off, or back on
+    /// (`session-wakes-toggle`, ADR 0302).
+    WakesToggle,
 }
 
 /// What an approved plan leaves the session's permission mode at (ADR 0165, part 3d), as the

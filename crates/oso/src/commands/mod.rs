@@ -228,6 +228,7 @@ const TABLES: &[&[Command]] = &[
     agent_sessions::SEARCH_COMMANDS,
     agent_sessions::SEND_COMMANDS,
     agent_sessions::SPACE_COMMANDS,
+    agent_sessions::WAKE_COMMANDS,
     sexp::COMMANDS,
     terminal::COMMANDS,
     terminal::COPY_COMMANDS,
@@ -762,6 +763,9 @@ mod tests {
         // A session's name, which the person reads the list and its buffers by (ADR 0155).
         "session-rename",
         "session-rename-to",
+        // What wakes an orchestrator's turn is the person's to choose (ADR 0302).
+        "session-wake",
+        "session-wakes-toggle",
         "sessions-show",
         // Archives sessions, closing their buffers (ADR 0275).
         "sessions-tidy",

@@ -10,8 +10,10 @@
 //!   earlier, and that is no orchestrator itself; its end is kept for the space, and goes to the
 //!   space's current orchestrator while it runs natively. A TUI orchestrator's wake waits (step
 //!   4).
-//! - The rule is `[sessions] wake`, for every worker (a worker's own rule is step 2b's); with
-//!   `[sessions] wakes = false` no end is kept, and a waiting wake is dropped, said once.
+//! - A worker's rule is its own, given with `session-wake` and kept in the sessions record, else
+//!   `[sessions] wake` (step 2b). With `[sessions] wakes = false` no end is kept, and a waiting
+//!   wake is dropped, said once; with one orchestrator's wakes off (`session-wakes-toggle`), the
+//!   same for its space, and its modeline says `wakes off`.
 //! - It goes after the person's: never while a turn runs or the orchestrator is not running,
 //!   while the person's messages wait, a request waits on the person, the queue is paused, or
 //!   the person typed in the last 20 s into a composer that holds text.
@@ -102,7 +104,7 @@ impl App {
         (took, cost_usd): (Option<Duration>, Option<f64>),
         sent_to: Option<&[String]>,
     ) {
-        let Some(rule) = self.configuration.wake_rule() else {
+        let Some(configured) = self.configuration.wake_rule() else {
             return;
         };
         let Some(worker) = self.hosting.table().get(key) else {
@@ -111,6 +113,10 @@ impl App {
         let Some((at, space)) = self.wake_space_of(worker) else {
             return;
         };
+        if self.orchestrator_wakes_off(at) {
+            return;
+        }
+        let rule = worker.wake.rule.unwrap_or(configured);
         let names = self.orchestrator_names(at, worker);
         let reported = sent_to.map(|sent| sent.iter().any(|to| names.contains(to)));
         let ending = Ending {
@@ -266,7 +272,7 @@ impl App {
             .flatten()
             .map(|at| now.saturating_duration_since(at));
         Holds {
-            off: false,
+            off: (self.hosting.table().get(key)).is_some_and(|session| session.wake.off),
             busy,
             persons_queued: !queue.is_empty(),
             request: self.native_asks_person(key),
@@ -333,10 +339,77 @@ impl App {
     /// rates (ADR 0302, section 5).
     pub(super) fn wake_note(&self, key: SessionKey) -> Option<String> {
         let id = self.wake_space_for(key)?;
+        if (self.hosting.table().get(key)).is_some_and(|session| session.wake.off) {
+            return Some("wakes off".to_owned());
+        }
         match self.hosting.natives.waking.why.get(&id)? {
             Why::Minute(left) | Why::Hour(left) => Some(format!("wake waits {}", minutes(*left))),
             _ => None,
         }
+    }
+
+    /// Whether the person turned off the wakes of space `at`'s current orchestrator.
+    fn orchestrator_wakes_off(&self, at: usize) -> bool {
+        (self.orchestrator_of(at))
+            .and_then(|key| self.hosting.table().get(key))
+            .is_some_and(|session| session.wake.off)
+    }
+
+    /// `session-wake` on session `key` (step 2b): a worker's turn ends wake its orchestrator by
+    /// the rule `name` from now on, kept in the sessions record.
+    pub(in crate::app) fn set_session_wake(&mut self, key: SessionKey, name: &str) {
+        let Some(rule) = Rule::parse(name) else {
+            return self.editor.message(format!("No wake rule {name:?}"));
+        };
+        let Some(session) = self.hosting.table().get(key) else {
+            return;
+        };
+        if self.wake_space_of(session).is_none() {
+            return self
+                .editor
+                .message("Only a worker of a space's orchestrator wakes it");
+        }
+        if let Some(session) = self.hosting.table.get_mut(key) {
+            session.wake.rule = Some(rule);
+        }
+        self.remember_sessions();
+        self.editor.message(format!(
+            "Its turn ends wake its orchestrator by the rule {}",
+            rule.name()
+        ));
+    }
+
+    /// `session-wakes-toggle` on session `key` (step 2b): a space's orchestrator's wakes go off,
+    /// its waiting wake dropped, or come back on; kept in the sessions record.
+    pub(in crate::app) fn toggle_session_wakes(&mut self, key: SessionKey) {
+        let Some(id) = self.wake_space_for(key) else {
+            return self
+                .editor
+                .message("Only a space's orchestrator has wakes to turn off");
+        };
+        let Some(session) = self.hosting.table.get_mut(key) else {
+            return;
+        };
+        session.wake.off ^= true;
+        let off = session.wake.off;
+        self.remember_sessions();
+        let said = if off {
+            let waking = &mut self.hosting.natives.waking;
+            waking.why.remove(&id);
+            match (waking.spaces.get_mut(&id)).map_or(0, Wakes::drop_waiting) {
+                0 => "Wakes are off for this orchestrator".to_owned(),
+                n => format!(
+                    "Wakes are off for this orchestrator: the wake of {n} worker(s) was dropped"
+                ),
+            }
+        } else {
+            "Wakes are on for this orchestrator".to_owned()
+        };
+        self.editor.message(said);
+        if self.hosting.natives.map.contains_key(&key) {
+            self.draw_queue(key);
+        }
+        self.request_redraw();
     }
 
     /// When a wake that waits on the clock may go.
@@ -392,6 +465,16 @@ mod tests {
     use std::time::Duration;
 
     use super::{Why, minutes, why_said};
+
+    #[test]
+    fn session_wake_offers_the_rules_by_their_names() {
+        use crate::commands::agent_sessions::WAKE_RULES;
+        use crate::sessions::wake::Rule;
+        let offered: Vec<&str> = WAKE_RULES.iter().map(|(name, _)| *name).collect();
+        let every: Vec<&str> = Rule::EVERY.iter().map(|rule| rule.name()).collect();
+        assert_eq!(offered, every);
+        assert!(offered.iter().all(|name| Rule::parse(name).is_some()));
+    }
 
     #[test]
     fn a_wait_is_said_in_whole_minutes() {

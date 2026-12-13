@@ -3295,6 +3295,8 @@ pub oso_core::editor::RowAction::Rename
 pub oso_core::editor::RowAction::Resume
 pub oso_core::editor::RowAction::Show
 pub oso_core::editor::RowAction::Stop
+pub oso_core::editor::RowAction::Wake(&'static str)
+pub oso_core::editor::RowAction::WakesToggle
 impl core::clone::Clone for oso_core::editor::RowAction
 pub fn oso_core::editor::RowAction::clone(&self) -> oso_core::editor::RowAction
 impl core::cmp::Eq for oso_core::editor::RowAction

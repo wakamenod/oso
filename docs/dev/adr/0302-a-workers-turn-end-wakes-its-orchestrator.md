@@ -3,7 +3,7 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
   recommended; the author confirmed Q1's `end` and Q7's typing path by name. Amended by 0307 (a
   waiting wake shows in the workers strip). Step 1 built (2026-12-13); step 2 split in two, 2a
-  built (2026-12-13).
+  built (2026-12-13), 2b built (2026-12-13).
 - Date: 2026-12-13
 
 ## Context
@@ -337,6 +337,29 @@ the record's `wake` and wakes-off fields, which the author approved for it.
 - **e2e:** `crates/oso/tests/e2e/sessions/native/wakes.rs`, with one fake `claude`: a worker's end
   while the orchestrator's turn runs waits, the person's queued message goes first, then exactly
   one wake, its row oso's; and with `wakes = false`, none.
+
+## Step 2b, as built (2026-12-13)
+
+- **The record:** `Remembered` gains `wake` (`sessions::wake::Own`): a session's own rule, written
+  as `"wake":"<rule>"` only when set, and an orchestrator's wakes turned off, written as
+  `"wakes":false` only while off. An absent field is the default: the rule `[sessions] wake`,
+  wakes on. A rule that is none of the five, or a `wakes` that is no boolean, refuses the line, as
+  a bad `model` does. An older build drops both keys, which falls back to the default rule and
+  wakes on: more turns, never more reach. A session an `oso-restart` carried takes them from the
+  record as oso starts again.
+- **`oso-core`:** two `RowAction` variants, `Wake(&'static str)` and `WakesToggle`, on the path
+  `session-pin` takes: `SessionRequest::Row` in `*Spaces*`, `SessionRequest::OnBuffer` in a
+  session's buffer. The public API snapshot gains those two lines.
+- **`session-wake`** (`Person`): completes over the five, each with what it does, and refuses any
+  other name; the host parses the name again. Only a worker of a space's orchestrator, current or
+  earlier, takes one; its rule then stands in for `[sessions] wake` at each end.
+- **`session-wakes-toggle`** (`Person`): only on a space's current orchestrator. Off, its workers'
+  ends are not kept, a wake that waits is dropped, said in the echo area, and its modeline says
+  `wakes off`; a successor orchestrator starts with wakes on.
+- **Not yet:** the orchestrator's `session_wake` tool and the start tools' `wake` argument (step
+  3); no key binds either command.
+- **Tests:** unit tests of both commands' requests and refusals, the rules' list, and the record's
+  lines, round trip and refused values; no e2e flow changed.
 
 ## Verification without window runs
 
