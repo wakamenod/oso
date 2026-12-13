@@ -1,5 +1,6 @@
 //! The tests of `[ui]` in [`parse`](super::parse): `marks`' two values, and what is reported of
-//! a bad one (ADR 0231); `unfocused_translucency`'s range (ADR 0257).
+//! a bad one (ADR 0231); `unfocused_translucency`'s range (ADR 0257) and `inactive_dim`'s
+//! (ADR 0298).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
@@ -99,4 +100,44 @@ fn ui_unfocused_translucency_of_another_type_is_reported_and_ignored() {
     let (value, problems) = translucency("nan");
     assert_eq!(value, None);
     assert_eq!(problems.len(), 1, "{problems:?}");
+}
+
+/// `[ui] inactive_dim` as parsed from `value`, with the problems reported.
+fn inactive_dim(value: &str) -> (Option<u8>, Vec<String>) {
+    let f = Fixture::new();
+    let loaded = f.parse(&format!("[ui]\ninactive_dim = {value}\n"));
+    (loaded.settings.ui.inactive_dim, messages(&loaded))
+}
+
+#[test]
+fn ui_inactive_dim_takes_numbers_from_0_to_0_3() {
+    let none: Vec<String> = Vec::new();
+    assert_eq!(inactive_dim("0"), (Some(0), none.clone()));
+    assert_eq!(inactive_dim("0.12"), (Some(12), none.clone()));
+    assert_eq!(inactive_dim("0.3"), (Some(30), none));
+    let f = Fixture::new();
+    assert_eq!(f.parse("[ui]\n").settings.ui.inactive_dim, None);
+}
+
+#[test]
+fn ui_inactive_dim_out_of_range_is_clamped_and_another_type_ignored() {
+    assert_eq!(
+        inactive_dim("0.5"),
+        (
+            Some(30),
+            vec![
+                "2:16: [ui] inactive_dim takes a number from 0 to 0.3, not 0.5; clamped".to_owned()
+            ]
+        )
+    );
+    assert_eq!(
+        inactive_dim("true"),
+        (
+            None,
+            vec![
+                "2:16: [ui] inactive_dim takes a number from 0 to 0.3, not true or false"
+                    .to_owned()
+            ]
+        )
+    );
 }

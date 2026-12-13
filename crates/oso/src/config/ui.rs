@@ -1,5 +1,6 @@
 //! `[ui]`: how oso's own marks look: as images, the default, or as their characters (ADR
-//! 0231); and how translucent the background is while the window is unfocused (ADR 0257).
+//! 0231); how translucent the background is while the window is unfocused (ADR 0257); and how
+//! far a window not in use is dimmed (ADR 0298).
 //!
 //! Must not depend on: `app` or the file system; nothing is looked at here.
 
@@ -12,6 +13,10 @@ use super::{table, type_name, unknown};
 /// The most `unfocused_translucency` takes, in hundredths: the text stays readable.
 pub(crate) const MAX_TRANSLUCENCY: u8 = 90;
 
+/// The most `inactive_dim` takes, in hundredths, as far as the themes' floors are tested
+/// (ADR 0298).
+pub(crate) const MAX_INACTIVE_DIM: u8 = 30;
+
 /// `[ui]`: how oso's own marks look (ADR 0231), and the background while unfocused (ADR 0257).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Ui {
@@ -23,6 +28,9 @@ pub struct Ui {
     /// unfocused, in hundredths from 0, off, to [`MAX_TRANSLUCENCY`]. Kept whole, so that the
     /// settings compare as equal.
     pub unfocused_translucency: Option<u8>,
+    /// `inactive_dim`: how far a window not in use goes toward its background, in hundredths
+    /// from 0, off, to [`MAX_INACTIVE_DIM`].
+    pub inactive_dim: Option<u8>,
 }
 
 /// `[ui]`.
@@ -35,8 +43,13 @@ pub(super) fn ui(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Ui {
         match name.get_ref().as_ref() {
             "marks" => ui.marks = marks(value, found).or(ui.marks),
             "unfocused_translucency" => {
+                let most = ("unfocused_translucency", MAX_TRANSLUCENCY);
                 ui.unfocused_translucency =
-                    translucency(value, found).or(ui.unfocused_translucency);
+                    hundredths(value, most, found).or(ui.unfocused_translucency);
+            }
+            "inactive_dim" => {
+                let most = ("inactive_dim", MAX_INACTIVE_DIM);
+                ui.inactive_dim = hundredths(value, most, found).or(ui.inactive_dim);
             }
             other => unknown(found, name.span().start, other, "[ui]"),
         }
@@ -63,9 +76,14 @@ fn marks(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<bool> {
     }
 }
 
-/// `[ui] unfocused_translucency`'s value: a number from 0 to 0.9, in hundredths. A number out
-/// of range is reported and clamped; anything else is reported and ignored.
-fn translucency(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<u8> {
+/// `[ui] name`'s value: a number from 0 to `most` hundredths, in hundredths, as
+/// `unfocused_translucency` and `inactive_dim` take. A number out of range is reported and
+/// clamped; anything else is reported and ignored.
+fn hundredths(
+    value: &Spanned<DeValue<'_>>,
+    (name, most): (&str, u8),
+    found: &mut Found,
+) -> Option<u8> {
     let number = match value.get_ref() {
         DeValue::Float(number) => number.as_str().parse::<f64>().ok(),
         DeValue::Integer(number) => i64::from_str_radix(number.as_str(), number.radix())
@@ -74,7 +92,8 @@ fn translucency(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<u8> {
         _ => None,
     }
     .filter(|number| number.is_finite());
-    let max = f64::from(MAX_TRANSLUCENCY);
+    let max = f64::from(most);
+    let range = format!("a number from 0 to {}", max / 100.0);
     let hundredths = number.map(|number| (number * 100.0).round());
     let what = match value.get_ref() {
         DeValue::Float(n) => cut(n.as_str()).to_string(),
@@ -86,9 +105,7 @@ fn translucency(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<u8> {
         Some(hundredths) => {
             found.at(
                 value.span().start,
-                format_args!(
-                    "[ui] unfocused_translucency takes a number from 0 to 0.9, not {what}; clamped"
-                ),
+                format_args!("[ui] {name} takes {range}, not {what}; clamped"),
             );
             // Clamped, so it fits.
             Some(hundredths.clamp(0.0, max) as u8)
@@ -96,9 +113,7 @@ fn translucency(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<u8> {
         None => {
             found.at(
                 value.span().start,
-                format_args!(
-                    "[ui] unfocused_translucency takes a number from 0 to 0.9, not {what}"
-                ),
+                format_args!("[ui] {name} takes {range}, not {what}"),
             );
             None
         }

@@ -363,6 +363,7 @@ pub(super) fn panes<'a>(
         rules: Rules::NONE,
         rows: PaneRows::Grid,
         content,
+        dim: 0.0,
     };
     let field = Some(layout.field).filter(|field| field.columns > 0);
     let keys: &[(CellRect, Face)] = if parts.kind.is_question() {
@@ -392,6 +393,7 @@ pub(super) fn panes<'a>(
         rules: Rules::NONE,
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
+        dim: 0.0,
     });
     if layout.label_cells.rows > 0 && layout.label_cells.columns > 0 {
         list.push(content(
@@ -467,6 +469,7 @@ fn list_panes<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Vec<Pan
         rules: Rules::NONE,
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&lines.count),
+        dim: 0.0,
     };
     if parts.list.is_some() && layout.count.columns > 0 {
         list.push(count);
@@ -489,6 +492,7 @@ fn list_panes<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Vec<Pan
                 lines: &lines.candidates,
                 marks: lines.marks,
             }),
+            dim: 0.0,
         });
     }
 }

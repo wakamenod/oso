@@ -55,12 +55,14 @@ pub(crate) struct GlyphInstance {
     position: [f32; 2],
     size: [f32; 2],
     uv: [f32; 2],
-    color: [f32; 4],
-    kind: u32,
+    pub(crate) color: [f32; 4],
+    /// 0 for coverage, 1 for colour; a colour glyph's dim in a window not in use (ADR 0298) in
+    /// the bits above the 8th, in 255ths.
+    pub(crate) kind: u32,
     /// The glyph's face's background in linear RGB, which text gamma corrects against
     /// (ADR 0089) and dimmed text is mixed toward (ADR 0260). A fill under the glyph, such as
     /// the region, may differ from it a little.
-    paper: [f32; 3],
+    pub(crate) paper: [f32; 3],
 }
 
 impl GlyphInstance {

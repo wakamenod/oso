@@ -67,6 +67,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
             rules: Rules::NONE,
             rows: PaneRows::Grid,
             content: grid(editor, (window, true), grids),
+            dim: 0.0,
         });
         return;
     }
@@ -110,6 +111,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         rules: Rules::NONE,
         rows: PaneRows::Grid,
         content: PaneContent::Text(view),
+        dim: 0.0,
     });
     if listed {
         icon_pane(
@@ -145,6 +147,7 @@ fn panel_pane(
         rules: Rules::NONE,
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
+        dim: 0.0,
     }
 }
 
@@ -176,6 +179,7 @@ fn icon_pane<'a>(
         rules: Rules::NONE,
         rows: PaneRows::Grid,
         content: PaneContent::Icons(icons),
+        dim: 0.0,
     });
 }
 

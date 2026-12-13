@@ -227,10 +227,10 @@ impl Draws {
             };
             // A box keeps its own colours whatever the cell's, and so does the cursor box.
             if glyph.face == Face::Boxed || row.under_cursor(glyph.column, glyph.cells) {
-                self.quads.push(quad);
+                self.push_quad(quad, glyph.face);
             } else {
                 let ink = ink(cell, &self.theme, &self.decode);
-                self.quads.push(quad.inked(ink.fg, ink.paper(&self.theme)));
+                self.push_quad(quad.inked(ink.fg, ink.paper(&self.theme)), glyph.face);
             }
         }
         true

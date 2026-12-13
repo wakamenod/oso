@@ -165,6 +165,8 @@ pub struct Theme {
     /// Each foreground faded toward the text's background, for code a server says is
     /// unnecessary (ADR 0138).
     faded: [[f32; 4]; FACES.len()],
+    /// How far each face's glyphs may be dimmed in a window not in use (ADR 0298).
+    inactive_cap: [f32; FACES.len()],
     panel: PanelStyle,
     text: TextGamma,
     terminal: TerminalPalette,
@@ -201,6 +203,12 @@ impl Theme {
     /// The colour of `face`'s coverage glyphs where a server says the code is unnecessary
     /// (ADR 0138): at most [`FADED`] of the way to the text's background, in sRGB, as VS Code
     /// fades it, and less where that would take it under its floor.
+    /// How far `face`'s glyphs may go toward their paper in a window not in use, at the most
+    /// (ADR 0298): as far as keeps them at the contrast tier they meet on their background.
+    pub(crate) fn inactive_cap(&self, face: Face) -> f32 {
+        self.inactive_cap[index(face)]
+    }
+
     pub(crate) fn faded(&self, face: Face) -> [f32; 4] {
         self.faded[index(face)]
     }
@@ -249,11 +257,13 @@ impl Theme {
             ansi: TERMINAL.map(|face| bytes(face, |(fg, _)| fg)),
         };
         let faded = FACES.map(|face| faded(source, face));
+        let inactive_cap = FACES.map(|face| inactive_cap(source, face));
         Self {
             name: source.name,
             kind: source.kind,
             foreground: colors(|(fg, _)| fg),
             faded,
+            inactive_cap,
             background: colors(|(_, bg)| bg),
             panel: PanelStyle {
                 shadow: palette(Name::Shadow),
@@ -329,6 +339,83 @@ fn faded(source: &Source, face: Face) -> [f32; 4] {
 /// The ratio faded text keeps on the background and the current line's band: a label's
 /// (ADR 0089), the author's choice for unnecessary code (ADR 0138).
 const FADED_FLOOR: f32 = 4.5;
+
+/// The most a window not in use is dimmed, as `[ui] inactive_dim` allows (ADR 0298).
+pub(crate) const INACTIVE_DIM_MOST: f32 = 0.3;
+
+/// The contrast tiers of ADR 0089, highest first: text that is read, labels and marks, then the
+/// floor a mark keeps in a window not in use, which is new in ADR 0298.
+const TIERS: [f32; 4] = [7.0, 4.5, 3.0, 2.0];
+
+/// The floor a pair at `floor` keeps in a window not in use: one tier under the tier it is in,
+/// so 7:1 keeps 4.5:1, and 6:1 and 4.5:1 keep 3:1 (ADR 0298, amended).
+fn tier_down(floor: f32) -> f32 {
+    let mut tiers = TIERS.into_iter().skip_while(|&tier| tier > floor);
+    tiers.next();
+    tiers.next().unwrap_or(0.0)
+}
+
+/// The fills text is read on besides [`SYNTAX_FILLS`], where a face keeps
+/// [`Face::Text`]'s colour or its own: the region, the search's matches, a review's refined
+/// words and the modeline.
+const TEXT_FILLS: [Face; 6] = [
+    Face::Region,
+    Face::SearchMatch,
+    Face::SearchCurrent,
+    Face::DiffRefineAdded,
+    Face::DiffRefineRemoved,
+    Face::Modeline,
+];
+
+/// How far `face`'s glyphs may go toward its background, the paper they carry, in a window not
+/// in use (ADR 0298): as far as keeps them one tier under the highest they meet on it and on
+/// each fill text is read on, [`SYNTAX_FILLS`] and [`TEXT_FILLS`], up to
+/// [`INACTIVE_DIM_MOST`]. A fill they meet no tier on asks nothing.
+fn inactive_cap(source: &Source, face: Face) -> f32 {
+    let color = |name| (source.palette)(name).linear();
+    let (ink, paper) = (source.faces)(face);
+    let (ink, paper) = (color(ink), color(paper));
+    let fill = |face| color((source.faces)(face).1);
+    // Each fill with the floor the ink keeps on it.
+    let floors = std::iter::once(paper)
+        .chain(
+            SYNTAX_FILLS
+                .iter()
+                .chain(&TEXT_FILLS)
+                .map(|&face| fill(face)),
+        )
+        .filter_map(|fill| {
+            let tier = TIERS[..3]
+                .iter()
+                .find(|&&tier| on(ink, fill, fill) >= tier)?;
+            Some((fill, tier_down(*tier)))
+        });
+    let floors: Vec<([f32; 4], f32)> = floors.collect();
+    let reads = |dim| {
+        let dimmed = unfocused_ink(ink, paper, dim);
+        (floors.iter()).all(|&(fill, floor)| on(dimmed, fill, fill) >= floor)
+    };
+    // The furthest that reads, by halves: the ratio falls as the ink nears its paper.
+    let (mut near, mut far) = (0.0, INACTIVE_DIM_MOST);
+    if reads(far) {
+        return far;
+    }
+    for _ in 0..12 {
+        let middle = (near + far) / 2.0;
+        if reads(middle) {
+            near = middle;
+        } else {
+            far = middle;
+        }
+    }
+    near
+}
+
+/// The contrast of `ink` laid over the opaque `under`, as the GPU blends it, against `fill`.
+fn on(ink: [f32; 4], under: [f32; 4], fill: [f32; 4]) -> f32 {
+    let mix = |i: usize| ink[i] * ink[3] + under[i] * (1.0 - ink[3]);
+    contrast([mix(0), mix(1), mix(2), 1.0], fill)
+}
 
 /// The fills a syntax face is drawn on, besides the background. On every other fill, and
 /// under the flash, highlighted text keeps [`Face::Text`]'s colour, so a syntax face is checked
@@ -437,7 +524,6 @@ pub(crate) fn decode(value: f32) -> f32 {
 }
 
 /// A linear value in sRGB.
-#[cfg(test)]
 fn encode(value: f32) -> f32 {
     if value <= 0.003_130_8 {
         value * 12.92
@@ -471,9 +557,8 @@ pub(crate) fn corrected_coverage(coverage: f32, ink: f32, paper: f32, gamma: Tex
 }
 
 /// `ink` mixed `dim` of the way toward `paper` in sRGB, both linear, as dimmed text is drawn
-/// while the window is unfocused (ADR 0257). The text shader does the same (`text.wgsl`), and
-/// the tests compare the two.
-#[cfg(test)]
+/// while the window is unfocused (ADR 0257) and in a window not in use (ADR 0298). The text
+/// shader does the same (`text.wgsl`), and the tests compare the two.
 pub(crate) fn unfocused_ink(ink: [f32; 4], paper: [f32; 4], dim: f32) -> [f32; 4] {
     let mix = |ink: f32, paper: f32| decode(encode(ink) + (encode(paper) - encode(ink)) * dim);
     [
@@ -1339,6 +1424,34 @@ pub(crate) mod tests {
     /// Every pair below its floor in every theme, as `theme: face on behind (ratio < floor)`.
     fn short_pairs() -> Vec<String> {
         themes().iter().flat_map(short_pairs_of).collect()
+    }
+
+    /// A window not in use, dimmed the most `[ui] inactive_dim` allows, keeps every pair a face
+    /// is read in one tier under its floor, the face mixed toward the paper its glyphs carry,
+    /// its own background (ADR 0298, amended). A pair short already is `short_pairs`'s to
+    /// report.
+    #[test]
+    fn a_window_not_in_use_keeps_every_face_one_tier_down() {
+        let mut short = Vec::new();
+        for theme in &themes() {
+            for face in FACES {
+                let dim = theme.inactive_cap(face).min(INACTIVE_DIM_MOST);
+                let ink = unfocused_ink(theme.foreground(face), theme.background(face), dim);
+                for &(behind, floor) in pairs(face) {
+                    let paper = theme.background(behind);
+                    let before = contrast(over(theme.foreground(face), paper), paper);
+                    let ratio = contrast(over(ink, paper), paper);
+                    let (floor, kept) = (tier_down(floor), floor);
+                    if ratio < floor && before >= kept {
+                        short.push(format!(
+                            "{}: {face:?} on {behind:?} at {dim:.3} ({ratio:.2} < {floor})",
+                            theme.name()
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(short.is_empty(), "{short:#?}");
     }
 
     /// Each pair of `theme` short of its floor.

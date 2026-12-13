@@ -600,6 +600,7 @@ pub struct oso_render::Pane<'a>
 pub oso_render::Pane::background: core::option::Option<oso_render::Face>
 pub oso_render::Pane::bands: oso_render::Bands
 pub oso_render::Pane::content: oso_render::PaneContent<'a>
+pub oso_render::Pane::dim: f32
 pub oso_render::Pane::id: oso_render::PaneId
 pub oso_render::Pane::layer: oso_render::Layer
 pub oso_render::Pane::panel: core::option::Option<oso_render::Panel<'a>>

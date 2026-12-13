@@ -141,5 +141,6 @@ pub(super) fn pane<'a>((id, region, _): &Row<'_>, line: &'a Line<'a>, rules: Rul
         rules,
         rows: PaneRows::Grid,
         content: PaneContent::Lines(line),
+        dim: 0.0,
     }
 }

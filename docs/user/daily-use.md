@@ -1795,6 +1795,24 @@ have the default background. Cells a program colours, inverse cells and selected
 opaque, and so does a terminal in a float. A change to the setting applies at once, even while
 the window is unfocused. Linux and Windows builds ignore it: the window stays opaque there.
 
+## Windows not in use
+
+With two windows or more, every window but the one you type in dims a little: its text, line
+numbers, pictures and modeline go part of the way toward their background, so the window in use
+stands out. With a prompt or a float open, the window it came from stays bright. A composer and
+the session it is docked in count as one window. Set how far in `config.toml`:
+
+```toml
+[ui]
+# From 0, off, to 0.3: how far a window not in use goes toward its background.
+inactive_dim = 0.12  # the default
+```
+
+Text stays readable: no colour goes further than keeps it one step under its usual contrast,
+4.5:1 for text that is 7:1 in use, so some colours dim less than others at 0.3. Text faded as
+unnecessary code is not dimmed further. Web pages are not dimmed, nor are floats. While the
+whole window is unfocused, both dims add up. A change applies at once.
+
 ## Recent files
 
 `C-x C-r` opens a file you visited recently, the most recent first, as Emacs's `recentf-open`

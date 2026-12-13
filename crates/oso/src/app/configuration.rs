@@ -104,6 +104,12 @@ impl Configuration {
         f32::from(self.in_force.unfocused_translucency) / 100.0
     }
 
+    /// `[ui] inactive_dim`: how far a window not in use is dimmed, from 0, off, to 0.3
+    /// (ADR 0298).
+    pub(super) fn inactive_dim(&self) -> f32 {
+        f32::from(self.in_force.inactive_dim) / 100.0
+    }
+
     /// `[git]` in force, for the next run of git with hooks (ADR 0127, step 1b).
     pub(super) fn git(&self) -> &crate::config::GitSettings {
         &self.in_force.git

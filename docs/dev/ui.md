@@ -81,6 +81,11 @@ top rows take clicks as any other row does
 - A window that is not selected shows its cursors hollow, and no region, current-line band,
   isearch matches or flash. Its modeline is in the inactive face. Beneath a prompt, the window
   it came from keeps its region and band, its cursor hollow and its modeline inactive.
+- With two windows or more, each window not in use has its text, gutter, sign column,
+  placeholder, footer, pictures and modeline dimmed `[ui] inactive_dim` of the way toward their
+  paper, 0.12 by default (ADR 0298). In use are the selected window, or the one beneath a
+  prompt or a buffer float, and the windows of its card: a dock and its host (ADR 0170). Each
+  face keeps one contrast tier under its floor; faded text and floats are not dimmed.
 - The minibuffer and completion float over the whole tiled area, whatever the layout.
 - The wheel scrolls the window under the pointer without selecting it, its gutter and
   modeline included. Over a divider, the echo area or the margins it scrolls the selected

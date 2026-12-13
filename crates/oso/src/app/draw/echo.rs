@@ -72,6 +72,7 @@ pub(super) fn panes<'a>(
         rules: Rules::NONE,
         rows: PaneRows::Grid,
         content,
+        dim: 0.0,
     };
     let preedit = editor.preedit().filter(|_| composed(status).is_some());
     let Some(preedit) = preedit else {

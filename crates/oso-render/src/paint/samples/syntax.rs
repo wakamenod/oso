@@ -144,6 +144,7 @@ fn frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
             secret: false,
             looks: &[],
         }),
+        dim: 0.0,
     };
     draw(&[pane], theme)
 }

@@ -206,6 +206,7 @@ fn pane(layer: Layer, region: CellRect, rows: PaneRows<'static>) -> Pane<'static
         rules: Rules::default(),
         rows,
         content: PaneContent::Lines(&[]),
+        dim: 0.0,
     }
 }
 
