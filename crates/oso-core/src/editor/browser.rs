@@ -84,6 +84,9 @@ pub enum BrowserRequest {
     /// Open the extension's page the prompt's row names, as `uBlock Origin Lite: settings`, in
     /// a new page buffer.
     ExtensionPage(String),
+    /// Show the loaded extensions, or before the browser starts those that would load, in a
+    /// read-only `*Browser extensions*` (`browser-extensions`, ADR 0311).
+    ExtensionList,
     /// Lend the page buffer's page to an agent the channel let in, or end its loan if it is
     /// lent (`browser-lend-page`, ADR 0206, B6c). The host asks the person first.
     Lend(BufferId),

@@ -37,7 +37,7 @@ pub struct Loaded {
     /// returns (step B7b).
     trial: Option<Trial>,
     /// The extensions ready for this start, and how long that took (B5).
-    extensions: Prepared,
+    pub(super) extensions: Prepared,
     prepared_in: Duration,
     /// When the first page asked for the browser, and when the UI thread was told it loaded
     /// (B5c).
@@ -105,16 +105,24 @@ const BEFORE_WAITS: BeforeWaits = BeforeWaits {
     tell: Duration::from_secs(5),
 };
 
+/// The extensions to load with CEF.
+pub(super) struct Extensions {
+    /// The names of oso's pinned ones `[browser] extensions` lists (B5).
+    pub(super) names: Vec<String>,
+    /// The person's own ones they let in (ADR 0311).
+    pub(super) own: Vec<extensions::Own>,
+}
+
 /// Starts the thread that loads the framework; it tells the UI thread what came of it. `own`
 /// is this process's executable as read at start, before any swap (step B7b); `before`, the
-/// instance before's process id, if a restart started this one; `extensions`, the names of
-/// those to load (B5). `asked` is when the first page asked for the browser.
+/// instance before's process id, if a restart started this one; `extensions`, those to load.
+/// `asked` is when the first page asked for the browser.
 pub(super) fn load(
     waker: &Waker,
     asked: Instant,
     own: Option<Identity>,
     before: Option<u32>,
-    extensions: Vec<String>,
+    extensions: Extensions,
 ) {
     let waker = waker.clone();
     let started = std::thread::Builder::new()
@@ -165,12 +173,13 @@ fn parent_id() -> u32 {
 }
 
 /// Finds `oso.app` and the state directory, and checks and loads the framework, after judging a
-/// build an install left on trial, while the extensions `names` lists are got ready.
+/// build an install left on trial, while the extensions `wanted` are got ready.
 fn find_and_load(
     own: Option<Identity>,
-    names: &[String],
+    wanted: &Extensions,
     asked: Instant,
 ) -> Result<Loaded, String> {
+    let names = &wanted.names[..];
     let probe = super::probe::wanted(names);
     let app = this_app()?;
     let browser = oso_platform::privacy::state_dir()
@@ -218,7 +227,7 @@ fn find_and_load(
     }
     let started = Instant::now();
     let (framework, (mut extensions, prepared_in)) =
-        load_beside_extensions(&framework, &browser, names, probe);
+        load_beside_extensions(&framework, &browser, wanted, probe);
     extensions.said.extend(hosts_said);
     let framework = match framework {
         Ok(framework) => framework,
@@ -251,12 +260,12 @@ fn find_and_load(
 }
 
 /// Loads the framework at `framework` while a thread of its own verifies and unpacks the
-/// extensions `names` lists in `browser`: each takes a few hundred milliseconds at most, so the
-/// first page waits for the longer. Without that thread, the extensions are got ready after.
+/// extensions `wanted` in `browser`: each takes a few hundred milliseconds at most, so the first page
+/// waits for the longer. Without that thread, the extensions are got ready after.
 fn load_beside_extensions(
     framework: &Path,
     browser: &Path,
-    names: &[String],
+    wanted: &Extensions,
     probe: Option<&'static extensions::Probe>,
 ) -> (
     Result<Framework, oso_browser::LoadError>,
@@ -265,7 +274,7 @@ fn load_beside_extensions(
     let prepare = || {
         let started = Instant::now();
         (
-            extensions::prepare(browser, names, &[], probe),
+            extensions::prepare(browser, &wanted.names, &wanted.own, probe),
             started.elapsed(),
         )
     };
@@ -377,16 +386,24 @@ impl App {
                 let said = loaded.extensions.said.clone();
                 let version = (loaded.framework.version())
                     .map(|(cef, chromium)| (cef.to_owned(), chromium.to_owned()));
+                let own = self.own_extensions_said(&loaded.extensions.loaded, silent);
                 engine.phase = Phase::Loaded(Box::new(loaded));
                 drop(engine);
                 self.note_loaded_version(version);
+                for why in said.iter().filter(|why| own.refused(why)) {
+                    self.own_refused(why.clone());
+                }
                 for why in said {
                     if silent {
                         log::warn!("the browser, started ahead: {why}");
+                    } else if own.refused(&why) {
+                        // The person's own extension, which they said `y` to (ADR 0311).
+                        self.editor.error(format!("Browser: {why}"));
                     } else {
                         self.editor.message(format!("Browser: {why}"));
                     }
                 }
+                own.say(&mut self.editor, silent);
             }
             Err(why) => {
                 engine.phase = Phase::Failed(why.clone());

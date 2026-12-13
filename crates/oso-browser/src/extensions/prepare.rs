@@ -64,6 +64,9 @@ pub enum Source {
         package: PathBuf,
         /// The SHA-256 of the package as read, to tell two packs apart.
         sha256: [u8; 32],
+        /// What it may reach after the narrowing: its permissions and hosts, those it may ask
+        /// for later, and its scripts' pages.
+        reach: Vec<String>,
     },
 }
 
@@ -290,6 +293,7 @@ fn own_unpacked(reading: impl Read, run: &Path, own: &Own) -> Result<Loaded, Str
         let pages = manifest.pages();
         manifest.confine_hosts();
         manifest.leave_out_native_messaging();
+        let reach = manifest.permissions().into_iter().collect();
         manifest.write_with_key(dir, &key)?;
         Ok(Loaded {
             title: own.name().to_owned(),
@@ -300,6 +304,7 @@ fn own_unpacked(reading: impl Read, run: &Path, own: &Own) -> Result<Loaded, Str
             source: Source::Own {
                 package: own.package().to_owned(),
                 sha256: verified.sha256,
+                reach,
             },
         })
     })

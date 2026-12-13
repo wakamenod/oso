@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use oso_browser::extensions::Loaded;
+use oso_browser::extensions::{Loaded, Source};
 use oso_core::complete::Candidate;
 use oso_core::editor::{BrowserRequest, CompletionStyle};
 
@@ -26,9 +26,13 @@ fn address(loaded: &Loaded, path: &str) -> String {
     format!("{SCHEME}{}/{path}", loaded.id)
 }
 
-/// The row the prompt shows for the page `label` of `loaded`.
+/// The row the prompt shows for the page `label` of `loaded`: the person's own marked so
+/// (ADR 0311).
 fn row(loaded: &Loaded, label: &str) -> String {
-    format!("{}: {label}", loaded.title)
+    match loaded.source {
+        Source::Own { .. } => format!("{} (own): {label}", loaded.title),
+        Source::Pinned => format!("{}: {label}", loaded.title),
+    }
 }
 
 /// The ID of the extension whose page `address` is, if it is one's.

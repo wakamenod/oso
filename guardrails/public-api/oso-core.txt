@@ -1733,6 +1733,7 @@ pub oso_core::editor::BrowserRequest::Edit
 pub oso_core::editor::BrowserRequest::Edit::edit: oso_core::editor::PageEdit
 pub oso_core::editor::BrowserRequest::Edit::page: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::EndLoan(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::ExtensionList
 pub oso_core::editor::BrowserRequest::ExtensionPage(alloc::string::String)
 pub oso_core::editor::BrowserRequest::ExtensionPrompt
 pub oso_core::editor::BrowserRequest::Find

@@ -3,8 +3,8 @@
 //! words typed for an address go to (B4a), which of oso's extensions load (B5), the sites
 //! that open in Brave rather than in oso (B4f), the sites the agent's pages may load (B6a),
 //! the sites whose pages of the person's every agent may read (ADR 0293),
-//! whether CEF starts ahead of the first page ("Starting ahead"), and the calendar's address
-//! (ADR 0253). Read in every
+//! whether CEF starts ahead of the first page ("Starting ahead"), the calendar's address
+//! (ADR 0253), and the person's own extensions (`own`, ADR 0311). Read in every
 //! build, so that one file serves builds with and without the `browser` feature; only a build
 //! with it acts on it.
 //!
@@ -15,6 +15,12 @@ use toml::de::DeValue;
 
 use super::problems::{Found, cut, quoted};
 use super::{table, type_name, unknown};
+
+mod own;
+
+pub use own::OwnExtension;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub(crate) use own::{is_id, is_package};
 
 /// `[browser]`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -48,6 +54,10 @@ pub struct Browser {
     pub start: Option<BrowserStart>,
     /// `calendar`: the address `browser-calendar` shows, `https://` (ADR 0253).
     pub calendar: Option<String>,
+    /// `[[browser.own_extensions]]`: the person's own extensions (ADR 0311), each once, at most
+    /// [`own::MOST_OWN`]. None, unless named. Applied only from oso's start, each once the person
+    /// said `y` to it.
+    pub own_extensions: Option<Vec<OwnExtension>>,
 }
 
 /// `[browser] start` (ADR 0206, "Starting ahead").
@@ -130,6 +140,10 @@ pub(super) fn browser(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Browse
             }
             "start" => browser.start = start(value, found).or(browser.start),
             "calendar" => browser.calendar = calendar(value, found).or(browser.calendar),
+            "own_extensions" => {
+                browser.own_extensions =
+                    own::own_extensions(value, found).or(browser.own_extensions);
+            }
             other => unknown(found, name.span().start, other, "[browser]"),
         }
     }

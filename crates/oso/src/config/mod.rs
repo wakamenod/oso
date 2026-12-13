@@ -61,9 +61,11 @@ use toml::de::{DeTable, DeValue};
 use crate::bindings;
 
 pub use agent_rules::RulesReport;
-pub use browser::{Browser, BrowserStart};
+pub use browser::{Browser, BrowserStart, OwnExtension};
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub use browser::{EVERY_SITE, read_site_entry};
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub(crate) use browser::{is_id, is_package};
 pub use checked::read_checked;
 pub use dictation::Dictation;
 pub use enghi::Enghi;

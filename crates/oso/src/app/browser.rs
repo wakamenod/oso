@@ -44,6 +44,7 @@ mod calendar;
 mod carried;
 mod downloads;
 mod ending;
+mod extension_list;
 mod extensions;
 mod favicons;
 mod file_page;
@@ -53,6 +54,7 @@ mod history;
 mod input;
 mod names;
 mod other;
+mod own;
 mod owners;
 mod page_list;
 mod pages;
@@ -191,6 +193,9 @@ pub(super) struct Browser {
     bookmarks: bookmarks::Bookmarks,
     /// What `oso-version` says.
     versions: version::Versions,
+    /// The person's own extensions, as `config.toml` named them at the start and the person
+    /// let in (ADR 0311).
+    own: own::OwnExtensions,
 }
 
 impl Browser {
@@ -219,7 +224,8 @@ impl Browser {
             questions: questions::PageQuestions::default(),
             brave_sent: None,
             input_at: None,
-            agent: agent::AgentWork::new(directory),
+            agent: agent::AgentWork::new(directory.clone()),
+            own: own::OwnExtensions::new(directory),
             page_list: None,
             ahead: ahead::Ahead::new(),
             // Never a test's either.
@@ -361,6 +367,7 @@ impl App {
                 BrowserRequest::ExtensionPrompt | BrowserRequest::ExtensionPage(_) => {
                     self.extension_request(request);
                 }
+                BrowserRequest::ExtensionList => self.list_extensions(),
                 BrowserRequest::Hints { .. }
                 | BrowserRequest::HintKey(_)
                 | BrowserRequest::HintBack
@@ -425,6 +432,10 @@ impl App {
         if !waiting || self.restart_holds() {
             return;
         }
+        // Nor before the person said whether their own extensions may load (ADR 0311).
+        let Some(own) = self.own_extensions_ready(true) else {
+            return;
+        };
         // Pages carried over a restart and shown nowhere load it as if ahead: it says nothing.
         let wanted = self.browser_wanted_now();
         self.browser.ahead.silent = !wanted;
@@ -434,7 +445,10 @@ impl App {
             std::time::Instant::now(),
             self.browser.install.own(),
             self.instance_before(),
-            self.configuration.browser_extensions().to_vec(),
+            start::Extensions {
+                names: self.configuration.browser_extensions().to_vec(),
+                own,
+            },
         );
         if wanted {
             self.editor.echo("Starting the browser…");

@@ -20,6 +20,7 @@ use crate::sessions::native::stand_in::Rules;
 mod agents;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 mod browser;
+mod own_extensions;
 
 /// The configuration's thread, what has been said of the file, and the settings in force.
 pub(super) struct Configuration {
@@ -536,6 +537,7 @@ impl App {
         said.extend(changes.spaces_later);
         said.extend(changes.read_sites_refused);
         said.extend(self.apply_read_sites(changes.read_sites, look));
+        said.extend(self.apply_own_extensions(settings.browser.own_extensions.as_deref(), look));
         said
     }
 
