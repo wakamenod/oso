@@ -96,6 +96,8 @@ fn the_tools_and_their_reach() {
             ("space_pull_add", Reach::Change, Asks::No, true, false),
             // The plan is the request, and the person answers it each time (ADR 0275, Q5).
             ("space_finish", Reach::Change, Asks::Each, true, false),
+            // oso's record only, its own space's workers, counted: no question (ADR 0302).
+            ("session_wake", Reach::Change, Asks::No, true, false),
         ]
     );
     let destructive: Vec<_> = TOOLS

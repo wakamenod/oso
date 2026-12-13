@@ -73,6 +73,7 @@ impl App {
             directory: session.directory.clone(),
             space: self.orchestrated_space(&session.id),
             reads: Vec::new(),
+            wakes: self.wakes_starter(session, self.natively(None), None),
         });
         let parent = session.map(|s| s.id.clone());
         let place = slug::slug(&branch)

@@ -555,12 +555,12 @@ fn oso_mcp_drives_the_editor_once_the_person_lets_it_in() {
     // ADR 0121 step 6a, ADR 0136's space_status, ADR 0127's draft_set, ADR 0151's
     // move_to_space, ADR 0153's session_resume, ADR 0155's session_rename, ADR 0161's
     // space_add_repo, ADR 0179's session_archive, ADR 0186's session_answer, ADR 0219's
-    // space_close, ADR 0230's restart, ADR 0265's space_new and ADR 0275's space_pull_add
-    // and space_finish. Every caller is listed every tool; a call that is not its caller's
-    // is refused.
+    // space_close, ADR 0230's restart, ADR 0265's space_new, ADR 0275's space_pull_add
+    // and space_finish, and ADR 0302's session_wake. Every caller is listed every tool; a call
+    // that is not its caller's is refused.
     assert_eq!(
         responses[1]["result"]["tools"].as_array().unwrap().len(),
-        29
+        30
     );
     let text = |response: &Value| {
         response["result"]["content"][0]["text"]

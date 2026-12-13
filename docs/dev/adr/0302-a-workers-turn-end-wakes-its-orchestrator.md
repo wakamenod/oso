@@ -3,7 +3,7 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
   recommended; the author confirmed Q1's `end` and Q7's typing path by name. Amended by 0307 (a
   waiting wake shows in the workers strip). Step 1 built (2026-12-13); step 2 split in two, 2a
-  built (2026-12-13), 2b built (2026-12-13).
+  built (2026-12-13), 2b built (2026-12-13). Step 3 built (2026-12-13).
 - Date: 2026-12-13
 
 ## Context
@@ -360,6 +360,45 @@ the record's `wake` and wakes-off fields, which the author approved for it.
   3); no key binds either command.
 - **Tests:** unit tests of both commands' requests and refusals, the rules' list, and the record's
   lines, round trip and refused values; no e2e flow changed.
+
+## Step 3, as built (2026-12-13)
+
+Approved by the author on 2026-12-13, through the orchestrator, as proposed: the schemas, the
+trust model, a start's `wake` from a caller that is no orchestrator refusing the whole start, and
+the one protected change, the tool count in the e2e flow `agent.rs`.
+
+- **`session_wake {session, wake}`:** `Change`, asks nothing, counted toward the rate, as
+  `session_rename`. `wake` is one of the five; any other is refused as the call is parsed.
+  - **Who:** only a hosted session that is its space's current orchestrator, else "session_wake
+    is for a space's current orchestrator". Only on a worker of its own space, one whose parent is
+    that space's current or an earlier orchestrator, the test the wakes use; an orchestrator,
+    itself among them, is refused with "an orchestrator has no wake rule: the person turns its
+    wakes off", any other session with "that session is no worker of your space".
+  - **Order:** looked up, its reach checked, then admitted, so a call refused for reach is not
+    counted.
+  - **Reply:** `id`, `name`, `wake`, and `was`, the rule it had, its own or the person's default;
+    a `note` when the person turned wakes off, in the configuration or for the caller, or when
+    either of the two runs in a terminal. The echo area says `Agent: ORCH set WORKER's wake rule
+    to RULE`.
+- **A start's `wake`:** `start_worktree_session` and `session_start` take one of the five. From
+  a caller that is no space's current orchestrator, the start is refused before the person is
+  asked. The rule is set on the new session as its start is answered, before any end of its turn
+  can be seen, and kept in the sessions record.
+- **`session_state` and `session_list`:** a worker's row gives `wake`, its rule, its own or the
+  person's default; a space's current orchestrator's gives `"wakes": false` only while its wakes
+  are off, by the person's switch or the configuration. `space_status`'s short rows are as before.
+- **The brief:** the report-back line's retry sentence is section 7's when the starter is its
+  space's current orchestrator, runs natively with wakes on for it, the new session runs natively,
+  and its rule is not `none`; else today's. The last condition narrows the approved text, as the
+  orchestrator accepted: with `none`, nothing would tell the starter that the turn ended.
+- **The MCP instructions:** one sentence, that oso wakes a space's orchestrator when a worker's
+  turn ends with a note of its own, never the worker's words, and that `session_wake` chooses
+  which ends do.
+- **Layers:** the channel's parser keeps the rules' names (`WAKES`), as it cannot see the
+  sessions module; a test there checks them against `Rule::EVERY`.
+- **Tests:** unit tests of the parse and its refusals, the tools table, the reach rules, the
+  reply's note, the tool list's hints and the brief's line; no e2e flow changed but the tool
+  count.
 
 ## Verification without window runs
 

@@ -245,7 +245,8 @@ impl App {
     /// A reply for a session, as `session_list` and `session_state` give it, with its state as
     /// `*Spaces*` and `*Worktrees*` have it: the taxonomy's, or `starting` or `running` while
     /// its live state is not known. `now` is the time as an instant and in ms since the epoch.
-    /// The current orchestrator of the session's space is listed its request too.
+    /// The current orchestrator of the session's space is listed its request too; a worker its
+    /// wake rule, and a current orchestrator `wakes: false` while its wakes are off (ADR 0302).
     fn session_json(
         &self,
         session: &Hosted,
@@ -288,6 +289,14 @@ impl App {
             && let Some(question) = self.watch.question(session.key)
         {
             listed["question"] = json!(question);
+        }
+        // A worker's wake rule; a current orchestrator's wakes, only while off (ADR 0302).
+        if self.workers_space(session).is_some() {
+            listed["wake"] = json!(self.wake_rule_of(session).name());
+        } else if self.watch.spaces().orchestrated_by(&session.id).is_some()
+            && self.wakes_off_for(session).is_some()
+        {
+            listed["wakes"] = json!(false);
         }
         // Its state may be old: its terminal is scrolled back and its live screen could not be
         // read (ADR 0121, Q6 as amended).

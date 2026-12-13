@@ -26,11 +26,14 @@ use std::time::{Duration, Instant};
 
 use super::Native;
 use crate::app::App;
+use crate::channel::protocol::sessions::RunMode;
 use crate::sessions::hosted::Hosted;
 use crate::sessions::native::ending::{TurnEnd, TurnWatch};
 use crate::sessions::native::queue::Run;
 use crate::sessions::native::wire::Event;
 use crate::sessions::spaces::SpaceId;
+use crate::sessions::tools::runs_natively;
+use crate::sessions::tools::wake::Off;
 use crate::sessions::wake::{Ending, Failure, Holds, Next, Rule, State, Wakes, Why};
 use crate::sessions::worker::SessionKey;
 
@@ -152,6 +155,51 @@ impl App {
             wakes.all_changed(working);
             self.draw_wake(at);
         }
+    }
+
+    /// The space whose orchestrator hosted session `worker` works for, current or earlier; none
+    /// for an orchestrator, or a session no orchestrator started (ADR 0302, step 3).
+    pub(in crate::app) fn workers_space(&self, worker: &Hosted) -> Option<SpaceId> {
+        self.wake_space_of(worker).map(|(_, id)| id)
+    }
+
+    /// The rule hosted session `session`'s turn ends wake by: its own, else the person's
+    /// default, whether wakes are on or off.
+    pub(in crate::app) fn wake_rule_of(&self, session: &Hosted) -> Rule {
+        (session.wake.rule).unwrap_or_else(|| self.configuration.default_wake_rule())
+    }
+
+    /// Who turned off the wakes that would go to orchestrator `session`: the configuration,
+    /// for every orchestrator, or the person's toggle, for it.
+    pub(in crate::app) fn wakes_off_for(&self, session: &Hosted) -> Option<Off> {
+        if self.configuration.wake_rule().is_none() {
+            Some(Off::Configured)
+        } else {
+            session.wake.off.then_some(Off::Yours)
+        }
+    }
+
+    /// Whether a worktree session started now as `mode` asks runs natively, as a trusted
+    /// worktree with a brief does under `[sessions] mode`.
+    pub(in crate::app) fn natively(&self, mode: Option<RunMode>) -> bool {
+        runs_natively(mode, self.configuration.native_sessions(), true)
+    }
+
+    /// Whether a worker `starter` starts now, natively if `native`, with the rule `rule` if
+    /// given, wakes it at its turn's end, for the brief's report-back line (ADR 0302, section 7):
+    /// wakes are on, for it too, it is its space's current orchestrator, and both run natively.
+    pub(in crate::app) fn wakes_starter(
+        &self,
+        starter: &Hosted,
+        native: bool,
+        rule: Option<Rule>,
+    ) -> bool {
+        let rule = rule.unwrap_or_else(|| self.configuration.default_wake_rule());
+        native
+            && starter.native
+            && rule != Rule::None
+            && self.wakes_off_for(starter).is_none()
+            && self.watch.spaces().orchestrated_by(&starter.id).is_some()
     }
 
     /// The space whose orchestrator hosted session `worker` works for, current or earlier, and

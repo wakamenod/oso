@@ -14,6 +14,8 @@
 //!   `name`, `repo`, `with_dirs`, `model` and `mode` are optional.
 //! - `session_start`: `{"directory": "/abs/repo", "name": "x", "brief": "…", "repo": "api",
 //!   "with_dirs": ["/abs/web"], "model": "sonnet", "mode": "tui"}`, each optional.
+//! - `wake`, on either start: one of [`WAKES`], what of the new session's turn ends wake its
+//!   orchestrator (ADR 0302).
 //! - `model`: the new session's `--model`, one word that [`is_model`] takes (ADR 0121, "A
 //!   start's model, as amended").
 //! - `mode`: `"native"` or `"tui"`, how the new session runs ([`RunMode`]; ADR 0121, "A
@@ -45,6 +47,8 @@
 //!   caller's space, by its name, that the space waits on (ADR 0275).
 //! - `space_finish`: `{"space": "fix-login"}`, an open space whose finish the person is asked
 //!   for, by the name the person sees or its slug (ADR 0275).
+//! - `session_wake`: `{"session": "ID or name", "wake": "failure"}`, the rule a worker of the
+//!   caller's space wakes its orchestrator by (ADR 0302).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -54,9 +58,12 @@ use serde_json::{Map, Value};
 use super::{MAX_PATH, flag, only, short};
 
 mod debug;
+mod start;
+
+pub use start::WAKES;
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 19] = [
+pub const METHODS: [&str; 20] = [
     "session_list",
     "session_state",
     "worktree_list",
@@ -76,6 +83,7 @@ pub const METHODS: [&str; 19] = [
     "space_new",
     "space_pull_add",
     "space_finish",
+    "session_wake",
 ];
 
 /// The longest brief a session takes, in bytes, as the person's `*Brief*` (ADR 0121).
@@ -139,6 +147,8 @@ pub enum Call {
         model: Option<String>,
         /// How it runs, if the call says; else as `[sessions] mode` says.
         mode: Option<RunMode>,
+        /// What of its turn ends wake its orchestrator, one of [`WAKES`] (ADR 0302).
+        wake: Option<&'static str>,
     },
     Start {
         directory: Option<PathBuf>,
@@ -150,6 +160,8 @@ pub enum Call {
         model: Option<String>,
         /// How it runs, if the call says; else as `[sessions] mode` says.
         mode: Option<RunMode>,
+        /// What of its turn ends wake its orchestrator, one of [`WAKES`] (ADR 0302).
+        wake: Option<&'static str>,
     },
     SpaceStatus,
     /// The draft of a commit's message, for the request `id` (`kind` is always `commit`).
@@ -217,6 +229,12 @@ pub enum Call {
     SpaceFinish {
         space: String,
     },
+    /// A worker of the caller's space, by its id or its name, and the rule, one of [`WAKES`],
+    /// its turn ends wake its orchestrator by (ADR 0302).
+    Wake {
+        session: String,
+        wake: &'static str,
+    },
 }
 
 /// How a session a tool starts runs (ADR 0121, "A start's mode, as amended").
@@ -273,6 +291,7 @@ impl Call {
             Self::SpaceNew { .. } => "space_new",
             Self::SpacePullAdd { .. } => "space_pull_add",
             Self::SpaceFinish { .. } => "space_finish",
+            Self::Wake { .. } => "session_wake",
         }
     }
 
@@ -285,6 +304,7 @@ impl Call {
             | Self::SpaceStatus
             | Self::DraftSet { .. }
             | Self::Rename { .. }
+            | Self::Wake { .. }
             | Self::Answer { .. }
             | Self::SpaceClose { .. } => Hold::Usual,
             // An add waits for one `gh pr view` on the worktree jobs (ADR 0275).
@@ -321,8 +341,8 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
             .and_then(|()| path(params, method, "path"))
             .and_then(|path| path.ok_or_else(|| format!("{method} needs a \"path\"")))
             .map(|path| Call::WorktreeRemove { path }),
-        "start_worktree_session" => parse_start_worktree(params),
-        "session_start" => parse_start(params),
+        "start_worktree_session" => start::parse_start_worktree(params),
+        "session_start" => start::parse_start(params),
         "space_status" => only(params, method, &[]).map(|()| Call::SpaceStatus),
         "draft_set" => parse_draft(params),
         "move_to_space" => only(params, method, &["space"])
@@ -373,6 +393,7 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
         "space_finish" => only(params, method, &["space"])
             .and_then(|()| text(params, method, "space", MAX_SPACE_LABEL))
             .map(|space| Call::SpaceFinish { space }),
+        "session_wake" => start::parse_wake(params),
         _ => return None,
     })
 }
@@ -421,94 +442,6 @@ fn parse_draft(params: &Map<String, Value>) -> Result<Call, String> {
     })
 }
 
-fn parse_start_worktree(params: &Map<String, Value>) -> Result<Call, String> {
-    let method = "start_worktree_session";
-    only(
-        params,
-        method,
-        &[
-            "branch",
-            "base",
-            "brief",
-            "name",
-            "repo",
-            "with_dirs",
-            "model",
-            "mode",
-        ],
-    )?;
-    Ok(Call::StartWorktree {
-        branch: text(params, method, "branch", MAX_NAME)?,
-        base: optional(params, method, "base", MAX_NAME)?,
-        brief: brief(params, method)?.ok_or("start_worktree_session needs a \"brief\"")?,
-        name: optional(params, method, "name", MAX_NAME)?,
-        repo: optional(params, method, "repo", MAX_NAME)?,
-        with_dirs: with_dirs(params, method)?,
-        model: model(params, method)?,
-        mode: mode(params, method)?,
-    })
-}
-
-fn parse_start(params: &Map<String, Value>) -> Result<Call, String> {
-    let method = "session_start";
-    only(
-        params,
-        method,
-        &[
-            "directory",
-            "name",
-            "brief",
-            "repo",
-            "with_dirs",
-            "model",
-            "mode",
-        ],
-    )?;
-    Ok(Call::Start {
-        directory: path(params, method, "directory")?,
-        name: optional(params, method, "name", MAX_NAME)?,
-        brief: brief(params, method)?,
-        repo: optional(params, method, "repo", MAX_NAME)?,
-        with_dirs: with_dirs(params, method)?,
-        model: model(params, method)?,
-        mode: mode(params, method)?,
-    })
-}
-
-/// `with_dirs` of `method`: at most [`MAX_WITH_DIRS`] absolute paths, none twice; none when
-/// not given.
-fn with_dirs(params: &Map<String, Value>, method: &str) -> Result<Vec<PathBuf>, String> {
-    let items = match params.get("with_dirs") {
-        None | Some(Value::Null) => return Ok(Vec::new()),
-        Some(Value::Array(items)) => items,
-        Some(_) => return Err(format!("{method}'s \"with_dirs\" must be a list of paths")),
-    };
-    if items.len() > MAX_WITH_DIRS {
-        return Err(format!(
-            "{method}'s \"with_dirs\" names at most {MAX_WITH_DIRS} directories"
-        ));
-    }
-    let mut dirs: Vec<PathBuf> = Vec::with_capacity(items.len());
-    for item in items {
-        let text = match item {
-            Value::String(text) if !text.is_empty() && text.len() <= MAX_PATH => text,
-            _ => {
-                return Err(format!(
-                    "{method}'s \"with_dirs\" holds a path that is no path"
-                ));
-            }
-        };
-        let dir = PathBuf::from(text);
-        if !dir.is_absolute() {
-            return Err(format!("{method}'s \"with_dirs\" paths must be absolute"));
-        }
-        if !dirs.contains(&dir) {
-            dirs.push(dir);
-        }
-    }
-    Ok(dirs)
-}
-
 /// Whether `text` can be a session's `--model`: not empty, at most [`MAX_MODEL`] bytes, only
 /// ASCII letters, digits and `._:/@[]-`, and no `-` first. An alias (`sonnet`, `opus`), an id
 /// (`claude-opus-5-5[1m]`) or a provider's (`us.anthropic.…-v1:0`, an ARN) reads so; no space,
@@ -517,27 +450,6 @@ fn with_dirs(params: &Map<String, Value>, method: &str) -> Result<Vec<PathBuf>, 
 pub fn is_model(text: &str) -> bool {
     let fits = |b: u8| b.is_ascii_alphanumeric() || b"._:/@[]-".contains(&b);
     !text.is_empty() && text.len() <= MAX_MODEL && !text.starts_with('-') && text.bytes().all(fits)
-}
-
-/// `model` of `method`, if given: one that [`is_model`] takes.
-fn model(params: &Map<String, Value>, method: &str) -> Result<Option<String>, String> {
-    let model = optional(params, method, "model", MAX_MODEL)?;
-    if model.as_deref().is_some_and(|text| !is_model(text)) {
-        return Err(format!(
-            "{method}'s \"model\" must be a model's alias or id: ASCII letters, digits and ._:/@[]-, not starting with -"
-        ));
-    }
-    Ok(model)
-}
-
-/// `mode` of `method`, if given: `"native"` or `"tui"`.
-fn mode(params: &Map<String, Value>, method: &str) -> Result<Option<RunMode>, String> {
-    match params.get("mode") {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::String(text)) if text == "native" => Ok(Some(RunMode::Native)),
-        Some(Value::String(text)) if text == "tui" => Ok(Some(RunMode::Tui)),
-        Some(_) => Err(format!("{method}'s \"mode\" must be \"native\" or \"tui\"")),
-    }
 }
 
 /// The string `name` of `method`, of at most `max` bytes and not empty.
@@ -650,6 +562,7 @@ mod tests {
             call("space_new", json!({ "description": "Fix the login" })),
             call("space_pull_add", json!({ "repo": "api", "number": 12 })),
             call("space_finish", json!({ "space": "fix-login" })),
+            call("session_wake", json!({ "session": "api", "wake": "end" })),
         ];
         assert_eq!(calls.len(), METHODS.len());
         for (call, method) in calls.into_iter().zip(METHODS) {
