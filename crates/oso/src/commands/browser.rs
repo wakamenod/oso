@@ -87,6 +87,15 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "browser-extensions",
+        doc: "List the browser's extensions in *Browser extensions*: each one's version, ID, where its package came from and what it may reach.\n\nThose the Chrome Web Store gave, and your own, loaded from a package your key signed, named in [[browser.own_extensions]] in config.toml (ADR 0311). Before the browser starts, it lists what would load, and each own extension refused, with why.",
+        args: ArgSpec::None,
+        // It shows, and changes nothing.
+        reach: Reach::Look,
+        run: extension_list,
+        state: None,
+    },
+    Command {
         name: EXTENSION_ANSWER,
         doc: "Open the extension's page browser-extension read, as `uBlock Origin Lite: settings`.\n\nOnly browser-extension's own prompt gives one the browser loaded.",
         args: ArgSpec::Text {
@@ -269,6 +278,11 @@ fn open_typed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn extension(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor.request_browser(BrowserRequest::ExtensionPrompt);
     ctx.request_redraw();
+    Ok(())
+}
+
+fn extension_list(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.request_browser(BrowserRequest::ExtensionList);
     Ok(())
 }
 
@@ -474,6 +488,18 @@ mod tests {
         let (result, _) = run(&mut editor, "browser-history-clear", Args::NONE);
         assert_eq!(result, Ok(()));
         assert!(editor.prompt().is_some_and(|p| p.kind().is_question()));
+    }
+
+    #[test]
+    fn the_list_of_extensions_is_asked_of_the_host_and_draws_nothing_itself() {
+        let mut editor = editor("text");
+        let (result, effects) = run(&mut editor, "browser-extensions", Args::NONE);
+        assert_eq!(result, Ok(()));
+        assert!(!effects.redraw);
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::ExtensionList]
+        );
     }
 
     #[test]

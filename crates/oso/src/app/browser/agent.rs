@@ -33,7 +33,7 @@ mod logging;
 mod opening;
 mod readable;
 mod reading;
-mod remembered;
+pub(in crate::app::browser) mod remembered;
 mod settling;
 mod shaping;
 mod show;
@@ -122,6 +122,12 @@ impl AgentWork {
 }
 
 impl App {
+    /// Whether an agent's `browser_open` waits for the person to say whether the browser
+    /// starts: the question whether their own extensions load comes after it (ADR 0311).
+    pub(super) fn agent_start_waits(&self) -> bool {
+        self.browser.agent.start.is_some()
+    }
+
     /// A browser method of `connection`'s.
     pub(in crate::app) fn browser_for_agent(
         &mut self,

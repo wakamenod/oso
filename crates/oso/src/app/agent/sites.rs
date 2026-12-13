@@ -2,7 +2,7 @@
 //! never opens, changes or saves, by any name a link gives them, in every build, as a build
 //! without the browser shares the state directory with one that has it: the hosts the person
 //! lets agents open or show them (ADR 0206) and the sites whose pages of theirs they let agents
-//! read (ADR 0293), in `browser/`, the Org files whose tangle targets the person said yes to
+//! read (ADR 0293) and their own extensions they allowed (ADR 0311), in `browser/`, the Org files whose tangle targets the person said yes to
 //! (ADR 0228), in `org/`, and the items they chose from the completion popup (ADR 0295), in
 //! `completion/`.
 //!
@@ -43,6 +43,13 @@ pub(in crate::app) const READ_SITES: Names = Names {
     part: "read-sites.part",
 };
 
+/// The person's own extensions they said `y` to (ADR 0311).
+pub(in crate::app) const OWN_EXTENSIONS: Names = Names {
+    directory: "browser",
+    file: "own-extensions",
+    part: "own-extensions.part",
+};
+
 /// The Org files whose tangle targets the person said yes to, with their targets.
 pub(in crate::app) const TANGLE_FILES: Names = Names {
     directory: "org",
@@ -59,10 +66,11 @@ pub(in crate::app) const COMPLETION_HISTORY: Names = Names {
 };
 
 /// Every list.
-const LISTS: [&Names; 5] = [
+const LISTS: [&Names; 6] = [
     &AGENT_SITES,
     &SHOW_SITES,
     &READ_SITES,
+    &OWN_EXTENSIONS,
     &TANGLE_FILES,
     &COMPLETION_HISTORY,
 ];
@@ -130,7 +138,7 @@ mod tests {
     #[test]
     fn both_files_and_their_parts_are_never_saved_for_agents_in_any_build() {
         let files = files_in(Path::new("/x"));
-        assert_eq!(files.len(), 10);
+        assert_eq!(files.len(), 12);
         assert!(
             files.iter().all(|file| is_remembered_file(file)),
             "{files:?}"
@@ -148,6 +156,8 @@ mod tests {
             "show-sites.part",
             "read-sites",
             "read-sites.part",
+            "own-extensions",
+            "own-extensions.part",
         ] {
             assert!(
                 is_remembered_file(&Path::new("/x/browser").join(name)),

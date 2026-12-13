@@ -56,6 +56,7 @@ pub mod oso_browser::extensions
 pub enum oso_browser::extensions::Source
 pub oso_browser::extensions::Source::Own
 pub oso_browser::extensions::Source::Own::package: std::path::PathBuf
+pub oso_browser::extensions::Source::Own::reach: alloc::vec::Vec<alloc::string::String>
 pub oso_browser::extensions::Source::Own::sha256: [u8; 32]
 pub oso_browser::extensions::Source::Pinned
 impl core::clone::Clone for oso_browser::extensions::Source

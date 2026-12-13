@@ -159,7 +159,8 @@ fn an_own_extension_is_unpacked_afresh_confined_with_no_native_messaging() {
         loaded.source,
         Source::Own {
             package: path.clone(),
-            sha256: sha256(OWN)
+            sha256: sha256(OWN),
+            reach: ["*://*/*", "storage", "tabs"].map(str::to_owned).to_vec(),
         }
     );
     assert!(loaded.dir.ends_with(format!("own-{OWN_ID}")));

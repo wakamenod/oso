@@ -2338,7 +2338,8 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
 - **The person's own extensions**
   ([ADR 0311](adr/0311-the-persons-own-extension-signed-with-their-key.md)): beside the pinned
   ones, at most 4 that `[[browser.own_extensions]]` names, each by an ID and a `.crx` path,
-  read only at oso's start, none from a file other users in a group can change. One loads only
+  read at oso's start or before the browser starts, none from a file other users in a group
+  can change. One loads only
   once the person said `y` to its ID and path at a start (kept in `browser/own-extensions`,
   as `browser/read-sites` is). At each start of CEF its package is verified as a pinned one's
   is, every proof and a developer key that gives the configured ID, but with no store proof

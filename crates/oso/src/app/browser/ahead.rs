@@ -100,6 +100,10 @@ impl App {
         if !off || Instant::now() < self.browser_quiet_at() || self.browser_used() != Some(true) {
             return;
         }
+        // Nor before the person said whether their own extensions may load (ADR 0311).
+        let Some(own) = self.own_extensions_ready(false) else {
+            return;
+        };
         log::info!("the browser starts ahead of its first page");
         self.browser.ahead.silent = true;
         self.browser.engine.borrow_mut().phase = Phase::Loading;
@@ -108,7 +112,10 @@ impl App {
             Instant::now(),
             self.browser.install.own(),
             self.instance_before(),
-            self.configuration.browser_extensions().to_vec(),
+            super::start::Extensions {
+                names: self.configuration.browser_extensions().to_vec(),
+                own,
+            },
         );
     }
 

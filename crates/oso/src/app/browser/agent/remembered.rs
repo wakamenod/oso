@@ -15,11 +15,15 @@
 //!   narrowed since (ADR 0293), each line as `config::read_site_entry` keeps it, replaced whole.
 //!   A wider list in `config.toml` asks again. An agent that can write files as the person can
 //!   write this file too: it saves the person a question at each start, and is no lock.
+//! - [`OWN_EXTENSIONS`]: the person's own extensions they said `y` to (ADR 0311), each line an
+//!   ID and an absolute package path apart by a tab, at most [`MOST_OWN_LINES`], replaced
+//!   whole. It is no lock either, as [`READ_SITES`] is not.
 //! - A thread of its own reads the file once, then applies each change to what the file holds
 //!   by then, and writes it whole through a `.part`, so that another instance's changes stay. A
 //!   file it could not read is never replaced. The UI thread never waits.
 //! - Only a host as `oso_browser::agent_host` gives one is kept: plain ASCII, lowercased, at
-//!   most [`MOST_HOST`] bytes, each once, at most [`MOST_HOSTS`]; any other line is dropped.
+//!   most [`MOST_HOST`] bytes, each once, at most [`MOST_HOSTS`] (a list may name fewer); any
+//!   other line is dropped.
 //! - The agent channel never opens, changes or saves either file, in any build, by any name a
 //!   link gives it (`app::agent::sites`).
 
@@ -32,7 +36,7 @@ use std::thread;
 use oso_platform::privacy::PrivateDir;
 
 /// One list of hosts, and its file in `browser/`.
-pub(super) struct List {
+pub(in crate::app::browser) struct List {
     /// The file's name.
     file: &'static str,
     /// Where a write goes first, so that the file is whole or not there.
@@ -43,6 +47,8 @@ pub(super) struct List {
     what: &'static str,
     /// A line as the file keeps it, if it keeps it.
     entry: fn(&str) -> Option<String>,
+    /// The most lines kept.
+    most: usize,
 }
 
 /// The hosts the person let agents open (`browser_open`).
@@ -52,6 +58,7 @@ pub(super) const AGENT_SITES: List = List {
     thread: "oso-agent-sites",
     what: "the hosts agents may open",
     entry: kept,
+    most: MOST_HOSTS,
 };
 
 /// The hosts the person let agents show them (`browser_show`).
@@ -61,6 +68,7 @@ pub(super) const SHOW_SITES: List = List {
     thread: "oso-show-sites",
     what: "the hosts agents may show the person",
     entry: kept,
+    most: MOST_HOSTS,
 };
 
 /// `[browser] agent_read_sites` as the person said `y` to it (ADR 0293).
@@ -70,7 +78,21 @@ pub(super) const READ_SITES: List = List {
     thread: "oso-read-sites",
     what: "the sites agents may read the person's pages on",
     entry: |line| crate::config::read_site_entry(line.trim()),
+    most: MOST_HOSTS,
 };
+
+/// The person's own extensions they said `y` to (ADR 0311).
+pub(in crate::app::browser) const OWN_EXTENSIONS: List = List {
+    file: sites::OWN_EXTENSIONS.file,
+    part: sites::OWN_EXTENSIONS.part,
+    thread: "oso-own-extensions",
+    what: "the person's own extensions they allowed",
+    entry: own_entry,
+    most: MOST_OWN_LINES,
+};
+
+/// The most lines of [`OWN_EXTENSIONS`] kept.
+pub(in crate::app::browser) const MOST_OWN_LINES: usize = 64;
 
 /// The most bytes of the file read.
 const MOST_BYTES: u64 = 256 << 10;
@@ -89,7 +111,7 @@ enum Job {
 
 /// The hosts, as the UI thread holds them.
 #[derive(Default)]
-pub(super) struct Remembered {
+pub(in crate::app::browser) struct Remembered {
     hosts: Vec<String>,
     /// What the thread read at its start, until taken.
     read: Option<Receiver<Vec<String>>>,
@@ -98,15 +120,18 @@ pub(super) struct Remembered {
     what: &'static str,
     /// A line as the file keeps it.
     entry: Option<fn(&str) -> Option<String>>,
+    /// The most kept; none said, [`MOST_HOSTS`].
+    most: Option<usize>,
 }
 
 impl Remembered {
     /// Starts the thread that reads and writes `list`'s file in `directory`, the state
     /// directory's `browser/`. With none, as in tests, nothing is read or written.
-    pub(super) fn start(directory: Option<PathBuf>, list: &'static List) -> Self {
+    pub(in crate::app::browser) fn start(directory: Option<PathBuf>, list: &'static List) -> Self {
         let unkept = Self {
             what: list.what,
             entry: Some(list.entry),
+            most: Some(list.most),
             ..Self::default()
         };
         let Some(directory) = directory else {
@@ -124,6 +149,7 @@ impl Remembered {
                 jobs: Some(jobs),
                 what: list.what,
                 entry: Some(list.entry),
+                most: Some(list.most),
             },
             Err(e) => {
                 log::warn!("{} will not be kept: {e}", list.what);
@@ -133,7 +159,7 @@ impl Remembered {
     }
 
     /// Takes what the thread read, once it has: true if the hosts changed.
-    pub(super) fn take_read(&mut self) -> bool {
+    pub(in crate::app::browser) fn take_read(&mut self) -> bool {
         let Some(read) = &self.read else {
             return false;
         };
@@ -142,8 +168,9 @@ impl Remembered {
         };
         self.read = None;
         let before = self.hosts.len();
+        let most = self.most();
         for host in found {
-            if !self.hosts.contains(&host) && self.hosts.len() < MOST_HOSTS {
+            if !self.hosts.contains(&host) && self.hosts.len() < most {
                 self.hosts.push(host);
             }
         }
@@ -152,17 +179,18 @@ impl Remembered {
 
     /// Whether the file was read, or there is none to read: until then the hosts are not all
     /// known.
-    pub(super) fn is_read(&self) -> bool {
+    pub(in crate::app::browser) fn is_read(&self) -> bool {
         self.read.is_none()
     }
 
     /// Replaces every host, here and in the file, with those of `hosts` the file keeps, each
     /// once, at most [`MOST_HOSTS`].
-    pub(super) fn replace(&mut self, hosts: &[String]) {
+    pub(in crate::app::browser) fn replace(&mut self, hosts: &[String]) {
         let entry = self.entry.unwrap_or(kept);
+        let most = self.most();
         let mut wanted: Vec<String> = Vec::new();
         for host in hosts.iter().filter_map(|host| entry(host)) {
-            if !wanted.contains(&host) && wanted.len() < MOST_HOSTS {
+            if !wanted.contains(&host) && wanted.len() < most {
                 wanted.push(host);
             }
         }
@@ -173,7 +201,7 @@ impl Remembered {
     }
 
     /// The hosts, in the order they were let.
-    pub(super) fn hosts(&self) -> &[String] {
+    pub(in crate::app::browser) fn hosts(&self) -> &[String] {
         &self.hosts
     }
 
@@ -191,7 +219,7 @@ impl Remembered {
         if self.holds(&host) {
             return true;
         }
-        if self.hosts.len() >= MOST_HOSTS {
+        if self.hosts.len() >= self.most() {
             return false;
         }
         self.hosts.push(host.clone());
@@ -214,6 +242,11 @@ impl Remembered {
         removed
     }
 
+    /// The most kept.
+    fn most(&self) -> usize {
+        self.most.unwrap_or(MOST_HOSTS)
+    }
+
     fn send(&self, job: Job) {
         if let Some(jobs) = &self.jobs
             && jobs.send(job).is_err()
@@ -234,15 +267,23 @@ fn kept(host: &str) -> Option<String> {
     fits.then_some(host)
 }
 
-/// The hosts the file's bytes hold, each once, in order, at most [`MOST_HOSTS`], each line as
-/// `entry` keeps it.
-fn parse(bytes: &[u8], entry: fn(&str) -> Option<String>) -> Vec<String> {
+/// A line of [`OWN_EXTENSIONS`] as the file keeps it, if it keeps it: an ID, a tab, and an
+/// absolute path with no control character.
+fn own_entry(line: &str) -> Option<String> {
+    let (id, path) = line.split_once('\t')?;
+    let kept = crate::config::is_id(id) && path.starts_with('/') && crate::config::is_package(path);
+    kept.then(|| line.to_owned())
+}
+
+/// The hosts the file's bytes hold, each once, in order, at most `most`, each line as `entry`
+/// keeps it.
+fn parse(bytes: &[u8], entry: fn(&str) -> Option<String>, most: usize) -> Vec<String> {
     let mut hosts: Vec<String> = Vec::new();
     for line in bytes.split(|&b| b == b'\n') {
         let Some(host) = std::str::from_utf8(line).ok().and_then(entry) else {
             continue;
         };
-        if !hosts.contains(&host) && hosts.len() < MOST_HOSTS {
+        if !hosts.contains(&host) && hosts.len() < most {
             hosts.push(host);
         }
     }
@@ -257,7 +298,7 @@ fn text(hosts: &[String]) -> String {
 /// `list`'s file's hosts, none if there is none.
 fn read(directory: &Path, list: &List) -> std::io::Result<Vec<String>> {
     let bytes = crate::sessions::record::read_file(directory, list.file, MOST_BYTES)?;
-    Ok(bytes.map_or_else(Vec::new, |bytes| parse(&bytes, list.entry)))
+    Ok(bytes.map_or_else(Vec::new, |bytes| parse(&bytes, list.entry, list.most)))
 }
 
 /// The thread: reads the file and says what it holds, then applies each change to what the file
@@ -291,7 +332,7 @@ fn run(directory: &Path, list: &List, found: &Sender<Vec<String>>, jobs: &Receiv
 fn apply(directory: &Path, list: &List, job: &Job) -> std::io::Result<()> {
     let mut hosts = read(directory, list)?;
     match job {
-        Job::Add(host) if !hosts.contains(host) && hosts.len() < MOST_HOSTS => {
+        Job::Add(host) if !hosts.contains(host) && hosts.len() < list.most => {
             hosts.push(host.clone());
         }
         Job::Remove(host) => hosts.retain(|held| held != host),
@@ -308,8 +349,8 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     use super::{
-        AGENT_SITES, Job, MOST_HOSTS, READ_SITES, Remembered, SHOW_SITES, apply, kept, parse, read,
-        text,
+        AGENT_SITES, Job, MOST_HOSTS, MOST_OWN_LINES, OWN_EXTENSIONS, READ_SITES, Remembered,
+        SHOW_SITES, apply, kept, parse, read, text,
     };
 
     #[test]
@@ -365,18 +406,41 @@ mod tests {
     }
 
     #[test]
+    fn own_extensions_keep_an_id_a_tab_and_an_absolute_path_at_most_sixty_four() {
+        let id = "mkloblkloejdobchdalfekajpjeopmab";
+        let bytes = format!(
+            "{id}\t/a b/t.crx\n{id}\t/a b/t.crx\n{id} /x.crx\n{id}\tx.crx\n{id}\t~/x.crx\n\
+             ABC\t/x.crx\n{id}\t/a\tb\n{id}\t/c.crx\n"
+        );
+        assert_eq!(
+            parse(bytes.as_bytes(), OWN_EXTENSIONS.entry, MOST_OWN_LINES),
+            [format!("{id}\t/a b/t.crx"), format!("{id}\t/c.crx")]
+        );
+        let many: String = (0..MOST_OWN_LINES + 5)
+            .map(|i| format!("{id}\t/{i}.crx\n"))
+            .collect();
+        assert_eq!(
+            parse(many.as_bytes(), OWN_EXTENSIONS.entry, OWN_EXTENSIONS.most).len(),
+            MOST_OWN_LINES
+        );
+    }
+
+    #[test]
     fn only_plain_hosts_are_kept_each_once() {
         let bytes = b"docs.rs\nDOCS.rs\n  example.com  \n\nb\xc3\xbccher.example\nevil test\n[::1]\n../x/y\n";
-        assert_eq!(parse(bytes, kept), ["docs.rs", "example.com", "[::1]"]);
+        assert_eq!(
+            parse(bytes, kept, MOST_HOSTS),
+            ["docs.rs", "example.com", "[::1]"]
+        );
         assert_eq!(kept(&"a".repeat(254)), None);
         assert_eq!(
-            text(&parse(b"a.example\nb.example", kept)),
+            text(&parse(b"a.example\nb.example", kept, MOST_HOSTS)),
             "a.example\nb.example\n"
         );
         let many: String = (0..MOST_HOSTS + 5)
             .map(|n| format!("h{n}.example\n"))
             .collect();
-        assert_eq!(parse(many.as_bytes(), kept).len(), MOST_HOSTS);
+        assert_eq!(parse(many.as_bytes(), kept, MOST_HOSTS).len(), MOST_HOSTS);
     }
 
     #[test]

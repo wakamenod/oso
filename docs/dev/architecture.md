@@ -435,7 +435,10 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   act on it guards it in CEF for a second (`Cef::guard_page`, `Refusal::Guarded`). The
   person's pages on the sites `[browser] agent_read_sites` lists are read, and pictured, by
   every connection, unlent (`agent/readable.rs`, ADR 0293): the launch's list applies once the
-  person said `y` to it, kept by `agent/remembered.rs` as `browser/read-sites`.
+  person said `y` to it, kept by `agent/remembered.rs` as `browser/read-sites`. The person's
+  own extensions (`own.rs`, ADR 0311) are asked about the same way, before CEF starts, which
+  waits for the answer; those let in are kept as `browser/own-extensions` and given to
+  `extensions::prepare` with the pinned names.
   An agent's `browser_show` (`agent/show.rs`) asks, as `browser_open` does (`agent/start.rs`),
   and opens a page buffer of the person's on `y`, which is no agent's, in the browser area
   (`open_page_in_area`). Every new page of the person's goes there (`App::place_in_area` in

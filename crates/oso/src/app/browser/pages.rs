@@ -207,6 +207,7 @@ impl App {
     /// that waits, opens, places, hides and shows views, and writes each buffer's text.
     pub(in crate::app) fn sync_pages(&mut self) {
         self.close_killed_pages();
+        self.own_extensions_due();
         self.start_browser_for_pages();
         self.sync_brave_sites();
         self.place_pages();

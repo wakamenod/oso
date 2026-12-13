@@ -2085,6 +2085,25 @@ popup or settings. uBlock Origin Lite filters with its default lists only: oso l
 others out so that the browser starts faster, so its settings no longer offer them, and a
 list you turned on there before is off.
 
+Your own extension, packed as a `.crx` signed with your own key, loads too when `config.toml`
+names it, with the ID its key gives:
+
+```toml
+[[browser.own_extensions]]
+name = "my-tool"
+id = "abcdefghijklmnopabcdefghijklmnop"
+package = "~/dev/my-tool/my-tool.crx"
+```
+
+At most four. oso checks the package's signature against that ID at each start of the browser,
+and loads it only after you say `y`: once its window has had the keyboard for 3 seconds with
+nothing typed, it asks, naming the extension, its ID and its path, before the browser starts.
+It asks again if the ID or the path changes, but not for a new package at the same path. It
+loads into every page of yours, sign-ins and password manager included, so name only what you
+built yourself. The echo area says when it loaded, and `*Messages*` adds its SHA-256 and what
+it may reach. `M-x browser-extensions` lists every extension, what it may reach, and why one of
+yours was left out.
+
 If you opened a page in the last 14 days, oso starts the browser ahead of time, once you have
 not typed or used the mouse for 5 seconds, so that your first page opens at once. It uses about
 240 MB and a few helper processes while it waits. `[browser] start = "first-page"` starts it

@@ -99,7 +99,7 @@ agent_pages = true                        # also in the agents' pages (Q5 (b), s
   from ~/dev/my-tool/my-tool.crx into every page of yours, 1Password's included. Allow it?
   (y or n)"; with `agent_pages`, "… 1Password's included, and into agents' pages. Allow it?
   (y or n)". It is asked before CEF starts, so a start waits for it; a start that an agent's
-  `browser_open` asked for asks this too, in the same question.
+  `browser_open` asked for asks this too, after the agent's question (the amendment below).
 - The record keeps whether `agent_pages` was allowed (`ID PATH agent` for that line). An
   entry that gains `agent_pages` asks again, as a new one does; one that drops it narrows the
   record at once.
@@ -289,6 +289,19 @@ true`; if E1 does not hold, the author is asked again.
   context. Its findings go in this ADR before O4.
 - **O4. The agents' pages,** only if E1 holds: `agent_pages`, the split rewrite, the foreign
   rule for agents' contexts, the header in what agents read, the log line.
+
+### Amendment while building O2 (the author, 2026-12-13, through the orchestrator)
+
+- **Two questions in a row:** a start that an agent's `browser_open` asked for asks the
+  agent's question first, and this one after it, before CEF starts; not both in one question.
+- **What the start says it may reach:** `Source::Own` carries `reach`, the extension's
+  permissions and hosts after the narrowing, which the start's `*Messages*` line and
+  `browser-extensions` show. It is one more line in the API snapshot.
+- **The record's lines** are an ID and an absolute path apart by a tab, at most 64; a line that
+  is not is dropped. A `~/` path is kept made absolute.
+- **A later look of `config.toml`** applies at the coming start of CEF while CEF has not started
+  and no question is open, and from the next start of oso after that. A file that other users
+  in a group can change loads none and leaves the record as it is.
 
 ## Changes to accepted ADRs
 
