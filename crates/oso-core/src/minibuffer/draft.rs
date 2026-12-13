@@ -6,29 +6,28 @@
 use super::{Kind, PromptLayout, layout_for};
 use crate::display_map::DisplaySnapshot;
 use crate::display_map::wrap_map;
-use crate::frame::{CellRect, FrameLayout};
+use crate::frame::CellRect;
 
 /// The most rows a draft's answer takes; past them it scrolls.
 pub(crate) const MAX_DRAFT_ROWS: usize = 10;
 
 /// Where a draft's parts go: as a prompt that reads text, its answer `rows` rows tall where
-/// the frame has room below, the field and its room with it. The float goes up as far as that
+/// its anchor has room below, the field and its room with it. The float goes up as far as that
 /// height needs before the answer gives up rows (ADR 0241).
 pub(crate) fn draft_layout(
-    frame: &FrameLayout,
+    area: CellRect,
     label: &str,
     message: Option<&str>,
     rows: usize,
 ) -> PromptLayout {
     let wanted = rows.clamp(1, MAX_DRAFT_ROWS).saturating_sub(1);
-    let mut placed = layout_for(frame, label, Kind::Draft, message, (wanted, false));
-    let tiled = frame.tiled();
+    let mut placed = layout_for(area, label, Kind::Draft, message, (wanted, false));
     let outer = placed.regions.outer;
     // A float of one row keeps the label and the answer on it.
     if placed.regions.inner.rows <= 1 || placed.input.rows == 0 {
         return placed;
     }
-    let room = (tiled.row + tiled.rows).saturating_sub(outer.row + outer.rows);
+    let room = (area.row + area.rows).saturating_sub(outer.row + outer.rows);
     let extra = wanted.min(room);
     let grow = |rect: &mut CellRect| {
         if rect.rows > 0 {
@@ -54,7 +53,7 @@ pub(crate) fn draft_rows(display: &DisplaySnapshot, columns: usize) -> usize {
 mod tests {
     use super::*;
     use crate::buffer::Buffer;
-    use crate::frame::{FrameSize, single};
+    use crate::frame::{FrameLayout, FrameSize, single};
 
     fn frame() -> FrameLayout {
         single(
@@ -93,15 +92,15 @@ mod tests {
 
     #[test]
     fn the_answer_grows_down_and_the_label_stays() {
-        let one = draft_layout(&frame(), "Reply to #7", None, 1);
-        let four = draft_layout(&frame(), "Reply to #7", None, 4);
+        let one = draft_layout(frame().tiled(), "Reply to #7", None, 1);
+        let four = draft_layout(frame().tiled(), "Reply to #7", None, 4);
         assert_eq!(one.input.rows, 1);
         assert_eq!(four.input.rows, 4);
         assert_eq!(four.input.row, one.input.row);
         assert_eq!(four.label_cells, one.label_cells);
         assert_eq!(four.regions.outer.rows, one.regions.outer.rows + 3);
         assert_eq!(four.field.rows, 4);
-        let many = draft_layout(&frame(), "Reply to #7", None, 50);
+        let many = draft_layout(frame().tiled(), "Reply to #7", None, 50);
         assert_eq!(many.input.rows, MAX_DRAFT_ROWS);
     }
 
@@ -114,7 +113,7 @@ mod tests {
             },
             0,
         );
-        let placed = draft_layout(&frame, "Reply to #7", None, 10);
+        let placed = draft_layout(frame.tiled(), "Reply to #7", None, 10);
         let tiled = frame.tiled();
         let outer = placed.regions.outer;
         assert!(outer.row + outer.rows <= tiled.row + tiled.rows);

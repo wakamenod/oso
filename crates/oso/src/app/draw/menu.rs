@@ -15,7 +15,7 @@ use std::fmt::Write as _;
 use std::ops::Range;
 
 use oso_core::editor::Editor;
-use oso_core::frame::CellRect;
+use oso_core::frame::{CellRect, FloatFamily};
 use oso_core::menu::{self, Definition, HeadAction, Layout, Open, Stay};
 use oso_core::minibuffer::cells_of;
 use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span};
@@ -99,7 +99,7 @@ impl MenuCells {
         menu.notes_into(editor, &mut self.notes);
         menu.checks_into(editor, &mut self.checks);
         menu.prefix_into(&mut self.prefix);
-        let area = editor.frame().tiled();
+        let area = editor.float_anchor(FloatFamily::Ask);
         let layout_for = (menu.generation(), area, cells_of(&self.prefix));
         let other_menu = self
             .layout_for

@@ -4,6 +4,7 @@
 //! Must not depend on: `editor`, `command`, or any GPU or window-system type.
 
 use super::*;
+use crate::frame::FrameLayout;
 
 const AREA: CellRect = CellRect {
     row: 0,
@@ -103,13 +104,13 @@ fn a_share_is_at_most_a_hundred_percent() {
 #[test]
 fn a_centred_buffer_float_takes_its_share_up_to_its_cap_with_a_column_of_padding() {
     // 40 text rows by 200: 75% is 150 columns, capped at 100; 60% is 24 rows.
-    let regions = buffer_float_regions(&one_window(42, 200), RESULTS);
+    let regions = buffer_float_regions(one_window(42, 200).tiled(), RESULTS);
     assert_eq!(regions.inner, rect(8, 50, 24, 100));
     assert_eq!(regions.outer, rect(8, 49, 24, 102));
     assert!(!regions.gap && !regions.padded_below());
     assert_eq!((regions.candidates.rows, regions.preview.rows), (0, 0));
     // 60 text rows: 36 is past the cap of 30. 80 columns: 75% is 60.
-    let regions = buffer_float_regions(&one_window(62, 80), RESULTS);
+    let regions = buffer_float_regions(one_window(62, 80).tiled(), RESULTS);
     assert_eq!(regions.inner, rect(15, 10, 30, 60));
     assert_eq!(regions.outer, rect(15, 9, 30, 62));
 }
@@ -118,8 +119,8 @@ fn a_centred_buffer_float_takes_its_share_up_to_its_cap_with_a_column_of_padding
 fn a_buffer_float_at_the_completion_place_takes_its_centre_and_width_with_the_owner_s_rows() {
     let place = FloatPlace::CompletionPlace { rows: 28 };
     let layout = one_window(42, 100);
-    let regions = buffer_float_regions(&layout, place);
-    let completion = completion_regions(&layout, 18, false);
+    let regions = buffer_float_regions(layout.tiled(), place);
+    let completion = completion_regions(layout.tiled(), 18, false);
     // As wide as a completion's float, with its padding, and as tall as asked, centred.
     assert_eq!(
         (regions.outer.column, regions.outer.columns),
@@ -133,7 +134,7 @@ fn a_buffer_float_at_the_completion_place_takes_its_centre_and_width_with_the_ow
 fn a_small_frame_gives_up_a_buffer_float_s_rows_and_keeps_it_off_the_edges() {
     let place = FloatPlace::CompletionPlace { rows: 28 };
     // 10 text rows: a row stays free above and below.
-    let regions = buffer_float_regions(&one_window(12, 100), place);
+    let regions = buffer_float_regions(one_window(12, 100).tiled(), place);
     assert_eq!((regions.outer.row, regions.outer.rows), (1, 8));
     // 2 columns stay free at each side, however much a share asks.
     let wide = FloatPlace::Centred {
@@ -148,13 +149,13 @@ fn a_small_frame_gives_up_a_buffer_float_s_rows_and_keeps_it_off_the_edges() {
             least: 0,
         },
     };
-    let regions = buffer_float_regions(&one_window(42, 100), wide);
+    let regions = buffer_float_regions(one_window(42, 100).tiled(), wide);
     assert_eq!(regions.outer, rect(1, 2, 38, 96));
     assert_eq!(regions.inner, rect(1, 3, 38, 94));
     // With 2 text rows or fewer, no row stays free, and it is never taller than the area.
-    let regions = buffer_float_regions(&one_window(4, 100), place);
+    let regions = buffer_float_regions(one_window(4, 100).tiled(), place);
     assert_eq!((regions.outer.row, regions.outer.rows), (0, 2));
-    let regions = buffer_float_regions(&one_window(3, 100), RESULTS);
+    let regions = buffer_float_regions(one_window(3, 100).tiled(), RESULTS);
     assert_eq!((regions.outer.row, regions.outer.rows), (0, 1));
     // A share of nothing still shows a row and a column.
     let none = FloatPlace::Centred {
@@ -169,7 +170,7 @@ fn a_small_frame_gives_up_a_buffer_float_s_rows_and_keeps_it_off_the_edges() {
             least: 0,
         },
     };
-    let regions = buffer_float_regions(&one_window(42, 100), none);
+    let regions = buffer_float_regions(one_window(42, 100).tiled(), none);
     assert_eq!((regions.inner.rows, regions.inner.columns), (1, 1));
 }
 
@@ -195,14 +196,14 @@ fn the_least_columns_win_over_the_share_but_never_over_the_room() {
     let (columns, rows) = terminal_bounds();
     let place = FloatPlace::Centred { columns, rows };
     // 62% of 200 is 124 columns, more than the least.
-    let regions = buffer_float_regions(&one_window(52, 200), place);
+    let regions = buffer_float_regions(one_window(52, 200).tiled(), place);
     assert_eq!((regions.inner.columns, regions.inner.rows), (124, 31));
     // 62% of 140 is 86, fewer than 100: the least wins, with its padding.
-    let regions = buffer_float_regions(&one_window(52, 140), place);
+    let regions = buffer_float_regions(one_window(52, 140).tiled(), place);
     assert_eq!(regions.inner.columns, 100);
     assert_eq!(regions.outer.columns, 102);
     // 90 columns leave room for 86 with the edges: the room caps the least.
-    let regions = buffer_float_regions(&one_window(52, 90), place);
+    let regions = buffer_float_regions(one_window(52, 90).tiled(), place);
     assert_eq!(regions.outer, rect(regions.outer.row, 2, 31, 86));
 }
 
@@ -211,9 +212,9 @@ fn a_float_at_the_top_or_the_bottom_keeps_a_row_from_its_edge_and_is_centred_acr
     let (columns, rows) = terminal_bounds();
     // 50 text rows: 31 of them, 62%.
     let frame = one_window(52, 200);
-    let centred = buffer_float_regions(&frame, FloatPlace::Centred { columns, rows });
-    let top = buffer_float_regions(&frame, FloatPlace::Top { columns, rows });
-    let bottom = buffer_float_regions(&frame, FloatPlace::Bottom { columns, rows });
+    let centred = buffer_float_regions(frame.tiled(), FloatPlace::Centred { columns, rows });
+    let top = buffer_float_regions(frame.tiled(), FloatPlace::Top { columns, rows });
+    let bottom = buffer_float_regions(frame.tiled(), FloatPlace::Bottom { columns, rows });
     assert_eq!(top.outer, rect(1, 37, 31, 126));
     assert_eq!(centred.outer, rect(9, 37, 31, 126));
     assert_eq!(bottom.outer, rect(18, 37, 31, 126));
@@ -242,12 +243,12 @@ fn a_float_at_an_edge_of_a_small_frame_takes_what_rows_there_are() {
     };
     // 10 text rows: 8 of them, a row free at each edge, wherever it is.
     for place in [top, bottom] {
-        let regions = buffer_float_regions(&one_window(12, 100), place);
+        let regions = buffer_float_regions(one_window(12, 100).tiled(), place);
         assert_eq!((regions.outer.row, regions.outer.rows), (1, 8));
     }
     // 2 text rows: no row stays free.
     for place in [top, bottom] {
-        let regions = buffer_float_regions(&one_window(4, 100), place);
+        let regions = buffer_float_regions(one_window(4, 100).tiled(), place);
         assert_eq!((regions.outer.row, regions.outer.rows), (0, 2));
     }
 }
