@@ -641,6 +641,21 @@ amendment through oso-2's orchestrator.
   4c's flows, with `OSO_DEV_NO_NATIVE_PIPES`); and the refusals unit tests cover (a queue, more
   than 64 sessions, `rest` over 1 MiB).
 
+## After step 6: the channel over a restart that stays
+
+Decided by the author on 2026-12-13, from what `carried_skew` showed; built in the PR after
+step 6.
+
+- **The skew's wait is said again.** At a skew, the channel comes back before the restart
+  waits, and its start, answered from its thread, said "Agent channel on…" after the wait's
+  echo, so the echo no longer said why `oso-restart` waited. Whenever the channel comes on
+  while a restart waits, the restart says what it waits for again (`say_restart_waits`).
+- **The channel comes back as it was.** A restart that stays turned the channel on as the
+  person's own, even where only a session's start had turned it on for hosted sessions' oso
+  tools. It now comes back the way it was on (`app/restart/channel.rs`): the person's, or
+  the sessions', which says so and goes off with them. Every other agent asks the person
+  either way.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165, "Across an oso restart or update (Q8)" and Q8 (a):** "passing the pipes to the new

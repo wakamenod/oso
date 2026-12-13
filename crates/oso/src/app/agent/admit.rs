@@ -147,14 +147,16 @@ impl App {
                     self.editor.message(
                         "Agent channel on for the session's oso tools: any other agent asks you first",
                     );
-                    return;
+                } else {
+                    let on = match started_by {
+                        Some(file) => format!("Agent channel on, as {file} says"),
+                        None => "Agent channel on".to_owned(),
+                    };
+                    self.editor
+                        .message(format!("{on}: each agent asks you first"));
                 }
-                let on = match started_by {
-                    Some(file) => format!("Agent channel on, as {file} says"),
-                    None => "Agent channel on".to_owned(),
-                };
-                self.editor
-                    .message(format!("{on}: each agent asks you first"));
+                // A restart that waits says so again: the echo area shows why it waits.
+                self.say_restart_waits();
             }
             Err(e) => {
                 log::warn!("the agent channel did not start: {e}");
@@ -172,6 +174,12 @@ impl App {
     /// Whether the channel is on, or starting.
     pub(in crate::app) fn agent_channel_on(&self) -> bool {
         self.agent.channel.is_some() || self.agent.starting
+    }
+
+    /// Whether the channel is on, or starting, only for hosted sessions' oso tools, as a
+    /// session's start turned it on (ADR 0121, Q20), not at the person's word.
+    pub(in crate::app) fn agent_channel_for_sessions(&self) -> bool {
+        self.agent.on_for_sessions || (self.agent.starting && self.agent.started_for_a_session)
     }
 
     /// Stops the channel for `oso-restart`: a request it had not handed on is answered that it

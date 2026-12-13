@@ -9,6 +9,7 @@
 //! child.
 
 mod agent;
+mod channel;
 mod wait;
 
 pub(super) use agent::AgentRestart;
@@ -33,8 +34,9 @@ pub(super) struct Restart {
     pub(super) start: Option<carry::going::Start>,
     /// A restart of this instance is under way.
     under_way: bool,
-    /// The agent channel was on when it began, so it comes back if the restart stops short.
-    channel_was_on: bool,
+    /// How the agent channel was on when it began, if it was: it comes back so if the restart
+    /// stops short.
+    channel_was: Option<Wanted>,
     /// The restart ends the native sessions first, as the new oso cannot take them over
     /// running, or as this build never carries them (ADR 0281, section 6).
     old_way: bool,
@@ -266,7 +268,7 @@ impl App {
         }
         self.editor.set_restart_when_idle(false);
         self.restart.agreed.clear();
-        self.restart.channel_was_on = self.agent_channel_on();
+        self.restart.channel_was = self.channel_mode_now();
         // An agent must not see or steer the restart (ADR 0133, T-agent). A call it made that
         // had not run is answered so, and its bridge holds it for the new instance (ADR 0281).
         self.stop_agent_channel_for_restart();
@@ -529,9 +531,7 @@ impl App {
             self.resume_terminals();
             self.forget_export();
             self.restart.skewed = true;
-            if std::mem::take(&mut self.restart.channel_was_on) {
-                self.start_agent_channel();
-            }
+            self.restore_the_channel();
             self.start_the_channel_held_off();
             self.begin_restart();
             return;
@@ -543,9 +543,7 @@ impl App {
         // Before the channel comes back: an agent sees them resuming, never stopped by this.
         let ended = std::mem::take(&mut self.restart.ended);
         self.resume_natives_ended(ended.into_iter().map(|(key, _)| key).collect());
-        if std::mem::take(&mut self.restart.channel_was_on) {
-            self.start_agent_channel();
-        }
+        self.restore_the_channel();
         self.start_the_channel_held_off();
         self.editor
             .message(format!("oso-restart: {why}; everything stays here"));
