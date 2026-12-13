@@ -1,6 +1,7 @@
 # 0300. A pane header in place of the modeline
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator)
+- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0313 (a page's
+  window has no header row; a pill over it while it is not selected)
 - Date: 2026-12-13
 
 ## Context
