@@ -34,8 +34,10 @@ pub use jumps::AskAt;
 pub use listed::{ListedAt, ListedHit};
 pub use listed_view::{LISTED_LINE_BYTES, ListedOf, ListedPreview, ListedRow, ListedView};
 pub use popup::{
-    COMPLETION_POPUP_COLUMNS, COMPLETION_POPUP_ROWS, CompletionPopup, CompletionPopupAnswer,
-    CompletionPopupItem, CompletionTyped,
+    COMPLETION_HISTORY_LENGTH, COMPLETION_HISTORY_MODES, COMPLETION_LABEL_MAX,
+    COMPLETION_POPUP_COLUMNS, COMPLETION_POPUP_ROWS, CompletionChosen, CompletionPopup,
+    CompletionPopupAnswer, CompletionPopupItem, CompletionTyped, completion_label_kept,
+    completion_mode_kept,
 };
 pub use server_edit::{BufferEdit, EditApplied};
 pub use xref_list::{XrefKind, XrefRow, XrefRows};
@@ -65,6 +67,8 @@ pub(super) struct Servers {
     resolve_inserted: Option<(u64, usize)>,
     /// The selected row's text drawn in place of the word, while not the first (ADR 0238).
     preview: Option<popup::Preview>,
+    /// The items the person chose from the popup before, by mode (ADR 0295).
+    history: popup::CompletionHistories,
     /// Where the person last typed, for the host to judge whether to complete (step 9b).
     typed: Option<AskAt>,
     /// The description shown at point, `C-c C-d` (step 10).
@@ -89,6 +93,9 @@ pub enum ServerRequest {
     References(AskAt),
     /// `completion-at-point`: ask for the completions at the primary cursor (step 9).
     Complete(AskAt),
+    /// `completion-history-clear`: take every mode's history of the items chosen from the
+    /// popup out, here and in its file (ADR 0295).
+    ClearCompletionHistory,
     /// `lsp-go-to-xref`: go to the row the list of a server's places took
     /// ([`Editor::take_xref_hit`]), as an answer's jump goes (step 8b).
     GoToXref,

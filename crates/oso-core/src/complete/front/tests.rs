@@ -56,3 +56,50 @@ fn narrowing_keeps_the_order_given_in_each_group() {
     assert_eq!(shown(&mut list, "pri"), ["x_pri", "pr_pri"]);
     assert_eq!(shown(&mut list, ""), ["x_pri", "pr_pri"], "nothing typed");
 }
+
+/// What shows, as `input` matches it, put in the popup's order with `chosen`'s scores, by text.
+fn shown_chosen(candidates: &mut Candidates, input: &str, chosen: &[(&str, i64)]) -> Vec<String> {
+    candidates.set_input(input);
+    candidates.prefix_first();
+    let texts: Vec<String> = (0..candidates.items.len())
+        .map(|index| candidates.items[index].text().to_owned())
+        .collect();
+    candidates.chosen_first(|index| {
+        (chosen.iter())
+            .find(|(text, _)| *text == texts[index])
+            .map(|&(_, score)| score)
+    });
+    (0..candidates.len())
+        .filter_map(|place| candidates.get(place))
+        .map(|candidate| candidate.text().to_owned())
+        .collect()
+}
+
+#[test]
+fn items_chosen_before_come_first_by_score_then_the_rest_as_they_showed() {
+    let mut list = given(&["<", "==", "alias_method", "new", "each"]);
+    assert_eq!(
+        shown_chosen(&mut list, "", &[("each", 3), ("new", -5)]),
+        ["new", "each", "<", "==", "alias_method"]
+    );
+    // A tie keeps the order they showed in.
+    let mut list = given(&["b", "a", "c"]);
+    assert_eq!(
+        shown_chosen(&mut list, "", &[("c", 1), ("a", 1)]),
+        ["a", "c", "b"]
+    );
+    // Nothing chosen: the order stays.
+    let mut list = given(&["b", "a"]);
+    assert_eq!(shown_chosen(&mut list, "", &[]), ["b", "a"]);
+}
+
+#[test]
+fn an_exact_match_still_shows_first_and_a_chosen_one_leads_the_prefix_group() {
+    let mut list = given(&["newer", "renew", "new", "new_x"]);
+    assert_eq!(
+        shown_chosen(&mut list, "new", &[("renew", 0)]),
+        ["new", "renew", "newer", "new_x"]
+    );
+    // Narrowing puts it back each time.
+    assert_eq!(shown_chosen(&mut list, "new_", &[("renew", 0)]), ["new_x"]);
+}

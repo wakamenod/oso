@@ -19,9 +19,11 @@
 //!   "Removal archives its sessions"); the worker runs it on a thread of its own.
 
 use std::collections::HashSet;
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use oso_platform::file_meta;
 use oso_platform::privacy::{PrivateDir, has_one_name, is_this_users};
@@ -301,6 +303,46 @@ pub fn write(
         text.push('\n');
     }
     replace_file(&directory, FILE, PART, &text)
+}
+
+/// Holds the lock file `name` in `directory` until the file given is dropped, waiting at most
+/// `wait` for another instance; none if it cannot be had at all, as on some file systems. The
+/// prompt history's write holds one (ADR 0165), and the completion history's (ADR 0295).
+///
+/// # Errors
+///
+/// As `WouldBlock`, if another instance holds it past `wait`.
+pub(crate) fn lock_file(
+    directory: &PrivateDir,
+    name: &str,
+    wait: Duration,
+) -> io::Result<Option<File>> {
+    let path = directory.path().join(name);
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    // There already, or not to be had, which the opening says.
+    let _ = options.open(&path);
+    let Ok(Some((file, _))) = file_meta::open_regular_here(&path) else {
+        return Ok(None);
+    };
+    let until = Instant::now() + wait;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(Some(file)),
+            Err(TryLockError::WouldBlock) if Instant::now() < until => {
+                thread::sleep(Duration::from_millis(20));
+            }
+            Err(TryLockError::WouldBlock) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::WouldBlock,
+                    "another oso holds it",
+                ));
+            }
+            Err(TryLockError::Error(_)) => return Ok(None),
+        }
+    }
 }
 
 /// Replaces the file called `name` in `directory` with `text` whole, through `part`, or

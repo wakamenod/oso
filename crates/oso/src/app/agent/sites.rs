@@ -2,8 +2,9 @@
 //! never opens, changes or saves, by any name a link gives them, in every build, as a build
 //! without the browser shares the state directory with one that has it: the hosts the person
 //! lets agents open or show them (ADR 0206) and the sites whose pages of theirs they let agents
-//! read (ADR 0293), in `browser/`, and the Org files whose tangle
-//! targets the person said yes to (ADR 0228), in `org/`.
+//! read (ADR 0293), in `browser/`, the Org files whose tangle targets the person said yes to
+//! (ADR 0228), in `org/`, and the items they chose from the completion popup (ADR 0295), in
+//! `completion/`.
 //!
 //! Must not depend on: the browser or Org; this knows the files' names and nothing of what they
 //! hold.
@@ -49,8 +50,22 @@ pub(in crate::app) const TANGLE_FILES: Names = Names {
     part: "tangle-files.part",
 };
 
+/// The items the person chose from the completion popup (ADR 0295): a planted history would
+/// steer which item `RET` inserts.
+pub(in crate::app) const COMPLETION_HISTORY: Names = Names {
+    directory: "completion",
+    file: "completion-history",
+    part: "completion-history.part",
+};
+
 /// Every list.
-const LISTS: [&Names; 4] = [&AGENT_SITES, &SHOW_SITES, &READ_SITES, &TANGLE_FILES];
+const LISTS: [&Names; 5] = [
+    &AGENT_SITES,
+    &SHOW_SITES,
+    &READ_SITES,
+    &TANGLE_FILES,
+    &COMPLETION_HISTORY,
+];
 
 /// Every list's file and its part in the state directory, which the agent channel never
 /// saves, whatever name a save reaches them by. Asks the environment, not the disk; none in
@@ -115,7 +130,7 @@ mod tests {
     #[test]
     fn both_files_and_their_parts_are_never_saved_for_agents_in_any_build() {
         let files = files_in(Path::new("/x"));
-        assert_eq!(files.len(), 8);
+        assert_eq!(files.len(), 10);
         assert!(
             files.iter().all(|file| is_remembered_file(file)),
             "{files:?}"
@@ -156,6 +171,17 @@ mod tests {
             );
         }
         assert!(!is_remembered_file(Path::new("/x/org/agent-sites")));
+        // The completion history, in `completion/` alone (ADR 0295).
+        for name in ["completion-history", "completion-history.part"] {
+            assert!(
+                is_remembered_file(&Path::new("/x/completion").join(name)),
+                "{name}"
+            );
+            assert!(
+                !is_remembered_file(&Path::new("/x/org").join(name)),
+                "{name}"
+            );
+        }
         // Neither a way out and back in, nor other letters on a disk that ignores case.
         for path in [
             "/x/browser/profile/../show-sites",

@@ -4,6 +4,8 @@
 
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::PathBuf;
+use std::thread;
+use std::time::Instant;
 
 use super::*;
 
@@ -196,7 +198,7 @@ fn a_file_that_may_not_be_read_is_left_until_a_clear() {
 fn a_lock_another_holds_is_not_waited_for_long() {
     let scratch = Scratch::new();
     let private = PrivateDir::open(&scratch.0).unwrap();
-    let held = lock(&private).unwrap();
+    let held = lock_file(&private, LOCK, LOCK_WAIT).unwrap();
     let refused = write(&scratch.0, &history(&[("a", 1)]), false);
     assert_eq!(refused.unwrap_err().kind(), io::ErrorKind::WouldBlock);
     drop(held);

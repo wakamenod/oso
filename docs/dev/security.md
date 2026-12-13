@@ -508,6 +508,16 @@ features beyond the browser (T11).
   profile, and imports none. Its page is withheld from agents as every person's page is,
   `browser_show` cannot reach it, lending it is refused as it holds the person's schedule, and
   it is never saved to `browser/pages`. A host on `[browser] brave_sites` is refused.
+- The items the person put in from the completion popup
+  ([ADR 0295](adr/0295-completion-history.md)) are kept by their label and the buffer's mode
+  name, with when, in `completion/completion-history` in oso's state directory, private
+  (`0600`), in clear text: identifiers of the code they write, and nothing else of the item,
+  the file or the place. It is read and replaced as the `sessions` record is, merged under a
+  lock, at most 1 MiB, and a file that cannot be read is never replaced, not even by a clear.
+  Never recorded: an item put in a buffer that may hold secrets. The agent channel never opens,
+  changes or saves it, as a planted history would steer which item `RET` puts in; the log and
+  messages carry no label. `completion-history-clear` (`Reach::Person`) takes it out of oso's
+  memory and file, also what another instance would write back.
 - The messages the person sent from native composers
   ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), "The composer's history, as amended")
   are kept in `prompt-history` in oso's state directory, private (`0600`), in clear text, so as

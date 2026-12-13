@@ -426,7 +426,11 @@ goes on after it, and `C-g` leaves the word as you typed it. A click on a row pu
 the wheel over the popup scrolls its rows, and a click or a wheel turn elsewhere puts the shown
 item in first, as another key does. No popup opens when the only item is the word you typed, so
 `RET` after it breaks the line. An item that needs a `use` line adds it as it goes in; when that
-line is out of view, the echo area says which it is.
+line is out of view, the echo area says which it is. The items you put in before come first,
+those you put in last and most often leading, one history for each major mode, as
+corfu-history does; an exact match of what you typed still leads. oso keeps the history across
+restarts in `completion/completion-history` in its state directory, the labels only, never from
+a buffer that may hold secrets, and `M-x completion-history-clear` empties it.
 `C-c C-r` lists the server's code actions for the region, or for point, such as a fix for the
 error there or a refactoring, the one the server prefers selected; `RET` applies the one picked
 to the buffers it changes, each as one step to undo, and the echo area says what changed. One the

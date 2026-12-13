@@ -594,6 +594,8 @@ mod tests {
         "consult-line",
         // The completion popup is a float for the keyboard (ADR 0138, step 9).
         "completion-at-point",
+        // It takes out what the person chose (ADR 0295).
+        "completion-history-clear",
         "completion-popup-insert",
         "completion-popup-next",
         "completion-popup-previous",
