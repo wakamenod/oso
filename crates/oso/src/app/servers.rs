@@ -63,6 +63,9 @@ pub(super) struct Servers {
     xrefs: xrefs::Lists,
     /// Where the person's typing asks for completions once it has rested, and when (step 9b).
     typing_rest: Option<(oso_core::editor::AskAt, std::time::Instant)>,
+    /// Where a trigger character asked by itself and which, until an empty or failed answer
+    /// asks it once more (step 9b).
+    trigger_again: Option<(oso_core::editor::AskAt, char)>,
     /// The code actions of the list open now, and the picked one while it resolves (step 13).
     actions: Option<actions::KeptActions>,
     resolving: Option<actions::Picked>,

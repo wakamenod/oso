@@ -247,6 +247,8 @@ impl App {
                 self.step_rename();
                 return;
             }
+            // A trigger character's failed ask asks once more (step 9b).
+            Err(_) if kind == AskKind::Completion && self.trigger_failed(index, taken) => return,
             Err(why) => {
                 if let Some((asked, asker)) = taken
                     && !asker.quiet()
