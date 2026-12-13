@@ -9,6 +9,9 @@
 //!   and has it, and no key sequence or composition is under way: ADR 0072's second exception.
 //!   Otherwise it waits. The keys of its first moments and a held key's repeats are dropped,
 //!   and a keyboard macro's replay never answers it.
+//! - A question before a page is left or reloaded (`onbeforeunload`, ADR 0313) is a `y` or `n`
+//!   naming the page's host; `n` or `C-g` stays. One that may not be asked, as the page asked
+//!   too much this load or has a question waiting, leaves.
 //! - A dialog names the site of the frame that asks, and the page's too when they differ. An
 //!   authentication says "(not encrypted)" before anything the site wrote when the address
 //!   that asks is `http:`. A chooser names no site, as CEF says none.
@@ -84,6 +87,22 @@ impl App {
         let open = questions.open.as_ref().map(|open| &open.question);
         match questions.state.arrive(page, id, asked.clone(), open) {
             Arrival::Waits => self.sync_questions(),
+            // A question before leaving that may not be asked leaves, as the person chose to go:
+            // `n` would keep them on a page that asked too much (ADR 0313).
+            Arrival::No { .. }
+                if matches!(
+                    asked,
+                    Asked::Dialog {
+                        dialog: Dialog::Leave { .. },
+                        ..
+                    }
+                ) =>
+            {
+                let engine = self.browser.engine.borrow();
+                if let Some(cef) = &engine.cef {
+                    cef.answer_dialog(id, true, None);
+                }
+            }
             Arrival::No { say } => {
                 self.answer_no(&Question {
                     page,
@@ -164,9 +183,7 @@ impl App {
     fn open_question(&mut self, question: Question<PageId>) {
         let page_host = self.page_host(question.page);
         let prompt = match (&question.asked, &question.stage) {
-            (Asked::Dialog { dialog, origin }, _) => {
-                self.open_dialog(dialog, &says(origin, &page_host))
-            }
+            (Asked::Dialog { dialog, origin }, _) => self.open_dialog(dialog, origin, &page_host),
             (
                 Asked::Auth {
                     origin,
@@ -225,9 +242,16 @@ impl App {
         self.request_redraw();
     }
 
-    /// Opens a dialog's prompt, its label starting with `says`.
-    fn open_dialog(&mut self, dialog: &Dialog, says: &str) -> Option<PromptId> {
+    /// Opens a dialog's prompt, its label starting with what [`says`] makes of the frame at
+    /// `origin` on the page at `page_host`; a question before leaving names the page's host
+    /// alone (ADR 0313).
+    fn open_dialog(&mut self, dialog: &Dialog, origin: &str, page_host: &str) -> Option<PromptId> {
+        let says = says(origin, page_host);
         match dialog {
+            Dialog::Leave { reload } => self
+                .editor
+                .ask(leave_question(*reload, page_host), CONFIRMED)
+                .ok(),
             Dialog::Confirm { message } => {
                 let question = format!("{says}{}", one_line(message));
                 self.editor.ask(question, CONFIRMED).ok()
@@ -370,6 +394,13 @@ impl App {
     }
 }
 
+/// The question before the page at `page_host` is left, or reloaded if `reload`; `n` or `C-g`
+/// stays (ADR 0313).
+fn leave_question(reload: bool, page_host: &str) -> String {
+    let verb = if reload { "Reload" } else { "Leave" };
+    format!("{verb} {page_host}? Changes you made may not be saved.")
+}
+
 /// How a dialog's label starts: the site of the frame at `origin` says, and, when it is not
 /// the page's own, the page's too.
 fn says(origin: &str, page_host: &str) -> String {
@@ -383,7 +414,19 @@ fn says(origin: &str, page_host: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::says;
+    use super::{leave_question, says};
+
+    #[test]
+    fn a_question_before_leaving_names_the_page_s_host() {
+        assert_eq!(
+            leave_question(false, "example.com"),
+            "Leave example.com? Changes you made may not be saved."
+        );
+        assert_eq!(
+            leave_question(true, "the page"),
+            "Reload the page? Changes you made may not be saved."
+        );
+    }
 
     #[test]
     fn a_dialog_names_the_frame_that_asks() {

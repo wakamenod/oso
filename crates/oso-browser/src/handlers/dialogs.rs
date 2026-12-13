@@ -2,8 +2,8 @@
 //! and `prompt`, a site's or a proxy's HTTP authentication, and a file to upload. Each is held,
 //! its callback kept with the reference CEF gave, and told to oso, which asks the person in a
 //! prompt of its own and answers later (`runtime`'s questions). A question before a page is left
-//! is answered "leave" at once, as the person chose to leave it; a folder chooser and a save
-//! chooser are refused. CEF's own dialogs, native windows over oso's run in a nested run loop,
+//! or reloaded is held too, and asked as `y` or `n` (ADR 0313); an agent's page leaves at once.
+//! A folder chooser and a save chooser are refused. CEF's own dialogs, native windows over oso's run in a nested run loop,
 //! are never shown.
 //!
 //! Must not depend on: `runtime`; these are among the objects it starts CEF with.
@@ -38,6 +38,9 @@ pub enum Dialog {
     Confirm { message: String },
     /// `prompt`: a text, `default` offered.
     Prompt { message: String, default: String },
+    /// `onbeforeunload`: whether to leave the page, or to load it again if `reload` (ADR 0313).
+    /// The page's message is never shown, as Chromium shows none.
+    Leave { reload: bool },
 }
 
 /// A question held for oso's answer: its page, oso's id for it, and CEF's callback with its
@@ -239,24 +242,70 @@ unsafe extern "C" fn on_reset_dialog_state(
     (hooks.events)(Event::DialogsReset(page));
 }
 
-/// The person chose to leave the page: "leave", at once, with no question.
+/// A question before the page is left or reloaded (ADR 0313): held for oso's `y` or `n`, as a
+/// `confirm` is. One of a page lent to an agent just after the agent's act leaves at once.
 pub(super) unsafe extern "C" fn on_before_unload_dialog(
+    this: *mut _cef_jsdialog_handler_t,
+    browser: *mut _cef_browser_t,
+    _: *const cef_string_t,
+    reload: c_int,
+    callback: *mut _cef_jsdialog_callback_t,
+) -> c_int {
+    // SAFETY: CEF calls it on the handler `make_jsdialog` made, with the hooks.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    // SAFETY: CEF hands a valid browser or null, with a reference given back below.
+    let page = unsafe { id_of(browser) };
+    // SAFETY: it came with a reference, which nothing else uses.
+    unsafe { give_back(browser) };
+    let guarded = page.is_some_and(|page| super::agent::guarded(hooks, page, "a dialog"));
+    match (page, NonNull::new(callback)) {
+        (Some(page), Some(callback)) if !guarded => {
+            let dialog = Dialog::Leave {
+                reload: reload != 0,
+            };
+            hold(hooks, page, Callback::Dialog(callback), |id| {
+                Event::Dialog {
+                    page,
+                    id,
+                    origin: String::new(),
+                    dialog,
+                }
+            });
+        }
+        // SAFETY: CEF's callback or null, with the reference it gave, used no more.
+        _ => unsafe { leave(callback) },
+    }
+    1
+}
+
+/// An agent's page is left at once, with no question (B6a): its scripts ask no one.
+pub(super) unsafe extern "C" fn leave_at_once(
     _: *mut _cef_jsdialog_handler_t,
     browser: *mut _cef_browser_t,
     _: *const cef_string_t,
     _: c_int,
     callback: *mut _cef_jsdialog_callback_t,
 ) -> c_int {
-    // SAFETY: a valid callback or null, for the call.
+    // SAFETY: CEF gave it with a reference, which nothing else uses.
+    unsafe { give_back(browser) };
+    // SAFETY: CEF's callback or null, with the reference it gave, used no more.
+    unsafe { leave(callback) };
+    1
+}
+
+/// Answers "leave", with no text, and gives back the callback's reference.
+///
+/// # Safety
+///
+/// `callback` is CEF's or null, with the reference CEF gave, used no more.
+unsafe fn leave(callback: *mut _cef_jsdialog_callback_t) {
+    // SAFETY: the caller's promise.
     if let Some(cont) = unsafe { callback.as_ref() }.and_then(|callback| callback.cont) {
         // SAFETY: as above; 1 lets the page be left, with no text.
         unsafe { cont(callback, 1, std::ptr::null()) };
     }
-    // SAFETY: CEF gave it with a reference, which nothing else uses.
-    unsafe { give_back(browser) };
     // SAFETY: as above.
     unsafe { give_back(callback) };
-    1
 }
 
 /// Holds a chooser of one file or several for oso's answer; refuses one of a folder or one to
@@ -345,4 +394,105 @@ pub(super) unsafe extern "C" fn get_auth_credentials(
         proxy,
     });
     1
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::ffi::c_int;
+    use std::ptr::{self, NonNull};
+    use std::sync::{Arc, Mutex};
+
+    use super::super::reference_tests::{fake_browser, hooks};
+    use super::super::{Browser, PageId};
+    use super::{leave_at_once, make_jsdialog, on_before_unload_dialog};
+    use crate::capi::{_cef_jsdialog_callback_t, cef_base_ref_counted_t, cef_string_t};
+
+    /// CEF's callback first, then how often its reference was given back and what it was
+    /// answered.
+    #[repr(C)]
+    struct FakeCallback {
+        cef: _cef_jsdialog_callback_t,
+        released: Cell<usize>,
+        answered: Cell<Option<c_int>>,
+    }
+
+    unsafe extern "C" fn release(base: *mut cef_base_ref_counted_t) -> c_int {
+        // SAFETY: only fake callbacks, whose first field is the base, are counted here.
+        let fake = unsafe { &*base.cast::<FakeCallback>() };
+        fake.released.set(fake.released.get() + 1);
+        0
+    }
+
+    unsafe extern "C" fn cont(
+        callback: *mut _cef_jsdialog_callback_t,
+        success: c_int,
+        _: *const cef_string_t,
+    ) {
+        // SAFETY: only fake callbacks, whose first field is CEF's, are answered here.
+        let fake = unsafe { &*callback.cast::<FakeCallback>() };
+        fake.answered.set(Some(success));
+    }
+
+    fn fake_callback() -> Box<FakeCallback> {
+        // SAFETY: all zeros is valid for CEF's structure.
+        let mut cef: _cef_jsdialog_callback_t = unsafe { std::mem::zeroed() };
+        cef.base.size = size_of::<_cef_jsdialog_callback_t>();
+        cef.base.release = Some(release);
+        cef.cont = Some(cont);
+        Box::new(FakeCallback {
+            cef,
+            released: Cell::new(0),
+            answered: Cell::new(None),
+        })
+    }
+
+    #[test]
+    fn a_question_before_leaving_is_held_for_the_person_and_an_agent_s_page_leaves() {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let hooks = hooks(Arc::clone(&told));
+        let handler = make_jsdialog(hooks);
+        let page = fake_browser();
+        let browser = NonNull::from(&page.cef).as_ptr();
+        hooks
+            .pages()
+            .open
+            .push((PageId(7), Browser(NonNull::from(&page.cef))));
+
+        let asked = fake_callback();
+        let callback = NonNull::from(&asked.cef).as_ptr();
+        // SAFETY: the handler `make_jsdialog` made, a browser and a callback with a reference
+        // each for the call; a reload.
+        let handled =
+            unsafe { on_before_unload_dialog(handler, browser, ptr::null(), 1, callback) };
+        assert_eq!(handled, 1);
+        // Held, unanswered, its reference kept; the browser's given back.
+        assert_eq!(hooks.pages().questions.len(), 1);
+        assert_eq!((asked.answered.get(), asked.released.get()), (None, 0));
+        assert_eq!(page.released.get(), 1);
+        let said = told.lock().unwrap().join("\n");
+        assert!(said.contains("Leave { reload: true }"), "{said}");
+
+        // A page that is not open asks nothing: given back, unanswered.
+        hooks.pages().open.clear();
+        let closed = fake_callback();
+        let callback = NonNull::from(&closed.cef).as_ptr();
+        // SAFETY: as above, for a page no longer open.
+        unsafe { on_before_unload_dialog(handler, browser, ptr::null(), 0, callback) };
+        assert_eq!((closed.answered.get(), closed.released.get()), (None, 1));
+
+        // An agent's page leaves at once.
+        let agents = fake_callback();
+        let callback = NonNull::from(&agents.cef).as_ptr();
+        // SAFETY: as above.
+        let handled = unsafe { leave_at_once(handler, browser, ptr::null(), 0, callback) };
+        assert_eq!(handled, 1);
+        assert_eq!((agents.answered.get(), agents.released.get()), (Some(1), 1));
+        assert_eq!(page.released.get(), 3);
+        // The held one goes back unanswered, as when the page closes.
+        let held = hooks.pages().questions.pop().unwrap();
+        // SAFETY: the reference the fake callback came with, used no more.
+        unsafe { held.give_back() };
+        assert_eq!((asked.answered.get(), asked.released.get()), (None, 1));
+    }
 }

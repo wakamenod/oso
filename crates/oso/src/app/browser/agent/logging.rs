@@ -136,6 +136,8 @@ fn dialog_said(dialog: &oso_browser::Dialog, word: &str) -> (&'static str, Strin
         oso_browser::Dialog::Prompt { message, .. } => {
             ("a prompt", "answered with nothing", message)
         }
+        // An agent's page leaves at once and is never asked (ADR 0313); its text is none.
+        oso_browser::Dialog::Leave { .. } => ("a question before leaving", "left", &String::new()),
     };
     let line = fence::line(message);
     let mut text: String = line.chars().take(MOST_DIALOG).collect();

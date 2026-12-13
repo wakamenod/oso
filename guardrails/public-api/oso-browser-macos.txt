@@ -419,6 +419,8 @@ pub oso_browser::Dialog::Alert
 pub oso_browser::Dialog::Alert::message: alloc::string::String
 pub oso_browser::Dialog::Confirm
 pub oso_browser::Dialog::Confirm::message: alloc::string::String
+pub oso_browser::Dialog::Leave
+pub oso_browser::Dialog::Leave::reload: bool
 pub oso_browser::Dialog::Prompt
 pub oso_browser::Dialog::Prompt::default: alloc::string::String
 pub oso_browser::Dialog::Prompt::message: alloc::string::String
