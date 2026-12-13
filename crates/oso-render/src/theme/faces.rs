@@ -288,6 +288,10 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiagnosticInfo => (FgInfo, BgMain),
         // An echo area's error and its mark, in the same red (ADR 0301).
         Face::EchoError => (Terminal(9), BgMain),
+        // A card's edges (ADR 0298), on the text's background: their foregrounds are derived
+        // from the theme's colours in `edges.rs`, these stand for them in nothing drawn.
+        Face::PaneEdge => (FgMain, BgMain),
+        Face::PaneEdgeFocused => (FgMain, BgMain),
         // A date prompt's calendar (ADR 0193), on the completion float's background, the
         // text's: today in the info's blue and the default in the warning's amber, which no other
         // part of it uses, and the selected day on a candidate's bar, as a list's selected row.

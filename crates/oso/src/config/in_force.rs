@@ -202,6 +202,8 @@ pub struct InForce {
     pub unfocused_translucency: u8,
     /// `[ui] inactive_dim`, in hundredths: how far a window not in use is dimmed (ADR 0298).
     pub inactive_dim: u8,
+    /// `[ui] pane_cards`: each tiled window is a card with an edge (ADR 0298).
+    pub pane_cards: bool,
     /// Whether the agent channel starts at launch.
     pub agent_channel_start: bool,
     /// What a save cleans of whitespace: nothing, the lines edited since, or the whole buffer
@@ -296,9 +298,6 @@ pub const HIDDEN_PAGES: usize = 8;
 /// unfocused. 0.25 went unnoticed with a dark theme, 0.5 showed the desktop clearly (ADR 0257).
 pub const UNFOCUSED_TRANSLUCENCY: u8 = 40;
 
-/// `[ui] inactive_dim`'s default, in hundredths (ADR 0298).
-pub const INACTIVE_DIM: u8 = 12;
-
 impl InForce {
     /// The compiled-in values, for `themes`, the built-in themes' names, the default first:
     /// the default theme, the first two themes, ADR 0026's aids, no channel, no cleanup and
@@ -313,7 +312,9 @@ impl InForce {
             aids: VisualAids::default(),
             marks_as_images: true,
             unfocused_translucency: UNFOCUSED_TRANSLUCENCY,
-            inactive_dim: INACTIVE_DIM,
+            // `[ui] inactive_dim`'s default, in hundredths (ADR 0298).
+            inactive_dim: 12,
+            pane_cards: true,
             agent_channel_start: false,
             trim_whitespace: TrimOnSave::Off,
             indent_on_save: IndentOnSave::Off,
@@ -375,6 +376,7 @@ impl InForce {
             unfocused_translucency: (settings.ui.unfocused_translucency)
                 .unwrap_or(compiled.unfocused_translucency),
             inactive_dim: settings.ui.inactive_dim.unwrap_or(compiled.inactive_dim),
+            pane_cards: or(settings.ui.pane_cards, compiled.pane_cards),
             agent_channel_start: settings
                 .agent_channel_start
                 .unwrap_or(compiled.agent_channel_start),
@@ -628,6 +630,7 @@ mod tests {
                 marks_as_images: true,
                 unfocused_translucency: 40,
                 inactive_dim: 12,
+                pane_cards: true,
                 agent_channel_start: false,
                 trim_whitespace: TrimOnSave::Off,
                 indent_on_save: IndentOnSave::Off,
@@ -702,6 +705,7 @@ mod tests {
                 marks: Some(false),
                 unfocused_translucency: Some(25),
                 inactive_dim: Some(20),
+                pane_cards: Some(false),
             },
             agent_channel_start: Some(true),
             save: Save {
@@ -738,6 +742,7 @@ mod tests {
                 marks_as_images: false,
                 unfocused_translucency: 25,
                 inactive_dim: 20,
+                pane_cards: false,
                 agent_channel_start: true,
                 trim_whitespace: TrimOnSave::All,
                 indent_on_save: IndentOnSave::Edited,

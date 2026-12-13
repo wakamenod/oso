@@ -201,6 +201,8 @@ pub oso_render::Face::OrgTitle
 pub oso_render::Face::OrgTodo
 pub oso_render::Face::OrgUnderline
 pub oso_render::Face::OrgVerbatim
+pub oso_render::Face::PaneEdge
+pub oso_render::Face::PaneEdgeFocused
 pub oso_render::Face::Preedit
 pub oso_render::Face::Prompt
 pub oso_render::Face::Question
@@ -327,6 +329,7 @@ impl core::marker::Copy for oso_render::GridCursorShape
 impl core::marker::StructuralPartialEq for oso_render::GridCursorShape
 pub enum oso_render::PaneContent<'a>
 pub oso_render::PaneContent::Divider
+pub oso_render::PaneContent::Edge(oso_render::Face)
 pub oso_render::PaneContent::Grid(oso_render::GridView<'a>)
 pub oso_render::PaneContent::Icons(&'a [core::option::Option<oso_render::PaneImage>])
 pub oso_render::PaneContent::Image(oso_render::ImageView<'a>)
@@ -574,6 +577,7 @@ pub oso_render::ImageView::placement: oso_render::Placement
 pub oso_render::ImageView::recolour: core::option::Option<oso_core::editor::images::Recolour>
 pub struct oso_render::Layer(pub u8)
 impl oso_render::Layer
+pub const oso_render::Layer::EDGE: Self
 pub const oso_render::Layer::FLOAT: Self
 pub const oso_render::Layer::FLOAT_CONTENT: Self
 pub const oso_render::Layer::TILED: Self

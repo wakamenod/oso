@@ -14,6 +14,12 @@ pub(in crate::app) struct Looks {
     pub(in crate::app) marks_as_text: bool,
     /// `[ui] inactive_dim`: how far a window not in use is dimmed, 0 for none (ADR 0298).
     pub(in crate::app) inactive_dim: f32,
+    /// `[ui] pane_cards`: each tiled window is a card with an edge, and no divider parts side
+    /// by side windows (ADR 0298).
+    pub(in crate::app) pane_cards: bool,
+    /// Whether oso's window has the keyboard's focus: while it has not, every edge is the
+    /// inactive one (ADR 0298).
+    pub(in crate::app) focused: bool,
 }
 
 /// Which marks a window draws as images (ADR 0231): a fold's placeholder in every buffer, and

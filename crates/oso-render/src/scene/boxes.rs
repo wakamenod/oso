@@ -14,6 +14,7 @@ use super::highlight::RowCells;
 use super::text_pane::cursor_cells;
 use super::{Draws, panel};
 use crate::pane::{Face, Masked, Pane, PaneContent, TextView};
+use crate::shape::MAX_ROUNDED;
 use crate::text::Layout;
 
 /// The line between side by side windows: one pixel, on a whole pixel, down the middle of
@@ -27,6 +28,22 @@ pub(super) fn draw_divider(draws: &mut Draws, layout: &Layout, region: CellRect)
             ..rect
         };
         draws.fill(Some(line), Face::Divider);
+    }
+}
+
+/// A card's edge around `region` in `face` (ADR 0298), while there is room for a rounded box.
+pub(super) fn draw_edge(
+    draws: &mut Draws,
+    (layout, metrics): (&Layout, CellMetrics),
+    region: CellRect,
+    face: Face,
+) {
+    let room = draws.rounded.len() < MAX_ROUNDED;
+    if let Some(rect) = layout.frame_cells(region).filter(|_| room) {
+        let colour = draws.theme.foreground(face);
+        draws
+            .rounded
+            .extend(panel::edge(rect, colour, metrics.height));
     }
 }
 
@@ -107,6 +124,7 @@ pub(super) fn pane_cursor(pane: &Pane<'_>) -> Option<CellRect> {
         PaneContent::Lines(_)
         | PaneContent::MarkedLines(_)
         | PaneContent::Divider
+        | PaneContent::Edge(_)
         | PaneContent::Grid(_)
         | PaneContent::Signs(_)
         | PaneContent::Rule { .. }

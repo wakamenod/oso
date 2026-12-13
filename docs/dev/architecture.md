@@ -800,7 +800,9 @@ A tiled window not in use is dimmed by its panes' `Pane::dim`, `[ui] inactive_di
 paper as the shader mixes the unfocused dim, so the two add up as `1 - (1 - D)(1 - u)`; a
 colour glyph carries its dim in its instance's `kind` for the shader, and a picture in its own
 dim. Each face goes no further than its theme's cap, which keeps it one contrast tier under its
-floor on its background and the fills text is read on.
+floor on its background and the fills text is read on. Each card's edge is a pane of its own,
+`PaneContent::Edge`, in `Layer::EDGE` between the tiled windows and the floats: one rounded
+outline with no fill, drawn by the rounded-box pipeline (ADR 0075) as a float's panel is.
 
 Surface errors are mapped to typed recovery actions: an outdated surface is
 reconfigured, a lost one is recreated, a timeout retries the frame, and an

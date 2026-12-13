@@ -81,6 +81,13 @@ top rows take clicks as any other row does
 - A window that is not selected shows its cursors hollow, and no region, current-line band,
   isearch matches or flash. Its modeline is in the inactive face. Beneath a prompt, the window
   it came from keeps its region and band, its cursor hollow and its modeline inactive.
+- With `[ui] pane_cards`, on by default, each tiled window is a card (ADR 0298): a rounded
+  edge one device pixel wide just outside its gutter, text, docks, footer and modeline, in
+  `Face::PaneEdge`, or `Face::PaneEdgeFocused` for the card in use while there are two windows
+  or more and oso's window has the focus. A docked window is inside its host's card. Side by
+  side windows draw no divider line; the column stays and a drag there still resizes. Until
+  the gaps are pixels of their own (ADR 0298, PR 3), stacked windows' edges meet on the cells'
+  boundary.
 - With two windows or more, each window not in use has its text, gutter, sign column,
   placeholder, footer, pictures and modeline dimmed `[ui] inactive_dim` of the way toward their
   paper, 0.12 by default (ADR 0298). In use are the selected window, or the one beneath a

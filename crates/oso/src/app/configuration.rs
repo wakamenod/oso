@@ -110,6 +110,11 @@ impl Configuration {
         f32::from(self.in_force.inactive_dim) / 100.0
     }
 
+    /// `[ui] pane_cards`: each tiled window is a card with an edge (ADR 0298).
+    pub(super) fn pane_cards(&self) -> bool {
+        self.in_force.pane_cards
+    }
+
     /// `[git]` in force, for the next run of git with hooks (ADR 0127, step 1b).
     pub(super) fn git(&self) -> &crate::config::GitSettings {
         &self.in_force.git

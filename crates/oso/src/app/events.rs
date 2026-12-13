@@ -324,6 +324,8 @@ impl App {
             self.note_window_in_front(focused);
             // Before the next frame, so that focus draws opaque at once (ADR 0257).
             self.apply_translucency();
+            // The card in use's edge is the focused one only while oso has the focus (ADR 0298).
+            self.request_redraw();
         }
         if let Event::Occluded(hidden) = event {
             self.note_window_hidden(hidden);

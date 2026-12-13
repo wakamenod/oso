@@ -57,6 +57,7 @@ pub(super) fn tiled_panes<'a>(
     tiled::panes(editor, drawn, list);
     let dim = drawn.looks.inactive_dim;
     tiled::in_use::dim_not_in_use(editor, dim, &mut list[from..]);
+    tiled::edges::push_edges(editor, drawn.looks, list);
     show_shots(editor, pages, list);
 }
 

@@ -1,6 +1,6 @@
 //! `[ui]`: how oso's own marks look: as images, the default, or as their characters (ADR
-//! 0231); how translucent the background is while the window is unfocused (ADR 0257); and how
-//! far a window not in use is dimmed (ADR 0298).
+//! 0231); how translucent the background is while the window is unfocused (ADR 0257); and
+//! whether windows are cards, and how far a window not in use is dimmed (ADR 0298).
 //!
 //! Must not depend on: `app` or the file system; nothing is looked at here.
 
@@ -8,6 +8,7 @@ use toml::Spanned;
 use toml::de::DeValue;
 
 use super::problems::{Found, cut, quoted};
+use super::settings::switch;
 use super::{table, type_name, unknown};
 
 /// The most `unfocused_translucency` takes, in hundredths: the text stays readable.
@@ -31,6 +32,9 @@ pub struct Ui {
     /// `inactive_dim`: how far a window not in use goes toward its background, in hundredths
     /// from 0, off, to [`MAX_INACTIVE_DIM`].
     pub inactive_dim: Option<u8>,
+    /// `pane_cards`: whether each tiled window is a card with an edge, the default, or windows
+    /// are parted by a divider as before (ADR 0298).
+    pub pane_cards: Option<bool>,
 }
 
 /// `[ui]`.
@@ -50,6 +54,9 @@ pub(super) fn ui(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Ui {
             "inactive_dim" => {
                 let most = ("inactive_dim", MAX_INACTIVE_DIM);
                 ui.inactive_dim = hundredths(value, most, found).or(ui.inactive_dim);
+            }
+            "pane_cards" => {
+                ui.pane_cards = switch(value, "[ui]", "pane_cards", found).or(ui.pane_cards);
             }
             other => unknown(found, name.span().start, other, "[ui]"),
         }
