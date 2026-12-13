@@ -12,9 +12,10 @@
 //! narrower than a split leaves a window. The browser area, while there is one, takes its right
 //! columns, its windows stacked, and the tree's windows beside it a divider (ADR 0234).
 //! [`Splits`] divides the rest of the tiled area among the windows (ADR 0112): each has its text area,
-//! with a gutter for line numbers at its left (ADR 0097), its modeline below, and a divider
-//! column at its right while a window is to its right. A frame too small for all of them
-//! gives up the modeline first and the echo area next, so the text keeps a row
+//! with a gutter for line numbers at its left (ADR 0097), its status row above or below it as
+//! [`WindowLine`] says (ADR 0300), and a divider column at its right while a window is to its
+//! right. A frame too small for all of them
+//! gives up the status row first and the echo area next, so the text keeps a row
 //! as long as there is one. The regions always add up to the frame, and never
 //! overlap. Floating windows go above them and may cover them: [`float_regions`]
 //! places one from the layout, which holds none (ADR 0072).
@@ -35,6 +36,7 @@ use crate::window::{ViewSize, WindowId};
 mod cells;
 pub(crate) mod docks;
 mod float;
+mod regions;
 mod splits;
 pub(crate) use cells::match_cells_at;
 pub(crate) use cells::match_cells_on_row;
@@ -45,6 +47,8 @@ pub(crate) use float::completion_regions;
 pub(crate) use float::{Anchor, at_px};
 pub use float::{Bound, FloatPlace, FloatRegions, MIN_LIST_COLUMNS, Percent, float_regions};
 pub(crate) use float::{buffer_float_regions, float_regions_for};
+pub(crate) use regions::{Hit, Part};
+pub use regions::{WindowLine, WindowRegions};
 pub(crate) use splits::Splits;
 use splits::window_regions;
 pub use splits::{BadTiling, Side, Tiling, TooSmall, Way};
@@ -108,78 +112,6 @@ impl CellRect {
     }
 }
 
-/// The regions of one window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct WindowRegions {
-    /// The columns at the left of the text area, for line numbers (ADR 0097). None wide
-    /// while they are off.
-    pub gutter: CellRect,
-    pub text: CellRect,
-    /// Its bottom row, below its gutter and text.
-    pub modeline: CellRect,
-    /// Its right column, its modeline's row too, while a window is to its right (ADR 0112).
-    pub divider: Option<CellRect>,
-}
-
-impl WindowRegions {
-    /// The gutter and the text area together, where floats centre, so the gutter's width
-    /// never moves one (ADR 0097).
-    pub fn area(&self) -> CellRect {
-        CellRect {
-            column: self.gutter.column,
-            columns: self.gutter.columns + self.text.columns,
-            ..self.text
-        }
-    }
-
-    /// None, for a window the frame has no room for.
-    pub(crate) const EMPTY: Self = Self {
-        gutter: CellRect::EMPTY,
-        text: CellRect::EMPTY,
-        modeline: CellRect::EMPTY,
-        divider: None,
-    };
-
-    /// Whether the frame had room for it: a window it has none for gets empty regions.
-    pub(crate) fn has_cells(&self) -> bool {
-        let outer = self.outer();
-        outer.rows > 0 && outer.columns > 0
-    }
-
-    /// All its cells: its gutter, text, modeline and divider, and the rows it gives the
-    /// windows docked in it, their padding and its footer, which lie between its text and its
-    /// modeline (ADR 0170).
-    pub(crate) fn outer(&self) -> CellRect {
-        CellRect {
-            rows: (self.modeline.row + self.modeline.rows).saturating_sub(self.text.row),
-            columns: self.gutter.columns
-                + self.text.columns
-                + self.divider.map_or(0, |divider| divider.columns),
-            ..self.area()
-        }
-    }
-}
-
-/// Which part of a window a cell is in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum Part {
-    Text,
-    Gutter,
-    Modeline,
-    Divider,
-    /// The rows a docked window has around its text (ADR 0170).
-    Padding,
-    /// The row under the windows docked in it.
-    Footer,
-}
-
-/// A cell of the tiled area: the window and the part of it it is in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct Hit {
-    pub(crate) window: WindowId,
-    pub(crate) part: Part,
-}
-
 /// A frame divided into regions.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FrameLayout {
@@ -196,6 +128,8 @@ pub struct FrameLayout {
     docked_in: Vec<(WindowId, WindowId)>,
     /// The rows docked windows have around their text, and the footers under them (ADR 0170).
     around: docks::Around,
+    /// Where each tiled window's status row goes, kept through layouts (ADR 0300).
+    line: WindowLine,
     /// A cell's height in whole physical pixels, as the host's [`PixelGrid`] has it, at least
     /// 1: a text area's base row's (ADR 0246).
     cell_height: u32,
@@ -250,26 +184,56 @@ impl FrameLayout {
             .map(|(_, regions)| regions)
     }
 
-    /// Where floats go: the tiled area but the modelines on its bottom row, so they centre
-    /// as they did on the one window's gutter and text, whatever the layout (ADR 0112).
+    /// Where floats go: the tiled area but the status rows on its edge, the modelines on its
+    /// bottom row or the headers on its top one (ADR 0300), so they centre as they did on the
+    /// one window's gutter and text, whatever the layout (ADR 0112), and leave those rows in view.
     pub fn tiled(&self) -> CellRect {
         let rows = self.echo.row;
-        let bottom = self
+        let header = self.line == WindowLine::Header;
+        let edge = self
             .windows
             .iter()
             .filter(|(_, regions)| {
                 let outer = regions.outer();
-                outer.rows > 0 && outer.row + outer.rows == rows
+                let on_edge = if header {
+                    outer.row == 0
+                } else {
+                    outer.row + outer.rows == rows
+                };
+                outer.rows > 0 && on_edge
             })
-            .map(|(_, regions)| regions.modeline.rows)
+            .map(|(_, regions)| regions.header.rows)
             .max()
             .unwrap_or(0);
         CellRect {
-            row: 0,
+            row: if header { edge } else { 0 },
             column: 0,
-            rows: rows - bottom,
+            rows: rows - edge,
             columns: self.size.columns,
         }
+    }
+
+    /// Where each tiled window's status row goes (ADR 0300).
+    pub(crate) fn line(&self) -> WindowLine {
+        self.line
+    }
+
+    /// Gives each of `windows` no status row, its gutter and text taking its row, under the
+    /// header layout: the windows that show a page (ADR 0314).
+    pub(crate) fn drop_headers(&mut self, windows: &[WindowId]) {
+        if self.line != WindowLine::Header {
+            return;
+        }
+        for (id, regions) in &mut self.windows {
+            if windows.contains(id) {
+                *regions = regions.headless();
+            }
+        }
+    }
+
+    /// Takes where each tiled window's status row goes, for the next layout (ADR 0300).
+    pub(crate) fn set_line(&mut self, line: WindowLine) {
+        self.line = line;
     }
 
     /// The window and part of it the cell at `row` and `column` is in, or `None` in the echo
@@ -280,7 +244,7 @@ impl FrameLayout {
             let part = [
                 (Part::Text, Some(regions.text)),
                 (Part::Gutter, Some(regions.gutter)),
-                (Part::Modeline, Some(regions.modeline)),
+                (Part::Header, Some(regions.header)),
                 (Part::Divider, regions.divider),
             ]
             .into_iter()
@@ -363,6 +327,7 @@ pub(crate) fn layout(
         docked_in: Vec::new(),
         around: docks::Around::default(),
         echo: CellRect::EMPTY,
+        line: WindowLine::default(),
         cell_height: 1,
         cell_width: 1,
         scaled_cell: [1, 1],
@@ -452,6 +417,11 @@ pub(crate) fn layout_into(
                     .lay_out((rect, false), keep, &gutter, &mut frame.windows);
             }
             None => (frame.windows).extend(area.splits.iter().map(|id| (id, WindowRegions::EMPTY))),
+        }
+    }
+    if frame.line == WindowLine::Header {
+        for (_, regions) in &mut frame.windows {
+            *regions = regions.header_on_top();
         }
     }
     frame.docks_hidden.clear();
@@ -769,7 +739,7 @@ mod tests {
     fn the_modeline_and_the_echo_area_take_the_bottom_rows() {
         let layout = frame(24, 80);
         assert_eq!(only(&layout).text, rect(0, 0, 22, 80));
-        assert_eq!(only(&layout).modeline, rect(22, 0, 1, 80));
+        assert_eq!(only(&layout).header, rect(22, 0, 1, 80));
         assert_eq!(layout.echo, rect(23, 0, 1, 80));
     }
 
@@ -778,7 +748,7 @@ mod tests {
         let rows = |layout: FrameLayout| {
             (
                 only(&layout).text.rows,
-                only(&layout).modeline.rows,
+                only(&layout).header.rows,
                 layout.echo.rows,
             )
         };
@@ -798,7 +768,7 @@ mod tests {
     fn a_very_large_frame_does_not_overflow() {
         let layout = frame(usize::MAX, usize::MAX);
         assert_eq!(only(&layout).text.rows, usize::MAX - 2);
-        assert_eq!(only(&layout).modeline.row, usize::MAX - 2);
+        assert_eq!(only(&layout).header.row, usize::MAX - 2);
         assert_eq!(layout.echo.row, usize::MAX - 1);
         assert_eq!(layout.echo.columns, usize::MAX);
     }
@@ -808,7 +778,7 @@ mod tests {
         let view = ViewSize::default();
         let layout = single(FrameSize::holding(view), 0);
         assert_eq!(only(&layout).text.view_size(), view);
-        assert_eq!(only(&layout).modeline.rows, 1);
+        assert_eq!(only(&layout).header.rows, 1);
         assert_eq!(layout.echo.rows, 1);
     }
 
@@ -927,7 +897,7 @@ mod tests {
         #[test]
         fn prop_regions_add_up_to_the_frame(rows in 0usize..100, columns in 0usize..100) {
             let layout = frame(rows, columns);
-            let (text, modeline, echo) = (only(&layout).text, only(&layout).modeline, layout.echo);
+            let (text, modeline, echo) = (only(&layout).text, only(&layout).header, layout.echo);
             prop_assert_eq!(text.row, 0);
             prop_assert_eq!(modeline.row, text.rows);
             prop_assert_eq!(echo.row, text.rows + modeline.rows);

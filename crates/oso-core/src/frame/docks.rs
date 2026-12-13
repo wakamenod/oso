@@ -1,5 +1,5 @@
-//! Docked windows (ADR 0170): the rows a tiled window gives up at its bottom, above its
-//! modeline, to the windows docked under its buffer, top to bottom.
+//! Docked windows (ADR 0170): the rows a tiled window gives up at its bottom, under its text
+//! and above a modeline (ADR 0300), to the windows docked under its buffer, top to bottom.
 //!
 //! Must not depend on: `editor`; it lays out rectangles for window ids.
 //!
@@ -12,7 +12,7 @@
 //!   padding both its rows or none, then the footer, so that a short host gives up the footer
 //!   first, then the padding.
 //! - A docked window spans the host's gutter and text, its own gutter of the columns it asks
-//!   for at its left; it has no modeline and no divider, and the host's divider runs beside it.
+//!   for at its left; it has no status row and no divider, and the host's divider runs beside it.
 
 use super::{CellRect, FrameLayout, WindowRegions};
 use crate::window::WindowId;
@@ -162,7 +162,7 @@ impl FrameLayout {
         }
     }
 
-    /// The row under what is docked in `host`, above its modeline, from its left edge to its right:
+    /// The row under what is docked in `host`, above a modeline, from its left edge to its right:
     /// none while it has no docks, its buffer no footer ([`Editor::set_footer`]), or the host too
     /// few rows for it.
     ///
@@ -206,23 +206,17 @@ impl FrameLayout {
 /// The regions of a docked window in `area`, its gutter of `gutter` columns at its left.
 fn docked_regions(area: CellRect, gutter: usize) -> WindowRegions {
     let gutter = gutter.min(area.columns);
-    WindowRegions {
-        gutter: CellRect {
+    WindowRegions::bare(
+        CellRect {
             columns: gutter,
             ..area
         },
-        text: CellRect {
+        CellRect {
             column: area.column + gutter,
             columns: area.columns - gutter,
             ..area
         },
-        modeline: CellRect {
-            row: area.row + area.rows,
-            rows: 0,
-            ..area
-        },
-        divider: None,
-    }
+    )
 }
 
 /// The rows each of `asks` gets: its least, then of `extra`, in the order of their ranks, each

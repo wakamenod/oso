@@ -139,23 +139,17 @@ fn peek_regions(columns: usize, rows: usize, gutter: usize) -> WindowRegions {
         rows,
         columns: gutter.saturating_add(columns),
     };
-    WindowRegions {
-        gutter: CellRect {
+    WindowRegions::bare(
+        CellRect {
             columns: gutter,
             ..area
         },
-        text: CellRect {
+        CellRect {
             column: gutter,
             columns,
             ..area
         },
-        modeline: CellRect {
-            row: rows,
-            rows: 0,
-            ..area
-        },
-        divider: None,
-    }
+    )
 }
 
 #[cfg(test)]

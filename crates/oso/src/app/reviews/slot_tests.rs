@@ -66,7 +66,7 @@ fn columns(editor: &Editor, id: WindowId) -> usize {
     let (_, regions) = (editor.frame().windows().iter())
         .find(|(window, _)| *window == id)
         .unwrap();
-    regions.modeline.columns + regions.divider.map_or(0, |divider| divider.columns)
+    regions.header.columns + regions.divider.map_or(0, |divider| divider.columns)
 }
 
 /// The rows window `id` takes, its modeline's too.
@@ -74,7 +74,7 @@ fn rows(editor: &Editor, id: WindowId) -> usize {
     let (_, regions) = (editor.frame().windows().iter())
         .find(|(window, _)| *window == id)
         .unwrap();
-    regions.text.rows + regions.modeline.rows
+    regions.text.rows + regions.header.rows
 }
 
 /// A buffer standing for a session's terminal.

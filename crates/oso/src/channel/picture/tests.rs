@@ -142,7 +142,7 @@ fn the_modelines_and_the_echo_area_are_never_drawn() {
     let editor = beside(|editor| editor.add_buffer(Buffer::from_text("b.txt", "b")));
     let plan = plan(&editor, grid(), SURFACE, None).unwrap();
     for ((_, regions), shown) in editor.frame().windows().iter().zip(&plan.shown) {
-        assert!(shown.intersection(on_surface(regions.modeline)).is_none());
+        assert!(shown.intersection(on_surface(regions.header)).is_none());
         if let Some(divider) = regions.divider {
             assert!(shown.intersection(on_surface(divider)).is_none());
         }

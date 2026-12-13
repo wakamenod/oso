@@ -89,6 +89,12 @@ top rows take clicks as any other row does
   side windows draw no divider line; the column stays and a drag there still resizes. Until
   the gaps are pixels of their own (ADR 0298, PR 3), stacked windows' edges meet on the cells'
   boundary.
+- With `[ui] window_line = "header"` (ADR 0300, PR 1; the default is still `"modeline"`),
+  each window's status row is its first row, `WindowRegions::header`, above its gutter and
+  text, and docked windows lie under the host's text. Stacked windows are parted by the lower
+  one's header. A window that shows a page has none, its text taking the row (ADR 0314).
+  `FrameLayout::tiled`, where floats go, then leaves the top row's headers out instead of
+  the bottom row's modelines.
 - With two windows or more, each window not in use has its text, gutter, sign column,
   placeholder, footer, pictures and modeline dimmed `[ui] inactive_dim` of the way toward their
   paper, 0.12 by default (ADR 0298). In use are the selected window, or the one beneath a

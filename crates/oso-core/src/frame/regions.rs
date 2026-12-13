@@ -1,0 +1,165 @@
+//! A window's regions, and where its status row goes (ADR 0057, ADR 0112, ADR 0300).
+//!
+//! Must not depend on: `editor`, `command`, or any GPU or window-system type.
+
+use super::CellRect;
+use crate::window::WindowId;
+
+/// Where each tiled window's status row goes (ADR 0300): `[ui] window_line`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum WindowLine {
+    /// Its first row, above its gutter and text: the pane header.
+    Header,
+    /// Its last row, below its text and its docks: the modeline, as oso had it first. The
+    /// default until the header is drawn as one (ADR 0300, PR 3).
+    #[default]
+    Modeline,
+}
+
+/// The regions of one window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct WindowRegions {
+    /// The columns at the left of the text area, for line numbers (ADR 0097). None wide
+    /// while they are off.
+    pub gutter: CellRect,
+    pub text: CellRect,
+    /// Its status row, as wide as its gutter and text: its first row under
+    /// [`WindowLine::Header`], its last under [`WindowLine::Modeline`] (ADR 0300). None for a
+    /// docked window, or one too short for it.
+    pub header: CellRect,
+    /// Its right column, its status row's too, while a window is to its right (ADR 0112).
+    pub divider: Option<CellRect>,
+    /// All its cells, as [`Self::outer`] says.
+    pub(crate) outer: CellRect,
+}
+
+impl WindowRegions {
+    /// The gutter and the text area together, where floats centre, so the gutter's width
+    /// never moves one (ADR 0097).
+    pub fn area(&self) -> CellRect {
+        CellRect {
+            column: self.gutter.column,
+            columns: self.gutter.columns + self.text.columns,
+            ..self.text
+        }
+    }
+
+    /// None, for a window the frame has no room for.
+    pub(crate) const EMPTY: Self = Self {
+        gutter: CellRect::EMPTY,
+        text: CellRect::EMPTY,
+        header: CellRect::EMPTY,
+        divider: None,
+        outer: CellRect::EMPTY,
+    };
+
+    /// Regions of `gutter` and `text` alone, which are all its cells: a float's, or a docked
+    /// window's.
+    pub(crate) fn bare(gutter: CellRect, text: CellRect) -> Self {
+        Self {
+            gutter,
+            text,
+            header: CellRect::EMPTY,
+            divider: None,
+            outer: CellRect {
+                column: gutter.column,
+                columns: gutter.columns + text.columns,
+                ..text
+            },
+        }
+    }
+
+    /// Whether the frame had room for it: a window it has none for gets empty regions.
+    pub(crate) fn has_cells(&self) -> bool {
+        self.outer.rows > 0 && self.outer.columns > 0
+    }
+
+    /// All its cells: its status row, gutter, text and divider, and the rows it gives the
+    /// windows docked in it, their padding and its footer, which lie under its text
+    /// (ADR 0170).
+    pub fn outer(&self) -> CellRect {
+        self.outer
+    }
+
+    /// Its gutter and text, with the docks and footer under them (ADR 0170): all its cells but
+    /// its status row and divider.
+    pub fn body(&self) -> CellRect {
+        let outer = self.outer;
+        let below = self.header.rows > 0 && self.header.row >= self.text.row;
+        let bottom = if below {
+            self.header.row
+        } else {
+            outer.row + outer.rows
+        };
+        CellRect {
+            row: self.text.row,
+            column: self.gutter.column,
+            rows: bottom.saturating_sub(self.text.row),
+            columns: self.gutter.columns + self.text.columns,
+        }
+    }
+
+    /// The same regions with the status row on top: the first row is the header, and the
+    /// gutter and text start under it (ADR 0300).
+    pub(crate) fn header_on_top(self) -> Self {
+        let rows = self.header.rows;
+        let down = |rect: CellRect| CellRect {
+            row: rect.row + rows,
+            ..rect
+        };
+        Self {
+            gutter: down(self.gutter),
+            text: down(self.text),
+            header: CellRect {
+                row: self.outer.row,
+                ..self.header
+            },
+            ..self
+        }
+    }
+}
+
+impl WindowRegions {
+    /// The same header-on-top regions with no status row: the gutter and text take its row,
+    /// as a page's window has them under the header layout (ADR 0300, ADR 0314).
+    pub(crate) fn headless(self) -> Self {
+        let up = |rect: CellRect| CellRect {
+            row: self.outer.row,
+            rows: rect.rows + self.header.rows,
+            ..rect
+        };
+        Self {
+            gutter: up(self.gutter),
+            text: up(self.text),
+            header: CellRect {
+                rows: 0,
+                ..self.header
+            },
+            ..self
+        }
+    }
+}
+
+/// Which part of a window a cell is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Part {
+    Text,
+    Gutter,
+    /// Its status row: its header, or its modeline (ADR 0300).
+    Header,
+    Divider,
+    /// The rows a docked window has around its text (ADR 0170).
+    Padding,
+    /// The row under the windows docked in it.
+    Footer,
+}
+
+/// A cell of the tiled area: the window and the part of it it is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Hit {
+    pub(crate) window: WindowId,
+    pub(crate) part: Part,
+}
+
+#[cfg(test)]
+mod tests;

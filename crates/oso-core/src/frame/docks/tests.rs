@@ -59,12 +59,12 @@ fn rows(frame: &FrameLayout, id: u64) -> usize {
 #[test]
 fn docks_take_rows_from_the_hosts_bottom_above_its_modeline() {
     let mut frame = host(30);
-    let modeline = frame.regions(HOST).unwrap().modeline;
+    let modeline = frame.regions(HOST).unwrap().header;
     assert!(frame.dock(HOST, &asks(1, 5, 3), false));
     let host = *frame.regions(HOST).unwrap();
     assert_eq!(host.text.rows, 30 - 9);
     assert_eq!(
-        host.modeline, modeline,
+        host.header, modeline,
         "the modeline stays the host's last row"
     );
     let ids: Vec<u64> = frame.windows().iter().map(|(id, _)| id.get()).collect();
@@ -77,7 +77,7 @@ fn docks_take_rows_from_the_hosts_bottom_above_its_modeline() {
         composer.text.columns + 2,
         host.gutter.columns + host.text.columns
     );
-    assert_eq!(composer.modeline.rows, 0);
+    assert_eq!(composer.header.rows, 0);
     assert!(frame.docks_hidden().is_empty());
 }
 
@@ -113,7 +113,7 @@ fn padded(strip: usize, card: usize, composer: usize) -> [DockAsk; 3] {
 #[test]
 fn a_padded_dock_has_a_row_above_and_below_its_text_and_the_footer_is_under_all() {
     let mut frame = host(30);
-    let modeline = frame.regions(HOST).unwrap().modeline;
+    let modeline = frame.regions(HOST).unwrap().header;
     assert!(frame.dock(HOST, &padded(1, 0, 1), true));
     let host = *frame.regions(HOST).unwrap();
     assert_eq!(host.text.rows, 30 - 5, "a strip, and four for the composer");

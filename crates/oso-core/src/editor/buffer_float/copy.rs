@@ -98,19 +98,14 @@ impl Editor {
     }
 
     /// The regions of the buffer float's window `id` while it shows a terminal's copy: its text
-    /// area alone, no gutter, modeline or divider (ADR 0268).
+    /// area alone, no gutter, status row or divider (ADR 0268).
     pub(in crate::editor) fn copy_float_regions(&self, id: WindowId) -> Option<WindowRegions> {
         let float = self.buffer_float.as_ref()?;
         if float.shows != Shows::TerminalCopy || float.window != id {
             return None;
         }
         let text = buffer_float_regions(&self.frame, float.place).inner;
-        Some(WindowRegions {
-            gutter: CellRect { columns: 0, ..text },
-            text,
-            modeline: CellRect::EMPTY,
-            divider: None,
-        })
+        Some(WindowRegions::bare(CellRect { columns: 0, ..text }, text))
     }
 
     /// What the tiled window `beneath` shows, for a copy's float, which closes once it shows

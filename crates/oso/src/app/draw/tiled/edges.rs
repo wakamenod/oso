@@ -1,5 +1,5 @@
 //! Each tiled window's card edge (ADR 0298): a rounded outline just outside its cells, its
-//! gutter, text, docks, footer and modeline together, in [`Layer::EDGE`]. A docked window is
+//! gutter, text, docks, footer and status row together, in [`Layer::EDGE`]. A docked window is
 //! inside its host's card and has none of its own.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
@@ -56,23 +56,16 @@ pub(in crate::app::draw) fn push_edges(editor: &Editor, looks: Looks, list: &mut
     }
 }
 
-/// The cells a window's card holds: the smallest rectangle around its gutter, text and
-/// modeline, and with them the docks and footer between. `None` for a window with no cells.
+/// The cells a window's card holds: its status row, gutter and text, and with them the docks
+/// and footer under its text; its divider apart. `None` for a window with no cells.
 fn outer(regions: &WindowRegions) -> Option<CellRect> {
-    let parts = [regions.gutter, regions.text, regions.modeline];
-    let mut parts = parts.into_iter().filter(|r| r.rows > 0 && r.columns > 0);
-    let first = parts.next()?;
-    let edges = |r: CellRect| (r.row, r.column, r.row + r.rows, r.column + r.columns);
-    let (top, left, bottom, right) = parts.fold(edges(first), |(t, l, b, r), part| {
-        let (pt, pl, pb, pr) = edges(part);
-        (t.min(pt), l.min(pl), b.max(pb), r.max(pr))
-    });
-    Some(CellRect {
-        row: top,
-        column: left,
-        rows: bottom - top,
-        columns: right - left,
-    })
+    let outer = regions.outer();
+    let divider = regions.divider.map_or(0, |divider| divider.columns);
+    let card = CellRect {
+        columns: outer.columns.saturating_sub(divider),
+        ..outer
+    };
+    (card.rows > 0 && card.columns > 0).then_some(card)
 }
 
 #[cfg(test)]
@@ -163,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn a_card_holds_its_window_s_gutter_text_and_modeline() {
+    fn a_card_holds_its_window_s_gutter_text_and_status_row() {
         let editor = editor(80);
         let id = editor.window().id();
         let regions = *editor.frame().regions(id).unwrap();
@@ -177,7 +170,7 @@ mod tests {
         assert_eq!(edge.region.column, gutter.column.min(regions.text.column));
         assert_eq!(
             edge.region.row + edge.region.rows,
-            regions.modeline.row + regions.modeline.rows
+            regions.header.row + regions.header.rows
         );
         assert_eq!(
             edge.region.column + edge.region.columns,

@@ -7,7 +7,8 @@
 use super::super::{CellRect, FrameSize, WindowRegions, fitting_gutter};
 
 /// A window's regions in `area`: a divider at its right while a window is to its right, its
-/// modeline at its bottom, and its gutter at the left of the text while the text keeps a
+/// status row at its bottom, which the frame moves to its top for a header (ADR 0300), and its
+/// gutter at the left of the text while the text keeps a
 /// column. A window that has all the tiled area lays out as the one window always has
 /// (ADR 0057).
 pub(in crate::frame) fn window_regions(
@@ -21,8 +22,8 @@ pub(in crate::frame) fn window_regions(
         ..area
     });
     let columns = area.columns - usize::from(divider.is_some());
-    let modeline_rows = area.rows.saturating_sub(1).min(1);
-    let text_rows = area.rows - modeline_rows;
+    let header_rows = area.rows.saturating_sub(1).min(1);
+    let text_rows = area.rows - header_rows;
     let gutter = fitting_gutter(
         FrameSize {
             rows: area.rows,
@@ -44,13 +45,14 @@ pub(in crate::frame) fn window_regions(
             columns: columns - gutter,
             ..text
         },
-        modeline: CellRect {
+        header: CellRect {
             row: area.row + text_rows,
-            rows: modeline_rows,
+            rows: header_rows,
             columns,
             ..area
         },
         divider,
+        outer: area,
     }
 }
 

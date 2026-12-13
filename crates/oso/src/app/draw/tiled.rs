@@ -405,7 +405,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
         let content = modeline_content(modeline, drawn.looks.marks_as_text);
         list.push(pane(
             pane_id(*id, Part::Modeline),
-            regions.modeline,
+            regions.header,
             Some(face),
             content,
         ));

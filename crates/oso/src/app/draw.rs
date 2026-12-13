@@ -1066,12 +1066,39 @@ mod tests {
                 assert_eq!(layout.windows(), [(editor.window().id(), window)]);
                 assert_eq!(
                     regions,
-                    [window.text, window.gutter, window.modeline, layout.echo]
+                    [window.text, window.gutter, window.header, layout.echo]
                 );
                 let ids: Vec<_> = panes.iter().map(|pane| pane.id).collect();
                 // The first window's text, gutter and modeline, then the echo area.
                 assert_eq!(ids, [PaneId(16), PaneId(17), PaneId(18), ECHO]);
                 assert!(panes.iter().all(|pane| pane.layer == Layer::TILED));
+            },
+        );
+    }
+
+    #[test]
+    fn with_headers_the_status_pane_is_the_window_s_first_row() {
+        let mut editor = Editor::default();
+        editor.set_frame_size(FrameSize {
+            rows: 24,
+            columns: 80,
+        });
+        editor.set_window_line(oso_core::frame::WindowLine::Header);
+        with_panes(
+            &editor,
+            &statuses(&editor),
+            &mut Cells::default(),
+            |panes| {
+                let at = |id| {
+                    panes
+                        .iter()
+                        .find(|pane| pane.id == PaneId(id))
+                        .unwrap()
+                        .region
+                };
+                // The text, then the status row, which is the modeline's pane at the top.
+                assert_eq!((at(16).row, at(16).rows), (1, 22));
+                assert_eq!((at(18).row, at(18).rows, at(18).columns), (0, 1, 80));
             },
         );
     }

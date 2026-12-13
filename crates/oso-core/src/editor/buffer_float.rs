@@ -313,12 +313,7 @@ impl Editor {
         }
         let text = self.buffer_float_layout()?.inner;
         let window = self.window_by_id(id)?;
-        let regions = WindowRegions {
-            gutter: CellRect { columns: 0, ..text },
-            text,
-            modeline: CellRect::EMPTY,
-            divider: None,
-        };
+        let regions = WindowRegions::bare(CellRect { columns: 0, ..text }, text);
         Some((window, self.shown(window), regions))
     }
 

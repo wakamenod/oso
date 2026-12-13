@@ -104,7 +104,7 @@ mod tests {
 
     /// The area window's modeline's columns, which move with its width.
     fn columns(editor: &Editor, id: oso_core::window::WindowId) -> usize {
-        editor.frame().regions(id).unwrap().modeline.columns
+        editor.frame().regions(id).unwrap().header.columns
     }
 
     #[test]

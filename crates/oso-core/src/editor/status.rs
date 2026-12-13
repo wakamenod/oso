@@ -353,9 +353,7 @@ impl Editor {
             }
             // Read-only, as nothing of it can be changed here, its name cut to leave the state.
             status.name.push_str(marker_read_only());
-            let columns = self
-                .regions(id)
-                .map_or(0, |regions| regions.modeline.columns);
+            let columns = self.regions(id).map_or(0, |regions| regions.header.columns);
             let cells = columns.saturating_sub(NOT_OPEN_CELLS);
             // Cut with the marker's space, as `push_name` cuts.
             push_cut_from(&mut status.name, 0, name, marker_read_only().len() + cells);
@@ -474,11 +472,11 @@ impl Editor {
             + status.lsp_counts.len()
             + status.waits.len()
             + text_cells(&status.state);
-        let columns = regions.modeline.columns;
+        let columns = regions.header.columns;
         let cells = name_cells(status, named, note, others, columns);
         push_name(&mut status.name, named, marker, cells);
 
-        status.warnings_on_echo_row = regions.modeline.rows == 0 && window.docked().is_none();
+        status.warnings_on_echo_row = regions.header.rows == 0 && window.docked().is_none();
         self.echo_into(status);
         status.messages_in_view =
             (window.buffer() == self.messages_buffer).then(|| buffer.revision());
@@ -528,15 +526,15 @@ impl Editor {
             return true;
         }
         let covered =
-            (self.regions(tiled)).is_some_and(|regions| self.prompt_covers(regions.modeline));
+            (self.regions(tiled)).is_some_and(|regions| self.prompt_covers(regions.header));
         let bottom = self
             .frame
             .windows()
             .iter()
-            .filter(|(_, regions)| regions.modeline.rows > 0 && regions.modeline.columns > 0)
+            .filter(|(_, regions)| regions.header.rows > 0 && regions.header.columns > 0)
             .min_by_key(|(_, regions)| {
-                let modeline = regions.modeline;
-                (std::cmp::Reverse(modeline.row), modeline.column)
+                let header = regions.header;
+                (std::cmp::Reverse(header.row), header.column)
             });
         covered && bottom.is_some_and(|(bottom, _)| *bottom == id)
     }

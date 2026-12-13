@@ -1,8 +1,10 @@
 //! The tests of `[ui]` in [`parse`](super::parse): `marks`' two values, and what is reported of
 //! a bad one (ADR 0231); `unfocused_translucency`'s range (ADR 0257) and `inactive_dim`'s
-//! (ADR 0298), and `pane_cards`' switch.
+//! (ADR 0298), and `pane_cards`' switch; `window_line`'s two values (ADR 0300).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
+
+use oso_core::frame::WindowLine;
 
 use super::Ui;
 use super::tests::{Fixture, messages};
@@ -153,5 +155,26 @@ fn ui_pane_cards_takes_true_or_false() {
     assert_eq!(
         messages(&bad),
         ["2:14: [ui] pane_cards takes true or false, not a string"]
+    );
+}
+
+#[test]
+fn ui_window_line_is_header_or_modeline() {
+    let f = Fixture::new();
+    let line = |text: &str| f.parse(text).settings.ui.window_line;
+    assert_eq!(line("[ui]\n"), None);
+    assert_eq!(
+        line("[ui]\nwindow_line = \"header\"\n"),
+        Some(WindowLine::Header)
+    );
+    assert_eq!(
+        line("[ui]\nwindow_line = \"modeline\"\n"),
+        Some(WindowLine::Modeline)
+    );
+    let bad = f.parse("[ui]\nwindow_line = \"top\"\n");
+    assert_eq!(bad.settings.ui.window_line, None);
+    assert_eq!(
+        messages(&bad),
+        [r#"2:15: [ui] window_line takes "header" or "modeline", not "top""#]
     );
 }

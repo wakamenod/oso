@@ -114,11 +114,11 @@ fn write(editor: &Editor, menu: Option<&str>, terminal: ScreenOf<'_>, out: &mut 
     floats(editor, menu, out);
 }
 
-/// A window's line: its id, whether it is selected or docked, and its cells, its modeline's
-/// row among them.
+/// A window's line: its id, whether it is selected or docked, and its cells from its text's top
+/// to its bottom, a modeline's row among them (ADR 0300).
 fn header(editor: &Editor, (window, regions): (&Window, &WindowRegions), selected: bool) -> String {
     let area = regions.area();
-    let bottom = regions.modeline.row + regions.modeline.rows;
+    let bottom = regions.outer().row + regions.outer().rows;
     let mut line = format!("window {}", window.id().get());
     if selected {
         line.push_str(" [selected]");

@@ -321,7 +321,7 @@ fn check_window(
         );
     }
     if multiple && tiled >= 2 {
-        prop_assert_eq!(regions.modeline.rows, 1);
+        prop_assert_eq!(regions.header.rows, 1);
     }
     // The window past each edge, as `hit` finds it, is the neighbour there: in the tiled
     // area, the owner `hit` was found to give.

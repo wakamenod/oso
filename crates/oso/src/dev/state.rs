@@ -419,13 +419,14 @@ fn window_state(
     state
 }
 
-/// A window's cells from its text's top to its modeline's bottom, its docks' rows too (ADR 0170).
+/// A window's cells from its text's top to its bottom, its docks' rows too (ADR 0170), and a
+/// modeline's (ADR 0300).
 fn area_state(regions: &oso_core::frame::WindowRegions) -> Value {
     let area = regions.area();
     json!({
         "row": area.row,
         "column": area.column,
-        "rows": (regions.modeline.row + regions.modeline.rows).saturating_sub(area.row),
+        "rows": (regions.outer().row + regions.outer().rows).saturating_sub(area.row),
         "columns": area.columns,
     })
 }

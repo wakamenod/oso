@@ -54,7 +54,7 @@ fn a_split_below_halves_the_rows_the_new_window_taking_the_smaller_half() {
     assert_eq!(outer(&frame, A), rect(0, 0, 21, 80));
     assert_eq!(outer(&frame, B), rect(21, 0, 20, 80));
     let a = frame.regions(A).unwrap();
-    assert_eq!((a.text.rows, a.modeline.row), (20, 20));
+    assert_eq!((a.text.rows, a.header.row), (20, 20));
     assert_eq!(a.divider, None);
     assert_eq!(frame.echo, rect(41, 0, 1, 80));
     assert_eq!(splits.iter().collect::<Vec<_>>(), [A, B]);
@@ -67,7 +67,7 @@ fn a_split_right_gives_the_left_window_a_divider() {
     let a = frame.regions(A).unwrap();
     assert_eq!(outer(&frame, A), rect(0, 0, 40, 41));
     assert_eq!(a.divider, Some(rect(0, 40, 40, 1)));
-    assert_eq!((a.text.columns, a.modeline.columns), (40, 40));
+    assert_eq!((a.text.columns, a.header.columns), (40, 40));
     let b = frame.regions(B).unwrap();
     assert_eq!(b.divider, None);
     assert_eq!(b.text, rect(0, 41, 39, 40));
@@ -256,7 +256,7 @@ fn a_frame_too_small_for_every_window_drops_the_last_but_never_the_kept() {
     // One row: the kept window alone, with no modeline.
     let one = layout(size(2, 81), &splits, B, |_| 0);
     assert_eq!([A, B, C].map(|w| outer(&one, w).rows), [0, 1, 0]);
-    assert_eq!(one.regions(B).unwrap().modeline.rows, 0);
+    assert_eq!(one.regions(B).unwrap().header.rows, 0);
     // And they come back.
     assert_eq!(outer(&lay(&splits, 41, 81), C).rows, 10);
 }
@@ -309,7 +309,7 @@ fn a_cell_is_in_a_window_part_and_a_window_has_neighbours() {
             part: Part::Text
         })
     );
-    assert_eq!(hit(39, 0).map(|h| h.part), Some(Part::Modeline));
+    assert_eq!(hit(39, 0).map(|h| h.part), Some(Part::Header));
     assert_eq!(hit(5, 40).map(|h| h.part), Some(Part::Divider));
     assert_eq!(hit(5, 41).map(|h| h.window), Some(B));
     assert_eq!(hit(25, 41).map(|h| h.window), Some(C));
