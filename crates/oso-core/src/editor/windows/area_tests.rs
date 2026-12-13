@@ -154,9 +154,8 @@ fn delete_window_in_the_area_hides_it_on_its_last_window() {
     editor.select_window(b);
     editor.delete_window().unwrap();
     assert_eq!(editor.area_windows(), [a]);
-    assert_eq!(selected(&editor), first, "the tree's window selected last");
+    assert_eq!(selected(&editor), a, "the selection stays in the area");
     assert_eq!(rows(&editor, a), 39);
-    editor.select_window(a);
     editor.delete_window().unwrap();
     assert!(!editor.area_shown());
     assert_eq!(selected(&editor), first);

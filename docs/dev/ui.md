@@ -54,7 +54,8 @@ top rows take clicks as any other row does
   selection stays, but a page's new window and `browser-open`'s page are selected. The area
   shows pages only: `C-x b` or `C-x C-f` of anything else there shows it in the window selected
   last outside the area and selects it. `C-x o` and `windmove` reach it, `C-x 1` outside it
-  keeps it, `C-x 0` closes a page's window and on the last hides the area. `C-x 2` and `C-x 3`
+  keeps it, `C-x 0` closes a page's window and selects another of the area's (amended
+  2026-12-13), and on the last hides the area. `C-x 2` and `C-x 3`
   in it split its window inside the area, as in the tree, and `C-x 1` there makes the window the
   area's only one, the windows outside left alone (ADR 0234, amended 2026-12-07); a new page
   still goes below them all, across the area's width. A killed page's windows there close. A frame too narrow for its 24
