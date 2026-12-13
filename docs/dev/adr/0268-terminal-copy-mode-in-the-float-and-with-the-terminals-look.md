@@ -1,6 +1,6 @@
 # 0268. Terminal copy mode in the float, and with the terminal's look
 
-- Status: Accepted (the author, 2026-12-11, through the orchestrator, each choice as recommended)
+- Status: Accepted (the author, 2026-12-11, through the orchestrator, each choice as recommended); amended by 0297
 - Date: 2026-12-11
 
 ## Context

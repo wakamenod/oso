@@ -2037,9 +2037,10 @@ impl core::fmt::Debug for oso_core::editor::FilePreviewRead
 pub fn oso_core::editor::FilePreviewRead::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum oso_core::editor::FloatAsk
 pub oso_core::editor::FloatAsk::CyclePosition
-pub oso_core::editor::FloatAsk::Toggle
-pub oso_core::editor::FloatAsk::ToggleCd
-pub oso_core::editor::FloatAsk::WindowToggle
+pub oso_core::editor::FloatAsk::Show(alloc::string::String)
+pub oso_core::editor::FloatAsk::Toggle(core::option::Option<alloc::string::String>)
+pub oso_core::editor::FloatAsk::ToggleCd(core::option::Option<alloc::string::String>)
+pub oso_core::editor::FloatAsk::WindowToggle(core::option::Option<alloc::string::String>)
 impl core::clone::Clone for oso_core::editor::FloatAsk
 pub fn oso_core::editor::FloatAsk::clone(&self) -> oso_core::editor::FloatAsk
 impl core::cmp::Eq for oso_core::editor::FloatAsk
@@ -2047,7 +2048,6 @@ impl core::cmp::PartialEq for oso_core::editor::FloatAsk
 pub fn oso_core::editor::FloatAsk::eq(&self, &oso_core::editor::FloatAsk) -> bool
 impl core::fmt::Debug for oso_core::editor::FloatAsk
 pub fn oso_core::editor::FloatAsk::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for oso_core::editor::FloatAsk
 impl core::marker::StructuralPartialEq for oso_core::editor::FloatAsk
 pub enum oso_core::editor::FloatRefused
 pub oso_core::editor::FloatRefused::NoBuffer

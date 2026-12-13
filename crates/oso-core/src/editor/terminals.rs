@@ -63,20 +63,24 @@ pub enum CopyAt {
     NewestLink,
 }
 
-/// What a command asks of the floating terminal (ADR 0202).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a command asks of the floating terminals (ADR 0202, ADR 0297).
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FloatAsk {
-    /// `terminal-float-toggle`: show it, starting its shell the first time, or hide it.
-    Toggle,
+    /// `terminal-float-toggle`: hide the floating terminal that shows, or show one, starting
+    /// its shell the first time, and asking which one while several are hidden. With a name,
+    /// from `C-u`, always start a new one by that name, the next free number if it is empty.
+    Toggle(Option<String>),
     /// `terminal-float-cycle-position`: top, then the center, then the bottom, then the top
     /// again, moving it at once while it shows.
     CyclePosition,
     /// `terminal-float-toggle-cd`: as [`FloatAsk::Toggle`], and once shown, `cd` to the
     /// directory of the buffer it was shown from.
-    ToggleCd,
-    /// `terminal-float-window-toggle`: the same terminal in a window split below the whole
-    /// frame, or that window deleted.
-    WindowToggle,
+    ToggleCd(Option<String>),
+    /// `terminal-float-window-toggle`: as [`FloatAsk::Toggle`], in a window split below the
+    /// whole frame, or that window deleted.
+    WindowToggle(Option<String>),
+    /// `terminal-float-find`: show the floating terminal of this name, as the prompt lists it.
+    Show(String),
 }
 
 impl Editor {

@@ -59,8 +59,8 @@ pub(crate) struct Hosted {
     /// `Buffer::hosts_session`'s opposite: a carried `claude` whose session did not come back
     /// is neither.
     pub person_shell: bool,
-    /// It is the floating terminal's (ADR 0202), which `terminal` never switches to, and
-    /// whose buffer goes once its program ends.
+    /// It is a floating terminal's (ADR 0202, ADR 0297), which `terminal` never switches to,
+    /// and whose buffer goes once its program ends.
     pub float: bool,
     /// What OSC 133's marks say of its prompt, for the floating terminal's `cd` (ADR 0202).
     pub prompt: PromptMarks,
@@ -247,7 +247,7 @@ impl Terminals {
         hosted
     }
 
-    /// Adds the floating terminal's, which runs the person's shell but which `terminal` never
+    /// Adds a floating terminal's, which runs the person's shell but which `terminal` never
     /// switches to (ADR 0202).
     pub(crate) fn add_float(&mut self, buffer: BufferId) -> &mut Hosted {
         let hosted = self.add_shell(buffer);
@@ -262,11 +262,20 @@ impl Terminals {
             .map(|hosted| &hosted.copy_looks.runs[..])
     }
 
-    /// The floating terminal's buffer, while it has one (ADR 0202).
-    pub(crate) fn float(&self) -> Option<BufferId> {
-        (self.map.iter())
-            .find(|(_, hosted)| hosted.float)
+    /// The floating terminals' buffers, in the order they were made (ADR 0297): a buffer's id
+    /// grows with each one made, and a restart makes them again in the same order.
+    pub(crate) fn floats(&self) -> Vec<BufferId> {
+        let mut floats: Vec<BufferId> = (self.map.iter())
+            .filter(|(_, hosted)| hosted.float)
             .map(|(id, _)| *id)
+            .collect();
+        floats.sort_unstable();
+        floats
+    }
+
+    /// Whether `buffer` is a floating terminal's (ADR 0202).
+    pub(crate) fn is_float(&self, buffer: BufferId) -> bool {
+        self.map.get(&buffer).is_some_and(|hosted| hosted.float)
     }
 
     /// Starts `buffer`'s terminal over, with an empty screen and no program yet, keeping the
@@ -653,8 +662,21 @@ mod tests {
         let window = Editor::default().window().id();
         terminals.selected(b, window);
         assert_eq!(terminals.last_shell(), Some(a));
-        assert_eq!(terminals.float(), Some(b));
+        assert_eq!(terminals.floats(), [b]);
+        assert!(terminals.is_float(b) && !terminals.is_float(a));
         assert!(terminals.get(b).unwrap().person_shell);
+    }
+
+    #[test]
+    fn the_floating_terminals_go_in_the_order_they_were_made() {
+        let (a, b) = ids();
+        let mut terminals = Terminals::default();
+        // Added the other way round, as a map holds them in no order.
+        terminals.add_float(b);
+        terminals.add_float(a);
+        let mut made = [a, b];
+        made.sort_unstable();
+        assert_eq!(terminals.floats(), made);
     }
 
     #[test]

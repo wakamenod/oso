@@ -58,15 +58,24 @@ fn c_backtick_asks_for_the_floating_terminal_from_a_file_or_a_terminal() {
     let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", ""));
     let mut dispatcher = Dispatcher::new();
     send(&mut dispatcher, &mut editor, "C-`");
-    assert_eq!(float_asks(&mut dispatcher, &mut editor), [FloatAsk::Toggle]);
+    assert_eq!(
+        float_asks(&mut dispatcher, &mut editor),
+        [FloatAsk::Toggle(None)]
+    );
     let (mut dispatcher, mut editor) = in_terminal();
     send(&mut dispatcher, &mut editor, "C-`");
     assert!(sent(&mut dispatcher, &mut editor).is_empty());
-    assert_eq!(float_asks(&mut dispatcher, &mut editor), [FloatAsk::Toggle]);
+    assert_eq!(
+        float_asks(&mut dispatcher, &mut editor),
+        [FloatAsk::Toggle(None)]
+    );
     // In char mode too, so that it always hides.
     send(&mut dispatcher, &mut editor, "C-c M-d C-`");
     assert!(sent(&mut dispatcher, &mut editor).is_empty());
-    assert_eq!(float_asks(&mut dispatcher, &mut editor), [FloatAsk::Toggle]);
+    assert_eq!(
+        float_asks(&mut dispatcher, &mut editor),
+        [FloatAsk::Toggle(None)]
+    );
 }
 
 #[test]
@@ -85,7 +94,10 @@ fn in_the_float_keys_go_to_its_program_and_c_backtick_and_c_m_p_are_oso_s() {
         [FloatAsk::CyclePosition]
     );
     send(&mut dispatcher, &mut editor, "C-`");
-    assert_eq!(float_asks(&mut dispatcher, &mut editor), [FloatAsk::Toggle]);
+    assert_eq!(
+        float_asks(&mut dispatcher, &mut editor),
+        [FloatAsk::Toggle(None)]
+    );
     // Only the host closes it.
     assert_eq!(editor.buffer_float(), Some(terminal));
 }
@@ -134,7 +146,10 @@ fn a_replay_waits_for_the_host_to_show_or_hide_the_float_before_its_next_key() {
     assert!(dispatcher.host_asked());
     assert!(editor.macro_replaying());
     assert_eq!(editor.buffer(file).unwrap().text().to_string(), before);
-    assert_eq!(float_asks(&mut dispatcher, &mut editor), [FloatAsk::Toggle]);
+    assert_eq!(
+        float_asks(&mut dispatcher, &mut editor),
+        [FloatAsk::Toggle(None)]
+    );
     assert!(!dispatcher.host_asked(), "the host took it");
     // The host showed the float: `a` goes to its program, not into the file.
     editor.open_terminal_float(terminal, CENTRE).unwrap();
@@ -152,18 +167,18 @@ fn c_tilde_and_c_m_backtick_ask_for_the_floating_terminal_in_and_out_of_it() {
     assert!(sent(&mut dispatcher, &mut editor).is_empty());
     assert_eq!(
         float_asks(&mut dispatcher, &mut editor),
-        [FloatAsk::ToggleCd, FloatAsk::WindowToggle]
+        [FloatAsk::ToggleCd(None), FloatAsk::WindowToggle(None)]
     );
     let (mut dispatcher, mut editor, terminal) = in_float();
     send(&mut dispatcher, &mut editor, "C-~");
     assert_eq!(
         float_asks(&mut dispatcher, &mut editor),
-        [FloatAsk::ToggleCd]
+        [FloatAsk::ToggleCd(None)]
     );
     send(&mut dispatcher, &mut editor, "C-M-`");
     assert_eq!(
         float_asks(&mut dispatcher, &mut editor),
-        [FloatAsk::WindowToggle]
+        [FloatAsk::WindowToggle(None)]
     );
     assert!(sent(&mut dispatcher, &mut editor).is_empty());
     assert_eq!(editor.buffer_float(), Some(terminal), "the host hides it");
@@ -193,4 +208,87 @@ fn text_and_an_input_method_s_commit_in_the_float_go_to_its_program_and_keep_it(
     );
     assert_eq!(editor.buffer_float(), Some(terminal), "still open");
     assert_eq!(editor.buffer(file).unwrap().text().to_string(), before);
+}
+
+#[test]
+fn c_u_on_each_key_asks_a_new_floating_terminal_s_name_offering_the_next_number() {
+    for (key, made) in [
+        ("C-`", FloatAsk::Toggle as fn(Option<String>) -> FloatAsk),
+        ("C-~", FloatAsk::ToggleCd),
+        ("C-M-`", FloatAsk::WindowToggle),
+    ] {
+        let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", ""));
+        editor.add_terminal_buffer("*float-terminal*");
+        let mut dispatcher = Dispatcher::new();
+        send(&mut dispatcher, &mut editor, &format!("C-u {key}"));
+        let label = editor.prompt().map(|prompt| prompt.label().to_owned());
+        assert_eq!(
+            label.as_deref(),
+            Some("New floating terminal (default 2): "),
+            "{key}"
+        );
+        // `RET` takes the number offered.
+        send(&mut dispatcher, &mut editor, "RET");
+        assert!(editor.prompt().is_none());
+        assert_eq!(
+            float_asks(&mut dispatcher, &mut editor),
+            [made(Some("2".into()))],
+            "{key}"
+        );
+        // A name typed is taken as typed.
+        send(
+            &mut dispatcher,
+            &mut editor,
+            &format!("C-u {key} b u i l d RET"),
+        );
+        assert_eq!(
+            float_asks(&mut dispatcher, &mut editor),
+            [made(Some("build".into()))],
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn a_name_taken_or_with_an_angle_bracket_starts_nothing() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", ""));
+    editor.add_terminal_buffer("*float-terminal*<build>");
+    let mut dispatcher = Dispatcher::new();
+    send(&mut dispatcher, &mut editor, "C-u C-` b u i l d RET");
+    assert!(float_asks(&mut dispatcher, &mut editor).is_empty());
+    send(&mut dispatcher, &mut editor, "C-u C-` a > RET");
+    assert!(float_asks(&mut dispatcher, &mut editor).is_empty());
+    // `1` names the first, which is free.
+    send(&mut dispatcher, &mut editor, "C-u C-` 1 RET");
+    assert_eq!(
+        float_asks(&mut dispatcher, &mut editor),
+        [FloatAsk::Toggle(Some("1".into()))]
+    );
+}
+
+#[test]
+fn find_lists_the_floating_terminals_as_the_host_gave_them_and_asks_for_the_one_picked() {
+    use std::sync::Arc;
+
+    use oso_core::complete::Candidate;
+
+    let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", ""));
+    let listed: Arc<[Candidate]> = ["build", "1", "2"]
+        .into_iter()
+        .map(|name| Candidate::new(name, "", ""))
+        .collect();
+    editor.set_listed(crate::commands::terminal::float::LIST, listed);
+    let mut dispatcher = Dispatcher::new();
+    // The last one shown is first, as the host gave it: `RET` takes it.
+    send(
+        &mut dispatcher,
+        &mut editor,
+        "M-x t e r m i n a l - f l o a t - f i n d RET",
+    );
+    assert!(editor.prompt().is_some());
+    send(&mut dispatcher, &mut editor, "RET");
+    assert_eq!(
+        float_asks(&mut dispatcher, &mut editor),
+        [FloatAsk::Show("build".into())]
+    );
 }

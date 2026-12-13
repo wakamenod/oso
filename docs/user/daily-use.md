@@ -1262,7 +1262,7 @@ columns, and 62% high.
   it asks for the mouse, else a drag selects cells, and its release enters copy mode in the float
   with them as the region.
 - When its shell exits, its buffer goes, and the echo area says how it ended. The next `` C-` ``
-  starts another.
+  starts another if none is left.
 - `C-~` shows it and types `cd` to the directory of the buffer you were in, quoted, and `RET`
   (from a terminal, the directory that terminal started in). It types nothing while a program
   runs there or reads a password, where your shell marks its prompt (OSC 133) and something may be
@@ -1272,6 +1272,18 @@ columns, and 62% high.
   ``C-M-` `` again deletes it. Any of the three keys hides it wherever it shows.
 - The buffer is `*float-terminal*`. `C-x b` shows it in a window; `M-x terminal` never switches
   to it.
+
+### Several floating terminals
+
+- `C-u` `` C-` `` starts another floating terminal and asks for its name. `RET` takes the next
+  free number, `*float-terminal*<2>`; `build` names it `*float-terminal*<build>`. `C-u` works on
+  `C-~` and ``C-M-` `` too. From inside a terminal, `C-u` goes to the program, so use it from
+  another buffer or with `M-x`.
+- With several and none showing, `` C-` `` asks which one to show. The prompt lists them by
+  name, `1` for `*float-terminal*`, with the one shown last first, so `` C-` `` `RET` shows it
+  again. `C-~` and ``C-M-` `` ask the same way.
+- `M-x terminal-float-find` always asks.
+- They all show at the same place, which `C-M-p` moves. When one ends, the others stay.
 
 ## Shell commands
 

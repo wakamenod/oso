@@ -1,6 +1,6 @@
 # 0275. Finishing a space: landed work, leftovers and one question
 
-- Status: Accepted
+- Status: Accepted, amended by 0297
 - Date: 2026-12-11
 
 ## Context

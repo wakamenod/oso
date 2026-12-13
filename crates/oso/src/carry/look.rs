@@ -100,3 +100,20 @@ pub(super) fn parse_float_at(state: &Map<String, Value>) -> Option<String> {
     let at = state.get("float_at")?.as_str()?;
     (at.len() <= MAX_FLOAT_AT).then(|| at.to_owned())
 }
+
+/// Adds to the exported `state` the buffer's name of the floating terminal shown last
+/// (ADR 0297), which the prompt lists first.
+pub(crate) fn add_float_last(state: &mut Value, name: &str) {
+    state["float_last"] = json!(name);
+}
+
+/// The longest name of the floating terminal shown last a state is read with: a buffer's name
+/// is at most this long.
+const MAX_FLOAT_LAST: usize = 1024;
+
+/// The buffer's name of the floating terminal the state says showed last (ADR 0297): a string
+/// no longer than a buffer's name, else none, as it never refuses a restart.
+pub(super) fn parse_float_last(state: &Map<String, Value>) -> Option<String> {
+    let name = state.get("float_last")?.as_str()?;
+    (name.len() <= MAX_FLOAT_LAST).then(|| name.to_owned())
+}
