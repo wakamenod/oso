@@ -310,13 +310,35 @@ impl App {
     }
 }
 
+/// What a request that reached the UI once the channel had stopped is answered: as one
+/// `oso-restart` stopped short, if a restart is going, so that `oso mcp` holds it for the
+/// instance that takes over (ADR 0281, section 5); else that the channel stopped. It did not
+/// run either way.
+pub(super) fn stopped_refusal(restart_going: bool) -> &'static str {
+    if restart_going {
+        crate::channel::wire::RESTARTING
+    } else {
+        "the agent channel stopped"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use oso_core::buffer::Buffer;
     use oso_core::editor::{Editor, MacroEvent};
     use oso_core::jump::Kind;
 
-    use super::question_waits;
+    use super::{question_waits, stopped_refusal};
+
+    #[test]
+    fn a_request_caught_by_a_restarts_stop_is_answered_as_the_bridge_holds_it() {
+        assert_eq!(
+            stopped_refusal(true),
+            crate::channel::wire::RESTARTING,
+            "held for the new instance"
+        );
+        assert_eq!(stopped_refusal(false), "the agent channel stopped");
+    }
 
     #[test]
     fn the_question_about_a_connection_waits_for_a_keyboard_macro() {

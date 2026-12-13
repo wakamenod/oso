@@ -1607,7 +1607,7 @@ A native session's stream can pause, and be adopted by the instance that takes i
 what waits, then its readers stop between lines (`sessions/stream/pause.rs`), and the process it
 adopts is known by its id and start time (`sessions/stream/process.rs`). The reader keeps the
 CLI's own lines the new instance reads again (`sessions/stream/kept.rs`), and hands them on with
-the pause. `oso-restart` pauses each native session that runs (step 5b-1).
+the pause. `oso-restart` pauses each native session that runs.
 
 When the window gains focus, a thread of `carry::notice` looks at the binary's path off the UI
 thread. Once the file there is not the one this instance started from (device, inode,
@@ -1690,11 +1690,13 @@ Full details are in [`security.md`](security.md).
     the CLI's own lines; one that fails a check is resumed instead. On Unix, the new
     instance's hello and `version` say `native_pipes`. The instance going pauses each session
     within the terminals' export, writes its entry, hands over copies of its pipes and leaves
-    its process out of the exit's kill (`app/sessions/hosting/native/going.rs`). A new instance
-    that does not say `native_pipes` gets the sessions ended and resumed: under `oso-restart`,
-    the restart waits for them to be idle, as before, and ends them first. While the sessions
-    are carried, a turn or a card does not hold the restart, and a turn's open requests go as
-    the CLI's own lines (step 5b-2).
+    its process out of the exit's kill (`app/sessions/hosting/native/going.rs`). While the
+    sessions are carried, a turn or a card does not hold the restart, and a turn's open requests
+    go as the CLI's own lines. A new instance that does not say `native_pipes` (an older build)
+    gets the sessions ended and resumed: under `oso-restart`, the restart stays, waits for them
+    to be idle as part 4b does, and ends them first. A process that ended in the gap is resumed
+    in the new instance; one whose output ends once it was taken over stops, saying it came over
+    `oso-restart`. A restart that stays after the pause has every paused stream read on here.
   - The same state and order carry the installed oso over `oso-restart`; see "Restarting the
     installed oso" above.
 - **Control socket:** agents can send keys, run commands, read state and take

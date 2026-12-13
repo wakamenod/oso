@@ -93,8 +93,9 @@ pub struct Hosted {
     /// (`sessions::bridge::Bound`); cleared when that `claude` ends or another starts. Never
     /// in the record; a restart carries it with a terminal session (ADR 0133).
     pub bridge_bound: Option<Bound>,
-    /// As `bridge_bound`, for its slot on the sessions' socket; never carried, as a native
-    /// session is not carried running.
+    /// As `bridge_bound`, for its slot on the sessions' socket. Not carried itself: a native
+    /// session carried running (ADR 0281) has it from its carried `bridge_bound`, as its
+    /// channel slot is tied to the same process.
     pub permission_bound: Option<Bound>,
     /// Whether its running `claude` came over a restart, `oso dev`'s or `oso-restart`'s: it is
     /// no longer oso's child, so its id could be another's once it ends (ADR 0120, step 11).

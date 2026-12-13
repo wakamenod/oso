@@ -204,4 +204,56 @@ mod tests {
             "no claude to keep it for"
         );
     }
+
+    /// A native session taken over has its permission slot bound as its channel's (ADR 0281):
+    /// its channel slot, tied to that process, lets the same bridge in unasked, and no other.
+    #[test]
+    fn a_carried_native_sessions_channel_lets_its_own_bridge_in_again() {
+        use crate::sessions::bridge::{Candidate, Starts, Tie, admit};
+        use crate::sessions::identity::SessionId;
+
+        let a = SessionId::from_random([1; 16]);
+        let (then, claude) = (
+            SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+            SystemTime::UNIX_EPOCH + Duration::from_secs(1_699_999_000),
+        );
+        let bridge = |pid| Peer {
+            process: Some(PeerProcess::new(pid, Some("oso"))),
+            parent: Some(PeerProcess::new(100, Some("claude"))),
+            runs_this_program: true,
+        };
+        let bound = restored_bound(
+            Some(100),
+            Some(CarriedBridge {
+                pid: 900,
+                started: then,
+            }),
+        );
+        let channel = |permission_bound| Candidate {
+            id: &a,
+            child: Some(100),
+            bridged: false,
+            carried: true,
+            started: Some(claude),
+            bound,
+            tied: Some(Tie {
+                to: permission_bound,
+                open: false,
+            }),
+        };
+        let starts = Starts {
+            process: Some(then),
+            parent: Some(claude),
+        };
+        let admitted = |pid, permission_bound| {
+            admit(&bridge(pid), Some(&a), starts, [channel(permission_bound)])
+        };
+        assert_eq!(admitted(900, bound), Some(0), "its own bridge");
+        assert_eq!(admitted(901, bound), None, "another child of its claude");
+        assert_eq!(
+            admitted(900, None),
+            None,
+            "with no permission slot bound, none"
+        );
+    }
 }

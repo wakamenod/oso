@@ -136,6 +136,11 @@ impl Bridge {
     /// Runs the server that `run`'s `--mcp-config` names, as the fake's child, and opens its
     /// stdin. Asks for `initialize` first, as Claude Code does.
     pub(super) fn start(flow: &Flow, run: &Run) -> Bridge {
+        Self::start_in(flow.scratch.path(), run)
+    }
+
+    /// As [`Bridge::start`], for a fake that writes its files in `dir`.
+    pub(super) fn start_in(dir: &Path, run: &Run) -> Bridge {
         let config = run
             .args
             .iter()
@@ -157,7 +162,6 @@ impl Bridge {
             .map(quoted)
             .collect();
         script.push_str(&format!("exec {} {}\n", quoted(command), args.join(" ")));
-        let dir = flow.scratch.path();
         // Written whole before the fake looks for it.
         let ready = dir.join(format!("bridge-tmp.{}", run.pid));
         fs::write(&ready, script).unwrap();

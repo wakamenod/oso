@@ -1,6 +1,6 @@
 # 0281. Native sessions carried over `oso-restart`: their pipes handed over, their turns going on
 
-- Status: Accepted
+- Status: Accepted; built in steps P0 to 6 (2026-12-13); section 6's "the process ends in the gap" amended to what was built (2026-12-13)
 - Date: 2026-12-12
 
 ## Context
@@ -199,6 +199,12 @@ its background work go on. `--resume` stays only as the fallback.
   stream reads again (question 3). No turn is ended.
 - **The process ends in the gap:** the new instance finds its output ended at once, and resumes
   it with `--resume` as part 4c does, saying "claude ended during oso-restart: resumed".
+  - *Amended 2026-12-13 (step 6; the author's choice), to what step 5a-1 built:* a process
+    found ended when the new instance takes it over (its id with that start time no longer
+    runs) is resumed so. One whose output ends after it was taken over is not resumed: that
+    end cannot be told from one later, or from one on purpose, and resuming it could start a
+    second process for a session that had ended. It stops, saying "claude ended: it came over
+    oso-restart, so how is not known."
 - **The new instance crashes after the old one has gone:** the pipes' oso ends close with it, and
   each `claude` ends as it would if oso crashed today, as a carried terminal does. Option (B) is
   what would survive it.
@@ -587,6 +593,53 @@ Built on 2026-12-13.
   person, over a real `oso-restart`: neither the turn nor the card holds it; the new instance
   asks again from the CLI's line, `y` answers it, and the same process streams on and ends the
   turn, with no second start, and the transcript does not say it stopped.
+
+## Step 6, as built: the end-to-end flows
+
+Built on 2026-12-13. The author approved the five flows, the two dev hooks and section 6's
+amendment through oso-2's orchestrator.
+
+- **Two dev hooks** (the `dev` feature only, like `OSO_DEV_NO_NATIVE_PIPES`):
+  `OSO_DEV_NEXT_NO_NATIVE_PIPES` has only the instances a restart starts (`--take-over`) say no
+  `native_pipes`, so the instance going meets an older new one; `OSO_DEV_CARRIED_ENDED` has the
+  new instance send each carried process `SIGTERM` (by its id and start time) as the state
+  comes, so that it has ended by the time it would be taken over. Neither waits on the UI
+  thread.
+- **The flows** (`tests/e2e/sessions/native/`), with a stand-in `claude -p` whose turn says its
+  first half at once and the rest once the flow writes `go`, a thread of the script waiting so
+  that it answers oso's requests meanwhile:
+  - `carried_streaming`: a reply under way, with no card, over a real `oso-restart`: the first
+    half drawn once, the rest from the same process, the turn ended there, no stopped note.
+  - `carried_stays`: the exit refused once the new instance holds the pipes
+    (`OSO_DEV_RESTART_FAIL=exit`): the turn goes on in the instance going, drawn once, the same
+    process.
+  - `carried_ended_in_gap`: the process ended in the gap: resumed with `--resume`, and said so.
+  - `carried_skew`: an older new oso: the restart stays and waits for the turn, saying why;
+    once it ends, the session ends here and the new instance resumes it.
+  - `carried_bridge`: the session's `oso mcp`, the fake's child: a call before the restart is
+    answered, one made once the channel stopped is held and answered by the new instance, and
+    the next reaches it too.
+  - The card answered in the new instance is step 5b-2's `carried_mid_turn`.
+- **Found by the new flows, and fixed:** a native session taken over started the sessions'
+  socket but not the agent channel, as a carried terminal session and a resumed native one do
+  (`turn_agent_channel_on_for_a_session`). Its `oso mcp` had no channel in the new instance:
+  a call held through the restart ran out as "not executed", against section 5.
+  `carried_bridge` found it; `take_over` now turns the channel on for the session too (the
+  author's decision, 2026-12-13).
+- **Found by `carried_bridge` too, and fixed (the author's decision, 2026-12-13):**
+  - A native session's channel slot is tied to the process its permission slot is bound to
+    (`Tie`), and a session taken over had that slot unbound, so its bridge's claim failed: the
+    new instance asked the person, and a call held through the restart waited on the
+    question. `take_over` now binds the permission slot as the channel's carried binding, the
+    same bridge process; nothing more is carried. The other process is still refused.
+  - A request the channel's server had handed to the UI as the restart stopped the channel
+    was answered "the agent channel stopped", which `oso mcp` does not hold. It did not run:
+    while a restart is going, it is answered as one the restart stopped short
+    (`wire::RESTARTING`), and held for the new instance (section 5).
+- **Left out:** the new instance crashing after the old one has gone (as a crash today);
+  `oso dev`'s order with an older new instance (no wait, the author's choice); not Unix (part
+  4c's flows, with `OSO_DEV_NO_NATIVE_PIPES`); and the refusals unit tests cover (a queue, more
+  than 64 sessions, `rest` over 1 MiB).
 
 ## Changes to accepted ADRs
 

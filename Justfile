@@ -745,6 +745,9 @@ release-safety:
     # for end-to-end flows; and the stand-in judge page jejeje's submit fills (ADR 0227).
     markers="$markers OSO_DEV_RESTART_FAIL OSO_DEV_GH OSO_DEV_CONFIG_DELAY_MS"
     markers="$markers OSO_DEV_DICTATION_QUICK OSO_DEV_HIDDEN_COMMANDS OSO_DEV_JUDGE_ORIGIN"
+    # The dev hooks that have an instance, or only the ones a restart starts, say no
+    # `native_pipes`, and the one that ends a carried `claude -p` in the gap (ADR 0281).
+    markers="$markers OSO_DEV_NO_NATIVE_PIPES OSO_DEV_NEXT_NO_NATIVE_PIPES OSO_DEV_CARRIED_ENDED"
     # The dev socket's keys and clicks posted to oso's own event queue, through a web page's keys
     # and into its view (ADR 0206).
     markers="$markers post-native-keys post-native-click"
