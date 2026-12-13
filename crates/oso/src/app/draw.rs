@@ -498,6 +498,7 @@ impl App {
         cells.looks = tiled::Looks {
             flash: self.flash.strength(Instant::now()),
             marks_as_text: !self.configuration.marks_as_images(),
+            inactive_dim: self.configuration.inactive_dim(),
         };
         let result = match acquired {
             Some(Ok(Acquired::Ready(drawable))) => {

@@ -194,6 +194,7 @@ pub(super) fn pane<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Ve
         rules: Rules::NONE,
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&lines.calendar),
+        dim: 0.0,
     });
 }
 

@@ -1,6 +1,7 @@
 # 0298. Panes as cards: gaps, rounded edges, a focus edge, dimmed inactive panes
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator)
+- Status: Accepted (the author, 2026-12-13, through the orchestrator); amended the same day:
+  a window not in use keeps one contrast tier under each floor (see the amendment)
 - Date: 2026-12-13
 
 ## Context
@@ -93,9 +94,9 @@ What oso does today:
 - **`Face::PaneEdgeFocused`:** the selected modeline's hue (`BgMode`, dark `#2c3f6e`),
   lightened in OKLab until it keeps 3:1 on the text's background (WCAG 1.4.11 for a focus
   indicator). A theme test checks it in every theme.
-- **`D` keeps the floors:** a theme test checks that every face read in a window keeps ADR
-  0089's and ADR 0138's floors after the dim, in every theme. A theme that fails gets a smaller
-  `D`, not a weaker floor.
+- **`D` keeps one tier under the floors** (amended, see below): a theme test checks that every
+  face read in a window keeps one contrast tier under its ADR 0089 and ADR 0138 floor after
+  the dim, in every theme, at `D`'s most, 0.3. Each face goes no further than keeps that.
 - **`config.toml`:**
 
   ```toml
@@ -156,6 +157,36 @@ What oso does today:
 6. A page is not dimmed, and keeps square corners inside the card.
 7. `pane_cards`, `pane_gap` and `inactive_dim` under `[ui]`, cards on by default.
 
+### Amendment: one tier down (the author, 2026-12-13, through the orchestrator)
+
+Building PR 1 showed that no `D` that shows keeps every floor. The themes sit close to their
+floors on the fills text is read on (the region, a search's matches, the current line's band,
+a review's bands): mixed toward its paper, a face falls under a floor there at once. A uniform
+`D` of 0.02 left 86 pairs short across the three themes, and 0.12 left 813. Capping each face to
+keep every floor left `Face::Text` at 0.005 in dark and 0 in dusk, which is no dim at all.
+
+The author chose: **a window not in use keeps one tier under each floor.** Text read at 7:1 in
+use keeps at least 4.5:1, a label's 4.5:1 keeps 3:1, and a floor between two tiers, such as a
+review band's 6:1, keeps the tier under the one it is in, 3:1. A mark's 3:1 keeps 2:1; that 2:1
+is new here, not one of ADR 0089's tiers.
+
+- At the default 0.12 every face in every theme keeps this, with no face capped.
+- Up to `D`'s most, 0.3, each face goes no further than keeps it one tier under the highest
+  tier it meets on its own background and on each fill text is read on (the theme's
+  `SYNTAX_FILLS`, the region, a search's matches, a review's refined words and the modeline).
+  The theme test checks every pair of the floors test at 0.3.
+- Faded text (ADR 0138) is as faint as it may be already, and is not dimmed further.
+
+How PR 1 builds it:
+
+- `Pane::dim`, set by the app on a tiled window's text, gutter, sign column, placeholder,
+  footer and modeline panes. In use are the selected window, or the one beneath the prompts
+  and a buffer float, and the windows of its card: a dock and its host (ADR 0170).
+- A coverage glyph's colour is mixed in the scene, so the shader's unfocused mix adds to it as
+  `1 - (1 - D)(1 - u)`. A colour glyph carries its dim in its instance's `kind`, above the 8th
+  bit, for the shader: instances stay 56 bytes. A picture and a mark over it take the dim in
+  their own fields.
+
 ## Changes to accepted ADRs
 
 - **ADR 0057, "Pixels" and "Leftover pixels":** the grid is whole cells within each window, from
@@ -190,7 +221,7 @@ What oso does today:
 - **Unit tests, no GPU:**
   - scene tests with the fake atlas (as `scene/translucent_tests.rs`): edge instances, their
     faces and radii, and which panes are dimmed for each window;
-  - theme tests for the 3:1 focus edge and the floors after `D`;
+  - theme tests for the 3:1 focus edge and one tier under the floors after `D` (amended);
   - layout property tests: cells plus chrome add up to the frame's pixels, no two windows'
     pixels overlap, a gap's pixel hits `Part::Divider`, resizing back gives the same cells.
 - **Text-grid snapshots:** frames with splits lose the `┃` column. Each changed snapshot is

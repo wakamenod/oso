@@ -23,7 +23,8 @@ struct Instance {
     @location(2) uv: vec2<f32>,
     // Linear RGBA, used for coverage glyphs only.
     @location(3) color: vec4<f32>,
-    // 0: coverage, 1: color.
+    // 0: coverage, 1: color. Above the 8th bit, a colour glyph's dim in a window not in use
+    // (ADR 0298), in 255ths; a coverage glyph's colour is dimmed already.
     @location(4) kind: u32,
     // The glyph's face's background in linear RGB, which the correction is against and dimmed
     // text is mixed toward. A fill under the glyph, such as the region, may differ from it a
@@ -41,6 +42,8 @@ struct VertexOutput {
     @location(3) @interpolate(flat) gamma: vec4<f32>,
     // The paper in sRGB, for a colour glyph's dimming.
     @location(4) @interpolate(flat) paper: vec3<f32>,
+    // How far a colour glyph is dimmed: the window's unfocused dim and its own together.
+    @location(5) @interpolate(flat) dim: f32,
 }
 
 // An sRGB value in linear light, and back.
@@ -75,12 +78,18 @@ fn vs_main(@builtin(vertex_index) index: u32, instance: Instance) -> VertexOutpu
     out.clip_position = uniforms.ortho * vec4<f32>(instance.position + offset, 0.0, 1.0);
     out.uv = instance.uv + offset;
     out.color = instance.color;
-    out.kind = instance.kind;
+    out.kind = instance.kind & 0xffu;
     // A uniform: while focused, nothing is dimmed and nothing is encoded.
     let dim = uniforms.look.y;
     if dim > 0.0 {
         out.paper = encode3(instance.paper);
         out.color = vec4<f32>(unfocused_ink(instance.color.rgb, out.paper, dim), instance.color.a);
+    }
+    // A colour glyph's own dim in a window not in use, which the window's adds to (ADR 0298).
+    let own = f32(instance.kind >> 8u) / 255.0;
+    out.dim = 1.0 - (1.0 - dim) * (1.0 - own);
+    if own > 0.0 {
+        out.paper = encode3(instance.paper);
     }
     // WCAG's relative luminance, as theme.rs's luminance.
     let weights = vec3<f32>(0.2126, 0.7152, 0.0722);
@@ -117,7 +126,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let texel = vec2<i32>(floor(in.uv));
     if in.kind == 1u {
         let color = textureLoad(color_atlas, texel, 0);
-        let dim = uniforms.look.y;
+        let dim = in.dim;
         if dim > 0.0 && color.a > 0.0 {
             return vec4<f32>(unfocused_ink(color.rgb / color.a, in.paper, dim) * color.a, color.a);
         }

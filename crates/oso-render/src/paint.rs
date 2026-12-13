@@ -259,6 +259,7 @@ mod tests {
     };
 
     mod images;
+    mod inactive;
     mod rules;
     mod sized;
     mod translucent;
@@ -500,6 +501,7 @@ mod tests {
             rules: crate::pane::Rules::NONE,
             rows: PaneRows::Grid,
             content: PaneContent::Lines(lines),
+            dim: 0.0,
         }
     }
 

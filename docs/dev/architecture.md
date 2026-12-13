@@ -795,6 +795,13 @@ paper in sRGB by a dimming that follows the alpha, through the text shader's uni
 undimmed, before the next frame. A screenshot always clears at alpha 1 and dims nothing, unless
 it asks for the frame as presented.
 
+A tiled window not in use is dimmed by its panes' `Pane::dim`, `[ui] inactive_dim`
+([ADR 0298](adr/0298-panes-as-cards.md)). The scene mixes a coverage glyph's colour toward its
+paper as the shader mixes the unfocused dim, so the two add up as `1 - (1 - D)(1 - u)`; a
+colour glyph carries its dim in its instance's `kind` for the shader, and a picture in its own
+dim. Each face goes no further than its theme's cap, which keeps it one contrast tier under its
+floor on its background and the fills text is read on.
+
 Surface errors are mapped to typed recovery actions: an outdated surface is
 reconfigured, a lost one is recreated, a timeout retries the frame, and an
 occluded window skips it until it is visible again: the renderer says the frame is owed, and

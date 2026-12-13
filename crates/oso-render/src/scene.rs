@@ -42,6 +42,7 @@ mod fills;
 mod grid_pane;
 mod highlight;
 mod image_pane;
+mod inactive;
 mod labels;
 mod lines;
 mod looks;
@@ -123,6 +124,8 @@ struct Draws {
     decode: Decode,
     /// The alpha of the default background, the clear's: below 1 only while unfocused.
     default_alpha: f32,
+    /// How far the pane being drawn is dimmed, a window's not in use (ADR 0298).
+    dim: inactive::Dim,
 }
 
 /// What a row's glyphs are drawn in besides their faces: its highlights, the labels over it,
@@ -207,8 +210,10 @@ impl Draws {
                 continue;
             };
             if let Some(mut quad) = layout.quad(row, &glyph, &entry, &self.theme) {
-                // Only text, and not under the cursor box, which keeps its colours.
-                if text && fade.as_mut().is_some_and(|fade| fade.covers(&cells)) {
+                // Only text, and not under the cursor box, which keeps its colours. As faint as
+                // it may be, it is not dimmed further in a window not in use (ADR 0298).
+                let faded = text && fade.as_mut().is_some_and(|fade| fade.covers(&cells));
+                if faded {
                     let face = glyph.face;
                     quad = quad.inked(self.theme.faded(face), self.theme.background(face));
                 }
@@ -222,7 +227,11 @@ impl Draws {
                     Some(None) => continue,
                     None => {}
                 }
-                self.quads.push(quad);
+                if faded {
+                    self.quads.push(quad);
+                } else {
+                    self.push_quad(quad, glyph.face);
+                }
             }
         }
         true
@@ -262,6 +271,7 @@ impl Scene {
                 over: Over::default(),
                 decode: Decode::default(),
                 default_alpha: 1.0,
+                dim: inactive::Dim::default(),
             },
             layers: Vec::new(),
         }
@@ -410,9 +420,11 @@ impl Scene {
                 });
             }
             let draws = &mut self.draws;
+            let pictures = draws.begin_dim(pane.dim);
             (self.shaping).draw(pane.id, |rows, store| {
                 draw_pane(draws, pane, metrics, (rows, store), systems, glyphs);
             });
+            self.draws.dim_pictures(pictures);
             if let Some(layer) = self.layers.last_mut() {
                 layer.rects.end = self.draws.rects.len() as u32;
                 layer.rounded.end = self.draws.rounded.len() as u32;
@@ -588,6 +600,8 @@ mod placed_tests;
 mod peek_tests;
 
 #[cfg(test)]
+mod inactive_tests;
+#[cfg(test)]
 mod translucent_tests;
 
 #[cfg(test)]
@@ -720,6 +734,7 @@ mod tests {
             rules: crate::pane::Rules::NONE,
             rows: PaneRows::Grid,
             content,
+            dim: 0.0,
         }
     }
 

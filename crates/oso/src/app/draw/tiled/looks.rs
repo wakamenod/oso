@@ -12,6 +12,8 @@ pub(in crate::app) struct Looks {
     pub(in crate::app) flash: Option<f32>,
     /// `[ui] marks = "text"`: marks draw as their characters (ADR 0231).
     pub(in crate::app) marks_as_text: bool,
+    /// `[ui] inactive_dim`: how far a window not in use is dimmed, 0 for none (ADR 0298).
+    pub(in crate::app) inactive_dim: f32,
 }
 
 /// Which marks a window draws as images (ADR 0231): a fold's placeholder in every buffer, and

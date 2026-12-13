@@ -58,6 +58,7 @@ pub(super) fn rule_panes(editor: &Editor, id: WindowId, list: &mut Vec<Pane<'_>>
             above,
             below,
         },
+        dim: 0.0,
     };
     let within = dock_face(editor, id).unwrap_or(Face::Float);
     list.push(rule(above, Part::RuleAbove, [Face::Text, within]));

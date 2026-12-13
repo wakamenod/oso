@@ -159,6 +159,7 @@ pub(super) fn panes<'a>(rows: &'a [Row<'a>], lines: &'a [Lines<'a>], list: &mut 
             rules: Rules::NONE,
             rows: PaneRows::Grid,
             content: PaneContent::Lines(line),
+            dim: 0.0,
         };
         list.push(its(Part::Footer, 0, beside, &left[..]));
         if cells > 0 {

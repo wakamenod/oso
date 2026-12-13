@@ -542,6 +542,10 @@ pub struct Pane<'a> {
     /// view's screen places them.
     pub rows: PaneRows<'a>,
     pub content: PaneContent<'a>,
+    /// How far its glyphs and pictures go toward their paper, from 0 for none: a tiled window's
+    /// that is not in use (ADR 0298). Each face goes no further than keeps it at its contrast
+    /// tier on its background, and an unfocused frame's dim (ADR 0260) adds to it.
+    pub dim: f32,
 }
 
 /// Where a pane's rows are in pixels (ADR 0246).

@@ -51,6 +51,7 @@ pub(in crate::app::draw) fn hover_panes<'a>(
         rules: Rules::NONE,
         rows: shifted,
         content: PaneContent::Lines(&[]),
+        dim: 0.0,
     });
     let view = TextView {
         display: buffer.display(),
@@ -86,5 +87,6 @@ pub(in crate::app::draw) fn hover_panes<'a>(
         rules: Rules::NONE,
         rows: shifted,
         content: PaneContent::Text(view),
+        dim: 0.0,
     });
 }

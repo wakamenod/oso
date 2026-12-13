@@ -114,6 +114,7 @@ fn text_pane<'a>(
             secret: false,
             looks: &[],
         }),
+        dim: 0.0,
     }
 }
 
@@ -134,6 +135,7 @@ fn lines<'a>(id: u32, region: CellRect, layer: Layer, lines: &'a [&'a [Span<'a>]
         rules: crate::pane::Rules::NONE,
         rows: PaneRows::Grid,
         content: PaneContent::Lines(lines),
+        dim: 0.0,
     }
 }
 
@@ -309,6 +311,7 @@ fn question_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
             rules: crate::pane::Rules::NONE,
             rows: PaneRows::Grid,
             content: PaneContent::Lines(&[]),
+            dim: 0.0,
         },
         lines(4, cells(1, 6, 1, 68), Layer::FLOAT_CONTENT, &label),
         lines(5, cells(2, 6, 1, 68), Layer::FLOAT_CONTENT, &keys),
@@ -461,5 +464,6 @@ fn tiled_pane<'a>(
         rules: crate::pane::Rules::NONE,
         rows: PaneRows::Grid,
         content,
+        dim: 0.0,
     }
 }

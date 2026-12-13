@@ -92,6 +92,7 @@ impl<'a> PopupSpans<'a> {
             rules: Rules::NONE,
             rows: shifted,
             content: PaneContent::Lines(&[]),
+            dim: 0.0,
         });
         list.push(Pane {
             id: ROWS,
@@ -103,6 +104,7 @@ impl<'a> PopupSpans<'a> {
             rules: Rules::NONE,
             rows: shifted,
             content: PaneContent::Lines(lines),
+            dim: 0.0,
         });
     }
 }

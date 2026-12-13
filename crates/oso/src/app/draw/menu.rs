@@ -449,6 +449,7 @@ pub(super) fn panes<'a>(
         rules: Rules::NONE,
         rows: PaneRows::Grid,
         content: PaneContent::Lines(rows),
+        dim: 0.0,
     };
     // A completion's panel, at the center of the tiled area (ADR 0117 step 2).
     list.push(Pane {
@@ -473,6 +474,7 @@ pub(super) fn panes<'a>(
         rules: Rules::NONE,
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
+        dim: 0.0,
     });
     if layout.title.columns > 0 {
         list.push(content(TITLE, layout.title, &lines.title));

@@ -40,6 +40,7 @@ pub(super) mod copy_float;
 mod copy_looks;
 pub(super) mod footer;
 mod ids;
+pub(super) mod in_use;
 mod labels;
 mod looks;
 mod modeline;
@@ -351,6 +352,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
         rules,
         rows: PaneRows::Grid,
         content,
+        dim: 0.0,
     };
     let pane =
         |id, region, background, content| ruled((id, Rules::NONE), region, background, content);
@@ -431,6 +433,7 @@ fn gutter_panes<'a>(
         rules,
         rows: PaneRows::Screen(screen),
         content,
+        dim: 0.0,
     };
     let rules = |id: WindowId| match docked.contains(&id) {
         true => rules_of(editor, id),
@@ -475,6 +478,7 @@ fn divider<'a>(id: WindowId, regions: &WindowRegions, list: &mut Vec<Pane<'a>>) 
             rules: Rules::NONE,
             rows: PaneRows::Grid,
             content: PaneContent::Divider,
+            dim: 0.0,
         });
     }
 }

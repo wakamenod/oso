@@ -44,15 +44,19 @@ const ELSEWHERE: &[&[Span<'static>]] = &[&[Span {
     face: Face::SyntaxComment,
 }]];
 
-/// The tiled windows' panes, into `list`, each hidden page's snapshot in place of its
-/// window's text, and a page's dimmed snapshot where another window has its view.
+/// The tiled windows' panes, into `list`, those of windows not in use dimmed (ADR 0298), each
+/// hidden page's snapshot in place of its window's text, and a page's dimmed snapshot where
+/// another window has its view.
 pub(super) fn tiled_panes<'a>(
     editor: &'a Editor,
     drawn: &tiled::Drawn<'a>,
     pages: &'a [PageDrawn],
     list: &mut Vec<Pane<'a>>,
 ) {
+    let from = list.len();
     tiled::panes(editor, drawn, list);
+    let dim = drawn.looks.inactive_dim;
+    tiled::in_use::dim_not_in_use(editor, dim, &mut list[from..]);
     show_shots(editor, pages, list);
 }
 
@@ -104,6 +108,8 @@ pub(super) fn show_shots<'a>(editor: &Editor, pages: &'a [PageDrawn], list: &mut
         };
         let region = pane.region;
         pane.content = content;
+        // A page is never dimmed as a window not in use (ADR 0298).
+        pane.dim = 0.0;
         if line && region.rows > 0 {
             // In front of the picture's top row.
             list.push(Pane {
@@ -116,6 +122,7 @@ pub(super) fn show_shots<'a>(editor: &Editor, pages: &'a [PageDrawn], list: &mut
                 rules: Rules::NONE,
                 rows: PaneRows::Grid,
                 content: PaneContent::Lines(ELSEWHERE),
+                dim: 0.0,
             });
         }
     }
@@ -222,6 +229,7 @@ mod tests {
             rules: Rules::NONE,
             rows: PaneRows::Grid,
             content: PaneContent::Lines(&[]),
+            dim: 0.0,
         }
     }
 
@@ -247,9 +255,15 @@ mod tests {
             shows: PageShows::Shot(Some(image)),
         }];
         let text_id = pane_id(window, Part::Text);
-        let mut list = vec![pane(text_id, text, Layer::TILED)];
+        // As a window not in use's text would be (ADR 0298): its page's snapshot is not dimmed.
+        let dimmed = Pane {
+            dim: 0.12,
+            ..pane(text_id, text, Layer::TILED)
+        };
+        let mut list = vec![dimmed];
         show_shots(&editor, &pages, &mut list);
         assert!(matches!(list[0].content, PaneContent::Image(_)));
+        assert_eq!(list[0].dim, 0.0);
         let mut found = Vec::new();
         covered(&editor, &pages, &list, &mut found);
         assert!(found.is_empty(), "no float");

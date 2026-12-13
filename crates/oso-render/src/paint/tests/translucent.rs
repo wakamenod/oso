@@ -91,7 +91,7 @@ fn a_tiled_terminal_and_a_divider_show_the_clear_and_the_rest_stays_opaque() {
 }
 
 /// One colour glyph per character, an opaque block of `rgba` (sRGB bytes), as an emoji is drawn.
-struct Colours([u8; 4]);
+pub(super) struct Colours(pub(super) [u8; 4]);
 
 impl TextSystem for Colours {
     fn metrics(&self) -> CellMetrics {

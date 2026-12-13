@@ -101,6 +101,7 @@ pub(super) fn preview_panes<'a>(
         rules: Rules::NONE,
         rows: PaneRows::Grid,
         content,
+        dim: 0.0,
     };
     let divider = CellRect {
         column: preview.column - 1,
