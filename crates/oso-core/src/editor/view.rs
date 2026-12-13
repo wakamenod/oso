@@ -18,6 +18,8 @@ use crate::selection::{MarkActive, SelectionSet};
 use crate::window::{self, Screen, Scroll, ViewSize, ViewTop, Window, WindowId};
 
 #[cfg(test)]
+mod anchor_tests;
+#[cfg(test)]
 mod line_tests;
 mod scroll;
 mod sideways;
@@ -196,11 +198,30 @@ impl Editor {
     }
 
     /// The rectangle a float of `family` is placed in, its anchor (ADR 0315). Every family
-    /// has the tiled area for now; the steps of ADR 0315 move asks to the selected window and
-    /// views to the area left of the browser.
+    /// has the editing area for now; a later step of ADR 0315 moves asks to the selected
+    /// window.
     pub fn float_anchor(&self, family: FloatFamily) -> CellRect {
         match family {
-            FloatFamily::Ask | FloatFamily::View => self.frame.tiled(),
+            FloatFamily::Ask | FloatFamily::View => self.editing_area(),
+        }
+    }
+
+    /// The tiled area less the browser area at its right (ADR 0234, ADR 0315), below the top
+    /// row's headers as the tiled area is, so no float and no shadow cut to it reaches a page
+    /// there. The tiled area while the browser area has no cells, or leaves no room.
+    fn editing_area(&self) -> CellRect {
+        let tiled = self.frame.tiled();
+        let area = (self.area_windows().into_iter())
+            .filter_map(|id| self.frame.regions(id))
+            .filter(|regions| regions.has_cells())
+            .map(|regions| regions.outer().column)
+            .min();
+        match area {
+            Some(column) if column > tiled.column => CellRect {
+                columns: column - tiled.column,
+                ..tiled
+            },
+            _ => tiled,
         }
     }
 

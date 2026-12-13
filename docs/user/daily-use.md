@@ -2198,7 +2198,8 @@ when no more fit, the page you used least recently gives its window, and the ech
 
 The area holds pages only: `C-x b` or `C-x C-f` of a file there shows it at the left instead.
 `C-x 1` at the left keeps the area, and `C-x 1`, `C-x 2` and `C-x 3` in it act inside the area.
-Hidden pages stay in `C-x b` and `C-c w t`.
+Hidden pages stay in `C-x b` and `C-c w t`. Prompts, completion and floats that show a buffer,
+such as the floating terminal, open at the left of the area, so the pages stay live under them.
 
 Each space has its own area, and so does spaces off: going to another space shows that space's
 area as you left it, hidden or not, or none if it never had a page. Each keeps its own width,

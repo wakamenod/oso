@@ -173,9 +173,9 @@ const SHADOW_BELOW: usize = 4;
 const SHADOW_ABOVE: usize = 2;
 const SHADOW_BESIDE: usize = 6;
 
-/// The cells a float's pane draws over: a panel's cells and its shadow's reach, not its
-/// pane's region, which is the whole tiled area for every float's panel; other panes their
-/// region.
+/// The cells a float's pane draws over: a panel's cells and its shadow's reach, cut to its
+/// pane's region, as oso-render cuts them, which is the float's anchor (ADR 0315); other
+/// panes their region.
 fn drawn_over(pane: &Pane<'_>) -> CellRect {
     let Some(panel) = &pane.panel else {
         return pane.region;
@@ -186,11 +186,26 @@ fn drawn_over(pane: &Pane<'_>) -> CellRect {
     }
     let row = cells.row.saturating_sub(SHADOW_ABOVE);
     let column = cells.column.saturating_sub(SHADOW_BESIDE);
-    CellRect {
+    let reach = CellRect {
         row,
         column,
         rows: cells.row - row + cells.rows + SHADOW_BELOW,
         columns: cells.column - column + cells.columns + SHADOW_BESIDE,
+    };
+    within(reach, pane.region)
+}
+
+/// The cells `a` and `b` share; an empty rectangle when they share none.
+fn within(a: CellRect, b: CellRect) -> CellRect {
+    let row = a.row.max(b.row);
+    let column = a.column.max(b.column);
+    let end_row = (a.row + a.rows).min(b.row + b.rows);
+    let end_column = (a.column + a.columns).min(b.column + b.columns);
+    CellRect {
+        row,
+        column,
+        rows: end_row.saturating_sub(row),
+        columns: end_column.saturating_sub(column),
     }
 }
 
@@ -217,7 +232,8 @@ mod tests {
     use oso_render::Panel;
 
     use super::{PageDrawn, PageShows, SHADOW_BESIDE, covered, show_shots};
-    use crate::app::draw::tiled::{Part, pane_id};
+    use crate::app::draw::tiled::{Part, pane_id, statuses_into};
+    use crate::app::draw::{Cells, with_panes};
 
     fn pane(id: PaneId, region: CellRect, layer: Layer) -> Pane<'static> {
         Pane {
@@ -303,7 +319,7 @@ mod tests {
             window: right,
             shows: PageShows::Shot(None),
         }];
-        // Every float's panel has the whole tiled area as its pane's region.
+        // A float's panel with the whole tiled area as its pane's region.
         let panel = |cells: CellRect| Pane {
             rows: PaneRows::Grid,
             panel: Some(Panel {
@@ -339,6 +355,20 @@ mod tests {
         };
         covered(&editor, &pages, &[panel(near)], &mut found);
         assert_eq!(found, [right], "the shadow reaches the page");
+        // The same, its pane's region ending at the page, as oso-render cuts the shadow there
+        // for a float anchored left of the browser area (ADR 0315).
+        let cut = Pane {
+            region: CellRect {
+                columns: page.column,
+                ..frame.tiled()
+            },
+            ..panel(near)
+        };
+        covered(&editor, &pages, &[cut], &mut found);
+        assert!(
+            found.is_empty(),
+            "the shadow is cut short of the page: {found:?}"
+        );
         // Across both windows, as a prompt's float centred on the frame is.
         let across = CellRect {
             columns: page.column + 10 - 4,
@@ -346,6 +376,53 @@ mod tests {
         };
         covered(&editor, &pages, &[panel(across)], &mut found);
         assert_eq!(found, [right]);
+    }
+
+    /// A prompt's float or a buffer float leaves a page in the browser area live: it is
+    /// anchored left of the area, its shadow cut there (ADR 0315, step 2).
+    #[test]
+    fn a_float_left_of_the_browser_area_covers_none_of_its_pages() {
+        use oso_core::buffer::Buffer;
+        use oso_core::frame::{Bound, FloatPlace, Percent};
+        use oso_core::minibuffer::Kind;
+        let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", "fn main() {}\n"));
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 42,
+            columns: 200,
+        });
+        let page = editor.add_page_buffer("*web: example.com*");
+        let window = editor.place_page(page).unwrap().window();
+        let pages = [PageDrawn {
+            window,
+            shows: PageShows::Shot(None),
+        }];
+        let covers = |editor: &Editor| {
+            let mut statuses = Vec::new();
+            statuses_into(editor, &mut statuses);
+            let mut found = Vec::new();
+            with_panes(editor, &statuses, &mut Cells::default(), |list| {
+                assert!(list.iter().any(|pane| pane.layer == Layer::FLOAT));
+                covered(editor, &pages, list, &mut found);
+            });
+            found
+        };
+        editor
+            .open_prompt("Ask: ", Kind::Text { history: None })
+            .unwrap();
+        assert_eq!(covers(&editor), [], "a prompt");
+        editor.quit();
+        let id = editor.add_terminal_buffer("*float-terminal*");
+        let wide = Bound {
+            max: usize::MAX,
+            share: Percent::new(90),
+            least: 100,
+        };
+        let place = FloatPlace::Centred {
+            columns: wide,
+            rows: wide,
+        };
+        editor.open_terminal_float(id, place).unwrap();
+        assert_eq!(covers(&editor), [], "a wide floating terminal");
     }
 
     #[test]

@@ -352,9 +352,11 @@ one layer:
   of its own; menus and the completion popup at point are floats with no window. Their
   placement is decided per feature, a float at point's by `frame::at_point`.
 - `oso_core::frame` lays out a frame in whole cells: each window's text area and
-  modeline, and the echo area. `frame::float_regions` places a float over the tiled area, outside the
-  layout: a prompt's, centred across it with its top on the completion float's top row, whose
-  window goes after the tiled ones and is the selected one while it is open
+  modeline, and the echo area. `frame::float_regions` places a float in its anchor, outside the
+  layout: `Editor::float_anchor` gives the editing area, the tiled area less the browser area
+  ([ADR 0315](adr/0315-where-floats-appear-and-how-they-are-answered.md)). A prompt's float is
+  centred across it with its top on the completion float's top row, and its window goes
+  after the tiled ones and is the selected one while it is open
   ([ADR 0072](adr/0072-floating-windows-the-minibuffer-and-questions.md),
   [ADR 0075](adr/0075-a-float-as-a-panel-attached-to-the-top-edge.md),
   [ADR 0241](adr/0241-the-prompt-float-opens-where-completion-does.md)); `frame::at_point` places

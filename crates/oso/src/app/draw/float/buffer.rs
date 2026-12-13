@@ -11,7 +11,7 @@
 
 use oso_core::buffer::Mode;
 use oso_core::editor::Editor;
-use oso_core::frame::CellRect;
+use oso_core::frame::{CellRect, FloatFamily};
 use oso_core::window::Screen;
 use oso_render::{
     Bands, CursorStyle, GridCell, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows, Panel,
@@ -130,7 +130,7 @@ fn panel_pane(
 ) -> Pane<'static> {
     Pane {
         id: PaneId(BUFFER_FLOAT_PANES),
-        region: editor.frame().tiled(),
+        region: editor.float_anchor(FloatFamily::View),
         layer: Layer::FLOAT,
         background: None,
         panel: Some(Panel {
