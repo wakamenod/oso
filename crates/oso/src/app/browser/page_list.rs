@@ -282,6 +282,7 @@ impl App {
                 let whose = match (&page.agent, &page.loan) {
                     (Some(_), _) => Whose::Agent,
                     (None, Some(_)) => Whose::Lent,
+                    (None, None) if self.read_unlent(page) => Whose::Read,
                     (None, None) => Whose::Person,
                 };
                 let also = (page.owners.iter())

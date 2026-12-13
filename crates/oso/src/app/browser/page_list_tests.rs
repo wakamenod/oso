@@ -95,16 +95,20 @@ fn marks_say_whose_a_page_is_and_where_it_shows() {
         row(1, "Mine", "https://a.example/"),
         row(2, "Lent", "https://b.example/"),
         row(3, "Theirs", "https://c.example/"),
+        row(4, "Read", "https://d.example/"),
     ];
     rows[0].shown = Shown::Here;
     rows[1].whose = Whose::Lent;
     rows[1].shown = Shown::Elsewhere;
     rows[2].whose = Whose::Agent;
+    // A page of the person's that agents may read unlent (ADR 0293).
+    rows[3].whose = Whose::Read;
     let drawn = draw(&rows, 2, 0, SIZE);
     let lines = lines(&drawn.text);
     assert!(lines[0].ends_with("here"), "{:?}", lines[0]);
     assert!(lines[1].ends_with("lent shown"), "{:?}", lines[1]);
     assert!(lines[2].trim_end().ends_with("agent"), "{:?}", lines[2]);
+    assert!(lines[3].trim_end().ends_with("read"), "{:?}", lines[3]);
 }
 
 #[test]

@@ -190,7 +190,16 @@ impl App {
         act: Act,
         reference: Option<usize>,
     ) -> Result<(PageId, BufferId, Act, Option<i64>), &'static str> {
-        let buffer = self.agent_page_of(connection, page).ok_or(NO_PAGE)?;
+        let buffer = match self.agent_page_of(connection, page) {
+            Some(buffer) => buffer,
+            // A picture of a page of the person's agents may read (ADR 0293); no other act.
+            None if act == Act::Shot => {
+                let buffer = (self.agent_readable_of(connection, page)).ok_or(NO_PAGE)?;
+                self.agent_read_unlent(connection, buffer, "browser_screenshot");
+                buffer
+            }
+            None => return Err(self.agent_unheld(connection, page)),
+        };
         let (id, address, loading) = {
             let engine = self.browser.engine.borrow();
             let page = (engine.pages.iter()).find(|page| page.buffer == buffer);

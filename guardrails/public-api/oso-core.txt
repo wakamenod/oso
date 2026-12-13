@@ -192,6 +192,7 @@ pub enum oso_core::buffer::PageMark
 pub oso_core::buffer::PageMark::Agent
 pub oso_core::buffer::PageMark::Lent
 pub oso_core::buffer::PageMark::Own
+pub oso_core::buffer::PageMark::Read
 impl core::clone::Clone for oso_core::buffer::PageMark
 pub fn oso_core::buffer::PageMark::clone(&self) -> oso_core::buffer::PageMark
 impl core::cmp::Eq for oso_core::buffer::PageMark

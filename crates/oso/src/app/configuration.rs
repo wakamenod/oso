@@ -17,6 +17,7 @@ use super::{App, UserEvent};
 use crate::config::{InForce, Look, MODES, Reader, Report, Settings, Source, outcome};
 use crate::sessions::native::stand_in::Rules;
 
+mod agents;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 mod browser;
 
@@ -509,47 +510,8 @@ impl App {
             self.start_spaces_off();
         }
         said.extend(changes.spaces_later);
-        said
-    }
-
-    /// What agents may do without asking, applied at oso's start only, so that a session that
-    /// writes the file gains nothing now (ADR 0135, ADR 0230), and what an agent's restart
-    /// compares the file with; and what to say of it.
-    fn apply_agents_launch(
-        &mut self,
-        channel_start: bool,
-        (agent_starts, starts_later): (Option<crate::config::AgentStarts>, Option<String>),
-        (agent_restarts, restarts_later): (Option<bool>, Option<String>),
-    ) -> Vec<String> {
-        let name = self.configuration.name.clone();
-        let mut said = Vec::new();
-        if let Some(starts) = agent_starts {
-            self.hosting.tools.agent_starts = starts;
-            if starts.on {
-                said.push(format!(
-                    "Sessions started by agents start without asking, as {name} says \
-                     (agent-starts-ask stops it)"
-                ));
-            }
-        }
-        said.extend(starts_later);
-        if let Some(restarts) = agent_restarts {
-            self.restart.agent.allowed = restarts;
-            if restarts {
-                said.push(format!(
-                    "Agents' restarts of oso into a new build go without asking, as {name} says \
-                     (agent-restarts-ask stops it)"
-                ));
-            }
-        }
-        said.extend(restarts_later);
-        if let Some(starts) = agent_starts {
-            self.configuration.launched = crate::config::LaunchOnly {
-                channel_start,
-                starts,
-                restarts: agent_restarts.unwrap_or(false),
-            };
-        }
+        said.extend(changes.read_sites_refused);
+        said.extend(self.apply_read_sites(changes.read_sites, look));
         said
     }
 

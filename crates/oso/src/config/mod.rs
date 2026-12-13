@@ -61,6 +61,8 @@ use crate::bindings;
 
 pub use agent_rules::RulesReport;
 pub use browser::{Browser, BrowserStart};
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub use browser::{EVERY_SITE, read_site_entry};
 pub use checked::read_checked;
 pub use dictation::Dictation;
 pub use enghi::Enghi;

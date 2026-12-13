@@ -2,6 +2,7 @@
 //! signing"), how many hidden pages stay open (ADR 0206, "Pages", B2b), the search engine
 //! words typed for an address go to (B4a), which of oso's extensions load (B5), the sites
 //! that open in Brave rather than in oso (B4f), the sites the agent's pages may load (B6a),
+//! the sites whose pages of the person's every agent may read (ADR 0293),
 //! whether CEF starts ahead of the first page ("Starting ahead"), and the calendar's address
 //! (ADR 0253). Read in every
 //! build, so that one file serves builds with and without the `browser` feature; only a build
@@ -36,6 +37,12 @@ pub struct Browser {
     /// `agent_sites`: the hosts an agent's pages may load, each with its subdomains, in ASCII
     /// and lowercased, each once, at most [`MOST_BRAVE_SITES`] (B6a). None, unless listed.
     pub agent_sites: Option<Vec<String>>,
+    /// `agent_read_sites`: the sites whose pages of the person's every agent let in may read,
+    /// and take a picture of, unlent (ADR 0293): each `"*"` alone, for every `https:` site but
+    /// the person's own machine, or a host with its subdomains, perhaps with a port, as
+    /// [`read_site_entry`] takes it, each once, at most [`MOST_BRAVE_SITES`]. None, unless
+    /// listed. Applied only from oso's start, once the person said `y` to it.
+    pub agent_read_sites: Option<Vec<String>>,
     /// `start`: whether CEF starts ahead of the first page, once oso has had no input for a
     /// while; unless it says, it does for a person who uses the browser.
     pub start: Option<BrowserStart>,
@@ -117,6 +124,9 @@ pub(super) fn browser(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Browse
             }
             "agent_sites" => {
                 browser.agent_sites = sites(value, found, "agent_sites").or(browser.agent_sites);
+            }
+            "agent_read_sites" => {
+                browser.agent_read_sites = read_sites(value, found).or(browser.agent_read_sites);
             }
             "start" => browser.start = start(value, found).or(browser.start),
             "calendar" => browser.calendar = calendar(value, found).or(browser.calendar),
@@ -292,6 +302,97 @@ fn sites(value: &Spanned<DeValue<'_>>, found: &mut Found, key: &str) -> Option<V
     Some(kept)
 }
 
+/// Every site, in `agent_read_sites`: every `https:` one but the person's own machine's.
+pub const EVERY_SITE: &str = "*";
+
+/// `agent_read_sites`' value: a list of [`read_site_entry`]'s, each once, at most
+/// [`MOST_BRAVE_SITES`]; [`EVERY_SITE`] only alone. One that is not is said and skipped; a
+/// value that is no list is said, and lists none, so that a mistake never widens it.
+fn read_sites(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<Vec<String>> {
+    let key = "[browser] agent_read_sites";
+    let DeValue::Array(entries) = value.get_ref() else {
+        found.at(
+            value.span().start,
+            format_args!(
+                "{key} takes a list of hosts, as \"example.com\", or [\"*\"], not {}",
+                type_name(value.get_ref())
+            ),
+        );
+        return Some(Vec::new());
+    };
+    let mut kept: Vec<String> = Vec::new();
+    let mut every = None;
+    for entry in entries {
+        let taken = match entry.get_ref() {
+            DeValue::String(text) => {
+                read_site_entry(text).ok_or_else(|| quoted(cut(text)).to_string())
+            }
+            other => Err(type_name(other).to_owned()),
+        };
+        match taken {
+            Ok(entry) if entry == EVERY_SITE => every = Some(entry),
+            Ok(_) if kept.len() == MOST_BRAVE_SITES => {
+                found.at(
+                    entry.span().start,
+                    format_args!(
+                        "{key} takes at most {MOST_BRAVE_SITES} hosts; the rest are skipped"
+                    ),
+                );
+                break;
+            }
+            Ok(site) if !kept.contains(&site) => kept.push(site),
+            Ok(_) => {}
+            Err(what) => found.at(
+                entry.span().start,
+                format_args!(
+                    "{key} takes hosts, as \"example.com\" or \"127.0.0.1:8765\", or \"*\", not {what}, which is skipped"
+                ),
+            ),
+        }
+    }
+    match every {
+        Some(every) if kept.is_empty() => Some(vec![every]),
+        Some(_) => {
+            found.at(
+                value.span().start,
+                format_args!("{key} takes \"*\" only alone; with hosts beside it, it is skipped"),
+            );
+            Some(kept)
+        }
+        None => Some(kept),
+    }
+}
+
+/// `text` as `agent_read_sites` keeps it, if it takes it: [`EVERY_SITE`], or a host as
+/// `brave_sites` takes one, lowercased, perhaps with a port of 1 to 65535 after a `:`, as an
+/// address shows it, with no leading zero. The state directory's record of what the person
+/// said `y` to keeps the same (ADR 0293).
+pub fn read_site_entry(text: &str) -> Option<String> {
+    if text == EVERY_SITE {
+        return Some(text.to_owned());
+    }
+    let (host, port) = match text.split_once(':') {
+        Some((host, port)) => (host, Some(port)),
+        None => (text, None),
+    };
+    if !is_host(host) {
+        return None;
+    }
+    let host = host.to_ascii_lowercase();
+    match port {
+        None => Some(host),
+        Some(port)
+            if !port.is_empty()
+                && !port.starts_with('0')
+                && port.bytes().all(|b| b.is_ascii_digit())
+                && port.parse::<u16>().is_ok() =>
+        {
+            Some(format!("{host}:{port}"))
+        }
+        Some(_) => None,
+    }
+}
+
 /// Whether `text` is a host `brave_sites` and `agent_sites` take: dot-separated labels of ASCII letters, digits
 /// and `-`, none empty, at most [`MOST_HOST`] bytes in all.
 fn is_host(text: &str) -> bool {
@@ -452,6 +553,40 @@ mod tests {
             said.contains("[browser] agent_sites takes a list of hosts"),
             "{said}"
         );
+    }
+
+    #[test]
+    fn agent_read_sites_take_hosts_ports_or_every_site_alone() {
+        assert_eq!(parsed("").0.agent_read_sites, None);
+        let (browser, said) = parsed(
+            "[browser]\nagent_read_sites = [\"GitHub.com\", \"127.0.0.1:8765\", \"github.com\", \"https://x.test/\", \"a:0\", \"a:080\", \"a:65536\", \"a:\"]\n",
+        );
+        assert_eq!(
+            browser.agent_read_sites,
+            Some(vec!["github.com".to_owned(), "127.0.0.1:8765".to_owned()])
+        );
+        for skipped in ["https://x.test/", "a:0", "a:080", "a:65536", "a:"] {
+            assert!(
+                said.contains(&format!("not \"{skipped}\"")),
+                "{skipped}: {said}"
+            );
+        }
+        let (browser, said) = parsed("[browser]\nagent_read_sites = [\"*\"]\n");
+        assert_eq!(browser.agent_read_sites, Some(vec!["*".to_owned()]));
+        assert_eq!(said, "");
+        // Beside hosts, every site is skipped: a mistake never widens it.
+        let (browser, said) = parsed("[browser]\nagent_read_sites = [\"*\", \"docs.rs\"]\n");
+        assert_eq!(browser.agent_read_sites, Some(vec!["docs.rs".to_owned()]));
+        assert!(said.contains("takes \"*\" only alone"), "{said}");
+        let (browser, said) = parsed("[browser]\nagent_read_sites = \"*\"\n");
+        assert_eq!(browser.agent_read_sites, Some(vec![]));
+        assert!(said.contains("agent_read_sites takes a list"), "{said}");
+        assert_eq!(
+            super::read_site_entry("Docs.RS:443").as_deref(),
+            Some("docs.rs:443")
+        );
+        assert_eq!(super::read_site_entry("*.docs.rs"), None);
+        assert_eq!(super::read_site_entry("[::1]"), None);
     }
 
     fn parsed(text: &str) -> (Browser, String) {

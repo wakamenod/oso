@@ -28,7 +28,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "agent-channel-allow",
-        doc: "Let in the agent whose connection waits, or allow what an agent's session tool asks, as `y` to its question does.\n\nRun on its own, it says that the question answers this.",
+        doc: "Let in the agent whose connection waits, allow what an agent's session tool asks, or let agents read your pages on the sites `[browser] agent_read_sites` lists, as `y` to its question does.\n\nRun on its own, it says that the question answers this.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: allow,

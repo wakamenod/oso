@@ -11,6 +11,10 @@
 //! - [`SHOW_SITES`]: each a host an agent's `browser_show` asked about and the person said `y`
 //!   to, which later shows open in the person's own signed-in profile unasked. Neither list
 //!   lets what the other does: an agent's own pages carry none of the person's sign-ins.
+//! - [`READ_SITES`]: `[browser] agent_read_sites` as the person last said `y` to it, or as it
+//!   narrowed since (ADR 0293), each line as `config::read_site_entry` keeps it, replaced whole.
+//!   A wider list in `config.toml` asks again. An agent that can write files as the person can
+//!   write this file too: it saves the person a question at each start, and is no lock.
 //! - A thread of its own reads the file once, then applies each change to what the file holds
 //!   by then, and writes it whole through a `.part`, so that another instance's changes stay. A
 //!   file it could not read is never replaced. The UI thread never waits.
@@ -37,6 +41,8 @@ pub(super) struct List {
     thread: &'static str,
     /// What the hosts are, for the log.
     what: &'static str,
+    /// A line as the file keeps it, if it keeps it.
+    entry: fn(&str) -> Option<String>,
 }
 
 /// The hosts the person let agents open (`browser_open`).
@@ -45,6 +51,7 @@ pub(super) const AGENT_SITES: List = List {
     part: sites::AGENT_SITES.part,
     thread: "oso-agent-sites",
     what: "the hosts agents may open",
+    entry: kept,
 };
 
 /// The hosts the person let agents show them (`browser_show`).
@@ -53,6 +60,16 @@ pub(super) const SHOW_SITES: List = List {
     part: sites::SHOW_SITES.part,
     thread: "oso-show-sites",
     what: "the hosts agents may show the person",
+    entry: kept,
+};
+
+/// `[browser] agent_read_sites` as the person said `y` to it (ADR 0293).
+pub(super) const READ_SITES: List = List {
+    file: sites::READ_SITES.file,
+    part: sites::READ_SITES.part,
+    thread: "oso-read-sites",
+    what: "the sites agents may read the person's pages on",
+    entry: |line| crate::config::read_site_entry(line.trim()),
 };
 
 /// The most bytes of the file read.
@@ -66,6 +83,8 @@ const MOST_HOST: usize = 253;
 enum Job {
     Add(String),
     Remove(String),
+    /// The whole list, for [`READ_SITES`].
+    Replace(Vec<String>),
 }
 
 /// The hosts, as the UI thread holds them.
@@ -77,6 +96,8 @@ pub(super) struct Remembered {
     jobs: Option<Sender<Job>>,
     /// What the hosts are, for the log.
     what: &'static str,
+    /// A line as the file keeps it.
+    entry: Option<fn(&str) -> Option<String>>,
 }
 
 impl Remembered {
@@ -85,6 +106,7 @@ impl Remembered {
     pub(super) fn start(directory: Option<PathBuf>, list: &'static List) -> Self {
         let unkept = Self {
             what: list.what,
+            entry: Some(list.entry),
             ..Self::default()
         };
         let Some(directory) = directory else {
@@ -101,6 +123,7 @@ impl Remembered {
                 read: Some(read),
                 jobs: Some(jobs),
                 what: list.what,
+                entry: Some(list.entry),
             },
             Err(e) => {
                 log::warn!("{} will not be kept: {e}", list.what);
@@ -125,6 +148,28 @@ impl Remembered {
             }
         }
         self.hosts.len() != before
+    }
+
+    /// Whether the file was read, or there is none to read: until then the hosts are not all
+    /// known.
+    pub(super) fn is_read(&self) -> bool {
+        self.read.is_none()
+    }
+
+    /// Replaces every host, here and in the file, with those of `hosts` the file keeps, each
+    /// once, at most [`MOST_HOSTS`].
+    pub(super) fn replace(&mut self, hosts: &[String]) {
+        let entry = self.entry.unwrap_or(kept);
+        let mut wanted: Vec<String> = Vec::new();
+        for host in hosts.iter().filter_map(|host| entry(host)) {
+            if !wanted.contains(&host) && wanted.len() < MOST_HOSTS {
+                wanted.push(host);
+            }
+        }
+        if wanted != self.hosts {
+            self.hosts.clone_from(&wanted);
+            self.send(Job::Replace(wanted));
+        }
     }
 
     /// The hosts, in the order they were let.
@@ -189,11 +234,12 @@ fn kept(host: &str) -> Option<String> {
     fits.then_some(host)
 }
 
-/// The hosts the file's bytes hold, each once, in order, at most [`MOST_HOSTS`].
-fn parse(bytes: &[u8]) -> Vec<String> {
+/// The hosts the file's bytes hold, each once, in order, at most [`MOST_HOSTS`], each line as
+/// `entry` keeps it.
+fn parse(bytes: &[u8], entry: fn(&str) -> Option<String>) -> Vec<String> {
     let mut hosts: Vec<String> = Vec::new();
     for line in bytes.split(|&b| b == b'\n') {
-        let Some(host) = std::str::from_utf8(line).ok().and_then(kept) else {
+        let Some(host) = std::str::from_utf8(line).ok().and_then(entry) else {
             continue;
         };
         if !hosts.contains(&host) && hosts.len() < MOST_HOSTS {
@@ -211,7 +257,7 @@ fn text(hosts: &[String]) -> String {
 /// `list`'s file's hosts, none if there is none.
 fn read(directory: &Path, list: &List) -> std::io::Result<Vec<String>> {
     let bytes = crate::sessions::record::read_file(directory, list.file, MOST_BYTES)?;
-    Ok(bytes.map_or_else(Vec::new, |bytes| parse(&bytes)))
+    Ok(bytes.map_or_else(Vec::new, |bytes| parse(&bytes, list.entry)))
 }
 
 /// The thread: reads the file and says what it holds, then applies each change to what the file
@@ -249,6 +295,7 @@ fn apply(directory: &Path, list: &List, job: &Job) -> std::io::Result<()> {
             hosts.push(host.clone());
         }
         Job::Remove(host) => hosts.retain(|held| held != host),
+        Job::Replace(all) => hosts.clone_from(all),
         Job::Add(_) => return Ok(()),
     }
     let directory = PrivateDir::open(directory)?;
@@ -261,7 +308,8 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     use super::{
-        AGENT_SITES, Job, MOST_HOSTS, Remembered, SHOW_SITES, apply, kept, parse, read, text,
+        AGENT_SITES, Job, MOST_HOSTS, READ_SITES, Remembered, SHOW_SITES, apply, kept, parse, read,
+        text,
     };
 
     #[test]
@@ -298,22 +346,37 @@ mod tests {
             .mode();
         assert_eq!(mode & 0o777, 0o600);
         assert!(!dir.join(SHOW_SITES.part).exists());
+        // What the person said `y` to of `agent_read_sites` is replaced whole, in a file of
+        // its own, each line as the setting takes it.
+        let all = vec!["*".to_owned()];
+        apply(&dir, &READ_SITES, &Job::Replace(all.clone())).unwrap();
+        assert_eq!(read(&dir, &READ_SITES).unwrap(), all);
+        fs::write(
+            dir.join(READ_SITES.file),
+            "GitHub.com\n127.0.0.1:8765\nhttps://x/\na:0\n",
+        )
+        .unwrap();
+        assert_eq!(
+            read(&dir, &READ_SITES).unwrap(),
+            ["github.com", "127.0.0.1:8765"]
+        );
+        assert_eq!(read(&dir, list).unwrap(), ["localhost", "example.com"]);
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn only_plain_hosts_are_kept_each_once() {
         let bytes = b"docs.rs\nDOCS.rs\n  example.com  \n\nb\xc3\xbccher.example\nevil test\n[::1]\n../x/y\n";
-        assert_eq!(parse(bytes), ["docs.rs", "example.com", "[::1]"]);
+        assert_eq!(parse(bytes, kept), ["docs.rs", "example.com", "[::1]"]);
         assert_eq!(kept(&"a".repeat(254)), None);
         assert_eq!(
-            text(&parse(b"a.example\nb.example")),
+            text(&parse(b"a.example\nb.example", kept)),
             "a.example\nb.example\n"
         );
         let many: String = (0..MOST_HOSTS + 5)
             .map(|n| format!("h{n}.example\n"))
             .collect();
-        assert_eq!(parse(many.as_bytes()).len(), MOST_HOSTS);
+        assert_eq!(parse(many.as_bytes(), kept).len(), MOST_HOSTS);
     }
 
     #[test]
@@ -331,5 +394,13 @@ mod tests {
             assert!(!remembered.remove("example.com"));
             assert!(remembered.hosts().is_empty());
         }
+        let mut read_sites = Remembered::start(None, &READ_SITES);
+        assert!(read_sites.is_read());
+        read_sites.replace(&[
+            "Docs.RS".to_owned(),
+            "bad host".to_owned(),
+            "docs.rs".to_owned(),
+        ]);
+        assert_eq!(read_sites.hosts(), ["docs.rs"]);
     }
 }

@@ -45,6 +45,9 @@ pub enum PageMark {
     Agent,
     /// The person's page lent to an agent (B6c): `lent`.
     Lent,
+    /// The person's page that every agent may read unlent, as `[browser] agent_read_sites`
+    /// lets (ADR 0293): `read`.
+    Read,
 }
 
 /// What its modeline says of its address's security.
@@ -68,6 +71,7 @@ impl PageMark {
             Self::Own => "",
             Self::Agent => "agent",
             Self::Lent => "lent",
+            Self::Read => "read",
         }
     }
 }

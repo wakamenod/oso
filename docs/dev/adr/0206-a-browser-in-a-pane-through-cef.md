@@ -1,6 +1,6 @@
 # 0206. A browser in a pane, through CEF
 
-- Status: Accepted (the author, 2026-11-30, through the orchestrator), amended by 0234, 0253, 0259, 0266, 0271, 0276 and 0294; Q4's
+- Status: Accepted (the author, 2026-11-30, through the orchestrator), amended by 0234, 0253, 0259, 0266, 0271, 0276, 0293 (agents read the person's pages on listed sites, Q4) and 0294; Q4's
   list amended (2026-12-02, "An agent asks for a site off its list"); Q11's keys amended (2026-12-02,
   "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth"); a find in a
   page added (2026-12-03, "Find in a page"); a fixed script in a page's main world for jejeje's
@@ -325,7 +325,10 @@ B5a replaced the source, the check and the storage below: see its As built.
     agent's pages): by a node the tree named, never by a script.
   - No command runs a script, uploads a file, downloads, or answers a page's question.
 - **The person's pages are not the agent's.** A `Person` command lends one page to the agent;
-  the loan ends when the page navigates to another site, or with a command.
+  the loan ends when the page navigates to another site, or with a command. *Amended by
+  [ADR 0293](0293-agents-read-the-persons-pages-on-listed-sites.md):* every agent may also read,
+  and take the picture of, the person's pages on the sites `[browser] agent_read_sites` lists,
+  unlent, once the person said `y` to the list at a start; never act on them.
 - Every agent act is a line in `*Browser log*`, with the page and the address.
 
 ### Updates and signing (Q7, Q9)

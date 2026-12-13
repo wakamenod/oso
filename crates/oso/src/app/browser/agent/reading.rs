@@ -11,7 +11,8 @@
 //!   [`MOST_TREE_ANSWER`], on a thread of their own.
 //! - A reading of a page that loads waits for the load to end, at most [`LOAD_WAIT`], and reads
 //!   then (ADR 0276); a load that starts once it reads ends it and drops what was kept of it.
-//! - The tree of a page the person lent gives no field's value (B6c).
+//! - The tree of a page of the person's, lent (B6c) or read unlent (ADR 0293), gives no field's
+//!   value.
 //! - A read inside another call's reply (`browser_open`, an act) adds its fields to the call's;
 //!   one that cannot be made says why in `unread`, as the call itself was done, and ends by
 //!   [`READ_BY`] from the call's start, within the channel's wait.
@@ -92,7 +93,8 @@ pub(super) struct Reading {
     address: String,
     title: String,
     reply: Sender<Reply>,
-    /// The page is one the person lent: its fields' values are left out (B6c).
+    /// The page is the person's, lent (B6c) or read unlent (ADR 0293): its fields' values are
+    /// left out.
     lent: bool,
     /// Since when it waits for its page's load to end, while it does.
     waits: Option<Instant>,
@@ -117,10 +119,11 @@ impl App {
         (ask, offset): (Ask, usize),
         reply: Sender<Reply>,
     ) {
-        let Some(buffer) = self.agent_page_of(connection, page) else {
+        let Some(buffer) = self.agent_readable_of(connection, page) else {
             let _ = reply.send(Err(NO_PAGE.into()));
             return;
         };
+        self.agent_read_unlent(connection, buffer, "browser_read");
         self.agent_read_start(buffer, (ask, offset), None, reply);
     }
 
@@ -198,7 +201,8 @@ impl App {
         }
     }
 
-    /// The id, address, title and loan of the page of `buffer`, once it has opened.
+    /// The id, address, title, and whether it is the person's, lent or not, of the page of
+    /// `buffer`, once it has opened: the tree of a person's page gives no field's value.
     fn agent_read_page(&self, buffer: BufferId) -> Option<(PageId, String, String, bool)> {
         let engine = self.browser.engine.borrow();
         let page = (engine.pages.iter()).find(|page| page.buffer == buffer)?;
@@ -207,7 +211,7 @@ impl App {
             page.id?,
             address.to_owned(),
             title.to_owned(),
-            page.loan.is_some(),
+            page.agent.is_none(),
         ))
     }
 

@@ -95,7 +95,7 @@ impl App {
 
     /// The settings that widen what agents may do as the launch's look applied them.
     pub(in crate::app) fn launched(&self) -> LaunchOnly {
-        self.configuration.launched
+        self.configuration.launched.clone()
     }
 
     /// Looks at the installed binary and at what the configuration would apply at a start, on

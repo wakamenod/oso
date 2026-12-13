@@ -474,9 +474,12 @@ impl App {
     /// Whether a key, or text, is dropped as the question just opened, or as a held key's
     /// repeat while it is open.
     pub(in crate::app) fn browser_answer_dropped(&self, repeat: bool) -> bool {
-        // A page's question, opened on its own as this one is (B4e), and the question whether
-        // to lend a page to an agent (B6c).
-        if self.page_question_drops(repeat) || self.lend_question_drops(repeat) {
+        // A page's question, opened on its own as this one is (B4e), the question whether to
+        // lend a page to an agent (B6c), and whether agents may read pages unlent (ADR 0293).
+        if self.page_question_drops(repeat)
+            || self.lend_question_drops(repeat)
+            || self.read_sites_question_drops(repeat)
+        {
             return true;
         }
         let Some(open) = &self.browser.install.open else {

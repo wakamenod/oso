@@ -21,6 +21,8 @@ impl App {
                     let mark = match (&page.agent, &page.loan) {
                         (Some(_), _) => PageMark::Agent,
                         (None, Some(_)) => PageMark::Lent,
+                        // Every agent may read it unlent (ADR 0293).
+                        (None, None) if self.read_unlent(page) => PageMark::Read,
                         (None, None) => PageMark::Own,
                     };
                     let noted = Noted {
