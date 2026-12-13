@@ -1,13 +1,32 @@
 //! The modeline's texts split for their faces: the language server's counts by severity (ADR
 //! 0138), and the state around a native session's usage, in its severity's face (ADR 0165, part
-//! 3a, amended).
+//! 3a, amended); and the state and the name in the parts a header draws apart (ADR 0300).
 //!
 //! Must not depend on: `command`, `keymap`, or the host's window, threads or I/O.
 
 use std::ops::Range;
 
 use super::Status;
+use super::state::StateAt;
 use crate::diagnostic::Severity;
+
+/// [`Status::state`] in the parts a header draws apart (ADR 0300). They make up the state, in
+/// order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StateSplit<'a> {
+    /// Before the mode: a load's progress, the position and the cursors, or a PDF's page.
+    pub before: &'a str,
+    /// The buffer's mode, such as `Rust`, `Term` or `Session`, or nothing.
+    pub mode: &'a str,
+    /// After the mode and before the encoding: a terminal's or a session's note, or a listing's
+    /// order, with a native session's usage apart in its severity, as [`Status::state_parts`]
+    /// splits it. With no mode, all of the state but an encoding.
+    pub note: [(&'a str, Option<Severity>); 3],
+    /// The encoding and line endings, such as `UTF-8 LF`, or nothing.
+    pub encoding: &'a str,
+    /// After the encoding: `Def` while a keyboard macro records, or a review's state.
+    pub after: &'a str,
+}
 
 impl Status {
     /// [`Self::lsp_counts`] in three, each for its severity's face: ` E2`, ` W5`, then ` I1` with
@@ -46,5 +65,59 @@ impl Status {
             }
             _ => whole,
         }
+    }
+
+    /// [`Self::state`] in the parts a header draws apart (ADR 0300). All of it is in
+    /// [`StateSplit::before`], rather than a panic, if the text was changed since it was made.
+    pub fn state_split(&self) -> StateSplit<'_> {
+        let state = self.state.as_str();
+        let whole = StateSplit {
+            before: state,
+            ..StateSplit::default()
+        };
+        let StateAt { mode, encoding } = &self.state_at;
+        let encoding = if encoding.is_empty() {
+            state.len()..state.len()
+        } else {
+            encoding.clone()
+        };
+        let parts = (
+            state.get(..mode.start),
+            state.get(mode.clone()),
+            state.get(mode.end..encoding.start),
+            state.get(encoding.clone()),
+            state.get(encoding.end..),
+        );
+        let (Some(before), Some(mode_text), Some(note), Some(code), Some(after)) = parts else {
+            return whole;
+        };
+        let note = match &self.state_tone {
+            Some((toned, severity)) if toned.start >= mode.end && toned.end <= encoding.start => {
+                let (start, end) = (toned.start - mode.end, toned.end - mode.end);
+                match (note.get(..start), note.get(start..end), note.get(end..)) {
+                    (Some(a), Some(b), Some(c)) => [(a, None), (b, Some(*severity)), (c, None)],
+                    _ => [(note, None), ("", None), ("", None)],
+                }
+            }
+            _ => [(note, None), ("", None), ("", None)],
+        };
+        StateSplit {
+            before,
+            mode: mode_text,
+            note,
+            encoding: code,
+            after,
+        }
+    }
+
+    /// [`Self::name`] in two: its marker, `--`, `**`, `%%` or `%*` as Emacs's, and the name as
+    /// cut, without the blanks around it. Both are empty for a buffer whose note names it.
+    pub fn name_parts(&self) -> (&str, &str) {
+        let name = self.name.trim_end_matches(' ');
+        let marker = name.get(..2).unwrap_or_default();
+        (
+            marker,
+            name.get(2..).unwrap_or_default().trim_start_matches(' '),
+        )
     }
 }

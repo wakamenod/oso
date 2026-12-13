@@ -1,6 +1,7 @@
 //! The cursor boxes, outlines and thin lines a pane draws: the primary cursor's box, or a hollow
 //! one's sides, the other cursors' outlines (ADR 0091), a masked prompt's cursor cell, the
-//! divider between side by side windows (ADR 0112), a strike's line and the line under a link.
+//! divider between side by side windows (ADR 0112), a strike's line and the line under a link;
+//! and the panes that are shapes alone: a divider, an edge, a pill, signs, icons or a rule.
 //!
 //! Must not depend on: `capture`, `paint` or a font backend.
 
@@ -11,6 +12,9 @@ use oso_core::window::Screen;
 use oso_platform::text::CellMetrics;
 
 use super::highlight::RowCells;
+use super::image_pane::draw_icons;
+use super::marks::draw_signs;
+use super::rules::draw_rule;
 use super::text_pane::cursor_cells;
 use super::{Draws, panel};
 use crate::pane::{Face, Masked, Pane, PaneContent, TextView};
@@ -44,6 +48,22 @@ pub(super) fn draw_edge(
         draws
             .rounded
             .extend(panel::edge(rect, colour, metrics.height));
+    }
+}
+
+/// Draws a header's pill over `region`'s cells (ADR 0300), in `face`'s background.
+pub(super) fn draw_pill(
+    draws: &mut Draws,
+    (layout, metrics): (&Layout, CellMetrics),
+    region: CellRect,
+    face: Face,
+) {
+    let room = draws.rounded.len() < MAX_ROUNDED;
+    if let Some(rect) = layout.frame_cells(region).filter(|_| room) {
+        let fill = draws.theme.background(face);
+        draws
+            .rounded
+            .extend(panel::pill(rect, fill, metrics.height));
     }
 }
 
@@ -125,6 +145,7 @@ pub(super) fn pane_cursor(pane: &Pane<'_>) -> Option<CellRect> {
         | PaneContent::MarkedLines(_)
         | PaneContent::Divider
         | PaneContent::Edge(_)
+        | PaneContent::Pill(_)
         | PaneContent::Grid(_)
         | PaneContent::Signs(_)
         | PaneContent::Rule { .. }
@@ -203,5 +224,33 @@ pub(super) fn row_lines(
             }
         }
         draw(column + start..column + cells, face);
+    }
+}
+
+/// Draws a pane whose content has no text in `layout`: shapes, or a list's icons.
+pub(super) fn draw_shapes(
+    draws: &mut Draws,
+    pane: &Pane<'_>,
+    layout: &Layout,
+    metrics: CellMetrics,
+) {
+    match pane.content {
+        PaneContent::Divider => draw_divider(draws, layout, pane.region),
+        PaneContent::Edge(face) => draw_edge(draws, (layout, metrics), pane.region, face),
+        PaneContent::Pill(face) => draw_pill(draws, (layout, metrics), pane.region, face),
+        PaneContent::Signs(signs) => {
+            draw_signs(draws, signs, (layout, pane.rows.screen()), pane.region);
+        }
+        PaneContent::Icons(icons) => draw_icons(draws, icons, layout, pane.region),
+        PaneContent::Rule { ink, above, below } => {
+            let faces = [above, ink, below];
+            draw_rule(draws, (layout, pane.layer), pane.region, faces, metrics);
+        }
+        PaneContent::Text(_)
+        | PaneContent::Lines(_)
+        | PaneContent::MarkedLines(_)
+        | PaneContent::Masked(_)
+        | PaneContent::Grid(_)
+        | PaneContent::Image(_) => {}
     }
 }

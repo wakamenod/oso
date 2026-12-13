@@ -1,6 +1,5 @@
 ---
 source: crates/oso/src/dispatch/grid_tests.rs
-assertion_line: 495
 description: "text: "
 ---
 keys: none
@@ -39,5 +38,5 @@ keys: none
 │        ┆                                                    │
 │        ┆                                                    │
 │        ┆                                                    │
-=[bidi controls] %% *review: uncommitte…  1:0  Review  diff 1=
+=[bidi controls] %% *review: …itted oso*  1:0  Review  diff 1=
 "                                                            "

@@ -40,6 +40,7 @@ pub(super) mod copy_float;
 mod copy_looks;
 pub(super) mod edges;
 pub(super) mod footer;
+mod header;
 mod ids;
 pub(super) mod in_use;
 mod labels;
@@ -55,9 +56,10 @@ pub(in crate::app) use modeline::{statuses_into, tiled_status};
 
 pub(super) use behind::Behind;
 use composer::{rule_panes, rules_of};
+use header::StatusRow;
 pub(super) use ids::{Part, pane_id};
 use labels::{label_runs, labels_of};
-use modeline::{MODELINE_SPANS, modeline_content, modeline_face, modeline_spans};
+use modeline::{modeline_content, modeline_face};
 pub(super) use preview::previews_behind;
 use preview::{docked_behind, drawn_regions, excerpt, insertion};
 
@@ -193,7 +195,7 @@ pub(super) fn severity_face(severity: Severity) -> Option<Face> {
 /// takes at its own lifetime ([`super::reuse`]), so that a frame allocates nothing once warm.
 #[derive(Default)]
 pub(super) struct Room {
-    modelines: Vec<[Span<'static>; MODELINE_SPANS]>,
+    modelines: Vec<StatusRow<'static>>,
     modeline_rows: Vec<[&'static [Span<'static>]; 1]>,
     numbers: Vec<[Span<'static>; 2]>,
     gutters: Vec<&'static [Span<'static>]>,
@@ -228,14 +230,10 @@ pub(super) fn spans_of<'a>(
     empty: &'a Status,
     room: &mut Room,
 ) -> Spans<'a> {
-    let mut modelines: Vec<[Span<'a>; MODELINE_SPANS]> =
-        super::reuse(std::mem::take(&mut room.modelines));
-    modelines.extend(
-        windows
-            .iter()
-            .enumerate()
-            .map(|(index, (id, _))| modeline_spans(status_of(statuses, (index, *id), empty))),
-    );
+    let mut modelines: Vec<StatusRow<'a>> = super::reuse(std::mem::take(&mut room.modelines));
+    modelines.extend(windows.iter().enumerate().map(|(index, (id, regions))| {
+        StatusRow::of(status_of(statuses, (index, *id), empty), regions)
+    }));
     let mut numbers: Vec<[Span<'a>; 2]> = super::reuse(std::mem::take(&mut room.numbers));
     for window in cells {
         numbers::rows_into(window.gutter.rows(), &window.bands, &mut numbers);
@@ -251,7 +249,7 @@ pub(super) fn spans_of<'a>(
 
 /// Every window's modeline spans, gutter numbers and fills, as [`spans_of`] makes them.
 pub(super) type Spans<'a> = (
-    Vec<[Span<'a>; MODELINE_SPANS]>,
+    Vec<StatusRow<'a>>,
     Vec<[Span<'a>; 2]>,
     Vec<Behind<'a>>,
     Vec<(CellRect, Span<'a>)>,
@@ -259,13 +257,13 @@ pub(super) type Spans<'a> = (
 
 /// The rows of every window's modeline and gutter, over the spans [`spans_of`] made.
 pub(super) fn rows_of<'a>(
-    modelines: &'a [[Span<'a>; MODELINE_SPANS]],
+    modelines: &'a [StatusRow<'a>],
     numbers: &'a [[Span<'a>; 2]],
     room: &mut Room,
 ) -> (Vec<[&'a [Span<'a>]; 1]>, Vec<&'a [Span<'a>]>) {
     let mut modeline_rows: Vec<[&'a [Span<'a>]; 1]> =
         super::reuse(std::mem::take(&mut room.modeline_rows));
-    modeline_rows.extend(modelines.iter().map(|spans| [&spans[..]]));
+    modeline_rows.extend(modelines.iter().map(|row| [row.spans()]));
     let mut gutters: Vec<&'a [Span<'a>]> = super::reuse(std::mem::take(&mut room.gutters));
     gutters.extend(numbers.iter().map(|row| numbers::spans(row)));
     (modeline_rows, gutters)
@@ -319,6 +317,8 @@ pub(super) struct Drawn<'a> {
     /// Every window's jump labels, one window's after another's in the tree's order.
     pub(super) labels: &'a [(CellRect, Span<'a>)],
     pub(super) modelines: &'a [[&'a [Span<'a>]; 1]],
+    /// Every window's status row, which says where a header's pill and hairline go.
+    pub(super) status_rows: &'a [StatusRow<'a>],
     pub(super) gutters: &'a [&'a [Span<'a>]],
     pub(super) statuses: &'a [(WindowId, Status)],
     /// The empty composers' placeholders, and the line of each (ADR 0170).
@@ -401,6 +401,10 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
     for (index, ((id, regions), _)) in shown().filter(|(_, ((id, _), _))| !docked.contains(id)) {
         let regions = &drawn_regions(editor, *id, regions);
         let modeline = drawn.modelines.get(index).map_or(&[][..], |row| &row[..]);
+        if let Some(StatusRow::Header(header)) = drawn.status_rows.get(index) {
+            header::panes((*id, regions.header), (header, modeline), drawn.looks, list);
+            continue;
+        }
         let face = modeline_face(status_of(drawn.statuses, (index, *id), &empty));
         let content = modeline_content(modeline, drawn.looks.marks_as_text);
         list.push(pane(

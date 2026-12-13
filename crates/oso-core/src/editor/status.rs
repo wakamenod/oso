@@ -20,8 +20,9 @@ use std::fmt::Write;
 use std::ops::Range;
 
 pub(super) use self::cut::keep_end;
-use self::cut::{keep_end_from, keep_start_from, push_cut, push_cut_from, text_cells};
-use self::state::{push_copy_state, push_state};
+use self::cut::{keep_end_from, keep_middle_from, keep_start_from, push_cut, text_cells};
+pub use self::parts::StateSplit;
+use self::state::{StateAt, push_copy_state, push_state};
 use super::Editor;
 use crate::buffer::{Buffer, Mode, ServerMark};
 use crate::diagnostic::{Counts, Severity};
@@ -130,6 +131,8 @@ pub struct Status {
     pub state: String,
     /// The part of [`Self::state`] in a severity's face: a native session's usage (ADR 0165).
     state_tone: Option<(Range<usize>, Severity)>,
+    /// Where the mode and the encoding are in [`Self::state`] (ADR 0300).
+    state_at: StateAt,
     /// A web page's buffer's words after `Page`, its site, its path, its title and how far it
     /// has loaded, fitted to the row (ADR 0206, B2c), or nothing. The host draws them as
     /// [`Status::page_parts`] splits them.
@@ -285,8 +288,10 @@ fn push_name(out: &mut String, buffer: &Buffer, marker: &str, cells: usize) {
     // A web page beside its site may give its name no cells, and the space before it then goes.
     if cells > 0 {
         out.push(' ');
-        // Cut with the space, which a mark at the name's start joins, as the span is drawn.
-        push_cut_from(out, 0, buffer.name(), marker.len() + 1 + cells);
+        // Cut in its middle, keeping its extension (ADR 0300), with the space, which a mark at
+        // the name's start joins, as the span is drawn.
+        out.push_str(buffer.name());
+        keep_middle_from(out, marker.len(), 1 + cells);
     }
     out.push_str(GAP);
 }
@@ -356,11 +361,14 @@ impl Editor {
             let columns = self.regions(id).map_or(0, |regions| regions.header.columns);
             let cells = columns.saturating_sub(NOT_OPEN_CELLS);
             // Cut with the marker's space, as `push_name` cuts.
-            push_cut_from(&mut status.name, 0, name, marker_read_only().len() + cells);
+            status.name.push_str(name);
+            let marker = marker_read_only().len() - 1;
+            keep_middle_from(&mut status.name, marker, 1 + cells);
             status.name.push_str(GAP);
             status.state.clear();
             status.state.push_str(super::behind::NOT_OPEN);
             status.state_tone = None;
+            status.state_at = StateAt::default();
             status.restricted = "";
             status.counts = Counts::default();
             status.messages_in_view = None;
@@ -372,18 +380,17 @@ impl Editor {
     /// terminal's copy's are its terminal's, `Copy` its mode (ADR 0268).
     fn push_shown_state<'a>(
         &'a self,
-        out: &mut String,
+        (out, at): (&mut String, &mut StateAt),
         (id, window): (WindowId, &crate::window::Window),
         buffer: &'a Buffer,
     ) -> (Option<Range<usize>>, &'a Buffer) {
+        *at = StateAt::default();
         if let Some(terminal) = self.copied_terminal(buffer) {
-            return (push_copy_state(out, terminal), terminal);
+            return (push_copy_state(out, terminal, at), terminal);
         }
         let shown = (window, self.view_note(window.id()));
-        (
-            push_state(out, shown, buffer, self.shows_footer(id)),
-            buffer,
-        )
+        let footer = self.shows_footer(id);
+        (push_state(out, shown, buffer, (footer, at)), buffer)
     }
 
     /// The status of the window `id`, as `found`, it with the buffer it shows and its regions,
@@ -433,7 +440,8 @@ impl Editor {
         }
         warnings_into(buffer, self.docks_hidden(id), &mut status.warnings);
         status.state.clear();
-        let (note, named) = self.push_shown_state(&mut status.state, (id, window), buffer);
+        let state = (&mut status.state, &mut status.state_at);
+        let (note, named) = self.push_shown_state(state, (id, window), buffer);
         status.state_tone = note::tone(&status.state, note.clone(), named);
         self.review_status_into(window.buffer(), &mut status.state);
         // `Def` while a keyboard macro is recorded, as Emacs's (ADR 0113).
@@ -1358,13 +1366,37 @@ mod tests {
     }
 
     #[test]
-    fn a_long_name_is_cut_and_the_rest_stays_in_view() {
-        let name = "n".repeat(200);
+    fn a_long_name_is_cut_in_its_middle_and_the_rest_stays_in_view() {
+        let name = format!("{}.rs", "n".repeat(200));
         let status = status(&file(&name, 80));
-        assert_eq!(status.state, "Loading 0 MiB  1:0  Fundamental  UTF-8 LF");
+        assert_eq!(status.state, "Loading 0 MiB  1:0  Rust  UTF-8 LF");
         let cells = status.modeline().chars().count();
         assert_eq!(cells, 80);
-        assert!(status.name.ends_with("n…  "));
+        // Its start and its end, the extension whole, on either side of the mark (ADR 0300).
+        let (start, end) = status.name.split_once('…').unwrap();
+        assert!(
+            start.starts_with("%% nnn") && end.ends_with("nn.rs  "),
+            "{}",
+            status.name
+        );
+        let (start, end) = (start.len() - "%% ".len(), end.len() - "  ".len());
+        assert!(start.abs_diff(end) <= 1, "{}", status.name);
+    }
+
+    #[test]
+    fn a_middle_cut_keeps_an_extension_longer_than_half_the_room() {
+        let mut out = String::from("-- averylongname.markdown");
+        keep_middle_from(&mut out, 2, 12);
+        assert_eq!(out, "-- a….markdown");
+        let mut out = String::from("-- verylongname.tar.gz");
+        keep_middle_from(&mut out, 2, 12);
+        assert_eq!(out, "-- veryl…ar.gz", "half the room each");
+        let mut out = String::from(" .hidden-and-long");
+        keep_middle_from(&mut out, 0, 9);
+        assert_eq!(out, " .hi…long", "a leading dot is no extension");
+        let mut out = String::from(" short.rs");
+        keep_middle_from(&mut out, 0, 9);
+        assert_eq!(out, " short.rs", "it fits");
     }
 
     /// A mark at the name's start joins the space before it, and the variation selector after
@@ -1377,7 +1409,9 @@ mod tests {
         let modeline = status.modeline();
         assert_eq!(text_cells(&modeline), 80, "{modeline}");
         assert!(
-            status.name.starts_with("%% \u{1e023}\u{e0100}n") && status.name.ends_with("n…  "),
+            status.name.starts_with("%% \u{1e023}\u{e0100}n")
+                && status.name.contains('…')
+                && status.name.ends_with("n  "),
             "{:?}",
             status.name
         );

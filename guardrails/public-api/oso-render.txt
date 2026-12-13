@@ -336,6 +336,7 @@ pub oso_render::PaneContent::Image(oso_render::ImageView<'a>)
 pub oso_render::PaneContent::Lines(&'a [&'a [oso_render::Span<'a>]])
 pub oso_render::PaneContent::MarkedLines(oso_render::MarkedLines<'a>)
 pub oso_render::PaneContent::Masked(oso_render::Masked<'a>)
+pub oso_render::PaneContent::Pill(oso_render::Face)
 pub oso_render::PaneContent::Rule
 pub oso_render::PaneContent::Rule::above: oso_render::Face
 pub oso_render::PaneContent::Rule::below: oso_render::Face

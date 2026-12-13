@@ -12,10 +12,29 @@ use crate::buffer::{Buffer, Mode, Verdict};
 use crate::decode::{FileInfo, LineEnding};
 use crate::window::Window;
 
+/// Where the mode and the encoding are in a status's state, for a header that draws them apart
+/// (ADR 0300): empty ranges where it has none.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct StateAt {
+    pub(super) mode: Range<usize>,
+    pub(super) encoding: Range<usize>,
+}
+
+/// Writes `mode` into `out`, and where it is into `at`.
+fn push_mode(out: &mut String, mode: &str, at: &mut StateAt) {
+    let start = out.len();
+    out.push_str(mode);
+    at.mode = start..out.len();
+}
+
 /// Writes what the modeline of a copy of `terminal` says of its state into `out`: `Copy` in
 /// place of the terminal's mode, then what the host notes of the terminal (ADR 0268, S2-3).
-pub(super) fn push_copy_state(out: &mut String, terminal: &Buffer) -> Option<Range<usize>> {
-    out.push_str(Mode::TerminalCopy.name());
+pub(super) fn push_copy_state(
+    out: &mut String,
+    terminal: &Buffer,
+    at: &mut StateAt,
+) -> Option<Range<usize>> {
+    push_mode(out, Mode::TerminalCopy.name(), at);
     if !terminal.mode_note().is_empty() {
         out.push_str(GAP);
         push_cut(out, terminal.mode_note(), NOTE_CELLS);
@@ -25,22 +44,24 @@ pub(super) fn push_copy_state(out: &mut String, terminal: &Buffer) -> Option<Ran
 
 /// Writes what the modeline says of `buffer`'s state into `out`, and where a native session's
 /// note is in it, with what the host notes for the window's PDF; `footer` if the window shows
-/// its footer, which says some of the note itself (ADR 0170).
+/// its footer, which says some of the note itself (ADR 0170). Where the mode and the encoding are
+/// goes into `at`.
 pub(super) fn push_state(
     out: &mut String,
     (window, view_note): (&Window, &str),
     buffer: &Buffer,
-    footer: bool,
+    (footer, at): (bool, &mut StateAt),
 ) -> Option<Range<usize>> {
     // A terminal has no position, no file and no encoding: its mode and what the host notes,
     // such as its program's title (ADR 0120). A session's says `Session` (ADR 0132). Nor has
     // a web page's buffer (ADR 0206).
     if buffer.is_terminal() || buffer.is_page() {
-        out.push_str(if buffer.hosts_session() {
+        let mode = if buffer.hosts_session() {
             SESSION
         } else {
             buffer.mode().name()
-        });
+        };
+        push_mode(out, mode, at);
         if !buffer.mode_note().is_empty() {
             out.push_str(GAP);
             push_cut(out, buffer.mode_note(), NOTE_CELLS);
@@ -69,7 +90,7 @@ pub(super) fn push_state(
             push_cut(out, view_note, NOTE_CELLS);
             out.push_str(GAP);
         }
-        out.push_str(buffer.mode().name());
+        push_mode(out, buffer.mode().name(), at);
         if !buffer.mode_note().is_empty() {
             out.push(' ');
             push_cut(out, buffer.mode_note(), NOTE_CELLS);
@@ -102,10 +123,10 @@ pub(super) fn push_state(
     }
     // A listing whose names are edited says so, as wdired's mode does, and no order.
     if buffer.mode() == Mode::Directory && buffer.has_fields() {
-        out.push_str("Editable Dired");
+        push_mode(out, "Editable Dired", at);
         return None;
     }
-    out.push_str(buffer.mode().name());
+    push_mode(out, buffer.mode().name(), at);
     // A listing has no encoding: its order instead, as dired's `Dired by name` (ADR 0134). A git
     // status or graph has none either (ADR 0127), nor a native session, whose state follows (ADR
     // 0165), nor a review, text oso writes, whose hunk count follows, in a pane's narrow
@@ -121,7 +142,9 @@ pub(super) fn push_state(
         return None;
     }
     out.push_str(GAP);
+    let start = out.len();
     push_encoding(out, buffer.file_info(), !buffer.invalid_bytes().is_empty());
+    at.encoding = start..out.len();
     None
 }
 

@@ -1,5 +1,6 @@
 //! Text cut to a number of cells, for the modeline and the echo area: its start kept with
-//! [`CUT`] after it, or its end with [`CUT`] before it, a cluster whole.
+//! [`CUT`] after it, its end with [`CUT`] before it, or both ends with [`CUT`] between them, as a
+//! buffer's name is cut (ADR 0300), a cluster whole.
 //!
 //! Must not depend on: `command`, `keymap`, or the host's window, threads or I/O.
 
@@ -40,6 +41,21 @@ pub(super) fn keep_start_from(out: &mut String, start: usize, cells: usize) {
         out.truncate(start + keep);
         out.push(CUT);
     }
+}
+
+/// Cuts the middle of what `out` holds from the byte `start` on and puts [`CUT`] there if it takes
+/// more than `cells` cells, as [`crate::minibuffer::cut_middle`] cuts it (ADR 0300).
+pub(super) fn keep_middle_from(out: &mut String, start: usize, cells: usize) {
+    let Some((head, tail)) = crate::minibuffer::cut_middle(&out[start..], cells) else {
+        return;
+    };
+    let (head_end, tail_start) = (start + head.len(), out.len() - tail.len());
+    let mark = if cells > 0 {
+        crate::minibuffer::CUT
+    } else {
+        ""
+    };
+    out.replace_range(head_end..tail_start, mark);
 }
 
 /// Cuts the start of `out` and puts [`CUT`] there if it takes more than `cells` cells, so that

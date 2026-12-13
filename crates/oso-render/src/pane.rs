@@ -251,6 +251,10 @@ pub enum PaneContent<'a> {
     /// wide, just outside them, in the face's foreground, with no fill. Its pane goes in
     /// [`Layer::EDGE`], over the windows it surrounds.
     Edge(Face),
+    /// A header's pill (ADR 0300): a rounded box the pane's row high, filled with the face's
+    /// background, reaching a few points past the pane's cells across, with no outline. Its
+    /// pane goes in [`Layer::TILED`], under the header's text in a layer over it.
+    Pill(Face),
     /// A terminal's cell grid (ADR 0120).
     Grid(GridView<'a>),
     /// A column of signs, one a row from the pane's top: a bar in the face's foreground, a third

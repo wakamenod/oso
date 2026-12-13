@@ -21,7 +21,7 @@ pub use candidates::{BINDING_CLOSE, BINDING_OPEN, CandidateRow, annotation_colum
 pub(crate) use completion::CALENDAR_ROWS;
 pub(crate) use completion::{completion_layout, date_layout};
 use cut::rows_of;
-pub use cut::{cells_of, cut_to, fit_message};
+pub use cut::{cells_of, cut_middle, cut_to, fit_message};
 
 use crate::buffer::BufferId;
 use crate::complete::Candidates;

@@ -13,6 +13,36 @@ pub fn cells_of(text: &str) -> usize {
     text_clusters(text, 0).map(|cluster| cluster.cells).sum()
 }
 
+/// The start and the end of `text` that show when it is cut in its middle to `cells` cells,
+/// one of them [`CUT`]'s, which goes between them, or `None` if it fits: half the rest each, or
+/// more for the end so that an extension, from the last `.` past the first character that is
+/// not a blank, stays whole where it fits, as a buffer's name is cut (ADR 0300). A cluster
+/// stays whole.
+pub fn cut_middle(text: &str, cells: usize) -> Option<(&str, &str)> {
+    let all = cells_of(text);
+    if all <= cells {
+        return None;
+    }
+    let room = cells.saturating_sub(1);
+    let first = text.len() - text.trim_start_matches(' ').len();
+    let extension = (text.rfind('.'))
+        .filter(|&dot| dot > first)
+        .map_or(0, |dot| cells_of(&text[dot..]));
+    let tail = extension.max(room / 2).min(room);
+    let head = room - tail;
+    let mut head_end = 0;
+    let mut tail_start = text.len();
+    for cluster in text_clusters(text, 0) {
+        if cluster.column + cluster.cells <= head {
+            head_end = cluster.offset + cluster.text.len();
+        }
+        if cluster.column >= all - tail {
+            tail_start = tail_start.min(cluster.offset);
+        }
+    }
+    Some((&text[..head_end], &text[tail_start..]))
+}
+
 /// `text` cut into rows of at most `width` cells, after the last space that fits, or at a
 /// whole cluster where a word is longer than a row, which then starts where it is rather
 /// than on a row of its own, and at most `rows` of them. Returns the

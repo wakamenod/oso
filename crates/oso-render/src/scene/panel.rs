@@ -45,6 +45,34 @@ pub(super) fn edge(rect: PixelRect, colour: [f32; 4], cell_height: f32) -> Optio
     .cut(reach, 0.0, clip)
 }
 
+/// How far a header's pill reaches past its cells across, and its corners' radius, in points
+/// (ADR 0300).
+const PILL_REACH: f32 = 6.0;
+const PILL_RADIUS: f32 = 5.0;
+
+/// A header's pill over `rect` (ADR 0300): `fill`, the row high, reaching [`PILL_REACH`] past
+/// it across, rounded at [`PILL_RADIUS`], with no outline and no shadow, for cells `cell_height`
+/// pixels high.
+pub(super) fn pill(rect: PixelRect, fill: [f32; 4], cell_height: f32) -> Option<Rounded> {
+    let pt = point(cell_height);
+    let reach = whole(PILL_REACH, pt);
+    let wide = PixelRect {
+        x: rect.x - reach,
+        width: rect.width + 2.0 * reach,
+        ..rect
+    };
+    Rounded {
+        rect: corners(wide),
+        radii: [whole(PILL_RADIUS, pt).min(rect.height / 2.0); 4],
+        fill,
+        outline: [0.0; 4],
+        shadow: [0.0; 4],
+        params: [0.0; 4],
+        bounds: [0.0; 4],
+    }
+    .cut(1.0, 0.0, wide)
+}
+
 /// `size` points in whole pixels, at least one.
 fn whole(size: f32, pt: f32) -> f32 {
     (size * pt).round().max(1.0)

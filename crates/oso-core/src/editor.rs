@@ -176,7 +176,7 @@ pub use reviews::*;
 pub use save::{Elsewhere, ExitRefused, IndentOnSave, Over, SaveJob, SaveRefused, TrimOnSave};
 pub use servers::*;
 pub use sessions::*;
-pub use status::{ServerFace, Status};
+pub use status::{ServerFace, StateSplit, Status};
 pub use switch::{KillRefused, Preview};
 pub use terminals::{CopyAt, FloatAsk, TerminalRequest};
 pub use themes::NoSuchTheme;
