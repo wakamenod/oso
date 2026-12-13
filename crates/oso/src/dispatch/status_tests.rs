@@ -293,3 +293,60 @@ fn a_refused_exit_around_a_secret_asks_and_a_message_waiting_behind_its_keys_sta
     send(&mut dispatcher, &mut editor, "n");
     assert_eq!(echo(&editor), "");
 }
+
+/// Whether the echo area's line is drawn as an error (ADR 0301).
+fn error_shown(editor: &Editor) -> bool {
+    let mut status = Status::default();
+    editor.status_into(editor.tiled().0.id(), &mut status);
+    status.echo_error
+}
+
+#[test]
+fn a_failure_and_an_undefined_key_are_drawn_as_errors_until_the_next_key() {
+    let mut dispatcher = Dispatcher::new();
+    let mut editor = editor("ab");
+    send(&mut dispatcher, &mut editor, "C-b");
+    assert_eq!(echo(&editor), "Beginning of buffer");
+    assert!(error_shown(&editor));
+    send(&mut dispatcher, &mut editor, "C-f");
+    assert!(!error_shown(&editor));
+    send(&mut dispatcher, &mut editor, "C-x C-z");
+    assert!(error_shown(&editor));
+    // Keys in progress show in its place, and are no error.
+    send(&mut dispatcher, &mut editor, "C-x");
+    assert_eq!(echo(&editor), "C-x-");
+    assert!(!error_shown(&editor));
+    send(&mut dispatcher, &mut editor, "C-g");
+    // A message that says nothing failed is no error.
+    send(&mut dispatcher, &mut editor, "C-SPC");
+    assert_eq!(echo(&editor), "Mark set");
+    assert!(!error_shown(&editor));
+}
+
+#[test]
+fn a_panic_is_drawn_as_an_error_and_a_failure_around_a_secret_too() {
+    let mut registry = commands::registry();
+    let command = Command {
+        name: "just-panic",
+        doc: "Panic, to test the command boundary.",
+        args: ArgSpec::None,
+        reach: oso_core::command::Reach::Look,
+        run: panics,
+        state: None,
+    };
+    registry.register(command).unwrap();
+    let mut global = bindings::global_keymap(&registry);
+    let keys: KeySequence = "C-c z".parse().unwrap();
+    let id = registry.lookup("just-panic").unwrap();
+    global.bind(&keys.0, id).unwrap();
+    let mut dispatcher = Dispatcher::with(registry, global);
+    let mut editor = editor("ab");
+    send(&mut dispatcher, &mut editor, "C-c z");
+    assert_eq!(echo(&editor), "just-panic panicked");
+    assert!(error_shown(&editor));
+    // Around a secret, a failure stays in the echo area alone, still an error.
+    let mut editor = on_a_secret("KEY=value\n");
+    send(&mut dispatcher, &mut editor, "C-b");
+    assert_eq!(echo(&editor), "Beginning of buffer");
+    assert!(error_shown(&editor));
+}

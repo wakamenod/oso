@@ -286,6 +286,8 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiagnosticError => (Terminal(9), BgMain),
         Face::DiagnosticWarning => (Warning, BgMain),
         Face::DiagnosticInfo => (FgInfo, BgMain),
+        // An echo area's error and its mark, in the same red (ADR 0301).
+        Face::EchoError => (Terminal(9), BgMain),
         // A date prompt's calendar (ADR 0193), on the completion float's background, the
         // text's: today in the info's blue and the default in the warning's amber, which no other
         // part of it uses, and the selected day on a candidate's bar, as a list's selected row.

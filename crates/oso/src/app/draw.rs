@@ -1235,7 +1235,9 @@ mod tests {
         assert_eq!(modeline[6].1, Face::Modeline);
         let echo = &panes[2].2;
         assert_eq!(echo[0], (String::new(), Face::Warning), "not said twice");
-        assert_eq!(echo[1], ("Saved".to_owned(), Face::Text));
+        // No error's mark: it is no error (ADR 0301).
+        assert_eq!(echo[1], (String::new(), Face::Text));
+        assert_eq!(echo[2], ("Saved".to_owned(), Face::Text));
     }
 
     /// The spans of the selected window's modeline in `editor`, with their faces.
@@ -1406,7 +1408,7 @@ mod tests {
         assert_eq!(panes[1].0.rows, 0);
         let echo = &panes[2].2;
         assert_eq!(echo[0], ("[bidi controls] ".to_owned(), Face::Warning));
-        assert_eq!(echo[1], ("Saved".to_owned(), Face::Text));
+        assert_eq!(echo[2], ("Saved".to_owned(), Face::Text));
     }
 
     #[test]

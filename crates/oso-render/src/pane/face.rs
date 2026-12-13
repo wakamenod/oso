@@ -439,6 +439,9 @@ pub enum Face {
     /// (ADR 0229): dim, as Org's `org-ellipsis`, and never in a face of the buffer's
     /// highlights, so that it is not taken for text.
     FoldPlaceholder,
+    /// An echo area's line that says something failed, and the mark before it (ADR 0301):
+    /// the diagnostics' red, on the text's background.
+    EchoError,
 }
 
 #[cfg(test)]

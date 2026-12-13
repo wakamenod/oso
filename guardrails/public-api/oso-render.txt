@@ -116,6 +116,7 @@ pub oso_render::Face::DiredMarked
 pub oso_render::Face::DiredSpecial
 pub oso_render::Face::DiredSymlink
 pub oso_render::Face::Divider
+pub oso_render::Face::EchoError
 pub oso_render::Face::Escape
 pub oso_render::Face::Field
 pub oso_render::Face::Flash
