@@ -235,7 +235,7 @@ impl App {
         }
         if self.agent.channel.is_none() || connection.run != self.agent.run {
             if let Some(reply) = reply {
-                let _ = reply.send(Err("the agent channel stopped".into()));
+                let _ = reply.send(Err(admit::stopped_refusal(self.restart_going()).into()));
             }
             return;
         }

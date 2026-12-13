@@ -117,6 +117,18 @@ impl App {
     /// The new instance took over a state that carries `carried` running: held until the
     /// instance before has gone, with their pipes once they come.
     pub(in crate::app) fn natives_carried_running(&mut self, carried: Vec<CarriedNative>) {
+        // A dev build's end-to-end flow has each process end in the gap: it has ended by the
+        // time it would be taken over, once the instance before has gone.
+        #[cfg(feature = "dev")]
+        if std::env::var_os("OSO_DEV_CARRIED_ENDED").is_some() {
+            for carried in &carried {
+                let process = &carried.entry.process;
+                terminate(&oso_platform::process::Carried::new(
+                    process.pid,
+                    process.started,
+                ));
+            }
+        }
         let adopting = &mut self.hosting.natives.resuming.adopting;
         adopting.pipes = carried.iter().map(|_| None).collect();
         adopting.carried = carried;
@@ -213,8 +225,10 @@ impl App {
         let Some(buffer) = (self.hosting.natives.map.get(&key)).map(|native| native.buffer) else {
             return;
         };
-        // Its bridge asks the person's permission there (ADR 0165, step 2).
+        // Its bridge asks the person's permission there (ADR 0165, step 2), and its oso tools
+        // reach this instance through the channel, as a carried terminal session's do.
         self.start_sessions_socket();
+        self.turn_agent_channel_on_for_a_session();
         let CarriedNative {
             entry,
             init,
@@ -246,7 +260,9 @@ impl App {
             session.started = Some(entry.process.started);
             session.bridge_bound =
                 crate::app::sessions::hosting::carried::restored_bound(Some(pid), entry.bridge);
-            session.permission_bound = None;
+            // Its permission slot is the same bridge's (`Tie`): bound as the channel's, so that
+            // that process, and no other, is let in again unasked on either.
+            session.permission_bound = session.bridge_bound;
             session.archived = false;
             session.tui_process = None;
         }

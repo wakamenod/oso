@@ -140,10 +140,15 @@ pub fn add(state: &mut Value, entries: Vec<Value>) {
 /// `version`: 1, as it takes running native sessions over with their pipes, on Unix only, where
 /// a carried process's pipes can be read (ADR 0281); nothing elsewhere.
 /// A dev build's end-to-end flow has it say nothing (`OSO_DEV_NO_NATIVE_PIPES`), as an older
-/// build does, so that the instance going ends and resumes its sessions (section 6).
+/// build does, so that the instance going ends and resumes its sessions (section 6); or has
+/// only the instances a restart starts say nothing (`OSO_DEV_NEXT_NO_NATIVE_PIPES`), so that
+/// the instance going meets an older new one (section 6's skew).
 pub fn native_pipes() -> Option<u64> {
     #[cfg(feature = "dev")]
-    if std::env::var_os("OSO_DEV_NO_NATIVE_PIPES").is_some() {
+    if std::env::var_os("OSO_DEV_NO_NATIVE_PIPES").is_some()
+        || (std::env::var_os("OSO_DEV_NEXT_NO_NATIVE_PIPES").is_some()
+            && std::env::args_os().any(|arg| arg == super::going::TAKE_OVER))
+    {
         return None;
     }
     cfg!(unix).then_some(1)
