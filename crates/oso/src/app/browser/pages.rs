@@ -165,7 +165,7 @@ impl App {
     /// The name of a page buffer for `address`: `*web: <extension>*` for a loaded extension's
     /// page (B5), else after its host; `*web*` alone if the page is `withheld`.
     fn page_buffer_name(&self, address: &str, withheld: bool) -> String {
-        page_name(address, withheld, self.extension_title(address))
+        page_name(address, withheld, self.extension_title(address).as_deref())
     }
 
     /// A new page buffer for a page CEF made already, `id` in `view`, at `address`, as a new

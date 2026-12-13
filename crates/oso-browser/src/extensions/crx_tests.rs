@@ -8,7 +8,7 @@ use std::path::Path;
 use oso_platform::signature::KeyKind;
 use proptest::prelude::*;
 
-use super::{id_of, parse, verify};
+use super::{Publishers, id_of, parse, verify};
 use crate::extensions::testing::{PACKAGE, PUBLISHER, Scratch, TEST};
 
 const ID: &str = TEST.id;
@@ -17,14 +17,14 @@ fn verified(bytes: &[u8], id: &str, publishers: &[[u8; 32]]) -> Result<u64, Stri
     let scratch = Scratch::new("crx");
     let path = scratch.path().join("p.crx");
     std::fs::write(&path, bytes).unwrap();
-    verify(&path, id, publishers, None).map(|v| v.archive)
+    verify(&path, id, Publishers::OneOf(publishers), None).map(|v| v.archive)
 }
 #[test]
 fn the_test_package_verifies_and_names_its_developer_key_and_archive() {
     let scratch = Scratch::new("crx");
     let path = scratch.path().join("p.crx");
     std::fs::write(&path, PACKAGE).unwrap();
-    let verified = verify(&path, ID, &[PUBLISHER], None).unwrap();
+    let verified = verify(&path, ID, Publishers::OneOf(&[PUBLISHER]), None).unwrap();
     let header = parse(&PACKAGE[12..usize::try_from(verified.archive).unwrap()]).unwrap();
     assert_eq!(header.proofs.len(), 2);
     assert_eq!(header.proofs[0].kind, KeyKind::Rsa);
@@ -157,7 +157,8 @@ fn a_proof_under_another_kinds_field_is_refused() {
 fn a_real_web_store_package_verifies() {
     let path = std::env::var_os("OSO_CRX").expect("OSO_CRX");
     let id = std::env::var("OSO_CRX_ID").expect("OSO_CRX_ID");
-    let verified = verify(Path::new(&path), &id, &[crate::extensions::PUBLISHER], None).unwrap();
+    let publishers = Publishers::OneOf(&[crate::extensions::PUBLISHER]);
+    let verified = verify(Path::new(&path), &id, publishers, None).unwrap();
     assert!(verified.archive > 12);
 }
 

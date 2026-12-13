@@ -4,17 +4,23 @@
 //! the pinned ID and the store's proof, unpacked afresh, and given its developer key in
 //! `manifest.json`, so that Chromium names it by the store's ID; files are taken out of what it
 //! may reach (B5b), and the declarative rulesets it does not enable are left out (B5c,
-//! `rulesets`). A package that fails is said, and the one kept before it is tried. What a start
-//! unpacked is never used by another: the next start removes it.
+//! `rulesets`). A package that fails is said, and the one kept before it is tried. The person's
+//! own extensions (ADR 0311) are verified from where the person keeps them, by their developer
+//! proof alone, and unpacked the same way, with no older copy to try. What a start unpacked is
+//! never used by another: the next start removes it.
 //!
-//! Must not depend on: `check` or `answer`; this only reads what is kept.
+//! Must not depend on: `check` or `answer`; this only reads what is kept and what the person
+//! packed.
 
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
+use super::crx::{Publishers, Verified};
 use super::manifest::{Manifest, Page, base64};
+use super::own::{self, Own};
 use super::store::{Run, Runs, Store};
-use super::{Extension, PUBLISHER, Probe, Version, crx, rulesets, unpack, wanted};
+use super::{EXTENSIONS, Extension, PUBLISHER, Probe, Version, crx, rulesets, unpack, wanted};
 
 /// How many kept packages of an extension are tried, newest first.
 const MOST_TRIED: usize = 2;
@@ -34,15 +40,40 @@ pub struct Prepared {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Loaded {
     /// Its name for the person.
-    pub title: &'static str,
+    pub title: String,
     /// Its ID.
-    pub id: &'static str,
+    pub id: String,
     /// Its version.
     pub version: String,
     /// Where it was unpacked.
     pub dir: PathBuf,
     /// The pages oso can open of it.
     pub pages: Vec<Page>,
+    /// Where its package came from.
+    pub source: Source,
+}
+
+/// Where a loaded extension's package came from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    /// One oso pins: from the Chrome Web Store, or, in a dev build, oso's probe.
+    Pinned,
+    /// The person's own (ADR 0311), proved by their key alone.
+    Own {
+        /// Where the person keeps its package.
+        package: PathBuf,
+        /// The SHA-256 of the package as read, to tell two packs apart.
+        sha256: [u8; 32],
+    },
+}
+
+/// One extension to get ready.
+#[derive(Debug, Clone, Copy)]
+enum Job<'a> {
+    /// A pinned one, proved by one of its publishers.
+    Pinned(&'a Extension, &'a [[u8; 32]]),
+    /// The person's own.
+    Own(&'a Own),
 }
 
 impl Prepared {
@@ -54,10 +85,16 @@ impl Prepared {
 }
 
 /// Gets the extensions `names` lists ready for this start of CEF, in `browser`, the `browser/`
-/// directory under oso's state directory, and, in a dev build, `probe` too. It verifies and
-/// unpacks tens of megabytes, so only on a worker thread.
+/// directory under oso's state directory, then the person's `own` (ADR 0311), which the
+/// caller has let in, and, in a dev build, `probe` too. It verifies and unpacks tens of
+/// megabytes, so only on a worker thread.
 #[must_use]
-pub fn prepare(browser: &Path, names: &[String], probe: Option<&'static Probe>) -> Prepared {
+pub fn prepare(
+    browser: &Path,
+    names: &[String],
+    own: &[Own],
+    probe: Option<&'static Probe>,
+) -> Prepared {
     let mut wanted: Vec<(&Extension, &[[u8; 32]])> = wanted(names)
         .into_iter()
         .map(|extension| (extension, &[PUBLISHER][..]))
@@ -69,9 +106,34 @@ pub fn prepare(browser: &Path, names: &[String], probe: Option<&'static Probe>) 
             Err(why) => said.push(format!("{}: {why}", probe.extension.title)),
         }
     }
-    let mut prepared = prepare_with(browser, &wanted);
+    let own = own_wanted(own, probe, &mut said);
+    let mut prepared = prepare_all(browser, &wanted, &own);
     prepared.said.extend(said);
     prepared
+}
+
+/// The person's extensions of `own` to get ready: each ID once, and none that is the probe's or
+/// a pinned one's, which [`Own::new`] already refuses. What is left out is said.
+fn own_wanted<'a>(own: &'a [Own], probe: Option<&Probe>, said: &mut Vec<String>) -> Vec<&'a Own> {
+    let mut wanted: Vec<&Own> = Vec::new();
+    for one in own {
+        let taken = (EXTENSIONS.iter().chain(probe.map(|probe| &probe.extension)))
+            .any(|pinned| pinned.id == one.id() || pinned.name == one.name());
+        if taken {
+            said.push(format!(
+                "{} was not loaded: its name or ID is an extension oso pins",
+                one.name()
+            ));
+        } else if wanted.iter().any(|seen| seen.id() == one.id()) {
+            said.push(format!(
+                "{} was not loaded: another of your extensions has its ID",
+                one.name()
+            ));
+        } else {
+            wanted.push(one);
+        }
+    }
+    wanted
 }
 
 /// Keeps `probe`'s package in the store, as fetched packages are, if it is not there.
@@ -97,9 +159,19 @@ fn keep_probe(browser: &Path, probe: &Probe) -> Result<(), String> {
 }
 
 /// [`prepare`] of `extensions`, each proved by one of its publishers.
+#[cfg(test)]
 pub(super) fn prepare_with(browser: &Path, extensions: &[(&Extension, &[[u8; 32]])]) -> Prepared {
+    prepare_all(browser, extensions, &[])
+}
+
+/// [`prepare`] of `extensions`, each proved by one of its publishers, and of the person's `own`.
+fn prepare_all(browser: &Path, extensions: &[(&Extension, &[[u8; 32]])], own: &[&Own]) -> Prepared {
     let mut prepared = Prepared::default();
-    if extensions.is_empty() {
+    let jobs: Vec<Job<'_>> = (extensions.iter())
+        .map(|&(extension, publishers)| Job::Pinned(extension, publishers))
+        .chain(own.iter().map(|&own| Job::Own(own)))
+        .collect();
+    if jobs.is_empty() {
         // The copies earlier starts left still go.
         if let Ok(runs) = Runs::open(browser) {
             runs.sweep();
@@ -119,9 +191,12 @@ pub(super) fn prepare_with(browser: &Path, extensions: &[(&Extension, &[[u8; 32]
     // Each on a thread of its own, so that the first page waits for the longest, not the sum.
     let (store, path) = (&store, run.path());
     let each: Vec<(Vec<String>, Option<Loaded>)> = std::thread::scope(|scope| {
-        let threads: Vec<_> = (extensions.iter())
-            .map(|&(extension, publishers)| {
-                let one = move || one(store, path, extension, publishers);
+        let threads: Vec<_> = (jobs.iter())
+            .map(|&job| {
+                let one = move || match job {
+                    Job::Pinned(extension, publishers) => one(store, path, extension, publishers),
+                    Job::Own(own) => one_own(path, own),
+                };
                 let thread = std::thread::Builder::new()
                     .name("oso-browser-extension".into())
                     .spawn_scoped(scope, one);
@@ -191,6 +266,45 @@ fn one(
     (said, None)
 }
 
+/// Gets the person's `own` ready in `run`, from its package where they keep it: what to say,
+/// and the extension if it is ready. No older copy is tried, as oso keeps none.
+fn one_own(run: &Path, own: &Own) -> (Vec<String>, Option<Loaded>) {
+    match own::open(own.package()).and_then(|reading| own_unpacked(reading, run, own)) {
+        Ok(loaded) => (Vec::new(), Some(loaded)),
+        Err(why) => (vec![format!("{} was not loaded: {why}", own.name())], None),
+    }
+}
+
+/// Verifies the package `reading` gives as `own`'s, by its developer proof alone, and unpacks it
+/// in `run`: its manifest gives a version, names no key but its developer key, and loses native
+/// messaging.
+fn own_unpacked(reading: impl Read, run: &Path, own: &Own) -> Result<Loaded, String> {
+    let name = own.dir_name();
+    let ids = (own.id(), Publishers::Own);
+    unpack_verified(reading, run, &name, ids, |dir, verified, mut manifest| {
+        let version = (manifest.version()).ok_or("its manifest gives no version Chromium reads")?;
+        let key = base64(&verified.developer_key);
+        if manifest.names_key(&key) == Some(false) {
+            return Err("its manifest names a key that is not its developer key".to_owned());
+        }
+        let pages = manifest.pages();
+        manifest.confine_hosts();
+        manifest.leave_out_native_messaging();
+        manifest.write_with_key(dir, &key)?;
+        Ok(Loaded {
+            title: own.name().to_owned(),
+            id: own.id().to_owned(),
+            version: version.to_string(),
+            dir: dir.to_owned(),
+            pages,
+            source: Source::Own {
+                package: own.package().to_owned(),
+                sha256: verified.sha256,
+            },
+        })
+    })
+}
+
 /// Verifies `package` as `extension`'s while copying its archive into `run`, and unpacks that
 /// there with its key added to its manifest, which must give `version`.
 fn unpacked(
@@ -200,30 +314,55 @@ fn unpacked(
     version: &Version,
     publishers: &[[u8; 32]],
 ) -> Result<Loaded, String> {
-    let zip = run.join(format!("{}.zip", extension.name));
-    let dir = run.join(extension.name);
+    let reading =
+        fs::File::open(package).map_err(|e| format!("the package could not be read: {e}"))?;
+    let ids = (extension.id, Publishers::OneOf(publishers));
+    unpack_verified(
+        reading,
+        run,
+        extension.name,
+        ids,
+        |dir, verified, mut manifest| {
+            if manifest.version().as_ref() != Some(version) {
+                return Err("its manifest gives another version".to_owned());
+            }
+            if manifest.has_key() {
+                return Err("its manifest names a key of its own".to_owned());
+            }
+            let pages = manifest.pages();
+            manifest.confine_hosts();
+            rulesets::leave_out_disabled(dir, &mut manifest);
+            manifest.write_with_key(dir, &base64(&verified.developer_key))?;
+            Ok(Loaded {
+                title: extension.title.to_owned(),
+                id: extension.id.to_owned(),
+                version: version.to_string(),
+                dir: dir.to_owned(),
+                pages,
+                source: Source::Pinned,
+            })
+        },
+    )
+}
+
+/// Verifies the package `reading` gives as the one with `ids`' ID, proved as it asks, while
+/// copying its archive into `run`, unpacks that into `run`'s `name`, and hands `finish` the
+/// directory, what verified and its manifest. Nothing is left in `run` if any of it fails.
+fn unpack_verified(
+    reading: impl Read,
+    run: &Path,
+    name: &str,
+    (id, publishers): (&str, Publishers<'_>),
+    finish: impl FnOnce(&Path, &Verified, Manifest) -> Result<Loaded, String>,
+) -> Result<Loaded, String> {
+    let zip = run.join(format!("{name}.zip"));
+    let dir = run.join(name);
     let result = (|| {
-        let verified = crx::verify(package, extension.id, publishers, Some(&zip))?;
+        let verified = crx::verify_reading(reading, id, publishers, Some(&zip))?;
         fs::create_dir(&dir).map_err(|e| e.to_string())?;
         unpack::extract(&zip, &dir, None)?;
-        let mut manifest = Manifest::read(&dir)?;
-        if manifest.version().as_ref() != Some(version) {
-            return Err("its manifest gives another version".to_owned());
-        }
-        if manifest.has_key() {
-            return Err("its manifest names a key of its own".to_owned());
-        }
-        let pages = manifest.pages();
-        manifest.confine_hosts();
-        rulesets::leave_out_disabled(&dir, &mut manifest);
-        manifest.write_with_key(&dir, &base64(&verified.developer_key))?;
-        Ok(Loaded {
-            title: extension.title,
-            id: extension.id,
-            version: version.to_string(),
-            dir: dir.clone(),
-            pages,
-        })
+        let manifest = Manifest::read(&dir)?;
+        finish(&dir, &verified, manifest)
     })();
     let _ = fs::remove_file(&zip);
     if result.is_err() {

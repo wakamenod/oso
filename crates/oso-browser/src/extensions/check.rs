@@ -216,7 +216,7 @@ fn manifest_of(
     let into = work.path().join(format!("{name}-manifest"));
     let _ = fs::remove_file(&zip);
     let _ = fs::remove_dir_all(&into);
-    crx::verify(package, id, publishers, Some(&zip))
+    crx::verify(package, id, crx::Publishers::OneOf(publishers), Some(&zip))
         .map_err(|why| format!("its package was refused: {why}"))?;
     fs::create_dir(&into).map_err(|e| e.to_string())?;
     unpack::extract(&zip, &into, Some("manifest.json"))?;

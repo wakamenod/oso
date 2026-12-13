@@ -178,7 +178,7 @@ const STRANGER: crate::extensions::Probe = crate::extensions::Probe {
 #[test]
 fn the_probe_loads_with_its_stand_in_publisher_only() {
     let browser = Scratch::new("extprobe");
-    let prepared = super::prepare(browser.path(), &[], Some(&PROBE));
+    let prepared = super::prepare(browser.path(), &[], &[], Some(&PROBE));
     assert!(prepared.said.is_empty(), "{:?}", prepared.said);
     let [loaded] = &prepared.loaded[..] else {
         panic!("{prepared:?}");
@@ -188,7 +188,7 @@ fn the_probe_loads_with_its_stand_in_publisher_only() {
     assert_eq!(loaded.pages[1].path, "options.html");
     drop(prepared);
     let other = Scratch::new("extprobe");
-    let refused = super::prepare(other.path(), &[], Some(&STRANGER));
+    let refused = super::prepare(other.path(), &[], &[], Some(&STRANGER));
     assert!(refused.loaded.is_empty());
     assert_eq!(
         refused.said,
