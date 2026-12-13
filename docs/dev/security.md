@@ -22,7 +22,7 @@ threats:
 | T8 | Denial of service | huge files, very long lines, regex backtracking |
 | T9 | Agentic development | prompt injection through read content, casually added dependencies or `unsafe`, dev-only entry points leaking into release |
 | T10 | Untrusted parsers | the terminal engine; image and PDF decoding (later milestones) |
-| T11 | Web content | pages run by a CEF days behind Chromium's fixes; certificate errors, permission requests and downloads; extensions; an agent led by a page; a tampered CEF update |
+| T11 | Web content | pages run by a CEF days behind Chromium's fixes; certificate errors, permission requests and downloads; extensions, the person's own among them and the key that signs it; an agent led by a page; a tampered CEF update |
 
 Out of scope: remote file editing (there is no TRAMP equivalent) and network
 features beyond the browser (T11).
@@ -2327,6 +2327,25 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   its manifest and from uBlock Origin Lite's `rulesets/ruleset-details.json`, both read with a
   bound and as JSON. It does so only when both files are as expected; otherwise it changes
   neither, so the extension never gets fewer filters than it asks for (B5c).
+- **The person's own extensions**
+  ([ADR 0311](adr/0311-the-persons-own-extension-signed-with-their-key.md)): beside the pinned
+  ones, at most 4 that `[[browser.own_extensions]]` names, each by an ID and a `.crx` path,
+  read only at oso's start, none from a file other users in a group can change. One loads only
+  once the person said `y` to its ID and path at a start (kept in `browser/own-extensions`,
+  as `browser/read-sites` is). At each start of CEF its package is verified as a pinned one's
+  is, every proof and a developer key that gives the configured ID, but with no store proof
+  (only an own extension may lack it), and unpacked afresh from the same reading; a link, a
+  file or a directory on the way that others can write is refused, and a manifest `key` must
+  be the developer key. It is narrowed as the pinned ones are, and loses `nativeMessaging`.
+  No copy is kept and none older is tried when one fails. The key is the boundary: writing the
+  sources, the built folder or the package is not enough, but a process of the same user that
+  can read an unprotected key, or write both `config.toml` and the state directory, can load
+  code into every page of the person's, 1Password's included; the user docs advise a key with
+  a passphrase, outside every project. oso reads no private key: the person packs with
+  `just pack-extension` or a Chromium browser's packer. *Proposed, if experiment E1 holds
+  (step O4):* an entry with `agent_pages` also runs in the agents' contexts, split, an
+  instance for each context with none of the person's cookies, and what agents read from
+  such a page says the extension ran there.
 - **What CEF spawns.** CEF starts its helpers itself, and, with 1Password, 1Password's native
   messaging host, outside `oso-platform::process` (ADRs 0010 and 0047, as amended by 0206). oso
   fixes the helpers' paths and logs each helper's launch to the spawn log, and writes the only
