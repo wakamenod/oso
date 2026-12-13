@@ -1754,6 +1754,7 @@ pub oso_core::editor::BrowserRequest::EndLoan(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::ExtensionList
 pub oso_core::editor::BrowserRequest::ExtensionPage(alloc::string::String)
 pub oso_core::editor::BrowserRequest::ExtensionPrompt
+pub oso_core::editor::BrowserRequest::ExtensionsReload
 pub oso_core::editor::BrowserRequest::Find
 pub oso_core::editor::BrowserRequest::Find::backward: bool
 pub oso_core::editor::BrowserRequest::Find::page: oso_core::buffer::BufferId

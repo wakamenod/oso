@@ -1137,6 +1137,15 @@ mod tests {
         "browser-show-site-forget-host",
     ];
 
+    /// An extension's own page, which may change what it does (B5), and the reload of the
+    /// person's own, which restarts oso (ADR 0311).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    const BROWSER_EXTENSIONS: [&str; 3] = [
+        "browser-extension",
+        "browser-extension-page",
+        "browser-extensions-reload",
+    ];
+
     /// The bookmarks are the person's addresses, and the calendar their schedule (ADR 0253).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     const BROWSER_BOOKMARKS: [&str; 4] = [
@@ -1219,9 +1228,6 @@ mod tests {
             "browser-end-loan",
             "browser-lend-to",
             "browser-lend-page-confirmed",
-            // An extension's own page, which may change what it does (B5).
-            "browser-extension",
-            "browser-extension-page",
             // The list of the open pages shows the addresses of pages withheld from agents.
             "browser-list-pages",
             "browser-pages-go",
@@ -1231,7 +1237,7 @@ mod tests {
             "browser-pages-previous",
         ]);
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        expected.extend(BROWSER_FIND);
+        expected.extend(BROWSER_FIND.into_iter().chain(BROWSER_EXTENSIONS));
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         expected.extend(BROWSER_SITES.into_iter().chain(BROWSER_BOOKMARKS));
         expected.sort_unstable();

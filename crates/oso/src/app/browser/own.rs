@@ -46,6 +46,11 @@ fn line(own: &Own) -> String {
 pub(super) struct OwnExtensions {
     /// What the launch's look named, to tell a later look that changed it.
     launched: Option<Vec<OwnExtension>>,
+    /// What the latest look named, which the next start of oso loads: none from a file other
+    /// users in a group can change.
+    latest: Vec<OwnExtension>,
+    /// A reload verifies the packages now.
+    verifying: bool,
     /// The entries not settled yet against the record and the person's answer: CEF waits.
     wanted: Option<Vec<Own>>,
     /// The entries let in, which load from CEF's start.
@@ -119,6 +124,7 @@ impl App {
     ) -> Vec<String> {
         let off = matches!(self.browser.engine.borrow().phase, super::Phase::Off);
         let work = &mut self.browser.own;
+        work.latest = own.to_vec();
         let changed = work.launched.as_deref() != Some(own);
         if !launch && !changed {
             return Vec::new();
@@ -160,6 +166,7 @@ impl App {
     pub(in crate::app) fn own_extensions_withheld(&mut self, own: &[OwnExtension], launch: bool) {
         let off = matches!(self.browser.engine.borrow().phase, super::Phase::Off);
         let work = &mut self.browser.own;
+        work.latest.clear();
         if !launch && (!off || work.asking.is_some()) {
             return;
         }
@@ -469,6 +476,9 @@ fn question(new: &[Own], counted: bool) -> String {
     };
     format!("{FILE_NAME} loads {what} into every page of yours, 1Password's included. Allow it?")
 }
+
+#[path = "own_reload.rs"]
+mod reload;
 
 #[cfg(test)]
 #[path = "own_tests.rs"]

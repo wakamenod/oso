@@ -142,6 +142,8 @@ pub enum Told {
     AgentRead(Box<agent::Done>),
     /// A site's page opened in Brave, or did not, as the echo area says it (B4f), and how.
     Brave { said: String, echo: Echo },
+    /// The person's own extensions' packages, verified, each by its name (ADR 0311, O3).
+    OwnVerified(Vec<(String, Result<(), String>)>),
     /// The restart's thread is about to swap a CEF build into `oso.app`: CEF is to end first,
     /// and the answer says whether it did (B2).
     EndForSwap(std::sync::mpsc::Sender<Result<(), String>>),
@@ -197,8 +199,7 @@ pub(super) struct Browser {
     bookmarks: bookmarks::Bookmarks,
     /// What `oso-version` says.
     versions: version::Versions,
-    /// The person's own extensions, as `config.toml` named them at the start and the person
-    /// let in (ADR 0311).
+    /// The person's own extensions, as `config.toml` names them and the person let in (ADR 0311).
     own: own::OwnExtensions,
 }
 
@@ -349,6 +350,7 @@ impl App {
             Told::DownloadPlaced(placed) => self.download_placed(placed),
             Told::FileChecked(checked) => self.page_file_checked(checked),
             Told::EndForSwap(reply) => self.end_browser_for_swap(reply),
+            Told::OwnVerified(verified) => self.own_extensions_verified(&verified),
             Told::Brave { said, echo } => {
                 self.echo_as(echo, said);
                 self.request_redraw();
@@ -373,6 +375,7 @@ impl App {
                     self.extension_request(request);
                 }
                 BrowserRequest::ExtensionList => self.list_extensions(),
+                BrowserRequest::ExtensionsReload => self.reload_own_extensions(),
                 BrowserRequest::Hints { .. }
                 | BrowserRequest::HintKey(_)
                 | BrowserRequest::HintBack

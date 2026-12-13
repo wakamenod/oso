@@ -228,6 +228,7 @@ impl App {
                 | BrowserRequest::ExtensionPrompt
                 | BrowserRequest::ExtensionPage(_)
                 | BrowserRequest::ExtensionList
+                | BrowserRequest::ExtensionsReload
                 | BrowserRequest::Stop(_)
                 | BrowserRequest::ClearHistory
                 | BrowserRequest::Hints { .. }

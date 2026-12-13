@@ -539,6 +539,14 @@ dev-bundle:
         echo "built $app without CEF: run \`just cef-unpack\` first"
     fi
 
+# Pack your extension in DIR as OUT, a CRX3 package signed with your key KEY, a PEM whose
+# passphrase openssl asks for, and print the ID it gives (ADR 0311). The key is never packed,
+# printed or kept; paths are taken from where you run it.
+[no-cd]
+[positional-arguments]
+pack-extension dir key out:
+    python3 -I -B "{{justfile_directory()}}/crates/oso-browser/tools/pack-extension.py" "$1" "$2" "$3"
+
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # Run
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -665,6 +673,7 @@ script-tests:
     bash packaging/macos/app-bundle-test.sh
     bash packaging/macos/browser-bundle-test.sh
     python3 -I -B -m unittest discover -s packaging/cef
+    python3 -I -B -m unittest discover -s crates/oso-browser/tools
     bash packaging/macos/developer-id-test.sh
     bash packaging/macos/dist-build-test.sh
     bash packaging/macos/dist-install-test.sh

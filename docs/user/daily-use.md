@@ -2128,6 +2128,25 @@ built yourself. The echo area says when it loaded, and `*Messages*` adds its SHA
 it may reach. `M-x browser-extensions` lists every extension, what it may reach, and why one of
 yours was left out.
 
+Make your key once, with a passphrase, and keep it outside every project:
+
+```sh
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -aes-256-cbc -out ~/keys/my-tool.pem
+```
+
+Then pack the extension's directory from a checkout of oso with
+`just pack-extension ~/dev/my-tool ~/keys/my-tool.pem ~/dev/my-tool.crx`: openssl asks for the
+passphrase twice, and the command prints the ID to put in `config.toml`. It leaves out files
+whose names start with `.`, and refuses a link, or a key or a package inside the directory.
+Without a checkout, a Chromium browser packs the same way: "Pack extension" on its extensions
+page, or `--pack-extension=DIR --pack-extension-key=KEY`. The ID is the key's, so keep the
+key: another key gives another ID, which oso refuses until `config.toml` names it.
+
+The browser loads extensions only when it starts, so a new pack loads at the next start of oso.
+`M-x browser-extensions-reload` checks every package now and, if each one verifies, restarts
+oso, which keeps your pages, terminals and sessions; otherwise it says which did not, and
+restarts nothing.
+
 If you opened a page in the last 14 days, oso starts the browser ahead of time, once you have
 not typed or used the mouse for 5 seconds, so that your first page opens at once. It uses about
 240 MB and a few helper processes while it waits. `[browser] start = "first-page"` starts it

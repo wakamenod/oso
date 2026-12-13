@@ -281,7 +281,10 @@ true`; if E1 does not hold, the author is asked again.
   `browser/own-extensions`, the start's echo and `*Messages*`, `(own)` in completion,
   `browser-extensions`, the failures said; checked in the app with a package made for the test.
 - **O3. Packing and reloading:** `pack-extension.py`, `make.py` importing its writer, the
-  `Justfile`'s `pack-extension`, `browser-extensions-reload`, and the user docs.
+  `Justfile`'s `pack-extension`, `browser-extensions-reload`, and the user docs. Built, with
+  O1 and O2: the script hands the key's path to `openssl` alone, which asks for its
+  passphrase once for the public key and once for the signature, and refuses a key that is
+  not RSA; the reload verifies what the latest look of `config.toml` names.
 - **E1. Agents' contexts** (a dev-only check with the probe, no person's extension): what
   profile an agent's context is; whether any extension runs there now; a supported means to let
   one extension alone in; with split mode, an instance for each context, its storage in memory,
