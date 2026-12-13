@@ -23,6 +23,7 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "state",
             "text",
             "diagnostics",
+            "screen",
             "screenshot",
             "commands",
             "session_list",
@@ -141,6 +142,15 @@ fn a_picture_of_osos_window_is_a_png_beside_its_text() {
     assert_eq!(result["content"][0]["type"], "image");
     assert_eq!(result["content"][0]["mimeType"], "image/png");
     assert_eq!(result["content"][1]["text"], r#"{"width":4}"#);
+}
+
+#[test]
+fn the_screen_is_its_text_as_it_is() {
+    let text = "frame 2 rows x 4 columns\n  │a \"b\"\n";
+    let result = super::super::tools::result("screen", json!({ "text": text, "truncated": false }));
+    assert_eq!(result["content"].as_array().map(Vec::len), Some(1));
+    assert_eq!(result["content"][0]["type"], "text");
+    assert_eq!(result["content"][0]["text"], text);
 }
 
 #[test]

@@ -612,5 +612,9 @@ item notes when it must be settled.
   its own size, pictures and PDF pages, a file loaded for a picture, the worker highlighting a
   peek's rows first, and a renderer without a surface for headless tests.
 - Modelines in an agent's picture ([ADR 0259](adr/0259-a-picture-of-osos-window-for-agents.md)):
-  painted over, as ADR 0206 keeps the modeline off the channel. Adding them would need a check
-  for each segment (a page's title, the sessions' counts).
+  painted over. The segments an agent may read are decided for `screen`'s text
+  ([ADR 0294](adr/0294-the-screen-as-text-for-agents.md), `sight::modeline`); drawing those
+  alone in a picture would need each segment's cells, which the modeline's spans have.
+- `screen` describes no float but prompts, the buffer float and the menu
+  ([ADR 0294](adr/0294-the-screen-as-text-for-agents.md)): the completion popup, a description
+  at point and the terminal float say nothing, not even that they are there.

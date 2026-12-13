@@ -13,38 +13,7 @@ use crate::app::UserEvent;
 use crate::app::draw::NotCaptured;
 use crate::channel::Reply;
 use crate::channel::picture::{self, PictureJob};
-
-/// What decides whether a picture may be taken now.
-#[derive(Debug, Clone, Copy, Default)]
-struct Now {
-    /// A window shows a buffer that may hold secrets, or a key or a preedit is withheld around
-    /// one, as the dev screenshot refuses.
-    secret: bool,
-    /// A prompt is open: its typed text shows in previews and matches in the windows.
-    prompt: bool,
-    /// A composition is open: its preedit is drawn in the window.
-    composing: bool,
-    /// The kills or past prompts are listed (ADR 0091).
-    kills: bool,
-}
-
-/// Why a picture may not be taken `now`, if it may not (ADR 0259). Typing, keys in progress, a
-/// menu, a search or a macro do not hold one: what they show is painted over.
-fn refused(now: Now) -> Option<&'static str> {
-    if now.secret {
-        return Some("a buffer that may hold secrets is shown; ask the person");
-    }
-    if now.prompt {
-        return Some("the person is answering a prompt");
-    }
-    if now.composing {
-        return Some("the person is composing text");
-    }
-    if now.kills {
-        return Some("the person is choosing from kills or past prompts");
-    }
-    None
-}
+use crate::channel::sight;
 
 impl App {
     /// The channel's `picture`, of the window `window` alone if given: planned and submitted
@@ -71,14 +40,8 @@ impl App {
 
     /// Checks, plans and submits a picture, and takes its turn in the pace.
     fn start_picture(&mut self, window: Option<u64>) -> Result<PictureJob, String> {
-        let editor = &self.editor;
-        let now = Now {
-            secret: editor.shows_secret() || editor.around_secret(),
-            prompt: !editor.prompts().is_empty(),
-            composing: self.composing(),
-            kills: editor.kill_list_open(),
-        };
-        if let Some(why) = refused(now) {
+        // What windows would show and the state never gives (ADR 0294's rule).
+        if let Some(why) = sight::hold(&self.editor) {
             return Err(why.into());
         }
         let Some(view) = &self.view else {
@@ -121,7 +84,6 @@ mod tests {
     use oso_core::editor::Editor;
     use oso_core::frame::{FloatPlace, FrameSize, PixelGrid};
 
-    use super::{Now, refused};
     use crate::app::draw::{Cells, with_panes};
     use crate::channel::picture::{covers, plan};
 
@@ -155,44 +117,5 @@ mod tests {
                 .all(|cover| cover.intersection(shown).is_some()),
             "{covered:?} over {shown:?}"
         );
-    }
-
-    #[test]
-    fn a_picture_waits_for_each_thing_whose_text_the_state_never_gives() {
-        assert_eq!(refused(Now::default()), None);
-        let cases = [
-            (
-                Now {
-                    secret: true,
-                    ..Now::default()
-                },
-                "may hold secrets",
-            ),
-            (
-                Now {
-                    prompt: true,
-                    ..Now::default()
-                },
-                "answering a prompt",
-            ),
-            (
-                Now {
-                    composing: true,
-                    ..Now::default()
-                },
-                "composing",
-            ),
-            (
-                Now {
-                    kills: true,
-                    ..Now::default()
-                },
-                "kills or past prompts",
-            ),
-        ];
-        for (now, said) in cases {
-            let why = refused(now).unwrap();
-            assert!(why.contains(said), "{now:?}: {why}");
-        }
     }
 }

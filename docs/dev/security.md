@@ -1495,6 +1495,13 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     buffer that may hold secrets is shown or around one, while a prompt is open, during a
     composition and while kills are listed; one at a time, at most two a second. Pixels
     never reach `*Agent*` or the disk.
+  - The screen as text ([ADR 0294](adr/0294-the-screen-as-text-for-agents.md)) follows the
+    same rule, in one module (`channel/sight.rs`): a window the picture paints over is a line
+    that says its kind alone, never its buffer's name; while the picture would be refused, no
+    window gives its rows, point, region or modeline; a modeline gives only the segments named
+    (never the sessions' counts, the space's name, a page's words or a terminal's title); a
+    prompt says its kind, and its label only for a question the agent caused; the echo area
+    is withheld as `state` withholds it.
   - The dev socket's screenshots, restart handoff, timings and hot reload stay dev-only. A
     release build's handoff runs only from the person's `oso-restart`, or a hosted session's
     `restart` tool that the person's `y` or `[sessions] agents_restart_without_asking` allows

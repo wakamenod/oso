@@ -409,6 +409,7 @@ impl App {
     fn agent_op(&mut self, connection: Connection, op: Op) -> Reply {
         match op {
             Op::State { buffer_offset } => self.agent_state(buffer_offset),
+            Op::Screen => self.agent_screen(),
             Op::Commands => {
                 self.agent_log_often("commands");
                 Ok(channel::state::commands(
