@@ -80,6 +80,8 @@ pub(super) struct Row {
     pub(super) group: Option<String>,
     /// In the list of every page, the names of its other sides.
     pub(super) also: Vec<String>,
+    /// What the page was refused since its last load, a word each (ADR 0313).
+    pub(super) refused: Vec<String>,
     /// The page has no browser, saved or discarded while hidden: its row is quiet (ADR 0253).
     pub(super) quiet: bool,
 }
@@ -255,7 +257,11 @@ impl Widths {
     }
 }
 
-/// What a row says of its page after its address: whose it is, and where it shows.
+/// The most cells a row's note of what its page was refused takes, `…` among them (ADR 0313).
+const MOST_REFUSED: usize = 24;
+
+/// What a row says of its page after its address: whose it is, where it shows, its other sides
+/// and what it was refused, cut to [`MOST_REFUSED`].
 fn mark(row: &Row) -> String {
     let whose = match row.whose {
         Whose::Person => None,
@@ -272,11 +278,22 @@ fn mark(row: &Row) -> String {
         let names: Vec<String> = row.also.iter().map(|name| one_line(name)).collect();
         format!("also {}", names.join(", "))
     });
-    [whose.map(str::to_owned), shown.map(str::to_owned), also]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" ")
+    // Cut, so that a long one leaves the title and the address their share (the author,
+    // 2026-12-14).
+    let refused = (!row.refused.is_empty()).then(|| {
+        let note = format!("refused: {}", row.refused.join(", "));
+        padded(&note, MOST_REFUSED).trim_end().to_owned()
+    });
+    [
+        whose.map(str::to_owned),
+        shown.map(str::to_owned),
+        also,
+        refused,
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" ")
 }
 
 /// The letter that stands in for a page's icon: its host's first letter or digit, in capitals,
