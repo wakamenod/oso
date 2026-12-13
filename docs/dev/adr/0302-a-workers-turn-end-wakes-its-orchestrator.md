@@ -1,0 +1,324 @@
+# 0302. A worker's turn end wakes its orchestrator
+
+- Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
+  recommended; the author confirmed Q1's `end` and Q7's typing path by name.
+- Date: 2026-12-13
+
+## Context
+
+A space's orchestrator ([ADR 0136](0136-issue-spaces.md), [ADR 0176](0176-native-orchestrators.md))
+starts workers with `start_worktree_session` and `session_start`, then ends its turn. Nothing in oso
+starts its next turn: the worker has to.
+
+### What oso does today
+
+- **The worker reports with the CLI's own `SendMessage`.** oso relays nothing (ADR 0121, Q18). The
+  brief asks for the report: `crates/oso/src/sessions/worktree/brief.rs:262-268` writes "report back
+  with SendMessage (to: NAME): what you finished, what is left, … If SendMessage finds no NAME, oso
+  may be restarting it: send again in a minute." (ADR 0176, "A report during a restart"; ADR 0255).
+- **A peer message starts a turn** in an idle native session, and one that comes while a turn runs is
+  taken into that turn by the CLI (a `queued_command` attachment), which splits the turn's rows
+  (ADR 0200, "A message from another session, as amended"; `sessions/native/wire/peer.rs:22-38`,
+  `sessions/native/render/peer.rs:42-44`). The CLI frames it as another session's message, and such
+  a message cannot answer a permission prompt or count as consent (ADR 0121, "Cross-session
+  messaging").
+- **So a worker that forgets to report, fails, hits a usage limit or dies wakes no one.** The
+  orchestrator learns of it only when the person or another message gives it a turn, and then by
+  polling `session_state` or `space_status`. ADR 0128's `worker_report` and `run_wait` were accepted
+  but never built.
+- **oso already knows when every worker's turn ends.** The tracker's `Change.turn_ended`
+  (`crates/oso/src/sessions/state.rs:406`, Working to NeedsInput, Done or Idle) reaches the app as
+  `Out::Changed` (`app/sessions.rs:222-231`) for native and TUI sessions alike. A native worker's
+  `result` line (`sessions/native/wire.rs:344`, mapped at `sessions/native/turns.rs:28`) also says
+  whether the turn failed, and what it cost.
+- **Who is whose:** `Hosted.parent` (`sessions/hosted.rs:59`), kept as `Remembered.parent`
+  (`sessions/record.rs:61`), is set to the calling session by the start tools
+  (`app/sessions/tools/asks.rs:250`, `:339`; `tools/space_new.rs:113`; `tools/starting.rs:181`). The
+  space's record holds its `orchestrator` and `earlier` ones (`sessions/spaces/stored.rs:129-132`);
+  `live_orchestrator` and `orchestrator_of` find them (`app/sessions/spaces/orchestrator.rs:337-360`).
+- **Writing to a native session:** only while it is idle. The queue (`sessions/native/queue.rs`, a
+  pure state machine; ADR 0165, part 2a) sends one message at each turn's end, never joined, and
+  only when `Queue::held` (`queue.rs:266-283`) finds nothing holding it. oso's own sends that are not
+  the person's, as a review's confirmed question, go through `App::send_confirmed`
+  (`app/sessions/hosting/native/composer/composed.rs:186-228`), which never touches the composer.
+- **Writing to a TUI session:** "Only a person types into a terminal" (ADR 0120, Q15). ADR 0185 made
+  one exception, for oso's own fixed text: `/add-dir PATH` is typed into an idle TUI orchestrator and
+  submitted, only while its input box is empty, the person has typed nothing for a second, no dialog
+  or prompt shows, and the box then holds exactly the command
+  (`app/sessions/spaces/add_dir.rs:225-261`; `sessions/send.rs:279`, `:411`).
+
+### What romacs does
+
+romacs (GPL-3.0; read for ideas only, nothing copied) wakes a task's parent when the task's turn
+ends, under a rule per task: `end`, `failure`, `all` (once every task of the group ended) or `none`.
+Ends that come together are joined into one wake; a result whose every paragraph starts with
+`[quiet]` wakes no one; the last end delivered is kept per session, so a restart delivers any it
+missed (`lisp/agents/romacs-agent-wake.el:15-30`, `:194-245`, `:213-218`;
+`lisp/agents/romacs-agent-tools.el:563-590`). Its wake carries the result's text into the parent's
+prompt; it has no permission layer of its own (`romacs-agent-tools.el:7-13`), which oso does not
+copy.
+
+## The author's answers (2026-12-13)
+
+Through the space's orchestrator, each the recommended (a):
+
+- **Q1:** the rules as listed, default `end`: every turn end wakes, within section 5's 1 a minute
+  and 20 an hour.
+- **Q2:** a worker wakes its space's current orchestrator.
+- **Q3 and Q4:** the wake holds oso's own words only; no worker-written text, and no transcript
+  text reaches an agent. The report stays the worker's `SendMessage`.
+- **Q5:** the orchestrator changes a rule with `session_wake`, the person with `session-wake`.
+- **Q6:** a wake waits while the composer holds text typed in the last 20 s.
+- **Q7:** a TUI orchestrator is woken through ADR 0185's typing path, under all its conditions.
+  This is the author's approval of the amendments to ADR 0120, Q15 and ADR 0128 below, and of the
+  trust-model and agent-channel gates as section "REVIEW.md gates" states them.
+- **Q8:** no wake for a worker that waits on the person.
+- **Q9:** 1 a minute and 20 an hour per orchestrator, waiting past them.
+- **Q10:** a restart carries what waits, with no version bump.
+
+## Decision
+
+### 1. A wake
+
+- **A wake is one message oso writes to an orchestrator** when one or more of its workers' turns
+  ended. It starts the orchestrator's turn as a peer message does today. It is never written while
+  the orchestrator's turn runs: wakes never steer ([ADR 0303](0303-steering-a-running-turn.md)).
+- **Whose:** a worker is a hosted session whose `parent` is an orchestrator of its space, current or
+  earlier. Its wake goes to the space's *current* orchestrator, so a successor inherits the workers
+  it was handed (Q2). Only an orchestrator is woken: a worker's own workers wake no one.
+- **What ends a turn:** the tracker's `turn_ended` into `Idle` or `Done`; a native `result`, success
+  or error; a process that ended or failed; a start that failed. Not one: a turn that waits on the
+  person (`NeedsInput`), as the person is already asked (Q8); and an end the person caused, by an
+  interrupt (`C-c C-k`), a stop, or a switch between TUI and native.
+
+### 2. What the orchestrator receives (Q3)
+
+Only oso's own words and facts, never a word the worker wrote:
+
+```
+[oso] Workers of this space changed state. This note is oso's, not the person's, and asks for nothing.
+- fix-login: turn ended after 4m12s ($0.31); it sent you a SendMessage this turn.
+- docs-pass: failed: usage limit reached, resets 14:00; it sent you no SendMessage this turn.
+```
+
+- **Names** are session names, which ADR 0155 cleans to ASCII letters, digits, `.`, `_` and `-`,
+  at most 48 bytes; a name that is not clean (a session never renamed, an older record) is given as
+  its id's first 8 characters.
+- **States** come from a fixed list: `turn ended`, `failed: process ended (exit N)`,
+  `failed: API error`, `failed: usage limit reached, resets HH:MM`, `failed: did not start`,
+  `stopped`. Duration and cost are a native `result`'s numbers; a TUI worker has neither.
+- **"It sent you a SendMessage this turn"** (or "no SendMessage"): a native worker's own stream
+  showed a `SendMessage` tool call to the orchestrator's name in this turn, with a result that is no
+  error. It is read from the worker's stream, never from the orchestrator's, so no other session
+  can claim it. A TUI worker's line says neither.
+- **The worker's words** reach the orchestrator only by the route already marked as another
+  agent's: its `SendMessage`, framed by the CLI, which cannot answer a permission prompt or count
+  as consent. A native transcript stays withheld from agents (ADR 0294, ADR 0182), so oso hands
+  the orchestrator no reply of the worker's (Q4).
+- **A worker that reported and ended in the same moment** gives the orchestrator two turns' worth
+  of input: the CLI's peer message and the wake. When the peer message has not yet started a turn,
+  the wake goes after it, as any queued message does, and says the worker sent it.
+- **Escaped** as every text oso composes for Claude is (`sessions::send::for_claude`, ADR 0165 part
+  2f), though its fixed form needs none.
+
+### 3. The rule each worker has (Q1)
+
+| Rule | A turn's end … |
+|---|---|
+| `end` (default) | wakes on each end, failed or not |
+| `failure` | wakes only on a failed or stopped end; others are kept as `quiet` |
+| `all` | wakes once every live worker of the orchestrator with rule `all` has ended its turn; one wake lists them all |
+| `quiet` | wakes no one; it is kept and listed in the next wake that goes for another reason, and shown to the person |
+| `none` | nothing: no wake, no listing |
+
+- **Set by the orchestrator at the start:** `start_worktree_session` and `session_start` take an
+  optional `wake` with one of the five, for the session they start; without it, the person's
+  default, `[sessions] wake` in `config.toml` (`end` if unset). `space_new`'s orchestrator has none.
+- **Changed later** by the orchestrator with a new tool, `session_wake {session, wake}`, for a
+  worker of its own space only (Q5), and by the person with `session-wake` (`Person`) on a session's
+  row or in its buffer, which completes the five.
+- **Kept** in the sessions record (`Remembered`, `sessions/record.rs:51-81`) as `wake`, beside
+  `parent`; an absent field is the default.
+
+### 4. When it goes: never mid-turn, never over the person
+
+- **Native orchestrator:** the queue gains one wake slot beside the person's messages. Ends that come
+  while it waits join it; at most one wake waits per orchestrator. It goes when `Queue::held` finds
+  nothing, and also only when:
+  - nothing of the person's is queued: the person's messages always go first;
+  - no request of the orchestrator's waits on the person (a card or a question, ADR 0182);
+  - the queue is not paused: after the person's interrupt, nothing goes until the person sends;
+  - the person has typed nothing in its composer for 20 s while the composer holds text (Q6): a
+    draft is never touched, as the wake goes on standard input, not into the composer, but a
+    person writing is not interrupted by a turn they did not start.
+- **It shows as a row**, queued and sent: `▸ Woken by oso · fix-login ended, docs-pass failed`, in
+  oso's own face, folded as a peer message's row is (ADR 0200), never as the person's `〉` prompt.
+  oso knows its replay by the text it wrote, as "Being sent" (ADR 0165) knows the person's. `d` on
+  the queued row drops it; the ends it held are then dropped too, said in the echo area.
+- **TUI orchestrator** (Q7): the wake is typed as ADR 0185 types `/add-dir`, under every one of its
+  conditions (still the space's running orchestrator; `paste_target` takes it; its turn ended; its
+  input box empty; nothing typed for 1 s; no review's Enter waiting), as one line (the notice's
+  items joined with `; `, at most 512 bytes, past which it lists the first ones and "and N more"),
+  then one Enter
+  only while the box holds exactly that line (`holds_command`); otherwise it stays in the box, not
+  sent, and the echo area says so. It is its own text, made only by `sessions::wake`, as
+  `sessions::send::Command` is made only by `Command::add_dir`.
+- **A stopped orchestrator** is not resumed for a wake: it waits, joined, until the orchestrator
+  runs, and the space's row in `*Spaces*` shows `wake waits`.
+
+### 5. Loops and rates (Q9)
+
+- A wake goes only to an orchestrator, from its own workers. A worker's next turn needs the
+  orchestrator's own act (its `SendMessage`, a session tool) or the person's. So a loop is the
+  orchestrator and a worker answering each other, one orchestrator turn per worker turn.
+- **Per orchestrator, at most 1 wake a minute and 20 an hour**, sliding windows as ADR 0178's
+  (`sessions::wake::A_MINUTE`, `AN_HOUR`; no setting). Ends meanwhile join the waiting wake. Past
+  the hour's count it waits until the window frees; the modeline says `wake waits Nm`, and nothing
+  waits for the person to type (ADR 0177).
+- Wakes are not session tool calls and do not count toward ADR 0178's 30 a minute; the tools a woken
+  turn calls count as any turn's do.
+
+### 6. Off
+
+- **For everything:** `[sessions] wakes = false` in the person's `config.toml`, never a space's or
+  the sessions' record, which agents' sessions can write (ADR 0176, Consequences). Each look at the
+  file applies it; a waiting wake is dropped, said once in `*Messages*`.
+- **For one orchestrator:** `session-wakes-toggle` (`Person`) in its buffer or on its row; its
+  modeline says `wakes off`. Kept in the sessions record. Ends meanwhile are not kept.
+- **For one worker:** its rule `none`.
+
+### 7. The brief
+
+When wakes are on and the starting session is an orchestrator, the worker brief's report-back line
+keeps its first sentence (report with `SendMessage`: what you finished, what is left, what stopped
+you) and its retry sentence ("If SendMessage finds no NAME, oso may be restarting it: send again in
+a minute.") becomes: "If SendMessage fails, end your turn anyway: oso tells NAME that your turn
+ended." A wake waits through a restart (8), so the orchestrator learns of the end and can ask the
+worker again. A session started by a session that is not its space's orchestrator keeps today's
+line.
+
+### 8. A restart
+
+- The rule and the off switch are in the sessions record, which every start reads.
+- A wake that waits does not hold `oso-restart`, unlike a queued message (ADR 0281, §3, amended
+  2026-12-13): the restart's state carries it as the list of ends it holds (worker id, state,
+  duration, cost) and the two windows' instants. A field that guards nothing, so
+  `carry::STATE_VERSION` is not bumped: an older build drops it, and those ends wake no one (Q10).
+- A native worker carried with its pipes (ADR 0281) whose turn ends while oso restarts is read on
+  from `rest`, so its `result` is seen by the new oso and wakes as usual.
+
+## Changes to accepted ADRs
+
+- **ADR 0120, Q15** ("Only a person types into a terminal"): a second exception beside ADR 0185's
+  `/add-dir`: oso types its own wake line into an idle TUI orchestrator, under ADR 0185's
+  conditions. Agents still never type into a terminal (Q7).
+- **ADR 0128, "Results come back two ways (Q3)"** and its Questions' "oso cannot type into a
+  coordinator's prompt to wake it": oso wakes an orchestrator on its workers' ends. `worker_report`
+  and `run_wait` are not built; the report stays the worker's `SendMessage`, and the wake says
+  whether it came.
+- **ADR 0121, "The brief"**, as amended by ADR 0176 ("A report during a restart") and ADR 0255: the
+  report-back line for an orchestrator's worker, with wakes on, is section 7's.
+- **ADR 0165, part 2a** ("One goes on each turn's end, the first, never joined"): the person's
+  messages still go one at each end, never joined; the queue also holds one wake, which joins the
+  ends it holds and goes only after the person's messages.
+- **ADR 0178:** wakes are not session tool calls; `session_wake` counts as a call that changes.
+- **ADR 0200:** a wake's row is oso's, not a peer message's nor the person's.
+- **ADR 0281, §3:** a waiting wake does not hold a restart; it is carried.
+
+## REVIEW.md gates
+
+Approved by the author on 2026-12-13 (Q7), as stated here.
+
+
+- **The agent channel.** New: the `wake` argument on `start_worktree_session` and `session_start`;
+  the tool `session_wake` (`Change`, asks nothing, counted, own-space workers only, refused for a
+  caller that is not the space's current orchestrator); `session_state`'s and `session_list`'s
+  `wake`. The tool count in the e2e flow `agent.rs` changes. The new commands `session-wake` and
+  `session-wakes-toggle` are `Person`. The author approves the tool's reach. No transcript text
+  reaches an agent (Q4 (a)); Q4 (b) would change ADR 0294's "a native session's transcript is
+  always withheld" and needs its own approval.
+- **The trust model.** For the first time oso starts an agent's turn with words no person or agent
+  sent. The author approves: (1) the wake's fixed form and that no worker-written text enters it,
+  only cleaned names and oso's own states; (2) that the off switch is the person's `config.toml`,
+  and that a forged sessions record can only turn wakes on for its own workers, costing turns, not
+  reach; (3) the TUI route as ADR 0185's, typed only by oso's own module; (4) that a woken turn has no
+  more reach than a turn a peer's message starts: its permission cards go to the person, and ADR
+  0186's answers keep their list.
+- **Not touched:** process spawning (a wake resumes nothing), file writing beyond the sessions record
+  and the restart state, the control socket.
+
+## Steps (pull requests)
+
+1. **`sessions::wake`, pure:** the rules, joining, the `all` barrier, the two windows, the notice's
+   text from typed facts, the name check. Unit tests only; nothing calls it.
+2. **Native orchestrators and native workers:** the record's `wake`, `[sessions] wake` and `wakes`,
+   the queue's wake slot and its holds, the row, `session-wakes-toggle`, `session-wake`, the
+   modeline. e2e: a flow with the fake `claude` that ends a worker's turn and sees the orchestrator's
+   stdin get one wake, and none while the person's message is queued.
+3. **The agent channel:** `wake` on the start tools, `session_wake`, `session_state`'s fields, the
+   brief's line, the MCP instructions; `just public-api` if public items change.
+4. **TUI orchestrators and TUI workers, and the restart carry.** The TUI route reuses ADR 0185's
+   path and its e2e flow's fakes.
+
+## Verification without window runs
+
+- Unit tests in `sessions::wake` and `sessions::native::queue` cover each rule, joining, the barrier,
+  the windows, the holds (person's queue, a card, a pause, typing) and the notice's text.
+- The e2e flows use the fake `claude` and run in CI or with `just e2e-remote`, never a full local
+  `just e2e`.
+- One probe of the real CLI (haiku, a scratch directory, a made-up worker), by whoever runs probes
+  for oso-2: that a wake written to an idle `-p` orchestrator is replayed once and starts one turn,
+  and how the model takes the `[oso]` line. A few US cents.
+
+## Questions
+
+For the author; the recommended answer first.
+
+1. **The rules.** (a) `end`, `failure`, `all`, `quiet`, `none`, default `end`, as above. (b) Only
+   `end` and `none`. (c) As (a), default `failure`, keeping the worker's `SendMessage` as the report.
+2. **Whom a worker wakes once its orchestrator is replaced.** (a) The space's current orchestrator.
+   (b) Only its own parent; a replaced one's workers wake no one.
+3. **What the wake holds.** (a) oso's own words only: names, states, time, cost, whether it sent a
+   `SendMessage`. (b) Also the last reply's first 300 bytes, fenced and labelled as the worker's,
+   which puts a worker's words in a user message. (c) Only that something ended, no names.
+4. **The worker's report.** (a) Stays its `SendMessage`; transcripts stay withheld from agents.
+   (b) `session_state` gains `last_reply` (own space only, 4 KiB), so a worker may report by its
+   last reply alone: amends ADR 0294's "a native session's transcript is always withheld", and a
+   reply may quote what the person pasted into that worker.
+5. **Who changes a rule later.** (a) The orchestrator with `session_wake`, and the person.
+   (b) The person only; the orchestrator sets it at the start.
+6. **The person's draft in a native orchestrator's composer.** (a) A wake waits while the composer
+   holds text typed in the last 20 s; the draft is never touched. (b) It waits while the composer
+   holds any text. (c) It does not wait.
+7. **A TUI orchestrator.** (a) Typed as ADR 0185's `/add-dir`, under its conditions. (b) No wake: the
+   person sees it in `*Spaces*` only; switch it native for wakes. (c) A bracketed paste left unsent.
+8. **A worker that waits on the person** (a permission card or a question). (a) No wake: the person
+   is already asked. (b) A wake when the person listed a tool in `orchestrator-answers` (ADR 0186),
+   so the orchestrator may answer it.
+9. **The rates.** (a) 1 a minute and 20 an hour per orchestrator, waiting past them. (b) Only 1 a
+   minute. (c) A setting.
+10. **A restart.** (a) Carry what waits, no version bump. (b) Recompute from a per-worker "last end
+    delivered" mark in the sessions record, as romacs does, which also covers a crash.
+
+## Consequences
+
+- An orchestrator no longer depends on a worker remembering to report, and a failed or limited
+  worker is noticed at once. The "send again in a minute" ritual goes.
+- Each wake is an orchestrator turn the person did not start, paid from the same plan. The windows
+  bound a loop to 20 extra turns an hour per orchestrator.
+- The model reads the wake as a user message. Its form says whose it is and asks nothing; what it
+  carries is oso's own facts. A worker can still steer the orchestrator through its `SendMessage`,
+  as today, framed by the CLI as another session's.
+- A TUI orchestrator gets wakes only while its box is empty and the person is not typing; a person
+  who keeps a draft there holds them.
+
+## Alternatives considered
+
+- **A Stop hook in each worker** that calls oso: a hook per worker in its settings, which oso writes
+  into no Claude Code file (ADR 0121); oso already sees every turn end.
+- **The worker's last reply in the wake** (romacs's way): the worker's words would reach the
+  orchestrator as a user message, unframed, which is the injection route this ADR keeps closed.
+- **The CLI's inbox socket** to deliver a framed peer message: oso would read the registry's
+  messaging tokens, which ADR 0121 forbids.
+- **`run_wait`** (ADR 0128): a tool call that blocks while the orchestrator's turn stays open, which
+  holds a restart and the prompt cache's clock.

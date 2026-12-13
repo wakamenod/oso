@@ -1903,6 +1903,20 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     within 512 bytes; a native session is never given it (ADR 0165, part 2f, amended
     2026-11-23). Only `claude -p`'s reading was measured;
     the TUI's is taken to be the same.
+  - A wake ([ADR 0302](adr/0302-a-workers-turn-end-wakes-its-orchestrator.md)) is oso's own
+    note to a space's orchestrator that its workers' turns ended, which `sessions::wake` alone
+    makes: cleaned session names, states from a fixed list, times and costs, never a word a
+    worker wrote, as the model reads it as a user message. A worker's words still come only as
+    the CLI's framed `SendMessage`, and no transcript text reaches an agent. It goes only while
+    the orchestrator is idle, after the person's queued messages and requests; into a terminal
+    orchestrator it is typed under all of the `/add-dir` path's conditions above, as one line.
+    At most 1 a minute and 20 an hour per orchestrator; `[sessions] wakes = false` in the
+    person's `config.toml`, never a record agents can write, turns every wake off. A woken turn
+    has no more reach than a turn a peer's message starts.
+  - Steering ([ADR 0303](adr/0303-steering-a-running-turn.md)): only the person's own text
+    from the composer, which is withheld from agents, is written while a native turn runs, and
+    Claude reads it after the current tool calls. No tool steers; an orchestrator's
+    `SendMessage` already reaches a running turn, framed by the CLI.
   - A native session's prompt suggestion is Claude's text, which a file Claude read can
     steer: `C-c C-s` or `M-n` puts it into the composer escaped as composed text, unsent, so a
     suggested `/command` or `@PATH` runs only if the person takes the escape out; after a draft

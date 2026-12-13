@@ -1,6 +1,6 @@
 # 0120. The terminal
 
-- Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173, 0183, 0202, 0203
+- Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173, 0183, 0202, 0203, 0302
   and 0261;
   0121's "A scrolled-back terminal's state, as amended" (2026-11-29); "The archive's CPU, as
   amended" (2026-12-06); "OSC 52 writes and links, as amended" (2026-12-12)
