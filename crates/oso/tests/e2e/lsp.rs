@@ -1523,29 +1523,44 @@ fn the_mouse_scrolls_the_popup_inserts_a_clicked_row_and_a_press_outside_its_pre
     let state = app.wait_for("the row in", |state| state["popup"].is_null());
     assert!(text_row(&mut app, 1).contains("fo06"), "{state}");
 
-    // A press outside puts the previewed row in, then moves point beneath.
+    // A press outside puts the previewed row in, then moves point beneath. The row clicked in
+    // leads now, the one chosen before (ADR 0295).
     app.send_keys("RET f o C-M-i");
-    app.wait_for("the popup again", |state| !state["popup"].is_null());
+    let state = app.wait_for("the popup again", |state| !state["popup"].is_null());
+    let rows = &state["popup"]["rows"];
+    assert_eq!(
+        (&rows[0], &rows[1]),
+        (&json!("fo06"), &json!("fo01")),
+        "{state}"
+    );
     app.send_keys("C-n");
-    app.wait_for("the preview", |state| state["popup"]["preview"] == "fo02");
+    app.wait_for("the preview", |state| state["popup"]["preview"] == "fo01");
     // On the first row's text, past the gutter, where a press moves point (ADR 0183).
     let corner = json!({ "row": 0, "column": 6 });
     app.call("mouse", Some(json!({ "press": "left", "at": corner })));
     app.call("mouse", Some(json!({ "release": "left", "at": corner })));
     let state = app.wait_for("the preview in", |state| state["popup"].is_null());
-    assert!(text_row(&mut app, 2).contains("fo02"), "{state}");
+    assert!(text_row(&mut app, 2).contains("fo01"), "{state}");
     assert_eq!(state["cursor"]["row"], 0, "point moved beneath: {state}");
 
-    // A wheel turn elsewhere puts it in too.
+    // A wheel turn elsewhere puts it in too. The previewed row that went in leads now, then the
+    // row clicked in.
     app.send_keys("M-> RET f o C-M-i");
-    app.wait_for("the popup a third time", |state| !state["popup"].is_null());
+    let state = app.wait_for("the popup a third time", |state| !state["popup"].is_null());
+    let rows = &state["popup"]["rows"];
+    let first = (&rows[0], &rows[1], &rows[2]);
+    assert_eq!(
+        first,
+        (&json!("fo01"), &json!("fo06"), &json!("fo02")),
+        "{state}"
+    );
     app.send_keys("C-n C-n");
     app.wait_for("the third row's preview", |state| {
-        state["popup"]["preview"] == "fo03"
+        state["popup"]["preview"] == "fo02"
     });
     app.call("wheel", Some(json!({ "lines": [0, 1], "at": corner })));
     app.wait_for("the wheel's preview in", |state| state["popup"].is_null());
-    assert!(text_row(&mut app, 3).contains("fo03"));
+    assert!(text_row(&mut app, 3).contains("fo02"));
 }
 
 /// The person's typing asks by itself: a trigger character at once, three identifier
