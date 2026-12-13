@@ -55,9 +55,13 @@ pub(super) struct Host {
     pub(super) host_name: Option<String>,
     /// Where the floating terminal shows, for the instance and over a restart (ADR 0202).
     pub(super) float_at: float::FloatAt,
-    /// The window ``C-M-` `` split below the tiled area for the floating terminal, and the window
+    /// The window ``C-M-` `` split below the tiled area for a floating terminal, and the window
     /// selected before it, while it may show it (ADR 0202).
     pub(super) float_window: Option<(oso_core::window::WindowId, oso_core::window::WindowId)>,
+    /// The floating terminal shown last, which the prompt lists first (ADR 0297).
+    pub(super) float_last: Option<oso_core::buffer::BufferId>,
+    /// Where the floating terminal picked in the prompt a key opened shows (ADR 0297).
+    pub(super) float_asking: Option<float::Asking>,
     /// The terminals in copy mode and their copies (ADR 0203).
     pub(super) copies: copy::Copies,
     /// The looks for a `file:` link's file under way (`links`).
@@ -78,6 +82,8 @@ impl Host {
             host_name: oso_platform::host::name(),
             float_at: float::FloatAt::default(),
             float_window: None,
+            float_last: None,
+            float_asking: None,
             copies: copy::Copies::default(),
             link_looks: links::Looks::default(),
         }
@@ -105,6 +111,7 @@ impl App {
         }
         self.sync_copies();
         self.forget_float_window();
+        self.forget_float_asking();
         for (buffer, send) in sends {
             self.terminal_send(buffer, send);
         }
@@ -118,8 +125,13 @@ impl App {
             // A session whose buffer went is archived before its terminal is hung up (ADR 0121).
             let buffers: Vec<BufferId> = gone.iter().map(|(id, _)| *id).collect();
             self.archive_killed_sessions(&buffers);
+            let floats = gone.iter().any(|(_, hosted)| hosted.float);
             // Dropping each handle hangs it up; its thread finishes on its own.
             drop(gone);
+            // A floating terminal's killed, as `C-x k` kills one, leaves the prompt's list.
+            if floats {
+                self.list_floats();
+            }
         }
         let editor = &self.editor;
         self.dispatcher

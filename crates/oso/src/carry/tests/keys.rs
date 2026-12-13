@@ -39,7 +39,9 @@ use super::super::native_windows::{self, Shown};
 use super::super::natives::{self, NativeResume, RemoteResume};
 use super::super::reviews::{self, ReviewEntry};
 use super::super::terminals::{self, CarriedBridge, SessionState, TerminalState};
-use super::super::{Frame, STATE_VERSION, add_agent_restarts, add_float_at, area, export};
+use super::super::{
+    Frame, STATE_VERSION, add_agent_restarts, add_float_at, add_float_last, area, export,
+};
 use super::absolute;
 use crate::channel::protocol::mode::PermissionMode;
 use crate::git::Id;
@@ -69,6 +71,7 @@ pub(super) fn every_key() -> Value {
     add_natives(&mut state, &editor, scratch);
     add_native_carried(&mut state);
     add_float_at(&mut state, "bottom");
+    add_float_last(&mut state, "*float-terminal*<2>");
     add_agent_restarts(&mut state, true, Some("work"));
     // The reviews, which `export` adds from the editor's.
     add_reviews(&mut state);

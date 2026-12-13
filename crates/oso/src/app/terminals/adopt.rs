@@ -102,8 +102,8 @@ impl App {
         let buffer = self.editor.add_terminal_buffer(&terminal.name);
         // One whose session did not come back still runs its `claude`: `terminal` never
         // switches to it (ADR 0156).
-        // The floating terminal's comes back as its (ADR 0202).
-        if terminal.float && terminal.is_shell() && self.terminals.map.float().is_none() {
+        // A floating terminal's comes back as one, each of them (ADR 0202, ADR 0297).
+        if terminal.float && terminal.is_shell() {
             self.terminals.map.add_float(buffer);
         } else if terminal.is_shell() {
             self.terminals.map.add_shell(buffer);

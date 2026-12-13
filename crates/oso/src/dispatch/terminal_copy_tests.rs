@@ -259,7 +259,7 @@ fn the_float_s_copy_takes_a_tiled_window_s_keys_and_the_floating_terminal_s() {
     send(&mut dispatcher, &mut editor, "C-`");
     assert_eq!(
         copy_asks(&mut dispatcher, &mut editor),
-        [TerminalRequest::Float(FloatAsk::Toggle)]
+        [TerminalRequest::Float(FloatAsk::Toggle(None))]
     );
     send(&mut dispatcher, &mut editor, "q");
     assert_eq!(

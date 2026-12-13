@@ -1,6 +1,6 @@
 # 0253. A browser area for each space
 
-- Status: Accepted (the author, 2026-12-08, through the orchestrator)
+- Status: Accepted (the author, 2026-12-08, through the orchestrator); amended by 0297
 - Date: 2026-12-08
 
 ## Context

@@ -116,6 +116,8 @@ pub struct State {
     /// Where the floating terminal showed, by its name, if the state said (ADR 0202). One this
     /// build does not know is the app's to leave.
     pub float_at: Option<String>,
+    /// The buffer's name of the floating terminal shown last, if the state said (ADR 0297).
+    pub float_last: Option<String>,
     /// Whether agents' restarts ask, as `agent-restarts-ask` left them (ADR 0230).
     pub agent_restarts_ask: bool,
     /// The session whose restart of oso this is, if an agent's (ADR 0230).
@@ -185,6 +187,32 @@ pub struct HistoryState {
     pub lengths: Vec<usize>,
 }
 
+/// Refuses `buffers` that open one file twice, carry the text of two buffers with no file, or
+/// stand for a terminal of the `terminals` that is not there or for one twice.
+fn check_buffers(buffers: &[BufferEntry], terminals: usize) -> Result<(), String> {
+    let files: HashSet<_> = buffers.iter().filter_map(|b| b.path.as_ref()).collect();
+    if files.len() != buffers.iter().filter(|b| b.path.is_some()).count() {
+        return Err("the state opens one file twice".into());
+    }
+    if buffers
+        .iter()
+        .filter(|b| b.path.is_none() && b.carried.is_some())
+        .count()
+        > 1
+    {
+        return Err("the state carries the text of two buffers with no file".into());
+    }
+    let mut stood_for = HashSet::new();
+    for terminal in buffers.iter().filter_map(|b| b.terminal) {
+        if terminal >= terminals || !stood_for.insert(terminal) {
+            return Err(format!(
+                "no terminal {terminal}, or one buffer too many stands for it"
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Reads a state, checking everything before anything changes.
 pub fn parse(state: &Value) -> Result<State, String> {
     let state = state.as_object().ok_or("the state is not an object")?;
@@ -213,26 +241,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
         .iter()
         .map(|entry| parse_buffer(entry, &mut items, version))
         .collect::<Result<_, _>>()?;
-    let files: HashSet<_> = buffers.iter().filter_map(|b| b.path.as_ref()).collect();
-    if files.len() != buffers.iter().filter(|b| b.path.is_some()).count() {
-        return Err("the state opens one file twice".into());
-    }
-    if buffers
-        .iter()
-        .filter(|b| b.path.is_none() && b.carried.is_some())
-        .count()
-        > 1
-    {
-        return Err("the state carries the text of two buffers with no file".into());
-    }
-    let mut stood_for = HashSet::new();
-    for terminal in buffers.iter().filter_map(|b| b.terminal) {
-        if terminal >= terminals.len() || !stood_for.insert(terminal) {
-            return Err(format!(
-                "no terminal {terminal}, or one buffer too many stands for it"
-            ));
-        }
-    }
+    check_buffers(&buffers, terminals.len())?;
     let windows = parse_windows(state, entries, version)?;
     let order = super::order::parse(state, entries)?;
     let reviews = super::reviews::parse(state, windows.windows.len());
@@ -265,6 +274,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
         native_carried,
         native_remote_off: super::natives::parse_turned_off(state),
         float_at: super::look::parse_float_at(state),
+        float_last: super::look::parse_float_last(state),
         agent_restarts_ask,
         restarted_by,
     })

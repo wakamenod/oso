@@ -20,15 +20,14 @@ impl App {
     }
 
     /// Shows the floating terminal `terminal` in the float's window `window` again, in its
-    /// copy `copy`'s place, if it is still the floating terminal and the float shows that copy.
+    /// copy `copy`'s place, if it is still a floating terminal and the float shows that copy.
     pub(super) fn show_float_again(
         &mut self,
         terminal: BufferId,
         copy: BufferId,
         window: WindowId,
     ) {
-        if self.terminals.map.float() != Some(terminal) || self.editor.buffer_float() != Some(copy)
-        {
+        if !self.terminals.map.is_float(terminal) || self.editor.buffer_float() != Some(copy) {
             return;
         }
         let place = self.terminals.float_at.place();
@@ -39,14 +38,13 @@ impl App {
         }
     }
 
-    /// The floating terminal's copy and the float's window, while the float shows it, hidden
+    /// A floating terminal's copy and the float's window, while the float shows it, hidden
     /// or not.
     pub(in crate::app) fn float_copy_shown(&self) -> Option<(BufferId, WindowId)> {
-        let terminal = self.terminals.map.float()?;
-        let copying =
-            (self.terminals.copies.by_terminal.get(&terminal)).filter(|copying| copying.float)?;
-        let copy = copying.buffer?;
-        (self.editor.buffer_float() == Some(copy)).then_some((copy, copying.window))
+        let shown = self.editor.buffer_float()?;
+        (self.terminals.copies.by_terminal.values())
+            .find(|copying| copying.float && copying.buffer == Some(shown))
+            .map(|copying| (shown, copying.window))
     }
 
     /// Drops the floating terminal's copy once the float no longer shows it: `` C-` ``, a press

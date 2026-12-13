@@ -82,10 +82,16 @@ impl App {
         carry::native_windows::add(state, &self.editor, &self.native_transcripts());
     }
 
-    /// Adds to the exported `state` where the floating terminal shows (ADR 0202), which the
-    /// next instance keeps.
+    /// Adds to the exported `state` where the floating terminals show (ADR 0202), and the one
+    /// shown last (ADR 0297), which the next instance keeps.
     pub(super) fn add_float_at(&self, state: &mut Value) {
         carry::add_float_at(state, self.terminals.float_at.name());
+        if let Some(last) = (self.terminals.float_last)
+            .filter(|id| self.terminals.map.is_float(*id))
+            .and_then(|id| self.editor.buffer(id))
+        {
+            carry::add_float_last(state, last.name());
+        }
     }
 
     /// The state and the texts it carries, numbered as the next export; `terminals` the

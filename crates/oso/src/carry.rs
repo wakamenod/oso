@@ -91,7 +91,7 @@ use format::{MAX_HISTORIES, MAX_HISTORY_NAME, MAX_KILL_PIECES, facts_state, sele
 pub use format::{PageEntry, page::add as add_pages};
 use layout::MAX_WINDOWS;
 pub use layout::Windows;
-pub(crate) use look::{add_float_at, aids_state};
+pub(crate) use look::{add_float_at, add_float_last, aids_state};
 pub use op::{Asked, Op, Passed};
 pub use restore::{Restore, restore_wraps};
 

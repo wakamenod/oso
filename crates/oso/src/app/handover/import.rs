@@ -221,6 +221,8 @@ impl App {
         }
         // The terminals only once nothing can fail: their threads start here.
         self.place_terminals(carried_terminals, terminal_texts, &stand_for, &mut named);
+        // The floating terminal shown last, by its name, listed first again (ADR 0297).
+        self.float_last_carried(state.float_last.as_deref());
         self.handover.follows = follows;
         // They resume once the instance before has gone (ADR 0165, part 4c).
         self.remote_turned_off_carried(remote_off);

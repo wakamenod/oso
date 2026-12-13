@@ -1,9 +1,11 @@
-//! The floating terminal (ADR 0202), as the author's popterm: one terminal, `*float-terminal*`,
-//! in the buffer float (ADR 0193), which `` C-` `` shows and hides and `C-M-p` moves, or in a
-//! window split below the whole tiled area, which ``C-M-` `` shows and hides; `C-~` shows it and types
-//! `cd` to the directory of the buffer it was shown from. Hidden, its program keeps running; once
-//! it ends, its buffer goes and the echo area says how it ended. Where it shows is kept here for
-//! the instance, carried over a restart and never written.
+//! The floating terminals (ADR 0202, ADR 0297), as the author's popterm: terminals such as
+//! `*float-terminal*` and `*float-terminal*<2>`, one at a time in the buffer float (ADR 0193),
+//! which `` C-` `` shows and hides and `C-M-p` moves, or in a window split below the whole tiled
+//! area, which ``C-M-` `` shows and hides; `C-~` shows one and types `cd` to the directory of the
+//! buffer it was shown from. With several, the key asks which one (`several`); with `C-u`, it
+//! starts a new one. Hidden, their programs keep running; once one ends, its buffer goes and the
+//! echo area says how it ended. Where they show is kept here for the instance, carried over a
+//! restart and never written.
 //!
 //! Must not depend on: how a frame is drawn, beyond the size of a cell.
 
@@ -17,10 +19,8 @@ use oso_platform::process::pty::Size;
 use oso_term::Busy;
 
 use crate::app::App;
+use crate::commands::terminal::float as commands_float;
 use crate::terminal::hosted::Request;
-
-/// The floating terminal's buffer's name.
-pub(crate) const NAME: &str = "*float-terminal*";
 
 /// Its share of the tiled area's columns and rows, as the author's popterm takes (ADR 0202).
 const SHARE: Percent = Percent::new(62);
@@ -30,6 +30,10 @@ const LEAST_COLUMNS: usize = 100;
 
 /// The share of the tiled area's rows its split window takes, as popterm's `popterm-size`.
 const WINDOW_SHARE: Percent = Percent::new(30);
+
+mod several;
+
+pub(super) use several::Asking;
 
 /// Where a command asked it to show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,35 +99,39 @@ impl FloatAt {
 }
 
 impl App {
-    /// What a command asked of the floating terminal.
+    /// What a command asked of the floating terminals.
     pub(super) fn float_asked(&mut self, ask: FloatAsk) {
+        let asking = |shows, cd| Asking {
+            shows,
+            cd,
+            prompt: None,
+        };
         match ask {
-            FloatAsk::Toggle => self.float_toggle(Shows::Float, false),
-            FloatAsk::ToggleCd => self.float_toggle(Shows::Float, true),
-            FloatAsk::WindowToggle => self.float_toggle(Shows::Window, false),
+            FloatAsk::Toggle(new) => self.float_toggle(asking(Shows::Float, false), new),
+            FloatAsk::ToggleCd(new) => self.float_toggle(asking(Shows::Float, true), new),
+            FloatAsk::WindowToggle(new) => self.float_toggle(asking(Shows::Window, false), new),
             FloatAsk::CyclePosition => self.float_cycle_position(),
+            FloatAsk::Show(name) => self.float_picked(&name),
         }
+        self.list_floats();
         self.request_redraw();
     }
 
     /// The floating terminal's buffer while the buffer float shows it, and its window.
     pub(in crate::app) fn float_shown(&self) -> Option<(WindowId, BufferId)> {
-        let float = self.terminals.map.float()?;
-        if self.editor.buffer_float() != Some(float) || self.editor.buffer_float_layout().is_none()
-        {
-            return None;
-        }
+        let float = (self.editor.buffer_float()).filter(|id| self.terminals.map.is_float(*id))?;
+        self.editor.buffer_float_layout()?;
         let window = self.editor.current().0;
         (window.buffer() == float).then(|| (window.id(), float))
     }
 
-    /// The window ``C-M-` `` split below the tiled area, while it is tiled and shows the floating
+    /// The window ``C-M-` `` split below the tiled area, while it is tiled and shows a floating
     /// terminal, and the window selected before it. One that shows another buffer since is an
     /// ordinary window.
     fn float_window(&self) -> Option<(WindowId, WindowId)> {
         let (split, before) = self.terminals.float_window?;
-        let float = self.terminals.map.float()?;
-        let shows = self.editor.window_by_id(split)?.buffer() == float;
+        let shows = (self.editor.window_by_id(split))
+            .is_some_and(|window| self.terminals.map.is_float(window.buffer()));
         (shows && self.editor.frame().regions(split).is_some()).then_some((split, before))
     }
 
@@ -135,46 +143,74 @@ impl App {
         }
     }
 
-    /// `` C-` ``, `C-~` and ``C-M-` ``: hides the floating terminal wherever it shows, as each
-    /// of popterm's keys does, or shows it where `shows` says, starting its shell the first
-    /// time, and with `cd` types its `cd`. Hiding the float while it shows the terminal's copy
-    /// leaves copy mode (ADR 0268).
-    fn float_toggle(&mut self, shows: Shows, cd: bool) {
-        let float = self.terminals.map.float();
-        let copy = self.float_copy_shown().is_some();
-        if float.is_some() && (self.editor.buffer_float() == float || copy) {
-            self.editor.close_buffer_float();
+    /// `` C-` ``, `C-~` and ``C-M-` ``: hides the floating terminal that shows, wherever it
+    /// shows, as each of popterm's keys does; else shows one where `asking` says, starting the
+    /// first, and with `cd` types its `cd`. With several, it asks which one first (ADR 0297).
+    /// With `new`, from `C-u`, it starts a new one by that name, whatever shows. Hiding the
+    /// float while it shows a terminal's copy leaves copy mode (ADR 0268).
+    fn float_toggle(&mut self, asking: Asking, new: Option<String>) {
+        let hid = self.hide_floats();
+        if let Some(name) = new {
+            return self.float_start(asking, &commands_float::buffer_name(&name));
+        }
+        if hid {
             return;
+        }
+        match self.live_floats()[..] {
+            [] => self.float_start(asking, commands_float::NAME),
+            [id] => self.float_show(asking, id),
+            _ => self.ask_which_float(asking),
+        }
+    }
+
+    /// Hides the floating terminal that shows, in the float or its split window, or its copy:
+    /// whether one showed.
+    fn hide_floats(&mut self) -> bool {
+        let float = (self.editor.buffer_float()).is_some_and(|id| self.terminals.map.is_float(id));
+        if float || self.float_copy_shown().is_some() {
+            self.editor.close_buffer_float();
+            return true;
         }
         if let Some((split, before)) = self.float_window() {
             self.close_float_window(split, before);
-            return;
+            return true;
         }
+        false
+    }
+
+    /// Starts a new floating terminal named `name`, or the first free name after it, and shows
+    /// it where `asking` says. `C-~`'s starts where it would `cd` to, and types nothing.
+    fn float_start(&mut self, asking: Asking, name: &str) {
+        let target = asking.cd.then(|| self.cd_target()).flatten();
+        let (id, (cwd, project)) = self.new_float(name, target.clone());
+        let window = self.show_float_where(asking.shows, id);
+        self.start_float_shell(id, window, cwd, project);
+        self.float_cd_after(asking.cd, window, id, target);
+    }
+
+    /// Shows the floating terminal `id` where `asking` says, and with `cd` types its `cd`.
+    fn float_show(&mut self, asking: Asking, id: BufferId) {
         // Where `C-~` goes, from the buffer it is shown from.
-        let target = cd.then(|| self.cd_target()).flatten();
-        // One whose shell could not start is let go, and another starts.
-        let live = float.filter(|id| {
-            self.editor.buffer(*id).is_some()
-                && (self.terminals.map.get(*id)).is_some_and(|hosted| hosted.ended.is_none())
-        });
-        let (id, start) = match live {
-            Some(id) => (id, None),
-            None => {
-                if let Some(gone) = float {
-                    self.let_float_go(gone);
-                }
-                // `C-~`'s starts where it would `cd` to, and types nothing.
-                let (id, start) = self.new_float(target.clone());
-                (id, Some(start))
-            }
-        };
-        let window = match shows {
+        let target = asking.cd.then(|| self.cd_target()).flatten();
+        let window = self.show_float_where(asking.shows, id);
+        self.float_cd_after(asking.cd, window, id, target);
+    }
+
+    fn show_float_where(&mut self, shows: Shows, id: BufferId) -> Option<WindowId> {
+        match shows {
             Shows::Float => self.show_float(id),
             Shows::Window => self.show_float_window(id),
-        };
-        if let Some((cwd, project)) = start {
-            self.start_float_shell(id, window, cwd, project);
         }
+    }
+
+    /// `C-~`'s `cd` into the floating terminal `id` once it shows in `window`, to `target`.
+    fn float_cd_after(
+        &mut self,
+        cd: bool,
+        window: Option<WindowId>,
+        id: BufferId,
+        target: Option<PathBuf>,
+    ) {
         if cd && window.is_some() {
             match target {
                 Some(target) => self.float_cd(id, &target),
@@ -195,21 +231,27 @@ impl App {
         Some(self.editor.default_directory(window.buffer()))
     }
 
-    /// Takes away the floating terminal `id`'s buffer, its split window, and its terminal at
-    /// once, so that a new one is the only floating terminal from now on.
+    /// Takes away the floating terminal `id`'s buffer, its float or split window, and its
+    /// terminal at once.
     fn let_float_go(&mut self, id: BufferId) {
         if self.editor.buffer_float() == Some(id) {
             self.editor.close_buffer_float();
         }
         if let Some((split, before)) = self.float_window() {
-            self.close_float_window(split, before);
+            let shows = (self.editor.window_by_id(split)).map(|window| window.buffer());
+            if shows == Some(id) {
+                self.close_float_window(split, before);
+            }
+        }
+        if self.terminals.float_last == Some(id) {
+            self.terminals.float_last = None;
         }
         self.editor.kill_buffer(id);
         // Dropping it hangs it up; its thread finishes on its own.
         drop(self.terminals.map.retain(|kept| kept != id));
     }
 
-    /// `C-M-p`: the next place, where the float moves at once if it holds the floating
+    /// `C-M-p`: the next place, where the float moves at once if it holds a floating
     /// terminal, or its copy (ADR 0268). The PTY keeps its size, as each place's is the same.
     fn float_cycle_position(&mut self) {
         let at = self.terminals.float_at.next();
@@ -220,11 +262,11 @@ impl App {
             }
             return;
         }
-        match self.terminals.map.float() {
-            Some(id) if self.editor.buffer_float() == Some(id) => {
+        match (self.editor.buffer_float()).filter(|id| self.terminals.map.is_float(*id)) {
+            Some(id) => {
                 self.show_float(id);
             }
-            _ => self.editor.message(format!(
+            None => self.editor.message(format!(
                 "The floating terminal will show at the {}",
                 at.name()
             )),
@@ -243,6 +285,7 @@ impl App {
         }
         let (window, _) = self.float_shown()?;
         self.terminals.map.selected(id, window);
+        self.terminals.float_last = Some(id);
         Some(window)
     }
 
@@ -255,6 +298,7 @@ impl App {
                 self.editor.show(id);
                 self.terminals.map.selected(id, split);
                 self.terminals.float_window = Some((split, before));
+                self.terminals.float_last = Some(id);
                 Some(split)
             }
             Err(too_small) => {
@@ -275,16 +319,17 @@ impl App {
         self.editor.select_window(before);
     }
 
-    /// A new floating terminal's buffer, its program not started yet, and where it starts: in
-    /// `cwd` where given, else where `terminal` would start it, from the buffer selected before
-    /// it shows.
+    /// A new floating terminal's buffer, named `name` or the first free name after it, its
+    /// program not started yet, and where it starts: in `cwd` where given, else where
+    /// `terminal` would start it, from the buffer selected before it shows.
     fn new_float(
         &mut self,
+        name: &str,
         cwd: Option<PathBuf>,
     ) -> (BufferId, (Option<PathBuf>, Option<PathBuf>)) {
         let cwd = cwd.or_else(|| self.terminal_directory());
         let project = self.terminal_project();
-        let id = self.editor.add_terminal_buffer(NAME);
+        let id = self.editor.add_terminal_buffer(name);
         self.terminals.map.add_float(id);
         // It stands where it starts until its program says otherwise (ADR 0141).
         if let Some(cwd) = &cwd {
@@ -376,14 +421,17 @@ impl App {
     }
 
     /// Once the floating terminal `id`'s program ended: the float or the window that showed it
-    /// no longer does, its buffer goes, and the echo area says how it ended (ADR 0202).
-    /// Whether `id` was the floating terminal's.
+    /// no longer does, its buffer goes, and the echo area says how it ended (ADR 0202). The
+    /// others stay (ADR 0297). Whether `id` was a floating terminal's.
     pub(super) fn float_ended(&mut self, id: BufferId, how: &str) -> bool {
-        if self.terminals.map.float() != Some(id) {
+        if !self.terminals.map.is_float(id) {
             return false;
         }
+        let name = (self.editor.buffer(id))
+            .map_or_else(|| commands_float::NAME.to_owned(), |b| b.name().to_owned());
         self.let_float_go(id);
-        self.editor.message(format!("{NAME} {how}"));
+        self.list_floats();
+        self.editor.message(format!("{name} {how}"));
         self.request_redraw();
         true
     }

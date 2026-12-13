@@ -83,7 +83,7 @@ pub(crate) mod session;
 mod sexp;
 pub(crate) mod shell_command;
 pub mod side_question;
-mod terminal;
+pub(crate) mod terminal;
 mod text_motion;
 mod theme;
 mod transpose;
@@ -231,6 +231,7 @@ const TABLES: &[&[Command]] = &[
     sexp::COMMANDS,
     terminal::COMMANDS,
     terminal::COPY_COMMANDS,
+    terminal::FLOAT_COMMANDS,
     terminal::LINK_COMMANDS,
     text_motion::COMMANDS,
     theme::COMMANDS,
@@ -289,9 +290,11 @@ pub(crate) fn prompt_text(editor: &oso_core::editor::Editor, name: &str) -> Opti
 }
 
 /// The label of the prompt the command `name` opens, where it says more than the command's
-/// own: `M-!`'s and `M-&`'s name the directory the command runs in (ADR 0261).
+/// own: `M-!`'s and `M-&`'s name the directory the command runs in (ADR 0261), and `C-u` on
+/// a floating terminal's key the number an empty name takes (ADR 0297).
 pub(crate) fn prompt_label(editor: &oso_core::editor::Editor, name: &str) -> Option<String> {
     shell_command::prompt_label(editor, name)
+        .or_else(|| terminal::float::prompt_label(editor, name))
 }
 
 /// `place` as the person reads it in a question or a message: under `home` as `~`, and only its
@@ -839,6 +842,7 @@ mod tests {
         "terminal-deny-agent-read",
         // The floating terminal starts a shell and takes the person's keys (ADR 0202).
         "terminal-float-cycle-position",
+        "terminal-float-find",
         "terminal-float-toggle",
         "terminal-float-toggle-cd",
         "terminal-float-window-toggle",
