@@ -2081,7 +2081,10 @@ most recently used first. `RET` goes to the chosen page: to the window that show
 into the browser area. `n` and `p` choose, `k` takes the chosen page off this space's list, and
 closes it once no other space has it, `g` writes the list again and `q` closes it. Pages an
 agent of this space opened come last, marked `agent`; a page you lent is marked `lent`, and a
-page shown in your window or another one `here` or `shown`.
+page shown in your window or another one `here` or `shown`. A page that asked for something oso
+refuses, such as notifications or your location, says so after its marks, as `refused:
+location`, cut short when long, until it loads again; the echo area said it once, naming the
+site: `example.com asked for notifications: refused`.
 
 `C-u C-c w t` lists every page, under a line naming its space: this one first, then each open
 space, `spaces off` and `no space`. A page of more than one says `also` and the others. `RET`

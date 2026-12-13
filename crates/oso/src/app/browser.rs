@@ -179,7 +179,7 @@ pub(super) struct Browser {
     leaving: Option<world::Calls<leave::Step>>,
     /// Downloads on their way, and what was refused each page since its last load (B4d).
     downloads: Vec<downloads::Going>,
-    refused: Vec<(PageId, String)>,
+    refused: Vec<refusals::Refused>,
     /// What pages asked the person (B4e).
     questions: questions::PageQuestions,
     /// When a page's site last opened in Brave (B4f).
@@ -475,7 +475,7 @@ impl App {
             self.find_page_loads(page);
             self.text_page_loads(page);
             self.leave_page_loads(page);
-            self.browser.refused.retain(|(refused, _)| *refused != page);
+            self.browser.refused.retain(|refused| refused.page != page);
         }
     }
 

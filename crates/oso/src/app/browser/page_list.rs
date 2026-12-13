@@ -11,6 +11,8 @@
 //! - The person's pages first, as `C-x b` orders buffers, the most recently used first, then
 //!   the agents' pages, marked `agent`. A page lent to an agent is marked `lent`; a page shown in
 //!   the window beneath the float `here`, in another window `shown`.
+//! - A page refused something since its last load says what after its marks, `refused:
+//!   notifications, location` (ADR 0313).
 //! - A page withheld from agents (ADR 0198) shows its title and address too: `*Pages*` is
 //!   withheld from agents whether its float shows or not, and the channel's state names only the
 //!   float's buffer.
@@ -303,6 +305,7 @@ impl App {
                             .map_or_else(|| "other".to_owned(), |side| self.side_name(side))
                     }),
                     also,
+                    refused: page.id.map(|id| self.refused_words(id)).unwrap_or_default(),
                     quiet: page.id.is_none(),
                 }
             })

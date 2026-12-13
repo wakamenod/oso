@@ -31,6 +31,7 @@ fn row(n: u64, title: &str, address: &str) -> Row {
         icon: None,
         group: None,
         also: Vec::new(),
+        refused: Vec::new(),
         quiet: false,
     }
 }
@@ -109,6 +110,26 @@ fn marks_say_whose_a_page_is_and_where_it_shows() {
     assert!(lines[1].ends_with("lent shown"), "{:?}", lines[1]);
     assert!(lines[2].trim_end().ends_with("agent"), "{:?}", lines[2]);
     assert!(lines[3].trim_end().ends_with("read"), "{:?}", lines[3]);
+}
+
+#[test]
+fn a_page_says_what_it_was_refused_after_its_marks_cut_to_24_cells() {
+    let mut rows = [
+        row(1, "Asks", "https://a.example/"),
+        row(2, "Quiet", "https://b.example/"),
+    ];
+    rows[0].shown = Shown::Here;
+    rows[0].refused = vec!["notifications".into(), "location".into()];
+    rows[1].refused = vec!["location".into()];
+    let drawn = draw(&rows, 0, 0, SIZE);
+    let lines = lines(&drawn.text);
+    // A long note is cut to its 24 cells, a short one whole.
+    assert!(
+        lines[0].ends_with("here refused: notifications,…"),
+        "{:?}",
+        lines[0]
+    );
+    assert!(lines[1].ends_with(" refused: location"), "{:?}", lines[1]);
 }
 
 #[test]
