@@ -13,11 +13,22 @@ use super::CellRect;
 /// editor gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FloatFamily {
-    /// What the person's own command reads: a prompt, a question, completion, a date, a menu.
+    /// What the person's own command reads in a field: a prompt, a question, a draft. It is
+    /// placed on the selected window while that has room for its 44 columns and 2 a side.
     Ask,
+    /// What the person's own command reads from a list: completion, a date, a menu. It is
+    /// placed on the selected window while that has room for its 64 columns and 2 a side.
+    List,
     /// What the person's own command shows: a buffer float, a floating terminal.
     View,
 }
+
+/// The fewest columns a prompt's float takes, while its anchor allows (ADR 0315).
+pub(crate) const PROMPT_COLUMNS: usize = 44;
+
+/// The fewest columns a list's float takes, completion's or a date's, while its anchor allows
+/// (ADR 0315).
+pub(crate) const LIST_COLUMNS: usize = 64;
 
 /// The cells a float takes over the frame (ADR 0072, ADR 0075).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -83,11 +94,8 @@ impl FloatRegions {
 /// The share of the frame's columns a float takes, in tenths, before its bounds.
 const FLOAT_TENTHS: usize = 6;
 
-/// The fewest columns a float takes, while the frame allows.
-const FLOAT_MIN_COLUMNS: usize = 40;
-
-/// The columns a float keeps from each edge of the frame.
-const FLOAT_EDGE: usize = 2;
+/// The columns a float keeps from each edge of its anchor.
+pub(crate) const FLOAT_EDGE: usize = 2;
 
 /// The columns of padding on each side of what a float shows, while it is wide enough.
 const FLOAT_SIDE: usize = 2;
@@ -95,7 +103,7 @@ const FLOAT_SIDE: usize = 2;
 /// Where a float with `rows` rows of label goes in `area`, its anchor (ADR 0315), centered
 /// across it whatever the windows' layout, with its top on the row a completion's float starts
 /// on (ADR 0026, ADR 0075, ADR 0097, ADR 0112, ADR 0241). It takes 60% of those columns, at least
-/// 40, and never comes closer than 2 to an edge. A row of padding comes above the label, and
+/// [`PROMPT_COLUMNS`], and never comes closer than 2 to an edge. A row of padding comes above the label, and
 /// below it a row of padding, the answer's row and a row of padding, with 2 columns of padding
 /// on each side. A float that does not fit below that row moves up as far as it must; on the
 /// anchor's top row it hangs from the top edge, where the margin above pads it instead.
@@ -123,16 +131,16 @@ const COMPLETION_HUNDREDTHS: usize = 62;
 
 /// Where a completion's float goes, centered in `area`, its anchor (ADR 0076, ADR 0097,
 /// ADR 0112, ADR 0315): the answer's row and `candidates` rows right below it, with no padding
-/// rows, as tall whatever matches. It takes 62% of the columns, at least 40, and never comes
-/// closer than 2 to an edge, with a column of padding at each side. A small anchor gives up
-/// candidate rows. It is never taller than the anchor.
+/// rows, as tall whatever matches. It takes 62% of the columns, at least [`LIST_COLUMNS`], and
+/// never comes closer than 2 to an edge, with a column of padding at each side. A small anchor
+/// gives up candidate rows. It is never taller than the anchor.
 pub(crate) fn completion_regions(
     area: CellRect,
     candidates: usize,
     previews: bool,
 ) -> FloatRegions {
     let text = area;
-    let columns = float_columns(text.columns, COMPLETION_HUNDREDTHS, 100);
+    let columns = float_columns(text.columns, (COMPLETION_HUNDREDTHS, 100), LIST_COLUMNS);
     let side = usize::from(columns >= 5);
     let (row, rows) = completion_rows(text, candidates);
     let shown = rows.saturating_sub(1);
@@ -255,7 +263,7 @@ pub(crate) fn buffer_float_regions(area: CellRect, place: FloatPlace) -> FloatRe
             ((columns.of(text.columns) + 2).min(room), rows.of(text.rows))
         }
         FloatPlace::CompletionPlace { rows } => (
-            float_columns(text.columns, COMPLETION_HUNDREDTHS, 100),
+            float_columns(text.columns, (COMPLETION_HUNDREDTHS, 100), LIST_COLUMNS),
             rows.max(1),
         ),
     };
@@ -390,14 +398,14 @@ pub(crate) fn at_point(
     at_px(area, (anchor, 1), size)
 }
 
-/// The columns of a float that takes `share` of `total` of the text area's `columns`, at least
-/// 40, and never closer than 2 to an edge.
-fn float_columns(columns: usize, share: usize, total: usize) -> usize {
+/// The columns of a float that takes `share` of `total` of its anchor's `columns`, at least
+/// `least`, and never closer than [`FLOAT_EDGE`] to an edge.
+fn float_columns(columns: usize, (share, total): (usize, usize), least: usize) -> usize {
     let room = columns.saturating_sub(2 * FLOAT_EDGE);
     if room == 0 {
         columns
     } else {
-        (columns * share / total).max(FLOAT_MIN_COLUMNS).min(room)
+        (columns * share / total).max(least).min(room)
     }
 }
 
@@ -414,7 +422,7 @@ fn float_side(columns: usize) -> usize {
 /// `extra` rows more than one.
 fn answer_regions(area: CellRect, rows: usize, (extra, low): (usize, bool)) -> FloatRegions {
     let text = area;
-    let columns = float_columns(text.columns, FLOAT_TENTHS, 10);
+    let columns = float_columns(text.columns, (FLOAT_TENTHS, 10), PROMPT_COLUMNS);
     let side = float_side(columns);
     let rows = rows.max(1);
     let below = text.rows >= rows + 3;

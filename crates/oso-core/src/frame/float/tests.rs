@@ -126,8 +126,8 @@ fn a_buffer_float_at_the_completion_place_takes_its_centre_and_width_with_the_ow
         (regions.outer.column, regions.outer.columns),
         (completion.outer.column, completion.outer.columns)
     );
-    assert_eq!(regions.inner, rect(6, 20, 28, 60));
-    assert_eq!(regions.outer, rect(6, 19, 28, 62));
+    assert_eq!(regions.inner, rect(6, 19, 28, 62));
+    assert_eq!(regions.outer, rect(6, 18, 28, 64));
 }
 
 #[test]

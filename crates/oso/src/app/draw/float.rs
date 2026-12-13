@@ -14,7 +14,7 @@ use std::ops::Range;
 
 use oso_core::complete::{self, Candidates};
 use oso_core::editor::{Editor, Preview};
-use oso_core::frame::{CellRect, FloatFamily, FloatRegions};
+use oso_core::frame::{CellRect, FloatRegions};
 use oso_core::minibuffer::{self, Kind, PromptLayout};
 use oso_core::window::Screen;
 use oso_render::{
@@ -375,7 +375,7 @@ pub(super) fn panes<'a>(
     // in the browser area (ADR 0315).
     list.push(Pane {
         id: PaneId(3),
-        region: editor.float_anchor(FloatFamily::Ask),
+        region: layout.anchor,
         layer: Layer::FLOAT,
         background: None,
         panel: Some(Panel {

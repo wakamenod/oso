@@ -13,15 +13,15 @@ keys: M-x
 │                                                                                │
 --- test  1:0  Fundamental  UTF-8 LF                                             -
 "                                                                                "
-float at row 0, column 15: 7 x 49
-│ 1/28  M-x                                       │
-:           ^                                     :
-│>undo (C-z)           Undo the last N changes t… │
-│ yank (C-y)           Insert the newest kill at… │
-│ insert               Insert text at every curs… │
-│ newline (RET)        Insert a line break at ev… │
-│ find-file (C-x C-f)  Visit a file, its path re… │
-│ goto-line (M-g g)    Move point to the start o… │
+float at row 0, column 8: 7 x 64
+│ 1/28  M-x                                                      │
+:           ^                                                    :
+│>undo (C-z)           Undo the last N changes to the buffer (r… │
+│ yank (C-y)           Insert the newest kill at every cursor, … │
+│ insert               Insert text at every cursor, as one undo… │
+│ newline (RET)        Insert a line break at every cursor, N t… │
+│ find-file (C-x C-f)  Visit a file, its path read with complet… │
+│ goto-line (M-g g)    Move point to the start of line N, count… │
 
 keys: C-v
 │notes                                                                           │
@@ -34,12 +34,12 @@ keys: C-v
 │                                                                                │
 --- test  1:0  Fundamental  UTF-8 LF                                             -
 "                                                                                "
-float at row 0, column 15: 7 x 49
-│ 7/28  M-x                                       │
-:           ^                                     :
-│ yank (C-y)           Insert the newest kill at… │
-│ insert               Insert text at every curs… │
-│ newline (RET)        Insert a line break at ev… │
-│ find-file (C-x C-f)  Visit a file, its path re… │
-│ goto-line (M-g g)    Move point to the start o… │
-│>kill-line (C-k)      Kill the rest of the line… │
+float at row 0, column 8: 7 x 64
+│ 7/28  M-x                                                      │
+:           ^                                                    :
+│ yank (C-y)           Insert the newest kill at every cursor, … │
+│ insert               Insert text at every cursor, as one undo… │
+│ newline (RET)        Insert a line break at every cursor, N t… │
+│ find-file (C-x C-f)  Visit a file, its path read with complet… │
+│ goto-line (M-g g)    Move point to the start of line N, count… │
+│>kill-line (C-k)      Kill the rest of the line at every curso… │

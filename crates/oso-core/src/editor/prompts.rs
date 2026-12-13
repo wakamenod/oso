@@ -461,7 +461,7 @@ impl Editor {
             match prompt.candidates() {
                 // A prompt that completes floats at the center (ADR 0076).
                 Some(candidates) => minibuffer::completion_layout(
-                    self.float_anchor(FloatFamily::Ask),
+                    self.float_anchor(FloatFamily::List),
                     &prompt.label,
                     message,
                     (candidates.total(), cut),
@@ -473,7 +473,7 @@ impl Editor {
                 }
                 // A date prompt floats at a completion's place, its calendar below (ADR 0193).
                 None if matches!(prompt.kind, Kind::Date { .. }) => minibuffer::date_layout(
-                    self.float_anchor(FloatFamily::Ask),
+                    self.float_anchor(FloatFamily::List),
                     &prompt.label,
                     message,
                 ),

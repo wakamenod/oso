@@ -28,27 +28,27 @@ keys: C-x C-r
 │                                                                                                    │
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 "                                                                                                    "
-float at row 1, column 19: 19 x 62
-│ 1/2 Open recent file:                                        │
-:                       ^                                      :
-│>~/notes/todo.md                                              │
-│ ~/src/main.rs                                                │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 1, column 18: 19 x 64
+│ 1/2 Open recent file:                                          │
+:                       ^                                        :
+│>~/notes/todo.md                                                │
+│ ~/src/main.rs                                                  │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: m a i n
 │budget                                                                                              │
@@ -76,28 +76,28 @@ keys: m a i n
 │                                                                                                    │
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 "                                                                                                    "
-float at row 1, column 19: 19 x 62
-│ 1/1 Open recent file: main                                   │
-:                           ^                                  :
-│>~/src/main.rs                                                │
-:       ****                                                   :
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 1, column 18: 19 x 64
+│ 1/1 Open recent file: main                                     │
+:                           ^                                    :
+│>~/src/main.rs                                                  │
+:       ****                                                     :
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 keys: C-g
 │budget                                                                                              │

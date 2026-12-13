@@ -334,6 +334,8 @@ pub enum Outcome {
 /// Where the parts of a prompt go inside its float (ADR 0075).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PromptLayout {
+    /// The rectangle it is placed in (ADR 0315): its panel's pane, which its shadow is cut to.
+    pub anchor: CellRect,
     pub regions: FloatRegions,
     /// The rows of the label it shows, each a range of it. A float too short for all of them
     /// keeps the first, the last of them cut.
@@ -481,6 +483,16 @@ pub fn layout(area: CellRect, label: &str, kind: Kind, message: Option<&str>) ->
     layout_for(area, label, kind, message, (0, false))
 }
 
+/// What of `label` its rows show: a question's without the keys that end it, on chips.
+fn label_body(label: &str, kind: Kind) -> &str {
+    let Kind::Question { third, .. } = kind else {
+        return label;
+    };
+    label
+        .strip_suffix(question_end(third.is_some()))
+        .unwrap_or(label)
+}
+
 /// [`layout`] for an answer that will take `extra` rows more than one, as a review draft's does
 /// (ADR 0122): the float is placed as high as that height needs (ADR 0241); or with `low`, at
 /// the anchor's bottom (ADR 0241, as amended).
@@ -491,12 +503,7 @@ pub(crate) fn layout_for(
     message: Option<&str>,
     place: (usize, bool),
 ) -> PromptLayout {
-    let body = match kind {
-        Kind::Question { third, .. } => label
-            .strip_suffix(question_end(third.is_some()))
-            .unwrap_or(label),
-        _ => label,
-    };
+    let body = label_body(label, kind);
     let Label {
         regions,
         rows,
@@ -543,6 +550,7 @@ pub(crate) fn layout_for(
         );
         let message_columns = message_cells(keys[0].0.saturating_sub(start + 1));
         return PromptLayout {
+            anchor: area,
             regions,
             label: rows,
             label_cut,
@@ -558,6 +566,7 @@ pub(crate) fn layout_for(
     }
     let message_columns = message_cells(left.saturating_sub(MIN_INPUT_COLUMNS));
     PromptLayout {
+        anchor: area,
         regions,
         label: rows,
         label_cut,
@@ -596,12 +605,18 @@ mod tests {
     use super::*;
     use crate::frame::{FrameLayout, FrameSize, single as frame_layout};
 
-    /// A frame whose floats are `columns` wide, as 60% of it gives.
+    /// A frame whose floats are `columns` wide, as 60% of it gives, or, under their least
+    /// width, as the frame's edges leave.
     fn frame(columns: usize) -> FrameLayout {
+        let frame_columns = if columns >= crate::frame::PROMPT_COLUMNS {
+            columns * 10 / 6
+        } else {
+            columns + 2 * crate::frame::FLOAT_EDGE
+        };
         let frame = frame_layout(
             FrameSize {
                 rows: 30,
-                columns: columns * 10 / 6,
+                columns: frame_columns,
             },
             0,
         );

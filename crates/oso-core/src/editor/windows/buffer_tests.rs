@@ -340,7 +340,9 @@ fn the_agent_segment_goes_to_the_bottom_modeline_too_while_a_float_covers_the_se
         says(&editor, top) && !says(&editor, bottom),
         "the selected one's alone"
     );
-    // A completion's float centres on the tiled area, over the top window's modeline.
+    // Beside a window at its right, the top one is too narrow for a completion's float, which
+    // centres on the editing area instead (ADR 0315), over the top window's modeline.
+    editor.split_window(Way::Across, false).unwrap();
     let items: std::sync::Arc<[crate::complete::Candidate]> =
         vec![crate::complete::Candidate::new("forward-char", "", "")].into();
     editor.open_completion("M-x", "command", items).unwrap();

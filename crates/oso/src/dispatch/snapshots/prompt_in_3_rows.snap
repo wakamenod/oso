@@ -7,14 +7,14 @@ keys: M-g g 1
 :o                                                               :
 --- test  1:0  Fundamental  UTF-8 LF                             -
 "                                                                "
-float at row 0, column 12: 1 x 40
-│  Go to line: 1                         │
-:               ^                        :
+float at row 0, column 10: 1 x 44
+│  Go to line: 1                             │
+:               ^                            :
 
 keys: C-g x C-x C-c
 │xnotes                                                          │
 : o                                                              :
 -** test  1:1  Fundamental  UTF-8 LF                             -
 "                                                                "
-float at row 0, column 12: 1 x 40
-│  1 modified buffer; exit …    [y] [n]  │
+float at row 0, column 10: 1 x 44
+│  1 modified buffer; exit without… [y] [n]  │

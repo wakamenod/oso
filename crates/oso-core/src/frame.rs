@@ -48,7 +48,9 @@ pub(crate) use float::{Anchor, at_px};
 pub use float::{
     Bound, FloatFamily, FloatPlace, FloatRegions, MIN_LIST_COLUMNS, Percent, float_regions,
 };
-pub(crate) use float::{buffer_float_regions, float_regions_for};
+pub(crate) use float::{
+    FLOAT_EDGE, LIST_COLUMNS, PROMPT_COLUMNS, buffer_float_regions, float_regions_for,
+};
 pub(crate) use regions::{Hit, Part};
 pub use regions::{WindowLine, WindowRegions};
 pub(crate) use splits::Splits;
@@ -675,10 +677,10 @@ mod tests {
     }
 
     #[test]
-    fn a_float_takes_forty_columns_while_the_frame_keeps_two_at_each_edge() {
+    fn a_prompt_takes_forty_four_columns_while_the_frame_keeps_two_at_each_edge() {
         assert_eq!(
             float_regions(frame(30, 64).tiled(), 1).outer,
-            rect(4, 12, 5, 40)
+            rect(4, 10, 5, 44)
         );
         assert_eq!(
             float_regions(frame(30, 30).tiled(), 1).outer,
@@ -689,22 +691,25 @@ mod tests {
 
     #[test]
     fn a_completion_is_centered_with_its_rows_right_below_the_answer() {
-        // 40 text rows: the answer and 18 rows, centered.
+        // 40 text rows: the answer and 18 rows, centered. 62% of 100 is under a list's 64.
         let regions = completion_regions(frame(42, 100).tiled(), 18, false);
-        assert_eq!(regions.outer, rect(10, 19, 19, 62));
-        assert_eq!(regions.inner, rect(10, 20, 1, 60));
-        assert_eq!(regions.candidates, rect(11, 20, 18, 60));
+        assert_eq!(regions.outer, rect(10, 18, 19, 64));
+        assert_eq!(regions.inner, rect(10, 19, 1, 62));
+        assert_eq!(regions.candidates, rect(11, 19, 18, 62));
+        let wide = completion_regions(frame(42, 200).tiled(), 18, false);
+        assert_eq!(wide.outer, rect(10, 38, 19, 124));
         assert!(!regions.gap && !regions.padded_below() && !regions.candidates_padded());
     }
 
     #[test]
     fn a_preview_takes_three_fifths_past_a_dividing_column_or_goes_when_narrow() {
         let regions = completion_regions(frame(42, 100).tiled(), 18, true);
-        assert_eq!(regions.inner, rect(10, 20, 1, 60));
-        assert_eq!(regions.candidates, rect(11, 20, 18, 24));
-        assert_eq!(regions.preview, rect(11, 45, 18, 35));
-        // At 62% of 80 columns the list would get 19, under its 20.
-        let narrow = completion_regions(frame(42, 80).tiled(), 18, true);
+        assert_eq!(regions.inner, rect(10, 19, 1, 62));
+        assert_eq!(regions.candidates, rect(11, 19, 18, 24));
+        assert_eq!(regions.preview, rect(11, 44, 18, 37));
+        // In 54 columns the float takes the 50 the edges leave, and the list would get 19,
+        // under its 20.
+        let narrow = completion_regions(frame(42, 54).tiled(), 18, true);
         assert_eq!(narrow.candidates.columns, narrow.inner.columns);
         assert_eq!(narrow.preview.columns, 0);
         let none = completion_regions(frame(42, 100).tiled(), 18, false);

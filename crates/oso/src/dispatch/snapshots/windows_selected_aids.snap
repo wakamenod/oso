@@ -165,9 +165,9 @@ WindowId(1) at row 0, column 24: 9 x 23
 │    ┆                   │
 --- test  2:1  Fundament-
 "                                               "
-float at row 0, column 3: 4 x 40
-│  Go to line:                           │
-│                                        │
-│ [                                    ] │
-:  ^                                     :
-└────────────────────────────────────────┘
+float at row 0, column 2: 4 x 43
+│  Go to line:                              │
+│                                           │
+│ [                                       ] │
+:  ^                                        :
+└───────────────────────────────────────────┘

@@ -18,20 +18,20 @@ step: the list takes the float's width, and nothing shows behind it
 │                                                                                                    │
 --- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
 "                                                                                                    "
-float at row 0, column 19: 12 x 62
-│ 1/4 Search oso: fn                                           │
-:                   ^                                          :
-│>src/main.rs:2: fn                                            │
-│ src/lib.rs:3: fn                                             │
-│ .env:2             may hold secrets                          │
-│ src/long.rs:1: fn                                            │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 0, column 18: 12 x 64
+│ 1/4 Search oso: fn                                             │
+:                   ^                                            :
+│>src/main.rs:2: fn                                              │
+│ src/lib.rs:3: fn                                               │
+│ .env:2             may hold secrets                            │
+│ src/long.rs:1: fn                                              │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 step: C-M-n: the open buffer at the row's place
 │// main                                                                                             │
@@ -49,20 +49,20 @@ step: C-M-n: the open buffer at the row's place
 │                                                                                                    │
 --- main.rs  oso  restricted  2:0  Rust  UTF-8 LF                                                    -
 "                                                                                                    "
-float at row 0, column 19: 12 x 62
-│ 1/4 Search oso: fn                                           │
-:                   ^                                          :
-│>src/main.rs:2: fn                                            │
-│ src/lib.rs:3: fn                                             │
-│ .env:2             may hold secrets                          │
-│ src/long.rs:1: fn                                            │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 0, column 18: 12 x 64
+│ 1/4 Search oso: fn                                             │
+:                   ^                                            :
+│>src/main.rs:2: fn                                              │
+│ src/lib.rs:3: fn                                               │
+│ .env:2             may hold secrets                            │
+│ src/long.rs:1: fn                                              │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 step: C-n: what C-M-n drew stays
 │// main                                                                                             │
@@ -80,20 +80,20 @@ step: C-n: what C-M-n drew stays
 │                                                                                                    │
 --- main.rs  oso  restricted  2:0  Rust  UTF-8 LF                                                    -
 "                                                                                                    "
-float at row 0, column 19: 12 x 62
-│ 2/4 Search oso: fn                                           │
-:                   ^                                          :
-│ src/main.rs:2: fn                                            │
-│>src/lib.rs:3: fn                                             │
-│ .env:2             may hold secrets                          │
-│ src/long.rs:1: fn                                            │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 0, column 18: 12 x 64
+│ 2/4 Search oso: fn                                             │
+:                   ^                                            :
+│ src/main.rs:2: fn                                              │
+│>src/lib.rs:3: fn                                               │
+│ .env:2             may hold secrets                            │
+│ src/long.rs:1: fn                                              │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 step: C-M-n: the window's own until the read comes
 │// main                                                                                             │
@@ -111,20 +111,20 @@ step: C-M-n: the window's own until the read comes
 │                                                                                                    │
 --- main.rs  oso  restricted  2:0  Rust  UTF-8 LF                                                    -
 "                                                                                                    "
-float at row 0, column 19: 12 x 62
-│ 2/4 Search oso: fn                                           │
-:                   ^                                          :
-│ src/main.rs:2: fn                                            │
-│>src/lib.rs:3: fn                                             │
-│ .env:2             may hold secrets                          │
-│ src/long.rs:1: fn                                            │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 0, column 18: 12 x 64
+│ 2/4 Search oso: fn                                             │
+:                   ^                                            :
+│ src/main.rs:2: fn                                              │
+│>src/lib.rs:3: fn                                               │
+│ .env:2             may hold secrets                            │
+│ src/long.rs:1: fn                                              │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 step: the read came: its lines, the row's match first
 │use std::fmt;                                                                                       │
@@ -142,20 +142,20 @@ step: the read came: its lines, the row's match first
 │                                                                                                    │
 -%% lib.rs  not open                                                                                 -
 "                                                                                                    "
-float at row 0, column 19: 12 x 62
-│ 2/4 Search oso: fn                                           │
-:                   ^                                          :
-│ src/main.rs:2: fn                                            │
-│>src/lib.rs:3: fn                                             │
-│ .env:2             may hold secrets                          │
-│ src/long.rs:1: fn                                            │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 0, column 18: 12 x 64
+│ 2/4 Search oso: fn                                             │
+:                   ^                                            :
+│ src/main.rs:2: fn                                              │
+│>src/lib.rs:3: fn                                               │
+│ .env:2             may hold secrets                            │
+│ src/long.rs:1: fn                                              │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 step: C-n C-M-n: a file that may hold secrets
 │use std::fmt;                                                                                       │
@@ -173,20 +173,20 @@ step: C-n C-M-n: a file that may hold secrets
 │                                                                                                    │
 -%% lib.rs  not open                                                                                 -
 "                                                                                                    "
-float at row 0, column 19: 12 x 62
-│ 3/4 Search oso: fn                        [may hold secrets] │
-:                   ^                                          :
-│ src/main.rs:2: fn                                            │
-│ src/lib.rs:3: fn                                             │
-│>.env:2             may hold secrets                          │
-│ src/long.rs:1: fn                                            │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 0, column 18: 12 x 64
+│ 3/4 Search oso: fn                          [may hold secrets] │
+:                   ^                                            :
+│ src/main.rs:2: fn                                              │
+│ src/lib.rs:3: fn                                               │
+│>.env:2             may hold secrets                            │
+│ src/long.rs:1: fn                                              │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 step: C-n C-M-n: a match past the window's width scrolls into view
 │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxf│
@@ -204,20 +204,20 @@ step: C-n C-M-n: a match past the window's width scrolls into view
 │                                                                                                    │
 -%% long.rs  not open                                                                                -
 "                                                                                                    "
-float at row 0, column 19: 12 x 62
-│ 4/4 Search oso: fn                                           │
-:                   ^                                          :
-│ src/main.rs:2: fn                                            │
-│ src/lib.rs:3: fn                                             │
-│ .env:2             may hold secrets                          │
-│>src/long.rs:1: fn                                            │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
-│                                                              │
+float at row 0, column 18: 12 x 64
+│ 4/4 Search oso: fn                                             │
+:                   ^                                            :
+│ src/main.rs:2: fn                                              │
+│ src/lib.rs:3: fn                                               │
+│ .env:2             may hold secrets                            │
+│>src/long.rs:1: fn                                              │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
+│                                                                │
 
 step: C-g: the window as it was
 │// main                                                                                             │
