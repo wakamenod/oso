@@ -1,0 +1,177 @@
+# 0301. Errors that look like errors, and messages as toasts
+
+- Status: Accepted (the author, 2026-12-13, through the orchestrator)
+- Date: 2026-12-13
+
+## Context
+
+The fourth polish item from the author's romacs comparison
+(<https://github.com/romacs-org/romacs>, prior art for the look only). There, a message is a
+small float in the selected pane's top-right corner, and an error has an icon and an outline in
+the error colour. There is no echo line.
+
+What oso does today:
+
+- **One echo row** at the frame's bottom (ADR 0057, 0063). A message stays until the next key
+  (ADR 0063:121).
+- **Errors look like any message.** The echo area draws its warnings in `Face::Warning` and
+  everything else in `Face::Text` (`crates/oso/src/app/draw/echo.rs:27-39`).
+- **A message has no kind.** `Editor::message`, `note` and `echo`
+  (`crates/oso-core/src/editor/messages.rs:106-298`) take text only. The dispatcher's errors
+  reach the echo area through the same calls:
+  - a command that failed and an unknown command (`crates/oso/src/dispatch.rs:399-407`);
+  - a command that panicked (`dispatch.rs:426-428`);
+  - an undefined key (`dispatch.rs:561`, `dispatch/hidden.rs:61`).
+- **The echo row holds more than messages:**
+  - isearch's string and what an input method composes after it (`echo.rs:1-2`, ADR 0158);
+  - keys in progress, `C-x-` (`messages.rs:323`);
+  - in a frame of two rows, the modeline's warnings (ADR 0063:76).
+
+  Prompts are floats, not on the echo row (ADR 0241). A prompt's own messages end its answer's
+  row (ADR 0076).
+- **What may be echoed is guarded.** Around a secret buffer, echoed text is withheld or dropped
+  (ADR 0063:96-123). `get-state`'s `echo` (ADR 0063) and the agent channel's `sight::echo`
+  (ADR 0294) read the same `Status.echo`.
+- **A float over a web page freezes the page** into a snapshot while it shows (ADR 0206, B3c).
+- **Error colour exists:** `Face::DiagnosticError` (palette red, `crates/oso-render/src/theme/faces.rs:286`).
+  oso bundles ten Lucide icons (`crates/oso-render/src/sprite/lucide/`), among them `x` and
+  `triangle-alert`.
+
+## Decision
+
+### Part A: errors in an error face
+
+- **A message gets a kind:** `Info` or `Error`. `Editor::error(text)` logs and echoes as
+  `message` does, and marks the echo as an error. `Status` gains `echo_error: bool`.
+- **The dispatcher's errors use it:** a failed command, an unknown command, a panic and an
+  undefined key. Other call sites move one at a time, only where the text is a failure (the
+  1,380 `message` calls are not audited at once).
+- **Drawn as:** a mark, then the text, both in `Face::EchoError`. The mark is Lucide's
+  `circle-x`, added beside the ten oso bundles, drawn as the sessions' marks are; until it is
+  added, the mark is the text `✕`. A mark is needed because colour alone must not carry the
+  meaning (WCAG 1.4.1).
+- **`Face::EchoError`** takes `DiagnosticError`'s colour on the text's background, and keeps
+  4.5:1 in every theme (ADR 0089's tier for secondary labels; a theme test checks it).
+- **The next key clears it,** as it clears any message. `*Messages*` keeps the text as it is.
+- **Nothing reaches the socket or the channel:** `echo_error` is drawn, not reported.
+
+### Part B: messages as toasts (behind a setting)
+
+- **`[ui] messages = "echo"`** (default) or **`"toast"`**.
+- **A toast** is one float with ADR 0299's style, in `Layer::FLOAT` above other floats:
+  - **Where:** the top-right of the selected window's text, under its header (ADR 0300). If
+    the primary cursor's cell is under it, it goes to the bottom-right. While a float holds the
+    keys (a floating terminal, a buffer float), it goes to that float's top-right.
+  - **Size:** at most half the window's columns, and at least 30; at most 2 rows, wrapped, the
+    rest cut with `…`. The whole text is in `*Messages*`.
+  - **How many:** one. A newer message replaces it, as on the echo row.
+  - **How long:** until the next key, as the echo row. There is no timer.
+  - **An error toast** has its edge in `Face::EchoError` and the mark of part A.
+- **What a toast shows is exactly `Status.echo`,** so the secret-buffer rules, `get-state` and
+  the agent channel see no change. Screenshots and the agent's picture show the toast as they
+  showed the echo row.
+- **Over a web page,** a toast would freeze the page into a snapshot at every message. So
+  while the selected window shows a page, the message goes to that window's header's right
+  group (ADR 0300) instead of a toast.
+- **The echo row stays in step B1** and keeps isearch and keys in progress. So toasts can be
+  tried without moving anything else.
+- **Step B2 removes the row** under `"toast"`:
+  - isearch's string and its composition go to a one-row float at the bottom of the selected
+    window, in ADR 0299's style;
+  - keys in progress go to a small toast at the bottom-left;
+  - a two-row frame's warnings go to the header.
+
+  The frame then gains one text row.
+
+### Performance
+
+- Part A adds no cost. Part B's toast is one float: one rounded box, its shadow and one or two
+  shaped rows, shaped only when the message changes, as the echo row is now.
+- Budget: no change in `just perf`'s thresholds.
+
+## Questions for the author (recommended answer first)
+
+1. **Part A now, alone?** Yes: it is small and independent of the other ADRs (recommended).
+2. **The error mark:** Lucide's `circle-x` as a sprite (recommended); the text `✕`; or colour
+   only (fails WCAG 1.4.1).
+3. **Toasts by default?** No. `[ui] messages = "echo"` stays the default until you have used
+   toasts (recommended); or toasts by default once B2 lands.
+4. **How long a toast stays:** until the next key, as the echo area (recommended); or also a
+   timeout, as romacs' 2.5 s, which needs a timer and a frame.
+5. **Several toasts:** one, replaced (recommended); or a stack of up to three.
+6. **Over a page:** the selected window's header (recommended); or a toast anyway, which
+   freezes the page for as long as it shows.
+7. **Removing the echo row (B2):** only under `"toast"` (recommended); or never, keeping the row
+   for isearch and keys even with toasts.
+
+### Answers (the author, 2026-12-13, through the orchestrator)
+
+1. Part A ships now, on its own.
+2. The mark is Lucide's `circle-x` as a sprite. The SVG is added only after the orchestrator
+   says yes; until then the mark is `✕`.
+3. `[ui] messages = "echo"` stays the default until the author has tried toasts.
+4. A toast stays until the next key, with no timer.
+5. One toast, replaced by the next.
+6. Over a page, the message goes to the selected window's header.
+7. The echo row is removed only under `"toast"`.
+
+## Changes to accepted ADRs
+
+- **ADR 0063, "Messages":** a message has a kind, and an error is drawn in `Face::EchoError`
+  with a mark. Under `"toast"`, the echo area's text shows as a toast. Its rules on what is
+  withheld, logged and cleared hold unchanged.
+- **ADR 0057, "Regions"** (B2 only): under `"toast"` there is no echo row, and a small frame
+  gives up the header and then nothing more.
+- **ADR 0158** (B2 only): isearch's composition is drawn in the search float, not on the echo
+  row.
+- **ADR 0026:** "the echo area is for messages only" already gave way in ADR 0063; nothing
+  more.
+
+## REVIEW.md gates
+
+- **No control-socket or agent-channel change:** `Status.echo` is unchanged, and `echo_error`
+  is not reported. If the author wants `get-state` to say a message is an error, that is a
+  gate and a separate step.
+- **New asset:** one Lucide SVG (ISC, as the ten already bundled). This is not a crate
+  dependency, but I would ask before adding it.
+- No `unsafe`, process or file writing.
+
+## Pull requests
+
+1. **A1:** `Editor::error`, `Status.echo_error`, the dispatcher's four paths, `Face::EchoError`,
+   the `✕` mark. XS.
+2. **A2:** the `circle-x` sprite and more call sites, each a failure.
+3. **B1:** the toast float behind `[ui] messages`, placement, the page rule. The echo row stays.
+4. **B2:** the row removed under `"toast"`: the search float, the keys toast, warnings in the
+   header. This touches the input path (isearch and IME), so its e2e flows run.
+5. **Docs:** `docs/user/ui.md`'s echo area section and `docs/user/daily-use.md`'s `[ui]`.
+
+## Verification without window runs on the MacBook
+
+- **Scenario tests:** an undefined key, a failing command, an unknown id and a panic set
+  `echo_error`. A plain message does not. The next key clears it, and the wheel does not.
+- **Unit tests:** toast placement as a pure function (cursor under it, a float holding the
+  keys, a page in the selected window, narrow windows), wrapping and the cut to 2 rows.
+- **Scene tests (fake atlas):** the error face and mark on the echo row, and the toast's box,
+  edge and faces.
+- **Theme test:** `EchoError` keeps 4.5:1 in every theme.
+- **Secret buffers:** the existing tests of what is withheld, run with `"toast"` as well.
+- **On the Mac mini, with your OK:** for B2, the e2e flows for isearch, IME and messages;
+  `verify-in-app` screenshots of a toast and an error at 1x and 2x.
+
+## Consequences
+
+- Errors stand out at once (part A), at almost no cost.
+- With toasts, messages appear where the eye already is, and a frame gains a row after B2. A
+  toast can cover a little text; it moves away from the cursor but not from what the eye reads.
+- Two ways to show messages must both keep the secret-buffer rules. They read the same
+  `Status.echo`, which keeps that to one place.
+
+## Alternatives considered
+
+- **Toasts that stack and time out, as romacs':** they keep more on screen, but add a timer,
+  frames when nothing happens, and messages that vanish while the person looks away.
+- **A coloured background for the whole echo row on an error:** very visible, but it reads as an
+  alarm for "Search failed", and the row's background would be a new surface to theme.
+- **Kinds for every message at once:** complete, but it means auditing 1,380 call sites in one
+  change. The dispatcher's four paths cover most failures a person sees.

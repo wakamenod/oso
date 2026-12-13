@@ -1,6 +1,6 @@
 # 0202. The floating terminal, as the author's popterm
 
-- Status: Accepted (the author, 2026-11-30, through the orchestrator); built; amended by 0268, 0269 and 0297
+- Status: Accepted (the author, 2026-11-30, through the orchestrator); built; amended by 0268, 0269, 0297, 0299 and 0300
 - Date: 2026-11-30
 
 ## Context
@@ -95,6 +95,9 @@ They approved the public items below.
 
 - As oso's other floats: the text's background, the 5-point border in the border's colour,
   square corners, the shadow, a column of padding at each side. No modeline.
+- Erratum (2026-12-13, as built): a bordered panel draws no shadow
+  (`crates/oso-render/src/scene/panel.rs:53-57`), so the floating terminal has none. ADR 0299
+  gives every float the shadow, and ADR 0300 gives this one a name pill on its top edge.
 
 ### Its end (Q5)
 

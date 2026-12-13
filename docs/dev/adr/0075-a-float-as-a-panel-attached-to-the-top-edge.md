@@ -1,6 +1,6 @@
 # 0075. A float as a panel attached to the top edge
 
-- Status: Accepted, amended by 0076, 0089, 0112 and 0241
+- Status: Accepted, amended by 0076, 0089, 0112, 0241 and 0299
 - Date: 2026-11-08
 
 ## Context

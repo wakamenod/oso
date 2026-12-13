@@ -1,6 +1,6 @@
 # 0193. A float that shows a buffer, and a date prompt
 
-- Status: Accepted, amended by 0202, 0206, 0268 and 0269
+- Status: Accepted, amended by 0202, 0206, 0268, 0269 and 0299
 - Date: 2026-11-29
 
 ## Context

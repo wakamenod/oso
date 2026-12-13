@@ -1,6 +1,6 @@
 # 0158. Japanese in prompts and review drafts
 
-- Status: Accepted; "Isearch takes Japanese, as amended" and "The source is switched after the frame" (2026-11-25)
+- Status: Accepted, amended by 0301; "Isearch takes Japanese, as amended" and "The source is switched after the frame" (2026-11-25)
 - Date: 2026-11-19
 
 ## Context
