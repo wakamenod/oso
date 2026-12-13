@@ -1,7 +1,8 @@
 # 0302. A worker's turn end wakes its orchestrator
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
-  recommended; the author confirmed Q1's `end` and Q7's typing path by name. Amended by 0307 (a waiting wake shows in the workers strip).
+  recommended; the author confirmed Q1's `end` and Q7's typing path by name. Amended by 0307 (a
+  waiting wake shows in the workers strip). Step 1 built (2026-12-13).
 - Date: 2026-12-13
 
 ## Context
@@ -259,6 +260,32 @@ Approved by the author on 2026-12-13 (Q7), as stated here.
    brief's line, the MCP instructions; `just public-api` if public items change.
 4. **TUI orchestrators and TUI workers, and the restart carry.** The TUI route reuses ADR 0185's
    path and its e2e flow's fakes.
+
+## Step 1, as built (2026-12-13)
+
+`crates/oso/src/sessions/wake.rs` and `wake/notice.rs`, with unit tests; nothing calls them yet.
+
+- **`Wakes`, one per orchestrator:** `ended(ending, rule, all_still_working)` keeps an end and
+  says whether a wake is due; `next(holds, now)` says whether it goes or why it waits
+  (`Why::Off`, `Busy`, `PersonsQueued`, `Request`, `Paused`, `Typing(left)`, `Minute(left)`,
+  `Hour(left)`, judged in that order); `take(now)` gives the `Notice` and starts the windows;
+  `drop_waiting` is `d` and wakes turned off; `summary` is the row's words; `len` and
+  `holds(worker)` are the workers strip's `wake waits (N ended)` and `in the wake` (ADR 0307).
+- **The `all` barrier** is told, at each end and when the workers with that rule change
+  (`all_changed`), whether one of them other than the one that ended still works. A wake that
+  goes for another reason meanwhile leaves the ends the barrier holds waiting, so that one wake
+  lists them all, as section 3 has it; `quiet` ends go with any wake.
+- **Joining:** one entry a worker, its latest end, with the count of its ends since oso's last
+  note (`3 ends since oso's last note`); a quiet end and a later waking one of the same worker
+  wake. At most `MAX_WORKERS` (64) workers are listed; the ends of more are counted, `and N
+  more workers`, and still wake.
+- **The note:** `Notice::text` is section 2's, a line a worker; `Notice::line` the same parts
+  joined with `, ` inside a worker and `; ` between workers, after a header of its own, at most
+  512 bytes, then `; and N more`. A cost under a cent reads `under $0.01`, one that is no finite
+  number at or above zero `cost unknown`; a reset time is cut to `23:59`. A name is shown only
+  when `identity::cleaned` leaves it as it is; else the id's first 8 characters. A test checks
+  that `sessions::send::for_claude` leaves both forms unchanged.
+- **Constants:** `MINUTE` (60 s), `HOUR` (3600 s) and `IN_AN_HOUR` (20), `TYPING_QUIET` (20 s).
 
 ## Verification without window runs
 
