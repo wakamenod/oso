@@ -401,14 +401,14 @@ fn box_rules(rows: &[String]) -> Option<(usize, usize)> {
     (long(&rows[above]) && long(&rows[below]) && plain).then_some((above, below))
 }
 
-/// Whether Claude Code's input box, its rules read as [`input_box`] reads them, holds
-/// `command` and nothing else, on one row or wrapped over several, with no menu, picker or
-/// list of suggestions under it: what oso's unasked submit of `/add-dir PATH` waits for (ADR
-/// 0185). Each row must be the command's next characters exactly, the box's indent aside; a
-/// row may break only where the command has a space, which the break takes, or anywhere in a
-/// run with no space, as the TUI wraps. So a key the person typed meanwhile, or a paste that
-/// did not arrive, holds it back.
-pub fn holds_command(rows: &[String], command: &Command) -> bool {
+/// Whether Claude Code's input box, its rules read as [`input_box`] reads them, holds `text`,
+/// a line of oso's own, and nothing else, on one row or wrapped over several, with no menu,
+/// picker or list of suggestions under it: what oso's unasked submit of `/add-dir PATH` (ADR
+/// 0185) or of a wake's line (ADR 0302) waits for. Each row must be the text's next characters
+/// exactly, the box's indent aside; a row may break only where the text has a space, which the
+/// break takes, or anywhere in a run with no space, as the TUI wraps. So a key the person typed
+/// meanwhile, or a paste that did not arrive, holds it back.
+pub fn holds_line(rows: &[String], text: &str) -> bool {
     let Some((above, below)) = box_rules(rows) else {
         return false;
     };
@@ -426,7 +426,7 @@ pub fn holds_command(rows: &[String], command: &Command) -> bool {
     }
     // The sign is followed by a no-break space.
     let first = first.strip_prefix(['\u{a0}', ' ']).unwrap_or(first);
-    let mut rest = command.as_str();
+    let mut rest = text;
     for (at, row) in std::iter::once(first)
         .chain(inside[1..].iter().map(String::as_str))
         .enumerate()

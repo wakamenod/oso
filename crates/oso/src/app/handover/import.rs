@@ -44,6 +44,7 @@ impl App {
             state.native_resumes.clear();
             state.native_carried.clear();
             state.native_windows.clear();
+            state.wakes.clear();
         }
         let judging = match self.import_state(state) {
             Ok(judging) => judging,
@@ -112,6 +113,7 @@ impl App {
         // Whether agents' restarts ask, and whose restart this is (ADR 0230).
         self.agent_restarts_carried(state.agent_restarts_ask, state.restarted_by.as_deref());
         let remote_off = std::mem::replace(&mut state.native_remote_off, Ok(Vec::new()));
+        let wakes = std::mem::take(&mut state.wakes);
         let histories = state
             .histories
             .iter()
@@ -227,6 +229,7 @@ impl App {
         // They resume once the instance before has gone (ADR 0165, part 4c).
         self.remote_turned_off_carried(remote_off);
         self.natives_carried(native_resumes);
+        self.wakes_carried(wakes);
         self.natives_carried_running(native_carried);
         if let (Some((text, facts)), Some(buffer)) = (scratch_text, self.editor.buffer_mut(scratch))
         {

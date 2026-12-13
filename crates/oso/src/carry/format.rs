@@ -123,6 +123,8 @@ pub struct State {
     pub agent_restarts_ask: bool,
     /// The session whose restart of oso this is, if an agent's (ADR 0230).
     pub restarted_by: Option<String>,
+    /// The wakes that wait for each space's orchestrator (ADR 0302, section 8).
+    pub wakes: Vec<super::wakes::SpaceWakes>,
 }
 
 #[cfg(test)]
@@ -278,6 +280,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
         float_last: super::look::parse_float_last(state),
         agent_restarts_ask,
         restarted_by,
+        wakes: super::wakes::parse(state),
     })
 }
 

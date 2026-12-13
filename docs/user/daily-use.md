@@ -1388,8 +1388,13 @@ once every worker with `all` has ended; `quiet`, none, but each is listed in the
 nothing. `wakes = false` turns it off, and drops a note that waits. For one worker, `M-x
 session-wake` on its row of `*Spaces*` or in its buffer gives it its own rule, one of the five;
 for one orchestrator, `M-x session-wakes-toggle` turns its wakes off, dropping a note that waits,
-or back on, and its modeline says `wakes off` meanwhile. Both are kept across restarts. For now
-this is for native orchestrators and native workers.
+or back on, and its modeline says `wakes off` meanwhile. Both are kept across restarts, and so
+is a note that waits. A terminal orchestrator gets the note as one line oso types into its input
+box, as it types `/add-dir`: once its turn ended, its box is empty and you paused typing for a
+second, then Enter only while the box holds that line alone; else the line stays there, not sent,
+and the echo area says so. A terminal worker's note says only that its turn ended or its process
+failed. An end you caused wakes no one: Esc or C-c in its terminal while it works, a stop, or an
+`/exit`. While a space's orchestrator does not run, its row in `*Spaces*` says `(wake waits)`.
 
 `agents_start_without_asking` lets a session you started, with a key or a `y`, start sessions
 through `start_worktree_session` and `session_start`, and a space's orchestrator resume a stopped

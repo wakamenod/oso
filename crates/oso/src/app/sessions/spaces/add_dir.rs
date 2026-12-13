@@ -1,12 +1,14 @@
 //! A repository given to a space's running terminal orchestrator without asking (ADR 0185):
 //! oso types its own `/add-dir PATH` into the orchestrator's input and submits it, once the
-//! orchestrator is idle with an empty input box.
+//! orchestrator is idle with an empty input box. A wake's one line goes the same way (ADR 0302,
+//! step 4), one at a time with the `/add-dir`s.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 //!
 //! - **What is typed:** a [`Command`] alone, which only `Command::add_dir` makes, from the
-//!   space's recorded path while that is one plain line; then one Enter, as a key of its own.
-//!   No text an agent gave goes this way.
+//!   space's recorded path while that is one plain line, or a wake's [`Line`], which only
+//!   `Notice::line` makes, from oso's own words and cleaned names; then one Enter, as a key of
+//!   its own. No text an agent gave goes this way.
 //! - **When:** one at a time, once all of these hold: the session is still the space's running
 //!   orchestrator and the repository still one of the space's that oso trusts
 //!   (`App::add_dir_holds`); the terminal takes a paste (`App::paste_target`: judged, no dialog
@@ -16,12 +18,15 @@
 //!   in `*Messages*`, and in the echo area while that says nothing else.
 //! - **The Enter** goes as a review question's does (ADR 0163): at least `ENTER_AFTER` after the
 //!   paste, once the screen changed since, within `ENTER_WAIT`, and only while the box holds the
-//!   command and nothing else (`sessions::send::holds_command`) and the person typed nothing
+//!   command and nothing else (`sessions::send::holds_line`) and the person typed nothing
 //!   since the paste; else the command stays in the box, not sent, and the echo area says why.
 //! - **Skipped,** saying so: a session gone or no longer running, which gets the repository with
 //!   `--add-dir` at its next start, and an offer that no longer holds.
 //! - **After the Enter:** Claude Code may ask its own question, to trust a folder its trust does
-//!   not cover. oso never answers it: once it shows, the echo area says so, once.
+//!   not cover. oso never answers it: once it shows, the echo area says so, once. A wake's turn
+//!   asks nothing of oso's here; nothing more is typed until its screen settles.
+//! - **A wake** still goes while the session is the space's running orchestrator and wakes are
+//!   on for it (`App::wake_line_holds`); else it is dropped, said, and the ends it held with it.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -31,10 +36,11 @@ use oso_core::buffer::BufferId;
 use crate::app::App;
 use crate::app::reviews::{ENTER_AFTER, ENTER_POLL, ENTER_RECHECK, ENTER_WAIT};
 use crate::app::sessions::{Outgoing, Shown};
-use crate::sessions::send::{Command, InputBox, holds_command};
+use crate::sessions::send::{Command, InputBox, holds_line};
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::stored::same;
 use crate::sessions::state::State;
+use crate::sessions::wake::notice::Line;
 use crate::sessions::worker::SessionKey;
 
 /// How long the person must not have typed before oso types into a terminal, so that no key of
@@ -57,15 +63,47 @@ pub(in crate::app) struct AddDirs {
     sent: Option<Sent>,
 }
 
-/// An `/add-dir` waiting for orchestrator `key` of `space` to take it.
+/// A line waiting for orchestrator `key` of `space` to take it.
 #[derive(Debug)]
 struct Due {
     key: SessionKey,
     space: SpaceId,
-    root: PathBuf,
-    command: Command,
+    what: What,
     /// Whether the echo area said it waits, or a caller's echo did.
     told: bool,
+}
+
+/// What oso types into a terminal orchestrator: an `/add-dir`, or a wake (ADR 0302, section 4).
+#[derive(Debug)]
+enum What {
+    AddDir { root: PathBuf, command: Command },
+    Wake(Line),
+}
+
+impl What {
+    /// The text typed, as it is.
+    fn text(&self) -> &str {
+        match self {
+            Self::AddDir { command, .. } => command.as_str(),
+            Self::Wake(line) => line.as_str(),
+        }
+    }
+
+    /// How the echo area names it.
+    fn said(&self) -> String {
+        match self {
+            Self::AddDir { root, .. } => format!("/add-dir {}", root.display()),
+            Self::Wake(_) => "oso's wake".to_owned(),
+        }
+    }
+
+    /// The repository an `/add-dir` gives.
+    fn root(&self) -> Option<&PathBuf> {
+        match self {
+            Self::AddDir { root, .. } => Some(root),
+            Self::Wake(_) => None,
+        }
+    }
 }
 
 /// An `/add-dir` typed into terminal `buffer`, whose screen was at `generation` then: its
@@ -85,7 +123,8 @@ struct Typed {
 #[derive(Debug)]
 struct Sent {
     key: SessionKey,
-    root: PathBuf,
+    /// An `/add-dir`'s repository, whose trust question is looked for; none for a wake.
+    root: Option<PathBuf>,
     buffer: BufferId,
     generation: Option<u64>,
     settled: Instant,
@@ -104,17 +143,37 @@ impl App {
         told: bool,
     ) {
         let adds = &self.hosting.spaces.add_dirs;
-        let has = |due: &Due| due.key == key && same(&due.root, &root);
+        let has = |due: &Due| due.key == key && due.what.root().is_some_and(|r| same(r, &root));
         if adds.due.iter().any(has) || adds.typed.as_ref().is_some_and(|typed| has(&typed.due)) {
             return;
         }
         self.hosting.spaces.add_dirs.due.push(Due {
             key,
             space,
-            root,
-            command,
+            what: What::AddDir { root, command },
             told,
         });
+    }
+
+    /// Queues wake `line` for terminal orchestrator `key` of `space`, typed and sent once it
+    /// takes it, as an `/add-dir` is (ADR 0302, section 4).
+    pub(in crate::app) fn queue_wake_line(
+        &mut self,
+        (key, space): (SessionKey, SpaceId),
+        line: Line,
+    ) {
+        self.hosting.spaces.add_dirs.due.push(Due {
+            key,
+            space,
+            what: What::Wake(line),
+            told: true,
+        });
+    }
+
+    /// Whether oso has a line queued, typed or just sent for terminal session `key`.
+    pub(in crate::app) fn line_for(&self, key: SessionKey) -> bool {
+        let adds = &self.hosting.spaces.add_dirs;
+        adds.due.iter().any(|due| due.key == key) || self.add_dir_typed_into(key)
     }
 
     /// Whether an `/add-dir` typed into session `key`'s terminal waits for its Enter, or was
@@ -178,20 +237,21 @@ impl App {
         }
         let mut at = 0;
         while let Some(due) = self.hosting.spaces.add_dirs.due.get(at) {
-            let (key, shown) = (due.key, due.root.display().to_string());
+            let (key, said) = (due.key, due.what.said());
             let session = self.hosting.table().get(key);
             let name = session.map_or_else(String::new, |session| session.name.clone());
             let dropped = match session {
-                None => Some(format!(
-                    "/add-dir {shown} was not typed: its orchestrator is gone"
-                )),
-                Some(session) if !session.runs() => Some(format!(
-                    "{name} is not running: /add-dir {shown} was not typed; it gets {shown} with \
-                     --add-dir when it starts"
-                )),
-                Some(_) if !self.add_dir_holds(key, &due.space, &due.root) => Some(format!(
-                    "/add-dir {shown} was not typed: the space or its orchestrator changed \
-                     meanwhile"
+                None => Some(format!("{said} was not typed: its orchestrator is gone")),
+                Some(session) if !session.runs() => Some(match due.what.root() {
+                    Some(root) => format!(
+                        "{name} is not running: {said} was not typed; it gets {} with \
+                         --add-dir when it starts",
+                        root.display()
+                    ),
+                    None => format!("{name} is not running: {said} was not typed"),
+                }),
+                Some(_) if !self.line_holds(due) => Some(format!(
+                    "{said} was not typed: the space or its orchestrator changed meanwhile"
                 )),
                 Some(_) => None,
             };
@@ -206,8 +266,7 @@ impl App {
                     let due = &mut self.hosting.spaces.add_dirs.due[at];
                     if !std::mem::replace(&mut due.told, true) {
                         let said = format!(
-                            "{name} gets /add-dir {shown} once its turn ends and its input box \
-                             is empty"
+                            "{name} gets {said} once its turn ends and its input box is empty"
                         );
                         // Never over news, as the add's or the move's own line.
                         self.editor.note(said.clone());
@@ -216,6 +275,15 @@ impl App {
                     at += 1;
                 }
             }
+        }
+    }
+
+    /// Whether `due` still goes: an `/add-dir`'s offer holds, or a wake's orchestrator is still
+    /// its space's running one with wakes on.
+    fn line_holds(&self, due: &Due) -> bool {
+        match &due.what {
+            What::AddDir { root, .. } => self.add_dir_holds(due.key, &due.space, root),
+            What::Wake(_) => self.wake_line_holds(due.key, &due.space),
         }
     }
 
@@ -237,13 +305,14 @@ impl App {
     fn type_add_dir(&mut self, at: usize, buffer: BufferId, now: Instant) {
         let due = self.hosting.spaces.add_dirs.due.remove(at);
         let generation = self.screen_generation(buffer);
-        if let Err(why) =
-            self.paste_into_session(due.key, Outgoing::Command(&due.command), Shown::Nothing)
-        {
-            return self.editor.message(format!(
-                "/add-dir {} was not typed: {why}",
-                due.root.display()
-            ));
+        let outgoing = match &due.what {
+            What::AddDir { command, .. } => Outgoing::Command(command),
+            What::Wake(line) => Outgoing::Wake(line),
+        };
+        if let Err(why) = self.paste_into_session(due.key, outgoing, Shown::Nothing) {
+            return self
+                .editor
+                .message(format!("{} was not typed: {why}", due.what.said()));
         }
         self.hosting.spaces.add_dirs.typed = Some(Typed {
             due,
@@ -277,32 +346,31 @@ impl App {
         let Some(typed) = self.hosting.spaces.add_dirs.typed.take() else {
             return;
         };
-        let Due {
-            key, space, root, ..
-        } = &typed.due;
-        let name = (self.hosting.table().get(*key)).map_or_else(String::new, |s| s.name.clone());
+        let key = typed.due.key;
+        let name = (self.hosting.table().get(key)).map_or_else(String::new, |s| s.name.clone());
         let rows = (self.terminals.map.get(buffer)).map(|hosted| hosted.grid.row_texts());
         let typed_since = self.agent_person_typed().is_some_and(|at| at >= typed.at);
         let why = if !current {
             Some("its screen showed nothing newer than the command".to_owned())
-        } else if !self.add_dir_holds(*key, space, root) {
+        } else if !self.line_holds(&typed.due) {
             Some("the space or its orchestrator changed meanwhile".to_owned())
-        } else if !rows.is_some_and(|rows| holds_command(&rows, &typed.due.command)) {
+        } else if !rows.is_some_and(|rows| holds_line(&rows, typed.due.what.text())) {
             Some("its input box holds more than the command, or a menu shows".to_owned())
         } else if typed_since {
             Some("you typed meanwhile".to_owned())
         } else {
-            self.submit_paste(*key, buffer).err()
+            self.submit_paste(key, buffer).err()
         };
-        let shown = root.display();
+        let said = typed.due.what.said();
         if let Some(why) = why {
             return self.editor.message(format!(
-                "/add-dir {shown} waits in {name}'s input box, not sent: {why}; press Enter there"
+                "{said} waits in {name}'s input box, not sent: {why}; press Enter there"
             ));
         }
         self.editor
-            .message(format!("Typed /add-dir {shown} into {name} and sent it"));
-        let (key, space, root) = (typed.due.key, typed.due.space, typed.due.root);
+            .message(format!("Typed {said} into {name} and sent it"));
+        let Due { space, what, .. } = typed.due;
+        let root = what.root().cloned();
         let generation = self.screen_generation(buffer);
         self.hosting.spaces.add_dirs.sent = Some(Sent {
             key,
@@ -312,9 +380,11 @@ impl App {
             settled: now + SETTLE,
             until: now + ASKS_WITHIN,
         });
-        (self.hosting.spaces.given.entry(space))
-            .or_default()
-            .push(root);
+        if let Some(root) = root {
+            (self.hosting.spaces.given.entry(space))
+                .or_default()
+                .push(root);
+        }
     }
 
     /// After an `/add-dir` was sent: once the screen changed, a question Claude Code asks of
@@ -335,10 +405,14 @@ impl App {
                 return;
             };
             let name = (self.hosting.table().get(key)).map_or_else(String::new, |s| s.name.clone());
-            return self.editor.message(format!(
-                "{name} asks you to trust {}: answer it in {name}",
-                sent.root.display()
-            ));
+            // A wake's turn may ask the person anything: that is its own question, said there.
+            if let Some(root) = sent.root {
+                return self.editor.message(format!(
+                    "{name} asks you to trust {}: answer it in {name}",
+                    root.display()
+                ));
+            }
+            return;
         }
         let done = now >= until || (now >= settled && changed && boxed == InputBox::Empty);
         if done {

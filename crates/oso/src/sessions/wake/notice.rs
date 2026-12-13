@@ -29,6 +29,19 @@ pub const LINE_HEADER: &str = "[oso] Workers of this space changed state (oso's 
 /// The most bytes of the one line.
 pub const LINE_MAX: usize = 512;
 
+/// A wake's one line, as it is typed into a terminal orchestrator's input box (ADR 0302,
+/// section 4): only [`Notice::line`] makes one, from oso's own words and cleaned names, so that
+/// no other text takes the way oso types into a terminal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Line(String);
+
+impl Line {
+    /// The line's text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// The note one wake writes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Notice {
@@ -47,10 +60,6 @@ impl Notice {
         self.items.len() + self.more
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "a TUI orchestrator's wake is ADR 0302's step 4")
-    )]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -69,11 +78,11 @@ impl Notice {
 
     /// The note as one line of at most [`LINE_MAX`] bytes, for a terminal: as many workers as fit,
     /// then `and N more`.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "a TUI orchestrator's wake is ADR 0302's step 4")
-    )]
-    pub fn line(&self) -> String {
+    pub fn line(&self) -> Line {
+        Line(self.line_text())
+    }
+
+    fn line_text(&self) -> String {
         let total = self.len();
         let mut line = String::from(LINE_HEADER);
         for (shown, (ending, ends)) in self.items.iter().enumerate() {
@@ -140,7 +149,6 @@ pub fn shown_name(ending: &Ending) -> String {
 pub fn state_text(state: State) -> String {
     match state {
         State::TurnEnded => "turn ended".to_owned(),
-        State::Stopped => "stopped".to_owned(),
         State::Failed(Failure::ProcessEnded(Some(code))) => {
             format!("failed: process ended (exit {code})")
         }
@@ -152,7 +160,6 @@ pub fn state_text(state: State) -> String {
             at.minute.min(59)
         ),
         State::Failed(Failure::UsageLimit(None)) => "failed: usage limit reached".to_owned(),
-        State::Failed(Failure::DidNotStart) => "failed: did not start".to_owned(),
     }
 }
 
@@ -187,7 +194,6 @@ pub(super) fn summary<'a>(items: impl Iterator<Item = (&'a Ending, u32)>, more: 
             let word = match ending.state {
                 State::TurnEnded => "ended",
                 State::Failed(_) => "failed",
-                State::Stopped => "stopped",
             };
             format!("{} {word}", shown_name(ending))
         })

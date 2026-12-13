@@ -4,8 +4,8 @@
 //!
 //! Must not depend on: threads, the stream, the UI or the app; the caller gives the instants.
 //!
-//! - Each worker has a [`Rule`]. `end` wakes on each end; `failure` only on a failed or stopped
-//!   one, its others kept as `quiet`; `all` once no worker of the orchestrator with that rule is
+//! - Each worker has a [`Rule`]. `end` wakes on each end; `failure` only on a failed one, its
+//!   others kept as `quiet`; `all` once no worker of the orchestrator with that rule is
 //!   still working; `quiet` wakes no one but is listed in the next wake that goes; `none` is not
 //!   kept at all.
 //! - Ends join one waiting wake per orchestrator: one entry a worker, its latest end, at most
@@ -18,6 +18,7 @@
 //!   sliding windows as the session tools' rate has (ADR 0178). Past them it waits, joined;
 //!   nothing waits for the person to type.
 
+pub mod carried;
 pub mod notice;
 
 #[cfg(test)]
@@ -91,12 +92,6 @@ impl Rule {
 pub enum State {
     TurnEnded,
     Failed(Failure),
-    /// It stopped, not by the person.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "a TUI worker's end is ADR 0302's step 4")
-    )]
-    Stopped,
 }
 
 impl State {
@@ -112,20 +107,9 @@ pub enum Failure {
     /// The process ended, with its exit status if it gave one.
     ProcessEnded(Option<i32>),
     ApiError,
-    /// The plan's limit, with the local time it resets, if known.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "oso reads no rate_limit_event's status yet (ADR 0302, step 2a)"
-        )
-    )]
+    /// The plan's limit, with the local time it resets, if known. Only a restart carries one
+    /// yet: oso reads no `rate_limit_event`'s status (step 2a).
     UsageLimit(Option<ClockTime>),
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "a TUI worker's end is ADR 0302's step 4")
-    )]
-    DidNotStart,
 }
 
 /// A local time of day, as the caller read it.

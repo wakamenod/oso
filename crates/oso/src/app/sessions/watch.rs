@@ -173,6 +173,8 @@ impl App {
         }
         if change.turn_ended {
             self.look_for_changes(key);
+            // A TUI worker's end wakes its orchestrator (ADR 0302, step 4).
+            self.wake_on_tui_turn(key, change.state);
         }
         self.watch.stale = true;
     }
@@ -201,6 +203,12 @@ impl App {
     pub(in crate::app) fn sessions_touched(&mut self) {
         self.watch.stale = true;
         self.watch.touched = true;
+    }
+
+    /// Something the views of sessions show changed that the worker does not tell, such as a
+    /// wake that waits.
+    pub(in crate::app) fn sessions_views_stale(&mut self) {
+        self.watch.stale = true;
     }
 
     /// Makes the views of sessions again if something they show changed, and asks for a
@@ -486,18 +494,19 @@ impl App {
             let Some(&buffer) = buffers.get(&key) else {
                 continue;
             };
-            let Some(hosted) = self.terminals.map.get_mut(buffer) else {
-                continue;
-            };
-            // A stopped or failed session's modeline says how to go on already.
+            // A stopped or failed session's modeline says how to go on already; an
+            // orchestrator's says what holds its wake (ADR 0302, step 4).
             let note = if matches!(entry.state, State::Stopped | State::Failed) {
                 String::new()
             } else {
-                format!(
-                    "{} {}",
-                    entry.state,
-                    crate::sessions::list::age(entry.since, now)
-                )
+                let age = crate::sessions::list::age(entry.since, now);
+                match self.wake_note(key) {
+                    Some(wake) => format!("{} {age} · {wake}", entry.state),
+                    None => format!("{} {age}", entry.state),
+                }
+            };
+            let Some(hosted) = self.terminals.map.get_mut(buffer) else {
+                continue;
             };
             if hosted.session_note != note {
                 hosted.session_note = note;

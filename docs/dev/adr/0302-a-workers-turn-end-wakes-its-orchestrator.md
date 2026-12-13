@@ -3,7 +3,9 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
   recommended; the author confirmed Q1's `end` and Q7's typing path by name. Amended by 0307 (a
   waiting wake shows in the workers strip). Step 1 built (2026-12-13); step 2 split in two, 2a
-  built (2026-12-13), 2b built (2026-12-13). Step 3 built (2026-12-13).
+  built (2026-12-13), 2b built (2026-12-13). Step 3 built (2026-12-13). Step 4 built
+  (2026-12-13), with the author's answers of that day that a clean exit and a failed start wake
+  no one (sections 1 and 2).
 - Date: 2026-12-13
 
 ## Context
@@ -89,9 +91,11 @@ Through the space's orchestrator, each the recommended (a):
   earlier. Its wake goes to the space's *current* orchestrator, so a successor inherits the workers
   it was handed (Q2). Only an orchestrator is woken: a worker's own workers wake no one.
 - **What ends a turn:** the tracker's `turn_ended` into `Idle` or `Done`; a native `result`, success
-  or error; a process that ended or failed; a start that failed. Not one: a turn that waits on the
-  person (`NeedsInput`), as the person is already asked (Q8); and an end the person caused, by an
-  interrupt (`C-c C-k`), a stop, or a switch between TUI and native.
+  or error; a process that failed. Not one: a turn that waits on the person (`NeedsInput`), as the
+  person is already asked (Q8); an end the person caused, by an interrupt (`C-c C-k`, or Esc or
+  C-c in a TUI's terminal), a stop, or a switch between TUI and native; a clean exit, almost always
+  the person's `/exit`; and a start that failed, which its caller already learns from the start
+  (the author's answers of 2026-12-13, section 2).
 
 ### 2. What the orchestrator receives (Q3)
 
@@ -107,8 +111,14 @@ Only oso's own words and facts, never a word the worker wrote:
   at most 48 bytes; a name that is not clean (a session never renamed, an older record) is given as
   its id's first 8 characters.
 - **States** come from a fixed list: `turn ended`, `failed: process ended (exit N)`,
-  `failed: API error`, `failed: usage limit reached, resets HH:MM`, `failed: did not start`,
-  `stopped`. Duration and cost are a native `result`'s numbers; a TUI worker has neither.
+  `failed: API error`, `failed: usage limit reached, resets HH:MM`. Duration and cost are a native
+  `result`'s numbers; a TUI worker has neither.
+- **The author's answers of 2026-12-13** took two states off the list as first decided:
+  - `stopped`: a worker whose process exits cleanly, not by oso's stop, wakes no one; only a
+    failed exit does. A clean exit is almost always the person's `/exit` or Ctrl-D, which oso
+    cannot tell from the program's own.
+  - `failed: did not start`: a failed start wakes no one. The orchestrator that started the
+    worker with a tool learns of it in that call's reply, in its own turn.
 - **"It sent you a SendMessage this turn"** (or "no SendMessage"): a native worker's own stream
   showed a `SendMessage` tool call to the orchestrator's name in this turn, with a result that is no
   error. It is read from the worker's stream, never from the orchestrator's, so no other session
@@ -128,7 +138,7 @@ Only oso's own words and facts, never a word the worker wrote:
 | Rule | A turn's end … |
 |---|---|
 | `end` (default) | wakes on each end, failed or not |
-| `failure` | wakes only on a failed or stopped end; others are kept as `quiet` |
+| `failure` | wakes only on a failed end; others are kept as `quiet` |
 | `all` | wakes once every live worker of the orchestrator with rule `all` has ended its turn; one wake lists them all |
 | `quiet` | wakes no one; it is kept and listed in the next wake that goes for another reason, and shown to the person |
 | `none` | nothing: no wake, no listing |
@@ -399,6 +409,49 @@ the one protected change, the tool count in the e2e flow `agent.rs`.
 - **Tests:** unit tests of the parse and its refusals, the tools table, the reach rules, the
   reply's note, the tool list's hints and the brief's line; no e2e flow changed but the tool
   count.
+
+## Step 4, as built (2026-12-13)
+
+Approved by the author on 2026-12-13, through the orchestrator, as planned, with their answers
+to two questions (section 2): a clean exit wakes no one, and neither does a failed start, so
+`stopped` and `failed: did not start` left the list of states. The one protected change is a new
+e2e flow, `space_wake_tui.rs`, and its line in the flows' `main.rs`.
+
+- **TUI workers:** a hosted TUI worker's turn end is the tracker's `turn_ended` into idle, done or
+  ready for review, kept as `turn ended` with no time, cost or `SendMessage` word. oso notes an
+  Esc or C-c the person sends into its terminal while its turn runs; the end that follows is
+  theirs, kept for no one. A process that fails, not by oso's stop or a switch, is
+  `failed: process ended (exit N)`; a TUI worker that ends, or whose terminal is killed, no
+  longer holds the `all` barrier, which now counts a TUI worker whose turn runs or waits in a
+  dialog.
+- **TUI orchestrators:** a due wake is taken once its turn ended, its input box is empty, no
+  dialog asks the person, no line of oso's waits in it and no review's Enter does, then queued
+  as one line with the `/add-dir`s, which go one at a time by the same path: typed once the
+  person paused for 1 s, its Enter only while the box holds the line alone
+  (`sessions::send::holds_line`, which `holds_command` became); else it stays in the box, not
+  sent, and the echo area says so. A line whose orchestrator stopped, changed or had its wakes
+  turned off before it was typed is dropped, said, with its ends. The line is
+  `sessions::wake::notice::Line`, made only by `Notice::line`; `Outgoing::Wake` carries it, and
+  a native session's composer refuses it.
+- **What the person sees:** a TUI orchestrator's modeline says `wakes off` or `wake waits Nm`,
+  as a native one's does; a space whose orchestrator does not run while ends wait for it says
+  `(wake waits)` on its row in `*Spaces*`.
+- **The restart:** a new key, `wakes`, carries each space's waiting ends (worker id, name, state
+  from the fixed list, exit status or reset time, duration, cost, whether it reported, how many
+  joined, whether it wakes and whether `all` holds it), the ends past the most a space keeps, and
+  how long ago each of the last hour's wakes went. `carry::wakes` holds values only; an entry
+  that does not read is left out, and all of it where it would not fit, never refusing the
+  restart. `STATE_VERSION` stays 6, as approved; `carry/tests/keys.txt` pins the keys, and no
+  fixture changed. Only the parent instance takes it. A waiting wake is in no native queue, so
+  it holds no restart.
+- **A native worker carried with its pipes** whose turn ends while oso restarts: its `result` is
+  read from `rest`, as before, and wakes. Its cost is unknown then, as the cumulative cost before
+  it went with the old instance, so its line gives none.
+- **Tests:** unit tests of the interrupt keys, the carried state's round trip, bounds and
+  refusals, each state's way through it, and the wakes' own carried form (the rates hold after
+  it). The e2e flow `space_wake_tui.rs` types a native worker's end into an idle TUI
+  orchestrator, holds it while the box has the person's text, and wakes a native orchestrator
+  with a TUI worker's end.
 
 ## Verification without window runs
 

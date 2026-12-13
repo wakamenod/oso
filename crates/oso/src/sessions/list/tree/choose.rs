@@ -78,6 +78,7 @@ pub fn space_rows(
             made_by: None,
             permanent: false,
             noted: super::space::Noted::default(),
+            wake_waits: false,
         });
     }
     rows

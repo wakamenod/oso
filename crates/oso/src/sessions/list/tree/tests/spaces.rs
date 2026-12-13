@@ -24,6 +24,7 @@ fn space(n: u8, name: &str, projects: Vec<Project>) -> super::super::SpaceRows {
         made_by: None,
         permanent: false,
         noted: super::super::space::Noted::default(),
+        wake_waits: false,
     }
 }
 
