@@ -36,12 +36,14 @@ pub(in crate::app) struct ThumbDrawn {
     pub(in crate::app) shown: (u32, u32),
 }
 
-/// The widest tiled window's text that shows a buffer, in device pixels, a cell's width of
-/// its text, and the scale of logical pixels to them.
+/// The widest tiled window's text that shows a buffer, its width and height in device pixels,
+/// a cell's width and a line's height of its text, and the scale of logical pixels to them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::app) struct Room {
     pub(in crate::app) width: f32,
+    pub(in crate::app) height: f32,
     pub(in crate::app) cell: f32,
+    pub(in crate::app) line: f32,
     pub(in crate::app) scale: f32,
 }
 
@@ -53,14 +55,22 @@ pub(in crate::app) fn room_of(
     buffer: BufferId,
 ) -> Option<Room> {
     let shows = |id| (editor.windows()).any(|each| each.id() == id && each.buffer() == buffer);
-    let width = (editor.frame().windows().iter())
+    let text = (editor.frame().windows().iter())
         .filter(|(id, _)| shows(*id))
-        .map(|(_, regions)| grid.rect(regions.text).width)
-        .reduce(f32::max)?;
-    let ([x0, _], [x1, _]) = (grid.cell(0, 0), grid.cell(1, 1));
+        .map(|(_, regions)| grid.rect(regions.text))
+        .reduce(|widest, each| {
+            if each.width > widest.width {
+                each
+            } else {
+                widest
+            }
+        })?;
+    let ([x0, y0], [x1, y1]) = (grid.cell(0, 0), grid.cell(1, 1));
     Some(Room {
-        width,
+        width: text.width,
+        height: text.height,
         cell: x1 - x0,
+        line: y1 - y0,
         scale,
     })
 }

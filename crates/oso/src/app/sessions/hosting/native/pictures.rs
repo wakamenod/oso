@@ -7,6 +7,8 @@
 //! this thread with its job, or for the freer's.
 //!
 //! - The rows keep the labels only, never a picture's bytes.
+//! - A folded turn's pictures are under its line (ADR 0200, as amended): `RET` on one opens it as
+//!   any other, and on its `… N more images` opens the turn.
 //! - `RET` opens the file the picture was kept as, in the session's private directory, never a
 //!   path a message names: a `Read`'s name is only shown. It looks once whether the file is
 //!   there, the one touch of the disk here, and says "Picture not kept" if not.
@@ -22,7 +24,7 @@ use crate::sessions::images;
 use crate::sessions::native::point;
 use crate::sessions::native::render::{PictureLine, picture_at};
 use crate::sessions::native::rows::Kind;
-use crate::sessions::native::wire::images::{Images, take_bytes};
+use crate::sessions::native::wire::images::{Image, take_bytes};
 use crate::sessions::native::wire::transcript::Said;
 use crate::sessions::native::wire::{Event, User};
 use crate::sessions::worker::SessionKey;
@@ -43,14 +45,23 @@ pub(super) struct Pictures {
     pub(super) thumbs: thumbs::Fitted,
 }
 
-/// The pictures of row `at` of `native`'s rows that a label line at byte `within` of it shows
-/// one of: the person's message's, or the result's of the call it is under.
-fn images_at(native: &super::Native, at: usize, within: usize) -> Option<&Images> {
-    match &native.rows.rows().get(at)?.kind {
-        Kind::Pictures(images) => Some(images),
-        Kind::Tools(tools) => {
+/// The picture of row `at` of `native`'s rows that label line `line`, at byte `within` of it,
+/// shows: the person's message's, the result's of the call it is under, or one of the folded
+/// turn's whose line the row ends (ADR 0200).
+fn image_at(native: &super::Native, at: usize, within: usize, line: PictureLine) -> Option<&Image> {
+    let row = native.rows.rows().get(at)?;
+    match (line, &row.kind) {
+        (PictureLine::Turn(n), _) => Some(&row.worked.as_ref()?.pictures.shown.get(n)?.0),
+        (PictureLine::Shown(n), Kind::Pictures(images)) => images.read.get(n),
+        (PictureLine::Shown(n), Kind::Tools(tools)) => {
             let slot = (native.calls.get(&at)).and_then(|calls| point::slot(calls, within));
-            Some(&tools.get(slot.unwrap_or(0))?.result.as_ref()?.images)
+            tools
+                .get(slot.unwrap_or(0))?
+                .result
+                .as_ref()?
+                .images
+                .read
+                .get(n)
         }
         _ => None,
     }
@@ -112,9 +123,6 @@ impl App {
         let Some(line) = labels.and_then(|lines| picture_at(lines, within)) else {
             return false;
         };
-        let Some(images) = images_at(native, row, within) else {
-            return false;
-        };
         let name = match line {
             PictureLine::More => {
                 let slot = (native.calls.get(&row)).and_then(|calls| point::slot(calls, within));
@@ -123,7 +131,15 @@ impl App {
                 }
                 return true;
             }
-            PictureLine::Shown(n) => images.read.get(n).and_then(|image| image.name.clone()),
+            // The folded turn opens, each call showing its own (ADR 0200).
+            PictureLine::TurnMore => {
+                let changes = native.rows.toggle_turn(row);
+                draw(&mut self.editor, native, changes);
+                return true;
+            }
+            PictureLine::Shown(_) | PictureLine::Turn(_) => {
+                image_at(native, row, within, line).and_then(|image| image.name.clone())
+            }
         };
         let Some(name) = name else {
             self.editor.message("This picture was not kept");

@@ -19,14 +19,22 @@
 //!   part alone folds.
 //! - What the line counts is the turn's own calls, a subagent's being in its call's, by their
 //!   tool, at most [`MAX_NAMES`] of them named.
+//! - The pictures its own calls brought show under its line while it is folded, at most
+//!   [`TURN_SHOWN`], as the person would see what the agent showed them (ADR 0200, as amended);
+//!   a subagent's stay in its call's. They are labels, never bytes, and kept again when a late
+//!   result brings more.
 
 use std::ops::Range;
 
-use super::{Kind, Row, RowChange, Rows, ToolState};
+use super::{Kind, Row, RowChange, Rows, Tool, ToolState};
+use crate::sessions::native::wire::images::Image;
 use crate::sessions::native::wire::peer::Peer;
 
 /// The most tools a turn's line names; the calls of others are counted in all only.
 pub const MAX_NAMES: usize = 32;
+
+/// The most pictures a folded turn shows under its line, then `… N more images`.
+pub const TURN_SHOWN: usize = 6;
 
 /// A finished turn folded to one line, or opened again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,6 +51,55 @@ pub struct Worked {
     pub calls: usize,
     /// Its own calls by their tool's name, the most first, of as many the first called first.
     pub tools: Vec<(String, usize)>,
+    /// The pictures its own calls brought, which show under its line while it is folded.
+    pub pictures: TurnPictures,
+}
+
+/// The pictures a folded turn's own calls brought, in the order they came (ADR 0200, as
+/// amended).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TurnPictures {
+    /// The first [`TURN_SHOWN`], without their bytes, each with the path a `Read` named when
+    /// its call brought it alone.
+    pub shown: Vec<(Image, Option<String>)>,
+    /// How many more came, read or not.
+    pub more: usize,
+}
+
+impl TurnPictures {
+    /// The pictures of the calls of `rows` of the session's own.
+    fn of(rows: &[Row]) -> Self {
+        let mut pictures = Self::default();
+        for row in rows.iter().filter(|row| row.depth == 0) {
+            if let Kind::Tools(tools) = &row.kind {
+                tools.iter().for_each(|tool| pictures.add(tool));
+            }
+        }
+        pictures
+    }
+
+    /// Adds the pictures `tool`'s result brought.
+    fn add(&mut self, tool: &Tool) {
+        let Some(images) = tool.result.as_ref().map(|result| &result.images) else {
+            return;
+        };
+        let read = (tool.name == "Read" && images.read.len() == 1)
+            .then(|| tool.input.path.clone())
+            .flatten();
+        for image in &images.read {
+            if self.shown.len() < TURN_SHOWN {
+                let label = Image {
+                    source: image.source.clone(),
+                    name: image.name.clone(),
+                    bytes: None,
+                };
+                self.shown.push((label, read.clone()));
+            } else {
+                self.more += 1;
+            }
+        }
+        self.more += images.unread;
+    }
 }
 
 impl Worked {
@@ -139,6 +196,7 @@ impl Rows {
             millis,
             calls,
             tools,
+            pictures: TurnPictures::of(&self.rows[start..to]),
         };
         self.rows[anchor].worked = Some(Box::new(worked));
         self.anchors.push(anchor);
@@ -161,6 +219,18 @@ impl Rows {
             }
         }
         changes
+    }
+
+    /// Row `row`'s call brought pictures after its turn folded: the turn keeps them too, and its
+    /// line's row changed while it is folded. O(the turn's rows).
+    pub(super) fn turn_pictures_of(&mut self, row: usize) -> Option<RowChange> {
+        let anchor = self.turn_of(row)?;
+        let rows = self.rows[anchor].worked.as_ref()?.rows.clone();
+        let pictures = TurnPictures::of(&self.rows[rows]);
+        let worked = self.rows[anchor].worked.as_mut()?;
+        let changed = worked.pictures != pictures;
+        worked.pictures = pictures;
+        (changed && worked.folded()).then_some(RowChange::Changed(anchor))
     }
 
     /// The row whose folded turn row `row` is in, if any.

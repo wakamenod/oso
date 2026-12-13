@@ -102,7 +102,13 @@ fn pixels_are_asked_once_shown_at_the_fit_and_taken_from_the_cache_after() {
     // Not shown, it lets go of its pixels; shown again, the cache gives them.
     assert!(thumbs.seen(&[], &mut cache).is_empty());
     assert!(thumbs.thumbs[&serial].picture.is_none());
+    assert_eq!(thumbs.with_pixels(&[serial]), 0);
     assert!(thumbs.seen(&[serial], &mut cache).is_empty());
+    assert_eq!(
+        thumbs.with_pixels(&[serial]),
+        1,
+        "a frame is drawn for them"
+    );
     let again = thumbs.thumbs[&serial].picture.clone().unwrap();
     assert_eq!(again.version, picture.version);
     // Pixels that could not be read are not asked again.

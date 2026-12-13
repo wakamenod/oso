@@ -1,7 +1,8 @@
-//! A native session's thumbnails fitted to its transcript (ADR 0231, step 8): below each kept
-//! picture's label line, a block exactly as tall as its thumbnail (ADR 0246) in the widest tiled
-//! window that shows the transcript: at most 400 logical pixels tall, and as wide as that
-//! window's text past the label's column, to scale, never enlarged (Q1).
+//! A native session's pictures fitted to its transcript (ADR 0231, step 8; ADR 0200, as
+//! amended): below each kept picture's label line, a block exactly as tall as its picture (ADR
+//! 0246) in the widest tiled window that shows the transcript, at a size a person reads: a
+//! picture's pixel to a logical pixel, as a browser shows it, but at most as wide as that
+//! window's text past the label's column (Q1) and as tall as its text but two lines, to scale.
 //!
 //! Must not depend on: the view helper or how a frame is drawn. The host gives each picture's
 //! size; this sets blocks, and their keys say which picture each one holds.
@@ -23,12 +24,12 @@ use super::super::Native;
 use crate::app::App;
 use crate::app::draw::{Room, block_key, room_of};
 use crate::sessions::images;
-use crate::sessions::native::render::PictureLine;
+use crate::sessions::native::render::{PictureLine, TURN_COLUMN};
 use crate::sessions::native::rows::{Kind, RowChange};
 use crate::sessions::worker::SessionKey;
 
-/// The tallest a thumbnail shows, in logical pixels.
-const MAX_HEIGHT: f32 = 400.0;
+/// The lines of its window a picture leaves: its label's and one more.
+const LINES_LEFT: f32 = 2.0;
 
 /// What a transcript's thumbnails were fitted to, and the blocks that came of it.
 #[derive(Debug, Default)]
@@ -45,11 +46,12 @@ pub(in super::super) struct Fitted {
     blocks: HashMap<String, (u64, usize, u32)>,
 }
 
-/// The cell column a picture's label line of row kind `kind` starts its text at, and its
-/// thumbnail too: under the person's message's text, or a call's.
-const fn column_of(kind: &Kind) -> usize {
-    match kind {
-        Kind::Pictures(_) => 3,
+/// The cell column picture label line `line` of a row of kind `kind` starts its text at, and its
+/// thumbnail too: under a folded turn's line, the person's message's text, or a call's.
+const fn column_of(kind: &Kind, line: PictureLine) -> usize {
+    match (line, kind) {
+        (PictureLine::Turn(_) | PictureLine::TurnMore, _) => TURN_COLUMN,
+        (_, Kind::Pictures(_)) => 3,
         _ => 4,
     }
 }
@@ -63,14 +65,15 @@ fn kept_on(native: &Native, at: usize) -> Vec<(usize, &str, usize)> {
     let Some(row) = native.rows.rows().get(at) else {
         return Vec::new();
     };
-    let column = column_of(&row.kind);
     (labels.iter())
+        .filter(|(_, line)| matches!(line, PictureLine::Shown(_) | PictureLine::Turn(_)))
         .filter_map(|(range, line)| {
-            let PictureLine::Shown(n) = line else {
-                return None;
-            };
-            let image = super::images_at(native, at, range.start)?.read.get(*n)?;
-            Some((range.start, image.name.as_deref()?, column))
+            let image = super::image_at(native, at, range.start, *line)?;
+            Some((
+                range.start,
+                image.name.as_deref()?,
+                column_of(&row.kind, *line),
+            ))
         })
         .collect()
 }
@@ -108,21 +111,23 @@ pub(in super::super) fn set_row_blocks(editor: &mut Editor, native: &Native, at:
 }
 
 /// The size a picture of `size` shows at from `column` in `room`, as shown, and the height in
-/// physical pixels of its block: the picture's own (ADR 0246); none where no pixel fits.
+/// physical pixels of its block: a picture's pixel to a logical pixel, within the window's text
+/// past `column` and its height but [`LINES_LEFT`] lines, to scale; none where no pixel fits.
+/// Its pixels are decoded at most at their own size, and enlarged as they are drawn.
 #[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "a picture's sides, a column and a window's pixels fit an f32, and the results are \
-              whole, positive and at most a picture's side or a block's tallest"
+              whole, positive and at most a picture's side times the scale or a block's tallest"
 )]
 fn fit((width, height): (u32, u32), column: usize, room: Room) -> Option<((u32, u32), u32)> {
     let room_width = room.width - (column + 1) as f32 * room.cell;
-    let room_height = MAX_HEIGHT * room.scale;
-    if width == 0 || height == 0 || room_width < 1.0 {
+    let room_height = room.height - LINES_LEFT * room.line;
+    if width == 0 || height == 0 || room_width < 1.0 || room_height < 1.0 {
         return None;
     }
-    let (width, height) = (width as f32, height as f32);
+    let (width, height) = (width as f32 * room.scale, height as f32 * room.scale);
     let scale = (room_width / width).min(room_height / height).min(1.0);
     let shown = (
         (width * scale).floor().max(1.0),
@@ -229,21 +234,33 @@ mod tests {
 
     const ROOM: Room = Room {
         width: 800.0,
+        height: 1000.0,
         cell: 10.0,
+        line: 20.0,
         scale: 2.0,
     };
 
     #[test]
-    fn a_thumbnail_fits_the_window_past_its_column_and_400_logical_pixels_never_enlarged() {
-        // Small: as it is, its block exactly as tall.
-        assert_eq!(fit((64, 37), 4, ROOM), Some(((64, 37), 37)));
-        assert_eq!(fit((40, 1), 4, ROOM), Some(((40, 1), 1)));
+    fn a_picture_shows_a_pixel_to_a_logical_pixel_within_the_window_s_text_but_two_lines() {
+        // Small: a pixel to a logical pixel, two device pixels at a scale of 2, as a browser
+        // shows it, its block exactly as tall.
+        assert_eq!(fit((64, 37), 4, ROOM), Some(((128, 74), 74)));
+        assert_eq!(fit((40, 1), 4, ROOM), Some(((80, 2), 2)));
         // Wide: as wide as the text past its column and a cell, to scale.
         assert_eq!(fit((1500, 300), 4, ROOM), Some(((750, 150), 150)));
-        // Tall: 400 logical pixels, 800 at a scale of 2.
-        assert_eq!(fit((400, 2000), 4, ROOM), Some(((160, 800), 800)));
+        // A screenshot of a 2x screen: as wide as the text, its words as large as they were.
+        assert_eq!(fit((1500, 900), 4, ROOM), Some(((750, 450), 450)));
+        // Tall: as tall as the window's text but two lines, 960 of 1000 device pixels.
+        assert_eq!(fit((400, 2000), 4, ROOM), Some(((192, 960), 960)));
+        // A 1x mockup: twice its pixels, within the window.
+        assert_eq!(fit((300, 200), 4, ROOM), Some(((600, 400), 400)));
         // None for no room or no pixels.
         assert_eq!(fit((10, 10), 80, ROOM), None);
         assert_eq!(fit((0, 10), 4, ROOM), None);
+        let low = Room {
+            height: 40.0,
+            ..ROOM
+        };
+        assert_eq!(fit((10, 10), 4, low), None);
     }
 }

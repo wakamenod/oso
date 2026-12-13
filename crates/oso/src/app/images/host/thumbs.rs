@@ -10,7 +10,8 @@
 //!   nothing of the file runs in oso.
 //! - Each file has one slot, for its size and its pixels. A file whose size or pixels could not
 //!   be read is not asked again.
-//! - A thumbnail the last frame did not show lets go of its pixels; the cache may keep them.
+//! - A thumbnail the last frame did not show lets go of its pixels; the cache may keep them,
+//!   and once shown again a frame is drawn for those it gives.
 //! - An animated GIF or WebP shows its first frame, still.
 //! - The inline images of an Org or Markdown buffer (ADR 0246, PR 8) are thumbnails too, each
 //!   buffer's apart from a transcript's and from another buffer's, as each fits them to its own
@@ -253,6 +254,13 @@ impl Thumbs {
             .retain(|serial| self.thumbs.contains_key(serial));
     }
 
+    /// How many of `serials` have their pixels.
+    fn with_pixels(&self, serials: &[u64]) -> usize {
+        (serials.iter())
+            .filter(|serial| (self.thumbs.get(serial)).is_some_and(|thumb| thumb.picture.is_some()))
+            .count()
+    }
+
     /// The pixels to ask for those of `seen` the last frame showed without them, theirs taken
     /// from `cache` where it holds them; those not seen let go of theirs.
     fn seen(&mut self, seen: &[u64], cache: &mut super::Cache) -> Vec<(u64, PathBuf, Ask)> {
@@ -451,8 +459,15 @@ impl App {
     /// of theirs.
     pub(in crate::app) fn thumbs_seen(&mut self, seen: &[u64]) {
         let Images { thumbs, cache, .. } = &mut self.images;
-        for (slot, path, ask) in thumbs.seen(seen, cache) {
+        let had = thumbs.with_pixels(seen);
+        let asks = thumbs.seen(seen, cache);
+        // Pixels the cache gave show in the next frame, which no answer asks for.
+        let cached = self.images.thumbs.with_pixels(seen) > had;
+        for (slot, path, ask) in asks {
             self.ask_image(slot, path, ask);
+        }
+        if cached {
+            self.request_redraw();
         }
     }
 }

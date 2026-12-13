@@ -19,7 +19,8 @@
 //! - A reply that grows is drawn again from its last line only ([`tail`]).
 //! - Paths under the session's directory are shown relative to it.
 //! - A row in a finished turn folded to one line shows nothing; that line ends the row before
-//!   the turn's rows ([`worked`], ADR 0200).
+//!   the turn's rows ([`worked`], ADR 0200), with the labels of the pictures the turn's own calls
+//!   brought under it.
 //! - A message from another session is one dim line that names it, open its words three columns
 //!   in on a brief's band (`peer`, ADR 0200).
 
@@ -38,7 +39,7 @@ mod sending;
 mod tools;
 mod worked;
 
-pub use pictures::{PictureLine, picture_at};
+pub use pictures::{PictureLine, TURN_COLUMN, picture_at};
 pub use queued::queue_rows;
 pub(super) use reply::reply_lines;
 pub use reply::{tables, tail};
@@ -265,6 +266,10 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
     if let Some(turn) = &row.worked {
         let after_blank = matches!(row.kind, Kind::Result(_));
         worked::worked_line(&mut out, turn, after_blank, width);
+        // What the agent showed stays in sight (ADR 0200, as amended).
+        if turn.folded() {
+            pictures::turn_labels(&mut out, &turn.pictures);
+        }
     }
     out
 }

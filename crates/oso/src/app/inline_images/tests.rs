@@ -12,7 +12,9 @@ use super::{Places, Room, fit, resolve};
 /// A window whose text is 1600 device pixels wide, cells of 20, at a scale of 2.
 const ROOM: Room = Room {
     width: 1600.0,
+    height: 1200.0,
     cell: 20.0,
+    line: 40.0,
     scale: 2.0,
 };
 

@@ -23,6 +23,7 @@ use super::{Native, draw};
 use crate::app::App;
 use crate::app::sessions::show_withheld;
 use crate::sessions::native::point::{self, Wanted};
+use crate::sessions::native::render::PictureLine;
 use crate::sessions::native::rows::Kind;
 use crate::sessions::worker::SessionKey;
 
@@ -340,11 +341,18 @@ impl App {
 }
 
 /// Where the line of the finished turn that row `row` ends starts, if it ends one: the row's
-/// last line.
+/// last line, or the one before the turn's pictures' labels (ADR 0200).
 fn worked_line(editor: &Editor, native: &Native, row: usize) -> Option<usize> {
     native.rows.rows().get(row)?.worked.as_ref()?;
     let text = editor.buffer(native.buffer)?.text();
-    let end = native.placed.start(row + 1).checked_sub(1)?;
+    let pictures = (native.pictures.labels.get(&row).into_iter().flatten())
+        .find(|(_, line)| matches!(line, PictureLine::Turn(_) | PictureLine::TurnMore))
+        .map(|(range, _)| native.placed.start(row) + range.start);
+    let end = match pictures {
+        Some(first) => first,
+        None => native.placed.start(row + 1),
+    }
+    .checked_sub(1)?;
     Some(text.line_start(text.offset_to_point(end).row))
 }
 
@@ -381,7 +389,43 @@ fn at(native: &Native, offset: usize) -> Option<(usize, Option<usize>, usize)> {
 mod tests {
     use oso_core::editor::Editor;
 
-    use super::show_result;
+    use serde_json::json;
+
+    use super::super::draw;
+    use super::super::markdown::tests::native;
+    use super::{on_worked, show_result, worked_line};
+    use crate::sessions::native::wire::parse;
+
+    #[test]
+    fn a_turn_s_line_is_above_its_pictures_and_tab_on_one_opens_the_turn() {
+        let mut editor = Editor::default();
+        let mut native = native(editor.add_native_session_buffer("*claude: a*"));
+        let _ = native.rows.sent("Show");
+        let png = json!({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}});
+        let lines = [
+            json!({"type": "user", "isReplay": true, "message": {"content": "Show"}}),
+            json!({"type": "assistant", "message": {"id": "a", "content": [
+                {"type": "tool_use", "id": "t", "name": "Read", "input": {"file_path": "/w/s.png"}},
+            ]}}),
+            json!({"type": "user", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": "t", "content": [png]},
+            ]}}),
+            json!({"type": "assistant", "message": {"id": "b", "content": [
+                {"type": "text", "text": "Here."},
+            ]}}),
+            json!({"type": "result", "subtype": "success", "duration_ms": 1000}),
+        ];
+        for line in lines {
+            let changes = native.rows.apply(parse(line.to_string().as_bytes()));
+            draw(&mut editor, &mut native, changes);
+        }
+        let text = editor.buffer(native.buffer).unwrap().text().to_string();
+        let line = text.find("▸ Worked").unwrap();
+        let label = text.find("   image · s.png").unwrap();
+        assert_eq!(worked_line(&editor, &native, 0), Some(line), "{text}");
+        assert_eq!(on_worked(&editor, &native, label), Some(0));
+        assert_eq!(on_worked(&editor, &native, line - 1), None);
+    }
 
     #[test]
     fn a_result_wraps_when_made_and_stays_as_the_person_left_it() {

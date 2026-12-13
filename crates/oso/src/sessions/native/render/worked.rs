@@ -72,6 +72,7 @@ fn named(tools: &[(String, usize)], room: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::{Rendered, Worked, worked_line};
+    use crate::sessions::native::rows::TurnPictures;
 
     fn line(worked: &Worked, width: usize) -> String {
         let mut out = Rendered::default();
@@ -89,6 +90,7 @@ mod tests {
             tools: (tools.iter())
                 .map(|(name, count)| ((*name).to_owned(), *count))
                 .collect(),
+            pictures: TurnPictures::default(),
         }
     }
 

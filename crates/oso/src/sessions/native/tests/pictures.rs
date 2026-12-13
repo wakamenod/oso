@@ -1,6 +1,7 @@
 //! The pictures a tool's result and the person's message bring, as rows show them (ADR 0231,
 //! step 8): a call that brought one opens on its label, past six a line says how many more,
-//! and the person's show under their message, never folded away with the turn.
+//! and the person's show under their message, never folded away with the turn. A folded
+//! turn's own calls' pictures show under its line (ADR 0200, as amended).
 //!
 //! Must not depend on: `app`, files or threads; the lines are made here, the pictures synthetic.
 
@@ -11,7 +12,7 @@ use serde_json::{Value, json};
 use super::{call, read, shown};
 use crate::carry::base64::base64;
 use crate::sessions::native::render::{PictureLine, render};
-use crate::sessions::native::rows::{Kind, Rows};
+use crate::sessions::native::rows::{Kind, RowChange, Rows};
 use crate::sessions::native::wire::images::{Image, Images, Source};
 use crate::sessions::native::wire::transcript::Said;
 use crate::sessions::native::wire::{Event, parse};
@@ -113,6 +114,179 @@ fn the_persons_pictures_show_under_their_message() {
     let text = shown(&rows);
     assert!(
         text.starts_with("〉 Look\n   image · unreadable\n"),
+        "{text}"
+    );
+}
+
+/// The person's message `text`, as the CLI replays it.
+fn said(rows: &mut Rows, text: &str) {
+    let _ = rows.sent(text);
+    let replay = json!({"type": "user", "isReplay": true, "message": {"content": text}});
+    read(rows, &replay.to_string());
+}
+
+fn reply(id: &str, text: &str) -> String {
+    json!({"type": "assistant", "message": {"id": id, "content": [{"type": "text", "text": text}]}})
+        .to_string()
+}
+
+fn ended() -> String {
+    json!({"type": "result", "subtype": "success", "duration_ms": 2000}).to_string()
+}
+
+#[test]
+fn a_folded_turn_shows_its_calls_pictures_under_its_line() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Show me");
+    let shot = json!({"file_path": "/w/shot.png"});
+    read(&mut rows, &call("m1", "toolu_1", "Read", &shot));
+    read(&mut rows, &result("toolu_1", &[png(b"0123456789")]));
+    read(&mut rows, &reply("m2", "Here."));
+    read(&mut rows, &ended());
+    let text = shown(&rows);
+    assert!(
+        text.starts_with(
+            "〉 Show me\n\n▸ Worked 2.0 s · 1 tool (Read 1)\n   image · shot.png · 10 B\n\n  Here.\n"
+        ),
+        "{text}"
+    );
+    // Its label is the turn's, where `RET` opens the kept file.
+    let drawn = render(&rows.rows()[0], rows.directory(), 80);
+    let label = drawn.text.find("   image").unwrap();
+    assert_eq!(
+        drawn.pictures,
+        [(label..drawn.text.len() - 1, PictureLine::Turn(0))]
+    );
+    // Open, the turn shows it under its call alone.
+    let _ = rows.toggle_turn(0);
+    let text = shown(&rows);
+    assert_eq!(text.matches("image · shot.png").count(), 1, "{text}");
+    assert!(
+        render(&rows.rows()[0], rows.directory(), 80)
+            .pictures
+            .is_empty()
+    );
+    assert!(text.contains("    image · shot.png · 10 B\n"), "{text}");
+}
+
+#[test]
+fn past_six_a_folded_turn_counts_the_rest_of_all_its_calls() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Shots");
+    for id in ["a", "b"] {
+        read(
+            &mut rows,
+            &call(&format!("m-{id}"), id, "mcp__shots__take", &json!({})),
+        );
+        let parts: Vec<Value> = (0..4).map(|n| png(&[n])).collect();
+        read(&mut rows, &result(id, &parts));
+    }
+    read(&mut rows, &reply("m", "Done."));
+    read(&mut rows, &ended());
+    let drawn = render(&rows.rows()[0], rows.directory(), 80);
+    assert_eq!(drawn.text.matches("image · ").count(), 6, "{}", drawn.text);
+    // In the order they came: the first call's four, then two of the second's.
+    assert!(drawn.text.contains("image · a-3.png"), "{}", drawn.text);
+    assert!(drawn.text.contains("image · b-1.png"), "{}", drawn.text);
+    assert!(!drawn.text.contains("b-2.png"), "{}", drawn.text);
+    assert!(
+        drawn.text.ends_with("   … 2 more images\n"),
+        "{}",
+        drawn.text
+    );
+    assert_eq!(
+        drawn.pictures.last().map(|(_, line)| *line),
+        Some(PictureLine::TurnMore)
+    );
+}
+
+#[test]
+fn a_subagents_pictures_stay_in_its_call() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Look into it");
+    read(
+        &mut rows,
+        &call("m1", "task", "Task", &json!({"prompt": "look"})),
+    );
+    let mut nested: Value = serde_json::from_str(&call(
+        "m2",
+        "inner",
+        "Read",
+        &json!({"file_path": "/w/s.png"}),
+    ))
+    .unwrap();
+    nested["parent_tool_use_id"] = json!("task");
+    read(&mut rows, &nested.to_string());
+    let mut seen: Value = serde_json::from_str(&result("inner", &[png(b"x")])).unwrap();
+    seen["parent_tool_use_id"] = json!("task");
+    read(&mut rows, &seen.to_string());
+    read(
+        &mut rows,
+        &result("task", &[json!({"type": "text", "text": "seen"})]),
+    );
+    read(&mut rows, &reply("m3", "Looked."));
+    read(&mut rows, &ended());
+    let drawn = render(&rows.rows()[0], rows.directory(), 80);
+    assert!(drawn.text.contains("▸ Worked"), "{}", drawn.text);
+    assert!(drawn.pictures.is_empty(), "{}", drawn.text);
+}
+
+#[test]
+fn a_result_that_comes_after_the_fold_shows_under_its_line() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Shoot");
+    read(
+        &mut rows,
+        &call("m1", "late", "mcp__shots__take", &json!({})),
+    );
+    read(&mut rows, &reply("m2", "Taking it."));
+    read(&mut rows, &ended());
+    assert!(
+        render(&rows.rows()[0], rows.directory(), 80)
+            .pictures
+            .is_empty()
+    );
+    let changes = read(&mut rows, &result("late", &[png(b"late")]));
+    assert!(changes.contains(&RowChange::Changed(0)), "{changes:?}");
+    let drawn = render(&rows.rows()[0], rows.directory(), 80);
+    assert!(
+        drawn.text.contains("   image · late-0.png · 4 B\n"),
+        "{}",
+        drawn.text
+    );
+    // Once: it changes nothing again.
+    let again = read(&mut rows, &result("late", &[png(b"late")]));
+    assert!(!again.contains(&RowChange::Changed(0)), "{again:?}");
+}
+
+#[test]
+fn an_earlier_turn_read_from_its_transcript_shows_them_too() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    let Event::Assistant(called) =
+        parse(call("m", "toolu_1", "Read", &json!({"file_path": "/w/mock.png"})).as_bytes())
+    else {
+        panic!("a call");
+    };
+    let Event::User(answered) = parse(result("toolu_1", &[png(b"mock")]).as_bytes()) else {
+        panic!("a result");
+    };
+    let Event::Assistant(replied) = parse(reply("m2", "A mockup.").as_bytes()) else {
+        panic!("a reply");
+    };
+    let said = vec![
+        Said::Prompt {
+            text: "Mock it".into(),
+            uuid: None,
+            images: Images::default(),
+        },
+        Said::Assistant(called),
+        Said::User(answered),
+        Said::Assistant(replied),
+    ];
+    let _ = rows.past(said, false);
+    let text = shown(&rows);
+    assert!(
+        text.contains("▸ Worked · 1 tool (Read 1)\n   image · mock.png · 4 B\n\n  A mockup."),
         "{text}"
     );
 }

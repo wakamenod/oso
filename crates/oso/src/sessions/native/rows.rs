@@ -58,7 +58,7 @@ use calls::new_call;
 pub use changes::{Changes, RowChange};
 pub use sent::Sending;
 use sent::Sent;
-pub use turns::Worked;
+pub use turns::{TurnPictures, Worked};
 
 /// The tools whose results carry a file's change to show as a diff.
 const EDITS: [&str; 4] = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
