@@ -7,8 +7,8 @@
 
 use super::splits::px::{Px, px_of, window_in};
 use super::{
-    AREA_LEAST, AreaColumns, CellRect, FrameLayout, FrameSize, Hit, MARGIN, Part, SIDE_LEAST,
-    SideColumns, Splits, Way, WindowRegions,
+    AREA_LEAST, AreaColumns, CellRect, FrameLayout, FrameSize, Hit, MARGIN, Part, PixelGrid,
+    SIDE_LEAST, SideColumns, Splits, Way, WindowRegions,
 };
 use crate::window::WindowId;
 
@@ -215,18 +215,41 @@ fn end_column(windows: &[(WindowId, WindowRegions)]) -> usize {
         .unwrap_or(0)
 }
 
+impl PixelGrid {
+    /// The same grid with the frame's cell `(0, 0)` at `origin`, in physical pixels: a window's
+    /// own under cards (ADR 0298), as [`FrameLayout::origin_at`] gives it.
+    pub fn with_origin(self, origin: [u32; 2]) -> Self {
+        Self {
+            origin: [origin[0] as f32, origin[1] as f32],
+            ..self
+        }
+    }
+}
+
 impl FrameLayout {
     /// Takes whether the tiled windows are cards, and their gap and padding, for the next layout
     /// (ADR 0298): `None` lays them out in cells on one grid, with a divider between side by side
     /// windows, as before.
-    pub(crate) fn set_cards(&mut self, cards: Option<Cards>) {
+    /// Returns whether they changed.
+    pub(crate) fn set_cards(&mut self, cards: Option<Cards>) -> bool {
+        let changed = cards != self.cards;
         self.cards = cards;
+        changed
     }
 
     /// Takes the surface's size in physical pixels, which cards are laid out on, for the next
     /// layout.
     pub(crate) fn set_surface(&mut self, width: u32, height: u32) {
         self.surface = [width, height];
+    }
+
+    /// Whether it was laid out for a surface of `surface` pixels, as cards, or else for a frame
+    /// of `size` cells on the one grid: what the host checks before it lays it out again.
+    pub fn fits(&self, size: FrameSize, surface: (u32, u32)) -> bool {
+        match self.cards() {
+            Some(_) => self.surface == [surface.0, surface.1],
+            None => self.size == size,
+        }
     }
 
     /// The cards it was laid out as, if any: none until the host gives a surface.
@@ -268,11 +291,20 @@ impl FrameLayout {
         self.cards().map_or(MARGIN, |cards| [cards.gap, cards.gap])
     }
 
+    /// `grid` on the grid of the window or echo area `cells` start in, under cards (ADR 0298):
+    /// what their pixels are placed by. `grid` as it is without cards.
+    pub fn grid_of(&self, grid: PixelGrid, cells: CellRect) -> PixelGrid {
+        match self.cards() {
+            Some(_) => grid.with_origin(self.origin_at(cells.row, cells.column)),
+            None => grid,
+        }
+    }
+
     /// The cell the physical pixel at `x` and `y` is in, as the inverse of
     /// [`FrameLayout::origin_at`]: under cards a pixel in a card's padding takes the window's
-    /// nearest cell, and one in a gap or the margins gives `None`, as one left of or above the
-    /// grid does without them.
-    pub fn cell_at(&self, x: f64, y: f64) -> Option<(usize, usize)> {
+    /// nearest cell, and one in a gap or the margins gives `None`; without them `grid`'s
+    /// [`PixelGrid::cell_at`], the host's.
+    pub fn cell_at(&self, grid: PixelGrid, x: f64, y: f64) -> Option<(usize, usize)> {
         let cell = [f64::from(self.cell_width), f64::from(self.cell_height)];
         let along = |pixel: f64, origin: u32, cell: f64| {
             let cells = (pixel - f64::from(origin)) / cell;
@@ -280,7 +312,7 @@ impl FrameLayout {
             (cells.is_finite() && cells >= 0.0).then_some(cells as usize)
         };
         let Some(cards) = self.cards() else {
-            return Some((along(y, MARGIN[1], cell[1])?, along(x, MARGIN[0], cell[0])?));
+            return grid.cell_at(x, y);
         };
         let card = (self.windows.iter())
             .filter(|(_, regions)| regions.has_cells())
@@ -312,11 +344,12 @@ impl FrameLayout {
         not(test),
         expect(
             dead_code,
-            reason = "the wheel takes it with the renderer's origins, 0298 PR 3b"
+            reason = "a drag in a gap resizes by it, a follow-up to 0298 PR 3"
         )
     )]
     pub(crate) fn hit_at(&self, x: f64, y: f64) -> Option<Hit> {
-        if let Some((row, column)) = self.cell_at(x, y) {
+        let grid = PixelGrid::new(self.cell_width as f32, self.cell_height as f32);
+        if let Some((row, column)) = self.cell_at(grid, x, y) {
             return self.hit(row, column);
         }
         let cards = self.cards()?;

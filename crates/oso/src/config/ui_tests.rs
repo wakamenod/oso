@@ -1,6 +1,6 @@
 //! The tests of `[ui]` in [`parse`](super::parse): `marks`' two values, and what is reported of
 //! a bad one (ADR 0231); `unfocused_translucency`'s range (ADR 0257) and `inactive_dim`'s
-//! (ADR 0298), and `pane_cards`' switch; `window_line`'s two values (ADR 0300).
+//! (ADR 0298), `pane_cards`' switch and `pane_gap`'s points; `window_line`'s two values (ADR 0300).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
@@ -156,6 +156,24 @@ fn ui_pane_cards_takes_true_or_false() {
         messages(&bad),
         ["2:14: [ui] pane_cards takes true or false, not a string"]
     );
+}
+
+#[test]
+fn ui_pane_gap_takes_whole_points_from_0_to_16() {
+    let f = Fixture::new();
+    assert_eq!(f.parse("[ui]\n").settings.ui.pane_gap, None);
+    let gap = f.parse("[ui]\npane_gap = 10\n");
+    assert_eq!(gap.settings.ui.pane_gap, Some(10));
+    for (bad, what) in [("17", "17"), ("1.5", "a number")] {
+        let parsed = f.parse(&format!("[ui]\npane_gap = {bad}\n"));
+        assert_eq!(parsed.settings.ui.pane_gap, None, "{bad}");
+        assert_eq!(
+            messages(&parsed),
+            [format!(
+                "2:12: [ui] pane_gap takes a whole number of points from 0 to 16, not {what}"
+            )]
+        );
+    }
 }
 
 #[test]

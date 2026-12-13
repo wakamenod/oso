@@ -4,12 +4,13 @@
 //!
 //! Must not depend on: `capture`, winit or a font backend.
 
+use oso_core::frame::Cards;
 use oso_platform::text::TextSystem;
 
 use crate::atlas::{AtlasGlyph, GlyphAtlas, RasterBudget};
 use crate::image::ImageRenderer;
 use crate::pane::{Face, Pane};
-use crate::scene::{GlyphSource, Limits, RowWork, Scene};
+use crate::scene::{GlyphSource, Limits, Origins, RowWork, Scene};
 use crate::shape::{MAX_RECTS, ShapeRenderer, Uploads};
 use crate::sprite::GlyphRef;
 use crate::text::{TextRenderer, TextSystems};
@@ -123,6 +124,11 @@ impl Painter {
     pub(crate) fn set_theme(&mut self, queue: &wgpu::Queue, theme: Theme) {
         self.text.set_look(queue, theme.text(), self.dim);
         self.scene.set_theme(theme);
+    }
+
+    /// Places the next frames' panes at the windows' `origins` under `cards` (ADR 0298).
+    pub(crate) fn place(&mut self, cards: Option<Cards>, origins: Origins<'_>) {
+        self.scene.place(cards, origins);
     }
 
     /// Drops cached shaping and glyphs, for when the font changes.

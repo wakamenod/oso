@@ -1821,15 +1821,20 @@ the window is unfocused. Linux and Windows builds ignore it: the window stays op
 ## Windows as cards
 
 Each window is drawn as a card: a thin rounded edge goes around its text, line numbers and
-modeline. With two windows or more, the window you type in has a blue edge, and the others a
-faint one. With a prompt or a float open, the window it came from keeps the blue edge, and
-while oso's window is not the one you are using, every edge is faint. Side by side windows are
-parted by the space between their edges, where a divider line was. To go back to the divider:
+modeline, a little way out from them. With two windows or more, the window you type in has a
+blue edge, and the others a faint one. With a prompt or a float open, the window it came from
+keeps the blue edge, and while oso's window is not the one you are using, every edge is faint.
+Windows are parted by a gap, side by side and stacked, and the same gap goes around the frame.
+A frame shows a column or two and a row fewer than without cards. Set the gap, or go back to
+one grid with a divider line between windows:
 
 ```toml
 [ui]
+pane_gap = 6        # points, from 0 to 16; 6 by default
 pane_cards = false  # true by default
 ```
+
+A change applies at once.
 
 ## The modeline at the top
 

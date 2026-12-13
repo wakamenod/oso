@@ -23,6 +23,7 @@ use oso_platform::window::{Held, Mouse, MouseAction, MouseButton, Position};
 use oso_term::{Button, Pointer, PointerAction};
 
 use super::super::App;
+use super::super::cards::{float_grid, text_grid};
 use super::super::sessions::Typing;
 use super::reads_a_password;
 use place::{text_place, whole};
@@ -375,7 +376,9 @@ impl App {
     /// before the window opens.
     fn window_under(&self, at: Position) -> Option<(WindowId, bool)> {
         let view = self.view.as_ref()?;
-        let cell = view.render_state.pixel_grid().cell_at(at.x, at.y);
+        let grid = view.render_state.pixel_grid();
+        // Through the window's own grid under cards (ADR 0298).
+        let cell = self.editor.frame().cell_at(grid, at.x, at.y);
         let window = self.editor.wheel_window(cell);
         let text = self
             .editor
@@ -404,9 +407,10 @@ impl App {
             .map(|regions| regions.text);
         let selected = window == self.editor.tiled().0.id();
         // Read from the rows drawn now, before selecting lays the frame out again.
-        let inside = grid
-            .zip(text)
-            .and_then(|(grid, text)| text_place(grid, text, at));
+        let inside = grid.zip(text).and_then(|(grid, text)| {
+            let grid = text_grid(&self.editor, grid, (window, text));
+            text_place(grid, text, at)
+        });
         let moved = inside.is_some_and(|(y, x)| self.editor.click_point(window, y, x));
         if !selected {
             self.editor.select_window(window);
@@ -424,7 +428,8 @@ impl App {
     /// Whether the pointer `at` is over the buffer float's panel, while it shows.
     fn over_buffer_float(&self, at: Position) -> bool {
         let cell = (self.view.as_ref())
-            .and_then(|view| view.render_state.pixel_grid().cell_at(at.x, at.y));
+            .map(|view| float_grid(&self.editor, view.render_state.pixel_grid()))
+            .and_then(|grid| grid.cell_at(at.x, at.y));
         crate::app::input::over(self.editor.buffer_float_layout(), cell)
     }
 
@@ -436,7 +441,8 @@ impl App {
         let text = self.terminal_text(window)?;
         let size = self.terminals.map.get(buffer)?.grid.size()?;
         let metrics = view.render_state.cell_metrics();
-        let [left, top] = (view.render_state.pixel_grid()).cell(
+        let grid = text_grid(&self.editor, view.render_state.pixel_grid(), (window, text));
+        let [left, top] = grid.cell(
             i64::try_from(text.row).ok()?,
             i64::try_from(text.column).ok()?,
         );

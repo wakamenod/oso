@@ -48,6 +48,7 @@ mod lines;
 mod looks;
 mod marks;
 mod panel;
+mod placing;
 mod recolour;
 mod rules;
 mod shaping;
@@ -60,6 +61,8 @@ use image_pane::draw_image;
 use labels::{Covered, Keys, Over};
 use lines::{draw_line_pane, draw_lines};
 use marks::Fade;
+pub use placing::Origins;
+use placing::{Placing, overlap};
 
 use rules::{between, draw_rules};
 pub(crate) use shaping::RowWork;
@@ -126,6 +129,8 @@ struct Draws {
     default_alpha: f32,
     /// How far the pane being drawn is dimmed, a window's not in use (ADR 0298).
     dim: inactive::Dim,
+    /// Where the panes' cells are, under cards on each window's own grid (ADR 0298).
+    placing: Placing,
 }
 
 /// What a row's glyphs are drawn in besides their faces: its highlights, the labels over it,
@@ -272,6 +277,7 @@ impl Scene {
                 decode: Decode::default(),
                 default_alpha: 1.0,
                 dim: inactive::Dim::default(),
+                placing: Placing::default(),
             },
             layers: Vec::new(),
         }
@@ -420,6 +426,7 @@ impl Scene {
                 });
             }
             let draws = &mut self.draws;
+            draws.placing.enter(pane.layer, pane.region);
             let pictures = draws.begin_dim(pane.dim);
             (self.shaping).draw(pane.id, |rows, store| {
                 draw_pane(draws, pane, metrics, (rows, store), systems, glyphs);
@@ -438,17 +445,6 @@ impl Scene {
     }
 }
 
-/// Whether two regions share a cell. An empty region shares none.
-fn overlap(a: CellRect, b: CellRect) -> bool {
-    let along = |start_a: usize, len_a: usize, start_b: usize, len_b: usize| {
-        len_a > 0
-            && len_b > 0
-            && start_a < start_b.saturating_add(len_b)
-            && start_b < start_a.saturating_add(len_a)
-    };
-    along(a.row, a.rows, b.row, b.rows) && along(a.column, a.columns, b.column, b.columns)
-}
-
 /// Draws `pane` in the base cells `metrics`, a window's scaled lines in `scaled` (ADR 0246),
 /// with its `rows`, which let go of a buffer's rows to `store` if it shows something else now.
 fn draw_pane<G: GlyphSource>(
@@ -463,7 +459,9 @@ fn draw_pane<G: GlyphSource>(
         rows.spill(store);
     }
     // A float at point off the grid, its panel and content with it (ADR 0246).
-    let unscrolled = Layout::new(metrics, pane.region, ViewTop::default()).moved(pane.rows.down());
+    let unscrolled = Layout::new(metrics, pane.region, ViewTop::default())
+        .at(draws.placing.origin())
+        .moved(pane.rows.down());
     // A text pane's cursor box is filled last, over its background and boxes, and
     // none of them can take its place.
     let cursor = pane_cursor(pane);
@@ -559,7 +557,8 @@ fn draw_panel(draws: &mut Draws, pane: &Pane<'_>, metrics: CellMetrics) {
     if let Some(panel) = &pane.panel {
         let room = MAX_ROUNDED.saturating_sub(draws.rounded.len());
         let cell = [metrics.width, metrics.height];
-        let boxes = panel::boxes(panel, (pane.region, pane.rows.down()), cell, &draws.theme);
+        let at = (pane.region, pane.rows.down(), draws.placing.origin());
+        let boxes = panel::boxes(panel, at, cell, &draws.theme);
         draws.rounded.extend(boxes.take(room));
     }
 }

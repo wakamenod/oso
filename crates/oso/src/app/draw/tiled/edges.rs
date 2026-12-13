@@ -8,9 +8,9 @@
 //!   prompts and a buffer float, and its host's while a docked window is selected (ADR 0170).
 //! - With one window there is nothing to tell it from, so its edge is the inactive one, and so
 //!   is every edge while oso's window is not focused.
-//! - Until the gaps are pixels of their own (ADR 0298, PR 3), an edge lies on today's cells:
-//!   in the frame's margin, in the divider column, which draws no line with cards, and over the
-//!   last pixel row of the window above.
+//! - Once the frame is laid out on the surface's pixels, the renderer draws an edge at its
+//!   window's origin, the cards' padding outside its cells, in the gap around them (ADR 0298,
+//!   PR 3). Before, as in tests with no surface, it lies on the cells' boundary.
 
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, WindowRegions};

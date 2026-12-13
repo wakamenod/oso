@@ -57,12 +57,13 @@ impl App {
     /// of it.
     fn float_over(&self, view: usize) -> Option<[u32; 4]> {
         let grid = self.view.as_ref()?.render_state.pixel_grid();
-        let float = grid.rect(self.editor.prompt_layout()?.regions.outer);
+        let floats = crate::app::cards::float_grid(&self.editor, grid);
+        let float = floats.rect(self.editor.prompt_layout()?.regions.outer);
         let float = apart(float, grid.cell(1, 0)[1] - grid.cell(0, 0)[1]);
         let window = self.images.pdfs[view].window;
         let frame = self.editor.frame();
         let (_, regions) = frame.windows().iter().find(|(each, _)| *each == window)?;
-        covered(grid.rect(regions.text), float)
+        covered(frame.grid_of(grid, regions.text).rect(regions.text), float)
     }
 }
 

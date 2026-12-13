@@ -78,17 +78,21 @@ fn whole(size: f32, pt: f32) -> f32 {
     (size * pt).round().max(1.0)
 }
 
-/// The rounded boxes of `panel`, in a pane over `region` with cells of `cell` pixels. On the
-/// frame's top row the panel and the region reach up to the surface's edge, over the margin.
+/// The rounded boxes of `panel`, in a pane over `region` with cells of `cell` pixels, on the grid
+/// at `origin` under cards (ADR 0298). On the frame's top row the panel and the region reach up
+/// to the surface's edge, over the margin.
 pub(super) fn boxes(
     panel: &Panel<'_>,
-    (region, down): (CellRect, f32),
+    (region, down, origin): (CellRect, f32, Option<[u32; 2]>),
     cell: [f32; 2],
     theme: &Theme,
 ) -> impl Iterator<Item = Rounded> {
     let style = theme.panel();
     // A float at point off the grid is `down` pixels below its cells (ADR 0246).
-    let grid = PixelGrid::new(cell[0], cell[1]).moved(down);
+    let grid = PixelGrid::new(cell[0], cell[1]);
+    let grid = origin
+        .map_or(grid, |origin| grid.with_origin(origin))
+        .moved(down);
     let pt = point(cell[1]);
     let clip = to_edge(grid.rect(region), region.row == 0);
     let attached = panel.cells.row == 0;

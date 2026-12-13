@@ -103,6 +103,8 @@ pub struct InForce {
     pub inactive_dim: u8,
     /// `[ui] pane_cards`: each tiled window is a card with an edge (ADR 0298).
     pub pane_cards: bool,
+    /// `[ui] pane_gap`, in points: the gap between cards and around them (ADR 0298).
+    pub pane_gap: u8,
     /// `[ui] window_line`: where each window's status row goes (ADR 0300).
     pub window_line: WindowLine,
     /// Whether the agent channel starts at launch.
@@ -216,6 +218,8 @@ impl InForce {
             // `[ui] inactive_dim`'s default, in hundredths (ADR 0298).
             inactive_dim: 12,
             pane_cards: true,
+            // `[ui] pane_gap`'s default, in points (ADR 0298).
+            pane_gap: 6,
             window_line: WindowLine::default(),
             agent_channel_start: false,
             trim_whitespace: TrimOnSave::Off,
@@ -279,6 +283,7 @@ impl InForce {
                 .unwrap_or(compiled.unfocused_translucency),
             inactive_dim: settings.ui.inactive_dim.unwrap_or(compiled.inactive_dim),
             pane_cards: or(settings.ui.pane_cards, compiled.pane_cards),
+            pane_gap: settings.ui.pane_gap.unwrap_or(compiled.pane_gap),
             window_line: settings.ui.window_line.unwrap_or(compiled.window_line),
             agent_channel_start: settings
                 .agent_channel_start
@@ -534,6 +539,7 @@ mod tests {
                 unfocused_translucency: 40,
                 inactive_dim: 12,
                 pane_cards: true,
+                pane_gap: 6,
                 window_line: WindowLine::Modeline,
                 agent_channel_start: false,
                 trim_whitespace: TrimOnSave::Off,
@@ -610,6 +616,7 @@ mod tests {
                 unfocused_translucency: Some(25),
                 inactive_dim: Some(20),
                 pane_cards: Some(false),
+                pane_gap: Some(10),
                 window_line: Some(WindowLine::Header),
             },
             agent_channel_start: Some(true),
@@ -648,6 +655,7 @@ mod tests {
                 unfocused_translucency: 25,
                 inactive_dim: 20,
                 pane_cards: false,
+                pane_gap: 10,
                 window_line: WindowLine::Header,
                 agent_channel_start: true,
                 trim_whitespace: TrimOnSave::All,

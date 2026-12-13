@@ -30,7 +30,8 @@ impl App {
         let cell = self
             .view
             .as_ref()
-            .and_then(|view| view.render_state.pixel_grid().cell_at(at.x, at.y));
+            .map(|view| view.render_state.pixel_grid())
+            .and_then(|grid| self.editor.frame().cell_at(grid, at.x, at.y));
         let text = self
             .editor
             .frame()

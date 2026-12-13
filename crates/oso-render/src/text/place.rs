@@ -175,6 +175,20 @@ impl Layout {
         })
     }
 
+    /// The same with the frame's cell `(0, 0)` at `origin` on the surface, the grid of the
+    /// window it is in under cards (ADR 0298); as it is with none, on the one grid.
+    pub(crate) fn at(self, origin: Option<[u32; 2]>) -> Self {
+        let Some(origin) = origin else {
+            return self;
+        };
+        let grid = self.grid.with_origin(origin);
+        Self {
+            grid,
+            clip: grid.rect(self.region),
+            ..self
+        }
+    }
+
     /// The same layout with its cells `down` pixels below the grid's, above if negative, its clip
     /// with them: a float at point off the grid (ADR 0246).
     pub(crate) fn moved(self, down: f32) -> Self {

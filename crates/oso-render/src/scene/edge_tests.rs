@@ -69,3 +69,34 @@ fn a_header_s_pill_fills_its_row_and_reaches_past_its_cells_across() {
     assert_eq!((rounded.outline, rounded.shadow), ([0.0; 4], [0.0; 4]));
     assert_eq!(rounded.bounds, [20.0, 28.0, 76.0, 48.0], "kept to its row");
 }
+
+#[test]
+fn under_cards_an_edge_is_at_its_window_s_origin_and_around_its_padding() {
+    use oso_core::frame::Cards;
+
+    use crate::scene::Origins;
+
+    let mut scene = Scene::new(LIMITS, theme());
+    let cards = Cards {
+        gap: 12,
+        padding: 8,
+    };
+    // The window's cells from (1, 2) start at (40, 30) on its grid: its cell (0, 0) is at
+    // (40 - 2 * 10, 30 - 1 * 20).
+    let origins = [(rect(1, 2, 3, 4), [20, 10])];
+    let origins = Origins {
+        cells: &origins,
+        floats: [12, 12],
+    };
+    scene.place(Some(cards), origins);
+    build(
+        &mut scene,
+        &[edge(rect(1, 2, 3, 4), Face::PaneEdge)],
+        &mut FakeAtlas::default(),
+    );
+    let [rounded] = scene.rounded() else {
+        panic!("{:?}", scene.rounded());
+    };
+    // The cells are 40 x 60 px at (40, 30), and the edge 8 px outside them.
+    assert_eq!(rounded.rect, [32.0, 22.0, 56.0, 76.0]);
+}

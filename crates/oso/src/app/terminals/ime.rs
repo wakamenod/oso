@@ -20,6 +20,8 @@ impl App {
         let window = self.editor.window();
         let hosted = self.terminals.map.get(window.buffer())?;
         let text = self.terminal_text(window.id())?;
+        // On its window's own grid under cards, or the floats' (ADR 0298).
+        let grid = crate::app::cards::text_grid(&self.editor, grid, (window.id(), text));
         let (row, column) = hosted.grid.cursor_cell();
         let (row, column) = (usize::from(row), usize::from(column));
         (row < text.rows && column < text.columns).then(|| {

@@ -355,6 +355,8 @@ impl App {
             None => self.page_float_text(window)?,
         };
         let grid = self.view.as_ref()?.render_state.pixel_grid();
+        // On the window's own grid under cards, or the floats' (ADR 0298).
+        let grid = crate::app::cards::text_grid(&self.editor, grid, (window, text));
         let rect = grid.rect(text);
         Some([rect.x, rect.y, rect.width, rect.height].map(whole_pixels))
     }

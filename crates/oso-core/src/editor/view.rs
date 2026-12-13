@@ -56,11 +56,10 @@ impl Editor {
 
     /// Lays the tiled windows out as cards, with `cards`' pixel gaps and padding around them,
     /// each on a grid of its own (ADR 0298), or in cells on one grid while `None`, a divider
-    /// between side by side windows. The frame is laid out again, as on a resize. Returns
-    /// whether the view moved.
+    /// between side by side windows. The frame is laid out again, as on a resize, if they
+    /// changed. Returns whether the view moved.
     pub fn set_cards(&mut self, cards: Option<Cards>) -> bool {
-        self.frame.set_cards(cards);
-        self.set_frame_size(self.frame.size())
+        self.frame.set_cards(cards) && self.set_frame_size(self.frame.size())
     }
 
     /// Takes the surface's size in physical pixels, which cards are laid out on (ADR 0298): the

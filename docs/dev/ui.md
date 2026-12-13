@@ -86,9 +86,13 @@ top rows take clicks as any other row does
   edge one device pixel wide just outside its gutter, text, docks, footer and modeline, in
   `Face::PaneEdge`, or `Face::PaneEdgeFocused` for the card in use while there are two windows
   or more and oso's window has the focus. A docked window is inside its host's card. Side by
-  side windows draw no divider line; the column stays and a drag there still resizes. Until
-  the gaps are pixels of their own (ADR 0298, PR 3), stacked windows' edges meet on the cells'
-  boundary.
+  side windows draw no divider line. Once the window has a surface, the frame is laid out on
+  its pixels (ADR 0298, PR 3): `[ui] pane_gap` points between cards and around the frame, 4
+  points of padding inside each edge, and each window's cells on a grid of its own,
+  `WindowRegions::origin`. The renderer draws a pane at the origin of the cells it starts in,
+  and every float at the selected window's, `Editor::float_origin`. Clicks, the wheel, the IME
+  and a page's view go through the same origins (`FrameLayout::cell_at`, `grid_of`). A drag in a
+  gap does not resize yet. Tests without a surface keep the one grid.
 - With `[ui] window_line = "header"` (ADR 0300, PR 1; the default is still `"modeline"`),
   each window's status row is its first row, `WindowRegions::header`, above its gutter and
   text, and docked windows lie under the host's text. Stacked windows are parted by the lower

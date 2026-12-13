@@ -18,7 +18,7 @@ use oso_core::frame::PixelRect;
 use crate::atlas::RasterBudget;
 use crate::paint::Painter;
 use crate::text::TextSystems;
-use crate::{Pane, RenderState};
+use crate::{Origins, Pane, RenderState};
 
 /// How long [`Capture::wait`] waits for the GPU.
 const GPU_TIMEOUT: Duration = Duration::from_secs(5);
@@ -219,12 +219,13 @@ impl RenderState {
     /// thread for the pixels.
     /// Every glyph of the frame is rasterized, so the image is complete.
     /// The frame is opaque and its text undimmed, whatever the window's focus (ADR 0257, ADR 0260).
+    /// `origins` are as [`Self::draw`] takes them.
     pub fn capture(
         &mut self,
-        panes: &[Pane<'_>],
+        frame: (&[Pane<'_>], Origins<'_>),
         rect: Option<PixelRect>,
     ) -> Result<Capture, CaptureError> {
-        self.capture_drawn(panes, rect, Drawn::Opaque)
+        self.capture_drawn(frame, rect, Drawn::Opaque)
     }
 
     /// As [`Self::capture`], but the frame as the window presents it: while unfocused, its
@@ -232,16 +233,16 @@ impl RenderState {
     /// that checks what the person sees.
     pub fn capture_as_presented(
         &mut self,
-        panes: &[Pane<'_>],
+        frame: (&[Pane<'_>], Origins<'_>),
         rect: Option<PixelRect>,
     ) -> Result<Capture, CaptureError> {
-        self.capture_drawn(panes, rect, Drawn::AsPresented)
+        self.capture_drawn(frame, rect, Drawn::AsPresented)
     }
 
     /// Draws `panes` into an offscreen texture of `width` x `height` pixels, in the surface's
     /// format, and submits a copy of all of it, as [`Self::capture`] does: for a picture of a
     /// buffer no window shows (ADR 0263). The panes' regions are on the same grid as the
-    /// frame's, from the texture's top left. Their shaped rows are kept apart from the window's,
+    /// frame's without cards, from the texture's top left. Their shaped rows are kept apart from the window's,
     /// so its next frame shapes nothing again; the glyph atlas is shared.
     /// A size the device cannot make, a side of 0 or past its largest texture, is refused.
     pub fn capture_sized(
@@ -252,16 +253,17 @@ impl RenderState {
     ) -> Result<Capture, CaptureError> {
         let most = self.device.limits().max_texture_dimension_2d;
         check_size(width, height, most)?;
-        self.capture_into(panes, Target::Sized(width, height), None, Drawn::Opaque)
+        let frame = (panes, None);
+        self.capture_into(frame, Target::Sized(width, height), None, Drawn::Opaque)
     }
 
     fn capture_drawn(
         &mut self,
-        panes: &[Pane<'_>],
+        (panes, origins): (&[Pane<'_>], Origins<'_>),
         rect: Option<PixelRect>,
         drawn: Drawn,
     ) -> Result<Capture, CaptureError> {
-        self.capture_into(panes, Target::Surface, rect, drawn)
+        self.capture_into((panes, Some(origins)), Target::Surface, rect, drawn)
     }
 
     /// A texture of `width` x `height` in the surface's format, to draw a capture into.
@@ -282,9 +284,10 @@ impl RenderState {
         })
     }
 
+    /// Draws `panes` into `target`, under cards at `origins` if some, on the one grid if none.
     fn capture_into(
         &mut self,
-        panes: &[Pane<'_>],
+        (panes, origins): (&[Pane<'_>], Option<Origins<'_>>),
         target: Target,
         rect: Option<PixelRect>,
         drawn: Drawn,
@@ -323,7 +326,9 @@ impl RenderState {
             scaled: &mut *self.scaled_system,
         };
         // Submitted here, so a sized target's projection is put back only after.
+        let cards = origins.and(self.cards);
         let record = |painter: &mut Painter| {
+            painter.place(cards, origins.unwrap_or_default());
             let gpu = (device, queue, &mut encoder);
             painter.prepare(gpu, systems, panes, &mut RasterBudget::unlimited(), alpha);
             painter.encode(&mut encoder, &view);

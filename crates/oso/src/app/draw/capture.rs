@@ -101,14 +101,17 @@ impl App {
             Some(&self.hosting.natives),
         );
         view.with_thumbs_lent(cells, |render_state, cells| {
-            with_frame(shown, open_menu.as_ref(), &statuses, cells, |panes| {
-                let seen = look(panes);
-                let capture = if as_presented {
-                    render_state.capture_as_presented(panes, rect)
-                } else {
-                    render_state.capture(panes, rect)
-                };
-                capture.map(|capture| (capture, seen))
+            cells.with_origins(shown.0, |cells, origins| {
+                with_frame(shown, open_menu.as_ref(), &statuses, cells, |panes| {
+                    let seen = look(panes);
+                    let frame = (panes, origins);
+                    let capture = if as_presented {
+                        render_state.capture_as_presented(frame, rect)
+                    } else {
+                        render_state.capture(frame, rect)
+                    };
+                    capture.map(|capture| (capture, seen))
+                })
             })
         })
         .map_err(NotCaptured::Capture)

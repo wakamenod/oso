@@ -4579,6 +4579,7 @@ pub fn oso_core::editor::Editor::yank(&mut self, usize, bool) -> core::result::R
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::cell_widths(&self) -> [u32; 2]
 pub fn oso_core::editor::Editor::drawn_screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
+pub fn oso_core::editor::Editor::float_origin(&self) -> [u32; 2]
 pub fn oso_core::editor::Editor::preview_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::prompt_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::reaches(&self, oso_core::window::WindowId, usize) -> bool
@@ -6352,7 +6353,9 @@ pub struct oso_core::frame::FrameLayout
 pub oso_core::frame::FrameLayout::echo: oso_core::frame::CellRect
 impl oso_core::frame::FrameLayout
 pub fn oso_core::frame::FrameLayout::cards(&self) -> core::option::Option<oso_core::frame::Cards>
-pub fn oso_core::frame::FrameLayout::cell_at(&self, f64, f64) -> core::option::Option<(usize, usize)>
+pub fn oso_core::frame::FrameLayout::cell_at(&self, oso_core::frame::PixelGrid, f64, f64) -> core::option::Option<(usize, usize)>
+pub fn oso_core::frame::FrameLayout::fits(&self, oso_core::frame::FrameSize, (u32, u32)) -> bool
+pub fn oso_core::frame::FrameLayout::grid_of(&self, oso_core::frame::PixelGrid, oso_core::frame::CellRect) -> oso_core::frame::PixelGrid
 pub fn oso_core::frame::FrameLayout::origin_at(&self, usize, usize) -> [u32; 2]
 pub fn oso_core::frame::FrameLayout::origins(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::frame::CellRect, [u32; 2])> + '_
 impl oso_core::frame::FrameLayout
@@ -6415,6 +6418,8 @@ pub fn oso_core::frame::PixelGrid::new(f32, f32) -> Self
 pub fn oso_core::frame::PixelGrid::rect(self, oso_core::frame::CellRect) -> oso_core::frame::PixelRect
 pub fn oso_core::frame::PixelGrid::scaled_cell(self) -> [f32; 2]
 pub fn oso_core::frame::PixelGrid::with_scaled(self, f32, f32) -> Self
+impl oso_core::frame::PixelGrid
+pub fn oso_core::frame::PixelGrid::with_origin(self, [u32; 2]) -> Self
 impl core::clone::Clone for oso_core::frame::PixelGrid
 pub fn oso_core::frame::PixelGrid::clone(&self) -> oso_core::frame::PixelGrid
 impl core::cmp::PartialEq for oso_core::frame::PixelGrid

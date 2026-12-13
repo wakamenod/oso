@@ -11,6 +11,7 @@ use std::time::Instant;
 use serde_json::json;
 
 use oso_core::editor::Editor;
+use oso_core::frame::CellRect;
 use oso_core::minibuffer::PromptId;
 
 use super::App;
@@ -380,6 +381,14 @@ impl App {
         match at {
             dev::WheelAt::Pixel(at) => Some(at),
             dev::WheelAt::Cell { row, column } => {
+                // On the grid of the window the cell is in, under cards (ADR 0298).
+                let one = CellRect {
+                    row,
+                    column,
+                    rows: 1,
+                    columns: 1,
+                };
+                let grid = self.editor.frame().grid_of(grid, one);
                 let cell = |n: usize| i64::try_from(n).unwrap_or(i64::MAX);
                 let [left, top] = grid.cell(cell(row), cell(column));
                 let [right, bottom] =
