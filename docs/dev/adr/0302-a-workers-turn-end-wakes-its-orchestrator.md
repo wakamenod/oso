@@ -1,7 +1,7 @@
 # 0302. A worker's turn end wakes its orchestrator
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
-  recommended; the author confirmed Q1's `end` and Q7's typing path by name.
+  recommended; the author confirmed Q1's `end` and Q7's typing path by name. Amended by 0307 (a waiting wake shows in the workers strip).
 - Date: 2026-12-13
 
 ## Context

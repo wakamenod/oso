@@ -1,6 +1,6 @@
 # 0170. Docked windows under a session's transcript
 
-- Status: Accepted, amended by 0180, 0182 and 0300; "An empty composer's placeholder, as amended" (2026-11-24); "The composer's rules, as amended" (2026-11-24); "The composer's padding and the footer, as amended" (2026-11-24)
+- Status: Accepted, amended by 0180, 0182, 0300, 0304, 0305, 0307 and 0308 (the composer floats over the transcript, reversing this ADR's choice of a dock over a float, by the author, 2026-12-13); "An empty composer's placeholder, as amended" (2026-11-24); "The composer's rules, as amended" (2026-11-24); "The composer's padding and the footer, as amended" (2026-11-24)
 - Date: 2026-11-22
 
 ## Context

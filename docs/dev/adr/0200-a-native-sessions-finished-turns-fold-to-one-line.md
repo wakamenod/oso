@@ -1,6 +1,6 @@
 # 0200. A native session's finished turns fold to one line
 
-- Status: Accepted (the author, 2026-11-29), amended by 0302 and 0303; "A message from another session, as amended" (2026-11-30); "A folded turn's pictures, as amended" (2026-12-13)
+- Status: Accepted (the author, 2026-11-29), amended by 0302, 0303 and 0309; "A message from another session, as amended" (2026-11-30); "A folded turn's pictures, as amended" (2026-12-13)
 - Date: 2026-11-29
 
 ## Context
