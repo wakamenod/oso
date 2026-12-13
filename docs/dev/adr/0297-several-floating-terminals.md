@@ -190,6 +190,29 @@ As the answers above.
   `Option<String>`, the name `C-u` gave. `FloatAsk::Show(String)` is added. `FloatAsk` is no
   longer `Copy`.
 
+## Steps 2 and 3 of the Decision, as built (one pull request)
+
+- **The side:** the host keeps each floating terminal's side (`AreaSide`, as ADR 0253's areas
+  are keyed), each side's last one shown and each side's split window. It checks the side in
+  front after each event with `Spaces::is_area_side`, which copies nothing. When another side
+  is in front, the float hides if it shows another side's terminal or a copy, and the prompt's
+  list is made again. From no space to a space, that space takes no space's floating
+  terminals, as it takes the frame's tree.
+- **Names:** the command layer offers the next free number, and refuses a name, from the side
+  in front's list as the host gave it. The host refuses a name any buffer has, such as another
+  side's, with "A buffer is named … already".
+- **Closing:** `archive_space`, which every close and finish goes through, makes the space's
+  floating terminals ordinary terminals. The finish's plan lists them under `Buffers` as
+  "kept: … (a shell)".
+- **Over a restart:** `"float"` stays a boolean, because a build from before refuses a state
+  whose `float` is not one. Each floating terminal gains `"float_side"`, the side's key. A key
+  that is no string or is longer than 64 bytes reads as none and refuses nothing. `"float_last"`
+  becomes a list of `{ "side", "name" }`. A build from before reads that list as none. A single
+  name, from a build from before, is the side in front's. The worker reads the spaces after
+  the state is taken, so a carried floating terminal's side waits until they are read. A
+  terminal whose space is then closed, deleted or unknown comes back as an ordinary terminal,
+  and the log says so. There is still no version bump.
+
 ## Consequences
 
 - `` C-` `` costs one `RET` more once a side has several. The side's last one shown is first in

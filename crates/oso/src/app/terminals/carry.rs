@@ -403,6 +403,7 @@ impl App {
                     .is_some_and(|hosted| hosted.person_shell),
             ),
             float: (self.terminals.map.get(buffer)).is_some_and(|hosted| hosted.float),
+            float_side: self.float_side_key(buffer),
         }
     }
 

@@ -5,6 +5,7 @@
 //!
 //! Must not depend on: how a frame is drawn, beyond the size of a cell.
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Buffer, BufferId};
@@ -15,6 +16,7 @@ use oso_render::GridStyle;
 use super::App;
 use crate::dispatch::TerminalSend;
 use crate::sessions::send::Ink;
+use crate::sessions::spaces::AreaSide;
 use crate::terminal::colors;
 use crate::terminal::hosted::{self, Terminals};
 
@@ -55,11 +57,21 @@ pub(super) struct Host {
     pub(super) host_name: Option<String>,
     /// Where the floating terminal shows, for the instance and over a restart (ADR 0202).
     pub(super) float_at: float::FloatAt,
-    /// The window ``C-M-` `` split below the tiled area for a floating terminal, and the window
-    /// selected before it, while it may show it (ADR 0202).
-    pub(super) float_window: Option<(oso_core::window::WindowId, oso_core::window::WindowId)>,
-    /// The floating terminal shown last, which the prompt lists first (ADR 0297).
-    pub(super) float_last: Option<oso_core::buffer::BufferId>,
+    /// Each side's window ``C-M-` `` split below the tiled area for a floating terminal, and the
+    /// window selected before it, while it may show it (ADR 0202, ADR 0297).
+    pub(super) float_window:
+        HashMap<AreaSide, (oso_core::window::WindowId, oso_core::window::WindowId)>,
+    /// Each side's floating terminal shown last, which the prompt lists first (ADR 0297).
+    pub(super) float_last: HashMap<AreaSide, BufferId>,
+    /// The side each floating terminal belongs to (ADR 0297, Q3).
+    pub(super) float_sides: HashMap<BufferId, AreaSide>,
+    /// The side in front when the prompt's list was made, until another is.
+    pub(super) float_front: Option<AreaSide>,
+    /// The floating terminals a restart carried whose side is not known yet, by the key the
+    /// state gave, none in a state from before; and each side's shown last, by the side's key
+    /// and the buffer's name (ADR 0297).
+    pub(super) float_carried: HashMap<BufferId, Option<String>>,
+    pub(super) float_lasts_carried: Vec<(String, String)>,
     /// Where the floating terminal picked in the prompt a key opened shows (ADR 0297).
     pub(super) float_asking: Option<float::Asking>,
     /// The terminals in copy mode and their copies (ADR 0203).
@@ -81,8 +93,12 @@ impl Host {
             pointer: mouse::Pointing::default(),
             host_name: oso_platform::host::name(),
             float_at: float::FloatAt::default(),
-            float_window: None,
-            float_last: None,
+            float_window: HashMap::new(),
+            float_last: HashMap::new(),
+            float_sides: HashMap::new(),
+            float_front: None,
+            float_carried: HashMap::new(),
+            float_lasts_carried: Vec::new(),
             float_asking: None,
             copies: copy::Copies::default(),
             link_looks: links::Looks::default(),
@@ -110,6 +126,8 @@ impl App {
             }
         }
         self.sync_copies();
+        self.resolve_carried_floats();
+        self.float_side_changed();
         self.forget_float_window();
         self.forget_float_asking();
         for (buffer, send) in sends {

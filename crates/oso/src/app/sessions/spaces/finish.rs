@@ -323,7 +323,9 @@ impl App {
     /// The plan of space `at` from what the listings found and what the UI thread holds now,
     /// with the busy sessions it stops.
     pub(super) fn finish_plan(&self, at: usize) -> (Plan, Vec<SessionKey>) {
-        let (sessions, busy, shell) = self.finish_sessions(at);
+        let (mut sessions, busy, shell) = self.finish_sessions(at);
+        // Its floating terminals are kept, as ordinary terminals (ADR 0297, Q11).
+        sessions.kept_buffers.extend(self.space_floats_kept(at));
         let stopping: Vec<String> = (sessions.busy.iter()).map(|r| r.name.clone()).collect();
         let mut rows = Vec::new();
         let finishing = self.hosting.spaces.finish.as_ref();

@@ -27,11 +27,11 @@ pub(in crate::app) struct Asking {
 }
 
 impl App {
-    /// The floating terminals still running, in the order they were made; one that ended or
-    /// whose shell could not start is let go.
+    /// The side in front's floating terminals still running, in the order they were made; one
+    /// that ended or whose shell could not start is let go.
     pub(super) fn live_floats(&mut self) -> Vec<BufferId> {
-        let (live, gone): (Vec<BufferId>, Vec<BufferId>) =
-            (self.terminals.map.floats().into_iter()).partition(|id| {
+        let (live, gone): (Vec<BufferId>, Vec<BufferId>) = (self.side_floats().into_iter())
+            .partition(|id| {
                 self.editor.buffer(*id).is_some()
                     && (self.terminals.map.get(*id)).is_some_and(|hosted| hosted.ended.is_none())
             });
@@ -88,29 +88,13 @@ impl App {
         }
     }
 
-    /// Takes the floating terminal a restart carried whose buffer is named `name` as the one
-    /// shown last, and lists them all again.
-    pub(in crate::app) fn float_last_carried(&mut self, name: Option<&str>) {
-        let editor = &self.editor;
-        let carried = name.and_then(|name| {
-            (self.terminals.map.floats().into_iter()).find(|id| {
-                editor
-                    .buffer(*id)
-                    .is_some_and(|buffer| buffer.name() == name)
-            })
-        });
-        if carried.is_some() {
-            self.terminals.float_last = carried;
-        }
-        self.list_floats();
-    }
-
-    /// Lists the floating terminals for `terminal-float-find`'s prompt, by their names, the
-    /// last one shown first and the rest in the order they were made, each with the directory
-    /// it stands in.
+    /// Lists the side in front's floating terminals for `terminal-float-find`'s prompt, by
+    /// their names, the last one shown first and the rest in the order they were made, each
+    /// with the directory it stands in.
     pub(in crate::app) fn list_floats(&mut self) {
-        let mut floats = self.terminals.map.floats();
-        if let Some(last) = self.terminals.float_last
+        let mut floats = self.side_floats();
+        let side = self.float_side();
+        if let Some(&last) = self.terminals.float_last.get(&side)
             && let Some(at) = floats.iter().position(|id| *id == last)
         {
             let last = floats.remove(at);

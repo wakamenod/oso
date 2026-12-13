@@ -1284,6 +1284,12 @@ columns, and 62% high.
   again. `C-~` and ``C-M-` `` ask the same way.
 - `M-x terminal-float-find` always asks.
 - They all show at the same place, which `C-M-p` moves. When one ends, the others stay.
+- Each space has its own floating terminals, and so do spaces off. In a space, the first is
+  `*float-terminal: SPACE*`, after the space's name, and the next `*float-terminal: SPACE*<2>`.
+  Switching spaces hides the float; `` C-` `` there lists only that space's. `C-x b` still
+  reaches every one.
+- Closing or finishing a space ends none of its shells: its floating terminals go on as ordinary
+  terminals, which `C-x b` reaches. A finish's plan lists them as kept.
 
 ## Shell commands
 
