@@ -42,7 +42,7 @@ pub mod random;
 pub mod sandbox;
 #[cfg(any(unix, windows))]
 pub mod shared_map;
-#[cfg(all(feature = "browser", target_os = "macos"))]
+#[cfg(target_os = "macos")]
 pub mod signature;
 pub mod text;
 pub mod thread_time;

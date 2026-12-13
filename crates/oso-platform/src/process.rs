@@ -51,6 +51,9 @@ pub mod pty;
 #[cfg(unix)]
 mod signal;
 mod started;
+// A session's host's sandbox from the inside, with its children (ADR 0312).
+#[cfg(all(test, target_os = "macos"))]
+mod session_host_tests;
 #[cfg(unix)]
 mod unix;
 

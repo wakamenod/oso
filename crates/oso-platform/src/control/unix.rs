@@ -1042,4 +1042,25 @@ mod tests {
         let err = dir.write_private_file("../x.png", b"x").unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidInput);
     }
+
+    /// A session's host and oso check each other's code over their socket (ADR 0312). `cargo
+    /// test` binaries are signed ad hoc by the linker, so only validity and the program's path
+    /// are asked: each end of a pair is this test binary.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn each_end_of_a_pair_runs_this_ad_hoc_program_and_no_other() {
+        use crate::signature::{SignatureError, check_peer_signed_like_this_app};
+        use std::os::fd::AsFd as _;
+        let (ours, theirs) = ControlStream::pair().unwrap();
+        let this = std::env::current_exe().unwrap();
+        assert_eq!(check_peer_signed_like_this_app(ours.as_fd(), &this), Ok(()));
+        assert_eq!(
+            check_peer_signed_like_this_app(theirs.as_fd(), &this),
+            Ok(())
+        );
+        assert_eq!(
+            check_peer_signed_like_this_app(theirs.as_fd(), Path::new("/bin/ls")),
+            Err(SignatureError::OtherProgram)
+        );
+    }
 }

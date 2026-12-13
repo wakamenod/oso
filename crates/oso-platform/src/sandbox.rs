@@ -1,23 +1,29 @@
 //! Shutting the calling process into the system's sandbox, for good: the view helper does so
-//! before it reads a byte of a picture or a PDF (ADR 0231, ADR 0251).
+//! before it reads a byte of a picture or a PDF (ADR 0231, ADR 0251), and a session's host once
+//! its `claude` runs (ADR 0312).
 //!
 //! Must not depend on: any other module; it only asks the system.
 //!
-//! - On macOS, [`enter`] calls `sandbox_init` with one of two profiles. Pictures get the named
+//! - On macOS, [`enter`] calls `sandbox_init` with one of three profiles. Pictures get the named
 //!   profile `pure-computation`. PDFs get [`FONTS_PROFILE`], which also reads the system's fonts,
 //!   as a PDF's text in a font it does not embed is drawn with them (step 5). After either, the
 //!   process cannot open other files, reach the network or start processes; it can still use
-//!   the descriptors it holds. It cannot be undone.
+//!   the descriptors it holds. A session's host gets [`SESSION_HOST_PROFILE`] once it has
+//!   started its `claude` (ADR 0312): it may still read, take connections on the socket it
+//!   bound, check who connected and signal its `claude`'s process group, but writes, starts
+//!   and reaches the network nothing. It cannot be undone.
 //! - On Linux, on x86_64 and aarch64, [`enter`] installs a seccomp allowlist for
 //!   [`Profile::PureComputation`] (`linux`, built by `filter`): the process can use the
 //!   descriptors it holds and memory, and nothing else. A call off the list ends it. Its size
 //!   and times are then asked of a file by its descriptor alone, with
 //!   [`file_meta::stat_open`](crate::file_meta::stat_open): the standard library's `metadata`
-//!   asks `statx`, which the filter refuses. [`Profile::Fonts`] is not there, as PDFs are not.
+//!   asks `statx`, which the filter refuses. [`Profile::Fonts`] is not there, as PDFs are not,
+//!   nor [`Profile::SessionHost`], as session hosts are not yet (ADR 0312, step 8).
 //! - On Windows a process cannot shut itself in: `process::spawn_sandboxed` starts the helper
 //!   in an AppContainer, with mitigations, in a job. There [`enter`] changes nothing and only
 //!   checks all of it (`windows`), each check by name in [`checks`]; it fails if any does not
-//!   pass. [`Profile::Fonts`] is not there, as PDFs are not.
+//!   pass. [`Profile::Fonts`] and [`Profile::SessionHost`] are not there, as PDFs and session
+//!   hosts are not.
 //! - Elsewhere there is no sandbox yet (ADR 0251), and [`enter`] fails. A caller fails closed:
 //!   what needed the sandbox does not run.
 
@@ -58,6 +64,9 @@ pub enum Profile {
     PureComputation,
     /// [`FONTS_PROFILE`]: as `pure-computation`, but the system's fonts may be read.
     Fonts,
+    /// [`SESSION_HOST_PROFILE`]: a session's host, once its `claude` runs (ADR 0312). macOS
+    /// only.
+    SessionHost,
 }
 
 /// The PDF helper's profile (ADR 0231, step 5): everything is denied but reading the fonts
@@ -74,6 +83,33 @@ pub const FONTS_PROFILE: &str = r#"(version 1)
        (literal "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/ATS.framework/Versions/A/Resources"))
 (allow file-read-metadata
        (subpath "/System/Library/Frameworks/ApplicationServices.framework"))
+"#;
+
+/// A session's host's profile (ADR 0312, measured in its P0 on the Mac mini), entered once
+/// the host has bound its socket and started its one `claude`, which, started before, is not
+/// shut in. Everything is denied but:
+///
+/// - reading files and the system's settings, and what the Security framework needs to judge
+///   a peer's code: Mach services, shared memory to read and other processes' information;
+/// - taking connections on the Unix socket it bound, and the sockets those make;
+/// - signalling other processes, as it stops its `claude` with what that started, by its
+///   process group. `(target children)` reaches only its own children, not their children
+///   in the group, so `(target others)` is allowed too (ADR 0312, step 1 as built); the
+///   system still lets a process signal only its own user's.
+///
+/// So it writes no file (not even to remove its own socket, which the next instance to bind
+/// there removes as stale), starts no process and reaches no network.
+pub const SESSION_HOST_PROFILE: &str = r#"(version 1)
+(deny default)
+(allow file-read*)
+(allow sysctl-read)
+(allow mach-lookup)
+(allow ipc-posix-shm-read*)
+(allow process-info*)
+(allow signal (target children))
+(allow signal (target others))
+(allow network-inbound (local unix-socket))
+(allow system-socket)
 "#;
 
 /// Shuts this process into `profile`. Load what it needs from files first: after this,
@@ -111,7 +147,7 @@ mod imp {
     use std::ffi::{CStr, CString, c_char, c_int};
     use std::io;
 
-    use super::{FONTS_PROFILE, Profile};
+    use super::{FONTS_PROFILE, Profile, SESSION_HOST_PROFILE};
 
     /// `SANDBOX_NAMED` from `<sandbox.h>`: the profile is a built-in one, by name.
     const SANDBOX_NAMED: u64 = 0x0001;
@@ -130,6 +166,10 @@ mod imp {
             Profile::PureComputation => (CString::from(c"pure-computation"), SANDBOX_NAMED),
             Profile::Fonts => (
                 CString::new(FONTS_PROFILE).map_err(|_| io::ErrorKind::InvalidInput)?,
+                SANDBOX_TEXT,
+            ),
+            Profile::SessionHost => (
+                CString::new(SESSION_HOST_PROFILE).map_err(|_| io::ErrorKind::InvalidInput)?,
                 SANDBOX_TEXT,
             ),
         };
@@ -172,6 +212,10 @@ mod imp {
                 io::ErrorKind::Unsupported,
                 "PDFs have no sandbox on Linux",
             )),
+            Profile::SessionHost => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "session hosts have no sandbox on Linux yet",
+            )),
         }
     }
 }
@@ -188,6 +232,10 @@ mod imp {
             Profile::Fonts => Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 "PDFs have no sandbox on Windows",
+            )),
+            Profile::SessionHost => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "session hosts have no sandbox on Windows",
             )),
         }
     }
@@ -230,6 +278,7 @@ mod tests {
         const { assert!(!super::SUPPORTED) };
         assert!(super::enter(super::Profile::PureComputation).is_err());
         assert!(super::enter(super::Profile::Fonts).is_err());
+        assert!(super::enter(super::Profile::SessionHost).is_err());
     }
 
     /// On Windows oso starts the helper in its sandbox, and this process, a test's, is not in

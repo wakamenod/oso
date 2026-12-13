@@ -47,14 +47,19 @@ session's (ADR 0121): `/dev/urandom` on Unix, `BCryptGenRandom` on Windows. `hos
 (ADR 0141). `thread_time` gives the CPU time the calling thread has run, which the syntax
 worker's time limits are measured in (ADR 0172). `window` holds the window layer's
 events, which the tip crate's winit adapter builds too, and on macOS the window system itself, in `window/appkit/`
-(ADR 0070). With the `browser` feature, on macOS, `library` loads a library by its absolute
-path for good, and `signature` checks that code is validly signed by the certificate that
-signed this process, for CEF's framework, and gives a file's SHA-256, for a CEF download the
+(ADR 0070). On macOS, in every build, `signature` checks that code is validly signed by the
+certificate that signed this process, for CEF's framework, and that the process at the other
+end of a socket runs code so signed, checked on the running process by its audit token (or,
+with no certificate, runs the program it was told), for a session's host and oso (ADR 0312);
+and gives a file's SHA-256, for a CEF download the
 updater checks against its list, a SHA-256 fed a part at a time, and whether an RSA or P-256
 key, given as its `SubjectPublicKeyInfo`, signed a digest, for an extension's CRX3 proofs,
 and whether another vendor's program is signed by its team, as 1Password's helper (ADR 0206);
 for a dist (ADR 0212), the team this process was signed for and whether code is signed for a
-team and notarized; and `keychain` reads one generic password from the person's keychain,
+team and notarized. `sandbox` also has a session host's profile: it reads, takes connections
+on the socket it bound and signals its `claude` and what that started, and writes, spawns and reaches the network
+nothing (ADR 0312). With the `browser` feature, on macOS, `library` loads a library by its
+absolute path for good, and `keychain` reads one generic password from the person's keychain,
 returned as a `Secret` that shows nothing of itself. With it, the window layer also has what
 an embedded browser needs, knowing nothing of it: hiding a window of the browser's own that oso
 does not show (`hide_foreign_window`), the app's `NSApplication` subclass
