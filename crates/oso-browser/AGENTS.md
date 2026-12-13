@@ -46,7 +46,9 @@ the one called in a page's own world (`devtools::Request::FillOn`, ADR 0227).
   gets `handlers::foreign`'s client, which loads nothing and closes it. The only native
   messaging manifest is 1Password's (`extensions::host`), written only while it is listed and
   its helper is signed by its team. `src/extensions/testdata/make.py` makes the test
-  packages.
+  packages, with the CRX3 writer of `tools/pack-extension.py`, which the person runs through
+  `just pack-extension`: it hands the key's path to `openssl` alone, never reads, prints,
+  copies or keeps the key, and refuses a key inside the directory it packs.
 - A file page (ADR 0206, "A listed file in a page: `W`") is made only by `Cef::open_file_page`:
   at `about:blank`, with no script, its allowed address registered by its id before it loads.
   `handlers::files` decides everything such a page loads or asks, before every other rule;

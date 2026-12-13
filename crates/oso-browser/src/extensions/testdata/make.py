@@ -16,16 +16,23 @@ own and no publisher's proof: own.crx (version 2.0.0, asking for native messagin
 host, files among them) and own-keyed.crx (2.0.1, whose manifest names its developer key, as a
 developer keeps an ID). With `own`, it makes only these, so that the others and their IDs stay.
 It prints their ID too.
+
+The CRX3 layout is `tools/pack-extension.py`'s, which the person packs their own with.
 """
 
 import base64
 import hashlib
+import importlib.util
 import io
 import os
-import struct
 import subprocess
 import sys
 import zipfile
+
+TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tools")
+SPEC = importlib.util.spec_from_file_location("pack_extension", os.path.join(TOOLS, "pack-extension.py"))
+crx3 = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(crx3)
 
 OUT = sys.argv[1]
 ONLY_OWN = sys.argv[2:] == ["own"]
@@ -51,34 +58,17 @@ PUB = open(path("pub.spki"), "rb").read()
 OWN = open(path("own.spki"), "rb").read()
 
 
-def varint(n):
-    out = b""
-    while True:
-        low, n = n & 0x7F, n >> 7
-        if n:
-            out += bytes([low | 0x80])
-        else:
-            return out + bytes([low])
-
-
-def field(number, data):
-    return varint(number << 3 | 2) + varint(len(data)) + data
-
-
 def sign(archive, name, developer="dev", publisher=True):
     dev_key = open(path(developer + ".spki"), "rb").read()
-    signed = field(1, hashlib.sha256(dev_key).digest()[:16])
-    message = b"CRX3 SignedData\x00" + struct.pack("<I", len(signed)) + signed + archive
-    open(path("message"), "wb").write(message)
+    signed = crx3.signed_data(dev_key)
+    open(path("message"), "wb").write(crx3.message(signed, archive))
     run("openssl", "dgst", "-sha256", "-sign", developer + ".pem", "-out", "dev.sig", "message")
     dev_sig = open(path("dev.sig"), "rb").read()
-    header = field(2, field(1, dev_key) + field(2, dev_sig))
+    publishers = []
     if publisher:
         run("openssl", "dgst", "-sha256", "-sign", "pub.pem", "-out", "pub.sig", "message")
-        pub_sig = open(path("pub.sig"), "rb").read()
-        header += field(3, field(1, PUB) + field(2, pub_sig))
-    header += field(10000, signed)
-    package = b"Cr24" + struct.pack("<II", 3, len(header)) + header + archive
+        publishers.append((PUB, open(path("pub.sig"), "rb").read()))
+    package = crx3.package(archive, signed, [(dev_key, dev_sig)], publishers)
     open(path(name), "wb").write(package)
 
 
@@ -97,8 +87,7 @@ def build(version, permissions, name, key=""):
     sign(archive.getvalue(), name)
 
 
-def ident(key):
-    return "".join(chr(ord("a") + int(c, 16)) for c in hashlib.sha256(key).digest()[:16].hex())
+ident = crx3.ident
 
 
 def build_probe():

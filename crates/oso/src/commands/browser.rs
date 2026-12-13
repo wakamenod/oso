@@ -96,6 +96,15 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "browser-extensions-reload",
+        doc: "Verify the packages of your own extensions now, and restart oso if every one does, so that the browser loads them afresh.\n\nThe browser loads extensions only when it starts, so a new pack loads at the next start of oso. This checks every package [[browser.own_extensions]] in config.toml names, as at each start, then runs oso-restart, which keeps your pages, terminals and sessions, and asks first as it does. If one does not verify, *Messages* says why and nothing restarts. An extension you have not said y to yet is asked about after the restart.",
+        args: ArgSpec::None,
+        // It restarts oso.
+        reach: Reach::Person,
+        run: extensions_reload,
+        state: None,
+    },
+    Command {
         name: EXTENSION_ANSWER,
         doc: "Open the extension's page browser-extension read, as `uBlock Origin Lite: settings`.\n\nOnly browser-extension's own prompt gives one the browser loaded.",
         args: ArgSpec::Text {
@@ -283,6 +292,11 @@ fn extension(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn extension_list(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor.request_browser(BrowserRequest::ExtensionList);
+    Ok(())
+}
+
+fn extensions_reload(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.request_browser(BrowserRequest::ExtensionsReload);
     Ok(())
 }
 
@@ -499,6 +513,18 @@ mod tests {
         assert_eq!(
             editor.take_browser_requests(),
             [BrowserRequest::ExtensionList]
+        );
+    }
+
+    #[test]
+    fn a_reload_of_the_own_extensions_is_asked_of_the_host() {
+        let mut editor = editor("text");
+        let (result, effects) = run(&mut editor, "browser-extensions-reload", Args::NONE);
+        assert_eq!(result, Ok(()));
+        assert!(!effects.redraw);
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::ExtensionsReload]
         );
     }
 

@@ -2353,7 +2353,9 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   can read an unprotected key, or write both `config.toml` and the state directory, can load
   code into every page of the person's, 1Password's included; the user docs advise a key with
   a passphrase, outside every project. oso reads no private key: the person packs with
-  `just pack-extension` or a Chromium browser's packer. *Proposed, if experiment E1 holds
+  `just pack-extension` or a Chromium browser's packer, and `pack-extension.py` hands the
+  key's path to `openssl` alone, writes no file but the package, and refuses a key inside
+  the directory it packs. *Proposed, if experiment E1 holds
   (step O4):* an entry with `agent_pages` also runs in the agents' contexts, split, an
   instance for each context with none of the person's cookies, and what agents read from
   such a page says the extension ran there.

@@ -90,6 +90,9 @@ pub enum BrowserRequest {
     /// Show the loaded extensions, or before the browser starts those that would load, in a
     /// read-only `*Browser extensions*` (`browser-extensions`, ADR 0311).
     ExtensionList,
+    /// Verify the person's own extensions' packages now, and restart oso if every one does
+    /// (`browser-extensions-reload`, ADR 0311).
+    ExtensionsReload,
     /// Lend the page buffer's page to an agent the channel let in, or end its loan if it is
     /// lent (`browser-lend-page`, ADR 0206, B6c). The host asks the person first.
     Lend(BufferId),
