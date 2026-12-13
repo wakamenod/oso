@@ -114,6 +114,13 @@ pub enum Kind {
     /// A message from another session, which starts a turn (ADR 0200): the name it gave
     /// itself, if any, and what it says. Folded, it shows one line.
     Peer { from: Option<String>, body: String },
+    /// oso's own note that workers of the orchestrator's space ended their turns (ADR 0302),
+    /// which starts a turn: its row's words, where oso sent it in this instance, and what it
+    /// says. Folded, it shows one line.
+    Wake {
+        summary: Option<String>,
+        body: String,
+    },
     /// The conversation was compacted, from and to so many tokens.
     Compacted { pre: Option<u64>, post: Option<u64> },
     /// A turn ended.

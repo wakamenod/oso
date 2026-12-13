@@ -66,6 +66,7 @@ impl App {
     /// Native session `key`'s modeline note: its run's state, how many wait, and its status
     /// line; and its footer. Returns whether either changed.
     pub(super) fn write_native_note(&mut self, key: SessionKey) -> bool {
+        let wake = self.wake_note(key).unwrap_or_default();
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return false;
         };
@@ -86,7 +87,7 @@ impl App {
             true => "compacting",
             false => "",
         };
-        let front = [mark.as_str(), state, compacting, &queued]
+        let front = [mark.as_str(), state, compacting, &queued, &wake]
             .into_iter()
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()

@@ -32,7 +32,8 @@ pub struct ToolInput {
     pub text: Option<String>,
     /// An `AskUserQuestion`'s first question.
     pub question: Option<String>,
-    /// A subagent's type.
+    /// A subagent's type; a `SendMessage`'s addressee, for a worker's wake (ADR 0302), whose row
+    /// is any tool's.
     pub kind: Option<String>,
     /// How many to-do items it writes.
     pub items: Option<usize>,
@@ -97,6 +98,10 @@ pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
                 .map(|text| capped(text, MAX_FIELD).0.to_owned());
             input.detail = (!value.is_null()).then(|| json_cut(value, MAX_DETAIL));
         }
+    }
+    // Shown as any tool's, and read for a wake too (ADR 0302).
+    if name == "SendMessage" {
+        input.kind = field("to", MAX_NAME);
     }
     // Shown as any tool's, and read for the to-do strip too (part 3e).
     if name == "TaskUpdate" {

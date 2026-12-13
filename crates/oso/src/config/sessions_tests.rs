@@ -314,3 +314,38 @@ fn mode_is_native_unless_the_tui_is_asked_for() {
         );
     }
 }
+
+#[test]
+fn wakes_are_on_and_end_unless_set() {
+    use crate::sessions::wake::Rule;
+    let f = Fixture::new();
+    let loaded = f.parse("");
+    assert!(!loaded.settings.sessions.no_wakes);
+    assert_eq!(loaded.settings.sessions.wake_rule(), Rule::End);
+    let loaded = f.parse("[sessions]\nwakes = false\nwake = \"failure\"\n");
+    assert_eq!(messages(&loaded), Vec::<String>::new());
+    assert!(loaded.settings.sessions.no_wakes);
+    assert_eq!(loaded.settings.sessions.wake_rule(), Rule::Failure);
+    for rule in Rule::EVERY {
+        let loaded = f.parse(&format!("[sessions]\nwake = \"{}\"\n", rule.name()));
+        assert_eq!(loaded.settings.sessions.wake_rule(), rule);
+    }
+    // A wrong value is said, and the default holds.
+    for value in ["\"End\"", "\"always\"", "1"] {
+        let loaded = f.parse(&format!("[sessions]\nwake = {value}\n"));
+        assert_eq!(loaded.settings.sessions.wake_rule(), Rule::End, "{value}");
+        assert!(
+            messages(&loaded)
+                .iter()
+                .any(|said| said.contains("[sessions] wake takes \"end\"")),
+            "{value}"
+        );
+    }
+    let loaded = f.parse("[sessions]\nwakes = \"no\"\n");
+    assert!(!loaded.settings.sessions.no_wakes);
+    assert!(
+        messages(&loaded)
+            .iter()
+            .any(|said| said.contains("[sessions] wakes takes true or false"))
+    );
+}

@@ -28,14 +28,19 @@ pub fn sending_rows(rows: &Rows) -> Rendered {
         } = sent;
         let from_here = out.faces.len();
         let mark = if ended { MARKS.1 } else { MARKS.0 };
-        match from {
-            Some(from) => {
+        match (from, sent.wake) {
+            // oso's wake: its row's words, never its note as the person's (ADR 0302).
+            (_, Some(words)) => {
+                let line = format!("{mark}Woken by oso · {}\n", one_line(words));
+                out.put(&line, Some(Face::Dim));
+            }
+            (Some(from), None) => {
                 // Its `@` stands where no message's words do.
                 let from = format!("{}@ from {}\n", mark.trim_end(), one_line(from));
                 out.put(&from, Some(Face::Dim));
                 out.said("   ", text, (Face::Dim, Face::Dim));
             }
-            None => out.said(mark, text, (Face::Dim, Face::Dim)),
+            (None, None) => out.said(mark, text, (Face::Dim, Face::Dim)),
         }
         if ended {
             let back = if sent.persons { BRINGS_BACK } else { "" };

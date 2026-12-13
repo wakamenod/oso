@@ -52,12 +52,15 @@
 //!   out (step 5).
 //! - `side`: the side questions asked beside the conversation, from `/btw` to their answer, and
 //!   the exchanges sent back with the next (ADR 0239).
+//! - `ending`: what a turn's end says for a worker's wake: how it ended, its time and own cost,
+//!   and to whom it sent a `SendMessage` (ADR 0302).
 
 pub mod asks;
 pub mod card;
 pub mod choice;
 pub mod compacting;
 pub mod control;
+pub mod ending;
 pub mod footer;
 pub mod interrupt;
 pub mod links;

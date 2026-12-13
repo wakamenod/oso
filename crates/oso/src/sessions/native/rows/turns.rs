@@ -168,7 +168,7 @@ impl Rows {
         let said = (self.rows[from..to].iter()).rposition(|row| {
             matches!(
                 row.kind,
-                Kind::Prompt(_) | Kind::Brief { .. } | Kind::Peer { .. }
+                Kind::Prompt(_) | Kind::Brief { .. } | Kind::Peer { .. } | Kind::Wake { .. }
             )
         });
         let mut start = from + said.map_or(0, |at| at + 1);
@@ -317,6 +317,7 @@ fn may_end(row: &Row) -> bool {
             Kind::Prompt(_)
                 | Kind::Brief { .. }
                 | Kind::Peer { .. }
+                | Kind::Wake { .. }
                 | Kind::Note(_)
                 | Kind::Pictures(_)
                 | Kind::Result(_)

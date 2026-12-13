@@ -109,6 +109,12 @@ pub struct Sessions {
     /// `"native"`, a new session in a trusted project runs `claude -p`, shown in oso's own rows
     /// (ADR 0165, part 4e).
     pub tui: bool,
+    /// `wakes = false`: no worker's turn end wakes its space's orchestrator (ADR 0302). They
+    /// do unless set; each look at the file applies it.
+    pub no_wakes: bool,
+    /// `wake`: the rule a worker given none wakes its orchestrator by; `end` unless set (ADR
+    /// 0302, section 3).
+    pub wake: Option<crate::sessions::wake::Rule>,
 }
 
 impl Sessions {
@@ -116,6 +122,11 @@ impl Sessions {
     pub fn agents_start_limit(&self) -> StartLimit {
         self.agents_start_limit
             .unwrap_or(StartLimit::Most(AGENTS_START_LIMIT))
+    }
+
+    /// The rule a worker given none wakes its orchestrator by (ADR 0302).
+    pub fn wake_rule(&self) -> crate::sessions::wake::Rule {
+        self.wake.unwrap_or(crate::sessions::wake::Rule::DEFAULT)
     }
 }
 
@@ -357,6 +368,12 @@ pub(super) fn sessions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Sessi
                 }
             }
             "mode" => sessions.tui = super::session_mode::tui(value, found),
+            "wakes" => {
+                if let Some(on) = switch(value, "[sessions]", "wakes", found) {
+                    sessions.no_wakes = !on;
+                }
+            }
+            "wake" => sessions.wake = super::session_wake::rule(value, found),
             other => unknown(found, name.span().start, other, "[sessions]"),
         }
     }

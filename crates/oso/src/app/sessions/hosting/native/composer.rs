@@ -10,7 +10,7 @@
 //! - What the composer holds is measured before it is copied: nothing longer than
 //!   [`MAX_MESSAGE`] is copied out of it, and nothing is sent from a buffer that is no longer
 //!   in `Composer` mode or that a yank turned secret.
-//! - The queue goes from one place, [`App::send_waiting_queues`], after each event.
+//! - The queue goes from one place, `queued`'s `send_waiting_queues`, after each event.
 //! - What holds it is logged by `queue_log`, counts and flags only, under its own target.
 //! - What oso sends a native session is put into the composer, or a review's confirmed
 //!   question sent, by `composed` (part 2f).
@@ -76,6 +76,11 @@ impl Composing {
             busy,
             ..Self::default()
         }
+    }
+
+    /// The person's messages that wait, and whether they are paused.
+    pub(super) fn queue(&self) -> &Queue {
+        &self.queue
     }
 
     /// How many messages wait.
@@ -192,6 +197,9 @@ impl App {
                 Some(id) => self.queued_take_back(key, id),
                 None => return false,
             },
+            NativeAction::DropQueued if offset.is_some_and(|at| self.on_wake_row(key, at)) => {
+                self.drop_wake(key);
+            }
             NativeAction::EditQueued | NativeAction::DropQueued | NativeAction::MoveQueued(_) => {
                 match offset.and_then(|at| self.queued_at(key, at)) {
                     Some(id) => self.queued_act(key, id, action),
@@ -231,7 +239,7 @@ impl App {
     }
 
     /// Where native session `key` is, for the queue's rules.
-    fn turn(&self, key: SessionKey) -> Option<Turn> {
+    pub(super) fn turn(&self, key: SessionKey) -> Option<Turn> {
         let native = self.hosting.natives.map.get(&key)?;
         let run = match (&native.stream, native.state) {
             (Some(_), _) => Run::Running,
@@ -376,6 +384,16 @@ impl App {
 
     /// Writes `text` to native session `key` as the person's message. Whether it went.
     fn deliver(&mut self, key: SessionKey, text: &str) -> bool {
+        self.write_message(key, text, None)
+    }
+
+    /// Writes `text`, oso's wake whose row says `summary`, to native session `key` (ADR 0302):
+    /// as the person's message goes, but its row is oso's. Whether it went.
+    pub(super) fn write_wake(&mut self, key: SessionKey, text: &str, summary: &str) -> bool {
+        self.write_message(key, text, Some(summary))
+    }
+
+    fn write_message(&mut self, key: SessionKey, text: &str, wake: Option<&str>) -> bool {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return false;
         };
@@ -392,9 +410,10 @@ impl App {
                 native.composing.note_turn(key, true, "oso wrote");
                 // The CLI replays no command it runs: the person's row is shown now (step 2d).
                 // Any other message shows as being sent, until its replay.
-                let change = match native.commands.runs(text) {
-                    true => Some(native.rows.sent_command(text)),
-                    false => native.rows.sent(text),
+                let change = match (wake, native.commands.runs(text)) {
+                    (Some(summary), _) => native.rows.sent_wake(text, summary),
+                    (None, true) => Some(native.rows.sent_command(text)),
+                    (None, false) => native.rows.sent(text),
                 };
                 super::draw(&mut self.editor, native, change);
                 // A `/model` or `/effort` is noted once its turn's result says it was taken.
@@ -430,50 +449,6 @@ impl App {
         queue_log::not_written(key, queued.is_some(), "was not written");
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.composing.queue.failed(queued);
-        }
-    }
-
-    /// After each event: each native session that is idle, with messages waiting the rules let
-    /// go, is written its queue's first.
-    pub(super) fn send_waiting_queues(&mut self) {
-        let waiting: Vec<SessionKey> = (self.hosting.natives.map.iter())
-            .filter(|(_, native)| !native.composing.queue.is_empty())
-            .map(|(key, _)| *key)
-            .collect();
-        for key in waiting {
-            let Some(turn) = self.turn(key) else {
-                continue;
-            };
-            self.log_queue(key, turn);
-            let Some(native) = self.hosting.natives.map.get_mut(&key) else {
-                continue;
-            };
-            let Some(text) = native.composing.queue.idle(turn) else {
-                continue;
-            };
-            // Refused, it goes back first and the queue waits: the person drops it.
-            if native.commands.refused(&text).is_some() {
-                native.composing.queue.failed(Some(text));
-                queue_log::not_written(key, true, "was refused as a /clear");
-                self.editor.message(
-                    "The first queued message would /clear, which oso does not follow: d on its row drops it",
-                );
-                self.draw_queue(key);
-                continue;
-            }
-            let buffer = native.buffer;
-            self.editor.refill_wraps();
-            if !self.deliver(key, &text) {
-                self.not_sent(key, Some(text));
-            }
-            self.draw_queue(key);
-            if self
-                .editor
-                .windows()
-                .any(|window| window.buffer() == buffer)
-            {
-                self.request_redraw();
-            }
         }
     }
 

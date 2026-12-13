@@ -305,6 +305,7 @@ impl App {
         self.add_dirs_due(std::time::Instant::now());
         self.space_closes_due();
         self.held_starts_due();
+        self.wakes_due();
         self.sync_restart_resumes();
         self.stopped_pasts_due();
         self.dictation_watches_due();
@@ -456,6 +457,7 @@ impl App {
             self.idle_quit.next_wake(),
             self.restart_wait_deadline(),
             self.held_starts_deadline(),
+            self.wakes_deadline(),
             self.hosting.natives.restart_resumes_deadline(),
             self.dictation_watch_deadline(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]

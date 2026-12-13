@@ -165,6 +165,15 @@ impl Rows {
         if WRAPPERS.iter().any(|wrapper| start.starts_with(wrapper)) {
             return self.not_sent(text);
         }
+        // oso's wake is no prompt of the person's (ADR 0302).
+        if super::sent::is_wake(&text) {
+            *first = false;
+            let kind = Kind::Wake {
+                summary: None,
+                body: text,
+            };
+            return Some(self.push(kind, 0, true));
+        }
         let from = match std::mem::take(first).then(|| brief::form(start)).flatten() {
             Some(Form::Directory) => Some(self.started_by.take().unwrap_or_else(brief::unknown)),
             Some(Form::Worktree) => self.started_by.take(),

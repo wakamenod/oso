@@ -50,17 +50,33 @@ struct Text {
     persons: bool,
     /// A turn ended since, with no replay of it.
     ended: bool,
+    /// oso's wake (ADR 0302): its row's words.
+    wake: Option<String>,
 }
 
 impl Text {
-    /// The row it is once the CLI took it.
+    /// The row it is once the CLI took it: a wake by its fixed start too, as one a restart
+    /// carried has no words of its row.
     fn row(self) -> Kind {
         let text = self.text;
-        match self.from {
-            Some(from) => Kind::Brief { from, text },
-            None => Kind::Prompt(text),
+        match (self.from, self.wake) {
+            (Some(from), _) => Kind::Brief { from, text },
+            (None, Some(summary)) => Kind::Wake {
+                summary: Some(summary),
+                body: text,
+            },
+            (None, None) if is_wake(&text) => Kind::Wake {
+                summary: None,
+                body: text,
+            },
+            (None, None) => Kind::Prompt(text),
         }
     }
+}
+
+/// Whether `text` is oso's wake, by the header only oso writes first (ADR 0302).
+pub(super) fn is_wake(text: &str) -> bool {
+    text.starts_with(crate::sessions::wake::notice::HEADER)
 }
 
 /// A text oso sent that waits for its replay: of a brief, whose it is; whether the person sent it
@@ -71,6 +87,8 @@ pub struct Sending<'a> {
     pub from: Option<&'a str>,
     pub persons: bool,
     pub ended: bool,
+    /// oso's wake (ADR 0302): its row's words.
+    pub wake: Option<&'a str>,
 }
 
 impl Rows {
@@ -95,6 +113,17 @@ impl Rows {
         self.wait_for(text, Some(from.to_owned()), false)
     }
 
+    /// Notes that oso sent `text` as its wake, whose row says `summary` (ADR 0302): its replay
+    /// is oso's row, never the person's, and it never goes back to the composer.
+    #[must_use]
+    pub fn sent_wake(&mut self, text: &str, summary: &str) -> Option<RowChange> {
+        let change = self.wait_for(text, None, false);
+        if let Some(sent) = self.sent.texts.back_mut() {
+            sent.wake = Some(summary.to_owned());
+        }
+        change
+    }
+
     fn wait_for(&mut self, text: &str, from: Option<String>, persons: bool) -> Option<RowChange> {
         let over = self.sent.texts.len() >= MAX_SENT;
         let passed = over.then(|| self.sent.texts.pop_front()).flatten();
@@ -104,6 +133,7 @@ impl Rows {
             from,
             persons,
             ended: false,
+            wake: None,
         });
         self.sent.version += 1;
         passed.map(|sent| self.unconfirmed(PASSED, &sent))
@@ -124,6 +154,7 @@ impl Rows {
             from: sent.from.as_deref(),
             persons: sent.persons,
             ended: sent.ended,
+            wake: sent.wake.as_deref(),
         })
     }
 
@@ -221,7 +252,10 @@ impl Rows {
             changes.push(self.unconfirmed(PASSED, &passed));
         }
         if let Some(sent) = self.sent.texts.pop_front() {
-            changes.push(self.push(sent.row(), 0, false));
+            let row = sent.row();
+            // oso's wake stands folded, as a peer message does (ADR 0302).
+            let folded = matches!(row, Kind::Wake { .. });
+            changes.push(self.push(row, 0, folded));
         }
         changes
     }

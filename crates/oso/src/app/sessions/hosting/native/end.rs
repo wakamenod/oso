@@ -130,9 +130,7 @@ impl App {
             Exit::Failed => NativeState::Failed,
         };
         self.set_native_state(key, state);
-        if let Some(worker) = &self.sessions {
-            worker.send(Job::Exited(key, exit));
-        }
+        self.native_exited(key, exit, status);
         self.remember_sessions();
         if switching {
             return self.native_ended_for_tui(key, unreaped || held || stopped);
@@ -141,6 +139,16 @@ impl App {
             return self.resume_at_once(key, connect);
         }
         self.replaced_orchestrator_ended(key, status.is_some());
+    }
+
+    /// Tells the sessions worker native session `key` exited as `exit`, with `status`: a
+    /// worker's failure, not the person's stop nor a resume, wakes its orchestrator (ADR 0302).
+    fn native_exited(&mut self, key: SessionKey, exit: Exit, status: Option<i32>) {
+        let failed = matches!(exit, Exit::Failed);
+        if let Some(worker) = &self.sessions {
+            worker.send(Job::Exited(key, exit));
+        }
+        self.wake_on_process_end(key, failed, status);
     }
 
     /// Whether a resume of native session `key` that would start of itself is held now: the
@@ -237,6 +245,8 @@ impl App {
         self.sweep_remote_off();
         // After the sweep: no message goes to a session whose buffer was just killed.
         self.send_waiting_queues();
+        // After the person's: a worker's end wakes its orchestrator (ADR 0302).
+        self.send_waiting_wakes();
         // After the queue: what it took leaves no composer modified that holds nothing.
         self.settle_empty_composers();
         self.sync_slash_commands();

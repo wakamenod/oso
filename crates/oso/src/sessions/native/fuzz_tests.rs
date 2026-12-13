@@ -151,7 +151,8 @@ fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
             | Kind::Note(_)
             | Kind::Pictures(_)
             | Kind::Result(_)
-            | Kind::Peer { .. } => &[][..],
+            | Kind::Peer { .. }
+            | Kind::Wake { .. } => &[][..],
             Kind::Prompt(_) => &["〉 ", "〉"],
             Kind::Brief { .. } => &["@ "],
             Kind::Thinking { .. } => &["… ", "▸ ", "▾ "],

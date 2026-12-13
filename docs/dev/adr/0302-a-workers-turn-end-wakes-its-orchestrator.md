@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
   recommended; the author confirmed Q1's `end` and Q7's typing path by name. Amended by 0307 (a
-  waiting wake shows in the workers strip). Step 1 built (2026-12-13).
+  waiting wake shows in the workers strip). Step 1 built (2026-12-13); step 2 split in two, 2a
+  built (2026-12-13).
 - Date: 2026-12-13
 
 ## Context
@@ -286,6 +287,56 @@ Approved by the author on 2026-12-13 (Q7), as stated here.
   when `identity::cleaned` leaves it as it is; else the id's first 8 characters. A test checks
   that `sessions::send::for_claude` leaves both forms unchanged.
 - **Constants:** `MINUTE` (60 s), `HOUR` (3600 s) and `IN_AN_HOUR` (20), `TYPING_QUIET` (20 s).
+
+## Step 2a, as built (2026-12-13)
+
+Step 2 is split in two, as the orchestrator chose for the author: 2a, native orchestrators and
+native workers, with no change to the sessions record nor to `oso-core`; 2b, `session-wake` and
+`session-wakes-toggle` with their `oso-core` request variants and the public API snapshot, and
+the record's `wake` and wakes-off fields, which the author approved for it.
+
+- **Settings:** `[sessions] wakes` (true or false, on unless set) and `[sessions] wake` (one of the
+  five, `end` unless set), read as `mode` is: a wrong value is said, and the default holds. Each
+  look applies them. Every worker has the configured rule until 2b.
+- **A turn's end** (`sessions::native::ending`): one `TurnWatch` a native session takes each event
+  before its rows do. At its `result`, the end: `turn ended`, or `failed: API error` for one
+  `is_error`; its time, `duration_ms`; its own cost, the difference from the result before's
+  cumulative `total_cost_usd`, none with no result before it, as after an `oso-restart`; and the
+  addressees of the turn's own `SendMessage` calls, not a subagent's, whose result is no error, at
+  most 32. An `aborted` result, a local command's, and one while the person's interrupt is in
+  flight are no end. The tool decoder keeps a `SendMessage`'s `to` in `ToolInput::kind`, a
+  subagent's type for `Agent`, so that no call grows.
+- **A process's end:** one that failed, not by the person's stop, a switch or a resume, is
+  `failed: process ended (exit N)`, with no word of a `SendMessage`. Any end of a worker's process
+  frees what the `all` barrier held, with no other native worker of its space in a turn.
+- **Whose:** a worker is a hosted session that is no orchestrator, whose `parent` is a space's
+  current or earlier orchestrator. Its end is kept in one `Wakes` for the space, so a successor
+  takes over what waits and the two windows. "It sent you a SendMessage" when it sent one to the
+  messaging name of the space's current orchestrator or of the one that started it. The `all`
+  barrier counts native workers only.
+- **When it goes** (`app::sessions::hosting::native::wakes`): after the person's queues, each due
+  wake goes to its space's running native orchestrator. Its holds: a turn runs, it is not running
+  or a restart is under way; the person's messages wait; a request waits on the person; the queue
+  is paused; the person's last key was under 20 s ago and the composer holds text. A wait on the
+  clock (typing, the minute, the hour) sets the event loop's deadline. It is written as the
+  person's message is, noted as `Rows::sent_wake`; a write that fails loses its ends, said in the
+  echo area.
+- **The row:** `Kind::Wake`: folded `▸ Woken by oso · proj ended`, open its lines three columns
+  in, all in the dim face. Being sent, `…  Woken by oso · proj ended`, never its text as the
+  person's. Known by the text oso sent, and, from a transcript or a sent text a restart carried,
+  by its header. The waiting wake stands under the queue's rows, `▸ Woken by oso · proj ended ·
+  after the turn · d drops it`; `d` on it drops it, said in the echo area.
+- **The modeline:** `wake waits Nm` past the rates. `wakes off` comes with 2b's switch for one
+  orchestrator.
+- **Off:** with `wakes = false` no end is kept, and a waiting wake is dropped at the next event,
+  said once.
+- **Not yet:** a TUI orchestrator's wake waits, and a TUI worker's end is not seen (step 4); a
+  waiting wake is lost at an `oso-restart` (step 4); the usage limit, as oso reads no
+  `rate_limit_event`'s status; `Stopped` and `did not start`; the workers strip's `in the wake`
+  (ADR 0307). Each unused item keeps an `expect(dead_code)` that names why.
+- **e2e:** `crates/oso/tests/e2e/sessions/native/wakes.rs`, with one fake `claude`: a worker's end
+  while the orchestrator's turn runs waits, the person's queued message goes first, then exactly
+  one wake, its row oso's; and with `wakes = false`, none.
 
 ## Verification without window runs
 

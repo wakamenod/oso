@@ -605,6 +605,7 @@ mod suggest;
 mod switch;
 mod taken_over;
 mod todo;
+mod wakes;
 mod windmove;
 mod windows;
 mod wrap;

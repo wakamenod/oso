@@ -229,3 +229,38 @@ fn what_waits_at_the_end_is_said() {
     read(&mut rows, RESULT);
     assert_eq!(rows.sending_back(), None);
 }
+
+#[test]
+fn oso_s_wake_is_its_own_row_never_the_persons() {
+    use crate::sessions::wake::notice::HEADER;
+    let wake = format!("{HEADER}\n- fix-login: turn ended.\n- docs-pass: failed: API error.");
+    let mut rows = rows();
+    assert_eq!(
+        rows.sent_wake(&wake, "fix-login ended, docs-pass failed"),
+        None
+    );
+    assert_eq!(
+        sending(&rows),
+        "…  Woken by oso · fix-login ended, docs-pass failed\n"
+    );
+    read(&mut rows, &replay(&wake));
+    assert_eq!(sending(&rows), "");
+    assert_eq!(
+        shown(&rows),
+        "▸ Woken by oso · fix-login ended, docs-pass failed\n"
+    );
+    assert!(matches!(&rows.rows()[0].kind, Kind::Wake { .. }));
+    // Not confirmed, it is not the person's to have back.
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    let _ = rows.sent_wake(&wake, "fix-login ended");
+    read(&mut rows, RESULT);
+    assert_eq!(
+        sending(&rows),
+        "✗  Woken by oso · fix-login ended\n   claude did not say it took this\n"
+    );
+    // One a restart carried, with no words kept, is still oso's, by its header.
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    let _ = rows.sent(&wake);
+    read(&mut rows, &replay(&wake));
+    assert_eq!(shown(&rows), "▸ Woken by oso · fix-login: turn ended.…\n");
+}

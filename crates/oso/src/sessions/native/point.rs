@@ -30,7 +30,7 @@ impl Wanted {
         match self {
             Self::Prompt => matches!(
                 row.kind,
-                Kind::Prompt(_) | Kind::Brief { .. } | Kind::Peer { .. }
+                Kind::Prompt(_) | Kind::Brief { .. } | Kind::Peer { .. } | Kind::Wake { .. }
             ),
             Self::Tools => matches!(row.kind, Kind::Tools(_)),
         }
