@@ -1,8 +1,9 @@
 # 0301. Errors that look like errors, and messages as toasts
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0315 (over a
-  selected page, messages go to the echo row; step B2 waits for live-page floats) and 0313 (the
-  same for a page, until floats draw over it)
+  selected page, messages go to the echo row; step B2 waits for live-page floats), 0313 (the
+  same for a page, until floats draw over it) and 0314 (the same, as a page's window has no
+  header row)
 - Date: 2026-12-13
 
 ## Context
