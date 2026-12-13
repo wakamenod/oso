@@ -1,0 +1,376 @@
+//! Wakes (ADR 0302): when the turns of a space's workers end, the note oso writes to the space's
+//! orchestrator, and when it goes. These are the rules; the caller says what ended, what holds
+//! the orchestrator and the time, and carries out what they come to. [`notice`] makes the note.
+//!
+//! Must not depend on: threads, the stream, the UI or the app; the caller gives the instants.
+//!
+//! - Each worker has a [`Rule`]. `end` wakes on each end; `failure` only on a failed or stopped
+//!   one, its others kept as `quiet`; `all` once no worker of the orchestrator with that rule is
+//!   still working; `quiet` wakes no one but is listed in the next wake that goes; `none` is not
+//!   kept at all.
+//! - Ends join one waiting wake per orchestrator: one entry a worker, its latest end, at most
+//!   [`MAX_WORKERS`] workers, the rest counted.
+//! - A wake goes only when nothing holds it ([`Holds`]): never while the orchestrator's turn
+//!   runs, never before the person's queued messages or an open request, never while the queue
+//!   is paused, and not until the person has typed nothing for [`TYPING_QUIET`] in a composer
+//!   that holds text.
+//! - At most one wake in any [`MINUTE`], and [`IN_AN_HOUR`] in any [`HOUR`], per orchestrator,
+//!   sliding windows as the session tools' rate has (ADR 0178). Past them it waits, joined;
+//!   nothing waits for the person to type.
+
+#![cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "ADR 0302's step 2 calls it; this step is the rules alone"
+    )
+)]
+
+pub mod notice;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+use super::identity::SessionId;
+pub use notice::Notice;
+
+/// The most workers one waiting wake lists by name; the ends of others are counted.
+pub const MAX_WORKERS: usize = 64;
+
+/// The window in which at most one wake goes.
+pub const MINUTE: Duration = Duration::from_secs(60);
+
+/// The longer window, and the most wakes in it.
+pub const HOUR: Duration = Duration::from_secs(3600);
+pub const IN_AN_HOUR: usize = 20;
+
+/// How long the person must have typed nothing in a composer that holds text before a wake goes.
+pub const TYPING_QUIET: Duration = Duration::from_secs(20);
+
+/// What a worker's turn ends wake (ADR 0302, section 3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rule {
+    End,
+    Failure,
+    All,
+    Quiet,
+    None,
+}
+
+impl Rule {
+    /// The rule of a worker that was given none: the person's default, else this.
+    pub const DEFAULT: Self = Self::End;
+
+    /// Every rule, in the order completion offers them.
+    pub const EVERY: [Self; 5] = [Self::End, Self::Failure, Self::All, Self::Quiet, Self::None];
+
+    /// Its name, as the record, the configuration and the tools spell it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::End => "end",
+            Self::Failure => "failure",
+            Self::All => "all",
+            Self::Quiet => "quiet",
+            Self::None => "none",
+        }
+    }
+
+    /// The rule `text` names exactly, if any.
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::EVERY.into_iter().find(|rule| rule.name() == text)
+    }
+}
+
+/// How a worker's turn ended, from a fixed list: no word of the worker's is in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    TurnEnded,
+    Failed(Failure),
+    /// It stopped, not by the person.
+    Stopped,
+}
+
+impl State {
+    /// Whether `failure` wakes on it.
+    pub fn failed(self) -> bool {
+        !matches!(self, Self::TurnEnded)
+    }
+}
+
+/// Why a turn failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Failure {
+    /// The process ended, with its exit status if it gave one.
+    ProcessEnded(Option<i32>),
+    ApiError,
+    /// The plan's limit, with the local time it resets, if known.
+    UsageLimit(Option<ClockTime>),
+    DidNotStart,
+}
+
+/// A local time of day, as the caller read it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClockTime {
+    pub hour: u8,
+    pub minute: u8,
+}
+
+/// One turn's end of a worker, as oso saw it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ending {
+    pub worker: SessionId,
+    /// Its name as the record holds it; [`notice`] shows it only if cleaning leaves it as it is.
+    pub name: String,
+    pub state: State,
+    /// How long the turn took, from a native `result`.
+    pub took: Option<Duration>,
+    /// What it cost, in US dollars, from a native `result`.
+    pub cost_usd: Option<f64>,
+    /// Whether it sent the orchestrator a `SendMessage` in this turn, read from its own stream;
+    /// `None` where oso cannot tell, as for a terminal.
+    pub reported: Option<bool>,
+}
+
+/// What holds a wake, as the caller knows it now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Holds {
+    /// Wakes are off: for every orchestrator, or for this one.
+    pub off: bool,
+    /// The orchestrator does not take a wake now: its turn runs, its process does not, its
+    /// queue holds itself, or, a terminal, the typing path's conditions do not hold.
+    pub busy: bool,
+    /// Messages of the person's are queued for it.
+    pub persons_queued: bool,
+    /// A request of its waits on the person.
+    pub request: bool,
+    /// Its queue is paused, as after the person's interrupt.
+    pub paused: bool,
+    /// How long since the person last typed in its composer, while that holds text.
+    pub typed_ago: Option<Duration>,
+}
+
+/// Whether a wake goes now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Next {
+    /// Nothing waits that wakes.
+    Nothing,
+    /// Take it now.
+    Go,
+    /// It waits.
+    Wait(Why),
+}
+
+/// Why a waiting wake does not go, for the log and the modeline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Why {
+    Off,
+    Busy,
+    PersonsQueued,
+    Request,
+    Paused,
+    /// The person is typing; this long until it may go.
+    Typing(Duration),
+    /// A wake went less than a minute ago; this long until it may go.
+    Minute(Duration),
+    /// [`IN_AN_HOUR`] went in the last hour; this long until it may go.
+    Hour(Duration),
+}
+
+/// What an end came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kept {
+    /// Its rule is `none`.
+    Ignored,
+    /// Kept, to be listed in the next wake.
+    Listed,
+    /// Kept, and a wake is due.
+    Wakes,
+}
+
+/// One worker's latest end, and whether it wakes.
+#[derive(Debug, Clone, PartialEq)]
+struct Entry {
+    ending: Ending,
+    /// How many of its ends joined since the last wake.
+    ends: u32,
+    wakes: bool,
+    /// Its rule is `all`, and some worker with that rule still works.
+    barrier: bool,
+}
+
+/// The wakes of one orchestrator.
+#[derive(Debug, Default)]
+pub struct Wakes {
+    waiting: Vec<Entry>,
+    /// Ends of workers past [`MAX_WORKERS`], and whether one of them wakes.
+    more: usize,
+    more_wakes: bool,
+    /// When each wake of the last hour went, oldest first.
+    sent: VecDeque<Instant>,
+}
+
+impl Wakes {
+    /// A worker's turn ended under `rule`. `all_still_working`: whether a worker of this
+    /// orchestrator with rule `all`, other than this one, still works.
+    pub fn ended(&mut self, ending: Ending, rule: Rule, all_still_working: bool) -> Kept {
+        let (wakes, barrier) = match rule {
+            Rule::None => return Kept::Ignored,
+            Rule::End => (true, false),
+            Rule::Failure => (ending.state.failed(), false),
+            Rule::Quiet => (false, false),
+            Rule::All => (!all_still_working, all_still_working),
+        };
+        if !barrier && rule == Rule::All {
+            self.release_barrier();
+        }
+        if let Some(entry) = self
+            .waiting
+            .iter_mut()
+            .find(|e| e.ending.worker == ending.worker)
+        {
+            entry.ends = entry.ends.saturating_add(1);
+            entry.wakes |= wakes;
+            entry.barrier = barrier && !entry.wakes;
+            entry.ending = ending;
+        } else if self.waiting.len() < MAX_WORKERS {
+            self.waiting.push(Entry {
+                ending,
+                ends: 1,
+                wakes,
+                barrier,
+            });
+        } else {
+            self.more += 1;
+            self.more_wakes |= wakes;
+        }
+        if self.due() {
+            Kept::Wakes
+        } else {
+            Kept::Listed
+        }
+    }
+
+    /// The workers with rule `all` changed (one stopped, was archived, or changed its rule):
+    /// with none of them still working, the ends that waited for them wake.
+    pub fn all_changed(&mut self, all_still_working: bool) {
+        if !all_still_working {
+            self.release_barrier();
+        }
+    }
+
+    fn release_barrier(&mut self) {
+        for entry in self.waiting.iter_mut().filter(|e| e.barrier) {
+            entry.barrier = false;
+            entry.wakes = true;
+        }
+    }
+
+    /// Whether a kept end wakes.
+    pub fn due(&self) -> bool {
+        self.more_wakes || self.waiting.iter().any(|e| e.wakes)
+    }
+
+    /// How many workers' ends wait, listed or waking.
+    pub fn len(&self) -> usize {
+        self.waiting.len() + self.more
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Whether the waiting wake holds an end of `worker`, for the workers strip's `in the wake`
+    /// (ADR 0307). A worker counted past [`MAX_WORKERS`] is not known by its id.
+    pub fn holds(&self, worker: &SessionId) -> bool {
+        self.waiting.iter().any(|e| &e.ending.worker == worker)
+    }
+
+    /// Whether a wake goes at `now`, under `holds`.
+    pub fn next(&self, holds: Holds, now: Instant) -> Next {
+        if !self.due() {
+            return Next::Nothing;
+        }
+        let why = if holds.off {
+            Why::Off
+        } else if holds.busy {
+            Why::Busy
+        } else if holds.persons_queued {
+            Why::PersonsQueued
+        } else if holds.request {
+            Why::Request
+        } else if holds.paused {
+            Why::Paused
+        } else if let Some(left) = holds
+            .typed_ago
+            .and_then(|ago| TYPING_QUIET.checked_sub(ago))
+            && !left.is_zero()
+        {
+            Why::Typing(left)
+        } else if let Some(left) = self.window_left(now) {
+            left
+        } else {
+            return Next::Go;
+        };
+        Next::Wait(why)
+    }
+
+    /// How long the windows hold a wake at `now`, if they do.
+    fn window_left(&self, now: Instant) -> Option<Why> {
+        let recent: Vec<Instant> = self
+            .sent
+            .iter()
+            .copied()
+            .filter(|at| now.saturating_duration_since(*at) < HOUR)
+            .collect();
+        if recent.len() >= IN_AN_HOUR {
+            let oldest = recent[recent.len() - IN_AN_HOUR];
+            return Some(Why::Hour(HOUR - now.saturating_duration_since(oldest)));
+        }
+        let last = recent.last()?;
+        let since = now.saturating_duration_since(*last);
+        (since < MINUTE).then(|| Why::Minute(MINUTE - since))
+    }
+
+    /// The wake to write now, if one is due: every waiting end but those `all` still holds,
+    /// which wait on. The caller has seen [`Wakes::next`] say [`Next::Go`].
+    pub fn take(&mut self, now: Instant) -> Option<Notice> {
+        if !self.due() {
+            return None;
+        }
+        let (held, going): (Vec<Entry>, Vec<Entry>) =
+            self.waiting.drain(..).partition(|e| e.barrier);
+        self.waiting = held;
+        let more = std::mem::take(&mut self.more);
+        self.more_wakes = false;
+        while self
+            .sent
+            .front()
+            .is_some_and(|at| now.saturating_duration_since(*at) >= HOUR)
+        {
+            self.sent.pop_front();
+        }
+        self.sent.push_back(now);
+        Some(Notice::new(
+            going.into_iter().map(|e| (e.ending, e.ends)).collect(),
+            more,
+        ))
+    }
+
+    /// Drops every waiting end, as the person's `d` on its row or wakes turned off do; says how
+    /// many workers' ends went.
+    pub fn drop_waiting(&mut self) -> usize {
+        let dropped = self.len();
+        self.waiting.clear();
+        self.more = 0;
+        self.more_wakes = false;
+        dropped
+    }
+
+    /// The waiting ends as a row's words: `fix-login ended, docs-pass failed`.
+    pub fn summary(&self) -> String {
+        notice::summary(self.waiting.iter().map(|e| (&e.ending, e.ends)), self.more)
+    }
+}

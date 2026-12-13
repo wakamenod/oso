@@ -46,6 +46,8 @@
 //!   `usage_probe`: the question asked of a `claude` started for it alone (ADR 0208).
 //! - `past`: a native session's earlier turns read from its transcript at its start (ADR
 //!   0165, step 5).
+//! - `wake`: when a worker's turn ends, the note oso writes to its space's orchestrator, and
+//!   when it goes (ADR 0302).
 
 pub mod adopt;
 pub mod attention;
@@ -83,6 +85,7 @@ pub mod tools;
 pub mod transcripts;
 pub mod usage_probe;
 pub mod usage_view;
+pub mod wake;
 pub mod width;
 pub mod worker;
 pub mod worktree;
