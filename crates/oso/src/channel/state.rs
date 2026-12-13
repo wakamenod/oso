@@ -13,7 +13,7 @@ use std::ops::Range;
 use oso_core::buffer::{Buffer, BufferId, ServerMark};
 use oso_core::command::{ArgSpec, BufferPurpose, Command, Reach};
 use oso_core::display_map::{DisplayPoint, DisplaySnapshot};
-use oso_core::editor::{Editor, Status};
+use oso_core::editor::Editor;
 use oso_core::minibuffer::Kind;
 use oso_core::rope::Rope;
 use oso_core::sum_tree::Bias;
@@ -21,6 +21,8 @@ use oso_core::window::Window;
 use serde_json::{Value, json};
 
 mod list;
+
+use super::sight::{self, Label, Seen};
 
 /// The state's version. Bumped on incompatible changes and, since ADR 0118, on new fields of
 /// each buffer's, which an agent may check before it reads them; new fields of a window's
@@ -39,11 +41,9 @@ pub const MAX_SELECTIONS: usize = 256;
 /// always fits a response line.
 pub const MAX_BUFFERS: usize = 100;
 
-/// Whether the channel may not read `buffer`'s text or where its cursors are: it may hold
-/// secrets, or it is withheld from agents (ADR 0121).
-pub fn unreadable(buffer: &Buffer) -> bool {
-    buffer.is_secret() || buffer.withheld_from_agents()
-}
+/// Whether the channel may not read `buffer`'s text or where its cursors are: the rule is
+/// [`sight`](super::sight)'s, which a picture and `screen` follow too (ADR 0294).
+pub use super::sight::unreadable;
 
 /// The state: every buffer the person has, every tiled window, the selected window's rows,
 /// the echo area, the prompts open, the outermost first, and `menu`, the name of the menu the
@@ -78,7 +78,7 @@ pub fn state(
             .filter_map(|(id, regions)| Some((editor.window_by_id(*id)?, regions)))
             // A docked window of a buffer withheld is left out: its size says how much the
             // person wrote (ADR 0170).
-            .filter(|(window, _)| window.docked().is_none() || !unreadable(editor.shown(window)))
+            .filter(|(window, _)| sight::window(window, editor.shown(window)) != Seen::LeftOut)
             .map(|(window, regions)| window_state(editor, window, regions))
             .collect::<Vec<_>>(),
         "text": (!unreadable(buffer)).then(|| {
@@ -91,20 +91,17 @@ pub fn state(
         // A menu's name is the configuration's, never a buffer's text.
         "menu": menu,
         "prompts": editor.prompts().iter().map(|prompt| {
-            let mut state = json!({
-                "kind": kind(prompt.kind()),
-                "by": if prompt.from_agent() { "agent" } else { "person" },
-            });
             // Only the questions the agent caused say what they ask; a person's prompt
-            // may be about what they type. One whose label quotes what no agent may read,
-            // such as the person's draft in a terminal, says only that it is withheld
-            // (ADR 0248).
-            if prompt.from_agent() && !prompt.around_secret() {
-                if prompt.label_withheld_from_agents() {
-                    state["label_withheld"] = json!(true);
-                } else {
-                    state["label"] = json!(prompt.label());
-                }
+            // may be about what they type (`sight::prompt`).
+            let seen = sight::prompt(prompt);
+            let mut state = json!({
+                "kind": seen.kind,
+                "by": if seen.by_agent { "agent" } else { "person" },
+            });
+            match seen.label {
+                Label::Told(label) => state["label"] = json!(label),
+                Label::Withheld => state["label_withheld"] = json!(true),
+                Label::Untold => {}
             }
             state
         }).collect::<Vec<_>>(),
@@ -118,18 +115,8 @@ pub fn state(
         innermost["list"] = list;
     }
     // Keys in progress show in the echo area, and say what and when the person types.
-    if !shows_secret
-        && !editor.echo_withheld()
-        && !editor.keys_withheld()
-        && !editor.shows_keys_in_progress()
-        && !searches_around_secret(editor)
-    {
-        let mut status = Status::default();
-        editor.status_into(editor.tiled().0.id(), &mut status);
-        // What is composed in isearch is not typed yet (ADR 0085, ADR 0158).
-        if status.composed.is_none_or(|range| range.is_empty()) {
-            state["echo"] = json!(status.echo);
-        }
+    if let Some(echo) = sight::echo(editor) {
+        state["echo"] = json!(echo);
     }
     state
 }

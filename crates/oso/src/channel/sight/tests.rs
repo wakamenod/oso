@@ -1,0 +1,173 @@
+//! Tests of what an agent may see (ADR 0294): each kind of window withheld, the holds, the
+//! modeline's segments and what of a prompt is told.
+//!
+//! Must not depend on: a window or a GPU; they build editors by hand.
+
+use std::path::PathBuf;
+
+use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::editor::{Editor, Status};
+
+use super::{Kind, Now, Seen, buffer_seen, held, modeline};
+
+/// Adds a buffer to an editor.
+type Make = fn(&mut Editor) -> BufferId;
+
+/// Each kind of buffer whose window the agent may not see, with the kind it is shown as.
+fn withheld_kinds() -> Vec<(Kind, Make)> {
+    vec![
+        (Kind::Secret, |editor| {
+            editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/.env")))
+        }),
+        (Kind::Persons, |editor| {
+            let mut buffer = Buffer::from_text("*Session explain*", "theirs");
+            buffer.withhold_from_agents();
+            editor.add_buffer(buffer)
+        }),
+        (Kind::Transcript, |editor| {
+            editor.add_native_session_buffer("*session*")
+        }),
+        (Kind::Draft, |editor| {
+            let mut buffer = Buffer::from_text("*compose: s*", "draft");
+            buffer.set_mode(Mode::Composer);
+            buffer.withhold_from_agents();
+            editor.add_buffer(buffer)
+        }),
+        (Kind::Opening, |editor| {
+            let mut buffer = Buffer::from_text("opening.txt", "text");
+            buffer.set_agent_pending(true);
+            editor.add_buffer(buffer)
+        }),
+        (Kind::Terminal, |editor| {
+            editor.add_terminal_buffer("*terminal*")
+        }),
+        (Kind::Terminal, |editor| {
+            let id = editor.add_terminal_buffer("*terminal*");
+            editor.set_agent_reads(id, true);
+            editor.set_echo_off(id, true);
+            id
+        }),
+        (Kind::Page, |editor| editor.add_page_buffer("page")),
+    ]
+}
+
+#[test]
+fn each_window_withheld_says_its_kind_and_text_s_reason() {
+    for (kind, make) in withheld_kinds() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "a"));
+        let id = make(&mut editor);
+        let buffer = editor.buffer(id).unwrap();
+        let Seen::Withheld { kind: seen, why } = buffer_seen(buffer) else {
+            panic!("{kind:?} is seen");
+        };
+        assert_eq!(seen, kind);
+        assert!(!why.is_empty(), "{kind:?}");
+    }
+}
+
+#[test]
+fn a_file_a_terminal_let_read_and_a_picture_are_read() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "a"));
+    let terminal = editor.add_terminal_buffer("*terminal*");
+    editor.set_agent_reads(terminal, true);
+    let mut picture = Buffer::from_text("a.png", "");
+    picture.set_mode(Mode::Image(oso_core::buffer::ImageFormat::Png));
+    let picture = editor.add_buffer(picture);
+    let file = editor.current().0.buffer();
+    for id in [file, terminal, picture] {
+        assert_eq!(buffer_seen(editor.buffer(id).unwrap()), Seen::Read);
+    }
+}
+
+#[test]
+fn the_modeline_gives_only_the_segments_named() {
+    let mut status = Status::default();
+    status.agent = "Agent  ";
+    status.dictation = "● REC  ";
+    status.sessions = "⚠ 2  ".into();
+    status.space = "work  ".into();
+    status.warnings = "[changed on disk] ".into();
+    status.name = "a.rs  ".into();
+    status.project = "oso  ".into();
+    status.restricted = "restricted  ";
+    status.lsp = "lsp".into();
+    status.lsp_counts = " E1  ".into();
+    status.waits = "waits: server  ".into();
+    status.state = "3:4  Rust  utf-8 LF".into();
+    status.page = "Page  site  title".into();
+    status.echo = "typed".into();
+    let file = Buffer::from_text("a.rs", "");
+    let shown = modeline(&status, &file);
+    assert_eq!(
+        shown,
+        "[changed on disk] a.rs  oso  restricted  lsp E1  waits: server  3:4  Rust  utf-8 LF"
+    );
+    for left_out in ["Agent", "REC", "⚠", "work", "Page", "typed"] {
+        assert!(!shown.contains(left_out), "{left_out}");
+    }
+}
+
+#[test]
+fn a_terminal_s_modeline_says_its_mode_and_not_its_title() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "a"));
+    let id = editor.add_terminal_buffer("*terminal*");
+    let mut status = Status::default();
+    status.name = "*terminal*  ".into();
+    status.state = "Terminal  ssh host: secret-title".into();
+    let shown = modeline(&status, editor.buffer(id).unwrap());
+    assert_eq!(shown, "*terminal*  Terminal");
+}
+
+#[test]
+fn a_person_s_prompt_tells_its_kind_alone() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "a"));
+    editor
+        .open_prompt(
+            "Find file: ",
+            oso_core::minibuffer::Kind::Text { history: None },
+        )
+        .unwrap();
+    let prompt = &editor.prompts()[0];
+    let seen = super::prompt(prompt);
+    assert!(!seen.by_agent);
+    assert_eq!(seen.label, super::Label::Untold);
+}
+
+#[test]
+fn windows_wait_for_each_thing_whose_text_the_state_never_gives() {
+    assert_eq!(held(Now::default()), None);
+    let cases = [
+        (
+            Now {
+                secret: true,
+                ..Now::default()
+            },
+            "may hold secrets",
+        ),
+        (
+            Now {
+                prompt: true,
+                ..Now::default()
+            },
+            "answering a prompt",
+        ),
+        (
+            Now {
+                composing: true,
+                ..Now::default()
+            },
+            "composing",
+        ),
+        (
+            Now {
+                kills: true,
+                ..Now::default()
+            },
+            "kills or past prompts",
+        ),
+    ];
+    for (now, said) in cases {
+        let why = held(now).unwrap();
+        assert!(why.contains(said), "{now:?}: {why}");
+    }
+}

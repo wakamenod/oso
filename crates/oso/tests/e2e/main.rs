@@ -12,6 +12,7 @@
 mod agent;
 mod agent_picture;
 mod agent_restart;
+mod agent_screen;
 mod blocks;
 mod buffer_float;
 mod buffers;

@@ -1,4 +1,4 @@
-//! The agent channel's reads (ADR 0085): `state`, with each buffer's language server named
+//! The agent channel's reads (ADR 0085): `state` and `screen` (ADR 0294), with each buffer's language server named
 //! (ADR 0138, step 11), and `text` and `diagnostics`, each checked and snapshotted here and
 //! answered on a thread of its own.
 //!
@@ -38,6 +38,17 @@ impl App {
         // What a picture's header says, which only the app's views know (ADR 0231).
         self.images.add_to_state(&self.editor, &mut state);
         Ok(state)
+    }
+
+    /// The agent channel's `screen`: the frame as text, as an agent may see it (ADR 0294).
+    pub(in crate::app) fn agent_screen(&mut self) -> Reply {
+        self.agent_log_often("screen");
+        let terminal = |id, ask| self.terminal_screen(id, ask);
+        Ok(crate::channel::screen::screen(
+            &self.editor,
+            self.dispatcher.menu_name(),
+            &terminal,
+        ))
     }
 
     /// The agent channel's `diagnostics`: checked here and taken from the editor and the

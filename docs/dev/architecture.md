@@ -1740,12 +1740,19 @@ Full details are in [`security.md`](security.md).
     the person holds its reply until they answer (`channel/server/held.rs`).
   - A picture of the window for agents (`picture`, the tool `screenshot`;
     [ADR 0259](adr/0259-a-picture-of-osos-window-for-agents.md)): `channel/picture.rs` plans
-    it on the UI thread, the areas of the windows whose buffers `text` gives (`text::refusal`)
-    and the floats over them, from the frame's own pane list. `App::capture_frame_with` draws
+    it on the UI thread, the areas of the windows `sight::window` lets agents read and the
+    floats over them, from the frame's own pane list. `App::capture_frame_with` draws
     the frame offscreen as for the dev socket's `screenshot`. The `oso-agent-picture` thread
     paints over everything else, scales to 1,280 pixels and encodes an RGB PNG
     (`channel/png.rs`), then wakes the UI to log the outcome (`UserEvent::AgentPicture`).
     One at a time, at most two a second (`picture::Pace`).
+  - The screen as text for agents (`screen`;
+    [ADR 0294](adr/0294-the-screen-as-text-for-agents.md)): `channel/screen.rs` writes each
+    window's rows as `Editor::drawn_screen_of` lays them out and `row_clusters` draws them, its
+    point, region and modeline, on the UI thread, at most 256 KiB. `channel/sight.rs` is the one
+    rule both it and the picture follow: which windows may be read (`sight::window`), when no
+    window's rows may be given (`sight::hold`), the modeline's segments (`sight::modeline`), and
+    what of a prompt and the echo area is told, which `state` follows too.
   - The same server serves `<pid>-session.sock` (`channel::start_sessions`,
     `server::Policy::Sessions`) while a native session runs or starts
     ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), step 2): only a native

@@ -22,6 +22,9 @@
 //! - `picture`: `{"window": 2}` gives a PNG of the window as the person sees it, all but the
 //!   windows the agent may read painted over, or of one window alone (ADR 0259). The dev
 //!   socket's `screenshot` is not this.
+//! - `screen`: no parameters. Gives oso's frame as text: each window where it is, with its rows
+//!   as drawn, its point, its region and its modeline, or its kind alone where the agent may not
+//!   read it; the echo area, the prompts and the floats, as `state` tells them (ADR 0294).
 //! - The session methods, one for each session tool (ADR 0121), in [`sessions`].
 //! - The browser methods, one for each browser tool (ADR 0206, B6a), in [`browser`].
 //! - `permission`: a native session's bridge asks the person about a call (ADR 0165, step 2), in
@@ -62,7 +65,7 @@ pub const MAX_ROWS: usize = 2000;
 /// The methods, and the ones the dev socket has, which the channel must never answer. A
 /// unit test checks that no name is in both.
 #[cfg(test)]
-pub const METHODS: [&str; 11] = [
+pub const METHODS: [&str; 12] = [
     "version",
     "state",
     "commands",
@@ -72,6 +75,7 @@ pub const METHODS: [&str; 11] = [
     "text",
     "diagnostics",
     "picture",
+    "screen",
     "move_wait",
     "permission",
 ];
@@ -127,6 +131,8 @@ pub enum Op {
     Picture {
         window: Option<u64>,
     },
+    /// The frame as text (ADR 0294).
+    Screen,
     /// A session tool's call (ADR 0121).
     Session(sessions::Call),
     /// A browser tool's call (ADR 0206, B6a).
@@ -201,6 +207,7 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
         "state" => Method::Ui(parse_state(&parts.params).map_err(bad)?),
         "commands" => none(&parts.params).map(|()| Method::Ui(Op::Commands))?,
         "cancel" => none(&parts.params).map(|()| Method::Ui(Op::Cancel))?,
+        "screen" => none(&parts.params).map(|()| Method::Ui(Op::Screen))?,
         "move_wait" => none(&parts.params).map(|()| Method::Ui(Op::MoveWait))?,
         "permission" => Method::Ui(Op::Permission(
             permission::parse(&parts.params).map_err(bad)?,
@@ -622,6 +629,12 @@ mod tests {
         assert!(error(&picture(json!({ "window": -1 }))).contains("window's id"));
         assert!(error(&picture(json!({ "window": "4" }))).contains("window's id"));
         assert!(error(&picture(json!({ "buffer": 1 }))).contains("no parameter"));
+    }
+
+    #[test]
+    fn screen_takes_nothing() {
+        assert_eq!(op(r#"{"method": "screen"}"#), Op::Screen);
+        assert!(error(r#"{"method": "screen", "params": {"window": 1}}"#).contains("no parameter"));
     }
 
     /// The channel answers none of the dev socket's methods, whatever the build.

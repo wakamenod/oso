@@ -1,0 +1,298 @@
+//! Tests of the screen as text (ADR 0294): rows as drawn, each window withheld by its kind
+//! alone, the holds, a docked draft left out, a terminal's rows only where it may be read, and
+//! the cap.
+//!
+//! Must not depend on: a window or a GPU; they build editors by hand.
+
+use std::cell::Cell;
+use std::path::PathBuf;
+
+use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::editor::{Editor, VisualAids};
+use oso_core::frame::{FrameSize, Way};
+use oso_core::minibuffer::Kind;
+use oso_core::selection::{MarkActive, Selection, SelectionSet};
+use oso_core::window::DockSlot;
+
+use super::super::text::{ScreenAsk, TerminalScreen};
+use super::{Out, screen, write};
+
+/// The text of a file the person may let an agent read, with a line too long for its window.
+const TEXT: &str = "fn main() {\n\tlet x = \"a long line that goes on past the edge\";\n}\n";
+
+/// A frame of 12 rows and 60 columns showing `TEXT` wrapped, with line numbers.
+fn editor() -> Editor {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", TEXT));
+    editor.set_frame_size(FrameSize {
+        rows: 12,
+        columns: 60,
+    });
+    let file = editor.current().0.buffer();
+    editor.set_wraps(file, true);
+    editor.set_visual_aids(VisualAids {
+        line_numbers: true,
+        ..VisualAids::default()
+    });
+    editor
+}
+
+/// `editor` split in two, the file at the left, selected, and what `make` adds at the right.
+fn beside(make: impl FnOnce(&mut Editor) -> BufferId) -> Editor {
+    let mut editor = editor();
+    editor.split_window(Way::Across, false).unwrap();
+    let right = make(&mut editor);
+    editor.other_window(1);
+    editor.show(right);
+    editor.other_window(1);
+    editor
+}
+
+/// The screen's text, with no terminal's rows to give.
+fn text(editor: &Editor) -> String {
+    let none = |_, _| None;
+    screen(editor, None, &none)["text"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+#[test]
+fn a_file_s_rows_are_drawn_as_on_screen() {
+    let mut editor = editor();
+    let selection = Selection {
+        mark: Some(3),
+        ..Selection::at(15)
+    };
+    let selections = &mut editor.current_mut().0.selections;
+    *selections = SelectionSet::from_parts(vec![selection], 0).unwrap();
+    selections.set_mark_active(MarkActive::Active);
+    let shown = text(&editor);
+    let expected = [
+        "frame 12 rows x 60 columns; selected window 0",
+        "window 0 [selected]: rows 0-10, columns 0-59",
+        "  buffer 0 \"a.rs\" (buffer, Fundamental)",
+        // Columns as `state` gives them: a tab's cells counted.
+        "  point 1:10, region 0:3-1:10",
+        "    1 │fn main() {",
+        "    2 │        let x = \"a long line that goes on past the     ↩",
+        "      │edge\";",
+        "    3 │}",
+        "    4 │",
+        "  modeline: -- a.rs  2:10  Fundamental  UTF-8 LF",
+    ];
+    let lines: Vec<&str> = shown.lines().collect();
+    assert_eq!(lines, expected, "{shown}");
+}
+
+#[test]
+fn a_long_line_wraps_as_on_screen_with_the_mark() {
+    let editor = beside(|editor| editor.add_buffer(Buffer::from_text("b.txt", "b")));
+    let shown = text(&editor);
+    assert!(
+        shown.contains("    2 │        let x = \"a long ↩\n"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("\n      │line that goes on past  ↩\n"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("window 1: rows 0-10, columns 30-59\n"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains(" \"b.txt\" (buffer, Fundamental)\n"),
+        "{shown}"
+    );
+}
+
+/// Each kind of window the agent may not read is its kind alone: never its buffer's name, a
+/// row, a point or a modeline (ADR 0294), as a picture paints it over (ADR 0259).
+#[test]
+fn a_window_withheld_says_its_kind_alone() {
+    type Make = fn(&mut Editor) -> BufferId;
+    let kinds: [(&str, &str, Make); 7] = [
+        ("may hold secrets", ".env", |editor| {
+            editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/.env")))
+        }),
+        ("the person's only", "*Session explain*", |editor| {
+            let mut buffer = Buffer::from_text("*Session explain*", "theirs");
+            buffer.withhold_from_agents();
+            editor.add_buffer(buffer)
+        }),
+        ("session transcript", "*session*", |editor| {
+            editor.add_native_session_buffer("*session*")
+        }),
+        ("draft", "*compose: s*", |editor| {
+            let mut buffer = Buffer::from_text("*compose: s*", "theirs");
+            buffer.set_mode(Mode::Composer);
+            buffer.withhold_from_agents();
+            editor.add_buffer(buffer)
+        }),
+        ("opening", "opening.txt", |editor| {
+            let mut buffer = Buffer::from_text("opening.txt", "theirs");
+            buffer.set_agent_pending(true);
+            editor.add_buffer(buffer)
+        }),
+        ("terminal", "*terminal*", |editor| {
+            editor.add_terminal_buffer("*terminal*")
+        }),
+        ("web page", "*web: page*", |editor| {
+            editor.add_page_buffer("*web: page*")
+        }),
+    ];
+    for (kind, name, make) in kinds {
+        let editor = beside(make);
+        let shown = text(&editor);
+        let right = shown.split("window 1").nth(1).unwrap_or_default();
+        let right = right.split("\necho").next().unwrap_or_default();
+        assert_eq!(
+            right,
+            format!(": rows 0-10, columns 30-59\n  withheld: {kind}\n"),
+            "{shown}"
+        );
+        assert!(!shown.contains(name), "{kind}: {shown}");
+        assert!(!shown.contains("theirs"), "{kind}: {shown}");
+    }
+}
+
+/// A buffer that may hold secrets shown anywhere holds every window's rows, as it refuses a
+/// picture.
+#[test]
+fn a_secret_shown_holds_every_window_s_rows() {
+    let editor = beside(|editor| editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/.env"))));
+    let shown = text(&editor);
+    assert!(
+        shown.contains("windows' rows withheld: a buffer that may hold secrets is shown"),
+        "{shown}"
+    );
+    assert!(!shown.contains("fn main"), "{shown}");
+    assert!(!shown.contains("modeline"), "{shown}");
+    assert!(!shown.contains("point"), "{shown}");
+}
+
+/// While the person answers a prompt, what they type shows in previews and matches, so no
+/// window gives its rows, and the prompt says its kind alone (ADR 0294).
+#[test]
+fn a_prompt_holds_the_rows_and_says_its_kind_alone() {
+    let mut editor = editor();
+    editor
+        .open_prompt("Find file: ", Kind::Text { history: None })
+        .unwrap();
+    // Typed in the prompt's buffer, the current one while it is open.
+    let typed = editor.current().0.buffer();
+    editor
+        .apply_edits(
+            typed,
+            &[oso_core::buffer::Replacement {
+                range: 0..0,
+                text: "typed-secret",
+            }],
+        )
+        .unwrap();
+    let shown = text(&editor);
+    assert!(
+        shown.contains("windows' rows withheld: the person is answering a prompt"),
+        "{shown}"
+    );
+    assert!(shown.contains("prompt: text, by the person"), "{shown}");
+    for left_out in ["fn main", "Find file", "typed-secret", "modeline"] {
+        assert!(!shown.contains(left_out), "{left_out}: {shown}");
+    }
+}
+
+/// A docked draft is left out altogether, as its size says how much the person wrote
+/// (ADR 0170), and its host's rows are the same however much that is.
+#[test]
+fn a_docked_draft_is_left_out() {
+    let shown = |typed: &str| {
+        let mut editor = editor();
+        let host = editor.window().buffer();
+        let mut buffer = Buffer::from_text("*compose: s*", typed);
+        buffer.set_mode(Mode::Composer);
+        buffer.withhold_from_agents();
+        let input = editor.add_buffer(buffer);
+        editor.set_dock(host, DockSlot::Composer, Some(input));
+        text(&editor)
+    };
+    let short = shown("");
+    assert!(!short.contains("compose"), "{short}");
+    assert!(!short.contains("window 1"), "{short}");
+    assert_eq!(
+        short.lines().nth(1),
+        shown(&"line\n".repeat(9)).lines().nth(1)
+    );
+}
+
+/// A terminal's rows come from the host only where the person let agents read it.
+#[test]
+fn a_terminal_s_rows_come_only_where_it_may_be_read() {
+    let asked = Cell::new(0);
+    let rows = |_: BufferId, ask: ScreenAsk| {
+        asked.set(asked.get() + 1);
+        Some(TerminalScreen {
+            row_count: ask.rows,
+            start_row: 0,
+            rows: vec!["$ ls".into(), "a.rs".into()],
+            wraps: vec![false, false],
+            truncated: false,
+            history: 0,
+            scrolled: 0,
+        })
+    };
+    let not_let = beside(|editor| editor.add_terminal_buffer("*terminal*"));
+    let shown = screen(&not_let, None, &rows)["text"].to_string();
+    assert_eq!(asked.get(), 0, "{shown}");
+    assert!(!shown.contains("$ ls"), "{shown}");
+    let let_read = beside(|editor| {
+        let id = editor.add_terminal_buffer("*terminal*");
+        editor.set_agent_reads(id, true);
+        id
+    });
+    let shown = screen(&let_read, None, &rows)["text"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(asked.get(), 1);
+    assert!(shown.contains("(terminal)\n  │$ ls\n  │a.rs\n"), "{shown}");
+}
+
+#[test]
+fn the_menu_and_a_buffer_float_are_named_as_state_names_them() {
+    let mut editor = editor();
+    let id = editor.add_internal_buffer("*Pages*", Mode::Fundamental);
+    editor.set_internal_text(id, "a page's private words");
+    editor
+        .open_buffer_float(id, oso_core::frame::FloatPlace::CompletionPlace { rows: 4 })
+        .unwrap();
+    let none = |_, _| None;
+    let shown = screen(&editor, Some("Spaces"), &none)["text"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(
+        shown.contains("float: buffer \"*Pages*\", waiting"),
+        "{shown}"
+    );
+    assert!(shown.contains("menu: \"Spaces\""), "{shown}");
+    assert!(!shown.contains("private words"), "{shown}");
+    let shown = text(&editor);
+    assert!(
+        shown.contains("float: buffer \"*Pages*\", rows "),
+        "{shown}"
+    );
+}
+
+/// Past its budget the text stops at a line's end and says it was cut.
+#[test]
+fn the_text_stops_at_its_budget() {
+    let editor = editor();
+    let none = |_, _| None;
+    let mut out = Out::new(120);
+    write(&editor, None, &none, &mut out);
+    assert!(out.truncated);
+    assert!(out.text.len() <= 120);
+    assert!(out.text.ends_with('\n'));
+    let whole = screen(&editor, None, &none);
+    assert_eq!(whole["truncated"], false);
+}

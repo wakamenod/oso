@@ -13,7 +13,6 @@ use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use oso_core::buffer::Buffer;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, PixelGrid, PixelRect};
 use oso_render::{Capture, CaptureError, Image, Layer, Pane, PaneRows};
@@ -21,8 +20,7 @@ use serde_json::{Value, json};
 
 use super::png;
 use super::server::Reply;
-use super::state::unreadable;
-use super::text;
+use super::sight::{self, Kind, Seen};
 
 /// The longest side of a picture, in its pixels: a larger window is scaled down.
 pub const MAX_SIDE: u32 = 1280;
@@ -154,13 +152,17 @@ pub struct Plan {
     pub windows: Vec<Listed>,
 }
 
-/// Why a window showing `buffer` is not drawn, if it is not: a web page's never is, and any
-/// other only where `text` would give its buffer (ADR 0259).
-fn refusal(buffer: &Buffer) -> Option<&'static str> {
-    if buffer.is_page() {
-        return Some(PAGE);
+/// Why a window the agent may not see is not drawn: a web page's with [`PAGE`], any other with
+/// `text`'s reason, the rule being [`sight`]'s (ADR 0259, ADR 0294). `None` for one that is
+/// drawn, and for one left out.
+fn refusal(seen: Seen) -> Option<&'static str> {
+    match seen {
+        Seen::Withheld {
+            kind: Kind::Page, ..
+        } => Some(PAGE),
+        Seen::Withheld { why, .. } => Some(why),
+        Seen::Read | Seen::LeftOut => None,
     }
-    text::refusal(buffer)
 }
 
 /// What a picture of `editor`'s frame copies and shows, its cells on `grid` and its surface
@@ -181,14 +183,14 @@ pub fn plan(
         let Some(shown) = editor.window_by_id(*id) else {
             continue;
         };
-        let buffer = editor.shown(shown);
+        let seen = sight::window(shown, editor.shown(shown));
         // A docked window of a buffer withheld is left out, as the state leaves it out: its
         // size says how much the person wrote (ADR 0170).
-        if shown.docked().is_some() && unreadable(buffer) {
+        if seen == Seen::LeftOut {
             continue;
         }
         let area = Rect::of(grid.rect(regions.area()), surface);
-        let why = refusal(buffer);
+        let why = refusal(seen);
         windows.push((
             Listed {
                 window: id.get(),
