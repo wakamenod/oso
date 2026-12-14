@@ -26,7 +26,7 @@ use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 
 use super::super::super::git_agent::echo;
 use super::super::super::git_status::{has, rows_until};
-use super::super::super::harness::{App, emergency_dir};
+use super::super::super::harness::{App, emergency_dir, ignore_state};
 use super::super::super::spaces::{PrivateRoot, list, switch_space, trust_restricted};
 use super::super::super::worktrees::{asks, keys};
 use super::switch::{args, flag, flow, screen, switch_back};
@@ -282,6 +282,7 @@ fn a_repository_trusted_while_a_native_orchestrator_runs_is_given_by_a_resume_wi
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_reviews_question_resumes_a_stopped_native_orchestrator_and_goes_once_it_runs() {
     let (flow, _root, _) = seeded("native-space-ask");
+    ignore_state(&flow.project);
     for args in [
         &["add", "-A"][..],
         &[

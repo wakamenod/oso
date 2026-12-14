@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::git_status::{has, rows_until};
-use super::harness::App;
+use super::harness::{App, ignore_state};
 use super::review::rows;
 use super::session_tools::{Bridge, run_in};
 use super::typing;
@@ -108,6 +108,7 @@ pub(super) fn hosted(flow: &Flow) -> (App, Bridge) {
         flow.git(&flow.repo, &["config", name, value]);
     }
     fs::write(flow.repo.join("README.md"), "# e2e\nchanged\n").unwrap();
+    ignore_state(&flow.repo);
     let (mut app, _) = flow.start();
     app.send_keys("C-c a c");
     let run = run_in(flow, &flow.repo);
