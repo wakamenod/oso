@@ -1,7 +1,8 @@
 //! The rustfmt fixed point (ADR 0115): reindenting every line of every `.rs` file in this
 //! repository by Rust's rules changes no line, apart from the few shapes the rules do not
-//! cover, listed in [`NOT_COVERED`] with the reason for each. It shares the files out on a
-//! few threads, so that it runs with the other tests and does not hold up their end.
+//! cover, listed in [`NOT_COVERED`] with the reason for each. oso's copies of third-party
+//! crates in `patches/` keep their own formatting and are left out. It shares the files out on
+//! a few threads, so that it runs with the other tests and does not hold up their end.
 //!
 //! Must not depend on: `buffer` or `editor`. It reads only files under the repository's
 //! root, follows no link, and runs nothing.
@@ -102,6 +103,9 @@ fn reindenting_this_repository_changes_nothing() {
     let root = root();
     let mut files = Vec::new();
     rust_files(&root, &mut files);
+    // oso's copies of third-party crates keep their own formatting (`patches/README.md`).
+    let patches = root.join("patches");
+    files.retain(|path| !path.starts_with(&patches));
     files.sort();
     assert!(files.len() > 100, "found only {} files", files.len());
     // The files are shared out on a few threads, each taking the next one not yet taken,
