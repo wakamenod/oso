@@ -9,6 +9,7 @@
 use oso_core::frame::PixelRect;
 use oso_render::{Capture, CaptureError, Pane, RenderState};
 
+use super::tiled::Looks;
 use super::{App, Cells, View, statuses_into, with_frame};
 
 impl View {
@@ -75,8 +76,10 @@ impl App {
             return Err(NotCaptured::NoWindow);
         }
         let cells = &mut Cells::default();
-        // Marks as the window draws them (ADR 0231); the flash's beat is left out.
-        cells.looks.marks_as_text = !self.configuration.marks_as_images();
+        // The looks the window's frame has: its marks (ADR 0231), cards, edges and dimming (ADR
+        // 0298). The flash's beat is left out, and the window is taken as focused, so a capture
+        // is the same whether it has the focus or not (ADR 0260).
+        cells.looks = Looks::of(&self.configuration, None, true);
         // What a web page's window shows, as the window's frame has it (ADR 0206, B3c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         {

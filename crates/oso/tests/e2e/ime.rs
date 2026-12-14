@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 
-use super::harness::{App, FAKE_SECRET, Scratch};
+use super::harness::{App, FAKE_SECRET, Scratch, window_px};
 use super::{assert_visible_row, cursor};
 
 fn ime(app: &mut App, params: Value) -> Result<Value, String> {
@@ -30,7 +30,13 @@ fn a_preedit_draws_in_the_window_and_a_commit_is_one_undo_step() {
     let state = app.wait_for("a cursor area", |state| !state["ime"]["area"].is_null());
     assert_eq!(state["ime"]["allowed"], true);
     assert_eq!(state["ime"]["composing"], false);
-    let before = app.screenshot().foreground().expect("the cursor is drawn");
+    // The window's cells, inside its card's edge (ADR 0298).
+    let (columns, rows) = window_px(&state);
+    let text = |app: &mut App| {
+        app.screenshot()
+            .foreground_in(columns.clone(), rows.clone())
+    };
+    let before = text(&mut app).expect("the cursor is drawn");
     // The cell goes to the OS when a key moves the cursor, before any frame, so that
     // a composition the next key starts opens its candidate window there.
     let top = state["ime"]["area"]["y"].as_f64().unwrap();
@@ -50,7 +56,7 @@ fn a_preedit_draws_in_the_window_and_a_commit_is_one_undo_step() {
         "a preedit is in no buffer"
     );
     // The underline at least, and the kana where text draws, push the box right.
-    let composing = app.screenshot().foreground().expect("the cursor is drawn");
+    let composing = text(&mut app).expect("the cursor is drawn");
     assert!(
         composing.pixels > before.pixels && composing.width > before.width,
         "{composing:?} against {before:?}"

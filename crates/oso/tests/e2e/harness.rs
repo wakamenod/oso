@@ -1324,6 +1324,29 @@ fn helper_is_ready(pid: u32) -> bool {
     .is_ok_and(|said| said.contains("=true"))
 }
 
+/// Where the selected window's cells are on the surface in `state`, in physical pixels: its
+/// columns and its rows, from the grid's origin and cell (ADR 0246). A card's edge lies outside
+/// them, the padding away (ADR 0298), so what is drawn there is the window's own.
+pub fn window_px(state: &Value) -> (std::ops::Range<u32>, std::ops::Range<u32>) {
+    let windows = state["windows"].as_array().expect("windows are listed");
+    let window = (windows.iter())
+        .find(|window| window["selected"] == true)
+        .unwrap_or(&windows[0]);
+    let grid = &state["grid"];
+    let at = |key: &str, axis: usize| grid[key][axis].as_f64().expect("the grid's pixels");
+    let area = &window["area"];
+    let cells = |key: &str| area[key].as_f64().expect("a window's area");
+    // Whole pixels: the origin's and a cell's are whole on the surface.
+    let px = |axis: usize, start: f64, length: f64| {
+        let (origin, cell) = (at("origin", axis), at("cell", axis));
+        (origin + start * cell) as u32..(origin + (start + length) * cell) as u32
+    };
+    (
+        px(0, cells("column"), cells("columns")),
+        px(1, cells("row"), cells("rows")),
+    )
+}
+
 /// Whether a process with this ID exists, as `ps` sees it.
 pub fn process_exists(pid: u32) -> bool {
     let ps = Executable::from_path("ps", None).expect("ps is on PATH");

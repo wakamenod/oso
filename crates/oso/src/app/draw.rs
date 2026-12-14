@@ -492,13 +492,8 @@ impl App {
         let rendering = Instant::now();
         let render_state = &mut view.render_state;
         let cells = &mut view.cells;
-        cells.looks = tiled::Looks {
-            flash: self.flash.strength(Instant::now()),
-            marks_as_text: !self.configuration.marks_as_images(),
-            inactive_dim: self.configuration.inactive_dim(),
-            pane_cards: self.configuration.pane_cards(),
-            focused: self.terminals.focused,
-        };
+        let flash = self.flash.strength(Instant::now());
+        cells.looks = tiled::Looks::of(&self.configuration, flash, self.terminals.focused);
         let result = match acquired {
             Some(Ok(Acquired::Ready(drawable))) => {
                 let open_menu = self.dispatcher.menu();
