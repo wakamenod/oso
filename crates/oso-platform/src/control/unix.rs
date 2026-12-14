@@ -439,6 +439,14 @@ impl ControlStream {
         let _ = self.0.shutdown(std::net::Shutdown::Both);
     }
 
+    /// Ends this side's writing, for every handle to it: the other end reads the end, and
+    /// reads here go on as before, their timeout kept. A shutdown of both halves clears this
+    /// end's read timeout on macOS, and a read already waiting may then miss the end and wait
+    /// with none (ADR 0312, "Reading a connection").
+    pub fn shutdown_write(&self) {
+        let _ = self.0.shutdown(std::net::Shutdown::Write);
+    }
+
     /// Limits how long a read may block. `None` blocks indefinitely. A connection the other
     /// end has closed takes any timeout: no read on it blocks.
     pub fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
