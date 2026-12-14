@@ -1,0 +1,404 @@
+//! The text of a call's questions float (ADR 0310): each question, then a row per option, its
+//! `Other…` row, and the `Send` row, which a call of one single-choice question has none of. Its
+//! title and keys are on the float's edges (ADR 0315), never in this text.
+//!
+//! Must not depend on: the app or the UI; plain functions over the picks, what the float says
+//! and its width.
+//!
+//! - Column 0 holds `›` on the row the mark is on, and nothing else. Oso's marks come next: a
+//!   question's rows start with a blank, an option's with its box (`☑`/`☐` where several may be
+//!   taken, `●`/`○` where one) and its number, `Other`'s with `✎` and `Send`'s with `↵`.
+//! - Claude's text is only after them, wrapped in line with its first column, whole: what would
+//!   break or turn a row escaped, and a line's start that would join oso's mark or read as one on
+//!   `◌`. A header and a description are dim.
+//! - An option's description stands beside its label, the question's labels lined up, where
+//!   they are short and the row has room; under the label otherwise.
+//! - The person's own words stand on their `Other` row, escaped as Claude's are.
+
+#[cfg(test)]
+mod fuzz_tests;
+#[cfg(test)]
+mod tests;
+
+use std::borrow::Cow;
+use std::ops::Range;
+
+use oso_core::display_map::text_clusters;
+use oso_core::minibuffer::cells_of;
+
+use super::body::{BASE, joins};
+use super::choices::{escape, escaped, osos};
+use super::picks::{Picks, Spot};
+use crate::sessions::native::render::{Face, Rendered};
+
+/// What stands before the row the mark is on, in oso's face.
+pub const MARK: &str = "›";
+/// What says that several of a question's options may be taken.
+const SEVERAL: &str = "(several may be taken)";
+/// What the `Other` row says while it holds no words.
+const OTHER: &str = "Other…";
+/// The cells between a label and its description, and before oso's words at a row's right.
+const GAP: usize = 2;
+/// The widest label a description stands beside.
+const LABEL_MOST: usize = 24;
+/// The fewest cells a description beside its label has.
+const DESCRIPTION_LEAST: usize = 20;
+/// The marks oso puts in front of a row, which Claude's text may not start as.
+const OSOS: &[char] = &['›', '☑', '☐', '●', '○', '✎', '↵'];
+
+/// What the float says beside the picks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Says {
+    /// Some question's rows have not been in view yet: the float scrolls.
+    pub unread: bool,
+}
+
+/// What a row of the float is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Row {
+    /// The header and text of this question.
+    Question(usize),
+    /// A spot the mark goes to.
+    Spot(Spot),
+}
+
+/// The float's text and faces, its rows apart by a line break, and what each row is of.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Float {
+    pub shown: Rendered,
+    pub rows: Vec<Row>,
+}
+
+impl Float {
+    /// The first row of `spot`.
+    pub fn row_of(&self, spot: Spot) -> Option<usize> {
+        self.rows.iter().position(|&row| row == Row::Spot(spot))
+    }
+
+    /// The spot of `row`, or of the spot it is a row of: none on a question's text.
+    pub fn spot_at(&self, row: usize) -> Option<Spot> {
+        match self.rows.get(row)? {
+            Row::Spot(spot) => Some(*spot),
+            Row::Question(_) => None,
+        }
+    }
+
+    /// The rows of `question`: its text, its options and its `Other` row.
+    pub fn rows_of(&self, question: usize) -> Range<usize> {
+        let of = |row: &Row| match row {
+            Row::Question(at) => *at == question,
+            Row::Spot(spot) => spot.question() == Some(question),
+        };
+        let start = self.rows.iter().position(of).unwrap_or(0);
+        let end = self.rows.iter().rposition(of).map_or(start, |at| at + 1);
+        start..end
+    }
+}
+
+/// A run of text and its face, and whether it is Claude's or the person's, which is escaped.
+#[derive(Clone, Copy)]
+struct Run<'a> {
+    text: &'a str,
+    face: Option<Face>,
+    theirs: bool,
+}
+
+impl<'a> Run<'a> {
+    fn theirs(text: &'a str, face: Option<Face>) -> Self {
+        Self {
+            text,
+            face,
+            theirs: true,
+        }
+    }
+
+    fn osos(text: &'a str) -> Self {
+        Self {
+            text,
+            face: Some(Face::Prompt),
+            theirs: false,
+        }
+    }
+}
+
+/// A cluster as a row shows it: its text, its face, its cells and whether it is a space.
+#[derive(Clone)]
+struct Piece {
+    text: String,
+    face: Option<Face>,
+    cells: usize,
+    space: bool,
+}
+
+/// The rows of `runs`, each a row's pieces: the first row after `first` cells, the others after
+/// `rest`, none past `width`. Rows break after a space where one is, else before any cluster, and
+/// at each line break; the space a row breaks at goes. A row has room for a cluster at least.
+fn wrap(runs: &[Run<'_>], first: usize, rest: usize, width: usize) -> Vec<Vec<Piece>> {
+    let mut rows: Vec<Vec<Piece>> = vec![Vec::new()];
+    let mut lead = first;
+    for run in runs {
+        for (at, line) in run.text.split('\n').enumerate() {
+            if at > 0 {
+                rows.push(Vec::new());
+                lead = rest;
+            }
+            for piece in pieces(line, *run) {
+                place(&mut rows, &mut lead, rest, width, piece);
+            }
+        }
+    }
+    rows
+}
+
+/// Puts `piece` on the last of `rows`, or breaks it first where it has no room.
+fn place(rows: &mut Vec<Vec<Piece>>, lead: &mut usize, rest: usize, width: usize, piece: Piece) {
+    loop {
+        let row = rows.last_mut().expect("a row at least");
+        let room = width.saturating_sub(*lead).max(1);
+        if row.is_empty() || cells(row) + piece.cells <= room {
+            row.push(piece);
+            return;
+        }
+        *lead = rest;
+        if piece.space {
+            rows.push(Vec::new());
+            return;
+        }
+        // What is after the row's last space goes on, and has none: it breaks before the piece
+        // next.
+        let tail = match row.iter().rposition(|piece| piece.space) {
+            Some(space) if space > 0 => row.split_off(space + 1),
+            _ => Vec::new(),
+        };
+        while row.last().is_some_and(|piece| piece.space) {
+            row.pop();
+        }
+        rows.push(tail);
+    }
+}
+
+/// `line`'s clusters as pieces: escaped where `run` is someone else's and a cluster would break or
+/// turn the row, and on `◌` where its start would join oso's mark or read as one.
+fn pieces(line: &str, run: Run<'_>) -> Vec<Piece> {
+    let mut out = Vec::new();
+    // On its base, measured with it, as marks join it on screen.
+    let line = match run.theirs && (joins(line) || osos(line) || line.starts_with(OSOS)) {
+        true => Cow::Owned(format!("{BASE}{line}")),
+        false => Cow::Borrowed(line),
+    };
+    // The cluster before was an escape, whose letters are oso's.
+    let mut after_escape = false;
+    for cluster in text_clusters(&line, 0) {
+        let escapes = run.theirs && cluster.text.chars().any(escaped);
+        let text = match escapes {
+            true => {
+                let mut text = String::new();
+                cluster.text.chars().for_each(|c| escape(&mut text, c));
+                text
+            }
+            // Marks on their own base, as they would join the escape's letters.
+            false if after_escape && joins(cluster.text) => format!("{BASE}{}", cluster.text),
+            false => cluster.text.to_owned(),
+        };
+        after_escape = escapes;
+        let cells = match escapes || text.len() != cluster.text.len() {
+            true => cells_of(&text),
+            false => cluster.cells,
+        };
+        out.push(Piece {
+            space: cluster.text == " ",
+            text,
+            face: run.face,
+            cells,
+        });
+    }
+    out
+}
+
+/// The cells of `row`.
+fn cells(row: &[Piece]) -> usize {
+    row.iter().map(|piece| piece.cells).sum()
+}
+
+/// The float as it is put together.
+struct Writer {
+    shown: Rendered,
+    rows: Vec<Row>,
+    width: usize,
+    mark: Spot,
+}
+
+impl Writer {
+    /// A new row of `of`, `›` before it if the mark is on it.
+    fn row(&mut self, of: Row) {
+        if !self.rows.is_empty() {
+            self.shown.put("\n", None);
+        }
+        let marked = self.rows.last() != Some(&of) && of == Row::Spot(self.mark);
+        self.shown
+            .put(if marked { MARK } else { " " }, Some(Face::Prompt));
+        self.rows.push(of);
+    }
+
+    fn put(&mut self, pieces: &[Piece]) {
+        for piece in pieces {
+            self.shown.put(&piece.text, piece.face);
+        }
+    }
+
+    /// `rows` after a lead already put on the first and `lead` spaces on each other, of `of`.
+    fn rows(&mut self, rows: &[Vec<Piece>], lead: usize, of: Row) {
+        for (at, pieces) in rows.iter().enumerate() {
+            if at > 0 {
+                self.row(of);
+                self.shown.put(&" ".repeat(lead - 1), None);
+            }
+            self.put(pieces);
+        }
+    }
+
+    fn question(&mut self, picks: &Picks, question: usize) {
+        let asked = &picks.asked()[question];
+        let of = Row::Question(question);
+        self.row(of);
+        let mut runs = Vec::new();
+        if !asked.header.is_empty() {
+            runs.push(Run::theirs(&asked.header, Some(Face::Dim)));
+            runs.push(Run::osos("  "));
+        }
+        runs.push(Run::theirs(&asked.question, None));
+        let mut rows = wrap(&runs, 1, 1, self.width);
+        if asked.multi {
+            let last = rows.last().map_or(0, |row| cells(row)) + 1;
+            let note = cells_of(SEVERAL);
+            match last + GAP + note <= self.width {
+                true => {
+                    let gap = self.width - last - note;
+                    let row = rows.last_mut().expect("a row at least");
+                    row.push(spaces(gap));
+                    row.extend(pieces(SEVERAL, Run::osos(SEVERAL)));
+                }
+                false => rows.extend(wrap(&[Run::osos(SEVERAL)], 1, 1, self.width)),
+            }
+        }
+        self.rows(&rows, 1, of);
+    }
+
+    fn options(&mut self, picks: &Picks, question: usize) {
+        let asked = &picks.asked()[question];
+        // Oso's lead: the mark's column, the box and the number.
+        let lead = 1 + cells_of(" ☑ 1 ");
+        let labels: Vec<usize> = (asked.options.iter())
+            .map(|(label, _)| one_row(label).unwrap_or(usize::MAX))
+            .collect();
+        let widest = labels.iter().copied().max().unwrap_or(0);
+        let beside = widest <= LABEL_MOST
+            && lead + widest + GAP + DESCRIPTION_LEAST <= self.width
+            && asked
+                .options
+                .iter()
+                .any(|(_, description)| !description.is_empty());
+        for (option, (label, description)) in asked.options.iter().enumerate() {
+            let of = Row::Spot(Spot::Option { question, option });
+            self.row(of);
+            let mark = match (asked.multi, picks.picked(question, option)) {
+                (true, true) => '☑',
+                (true, false) => '☐',
+                (false, true) => '●',
+                (false, false) => '○',
+            };
+            self.shown
+                .put(&format!(" {mark} {} ", option + 1), Some(Face::Prompt));
+            let rows = wrap(&[Run::theirs(label, None)], lead, lead, self.width);
+            self.rows(&rows, lead, of);
+            if description.is_empty() {
+                continue;
+            }
+            let description = [Run::theirs(description, Some(Face::Dim))];
+            match beside {
+                true => {
+                    let column = lead + widest + GAP;
+                    self.shown
+                        .put(&" ".repeat(column - lead - labels[option]), None);
+                    let rows = wrap(&description, column, column, self.width);
+                    self.rows(&rows, column, of);
+                }
+                false => {
+                    self.row(of);
+                    self.shown.put(&" ".repeat(lead - 1), None);
+                    let rows = wrap(&description, lead, lead, self.width);
+                    self.rows(&rows, lead, of);
+                }
+            }
+        }
+        let of = Row::Spot(Spot::Other(question));
+        self.row(of);
+        self.shown.put(" ✎   ", Some(Face::Prompt));
+        match picks.own(question) {
+            Some(own) => {
+                let rows = wrap(&[Run::theirs(own, None)], lead, lead, self.width);
+                self.rows(&rows, lead, of);
+            }
+            None => self.shown.put(OTHER, Some(Face::Dim)),
+        }
+    }
+
+    fn send(&mut self, picks: &Picks, says: Says) {
+        self.row(Row::Spot(Spot::Send));
+        let count = picks.asked().len();
+        let answered = picks.answered_count();
+        let words = match (says.unread, answered == count) {
+            (true, _) => "Send · scroll to read all".to_owned(),
+            (false, true) if count == 1 => "Send 1 answer".to_owned(),
+            (false, true) => format!("Send {count} answers"),
+            (false, false) => format!("Send · {answered} of {count} answered"),
+        };
+        self.shown.put(" ↵ ", Some(Face::Prompt));
+        let lead = 1 + cells_of(" ↵ ");
+        let rows = wrap(&[Run::osos(&words)], lead, lead, self.width);
+        self.rows(&rows, lead, Row::Spot(Spot::Send));
+    }
+}
+
+/// The cells `text` takes as one row, if it has no line break.
+fn one_row(text: &str) -> Option<usize> {
+    if text.contains('\n') {
+        return None;
+    }
+    Some(
+        pieces(text, Run::theirs(text, None))
+            .iter()
+            .map(|p| p.cells)
+            .sum(),
+    )
+}
+
+fn spaces(count: usize) -> Piece {
+    Piece {
+        text: " ".repeat(count),
+        face: None,
+        cells: count,
+        space: false,
+    }
+}
+
+/// The float of `picks`, `width` cells wide.
+pub fn float(picks: &Picks, says: Says, width: usize) -> Float {
+    let mut writer = Writer {
+        shown: Rendered::default(),
+        rows: Vec::new(),
+        width,
+        mark: picks.spot(),
+    };
+    for question in 0..picks.asked().len() {
+        writer.question(picks, question);
+        writer.options(picks, question);
+    }
+    if !picks.sends_on_pick() {
+        writer.send(picks, says);
+    }
+    Float {
+        shown: writer.shown,
+        rows: writer.rows,
+    }
+}

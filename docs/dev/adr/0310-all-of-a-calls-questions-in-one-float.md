@@ -1,7 +1,9 @@
 # 0310. All of a call's questions in one float
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): Q1 (a), Q2 (a), Q3 (b),
-  Q4 (a) as the author worded it, Q5 (a); and the trust-model change to ADR 0182's gate.
+  Q4 (a) as the author worded it, Q5 (a); and the trust-model change to ADR 0182's gate; the
+  float's title and keys on its edges (ADR 0315), chosen by the orchestrator on the author's
+  delegation, 2026-12-15.
 - Date: 2026-12-13
 
 ## Context
@@ -217,6 +219,19 @@ then no Send row, for `RET` and a digit alike (`lisp/agents/romacs-agent-ask.el:
 - **e2e** with the fake `claude`'s `AskUserQuestion` (CI or `just e2e-remote`): `C-c C-j`, picks,
   `Other` with typed text, a send refused then accepted. The reply's answers are read from the
   fake's stdin.
+
+## As built
+
+1. **The float's text** (2026-12-15): `request/picks.rs` keeps the picks and `request/float.rs`
+   writes the text. A request's title and keys are on its float's edges (ADR 0315, "Content",
+   step 5), so the top edge holds `Claude asks 2 questions` and the source chip `◆ Claude NAME`,
+   and the bottom edge the keys. The text holds the questions, their options, their `Other…`
+   rows and the `↵ Send` row, which `RET` takes, with no title or keys row. This was chosen by
+   the orchestrator on the author's delegation, 2026-12-15: the sketch above had them as rows
+   inside. The `Send` row says `Send 2 answers`, `Send · 1 of 2 answered` or
+   `Send · scroll to read all`. A description stands beside its label, the question's labels
+   lined up, where each label is one row of at most 24 cells and the description has 20 cells;
+   under the label otherwise.
 
 ## Consequences
 

@@ -12,11 +12,23 @@
 //! - `reading`: what of the body was shown long enough, as ranges of its bytes.
 //! - `questions`: a question's blocks, its answers as the person gives them, and the history of
 //!   their own; `choices`: the text of the dock its options are taken in.
+//! - `picks` and `float`: a call's questions answered together, and the text of their float
+//!   (ADR 0310).
 
 pub mod body;
 pub mod choices;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the float is shown once the dock goes (ADR 0310)")
+)]
+pub mod float;
 pub mod input;
 pub mod line;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the float is shown once the dock goes (ADR 0310)")
+)]
+pub mod picks;
 pub mod questions;
 pub mod reading;
 mod title;

@@ -1,0 +1,271 @@
+//! The questions float's text (ADR 0310): the sketch at 80 columns, descriptions beside their
+//! labels or under them and wrapped at 60, the `Send` row's words, own words on their `Other` row,
+//! and Claude's text that would read as oso's on `◌`.
+//!
+//! Must not depend on: the app; the tests give the picks and the width.
+
+use super::{Float, Row, Says, float};
+use crate::sessions::native::render::Face;
+use crate::sessions::native::request::picks::{Picks, Spot};
+use crate::sessions::native::wire::card::Asked;
+use oso_core::minibuffer::cells_of;
+
+fn asked(header: &str, question: &str, options: &[(&str, &str)], multi: bool) -> Asked {
+    Asked {
+        question: question.to_owned(),
+        header: header.to_owned(),
+        options: (options.iter())
+            .map(|(label, description)| ((*label).to_owned(), (*description).to_owned()))
+            .collect(),
+        multi,
+    }
+}
+
+/// The sketch's call: platforms (several), then a toolchain (one).
+fn ci() -> Picks {
+    Picks::new(vec![
+        asked(
+            "Platforms",
+            "Which platforms should CI run on?",
+            &[
+                ("Linux", "The cheapest runner; every push."),
+                ("macOS", "Needed for the GUI tests."),
+                ("Windows", "Slow to start; nightly only."),
+            ],
+            true,
+        ),
+        asked(
+            "Toolchain",
+            "Which Rust toolchain?",
+            &[
+                ("stable", "What oso builds with."),
+                ("beta", "Catches breakage early."),
+            ],
+            false,
+        ),
+    ])
+}
+
+fn text(float: &Float) -> &str {
+    &float.shown.text
+}
+
+#[test]
+fn the_sketch_at_80_columns() {
+    let mut picks = ci();
+    picks.pick(1);
+    picks.pick(2);
+    picks.jump(1);
+    picks.pick(2);
+    let shown = float(&picks, Says::default(), 80);
+    assert_eq!(
+        text(&shown),
+        concat!(
+            " Platforms  Which platforms should CI run on?             (several may be taken)\n",
+            "  ☑ 1 Linux    The cheapest runner; every push.\n",
+            "  ☑ 2 macOS    Needed for the GUI tests.\n",
+            "  ☐ 3 Windows  Slow to start; nightly only.\n",
+            "  ✎   Other…\n",
+            " Toolchain  Which Rust toolchain?\n",
+            "  ○ 1 stable  What oso builds with.\n",
+            "› ● 2 beta    Catches breakage early.\n",
+            "  ✎   Other…\n",
+            "  ↵ Send 2 answers",
+        )
+    );
+    assert_eq!(shown.rows.len(), 10);
+    assert_eq!(shown.rows[0], Row::Question(0));
+    assert_eq!(shown.row_of(Spot::Send), Some(9));
+    assert_eq!(shown.rows_of(0), 0..5);
+    assert_eq!(shown.rows_of(1), 5..9);
+}
+
+#[test]
+fn no_row_is_wider_than_the_float() {
+    let picks = ci();
+    for width in [12, 30, 44, 60, 80] {
+        let shown = float(&picks, Says::default(), width);
+        for line in text(&shown).lines() {
+            assert!(cells_of(line) <= width, "{width}: {line:?}");
+        }
+        assert_eq!(text(&shown).lines().count(), shown.rows.len(), "{width}");
+    }
+}
+
+#[test]
+fn at_60_columns_long_descriptions_wrap_in_line_with_their_column() {
+    let picks = Picks::new(vec![asked(
+        "Scope",
+        "Which crates should I test before I open the pull request for this change?",
+        &[
+            (
+                "oso-core",
+                "The editor's core: buffers, windows and commands, all of which the change touches.",
+            ),
+            ("oso-render", "Only if the frame's drawing changed."),
+        ],
+        true,
+    )]);
+    let shown = float(&picks, Says::default(), 60);
+    assert_eq!(
+        text(&shown),
+        concat!(
+            " Scope  Which crates should I test before I open the pull\n",
+            " request for this change?             (several may be taken)\n",
+            "› ☐ 1 oso-core    The editor's core: buffers, windows and\n",
+            "                  commands, all of which the change touches.\n",
+            "  ☐ 2 oso-render  Only if the frame's drawing changed.\n",
+            "  ✎   Other…\n",
+            "  ↵ Send · 0 of 1 answered",
+        )
+    );
+    assert_eq!(
+        shown.rows[3],
+        Row::Spot(Spot::Option {
+            question: 0,
+            option: 0
+        })
+    );
+    assert_eq!(
+        shown.spot_at(3),
+        Some(Spot::Option {
+            question: 0,
+            option: 0
+        })
+    );
+    assert_eq!(shown.spot_at(1), None);
+}
+
+#[test]
+fn long_labels_put_their_descriptions_under_them() {
+    let picks = Picks::new(vec![asked(
+        "",
+        "How?",
+        &[
+            ("Rewrite the whole module from scratch", "Slow."),
+            ("Patch", "Fast."),
+        ],
+        false,
+    )]);
+    let shown = float(&picks, Says::default(), 40);
+    assert_eq!(
+        text(&shown),
+        concat!(
+            " How?\n",
+            "› ○ 1 Rewrite the whole module from\n",
+            "      scratch\n",
+            "      Slow.\n",
+            "  ○ 2 Patch\n",
+            "      Fast.\n",
+            "  ✎   Other…",
+        )
+    );
+}
+
+#[test]
+fn one_single_choice_question_has_no_send_row() {
+    let picks = Picks::new(vec![asked("", "Which?", &[("A", ""), ("B", "")], false)]);
+    let shown = float(&picks, Says::default(), 40);
+    assert_eq!(text(&shown), " Which?\n› ○ 1 A\n  ○ 2 B\n  ✎   Other…");
+    assert_eq!(shown.row_of(Spot::Send), None);
+}
+
+#[test]
+fn the_send_row_says_what_is_left() {
+    let mut picks = ci();
+    let last = |picks: &Picks, says| {
+        let shown = float(picks, says, 80);
+        text(&shown).lines().last().unwrap().to_owned()
+    };
+    assert_eq!(last(&picks, Says::default()), "  ↵ Send · 0 of 2 answered");
+    picks.pick(3);
+    assert_eq!(last(&picks, Says::default()), "  ↵ Send · 1 of 2 answered");
+    picks.jump(1);
+    picks.pick(1);
+    assert_eq!(last(&picks, Says::default()), "  ↵ Send 2 answers");
+    assert_eq!(
+        last(&picks, Says { unread: true }),
+        "  ↵ Send · scroll to read all"
+    );
+    let one = Picks::new(vec![asked("", "Which?", &[("A", "")], true)]);
+    let mut one = one;
+    one.pick(1);
+    assert_eq!(last(&one, Says::default()), "  ↵ Send 1 answer");
+}
+
+#[test]
+fn own_words_stand_on_their_other_row_and_the_mark_follows_the_spot() {
+    let mut picks = ci();
+    picks.pick(1);
+    picks.set_own(0, "Linux and\nFreeBSD");
+    picks.move_spot(3);
+    assert_eq!(picks.spot(), Spot::Other(0));
+    let shown = float(&picks, Says::default(), 80);
+    let lines: Vec<&str> = text(&shown).lines().collect();
+    assert_eq!(lines[1], "  ☐ 1 Linux    The cheapest runner; every push.");
+    assert_eq!(lines[4], "› ✎   Linux and");
+    assert_eq!(lines[5], "      FreeBSD");
+    assert_eq!(shown.rows[5], Row::Spot(Spot::Other(0)));
+    assert_eq!(text(&shown).matches('›').count(), 1);
+}
+
+#[test]
+fn claudes_text_that_would_read_as_osos_is_on_the_base() {
+    let picks = Picks::new(vec![asked(
+        "☑ 1",
+        "› ↵ Send\n✎ Other",
+        &[
+            ("● 2 yes", "☐ no\n[x] marked"),
+            ("\u{301}tail\tx\u{202e}", ""),
+        ],
+        true,
+    )]);
+    let shown = float(&picks, Says::default(), 80);
+    let lines: Vec<&str> = text(&shown).lines().collect();
+    assert_eq!(lines[0], " ◌☑ 1  ◌› ↵ Send");
+    assert_eq!(
+        lines[1],
+        " ◌✎ Other                                                 (several may be taken)"
+    );
+    assert!(lines[2].starts_with("› ☐ 1 ◌● 2 yes"), "{}", lines[2]);
+    assert!(lines[3].ends_with("◌[x] marked"), "{}", lines[3]);
+    assert_eq!(lines[4], "  ☐ 2 ◌\u{301}tail\\tx\\u{202e}");
+    // Only oso's marks stand in the first columns.
+    for line in &lines {
+        let lead: String = line.chars().take(2).collect();
+        assert!(
+            matches!(&lead[..], "› " | "  " | " ◌" | " P" | " T"),
+            "{line:?}"
+        );
+    }
+}
+
+#[test]
+fn faces_keep_osos_marks_apart_from_claudes_text() {
+    let picks = ci();
+    let shown = float(&picks, Says::default(), 80);
+    let face_of = |needle: &str| {
+        let at = text(&shown).find(needle).unwrap();
+        (shown.shown.faces.iter())
+            .find(|(range, _)| range.contains(&at))
+            .map(|(_, face)| *face)
+    };
+    assert_eq!(face_of("Platforms"), Some(Face::Dim));
+    assert_eq!(face_of("Which platforms"), None);
+    assert_eq!(face_of("☐ 1"), Some(Face::Prompt));
+    assert_eq!(face_of("Linux"), None);
+    assert_eq!(face_of("The cheapest"), Some(Face::Dim));
+    assert_eq!(face_of("(several"), Some(Face::Prompt));
+    assert_eq!(face_of("Other…"), Some(Face::Dim));
+    assert_eq!(face_of("↵ Send"), Some(Face::Prompt));
+}
+
+#[test]
+fn a_float_narrower_than_its_marks_still_shows_every_spot() {
+    let picks = ci();
+    let shown = float(&picks, Says::default(), 4);
+    for spot in picks.spots() {
+        assert!(shown.row_of(spot).is_some(), "{spot:?}");
+    }
+    assert_eq!(text(&shown).lines().count(), shown.rows.len());
+}
