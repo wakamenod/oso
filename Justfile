@@ -812,7 +812,7 @@ release-safety:
 
     # The browser (ADR 0206) is in no build without oso's `browser` feature. Building the whole
     # workspace builds oso-browser too, and must not turn its feature or oso-platform's on for
-    # oso through Cargo's unification, nor link the Security framework that checks CEF.
+    # oso through Cargo's unification, nor bring in the keychain, which only the browser reads.
     browser_feature='^oso-(browser|platform) v.*\[([^]]*,)?browser(,[^]]*)?\]$'
     browser_tree=$(tree --features oso/browser)
     grep -Eq "$browser_feature" <<<"$browser_tree" \
@@ -821,12 +821,16 @@ release-safety:
         echo "error: the release build enables the browser's feature (above)"; fail=1
     fi
     if [ "$(uname -s)" = Darwin ]; then
-        browser_links=$(otool -L "$(oso_bin -p oso --features browser)")
-        grep -q '/Security\.framework/' <<<"$browser_links" \
-            || { echo "error: the browser build links no Security framework; fix this check"; exit 1; }
-        release_links=$(otool -L "$release_bin")
-        if grep -q '/Security\.framework/' <<<"$release_links"; then
-            echo "error: the release binary links the Security framework, which only the browser needs"
+        # Every macOS build links the Security framework, as oso-platform's `signature` is in
+        # each (ADR 0312, step 1). The keychain, which reads a dist's token, is the browser's
+        # alone: the release binary imports none of it.
+        keychain='^_SecItemCopyMatching$'
+        browser_imports=$(nm -u "$(oso_bin -p oso --features browser)")
+        grep -Eq "$keychain" <<<"$browser_imports" \
+            || { echo "error: the browser build imports no keychain function; fix this check"; exit 1; }
+        release_imports=$(nm -u "$release_bin")
+        if grep -Eq "$keychain" <<<"$release_imports"; then
+            echo "error: the release binary imports the keychain, which only the browser reads"
             fail=1
         fi
         # With the browser, as without: a dev build has the dev markers, and a release build
