@@ -936,6 +936,19 @@ pub fn emergency_dir(cwd: &Path) -> PathBuf {
     cwd.join("state").join("emergency")
 }
 
+/// Has git leave out the state an instance running in `repo` keeps there, which a person's
+/// repository never holds, so that a review or a status of `repo` shows only what the flow
+/// changed: a review lists a folder before the files beside it (ADR 0122), and `state/` would
+/// come first. Call it before the flow adds the repository's files.
+pub fn ignore_state(repo: &Path) {
+    let info = repo.join(".git").join("info");
+    fs::create_dir_all(&info).unwrap();
+    let mut exclude = (fs::OpenOptions::new().create(true).append(true))
+        .open(info.join("exclude"))
+        .unwrap();
+    exclude.write_all(b"/state/\n").unwrap();
+}
+
 /// The process of an instance and its log, whether or not it has been reached. One that
 /// another instance started with `oso-restart` is not the harness's child (ADR 0133).
 struct Process {

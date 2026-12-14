@@ -12,7 +12,7 @@ use std::path::Path;
 
 use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 
-use super::super::super::harness::App;
+use super::super::super::harness::{App, ignore_state};
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::{asks, keys};
 use super::compose::COMPOSE_FAKE;
@@ -84,6 +84,7 @@ fn started() -> (Flow, App) {
     let init = r#"{"type":"system","subtype":"init","cwd":"/w","session_id":"s","model":"m"}"#;
     flow.scratch
         .write("stream.jsonl", format!("{init}\n").as_bytes());
+    ignore_state(&flow.project);
     git(&flow.project, &["add", "notes.md"]);
     git(
         &flow.project,
