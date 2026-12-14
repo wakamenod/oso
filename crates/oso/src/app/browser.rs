@@ -46,6 +46,7 @@ mod downloads;
 mod ending;
 mod extension_list;
 mod extensions;
+mod failures;
 mod favicons;
 mod file_page;
 mod find;
@@ -502,6 +503,7 @@ impl App {
                 self.retitle_visit(page);
             }
             Event::Loading { page, loading } => self.page_load_told(page, loading),
+            event @ Event::LoadFailed { .. } => self.page_load_failed(event),
             Event::Progress { page, percent } => self.page_progress(page, percent),
             Event::Answered { page, id, answer } => {
                 // A hint's answer, else a find's, else a page text's, else a leaving's, else a

@@ -51,8 +51,11 @@ pub(super) struct Page {
     /// What it was asked to open, then the address its main frame shows.
     address: String,
     title: String,
-    /// What ended its browser, or its renderer, if anything did.
+    /// What ended its browser, if anything did.
     ended: Option<String>,
+    /// Its renderer ended, or its main frame's load failed: its view hides until a later load
+    /// commits (ADR 0313).
+    pub(super) failure: Option<super::failures::Failure>,
     /// Since when it is shown in no window, while its browser is open.
     pub(super) hidden_since: Option<Instant>,
     /// Its browser was closed while hidden, past `[browser] hidden_pages`: it opens again when
@@ -108,6 +111,7 @@ impl Page {
             address,
             title,
             ended: None,
+            failure: None,
             hidden_since: None,
             discarded: false,
             loading: None,
@@ -278,7 +282,8 @@ impl App {
                     view.set_frame(x, y, width, height);
                     log::debug!("the browser's page {id:?} shows in {window:?} at {frame:?}");
                     if before.is_none() {
-                        view.set_hidden(false);
+                        // A page that cannot show stays hidden (ADR 0313).
+                        view.set_hidden(page.failure.is_some());
                         cef.set_hidden(id, false);
                     }
                     page.place = Some((window, frame));
@@ -440,6 +445,7 @@ impl App {
                 (refused, _) => refused,
             };
             page.loading = loading.then_some(0);
+            page.failure_loading(loading);
             if !loading {
                 page.shot.loaded();
             }
@@ -516,6 +522,7 @@ impl App {
                     page.address.clone_from(&address);
                     page.origin = origin;
                     page.changes += 1;
+                    page.failure_committed();
                     (page.buffer, page.withheld)
                 })
         };
@@ -543,19 +550,6 @@ impl App {
         }
         self.write_page_placeholders();
     }
-
-    /// `id`'s renderer ended, and why: the page stays, blank, and its buffer says so.
-    pub(super) fn page_renderer_gone(&mut self, id: PageId, why: &str) {
-        {
-            let mut engine = self.browser.engine.borrow_mut();
-            if let Some(page) = engine.pages.iter_mut().find(|page| page.id == Some(id)) {
-                page.ended = Some(format!("The page's renderer ended: {why}"));
-            }
-        }
-        self.editor
-            .message(format!("A page's renderer ended: {why}"));
-        self.write_page_placeholders();
-    }
 }
 
 /// What a page's buffer says: its title, its address without its user, how it goes, given what `state` says of
@@ -571,9 +565,9 @@ fn placeholder(page: &Page, state: Option<&str>, elsewhere: bool) -> String {
     }
     text.push_str(&address);
     text.push('\n');
-    let how = page
-        .ended
-        .as_deref()
+    let failed = page.failure.as_ref().map(super::failures::Failure::text);
+    let how = (failed.as_deref())
+        .or(page.ended.as_deref())
         .or(state)
         .or_else(|| {
             (page.id.is_none() && page.discarded)
@@ -643,6 +637,7 @@ mod tests {
             address: "https://example.com/".into(),
             title: "Example".into(),
             ended: None,
+            failure: None,
             hidden_since: None,
             discarded,
             loading: None,

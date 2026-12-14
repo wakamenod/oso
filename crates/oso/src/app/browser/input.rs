@@ -133,7 +133,9 @@ impl App {
         let engine = self.browser.engine.borrow();
         (engine.pages.iter())
             .find(|page| page.buffer == window.buffer() && !page.gone && !page.closing)
+            // A page that cannot show leaves the keys to oso (ADR 0313).
             .filter(|page| page.view.is_some() && page.covers(window.id()))
+            .filter(|page| page.failure.is_none())
             .and_then(|page| page.id)
     }
 

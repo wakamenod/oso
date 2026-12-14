@@ -223,6 +223,8 @@ impl core::marker::Copy for oso_core::buffer::PageMark
 impl core::marker::StructuralPartialEq for oso_core::buffer::PageMark
 pub enum oso_core::buffer::PageSecurity
 pub oso_core::buffer::PageSecurity::CertificateRefused
+pub oso_core::buffer::PageSecurity::Ended
+pub oso_core::buffer::PageSecurity::Failed
 pub oso_core::buffer::PageSecurity::Https
 pub oso_core::buffer::PageSecurity::NotSecure
 pub oso_core::buffer::PageSecurity::Unsaid

@@ -70,6 +70,11 @@ pub(super) struct Shot {
 }
 
 impl Shot {
+    /// Whether the view is hidden for a float over it, its snapshot shown instead.
+    pub(super) fn hides(&self) -> bool {
+        self.hidden
+    }
+
     /// The view is shown nowhere, or closed: nothing is awaited, it is not hidden for a float,
     /// and the last snapshot, a site's pixels, goes.
     pub(super) fn forget(&mut self) {
@@ -116,7 +121,11 @@ impl App {
     pub(in crate::app) fn page_draws(&self, pages: &mut Vec<PageDrawn>) {
         pages.clear();
         let engine = self.browser.engine.borrow();
-        for page in (engine.pages.iter()).filter(|page| page.view.is_some() && !page.gone) {
+        // A page that cannot show shows its buffer's text, not its snapshot (ADR 0313).
+        let shows = |page: &&super::pages::Page| {
+            page.view.is_some() && !page.gone && page.failure.is_none()
+        };
+        for page in (engine.pages.iter()).filter(shows) {
             let Some(window) = page.window() else {
                 continue;
             };
@@ -146,7 +155,7 @@ impl App {
             let Some(cef) = &engine.cef else {
                 return;
             };
-            for page in &mut engine.pages {
+            for page in (engine.pages.iter_mut()).filter(|page| page.failure.is_none()) {
                 let (Some(id), Some(view), Some(window)) = (page.id, &page.view, page.window())
                 else {
                     continue;

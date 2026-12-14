@@ -80,6 +80,10 @@ pub enum PageSecurity {
     NotSecure,
     /// `certificate refused` (B4d).
     CertificateRefused,
+    /// `failed`: its main frame's last load failed (ADR 0313).
+    Failed,
+    /// `ended`: its renderer ended (ADR 0313).
+    Ended,
 }
 
 /// Where the keys typed over a page go, as its modeline says last (ADR 0313).
@@ -132,6 +136,8 @@ impl PageSecurity {
             Self::Https => "https",
             Self::NotSecure => "not secure",
             Self::CertificateRefused => "certificate refused",
+            Self::Failed => "failed",
+            Self::Ended => "ended",
         }
     }
 }

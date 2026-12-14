@@ -2085,6 +2085,12 @@ A page you used that would lose what you typed, such as a form half filled in, a
 leave it or load it again: `Leave example.com? Changes you made may not be saved.` `y` leaves,
 and `n` or `C-g` stays. It asks only while its window is selected. An agent's page never asks.
 
+A page that cannot show says why in its place. If it could not load, the echo area names the
+host and the error, and the page says `Could not open ADDRESS: connection refused
+(ERR_CONNECTION_REFUSED). r tries again.` with `failed` in its modeline. If its renderer ended,
+it says `The page's renderer ended. r opens it again.` with `ended`. `r` loads it again, and the
+page shows once that load commits.
+
 A page belongs to the space you opened it in, or to spaces off. `C-c w t`, or `T` or `C-c t`
 on a page, lists this space's pages in a float, a row each with its title and its address, the
 most recently used first. `RET` goes to the chosen page: to the window that shows it, or else
