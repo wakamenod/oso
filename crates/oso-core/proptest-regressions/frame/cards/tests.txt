@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 6f93ddc7838288e6b998b796b50122b6342903190f0185484de515eb019144e3 # shrinks to (made, surface, cell, cards) = ([(0, Down), (0, Across), (2, Down)], [104, 364], [4, 8], Cards { gap: 0, padding: 4 })
+cc 51d37670450baf4b864c469d1324200fd201865fdc55a33a46710fcf3f1ab444 # shrinks to (made, surface, cell, cards) = ([], [100, 100], [4, 11], Cards { gap: 30, padding: 0 })

@@ -91,7 +91,11 @@ pub(super) fn lay_out(
         frame.surface[0].saturating_sub(2 * gap),
         frame.surface[1].saturating_sub(2 * gap),
     ];
-    let echo_rows = ((inner[1] / cell_h) as usize).saturating_sub(1).min(1);
+    // The echo area's row, while it and the gap above it leave the cards a row: a gap is its
+    // cost as much as the row is, or a big gap on a small surface pushes it past the bottom.
+    let echo_rows = ((inner[1].saturating_sub(gap) / cell_h) as usize)
+        .saturating_sub(1)
+        .min(1);
     let echo_px = if echo_rows > 0 { cell_h + gap } else { 0 };
     let mut tree = PxBox {
         x: gap,
