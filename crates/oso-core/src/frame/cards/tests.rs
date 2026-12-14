@@ -180,6 +180,23 @@ fn without_cards_a_divider_s_column_moves_its_window_s_edge() {
     assert_eq!(frame.gap_at(grid, 25.0, 45.0), None, "A's text");
 }
 
+/// A gap too big for the echo area's row and the gap above it, on a small surface, leaves the
+/// row out, as too few rows do, rather than pushing it past the bottom gap.
+#[test]
+fn a_gap_the_echo_row_cannot_take_with_it_leaves_the_row_out() {
+    let small = Cards {
+        gap: 30,
+        padding: 0,
+    };
+    let frame = lay(&tree(&[]), [100, 100], [4, 11], small);
+    assert_eq!(frame.echo.rows, 0);
+    let card = card(&frame, A);
+    assert!(card.y + card.h + small.gap <= 100, "{card:?}");
+    // With room for both, the row comes back.
+    let frame = lay(&tree(&[]), [100, 120], [4, 11], small);
+    assert_eq!(frame.echo.rows, 1);
+}
+
 /// The side window at the tree's left and the browser area at its right are cards of their
 /// own, a gap from the tree's (ADR 0121, ADR 0234).
 #[test]
