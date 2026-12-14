@@ -91,6 +91,8 @@ pub enum ServerRequest {
     Definition(AskAt),
     /// `lsp-find-references` (step 8).
     References(AskAt),
+    /// `lsp-find-implementation` (ADR 0316).
+    Implementation(AskAt),
     /// `completion-at-point`: ask for the completions at the primary cursor (step 9).
     Complete(AskAt),
     /// `completion-history-clear`: take every mode's history of the items chosen from the

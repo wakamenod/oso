@@ -1,7 +1,8 @@
 //! What `textDocument/definition` and `textDocument/references` answer, read within the bounds
 //! (ADR 0138, Go to definition and back, step 8): a `Location`, a list of them, or a list of
 //! `LocationLink`s, whose `targetSelectionRange` is the place, as other clients read it. At most
-//! [`LOCATIONS_MAX`] are kept, in the order they came.
+//! [`LOCATIONS_MAX`] are kept, in the order they came. `textDocument/implementation` answers the
+//! same, and what `initialize` says of it is read here too (ADR 0316).
 //!
 //! Must not depend on: `server`, threads or processes; this reads values, and the session
 //! thread judges the paths and places the ranges against a text.
@@ -58,8 +59,24 @@ fn one(value: &Value) -> Option<Located> {
     })
 }
 
+/// What `initialize`'s result says of implementations: whether the server finds them
+/// (ADR 0316).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Implementing {
+    pub(crate) offers: bool,
+}
+
+/// What `initialize`'s result says of implementations: none from a server that says nothing.
+/// `implementationProvider` is `true`, or its options, with or without registration's.
+pub(crate) fn implementing(result: &Value) -> Implementing {
+    let provider = (result.get("capabilities")).and_then(|caps| caps.get("implementationProvider"));
+    Implementing {
+        offers: matches!(provider, Some(Value::Bool(true) | Value::Object(_))),
+    }
+}
+
 /// The parameters of a request at `position` in the document `uri`: `textDocument/definition`'s,
-/// and hover's.
+/// `textDocument/implementation`'s, and hover's.
 pub fn position_params(uri: &str, position: Position) -> Value {
     json!({
         "textDocument": {"uri": uri},

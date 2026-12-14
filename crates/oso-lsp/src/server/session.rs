@@ -320,6 +320,7 @@ impl Session {
             renaming: crate::protocol::Renaming::default(),
             pulls: pulls::Pulls::default(),
             formatting: crate::protocol::Formatting::default(),
+            implementing: crate::protocol::Implementing::default(),
         };
         let root_uri = uri::from_path(&start.root).unwrap_or_default();
         let root_name = start

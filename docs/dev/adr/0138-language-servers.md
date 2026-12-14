@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295 and 0299; "A trigger character asks again, as amended" (2026-12-13)
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299 and 0316; "A trigger character asks again, as amended" (2026-12-13)
 - Date: 2026-11-15
 
 ## Context
@@ -527,6 +527,7 @@ Every bound lives in `oso-lsp`'s `limits`:
 | `lsp-start`, `lsp-restart` | `Person` | spawns a process |
 | `lsp-shutdown` | `Person` | manages the person's processes |
 | `M-.`, `M-?`, `M-,`, `C-M-,` | `Look` | moves and opens; asks a running server about a buffer it knows |
+| `lsp-find-implementation` (ADR 0316) | `Look` | as `M-.` |
 | `M-g n`, `M-g p`, `M-g M-n`, `M-g M-p` | `Look` | moves |
 | `M-g d`, `C-M-i`, `C-c C-d`, `C-h .` | `Person` | an interactive float for the keyboard |
 | `lsp-describe-scroll-up`, `-down`, `-close` (step 10) | `Person` | the description's own keys |

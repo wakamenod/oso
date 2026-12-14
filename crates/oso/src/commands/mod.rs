@@ -46,6 +46,7 @@ mod files;
 mod format;
 pub(crate) mod help;
 mod images;
+mod implementation;
 pub(crate) mod indent;
 mod inline_images;
 mod isearch;
@@ -198,6 +199,7 @@ const TABLES: &[&[Command]] = &[
     recovery::COMMANDS,
     registers::COMMANDS,
     format::COMMANDS,
+    implementation::COMMANDS,
     rename::COMMANDS,
     replace::COMMANDS,
     restart::COMMANDS,

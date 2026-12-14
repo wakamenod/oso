@@ -1,5 +1,5 @@
 //! Tests of reading definitions and references: the three shapes, the bound, what is left out,
-//! and the requests' parameters.
+//! and the requests' parameters; and what `initialize` says of implementations.
 //!
 //! Must not depend on: the session thread; these read values.
 
@@ -87,5 +87,27 @@ fn the_requests_name_the_document_and_the_position() {
         position_params("file:///a.rs", Position::new(0, 0))
             .get("context")
             .is_none()
+    );
+}
+
+#[test]
+fn a_server_finds_implementations_only_if_it_says_so() {
+    let offers = |provider: Value| {
+        implementing(&json!({"capabilities": {"implementationProvider": provider}})).offers
+    };
+    assert!(offers(json!(true)));
+    assert!(offers(json!({})));
+    assert!(offers(json!({"id": "x", "documentSelector": null})));
+    assert!(!offers(json!(false)));
+    assert!(!offers(json!(null)));
+    assert!(!offers(json!("yes")));
+    assert_eq!(
+        implementing(&json!({"capabilities": {}})),
+        Implementing::default()
+    );
+    assert_eq!(implementing(&json!(null)), Implementing::default());
+    assert!(
+        !implementing(&json!({"capabilities": {"definitionProvider": true}})).offers,
+        "definitions are not implementations"
     );
 }

@@ -31,6 +31,7 @@ pub use completion::{
 pub use formatting::{Formatting, formatting};
 pub(crate) use formatting::{formatted, formatting_params};
 pub use hover::{Hover, hover};
+pub(crate) use located::{Implementing, implementing};
 pub use located::{Located, located, position_params, references_params};
 pub use published::{Published, Reported, published};
 pub(crate) use pulled::{Pulled, Pulling, diagnostic_params, pulled, pulling, retriggered};
@@ -246,6 +247,8 @@ pub fn initialize_params(start: &Initialize<'_>) -> Value {
                 },
                 "definition": {"linkSupport": true},
                 "references": {},
+                // Places as definition's are (ADR 0316).
+                "implementation": {"linkSupport": true},
                 // Plain text only (Q22), and the edits besides an item's own resolved (9b).
                 "completion": {
                     "completionItem": {

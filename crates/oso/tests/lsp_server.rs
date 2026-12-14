@@ -1260,6 +1260,90 @@ fn a_definition_is_asked_at_its_position_and_placed_in_the_open_text() {
     seen.server.shut_down();
 }
 
+/// `asking`'s script, whose server finds implementations if `offers`, with `implementation` for
+/// `textDocument/implementation` (ADR 0316).
+fn implementing(offers: bool, implementation: Value) -> Value {
+    let mut script = asking(implementation);
+    if offers {
+        let initialize = &mut script["rules"][0];
+        assert_eq!(initialize["method"], "initialize");
+        initialize["do"][0]["reply"]["capabilities"]["implementationProvider"] = json!(true);
+    }
+    script
+}
+
+#[test]
+fn implementations_are_asked_of_a_server_that_finds_them_and_placed_as_definitions_are() {
+    use oso_lsp::position::{Encoding, Position};
+    use oso_lsp::server::{AskFailure, AskKind, Target};
+    let dir = scratch("implementation");
+    let here = oso_lsp::uri::from_path(&dir.join("a.rs")).unwrap();
+    let range = |line: u32, start: u32, end: u32| json!({"start": {"line": line, "character": start}, "end": {"line": line, "character": end}});
+    let rules = json!([{"method": "textDocument/implementation", "do": [{"reply": [
+        {"uri": here, "range": range(2, 11, 12)},
+        {"targetUri": here, "targetRange": range(3, 0, 15), "targetSelectionRange": range(3, 11, 12)},
+    ]}]}]);
+    let text = "trait T {}\nstruct S;\nimpl T for S {}\nimpl T for U {}\n";
+    let mut seen = started("implementation", &implementing(true, rules.clone()), open());
+    opened(&mut seen, 1, &here, text);
+    ask(&seen, AskKind::Implementation, "trait ".len());
+    seen.until(LIMIT, |seen| {
+        !seen.answers.is_empty() && seen.logged("stderr: asked textDocument/implementation")
+    });
+    assert!(
+        seen.logged("asked textDocument/implementation 0:6"),
+        "{:?}",
+        seen.log
+    );
+    let answer = seen.answers.pop().unwrap();
+    assert_eq!((answer.kind, answer.revision), (AskKind::Implementation, 7));
+    let oso_lsp::server::Answered::Places(places) = answer.outcome.unwrap() else {
+        panic!("places")
+    };
+    let line = |n: usize| {
+        text.split_inclusive('\n')
+            .take(n)
+            .map(str::len)
+            .sum::<usize>()
+    };
+    let at = |row: u32, start: usize| Target::Open {
+        document: 1,
+        revision: 7,
+        range: start..start + 1,
+        start: Position::new(row, 11),
+        encoding: Encoding::Utf16,
+    };
+    assert_eq!(
+        places.iter().map(|place| &place.target).collect::<Vec<_>>(),
+        [&at(2, line(2) + 11), &at(3, line(3) + 11)],
+        "in the server's order, a link by its target's selection"
+    );
+    seen.server.shut_down();
+
+    // A server that does not say it finds them is not asked: the ask fails at once.
+    let mut seen = started("no-implementation", &implementing(false, rules), open());
+    opened(&mut seen, 1, &here, text);
+    ask(&seen, AskKind::Implementation, "trait ".len());
+    seen.until(LIMIT, |seen| !seen.answers.is_empty());
+    let answer = seen.answers.pop().unwrap();
+    assert_eq!(answer.kind, AskKind::Implementation);
+    assert_eq!(
+        answer.outcome,
+        Err(AskFailure::Other("it does not find implementations".into()))
+    );
+    // A definition asked after it reaches the server, and no implementation went before it.
+    ask(&seen, AskKind::Definition, "trait ".len());
+    seen.until(LIMIT, |seen| {
+        !seen.answers.is_empty() && seen.logged("stderr: asked textDocument/definition")
+    });
+    assert!(
+        !seen.logged("asked textDocument/implementation"),
+        "{:?}",
+        seen.log
+    );
+    seen.server.shut_down();
+}
+
 #[test]
 fn completions_are_asked_at_their_position_and_their_ranges_placed_in_the_open_text() {
     use oso_lsp::server::{Answered, AskKind};

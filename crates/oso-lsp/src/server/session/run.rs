@@ -58,6 +58,8 @@ pub(super) struct Run {
     pub(super) pulls: super::pulls::Pulls,
     /// Whether it formats a document, as `initialize` said (ADR 0192, step 5).
     pub(super) formatting: protocol::Formatting,
+    /// Whether it finds implementations, as `initialize` said (ADR 0316).
+    pub(super) implementing: protocol::Implementing,
 }
 
 /// What a run keeps of its code actions (step 13): what `initialize` said of them, the last

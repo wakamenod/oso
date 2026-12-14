@@ -1,6 +1,6 @@
 //! The list of a language server's places, as `consult-xref` lists them (ADR 0138, Go to
-//! definition and back, step 8b): several definitions `M-.` found, or the references `M-?` found,
-//! one row each, in the server's order grouped by file, with the preview of the selected row's
+//! definition and back, step 8b): several definitions `M-.` found, the references `M-?` found,
+//! or several implementations `lsp-find-implementation` found (ADR 0316), one row each, in the server's order grouped by file, with the preview of the selected row's
 //! place. The host opens it once the answer needs it, builds its rows on a worker and hands them
 //! over; `RET` gives the row to `lsp-go-to-xref`.
 //!
@@ -36,6 +36,8 @@ pub enum XrefKind {
     Definitions,
     /// The references `M-?` found.
     References,
+    /// The implementations `lsp-find-implementation` found (ADR 0316).
+    Implementations,
 }
 
 impl XrefKind {
@@ -43,6 +45,7 @@ impl XrefKind {
         match self {
             Self::Definitions => "Definitions:",
             Self::References => "References:",
+            Self::Implementations => "Implementations:",
         }
     }
 }

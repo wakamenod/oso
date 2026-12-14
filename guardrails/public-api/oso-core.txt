@@ -2531,6 +2531,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::ListedHit
 pub enum oso_core::editor::ListedOf
 pub oso_core::editor::ListedOf::Definitions
 pub oso_core::editor::ListedOf::Diagnostics
+pub oso_core::editor::ListedOf::Implementations
 pub oso_core::editor::ListedOf::References
 impl core::clone::Clone for oso_core::editor::ListedOf
 pub fn oso_core::editor::ListedOf::clone(&self) -> oso_core::editor::ListedOf
@@ -3483,6 +3484,7 @@ pub oso_core::editor::ServerRequest::Definition(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Describe(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Format(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::GoToXref
+pub oso_core::editor::ServerRequest::Implementation(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::References(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Rename(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::RenameTo(alloc::boxed::Box<str>)
@@ -3861,6 +3863,7 @@ impl core::marker::Copy for oso_core::editor::VisitTo
 impl core::marker::StructuralPartialEq for oso_core::editor::VisitTo
 pub enum oso_core::editor::XrefKind
 pub oso_core::editor::XrefKind::Definitions
+pub oso_core::editor::XrefKind::Implementations
 pub oso_core::editor::XrefKind::References
 impl core::clone::Clone for oso_core::editor::XrefKind
 pub fn oso_core::editor::XrefKind::clone(&self) -> oso_core::editor::XrefKind

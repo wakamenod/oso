@@ -245,6 +245,9 @@ impl App {
                 ServerRequest::References(at) => {
                     self.lsp_ask(at, oso_lsp::server::AskKind::References, agent);
                 }
+                ServerRequest::Implementation(at) => {
+                    self.lsp_ask(at, oso_lsp::server::AskKind::Implementation, agent);
+                }
                 // The person's only: the command is `Person` (step 10).
                 ServerRequest::Describe(at) => {
                     self.lsp_ask(at, oso_lsp::server::AskKind::Hover, None);

@@ -627,6 +627,7 @@ pub oso_lsp::server::AskKind::Definition
 pub oso_lsp::server::AskKind::ExecuteCommand
 pub oso_lsp::server::AskKind::Format
 pub oso_lsp::server::AskKind::Hover
+pub oso_lsp::server::AskKind::Implementation
 pub oso_lsp::server::AskKind::PrepareRename
 pub oso_lsp::server::AskKind::References
 pub oso_lsp::server::AskKind::Rename
