@@ -545,3 +545,42 @@ fn the_question_s_yes_asks_the_host_to_apply_the_waiting_action() {
         [ServerRequest::ConfirmCodeAction]
     );
 }
+
+#[test]
+fn lsp_find_implementation_asks_for_the_person_and_the_agent_but_never_of_a_secret() {
+    use super::args::Given;
+    use oso_core::command::Reach;
+    use oso_core::editor::ServerRequest;
+    let (mut d, mut editor) = followed(Some(ServerMark::Ready));
+    let id = editor.window().buffer();
+    send(&mut d, &mut editor, "C-f C-f C-f");
+    let (_, ran) = d.run_command(&mut editor, "lsp-find-implementation", None);
+    assert_eq!(ran, Ok(()));
+    match editor.take_server_requests().as_slice() {
+        [ServerRequest::Implementation(at)] => {
+            assert_eq!((at.buffer, at.offset, at.agent), (id, 3, false));
+        }
+        other => panic!("{other:?}"),
+    }
+    // `Look`, as `M-.`: the agent's asks too, and goes to the first of several.
+    let ran = d.run_for_agent(
+        &mut editor,
+        "lsp-find-implementation",
+        Given::Nothing,
+        Reach::Look,
+    );
+    assert_eq!(ran.unwrap().1, Ok(()));
+    match editor.take_server_requests().as_slice() {
+        [ServerRequest::Implementation(at)] => assert!(at.agent),
+        other => panic!("{other:?}"),
+    }
+    let path = std::path::PathBuf::from("/tmp/.env");
+    let mut buffer = Buffer::visiting(path.clone());
+    buffer.judge_secret(Some(&[path]));
+    buffer.set_followed(true);
+    buffer.set_server(Some(ServerMark::Ready));
+    let mut editor = Editor::with_buffer(buffer);
+    let (_, ran) = d.run_command(&mut editor, "lsp-find-implementation", None);
+    assert!(ran.unwrap_err().contains("may hold secrets"));
+    assert!(editor.take_server_requests().is_empty());
+}

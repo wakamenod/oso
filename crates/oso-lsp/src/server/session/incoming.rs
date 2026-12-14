@@ -119,6 +119,7 @@ impl Session {
                 run.renaming = protocol::renaming(&result);
                 run.pulls.pulling = protocol::pulling(&result);
                 run.formatting = protocol::formatting(&result);
+                run.implementing = protocol::implementing(&result);
                 self.reporter.completing(completing);
                 self.open_documents(run)?;
                 let name = protocol::server_name(&result)

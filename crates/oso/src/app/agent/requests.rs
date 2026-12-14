@@ -169,9 +169,9 @@ mod tests {
         }
     }
 
-    /// The commands that ask the host for what changes no other window: an agent's `M-.`, whose
-    /// answer opens as its `open` does.
-    const HOST_LEAVES_WINDOWS: [&str; 1] = ["lsp-find-definition"];
+    /// The commands that ask the host for what changes no other window: an agent's `M-.` and
+    /// `lsp-find-implementation` (ADR 0316), whose answers open as its `open` does.
+    const HOST_LEAVES_WINDOWS: [&str; 2] = ["lsp-find-definition", "lsp-find-implementation"];
 
     /// Whether `editor` asks its host for something after a command.
     fn asks_the_host(editor: &mut Editor) -> bool {

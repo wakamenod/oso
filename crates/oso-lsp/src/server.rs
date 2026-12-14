@@ -280,6 +280,7 @@ impl Waits {
         match kind {
             AskKind::Definition
             | AskKind::References
+            | AskKind::Implementation
             | AskKind::CodeAction
             | AskKind::ResolveAction
             | AskKind::ExecuteCommand

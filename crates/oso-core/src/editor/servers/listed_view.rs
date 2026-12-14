@@ -36,6 +36,8 @@ pub enum ListedOf {
     Definitions,
     /// The references `M-?` found.
     References,
+    /// The implementations `lsp-find-implementation` found (ADR 0316).
+    Implementations,
     /// A project's diagnostics, `M-g d`.
     Diagnostics,
 }
@@ -107,6 +109,7 @@ impl Editor {
             let of = match self.xrefs_kind()? {
                 super::XrefKind::Definitions => ListedOf::Definitions,
                 super::XrefKind::References => ListedOf::References,
+                super::XrefKind::Implementations => ListedOf::Implementations,
             };
             (of, self.xrefs_pending(), self.xrefs_cut())
         } else if self.lists_diagnostics() {
@@ -128,7 +131,9 @@ impl Editor {
             let text = candidate.text();
             let parts = match of {
                 ListedOf::Diagnostics => self.diagnostic_parts(item, text),
-                ListedOf::Definitions | ListedOf::References => self.xref_parts(item),
+                ListedOf::Definitions | ListedOf::References | ListedOf::Implementations => {
+                    self.xref_parts(item)
+                }
             };
             let Some(parts) = parts else {
                 continue;

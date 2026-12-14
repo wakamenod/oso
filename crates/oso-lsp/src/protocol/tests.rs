@@ -171,6 +171,7 @@ fn initialize_claims_only_what_the_steps_use() {
                 "diagnostic": {"dynamicRegistration": false, "relatedDocumentSupport": false},
                 "definition": {"linkSupport": true},
                 "references": {},
+                "implementation": {"linkSupport": true},
                 "completion": {
                     "completionItem": {
                         "snippetSupport": false,

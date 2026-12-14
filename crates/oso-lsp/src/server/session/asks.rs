@@ -2,7 +2,8 @@
 //! a request at the position its offset is in the text the server has, a newer one cancelling
 //! the older of its kind for the document, and each answer, the places of a definition or the
 //! text of a description, or the end of its wait or of the run, becomes an [`Answer`] for the
-//! UI. Code actions' are in `actions`, a rename's in `rename`, a format's in `format`.
+//! UI. Implementations are places as definitions are, asked only of a server that offers them
+//! (ADR 0316). Code actions' are in `actions`, a rename's in `rename`, a format's in `format`.
 //!
 //! Must not depend on: the process or the pipes; the run sends, and the reporter hands over.
 
@@ -24,6 +25,13 @@ use super::{Asked, Session};
 
 /// Why there is no answer while no server runs.
 const NOT_RUNNING: &str = "it does not run";
+
+/// Why `ask` fails at once, without a request: implementations of a server that does not find
+/// them (ADR 0316).
+fn implementation_refused(run: &Run, ask: &Ask) -> Option<&'static str> {
+    (ask.kind == AskKind::Implementation && !run.implementing.offers)
+        .then_some("it does not find implementations")
+}
 
 impl Session {
     /// An ask with no run: answered at once.
@@ -56,8 +64,9 @@ impl Session {
             }
             return Ok(());
         }
-        // Nor one that does not format (ADR 0192, step 5).
-        if let Some(why) = Self::format_refused(run, &ask) {
+        // Nor one that does not format (ADR 0192, step 5), or find implementations (ADR 0316).
+        let refused = Self::format_refused(run, &ask).or_else(|| implementation_refused(run, &ask));
+        if let Some(why) = refused {
             self.fail(ask, why.to_owned());
             return Ok(());
         }
@@ -134,7 +143,7 @@ impl Session {
     ) -> Result<Value, String> {
         let at = position::from_offset(text, ask.offset, run.encoding);
         Ok(match (ask.kind, ask.context) {
-            (AskKind::Definition | AskKind::Hover, AskContext::None) => {
+            (AskKind::Definition | AskKind::Implementation | AskKind::Hover, AskContext::None) => {
                 protocol::position_params(uri, at)
             }
             (AskKind::References, AskContext::None) => protocol::references_params(uri, at),
@@ -214,7 +223,7 @@ impl Session {
             AskKind::PrepareRename => return self.prepared_rename(run, (id, ask), &result, took),
             AskKind::Rename => return self.renamed(run, (id, ask), &result, took),
             AskKind::Format => return self.formatted(run, (id, ask), &result, took),
-            AskKind::Definition | AskKind::References => {}
+            AskKind::Definition | AskKind::References | AskKind::Implementation => {}
         }
         let (located, left) = protocol::located(&result);
         drop(result);

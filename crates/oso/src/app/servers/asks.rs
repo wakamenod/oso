@@ -89,6 +89,7 @@ impl App {
             // Code actions are asked with their range (`actions`); this never asks them.
             AskKind::Definition
             | AskKind::References
+            | AskKind::Implementation
             | AskKind::Resolve
             | AskKind::Hover
             | AskKind::CodeAction
@@ -120,8 +121,10 @@ impl App {
         name: Option<Box<str>>,
     ) {
         // A newer ask for places stops the list that waits for its rows (step 8b).
-        if matches!(kind, AskKind::Definition | AskKind::References)
-            && let Some(old) = self.servers.xrefs.stop_waiting()
+        if matches!(
+            kind,
+            AskKind::Definition | AskKind::References | AskKind::Implementation
+        ) && let Some(old) = self.servers.xrefs.stop_waiting()
         {
             self.freer.free(old);
         }

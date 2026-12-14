@@ -1,5 +1,6 @@
 //! What the UI asks a server about a document, and what comes back (ADR 0138, Go to definition
-//! and back, step 8): the definitions or references at a byte offset, the completions there
+//! and back, step 8): the definitions or references at a byte offset, or the implementations
+//! there (ADR 0316), the completions there
 //! (step 9), the description of what is there (Hover, step 10), the code actions of a range
 //! (step 13), a rename's check of the place and its edit (step 14), and a document's formatting
 //! (ADR 0192, step 5).
@@ -10,7 +11,7 @@
 //! - One ask of each kind for each document is in flight; a newer one cancels the older with
 //!   `$/cancelRequest`, and the older gets no answer.
 //! - Each waits at most its kind's wait ([`AskKind::wait`], from the session's
-//!   [`Waits`](super::Waits)): a definition or references or code actions
+//!   [`Waits`](super::Waits)): a definition, references, implementations or code actions
 //!   [`DEFINITION_WAIT`](crate::limits::DEFINITION_WAIT), a completion or a description
 //!   [`COMPLETION_WAIT`](crate::limits::COMPLETION_WAIT), a rename
 //!   [`RENAME_WAIT`](crate::limits::RENAME_WAIT), formatting `FORMAT_WAIT`; a run that ends
@@ -31,6 +32,8 @@ pub enum AskKind {
     Definition,
     /// `textDocument/references`, the declaration included.
     References,
+    /// `textDocument/implementation`, asked only of a server that offers it (ADR 0316).
+    Implementation,
     /// `textDocument/completion`, as the person asked or typed (step 9).
     Completion,
     /// `completionItem/resolve` of an item of the last completions (step 9b).
@@ -61,6 +64,7 @@ impl AskKind {
         match self {
             Self::Definition => "textDocument/definition",
             Self::References => "textDocument/references",
+            Self::Implementation => "textDocument/implementation",
             Self::Completion => "textDocument/completion",
             Self::Resolve => "completionItem/resolve",
             Self::Hover => "textDocument/hover",
@@ -84,6 +88,7 @@ impl AskKind {
         match self {
             Self::Definition => "definition",
             Self::References => "references",
+            Self::Implementation => "implementation",
             Self::Completion => "completion",
             Self::Resolve => "resolve",
             Self::Hover => "description",
@@ -109,11 +114,11 @@ pub struct Ask {
     pub context: AskContext,
 }
 
-/// What more an ask says (step 9b): nothing, for definitions and references; why completions
-/// are asked for; for a resolve, which item or action of which answer, by its ask's serial and
-/// its place in the answer; for code actions, the range asked about, `offset` the primary
-/// cursor still (step 13); or, for formatting, the buffer's indentation: `tab_size` columns,
-/// made of spaces if `spaces` (ADR 0192, step 5). A kind with the wrong context fails.
+/// What more an ask says (step 9b): nothing, for definitions, references and implementations;
+/// why completions are asked for; for a resolve, which item or action of which answer, by its
+/// ask's serial and its place in the answer; for code actions, the range asked about, `offset`
+/// the primary cursor still (step 13); or, for formatting, the buffer's indentation: `tab_size`
+/// columns, made of spaces if `spaces` (ADR 0192, step 5). A kind with the wrong context fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AskContext {
     #[default]
@@ -160,8 +165,8 @@ pub enum AskFailure {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Answered {
-    /// Definitions or references: at most [`LOCATIONS_MAX`](crate::limits::LOCATIONS_MAX)
-    /// places, in the server's order.
+    /// Definitions, references or implementations: at most
+    /// [`LOCATIONS_MAX`](crate::limits::LOCATIONS_MAX) places, in the server's order.
     Places(Vec<Location>),
     /// A description: the hover's text, or `None` for one that describes nothing.
     Hover(Option<Hover>),

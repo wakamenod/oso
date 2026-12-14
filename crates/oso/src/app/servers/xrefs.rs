@@ -1,5 +1,6 @@
 //! The list of a server's places (ADR 0138, step 8b), on the UI thread: several definitions
-//! `M-.` found, or the references `M-?` found, listed as `consult-xref` lists them. Its rows are
+//! `M-.` found, the references `M-?` found, or several implementations (ADR 0316), listed as
+//! `consult-xref` lists them. Its rows are
 //! built on `oso-xrefs` (`rows`); the list opens once they come, or after [`OPEN_AFTER`] waiting
 //! for them, and `RET` goes to the row's place as an answer's jump goes.
 //!
@@ -101,6 +102,7 @@ impl App {
         let kind = match kind {
             AskKind::Definition => XrefKind::Definitions,
             AskKind::References => XrefKind::References,
+            AskKind::Implementation => XrefKind::Implementations,
             // Completions and code actions are no places, and a description goes to its float:
             // none comes here.
             AskKind::Completion

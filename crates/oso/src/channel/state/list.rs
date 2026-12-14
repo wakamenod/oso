@@ -60,6 +60,7 @@ pub(super) fn list_state(editor: &Editor, server: Option<&str>) -> Option<Value>
     let (of, server) = match view.of {
         ListedOf::Definitions => ("definitions", server),
         ListedOf::References => ("references", server),
+        ListedOf::Implementations => ("implementations", server),
         // A project's diagnostics are every server's.
         ListedOf::Diagnostics => ("diagnostics", None),
     };

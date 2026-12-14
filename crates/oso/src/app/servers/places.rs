@@ -94,6 +94,7 @@ impl App {
             let none = match kind {
                 AskKind::Definition => "No definition found",
                 AskKind::References => "No references found",
+                AskKind::Implementation => "No implementation found",
                 // Completions and code actions never come here (`asks`), and a description goes
                 // to its float.
                 AskKind::Completion
