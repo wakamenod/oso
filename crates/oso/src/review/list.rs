@@ -4,8 +4,10 @@
 //! Must not depend on: `app`, `dispatch`, `batch` or git's runner; this parses bytes it is
 //! given, and takes only object ids and the name check from the shared git module.
 //!
-//! At most [`MAX_FILES`] are kept; the rest are counted. Line counts and whether a file is
-//! binary come from the review's own reading, not from git.
+//! The files come in the order GitHub's "Files changed" page lists a pull request's
+//! ([`path_order`]): folders before files at each level, a rename by its new path. At most
+//! [`MAX_FILES`] are kept, the first git writes; the rest are counted. Line counts and whether
+//! a file is binary come from the review's own reading, not from git.
 //!
 //! A conflicted file is listed once, as unmerged: git writes it again for a stage it compares,
 //! and that record is dropped.
@@ -13,6 +15,7 @@
 use std::path::Path;
 
 use oso_core::buffer::Verdict;
+use oso_core::review::path_order;
 
 use crate::git::{Id, path_verdict};
 
@@ -110,6 +113,9 @@ pub(crate) fn parse(bytes: &[u8], cut: bool) -> Listing {
             listing.more += 1;
         }
     }
+    // GitHub's order (ADR 0122, as amended): git's own is bytewise, and drops an unmerged
+    // stage's record by its neighbour, so the order changes only once the list is read.
+    listing.entries.sort_by(|a, b| path_order(&a.path, &b.path));
     listing
 }
 
@@ -175,7 +181,8 @@ mod tests {
             raw("R087", &["old name", "new\nname"]),
         );
         let listing = parse(text.as_bytes(), false);
-        let [plain, renamed, link] = &listing.entries[..] else {
+        // In the review's order, not git's.
+        let [link, renamed, plain] = &listing.entries[..] else {
             panic!("{listing:?}")
         };
         assert_eq!(plain.status, Status::Modified);
@@ -183,6 +190,34 @@ mod tests {
         assert_eq!(&*renamed.path, b"new\nname");
         assert_eq!(renamed.old_path.as_deref(), Some(&b"old name"[..]));
         assert_eq!((link.status, link.new_mode), (Status::Added, MODE_LINK));
+    }
+
+    #[test]
+    fn files_come_in_github_s_order_a_rename_by_its_new_path() {
+        let text = format!(
+            "{}{}{}{}{}",
+            raw("M", &["Justfile"]),
+            raw("M", &["clippy.toml"]),
+            raw("M", &["src/review.rs"]),
+            raw("R100", &["moved.rs", "src/review/moved.rs"]),
+            raw("M", &["src/review/scope.rs"]),
+        );
+        let listing = parse(text.as_bytes(), false);
+        let paths: Vec<&[u8]> = listing.entries.iter().map(|e| &*e.path).collect();
+        assert_eq!(
+            paths,
+            [
+                &b"src/review/moved.rs"[..],
+                b"src/review/scope.rs",
+                b"src/review.rs",
+                b"clippy.toml",
+                b"Justfile",
+            ]
+        );
+        assert_eq!(
+            listing.entries[0].old_path.as_deref(),
+            Some(&b"moved.rs"[..])
+        );
     }
 
     #[test]

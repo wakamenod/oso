@@ -13,7 +13,7 @@ use oso_core::syntax::Highlights;
 
 use super::file::section_in;
 use super::project::Run;
-use super::{State, Text, assemble, project, section};
+use super::{State, Text, assemble, listed, project, section};
 
 impl State {
     /// The whole text, laid out from each file's section, those changed laid out again; or,
@@ -100,7 +100,7 @@ impl State {
     /// `sections`, which hold `size` bytes.
     fn lay_gone(&mut self, sections: &mut Vec<Arc<section::Rendered>>, mut size: usize) {
         let folded = self.folded;
-        for (path, gone) in &mut self.gone {
+        for (path, gone) in listed::in_order(&mut self.gone) {
             if self.filtering.leaves_out(path, &gone.judged) {
                 continue;
             }

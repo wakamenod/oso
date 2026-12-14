@@ -35,6 +35,7 @@ use super::assemble::assemble;
 use super::cards::{Cards, Placing, Plan};
 use super::context::{self, Around};
 use super::file::{Laidout, section_in};
+use super::listed;
 use super::project::{self, Run};
 use super::section::{self, Rendered, Shown, Writer};
 use crate::review::refine::Refined;
@@ -449,7 +450,7 @@ impl State {
             pairs.push(pair);
             paths.push(Some(path.clone()));
         }
-        for (path, gone) in &mut self.gone {
+        for (path, gone) in listed::in_order(&mut self.gone) {
             if self.filtering.leaves_out(path, &gone.judged) {
                 continue;
             }

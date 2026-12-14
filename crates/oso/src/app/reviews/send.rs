@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::ReviewId;
 use oso_core::project::ProjectId;
-use oso_core::review::{Author, Comment, CommentId, Hidden, Review, RowKind, Rows, Seek};
+use oso_core::review::{Author, Comment, CommentId, Hidden, Review, Rows, Seek, path_order};
 
 use super::super::App;
 use super::super::sessions::Orchestrator;
@@ -542,7 +542,7 @@ fn comments(n: usize) -> String {
 
 /// The person's comments of `model` not sent, outside threads they resolved, in the order the
 /// review buffer shows them: by their labels in `rows`, then any it does not show, as past the
-/// text's limit, by file and id.
+/// text's limit, by file in the review's order and id.
 pub(super) fn unsent(model: &Review, rows: Option<&Rows>) -> Vec<CommentId> {
     let resolved = resolved_threads(model);
     let wanted = |comment: &Comment| {
@@ -554,7 +554,7 @@ pub(super) fn unsent(model: &Review, rows: Option<&Rows>) -> Vec<CommentId> {
     let mut seen = HashSet::new();
     if let Some(rows) = rows {
         let is_label = |at: usize| match rows.at(at).map(|row| row.kind) {
-            Some(RowKind::Label { comment }) => Some(comment),
+            Some(oso_core::review::RowKind::Label { comment }) => Some(comment),
             _ => None,
         };
         let mut line = if is_label(0).is_some() {
@@ -575,7 +575,7 @@ pub(super) fn unsent(model: &Review, rows: Option<&Rows>) -> Vec<CommentId> {
     let mut rest: Vec<&Comment> = (model.comments())
         .filter(|comment| !seen.contains(&comment.id()) && wanted(comment))
         .collect();
-    rest.sort_by(|a, b| a.path().cmp(b.path()).then(a.id().cmp(&b.id())));
+    rest.sort_by(|a, b| path_order(a.path(), b.path()).then(a.id().cmp(&b.id())));
     ids.extend(rest.into_iter().map(Comment::id));
     ids
 }

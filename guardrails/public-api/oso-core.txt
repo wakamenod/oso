@@ -8587,6 +8587,7 @@ impl core::marker::StructuralPartialEq for oso_core::review::Shape
 pub const oso_core::review::MAX_COMMENTS: usize
 pub const oso_core::review::MAX_COMMENT_BYTES: usize
 pub fn oso_core::review::base_pair<'a>(&'a oso_core::review::Shape, &'a oso_core::review::Shape) -> core::option::Option<(&'a [u8], &'a [u8])>
+pub fn oso_core::review::path_order(&[u8], &[u8]) -> core::cmp::Ordering
 pub mod oso_core::rope
 pub struct oso_core::rope::Chunks<'a>
 impl<'a> core::iter::traits::iterator::Iterator for oso_core::rope::Chunks<'a>
