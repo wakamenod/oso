@@ -28,7 +28,7 @@ keys: C-x C-r
 │                                                                                                    │
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 "                                                                                                    "
-float at row 1, column 18: 19 x 64
+float at row 1, column 18: 20 x 64
 │ 1/2 Open recent file:                                          │
 :                       ^                                        :
 │>~/notes/todo.md                                                │
@@ -49,6 +49,7 @@ float at row 1, column 18: 19 x 64
 │                                                                │
 │                                                                │
 │                                                                │
+└────────────────────────────────────────────────────────────────┘
 
 keys: m a i n
 │budget                                                                                              │
@@ -76,7 +77,7 @@ keys: m a i n
 │                                                                                                    │
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 "                                                                                                    "
-float at row 1, column 18: 19 x 64
+float at row 1, column 18: 20 x 64
 │ 1/1 Open recent file: main                                     │
 :                           ^                                    :
 │>~/src/main.rs                                                  │
@@ -98,6 +99,7 @@ float at row 1, column 18: 19 x 64
 │                                                                │
 │                                                                │
 │                                                                │
+└────────────────────────────────────────────────────────────────┘
 
 keys: C-g
 │budget                                                                                              │

@@ -303,7 +303,7 @@ impl Editor {
         let place = (0, prompt.low);
         minibuffer::layout_for(
             self.float_anchor(FloatFamily::Ask),
-            &prompt.label,
+            self.shown_label(prompt),
             prompt.kind,
             message,
             place,

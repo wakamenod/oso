@@ -661,8 +661,9 @@ mod tests {
         let regions = float_regions(frame(22, 100).tiled(), 1);
         assert_eq!((regions.outer.row, regions.inner.row), (0, 0));
         assert_eq!(regions.outer.rows, regions.inner.rows + 1);
-        // 21: a completion starts on row 1, and so does the float, padded above.
-        let regions = float_regions(frame(23, 100).tiled(), 1);
+        // 22: a completion, its keys' row of padding below (ADR 0315), starts on row 1, and so
+        // does the float, padded above.
+        let regions = float_regions(frame(24, 100).tiled(), 1);
         assert_eq!((regions.outer.row, regions.inner.row), (1, 2));
     }
 
@@ -720,14 +721,15 @@ mod tests {
 
     #[test]
     fn a_completion_is_centered_with_its_rows_right_below_the_answer() {
-        // 40 text rows: the answer and 18 rows, centered. 62% of 100 is under a list's 64.
+        // 40 text rows: the answer, 18 rows and a row of padding for the keys on its bottom
+        // edge (ADR 0315), centered. 62% of 100 is under a list's 64.
         let regions = completion_regions(frame(42, 100).tiled(), 18, false);
-        assert_eq!(regions.outer, rect(10, 18, 19, 64));
+        assert_eq!(regions.outer, rect(10, 18, 20, 64));
         assert_eq!(regions.inner, rect(10, 19, 1, 62));
         assert_eq!(regions.candidates, rect(11, 19, 18, 62));
         let wide = completion_regions(frame(42, 200).tiled(), 18, false);
-        assert_eq!(wide.outer, rect(10, 38, 19, 124));
-        assert!(!regions.gap && !regions.padded_below() && !regions.candidates_padded());
+        assert_eq!(wide.outer, rect(10, 38, 20, 124));
+        assert!(!regions.gap && !regions.padded_below() && regions.candidates_padded());
     }
 
     #[test]
@@ -751,6 +753,9 @@ mod tests {
             let regions = completion_regions(frame(rows + 2, 100).tiled(), 18, false);
             (regions.outer.rows, regions.candidates.rows)
         };
+        // The padding below goes first, then the candidates.
+        assert_eq!(shape(20), (20, 18));
+        assert_eq!(shape(19), (19, 18));
         assert_eq!(shape(10), (10, 9));
         assert_eq!(shape(2), (2, 1));
         assert_eq!(shape(1), (1, 0));

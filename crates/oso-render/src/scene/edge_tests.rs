@@ -100,3 +100,103 @@ fn under_cards_an_edge_is_at_its_window_s_origin_and_around_its_padding() {
     // The cells are 40 x 60 px at (40, 30), and the edge 8 px outside them.
     assert_eq!(rounded.rect, [32.0, 22.0, 56.0, 76.0]);
 }
+
+/// A float's panel over rows 4 to 9 from column 2, its words' chips on its edges (ADR 0315): a
+/// source's pill on the top edge and the keys' tab on the bottom edge, its edge in `edge`.
+fn edged_panel(edge: Face, chips: &[crate::pane::EdgeChip]) -> Pane<'_> {
+    use crate::pane::{FloatFill, Panel};
+    Pane {
+        panel: Some(Panel {
+            cells: rect(4, 2, 6, 20),
+            field: None,
+            field_room: rect(0, 0, 0, 0),
+            keys: &[],
+            selected: None,
+            marked: None,
+            fill: FloatFill::Prompt,
+            edge,
+            chips,
+        }),
+        ..pane(
+            3,
+            rect(0, 0, 16, 30),
+            Layer::FLOAT.0,
+            PaneContent::Lines(&[]),
+        )
+    }
+}
+
+#[test]
+fn a_float_s_edge_chips_are_centred_on_its_edges_and_its_edge_takes_its_face() {
+    use crate::pane::{Edge, EdgeChip, FloatFill};
+    let chips = [
+        EdgeChip {
+            cells: rect(4, 4, 1, 6),
+            edge: Edge::Top,
+            pill: Some(Face::SessionAlertLit),
+        },
+        EdgeChip {
+            cells: rect(9, 4, 1, 8),
+            edge: Edge::Bottom,
+            pill: None,
+        },
+    ];
+    let mut scene = Scene::new(LIMITS, theme());
+    let panes = [edged_panel(Face::SessionAlert, &chips)];
+    build(&mut scene, &panes, &mut FakeAtlas::default());
+    let [body, source, keys] = scene.rounded() else {
+        panic!("{:?}", scene.rounded());
+    };
+    let theme = theme();
+    assert_eq!(body.outline, theme.foreground(Face::SessionAlert));
+    // Cells are 10 x 20 px from a margin of 8 px: row 4 starts at y 88, and its chip is half a
+    // row higher, on the panel's top edge; 6 points round to 8 px across.
+    assert_eq!(source.rect, [40.0, 78.0, 76.0, 20.0]);
+    assert_eq!(source.fill, theme.background(Face::SessionAlertLit));
+    assert_eq!(source.outline, [0.0; 4]);
+    // The keys' tab is half a row lower than row 9, on the bottom edge, in the panel's fill, its
+    // edge in the panel's: drawn only from the panel's edge down, so that the edge goes around
+    // the words.
+    assert_eq!(keys.rect, [40.0, 198.0, 96.0, 20.0]);
+    assert_eq!(keys.fill, theme.float_fill(FloatFill::Prompt));
+    assert_eq!(keys.outline, theme.foreground(Face::SessionAlert));
+    let panel_bottom = 8.0 + 10.0 * 20.0;
+    assert_eq!(keys.bounds[1], panel_bottom - 1.0);
+}
+
+#[test]
+fn a_chip_on_the_frame_s_top_row_stays_on_its_cells() {
+    use crate::pane::{Edge, EdgeChip, PaneRows};
+    let chips = [EdgeChip {
+        cells: rect(0, 4, 1, 6),
+        edge: Edge::Top,
+        pill: Some(Face::Modeline),
+    }];
+    let panel = Pane {
+        panel: edged_panel(Face::FloatEdge, &chips)
+            .panel
+            .map(|panel| crate::pane::Panel {
+                cells: rect(0, 2, 6, 20),
+                ..panel
+            }),
+        ..pane(
+            3,
+            rect(0, 0, 16, 30),
+            Layer::FLOAT.0,
+            PaneContent::Lines(&[]),
+        )
+    };
+    let mut scene = Scene::new(LIMITS, theme());
+    build(&mut scene, &[panel], &mut FakeAtlas::default());
+    let [_, title] = scene.rounded() else {
+        panic!("{:?}", scene.rounded());
+    };
+    assert_eq!(
+        title.rect[1], 8.0,
+        "on its row, as the float hangs from the surface's edge"
+    );
+    // Words on an edge move as their chips do.
+    assert_eq!(PaneRows::OnEdge(Edge::Top).down(0, 20.0), 0.0);
+    assert_eq!(PaneRows::OnEdge(Edge::Top).down(4, 20.0), -10.0);
+    assert_eq!(PaneRows::OnEdge(Edge::Bottom).down(9, 20.0), 10.0);
+}

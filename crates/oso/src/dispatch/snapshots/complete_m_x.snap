@@ -34,7 +34,7 @@ keys: M-x
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 18: 19 x 64
+float at row 4, column 18: 20 x 64
 │ 1/28  M-x                                                      │
 :           ^                                                    :
 │>undo (C-z)             Undo the last N changes to the buffer … │
@@ -55,6 +55,7 @@ float at row 4, column 18: 19 x 64
 │ kill-buffer (C-x k)    Kill a buffer, read with completion, t… │
 │ next-buffer (M-/)      Go the other way from `previous-buffer… │
 │ save-buffer (C-x C-s)  Save the buffer to its file, if it is … │
+└────────────────────────────────────────────────────────────────┘
 
 keys: f o r w
 │# Notes                                                                                             │
@@ -88,7 +89,7 @@ keys: f o r w
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 18: 19 x 64
+float at row 4, column 18: 20 x 64
 │ 1/3   M-x forw                                                 │
 :               ^                                                :
 │>forward-char (C-f)     Move point N characters forward (backw… │
@@ -112,6 +113,7 @@ float at row 4, column 18: 19 x 64
 │                                                                │
 │                                                                │
 │                                                                │
+└────────────────────────────────────────────────────────────────┘
 
 keys: C-n
 │# Notes                                                                                             │
@@ -145,7 +147,7 @@ keys: C-n
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 18: 19 x 64
+float at row 4, column 18: 20 x 64
 │ 2/3   M-x forw                                                 │
 :               ^                                                :
 │ forward-char (C-f)     Move point N characters forward (backw… │
@@ -169,6 +171,7 @@ float at row 4, column 18: 19 x 64
 │                                                                │
 │                                                                │
 │                                                                │
+└────────────────────────────────────────────────────────────────┘
 
 keys: SPC , w
 │# Notes                                                                                             │
@@ -202,7 +205,7 @@ keys: SPC , w
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 18: 19 x 64
+float at row 4, column 18: 20 x 64
 │ 1/1   M-x forw ,w                                              │
 :                  ^                                             :
 │>forward-word (M-f)  Move point to the end of the next word, N… │
@@ -224,6 +227,7 @@ float at row 4, column 18: 19 x 64
 │                                                                │
 │                                                                │
 │                                                                │
+└────────────────────────────────────────────────────────────────┘
 
 keys: C-a C-SPC C-e
 │# Notes                                                                                             │
@@ -257,7 +261,7 @@ keys: C-a C-SPC C-e
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 18: 19 x 64
+float at row 4, column 18: 20 x 64
 │ 1/1   M-x forw ,w                                              │
 :                  ^                                             :
 +           *******                                              +
@@ -280,6 +284,7 @@ float at row 4, column 18: 19 x 64
 │                                                                │
 │                                                                │
 │                                                                │
+└────────────────────────────────────────────────────────────────┘
 
 keys: C-g C-g
 │# Notes                                                                                             │

@@ -122,6 +122,11 @@ impl App {
                     crate::app::agent::AGENT_VERBS,
                 ) {
                     Ok(id) => {
+                        let caller = (self.hosting.tools.question.as_ref())
+                            .and_then(|q| self.hosting.table().iter().find(|s| s.id == q.caller));
+                        if let Some(caller) = caller {
+                            self.editor.name_prompt_agent(id, &caller.name);
+                        }
                         if let Some(question) = &mut self.hosting.tools.question {
                             question.asked = Some(id);
                             // Before anything reads the state.

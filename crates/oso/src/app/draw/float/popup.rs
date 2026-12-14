@@ -10,7 +10,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::FloatRegions;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
+    Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
 };
 
 use super::row::{annotation_column, candidate_spans, lead_of};
@@ -90,6 +90,8 @@ impl<'a> PopupSpans<'a> {
                 selected,
                 marked: None,
                 fill: FloatFill::Surface,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             bands: Bands::NONE,
             rules: Rules::NONE,

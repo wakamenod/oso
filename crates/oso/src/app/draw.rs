@@ -32,6 +32,7 @@ mod capture;
 mod card;
 mod chip;
 mod echo;
+mod edges;
 mod float;
 mod images;
 mod menu;
@@ -92,6 +93,8 @@ pub(super) struct Cells {
     pub(super) thumbs_seen: Vec<u64>,
     /// Room for where each window's cells start under cards, for the renderer (ADR 0298).
     origins: Vec<(CellRect, [u32; 2])>,
+    /// The keys the edge of the float that takes the keys names (ADR 0315).
+    edge_keys: edges::EdgeKeys,
 }
 
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -175,6 +178,8 @@ pub(super) fn with_frame<R>(
     tiled::copy_float::fill(editor, hosted, &mut cells.beneath.copy_float);
     editor.prompt_screen(&mut cells.answer);
     fill_float_screens(editor, cells);
+    let edges = edges::Edges::of(editor, &cells.edge_keys, menu_shown);
+    let edge_lines = edges.as_ref().map(edges::Edges::lines);
     let empty = Status::default();
     let status = tiled::tiled_status(editor, statuses).unwrap_or(&empty);
     let echo = echo::spans(status);
@@ -228,11 +233,12 @@ pub(super) fn with_frame<R>(
     let copy_behind = tiled::copy_float::drawn(&cells.beneath.copy_float, &mut copy_labels);
     let copy_looks = &cells.beneath.copy_float.copy.cells[..];
     let copy_float = (&copy_behind, &copy_labels[..], copy_looks);
+    let edged = (edges.as_ref(), &edge_lines);
     floats_beneath_prompt(
         editor,
         &cells.beneath,
         (&drawn, copy_float),
-        menu_shown,
+        (menu_shown, edged.0),
         &mut list,
     );
     if let (Some(parts), Some(lines)) = (&float, &lines) {
@@ -241,7 +247,11 @@ pub(super) fn with_frame<R>(
             preview: &cells.preview,
             preview_fills: &preview_fills,
         };
-        float::panes(editor, (parts, screens), lines, &mut list);
+        let frame = edges::Edges::frame(edged.0, true);
+        float::panes(editor, (parts, screens, frame), lines, &mut list);
+    }
+    if let (Some(edges), Some(lines)) = edged {
+        edges.panes(lines, &mut list);
     }
     // The completion popup at point goes over the tiled panes too (ADR 0138, step 9).
     let popup = tiled::selected_screen(editor, &cells.windows)
@@ -285,11 +295,12 @@ fn floats_beneath_prompt<'a>(
     editor: &'a Editor,
     beneath: &'a Beneath,
     (drawn, copy_float): (&tiled::Drawn<'a>, float::CopyDrawn<'a>),
-    menu_shown: bool,
+    (menu_shown, edges): (bool, Option<&'a edges::Edges<'a>>),
     list: &mut Vec<Pane<'a>>,
 ) {
     float::hover_panes(editor, (&beneath.hover, &beneath.hover_named), list);
-    let shown = (&beneath.buffer_float, &drawn.terminals, menu_shown);
+    let frame = edges::Edges::frame(edges, false);
+    let shown = (&beneath.buffer_float, &drawn.terminals, (menu_shown, frame));
     float::buffer_float_panes(editor, shown, (&beneath.icons, copy_float), list);
 }
 
@@ -483,6 +494,7 @@ impl App {
             return;
         };
         take_theme(view, &self.editor, &self.terminals);
+        view.cells.edge_keys.update(&self.editor, &self.dispatcher);
         let window_size = || view.window.inner_size();
         statuses_into(&self.editor, &mut self.statuses);
         let presented = view.render_state.presented_frames();
@@ -735,6 +747,12 @@ mod tests {
         };
         editor.open_terminal_float(id, place).unwrap();
         let regions = editor.buffer_float_layout().unwrap();
+        let title = CellRect {
+            row: regions.outer.row,
+            column: regions.outer.column + 2,
+            rows: 1,
+            columns: "*float-terminal*".len(),
+        };
         let panes = with_panes(
             &editor,
             &statuses(&editor),
@@ -761,6 +779,8 @@ mod tests {
             [
                 (Layer::FLOAT, editor.frame().tiled(), true, None),
                 (Layer::FLOAT_CONTENT, regions.inner, false, Some(id.get())),
+                // Its name on its top edge (ADR 0315).
+                (Layer::FLOAT_CONTENT, title, false, None),
             ]
         );
     }

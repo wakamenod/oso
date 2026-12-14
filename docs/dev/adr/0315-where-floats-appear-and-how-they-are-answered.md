@@ -364,6 +364,8 @@ Each step is one pull request and changes what the person sees in one way.
 3. **The window anchor** (Q1 (a)) with its fallback.
 4. **One style** (0299 PR 2, already accepted): the edges this ADR writes on need it.
 5. **Edges:** a view's title, a request's source chip, the keys on the bottom edge (Q8, Q9).
+   Amended 2026-12-14: the words sit on a row of padding along the edge, so completion grows
+   to 20 rows, the date prompt by 1, and buffer floats and the floating terminal grow by 2.
 6. **Defaults shown** (Q4).
 7. **Requests** (Q5, Q6, Q11): no key taken by itself, `C-g` leaves, digits.
 8. **Tells and cards:** 0301's toasts (B1) and the key list (0117 step 6) on the anchor (Q10).

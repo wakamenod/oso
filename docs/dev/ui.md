@@ -209,7 +209,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - `C-g` does one thing at a time: a pending prefix, then the region, then the innermost
   prompt.
 - **Completion** ([ADR 0076](adr/0076-completion-and-m-x.md)) floats at the **center** of its
-  anchor (ADR 0315): 62% of its width, at least 64 columns, and always as tall as **18 candidate rows** and the answer's row
+  anchor (ADR 0315): 62% of its width, at least 64 columns, and always as tall as **18 candidate rows**, the answer's row
+  and a row of padding below for its keys
   (configurable once configuration exists), however many match. The other prompts open with
   their top on its top row (ADR 0241). A count such as `3/57`, the label and the answer share
   the first row, with no field around the answer, and the candidates follow on the rows right
@@ -227,8 +228,29 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 │- office │ forward-word (M-f)   Move point to the end of the next…    │        │
 │         │                                                            │        │
 │Decisions│                                                            │        │
-│- keep th╰────────────────────────────────────────────────────────────╯        │
+│- keep th╰─ RET choose  TAB insert  C-g leave ────────────────────────╯        │
 ```
+
+- **Words on a float's edges** ([ADR 0315](adr/0315-where-floats-appear-and-how-they-are-answered.md),
+  step 5) cost no row of their own: each is centred on the edge, half on the float's row of
+  padding along it and half past it.
+  - **The keys:** the float that takes the keys names them on its bottom edge, at the left, as
+    they are bound where the person types: `RET answer · C-g leave` for a prompt,
+    `RET choose · TAB insert · C-g leave` for a list, `C-c C-c keep · C-g leave` for a draft,
+    `C-g leave` for a question, whose answers keep their chips, and `? details · C-g refuse`
+    for an agent's. A buffer float says `q close`, and the floating terminal `` C-` hide ``
+    and `C-M-p move`. A key the person rebound shows as rebound, and a command no key runs is
+    left out. They sit in a tab of the float's own fill, which its edge goes around.
+  - **A view's title:** a buffer float's and the floating terminal's buffer name is on its top
+    edge, at the left, in the selected header's pill (ADR 0300).
+  - **A request's source:** an agent's question and a page's question name their asker on a
+    chip at the right of the top edge, `◆ Agent fix-ci` (the hosted session, when the
+    connection is one's) or `◆ Page example.com`, in the accent of `⚠ waits on you`, and the
+    whole edge takes that accent. The label drawn leaves out the `Agent:` or `Page … says:`
+    it starts with; `get-state`, `screen` and the agent channel keep it whole.
+  - **Where they go:** only on an edge with a row of padding along it and room past it in the
+    float's anchor. A small frame gives that padding up first, and the words with it. Menus
+    keep their `q quit` row, and the popup and hover at point say no keys.
 
 - **Matching is orderless's:** words separated by spaces match in any order, each as
   literal text or a regular expression. An affix at a word's start or end picks one style:
@@ -254,7 +276,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - A short frame gives up candidate rows first, down to one, then the padding.
 - **A float that shows a buffer** ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md))
   has the completion float's looks, centred with a cap and a share of the frame, or at the
-  completion float's centre and width with rows of its owner's, fixed whatever its text. It is
+  completion float's centre and width with rows of its owner's, fixed whatever its text, and a
+  row of padding above and below its text for its name and keys on its edges (ADR 0315). It is
   selected while it shows: its mode's keys, then `q` and `C-g` close it, `C-v` and `SPC`,
   `M-v` and `DEL` scroll it, and any other key, or a press of the mouse, closes it and acts
   beneath. The wheel over it scrolls it. A prompt, isearch or a menu hides it, and it comes

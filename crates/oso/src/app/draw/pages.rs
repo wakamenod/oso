@@ -229,7 +229,7 @@ mod tests {
     use oso_render::{Bands, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows, Rules};
 
     use oso_core::frame::Way;
-    use oso_render::{FloatFill, Panel};
+    use oso_render::{Face, FloatFill, Panel};
 
     use super::{PageDrawn, PageShows, SHADOW_BESIDE, covered, show_shots};
     use crate::app::draw::tiled::{Part, pane_id, statuses_into};
@@ -335,6 +335,8 @@ mod tests {
                 marked: None,
                 selected: None,
                 fill: FloatFill::Prompt,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..pane(PaneId(1), frame.tiled(), Layer::FLOAT)
         };

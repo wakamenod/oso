@@ -103,16 +103,17 @@ fn a_share_is_at_most_a_hundred_percent() {
 
 #[test]
 fn a_centred_buffer_float_takes_its_share_up_to_its_cap_with_a_column_of_padding() {
-    // 40 text rows by 200: 75% is 150 columns, capped at 100; 60% is 24 rows.
+    // 40 text rows by 200: 75% is 150 columns, capped at 100; 60% is 24 rows, with a row of
+    // padding above for the title and below for the keys (ADR 0315).
     let regions = buffer_float_regions(one_window(42, 200).tiled(), RESULTS);
     assert_eq!(regions.inner, rect(8, 50, 24, 100));
-    assert_eq!(regions.outer, rect(8, 49, 24, 102));
-    assert!(!regions.gap && !regions.padded_below());
+    assert_eq!(regions.outer, rect(7, 49, 26, 102));
+    assert!(!regions.gap && regions.padded_below());
     assert_eq!((regions.candidates.rows, regions.preview.rows), (0, 0));
     // 60 text rows: 36 is past the cap of 30. 80 columns: 75% is 60.
     let regions = buffer_float_regions(one_window(62, 80).tiled(), RESULTS);
     assert_eq!(regions.inner, rect(15, 10, 30, 60));
-    assert_eq!(regions.outer, rect(15, 9, 30, 62));
+    assert_eq!(regions.outer, rect(14, 9, 32, 62));
 }
 
 #[test]
@@ -127,15 +128,16 @@ fn a_buffer_float_at_the_completion_place_takes_its_centre_and_width_with_the_ow
         (completion.outer.column, completion.outer.columns)
     );
     assert_eq!(regions.inner, rect(6, 19, 28, 62));
-    assert_eq!(regions.outer, rect(6, 18, 28, 64));
+    assert_eq!(regions.outer, rect(5, 18, 30, 64));
 }
 
 #[test]
 fn a_small_frame_gives_up_a_buffer_float_s_rows_and_keeps_it_off_the_edges() {
     let place = FloatPlace::CompletionPlace { rows: 28 };
-    // 10 text rows: a row stays free above and below.
+    // 10 text rows: a row stays free above and below, and the padding goes first.
     let regions = buffer_float_regions(one_window(12, 100).tiled(), place);
     assert_eq!((regions.outer.row, regions.outer.rows), (1, 8));
+    assert_eq!(regions.inner.rows, 8);
     // 2 columns stay free at each side, however much a share asks.
     let wide = FloatPlace::Centred {
         columns: Bound {
@@ -204,7 +206,7 @@ fn the_least_columns_win_over_the_share_but_never_over_the_room() {
     assert_eq!(regions.outer.columns, 102);
     // 90 columns leave room for 86 with the edges: the room caps the least.
     let regions = buffer_float_regions(one_window(52, 90).tiled(), place);
-    assert_eq!(regions.outer, rect(regions.outer.row, 2, 31, 86));
+    assert_eq!(regions.outer, rect(regions.outer.row, 2, 33, 86));
 }
 
 #[test]
@@ -215,9 +217,10 @@ fn a_float_at_the_top_or_the_bottom_keeps_a_row_from_its_edge_and_is_centred_acr
     let centred = buffer_float_regions(frame.tiled(), FloatPlace::Centred { columns, rows });
     let top = buffer_float_regions(frame.tiled(), FloatPlace::Top { columns, rows });
     let bottom = buffer_float_regions(frame.tiled(), FloatPlace::Bottom { columns, rows });
-    assert_eq!(top.outer, rect(1, 37, 31, 126));
-    assert_eq!(centred.outer, rect(9, 37, 31, 126));
-    assert_eq!(bottom.outer, rect(18, 37, 31, 126));
+    assert_eq!(top.outer, rect(1, 37, 33, 126));
+    assert_eq!(centred.outer, rect(8, 37, 33, 126));
+    assert_eq!(bottom.outer, rect(16, 37, 33, 126));
+    assert_eq!(top.inner.rows, 31);
     assert_eq!(bottom.outer.row + bottom.outer.rows, 49, "a row free below");
     // The same size at each place, and the same padding.
     for regions in [top, bottom] {

@@ -797,6 +797,8 @@ mod tests {
                 marked: None,
                 selected: None,
                 fill: FloatFill::Prompt,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..pane(0, (0, 0, rows, 12), 16, None, &[])
         }];
@@ -908,6 +910,8 @@ mod tests {
                     columns: 8,
                 }),
                 fill: FloatFill::Prompt,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..pane(0, (0, 0, 6, 12), 16, None, &[])
         }];
@@ -991,6 +995,8 @@ mod tests {
                 marked: None,
                 selected: None,
                 fill: FloatFill::Prompt,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..pane(0, (0, 0, 6, 12), 16, None, &[])
         }];

@@ -239,6 +239,8 @@ fn a_shifted_pane_is_drawn_that_many_pixels_below_its_cells() {
         selected: None,
         marked: None,
         fill: FloatFill::Surface,
+        edge: Face::FloatEdge,
+        chips: &[],
     };
     let built = |rows| {
         let mut float = pane(0, rect(2, 1, 1, 5), 0, PaneContent::Lines(&lines));

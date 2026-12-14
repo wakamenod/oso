@@ -80,6 +80,8 @@ impl App {
         // 0298). The flash's beat is left out, and the window is taken as focused, so a capture
         // is the same whether it has the focus or not (ADR 0260).
         cells.looks = Looks::of(&self.configuration, None, true);
+        // The keys the float's edge names, as the window's frame has them (ADR 0315).
+        cells.edge_keys.update(&self.editor, &self.dispatcher);
         // What a web page's window shows, as the window's frame has it (ADR 0206, B3c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         {

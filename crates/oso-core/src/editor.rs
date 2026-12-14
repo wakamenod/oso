@@ -103,6 +103,7 @@ mod screen;
 mod servers;
 mod sessions;
 mod shell_command;
+mod sources;
 mod starts;
 mod status;
 mod switch;
@@ -325,6 +326,8 @@ pub struct Editor {
     registers: registers::Registers,
     /// What the editor knows of the agent channel (ADR 0085).
     agent: agent::Agent,
+    /// Who asks the prompts others opened (ADR 0315).
+    sources: sources::Sources,
     /// What commands asked of dictation, and its mark (ADR 0175).
     dictation: dictation::Dictation,
     /// Agent sessions' requests, side window, marks and lists (ADR 0121).
@@ -482,6 +485,7 @@ impl Editor {
             code_blocks: code_block::CodeBlocks::default(),
             registers: registers::Registers::default(),
             agent: agent::Agent::default(),
+            sources: sources::Sources::default(),
             dictation: dictation::Dictation::default(),
             sessions: sessions::Sessions::default(),
             area: windows::Area::default(),

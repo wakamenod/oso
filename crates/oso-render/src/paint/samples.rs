@@ -21,6 +21,7 @@ use crate::pane::{
 };
 use crate::theme::{Theme, themes};
 
+mod edges;
 mod syntax;
 
 const COLUMNS: usize = 80;
@@ -233,6 +234,8 @@ fn completion_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
                 marked: None,
                 selected: Some(cells(14, 11, 1, 58)),
                 fill: FloatFill::Surface,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..lines(3, cells(0, 0, TEXT_ROWS, COLUMNS), Layer::FLOAT, &[])
         },
@@ -306,6 +309,8 @@ fn question_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
                 marked: None,
                 selected: None,
                 fill: FloatFill::Prompt,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             bands: Bands::NONE,
             rules: crate::pane::Rules::NONE,
@@ -353,6 +358,7 @@ fn theme_samples() {
         )
         .unwrap();
         syntax::write_sample(dir, theme);
+        edges::write_sample(dir, theme);
     }
     std::fs::write(dir.join("ratios.md"), table).unwrap();
 }

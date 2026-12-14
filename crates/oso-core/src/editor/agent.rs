@@ -120,6 +120,7 @@ impl Editor {
         let outer = std::mem::replace(&mut self.agent.running, true);
         let out = work(self);
         self.agent.running = outer;
+        self.note_agent_sources();
         for (id, revision) in revisions {
             if let Some(buffer) = self.buffer_mut(id)
                 && buffer.revision() != revision
@@ -176,21 +177,16 @@ impl Editor {
     /// in the frame as it is, not cut with `…`: for a question whose every word the person
     /// must see before answering, as an address an agent shows them (ADR 0206).
     pub fn agent_question_fits(&self, question: &str, verbs: [&'static str; 2]) -> bool {
-        self.question_shows_whole(question, verbs, true)
+        self.question_shows_whole(question, verbs)
     }
 
     /// Whether `question`, asked now with [`Self::ask_with`] and `verbs`, would show whole in
     /// the frame as it is: [`Self::agent_question_fits`] for a question of the person's own.
     pub fn question_fits(&self, question: &str, verbs: [&'static str; 2]) -> bool {
-        self.question_shows_whole(question, verbs, false)
+        self.question_shows_whole(question, verbs)
     }
 
-    fn question_shows_whole(
-        &self,
-        question: &str,
-        verbs: [&'static str; 2],
-        from_agent: bool,
-    ) -> bool {
+    fn question_shows_whole(&self, question: &str, verbs: [&'static str; 2]) -> bool {
         let kind = Kind::Question {
             yes: "",
             verbs,
@@ -198,7 +194,8 @@ impl Editor {
             no: None,
         };
         let depth = self.prompts.len() + 1;
-        let label = prompt_label(question.to_owned(), kind, from_agent, depth);
+        // The agent's float names it on a chip, not in its label (ADR 0315).
+        let label = prompt_label(question.to_owned(), kind, false, depth);
         !minibuffer::layout(self.float_anchor(FloatFamily::Ask), &label, kind, None).label_cut
     }
 

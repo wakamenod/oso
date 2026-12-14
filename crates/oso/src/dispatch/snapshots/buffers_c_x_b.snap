@@ -28,7 +28,7 @@ keys: C-x b
 │                                                                                                    │
 -%% *Messages*  1:0  Fundamental  UTF-8 LF                                                           -
 "                                                                                                    "
-float at row 1, column 18: 19 x 64
+float at row 1, column 18: 20 x 64
 │ 1/2 Switch to buffer:                                          │
 :                       ^                                        :
 │>*Messages*          0  Fundamental                             │
@@ -49,6 +49,7 @@ float at row 1, column 18: 19 x 64
 │                                                                │
 │                                                                │
 │                                                                │
+└────────────────────────────────────────────────────────────────┘
 
 keys: t e
 │notes                                                                                               │
@@ -76,7 +77,7 @@ keys: t e
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 1, column 18: 19 x 64
+float at row 1, column 18: 20 x 64
 │ 1/1 Switch to buffer: te                                       │
 :                         ^                                      :
 │>test          6  Fundamental                                   │
@@ -98,6 +99,7 @@ float at row 1, column 18: 19 x 64
 │                                                                │
 │                                                                │
 │                                                                │
+└────────────────────────────────────────────────────────────────┘
 
 keys: C-p
 │notes                                                                                               │
@@ -125,7 +127,7 @@ keys: C-p
 │                                                                                                    │
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 1, column 18: 19 x 64
+float at row 1, column 18: 20 x 64
 │ 0/1 Switch to buffer: te                                       │
 :                         ^                                      :
 │ test          6  Fundamental                                   │
@@ -147,6 +149,7 @@ float at row 1, column 18: 19 x 64
 │                                                                │
 │                                                                │
 │                                                                │
+└────────────────────────────────────────────────────────────────┘
 
 keys: C-g
 │notes                                                                                               │

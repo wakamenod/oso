@@ -26,7 +26,7 @@ use std::sync::Arc;
 use oso_core::command::{ArgSpec, CommandId, Prefix};
 use oso_core::complete::Candidate;
 use oso_core::editor::Editor;
-use oso_core::key::KeyPress;
+use oso_core::key::{KeyPress, KeySequence};
 use oso_core::keymap::{Binding, Layers, display_keys, is_cancel};
 use oso_core::menu::{HeadAction, MenuId};
 
@@ -120,6 +120,23 @@ impl Dispatcher {
         let reading = self.keymaps.reading(editor);
         let layers = self.keymaps.active(&reading, None, editor);
         self.where_is_in(&layers, name, editor.hidden_commands())
+    }
+
+    /// The keys that run the command named `name` from where the person types now, as a
+    /// float's edge names them (ADR 0315): `preferred`, its default binding, while it runs the
+    /// command, else [`Dispatcher::where_is`]'s, and `None` when only `M-x` reaches it.
+    pub fn edge_key(&self, editor: &Editor, preferred: &str, name: &str) -> Option<String> {
+        let target = self.registry.lookup(name)?;
+        let reading = self.keymaps.reading(editor);
+        let layers = self.keymaps.active(&reading, None, editor);
+        let preferred_runs = preferred
+            .parse::<KeySequence>()
+            .is_ok_and(|keys| layers.lookup(&keys.0) == Some(Binding::Command(target)));
+        if preferred_runs {
+            return Some(preferred.to_owned());
+        }
+        let found = self.where_is(editor, name);
+        (!found.starts_with("M-x ")).then_some(found)
     }
 
     /// [`Dispatcher::where_is`] in the layers every buffer has, the user's keys over the global
@@ -336,6 +353,28 @@ mod tests {
     use oso_core::editor::Editor;
     use oso_core::keymap::Keymap;
     use oso_core::keymap::Layers;
+
+    /// A float's edge names its default key while it runs the command, else the key that does,
+    /// and nothing for a command no key runs (ADR 0315).
+    #[test]
+    fn an_edge_names_its_default_key_else_the_one_that_runs_the_command() {
+        let (mut editor, d) = (Editor::default(), Dispatcher::new());
+        editor
+            .open_prompt("Name: ", oso_core::minibuffer::Kind::Text { history: None })
+            .unwrap();
+        // `TAB` does not run `exit-minibuffer` in a prompt; `RET` and `C-j` do.
+        let key = d.edge_key(&editor, "TAB", "exit-minibuffer").unwrap();
+        assert!(key == "RET" || key == "C-j", "{key}");
+        assert_eq!(
+            d.edge_key(&editor, "RET", "exit-minibuffer").as_deref(),
+            Some("RET")
+        );
+        assert_eq!(
+            d.edge_key(&editor, "C-g", "keyboard-quit").as_deref(),
+            Some("C-g")
+        );
+        assert_eq!(d.edge_key(&editor, "RET", "no-such-command"), None);
+    }
 
     /// A message names a command's keys as bound, through the menus a key opens too
     /// (ADR 0143).

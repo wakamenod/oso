@@ -461,7 +461,7 @@ fn draw_pane<G: GlyphSource>(
     // A float at point off the grid, its panel and content with it (ADR 0246).
     let unscrolled = Layout::new(metrics, pane.region, ViewTop::default())
         .at(draws.placing.origin())
-        .moved(pane.rows.down());
+        .moved(pane.rows.down(pane.region.row, metrics.height));
     // A text pane's cursor box is filled last, over its background and boxes, and
     // none of them can take its place.
     let cursor = pane_cursor(pane);
@@ -557,7 +557,8 @@ fn draw_panel(draws: &mut Draws, pane: &Pane<'_>, metrics: CellMetrics) {
     if let Some(panel) = &pane.panel {
         let room = MAX_ROUNDED.saturating_sub(draws.rounded.len());
         let cell = [metrics.width, metrics.height];
-        let at = (pane.region, pane.rows.down(), draws.placing.origin());
+        let down = pane.rows.down(pane.region.row, metrics.height);
+        let at = (pane.region, down, draws.placing.origin());
         let boxes = panel::boxes(panel, at, cell, &draws.theme);
         draws.rounded.extend(boxes.take(room));
     }
@@ -1035,6 +1036,8 @@ mod tests {
                 marked: None,
                 selected: None,
                 fill: FloatFill::Prompt,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..pane(0, rect(0, 0, 6, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1086,6 +1089,8 @@ mod tests {
                 marked: None,
                 selected: None,
                 fill: FloatFill::Prompt,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..pane(0, rect(0, 0, 12, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1114,6 +1119,8 @@ mod tests {
                 marked: None,
                 selected: None,
                 fill: FloatFill::Prompt,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..pane(0, rect(0, 0, 2, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1139,6 +1146,8 @@ mod tests {
                 marked: None,
                 selected: Some(rect(4, 2, 1, 8)),
                 fill: FloatFill::Prompt,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..pane(0, rect(0, 0, 8, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1170,6 +1179,8 @@ mod tests {
                 marked: Some(rect(3, 3, 1, 8)),
                 selected: None,
                 fill: FloatFill::Surface,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..pane(0, rect(0, 0, 8, 40), 16, PaneContent::Lines(&[]))
         }];
@@ -1206,6 +1217,8 @@ mod tests {
                     marked: None,
                     selected: Some(rect(4, 2, 1, 8)),
                     fill,
+                    edge: Face::FloatEdge,
+                    chips: &[],
                 }),
                 ..pane(0, rect(0, 0, 8, 12), 16, PaneContent::Lines(&[]))
             }];
@@ -1242,6 +1255,8 @@ mod tests {
                 // The list's columns only, the preview right of them.
                 selected: Some(rect(4, 2, 1, 3)),
                 fill: FloatFill::Surface,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..pane(0, rect(0, 0, 8, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1271,6 +1286,8 @@ mod tests {
                 marked: None,
                 selected: None,
                 fill: FloatFill::Prompt,
+                edge: Face::FloatEdge,
+                chips: &[],
             }),
             ..pane(0, rect(0, 0, 3, 12), 16, PaneContent::Lines(&[]))
         }];
