@@ -6,7 +6,7 @@
 //!
 //! Must not depend on: how a frame is drawn, or CEF's own types.
 
-use oso_core::buffer::{BufferId, PageKeys, PageLine, PageMark};
+use oso_core::buffer::{BufferId, PageKeys, PageLine, PageMark, PageSecurity};
 
 use super::super::super::App;
 use super::super::names::{ShownPage, page_line};
@@ -40,6 +40,10 @@ impl App {
                         mark,
                         loading: page.loading,
                         refused: page.certificate_refused.is_some(),
+                        failed: page
+                            .failure
+                            .as_ref()
+                            .map(super::super::failures::Failure::word),
                         withheld: page.withheld,
                     };
                     if page.noted == Some(noted) {
@@ -53,6 +57,7 @@ impl App {
                         loading: page.loading,
                         mark,
                         refused: noted.refused,
+                        failed: noted.failed,
                         withheld: page.withheld,
                     });
                     line.keys = keys;
@@ -96,5 +101,6 @@ pub(super) struct Noted {
     mark: PageMark,
     loading: Option<u8>,
     refused: bool,
+    failed: Option<PageSecurity>,
     withheld: bool,
 }

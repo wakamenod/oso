@@ -115,6 +115,16 @@ pub enum Event {
     Title { page: PageId, title: String },
     /// The page started or stopped loading (`OnLoadingStateChange`).
     Loading { page: PageId, loading: bool },
+    /// The page's main frame could not load `address` (`OnLoadError`, ADR 0313): why, in words,
+    /// Chromium's name of the error and its code. Not for a load the person or oso stopped, nor
+    /// a certificate refused, which [`Refusal::Certificate`] tells.
+    LoadFailed {
+        page: PageId,
+        address: String,
+        why: &'static str,
+        name: &'static str,
+        code: i32,
+    },
     /// How far the page's load has got (`OnLoadingProgressChange`), from 0 to 100.
     Progress { page: PageId, percent: u8 },
     /// The page asked for something oso refuses (B4d), in its main frame for a scheme.

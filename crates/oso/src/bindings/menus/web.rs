@@ -98,6 +98,8 @@ pub(super) fn describe_page(editor: &Editor, _: &Open) -> Notes {
             PageSecurity::Https => "https",
             PageSecurity::NotSecure => "not secure",
             PageSecurity::CertificateRefused => "certificate refused",
+            PageSecurity::Failed => "failed",
+            PageSecurity::Ended => "ended",
         };
         let site = format!("{}{}", line.origin, line.path);
         [security, site.as_str()]

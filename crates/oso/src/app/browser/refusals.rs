@@ -72,7 +72,7 @@ impl App {
 
 /// The site a refusal names: the host of an `http:` or `https:` address, in ASCII, as CEF
 /// gives it; none for another, as `data:`.
-fn refused_host(address: &str) -> Option<String> {
+pub(super) fn refused_host(address: &str) -> Option<String> {
     let scheme = address.split_once(':')?.0.to_ascii_lowercase();
     matches!(scheme.as_str(), "http" | "https")
         .then(|| host_of(address))

@@ -153,7 +153,9 @@ const NOTE_BYTES: usize = 256;
 /// `withheld` from agents (ADR 0198) or its address may have been cut; its title, cleaned as a
 /// terminal's is; and, while it loads, how far.
 pub(super) fn page_line(page: &ShownPage<'_>) -> PageLine {
-    let security = if page.refused {
+    let security = if let Some(failed) = page.failed {
+        failed
+    } else if page.refused {
         PageSecurity::CertificateRefused
     } else {
         match scheme_of(page.address)
@@ -194,6 +196,9 @@ pub(super) struct ShownPage<'a> {
     pub(super) loading: Option<u8>,
     pub(super) mark: PageMark,
     pub(super) refused: bool,
+    /// `failed` or `ended` while its last load failed or its renderer ended (ADR 0313), said
+    /// before anything else of its security.
+    pub(super) failed: Option<PageSecurity>,
     pub(super) withheld: bool,
 }
 
@@ -433,6 +438,7 @@ mod tests {
             loading: None,
             mark: PageMark::Own,
             refused: false,
+            failed: None,
             withheld: false,
         })
     }
@@ -447,6 +453,7 @@ mod tests {
                 loading,
                 mark,
                 refused,
+                failed: None,
                 withheld: false,
             })
         };
@@ -461,6 +468,20 @@ mod tests {
         assert_eq!(security("about:blank"), PageSecurity::Unsaid);
         let refused = page("HTTPS://x/", None, PageMark::Own, true);
         assert_eq!(refused.security, PageSecurity::CertificateRefused);
+        // A failure says so before anything else of its security (ADR 0313).
+        for failed in [PageSecurity::Failed, PageSecurity::Ended] {
+            let line = page_line(&ShownPage {
+                title: "T",
+                address: "https://x/",
+                shown: None,
+                loading: None,
+                mark: PageMark::Own,
+                refused: true,
+                failed: Some(failed),
+                withheld: false,
+            });
+            assert_eq!(line.security, failed);
+        }
         let lent = page("https://docs.rs/", None, PageMark::Lent, false);
         assert_eq!(lent.mark, PageMark::Lent);
     }
@@ -676,6 +697,7 @@ mod tests {
             loading: None,
             mark: PageMark::Own,
             refused: false,
+            failed: None,
             withheld: true,
         });
         assert_eq!((line.origin.as_str(), line.path.as_str()), ("", ""));
