@@ -35,6 +35,8 @@
 //!   and whether the input method is composing in it.
 //! - A press of the left or the right button over a child view, and its release, are told to
 //!   the handler as oso's view tells them, before the child sees them, and still go on to it.
+//! - The wheel over a child view goes on to it untold; only when it last turned is kept, for
+//!   the app to ask (`Window::child_wheeled`).
 
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
@@ -87,6 +89,8 @@ pub(super) struct Embed {
     /// oso's window lost the keyboard in this turn of the loop: where it went is looked at
     /// before the loop waits.
     key_lost: Cell<bool>,
+    /// When the wheel last turned over a child view, which scrolls it itself (ADR 0313).
+    wheeled: Cell<Option<Instant>>,
 }
 
 impl Embed {
@@ -177,6 +181,12 @@ impl Window {
     /// asked between keys, to show where they would go (ADR 0313).
     pub fn child_input(&self) -> Option<ChildInput> {
         self.state.focused_child_input()
+    }
+
+    /// When the wheel or the trackpad last scrolled over a child view, which scrolls it on its
+    /// own and tells oso nothing: what was drawn of it before may be old (ADR 0313).
+    pub fn child_wheeled(&self) -> Option<Instant> {
+        self.state.embed.wheeled.get()
     }
 }
 
@@ -301,6 +311,10 @@ impl State {
             self.note_child_button(event, button, pressed);
             return false;
         }
+        if kind == NSEventType::ScrollWheel {
+            self.note_child_wheel(event);
+            return false;
+        }
         if kind != NSEventType::KeyDown && kind != NSEventType::FlagsChanged {
             return false;
         }
@@ -384,13 +398,7 @@ impl State {
             }
             return;
         }
-        let in_child = window
-            .contentView()
-            .and_then(|content| content.hitTest(event.locationInWindow()))
-            .is_some_and(|hit| {
-                let oso: &NSView = oso;
-                !ptr::eq(&*hit, oso) && hit.isDescendantOf(oso)
-            });
+        let in_child = over_child(window, oso, event);
         log::trace!(
             "a press at {:?}, over a child view: {in_child}",
             event.locationInWindow()
@@ -521,6 +529,29 @@ fn button_of(kind: NSEventType) -> Option<(MouseButton, bool)> {
         NSEventType::RightMouseUp => Some((MouseButton::Right, false)),
         _ => None,
     }
+}
+
+impl State {
+    /// Notes when the wheel turned over a child view in oso's window, which goes on to it.
+    fn note_child_wheel(&self, event: &NSEvent) {
+        let Some((window, oso, _)) = self.window.get() else {
+            return;
+        };
+        let ours = event
+            .window(self.mtm)
+            .is_some_and(|target| ptr::eq(&*target, &**window));
+        if ours && over_child(window, oso, event) {
+            self.embed.wheeled.set(Some(Instant::now()));
+        }
+    }
+}
+
+/// Whether `event` is over a view inside oso's view `oso` in `window`, not oso's own.
+fn over_child(window: &NSWindow, oso: &NSView, event: &NSEvent) -> bool {
+    window
+        .contentView()
+        .and_then(|content| content.hitTest(event.locationInWindow()))
+        .is_some_and(|hit| !ptr::eq(&*hit, oso) && hit.isDescendantOf(oso))
 }
 
 /// A frame in pixels, `[x, y, width, height]`, in points at `scale`.

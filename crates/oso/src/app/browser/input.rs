@@ -46,10 +46,11 @@ impl App {
             return true;
         }
         // The key goes to the page or to oso's command for it, either way work for CEF it may
-        // not ask the pump for (ADR 0206, B2).
+        // not ask the pump for (ADR 0206, B2), and a change to the page (ADR 0313, L4).
         if let Ok(mut engine) = self.browser.engine.try_borrow_mut() {
             engine.nudge();
         }
+        self.touch_selected_page();
         if child.composing {
             return false;
         }
@@ -149,9 +150,16 @@ impl App {
             }
             BrowserRequest::Stop(buffer) => self.with_page_id(buffer, |cef, id| cef.stop(id)),
             BrowserRequest::CopyAddress(buffer) => self.copy_page_address(buffer),
-            BrowserRequest::Edit { page, edit } => self.page_edit(page, edit),
+            BrowserRequest::Edit { page, edit } => {
+                self.touch_page(page);
+                self.page_edit(page, edit);
+            }
             BrowserRequest::QuoteNext => self.browser.quoted = true,
-            BrowserRequest::Scroll { page, by } => self.scroll_page(page, by),
+            BrowserRequest::Scroll { page, by } => {
+                // A change to the page, from oso's command (ADR 0313, L4).
+                self.touch_page(page);
+                self.scroll_page(page, by);
+            }
             _ => {}
         }
     }

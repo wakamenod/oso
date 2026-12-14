@@ -1306,6 +1306,7 @@ impl oso_platform::window::Window
 pub fn oso_platform::window::Window::add_child_view(&self) -> oso_platform::window::ChildView
 pub fn oso_platform::window::Window::child_has_focus(&self) -> bool
 pub fn oso_platform::window::Window::child_input(&self) -> core::option::Option<oso_platform::window::ChildInput>
+pub fn oso_platform::window::Window::child_wheeled(&self) -> core::option::Option<std::time::Instant>
 pub fn oso_platform::window::Window::focus_oso(&self)
 impl oso_platform::window::Window
 pub fn oso_platform::window::Window::discard_composition(&self)

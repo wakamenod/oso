@@ -424,6 +424,7 @@ impl App {
     /// start, waits for input to pause (B5c); if it runs, its pump's fallback is short again.
     pub(in crate::app) fn note_browser_input(&mut self) {
         self.browser.input_at = Some(Instant::now());
+        self.touch_selected_page();
         // A key may go to a page's own view, which gives CEF work it may not ask for (B2).
         if let Ok(mut engine) = self.browser.engine.try_borrow_mut() {
             engine.nudge();
