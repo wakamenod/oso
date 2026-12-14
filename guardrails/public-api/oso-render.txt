@@ -646,7 +646,6 @@ pub oso_render::Masked::cursor: usize
 pub oso_render::Masked::text: &'a str
 pub struct oso_render::Origins<'a>
 pub oso_render::Origins::cells: &'a [(oso_core::frame::CellRect, [u32; 2])]
-pub oso_render::Origins::floats: [u32; 2]
 impl<'a> core::clone::Clone for oso_render::Origins<'a>
 pub fn oso_render::Origins<'a>::clone(&self) -> oso_render::Origins<'a>
 impl<'a> core::default::Default for oso_render::Origins<'a>
@@ -661,6 +660,7 @@ pub oso_render::Pane::content: oso_render::PaneContent<'a>
 pub oso_render::Pane::dim: f32
 pub oso_render::Pane::id: oso_render::PaneId
 pub oso_render::Pane::layer: oso_render::Layer
+pub oso_render::Pane::origin: core::option::Option<[u32; 2]>
 pub oso_render::Pane::panel: core::option::Option<oso_render::Panel<'a>>
 pub oso_render::Pane::region: oso_core::frame::CellRect
 pub oso_render::Pane::rows: oso_render::PaneRows<'a>

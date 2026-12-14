@@ -79,6 +79,7 @@ pub(super) fn panes<'a>(
         id: pane_id(id, part),
         region,
         layer,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,

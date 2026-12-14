@@ -48,6 +48,7 @@ pub(super) fn rule_panes(editor: &Editor, id: WindowId, list: &mut Vec<Pane<'_>>
         id: pane_id(id, part),
         region,
         layer: Layer::TILED,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,

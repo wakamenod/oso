@@ -384,6 +384,7 @@ pub(super) fn panes<'a>(
         id: PaneId(3),
         region: layout.anchor,
         layer: Layer::FLOAT,
+        origin: None,
         background: None,
         panel: Some(Panel {
             cells: regions.outer,
@@ -435,6 +436,7 @@ fn content_pane<'a>(
         id: PaneId(id),
         region,
         layer: Layer::FLOAT_CONTENT,
+        origin: None,
         background: None,
         panel: None,
         bands: content_bands(layout, region),
@@ -478,6 +480,7 @@ fn list_panes<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Vec<Pan
         id: PaneId(8),
         region: layout.count,
         layer: Layer::FLOAT_CONTENT,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,
@@ -495,6 +498,7 @@ fn list_panes<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Vec<Pan
             id: PaneId(9),
             region: candidates,
             layer: Layer::FLOAT_CONTENT,
+            origin: None,
             background: None,
             panel: None,
             bands: Bands {

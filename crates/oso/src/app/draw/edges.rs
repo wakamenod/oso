@@ -301,6 +301,16 @@ impl<'a> Edges<'a> {
         EdgeLines { rows }
     }
 
+    /// Where the frame's cell `(0, 0)` is on the grid its words are on under cards: their
+    /// float's (ADR 0315).
+    pub(super) fn origin(&self, editor: &Editor) -> [u32; 2] {
+        if self.prompt {
+            editor.selected_origin()
+        } else {
+            editor.float_origin(FloatFamily::View)
+        }
+    }
+
     /// Adds a pane for each chip's words to `list`, centred on its edge.
     pub(super) fn panes(&'a self, lines: &'a EdgeLines<'a>, list: &mut Vec<Pane<'a>>) {
         for (index, chip) in self.chips[..self.count].iter().enumerate() {
@@ -308,6 +318,7 @@ impl<'a> Edges<'a> {
                 id: PaneId(EDGE_PANES + index as u32),
                 region: chip.cells,
                 layer: Layer::FLOAT_CONTENT,
+                origin: None,
                 background: None,
                 panel: None,
                 bands: Bands::NONE,

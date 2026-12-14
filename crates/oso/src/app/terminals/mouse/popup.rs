@@ -11,7 +11,7 @@ use oso_core::window::Screen;
 use oso_platform::window::{MouseButton, Position};
 
 use super::super::super::App;
-use crate::app::cards::float_grid;
+use crate::app::cards::point_grid;
 use crate::app::input::over_shifted;
 
 impl App {
@@ -40,7 +40,7 @@ impl App {
         let hover = self.editor.hover_layout();
         if self
             .grid()
-            .is_some_and(|grid| over_shifted(hover, float_grid(&self.editor, grid), Some(at)))
+            .is_some_and(|grid| over_shifted(hover, point_grid(&self.editor, grid), Some(at)))
         {
             self.end_drag();
             return true;
@@ -88,7 +88,7 @@ impl App {
         let mut screen = Screen::default();
         self.editor.screen(&mut screen);
         let regions = self.editor.completion_popup_regions(&screen)?;
-        let cell = shifted_cell(regions, float_grid(&self.editor, self.grid()?), at)?;
+        let cell = shifted_cell(regions, point_grid(&self.editor, self.grid()?), at)?;
         crate::app::input::over(Some(regions), Some(cell)).then_some((regions, cell))
     }
 }

@@ -231,9 +231,14 @@ pub fn plan(
 }
 
 /// Where the floats of `panes` are, each with a cell's margin, so that neither their text nor
-/// their panel's edge shows (ADR 0259): every pane at [`Layer::FLOAT`] and up, on `grid` as the
-/// floats are placed, under cards that of the window they are about (ADR 0298).
-pub fn covers(panes: &[Pane<'_>], grid: PixelGrid, surface: (u32, u32)) -> Vec<Rect> {
+/// their panel's edge shows (ADR 0259): every pane at [`Layer::FLOAT`] and up, on the host's
+/// `grid` as the floats are placed, while `cards` are on at the origin each names, its
+/// anchor's (ADR 0298, ADR 0315).
+pub fn covers(
+    panes: &[Pane<'_>],
+    (grid, cards): (PixelGrid, bool),
+    surface: (u32, u32),
+) -> Vec<Rect> {
     let cell = grid.rect(CellRect {
         row: 0,
         column: 0,
@@ -243,7 +248,11 @@ pub fn covers(panes: &[Pane<'_>], grid: PixelGrid, surface: (u32, u32)) -> Vec<R
     (panes.iter())
         .filter(|pane| pane.layer >= Layer::FLOAT)
         .filter_map(|pane| {
-            let mut at = grid.rect(pane.region);
+            let on = match pane.origin {
+                Some(origin) if cards => grid.with_origin(origin),
+                _ => grid,
+            };
+            let mut at = on.rect(pane.region);
             if let PaneRows::Shifted(down) = pane.rows {
                 at.y += down as f32;
             }

@@ -12,7 +12,8 @@ use std::ops::Range;
 use super::{Editor, Preview};
 use crate::buffer::BufferId;
 use crate::display_map::wrap_map::RowHeights;
-use crate::frame::{CellRect, PixelGrid};
+use crate::frame::{CellRect, FloatFamily, PixelGrid};
+use crate::minibuffer::{Kind, Prompt};
 use crate::window::{Rows, Screen, ScreenSource, Scroll, Window, WindowId};
 
 impl Editor {
@@ -153,25 +154,51 @@ impl Editor {
         window.screen_into((&display, self.preedit.as_ref()), self.row_heights(), out);
     }
 
-    /// Where every float's grid has the frame's cell `(0, 0)` under cards: on the grid of the
-    /// selected tiled window, which they are about (ADR 0298, ADR 0315), so that one at point is
-    /// on its cursor's; the frame's margin without cards.
-    pub fn float_origin(&self) -> [u32; 2] {
-        let text = self.tiled_regions().text;
-        self.frame.origin_at(text.row, text.column)
+    /// Where the frame's cell `(0, 0)` is on the grid a float of `family` is drawn on under
+    /// cards: that of the window its anchor's first cell is in (ADR 0298, ADR 0315). For the
+    /// selected window's anchor, its own grid; for the editing area's or the tiled area's, the
+    /// top-left window's, which every other window's is right of and below, so that a float
+    /// across them stays inside the frame. A tell or card inside the buffer float is on the
+    /// float's grid, a view's. The frame's margin without cards.
+    pub fn float_origin(&self, family: FloatFamily) -> [u32; 2] {
+        let family = match family {
+            FloatFamily::Tell | FloatFamily::Card if self.buffer_float_layout().is_some() => {
+                FloatFamily::View
+            }
+            family => family,
+        };
+        let anchor = self.float_anchor(family);
+        self.frame.origin_at(anchor.row, anchor.column)
     }
 
-    /// `grid` on the grid of [`Self::selected_region`] under cards: a prompt's or a buffer
-    /// float's at [`Self::float_origin`], a tiled window's at its own (ADR 0298).
+    /// As [`Self::float_origin`], for the grid [`Self::selected_region`] is on: the innermost
+    /// prompt's anchor's while one is open, the buffer float's while it shows, and the selected
+    /// tiled window's own otherwise. A float at point, the completion popup or a description,
+    /// is drawn on it, so that it lines up with its cursor.
+    pub fn selected_origin(&self) -> [u32; 2] {
+        match (self.prompt_family(), self.buffer_float_layout()) {
+            (Some(family), _) => self.float_origin(family),
+            (None, Some(_)) => self.float_origin(FloatFamily::View),
+            (None, None) => {
+                let text = self.tiled_regions().text;
+                self.frame.origin_at(text.row, text.column)
+            }
+        }
+    }
+
+    /// The family the innermost prompt is placed as, if one is open (ADR 0315): a list for one
+    /// that completes or reads a date, an ask otherwise.
+    fn prompt_family(&self) -> Option<FloatFamily> {
+        self.prompts.last().map(family_of)
+    }
+
+    /// `grid` on the grid of [`Self::selected_region`] under cards, at
+    /// [`Self::selected_origin`] (ADR 0298).
     pub(super) fn selected_grid(&self, grid: PixelGrid) -> PixelGrid {
         if self.frame.cards().is_none() {
             return grid;
         }
-        if self.prompt_layout().is_some() || self.buffer_float_layout().is_some() {
-            grid.with_origin(self.float_origin())
-        } else {
-            self.frame.grid_of(grid, self.tiled_regions().text)
-        }
+        grid.with_origin(self.selected_origin())
     }
 
     /// The area the selected window is drawn in: the innermost prompt's answer while one is
@@ -244,6 +271,16 @@ impl Editor {
             }
             _ => out.clear(),
         }
+    }
+}
+
+/// The family `prompt` is placed as (ADR 0315): a list for one that completes or reads a date,
+/// with its rows of candidates or days, an ask otherwise.
+pub(super) fn family_of(prompt: &Prompt) -> FloatFamily {
+    if prompt.candidates().is_some() || matches!(prompt.kind, Kind::Date { .. }) {
+        FloatFamily::List
+    } else {
+        FloatFamily::Ask
     }
 }
 

@@ -37,7 +37,7 @@ impl App {
         state["background_alpha"] =
             json!(alpha.map(|alpha| (f64::from(alpha) * 1000.0).round() / 1000.0));
         // Where the cursor and the floats at its row are in pixels (ADR 0246).
-        let floats = base.map(|grid| crate::app::cards::float_grid(&self.editor, grid));
+        let floats = base.map(|grid| crate::app::cards::point_grid(&self.editor, grid));
         dev::add_pixels(&self.editor, floats, &mut state);
         // A menu hides a buffer float (ADR 0193).
         if self.dispatcher.menu_open() && !state["float"].is_null() {

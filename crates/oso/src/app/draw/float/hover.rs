@@ -36,6 +36,7 @@ pub(in crate::app::draw) fn hover_panes<'a>(
         id: PaneId(HOVER_PANES),
         region: editor.frame().tiled(),
         layer: Layer::FLOAT,
+        origin: None,
         background: None,
         panel: Some(Panel {
             cells: regions.outer,
@@ -82,6 +83,7 @@ pub(in crate::app::draw) fn hover_panes<'a>(
         id: PaneId(HOVER_PANES + 1),
         region: regions.inner,
         layer: Layer::FLOAT_CONTENT,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,

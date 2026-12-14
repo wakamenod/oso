@@ -118,6 +118,7 @@ fn frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
         id: PaneId(0),
         region: cells(0, 0, ROWS, COLUMNS),
         layer: Layer::TILED,
+        origin: None,
         background: Some(Face::Text),
         panel: None,
         bands: Bands::NONE,

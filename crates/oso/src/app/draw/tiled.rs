@@ -347,6 +347,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
         id,
         region,
         layer: Layer::TILED,
+        origin: None,
         background,
         panel: None,
         bands: Bands::NONE,
@@ -416,7 +417,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
     }
     // With cards, side by side windows are parted by their edges instead (ADR 0298).
     for (id, regions) in windows.iter().filter(|_| !drawn.looks.pane_cards) {
-        divider(*id, regions, list);
+        edges::divider(*id, regions, list);
     }
 }
 
@@ -433,6 +434,7 @@ fn gutter_panes<'a>(
         id,
         region,
         layer: Layer::TILED,
+        origin: None,
         background,
         panel: None,
         bands: Bands::NONE,
@@ -468,24 +470,6 @@ fn gutter_panes<'a>(
         let composer = docked.contains(id) && composer::is_composer(editor, *id);
         let background = super::card::dock_face(editor, *id).filter(|_| composer);
         list.push(pane(its, (numbers, &cells.screen), background, content));
-    }
-}
-
-/// A window's divider pane, while a window is to its right (ADR 0112).
-fn divider<'a>(id: WindowId, regions: &WindowRegions, list: &mut Vec<Pane<'a>>) {
-    if let Some(region) = regions.divider {
-        list.push(Pane {
-            id: pane_id(id, Part::Divider),
-            region,
-            layer: Layer::TILED,
-            background: Some(Face::Text),
-            panel: None,
-            bands: Bands::NONE,
-            rules: Rules::NONE,
-            rows: PaneRows::Grid,
-            content: PaneContent::Divider,
-            dim: 0.0,
-        });
     }
 }
 

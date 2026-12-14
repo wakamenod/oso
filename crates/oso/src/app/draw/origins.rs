@@ -1,12 +1,13 @@
 //! Where the frame's cells are on the surface (ADR 0298, "Pixel gaps"): the frame's size and
 //! the surface's pixels given to the editor on a resize, the origins lent to the renderer beside
-//! the panes, and the frame laid out again for a surface it was not laid out for.
+//! the panes, each float's on its panes, and the frame laid out again for a surface it was not
+//! laid out for.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
 use oso_core::editor::Editor;
 use oso_core::frame::FrameSize;
-use oso_render::Origins;
+use oso_render::{Origins, Pane};
 
 use super::Cells;
 use crate::app::App;
@@ -22,13 +23,24 @@ impl Cells {
         let mut cells = std::mem::take(&mut self.origins);
         cells.clear();
         cells.extend(editor.frame().origins());
-        let origins = Origins {
-            cells: &cells,
-            floats: editor.float_origin(),
-        };
+        let origins = Origins { cells: &cells };
         let drawn = draw(self, origins);
         self.origins = cells;
         drawn
+    }
+}
+
+/// Calls `add` to add a float's panes to `list`, and puts each pane it adds on the grid whose
+/// cell `(0, 0)` is at `origin` under cards: its anchor's (ADR 0298, ADR 0315).
+pub(super) fn on_grid<'a>(
+    list: &mut Vec<Pane<'a>>,
+    origin: [u32; 2],
+    add: impl FnOnce(&mut Vec<Pane<'a>>),
+) {
+    let start = list.len();
+    add(list);
+    for pane in &mut list[start..] {
+        pane.origin = Some(origin);
     }
 }
 

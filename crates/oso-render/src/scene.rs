@@ -426,7 +426,7 @@ impl Scene {
                 });
             }
             let draws = &mut self.draws;
-            draws.placing.enter(pane.layer, pane.region);
+            draws.placing.enter(pane.origin, pane.region);
             let pictures = draws.begin_dim(pane.dim);
             (self.shaping).draw(pane.id, |rows, store| {
                 draw_pane(draws, pane, metrics, (rows, store), systems, glyphs);
@@ -713,6 +713,7 @@ mod tests {
             id: PaneId(id),
             region,
             layer: Layer(layer),
+            origin: None,
             background: None,
             panel: None,
             bands: Bands::NONE,

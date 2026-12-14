@@ -185,6 +185,7 @@ pub(super) fn pane<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Ve
         id: PaneId(CALENDAR_PANE),
         region,
         layer: Layer::FLOAT_CONTENT,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands {

@@ -13,7 +13,7 @@ use oso_core::window::{WheelRemainder, WindowId};
 use oso_platform::window::{Held, KeyInput, Position, Wheel};
 
 use super::App;
-use super::cards::float_grid;
+use super::cards::point_grid;
 use super::shell::Loop;
 #[cfg(feature = "dev")]
 use crate::dev;
@@ -355,7 +355,7 @@ impl App {
         grid: oso_core::frame::PixelGrid,
         at: Option<Position>,
     ) -> Option<bool> {
-        let hover = (self.editor.hover_layout(), float_grid(&self.editor, grid));
+        let hover = (self.editor.hover_layout(), point_grid(&self.editor, grid));
         if !float && !over_shifted(hover.0, hover.1, at) {
             return None;
         }

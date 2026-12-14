@@ -134,6 +134,7 @@ pub(super) fn pane<'a>((id, region, _): &Row<'_>, line: &'a Line<'a>, rules: Rul
         id: pane_id(*id, Part::Placeholder),
         region: *region,
         layer: OVER_TILED,
+        origin: None,
         // The current line's band and the flash show behind it, as behind text.
         background: None,
         panel: None,

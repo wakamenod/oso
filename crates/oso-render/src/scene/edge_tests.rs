@@ -84,10 +84,7 @@ fn under_cards_an_edge_is_at_its_window_s_origin_and_around_its_padding() {
     // The window's cells from (1, 2) start at (40, 30) on its grid: its cell (0, 0) is at
     // (40 - 2 * 10, 30 - 1 * 20).
     let origins = [(rect(1, 2, 3, 4), [20, 10])];
-    let origins = Origins {
-        cells: &origins,
-        floats: [12, 12],
-    };
+    let origins = Origins { cells: &origins };
     scene.place(Some(cards), origins);
     build(
         &mut scene,

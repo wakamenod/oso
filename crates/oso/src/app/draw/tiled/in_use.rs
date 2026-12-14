@@ -99,6 +99,7 @@ mod tests {
                 columns: 0,
             },
             layer: Layer::TILED,
+            origin: None,
             background: None,
             panel: None,
             bands: Bands::NONE,

@@ -191,6 +191,7 @@ pub(super) fn panes<'a>(
         id: PaneId(TOAST_PANES),
         region: toast.anchor,
         layer: PANEL,
+        origin: None,
         background: None,
         panel: Some(Panel {
             cells: toast.outer,
@@ -217,6 +218,7 @@ pub(super) fn panes<'a>(
         id: PaneId(TOAST_PANES + 1),
         region: toast.inner,
         layer: TEXT,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,
