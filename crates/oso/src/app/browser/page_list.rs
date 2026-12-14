@@ -239,6 +239,20 @@ impl App {
         }
     }
 
+    /// The person's open pages the side in front lists, the most recently used first, as
+    /// `*Pages*` has them, but those withheld from agents (ADR 0198): their buffer, address and
+    /// title, for the address prompt (ADR 0313).
+    pub(super) fn open_pages_by_recency(&self) -> Vec<(BufferId, String, String)> {
+        let withheld = |buffer: BufferId| {
+            (self.browser.engine.borrow().pages.iter())
+                .any(|page| page.buffer == buffer && page.withheld)
+        };
+        (self.page_rows(false).into_iter())
+            .filter(|row| !matches!(row.whose, Whose::Agent) && !withheld(row.buffer))
+            .map(|row| (row.buffer, row.address, row.title))
+            .collect()
+    }
+
     /// The rows of the open pages the side in front lists, or with `all` of every page, grouped
     /// by side (ADR 0253): the person's, the most recently used first, then the agents'.
     fn page_rows(&self, all: bool) -> Vec<Row> {

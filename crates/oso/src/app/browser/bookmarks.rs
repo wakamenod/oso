@@ -161,6 +161,13 @@ impl Bookmarks {
         self.ready().then_some(self.changes)
     }
 
+    /// The bookmarks' addresses and titles, the newest first.
+    pub(super) fn entries(&self) -> impl Iterator<Item = (&str, &str)> {
+        (self.lines.iter())
+            .filter(|line| !line.deleted)
+            .map(|line| (line.address.as_str(), line.title.as_str()))
+    }
+
     /// The bookmarks' addresses, the newest first.
     pub(super) fn addresses(&self) -> impl Iterator<Item = &str> {
         (self.lines.iter())

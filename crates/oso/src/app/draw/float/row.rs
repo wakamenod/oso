@@ -6,7 +6,7 @@
 
 use std::ops::Range;
 
-use oso_core::complete::Candidate;
+use oso_core::complete::{Candidate, ShownRow};
 use oso_core::minibuffer::{self, cells_of};
 use oso_render::{Face, Span};
 
@@ -181,19 +181,24 @@ impl Parts<'_> {
         let column = annotation_column(named, shown.columns, lead);
         let mut highlights = Vec::new();
         let mut marks = Vec::new();
-        let rows = candidates
-            .shown(shown.rows)
+        // The candidates' own count, for the search's rows, which a group's title does not take.
+        let mut nth = 0;
+        let rows = (candidates.shown_rows(shown.rows).into_iter())
             .enumerate()
-            .map(|(row, (place, candidate))| {
+            .map(|(row, shown_row)| {
+                let (place, candidate) = match shown_row {
+                    ShownRow::Title(title) => return title_spans(title),
+                    ShownRow::Candidate(place, candidate) => (place, candidate),
+                };
+                let found = self.search_rows.as_ref().and_then(|rows| rows.get(nth));
+                nth += 1;
                 let at = (shown.columns, column, lead);
                 let candidate = preview::row_shown(self.withheld_row.as_ref(), (place, candidate));
                 if !marks_as_text && state_mark(candidate, shown.columns, lead) {
                     marks.push((row, 0));
                 }
                 // A search's row: its path and line, then its text, matched by the search.
-                if let Some((prefix, found)) =
-                    self.search_rows.as_ref().and_then(|rows| rows.get(row))
-                {
+                if let Some((prefix, found)) = found {
                     return candidate_spans(candidate, (*prefix, found), at, self.breaks);
                 }
                 candidates.query().highlights(candidate, &mut highlights);
@@ -202,6 +207,15 @@ impl Parts<'_> {
             .collect();
         (rows, marks, count)
     }
+}
+
+/// A group's title, on a row of its own above its candidates (ADR 0313): oso's words, as the
+/// list's count is.
+fn title_spans(title: &str) -> Vec<Span<'_>> {
+    vec![Span {
+        text: title,
+        face: Face::CompletionPrompt,
+    }]
 }
 
 /// Whether the row of `candidate` that [`candidate_spans`] gives in `columns` cells, `lead` of

@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: the app or CEF; these read text only.
 
-use super::{MAX_TYPED, encoded, page_address, resolve};
+use super::{BOOKMARKS, HISTORY, MAX_TYPED, OPEN_PAGES, encoded, grouped, page_address, resolve};
 
 const SEARCH: &str = "https://search.example/?q=%s";
 
@@ -117,4 +117,28 @@ fn a_page_takes_web_inline_and_blank_addresses_only() {
     ] {
         assert!(!page_address(refused), "{refused}");
     }
+}
+
+#[test]
+fn the_prompt_s_rows_are_grouped_each_address_once_in_its_first_group() {
+    let rows = [
+        ("https://a.example/", "A", OPEN_PAGES),
+        ("", "Blank", OPEN_PAGES),
+        ("https://b.example/", "B", BOOKMARKS),
+        ("https://a.example/", "A again", BOOKMARKS),
+        ("https://c.example/", "C", HISTORY),
+        ("https://b.example/", "B again", HISTORY),
+    ];
+    let items = grouped(rows.into_iter());
+    let shown: Vec<(&str, &str, Option<&str>)> = (items.iter())
+        .map(|item| (item.text(), item.annotation(), item.group()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("https://a.example/", "A", Some(OPEN_PAGES)),
+            ("https://b.example/", "B", Some(BOOKMARKS)),
+            ("https://c.example/", "C", Some(HISTORY)),
+        ]
+    );
 }

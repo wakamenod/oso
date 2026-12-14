@@ -28,6 +28,7 @@ pub use job::{CompletionJob, CompletionReport};
 pub use path::{Name, NameKind, typed_form};
 pub(crate) use query::MAX_INPUT_BYTES;
 pub use query::Query;
+pub use rows::ShownRow;
 
 use job::{match_over, order_of};
 
@@ -39,6 +40,7 @@ mod merge;
 pub(crate) mod path;
 mod query;
 mod rare;
+mod rows;
 
 /// The most candidate rows a prompt shows, until configuration sets it (ADR 0026).
 pub const ROWS: usize = 18;
@@ -566,22 +568,6 @@ impl Candidates {
         }
         let place = self.selected.saturating_add_signed(by);
         self.select(place);
-    }
-
-    /// The first row to show of `rows` so that the selected one is in view, moving the rows
-    /// shown no more than it must. The rows shown are `top..top + rows`.
-    pub(crate) fn keep_in_view(&mut self, rows: usize) -> usize {
-        if rows == 0 {
-            return self.top;
-        }
-        if self.selected < self.top {
-            self.top = self.selected;
-        } else if self.selected >= self.top + rows {
-            self.top = self.selected + 1 - rows;
-        }
-        // Rows past the last match show the ones before them instead.
-        self.top = self.top.min(self.matches.len().saturating_sub(rows));
-        self.top
     }
 
     /// The matches in the `rows` rows shown, from the first, with where each shows.

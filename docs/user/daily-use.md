@@ -2049,6 +2049,10 @@ In a build with oso's browser, `C-c w` opens the web menu:
 | `C-c w b` | Your bookmarks |
 | `C-c w c` | Your calendar in a float, or hide it |
 
+The prompt for an address lists, each under its title, your open pages, the most recently used
+first, then your bookmarks, then the pages you visited, newest first, each address once. Choosing
+an open page, or typing its whole address, shows that page; it does not load again.
+
 Outside a field you type in, a page takes these keys, as Vimium names them; in a field every
 letter is the page's.
 

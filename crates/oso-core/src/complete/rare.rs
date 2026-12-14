@@ -1,5 +1,6 @@
 //! What few candidates have, boxed apart so that the rest stay small: their text composed for
-//! migemo, and a name they are also matched by (ADR 0116, ADR 0136).
+//! migemo, a name they are also matched by (ADR 0116, ADR 0136), and the group they show in
+//! (ADR 0313).
 //!
 //! Must not depend on: `editor` or `minibuffer`; a candidate is strings alone.
 
@@ -13,6 +14,8 @@ pub(super) struct Rare {
     /// What input is also matched against, never drawn, as a session's buffer's name is under
     /// the name `*Spaces*` gives it (ADR 0136): its own text, folded.
     alias: Option<Candidate>,
+    /// The title of the group it shows in, which a row of its own shows above the group.
+    group: Option<Box<str>>,
 }
 
 impl Rare {
@@ -21,7 +24,17 @@ impl Rare {
         Self {
             composed: self.composed.clone(),
             alias: self.alias.as_ref().map(Candidate::duplicate),
+            group: self.group.clone(),
         }
+    }
+
+    /// One that holds nothing yet.
+    fn none() -> Box<Self> {
+        Box::new(Self {
+            composed: None,
+            alias: None,
+            group: None,
+        })
     }
 
     /// One that holds only `composed`, a text's kana composed for migemo.
@@ -29,6 +42,7 @@ impl Rare {
         Box::new(Self {
             composed: Some(composed),
             alias: None,
+            group: None,
         })
     }
 }
@@ -39,17 +53,28 @@ impl Candidate {
     /// history still picks it (ADR 0136). Its annotation is matched as the candidate's.
     pub fn also_matching(self, text: impl Into<Box<str>>) -> Self {
         let alias = Self::new(text, "", self.annotation.clone());
-        let mut rare = self.rare.unwrap_or_else(|| {
-            Box::new(Rare {
-                composed: None,
-                alias: None,
-            })
-        });
+        let mut rare = self.rare.unwrap_or_else(Rare::none);
         rare.alias = Some(alias);
         Self {
             rare: Some(rare),
             ..self
         }
+    }
+
+    /// The same, in the group called `title`: a row above the first of a group's candidates
+    /// that show together says its title (ADR 0313). Groups keep the order given.
+    pub fn in_group(self, title: impl Into<Box<str>>) -> Self {
+        let mut rare = self.rare.unwrap_or_else(Rare::none);
+        rare.group = Some(title.into());
+        Self {
+            rare: Some(rare),
+            ..self
+        }
+    }
+
+    /// The title of the group it shows in, if it is in one.
+    pub fn group(&self) -> Option<&str> {
+        self.rare.as_ref()?.group.as_deref()
     }
 
     /// Its text composed for migemo, where that differs.
