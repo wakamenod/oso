@@ -8,8 +8,13 @@
 //! - **When.** Once the record is read, a dev build with the switch on looks for the hosts of
 //!   the native sessions it has stopped, and not to resume for a restart. Any other oso leaves
 //!   every host to its orphan timeout.
+//! - **After `oso-restart`** (step 5), the new instance looks only once the instance before has
+//!   gone, which let go of the hosts of the sessions it left to them; one that stays keeps
+//!   them, and this one looks for none. A host whose connection to the instance before has
+//!   not closed yet is asked again, for a while.
 //! - **Taken over.** Its earlier rows are read again from the transcript first, then one note,
-//!   "Kept running while oso was not (N min).", then what its host replays and its live lines.
+//!   "Kept running while oso was not (N min).", or after a restart "Carried over
+//!   oso-restart.", then what its host replays and its live lines.
 //!   Its mode, model, effort, Remote Control, turn and bridge binding are as the host's blob
 //!   says; what the blob does not say is as the record has it. The bridge finds this oso
 //!   through the follows record, which names the oso the blob says started the session.
@@ -17,8 +22,9 @@
 //!   again is dropped: messages by their ids, the parts of a streamed one, and the person's
 //!   messages the oso before wrote, by their text, once their replay is dropped. Those left
 //!   show as sent, just before that first message.
-//! - **Said.** `*Messages*` names each session taken over, and the echo area says how many.
-//!   A host whose `claude` ended says how in its session, which stays stopped.
+//! - **Said.** `*Messages*` names each session taken over, and the echo area says how many,
+//!   but after a restart, which carries them as it carries the others. A host whose `claude`
+//!   ended says how in its session, which stays stopped.
 
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -125,6 +131,8 @@ fn kept_running(orphaned: Duration) -> String {
 #[cfg(not(unix))]
 impl App {
     pub(in crate::app) fn attach_hosts(&mut self) {}
+
+    pub(in crate::app) fn attach_hosts_left(&mut self) {}
 }
 
 #[cfg(unix)]

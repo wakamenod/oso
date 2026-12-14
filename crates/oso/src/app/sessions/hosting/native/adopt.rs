@@ -43,6 +43,10 @@ use crate::sessions::state::Target;
 use crate::sessions::stream::{self, Pipes, Stream};
 use crate::sessions::worker::{Job, SessionKey};
 
+/// The note a session carried over a restart shows, after its earlier turns: with its pipes,
+/// or attached from its host (ADR 0312, step 5).
+pub(super) const CARRIED: &str = "Carried over oso-restart.";
+
 /// A native session the state carries running, with the CLI's own lines it carries.
 #[derive(Debug)]
 pub(in crate::app) struct CarriedNative {
@@ -236,8 +240,7 @@ impl App {
             sent,
             rest,
         } = carried;
-        let note = "Carried over oso-restart.";
-        let Some(past) = self.taking_over(key, &entry, note, [init, control], asks) else {
+        let Some(past) = self.taking_over(key, &entry, CARRIED, [init, control], asks) else {
             return;
         };
         self.carried_lines(key, todo.as_deref(), &sent);
@@ -289,9 +292,11 @@ impl App {
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.may_have_gone_on = true;
             native.rows.turn_goes_on(entry.turn.running);
-            // It is not stopped: its process runs on here.
-            let hidden = native.rows.hide_note(super::buffer::STOPPED_NOTE);
-            super::draw(&mut self.editor, native, hidden);
+            // It is not stopped: its process runs on here. How to resume it is said too, if
+            // its earlier turns were read as a stopped one's before it was taken over.
+            let hidden = [super::buffer::STOPPED_NOTE, super::stopped::HOW_TO_RESUME]
+                .map(|note| native.rows.hide_note(note));
+            super::draw(&mut self.editor, native, hidden.into_iter().flatten());
         }
         let id = (self.hosting.table.get(key)).map(|session| session.id.clone());
         let past = id.and_then(|id| self.native_wants_past(key, &id));

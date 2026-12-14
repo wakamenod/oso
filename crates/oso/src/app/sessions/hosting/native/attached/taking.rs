@@ -6,10 +6,11 @@
 //! through.
 
 use std::collections::HashSet;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use oso_session_host::wire::End;
 
+use super::super::adopt::CARRIED;
 use super::{Replaying, kept_running};
 use crate::app::App;
 use crate::carry::host_blob;
@@ -20,10 +21,31 @@ use crate::sessions::stream::host::{self, found};
 use crate::sessions::stream::{self, Out};
 use crate::sessions::worker::SessionKey;
 
+/// How long, after a restart, a host whose connection to the instance before has not closed
+/// yet is asked again: that instance has gone, and its connection's close is on its way.
+const RESTART_BUSY: Duration = Duration::from_secs(2);
+
 impl App {
     /// Once the record is read: in a dev build with the switch on, the hosts of the native
-    /// sessions stopped are looked for and attached on `oso-native-attach`.
+    /// sessions stopped are looked for and attached on `oso-native-attach`; in an instance
+    /// `oso-restart` started, only once the instance before has gone (`attach_hosts_left`).
     pub(in crate::app) fn attach_hosts(&mut self) {
+        if !self.restarted_into() {
+            self.look_for_hosts(false);
+        }
+    }
+
+    /// In an instance `oso-restart` started, once the instance before has gone and the record
+    /// is read: the hosts it left are looked for and attached as `attach_hosts` does (ADR
+    /// 0312, step 5).
+    pub(in crate::app) fn attach_hosts_left(&mut self) {
+        if self.restarted_into() {
+            self.look_for_hosts(true);
+        }
+    }
+
+    /// Looks for the hosts of the native sessions stopped, after a restart if `restarted`.
+    fn look_for_hosts(&mut self, restarted: bool) {
         if !host::may_attach() {
             return;
         }
@@ -41,22 +63,39 @@ impl App {
         let started = std::thread::Builder::new()
             .name("oso-native-attach".into())
             .spawn(move || {
-                let looked = found::find(&stopped);
-                waker.send(crate::app::UserEvent::HostsFound(looked));
+                let busy = if restarted {
+                    RESTART_BUSY
+                } else {
+                    Duration::ZERO
+                };
+                let looked = found::find(&stopped, busy);
+                waker.send(crate::app::UserEvent::HostsFound(looked, restarted));
             });
         if let Err(e) = started {
             log::warn!("session hosts: cannot start the thread that attaches them: {e}");
         }
     }
 
-    /// The hosts attached: each session taken over, or told how its `claude` ended.
-    pub(in crate::app) fn hosts_found(&mut self, looked: Vec<found::Looked>) {
+    /// The hosts attached, after a restart if `restarted`: each session taken over, or told
+    /// how its `claude` ended.
+    pub(in crate::app) fn hosts_found(&mut self, looked: Vec<found::Looked>, restarted: bool) {
         let mut names = Vec::new();
         for looked in looked {
             match looked {
-                found::Looked::Found(found) => names.extend(self.take_over_host(*found)),
+                found::Looked::Found(found) => {
+                    names.extend(self.take_over_host(*found, restarted));
+                }
                 found::Looked::Ended { session, end } => self.host_ended(&session, end),
             }
+        }
+        if restarted {
+            // Carried as the others are, which are not said either.
+            log::info!(
+                "oso-restart: {} sessions attached from their hosts",
+                names.len()
+            );
+            self.request_redraw();
+            return;
         }
         for name in &names {
             (self.editor).message(format!(
@@ -82,9 +121,9 @@ impl App {
             .filter(|key| self.hosting.natives.has(*key))
     }
 
-    /// Takes over the session of `found`, a host attached: its name, or `None` if it is no
-    /// longer stopped, and the host is ended.
-    fn take_over_host(&mut self, found: found::Found) -> Option<String> {
+    /// Takes over the session of `found`, a host attached, after a restart if `restarted`: its
+    /// name, or `None` if it is no longer stopped, and the host is ended.
+    fn take_over_host(&mut self, found: found::Found, restarted: bool) -> Option<String> {
         let blob = host_blob::read(&found.blob);
         let key = self.stopped_native(&found.session);
         let resume = key.and_then(|key| {
@@ -121,7 +160,10 @@ impl App {
             background: 0,
             rest: None,
         };
-        let note = kept_running(found.orphaned);
+        let note = match restarted {
+            true => CARRIED.to_owned(),
+            false => kept_running(found.orphaned),
+        };
         let Some(past) = self.taking_over(key, &entry, &note, [None, None], Vec::new()) else {
             found.stream.kill();
             return None;

@@ -285,6 +285,12 @@ impl Hosted {
         self.host.terminate();
     }
 
+    /// Lets the host go: it keeps `claude`, its input open, for the next oso (ADR 0312, step
+    /// 5). If this oso has gone before it is written, the connection's close does the same.
+    pub(super) fn detach(&self) {
+        let _ = self.frames.send(ToHost::Detach.to_bytes());
+    }
+
     /// Keeps `blob` in the host for the next oso, in place of what it held.
     pub(super) fn keep(&self, blob: Vec<u8>) {
         let _ = self.frames.send(ToHost::Blob(blob).to_bytes());

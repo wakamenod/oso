@@ -152,8 +152,9 @@ impl App {
             Op::ExportState {
                 library: Some(library),
                 native_pipes,
+                session_hosts,
             } => {
-                let asked = (library.as_str(), native_pipes);
+                let asked = (library.as_str(), native_pipes, session_hosts);
                 return self.export_with_terminals(asked, passed.parent, reply);
             }
             op @ (Op::ExportText { .. } | Op::ImportText(_)) => {

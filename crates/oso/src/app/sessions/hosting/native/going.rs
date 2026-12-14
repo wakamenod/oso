@@ -14,10 +14,14 @@
 //! - **The pause.** Each stream writes what waits, then its readers stop after a whole line,
 //!   saying so with what they read past it and the CLI's lines kept; the export waits for
 //!   every one, within its time.
-//! - **The new instance cannot take them** (it did not say `native_pipes`), or one runs through
-//!   its host, which no restart carries yet (ADR 0312, step 3, question 2): under
-//!   `oso-restart`, the export ends them first and the state resumes them (part 4c); under
-//!   `oso dev`'s order, the exit ends them and the state resumes them, as before (section 6,
+//! - **One a host runs** goes with no pipe if the new instance said `session_hosts` (ADR 0312,
+//!   step 5): the export keeps what the next oso needs in its host and leaves it out of the
+//!   state, and the restart's exit lets the host go, signalling nothing, for the new instance
+//!   to attach once this one has gone. Until that exit, the host is this instance's.
+//! - **The new instance cannot take them** (it did not say `native_pipes`, or one runs through
+//!   its host and it did not say `session_hosts`): under `oso-restart`, the export ends them
+//!   first and the state resumes them (part 4c); under `oso dev`'s order, which never says
+//!   `session_hosts`, the exit ends them and the state resumes them, as before (section 6,
 //!   amended).
 //! - **A restart that stays**, at any point, has every paused stream go on where it stopped.
 
@@ -48,6 +52,11 @@ pub(in crate::app) struct Going {
     handed: HashSet<SessionKey>,
     /// A restart that carries them is starting: what it writes first kills none.
     starting: bool,
+    /// Those a host runs that the export leaves to their hosts, in the state's order (ADR
+    /// 0312, step 5).
+    detaching: Vec<SessionKey>,
+    /// The restart's exit was allowed: it lets their hosts go.
+    exiting: bool,
 }
 
 #[derive(Debug)]
@@ -58,9 +67,17 @@ struct Paused {
 }
 
 impl Going {
-    /// Whether session `key` is paused or carried by the restart under way.
+    /// Whether session `key` is paused or carried by the restart under way, or left to its
+    /// host.
     pub(in crate::app) fn holds(&self, key: SessionKey) -> bool {
-        self.pausing.contains(&key)
+        self.pausing.contains(&key) || self.detaching.contains(&key)
+    }
+
+    /// Whether this instance's end lets session `key`'s host go, for the new instance to
+    /// attach: the export left it to its host, and the restart's exit was allowed (ADR 0312,
+    /// step 5). A restart that stays forgets both.
+    pub(in crate::app) fn detaches(&self, key: SessionKey) -> bool {
+        self.exiting && self.detaching.contains(&key)
     }
 
     /// Whether this instance's end, or what a restart writes as it starts, lets session `key`'s
@@ -80,20 +97,25 @@ impl App {
     }
 
     /// The export asks to carry the native sessions that run: each pauses if `native_pipes`,
-    /// the new instance taking them; else, under `oso-restart`, each ends first. Why not, if
-    /// they cannot go.
-    pub(in crate::app) fn natives_for_export(&mut self, native_pipes: bool) -> Result<(), String> {
+    /// the new instance taking them, and each a host runs is left to its host if
+    /// `session_hosts`; else, under `oso-restart`, each ends first. Why not, if they cannot go.
+    pub(in crate::app) fn natives_for_export(
+        &mut self,
+        native_pipes: bool,
+        session_hosts: bool,
+    ) -> Result<(), String> {
         self.resume_paused_natives();
-        let carried: Vec<SessionKey> = self.natives_to_resume().collect();
-        if carried.is_empty() {
+        let running: Vec<SessionKey> = self.natives_to_resume().collect();
+        if running.is_empty() {
             return Ok(());
         }
-        let hosted = (carried.iter()).any(|key| {
-            (self.hosting.natives.map.get(key))
-                .and_then(|native| native.stream.as_ref())
-                .is_some_and(crate::sessions::stream::Stream::hosted)
-        });
-        if !native_pipes || hosted {
+        let (hosted, carried): (Vec<SessionKey>, Vec<SessionKey>) =
+            running.into_iter().partition(|key| {
+                (self.hosting.natives.map.get(key))
+                    .and_then(|native| native.stream.as_ref())
+                    .is_some_and(crate::sessions::stream::Stream::hosted)
+            });
+        if (!native_pipes && !carried.is_empty()) || (!session_hosts && !hosted.is_empty()) {
             // Under `oso dev`'s order, the exit ends them, and the state resumes them, as
             // before; under `oso-restart`'s, the restart starts again, ending them first.
             return match self.restart_carries_natives() {
@@ -109,7 +131,7 @@ impl App {
         if self.sessions_starting() {
             return Err("cannot carry the claude sessions: one is starting".into());
         }
-        for &key in &carried {
+        for &key in carried.iter().chain(&hosted) {
             self.native_may_go(key)?;
         }
         for &key in &carried {
@@ -125,6 +147,12 @@ impl App {
             }
             self.hosting.natives.going.pausing.push(key);
         }
+        // What the new instance takes from each host: the mode, the bridge and the turn as
+        // they are now.
+        for &key in &hosted {
+            self.keep_in_host(key);
+        }
+        self.hosting.natives.going.detaching = hosted;
         Ok(())
     }
 
@@ -303,11 +331,14 @@ impl App {
     }
 
     /// Before an `exit` for a restart: refused, and every paused stream goes on, if the export
-    /// carried a session whose pipes were not handed over.
+    /// carried a session whose pipes were not handed over; else the hosts it left are let go
+    /// as this instance ends.
     pub(in crate::app) fn natives_may_exit(&mut self) -> Result<(), String> {
-        let going = &self.hosting.natives.going;
+        let going = &mut self.hosting.natives.going;
         let left = (going.exported.iter()).find(|key| !going.handed.contains(key));
         let Some(&key) = left else {
+            // The hosts the export left go as this instance exits.
+            going.exiting = true;
             return Ok(());
         };
         let name = self.native_name(key);
@@ -415,6 +446,25 @@ mod tests {
         let going = std::mem::take(&mut going);
         assert!(going.lets_go(1));
         assert!(!Going::default().lets_go(1));
+    }
+
+    /// The exit lets a host go only once the restart's exit was allowed, and only those the
+    /// export left to their hosts, which the restart holds meanwhile; a restart that stays
+    /// forgets them, so that a later quit ends them (ADR 0312, step 5).
+    #[test]
+    fn only_the_restarts_exit_lets_the_hosts_left_go() {
+        let mut going = Going {
+            detaching: vec![1],
+            ..Going::default()
+        };
+        assert!(going.holds(1) && !going.holds(2));
+        assert!(!going.detaches(1));
+        going.exiting = true;
+        assert!(going.detaches(1) && !going.detaches(2));
+        // Its host is sent `Detach`; nothing was handed over.
+        assert!(!going.lets_go(1));
+        let _stayed = std::mem::take(&mut going);
+        assert!(!going.detaches(1) && !going.holds(1));
     }
 
     fn item(text: &str) -> Item {

@@ -64,6 +64,15 @@ impl Process {
         let _ = blob;
     }
 
+    /// Lets its host go, if a host runs it: the host keeps `claude` for the next oso to attach
+    /// (ADR 0312, step 5).
+    pub(super) fn detach(&self) {
+        #[cfg(unix)]
+        if let Self::Hosted(hosted) = self {
+            hosted.detach();
+        }
+    }
+
     /// Interrupts the process alone with `SIGINT`.
     pub(super) fn interrupt(&self) {
         let _ = match self {

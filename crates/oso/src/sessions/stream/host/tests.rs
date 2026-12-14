@@ -364,6 +364,23 @@ fn a_kill_sends_the_host_sigterm() {
     assert_eq!(status.signal(), Some(15));
 }
 
+/// As a restart's exit lets the host go, it is sent `Detach` and no signal, and `claude`'s
+/// input stays open (ADR 0312, step 5).
+#[test]
+fn a_detach_lets_the_host_go_signalling_nothing() {
+    let mut played = played(None);
+    played.stream.detach();
+    let frames = frames_until(&mut played.host, |frame| *frame == ToHost::Detach);
+    assert!(
+        !frames.iter().any(|frame| matches!(
+            frame,
+            ToHost::CloseInput | ToHost::Signal { .. } | ToHost::Stop
+        )),
+        "{frames:?}"
+    );
+    assert!(matches!(super::lock(&played.process).try_wait(), Ok(None)));
+}
+
 /// Whole lines go one a frame, a line written in pieces once whole, and the input's end
 /// closes `claude`'s.
 #[test]

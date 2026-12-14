@@ -176,7 +176,12 @@ impl App {
             std::process::exit(3);
         }
         let waker = self.waker.clone();
-        match carry::coming::spawn(inherited, move |asked| {
+        // Whether it attaches the hosts the instance going lets go (ADR 0312, step 5).
+        #[cfg(unix)]
+        let hosts = crate::sessions::stream::host::may_attach();
+        #[cfg(not(unix))]
+        let hosts = false;
+        match carry::coming::spawn(inherited, hosts, move |asked| {
             waker.send(UserEvent::Restart(asked))
         }) {
             Ok(()) => self.restart.taking_over = true,
@@ -210,6 +215,12 @@ impl App {
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(in crate::app) fn instance_before(&self) -> Option<u32> {
         self.restart.before
+    }
+
+    /// Whether `oso-restart` started this instance.
+    #[cfg_attr(not(unix), expect(dead_code, reason = "hosts run on Unix only"))]
+    pub(in crate::app) fn restarted_into(&self) -> bool {
+        self.restart.before.is_some()
     }
 
     /// Whether a restart is under way here, ending the native sessions first or not, or this
