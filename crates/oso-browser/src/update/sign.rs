@@ -2,10 +2,11 @@
 //! "Installing", step B7b), by the rules `packaging/macos/browser-bundle.sh` follows for
 //! `just install`: `/usr/bin/codesign` from the inside out (the framework's
 //! `Libraries/*.dylib`, the framework, `oso Helper`, `oso Helper (Renderer)`, the view helper,
-//! then the app), the hardened runtime on, no timestamp, no `--deep`, and the entitlements of
-//! ADR 0206's table for the kind of identity, from the same files in `packaging/macos/`; the
-//! view helper with its own identifier and no entitlements whatever the kind, as
-//! `app-bundle.sh sign-view-helper` signs it (ADR 0231). Then every Mach-O in the bundle must
+//! a session's host if the bundle has one, then the app), the hardened runtime on, no
+//! timestamp, no `--deep`, and the entitlements of ADR 0206's table for the kind of identity,
+//! from the same files in `packaging/macos/`; the view helper with its own identifier and no
+//! entitlements whatever the kind, as `app-bundle.sh sign-view-helper` signs it (ADR 0231), and
+//! the host the same way with its own (ADR 0312). Then every Mach-O in the bundle must
 //! be one signed here, each with the runtime and exactly its entitlements, and the bundle must
 //! pass a strict check with its nested code. Before signing, `/usr/bin/xattr -c -r` clears what
 //! a clone carried, as `just install` clears it.
@@ -44,6 +45,14 @@ pub(super) const VIEW_HELPER: &str = "Contents/MacOS/oso-view-helper";
 
 /// The view helper's identifier, as `app-bundle.sh sign-view-helper` signs it.
 pub(super) const VIEW_HELPER_IDENTIFIER: &str = "io.github.wakamenod.oso.view-helper";
+
+/// A native session's host (ADR 0312), beside oso. A bundle may hold one or not: a dist
+/// accepts a newer one with it before any dist is made with it, so that a dist with no host
+/// takes the first that has one.
+pub(super) const SESSION_HOST: &str = "Contents/MacOS/oso-session-host";
+
+/// The host's identifier, as `app-bundle.sh` is to sign it.
+pub(super) const SESSION_HOST_IDENTIFIER: &str = "io.github.wakamenod.oso.session-host";
 
 /// The framework's identifier: CEF's `CFBundleIdentifier`, which codesign takes, as no script
 /// gives the framework one of its own.
@@ -97,6 +106,7 @@ struct Layout {
     framework: PathBuf,
     helpers: [PathBuf; 2],
     view_helper: PathBuf,
+    session_host: PathBuf,
 }
 
 impl Layout {
@@ -107,6 +117,19 @@ impl Layout {
             framework: frameworks.join(FRAMEWORK),
             helpers: HELPERS.map(|name| frameworks.join(format!("{name}.app"))),
             view_helper: app.join(VIEW_HELPER),
+            session_host: app.join(SESSION_HOST),
+        }
+    }
+
+    /// The session's host, if the bundle has one: then a file itself, not a link or a folder,
+    /// so that what is signed and checked is what oso starts.
+    fn session_host(&self) -> Result<Option<&Path>, String> {
+        let shown = shown(&self.session_host);
+        match fs::symlink_metadata(&self.session_host) {
+            Ok(meta) if meta.file_type().is_file() => Ok(Some(&self.session_host)),
+            Ok(_) => Err(format!("{shown} is not a file")),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(format!("cannot read {shown}: {e}")),
         }
     }
 
@@ -132,6 +155,7 @@ impl Layout {
             self.app.join("Contents/MacOS/oso"),
             self.view_helper.clone(),
         ];
+        signed.extend(self.session_host()?.map(Path::to_path_buf));
         for (helper, name) in self.helpers.iter().zip(HELPERS) {
             signed.push(helper.join("Contents/MacOS").join(name));
         }
@@ -182,6 +206,9 @@ pub(super) fn sign(app: &Path, signer: Signer, work: &Path) -> Result<(), String
         &layout.view_helper,
         work,
     )?;
+    if let Some(host) = layout.session_host()? {
+        codesign(&identity, None, Some(SESSION_HOST_IDENTIFIER), host, work)?;
+    }
     let file = written(entitlements(What::App, signer).1, work)?;
     codesign(&identity, file.as_deref(), Some(IDENTIFIER), app, work)
 }
@@ -245,7 +272,8 @@ fn shown(path: &Path) -> String {
 
 /// Checks the bundle `app` as signed by [`sign`] with `signer`: every Mach-O in it one of
 /// those signed there; each with the hardened runtime and exactly its entitlements, the view
-/// helper none; the framework, the view helper and the bundle validly signed, strictly and
+/// helper and a session's host none; the framework, the view helper, the host if there is one,
+/// and the bundle validly signed, strictly and
 /// with their nested code, by the certificate that signed this process, or only valid if it is
 /// ad hoc; and `codesign --verify --strict --deep` content. It reads every file, hundreds of
 /// megabytes.
@@ -259,9 +287,10 @@ pub(super) fn check(app: &Path, signer: Signer, work: &Path) -> Result<(), Strin
     })
 }
 
-/// As [`check`], with `valid` saying whether the framework, the view helper and the app are
-/// validly signed by whom they must be, each as the identifier it is called with:
-/// [`FRAMEWORK_IDENTIFIER`], [`VIEW_HELPER_IDENTIFIER`] and [`IDENTIFIER`]. A dist checks a
+/// As [`check`], with `valid` saying whether the framework, the view helper, a session's host
+/// if there is one, and the app are validly signed by whom they must be, each as the
+/// identifier it is called with: [`FRAMEWORK_IDENTIFIER`], [`VIEW_HELPER_IDENTIFIER`],
+/// [`SESSION_HOST_IDENTIFIER`] and [`IDENTIFIER`]. A dist checks a
 /// newer dist by its team and Apple's notarization (ADR 0212), and the entitlements by
 /// `signer`'s kind.
 ///
@@ -277,6 +306,12 @@ pub(super) fn check_as(
     let layout = Layout::of(app);
     let expected = layout.mach_os()?;
     let found = mach_os_in(app)?;
+    let host = layout.session_host()?;
+    if let Some(host) = host
+        && !found.iter().any(|f| f == host)
+    {
+        return Err(format!("{} is there but is no Mach-O", shown(host)));
+    }
     if let Some(odd) = found.iter().find(|f| !expected.contains(f)) {
         return Err(format!("{} is code that was not signed here", shown(odd)));
     }
@@ -290,17 +325,23 @@ pub(super) fn check_as(
     for (helper, what) in layout.helpers.iter().zip([What::Helper, What::Renderer]) {
         entitled(helper, entitlements(what, signer).0)?;
     }
-    // No entitlements whatever the kind, as `app-bundle.sh check-view-helper` (ADR 0231).
+    // No entitlements whatever the kind, as `app-bundle.sh check-view-helper` (ADR 0231), and
+    // none for the host (ADR 0312).
     entitled(&layout.view_helper, &[])?;
+    if let Some(host) = host {
+        entitled(host, &[])?;
+    }
     entitled(&layout.framework, &[])?;
     for library in layout.libraries()? {
         entitled(&library, &[])?;
     }
-    for (path, identifier) in [
-        (&layout.framework, FRAMEWORK_IDENTIFIER),
-        (&layout.view_helper, VIEW_HELPER_IDENTIFIER),
-        (&layout.app, IDENTIFIER),
-    ] {
+    let signed = [
+        Some((layout.framework.as_path(), FRAMEWORK_IDENTIFIER)),
+        Some((layout.view_helper.as_path(), VIEW_HELPER_IDENTIFIER)),
+        host.map(|host| (host, SESSION_HOST_IDENTIFIER)),
+        Some((layout.app.as_path(), IDENTIFIER)),
+    ];
+    for (path, identifier) in signed.into_iter().flatten() {
         valid(path, identifier).map_err(|e| format!("{}: {e}", shown(path)))?;
     }
     let args: Vec<OsString> = ["--verify", "--strict", "--deep"]
@@ -359,8 +400,8 @@ mod tests {
 
     use super::{
         DLV, FRAMEWORK_IDENTIFIER, IDENTIFIER, JIT, PLIST_DLV, PLIST_JIT, PLIST_JIT_DLV,
-        VIEW_HELPER, VIEW_HELPER_IDENTIFIER, What, check, check_as, codesign, entitlements,
-        written,
+        SESSION_HOST, SESSION_HOST_IDENTIFIER, VIEW_HELPER, VIEW_HELPER_IDENTIFIER, What, check,
+        check_as, codesign, entitlements, sign, written,
     };
     use crate::update::FRAMEWORK;
     use crate::update::install::tests::app;
@@ -453,6 +494,96 @@ mod tests {
         // Signed again with none, it checks out.
         at(&helper, None, VIEW_HELPER_IDENTIFIER);
         at(&app, file.as_deref(), IDENTIFIER);
+        check(&app, Signer::AdHoc, &work).unwrap();
+    }
+
+    /// [`signed_app`] with a session's host beside oso, a copy of the view helper, the bundle
+    /// signed again over it as B7b signs it.
+    fn signed_app_with_host(scratch: &Scratch) -> (PathBuf, PathBuf) {
+        let (app, work) = signed_app(scratch);
+        fs::copy(app.join(VIEW_HELPER), app.join(SESSION_HOST)).unwrap();
+        let signing = scratch.0.join("signing");
+        fs::create_dir(&signing).unwrap();
+        sign(&app, Signer::AdHoc, &signing).unwrap();
+        (app, work)
+    }
+
+    /// A dist with no host takes one with it, so the host is checked only where there is one
+    /// (ADR 0312): signed and checked as its own identifier, after the view helper.
+    #[test]
+    fn a_bundle_with_a_session_host_checks_it_out_as_its_identifier() {
+        let scratch = Scratch::new("sign-host");
+        let (app, work) = signed_app_with_host(&scratch);
+        check(&app, Signer::AdHoc, &work).unwrap();
+        let asked = RefCell::new(Vec::new());
+        check_as(&app, Signer::AdHoc, &work, &|path, identifier| {
+            asked
+                .borrow_mut()
+                .push((path.to_path_buf(), identifier.to_owned()));
+            Ok(())
+        })
+        .unwrap();
+        let frameworks = app.join("Contents/Frameworks");
+        assert_eq!(
+            asked.into_inner(),
+            [
+                (frameworks.join(FRAMEWORK), FRAMEWORK_IDENTIFIER.to_owned()),
+                (app.join(VIEW_HELPER), VIEW_HELPER_IDENTIFIER.to_owned()),
+                (app.join(SESSION_HOST), SESSION_HOST_IDENTIFIER.to_owned()),
+                (app.clone(), IDENTIFIER.to_owned()),
+            ]
+        );
+        let error = check_as(&app, Signer::AdHoc, &work, &|path, _| {
+            if path.ends_with(SESSION_HOST) {
+                Err("not notarized".to_owned())
+            } else {
+                Ok(())
+            }
+        })
+        .unwrap_err();
+        assert_eq!(error, "MacOS/oso-session-host: not notarized");
+    }
+
+    #[test]
+    fn a_session_host_with_entitlements_is_refused() {
+        let scratch = Scratch::new("sign-host-entitled");
+        let (app, work) = signed_app_with_host(&scratch);
+        let file = written(Some(("entitlements-dlv.plist", PLIST_DLV)), &work).unwrap();
+        let host = app.join(SESSION_HOST);
+        let at = |path: &Path, file: Option<&Path>, identifier| {
+            codesign("-", file, Some(identifier), path, &work).unwrap();
+        };
+        at(&host, file.as_deref(), SESSION_HOST_IDENTIFIER);
+        at(&app, file.as_deref(), IDENTIFIER);
+        let error = check(&app, Signer::AdHoc, &work).unwrap_err();
+        assert_eq!(
+            error,
+            format!("MacOS/oso-session-host: its entitlements are wrong: found {DLV}, wanted none")
+        );
+    }
+
+    /// What oso is to start must be the file signed and checked: a link, a folder or a file that
+    /// is no code in the host's place is refused, by the check and by the signing.
+    #[test]
+    fn a_session_host_that_is_a_link_a_folder_or_no_mach_o_is_refused() {
+        let scratch = Scratch::new("sign-host-odd");
+        let (app, work) = signed_app(&scratch);
+        let host = app.join(SESSION_HOST);
+        std::os::unix::fs::symlink(app.join(VIEW_HELPER), &host).unwrap();
+        let link = check(&app, Signer::AdHoc, &work).unwrap_err();
+        assert_eq!(link, "MacOS/oso-session-host is not a file");
+        let signing = scratch.0.join("signing");
+        fs::create_dir(&signing).unwrap();
+        assert_eq!(sign(&app, Signer::AdHoc, &signing).unwrap_err(), link);
+        fs::remove_file(&host).unwrap();
+        fs::create_dir(&host).unwrap();
+        let folder = check(&app, Signer::AdHoc, &work).unwrap_err();
+        assert_eq!(folder, "MacOS/oso-session-host is not a file");
+        fs::remove_dir(&host).unwrap();
+        fs::write(&host, b"#!/bin/sh\n").unwrap();
+        let script = check(&app, Signer::AdHoc, &work).unwrap_err();
+        assert_eq!(script, "MacOS/oso-session-host is there but is no Mach-O");
+        fs::remove_file(&host).unwrap();
         check(&app, Signer::AdHoc, &work).unwrap();
     }
 
