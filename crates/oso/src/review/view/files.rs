@@ -21,6 +21,7 @@ use oso_core::syntax::Highlight;
 use super::State;
 use super::assemble::assemble;
 use super::cards::Cards;
+use super::listed;
 use super::panes::PaneText;
 use super::section::{Rendered, Writer, shown_path};
 use crate::review::{Content, Status};
@@ -114,7 +115,7 @@ impl State {
             };
             rows.push(row.cached(&mut file.pane_row, wide, width));
         }
-        for (path, gone) in &mut self.gone {
+        for (path, gone) in listed::in_order(&mut self.gone) {
             if self.filtering.filters(&gone.judged) {
                 continue;
             }

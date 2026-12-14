@@ -203,3 +203,45 @@ fn a_long_path_is_cut_reading_only_its_end() {
         "\u{2026}e\u{301}e\u{301}.rs"
     );
 }
+
+/// Files gone from the listing that keep comments follow the listed ones in the review's order
+/// (ADR 0122, "Files in GitHub's order, as amended"), not by their bytes.
+#[test]
+fn gone_files_come_in_the_review_s_order() {
+    let mut state = State::new("Review".into());
+    state.take(Tell::Listed {
+        entries: vec![entry(b"listed.rs", Status::Modified)].into(),
+        more: 0,
+        cut: false,
+    });
+    let mut review = Review::new();
+    let line = Anchor::Line {
+        side: Side::New,
+        number: 1,
+    };
+    for path in [&b"Zeta.rs"[..], b"alpha.rs", b"dir/x.rs"] {
+        read(&mut review, path, vec![hunk(1, 1, &[], &[b"x\n"])]);
+        review
+            .add_comment(Author::Person, path, line, "kept".into())
+            .unwrap();
+        let cards = snapshot(&review, path);
+        state.take(Tell::Cards {
+            path: path.into(),
+            comments: cards.comments,
+            reading: cards.reading,
+            marks: cards.marks,
+        });
+    }
+    state.take(Tell::Read);
+    state.take(Tell::Files(Some(60)));
+    state.build();
+    let rows = lines(&state);
+    let paths: Vec<&str> = (rows.iter().skip(1))
+        .map(|row| row.rsplit(' ').next().unwrap())
+        .collect();
+    assert_eq!(
+        paths,
+        ["listed.rs", "dir/x.rs", "alpha.rs", "Zeta.rs"],
+        "{rows:?}"
+    );
+}

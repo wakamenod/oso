@@ -683,6 +683,30 @@ why.
 - **To a native session** (ADR 0165), the message goes into its composer at point, not sent,
   as the paste is not submitted.
 
+## Files in GitHub's order, as amended
+
+Amended on 2026-12-14, through the coordinator, at the author's word.
+
+- **A review lists its files as GitHub's "Files changed" page lists a pull request's,** so that
+  a review reads in the same order in both: the files pane, the review buffer and its two panes,
+  `n` and `p`, and `C-c C-c`'s message, which follows the buffer's rows. git's own order,
+  bytewise by path, mixes a folder's files in among its neighbours' (`review.rs` before
+  `review/scope.rs`).
+- **The rule** (`oso_core::review::path_order`) is the order the signed-in page showed for
+  pull request #209, whose diffs follow its tree; GitHub's API and its signed-out page keep
+  git's order. Paths compare one component at a time. At the first that differs, a folder
+  comes before a file. Two folders compare by name with a `/` after it, so `oso-platform/`
+  comes before `oso/`. Names compare with ASCII letters folded to lower case, then as bytes,
+  so `clippy.toml` comes before `Justfile` and two paths are equal only when their bytes are.
+  Digits compare as bytes (`file10` before `file2`).
+- **A rename or copy** sorts by its new path. The listing is sorted once, on the review's
+  thread, after git's records are read: the first 10,000 files git writes are kept, then
+  sorted. Files gone from the listing that keep comments follow the listed ones in the same
+  order, as do the comments a send gathers past the text's limit.
+- **Saved reviews** are unchanged: they keep no order, and a saved place is a file's path and
+  line, so a review saved before opens at the same place, its files in the new order.
+- **Public items:** `oso_core::review::path_order`.
+
 ## Consequences
 
 - The review is the first feature to run git, so it carries the git safety rules (option-like

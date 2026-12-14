@@ -3,6 +3,10 @@
 //!
 //! Must not depend on: `app`, the editor or the review's own thread.
 
+use std::collections::BTreeMap;
+
+use oso_core::review::path_order;
+
 use super::cards::Cards;
 use super::file::{File, Gone};
 use super::{Entry, State};
@@ -78,4 +82,15 @@ impl State {
             self.dirty = true;
         }
     }
+}
+
+/// The files gone from the listing that keep a section, in the review's order (ADR 0122,
+/// "Files in GitHub's order, as amended"), as `gone` is kept by bytes for lookups. O(gone files).
+pub(super) fn in_order(gone: &mut BTreeMap<Box<[u8]>, Gone>) -> Vec<(&[u8], &mut Gone)> {
+    let mut gone: Vec<_> = gone
+        .iter_mut()
+        .map(|(path, gone)| (&**path, gone))
+        .collect();
+    gone.sort_by(|(a, _), (b, _)| path_order(a, b));
+    gone
 }

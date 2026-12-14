@@ -30,6 +30,7 @@ mod decision;
 mod filter;
 mod map;
 mod marks;
+mod order;
 mod rows;
 mod saved;
 mod shape;
@@ -41,6 +42,7 @@ pub use comment::{
 pub use decision::Decision;
 pub use filter::{Filter, Hidden};
 pub use map::{BaseHunk, LineMap, base_pair};
+pub use order::path_order;
 pub(crate) use rows::Place;
 pub use rows::{Row, RowKind, Rows, Section, Seek};
 pub use saved::{RestoreError, Saved, SavedComment, SavedFile};
@@ -60,8 +62,7 @@ pub struct Review {
     comments: BTreeMap<CommentId, Comment>,
     next_id: u64,
     hasher: RandomState,
-    /// The marks of every current reading, counted as they change, so that a modeline asks
-    /// at O(1).
+    /// The marks of every current reading, counted as they change: a modeline asks at O(1).
     progress: Progress,
     /// Readings let go since [`Review::take_released`], for the host to free off the UI thread.
     released: Vec<Arc<Shape>>,
