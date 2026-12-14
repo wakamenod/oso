@@ -1,7 +1,7 @@
 //! A review's files pane on the editor (ADR 0122, step 6b): shown at the left of the review's
 //! area, a pair's too, its text put in with each row kept by its file, its cursor following the
 //! review's file, and hidden, closed or dropped as nothing shows it or its review; and the
-//! filter kept beside the review.
+//! filter and the files hidden by hand kept beside the review.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads or files.
 
@@ -12,7 +12,7 @@ use crate::editor::{Editor, NoPair, ReviewId};
 use crate::frame::{FrameSize, Way};
 use crate::load::{Reloaded, decode_all};
 use crate::project::ProjectId;
-use crate::review::{Filter, RowKind, Rows, Section, Side};
+use crate::review::{Filter, Hidden, RowKind, Rows, Section, Side};
 use crate::selection::SelectionSet;
 use crate::syntax::Highlights;
 use crate::window::WindowId;
@@ -247,6 +247,20 @@ fn the_filter_is_kept_beside_the_review() {
     assert_eq!(editor.review_filter(id).map(Filter::text), Some("src"));
     editor.set_review_filter(id, None);
     assert!(editor.review_filter(id).is_none());
+}
+
+#[test]
+fn the_files_hidden_by_hand_are_kept_beside_the_review() {
+    let (mut editor, id, _) = editor_with_review(120);
+    assert!(editor.review_hidden(id).is_some_and(Hidden::is_empty));
+    editor.set_review_hidden(id, Hidden::new([Box::from(*b"b.rs")]));
+    assert!(
+        editor
+            .review_hidden(id)
+            .is_some_and(|hidden| hidden.contains(b"b.rs"))
+    );
+    editor.set_review_hidden(id, Hidden::default());
+    assert!(editor.review_hidden(id).is_some_and(Hidden::is_empty));
 }
 
 #[test]

@@ -230,7 +230,8 @@ previous setup measured 25 ms for 206 files once the index's stat cache is copie
 - **The files pane:** `s` shows a narrow window on the left listing the files: status, `+n −m`,
   comment counts as the person's and the agent's, `!` for outdated, a mark for viewed and for
   decided hunks. `RET` goes to the file in the review. `/` filters the review by path, or by
-  comment text; hidden files keep their comments and the header says how many are hidden.
+  comment text, and `h` in the pane hides a file; hidden files keep their comments and the
+  header says how many are hidden.
 - **Jump to the source:** `RET` on a new-side line opens the file at that line, carried through
   edits made since the reading: the line is shifted through the hunks between the review's new
   side and the file's current text (the open buffer's, or the file's), counted on a worker for a
@@ -1353,8 +1354,8 @@ filter. The author approved the plan's public items and answered its questions (
 - **Q-A:** in the files pane, `RET` shows the file in the review and selects it, `SPC` shows it
   and stays, with `n`/`p`, `/`, `g`, `s` or `q` and `?`; decisions are made in the review only.
 - **Q-B:** the files pane is 40 columns wide, resized as any window.
-- **Q-C:** the filter's words, separated by spaces, must all match, each by a file's path or
-  its comments' text, case-insensitive unless the word holds an upper-case letter.
+- **Q-C:** the filter's words, separated by spaces, must all match, and no `!word` may, each by
+  a file's path or its comments' text, case-insensitive unless the word holds an upper-case letter.
 - **Q-D:** the filter applies on `RET`.
 - **Q-E:** a saved review keeps its readings' lines whole, within its 16 MiB; past them the
   largest readings go first, and their comments come back outdated. **This changes step 1's
@@ -1537,6 +1538,48 @@ and answers on 2026-11-17, through the coordinator, each the recommended one:
   dropped and following; the view's filter and the pane's text; the commands and keys, the
   prompt's prefill through the dispatcher; the saved view read before and after; and an
   end-to-end flow, the pane and the filter across a restart.
+
+### Step 6c: leaving files out
+
+The author asked that the person can leave files out of view, and answered the plan's
+questions (a) on 2026-12-14, through the coordinator, each the recommended one:
+
+- **Q1:** `h` in the files pane hides the file at point, or shows it again; not in the review.
+- **Q2:** `H` in the pane (`review-files-show-all`) shows every file hidden by hand again.
+- **Q3:** `RET` and `SPC` on a hidden file's row refuse, saying "PATH is hidden · h shows it".
+- **Q4:** a hidden file's row stays in the pane, dimmed, `⊘` where `✓` and `◐` go.
+- **Q5:** the files hidden are saved with the review, as the filter is.
+- **Q6:** a word after a `!` leaves out the files it matches; there is no escape for a
+  leading `!`.
+
+What it built:
+
+- **The filter:** a word starting with `!`, as `!test`, leaves out the files it matches, by
+  path, path before a rename or comment text, with the same smart case on what follows the
+  `!`; a bare `!` is no word, and counts toward no limit. A filter of such words alone shows
+  every file they do not match. A second `!` is a literal one. The title quotes the words as
+  typed. `Filter::matches` keeps its signature, so the view and the send echo judge as before.
+- **Hiding by hand:** `review-files-hide` (`h`) and `review-files-show-all` (`H`) are
+  `Person`, as `review-filter` is: what hides is the person's choice of what to read. The set
+  is an `oso_core::review::Hidden` beside the filter in the editor, at most 4096 paths and
+  256 KiB of them; a hide past that is refused. A clone is O(1), and so is telling whether the
+  view was told the set already. The view leaves a hidden file out of the review and its
+  panes, as it does a file the filter hides, so `n`, `p`, `N`, `P`, `{` and `}` skip it; the
+  files pane lists it, dimmed, so that it can be shown again, and leaves out what the filter
+  hides. A file that leaves the listing stays in the set.
+- **The titles:** each file counts once, one hidden by hand as such: "2 of 57 files hidden
+  by hand · h in the files pane shows them", or with a filter "5 of 57 files hidden: 3 by
+  "x", 2 by hand · / to change". The pane's title is "57 files · 2 hidden · / to filter"
+  while no filter is set.
+- **Saving:** the saved view gains an optional `hidden`, the paths as strings, or hex when
+  not UTF-8, written only while a file is hidden; a path not read is left out alone, and the
+  limits hold as they do for hiding. The send echo says "; N on hidden files" of comments on
+  files the filter or the person hides.
+- **Public items:** `oso_core::review::Hidden` (`new`, `contains`, `toggle`, `len`,
+  `is_empty`, `iter`); `Editor::review_hidden` and `set_review_hidden`.
+- **Tests:** the filter's `!` words, against a plain reading of the rule; the set's limits;
+  the view's text, panes, titles and pane rows with files hidden, alone and with the filter;
+  the commands and keys; the saved view read back.
 
 ### Step 8: documents no buffer owns
 

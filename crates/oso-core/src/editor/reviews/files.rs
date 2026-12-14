@@ -1,6 +1,6 @@
-//! A review's files pane and its filter (ADR 0122, step 6b): a narrow window at the left of a
-//! review's area that lists its files, one row each, and the words that say which files the
-//! review shows.
+//! A review's files pane and its filter (ADR 0122, steps 6b and 6c): a narrow window at the
+//! left of a review's area that lists its files, one row each, the words that say which files
+//! the review shows, and the files the person hid by hand.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads. The host builds the
 //! pane's text on the review's view thread while a window shows it, and tells the view the
@@ -23,7 +23,7 @@ use crate::buffer::{BufferId, Mode};
 use crate::editor::{Editor, NoPair, ReviewId, ReviewLeftover};
 use crate::frame::{TooSmall, Way};
 use crate::load::{Change, Reloaded};
-use crate::review::{Filter, Rows};
+use crate::review::{Filter, Hidden, Rows};
 use crate::syntax::Highlights;
 use crate::window::WindowId;
 
@@ -35,6 +35,7 @@ const COLUMNS: usize = 40;
 pub(in crate::editor) struct Files {
     pane: Option<Pane>,
     filter: Option<Filter>,
+    hidden: Hidden,
     /// The file whose row the pane's cursor was last put on.
     followed: Option<Box<[u8]>>,
     /// The window the pane was last shown beside, which its first text follows.
@@ -70,6 +71,19 @@ impl Editor {
     pub fn set_review_filter(&mut self, id: ReviewId, filter: Option<Filter>) {
         if let Some(open) = self.reviews.get_mut(id) {
             open.files.filter = filter;
+        }
+    }
+
+    /// The files the person hid from the review `id` by hand.
+    pub fn review_hidden(&self, id: ReviewId) -> Option<&Hidden> {
+        Some(&self.reviews.get(id)?.files.hidden)
+    }
+
+    /// Hides `hidden` from the review `id`, besides what its filter hides, and shows every
+    /// other file again. The host tells the review's view, which lays its text out again.
+    pub fn set_review_hidden(&mut self, id: ReviewId, hidden: Hidden) {
+        if let Some(open) = self.reviews.get_mut(id) {
+            open.files.hidden = hidden;
         }
     }
 

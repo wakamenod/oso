@@ -53,12 +53,11 @@ impl State {
         let mut size = sections[0].held();
         let folded = self.folded;
         let mut paths: Vec<Option<&Box<[u8]>>> = vec![None];
-        let filtered = self.filtering.on();
         for path in &self.order {
             let Some(file) = self.files.get_mut(path) else {
                 continue;
             };
-            if filtered && file.judged.hidden() {
+            if self.filtering.leaves_out(path, &file.judged) {
                 continue;
             }
             paths.push(Some(path));
@@ -100,9 +99,9 @@ impl State {
     /// Puts the section of each file gone from the listing, as the filter shows it, after
     /// `sections`, which hold `size` bytes.
     fn lay_gone(&mut self, sections: &mut Vec<Arc<section::Rendered>>, mut size: usize) {
-        let (filtered, folded) = (self.filtering.on(), self.folded);
+        let folded = self.folded;
         for (path, gone) in &mut self.gone {
-            if filtered && gone.judged.hidden() {
+            if self.filtering.leaves_out(path, &gone.judged) {
                 continue;
             }
             let room = self.max_text.saturating_sub(size);

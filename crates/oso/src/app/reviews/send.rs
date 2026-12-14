@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::ReviewId;
 use oso_core::project::ProjectId;
-use oso_core::review::{Author, Comment, CommentId, Review, RowKind, Rows, Seek};
+use oso_core::review::{Author, Comment, CommentId, Hidden, Review, RowKind, Rows, Seek};
 
 use super::super::App;
 use super::super::sessions::Orchestrator;
@@ -167,10 +167,10 @@ impl App {
         ));
     }
 
-    /// What the echo says of `taken`'s comments on files the filter of their review hides
-    /// (step 6b), judged from the filter the editor holds, as the view judges them, not from
-    /// the text it built last; a file `withheld` says may hold secrets by its path alone.
-    /// Nothing while none is. O(the reviews' comments).
+    /// What the echo says of `taken`'s comments on files hidden from their review: by its
+    /// filter (step 6b), judged from the filter the editor holds, as the view judges them, not
+    /// from the text it built last, a file `withheld` says may hold secrets by its path alone;
+    /// or by hand (step 6c). Nothing while none is. O(the reviews' comments).
     fn hidden_comments(
         &self,
         taken: &[(ReviewId, Comment)],
@@ -180,12 +180,14 @@ impl App {
         reviews.dedup();
         let mut count = 0;
         for review in reviews {
-            let (Some(filter), Some(model)) = (
-                self.editor.review_filter(review),
-                self.editor.review(review),
-            ) else {
+            let Some(model) = self.editor.review(review) else {
                 continue;
             };
+            let filter = self.editor.review_filter(review);
+            let by_hand = self.editor.review_hidden(review);
+            if filter.is_none() && by_hand.is_none_or(Hidden::is_empty) {
+                continue;
+            }
             let mine = (taken.iter())
                 .filter(|(of, _)| *of == review)
                 .map(|(_, comment)| comment);
@@ -201,7 +203,8 @@ impl App {
             let hidden: HashSet<&[u8]> = (texts.iter())
                 .filter(|(path, texts)| {
                     let texts: &[&str] = if withheld(path) { &[] } else { texts };
-                    !filter.matches(path, texts)
+                    by_hand.is_some_and(|hidden| hidden.contains(path))
+                        || filter.is_some_and(|filter| !filter.matches(path, texts))
                 })
                 .map(|(path, _)| *path)
                 .collect();
@@ -211,7 +214,7 @@ impl App {
         }
         match count {
             0 => String::new(),
-            count => format!("; {count} on files the filter hides"),
+            count => format!("; {count} on hidden files"),
         }
     }
 

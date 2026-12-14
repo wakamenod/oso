@@ -1,13 +1,14 @@
-//! A review's files pane's text (ADR 0122, step 6b), laid out on the view thread beside the
-//! review's while a window shows the pane: a title, then a row a file the review shows, in its
-//! order, each a section of its own holding the file's header alone.
+//! A review's files pane's text (ADR 0122, steps 6b and 6c), laid out on the view thread beside
+//! the review's while a window shows the pane: a title, then a row a file the filter shows, in
+//! the review's order, each a section of its own holding the file's header alone.
 //!
 //! Must not depend on: `app`, the editor or the review's own thread.
 //!
 //! A row is the file's status letter, `+n −m` padded to the widest, its comments as the
 //! person's·the agent's, `!` when one is outdated, `•` while an agent's is unread, `✓` when
 //! every hunk is decided or viewed and `◐` when some are, then its path, cut from the left to
-//! the width so that its name stays, drawn as any path of the review is.
+//! the width so that its name stays, drawn as any path of the review is. A file hidden by hand
+//! is dimmed whole, `⊘` in its mark's place.
 
 use std::fmt::Write as _;
 use std::sync::Arc;
@@ -52,6 +53,7 @@ struct RowKey {
     outdated: bool,
     unread: bool,
     mark: &'static str,
+    hidden: bool,
     width: usize,
     wide: usize,
 }
@@ -83,19 +85,12 @@ impl State {
         if !(self.dirty || self.files_pane.dirty) {
             return None;
         }
-        let title = match self.filter_note() {
-            Some(note) => note,
-            None => format!(
-                "{} files \u{b7} / to filter",
-                self.order.len() + self.gone.len()
-            ),
-        };
-        let filtered = self.filtering.on();
+        let title = self.files_title();
         // The widest `+n −m`, which every row pads to.
         let mut wide = 0;
         for path in &self.order {
             if let Some(file) = self.files.get(path)
-                && !(filtered && file.judged.hidden())
+                && !self.filtering.filters(&file.judged)
                 && let Some(shape) = shape_of(file)
             {
                 wide = wide.max(counts_width(counts(shape)));
@@ -106,7 +101,7 @@ impl State {
             let Some(file) = self.files.get_mut(path) else {
                 continue;
             };
-            if filtered && file.judged.hidden() {
+            if self.filtering.filters(&file.judged) {
                 continue;
             }
             let shape = shape_of(file).cloned();
@@ -115,11 +110,12 @@ impl State {
                 status: Some(file.entry.status),
                 shape: shape.as_ref(),
                 cards: &file.cards,
+                hidden: self.filtering.by_hand(path),
             };
             rows.push(row.cached(&mut file.pane_row, wide, width));
         }
         for (path, gone) in &mut self.gone {
-            if filtered && gone.judged.hidden() {
+            if self.filtering.filters(&gone.judged) {
                 continue;
             }
             let row = FileRow {
@@ -127,6 +123,7 @@ impl State {
                 status: None,
                 shape: None,
                 cards: &gone.cards,
+                hidden: self.filtering.by_hand(path),
             };
             rows.push(row.cached(&mut gone.pane_row, wide, width));
         }
@@ -192,6 +189,8 @@ struct FileRow<'a> {
     status: Option<Status>,
     shape: Option<&'a Arc<Shape>>,
     cards: &'a Cards,
+    /// Whether the person hid it by hand.
+    hidden: bool,
 }
 
 impl FileRow<'_> {
@@ -223,6 +222,7 @@ impl FileRow<'_> {
             outdated: comments.iter().any(|c| c.is_outdated()),
             unread: (comments.iter()).any(|c| c.author() == Author::Agent && !c.is_read()),
             mark: self.mark(),
+            hidden: self.hidden,
             width,
             wide,
         }
@@ -262,29 +262,36 @@ impl FileRow<'_> {
         let path = cut_left(&path, key.width.saturating_sub(used).max(LEAST_PATH));
         let path_face = self.status.is_none().then_some(Highlight::Outdated);
         let space: &[u8] = b" ";
-        writer.line(
-            RowKind::File,
-            &[
-                (letter.as_bytes(), Some(letter_face)),
-                (space, None),
-                (pad.as_bytes(), None),
-                (added.as_bytes(), Some(Highlight::DiffAdded)),
-                (if removed.is_empty() { b"" } else { space }, None),
-                (removed.as_bytes(), Some(Highlight::DiffRemoved)),
-                (said.as_bytes(), Some(Highlight::CommentPerson)),
-                (outdated.as_bytes(), Some(Highlight::Outdated)),
-                (unread.as_bytes(), Some(Highlight::CommentAgent)),
-                (key.mark.as_bytes(), Some(Highlight::Decided)),
-                (b"  ", None),
-                (&path, path_face),
-            ],
-        );
+        let mut runs = [
+            (letter.as_bytes(), Some(letter_face)),
+            (space, None),
+            (pad.as_bytes(), None),
+            (added.as_bytes(), Some(Highlight::DiffAdded)),
+            (if removed.is_empty() { b"" } else { space }, None),
+            (removed.as_bytes(), Some(Highlight::DiffRemoved)),
+            (said.as_bytes(), Some(Highlight::CommentPerson)),
+            (outdated.as_bytes(), Some(Highlight::Outdated)),
+            (unread.as_bytes(), Some(Highlight::CommentAgent)),
+            (key.mark.as_bytes(), Some(Highlight::Decided)),
+            (b"  ", None),
+            (&path, path_face),
+        ];
+        // A file hidden by hand is dimmed whole.
+        if key.hidden {
+            for (_, face) in &mut runs {
+                *face = Some(Highlight::Outdated);
+            }
+        }
+        writer.line(RowKind::File, &runs);
         writer.done()
     }
 
-    /// ` ✓` when every hunk of the reading shown is decided or viewed, ` ◐` when some are, as
-    /// the model's marks say of that reading.
+    /// ` ⊘` when the file is hidden by hand; else ` ✓` when every hunk of the reading shown is
+    /// decided or viewed, ` ◐` when some are, as the model's marks say of that reading.
     fn mark(&self) -> &'static str {
+        if self.hidden {
+            return " \u{2298}";
+        }
         let Some(shape) = self.shape else {
             return "";
         };

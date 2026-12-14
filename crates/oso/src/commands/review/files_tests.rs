@@ -16,6 +16,7 @@ use oso_core::rope::Rope;
 use oso_core::syntax::Highlights;
 
 use super::super::tests::{in_project, with_review};
+use crate::commands::messages::kept_messages;
 use crate::commands::registry;
 use crate::commands::tests::run;
 
@@ -48,6 +49,11 @@ fn line(editor: &Editor) -> usize {
     (buffer.text())
         .offset_to_point(window.selections.primary().cursor)
         .row
+}
+
+/// The last message said.
+fn said(editor: &Editor) -> String {
+    kept_messages(editor).pop().unwrap_or_default()
 }
 
 /// Runs `name` with `answer` as its prompt's.
@@ -102,6 +108,8 @@ fn the_panes_commands_refuse_outside_it() {
         "review-files-next",
         "review-files-visit",
         "review-files-display",
+        "review-files-hide",
+        "review-files-show-all",
     ] {
         assert_eq!(
             run(&mut editor, name, Args::NONE).0,
@@ -203,6 +211,59 @@ fn slash_keeps_a_filter_beside_the_review_and_opens_holding_it() {
     // An empty answer shows every file again.
     assert_eq!(run_answered(&mut editor, "review-filter", " "), Ok(()));
     assert!(editor.review_filter(review).is_none());
+}
+
+#[test]
+fn h_hides_the_file_at_point_and_shows_it_again_and_ret_refuses_it_meanwhile() {
+    let (mut editor, review) = with_pane();
+    let hidden = |editor: &Editor| editor.review_hidden(review).unwrap().clone();
+    // The title is no file.
+    assert_eq!(
+        run(&mut editor, "review-files-hide", Args::NONE).0,
+        Err("No file here".into())
+    );
+    assert_eq!(run(&mut editor, "review-files-next", Args::NONE).0, Ok(()));
+    let (result, effects) = run(&mut editor, "review-files-hide", Args::NONE);
+    assert_eq!(result, Ok(()));
+    assert!(effects.redraw);
+    assert!(hidden(&editor).contains(b"a"));
+    assert_eq!(said(&editor), "Hid a");
+    // The pane keeps its row: `RET` and `SPC` refuse it, saying how to show it.
+    for name in ["review-files-visit", "review-files-display"] {
+        assert_eq!(
+            run(&mut editor, name, Args::NONE).0,
+            Err("a is hidden \u{b7} h shows it".into()),
+            "{name}"
+        );
+    }
+    assert_eq!(run(&mut editor, "review-files-hide", Args::NONE).0, Ok(()));
+    assert!(hidden(&editor).is_empty());
+    assert_eq!(said(&editor), "Showing a again");
+    assert_eq!(
+        run(&mut editor, "review-files-display", Args::NONE).0,
+        Ok(())
+    );
+}
+
+#[test]
+fn shift_h_shows_every_file_hidden_by_hand_and_leaves_the_filter() {
+    let (mut editor, review) = with_pane();
+    assert_eq!(
+        run(&mut editor, "review-files-show-all", Args::NONE).0,
+        Err("No file is hidden by hand".into())
+    );
+    assert_eq!(run_answered(&mut editor, "review-filter", "!c"), Ok(()));
+    for _ in 0..2 {
+        assert_eq!(run(&mut editor, "review-files-next", Args::NONE).0, Ok(()));
+        assert_eq!(run(&mut editor, "review-files-hide", Args::NONE).0, Ok(()));
+    }
+    assert_eq!(editor.review_hidden(review).unwrap().len(), 2);
+    let (result, effects) = run(&mut editor, "review-files-show-all", Args::NONE);
+    assert_eq!(result, Ok(()));
+    assert!(effects.redraw);
+    assert!(editor.review_hidden(review).unwrap().is_empty());
+    assert_eq!(said(&editor), "Showing the 2 hidden files again");
+    assert_eq!(editor.review_filter(review).unwrap().text(), "!c");
 }
 
 #[test]

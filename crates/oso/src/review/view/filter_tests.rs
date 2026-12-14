@@ -1,12 +1,13 @@
 //! The tests of a review's filter on its view: hidden files are not laid out in the text nor in
 //! the panes, the title says how many are hidden, a file's comments match it, and a file that
-//! may hold secrets is matched by its path alone.
+//! may hold secrets is matched by its path alone; and files hidden by hand, alone or with the
+//! filter.
 //!
 //! Must not depend on: `app` or the editor.
 
 use std::sync::Arc;
 
-use oso_core::review::{Anchor, Author, Filter, Review, RowKind, Side};
+use oso_core::review::{Anchor, Author, Filter, Hidden, Review, RowKind, Side};
 
 use super::cards::tests::{read, snapshot};
 use super::section::tests::{entry, hunk};
@@ -198,4 +199,58 @@ fn the_title_names_every_word_one_space_apart() {
     let _ = state.build();
     let text = state.text.to_string();
     assert!(text.contains("hidden by \"b.rs zzz\""), "{text}");
+}
+
+#[test]
+fn a_bang_word_leaves_out_by_path_or_comment_but_not_by_a_withheld_comment() {
+    let mut state = view();
+    state.take(Tell::Filter(Filter::new("!todo")));
+    assert_eq!(
+        files_of(&state.build().rows),
+        ["b.rs", ".env"],
+        "a.rs by its comment; not .env, whose comment is withheld"
+    );
+    state.take(Tell::Filter(Filter::new("!env")));
+    assert_eq!(
+        files_of(&state.build().rows),
+        ["a.rs", "b.rs"],
+        "by its path"
+    );
+    let text = state.text.to_string();
+    assert!(text.contains("1 of 3 files hidden by \"!env\""), "{text}");
+}
+
+/// The files hidden by hand of `paths`.
+fn hidden(paths: &[&[u8]]) -> Hidden {
+    Hidden::new(paths.iter().map(|path| Box::from(*path)))
+}
+
+#[test]
+fn files_hidden_by_hand_are_not_laid_out_and_the_title_counts_each_once() {
+    let mut state = view();
+    state.take(Tell::Panes(true));
+    state.take(Tell::Hidden(hidden(&[b"b.rs"])));
+    let built = state.build();
+    assert_eq!(files_of(&built.rows), ["a.rs", ".env"]);
+    for (_, rows, _) in built.panes.expect("the panes").iter() {
+        assert_eq!(files_of(rows), ["a.rs", ".env"]);
+    }
+    let text = state.text.to_string();
+    assert!(
+        text.contains("1 of 3 files hidden by hand \u{b7} h in the files pane shows them\n"),
+        "{text}"
+    );
+    // With the filter: each file once, one hidden by both as hidden by hand.
+    state.take(Tell::Filter(Filter::new("!a.rs !b.rs")));
+    assert_eq!(files_of(&state.build().rows), [".env"]);
+    let text = state.text.to_string();
+    assert!(
+        text.contains("2 of 3 files hidden: 1 by \"!a.rs !b.rs\", 1 by hand \u{b7} / to change\n"),
+        "{text}"
+    );
+    // Every file again.
+    state.take(Tell::Filter(None));
+    state.take(Tell::Hidden(Hidden::default()));
+    assert_eq!(files_of(&state.build().rows), ["a.rs", "b.rs", ".env"]);
+    assert!(!state.text.to_string().contains("hidden"));
 }
