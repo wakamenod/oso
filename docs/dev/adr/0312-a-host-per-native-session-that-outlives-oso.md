@@ -3,7 +3,7 @@
 - Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 4; step 1 as
   built (2026-12-13); step 2 as built (2026-12-14); step 3 planned and 3a part 1 built
   (2026-12-14); 3b built (2026-12-14); step 4 planned, 4a and 4b built (2026-12-14); step 5 built (2026-12-14);
-  "Reading a connection, as amended" (2026-12-15)
+  "Reading a connection, as amended" (2026-12-15); "The bridge's cut, as amended" (2026-12-15)
 - Date: 2026-12-13
 
 ## Context
@@ -751,6 +751,21 @@ of the stream that failed about once in 200 runs under load, and the same risk i
   drops a quiet peer, or ends the replay.
 - The agent channel, the bridge and the restart's pair also end a reader by a shutdown. They
   are left for later.
+
+## The bridge's cut, as amended
+
+Amended on 2026-12-15, the author's choice.
+
+- On macOS, a shutdown of both halves of a connection's own end also clears that end's read
+  timeout, and a read already waiting may miss it as above: in a plain C probe under load, 30
+  of 48,000 such shutdowns while the peer wrote, and 24 with the read's timeout set. A shutdown
+  of the writing half alone keeps the timeout: none of 48,000.
+- So the bridge's cut of a call (`oso mcp`, ADR 0085) shuts down only its writing half
+  (`ControlStream::shutdown_write`) and sets a flag that its read looks at every 500 ms. oso
+  reads the end at once and closes the person's question, as before. The call ends when oso
+  closes, or at the read's next look.
+- The agent channel's reader and this ADR's two readers still shut down their own end; each
+  also ends once the other end closes. They stay as they are for now.
 
 ## Changes to accepted ADRs
 
