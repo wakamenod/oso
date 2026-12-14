@@ -19,7 +19,7 @@ use oso_platform::control::{ControlDir, ControlListener, ControlStream, Socket};
 use oso_platform::process::{Child, Executable, Sink, Source, Spawn, spawn, start_time};
 
 use crate::limits::QUIET_PEER;
-use crate::wire::{Spec, ToHost, read_frame};
+use crate::wire::{Refusal, Spec, ToHost, common_version, read_frame, start_versions};
 
 /// What a start gives the host to run with.
 pub(crate) struct Started {
@@ -29,15 +29,23 @@ pub(crate) struct Started {
     pub(crate) listener: ControlListener,
 }
 
-/// Reads the start from `first`, the inherited connection: `None` if the first frame is not
-/// a whole start.
-pub(crate) fn read_start(first: &mut ControlStream) -> Option<Spec> {
-    first.set_read_timeout(Some(QUIET_PEER)).ok()?;
-    let body = read_frame(first).ok()??;
-    first.set_read_timeout(None).ok()?;
-    match ToHost::from_body(&body).ok()? {
-        ToHost::Start(spec) => Some(spec),
-        _ => None,
+/// Reads the start from `first`, the inherited connection. Refused as [`Refusal::Version`] if
+/// it leads with versions this build does not share, whatever follows them; as
+/// [`Refusal::Malformed`] if the first frame is not a whole start.
+pub(crate) fn read_start(first: &mut ControlStream) -> Result<Spec, Refusal> {
+    first
+        .set_read_timeout(Some(QUIET_PEER))
+        .map_err(|_| Refusal::Malformed)?;
+    let body = read_frame(first).ok().flatten().ok_or(Refusal::Malformed)?;
+    first
+        .set_read_timeout(None)
+        .map_err(|_| Refusal::Malformed)?;
+    if start_versions(&body).is_some_and(|versions| common_version(versions).is_none()) {
+        return Err(Refusal::Version);
+    }
+    match ToHost::from_body(&body) {
+        Ok(ToHost::Start(spec)) => Ok(spec),
+        _ => Err(Refusal::Malformed),
     }
 }
 

@@ -105,7 +105,11 @@ fn events_go_on_in_batches_then_the_end() {
         .unwrap();
     let got = std::sync::Arc::new(Mutex::new(Vec::new()));
     let into = std::sync::Arc::clone(&got);
-    batch(&events, Box::new(move |out| into.lock().unwrap().push(out)));
+    batch(
+        &events,
+        Box::new(move |out| into.lock().unwrap().push(out)),
+        None,
+    );
     let got = std::mem::take(&mut *got.lock().unwrap());
     let events: usize = got
         .iter()
@@ -128,7 +132,11 @@ fn a_reader_gone_without_an_end_ends_the_session() {
     drop(queue);
     let got = std::sync::Arc::new(Mutex::new(Vec::new()));
     let into = std::sync::Arc::clone(&got);
-    batch(&events, Box::new(move |out| into.lock().unwrap().push(out)));
+    batch(
+        &events,
+        Box::new(move |out| into.lock().unwrap().push(out)),
+        None,
+    );
     let got = std::mem::take(&mut *got.lock().unwrap());
     assert!(matches!(got.first(), Some(Out::Events(events)) if events.len() == 1));
     assert!(matches!(got.last(), Some(Out::Ended { status: None, .. })));
@@ -148,7 +156,11 @@ fn a_batch_holds_at_most_its_most() {
         .unwrap();
     let got = std::sync::Arc::new(Mutex::new(Vec::new()));
     let into = std::sync::Arc::clone(&got);
-    batch(&events, Box::new(move |out| into.lock().unwrap().push(out)));
+    batch(
+        &events,
+        Box::new(move |out| into.lock().unwrap().push(out)),
+        None,
+    );
     let got = std::mem::take(&mut *got.lock().unwrap());
     let sizes: Vec<usize> = got
         .iter()
@@ -322,7 +334,11 @@ fn a_request_goes_on_with_its_block_after_the_events_before_it() {
         .unwrap();
     let got = std::sync::Arc::new(Mutex::new(Vec::new()));
     let into = std::sync::Arc::clone(&got);
-    batch(&events, Box::new(move |out| into.lock().unwrap().push(out)));
+    batch(
+        &events,
+        Box::new(move |out| into.lock().unwrap().push(out)),
+        None,
+    );
     let got = std::mem::take(&mut *got.lock().unwrap());
     let order: Vec<String> = got
         .iter()
@@ -366,4 +382,55 @@ fn a_carried_ask_is_read_as_a_live_one() {
     );
     assert!(matches!(requested.made, Made::Call(_)));
     assert!(super::asked(br#"{"type":"system","subtype":"status"}"#, 42).is_none());
+}
+
+/// On a stream through a host, each line seen is acked only after a hand-on that holds every
+/// item before it, and once (ADR 0312, step 3b).
+#[test]
+fn a_hosts_lines_are_acked_after_they_are_handed_on() {
+    let (queue, events) = mpsc::sync_channel(16);
+    queue.send(Item::Event(Event::Other("a".into()))).unwrap();
+    queue.send(Item::Seen(1)).unwrap();
+    queue.send(Item::Seen(2)).unwrap();
+    queue.send(Item::Event(Event::Other("b".into()))).unwrap();
+    queue.send(Item::Seen(3)).unwrap();
+    queue
+        .send(Item::Ended {
+            status: Some(0),
+            stderr: String::new(),
+        })
+        .unwrap();
+    let log = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let (into, acked) = (std::sync::Arc::clone(&log), std::sync::Arc::clone(&log));
+    batch(
+        &events,
+        Box::new(move |out| {
+            let said = match out {
+                Out::Events(events) => format!("events {}", events.len()),
+                Out::Ended { .. } => "ended".to_owned(),
+                _ => "other".to_owned(),
+            };
+            into.lock().unwrap().push(said);
+        }),
+        Some(Box::new(move |seq| {
+            acked.lock().unwrap().push(format!("ack {seq}"))
+        })),
+    );
+    let log = std::mem::take(&mut *log.lock().unwrap());
+    let acks: Vec<&String> = log.iter().filter(|said| said.starts_with("ack")).collect();
+    assert_eq!(
+        acks.last().map(|ack| ack.as_str()),
+        Some("ack 3"),
+        "{log:?}"
+    );
+    let last_ack = log.iter().rposition(|said| said == "ack 3").unwrap();
+    let delivered: usize = log[..last_ack]
+        .iter()
+        .filter_map(|said| said.strip_prefix("events "))
+        .map(|n| n.parse::<usize>().unwrap())
+        .sum();
+    assert_eq!(delivered, 2, "{log:?}");
+    let mut sorted = acks.clone();
+    sorted.dedup();
+    assert_eq!(sorted.len(), acks.len(), "each ack once: {log:?}");
 }

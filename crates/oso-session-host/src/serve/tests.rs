@@ -110,6 +110,7 @@ fn start_with(program: &str, args: &[&str], more: &[(&str, &str)]) -> Started {
     send(
         &mut owner,
         &ToHost::Start(Spec {
+            versions: VERSIONS,
             program: program.as_bytes().to_vec(),
             args: args.iter().map(|arg| arg.as_bytes().to_vec()).collect(),
             env: Vec::new(),
@@ -242,12 +243,11 @@ fn an_orphaned_host_ends_claude_after_its_timeout_and_exits() {
     assert!(exits(&mut started.host).success());
 }
 
-#[test]
-fn a_start_that_is_not_one_is_refused() {
-    let scratch = scratch();
-    let (mut owner, theirs) = ControlStream::pair().unwrap();
+/// A host started in `scratch` with no start sent yet, and the first owner's end.
+fn spawn_unstarted(scratch: &std::path::Path) -> (Child, ControlStream) {
+    let (owner, theirs) = ControlStream::pair().unwrap();
     let test = Executable::absolute(this()).unwrap();
-    let mut host = spawn(&Spawn {
+    let host = spawn(&Spawn {
         executable: &test,
         args: &[
             "serve::tests::session_host_role".into(),
@@ -273,12 +273,72 @@ fn a_start_that_is_not_one_is_refused() {
     .unwrap();
     drop(theirs);
     owner.set_read_timeout(Some(PATIENCE)).unwrap();
+    (host, owner)
+}
+
+#[test]
+fn a_start_that_is_not_one_is_refused() {
+    let scratch = scratch();
+    let (mut host, mut owner) = spawn_unstarted(&scratch);
     send(&mut owner, &ToHost::Ack(1));
     assert_eq!(
         recv(&mut owner),
         Some(FromHost::Refused(crate::wire::Refusal::Malformed))
     );
     assert_eq!(exits(&mut host).code(), Some(4));
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
+/// A start in versions the host does not share is refused before it spawns anything, and
+/// before it reads what follows them (ADR 0312, step 3, question 4).
+#[test]
+fn a_start_in_other_versions_is_refused_before_anything_runs() {
+    let scratch = scratch();
+    let spawned = scratch.join("spawned");
+    let later = (VERSIONS.1 + 1, VERSIONS.1 + 2);
+    let (mut host, mut owner) = spawn_unstarted(&scratch);
+    send(
+        &mut owner,
+        &ToHost::Start(Spec {
+            versions: later,
+            program: b"/usr/bin/touch".to_vec(),
+            args: vec![spawned.as_os_str().as_bytes().to_vec()],
+            env: Vec::new(),
+            cwd: b"/".to_vec(),
+            session: "session-1".to_owned(),
+            oso: this().as_os_str().as_bytes().to_vec(),
+            state_dir: StateDir {
+                device: 0,
+                inode: 0,
+            },
+            blob: Vec::new(),
+        }),
+    );
+    assert_eq!(
+        recv(&mut owner),
+        Some(FromHost::Refused(crate::wire::Refusal::Version))
+    );
+    assert_eq!(exits(&mut host).code(), Some(7));
+    assert!(!spawned.exists(), "nothing ran");
+
+    // A later version's start reads as this one's could not: the versions still say.
+    let (mut host, mut owner) = spawn_unstarted(&scratch);
+    let mut frame = Vec::new();
+    let body = [
+        [1].as_slice(),
+        &later.0.to_le_bytes(),
+        &later.1.to_le_bytes(),
+        &[0xff; 7],
+    ]
+    .concat();
+    frame.extend_from_slice(&u32::try_from(body.len()).unwrap().to_le_bytes());
+    frame.extend_from_slice(&body);
+    write_frame(&mut owner, &frame).unwrap();
+    assert_eq!(
+        recv(&mut owner),
+        Some(FromHost::Refused(crate::wire::Refusal::Version))
+    );
+    assert_eq!(exits(&mut host).code(), Some(7));
     let _ = std::fs::remove_dir_all(&scratch);
 }
 

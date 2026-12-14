@@ -179,6 +179,7 @@ pub oso_session_host::wire::Spec::oso: alloc::vec::Vec<u8>
 pub oso_session_host::wire::Spec::program: alloc::vec::Vec<u8>
 pub oso_session_host::wire::Spec::session: alloc::string::String
 pub oso_session_host::wire::Spec::state_dir: oso_session_host::wire::StateDir
+pub oso_session_host::wire::Spec::versions: (u32, u32)
 impl core::clone::Clone for oso_session_host::wire::Spec
 pub fn oso_session_host::wire::Spec::clone(&self) -> oso_session_host::wire::Spec
 impl core::cmp::Eq for oso_session_host::wire::Spec

@@ -56,7 +56,8 @@ pub(super) fn start_runs(
 /// Starts a native session's `claude -p` (ADR 0165): with the variables a terminal's would
 /// have, pipes for its stream, in a session of its own, and its first message, `brief`, on
 /// its standard input. Once it is spawned, the earlier turns its order asks for are read and
-/// handed on first (step 5).
+/// handed on first (step 5). A dev build may start it through its host (ADR 0312, step 3b);
+/// if the host does not start it, it starts as before.
 fn start_native(
     launch: &Launch,
     directory: &Path,
@@ -70,6 +71,18 @@ fn start_native(
     let set: Vec<(&str, &std::ffi::OsStr)> = (set.iter())
         .map(|(name, value)| (name.as_str(), value.as_os_str()))
         .collect();
+    let mut out = given.out;
+    #[cfg(unix)]
+    let mut out = match through_host(launch, directory, project, (&inherit, &set)) {
+        Some(connected) => {
+            if let Some(ask) = &given.past {
+                out(Out::Past(Box::new(past::read(ask, directory))));
+            }
+            let stream = Stream::through(connected, brief.as_deref(), out)?;
+            return Ok((given.buffer, Started::Native(stream)));
+        }
+        None => out,
+    };
     let child = process::spawn(&Spawn {
         executable: &launch.program,
         args: &launch.args,
@@ -87,11 +100,39 @@ fn start_native(
         // As a terminal's: its name, brief and instructions never reach the log.
         args_logged: false,
     })?;
-    let mut out = given.out;
     // Its earlier turns go before anything its process says (ADR 0165, step 5).
     if let Some(ask) = &given.past {
         out(Out::Past(Box::new(past::read(ask, directory))));
     }
     let stream = Stream::run(child, brief.as_deref(), out)?;
     Ok((given.buffer, Started::Native(stream)))
+}
+
+/// The host that started `claude`, in a dev build that starts sessions through their hosts
+/// (ADR 0312, step 3b); `None` if none did, and oso starts it.
+#[cfg(unix)]
+fn through_host(
+    launch: &Launch,
+    directory: &Path,
+    project: Option<&Path>,
+    (inherit, set): (&[&str], &[(&str, &std::ffi::OsStr)]),
+) -> Option<super::super::stream::host::Connected> {
+    use super::super::command::SESSION_VARIABLE;
+    use super::super::stream::host;
+    let host = host::wanted()?;
+    let state_dir = oso_platform::privacy::state_dir()?;
+    let session = (set.iter()).find(|(name, _)| *name == SESSION_VARIABLE);
+    let claude = host::ClaudeStart {
+        program: &launch.program,
+        args: &launch.args,
+        directory,
+        project,
+        inherit,
+        set,
+        session: session.and_then(|(_, id)| id.to_str()).unwrap_or_default(),
+        state_dir: &state_dir,
+    };
+    host::connect(&host, &claude)
+        .inspect_err(|e| log::warn!("the session's host did not start it, so oso does: {e}"))
+        .ok()
 }

@@ -39,6 +39,8 @@
 //!   takes copies of its pipes, or it resumes and nothing was lost (ADR 0281, `pause.rs`). The
 //!   instance that takes it over adopts the process and its pipes ([`Stream::adopt`]): it knows
 //!   the process by its id and start time, and says its end with no status (`process.rs`).
+//! - A dev build may start the process through its host (ADR 0312, step 3b, `host.rs`): the
+//!   same threads then read and write the host's connection, and the stream never pauses.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
@@ -246,33 +248,35 @@ impl Stream {
         let err = Arc::new(Mutex::new(Vec::new()));
         let (queue, events) = mpsc::sync_channel(QUEUE);
         let paused = (Arc::clone(&pausing), Arc::clone(&pausing));
-        let started = named("oso-native-batch", move || batch::batch(&events, deliver))
-            .and_then(|()| {
-                let (kept, paused) = (Arc::clone(&err), paused.0);
-                let mut stderr = Waiting {
-                    pipe: stderr,
-                    wakeup: err_wakeup,
-                };
-                named("oso-native-err", move || {
-                    read::keep_end(&mut stderr, &kept, &paused);
-                })
+        let started = named("oso-native-batch", move || {
+            batch::batch(&events, deliver, None)
+        })
+        .and_then(|()| {
+            let (kept, paused) = (Arc::clone(&err), paused.0);
+            let mut stderr = Waiting {
+                pipe: stderr,
+                wakeup: err_wakeup,
+            };
+            named("oso-native-err", move || {
+                read::keep_end(&mut stderr, &kept, &paused);
             })
-            .and_then(|()| {
-                let paused = paused.1;
-                let mut stdout = Waiting {
-                    pipe: stdout,
-                    wakeup: read_wakeup,
-                };
-                named("oso-native-read", move || {
-                    let process = (&*process, &*reaped);
-                    read::read(&mut stdout, rest, &queue, process, &err, &paused);
-                })
+        })
+        .and_then(|()| {
+            let paused = paused.1;
+            let mut stdout = Waiting {
+                pipe: stdout,
+                wakeup: read_wakeup,
+            };
+            named("oso-native-read", move || {
+                let process = (&*process, &*reaped);
+                read::read(&mut stdout, rest, &queue, process, &err, &paused);
             })
-            .and_then(|()| {
-                named("oso-native-write", move || {
-                    write::write(stdin, &lines, &pausing, |stdin| stdin.try_clone().ok());
-                })
-            });
+        })
+        .and_then(|()| {
+            named("oso-native-write", move || {
+                write::write(stdin, &lines, &pausing, |stdin| stdin.try_clone().ok());
+            })
+        });
         if let Err(e) = started {
             stream.kill();
             return Err(e);
@@ -335,9 +339,12 @@ impl Stream {
 
     /// Asks the stream to pause for `oso-restart`, never waiting: the writer writes what waits,
     /// then the readers stop between lines, and [`Out::Paused`] says so after every event before
-    /// it (ADR 0281). A pause asked already stands. Refused once the input closed, or while an
-    /// earlier pause that was resumed still waits for the writer.
+    /// it (ADR 0281). A pause asked already stands. Refused once the input closed, while an
+    /// earlier pause that was resumed still waits for the writer, or through a host.
     pub fn pause(&self) -> Result<(), NotSent> {
+        if self.hosted() {
+            return Err(NotSent::Closed);
+        }
         let input = self.input.lock().unwrap_or_else(PoisonError::into_inner);
         let input = input.as_ref().ok_or(NotSent::Closed)?;
         let Some(n) = self.pausing.ask()? else {
@@ -374,6 +381,11 @@ impl Stream {
                 .take(),
         );
         self.pausing.end();
+    }
+
+    /// Whether a host runs the process (ADR 0312, step 3b): a restart ends and resumes it.
+    pub fn hosted(&self) -> bool {
+        self.process.hosted()
     }
 
     /// The process's id, until it is reaped, or, carried, has gone.
@@ -443,6 +455,8 @@ fn named(name: &str, run: impl FnOnce() + Send + 'static) -> std::io::Result<()>
 }
 
 mod batch;
+#[cfg(unix)]
+pub(crate) mod host;
 mod kept;
 mod pause;
 mod process;

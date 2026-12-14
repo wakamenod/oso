@@ -27,7 +27,7 @@ pub mod wire;
 /// until both end. What `main` returns: 0 once its owner acked `claude`'s end, or it ended
 /// `claude` at `SIGTERM` or after the orphan timeout; 2 with no channel at descriptor 3, 3 with
 /// no sandbox, 4 for a start that was not one, 5 for one that failed, 6 if `SIGTERM` could not
-/// be taken.
+/// be taken, 7 for a start in versions this build does not share.
 #[must_use]
 pub fn run() -> std::process::ExitCode {
     #[cfg(unix)]

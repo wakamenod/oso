@@ -2,7 +2,7 @@
 
 - Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 4; step 1 as
   built (2026-12-13); step 2 as built (2026-12-14); step 3 planned and 3a part 1 built
-  (2026-12-14)
+  (2026-12-14); 3b built (2026-12-14)
 - Date: 2026-12-13
 
 ## Context
@@ -565,6 +565,42 @@ Built on 2026-12-14, in `oso-browser`'s updater (`update/sign.rs`):
   so: by a dist, with the team and notarization, as the view helper is.
 - A CEF update signs the host again with the rest of the bundle, so that the host and oso keep
   one signer: step 4's check of a peer "signed like this app" depends on it.
+
+## Step 3b, as built
+
+Built on 2026-12-14, behind a dev switch, with the author's three choices, each (a):
+
+- **The switch.** A dev build on macOS starts a native session through its host while
+  `OSO_DEV_SESSION_HOST` is `1` and `oso-session-host` is beside oso's executable;
+  `just dev` and `just run-dev` build it there. Only the switch is dev code: `release-safety`
+  checks that its name is in no release build. If the host refuses its start, says nothing
+  within `QUIET_PEER` or goes, the session starts as before, and the log says so.
+- **The start.** oso spawns the host through `oso-platform::process`: no arguments, in `/`, in a
+  session of its own, one end of a pair as its descriptor 3, the session's project left out of
+  its `PATH`, which `claude` gets from it. The start carries `claude`'s variables by value: the
+  names passed on, as oso's environment has them, and the ones oso sets.
+- **Versions in the start** (step 3, question 4). A start's first fields after its tag are the
+  versions oso speaks, in every version. A host that shares none answers `Refused(Version)` and
+  exits with status 7, before it reads the rest, binds its socket or spawns anything.
+- **The stream** (question 1). The same threads read and write the host's connection in place
+  of the pipes. The reader never waits for the batcher, as a host drops an owner whose reads
+  stall past `QUIET_PEER`; what waits is bounded by the host's log, which holds `claude` back
+  past its bound until lines are acked. The batcher acks a line only once the app has it. Each
+  line the reader keeps for a restart (`kept.rs`) is pinned, and unpinned once replaced:
+  at most 21, under `MAX_PINS`. A gap or a skipped line reads as an unreadable one, and
+  standard error comes as its pieces. One thread writes every frame, from a queue that never
+  waits; a write the host does not take within 10 s closes the connection, which ends the
+  stream.
+- **Signals.** An interrupt goes to `claude` alone, a stop's signals to its group, each as a
+  frame. The bridge's claims are unchanged: the stream gives `claude`'s ID from the host's
+  hello, and the host reaps it.
+- **Restart** (question 2). A stream through a host never pauses: a restart that would carry
+  it ends and resumes the native sessions, as with a new instance that cannot take them.
+- **Exit** (question 3). As oso exits, or a stream is killed, the host is sent `SIGTERM`, and
+  ends `claude` as a stop does; a thread of oso's reaps it.
+- **Checks.** A host played in oso's tests: acks after the hand-on, pins, signals, the end and
+  its code, a connection gone, the kill, no hello. A test run by hand starts a built host with
+  scratch directories. The host's tests refuse a start in other versions, whole or cut.
 
 ## Changes to accepted ADRs
 

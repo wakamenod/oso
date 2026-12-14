@@ -36,12 +36,14 @@ mod threads;
 use threads::{Event, Gate};
 
 /// The exit statuses before the host serves: no channel at descriptor 3, no sandbox, a start
-/// that was not one, a start that failed, and signals not taken.
+/// that was not one, a start that failed, signals not taken, and a start in versions this build
+/// does not share.
 const NO_CHANNEL: u8 = 2;
 const NO_SANDBOX: u8 = 3;
 const MALFORMED: u8 = 4;
 const NOT_STARTED: u8 = 5;
 const NO_SIGNALS: u8 = 6;
+const NO_VERSION: u8 = 7;
 
 /// How often an ended output's process is asked whether it has ended.
 const REAP_POLL: Duration = Duration::from_millis(50);
@@ -58,9 +60,16 @@ pub(crate) fn run() -> u8 {
     let Ok(mut first) = ControlStream::inherited() else {
         return NO_CHANNEL;
     };
-    let Some(spec) = read_start(&mut first) else {
-        refuse(&mut first, Refusal::Malformed);
-        return MALFORMED;
+    let spec = match read_start(&mut first) {
+        Ok(spec) => spec,
+        Err(why) => {
+            refuse(&mut first, why);
+            return if why == Refusal::Version {
+                NO_VERSION
+            } else {
+                MALFORMED
+            };
+        }
     };
     let Ok(Started {
         mut child,

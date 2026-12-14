@@ -10,6 +10,8 @@
 //!   [`ToHost::Hello`]. The host answers either with its [`FromHost::Hello`], or with
 //!   [`FromHost::Refused`] and closes. Both hellos lead with the versions each speaks, and
 //!   they and [`ToHost::Stop`] keep their bytes in every version.
+//! - A start's first fields after its tag are the versions oso speaks, in every version too, so
+//!   that a host reads them, and refuses one it does not share, before it reads the rest.
 
 use std::io::{self, Read, Write};
 
@@ -69,6 +71,9 @@ pub enum FromHost {
 /// What a host starts, as oso resolved it. Paths, arguments and values are the system's bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Spec {
+    /// The versions oso speaks, lowest and highest. They come first after the tag in every
+    /// version, so that a host refuses one it does not share before it reads the rest.
+    pub versions: (u32, u32),
     /// `claude`'s absolute path.
     pub program: Vec<u8>,
     pub args: Vec<Vec<u8>>,
@@ -207,6 +212,8 @@ impl ToHost {
         match self {
             Self::Start(spec) => {
                 w.u8(START);
+                w.u32(spec.versions.0);
+                w.u32(spec.versions.1);
                 w.bytes(&spec.program);
                 w.count(spec.args.len());
                 for arg in &spec.args {
@@ -269,10 +276,12 @@ impl ToHost {
                 if body.len() > MAX_START {
                     return Err(bytes::malformed("a start over its limit"));
                 }
+                let versions = (r.u32()?, r.u32()?);
                 let program = r.bytes(MAX_LINE)?;
                 let args = r.list(MAX_ITEMS, |r| r.bytes(MAX_LINE))?;
                 let env = r.list(MAX_ITEMS, |r| Ok((r.text(MAX_LINE)?, r.bytes(MAX_LINE)?)))?;
                 Self::Start(Spec {
+                    versions,
                     program,
                     args,
                     env,
@@ -478,6 +487,17 @@ pub fn read_frame(from: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
 pub fn write_frame(to: &mut impl Write, frame: &[u8]) -> io::Result<()> {
     to.write_all(frame)?;
     to.flush()
+}
+
+/// The versions a start's `body` leads with, whatever follows them: `None` if it is no start,
+/// or too short to say.
+#[cfg(any(unix, test))]
+pub(crate) fn start_versions(body: &[u8]) -> Option<(u32, u32)> {
+    let mut r = Reader::new(body);
+    if r.u8().ok()? != START {
+        return None;
+    }
+    Some((r.u32().ok()?, r.u32().ok()?))
 }
 
 /// Whether a peer speaking `theirs` and this build share a version, and the newest they do.

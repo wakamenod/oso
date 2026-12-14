@@ -22,6 +22,9 @@ oso-lsp.workspace = true
 # The view helper's client: its thread, the protocol and the bounds (ADR 0231). No decoder:
 # crates/oso/tests/no_decoders.rs checks that.
 oso-view.workspace = true
+# A native session's host's wire: the frames oso and the host send each other, and their
+# bounds (ADR 0312). The host's own life runs only in its binary, which oso starts.
+oso-session-host.workspace = true
 pollster.workspace = true
 log.workspace = true
 env_logger.workspace = true
