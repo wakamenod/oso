@@ -133,12 +133,28 @@ pub enum Call<'a> {
     /// call's begins a new find, which remembers where the page was scrolled. Answers
     /// `{"nonce": …, "count": n, "current": i, "more": bool}`, `current` from 1, 0 with no
     /// match, and `more` when the page's text or its matches were past the script's bounds.
+    /// Without `pick`, no match is current or scrolled to, and `"chosen"` says which would have
+    /// been, for a page whose frames are searched too (ADR 0313, "Find in frames"); every answer
+    /// then also has `"slots": [[key, before, after], …]`, for each child frame's element
+    /// [`Call::FindTag`] tagged, how many matches come before it and whether it is after where
+    /// the find began, and `"top"`, the current match's top in the view, or null.
     FindSet {
         strings: FindStrings<'a>,
         ignore_case: bool,
         backward: bool,
+        pick: bool,
         nonce: &'a str,
     },
+    /// Make the match `index`, from 1, current and scroll to it, or with 0 none; answers as
+    /// [`Call::FindSet`].
+    FindAt { index: u64, nonce: &'a str },
+    /// Called on a child frame's element (`Runtime.callFunctionOn`): tag it with oso's `key`
+    /// for that frame, so that the frame's text has a slot there; answers `{"nonce": …,
+    /// "tagged": true}`, or without `tagged` if it was not.
+    FindTag { key: u32, nonce: &'a str },
+    /// Scroll so that the point `y` CSS pixels below the top of the child frame tagged `key`
+    /// shows; answers as [`Call::FindSet`], `"top"` where that point is now in the view.
+    FindShow { key: u32, y: i32, nonce: &'a str },
     /// Go to the next match, or with `backward` the one before, round the ends; answers as
     /// [`Call::FindSet`].
     FindStep { backward: bool, nonce: &'a str },
@@ -247,17 +263,22 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
             strings,
             ignore_case,
             backward,
+            pick,
             nonce,
         } => {
             let strings: Vec<String> = strings.0.iter().map(|s| json_string(s)).collect();
             (
                 FIND,
                 format!(
-                    "set([{}], {ignore_case}, {backward}, {})",
+                    "set([{}], {ignore_case}, {backward}, {}, {pick})",
                     strings.join(","),
                     json_string(nonce)
                 ),
             )
+        }
+        Call::FindAt { index, nonce } => (FIND, format!("at({index}, {})", json_string(nonce))),
+        Call::FindShow { key, y, nonce } => {
+            (FIND, format!("show({key}, {y}, {})", json_string(nonce)))
         }
         Call::FindStep { backward, nonce } => {
             (FIND, format!("step({backward}, {})", json_string(nonce)))
@@ -282,6 +303,8 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
         | Call::AgentFillAll { .. }
         | Call::AgentSubmit { .. }
         | Call::AgentScroll { .. } => (AGENT, "constructor".to_owned()),
+        // Only on an element; evaluated alone, it only makes the find's object.
+        Call::FindTag { .. } => (FIND, "constructor".to_owned()),
     };
     format!("{}.{called}", script.trim_end().trim_end_matches(';'))
 }
@@ -309,6 +332,7 @@ pub(crate) fn on_element(call: &Call<'_>) -> Option<(String, String)> {
             vec![json_string(text), guarded.to_string(), json_string(nonce)],
         ),
         Call::AgentSubmit { nonce } => (AGENT, "submit", vec![json_string(nonce)]),
+        Call::FindTag { key, nonce } => (FIND, "tag", vec![key.to_string(), json_string(nonce)]),
         Call::AgentScroll { nonce } => (AGENT, "scroll", vec![json_string(nonce)]),
         Call::AgentFillAll {
             texts,
@@ -583,20 +607,52 @@ mod tests {
             strings: FindStrings(&strings),
             ignore_case: true,
             backward: false,
+            pick: true,
             nonce: "n1",
         });
         assert!(set.starts_with(FIND.trim_end().trim_end_matches(';')));
         assert!(
-            set.ends_with(r#".set(["a\"]);alert(1);(\"","かな"], true, false, "n1")"#),
+            set.ends_with(r#".set(["a\"]);alert(1);(\"","かな"], true, false, "n1", true)"#),
             "{set}"
         );
         let none = expression(&Call::FindSet {
             strings: FindStrings(&[]),
             ignore_case: false,
             backward: true,
+            pick: false,
             nonce: "n1",
         });
-        assert!(none.ends_with(r#".set([], false, true, "n1")"#), "{none}");
+        assert!(
+            none.ends_with(r#".set([], false, true, "n1", false)"#),
+            "{none}"
+        );
+        // A page's frames (ADR 0313, "Find in frames").
+        let at = expression(&Call::FindAt {
+            index: 3,
+            nonce: "n\"",
+        });
+        assert!(at.ends_with(r#".at(3, "n\"")"#), "{at}");
+        let show = expression(&Call::FindShow {
+            key: 2,
+            y: -40,
+            nonce: "n1",
+        });
+        assert!(show.ends_with(r#".show(2, -40, "n1")"#), "{show}");
+        let tag = Call::FindTag {
+            key: 5,
+            nonce: "n1",
+        };
+        let (function, arguments) = on_element(&tag).unwrap();
+        assert!(function.contains(".tag(this, ...given)"), "{function}");
+        assert_eq!(arguments, r#"[{"value":5},{"value":"n1"}]"#);
+        assert!(expression(&tag).ends_with(".constructor"));
+        assert!(
+            on_element(&Call::FindAt {
+                index: 1,
+                nonce: "n"
+            })
+            .is_none()
+        );
         let step = expression(&Call::FindStep {
             backward: true,
             nonce: "n2",

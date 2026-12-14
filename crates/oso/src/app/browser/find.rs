@@ -20,6 +20,9 @@
 //!   page closes or leaves the window beneath the prompt, and on an agent's page it never
 //!   begins.
 //! - A page that does not answer is not asked again until the prompt's text changes.
+//! - The page's child frames in its own process are searched too, each by the same script in a
+//!   world of its own, their matches in document order ([`frames`], [`order`], ADR 0313, "Find
+//!   in frames"); a page with none is searched as it always was.
 
 use std::time::{Duration, Instant};
 
@@ -34,6 +37,10 @@ use serde_json::Value;
 use super::super::App;
 use super::world::{self, Answered, Calls, carries, nonce, value};
 use crate::commands::browser::find::{FIND_ANSWER, FIND_HISTORY};
+
+mod across;
+mod frames;
+mod order;
 
 /// The longest an answer is waited for.
 const WAIT: Duration = Duration::from_secs(3);
@@ -71,12 +78,19 @@ pub(super) struct Finding {
     stalled: Option<Option<u64>>,
     /// oso's word for this find, which every answer of the script must carry.
     nonce: String,
+    /// The page's child frames searched with the main frame (ADR 0313, "Find in frames").
+    frames: frames::Frames,
 }
 
-/// What a call of the script was: there is one, which says what it found.
+/// What a call was: the script's, which says what it found; the main frame's tree; and a child
+/// frame's element asked for, resolved in its parent's world and tagged there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
     Found,
+    Tree,
+    Owner,
+    Resolve,
+    Tag,
 }
 
 /// What the script said of the matches.
@@ -176,7 +190,7 @@ impl App {
             buffer,
             prompt,
             backward,
-            calls: Calls::new(page, None, |_| MOST_ANSWER),
+            calls: Calls::new(page, None, frames::most),
             world_wanted: true,
             told: None,
             read_at: None,
@@ -185,6 +199,7 @@ impl App {
             left: false,
             stalled: None,
             nonce: nonce(),
+            frames: frames::Frames::default(),
         });
         self.dispatcher.set_page_find(Some(prompt));
         self.request_redraw();
@@ -228,12 +243,38 @@ impl App {
             return Err(answer);
         };
         let engine = self.browser.engine.borrow();
-        let answered = (finding.calls).answered(engine.cef.as_ref(), (page, id), answer);
+        let cef = engine.cef.as_ref();
+        let in_frame = (page, id);
+        let answer = match frames::frame_answered(
+            &mut finding.frames,
+            cef,
+            in_frame,
+            answer,
+            &finding.nonce,
+        ) {
+            Err(answer) => answer,
+            Ok(found) => {
+                drop(engine);
+                if let Some((frame, bytes)) = found {
+                    self.frame_found(page, frame, &bytes);
+                }
+                self.sync_find();
+                return Ok(());
+            }
+        };
+        // Only the tree is awaited between asking for it and reading it.
+        let tree = finding.frames.asked && !finding.frames.read;
+        let answered = (finding.calls).answered(cef, (page, id), answer);
         drop(engine);
         let own = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok();
         match answered {
             Answered::Not(answer) => return Err(answer),
             Answered::Making | Answered::Made(_) => {}
+            Answered::Own(Step::Tree, bytes) => self.frames_listed(page, Some(&bytes)),
+            Answered::Failed if tree => self.frames_listed(page, None),
+            Answered::Own(Step::Found, bytes) if self.many_frames() => {
+                self.frame_found(page, 0, &bytes);
+            }
             Answered::Own(Step::Found, bytes) if let Some(answer) = own(&bytes) => {
                 let nonce = self.browser.finding.as_ref().map(|f| f.nonce.clone());
                 let said = value(&answer)
@@ -277,7 +318,7 @@ impl App {
             // `C-g`, or anything else that closed the prompt but `RET`.
             return self.end_find(false);
         }
-        if finding.calls.awaiting() {
+        if finding.calls.awaiting() || finding.frames.awaiting() {
             return;
         }
         // `RET` before the script has the page, or once it has left it, ends the find at once.
@@ -309,6 +350,12 @@ impl App {
         if finding.calls.context().is_none() {
             return;
         }
+        if self.frames_wait() {
+            return;
+        }
+        let Some(finding) = &self.browser.finding else {
+            return;
+        };
         let unchanged = finding.done.is_none() && revision.is_some() && revision == finding.read_at;
         if !unchanged {
             let typed = match &finding.done {
@@ -331,7 +378,14 @@ impl App {
         if finding.done.is_some() {
             return self.end_find(true);
         }
-        if let Some(finding) = &mut self.browser.finding
+        self.step_find();
+    }
+
+    /// The next step asked, if any: over the frames, or in the main frame alone.
+    fn step_find(&mut self) {
+        if self.many_frames() {
+            self.move_in_frames();
+        } else if let Some(finding) = &mut self.browser.finding
             && !finding.steps.is_empty()
         {
             let backward = finding.steps.remove(0);
@@ -406,13 +460,18 @@ impl App {
             Some(sought) => (&sought.strings[..], sought.ignore_case),
             None => (&[][..], false),
         };
-        let call = Call::FindSet {
-            strings: FindStrings(strings),
-            ignore_case,
-            backward,
-            nonce: &nonce,
-        };
-        self.ask_find(Some(call));
+        if finding.frames.many() {
+            self.tell_frames(strings, ignore_case);
+        } else {
+            let call = Call::FindSet {
+                strings: FindStrings(strings),
+                ignore_case,
+                backward,
+                pick: true,
+                nonce: &nonce,
+            };
+            self.ask_find(Some(call));
+        }
         if sought.is_none() {
             self.say_in_find("");
         }
@@ -425,6 +484,7 @@ impl App {
             return;
         };
         self.dispatcher.set_page_find(None);
+        self.end_frames(&finding.frames, keep);
         if let Some(context) = finding.calls.context() {
             let engine = self.browser.engine.borrow();
             if let Some(cef) = &engine.cef {
@@ -452,6 +512,8 @@ impl App {
         let reached = !finding.world_wanted;
         finding.calls.forget();
         finding.steps.clear();
+        // The frames go with the document; before the find reached it, they are read again.
+        finding.frames = frames::Frames::default();
         if reached {
             finding.left = true;
             self.say_in_find("The page loaded again: the find stopped");
@@ -466,11 +528,27 @@ impl App {
         let Some(finding) = &mut self.browser.finding else {
             return;
         };
-        let Some(step) = finding.calls.give_up(Instant::now(), WAIT) else {
+        let now = Instant::now();
+        // A child frame that does not answer is left out of the find.
+        let mut late = false;
+        for frame in &mut finding.frames.frames {
+            if frame.calls.give_up(now, WAIT).is_some() {
+                frame.setup = frames::Setup::Failed;
+                late = true;
+            }
+        }
+        if late {
+            finding.frames.moves.clear();
+        }
+        let Some(step) = finding.calls.give_up(now, WAIT) else {
+            if late {
+                self.sync_find();
+            }
             return;
         };
         if step != world::Step::Own(Step::Found) {
             finding.world_wanted = true;
+            finding.frames = frames::Frames::default();
         }
         // The string is sent again once the text changes, even back to this.
         finding.told = None;
@@ -481,7 +559,10 @@ impl App {
 
     /// When [`App::find_due`] has something to do.
     pub(super) fn find_deadline(&self) -> Option<Instant> {
-        self.browser.finding.as_ref()?.calls.deadline(WAIT)
+        let finding = self.browser.finding.as_ref()?;
+        let frames = finding.frames.frames.iter();
+        let deadlines = frames.filter_map(|frame| frame.calls.deadline(WAIT));
+        deadlines.chain(finding.calls.deadline(WAIT)).min()
     }
 }
 

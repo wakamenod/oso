@@ -33,6 +33,8 @@ pub oso_browser::devtools::Request::Evaluate::context: i64
 pub oso_browser::devtools::Request::FillOn
 pub oso_browser::devtools::Request::FillOn::document: &'a str
 pub oso_browser::devtools::Request::FillOn::fill: oso_browser::scripts::JudgeFill<'a>
+pub oso_browser::devtools::Request::FrameOwner
+pub oso_browser::devtools::Request::FrameOwner::frame: &'a str
 pub oso_browser::devtools::Request::FrameTree
 pub oso_browser::devtools::Request::MainDocument
 pub oso_browser::devtools::Request::ResolveNode
@@ -81,16 +83,27 @@ pub oso_browser::scripts::Call::AgentSubmit
 pub oso_browser::scripts::Call::AgentSubmit::nonce: &'a str
 pub oso_browser::scripts::Call::AgentViewport
 pub oso_browser::scripts::Call::AgentViewport::nonce: &'a str
+pub oso_browser::scripts::Call::FindAt
+pub oso_browser::scripts::Call::FindAt::index: u64
+pub oso_browser::scripts::Call::FindAt::nonce: &'a str
 pub oso_browser::scripts::Call::FindEnd
 pub oso_browser::scripts::Call::FindEnd::keep: bool
 pub oso_browser::scripts::Call::FindSet
 pub oso_browser::scripts::Call::FindSet::backward: bool
 pub oso_browser::scripts::Call::FindSet::ignore_case: bool
 pub oso_browser::scripts::Call::FindSet::nonce: &'a str
+pub oso_browser::scripts::Call::FindSet::pick: bool
 pub oso_browser::scripts::Call::FindSet::strings: oso_browser::scripts::FindStrings<'a>
+pub oso_browser::scripts::Call::FindShow
+pub oso_browser::scripts::Call::FindShow::key: u32
+pub oso_browser::scripts::Call::FindShow::nonce: &'a str
+pub oso_browser::scripts::Call::FindShow::y: i32
 pub oso_browser::scripts::Call::FindStep
 pub oso_browser::scripts::Call::FindStep::backward: bool
 pub oso_browser::scripts::Call::FindStep::nonce: &'a str
+pub oso_browser::scripts::Call::FindTag
+pub oso_browser::scripts::Call::FindTag::key: u32
+pub oso_browser::scripts::Call::FindTag::nonce: &'a str
 pub oso_browser::scripts::Call::HintsCancel
 pub oso_browser::scripts::Call::HintsShow
 pub oso_browser::scripts::Call::HintsShow::alphabet: &'a str
