@@ -445,6 +445,7 @@ pub(super) fn panes<'a>(
         id: PaneId(id),
         region,
         layer: Layer::FLOAT_CONTENT,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,
@@ -459,6 +460,7 @@ pub(super) fn panes<'a>(
         id: PaneId(PANEL),
         region: editor.float_anchor(FloatFamily::List),
         layer: Layer::FLOAT,
+        origin: None,
         background: None,
         panel: Some(Panel {
             cells: layout.outer,

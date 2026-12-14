@@ -81,6 +81,7 @@ impl<'a> PopupSpans<'a> {
             id: PANEL,
             region: editor.frame().tiled(),
             layer: Layer::FLOAT,
+            origin: None,
             background: None,
             panel: Some(Panel {
                 cells: outer,
@@ -103,6 +104,7 @@ impl<'a> PopupSpans<'a> {
             id: ROWS,
             region: inner,
             layer: Layer::FLOAT_CONTENT,
+            origin: None,
             background: None,
             panel: None,
             bands: Bands::NONE,

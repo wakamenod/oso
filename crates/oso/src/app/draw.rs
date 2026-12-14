@@ -15,7 +15,7 @@
 use std::time::Instant;
 
 use oso_core::editor::{Editor, MatchCells, Status};
-use oso_core::frame::CellRect;
+use oso_core::frame::{CellRect, FloatFamily};
 use oso_core::window::{Screen, WindowId};
 use oso_render::{Acquired, Face, GridRow, Pane, PaneImage, Redraw, RenderState};
 
@@ -39,6 +39,7 @@ mod images;
 mod key_list;
 mod menu;
 mod origins;
+use origins::on_grid;
 mod pages;
 mod spaces;
 mod thumbs;
@@ -255,17 +256,23 @@ pub(super) fn with_frame<R>(
             preview_fills: &preview_fills,
         };
         let frame = edges::Edges::frame(edged.0, true);
-        float::panes(editor, (parts, screens, frame), lines, &mut list);
+        on_grid(&mut list, editor.selected_origin(), |list| {
+            float::panes(editor, (parts, screens, frame), lines, list);
+        });
     }
     if let (Some(edges), Some(lines)) = edged {
-        edges.panes(lines, &mut list);
+        on_grid(&mut list, edges.origin(editor), |list| {
+            edges.panes(lines, list)
+        });
     }
     // The completion popup at point goes over the tiled panes too (ADR 0138, step 9).
     let popup = tiled::selected_screen(editor, &cells.windows)
         .and_then(|screen| float::popup::PopupSpans::of(editor, screen));
     let popup_lines = popup.as_ref().map(float::popup::PopupSpans::lines);
     if let (Some(popup), Some(lines)) = (&popup, &popup_lines) {
-        popup.panes(editor, lines, &mut list);
+        on_grid(&mut list, editor.selected_origin(), |list| {
+            popup.panes(editor, lines, list);
+        });
     }
     // A menu never shows with a prompt, which closes it (ADR 0117, Q20).
     let menu_open = open_menu.filter(|_| menu_shown).map(OpenMenu::open);
@@ -274,14 +281,20 @@ pub(super) fn with_frame<R>(
         menu_open.and_then(|open| menu::MenuSpans::of(&cells.menu, open, &mut menu_room));
     let menu_lines = menu_spans.as_ref().map(|spans| spans.lines(&mut menu_room));
     if let Some(lines) = &menu_lines {
-        menu::panes(editor, &cells.menu, lines, &mut list);
+        on_grid(&mut list, editor.float_origin(FloatFamily::List), |list| {
+            menu::panes(editor, &cells.menu, lines, list);
+        });
     }
     let (shown_keys, mut page) = (cells.key_list.clone(), String::new());
     let keys = key_list::KeyListSpans::of(editor, (shown_keys.as_deref(), &mut page), menu_shown);
     let key_lines = keys.as_ref().map(key_list::KeyListSpans::lines);
-    key_list::panes((keys.as_ref(), key_lines.as_deref()), &mut list);
+    on_grid(&mut list, editor.float_origin(FloatFamily::Card), |list| {
+        key_list::panes((keys.as_ref(), key_lines.as_deref()), list);
+    });
     let toast_lines = toast.as_ref().map(toast::ToastSpans::lines);
-    toast::panes((toast.as_ref(), toast_lines.as_ref()), &mut list);
+    on_grid(&mut list, editor.float_origin(FloatFamily::Tell), |list| {
+        toast::panes((toast.as_ref(), toast_lines.as_ref()), list);
+    });
     let result = pages::then_draw(editor, (&cells.pages, &mut cells.covered), &list, draw);
     cells.panes = reuse(list);
     cells.copy_labels = reuse(copy_labels);
@@ -311,10 +324,14 @@ fn floats_beneath_prompt<'a>(
     (menu_shown, edges): (bool, Option<&'a edges::Edges<'a>>),
     list: &mut Vec<Pane<'a>>,
 ) {
-    float::hover_panes(editor, (&beneath.hover, &beneath.hover_named), list);
+    on_grid(list, editor.selected_origin(), |list| {
+        float::hover_panes(editor, (&beneath.hover, &beneath.hover_named), list);
+    });
     let frame = edges::Edges::frame(edges, false);
     let shown = (&beneath.buffer_float, &drawn.terminals, (menu_shown, frame));
-    float::buffer_float_panes(editor, shown, (&beneath.icons, copy_float), list);
+    on_grid(list, editor.float_origin(FloatFamily::View), |list| {
+        float::buffer_float_panes(editor, shown, (&beneath.icons, copy_float), list);
+    });
 }
 
 /// What a frame's first footer says, for the dev socket (ADR 0170).
@@ -1849,5 +1866,40 @@ mod tests {
                 assert!(matches!(rows.rows, PaneRows::Shifted(0)));
             },
         );
+    }
+
+    /// Under cards, a prompt on the editing area, as the selected window is too narrow, is on
+    /// the grid of the top-left window, so that it stays inside the frame (ADR 0315); the tiled
+    /// panes keep their own windows' grids.
+    #[test]
+    fn under_cards_a_float_s_panes_are_on_its_anchor_s_grid() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "fn main() {}\n"));
+        editor.set_pixel_grid(frame::PixelGrid::new(10.0, 20.0));
+        editor.set_cards(Some(frame::Cards {
+            gap: 12,
+            padding: 8,
+        }));
+        editor.set_surface(1000, 800);
+        editor.split_window(frame::Way::Across, false).unwrap();
+        editor.other_window(1);
+        editor.split_window(frame::Way::Across, false).unwrap();
+        editor.other_window(1);
+        editor
+            .open_prompt("Find: ", Kind::Text { history: None })
+            .unwrap();
+        let first = editor.frame().windows()[0].0;
+        let top_left = editor.frame().regions(first).unwrap().origin();
+        assert_ne!(editor.tiled_regions().origin(), top_left);
+        with_panes(&editor, &[], &mut Cells::default(), |panes| {
+            let floats: Vec<_> = (panes.iter())
+                .filter(|pane| pane.layer >= Layer::FLOAT)
+                .collect();
+            assert!(!floats.is_empty());
+            for pane in floats {
+                assert_eq!(pane.origin, Some(top_left), "{:?}", pane.id);
+            }
+            let tiled = panes.iter().filter(|pane| pane.layer < Layer::FLOAT);
+            assert!(tiled.into_iter().all(|pane| pane.origin.is_none()));
+        });
     }
 }

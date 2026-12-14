@@ -1,6 +1,7 @@
 //! Each tiled window's card edge (ADR 0298): a rounded outline just outside its cells, its
 //! gutter, text, docks, footer and status row together, in [`Layer::EDGE`]. A docked window is
-//! inside its host's card and has none of its own.
+//! inside its host's card and has none of its own. Without cards, a window's divider instead,
+//! while a window is to its right (ADR 0112).
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
@@ -14,6 +15,7 @@
 
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, WindowRegions};
+use oso_core::window::WindowId;
 use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneRows, Rules};
 
 use super::Looks;
@@ -45,6 +47,7 @@ pub(in crate::app::draw) fn push_edges(editor: &Editor, looks: Looks, list: &mut
             id: pane_id(*id, Part::Edge),
             region,
             layer: Layer::EDGE,
+            origin: None,
             background: None,
             panel: None,
             bands: Bands::NONE,
@@ -66,6 +69,25 @@ fn outer(regions: &WindowRegions) -> Option<CellRect> {
         ..outer
     };
     (card.rows > 0 && card.columns > 0).then_some(card)
+}
+
+/// A window's divider pane, while a window is to its right (ADR 0112).
+pub(super) fn divider<'a>(id: WindowId, regions: &WindowRegions, list: &mut Vec<Pane<'a>>) {
+    if let Some(region) = regions.divider {
+        list.push(Pane {
+            id: pane_id(id, Part::Divider),
+            region,
+            layer: Layer::TILED,
+            origin: None,
+            background: Some(Face::Text),
+            panel: None,
+            bands: Bands::NONE,
+            rules: Rules::NONE,
+            rows: PaneRows::Grid,
+            content: PaneContent::Divider,
+            dim: 0.0,
+        });
+    }
 }
 
 #[cfg(test)]

@@ -90,9 +90,11 @@ top rows take clicks as any other row does
   its pixels (ADR 0298, PR 3): `[ui] pane_gap` points between cards and around the frame, 4
   points of padding inside each edge, and each window's cells on a grid of its own,
   `WindowRegions::origin`. The renderer draws a pane at the origin of the cells it starts in,
-  and every float at the selected window's, `Editor::float_origin`. Clicks, the wheel, the IME
-  and a page's view go through the same origins (`FrameLayout::cell_at`, `grid_of`). A left
-  drag in the gap after a card, or on a divider without cards, moves that window's edge by
+  and every float at the origin its pane names, `Pane::origin`: its anchor's, the selected
+  window's or, for the editing area, the top-left window's (`Editor::float_origin`, ADR 0315,
+  step 11), and a float at point its cursor's (`Editor::selected_origin`). Clicks, the wheel,
+  the IME and a page's view go through the same origins (`FrameLayout::cell_at`, `grid_of`). A
+  left drag in the gap after a card, or on a divider without cards, moves that window's edge by
   whole cells (`FrameLayout::gap_at`, `Editor::move_split`): only the edge between it and the
   unit after it in the innermost run of that way, in the tree or the browser area. The pointer
   shows the resize shape over the same places (`Editor::edge_areas`), and over the whole

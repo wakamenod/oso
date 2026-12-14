@@ -501,6 +501,7 @@ mod tests {
                 columns,
             },
             layer: Layer(layer),
+            origin: None,
             background,
             panel: None,
             bands: Bands::NONE,

@@ -63,7 +63,7 @@ impl App {
         let plan = picture::plan(&self.editor, grid, surface, window)?;
         self.agent.pictures.start(Instant::now())?;
         let copy = Some(plan.copy.pixels());
-        let floats = crate::app::cards::float_grid(&self.editor, grid);
+        let floats = (grid, self.editor.frame().cards().is_some());
         let captured =
             self.capture_frame_with(copy, false, |panes| picture::covers(panes, floats, surface));
         match captured {
@@ -119,7 +119,7 @@ mod tests {
         let plan = plan(&editor, grid, surface, None).unwrap();
         assert_eq!(plan, before, "a float changes no window's area");
         let covered = with_panes(&editor, &[], &mut Cells::default(), |panes| {
-            covers(panes, grid, surface)
+            covers(panes, (grid, false), surface)
         });
         assert!(!covered.is_empty());
         let shown = plan.shown[0];

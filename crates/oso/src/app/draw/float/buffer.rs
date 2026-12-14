@@ -62,6 +62,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
             id: PaneId(BUFFER_FLOAT_PANES + 1),
             region: regions.inner,
             layer: Layer::FLOAT_CONTENT,
+            origin: None,
             background: None,
             panel: None,
             bands: Bands::NONE,
@@ -106,6 +107,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         id: PaneId(BUFFER_FLOAT_PANES + 1),
         region: regions.inner,
         layer: Layer::FLOAT_CONTENT,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,
@@ -134,6 +136,7 @@ fn panel_pane<'a>(
         id: PaneId(BUFFER_FLOAT_PANES),
         region: editor.float_anchor(FloatFamily::View),
         layer: Layer::FLOAT,
+        origin: None,
         background: None,
         panel: Some(Panel {
             cells: regions.outer,
@@ -177,6 +180,7 @@ fn icon_pane<'a>(
             ..inner
         },
         layer: OVER_CONTENT,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,

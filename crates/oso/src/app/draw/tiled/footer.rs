@@ -153,6 +153,7 @@ pub(super) fn panes<'a>(rows: &'a [Row<'a>], lines: &'a [Lines<'a>], list: &mut 
                 ..*region
             },
             layer: Layer::TILED,
+            origin: None,
             background: Some(Face::Text),
             panel: None,
             bands: Bands::NONE,

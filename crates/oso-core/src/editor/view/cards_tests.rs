@@ -5,9 +5,10 @@
 //!
 //! Must not depend on: the host; plain editors.
 
-use crate::buffer::Buffer;
+use crate::buffer::{Buffer, Mode};
 use crate::editor::Editor;
-use crate::frame::{Cards, FrameSize, PixelGrid, Way};
+use crate::frame::{Cards, FloatFamily, FloatPlace, FrameSize, PixelGrid, Way};
+use crate::minibuffer::Kind;
 use crate::window::DockSlot;
 
 const CARDS: Cards = Cards {
@@ -83,7 +84,7 @@ fn the_ime_floats_and_a_pixel_go_through_the_selected_window_s_grid() {
         editor.other_window(1);
         let regions = editor.tiled_regions();
         let [x, y] = regions.origin();
-        assert_eq!(editor.float_origin(), [x, y]);
+        assert_eq!(editor.selected_origin(), [x, y]);
         // The cursor is at the text's first cell, on the window's own grid.
         let area = editor.cursor_area(grid).unwrap();
         let text = regions.text;
@@ -107,5 +108,102 @@ fn the_ime_floats_and_a_pixel_go_through_the_selected_window_s_grid() {
     assert!(
         !editor.frame().fits(size, (1000, 801)),
         "under cards, the surface's pixels"
+    );
+}
+
+/// Three cards side by side on a surface `width` pixels wide, the last two half as wide as the
+/// first, and the last one selected.
+fn three_cards(width: u32) -> Editor {
+    let mut editor = editor();
+    editor.set_cards(Some(CARDS));
+    editor.set_surface(width, 800);
+    editor.split_window(Way::Across, false).unwrap();
+    editor.other_window(1);
+    editor.split_window(Way::Across, false).unwrap();
+    editor.other_window(1);
+    editor
+}
+
+/// The origin of the frame's top-left window, which every other window's is right of.
+fn top_left(editor: &Editor) -> [u32; 2] {
+    let frame = editor.frame();
+    let regions = frame.regions(frame.windows()[0].0).unwrap();
+    assert_eq!((regions.outer.row, regions.outer.column), (0, 0));
+    regions.origin()
+}
+
+#[test]
+fn a_float_on_the_editing_area_is_on_the_top_left_window_s_grid_and_inside_the_frame() {
+    let editor = three_cards(1000);
+    let grid = PixelGrid::new(10.0, 20.0);
+    let selected = editor.tiled_regions().origin();
+    assert_ne!(
+        selected,
+        top_left(&editor),
+        "the selected window has a grid of its own"
+    );
+    let families = [
+        FloatFamily::Ask,
+        FloatFamily::List,
+        FloatFamily::View,
+        FloatFamily::Tell,
+        FloatFamily::Card,
+    ];
+    for family in families {
+        let anchor = editor.float_anchor(family);
+        assert_eq!(anchor.column, 0, "{family:?}: too narrow, the editing area");
+        assert_eq!(editor.float_origin(family), top_left(&editor), "{family:?}");
+        // Its first cell where the first window's is, and its last inside the surface.
+        let on = grid.with_origin(editor.float_origin(family)).rect(anchor);
+        assert!(
+            on.x == 20.0 && on.x + on.width <= 1000.0,
+            "{family:?}: {on:?}"
+        );
+    }
+}
+
+#[test]
+fn a_float_on_a_window_wide_enough_is_on_its_grid_and_a_view_on_the_top_left_s() {
+    // Wide enough for a list's 64 columns in the narrow windows.
+    let mut editor = three_cards(3000);
+    let selected = editor.tiled_regions().origin();
+    assert_ne!(selected, top_left(&editor));
+    for family in [
+        FloatFamily::Ask,
+        FloatFamily::List,
+        FloatFamily::Tell,
+        FloatFamily::Card,
+    ] {
+        assert_eq!(editor.float_origin(family), selected, "{family:?}");
+    }
+    assert_eq!(editor.float_origin(FloatFamily::View), top_left(&editor));
+    assert_eq!(editor.selected_origin(), selected);
+    // A tell or a card inside the buffer float is on the float's grid, a view's.
+    let id = editor.add_internal_buffer("*float*", Mode::Fundamental);
+    let place = FloatPlace::CompletionPlace { rows: 10 };
+    editor.open_buffer_float(id, place).unwrap();
+    for family in [FloatFamily::View, FloatFamily::Tell, FloatFamily::Card] {
+        assert_eq!(editor.float_origin(family), top_left(&editor), "{family:?}");
+    }
+    assert_eq!(editor.selected_origin(), top_left(&editor));
+}
+
+#[test]
+fn a_prompt_and_its_cursor_are_on_the_grid_of_the_anchor_it_was_placed_in() {
+    let mut editor = three_cards(1000);
+    let grid = PixelGrid::new(10.0, 20.0);
+    editor
+        .open_prompt("Ask: ", Kind::Text { history: None })
+        .unwrap();
+    let origin = editor.selected_origin();
+    assert_eq!(origin, top_left(&editor), "too narrow: on the editing area");
+    assert_eq!(origin, editor.float_origin(FloatFamily::Ask));
+    let input = editor.prompt_layout().unwrap().input;
+    let area = editor.cursor_area(grid).unwrap();
+    let at = grid.with_origin(origin).rect(input);
+    assert_eq!(
+        [area.x, area.y],
+        [at.x, at.y],
+        "the IME's cursor on the float's grid"
     );
 }

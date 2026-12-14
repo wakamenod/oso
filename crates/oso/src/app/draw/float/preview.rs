@@ -95,6 +95,7 @@ pub(super) fn preview_panes<'a>(
         id: PaneId(id),
         region,
         layer: Layer::FLOAT_CONTENT,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,

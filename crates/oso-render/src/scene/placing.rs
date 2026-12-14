@@ -1,13 +1,11 @@
 //! Where a pane's cells are on the surface (ADR 0298, "Pixel gaps"): on the one grid from the
 //! frame's margin, or under cards a tiled pane's on the grid of the window or echo area its first
-//! cell is in, as `FrameLayout::origin_at` has it, and a float's on the grid of the window it is
-//! about; and whether two panes' cells meet.
+//! cell is in, as `FrameLayout::origin_at` has it, and a float's on the grid it names, its
+//! anchor's (ADR 0315); and whether two panes' cells meet.
 //!
 //! Must not depend on: `paint`, `capture` or a font backend.
 
 use oso_core::frame::{Cards, CellRect};
-
-use crate::pane::Layer;
 
 /// Where the frame's cells are on the surface under cards, given beside the panes (ADR 0298).
 /// Not read without cards.
@@ -16,9 +14,6 @@ pub struct Origins<'a> {
     /// Each window's cells and the echo area's, and where the frame's cell `(0, 0)` is on their
     /// grid, in physical pixels, as `FrameLayout::origins` gives them.
     pub cells: &'a [(CellRect, [u32; 2])],
-    /// The same for every float: that of the window they are about, as `Editor::float_origin`
-    /// gives it (ADR 0315).
-    pub floats: [u32; 2],
 }
 
 /// The host's cards and [`Origins`] for the frame being built, and the origin of the pane being
@@ -27,7 +22,6 @@ pub struct Origins<'a> {
 pub(crate) struct Placing {
     cards: Option<Cards>,
     origins: Vec<(CellRect, [u32; 2])>,
-    floats: [u32; 2],
     /// The origin of the pane being drawn, none on the one grid.
     current: Option<[u32; 2]>,
 }
@@ -40,16 +34,16 @@ impl Placing {
         if cards.is_some() {
             self.origins.extend_from_slice(origins.cells);
         }
-        self.floats = origins.floats;
     }
 
-    /// Takes the origin a pane in `layer` over `region` is drawn at: under cards, a float's
-    /// [`Origins::floats`], and a tiled pane's that of the window or echo area its first cell is
-    /// in, or the frame's gap from its top left in none of them; none on the one grid.
-    pub(super) fn enter(&mut self, layer: Layer, region: CellRect) {
+    /// Takes the origin a pane over `region` is drawn at: under cards, `origin` where it names
+    /// one, as a float does (`Pane::origin`), and otherwise that of the window or echo area its
+    /// first cell is in, or the frame's gap from its top left in none of them; none on the one
+    /// grid.
+    pub(super) fn enter(&mut self, origin: Option<[u32; 2]>, region: CellRect) {
         self.current = self.cards.map(|cards| {
-            if layer >= Layer::FLOAT {
-                return self.floats;
+            if let Some(origin) = origin {
+                return origin;
             }
             let base = [cards.gap, cards.gap];
             let (row, column) = (region.row, region.column);
@@ -122,55 +116,44 @@ mod tests {
 
     fn placed(cards: Option<Cards>) -> Placing {
         let mut placing = Placing::default();
-        let origins = Origins {
-            cells: &ORIGINS,
-            floats: [48, 20],
-        };
-        placing.set(cards, origins);
+        placing.set(cards, Origins { cells: &ORIGINS });
         placing
     }
 
     #[test]
     fn a_tiled_pane_is_on_the_grid_of_the_cells_it_starts_in() {
         let mut placing = placed(Some(CARDS));
-        let at = |placing: &mut Placing, layer, region| {
-            placing.enter(layer, region);
+        let at = |placing: &mut Placing, region| {
+            placing.enter(None, region);
             placing.origin()
         };
+        assert_eq!(at(&mut placing, cells(3, 0, 1, 20)), Some([20, 20]));
+        assert_eq!(at(&mut placing, cells(0, 20, 10, 20)), Some([48, 20]));
+        assert_eq!(at(&mut placing, cells(10, 0, 1, 40)), Some([12, 32]));
         assert_eq!(
-            at(&mut placing, Layer::TILED, cells(3, 0, 1, 20)),
-            Some([20, 20])
-        );
-        assert_eq!(
-            at(&mut placing, Layer::EDGE, cells(0, 20, 10, 20)),
-            Some([48, 20])
-        );
-        assert_eq!(
-            at(&mut placing, Layer::TILED, cells(10, 0, 1, 40)),
-            Some([12, 32])
-        );
-        assert_eq!(
-            at(&mut placing, Layer::TILED, cells(11, 0, 1, 1)),
+            at(&mut placing, cells(11, 0, 1, 1)),
             Some([12, 12]),
             "in no window: the frame's gap"
-        );
-        assert_eq!(
-            at(&mut placing, Layer::FLOAT, cells(2, 2, 4, 30)),
-            Some([48, 20]),
-            "a float: the window it is about"
-        );
-        assert_eq!(
-            at(&mut placing, Layer::FLOAT_CONTENT, cells(3, 3, 1, 1)),
-            Some([48, 20])
         );
         assert_eq!(placing.padding(), 8.0);
     }
 
     #[test]
+    fn a_float_is_on_the_grid_it_names_wherever_its_cells_start() {
+        let mut placing = placed(Some(CARDS));
+        // A float across both windows, on the left one's grid, as its anchor's is (ADR 0315).
+        placing.enter(Some([20, 20]), cells(2, 25, 4, 10));
+        assert_eq!(placing.origin(), Some([20, 20]));
+        // One at point in the right window, on that window's grid.
+        placing.enter(Some([48, 20]), cells(3, 3, 1, 1));
+        assert_eq!(placing.origin(), Some([48, 20]));
+    }
+
+    #[test]
     fn without_cards_every_pane_is_on_the_one_grid() {
         let mut placing = placed(None);
-        for layer in [Layer::TILED, Layer::EDGE, Layer::FLOAT] {
-            placing.enter(layer, cells(0, 20, 1, 1));
+        for origin in [None, Some([48, 20])] {
+            placing.enter(origin, cells(0, 20, 1, 1));
             assert_eq!(placing.origin(), None);
         }
         assert_eq!(placing.padding(), 0.0);

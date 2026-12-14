@@ -211,6 +211,7 @@ fn no_text_is_drawn_where_a_line_is() {
     let banded = Pane {
         rows: PaneRows::Grid,
         layer: crate::pane::Layer(1),
+        origin: None,
         bands: Bands {
             above: true,
             below: true,

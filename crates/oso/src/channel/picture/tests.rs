@@ -200,6 +200,7 @@ fn pane(layer: Layer, region: CellRect, rows: PaneRows<'static>) -> Pane<'static
         id: PaneId(9),
         region,
         layer,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,
@@ -224,7 +225,7 @@ fn floats_are_covered_with_a_cells_margin_and_tiled_panes_are_not() {
         pane(Layer::FLOAT_CONTENT, region, PaneRows::Shifted(7)),
         pane(Layer(30), region, PaneRows::Grid),
     ];
-    let covered = covers(&panes, grid(), SURFACE);
+    let covered = covers(&panes, (grid(), false), SURFACE);
     let margined = on_surface(CellRect {
         row: 1,
         column: 2,
@@ -246,6 +247,38 @@ fn floats_are_covered_with_a_cells_margin_and_tiled_panes_are_not() {
 }
 
 #[test]
+fn under_cards_a_float_is_covered_on_the_grid_it_names() {
+    let region = CellRect {
+        row: 2,
+        column: 3,
+        rows: 4,
+        columns: 5,
+    };
+    let float = Pane {
+        origin: Some([40, 30]),
+        ..pane(Layer::FLOAT, region, PaneRows::Grid)
+    };
+    let on = |cards| covers(std::slice::from_ref(&float), (grid(), cards), SURFACE);
+    let cover = on(true)[0];
+    // A cell's margin around cells (2, 3) to (6, 8), from (40, 30).
+    assert_eq!([cover.x, cover.y], [40 + 2 * 10, 30 + 20]);
+    assert_eq!(
+        on(false),
+        [Rect::of(
+            grid().rect(CellRect {
+                row: 1,
+                column: 2,
+                rows: 6,
+                columns: 7,
+            }),
+            SURFACE
+        )
+        .unwrap()],
+        "no cards: the one grid"
+    );
+}
+
+#[test]
 fn a_float_at_the_corner_is_covered_up_to_the_surface_edge() {
     let corner = CellRect {
         row: 0,
@@ -255,7 +288,7 @@ fn a_float_at_the_corner_is_covered_up_to_the_surface_edge() {
     };
     let covered = covers(
         &[pane(Layer::FLOAT, corner, PaneRows::Grid)],
-        grid(),
+        (grid(), false),
         SURFACE,
     );
     let cell = on_surface(corner);

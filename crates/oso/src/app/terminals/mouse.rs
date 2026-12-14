@@ -20,6 +20,7 @@
 //! text is.
 
 use oso_core::buffer::BufferId;
+use oso_core::frame::FloatFamily;
 use oso_core::window::WindowId;
 use oso_platform::window::{Held, Mouse, MouseAction, MouseButton, Position};
 use oso_term::{Button, Pointer, PointerAction};
@@ -440,7 +441,13 @@ impl App {
     /// Whether the pointer `at` is over the buffer float's panel, while it shows.
     fn over_buffer_float(&self, at: Position) -> bool {
         let cell = (self.view.as_ref())
-            .map(|view| float_grid(&self.editor, view.render_state.pixel_grid()))
+            .map(|view| {
+                float_grid(
+                    &self.editor,
+                    view.render_state.pixel_grid(),
+                    FloatFamily::View,
+                )
+            })
             .and_then(|grid| grid.cell_at(at.x, at.y));
         crate::app::input::over(self.editor.buffer_float_layout(), cell)
     }

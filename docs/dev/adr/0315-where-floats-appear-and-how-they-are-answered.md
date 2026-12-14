@@ -4,7 +4,8 @@
   recommended, (a); Q7 as put again for a selected page with no header. Amended 2026-12-14
   (step 3): the window's gutter and text, a 5-row minimum, and the tiled area past a too
   narrow editing area; (step 6) defaults filled, taken or said; (step 8) two pull requests,
-  and a tell's and a card's anchor
+  and a tell's and a card's anchor. Amended 2026-12-15 (step 11, the orchestrator on the
+  author's delegation): each float on its anchor's grid under cards
 - Date: 2026-12-13
 
 ## Context
@@ -394,6 +395,21 @@ Each step is one pull request and changes what the person sees in one way.
    layout work.
 10. **0308 and 0310** are built on this scheme when their turn comes; they need no change to
     their decisions but their anchor's name.
+11. **Each float on its anchor's grid** (the open question found in step 8b; chosen by the
+    orchestrator on the author's delegation, 2026-12-15, as recommended: every float at once,
+    not one at a time). Under cards (ADR 0298) a float is drawn on the grid of the window its
+    anchor's first cell is in. Before, every float was on the selected window's grid, which
+    shifted a float on the editing area right by the gaps before that window and could cut it at
+    the frame's edge. A float anchored on the selected window stays on that window's grid. A
+    float on the editing area or the tiled area, as every view is, is on the top-left window's
+    grid. Every other window's grid is right of and below it, so the float stays inside the
+    frame, up to a gap or two left of a window to its right. A tell or a card inside the buffer
+    float is on the float's grid. A float at point, the completion popup or a description, is on
+    the grid of the region its cursor is in. A popup and a toast on the editing area can show
+    together on two grids, so each pane names its own (`Pane::origin`, from
+    `Editor::float_origin(family)` or `Editor::selected_origin`). Clicks, the wheel, the IME,
+    the PDF search's cover, the agent picture's covers and the dev state's pixels go through the
+    same grids.
 
 ## Changes to accepted ADRs
 
@@ -446,10 +462,7 @@ Each holds as the author answered.
 
 ## Open questions
 
-- Under cards, a float on the editing area is drawn on the selected window's grid, so it can
-  be shifted and cut at the frame's edge when that window is not the leftmost: the key list
-  where the selected window is too narrow, and a toast in the same case (found in step 8b,
-  2026-12-14). A later step will fix it.
+- None. Step 11 settles the grid of a float on the editing area, found in step 8b.
 
 ## Alternatives considered
 

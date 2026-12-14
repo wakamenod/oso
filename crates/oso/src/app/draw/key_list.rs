@@ -282,6 +282,7 @@ pub(super) fn panes<'a>(
         id: PaneId(KEY_LIST_PANES),
         region: placed.anchor,
         layer: PANEL,
+        origin: None,
         background: None,
         panel: Some(Panel {
             cells: placed.outer,
@@ -304,6 +305,7 @@ pub(super) fn panes<'a>(
         id: PaneId(KEY_LIST_PANES + 1),
         region: placed.inner,
         layer: TEXT,
+        origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,

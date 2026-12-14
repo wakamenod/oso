@@ -508,6 +508,11 @@ pub struct Pane<'a> {
     /// The frame's cells it is drawn in. It may be empty.
     pub region: CellRect,
     pub layer: Layer,
+    /// Under cards, where the frame's cell `(0, 0)` is on the grid it is drawn on, in physical
+    /// pixels (ADR 0298): a float's is that of its anchor, as `Editor::float_origin` gives it
+    /// (ADR 0315). `None` draws it on the grid of the window or echo area its first cell is in,
+    /// as a tiled pane is. Not read without cards.
+    pub origin: Option<[u32; 2]>,
     /// Filled in behind the content, in this face's background. `None` leaves
     /// what is under the pane, so a pane above others needs one to hide them.
     pub background: Option<Face>,

@@ -4598,12 +4598,13 @@ pub fn oso_core::editor::Editor::yank(&mut self, usize, bool) -> core::result::R
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::cell_widths(&self) -> [u32; 2]
 pub fn oso_core::editor::Editor::drawn_screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
-pub fn oso_core::editor::Editor::float_origin(&self) -> [u32; 2]
+pub fn oso_core::editor::Editor::float_origin(&self, oso_core::frame::FloatFamily) -> [u32; 2]
 pub fn oso_core::editor::Editor::preview_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::prompt_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::reaches(&self, oso_core::window::WindowId, usize) -> bool
 pub fn oso_core::editor::Editor::screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
+pub fn oso_core::editor::Editor::selected_origin(&self) -> [u32; 2]
 pub fn oso_core::editor::Editor::shown_ranges(&self, &mut alloc::vec::Vec<(oso_core::buffer::BufferId, core::ops::range::Range<usize>)>)
 pub fn oso_core::editor::Editor::text_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::window_screen_into(&self, &oso_core::window::Window, &mut oso_core::window::Screen)

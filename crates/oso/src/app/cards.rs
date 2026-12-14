@@ -5,7 +5,7 @@
 //! Must not depend on: key presses or commands; this only carries settings and sizes over.
 
 use oso_core::editor::Editor;
-use oso_core::frame::{Cards, CellRect, PixelGrid};
+use oso_core::frame::{Cards, CellRect, FloatFamily, PixelGrid};
 use oso_core::window::WindowId;
 
 use super::App;
@@ -33,18 +33,34 @@ impl App {
     }
 }
 
-/// The host's `grid` as `editor` places a float's cells on it: under cards on the grid of the
-/// window floats are about (ADR 0298, ADR 0315), as the renderer draws them.
-pub(in crate::app) fn float_grid(editor: &Editor, grid: PixelGrid) -> PixelGrid {
+/// The host's `grid` as `editor` places the cells of a float of `family` on it: under cards on
+/// the grid of its anchor (ADR 0298, ADR 0315), as the renderer draws it.
+pub(in crate::app) fn float_grid(
+    editor: &Editor,
+    grid: PixelGrid,
+    family: FloatFamily,
+) -> PixelGrid {
+    on(editor, grid, editor.float_origin(family))
+}
+
+/// The host's `grid` as `editor` places a float at point on it, the completion popup or a
+/// description, and the innermost prompt's float: under cards on the grid of the selected
+/// window's region (ADR 0298, ADR 0315).
+pub(in crate::app) fn point_grid(editor: &Editor, grid: PixelGrid) -> PixelGrid {
+    on(editor, grid, editor.selected_origin())
+}
+
+/// `grid` with the frame's cell `(0, 0)` at `origin` under cards, as it is without them.
+fn on(editor: &Editor, grid: PixelGrid, origin: [u32; 2]) -> PixelGrid {
     match editor.frame().cards() {
-        Some(_) => grid.with_origin(editor.float_origin()),
+        Some(_) => grid.with_origin(origin),
         None => grid,
     }
 }
 
 /// The host's `grid` as `editor` places `window`'s `text` on it: under cards a tiled window's
-/// own grid, and a float's, such as the buffer float's or the floating terminal's, as
-/// [`float_grid`] (ADR 0298).
+/// own grid, and a float's, such as the buffer float's or the floating terminal's, a view's
+/// (ADR 0298, ADR 0315).
 pub(in crate::app) fn text_grid(
     editor: &Editor,
     grid: PixelGrid,
@@ -53,7 +69,7 @@ pub(in crate::app) fn text_grid(
     if editor.frame().regions(window).is_some() {
         editor.frame().grid_of(grid, text)
     } else {
-        float_grid(editor, grid)
+        float_grid(editor, grid, FloatFamily::View)
     }
 }
 
