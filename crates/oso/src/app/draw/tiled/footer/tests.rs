@@ -93,9 +93,12 @@ fn the_mode_is_at_the_left_in_its_face_and_the_model_at_the_right() {
         assert_eq!((left.column, left.column + left.columns), (0, right.column));
         assert_eq!(right.columns, "Opus 5.5".len() + 1);
         assert_eq!(right.column + right.columns, row.column + row.columns);
-        // In line with the composer's text.
+        // Under the composer's float, whose text is a cell in from its edge, which is a cell in
+        // from the window's (ADR 0308).
         let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
-        assert_eq!(editor.regions(composer).unwrap().text.column, 2);
+        let float = editor.frame().floated(composer).unwrap();
+        assert_eq!(float.row + float.rows, row.row);
+        assert_eq!(editor.regions(composer).unwrap().text.column, 4);
     }
 }
 
@@ -166,8 +169,9 @@ fn only_the_window_that_carries_the_docks_has_it() {
     let other = if before[0] { second } else { first };
     editor.select_window(other);
     assert_eq!(carries(&editor), before.map(|has| !has));
+    // A host of 2 rows, which keeps them: the composer's float is hidden first (ADR 0308).
     editor.set_frame_size(FrameSize {
-        rows: 6,
+        rows: 4,
         columns: 120,
     });
     assert_eq!(carries(&editor), [false, false]);

@@ -167,9 +167,13 @@ impl Editor {
         if tiled == self.selected {
             self.pass_wrap_budget(tiled);
         }
-        let mut filled = false;
+        // As the composer's float came, went or changed (ADR 0308).
+        let mut filled = self.place_ends();
         for (index, added) in added.into_iter().enumerate() {
-            filled |= self.fill_below_last_row(index, added);
+            // One that follows its transcript's end under a float keeps its rows (ADR 0308).
+            if self.end_room(index) == 0 {
+                filled |= self.fill_below_last_row(index, added);
+            }
         }
         followed || filled || beneath
     }
@@ -457,14 +461,20 @@ impl Editor {
     /// A preedit counts only in the selected window, where it shows.
     /// Its wrap is brought in step first: on or off as its buffer is, at its width.
     /// It takes what is left of the command's wrap budget (ADR 0112).
+    /// While it follows a transcript's end under the composer's float, it shows its last row
+    /// above the float (ADR 0308).
     pub(super) fn follow_window(&mut self, index: usize) -> bool {
         self.sync_wrap(index);
+        let room = self.end_room(index);
         // The window is borrowed from the whole editor, so the preedit steps out.
         let (preedit, preview) = self.preedit_out(index);
         let heights = self.row_heights();
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
         let before = (window.scroll(), window.vscroll());
+        // The rows above the float, as the window's for this.
+        let size = window.size();
+        window.set_size(ViewSize::new(size.rows.saturating_sub(room), size.columns));
         // The cursor's row, then the rows in view once there, wrapped if provisional
         // (ADR 0103); a top they moved is found again, while the budget lasts.
         window.realize(&display, window.selections.primary().cursor, 0);
@@ -473,6 +483,7 @@ impl Editor {
         while window.realize_view(&display) {
             follow_in(window, (&display, heights), shown);
         }
+        window.set_size(size);
         let moved = (window.scroll(), window.vscroll()) != before;
         if preedit.is_some() {
             self.preedit = preedit;

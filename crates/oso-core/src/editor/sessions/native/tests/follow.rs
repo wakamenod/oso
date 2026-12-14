@@ -488,3 +488,88 @@ fn a_row_added_costs_as_much_at_10000_rows_as_at_100() {
         );
     }
 }
+
+/// A composer that floats over its transcript (ADR 0308), with `text`.
+fn floating(editor: &mut Editor, id: BufferId, text: &str) -> WindowId {
+    let input = editor.add_internal_buffer("*compose: oso*", crate::buffer::Mode::Composer);
+    editor.set_internal_text(input, text);
+    editor.set_dock(id, DockSlot::Composer, Some(input));
+    editor.dock_window(id, DockSlot::Composer).unwrap()
+}
+
+/// The last view row of the window `id` shows, and the first row of its float's cells, on the
+/// frame.
+fn last_and_float(editor: &Editor, id: WindowId, composer: WindowId) -> (usize, usize) {
+    let window = editor.window_by_id(id).unwrap();
+    let display = editor.buffer(window.buffer()).unwrap().display();
+    let last = window.row_count(&display) - 1 - top(editor, id);
+    let text = editor.regions(id).unwrap().text;
+    (
+        text.row + last,
+        editor.frame().floated(composer).unwrap().row,
+    )
+}
+
+/// While a window follows its transcript's end, its last row shows just above the composer's
+/// float, which grows and shrinks; once it is scrolled up, the float covers what is under it,
+/// and scrolling down to the end follows again (ADR 0308, Q9).
+#[test]
+fn following_keeps_the_last_row_above_the_composers_float() {
+    let (mut editor, id) = following(60);
+    let window = editor.window().id();
+    let composer = floating(&mut editor, id, "");
+    let (last, float) = last_and_float(&editor, window, composer);
+    assert_eq!(last + 1, float, "just above it");
+    add(&mut editor, id, "row 60\n");
+    assert!(at_end(&editor, window));
+    let (last, float) = last_and_float(&editor, window, composer);
+    assert_eq!(last + 1, float, "as rows come");
+    // A draft of three rows: the float is two rows higher, and so is the end.
+    let input = editor.window_by_id(composer).unwrap().buffer();
+    editor.set_internal_text(input, "one\ntwo\nthree");
+    let (last, float) = last_and_float(&editor, window, composer);
+    assert_eq!(last + 1, float, "as it grows");
+    // Up, the float covers rows; down to the end by the wheel, it follows again.
+    editor.scroll_view(window, -10);
+    assert!(!at_end(&editor, window));
+    assert!(editor.scroll_view(window, 20));
+    assert!(at_end(&editor, window));
+    let (last, float) = last_and_float(&editor, window, composer);
+    assert_eq!(last + 1, float, "back at the end");
+}
+
+/// A short transcript shows from its top, where the float covers nothing of it.
+#[test]
+fn a_short_transcript_is_not_moved_by_the_float() {
+    let (mut editor, id) = following(3);
+    let window = editor.window().id();
+    floating(&mut editor, id, "");
+    assert_eq!(top(&editor, window), 0);
+    assert!(at_end(&editor, window));
+}
+
+/// Hidden by the person with a draft, the composer leaves one blank row under the last, for its
+/// pill; hidden with none, it leaves none; shown again, its float's.
+#[test]
+fn a_hidden_composer_leaves_a_row_for_its_pill_only_with_a_draft() {
+    let (mut editor, id) = following(60);
+    let window = editor.window().id();
+    let composer = floating(&mut editor, id, "a draft");
+    let size = editor.window_by_id(window).unwrap().size().rows;
+    let blank = |editor: &Editor| {
+        let window = editor.window_by_id(window).unwrap();
+        let display = editor.buffer(window.buffer()).unwrap().display();
+        top(editor, window.id()) + size - window.row_count(&display)
+    };
+    assert_eq!(blank(&editor), 3);
+    editor.set_dock_hidden(id, DockSlot::Composer, true);
+    assert!(editor.dock_hidden(id, DockSlot::Composer));
+    assert_eq!(editor.frame().floated(composer), None);
+    assert_eq!(blank(&editor), 1, "the pill's row");
+    let input = editor.window_by_id(composer).unwrap().buffer();
+    editor.set_internal_text(input, "");
+    add(&mut editor, id, "row 60\n");
+    assert_eq!(blank(&editor), 0, "no draft, no pill");
+    editor.set_dock_hidden(id, DockSlot::Composer, false);
+    assert_eq!(blank(&editor), 3);
+}

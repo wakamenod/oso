@@ -68,6 +68,10 @@ impl Editor {
         }
         if moved && rows > 0 && !cursors_stay {
             self.reach_native_end(index);
+            // At the end under the composer's float, its last row shows above it (ADR 0308).
+            if self.end_room(index) > 0 {
+                self.follow_window(index);
+            }
         }
         moved
     }

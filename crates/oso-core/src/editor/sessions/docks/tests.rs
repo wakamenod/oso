@@ -379,7 +379,7 @@ fn native(rows: usize, columns: usize) -> (Editor, BufferId, BufferId) {
     (editor, host, input)
 }
 
-/// The rows of the host, the strip and the composer, whether the composer is padded, and whether the
+/// The rows of the host, the strip and the composer, whether the composer floats, and whether the
 /// host shows its footer.
 fn heights(editor: &Editor, host: BufferId) -> (usize, usize, usize, bool, bool) {
     let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
@@ -389,13 +389,14 @@ fn heights(editor: &Editor, host: BufferId) -> (usize, usize, usize, bool, bool)
         rows(editor, carrier),
         rows(editor, strip),
         rows(editor, composer),
-        editor.frame().padding(composer).is_some(),
+        editor.frame().floated(composer).is_some(),
         editor.frame().footer(carrier).is_some(),
     )
 }
 
-/// A host of each number of rows, at 20 columns as at 80: the footer is given up first, then the
-/// padding, then the strip, and the composer's text last.
+/// A host of each number of rows, at 20 columns as at 80: the composer floats over the host's
+/// text and takes none of its rows while the host keeps 4 above it; the strip and the footer are
+/// given what is left, the footer last; a host too short for the float hides it alone.
 #[test]
 fn a_hosts_rows_go_by_their_order_at_any_width() {
     for columns in [20, 80] {
@@ -408,32 +409,32 @@ fn a_hosts_rows_go_by_their_order_at_any_width() {
             });
             heights(&editor, host)
         };
-        assert_eq!(at(28), (23, 1, 1, true, true));
-        assert_eq!(at(7), (2, 1, 1, true, true));
-        assert_eq!(at(6), (2, 1, 1, true, false));
-        assert_eq!(at(5), (3, 1, 1, false, false));
-        assert_eq!(at(4), (2, 1, 1, false, false));
-        assert_eq!(at(3), (2, 0, 1, false, false));
+        assert_eq!(at(28), (26, 1, 1, true, true));
+        assert_eq!(at(9), (7, 1, 1, true, true));
+        assert_eq!(at(8), (7, 1, 1, true, false));
+        assert_eq!(at(7), (7, 0, 1, true, false));
+        assert_eq!(at(6), (4, 1, 0, false, true));
+        assert_eq!(at(3), (2, 1, 0, false, false));
         assert_eq!(at(2), (2, 0, 0, false, false));
         assert_eq!(at(1), (1, 0, 0, false, false));
         assert_eq!(
             at(28),
-            (23, 1, 1, true, true),
+            (26, 1, 1, true, true),
             "a frame that grows gives them back"
         );
     }
 }
 
-/// A draft's rows come before what is around them, and its padding is none of its ten.
+/// A draft's rows come first, up to ten, while the host keeps 4 rows above them and the float's
+/// edges; the strip and the footer have what is left.
 #[test]
-fn a_tall_draft_takes_the_paddings_rows_only_where_there_are_no_others() {
+fn a_tall_draft_takes_its_rows_before_the_strip_and_the_footer() {
     for (whole, expected) in [
-        (28, (14, 1, 10, true, true)),
-        (16, (2, 1, 10, true, true)),
-        (15, (2, 1, 10, true, false)),
-        (14, (3, 1, 10, false, false)),
-        (12, (2, 0, 10, false, false)),
-        (6, (2, 0, 4, false, false)),
+        (28, (26, 1, 10, true, true)),
+        (16, (16, 0, 10, true, false)),
+        (12, (12, 0, 6, true, false)),
+        (7, (7, 0, 1, true, false)),
+        (6, (4, 1, 0, false, true)),
     ] {
         let (mut editor, host, input) = native(whole + 2, 20);
         let typed = "word ".repeat(200);
@@ -442,17 +443,58 @@ fn a_tall_draft_takes_the_paddings_rows_only_where_there_are_no_others() {
     }
 }
 
-/// The padding is the composer's alone: no other buffer docked in its place, and no other dock, has it.
+/// The float is the composer's alone: no other buffer docked in its place, and no other dock,
+/// floats; they take their rows from the host.
 #[test]
-fn only_a_composer_is_padded() {
+fn only_a_composer_floats() {
     let (mut editor, host, _) = native(30, 80);
     let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
     let strip = editor.dock_window(host, DockSlot::Strip).unwrap();
-    assert_eq!(editor.frame().padding(strip), None);
+    assert_eq!(editor.frame().floated(strip), None);
     let other = editor.add_buffer(Buffer::from_text("other", ""));
     editor.set_dock(host, DockSlot::Composer, Some(other));
     assert_eq!(editor.dock_window(host, DockSlot::Composer), Some(composer));
     assert_eq!(rows(&editor, composer), 1);
-    assert_eq!(editor.frame().padding(composer), None);
+    assert_eq!(editor.frame().floated(composer), None);
+    assert_eq!(rows(&editor, editor.window().id()), 30 - 2 - 3);
     assert!(editor.frame().footer(editor.window().id()).is_some());
+}
+
+/// A composer the person hides keeps its text, selections and view, and is laid out nowhere;
+/// selected, it gives the selection to its host; shown again, it is where it was (ADR 0308).
+#[test]
+fn a_hidden_composer_keeps_its_place_and_comes_back_to_it() {
+    let mut editor = Editor::default();
+    editor.set_frame_size(FrameSize {
+        rows: 30,
+        columns: 80,
+    });
+    let host = editor.add_native_session_buffer("*claude: s*");
+    editor.show(host);
+    let input = editor.add_internal_buffer("*compose: s*".to_owned(), Mode::Composer);
+    editor.set_internal_text(input, "one\ntwo");
+    editor.set_dock(host, DockSlot::Composer, Some(input));
+    let carrier = editor.window().id();
+    let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+    editor.select_window(composer);
+    editor.current_mut().0.selections.move_primary(2);
+    let host_rows = rows(&editor, carrier);
+    editor.set_dock_hidden(host, DockSlot::Composer, true);
+    assert_eq!(editor.window().id(), carrier, "back to the transcript");
+    assert!(editor.regions(composer).is_none());
+    assert_eq!(editor.frame().floated(composer), None);
+    assert_eq!(rows(&editor, carrier), host_rows, "it took none of them");
+    assert!(editor.dock_hidden(host, DockSlot::Composer));
+    // Nor does `C-x o` reach it.
+    editor.other_window(1);
+    assert_eq!(editor.window().id(), carrier);
+    editor.set_dock_hidden(host, DockSlot::Composer, false);
+    assert!(!editor.dock_hidden(host, DockSlot::Composer));
+    assert!(editor.frame().floated(composer).is_some());
+    editor.select_window(composer);
+    assert_eq!(editor.current().0.selections.primary().cursor, 2);
+    assert_eq!(editor.current().1.text().to_string(), "one\ntwo");
+    // Hiding a slot that holds nothing does nothing.
+    editor.set_dock_hidden(host, DockSlot::Strip, true);
+    assert!(!editor.dock_hidden(host, DockSlot::Strip));
 }

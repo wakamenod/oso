@@ -649,7 +649,9 @@ fn composer_docked(state: &Value) -> bool {
         && windows.iter().any(|host| {
             host["docked"].is_null()
                 && host["buffer"] == composer["docked"]["host"]
-                && at(host, "column") == at(composer, "column")
+                // Its float a cell in from its host's side, its text a cell further (ADR 0308).
+                && at(host, "column") < at(composer, "column")
+                && at(composer, "column") < at(host, "column") + at(host, "columns")
                 && at(host, "row") <= row
                 && row + rows <= at(host, "row") + at(host, "rows")
         })

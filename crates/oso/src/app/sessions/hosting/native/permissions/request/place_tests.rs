@@ -78,8 +78,9 @@ fn the_line_stands_where_the_composer_was_and_the_composer_is_kept() {
     assert!(!given(&s.editor, &s.native));
     give(&mut s.editor, s.transcript, s.line, s.composer);
     assert!(given(&s.editor, &s.native));
-    // Its row, and the rows around it: the line stands right over the footer's or the modeline.
-    assert_eq!(bottom(&s), (rows + 3, row + 3));
+    // The composer's float took none of the transcript's rows, and the line stands where it was,
+    // right over the footer's or the modeline (ADR 0308).
+    assert_eq!(bottom(&s), (rows, row));
     assert_eq!(s.rows(DockSlot::Composer), None);
     assert!(s.editor.buffer(s.composer).is_some());
     take(&mut s.editor, s.transcript, s.line, s.composer);
@@ -158,21 +159,19 @@ fn a_text_put_in_meanwhile_is_kept() {
     assert_eq!(s.rows(DockSlot::Composer), Some(1));
 }
 
-/// A window too short for the line and the composer shows the line alone.
+/// A window too short for the line and the composer's float shows the line alone: the float hides
+/// first (ADR 0308).
 #[test]
 fn a_short_window_shows_the_line_in_the_composers_place() {
     let mut s = setup(8, 3);
     let shown = |s: &Setup| carrier(&s.editor, s.transcript, DockSlot::Card).is_some();
-    let rows = (4..14).find(|rows| {
+    let composer = |s: &Setup| carrier(&s.editor, s.transcript, DockSlot::Composer).is_some();
+    let rows = (4..20).find(|rows| {
         s.editor.set_frame_size(FrameSize {
             rows: *rows,
             columns: 60,
         });
-        let both = shown(&s);
-        give(&mut s.editor, s.transcript, s.line, s.composer);
-        let alone = shown(&s);
-        take(&mut s.editor, s.transcript, s.line, s.composer);
-        alone && !both
+        shown(&s) && !composer(&s)
     });
     assert!(rows.is_some());
 

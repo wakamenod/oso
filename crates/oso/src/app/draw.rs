@@ -685,7 +685,8 @@ mod tests {
     }
 
     /// A docked composer (ADR 0170) is drawn as a window inside its host's rect: its text over
-    /// the float's face, its mark in its gutter, and no modeline of its own.
+    /// its float's panel, with no background of its own (ADR 0308), its mark in its gutter, and no
+    /// modeline of its own.
     #[test]
     fn a_docked_composer_is_drawn_inside_its_host_with_no_modeline() {
         let (editor, docked) = composer("hi");
@@ -700,7 +701,7 @@ mod tests {
                     .find(|pane| pane.id == tiled::pane_id(docked, tiled::Part::Text))
                     .unwrap();
                 assert_eq!(text.region, regions.text);
-                assert_eq!(text.background, Some(Face::Float));
+                assert_eq!(text.background, None);
                 let gutter = panes
                     .iter()
                     .find(|pane| pane.id == tiled::pane_id(docked, tiled::Part::Gutter))
@@ -960,11 +961,12 @@ mod tests {
         let (mut editor, docked) = composer("");
         let forms = ["Write · a b · c", "Write · a b", "Write"];
         let mut at = |columns: usize| {
-            // The mark's two cells and the cursor's come before it.
-            let columns = columns + 3;
+            // The mark's two cells and the cursor's come before it, and the float's two on each
+            // side: a cell in from the window, and a cell in from its edge (ADR 0308).
+            let columns = columns + 7;
             editor.set_frame_size(FrameSize { rows: 24, columns });
             let (region, _, spans) = placeholder(&editor, docked, forms).unwrap();
-            assert_eq!(region.columns, columns - 3);
+            assert_eq!(region.columns, columns - 7);
             spans[0].0.clone()
         };
         assert_eq!(at(15), "Write · a b · c");
@@ -1013,7 +1015,7 @@ mod tests {
         let (mut editor, docked) = composer("");
         let hint = ["Write · a b", "Write", "W"];
         let mut at = |columns: usize, text: &str| {
-            let columns = columns + 3;
+            let columns = columns + 7;
             editor.set_frame_size(FrameSize { rows: 24, columns });
             let shown = placeholder_with(&editor, docked, (hint, Some(text))).unwrap();
             let spans = shown.2.iter().map(|span| &span.0[..]);

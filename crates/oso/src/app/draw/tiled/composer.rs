@@ -1,69 +1,98 @@
-//! A native session's composer as its window is drawn (ADR 0170): the rules above and below it, each
-//! along the middle of a row of its own, half a row from its text, or, where its window has no such
-//! rows, in its own rows, over its gutter and its text.
+//! A native session's composer as its window is drawn (ADR 0170, ADR 0308): a float over the bottom
+//! of its transcript's text, in the one frame every float has (ADR 0299), filled as a prompt is,
+//! its text and gutter over that panel.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
-//! - A rule is the composer's alone, so that it shows where a text to send is written: a card, the
-//!   strip, a request's line and any other buffer docked in the composer's place have none.
+//! - The float is the composer's alone, so that it shows where a text to send is written: a card,
+//!   the strip, a request's line and any other buffer docked in the composer's place are carved
+//!   rows of their host, and draw as they did.
+//! - Its layers are under every other float's and over its host's panes and its card's edge: it is
+//!   part of its host's window, on its host's grid (ADR 0298), and a prompt, a view or a toast goes
+//!   over it.
 
 use oso_core::buffer::Mode;
 use oso_core::editor::Editor;
+use oso_core::frame::CellRect;
 use oso_core::window::{DockSlot, WindowId};
-use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneRows, Rules};
+use oso_render::{Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneRows, Panel, Rules};
 
 use super::{Part, pane_id};
-use crate::app::draw::card::dock_face;
 
-/// The lines along a composer's edges, in the prompt's dim colour, as its placeholder is.
-const RULES: Rules = Rules {
-    above: Some(Face::Prompt),
-    below: Some(Face::Prompt),
-};
+/// The composer's panel: over its host's panes and its card's edge, under every other float.
+pub(super) const PANEL: Layer = Layer(Layer::EDGE.0 + 1);
+
+/// The composer's text and gutter, over its panel.
+pub(super) const TEXT: Layer = Layer(PANEL.0 + 1);
+
+/// What goes over the composer's text: its placeholder.
+pub(super) const OVER_TEXT: Layer = Layer(TEXT.0 + 1);
 
 /// Whether window `id` is a composer's. A question's answer, once one is written in the composer's
-/// place (ADR 0182, R2), is to have its rules and padding, which the editor's docks give by the same
-/// test, and not its keys, which the footer asks for: the two are then apart.
+/// place (ADR 0182, R2), is carved from its host, which the editor's docks decide by the same test,
+/// and not its keys, which the footer asks for: the two are then apart.
 pub(super) fn is_composer(editor: &Editor, id: WindowId) -> bool {
     (editor.window_by_id(id))
         .filter(|window| matches!(window.docked(), Some((_, DockSlot::Composer))))
         .is_some_and(|window| editor.shown(window).mode() == Mode::Composer)
 }
 
-/// The rules in window `id`'s own rows: a composer's that has no rows around its text, else none.
-pub(super) fn rules_of(editor: &Editor, id: WindowId) -> Rules {
-    match editor.frame().padding(id) {
-        None if is_composer(editor, id) => RULES,
-        _ => Rules::NONE,
+/// The cells of the float window `id` lies in, if it floats (ADR 0308).
+pub(super) fn float_of(editor: &Editor, id: WindowId) -> Option<CellRect> {
+    editor.frame().floated(id)
+}
+
+/// The layer of window `id`'s text, gutter and placeholder: over its panel if it floats, else as
+/// a tiled window's, its placeholder just over its text.
+pub(super) fn layers_of(editor: &Editor, id: WindowId) -> [Layer; 2] {
+    match float_of(editor, id) {
+        Some(_) => [TEXT, OVER_TEXT],
+        None => [Layer::TILED, Layer(Layer::TILED.0 + 1)],
     }
 }
 
-/// Pushes the rules of docked window `id` that are in rows of their own, around its text: the text's
-/// background beyond them, and its own within.
-pub(super) fn rule_panes(editor: &Editor, id: WindowId, list: &mut Vec<Pane<'_>>) {
-    let Some([above, below]) = editor.frame().padding(id) else {
+/// Pushes the panel of docked window `id`, if it floats: the float's frame around its cells, in the
+/// prompt's fill, its shadow reaching into its host's gutter and text.
+pub(super) fn panel_pane(editor: &Editor, id: WindowId, list: &mut Vec<Pane<'_>>) {
+    let Some(cells) = float_of(editor, id) else {
         return;
     };
-    let rule = |region, part, [above, below]: [Face; 2]| Pane {
-        id: pane_id(id, part),
-        region,
-        layer: Layer::TILED,
+    // Its host's gutter and text: what it is about, its anchor (ADR 0315).
+    let host = (editor.frame().windows().iter())
+        .filter(|(_, regions)| {
+            let area = regions.area();
+            area.column < cells.column
+                && cells.column + cells.columns < area.column + area.columns
+                && area.row <= cells.row
+                && cells.row + cells.rows <= area.row + area.rows
+        })
+        .map(|(_, regions)| regions.area())
+        .next()
+        .unwrap_or(cells);
+    list.push(Pane {
+        id: pane_id(id, Part::Float),
+        region: host,
+        layer: PANEL,
         origin: None,
         background: None,
-        panel: None,
+        panel: Some(Panel {
+            cells,
+            field: None,
+            field_room: cells,
+            keys: &[],
+            selected: None,
+            marked: None,
+            // A place to write in, as a prompt's answer is (ADR 0308, Q2).
+            fill: FloatFill::Prompt,
+            edge: Face::FloatEdge,
+            chips: &[],
+        }),
         bands: Bands::NONE,
         rules: Rules::NONE,
         rows: PaneRows::Grid,
-        content: PaneContent::Rule {
-            ink: Face::Prompt,
-            above,
-            below,
-        },
+        content: PaneContent::Lines(&[]),
         dim: 0.0,
-    };
-    let within = dock_face(editor, id).unwrap_or(Face::Float);
-    list.push(rule(above, Part::RuleAbove, [Face::Text, within]));
-    list.push(rule(below, Part::RuleBelow, [within, Face::Text]));
+    });
 }
 
 #[cfg(test)]

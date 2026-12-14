@@ -134,7 +134,7 @@ pub struct FrameLayout {
     docks_hidden: Vec<WindowId>,
     /// Each docked window laid out, with its host, top to bottom.
     docked_in: Vec<(WindowId, WindowId)>,
-    /// The rows docked windows have around their text, and the footers under them (ADR 0170).
+    /// The floating docked windows' cells (ADR 0308), and the footers under docks (ADR 0170).
     around: docks::Around,
     /// Where each tiled window's status row goes, kept through layouts (ADR 0300).
     line: WindowLine,
@@ -250,23 +250,24 @@ impl FrameLayout {
         self.line = line;
     }
 
-    /// The window and part of it the cell at `row` and `column` is in, or `None` in the echo
-    /// area and past the frame. The wheel picks its window through it (ADR 0112), and clicks
-    /// and drags will select and resize through it.
+    /// The window and part of it at `row` and `column`, a floating docked window's first (ADR 0308),
+    /// or `None` in the echo area and past the frame. The wheel and clicks go by it (ADR 0112).
     pub(crate) fn hit(&self, row: usize, column: usize) -> Option<Hit> {
-        self.windows.iter().find_map(|(window, regions)| {
-            let part = [
-                (Part::Text, Some(regions.text)),
-                (Part::Gutter, Some(regions.gutter)),
-                (Part::Header, Some(regions.header)),
-                (Part::Divider, regions.divider),
-            ]
-            .into_iter()
-            .find_map(|(part, rect)| rect.filter(|r| r.contains(row, column)).map(|_| part))
-            .or_else(|| self.around_docks(*window, row, column))?;
-            Some(Hit {
-                window: *window,
-                part,
+        self.float_hit(row, column).or_else(|| {
+            self.windows.iter().find_map(|(window, regions)| {
+                let part = [
+                    (Part::Text, Some(regions.text)),
+                    (Part::Gutter, Some(regions.gutter)),
+                    (Part::Header, Some(regions.header)),
+                    (Part::Divider, regions.divider),
+                ]
+                .into_iter()
+                .find_map(|(part, rect)| rect.filter(|r| r.contains(row, column)).map(|_| part))
+                .or_else(|| self.in_footer(*window, row, column).then_some(Part::Footer))?;
+                Some(Hit {
+                    window: *window,
+                    part,
+                })
             })
         })
     }

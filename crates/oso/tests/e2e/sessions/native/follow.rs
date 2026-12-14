@@ -159,7 +159,11 @@ fn a_send_beside_a_reader_moves_the_carrier_alone_and_point_keeps_its_queued_mes
     let carrier = transcript_windows(&state)
         .into_iter()
         .find(|window| {
-            window["area"]["column"] == selected_composer(&state).unwrap()["area"]["column"]
+            // The composer floats inside its carrier's columns (ADR 0308).
+            let at = |window: &Value| window["area"]["column"].as_u64().unwrap_or(0);
+            let width = window["area"]["columns"].as_u64().unwrap_or(0);
+            let composer = at(selected_composer(&state).unwrap());
+            at(window) < composer && composer < at(window) + width
         })
         .expect("the carrier")["id"]
         .clone();

@@ -55,7 +55,7 @@ use looks::sprites;
 pub(in crate::app) use modeline::{statuses_into, tiled_status};
 
 pub(super) use behind::Behind;
-use composer::{rule_panes, rules_of};
+use composer::{layers_of, panel_pane};
 use header::StatusRow;
 pub(super) use ids::{Part, pane_id};
 use labels::{label_runs, labels_of};
@@ -342,33 +342,32 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
     // modeline is active, which is a selected dock's host (ADR 0170).
     let selected = editor.window().id();
     // A docked window's text is drawn over the float's face, as a prompt's answer is, so that
-    // the composer reads as a place to type.
-    let ruled = |(id, rules), region, background, content| Pane {
+    // a card or the strip reads apart from the transcript; the composer's over its float's panel.
+    let layered = |(id, layer), region, background, content| Pane {
         id,
         region,
-        layer: Layer::TILED,
+        layer,
         origin: None,
         background,
         panel: None,
         bands: Bands::NONE,
-        rules,
+        rules: Rules::NONE,
         rows: PaneRows::Grid,
         content,
         dim: 0.0,
     };
     let pane =
-        |id, region, background, content| ruled((id, Rules::NONE), region, background, content);
+        |id, region, background, content| layered((id, Layer::TILED), region, background, content);
     let shown = || windows.iter().zip(drawn.cells).enumerate();
     // The docked windows of this frame, found once (ADR 0170).
     let docked: Vec<WindowId> = (editor.windows())
         .filter(|window| window.docked().is_some())
         .map(oso_core::window::Window::id)
         .collect();
-    let docked_face = |id: WindowId| super::card::dock_face(editor, id);
-    let rules = |id: WindowId| match docked.contains(&id) {
-        true => rules_of(editor, id),
-        false => Rules::NONE,
-    };
+    // A floating composer's text is on its panel's fill, with no background of its own.
+    let floats = |id: WindowId| composer::float_of(editor, id).is_some();
+    let docked_face = |id: WindowId| super::card::dock_face(editor, id).filter(|_| !floats(id));
+    let layer = |id: WindowId| layers_of(editor, id);
     // The selected window's text last, or the text of the one beneath the prompts.
     let tiled = editor.tiled().0.id();
     for last in [false, true] {
@@ -381,8 +380,8 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
                 let regions = &drawn_regions(editor, *id, regions);
                 let content = text(editor, (*id, *id == selected), cells, drawn, labels);
                 let background = docked_face(*id);
-                let its = (pane_id(*id, Part::Text), rules(*id));
-                list.push(ruled(its, regions.text, background, content));
+                let its = (pane_id(*id, Part::Text), layer(*id)[0]);
+                list.push(layered(its, regions.text, background, content));
             }
         }
     }
@@ -390,12 +389,12 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
     // An empty composer is one row, its placeholder's.
     let hints = rows.iter().zip(lines);
     let hints = hints.filter(|(row, _)| !docked_behind(editor, row.0));
-    list.extend(hints.map(|(row, line)| placeholder::pane(row, line, rules(row.0))));
+    list.extend(hints.map(|(row, line)| placeholder::pane(row, line, layer(row.0)[1])));
     gutter_panes(editor, drawn, &docked, list);
-    // What is around the docks (ADR 0170), but those of the window `C-x b` previews behind.
+    // The composer's float (ADR 0308), but that of the window `C-x b` previews behind.
     (docked.iter())
         .filter(|id| !docked_behind(editor, **id))
-        .for_each(|id| rule_panes(editor, *id, list));
+        .for_each(|id| panel_pane(editor, *id, list));
     let (rows, lines) = drawn.footers;
     footer::panes(rows, lines, list);
     // A docked window has no modeline: its host's is under it (ADR 0170).
@@ -430,23 +429,20 @@ fn gutter_panes<'a>(
     list: &mut Vec<Pane<'a>>,
 ) {
     // Each row where the window's screen places its text's row (ADR 0246).
-    let pane = |(id, rules), (region, screen), background, content| Pane {
+    let pane = |(id, layer), (region, screen), background, content| Pane {
         id,
         region,
-        layer: Layer::TILED,
+        layer,
         origin: None,
         background,
         panel: None,
         bands: Bands::NONE,
-        rules,
+        rules: Rules::NONE,
         rows: PaneRows::Screen(screen),
         content,
         dim: 0.0,
     };
-    let rules = |id: WindowId| match docked.contains(&id) {
-        true => rules_of(editor, id),
-        false => Rules::NONE,
-    };
+    let layer = |id: WindowId| layers_of(editor, id)[0];
     let mut at = 0;
     for ((id, regions), cells) in editor.frame().windows().iter().zip(drawn.cells) {
         let rows = cells.gutter.rows().count();
@@ -460,15 +456,16 @@ fn gutter_panes<'a>(
         let (signs, numbers) = numbers::split_gutter(regions.gutter, !cells.signs.is_empty());
         if let Some(signs) = signs {
             let content = PaneContent::Signs(&cells.signs);
-            let its = (pane_id(*id, Part::Signs), Rules::NONE);
+            let its = (pane_id(*id, Part::Signs), layer(*id));
             list.push(pane(its, (signs, &cells.screen), None, content));
         }
-        // No band: the current line's number marks the line there. A composer's is on its text's
-        // background.
+        // No band: the current line's number marks the line there. A composer's is on its float's
+        // panel, or on its text's background while it is carved.
         let content = PaneContent::Lines(gutter);
-        let its = (pane_id(*id, Part::Gutter), rules(*id));
+        let its = (pane_id(*id, Part::Gutter), layer(*id));
         let composer = docked.contains(id) && composer::is_composer(editor, *id);
-        let background = super::card::dock_face(editor, *id).filter(|_| composer);
+        let floats = composer::float_of(editor, *id).is_some();
+        let background = super::card::dock_face(editor, *id).filter(|_| composer && !floats);
         list.push(pane(its, (numbers, &cells.screen), background, content));
     }
 }

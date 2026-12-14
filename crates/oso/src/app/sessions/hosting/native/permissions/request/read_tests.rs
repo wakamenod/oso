@@ -305,10 +305,10 @@ fn in_view(setup: &Setup) -> Option<(usize, usize)> {
     Some((first, view.rows.last()?.end))
 }
 
-/// As point goes to the line and the composer gives it its place, the transcript grows by the
-/// composer's row and the two around it, and shrinks by them as the composer has it back: what was
-/// read stays read, the rows in view are at the window's end or at the block's head as they were, and
-/// a block that fits is still read whole, its last row in view.
+/// As point goes to the line and the composer gives it its place, the rows its float covered show,
+/// and are covered again as the composer has it back (ADR 0308): what was read stays read, the
+/// rows in view are at the window's end or at the block's head as they were, and a block that fits
+/// is still read whole, its last row in view.
 #[test]
 fn what_was_read_stays_read_as_the_line_takes_the_composers_place_and_gives_it_back() {
     let long: String = (0..60).map(|n| format!("echo {n}\n")).collect();
@@ -338,7 +338,7 @@ fn what_was_read_stays_read_as_the_line_takes_the_composers_place_and_gives_it_b
 
         setup.select(DockSlot::Card);
         place::give(&mut setup.editor, setup.transcript, line, composer);
-        assert_eq!(rows(&setup), before + 3);
+        assert_eq!(rows(&setup), before, "the float took none of them");
         assert_eq!(setup.reading.lines(), read, "nothing is forgotten");
         let now = in_view(&setup).unwrap();
         match head {

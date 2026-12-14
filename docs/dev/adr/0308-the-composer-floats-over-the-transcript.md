@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): Q1 (b), reversing ADR
   0170's choice of a dock over a float; Q2 to Q5 (a); Q6 (b); Q7 to Q10 (a). The public-API
-  signature is approved when the implementing PR reaches it.
+  signature is approved when the implementing PR reaches it. PR 1 as built (2026-12-15), below.
 - Date: 2026-12-13
 
 ## Context
@@ -266,3 +266,44 @@ rule colour is the edge's colour (Q3). 0304 Q1 and 0305 Q1 are answered by this 
 - **A float that is not a window,** as prompts are: it would lose what ADR 0170 gives the
   composer as a window (search, the mark, selection, `C-x o`).
 - **`ESC` to hide,** as romacs: `ESC` is Meta's prefix in oso's keymaps.
+
+## As built
+
+### PR 1: the layout and the frame (2026-12-15)
+
+Built on ADR 0315's float scheme, as its step 10 says. The orchestrator chose, on the author's
+delegation (2026-12-15), each as recommended: ADR 0304's state words are left to 0304's own
+work, so the top edge has none yet; the float's motion waits for ADR 0299's PR 4; and the
+width below. What differs from the decision above, or says more:
+
+- **The anchor:** the composer is a card (⑥) of the window that carries it. Its anchor is that
+  window's gutter and text, under its header and above the rows the strip, the card or request
+  line and the footer are carved from. The float is the anchor less a cell on each side, and its
+  gutter and text a cell in from its side edges, so the text is 4 cells narrower than the
+  anchor, its gutter among them.
+- **A short host:** the float's rows are given first, while the host keeps 4 text rows above it
+  and the carved docks their least. With fewer, the float alone hides, and the modeline says
+  `docked hidden`, as ADR 0170 has it; the carved docks and the footer stay. A hidden float is
+  laid out nowhere and keeps its size and view.
+- **The footer** stays under the carved docks while the float is hidden, by a short host or by
+  the person, where the host has a row for it.
+- **A card that grows** (ADR 0180) leaves the transcript 4 rows above the float, the float's
+  rows (3 while a short host hides it), the footer's row and the rows the strip wants. The
+  float leaves the host no spare rows, so without the strip's the card's room changed by a row
+  at each draw.
+- **Following:** while a window is at its transcript's end, it follows with as many blank rows
+  under the last as the float is high, or one for the pill of a composer hidden with a draft
+  (PR 4 draws it). The end is put in place again as the float grows, shrinks, comes or goes.
+  The wheel that reaches the end follows again at once.
+- **What a request's reading counts** (ADR 0182, "Reading"): only the rows above the float, as
+  it covers the rest. This is stricter than before.
+- **Layers:** the float's panel, its text and gutter, and its placeholder are on three layers
+  of their own, over the host's panes and its card's edge (ADR 0298) and under every other
+  float. They are drawn on the host's grid.
+- **Agents:** the composer stays left out of the state. Its float lies over its host's text,
+  which an agent may read, so the agent's picture paints the float over, a cell past it on each
+  side, whatever it shows.
+- **Public API:** `FrameLayout::floated(docked) -> Option<CellRect>` (the float's cells, its
+  edges among them), `Editor::set_dock_hidden(host, slot, hidden)` and
+  `Editor::dock_hidden(host, slot) -> bool`. `FrameLayout::padding` goes, as no docked window
+  has padding now. A layout field, not a new `DockSlot`.
