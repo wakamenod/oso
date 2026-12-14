@@ -73,6 +73,7 @@ impl App {
         self.age_sessions();
         self.note_pane_focus();
         self.note_placeholder();
+        self.note_says();
         // A load, a reload or a key may have given the line count another digit (ADR 0097).
         self.editor.fit_gutter();
         // What this frame shows of a request, from the state it is built of (ADR 0182).

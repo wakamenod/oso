@@ -114,6 +114,11 @@ impl Footer {
     }
 
     /// Its parts in `columns` cells, with `key` after the mode while the mode can be switched there.
+    /// The kind of its mode.
+    pub fn tone(&self) -> Tone {
+        self.tone
+    }
+
     pub fn parts<'a>(&'a self, columns: usize, key: &'a str) -> Parts<'a> {
         let strayed = if self.strayed { STRAYED } else { "" };
         let then = match () {

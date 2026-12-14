@@ -20,7 +20,7 @@ mod watch;
 mod worktrees;
 pub(super) use conversations::conversations;
 pub(super) use hosting::{
-    CarriedNative, Hosting, NativeSessions, Placeholder, RequestWaits, with_transcripts_shown,
+    CarriedNative, Hosting, NativeSessions, Placeholder, RequestWaits, Says, with_transcripts_shown,
 };
 pub(crate) use hosting::{Probed, PromptHistoryEvent, RemoteLooked, VisitDone};
 pub(super) use spaces::Orchestrator;

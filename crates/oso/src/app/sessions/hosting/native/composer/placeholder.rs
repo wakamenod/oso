@@ -8,8 +8,10 @@
 use oso_core::buffer::BufferId;
 
 use super::super::NativeSessions;
+use super::says::send_keys;
 use crate::app::App;
 use crate::dispatch::Dispatcher;
+use crate::sessions::native::sends::SendKeys;
 
 /// What oso says in an empty composer's placeholder, with the keys it names.
 #[derive(Debug)]
@@ -21,6 +23,10 @@ pub(in crate::app) struct Placeholder {
     pub(in crate::app) takes: String,
     /// What follows the permission mode in the session's footer.
     pub(in crate::app) cycles: String,
+    /// The keys that say what the send key does (ADR 0305).
+    pub(super) keys: SendKeys,
+    /// The key back to the transcript.
+    pub(super) back: String,
 }
 
 impl NativeSessions {
@@ -35,9 +41,13 @@ impl NativeSessions {
         native.composing.suggestion.as_deref()
     }
 
-    /// Forgets the keys the placeholder names, as the user's keys or menus changed.
+    /// Forgets the keys the placeholder names, as the user's keys or menus changed, and what
+    /// the composers say with them.
     pub(in crate::app) fn forget_placeholder(&mut self) {
         self.placeholder = None;
+        for native in self.map.values_mut() {
+            native.composing.says = None;
+        }
     }
 }
 
@@ -64,6 +74,8 @@ fn texts(dispatcher: &Dispatcher) -> Placeholder {
         usual: [format!("{sends} · {back} transcript"), sends, what],
         takes: format!("   ({take} takes it)"),
         cycles: format!(" ({cycle} to cycle)"),
+        keys: send_keys(|name| dispatcher.where_is_in_composer(name)),
+        back,
     }
 }
 
@@ -81,6 +93,8 @@ impl NativeSessions {
                 usual: usual.map(str::to_owned),
                 takes: takes.to_owned(),
                 cycles: " (S-TAB to cycle)".to_owned(),
+                keys: SendKeys::default(),
+                back: String::new(),
             }),
             ..Self::default()
         };

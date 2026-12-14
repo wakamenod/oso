@@ -1,0 +1,193 @@
+//! Tests of what the composer says its send key does (ADR 0305, ADR 0308): that it is what the
+//! send then does, and its mark and words.
+//!
+//! Must not depend on: the UI, threads or the stream.
+
+use super::super::queue::{MAX_QUEUED, Queue, Refusal, Run, Sent, Turn};
+use super::{MarkKind, Outcome, Piece, SendKeys, outcome, text_of, words};
+
+fn turn(busy: bool, run: Run) -> Turn {
+    Turn {
+        busy,
+        run,
+        leaving: false,
+    }
+}
+
+/// A queue with `waiting` messages, the first of them edited if `editing`.
+fn queue(waiting: usize, editing: bool) -> Queue {
+    let mut queue = Queue::default();
+    for index in 0..waiting {
+        queue.send(format!("m{index}"), turn(true, Run::Running));
+    }
+    if editing {
+        let first = queue.waiting().next().unwrap().id;
+        queue.edit(first);
+    }
+    queue
+}
+
+fn keys() -> SendKeys {
+    SendKeys {
+        send: Some("C-c C-c".to_owned()),
+        prefix: Some("C-u".to_owned()),
+        cancel: Some("C-c C-k".to_owned()),
+    }
+}
+
+/// Each part's text.
+fn said(outcome: Outcome, secret: bool, keys: &SendKeys) -> Vec<String> {
+    words(outcome, secret, keys)
+        .iter()
+        .map(|part| text_of(part))
+        .collect()
+}
+
+/// What the mark and the words say is what the send then does, in every state of the queue and
+/// the session.
+#[test]
+fn the_outcome_is_what_the_send_does() {
+    for waiting in [0, 1, 2, MAX_QUEUED] {
+        for editing in [false, true] {
+            if editing && waiting == 0 {
+                continue;
+            }
+            for busy in [false, true] {
+                for run in [Run::Starting, Run::Running, Run::Ended] {
+                    for leaving in [false, true] {
+                        let at = Turn { busy, run, leaving };
+                        let mut queue = queue(waiting, editing);
+                        let said = outcome(&queue, at);
+                        let did = queue.send("text".to_owned(), at);
+                        let case = format!("{waiting} {editing} {busy} {run:?} {leaving}");
+                        let agrees = match said {
+                            Outcome::Sends => matches!(did, Sent::Now(_)),
+                            Outcome::PutsBack => did == Sent::PutBack,
+                            Outcome::Full => did == Sent::Refused(Refusal::Full),
+                            Outcome::QueuesForTurn(behind) => {
+                                run == Run::Running && did == Sent::Queued(behind + 1)
+                            }
+                            Outcome::QueuesUntilStarts => {
+                                run == Run::Starting && did == Sent::Queued(waiting + 1)
+                            }
+                            Outcome::QueuesUntilRuns => {
+                                run == Run::Ended && did == Sent::Queued(waiting + 1)
+                            }
+                        };
+                        assert!(agrees, "{case}: said {said:?}, did {did:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn each_outcome_has_its_mark() {
+    let marks = [
+        (Outcome::Sends, "›", MarkKind::Sends),
+        (Outcome::QueuesForTurn(0), "⏸", MarkKind::Queues),
+        (Outcome::QueuesUntilStarts, "⏸", MarkKind::Queues),
+        (Outcome::QueuesUntilRuns, "⏸", MarkKind::Queues),
+        (Outcome::Full, "⏸", MarkKind::Queues),
+        (Outcome::PutsBack, "✎", MarkKind::PutsBack),
+    ];
+    for (outcome, mark, kind) in marks {
+        assert_eq!((outcome.mark(), outcome.mark_kind()), (mark, kind));
+        assert_eq!(oso_core::minibuffer::cells_of(mark), 1, "{mark}");
+    }
+}
+
+#[test]
+fn the_words_say_each_outcome_with_its_keys() {
+    let keys = keys();
+    let cases: [(Outcome, &[&str]); 7] = [
+        (Outcome::Sends, &["C-c C-c sends"]),
+        (
+            Outcome::QueuesForTurn(0),
+            &[
+                "C-c C-c queues for the turn's end",
+                "C-u C-c C-c interrupts",
+            ],
+        ),
+        (
+            Outcome::QueuesForTurn(2),
+            &["C-c C-c queues behind 2", "C-u C-c C-c interrupts"],
+        ),
+        (
+            Outcome::QueuesUntilStarts,
+            &["C-c C-c queues until it starts"],
+        ),
+        (
+            Outcome::QueuesUntilRuns,
+            &["C-c C-c queues until it runs again"],
+        ),
+        (
+            Outcome::PutsBack,
+            &["C-c C-c puts it back", "C-c C-k leaves it as it was"],
+        ),
+        (Outcome::Full, &["queue full"]),
+    ];
+    for (outcome, says) in cases {
+        assert_eq!(said(outcome, false, &keys), says, "{outcome:?}");
+    }
+    // The keys in the key face, the words in the prompt's, the warnings apart.
+    let first = &words(Outcome::Sends, false, &keys)[0];
+    assert_eq!(
+        *first,
+        [
+            Piece::Key("C-c C-c".to_owned()),
+            Piece::Words(" sends".to_owned())
+        ]
+    );
+    assert_eq!(
+        words(Outcome::Full, false, &keys),
+        [[Piece::Warning("queue full")]]
+    );
+}
+
+/// A secret composer sends nothing, whatever the session does, and says so; its mark stays the
+/// outcome's.
+#[test]
+fn a_secret_composer_says_it_sends_nothing() {
+    for outcome in [Outcome::Sends, Outcome::QueuesForTurn(1), Outcome::Full] {
+        let parts = words(outcome, true, &keys());
+        assert_eq!(parts.len(), 1);
+        assert_eq!(text_of(&parts[0]), "C-c C-c sends nothing: secret");
+        assert_eq!(parts[0].last(), Some(&Piece::Warning("secret")));
+    }
+}
+
+/// A rebound key is named as bound; an unbound one leaves its part out, and with the send key
+/// unbound nothing is said but that the queue is full.
+#[test]
+fn the_keys_are_named_as_bound_and_an_unbound_ones_part_is_left_out() {
+    let rebound = SendKeys {
+        send: Some("C-RET".to_owned()),
+        prefix: Some("C-x u".to_owned()),
+        cancel: None,
+    };
+    assert_eq!(
+        said(Outcome::QueuesForTurn(0), false, &rebound),
+        ["C-RET queues for the turn's end", "C-x u C-RET interrupts"]
+    );
+    assert_eq!(
+        said(Outcome::PutsBack, false, &rebound),
+        ["C-RET puts it back"]
+    );
+    let no_prefix = SendKeys {
+        prefix: None,
+        ..keys()
+    };
+    assert_eq!(
+        said(Outcome::QueuesForTurn(0), false, &no_prefix),
+        ["C-c C-c queues for the turn's end"]
+    );
+    let unbound = SendKeys {
+        send: None,
+        ..keys()
+    };
+    assert!(said(Outcome::Sends, false, &unbound).is_empty());
+    assert!(said(Outcome::Sends, true, &unbound).is_empty());
+    assert_eq!(said(Outcome::Full, false, &unbound), ["queue full"]);
+}

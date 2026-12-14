@@ -53,6 +53,15 @@ fn face(tone: Tone) -> Face {
     }
 }
 
+/// The face of a composer's float's edge in a mode of kind `tone` (ADR 0305): the mode's, but
+/// for a quiet one, whose float keeps the edge every float has.
+pub(in crate::app::draw) fn edge_face(tone: Tone) -> Face {
+    match tone {
+        Tone::Quiet => Face::FloatEdge,
+        tone => face(tone),
+    }
+}
+
 /// The footers of a frame, as `natives` has them said, in `room`'s allocation. A row with nothing to
 /// say, as of a session that is gone, is blank.
 pub(in crate::app::draw) fn rows<'a>(

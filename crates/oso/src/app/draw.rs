@@ -31,6 +31,8 @@ mod around;
 mod capture;
 mod card;
 mod chip;
+#[cfg(feature = "dev")]
+mod dev;
 mod echo;
 mod edges;
 mod float;
@@ -46,6 +48,8 @@ mod thumbs;
 mod tiled;
 mod toast;
 mod transcript;
+#[cfg(feature = "dev")]
+pub(super) use dev::footer_said;
 
 pub(super) use capture::NotCaptured;
 pub(super) use images::{ImageDrawn, ImageShows};
@@ -198,7 +202,10 @@ pub(super) fn with_frame<R>(
     let feet = tiled::footer::rows(editor, natives, &mut room.feet);
     let foot_lines = tiled::footer::lines(&feet, &mut room.feet);
     let windows = editor.frame().windows();
-    let spans = tiled::spans_of(windows, statuses, &cells.windows, &empty, &mut room);
+    let mut spans = tiled::spans_of(windows, statuses, &cells.windows, &empty, &mut room);
+    tiled::composer::said::mark(editor, natives, &cells.windows, &mut spans.1);
+    let said = tiled::composer::said::rows(editor, natives);
+    let said_lines = tiled::composer::said::lines(&said);
     let rows = tiled::rows_of(&spans.0, &spans.1, &mut room);
     let mut grid_rows: Vec<GridRow<'_>> = reuse(std::mem::take(&mut cells.grid_rows));
     let mut grids = std::mem::take(&mut cells.grids);
@@ -214,6 +221,7 @@ pub(super) fn with_frame<R>(
         statuses,
         placeholders: (&hints, &hint_lines),
         footers: (&feet, &foot_lines),
+        said: (&said, &said_lines),
         natives,
         looks: cells.looks,
     };
@@ -336,12 +344,6 @@ fn floats_beneath_prompt<'a>(
             float::buffer_float_panes(editor, shown, (&beneath.icons, copy_float), list);
         },
     );
-}
-
-/// What a frame's first footer says, for the dev socket (ADR 0170).
-#[cfg(feature = "dev")]
-pub(super) fn footer_said(editor: &Editor, natives: &NativeSessions) -> Option<String> {
-    tiled::footer::said(editor, natives)
 }
 
 /// The rows the floats over the windows show into `cells`: a prompt's preview with the matches
@@ -543,7 +545,7 @@ impl App {
                 #[cfg(feature = "dev")]
                 if view.render_state.presented_frames() > presented {
                     let times = view.render_state.last_frame_times();
-                    (self.timings).frame_spans(frame_spans((frame, rendering), times));
+                    (self.timings).frame_spans(dev::frame_spans((frame, rendering), times));
                     let complete = redraw == Redraw::NotNeeded;
                     let withheld = self.editor.shows_secret();
                     self.timings.session_marks(self.watch.needs_input());
@@ -583,30 +585,6 @@ fn take_theme(view: &mut View, editor: &Editor, terminals: &super::terminals::Ho
         None => debug_assert!(false, "the renderer has no theme named {name}"),
     }
     super::terminals::retheme(&terminals.map, &terminals.palettes, editor.drawn_theme());
-}
-
-/// Where a frame that started at `started` and was handed to the renderer at `rendering` spent
-/// its time, and what the renderer did for it, as `times` says (dev builds only).
-#[cfg(feature = "dev")]
-fn frame_spans(
-    (started, rendering): (Instant, Instant),
-    times: oso_render::FrameTimes,
-) -> crate::dev::FrameSpans {
-    crate::dev::FrameSpans {
-        started,
-        rendering,
-        prepared: times.prepared,
-        acquired: times.acquired,
-        presented: times.presented,
-        work: crate::dev::FrameWork {
-            scene: times.scene,
-            rows_shaped: times.rows_shaped,
-            rows_reused: times.rows_reused,
-            rows_restored: times.rows_restored,
-            glyphs: times.glyphs_rasterized,
-            bytes: times.bytes_uploaded,
-        },
-    }
 }
 
 #[cfg(test)]

@@ -76,6 +76,7 @@ pub mod remote;
 pub mod render;
 pub mod request;
 pub mod rows;
+pub mod sends;
 pub mod shown;
 pub mod side;
 pub mod slash;

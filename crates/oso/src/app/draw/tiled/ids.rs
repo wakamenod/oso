@@ -21,6 +21,8 @@ pub(in crate::app::draw) enum Part {
     Placeholder = 5,
     /// A composer's float, its panel around its text (ADR 0308).
     Float = 6,
+    /// What its send key does, on its float's bottom edge (ADR 0305).
+    Said = 7,
     /// A session's footer, and the model at its right edge.
     Footer = 8,
     Model = 9,
