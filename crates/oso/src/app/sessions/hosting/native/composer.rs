@@ -24,8 +24,10 @@ mod past;
 mod placeholder;
 mod queue_log;
 mod queued;
+mod says;
 
 pub(in crate::app) use placeholder::Placeholder;
+pub(in crate::app) use says::Says;
 
 use oso_core::buffer::{BufferId, Mode, Replacement};
 use oso_core::editor::{Editor, NativeAction};
@@ -34,7 +36,6 @@ use oso_core::window::{DockSlot, WindowId};
 use super::NativeSessions;
 use super::carrier::carrier;
 use super::interrupting::Interrupted;
-use super::note::NativeState;
 use crate::app::App;
 use crate::app::sessions::withheld_draft;
 use crate::sessions::native::queue::{MAX_MESSAGE, Queue, Refusal, Run, Sent, Turn};
@@ -67,6 +68,8 @@ pub(super) struct Composing {
     held: Option<held::Held>,
     /// What the log last said of the queue at debug, so that it says it once a change.
     logged: Option<queue_log::Seen>,
+    /// What it says its send key does (ADR 0305), as the last frame had it.
+    says: Option<says::Says>,
 }
 
 impl Composing {
@@ -243,14 +246,9 @@ impl App {
     /// Where native session `key` is, for the queue's rules.
     pub(super) fn turn(&self, key: SessionKey) -> Option<Turn> {
         let native = self.hosting.natives.map.get(&key)?;
-        let run = match (&native.stream, native.state) {
-            (Some(_), _) => Run::Running,
-            (None, NativeState::Starting) => Run::Starting,
-            (None, _) => Run::Ended,
-        };
         Some(Turn {
             busy: native.composing.busy,
-            run,
+            run: says::run_of(native),
             // A restart under way sends nothing queued (part 4b). An exit or a restart that only
             // waits for the sessions does: its turn holds the wait again, where the exit would
             // lose the message and the restart refuse it (amended 2026-11-29).

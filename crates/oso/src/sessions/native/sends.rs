@@ -1,0 +1,169 @@
+//! What the composer's send key does now, said before it is pressed (ADR 0305, ADR 0308): the
+//! mark on the composer's first row and the words on its float's bottom edge, both from
+//! [`outcome`], so that they cannot disagree. These are the outcomes oso has today; steering
+//! (ADR 0303) and a request that takes the composer's text come with rows of their own.
+//!
+//! Must not depend on: the UI, threads or the stream. The caller says where the session is and
+//! which keys are bound.
+//!
+//! - The order is the send's own: a secret composer sends nothing, an edit is put back, an idle
+//!   session is written to, a full queue takes nothing, and else the text is queued.
+//! - The mark says what the key does with the text whatever it is, so a secret composer has the
+//!   mark it would have, and only its words say that it sends nothing.
+
+use super::queue::{MAX_QUEUED, Queue, Run, Turn};
+
+/// What `C-c C-c` does with the composer's text now, as [`Queue::send`] will decide it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    /// Writes it to the session, which is idle.
+    Sends,
+    /// Queues it for the end of the turn under way, behind this many of the person's messages.
+    QueuesForTurn(usize),
+    /// Queues it until the session's process has started.
+    QueuesUntilStarts,
+    /// Queues it until the session runs again.
+    QueuesUntilRuns,
+    /// Puts the queued message being edited back in its place.
+    PutsBack,
+    /// Takes nothing: the queue is full.
+    Full,
+}
+
+/// What `C-c C-c` does with the composer's text now, the session's queue being `queue` and
+/// `turn` where the session is.
+pub fn outcome(queue: &Queue, turn: Turn) -> Outcome {
+    if queue.editing().is_some() {
+        return Outcome::PutsBack;
+    }
+    if turn.run == Run::Running && !turn.busy {
+        return Outcome::Sends;
+    }
+    let waiting = queue.waiting().len();
+    if waiting >= MAX_QUEUED {
+        return Outcome::Full;
+    }
+    match turn.run {
+        Run::Running => Outcome::QueuesForTurn(waiting),
+        Run::Starting => Outcome::QueuesUntilStarts,
+        Run::Ended => Outcome::QueuesUntilRuns,
+    }
+}
+
+/// The kind of a send's mark, which the drawing gives its face.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkKind {
+    Sends,
+    Queues,
+    PutsBack,
+}
+
+impl Outcome {
+    /// The mark on the composer's first row (ADR 0308, Q4), one cell wide.
+    pub fn mark(self) -> &'static str {
+        match self.mark_kind() {
+            MarkKind::Sends => "›",
+            MarkKind::Queues => "⏸",
+            MarkKind::PutsBack => "✎",
+        }
+    }
+
+    /// The kind of its mark.
+    pub fn mark_kind(self) -> MarkKind {
+        match self {
+            Self::Sends => MarkKind::Sends,
+            Self::PutsBack => MarkKind::PutsBack,
+            Self::QueuesForTurn(_)
+            | Self::QueuesUntilStarts
+            | Self::QueuesUntilRuns
+            | Self::Full => MarkKind::Queues,
+        }
+    }
+}
+
+/// The keys the words name, as they are bound in the composer now: `None` for one unbound, whose
+/// part is left out.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SendKeys {
+    /// `native-composer-send`'s.
+    pub send: Option<String>,
+    /// `universal-argument`'s, which the prefixed send is written with.
+    pub prefix: Option<String>,
+    /// `native-composer-cancel`'s.
+    pub cancel: Option<String>,
+}
+
+/// A piece of what the edge says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Piece {
+    /// A key, in the key face.
+    Key(String),
+    /// Words, in the prompt's face.
+    Words(String),
+    /// Words that warn: the send will take nothing.
+    Warning(&'static str),
+}
+
+/// A part of what the edge says: the first always shows, the others while there is room.
+pub type Part = Vec<Piece>;
+
+/// What the composer's float's bottom edge says `C-c C-c` does (ADR 0305), with `keys`, for
+/// `outcome` and a composer that is `secret` or not. Nothing when the send key is unbound and
+/// the queue is not full.
+pub fn words(outcome: Outcome, secret: bool, keys: &SendKeys) -> Vec<Part> {
+    if outcome == Outcome::Full && !secret {
+        return vec![vec![Piece::Warning("queue full")]];
+    }
+    let Some(send) = keys.send.as_deref() else {
+        return Vec::new();
+    };
+    let says = |words: &str| vec![Piece::Key(send.to_owned()), Piece::Words(words.to_owned())];
+    if secret {
+        let mut part = says(" sends nothing: ");
+        part.push(Piece::Warning("secret"));
+        return vec![part];
+    }
+    let interrupts = keys.prefix.as_deref().map(|prefix| {
+        let key = format!("{prefix} {send}");
+        vec![Piece::Key(key), Piece::Words(" interrupts".to_owned())]
+    });
+    let mut parts = match outcome {
+        Outcome::Sends => vec![says(" sends")],
+        Outcome::QueuesForTurn(0) => vec![says(" queues for the turn's end")],
+        Outcome::QueuesForTurn(behind) => vec![says(&format!(" queues behind {behind}"))],
+        Outcome::QueuesUntilStarts => vec![says(" queues until it starts")],
+        Outcome::QueuesUntilRuns => vec![says(" queues until it runs again")],
+        Outcome::PutsBack => {
+            let leaves = keys.cancel.as_deref().map(|cancel| {
+                vec![
+                    Piece::Key(cancel.to_owned()),
+                    Piece::Words(" leaves it as it was".to_owned()),
+                ]
+            });
+            return [Some(says(" puts it back")), leaves]
+                .into_iter()
+                .flatten()
+                .collect();
+        }
+        // Said above.
+        Outcome::Full => Vec::new(),
+    };
+    if let (Outcome::QueuesForTurn(_), Some(interrupts)) = (outcome, interrupts) {
+        parts.push(interrupts);
+    }
+    parts
+}
+
+/// The text of `part`, as one string.
+pub fn text_of(part: &[Piece]) -> String {
+    part.iter()
+        .map(|piece| match piece {
+            Piece::Key(text) | Piece::Words(text) => text.as_str(),
+            Piece::Warning(text) => text,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+#[path = "sends/tests.rs"]
+mod tests;

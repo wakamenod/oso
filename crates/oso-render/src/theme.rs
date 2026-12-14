@@ -1658,6 +1658,23 @@ pub(crate) mod tests {
         }
     }
 
+    /// What the composer's float says its send key does reads on the prompt's fill: its words
+    /// that warn at 4.5:1, as labels, and the send's mark on its first row at 3:1, as marks
+    /// (ADR 0305, ADR 0308). Its keys and dim words are checked on every fill above.
+    #[test]
+    fn the_composers_warnings_and_marks_read_on_its_fill() {
+        for theme in &themes() {
+            let name = theme.name();
+            let paper = theme.float_fill(FloatFill::Prompt);
+            let ratio = contrast(over(theme.foreground(Face::Warning), paper), paper);
+            assert!(ratio >= 4.5, "{name}: a warning {ratio:.2}");
+            for face in [Face::Float, Face::Prompt, Face::DiagnosticInfo] {
+                let ratio = contrast(over(theme.foreground(face), paper), paper);
+                assert!(ratio >= 3.0, "{name}: the mark in {face:?} {ratio:.2}");
+            }
+        }
+    }
+
     /// A toast's text reads on its panel, and an error toast's mark and edge stand out on it
     /// (ADR 0301): the text at 4.5:1, the mark and the edge at 3:1, as marks.
     #[test]

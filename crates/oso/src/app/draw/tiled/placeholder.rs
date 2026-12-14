@@ -50,7 +50,11 @@ pub(in crate::app::draw) fn rows<'a>(
         let windows = editor.frame().windows();
         rows.extend(windows.iter().zip(cells).filter_map(|(place, cells)| {
             let (composer, region) = shown(editor, (place.0, &place.1), &cells.screen)?;
-            let texts = texts(says, natives.suggested(composer), region.columns)?;
+            // Its first part says what the send key does now (ADR 0305).
+            let usual = natives
+                .says_of(composer)
+                .map_or(&says.usual, |own| &own.usual);
+            let texts = texts((says, usual), natives.suggested(composer), region.columns)?;
             // Dim on the float's background, which a composer has.
             let span = |text| Span {
                 text,
@@ -106,10 +110,10 @@ fn shown(
 }
 
 /// The texts of a placeholder in `columns` cells: what is `suggested`, cut with `…` for the key
-/// after it, which is whole; with none, or with no room for both, the longest of oso's forms
+/// after it, which is whole; with none, or with no room for both, the longest of `usual`
 /// that fits, else the shortest, cut by its pane.
 fn texts<'a>(
-    says: &'a Placeholder,
+    (says, usual): (&'a Placeholder, &'a [String; 3]),
     suggested: Option<&'a str>,
     columns: usize,
 ) -> Option<[&'a str; 3]> {
@@ -121,8 +125,8 @@ fn texts<'a>(
             return Some([kept, cut, takes]);
         }
     }
-    let fits = says.usual.iter().find(|text| cells_of(text) <= columns);
-    (fits.or(says.usual.last())).map(|text| [text.as_str(), "", ""])
+    let fits = usual.iter().find(|text| cells_of(text) <= columns);
+    (fits.or(usual.last())).map(|text| [text.as_str(), "", ""])
 }
 
 /// The pane of a placeholder over its window's text, `line` its spans, in `layer`, just over its

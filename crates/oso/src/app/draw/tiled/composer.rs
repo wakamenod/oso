@@ -15,9 +15,11 @@ use oso_core::buffer::Mode;
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::{DockSlot, WindowId};
-use oso_render::{Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneRows, Panel, Rules};
+use oso_render::{Bands, FloatFill, Layer, Pane, PaneContent, PaneRows, Panel, Rules};
 
-use super::{Part, pane_id};
+use super::{Drawn, Part, pane_id};
+
+pub(in crate::app::draw) mod said;
 
 /// The composer's panel: over its host's panes and its card's edge, under every other float.
 pub(super) const PANEL: Layer = Layer(Layer::EDGE.0 + 1);
@@ -52,8 +54,14 @@ pub(super) fn layers_of(editor: &Editor, id: WindowId) -> [Layer; 2] {
 }
 
 /// Pushes the panel of docked window `id`, if it floats: the float's frame around its cells, in the
-/// prompt's fill, its shadow reaching into its host's gutter and text.
-pub(super) fn panel_pane(editor: &Editor, id: WindowId, list: &mut Vec<Pane<'_>>) {
+/// prompt's fill, its shadow reaching into its host's gutter and text, its edge in its mode's
+/// colour; and the words on its edge, as `drawn` has them.
+pub(super) fn panel_pane<'a>(
+    editor: &Editor,
+    drawn: &Drawn<'a>,
+    id: WindowId,
+    list: &mut Vec<Pane<'a>>,
+) {
     let Some(cells) = float_of(editor, id) else {
         return;
     };
@@ -84,8 +92,8 @@ pub(super) fn panel_pane(editor: &Editor, id: WindowId, list: &mut Vec<Pane<'_>>
             marked: None,
             // A place to write in, as a prompt's answer is (ADR 0308, Q2).
             fill: FloatFill::Prompt,
-            edge: Face::FloatEdge,
-            chips: &[],
+            edge: said::edge_face(editor, drawn.natives, id),
+            chips: said::chips(drawn.said.0, id),
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,
@@ -93,6 +101,7 @@ pub(super) fn panel_pane(editor: &Editor, id: WindowId, list: &mut Vec<Pane<'_>>
         content: PaneContent::Lines(&[]),
         dim: 0.0,
     });
+    said::pane(drawn.said, id, list);
 }
 
 #[cfg(test)]
