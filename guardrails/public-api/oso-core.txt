@@ -4929,8 +4929,10 @@ pub fn oso_core::editor::Editor::hide_review_files(&mut self, oso_core::editor::
 pub fn oso_core::editor::Editor::review_files(&self, oso_core::editor::ReviewId) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::review_files_rows(&self, oso_core::editor::ReviewId) -> core::option::Option<&oso_core::review::Rows>
 pub fn oso_core::editor::Editor::review_filter(&self, oso_core::editor::ReviewId) -> core::option::Option<&oso_core::review::Filter>
+pub fn oso_core::editor::Editor::review_hidden(&self, oso_core::editor::ReviewId) -> core::option::Option<&oso_core::review::Hidden>
 pub fn oso_core::editor::Editor::set_review_files(&mut self, oso_core::editor::ReviewId, oso_core::load::Reloaded, oso_core::review::Rows, oso_core::syntax::Highlights) -> oso_core::editor::ReviewLeftover
 pub fn oso_core::editor::Editor::set_review_filter(&mut self, oso_core::editor::ReviewId, core::option::Option<oso_core::review::Filter>)
+pub fn oso_core::editor::Editor::set_review_hidden(&mut self, oso_core::editor::ReviewId, oso_core::review::Hidden)
 pub fn oso_core::editor::Editor::show_review_files(&mut self, oso_core::editor::ReviewId, oso_core::window::WindowId) -> core::result::Result<oso_core::window::WindowId, oso_core::editor::NoPair>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::hide_side_window(&mut self) -> bool
@@ -8405,6 +8407,24 @@ pub fn oso_core::review::Filter::eq(&self, &oso_core::review::Filter) -> bool
 impl core::fmt::Debug for oso_core::review::Filter
 pub fn oso_core::review::Filter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::review::Filter
+pub struct oso_core::review::Hidden
+impl oso_core::review::Hidden
+pub fn oso_core::review::Hidden::contains(&self, &[u8]) -> bool
+pub fn oso_core::review::Hidden::is_empty(&self) -> bool
+pub fn oso_core::review::Hidden::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = &[u8]>
+pub fn oso_core::review::Hidden::len(&self) -> usize
+pub fn oso_core::review::Hidden::new(impl core::iter::traits::collect::IntoIterator<Item = alloc::boxed::Box<[u8]>>) -> oso_core::review::Hidden
+pub fn oso_core::review::Hidden::toggle(&mut self, &[u8]) -> core::option::Option<bool>
+impl core::clone::Clone for oso_core::review::Hidden
+pub fn oso_core::review::Hidden::clone(&self) -> oso_core::review::Hidden
+impl core::cmp::Eq for oso_core::review::Hidden
+impl core::cmp::PartialEq for oso_core::review::Hidden
+pub fn oso_core::review::Hidden::eq(&self, &oso_core::review::Hidden) -> bool
+impl core::default::Default for oso_core::review::Hidden
+pub fn oso_core::review::Hidden::default() -> oso_core::review::Hidden
+impl core::fmt::Debug for oso_core::review::Hidden
+pub fn oso_core::review::Hidden::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::review::Hidden
 pub struct oso_core::review::Hunk
 pub oso_core::review::Hunk::added: alloc::vec::Vec<alloc::boxed::Box<[u8]>>
 pub oso_core::review::Hunk::new_start: u32

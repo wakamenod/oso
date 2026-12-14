@@ -1,6 +1,6 @@
-//! Which files a review shows (ADR 0122, step 6b): those every word of its filter matches, by
-//! the path, the path before a rename, or a comment's text; and what the title then says of
-//! the files it hides.
+//! Which files a review shows (ADR 0122, steps 6b and 6c): those every word of its filter
+//! matches, and no `!` word does, by the path, the path before a rename, or a comment's text,
+//! and that the person did not hide by hand; and what the title then says of the files hidden.
 //!
 //! Must not depend on: `app`, the editor or the review's own thread; the view is told the
 //! filter, and only lays out the files it shows.
@@ -10,25 +10,45 @@
 //!   so that whether one hides never tells of words the review does not show.
 //! - Each file keeps its verdict, and what it was judged by: a text built judges again only
 //!   the files whose comments, rename or reading changed, or all once the filter changed.
-//! - Hidden files keep everything the view holds of them, and come back as the filter goes.
+//! - Hidden files keep everything the view holds of them, and come back as the filter goes or
+//!   the person shows them again.
+//! - A file hidden by hand is left out of the review, and listed in the files pane, dimmed, so
+//!   that it can be shown again; one the filter hides is left out of both.
 
-use oso_core::review::{Comment, Filter};
+use oso_core::review::{Comment, Filter, Hidden};
 
 use super::State;
 use super::cards::Cards;
 
-/// The filter, how many times it changed, and how many files it hides in the text built last.
+/// The filter, how many times it changed, the files hidden by hand, and how many files each
+/// hides in the text built last.
 #[derive(Default)]
 pub(super) struct Filtering {
     filter: Option<Filter>,
     generation: u64,
+    /// The files the filter hides, those hidden by hand aside.
     hidden: usize,
+    by_hand: Hidden,
+    /// The files of the review hidden by hand.
+    hand: usize,
 }
 
 impl Filtering {
-    /// Whether a filter hides any file.
-    pub(super) fn on(&self) -> bool {
-        self.filter.is_some()
+    /// Whether the filter hides the file whose verdict is `judged`: the files pane leaves it
+    /// out.
+    pub(super) fn filters(&self, judged: &Judged) -> bool {
+        self.filter.is_some() && judged.hidden
+    }
+
+    /// Whether the person hid the file at `path` by hand: the files pane dims its row.
+    pub(super) fn by_hand(&self, path: &[u8]) -> bool {
+        self.by_hand.contains(path)
+    }
+
+    /// Whether the review leaves out the file at `path`, whose verdict is `judged`: the filter
+    /// hides it, or the person did. O(log of the files hidden by hand).
+    pub(super) fn leaves_out(&self, path: &[u8], judged: &Judged) -> bool {
+        self.filters(judged) || self.by_hand(path)
     }
 }
 
@@ -46,11 +66,6 @@ pub(super) struct Judged {
 }
 
 impl Judged {
-    /// Whether the filter hides the file, while there is a filter.
-    pub(super) fn hidden(&self) -> bool {
-        self.hidden
-    }
-
     /// Whether this verdict was judged by what is the file's now. O(its comments), by address.
     fn holds(&self, generation: u64, old: Option<&[u8]>, by: Option<&[Comment]>) -> bool {
         let same_comments = match by {
@@ -103,38 +118,83 @@ impl State {
         }
     }
 
+    /// Hides the files `hidden` names from the next text on, besides what the filter hides,
+    /// and shows every other file again.
+    pub(super) fn hide(&mut self, hidden: Hidden) {
+        if self.filtering.by_hand != hidden {
+            self.filtering.by_hand = hidden;
+            self.dirty = true;
+        }
+    }
+
     /// Judges which files the filter hides, before a text is built: again only those whose
-    /// verdict no longer holds.
+    /// verdict no longer holds; and counts the files hidden by hand.
     pub(super) fn refilter(&mut self) {
-        let Some(filter) = self.filtering.filter.clone() else {
-            self.filtering.hidden = 0;
-            return;
-        };
-        let by = (&filter, self.filtering.generation);
-        let mut hidden = 0;
+        let filter = self.filtering.filter.clone();
+        let by = filter
+            .as_ref()
+            .map(|filter| (filter, self.filtering.generation));
+        let by_hand = &self.filtering.by_hand;
+        let (mut hidden, mut hand) = (0, 0);
         for (path, file) in &mut self.files {
+            let manual = by_hand.contains(path);
+            hand += usize::from(manual);
+            let Some(by) = by else {
+                continue;
+            };
             let read = file.reading.is_some() || file.pending.is_some();
             let cards = (read && !file.withheld()).then_some(&file.cards);
             let old = file.entry.old_path.as_deref();
-            hidden += usize::from(judge(&mut file.judged, by, path, old, cards));
+            hidden += usize::from(judge(&mut file.judged, by, path, old, cards) && !manual);
         }
         for (path, gone) in &mut self.gone {
-            hidden += usize::from(judge(&mut gone.judged, by, path, None, None));
+            let manual = by_hand.contains(path);
+            hand += usize::from(manual);
+            if let Some(by) = by {
+                hidden += usize::from(judge(&mut gone.judged, by, path, None, None) && !manual);
+            }
         }
         self.filtering.hidden = hidden;
+        self.filtering.hand = hand;
     }
 
-    /// What the title says of the filter: how many of the files it hides, and its words, each
-    /// once and one space apart, so that none stands out of sight.
+    /// What the title says of the files hidden: how many of them the filter hides, with its
+    /// words, each once and one space apart, so that none stands out of sight, and how many
+    /// the person hid by hand. Each file counts once, a file hidden by hand as such.
     pub(super) fn filter_note(&self) -> Option<String> {
-        let filter = self.filtering.filter.as_ref()?;
         let all = self.order.len() + self.gone.len();
+        let (hidden, hand) = (self.filtering.hidden, self.filtering.hand);
+        let Some(filter) = self.filtering.filter.as_ref() else {
+            return (hand > 0).then(|| {
+                format!(
+                    "{hand} of {all} files hidden by hand \u{b7} h in the files pane shows them"
+                )
+            });
+        };
         let words: Vec<&str> = filter.text().split_whitespace().collect();
         let quoted = crate::review::one_line(&words.join(" "), MAX_QUOTED);
-        Some(format!(
-            "{} of {all} files hidden by \"{quoted}\" \u{b7} / to change",
-            self.filtering.hidden
-        ))
+        Some(if hand == 0 {
+            format!("{hidden} of {all} files hidden by \"{quoted}\" \u{b7} / to change")
+        } else {
+            format!(
+                "{} of {all} files hidden: {hidden} by \"{quoted}\", {hand} by hand \u{b7} / to change",
+                hidden + hand
+            )
+        })
+    }
+
+    /// What the files pane's title says: the filter's note while there is a filter, else how
+    /// many files there are and, while any is, how many are hidden by hand.
+    pub(super) fn files_title(&self) -> String {
+        let all = self.order.len() + self.gone.len();
+        match self.filtering.filter {
+            Some(_) => self.filter_note().unwrap_or_default(),
+            None if self.filtering.hand > 0 => format!(
+                "{all} files \u{b7} {} hidden \u{b7} / to filter",
+                self.filtering.hand
+            ),
+            None => format!("{all} files \u{b7} / to filter"),
+        }
     }
 }
 

@@ -1,6 +1,7 @@
-//! A review's files pane and filter through the [`Dispatcher`] (ADR 0122, step 6b): `s` in the
-//! review selects the pane, whose keymap is its own, `q` closes it, and `/` opens holding the
-//! filter, `M-p` giving back an empty prompt and `RET` keeping what it holds.
+//! A review's files pane and filter through the [`Dispatcher`] (ADR 0122, steps 6b and 6c): `s`
+//! in the review selects the pane, whose keymap is its own, `q` closes it, `h` and `H` hide
+//! and show files, and `/` opens holding the filter, `M-p` giving back an empty prompt and
+//! `RET` keeping what it holds.
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
 //! window.
@@ -26,6 +27,29 @@ fn s_selects_the_pane_whose_keys_are_its_own_and_q_closes_it() {
     send(&mut d, &mut editor, "q");
     assert!(editor.review_files(review).is_none());
     assert_eq!(Some(editor.window().buffer()), editor.review_buffer(review));
+}
+
+#[test]
+fn h_hides_the_file_at_point_from_the_pane_and_shift_h_shows_every_file_again() {
+    let (mut editor, project) = in_project(true);
+    let review = with_review(&mut editor, project);
+    let mut d = Dispatcher::new();
+    send(&mut d, &mut editor, "s");
+    // The pane's text, as the view lays it out: a title, then the file `a`.
+    let pane = "1 file \u{b7} / to filter\nM +1 \u{2212}0  a\n";
+    let text = oso_core::load::decode_all(pane.as_bytes(), Default::default())
+        .compared_with(&oso_core::rope::Rope::new());
+    let mut title = oso_core::review::Section::new(Box::default());
+    title.push(oso_core::review::RowKind::Note, 1);
+    let mut file = oso_core::review::Section::new(Box::from(*b"a"));
+    file.push(oso_core::review::RowKind::File, 1);
+    let rows = oso_core::review::Rows::new(vec![title.into(), file.into()]);
+    let highlights = oso_core::syntax::Highlights::new(pane.len());
+    let _ = editor.set_review_files(review, text, rows, highlights);
+    send(&mut d, &mut editor, "n h");
+    assert!(editor.review_hidden(review).unwrap().contains(b"a"));
+    send(&mut d, &mut editor, "H");
+    assert!(editor.review_hidden(review).unwrap().is_empty());
 }
 
 #[test]

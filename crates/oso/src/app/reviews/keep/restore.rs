@@ -51,6 +51,7 @@ impl App {
         self.editor.choose_review_layout(id, view.choice);
         self.editor.fold_agents(id, view.folded);
         self.editor.set_review_filter(id, view.filter.clone());
+        self.editor.set_review_hidden(id, view.hidden.clone());
         if view.files {
             self.show_files_again(id);
         }
@@ -70,6 +71,7 @@ impl App {
             folded: view.folded,
             filter: view.filter,
             files: view.files,
+            hidden: view.hidden,
             checkpoint,
         };
         saving.handed = Some((revision, choices));

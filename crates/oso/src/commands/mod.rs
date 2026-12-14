@@ -590,8 +590,11 @@ mod tests {
         // comments (ADR 0122, step 6).
         "review-forget",
         "review-resume",
-        // What the filter hides is the person's choice of what to read (ADR 0122, step 6b).
+        // What the filter hides is the person's choice of what to read (ADR 0122, step 6b),
+        // and so is what they hide by hand (step 6c).
         "review-filter",
+        "review-files-hide",
+        "review-files-show-all",
         // Picking a mark in a list, which `C-u C-SPC` reaches from the channel (ADR 0088).
         "consult-mark",
         // Picking a line in a list of the buffer's, whose rows are its text (ADR 0154).

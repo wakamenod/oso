@@ -1,12 +1,13 @@
 //! The tests of a review's files pane's text: built only while asked for, a title and a row a
-//! file shown, each with its marks, the filter's hidden files left out, and long paths cut from
-//! the left.
+//! file shown, each with its marks, the filter's hidden files left out, those hidden by hand
+//! dimmed, and long paths cut from the left.
 //!
 //! Must not depend on: `app` or the editor.
 
 use std::sync::Arc;
 
-use oso_core::review::{Anchor, Author, Filter, Review, Side};
+use oso_core::review::{Anchor, Author, Filter, Hidden, Review, Side};
+use oso_core::syntax::Highlight;
 
 use super::cards::tests::{read, snapshot};
 use super::files::cut_left;
@@ -109,6 +110,51 @@ fn the_filter_leaves_its_hidden_files_out_and_says_so() {
             "1 of 2 files hidden by \"new\" \u{b7} / to change",
             "M +2 \u{2212}0  new.rs",
         ]
+    );
+}
+
+#[test]
+fn a_file_hidden_by_hand_stays_dimmed_unless_the_filter_hides_it() {
+    let mut state = view();
+    state.take(Tell::Files(Some(40)));
+    let _ = state.build();
+    state.take(Tell::Hidden(Hidden::new([Box::from(*b"src/a.rs")])));
+    let built = state.build();
+    let (text, rows, highlights) = *built.files.expect("the pane");
+    assert_eq!(
+        lines(&state),
+        [
+            "2 files \u{b7} 1 hidden \u{b7} / to filter",
+            "M +1 \u{2212}1 1\u{b7}1\u{2022} \u{2298}  src/a.rs",
+            "M +2 \u{2212}0  new.rs",
+        ]
+    );
+    // Its row is dimmed whole, its path too; the other's is not.
+    let pane = state.files_pane_text();
+    let row = pane.find("M +1").unwrap();
+    let end = pane[row..].find('\n').unwrap() + row;
+    assert!((row..end).all(|at| highlights.at(at) == Some(Highlight::Outdated)));
+    let other = pane.find("new.rs").unwrap();
+    assert_ne!(highlights.at(other), Some(Highlight::Outdated));
+    assert_eq!(rows.line_of(b"src/a.rs", None), Some(1));
+    drop(text);
+    // The filter hiding it too, it is left out; the title is the filter's.
+    state.take(Tell::Filter(Filter::new("!a.rs")));
+    let _ = state.build();
+    assert_eq!(
+        lines(&state),
+        [
+            "1 of 2 files hidden: 0 by \"!a.rs\", 1 by hand \u{b7} / to change",
+            "M +2 \u{2212}0  new.rs",
+        ]
+    );
+    // Shown again, its marks come back.
+    state.take(Tell::Filter(None));
+    state.take(Tell::Hidden(Hidden::default()));
+    let _ = state.build();
+    assert_eq!(
+        lines(&state)[1],
+        "M +1 \u{2212}1 1\u{b7}1\u{2022} \u{2713}  src/a.rs"
     );
 }
 

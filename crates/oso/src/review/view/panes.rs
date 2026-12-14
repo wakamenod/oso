@@ -434,12 +434,11 @@ impl State {
         let mut pairs = vec![title];
         let mut paths = vec![None];
         let folded = self.folded;
-        let filtered = self.filtering.on();
         for path in &self.order {
             let Some(file) = self.files.get_mut(path) else {
                 continue;
             };
-            if filtered && file.judged.hidden() {
+            if self.filtering.leaves_out(path, &file.judged) {
                 continue;
             }
             let room = self.max_text.saturating_sub(size);
@@ -451,7 +450,7 @@ impl State {
             paths.push(Some(path.clone()));
         }
         for (path, gone) in &mut self.gone {
-            if filtered && gone.judged.hidden() {
+            if self.filtering.leaves_out(path, &gone.judged) {
                 continue;
             }
             let room = self.max_text.saturating_sub(size);

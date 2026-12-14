@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use oso_core::editor::ReviewChoice;
-use oso_core::review::{Filter, Saved, SavedComment, SavedFile, Shape, Side};
+use oso_core::review::{Filter, Hidden, Saved, SavedComment, SavedFile, Shape, Side};
 use serde_json::{Map, Value, json};
 
 use model::{comment_of, comment_value, file_of, file_value, shape_of, shape_value};
@@ -82,6 +82,8 @@ pub(crate) struct SavedView {
     /// The words that say which files it shows, and whether its files pane shows (step 6b).
     pub(crate) filter: Option<Filter>,
     pub(crate) files: bool,
+    /// The files the person hid by hand (step 6c); none in a file saved before.
+    pub(crate) hidden: Hidden,
     /// The review layout's own state as the review was left laid out (ADR 0184); None in a
     /// file saved before, or of a review not laid out.
     pub(crate) layout: Option<SavedLayout>,
@@ -406,6 +408,11 @@ fn view_value(kept: &SavedView) -> Value {
     if let (Some(layout), Some(map)) = (&kept.layout, value.as_object_mut()) {
         map.insert("layout".to_owned(), layout::layout_value(layout));
     }
+    // Written only while a file is hidden, so that a view with none is as it was.
+    if let (false, Some(map)) = (kept.hidden.is_empty(), value.as_object_mut()) {
+        let paths = kept.hidden.iter().map(bytes_value).collect();
+        map.insert("hidden".to_owned(), Value::Array(paths));
+    }
     json!({ "kept": value })
 }
 
@@ -444,12 +451,18 @@ fn view_of(value: &Value) -> Option<SavedView> {
     };
     // One not read is left out alone: the rest of the view stands (ADR 0184).
     let layout = value.get("layout").and_then(layout::layout_of);
+    // As are the files hidden by hand, each path alone, kept to the limits as hiding is.
+    let hidden = match value.get("hidden").and_then(Value::as_array) {
+        Some(paths) => Hidden::new(paths.iter().filter_map(value_bytes)),
+        None => Hidden::default(),
+    };
     Some(SavedView {
         choice,
         folded: value.get("folded")?.as_bool()?,
         place,
         filter,
         files,
+        hidden,
         layout,
     })
 }

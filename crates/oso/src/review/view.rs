@@ -137,6 +137,8 @@ pub(crate) enum Tell {
     Buffer(Box<BufferSide>),
     /// The files to show: those this filter matches, or all (step 6b).
     Filter(Option<oso_core::review::Filter>),
+    /// The files the person hid by hand, besides those the filter hides (step 6c).
+    Hidden(oso_core::review::Hidden),
     /// Whether to build the files pane's text, and how many columns it has.
     Files(Option<usize>),
     /// The unchanged lines of the file at `path` to show too, by its old side's numbers, or
@@ -382,6 +384,7 @@ impl State {
             }
             Tell::Panes(on) => self.show_panes(on),
             Tell::Filter(filter) => self.filter(filter),
+            Tell::Hidden(hidden) => self.hide(hidden),
             Tell::Files(width) => self.show_files(width),
             Tell::Context { path, show } => self.reveal(&path, show),
             Tell::HeldBuffers(held) => self.held_buffers(held),

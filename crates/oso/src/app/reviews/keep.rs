@@ -27,7 +27,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use oso_core::editor::{ReviewChoice, ReviewId};
-use oso_core::review::{Author, Filter, Review};
+use oso_core::review::{Author, Filter, Hidden, Review};
 
 use super::ReviewEvent;
 use super::state::Running;
@@ -103,13 +103,15 @@ pub(super) struct Saving {
 }
 
 /// What a review's view keeps besides its cursor: its layout chosen, agent cards folded, its
-/// filter, and whether its files pane shows (step 6b). A filter's clone is O(1).
+/// filter, whether its files pane shows (step 6b), and the files hidden by hand (step 6c). A
+/// filter's clone is O(1), and so is the hidden files'.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Choices {
     choice: ReviewChoice,
     folded: bool,
     filter: Option<Filter>,
     files: bool,
+    hidden: Hidden,
     /// How often a pull request's last review moved, which is saved when it does (ADR 0167,
     /// step 2).
     checkpoint: u64,
@@ -342,6 +344,7 @@ impl App {
             folded: self.editor.agents_folded(id),
             filter: self.editor.review_filter(id).cloned(),
             files: self.editor.review_files(id).is_some(),
+            hidden: self.editor.review_hidden(id).cloned().unwrap_or_default(),
             checkpoint: 0,
         }
     }
@@ -458,6 +461,7 @@ impl App {
             place: self.review_place(running.id),
             filter: choices.filter,
             files: choices.files,
+            hidden: choices.hidden,
             // The layout in front, else as it was last left laid out (ADR 0184); while the one
             // its file kept waits to go back, that one.
             layout: (self.review_layout_state(running))
@@ -499,6 +503,7 @@ impl App {
                 snapshot.view.folded = choices.folded;
                 snapshot.view.filter.clone_from(&choices.filter);
                 snapshot.view.files = choices.files;
+                snapshot.view.hidden.clone_from(&choices.hidden);
             }
             snapshot.view.place =
                 (running.saving.place_seen.clone()).or_else(|| running.saving.place_handed.clone());

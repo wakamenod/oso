@@ -8,7 +8,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use oso_core::editor::ReviewChoice;
-use oso_core::review::{Anchor, Author, Base, Decision, Filter, Hunk, Review, Saved, Shape, Side};
+use oso_core::review::{
+    Anchor, Author, Base, Decision, Filter, Hidden, Hunk, Review, Saved, Shape, Side,
+};
 
 use super::*;
 
@@ -112,8 +114,9 @@ fn round_trip(review: &Review, max: usize) -> (Vec<u8>, Decoded) {
             line: Some((Side::New, 3)),
             above: Some(7),
         }),
-        filter: Filter::new("src todo"),
+        filter: Filter::new("src todo !test"),
         files: true,
+        hidden: Hidden::new([Box::from(*b"src/b.rs"), Box::from(*b"caf\xe9.txt")]),
         layout: Some(SavedLayout {
             slot_selected: true,
             slot_permille: 437,
@@ -491,6 +494,27 @@ fn a_view_kept_before_the_files_pane_reads_with_no_filter_and_no_pane() {
         "choice": "auto", "folded": false, "place": null, "filter": 3,
     });
     assert!(super::view_of(&wrong).is_none());
+}
+
+#[test]
+fn the_files_hidden_by_hand_come_back_each_alone() {
+    let none = serde_json::json!({ "choice": "auto", "folded": false, "place": null });
+    assert!(super::view_of(&none).unwrap().hidden.is_empty());
+    // None is written while none is hidden.
+    let written = super::view_value(&SavedView::default());
+    assert!(written["kept"].get("hidden").is_none(), "{written}");
+    // A path not read is left out alone, and so is a list that is no list.
+    let kept = serde_json::json!({
+        "choice": "auto", "folded": false, "place": null,
+        "hidden": ["a.rs", 3, "a.rs", {"hex": "zz"}, "b.rs"],
+    });
+    let view = super::view_of(&kept).unwrap();
+    let paths: Vec<&[u8]> = view.hidden.iter().collect();
+    assert_eq!(paths, [b"a.rs".as_slice(), b"b.rs"]);
+    let wrong = serde_json::json!({
+        "choice": "auto", "folded": false, "place": null, "hidden": "a.rs",
+    });
+    assert!(super::view_of(&wrong).unwrap().hidden.is_empty());
 }
 
 #[test]
