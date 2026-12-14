@@ -3069,7 +3069,9 @@ in a closed shadow root, Chrome's find's yellow and its orange for the current o
   out `script`, `style`, `textarea`, `select`, frames and the like, into one string with a line
   break at the start and the end of each block element and between a shadow root's text and
   its host's children, so that a match runs across inline elements (`nee<b>dle</b>`) but not
-  across blocks or into a shadow tree. Frames and closed shadow roots are not searched. A match
+  across blocks or into a shadow tree. Closed shadow roots are not searched, nor frames of
+  another site; a frame of the page's own process is, by a script of its own (ADR 0313, As
+  built, "Find in frames"). A match
   whose element `checkVisibility` says is hidden is not counted. The first call finds where the
   view's text starts (or backward, ends), and every string is found from there, as isearch
   finds from where it began: the current match is the first at or after it, or backward the

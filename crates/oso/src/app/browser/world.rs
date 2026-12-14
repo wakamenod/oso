@@ -98,6 +98,13 @@ impl<S: Copy> Calls<S> {
         self.ask(cef, Request::FrameTree, Step::Frame)
     }
 
+    /// Makes the world anew in the frame `frame`, a child frame of the page's own process, with
+    /// no need of the main frame (ADR 0313, "Find in frames"); `false` if it could not be sent.
+    pub(super) fn make_world_in(&mut self, cef: Option<&Cef>, frame: &str) -> bool {
+        self.context = None;
+        self.ask(cef, Request::CreateWorld { frame }, Step::World)
+    }
+
     /// Sends the feature's `request`, awaiting its answer as `step`; `false` if it could not
     /// be sent.
     pub(super) fn call(&mut self, cef: Option<&Cef>, request: Request<'_>, step: S) -> bool {

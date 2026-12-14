@@ -417,6 +417,8 @@ None of them reads a page into the agent channel.
     (section 10).
   - B4d, "What was refused": the line names the host (section 8).
   - B1d, "the page stays, blank": it is hidden, and its text shows (section 6).
+  - "Find in a page": "Frames and closed shadow roots are not searched" no longer holds for a
+    frame of the page's own process (As built, "Find in frames").
 - **ADR 0298, Q6:** "A page is not dimmed" becomes: a page dims by `D` (section 2), and so
   does its snapshot.
 - **ADR 0301, Part B:** while a page is selected, a message goes on the echo row, not to the
@@ -531,3 +533,30 @@ section 1 fixes.
   ADR.
 - **A tab strip:** pages are buffers (ADR 0206), and `*Pages*` and the address prompt's Open
   pages group cover switching.
+
+## As built
+
+### Find in frames (2026-12-15, through the orchestrator)
+
+Not in the plan above. A find (ADR 0206, "Find in a page") searched only the main frame, so a
+page that shows its content in a frame found nothing. It is built in two steps, the first here:
+
+- **Frames of the page's own process.** `Page.getFrameTree` lists them (at most 16 frames, the
+  main one counted, and 3 deep). Each is searched by the same script in an isolated world of its
+  own (`Page.createIsolatedWorld` on its frame's id), which draws its own marks. Each frame's
+  element is found in its parent (`DOM.getFrameOwner`), resolved in the parent's world and
+  tagged there, so the parent's text keeps a slot where the frame is. The prompt counts all the
+  frames' matches in document order, each frame's where its element is. A step within a frame is
+  that frame's own. A step into another frame clears the current match in the frame before,
+  makes the new one current, and scrolls each frame above so that it shows. `C-g` scrolls every
+  frame back. A page with no child frame is searched as before, with one more call, for its
+  frame tree. A frame that fails or does not answer is left out of the find.
+- **Frames of other sites,** which Chromium runs in processes of their own, are not searched
+  yet. The spike showed that the page's target does not list them in its tree. They are
+  reached through `Target.attachToTarget` sessions, but CEF does not pass a session's answers to
+  `OnDevToolsMethodResult`. Reading them needs `OnDevToolsMessage`, which is new `unsafe` and
+  waits for the author's answer. The find's frames keep how each is reached, so these frames
+  join the same order when that comes.
+- **Public API:** in oso-browser, `devtools::Request::FrameOwner`; in `scripts::Call`,
+  `FindAt`, `FindTag`, `FindShow` and `FindSet`'s `pick`. No new `unsafe`, dependency or file
+  writing.

@@ -2,6 +2,9 @@
 // main frame, which the page's scripts cannot reach. One expression: the find's object, made
 // once per world. The matches are marked by boxes drawn in a closed shadow root over the page,
 // as the link hints' labels are, not by CSS.highlights, whose ranges a page's scripts could read.
+// A page's frames each have a find of their own (ADR 0313, "Find in frames"): oso tags the element
+// of each child frame it searches, and this frame's text keeps a slot where each tagged one is,
+// so that oso puts that frame's matches there.
 (globalThis.osoFind ??= (() => {
   // The most characters of text and text nodes read, nodes looked at, matches kept, and boxes
   // drawn.
@@ -34,6 +37,8 @@
     "h6", "header", "hr", "li", "main", "nav", "ol", "p", "pre", "section", "summary", "table",
     "tbody", "td", "tfoot", "th", "thead", "tr", "ul", "button", "option", "img",
   ]);
+  // The most frames' elements tagged, and slots kept.
+  const MOST_SLOTS = 16;
   const MATCH = "rgba(255, 235, 0, 0.45)";
   const CURRENT = "rgba(255, 140, 0, 0.6)";
 
@@ -43,6 +48,10 @@
   let nodes = [];
   let starts = [];
   let cut = false;
+  // oso's key of each child frame's element it tagged, and where each tagged one is in `text`.
+  let tags = new WeakMap();
+  const owners = new Map();
+  let slots = [];
   let stale = true;
   let observer = null;
   // The strings looked for, as a regexp, and what it matched: [start, end) in `text`.
@@ -69,6 +78,7 @@
     text = "";
     nodes = [];
     starts = [];
+    slots = [];
     cut = false;
     readAt = performance.now();
     const parts = [];
@@ -105,6 +115,13 @@
         continue;
       }
       if (node === host) continue;
+      // A child frame oso searches: its matches go here, and no match runs across it.
+      const key = tags.get(node);
+      if (key !== undefined) {
+        if (slots.length < MOST_SLOTS) slots.push([key, length]);
+        breakNext = true;
+        continue;
+      }
       const name = node.localName;
       if (name && SKIPPED.has(name)) continue;
       const breaks = !name || BREAKS.has(name);
@@ -411,6 +428,8 @@
   function begin(word) {
     end(false);
     nonce = word;
+    tags = new WeakMap();
+    owners.clear();
     origin = -1;
     scrolled = new Map();
     pageScroll = [scrollX, scrollY];
@@ -426,18 +445,39 @@
     watch();
   }
 
-  // The answer of a call, `changed` when the view shows other boxes than after the last.
-  function answer(view) {
+  // How many matches start before `offset`.
+  function before(offset) {
+    let low = 0;
+    let high = matches.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (matches[mid][0] < offset) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  }
+
+  // The answer of a call, `changed` when the view shows other boxes than after the last; with
+  // each tagged frame's slot: its key, how many matches come before it, and whether it is at
+  // or after where the find began.
+  function answer(view, chosen = current) {
     const changed = view !== shown;
     shown = view;
-    return { nonce, count: matches.length, current: current + 1, more, changed };
+    const at = slots.map(([key, offset]) => [key, before(offset), offset >= origin]);
+    const box = current >= 0 ? rectOf(current) : null;
+    return {
+      nonce, count: matches.length, current: current + 1, chosen: chosen + 1, more, changed,
+      slots: at, top: box ? box.top : null,
+    };
   }
 
   // Whether the text is to be read again: it changed, and was not read just now, so a page
   // that changes all the time is read at most every REREAD.
   const due = () => stale && performance.now() - readAt >= REREAD;
 
-  function set(strings, ignoreCase, back, word) {
+  // With `pick`, the match chosen is current and scrolled to; without, none is current, and
+  // oso, which searches the page's frames too, makes one current with `at`.
+  function set(strings, ignoreCase, back, word, pick = true) {
     if (word !== nonce || !host?.isConnected) begin(word);
     backward = back;
     sought = Array.isArray(strings) ? regexp(strings, ignoreCase) : null;
@@ -445,8 +485,13 @@
     if (origin < 0) origin = viewOrigin(backward);
     match();
     choose();
-    reveal();
-    return answer(draw());
+    // Across frames oso goes round the ends itself: the chosen match is only one that way.
+    const ahead = backward ? current >= 0 && matches[current][0] < origin
+      : current >= 0 && matches[current][0] >= origin;
+    const chosen = pick || ahead ? current : -1;
+    if (pick) reveal();
+    else current = -1;
+    return answer(draw(), chosen);
   }
 
   // The page changed since its text was read: it is read again, the current match kept by
@@ -507,5 +552,45 @@
     return {};
   }
 
-  return { set, step, end };
+  // Makes the match `index`, from 1, current and scrolls to it; 0 makes none current.
+  function at(index, word) {
+    if (word !== nonce) return answer(shown);
+    again();
+    current = Number.isInteger(index) && index >= 1 && index <= matches.length ? index - 1 : -1;
+    reveal();
+    return answer(draw());
+  }
+
+  // Tags `el`, a child frame's element, with oso's `key`, for its slot.
+  function tag(el, key, word) {
+    if (word !== nonce || !host?.isConnected) begin(word);
+    if (!(el instanceof Element) || !Number.isInteger(key)) return { nonce };
+    if (!owners.has(key) && owners.size >= MOST_SLOTS) return { nonce };
+    tags.set(el, key);
+    owners.set(key, new WeakRef(el));
+    stale = true;
+    return { nonce, tagged: true };
+  }
+
+  // Scrolls this frame so that the point `y` CSS pixels below the top of the child frame
+  // tagged `key` shows, its current match's top there, as `reveal` scrolls to a match; `end`
+  // scrolls it back. Answers with where that point is now in this frame's view, `top`, for the
+  // frame above.
+  function show(key, y, word) {
+    if (word !== nonce) return answer(shown);
+    const el = owners.get(key)?.deref();
+    let top = null;
+    if (el?.isConnected && Number.isFinite(y)) {
+      let point = el.getBoundingClientRect().top + el.clientTop + y;
+      if (point < 0 || point >= innerHeight) {
+        remember(el);
+        scrollBy(0, point - innerHeight / 2);
+        point = el.getBoundingClientRect().top + el.clientTop + y;
+      }
+      top = point;
+    }
+    return { ...answer(draw()), top };
+  }
+
+  return { set, step, at, tag, show, end };
 })());

@@ -27,7 +27,7 @@ pub const FIND_KEYS: &[(&str, &str)] = &[
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "browser-find",
-        doc: "Find a string in the selected web page as it is typed, as isearch finds one in a buffer.\n\nThe matches are marked, and the page scrolls to the first at or after the top of its view, which is marked apart; the prompt says which it is of how many. Romaji also finds its kana and, with a migemo dictionary, its words, as isearch does with migemo on; case is ignored unless an upper-case letter is typed. C-s goes to the next match and C-r to the one before, or with nothing typed, they find the last string found. RET ends the find there, the match selected, and C-g ends it as the page was, scrolled back. The text inside frames and closed shadow roots is not searched. Not on an agent's page.",
+        doc: "Find a string in the selected web page as it is typed, as isearch finds one in a buffer.\n\nThe matches are marked, and the page scrolls to the first at or after the top of its view, which is marked apart; the prompt says which it is of how many. Romaji also finds its kana and, with a migemo dictionary, its words, as isearch does with migemo on; case is ignored unless an upper-case letter is typed. C-s goes to the next match and C-r to the one before, or with nothing typed, they find the last string found. RET ends the find there, the match selected, and C-g ends it as the page was, scrolled back. A frame of the page's own site is searched too, its matches where it is in the page; a frame of another site and closed shadow roots are not searched yet. Not on an agent's page.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: find,

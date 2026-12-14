@@ -39,6 +39,10 @@ pub enum Request<'a> {
     /// An isolated world in the frame `frame`, which the page's scripts cannot reach
     /// (`Page.createIsolatedWorld`); its answer gives the world's context id.
     CreateWorld { frame: &'a str },
+    /// The element that holds the child frame `frame` in its parent's document, whose answer
+    /// gives its backend node id (`DOM.getFrameOwner`), for a find in a page's frames (ADR
+    /// 0313, "Find in frames").
+    FrameOwner { frame: &'a str },
     /// One of oso's scripts called in the world `context`, its value given back as JSON
     /// (`Runtime.evaluate`); an agent's settle, whose value is a promise, awaited (ADR 0276).
     Evaluate {
@@ -113,6 +117,10 @@ pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> 
         }
         Request::FrameTree => vec![one("Page.getFrameTree", "{}".into())],
         Request::AxTree => vec![one("Accessibility.getFullAXTree", "{}".into())],
+        Request::FrameOwner { frame } => vec![one(
+            "DOM.getFrameOwner",
+            format!(r#"{{"frameId":{}}}"#, crate::scripts::json_string(frame)),
+        )],
         Request::CreateWorld { frame } => vec![one(
             "Page.createIsolatedWorld",
             format!(
@@ -470,6 +478,19 @@ mod tests {
             viewport[0].1.contains(r#""awaitPromise":false"#),
             "{}",
             viewport[0].1
+        );
+    }
+
+    #[test]
+    fn a_frame_s_owner_is_asked_by_its_id_escaped() {
+        let owner = messages(&Request::FrameOwner { frame: "F\"}" }, &mut || 99);
+        assert_eq!(owner.len(), 1);
+        assert!(
+            owner[0]
+                .1
+                .ends_with(r#""method":"DOM.getFrameOwner","params":{"frameId":"F\"}"}}"#),
+            "{}",
+            owner[0].1
         );
     }
 
