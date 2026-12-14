@@ -1,5 +1,6 @@
-//! The process behind a native session's stream: a child this instance started, or one the
-//! instance before it started and handed over at `oso-restart` (ADR 0281).
+//! The process behind a native session's stream: a child this instance started, one the
+//! instance before it started and handed over at `oso-restart` (ADR 0281), or one a host this
+//! instance started runs (ADR 0312, step 3b).
 //!
 //! Must not depend on: the stream's threads; they ask this how to signal it and when it ended.
 //!
@@ -9,6 +10,8 @@
 //!   before each signal, and signals its group only while it leads it. Once its output ends,
 //!   it is looked at every [`EXIT_POLL`] until it has gone; nothing of what is left of its group
 //!   is signalled then, as the group's id can no longer be told from a later one.
+//! - A hosted one is the host's child: the host signals it as asked, says its end with its
+//!   status, and reaps it (`host.rs`).
 
 use std::fs::File;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,6 +32,8 @@ pub(super) enum Process {
     Child(Mutex<Child>),
     #[cfg_attr(not(unix), allow(dead_code, reason = "oso-restart runs on Unix only"))]
     Carried(Carried),
+    #[cfg(unix)]
+    Hosted(super::host::Hosted),
 }
 
 impl Process {
@@ -36,7 +41,17 @@ impl Process {
         match self {
             Self::Child(child) => lock(child).id(),
             Self::Carried(carried) => carried.id(),
+            #[cfg(unix)]
+            Self::Hosted(hosted) => hosted.id(),
         }
+    }
+
+    /// Whether a host runs it.
+    pub(super) fn hosted(&self) -> bool {
+        #[cfg(unix)]
+        return matches!(self, Self::Hosted(_));
+        #[cfg(not(unix))]
+        return false;
     }
 
     /// Interrupts the process alone with `SIGINT`.
@@ -44,6 +59,11 @@ impl Process {
         let _ = match self {
             Self::Child(child) => lock(child).interrupt(),
             Self::Carried(carried) => carried.signal(Signal::Interrupt),
+            #[cfg(unix)]
+            Self::Hosted(hosted) => {
+                hosted.signal(Signal::Interrupt, false);
+                Ok(())
+            }
         };
     }
 
@@ -52,6 +72,11 @@ impl Process {
         let _ = match self {
             Self::Child(child) => lock(child).signal_group(signal),
             Self::Carried(carried) => carried.signal_group(signal),
+            #[cfg(unix)]
+            Self::Hosted(hosted) => {
+                hosted.signal(signal, true);
+                Ok(())
+            }
         };
     }
 
@@ -61,6 +86,8 @@ impl Process {
         match self {
             Self::Child(child) => lock(child).exited().unwrap_or(true),
             Self::Carried(carried) => !matches!(carried.runs(), Ok(true)),
+            #[cfg(unix)]
+            Self::Hosted(hosted) => hosted.exited(),
         }
     }
 
@@ -77,6 +104,9 @@ impl Process {
                     let _ = carried.signal(Signal::Kill);
                 }
             }
+            // The host ends it, as a stop does, then itself (ADR 0312, step 3, question 3).
+            #[cfg(unix)]
+            Self::Hosted(hosted) => hosted.kill(),
         }
     }
 
@@ -97,6 +127,10 @@ impl Process {
         }
         let Self::Child(child) = self else {
             reaped.store(true, Ordering::Release);
+            #[cfg(unix)]
+            if let Self::Hosted(hosted) = self {
+                return hosted.status();
+            }
             return None;
         };
         // What its tools left running goes with it, as a terminal's would with its hang-up.

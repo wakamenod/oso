@@ -10,12 +10,22 @@
 //!   list over many calls and are not kept.
 //! - Each `can_use_tool` line, by its request id, the last [`MAX_ASKS`]: the app carries those
 //!   still open, from which the new instance makes their cards again (section 2).
+//! - On a stream through a host (ADR 0312, step 3b), each line kept by its number in the host's
+//!   log too, which the reader pins there, at most [`KEPT_LINES`] at once.
 
 use std::collections::VecDeque;
+
+use oso_session_host::limits::MAX_PINS;
 
 use crate::carry::native_carried::MAX_ASKS;
 use crate::sessions::native::wire::control::INITIALIZE;
 use crate::sessions::native::wire::{Block, Event, permission};
+
+/// The most lines kept at once: the init, the answer to `initialize`, the to-do call waiting
+/// for its result, the call and result kept, and the asks.
+pub(super) const KEPT_LINES: usize = 5 + MAX_ASKS;
+// A host pins every line kept.
+const _: () = assert!(KEPT_LINES <= MAX_PINS);
 
 /// The CLI's lines the reader kept.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -28,23 +38,64 @@ pub struct Kept {
     pub todo: Option<String>,
     /// The last `TodoWrite` call, by its id, until its result comes.
     call: Option<(String, String)>,
-    /// The last `can_use_tool` lines, by their request ids, the oldest first.
-    asks: VecDeque<(String, String)>,
+    /// The last `can_use_tool` lines, by their request ids, the oldest first, with their
+    /// numbers in a host's log.
+    asks: VecDeque<(String, String, Option<u64>)>,
+    /// The numbers in a host's log of the lines above, on a stream through one.
+    seqs: Seqs,
+}
+
+/// The numbers of the kept lines in a host's log: the lines it pins.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Seqs {
+    init: Option<u64>,
+    control: Option<u64>,
+    /// The call's and its result's.
+    todo: [Option<u64>; 2],
+    call: Option<u64>,
 }
 
 impl Kept {
     /// The line that asked request `id`, if it is one of the last kept.
     pub fn ask(&self, id: &str) -> Option<&str> {
-        (self.asks.iter()).find_map(|(asked, line)| (asked == id).then_some(line.as_str()))
+        (self.asks.iter()).find_map(|(asked, line, _)| (asked == id).then_some(line.as_str()))
     }
 
-    /// Notes `line`, which reads as `event`.
-    pub(super) fn note(&mut self, line: &[u8], event: &Event) {
+    /// The numbers in a host's log of every line kept, at most [`KEPT_LINES`].
+    #[cfg_attr(not(unix), allow(dead_code, reason = "hosts run on Unix only"))]
+    pub(super) fn pins(&self) -> Vec<u64> {
+        let Seqs {
+            init,
+            control,
+            todo: [called, done],
+            call,
+        } = self.seqs;
+        let asks = self.asks.iter().map(|(_, _, seq)| *seq);
+        let mut pins: Vec<u64> = ([init, control, called, done, call].into_iter())
+            .chain(asks)
+            .flatten()
+            .collect();
+        pins.sort_unstable();
+        pins.dedup();
+        pins
+    }
+
+    /// Notes `line`, which reads as `event`, line `seq` of a host's log on a stream through
+    /// one.
+    pub(super) fn note(&mut self, line: &[u8], event: &Event, seq: Option<u64>) {
         let text = || String::from_utf8(line.to_vec()).ok();
         match event {
-            Event::Init(_) => self.init = text().or(self.init.take()),
+            Event::Init(_) => {
+                if let Some(text) = text() {
+                    self.init = Some(text);
+                    self.seqs.init = seq;
+                }
+            }
             Event::Answer(answer) if answer.id == Some(INITIALIZE) => {
-                self.control = text().or(self.control.take());
+                if let Some(text) = text() {
+                    self.control = Some(text);
+                    self.seqs.control = seq;
+                }
             }
             Event::Assistant(assistant) if assistant.parent.is_none() => {
                 let called = assistant.blocks.iter().rev().find_map(|block| match block {
@@ -53,15 +104,16 @@ impl Kept {
                 });
                 if let (Some(id), Some(text)) = (called, text()) {
                     self.call = Some((id.clone(), text));
+                    self.seqs.call = seq;
                 }
             }
             Event::Request(request) => {
                 if let (permission::Request::Asked(asked), Some(text)) = (&**request, text()) {
-                    self.asks.retain(|(id, _)| *id != asked.request_id);
+                    self.asks.retain(|(id, _, _)| *id != asked.request_id);
                     if self.asks.len() == MAX_ASKS {
                         self.asks.pop_front();
                     }
-                    self.asks.push_back((asked.request_id.clone(), text));
+                    self.asks.push_back((asked.request_id.clone(), text, seq));
                 }
             }
             Event::User(user) if user.parent.is_none() && user.todo.is_some() => {
@@ -73,6 +125,7 @@ impl Kept {
                     && let Some((_, call)) = self.call.take()
                 {
                     self.todo = Some(format!("{call}\n{done}"));
+                    self.seqs.todo = [self.seqs.call.take(), seq];
                 }
             }
             _ => {}
@@ -86,7 +139,7 @@ mod tests {
     use crate::sessions::native::wire::parse;
 
     fn note(kept: &mut Kept, line: &str) {
-        kept.note(line.as_bytes(), &parse(line.as_bytes()));
+        kept.note(line.as_bytes(), &parse(line.as_bytes()), None);
     }
 
     /// The reader keeps the last init, the answer to `initialize`, and the last to-do call
@@ -119,6 +172,31 @@ mod tests {
         let ls = r#"{"type":"assistant","message":{"id":"m2","content":[{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"ls"}}]}}"#;
         note(&mut kept, ls);
         assert_eq!(kept.todo, Some(format!("{call}\n{done}")));
+    }
+
+    /// Through a host, each line kept is pinned by its number, and a line replaced is not.
+    #[test]
+    fn the_lines_kept_are_the_ones_pinned() {
+        let mut kept = Kept::default();
+        let at = |kept: &mut Kept, line: &str, seq: u64| {
+            kept.note(line.as_bytes(), &parse(line.as_bytes()), Some(seq));
+        };
+        let init = r#"{"type":"system","subtype":"init","cwd":"/w","session_id":"s","model":"a"}"#;
+        at(&mut kept, init, 1);
+        at(&mut kept, init, 4);
+        let call = r#"{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"t1","name":"TodoWrite","input":{"todos":[]}}]}}"#;
+        at(&mut kept, call, 5);
+        assert_eq!(kept.pins(), [4, 5]);
+        let done = r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]},"tool_use_result":{"oldTodos":[],"newTodos":[]}}"#;
+        at(&mut kept, done, 6);
+        assert_eq!(kept.pins(), [4, 5, 6]);
+        let ask = r#"{"type":"control_request","request_id":"q1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"make"},"tool_use_id":"t9"}}"#;
+        at(&mut kept, ask, 8);
+        assert_eq!(kept.pins(), [4, 5, 6, 8]);
+        // A stream through no host pins nothing.
+        let mut plain = Kept::default();
+        note(&mut plain, init);
+        assert!(plain.pins().is_empty());
     }
 
     /// Each `can_use_tool` line is kept by its request id, the last ones only.

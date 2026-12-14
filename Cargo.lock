@@ -1588,6 +1588,7 @@ dependencies = [
  "oso-lsp",
  "oso-platform",
  "oso-render",
+ "oso-session-host",
  "oso-syntax",
  "oso-term",
  "oso-view",

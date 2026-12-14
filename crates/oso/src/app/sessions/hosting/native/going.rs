@@ -14,7 +14,8 @@
 //! - **The pause.** Each stream writes what waits, then its readers stop after a whole line,
 //!   saying so with what they read past it and the CLI's lines kept; the export waits for
 //!   every one, within its time.
-//! - **The new instance cannot take them** (it did not say `native_pipes`): under
+//! - **The new instance cannot take them** (it did not say `native_pipes`), or one runs through
+//!   its host, which no restart carries yet (ADR 0312, step 3, question 2): under
 //!   `oso-restart`, the export ends them first and the state resumes them (part 4c); under
 //!   `oso dev`'s order, the exit ends them and the state resumes them, as before (section 6,
 //!   amended).
@@ -87,7 +88,12 @@ impl App {
         if carried.is_empty() {
             return Ok(());
         }
-        if !native_pipes {
+        let hosted = (carried.iter()).any(|key| {
+            (self.hosting.natives.map.get(key))
+                .and_then(|native| native.stream.as_ref())
+                .is_some_and(crate::sessions::stream::Stream::hosted)
+        });
+        if !native_pipes || hosted {
             // Under `oso dev`'s order, the exit ends them, and the state resumes them, as
             // before; under `oso-restart`'s, the restart starts again, ending them first.
             return match self.restart_carries_natives() {

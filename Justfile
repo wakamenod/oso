@@ -23,6 +23,10 @@ perf_remote_target := "target/perf-remote"
 # never unify into oso (ADR 0231): oso looks for it next to its own executable. `just dev`'s
 # rebuilds are oso's alone, so a change to the helper needs `just dev` started again.
 view_helper_build := "cargo build --locked --quiet -p oso-view-helper --features oso-view-helper/helper"
+# A native session's host, built beside a dev oso for `OSO_DEV_SESSION_HOST` in a cargo
+# invocation of its own, as the view helper is (ADR 0312, step 3b). `just dev`'s rebuilds are
+# oso's alone, so a change to the host needs `just dev` started again.
+session_host_build := "cargo build --locked --quiet -p oso-session-host"
 # `e2e-remote` builds here, apart from target/debug, which the hook's `just ci` rebuilds
 # without the dev feature, so builds may go on during a run.
 e2e_remote_target := "target/e2e-remote"
@@ -567,12 +571,14 @@ run-verbose *args:
 [positional-arguments]
 run-dev *args:
     {{view_helper_build}}
+    {{session_host_build}}
     RUST_LOG="wgpu=warn,oso=debug" cargo run --locked -p oso --features dev -- "$@"
 
 # Run a dev build and restart it on source changes, keeping its state (ADR 0023)
 [positional-arguments]
 dev *args:
     {{view_helper_build}}
+    {{session_host_build}}
     RUST_LOG="wgpu=warn,oso=info" cargo run --locked -p oso --features dev -- dev "$@"
 
 # Run the release build
@@ -757,6 +763,8 @@ release-safety:
     # The dev hooks that have an instance, or only the ones a restart starts, say no
     # `native_pipes`, and the one that ends a carried `claude -p` in the gap (ADR 0281).
     markers="$markers OSO_DEV_NO_NATIVE_PIPES OSO_DEV_NEXT_NO_NATIVE_PIPES OSO_DEV_CARRIED_ENDED"
+    # The dev hook that starts native sessions through a host until hosts are on (ADR 0312).
+    markers="$markers OSO_DEV_SESSION_HOST"
     # The dev socket's keys and clicks posted to oso's own event queue, through a web page's keys
     # and into its view (ADR 0206).
     markers="$markers post-native-keys post-native-click"

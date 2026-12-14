@@ -7,7 +7,7 @@ use proptest::prelude::*;
 
 use super::{
     Attach, Claude, End, FromHost, Hello, Kind, Line, Refusal, Signal, Spec, StateDir, ToHost,
-    VERSIONS, common_version, read_frame, write_frame,
+    VERSIONS, common_version, read_frame, start_versions, write_frame,
 };
 use crate::limits::{MAX_BLOB, MAX_FRAME};
 
@@ -29,6 +29,7 @@ fn end() -> impl Strategy<Value = End> {
 
 fn to_host() -> impl Strategy<Value = ToHost> {
     let spec = (
+        (any::<u32>(), any::<u32>()),
         small_bytes(),
         proptest::collection::vec(small_bytes(), 0..4),
         proptest::collection::vec(("[A-Z_]{1,8}", small_bytes()), 0..4),
@@ -38,18 +39,21 @@ fn to_host() -> impl Strategy<Value = ToHost> {
         state_dir(),
         small_bytes(),
     )
-        .prop_map(|(program, args, env, cwd, session, oso, state_dir, blob)| {
-            ToHost::Start(Spec {
-                program,
-                args,
-                env,
-                cwd,
-                session,
-                oso,
-                state_dir,
-                blob,
-            })
-        });
+        .prop_map(
+            |(versions, program, args, env, cwd, session, oso, state_dir, blob)| {
+                ToHost::Start(Spec {
+                    versions,
+                    program,
+                    args,
+                    env,
+                    cwd,
+                    session,
+                    oso,
+                    state_dir,
+                    blob,
+                })
+            },
+        );
     prop_oneof![
         spec,
         (any::<u32>(), any::<u32>(), state_dir()).prop_map(|(low, high, state_dir)| {
@@ -247,6 +251,35 @@ fn a_hello_and_a_stop_keep_their_bytes() {
         .concat()
     );
     assert_eq!(ToHost::Stop.to_bytes(), [1, 0, 0, 0, 11]);
+}
+
+#[test]
+fn a_start_leads_with_its_versions() {
+    // Frozen in every version (ADR 0312, step 3): a host of any build reads them first.
+    let start = ToHost::Start(Spec {
+        versions: (1, 3),
+        program: b"/c".to_vec(),
+        args: Vec::new(),
+        env: Vec::new(),
+        cwd: b"/".to_vec(),
+        session: "s".to_owned(),
+        oso: b"/o".to_vec(),
+        state_dir: StateDir {
+            device: 2,
+            inode: 5,
+        },
+        blob: Vec::new(),
+    })
+    .to_bytes();
+    assert_eq!(
+        start[4..13],
+        [[1].as_slice(), &1_u32.to_le_bytes(), &3_u32.to_le_bytes()].concat()
+    );
+    assert_eq!(start_versions(&start[4..]), Some((1, 3)));
+    // Whatever follows them, and even when nothing does.
+    assert_eq!(start_versions(&start[4..13]), Some((1, 3)));
+    assert_eq!(start_versions(&start[4..12]), None);
+    assert_eq!(start_versions(&ToHost::Stop.to_bytes()[4..]), None);
 }
 
 #[test]

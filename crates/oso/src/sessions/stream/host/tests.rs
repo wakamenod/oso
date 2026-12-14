@@ -1,0 +1,332 @@
+//! A stream through a host, against a host played in this process: its side of the connection
+//! read and written here, and a stand-in process for the host itself, which a kill signals.
+//!
+//! Must not depend on: a built host, the person's state or private directory: one test, run by
+//! hand, starts a built host with scratch ones.
+
+use std::io;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use oso_platform::control::ControlStream;
+use oso_platform::process::{self, Child, Executable, Sink, Source, Spawn};
+use oso_session_host::wire::{
+    End, FromHost, Kind, Line, Signal as HostSignal, ToHost, read_frame, write_frame,
+};
+
+use super::{ClaudeStart, Connected, Input, connect};
+use crate::sessions::stream::{Out, Stream};
+
+/// How long a test waits for a frame or an end.
+const PATIENCE: Duration = Duration::from_secs(10);
+/// `claude`'s id, as the host played here says.
+const CLAUDE: u32 = 4242;
+const INIT: &str = r#"{"type":"system","subtype":"init","cwd":"/w","session_id":"s","model":"m"}"#;
+
+/// A stream through the host played here, with what it handed on.
+struct Played {
+    stream: Stream,
+    /// The host's side of the connection.
+    host: ControlStream,
+    /// The stand-in for the host's process.
+    process: Arc<Mutex<Child>>,
+    outs: Arc<Mutex<Vec<Out>>>,
+}
+
+impl Drop for Played {
+    fn drop(&mut self) {
+        let mut process = super::lock(&self.process);
+        let _ = process.kill();
+        let _ = process.wait();
+    }
+}
+
+fn stand_in() -> Child {
+    process::spawn(&Spawn {
+        executable: &Executable::absolute("/bin/sleep").unwrap(),
+        args: &["60".into()],
+        cwd: None,
+        project: None,
+        inherit: &[],
+        stdin: Source::Closed,
+        stdout: Sink::Null,
+        stderr: Sink::Null,
+        own_process_group: false,
+        own_session: false,
+        set: &[],
+        terminal: None,
+        pass_fd: None,
+        args_logged: true,
+    })
+    .unwrap()
+}
+
+fn played(first: Option<&str>) -> Played {
+    let (ours, host) = ControlStream::pair().unwrap();
+    host.set_read_timeout(Some(PATIENCE)).unwrap();
+    let process = Arc::new(Mutex::new(stand_in()));
+    let outs = Arc::new(Mutex::new(Vec::new()));
+    let into = Arc::clone(&outs);
+    let connected = Connected {
+        host: Arc::clone(&process),
+        connection: ours,
+        claude: CLAUDE,
+    };
+    let stream = Stream::through(
+        connected,
+        first,
+        Box::new(move |out| into.lock().unwrap().push(out)),
+    )
+    .unwrap();
+    Played {
+        stream,
+        host,
+        process,
+        outs,
+    }
+}
+
+fn frame(host: &mut ControlStream) -> ToHost {
+    let body = read_frame(host).unwrap().expect("a frame");
+    ToHost::from_body(&body).unwrap()
+}
+
+/// The frames oso sends until one `until` takes, that one last.
+fn frames_until(host: &mut ControlStream, until: impl Fn(&ToHost) -> bool) -> Vec<ToHost> {
+    let mut frames = Vec::new();
+    loop {
+        let next = frame(host);
+        let done = until(&next);
+        frames.push(next);
+        if done {
+            return frames;
+        }
+    }
+}
+
+fn line(host: &mut ControlStream, seq: u64, kind: Kind, bytes: &str) {
+    let line = FromHost::Line(Line {
+        seq,
+        kind,
+        bytes: bytes.as_bytes().to_vec(),
+    });
+    write_frame(host, &line.to_bytes()).unwrap();
+}
+
+fn events(outs: &Mutex<Vec<Out>>) -> usize {
+    (outs.lock().unwrap().iter())
+        .map(|out| match out {
+            Out::Events(events) => events.len(),
+            _ => 0,
+        })
+        .sum()
+}
+
+fn input_text(frame: &ToHost) -> String {
+    match frame {
+        ToHost::Input(line) => String::from_utf8(line.clone()).unwrap(),
+        other => panic!("not an input: {other:?}"),
+    }
+}
+
+/// `initialize` goes first, then the first message, each one input frame with no newline.
+#[test]
+fn the_stream_writes_initialize_then_the_first_message() {
+    let mut played = played(Some("hello there"));
+    let initialize = input_text(&frame(&mut played.host));
+    assert!(
+        initialize.contains(r#""subtype":"initialize""#),
+        "{initialize}"
+    );
+    assert!(!initialize.ends_with('\n'));
+    let first = input_text(&frame(&mut played.host));
+    assert!(first.contains("hello there"), "{first}");
+}
+
+/// Each line is acked only once the app has it, and each line kept is pinned before its ack;
+/// a line kept no longer is unpinned (ADR 0312, step 3, question 1).
+#[test]
+fn lines_are_acked_once_handed_on_and_kept_ones_pinned() {
+    let mut played = played(None);
+    let _initialize = frame(&mut played.host);
+    line(&mut played.host, 1, Kind::Out, INIT);
+    line(&mut played.host, 2, Kind::Err, "warning");
+    line(&mut played.host, 3, Kind::Out, r#"{"type":"other"}"#);
+    let frames = frames_until(&mut played.host, |frame| *frame == ToHost::Ack(3));
+    assert_eq!(
+        events(&played.outs),
+        2,
+        "both events were handed on before the ack"
+    );
+    let pinned = frames.iter().position(|frame| *frame == ToHost::Pin(1));
+    assert!(pinned.is_some_and(|at| at < frames.len() - 1), "{frames:?}");
+
+    line(
+        &mut played.host,
+        4,
+        Kind::Out,
+        &INIT.replace(r#""m""#, r#""n""#),
+    );
+    let frames = frames_until(&mut played.host, |frame| *frame == ToHost::Ack(4));
+    assert!(frames.contains(&ToHost::Pin(4)), "{frames:?}");
+    assert!(frames.contains(&ToHost::Unpin(1)), "{frames:?}");
+}
+
+/// An interrupt reaches `claude` alone, a stop closes its input and signals its group, the two
+/// in either order, as with a pipe; its end comes with its code, and is acked once handed on.
+#[test]
+fn signals_go_as_frames_and_the_end_comes_with_its_code() {
+    let mut played = played(None);
+    let _initialize = frame(&mut played.host);
+    assert_eq!(played.stream.pid(), Some(CLAUDE));
+    played.stream.interrupt();
+    assert_eq!(
+        frame(&mut played.host),
+        ToHost::Signal {
+            signal: HostSignal::Interrupt,
+            group: false
+        }
+    );
+    played.stream.stop();
+    let mut frames = [frame(&mut played.host), frame(&mut played.host)];
+    frames.sort_by_key(|frame| matches!(frame, ToHost::Signal { .. }));
+    assert_eq!(
+        frames,
+        [
+            ToHost::CloseInput,
+            ToHost::Signal {
+                signal: HostSignal::Terminate,
+                group: true
+            }
+        ]
+    );
+    line(&mut played.host, 7, Kind::End(End::Code(3)), "");
+    let _ = frames_until(&mut played.host, |frame| *frame == ToHost::Ack(7));
+    assert!(matches!(
+        played.outs.lock().unwrap().last(),
+        Some(Out::Ended {
+            status: Some(3),
+            ..
+        })
+    ));
+    assert_eq!(played.stream.pid(), None, "the host reaped it");
+}
+
+/// A connection that ends with no end says one with no status.
+#[test]
+fn a_connection_gone_ends_the_stream() {
+    let played = played(None);
+    played.host.shutdown();
+    let until = Instant::now() + PATIENCE;
+    while !matches!(played.outs.lock().unwrap().last(), Some(Out::Ended { .. })) {
+        assert!(Instant::now() < until, "no end");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(matches!(
+        played.outs.lock().unwrap().last(),
+        Some(Out::Ended { status: None, .. })
+    ));
+}
+
+/// As oso exits, the host is sent `SIGTERM`, which it ends `claude` at (question 3).
+#[test]
+fn a_kill_sends_the_host_sigterm() {
+    use std::os::unix::process::ExitStatusExt as _;
+    let played = played(None);
+    played.stream.kill();
+    let status = super::lock(&played.process).wait().unwrap();
+    assert_eq!(status.signal(), Some(15));
+}
+
+/// Whole lines go one a frame, a line written in pieces once whole, and the input's end
+/// closes `claude`'s.
+#[test]
+fn input_goes_in_whole_lines_and_its_end_closes_claudes() {
+    use std::io::Write as _;
+    let (frames, sent) = std::sync::mpsc::channel();
+    let mut input = Input {
+        frames,
+        line: Vec::new(),
+    };
+    input.write_all(b"one\ntw").unwrap();
+    input.write_all(b"o\nthree\n").unwrap();
+    drop(input);
+    let sent: Vec<ToHost> = (sent.iter())
+        .map(|bytes| ToHost::from_body(&bytes[4..]).unwrap())
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            ToHost::Input(b"one".to_vec()),
+            ToHost::Input(b"two".to_vec()),
+            ToHost::Input(b"three".to_vec()),
+            ToHost::CloseInput,
+        ]
+    );
+}
+
+fn scratch() -> std::path::PathBuf {
+    use std::os::unix::fs::DirBuilderExt as _;
+    (0..)
+        .map(|n| std::env::temp_dir().join(format!("osh-oso-{}-{n}", std::process::id())))
+        .find(|path| std::fs::DirBuilder::new().mode(0o700).create(path).is_ok())
+        .unwrap()
+}
+
+fn start_for<'a>(program: &'a Executable, state_dir: &'a std::path::Path) -> ClaudeStart<'a> {
+    ClaudeStart {
+        program,
+        args: &[],
+        directory: std::path::Path::new("/"),
+        project: None,
+        inherit: &[],
+        set: &[],
+        session: "s",
+        state_dir,
+    }
+}
+
+/// What is not a host, or ends before its hello, starts nothing: the session starts as
+/// before.
+#[test]
+fn no_hello_is_an_error() {
+    let scratch = scratch();
+    let cat = Executable::absolute("/bin/cat").unwrap();
+    let not_a_host = Executable::absolute("/usr/bin/true").unwrap();
+    let error = connect(&not_a_host, &start_for(&cat, &scratch)).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof, "{error}");
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
+/// A built host, as `just dev` builds it beside oso, starts `cat` and moves a line both ways.
+/// Run by hand, with `OSO_SESSION_HOST_TEST_BINARY` naming the host and `XDG_RUNTIME_DIR` a
+/// scratch directory, as the host binds its socket there.
+#[test]
+#[ignore = "needs a built host and a scratch XDG_RUNTIME_DIR"]
+fn a_built_host_runs_claude() {
+    let host = std::env::var_os("OSO_SESSION_HOST_TEST_BINARY").expect("the host's path");
+    let host = Executable::absolute(host).unwrap();
+    let scratch = scratch();
+    let cat = Executable::absolute("/bin/cat").unwrap();
+    let connected = connect(&host, &start_for(&cat, &scratch)).unwrap();
+    let outs = Arc::new(Mutex::new(Vec::new()));
+    let into = Arc::clone(&outs);
+    let stream = Stream::through(
+        connected,
+        None,
+        Box::new(move |out| into.lock().unwrap().push(out)),
+    )
+    .unwrap();
+    // `cat` writes `initialize` back, which reads as an event.
+    let until = Instant::now() + PATIENCE;
+    while events(&outs) == 0 {
+        assert!(Instant::now() < until, "nothing came back");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    stream.stop();
+    while !matches!(outs.lock().unwrap().last(), Some(Out::Ended { .. })) {
+        assert!(Instant::now() < until + PATIENCE, "no end");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
+}

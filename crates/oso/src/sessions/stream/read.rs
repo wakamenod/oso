@@ -42,6 +42,10 @@ pub(super) enum Item {
         status: Option<i32>,
         stderr: String,
     },
+    /// Every item before this one came of the host's log up to this line, which is acked once
+    /// they were handed on (ADR 0312, step 3b).
+    #[cfg_attr(not(unix), allow(dead_code, reason = "hosts run on Unix only"))]
+    Seen(u64),
 }
 
 /// What the reader hands on of `event`, read from process `pid`: a call's request with what it
@@ -188,7 +192,7 @@ fn of(next: Next, pid: u32, kept: &mut Kept) -> Option<Item> {
     match next {
         Next::Line(line) => {
             let event = wire::parse(&line);
-            kept.note(&line, &event);
+            kept.note(&line, &event, None);
             Some(item(event, pid))
         }
         Next::Long(bytes) => Some(Item::Event(Event::Unreadable { bytes })),
