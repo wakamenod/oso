@@ -4,11 +4,11 @@
 //! only the editor.
 //!
 //! - The web menu (ADR 0253), on `C-c w`: the side's list of pages, opening an address or a
-//!   search, the bookmarks, the calendar in a float (`c`), and hiding or showing the side's
-//!   browser area.
+//!   search, the bookmarks, the calendar in a float (`c`), this run's downloads (`d`), and
+//!   hiding or showing the side's browser area.
 //! - The page menu (ADR 0313, the key card), on `?` over a page outside a field: the page's
 //!   keys by what they do, each head running its command, under a line saying the page's
-//!   security, site and path. Downloads join it with their commands.
+//!   security, site and path.
 
 use oso_core::buffer::PageSecurity;
 use oso_core::editor::Editor;
@@ -28,6 +28,7 @@ pub(super) const WEB: BuiltInMenu = BuiltInMenu {
                 exit("w", "browser-open", "open or search"),
                 exit("b", "browser-list-bookmarks", "bookmarks"),
                 exit("c", "browser-calendar", "calendar"),
+                exit("d", "browser-downloads", "downloads"),
             ],
         ),
         (
@@ -81,6 +82,7 @@ pub(super) const PAGE: BuiltInMenu = BuiltInMenu {
                 exit("t", "browser-page-text", "text"),
                 exit("D", "browser-bookmark-page", "bookmark"),
                 exit("T", "browser-list-pages", "pages"),
+                exit("J", "browser-downloads", "downloads"),
                 exit("a", "browser-lend-page", "lend"),
             ],
         ),

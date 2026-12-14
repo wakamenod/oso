@@ -101,7 +101,7 @@ impl App {
 
     /// What a key of `*Pages*` asked.
     pub(super) fn page_list_act(&mut self, act: PageListAct) {
-        if self.bookmark_list_act(act) {
+        if self.bookmark_list_act(act) || self.download_list_act(act) {
             return;
         }
         let Some(list) = &self.browser.page_list else {

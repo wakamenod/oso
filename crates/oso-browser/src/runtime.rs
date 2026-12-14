@@ -510,6 +510,7 @@ impl Cef {
         for owner in self.agent_owners() {
             self.forget_agent_context(owner);
         }
+        self.release_downloads();
         // SAFETY: CEF started on this thread and every browser has closed.
         unsafe { (self.hooks.table.shutdown)() };
         Ok(())

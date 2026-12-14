@@ -2098,6 +2098,7 @@ In a build with oso's browser, `C-c w` opens the web menu:
 | `C-c w q` | Hide this space's browser area, or show it again as it was |
 | `C-c w b` | Your bookmarks |
 | `C-c w c` | Your calendar in a float, or hide it |
+| `C-c w d` | This run's downloads |
 
 The prompt for an address lists, each under its title, your open pages, the most recently used
 first, then your bookmarks, then the pages you visited, newest first, each address once. Choosing
@@ -2121,6 +2122,7 @@ letter is the page's.
 | `a` | Lend the page to an agent, or end its loan |
 | `T`, `C-c t` | The list of this space's pages, as `C-c w t` |
 | `D` | Bookmark the page |
+| `J` | This run's downloads, as `C-c w d` |
 | `?` | The key card: these keys by what they do, under the page's security, site and path; each runs from there too |
 | `C-q` | Send the next key to the page as it is |
 | `M-c` `M-v` `C-w` `M-a` `M-z` `M-Z` | Copy, paste, cut, select all, undo, redo, in a field or not |
@@ -2142,6 +2144,14 @@ every open page of that site follows, and the site shows at that zoom when you c
 after a quit. `C-0` forgets it. While a page is not at 100%, its modeline says how far, as
 `125%`. A page with no site, such as a `data:` page, zooms alone until it loads another address.
 An agent's page is always at 100%; a page you lend keeps your zoom.
+
+A download goes to `~/Downloads`, under the name the site suggests, with a number if that name
+is taken; oso opens nothing it downloads. While some run, the selected page's modeline ends with
+how many and how far they have come together, `↓2 45%`, or only `↓2` while a size is unknown.
+`C-c w d` or `J` lists this run's downloads, the newest first, with each one's state, size and
+host: `k` cancels a running one, and Chromium deletes its partial file; `RET` on a finished one
+lists its directory in Dired, on the file. `M-x browser-download-cancel` cancels the newest
+running download.
 
 A page you used that would lose what you typed, such as a form half filled in, asks before you
 leave it or load it again: `Leave example.com? Changes you made may not be saved.` `y` leaves,

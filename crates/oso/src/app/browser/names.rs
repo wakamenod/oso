@@ -180,7 +180,8 @@ pub(super) fn page_line(page: &ShownPage<'_>) -> PageLine {
         title: note_title(page.title),
         loading: page.loading,
         keys: PageKeys::Unsaid,
-        // The zoom is its caller's (`zoom`); downloads wait for theirs (ADR 0313, F6).
+        // The zoom is its caller's (`zoom`); the downloads are the frame's, said by `notes`
+        // for the selected window's page (ADR 0313).
         zoom: None,
         downloads: None,
     }

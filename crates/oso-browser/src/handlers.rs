@@ -278,6 +278,8 @@ pub(crate) struct Pages {
     pub(crate) downloads: Vec<downloads::Waiting>,
     /// Downloads oso refused, cancelled when CEF next says how they go.
     pub(crate) refused_downloads: Vec<u32>,
+    /// Running downloads' callbacks from their last updates, so that oso may cancel them.
+    pub(crate) running_downloads: Vec<downloads::Running>,
     /// oso's DevTools messages that wait for their answers, by page and id, each with the most
     /// bytes of its answer copied, the oldest first; at most `MOST_ASKED` a page.
     pub(crate) asked: Vec<(PageId, c_int, usize)>,
