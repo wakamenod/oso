@@ -294,6 +294,8 @@ pub struct Editor {
     /// The open prompts, the outermost first. Their windows come after the tiled ones,
     /// and the innermost's is selected (ADR 0072).
     prompts: Vec<Prompt>,
+    /// The agent's questions that wait for the person, off the prompts (ADR 0315).
+    waiting: prompts::Waiting,
     /// The float that shows a buffer, open or hidden (ADR 0193). Its window comes after the
     /// tiled ones and before the prompts'.
     buffer_float: Option<buffer_float::BufferFloat>,
@@ -470,6 +472,7 @@ impl Editor {
             restart_when_idle: false,
             preedit: None,
             prompts: Vec::new(),
+            waiting: prompts::Waiting::default(),
             buffer_float: None,
             utc_offset: None,
             histories: Histories::default(),

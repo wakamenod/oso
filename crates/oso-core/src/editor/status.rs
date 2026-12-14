@@ -48,7 +48,7 @@ const MIN_NAME_CELLS: usize = 20;
 /// The blank cells after a part of the modeline.
 const GAP: &str = "  ";
 /// Says that the agent channel is on (ADR 0085).
-const AGENT: &str = "Agent  ";
+pub(super) const AGENT: &str = "Agent  ";
 /// Says that a dictation records (ADR 0175).
 const RECORDING: &str = "● REC  ";
 /// Says that a dictation stopped recording and waits for its text (ADR 0175).
@@ -86,7 +86,8 @@ pub enum ServerFace {
 /// would differ there.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Status {
-    /// `Agent` while the agent channel is on, first on the row (ADR 0085).
+    /// `Agent` while the agent channel is on, first on the row (ADR 0085), or `⚠ Agent asks ·
+    /// C-c C-j` while an agent's question waits for the person (ADR 0315).
     pub agent: &'static str,
     /// An agent is connected, so the host draws [`Self::agent`] bright.
     pub agent_connected: bool,
@@ -431,11 +432,7 @@ impl Editor {
         let agent = self.agent_channel();
         status.selected = id == tiled && self.prompts.is_empty();
         let frame_segments = self.shows_frame_segments(id, tiled);
-        status.agent = if agent == super::AgentChannel::Off || !frame_segments {
-            ""
-        } else {
-            AGENT
-        };
+        status.agent = self.agent_mark(frame_segments, agent);
         status.agent_connected = frame_segments && agent == super::AgentChannel::Connected;
         status.dictation = match self.dictation_mark() {
             _ if !frame_segments => "",
@@ -565,6 +562,7 @@ mod tests {
     use crate::buffer::Replacement;
     use crate::display_map::text_clusters;
     use crate::editor::AgentChannel;
+    use crate::editor::agent::AGENT_ASKS;
     use crate::editor::messages::CUT;
     use crate::frame::FrameSize;
     use crate::load::Builder;
@@ -1230,6 +1228,25 @@ mod tests {
         editor.set_agent_channel(AgentChannel::Connected);
         assert!(status(&editor).agent_connected);
         assert_ne!(status(&editor), on);
+    }
+
+    #[test]
+    fn an_agents_question_that_waits_says_so_first_with_its_key() {
+        let mut editor = editor("ab");
+        editor.set_agent_channel(AgentChannel::Connected);
+        let id = (editor.ask_for_agent("Let it in?", "agent-channel-allow", ["allow", "refuse"]))
+            .unwrap();
+        assert_eq!(status(&editor).agent, AGENT_ASKS);
+        editor.open_waiting_prompt().unwrap();
+        assert_eq!(
+            status(&editor).agent,
+            "Agent  ",
+            "it is open: nothing waits"
+        );
+        editor.quit();
+        assert_eq!(status(&editor).agent, AGENT_ASKS, "C-g put it back to wait");
+        assert!(editor.withdraw_agent_question(id));
+        assert_eq!(status(&editor).agent, "Agent  ");
     }
 
     #[test]

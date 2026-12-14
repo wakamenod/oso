@@ -239,6 +239,13 @@ fn a_session_starts_its_bridge_gets_in_unasked_and_it_resumes_or_forks() {
         ended(state, "*claude: proj-2*").is_some()
     });
     let mut outside = app.mcp_claiming(&flow.path("requests.jsonl"), Some(&new));
+    // It waits for the person, who goes to it (ADR 0315).
+    app.wait_for("the question to wait", |state| {
+        state["agent_question"]["waits"]
+            .as_u64()
+            .is_some_and(|waits| waits > 0)
+    });
+    app.send_keys("C-c C-j");
     let state = app.wait_for("the question", |state| asks(state).is_some());
     let question = asks(&state).unwrap();
     assert!(question.starts_with("Agent: let"), "{question}");

@@ -9,6 +9,17 @@ use oso_core::editor::{Editor, ServerFace, Status};
 use oso_core::window::WindowId;
 use oso_render::{Face, MarkedLines, PaneContent, Span};
 
+/// The face of the frame's agent mark: an agent's question that waits for the person, `⚠ Agent
+/// asks`, in the face of a session that needs them (ADR 0315); else `Agent` bright while one is
+/// connected.
+pub(super) fn agent_face(status: &Status) -> Face {
+    match () {
+        () if status.agent.starts_with('⚠') => Face::SessionAlert,
+        () if status.agent_connected => Face::Warning,
+        () => Face::Prompt,
+    }
+}
+
 /// A modeline's spans: warnings first, so that nothing can push them off the row, after
 /// `Agent` while the agent channel is on, dim, and bright while an agent is connected
 /// (ADR 0085), then `● REC` in [`Face::Dictation`] while a dictation records and a dim `…`
@@ -23,11 +34,7 @@ use oso_render::{Face, MarkedLines, PaneContent, Span};
 /// in [`Face::ModelineInactive`] (ADR 0112).
 pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
     let span = |text, face| Span { text, face };
-    let agent = if status.agent_connected {
-        Face::Warning
-    } else {
-        Face::Prompt
-    };
+    let agent = agent_face(status);
     let face = modeline_face(status);
     let (waiting, done) = status
         .sessions

@@ -47,9 +47,16 @@ fn keyboard_quit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     // A review comment's draft that holds text goes to the kill ring, which is said in place
     // of "Quit" (ADR 0122).
     let draft_kept = ctx.editor.draft().is_some() && !ctx.editor.current().1.text().is_empty();
+    let waited = ctx.editor.waiting_prompts().len();
     let quit = ctx.editor.quit();
     if quit != Quit::Nothing {
         ctx.request_redraw();
+    }
+    // The agent's question was put off, not answered: it waits on (ADR 0315).
+    if quit == Quit::Prompt && ctx.editor.waiting_prompts().len() > waited {
+        ctx.editor
+            .echo("The agent's question waits: C-c C-j goes back to it");
+        return Ok(());
     }
     if quit == Quit::Prompt && draft_kept {
         ctx.editor.echo("Draft in the kill ring: C-y");

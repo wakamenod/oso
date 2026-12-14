@@ -346,8 +346,8 @@ impl Dispatcher {
         self.last = Some((id, repeats));
         self.lossage_ran(id);
         self.close_transient_layers(editor, id, step);
-        // The person's answer to the agent's question, `y`, `n` or `C-g`, lets nothing go
-        // (ADR 0118, Q11).
+        // The person's answer to the agent's question, `y` or `n`, or `C-g` that puts it off,
+        // lets nothing go (ADR 0118, Q11; ADR 0315).
         let answers_the_agent = editor.prompt().is_some_and(|prompt| prompt.from_agent());
         editor.begin_command();
         if std::mem::take(&mut self.passphrase_next) {

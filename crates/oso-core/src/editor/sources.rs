@@ -26,11 +26,11 @@ impl Editor {
     /// that `says`, the first such words in its label, named the asker there: its float shows the
     /// chip on its top edge, and the label without them (ADR 0315).
     pub fn set_prompt_source(&mut self, id: PromptId, chip: &str, says: &str) {
-        let Some(prompt) = self.prompts.iter().find(|prompt| prompt.id == id) else {
+        let Some(prompt) = self.asked().find(|prompt| prompt.id == id) else {
             return;
         };
         let shown = prompt.label.replacen(says, "", 1).into_boxed_str();
-        let open: Vec<PromptId> = self.prompts.iter().map(|prompt| prompt.id).collect();
+        let open: Vec<PromptId> = self.asked().map(|prompt| prompt.id).collect();
         self.sources
             .0
             .retain(|(at, _)| *at != id && open.contains(at));
@@ -44,7 +44,7 @@ impl Editor {
     /// Marks the prompts the agent channel caused that have no asker yet as the agent's: `Agent`,
     /// their label without [`AGENT_LABEL`] (ADR 0315).
     pub(super) fn note_agent_sources(&mut self) {
-        let new: Vec<PromptId> = (self.prompts.iter())
+        let new: Vec<PromptId> = (self.asked())
             .filter(|prompt| prompt.from_agent && self.prompt_source(prompt.id).is_none())
             .map(|prompt| prompt.id)
             .collect();
@@ -57,15 +57,27 @@ impl Editor {
     /// `Agent` and `name`, such as a hosted session's (ADR 0315).
     pub fn name_prompt_agent(&mut self, id: PromptId, name: &str) {
         if self
-            .prompts
-            .iter()
+            .asked()
             .any(|prompt| prompt.id == id && prompt.from_agent)
         {
             self.set_prompt_source(id, &format!("Agent {name}"), AGENT_LABEL);
         }
     }
 
-    /// Who asks prompt `id`, if it is open and not the person's own: what its float's chip says.
+    /// The agent's question `id` opened or went back to wait, its label's depth changed with
+    /// it: what its float shows follows, its asker kept.
+    pub(super) fn note_agent_source_label(&mut self, id: PromptId) {
+        let chip = self.prompt_source(id).unwrap_or("Agent").to_owned();
+        self.set_prompt_source(id, &chip, AGENT_LABEL);
+    }
+
+    /// The open prompts, and the agent's questions that wait for the person.
+    fn asked(&self) -> impl Iterator<Item = &Prompt> {
+        self.prompts.iter().chain(&self.waiting.0)
+    }
+
+    /// Who asks prompt `id`, if it is open or waits and is not the person's own: what its float's
+    /// chip says.
     pub fn prompt_source(&self, id: PromptId) -> Option<&str> {
         self.source(id).map(|source| &*source.chip)
     }
@@ -78,7 +90,7 @@ impl Editor {
     }
 
     fn source(&self, id: PromptId) -> Option<&Source> {
-        let open = self.prompts.iter().any(|prompt| prompt.id == id);
+        let open = self.asked().any(|prompt| prompt.id == id);
         (self.sources.0.iter())
             .find(|(at, _)| *at == id && open)
             .map(|(_, source)| source)
@@ -95,6 +107,7 @@ mod tests {
         let id = editor
             .ask_for_agent("Save over notes.md?", "save-buffer", ["save", "keep"])
             .unwrap();
+        editor.open_waiting_prompt().unwrap();
         let prompt = editor.prompt().unwrap();
         assert!(
             prompt.label().starts_with("Agent: Save over"),
@@ -111,7 +124,10 @@ mod tests {
         let id = editor
             .ask_for_agent("Save over notes.md?", "save-buffer", ["save", "keep"])
             .unwrap();
+        // Named as it waits, it keeps its name as it opens.
         editor.name_prompt_agent(id, "worker-3");
+        assert_eq!(editor.prompt_source(id), Some("Agent worker-3"));
+        editor.open_waiting_prompt().unwrap();
         assert_eq!(editor.prompt_source(id), Some("Agent worker-3"));
         assert!(
             editor

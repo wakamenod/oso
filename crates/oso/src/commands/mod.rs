@@ -427,6 +427,8 @@ mod tests {
         "agent-restarts-allow",
         "agent-question-details",
         "agent-channel-stop",
+        // What an agent asks is the person's to answer (ADR 0315).
+        "request-go",
         // What the person typed, and keys read from the keyboard (ADR 0150).
         "describe-key",
         "view-lossage",
@@ -722,6 +724,7 @@ mod tests {
         "native-request-next-answer",
         "native-request-next-choice",
         "native-request-previous-answer",
+        "native-request-pick",
         "native-request-previous-choice",
         "native-request-take",
         // A plan's approvals with a mode, and its edit (part 3d).

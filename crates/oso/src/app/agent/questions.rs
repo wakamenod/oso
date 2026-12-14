@@ -11,7 +11,7 @@ use oso_core::minibuffer::PromptId;
 
 use super::super::App;
 use super::QUIET;
-use crate::channel::Connection;
+use crate::channel::{Connection, Reply};
 
 /// Whether `key` must not reach a question the agent caused, `since` the last key or its
 /// opening: it takes none until [`QUIET`] has passed. `C-g` always goes through.
@@ -66,23 +66,69 @@ impl App {
         newest: Option<PromptId>,
         connection: Connection,
     ) -> Option<String> {
-        let opened: Vec<PromptId> = self
-            .editor
-            .prompts()
-            .iter()
+        // A question it asked waits for the person (ADR 0315); anything else opened.
+        let asked = (self.editor.prompts().iter()).chain(self.editor.waiting_prompts());
+        let mut opened: Vec<(PromptId, String)> = asked
             .filter(|prompt| prompt.from_agent() && newest.is_none_or(|n| prompt.id() > n))
-            .map(|prompt| prompt.id())
+            .map(|prompt| (prompt.id(), prompt.label().to_owned()))
             .collect();
+        opened.sort_by_key(|(id, _)| *id);
         let name = (self.hosting.table().by_connection(connection)).map(|s| s.name.clone());
-        for &id in &opened {
-            self.agent.caused.push((id, connection));
+        for (id, _) in &opened {
+            self.agent.caused.push((*id, connection));
             self.agent.quiet_since = Some(Instant::now());
             if let Some(name) = &name {
-                self.editor.name_prompt_agent(id, name);
+                self.editor.name_prompt_agent(*id, name);
             }
         }
-        opened.last()?;
-        self.editor.prompt().map(|prompt| prompt.label().to_owned())
+        opened.pop().map(|(_, label)| label)
+    }
+
+    /// `cancel`: the question `connection` caused closes, open or waiting for the person (ADR
+    /// 0315), unless another prompt is open over it.
+    pub(super) fn cancel_agents_question(&mut self, connection: Connection) -> Reply {
+        let own = (self.agent.caused.iter())
+            .find(|&&(id, by)| by == connection && self.editor_asks(id))
+            .map(|&(id, _)| id);
+        match own.filter(|&id| self.editor.withdraw_agent_question(id)) {
+            Some(_) => {
+                self.request_redraw();
+                self.agent_log("cancel: ok");
+                Ok(serde_json::json!({ "cancelled": true }))
+            }
+            None => Err("no question this agent caused is open".into()),
+        }
+    }
+
+    /// Whether prompt `id` is still asked: open, or one of the agent's questions that waits for
+    /// the person (ADR 0315). One that is neither was answered, or closed with nothing run.
+    pub(in crate::app) fn editor_asks(&self, id: PromptId) -> bool {
+        (self.editor.prompts().iter())
+            .chain(self.editor.waiting_prompts())
+            .any(|prompt| prompt.id() == id)
+    }
+
+    /// After each event: an agent's question that the person just went to takes no answer until
+    /// a quiet moment from then; and one that came to wait for them is said once in the echo area,
+    /// with the key that goes to it, never what it asks (ADR 0315).
+    pub(super) fn note_agent_questions(&mut self) {
+        let innermost = (self.editor.prompt())
+            .filter(|prompt| prompt.from_agent())
+            .map(|prompt| prompt.id());
+        if innermost.is_some() && innermost != self.agent.innermost {
+            self.agent.quiet_since = Some(Instant::now());
+        }
+        self.agent.innermost = innermost;
+        let newest = self.editor.waiting_prompts().iter().map(|p| p.id()).max();
+        if let Some(id) = newest
+            && self.agent.told.is_none_or(|told| id > told)
+        {
+            self.agent.told = Some(id);
+            let asker = self.editor.prompt_source(id).unwrap_or("Agent");
+            let said = format!("⚠ {asker} asks you · C-c C-j answers it");
+            self.editor.message(said);
+            self.request_redraw();
+        }
     }
 
     /// Whether `key` from the window must not reach a question the channel caused yet:
@@ -185,10 +231,8 @@ impl App {
     /// person's `y` to one of them opened: they are the same connection's, so that its
     /// `cancel` closes them and they close when it goes (ADR 0085).
     pub(super) fn track_follow_up_questions(&mut self) {
-        let open: Vec<(PromptId, bool)> = self
-            .editor
-            .prompts()
-            .iter()
+        let open: Vec<(PromptId, bool)> = (self.editor.prompts().iter())
+            .chain(self.editor.waiting_prompts())
             .map(|prompt| (prompt.id(), prompt.from_agent()))
             .collect();
         let is_open = |id: PromptId| open.iter().any(|&(open, _)| open == id);
@@ -231,7 +275,7 @@ impl App {
     }
 
     /// The questions `connection` caused, or every connection if `None`, take no answer any
-    /// more: each closes once it is innermost.
+    /// more: each closes once it is innermost, or at once if it waits for the person.
     pub(super) fn orphan_questions(&mut self, connection: Option<Connection>) {
         let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.agent.caused)
             .into_iter()
@@ -243,24 +287,37 @@ impl App {
         self.close_orphaned_questions();
     }
 
-    /// The question `id` takes no answer any more: it closes once it is innermost.
+    /// The question `id` takes no answer any more: it closes once it is innermost, or at once if
+    /// it waits for the person.
     pub(in crate::app) fn close_question(&mut self, id: PromptId) {
         self.agent.orphaned.push(id);
         self.close_orphaned_questions();
     }
 
-    /// Closes the orphaned questions that are innermost, as `C-g` would.
+    /// Closes the orphaned questions that wait for the person or are innermost, running nothing.
     pub(super) fn close_orphaned_questions(&mut self) {
+        let waiting: Vec<PromptId> = (self.editor.waiting_prompts().iter())
+            .map(|prompt| prompt.id())
+            .filter(|id| self.agent.orphaned.contains(id))
+            .collect();
+        for id in waiting {
+            self.editor.withdraw_agent_question(id);
+            self.request_redraw();
+        }
         while let Some(id) = self.editor.prompt().map(|prompt| prompt.id())
             && self.agent.orphaned.contains(&id)
         {
-            self.editor.quit();
+            // Not `C-g`, which puts the agent's question off (ADR 0315).
+            if !self.editor.withdraw_agent_question(id) {
+                self.editor.quit();
+            }
             self.request_redraw();
         }
-        let open = self.editor.prompts();
-        self.agent
-            .orphaned
-            .retain(|id| open.iter().any(|prompt| prompt.id() == *id));
+        let orphaned = std::mem::take(&mut self.agent.orphaned);
+        self.agent.orphaned = orphaned
+            .into_iter()
+            .filter(|&id| self.editor_asks(id))
+            .collect();
     }
 }
 

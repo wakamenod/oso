@@ -20,6 +20,8 @@ use crate::window::{ViewSize, Window};
 
 mod default;
 mod third;
+mod waiting;
+pub(super) use waiting::Waiting;
 
 /// What one `C-g` did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,6 +59,10 @@ impl Editor {
         label: impl Into<String>,
         kind: Kind,
     ) -> Result<PromptId, PromptError> {
+        // The agent's question waits for the person, and ends nothing they do (ADR 0315).
+        if self.parks(kind) {
+            return Ok(self.park_new(label.into(), kind));
+        }
         if self.prompts.len() >= MAX_DEPTH {
             return Err(PromptError::TooDeep);
         }
@@ -71,7 +77,8 @@ impl Editor {
         self.close_completion_popup();
         let depth = self.prompts.len() + 1;
         let from_agent = self.runs_for_agent();
-        let label = super::agent::prompt_label(label.into(), kind, from_agent, depth);
+        let asked: String = label.into();
+        let label = super::agent::prompt_label(asked.clone(), kind, from_agent, depth);
         let around_secret = self.shows_secret();
         let passphrase = kind == Kind::Passphrase;
         if passphrase {
@@ -82,29 +89,17 @@ impl Editor {
         let window = self.new_window(buffer);
         self.windows.push(window);
         self.selected = self.windows.len() - 1;
-        let id = PromptId(self.next_prompt);
-        self.next_prompt += 1;
-        self.prompts.push(Prompt {
+        let id = self.next_prompt_id();
+        let mut prompt = Prompt::new(
             id,
             label,
             kind,
-            buffer,
-            beneath,
-            message: None,
-            message_withheld: false,
-            around_secret,
-            from_socket: false,
-            walk: None,
-            typed: None,
-            default: None,
-            from_agent,
-            label_withheld: false,
-            completion: None,
-            regexp: false,
-            history_key: None,
-            date: None,
-            low: false,
-        });
+            (buffer, beneath),
+            (from_agent, around_secret),
+        );
+        // Asked as the person's `y` runs, theirs to put off with `C-g` too (ADR 0315).
+        prompt.asked = (from_agent && kind.is_question()).then(|| asked.into_boxed_str());
+        self.prompts.push(prompt);
         self.start_date_read();
         self.offer_date_default();
         self.relayout_prompt();
@@ -534,6 +529,9 @@ impl Editor {
         // `delete-selection-mode`.
         if self.deactivate_mark() {
             return Quit::Region;
+        }
+        if self.park_innermost() {
+            return Quit::Prompt;
         }
         if let Some(prompt) = self.prompts.last() {
             if prompt.kind.is_question() {

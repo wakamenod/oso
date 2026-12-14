@@ -161,14 +161,12 @@ impl App {
         (!current.whole || !self.line_shows_all(key)).then_some(Refusal::Cut)
     }
 
-    /// Since when session `key`'s line, with point on it, waits to take a key: what its keys, text typed
-    /// as point came and a press of the mouse are judged by. None while it takes none whatever the time:
-    /// no frame showed point that went there by itself, or oso's window is not in front.
+    /// Since when session `key`'s line, with point on it, waits to take a key: what its keys are judged
+    /// by. None while it takes none whatever the time: oso's window is not in front.
     pub(super) fn line_since(&self, key: SessionKey) -> Option<Instant> {
         let permissions = &self.hosting.natives.permissions;
         let current = (permissions.current).filter(|now| now.key == key)?;
-        let seen = !permissions.requests.point.unseen(key);
-        self.request_since(key, current).filter(|_| seen)
+        self.request_since(key, current)
     }
 
     /// Since when the call session `key` shows could be answered where point is, `current`: the latest

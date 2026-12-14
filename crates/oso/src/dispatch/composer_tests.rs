@@ -525,3 +525,22 @@ fn an_argument_chosen_after_the_command_takes_no_word_the_composer_held() {
         "/model haiku fix this bug"
     );
 }
+
+#[test]
+fn a_digit_picks_a_questions_option_until_something_is_typed_in_its_answer_input() {
+    let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
+    let answer = editor.add_buffer(Buffer::from_text("*answer: s*", ""));
+    assert!(editor.buffer_mut(answer).unwrap().set_mode(Mode::Answer));
+    editor.show(answer);
+    // With nothing typed, a digit takes the option it numbers (ADR 0315).
+    send(&mut d, &mut editor, "2 9");
+    assert_eq!(
+        actions(&mut editor),
+        [NativeAction::Pick(2), NativeAction::Pick(9)]
+    );
+    assert_eq!(text(&editor), "");
+    // Once the person's own words began, a digit is text.
+    send(&mut d, &mut editor, "a 2 0");
+    assert_eq!(actions(&mut editor), []);
+    assert_eq!(text(&editor), "a20");
+}

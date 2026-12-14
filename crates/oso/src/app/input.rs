@@ -14,7 +14,6 @@ use oso_platform::window::{Held, KeyInput, Position, Wheel};
 
 use super::App;
 use super::cards::float_grid;
-use super::sessions::Typing;
 use super::shell::Loop;
 #[cfg(feature = "dev")]
 use crate::dev;
@@ -118,13 +117,6 @@ impl App {
             // The CEF install's question, and a page's, drop what was typed as they opened
             // (ADR 0206, B7b, B4e).
             if self.install_question_drops(input.repeat) {
-                return;
-            }
-            // Before where it goes is asked: text typed as point came to a request's line goes to the
-            // composer (ADR 0182).
-            if !input.repeat && self.typed_as_point_came(Typing::Key(key)) {
-                self.note_key_for_agent(key);
-                self.held_key.pressed(key, true);
                 return;
             }
             // Text typed in a question's answer input before its block was there long enough is
@@ -236,10 +228,7 @@ impl App {
     fn handle_text(&mut self, event_loop: &Loop<'_>, text: &str) {
         self.person_typed("text");
         self.key_after_composition();
-        if self.typed_as_point_came(Typing::Text)
-            || self.answer_typed_too_soon()
-            || self.install_question_drops(false)
-        {
+        if self.answer_typed_too_soon() || self.install_question_drops(false) {
             return;
         }
         self.note_person_acted();
@@ -274,9 +263,6 @@ impl App {
             Wheel::Lines { x, y } => x != 0.0 || y != 0.0,
             Wheel::Pixels { x, y } => x != 0.0 || y != 0.0,
         };
-        if turns {
-            self.typed_as_point_came(Typing::Act);
-        }
         let view = self.view.as_ref()?;
         let grid = view.render_state.pixel_grid();
         // Through the window's own grid under cards (ADR 0298).

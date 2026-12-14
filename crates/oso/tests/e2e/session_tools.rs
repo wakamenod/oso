@@ -311,6 +311,7 @@ impl Bridge {
                 }
                 let state = app.state();
                 if asks(&state).is_some_and(|prompt| prompt.starts_with("Agent: "))
+                    || waits(&state)
                     || Instant::now() > deadline
                 {
                     break false;
@@ -344,10 +345,18 @@ fn hosted_with_readme(flow: &Flow) -> (App, Bridge, Value) {
     (app, bridge, readme)
 }
 
-/// Waits for the question an agent's call on `bridge` asks, and answers it with `key` as the
-/// person once it takes an answer. One that does not come fails with what was asked instead,
-/// the echo area and what the bridge said, which tell a call that never reached the app from
-/// another question.
+/// Whether an agent's question waits for the person to go to it (ADR 0315).
+fn waits(state: &Value) -> bool {
+    state["agent_question"]["waits"]
+        .as_u64()
+        .is_some_and(|waits| waits > 0)
+}
+
+/// Waits for the question an agent's call on `bridge` asks, goes to it with `C-c C-j` as it
+/// waits for the person (ADR 0315), from the session's terminal too, and answers it with `key`
+/// once it takes an answer. One that does not open fails with what was asked instead, what
+/// waits, the echo area and what the bridge said, which tell a call that never reached the app
+/// from another question.
 ///
 /// Nothing restarts the question's quiet moment once it takes an answer: on X11, winit holds
 /// its report that oso turned the IME off as the question opened until the next X event, which
@@ -360,10 +369,14 @@ pub(super) fn answer(app: &mut App, bridge: &Bridge, key: &str) -> String {
         if asks(&state).is_some_and(|prompt| prompt.starts_with("Agent: ")) {
             break state;
         }
+        if waits(&state) {
+            app.send_keys("C-c C-j");
+        }
         assert!(
             Instant::now() < deadline,
-            "no agent's question after {DEADLINE:?}; asked instead: {}; the echo area: {}; the bridge: {}",
+            "no agent's question after {DEADLINE:?}; asked instead: {}; waiting: {}; the echo area: {}; the bridge: {}",
             state["prompts"],
+            state["agent_question"],
             state["echo"],
             bridge.said(),
         );

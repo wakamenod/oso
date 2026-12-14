@@ -141,7 +141,6 @@ impl App {
                 self.show_request(key);
             } else {
                 self.draw_card(key);
-                (self.hosting.natives.permissions.focus_pending).push((key, now));
             }
             // A new one in the place in front: its wait starts again.
             self.wait_on_card_again(key);
@@ -164,9 +163,6 @@ impl App {
         }
         if drawn_again == SETTLES {
             log::debug!("native sessions: a card's size had not settled");
-        }
-        for &(key, ..) in shown.iter().filter(|(_, call, _)| !call) {
-            self.focus_card_at_once(key);
         }
         self.point_kept_for_none();
         self.note_cards_on_screen();
@@ -244,9 +240,6 @@ impl App {
     /// goes to the composer.
     pub(in crate::app::sessions::hosting::native) fn close_card(&mut self, key: SessionKey) {
         let permissions = &mut self.hosting.natives.permissions;
-        permissions
-            .focus_pending
-            .retain(|&(pending, _)| pending != key);
         permissions.drawn.retain(|&(drawn, _)| drawn != key);
         if (permissions.writing.as_ref()).is_some_and(|(writing, _)| writing.session() == key) {
             permissions.writing = None;

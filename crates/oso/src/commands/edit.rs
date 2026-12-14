@@ -176,7 +176,7 @@ fn insert(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     insert_at_cursors(ctx, &text, 1)
 }
 
-fn self_insert_command(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+pub(super) fn self_insert_command(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     if ctx.input().is_empty() {
         return Err(CommandError::new("No text to insert"));
     }

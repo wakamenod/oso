@@ -396,19 +396,33 @@ fn sent(flow: &Flow) -> App {
     app
 }
 
-/// The card that asks about a call, once point came to it: its text.
+/// The card that asks about a call, once point is on it: its text.
 fn card(app: &mut App, what: &str) -> String {
-    let state = app.wait_for(what, |state| state["buffer"]["name"] == "*card: proj*");
-    text(&state)
+    card_saying(app, what, "")
 }
 
-/// The card that says `what_it_says`, once point came to it: one that follows another at once has
-/// its place and name.
+/// The card that says `what_it_says`, once point is on it: one that follows another at once has
+/// its place and name. Point goes to no card by itself (ADR 0315): from the transcript or the
+/// composer, the person goes to one docked with `C-c C-j`.
 fn card_saying(app: &mut App, what: &str, what_it_says: &str) -> String {
-    let state = app.wait_for(what, |state| {
-        state["buffer"]["name"] == "*card: proj*" && text(state).contains(what_it_says)
-    });
-    text(&state)
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let state = app.state();
+        if state["buffer"]["name"] == "*card: proj*" && text(&state).contains(what_it_says) {
+            return text(&state);
+        }
+        let docked = (state["windows"].as_array())
+            .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "card"));
+        if docked && (state["buffer"]["name"] == "*claude: proj*" || in_composer(&state)) {
+            app.send_keys("C-c C-j");
+        }
+        assert!(
+            Instant::now() < deadline,
+            "no {what}: buffer {}",
+            state["buffer"]["name"]
+        );
+        thread::sleep(Duration::from_millis(200));
+    }
 }
 
 #[test]

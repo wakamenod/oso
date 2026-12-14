@@ -56,10 +56,11 @@ const DRAFT: &[Says] = &[
 ];
 /// A question, whose answers are chips in its own row (ADR 0075).
 const QUESTION: &[Says] = &[("C-g", "keyboard-quit", "leave")];
-/// A question the agent channel caused, which `?` explains and `C-g` refuses (ADR 0121).
+/// A question the agent channel caused, which `?` explains and `C-g` puts off: it waits on, and
+/// `n` refuses (ADR 0121, ADR 0315).
 const AGENT_QUESTION: &[Says] = &[
     ("?", "agent-question-details", "details"),
-    ("C-g", "keyboard-quit", "refuse"),
+    ("C-g", "keyboard-quit", "leave"),
 ];
 /// A float that shows a buffer (ADR 0193).
 const VIEW: &[Says] = &[("q", "buffer-float-close", "close")];
@@ -414,6 +415,7 @@ mod tests {
             .ask_for_agent("Save over notes.md?", "save-buffer", ["save", "keep"])
             .unwrap();
         editor.name_prompt_agent(id, "worker-3");
+        editor.open_waiting_prompt().unwrap();
         let outer = editor.prompt_layout().unwrap().regions.outer;
         let (chips, edge) = said(&editor);
         assert_eq!(edge, Face::SessionAlert);
@@ -426,7 +428,7 @@ mod tests {
                 outer.row
             )
         );
-        assert_eq!(chips[1].0, "? details  C-g refuse");
+        assert_eq!(chips[1].0, "? details  C-g leave");
         assert_eq!(chips[1].1, Edge::Bottom);
     }
 

@@ -218,6 +218,7 @@ impl App {
             | NativeAction::Choice(_)
             | NativeAction::Mark
             | NativeAction::Take
+            | NativeAction::Pick(_)
             | NativeAction::Page(_)
             | NativeAction::ReadOn(_)
             | NativeAction::Unread

@@ -248,12 +248,16 @@ impl App {
     }
 
     /// `C-c C-j`: point goes to session `key`'s request, its line, a question's answer input, or its
-    /// card.
+    /// card; with none, to an agent's question that waits (ADR 0315).
     pub(in crate::app::sessions::hosting::native) fn go_to_request(&mut self, key: SessionKey) {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return;
         };
         if self.hosting.natives.permissions.asks.shown(key).is_none() {
+            // An agent's question that waits comes next (ADR 0315).
+            if self.editor.open_waiting_prompt().is_ok() {
+                return self.request_redraw();
+            }
             return self.editor.message("Nothing waits for you here");
         }
         let shown = self.hosting.natives.permissions.asks.shown(key);

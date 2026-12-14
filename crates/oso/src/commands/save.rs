@@ -142,14 +142,17 @@ mod tests {
         editor
             .for_agent(|editor| run(editor, "save-buffer", Args::NONE).0)
             .unwrap();
-        let prompt = editor.prompt().unwrap();
+        // It waits for the person (ADR 0315).
+        assert!(editor.prompt().is_none());
+        let prompt = &editor.waiting_prompts()[0];
         assert!(prompt.from_agent());
         assert!(
             prompt.label().contains("which the agent opened?"),
             "{}",
             prompt.label()
         );
-        editor.quit();
+        let asked = prompt.id();
+        assert!(editor.withdraw_agent_question(asked));
         // The person's own save of it asks nothing.
         let _ = run(&mut editor, "save-buffer", Args::NONE);
         assert!(editor.prompt().is_none());

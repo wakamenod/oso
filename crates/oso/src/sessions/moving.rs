@@ -513,7 +513,7 @@ pub fn details(label: &str, asker: &Asker, space: &str, held_by: Option<&str>) -
         });
     format!(
         "A Claude Code session outside oso asks, as its registry entry says:\n\n  {label}\n\ny \
-         allows it, n or C-g refuses it.\n\n  Conversation: {}\n  Process:      {} {}\n  \
+         allows it, n refuses it.\n\n  Conversation: {}\n  Process:      {} {}\n  \
          Directory:    {}\n{worktree}  Repository:   {}\n  Space:        {}\n\nOn y, the \
          session is told to end its turn, and once oso sees it end, its own oso mcp asks it to \
          end (SIGTERM); if it does not stop, type /exit where it runs. Once that process has \

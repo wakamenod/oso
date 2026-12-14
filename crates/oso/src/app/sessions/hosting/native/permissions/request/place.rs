@@ -112,11 +112,6 @@ impl App {
         }
     }
 
-    /// Whether session `key`'s line has its composer's place.
-    pub(super) fn line_has_place(&self, key: SessionKey) -> bool {
-        (self.hosting.natives.map.get(&key)).is_some_and(|native| given(&self.editor, native))
-    }
-
     /// Session `key`'s composer has its place again, if something is in it or under way there.
     pub(super) fn composer_back_with_text(&mut self, key: SessionKey) {
         let held = (self.hosting.natives.map.get(&key)).is_some_and(|n| !free(&self.editor, n));

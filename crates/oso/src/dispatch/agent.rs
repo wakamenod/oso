@@ -811,9 +811,10 @@ mod tests {
             editor
                 .for_agent(|editor| editor.ask("Save notes.md?", "forward-char"))
                 .unwrap();
+            editor.open_waiting_prompt().unwrap();
             let keys = answer.parse::<oso_core::key::KeySequence>().unwrap().0;
             dispatcher.handle_keys(&mut editor, keys);
-            assert!(editor.prompt().is_none(), "{answer} answered");
+            assert!(editor.prompt().is_none(), "{answer} answered or put it off");
             assert!(editor.take_released_starts().is_empty(), "{answer}");
             assert_eq!(editor.buffer(id).unwrap().open_waits(), server, "{answer}");
         }
@@ -1458,6 +1459,9 @@ mod tests {
             .run_for_agent(&mut editor, "ask-again", Given::Nothing, Reach::Look)
             .unwrap();
         assert_eq!(result, Ok(()));
+        // It waits for the person, who goes to it (ADR 0315).
+        assert!(editor.prompt().is_none());
+        editor.open_waiting_prompt().unwrap();
         assert!(
             editor
                 .prompt()

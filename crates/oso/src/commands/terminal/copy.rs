@@ -26,7 +26,7 @@ use crate::commands::motion::move_cursors;
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "terminal-semi-char-mode",
-        doc: "Go back to the live terminal in semi-char mode, from its copy.\n\nIn a terminal already in semi-char mode, nothing changes.",
+        doc: "Go back to the live terminal in semi-char mode, from its copy.\n\nIn a terminal already in semi-char mode, it opens an agent's question that waits for you, as `request-go` does; with none, nothing changes.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: semi_char_mode,
@@ -144,9 +144,14 @@ fn semi_char_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         leave_copy(ctx, Vec::new());
         return Ok(());
     }
+    in_terminal(ctx)?;
     // A terminal in char mode sends `C-c C-j` to its program: only `M-x` reaches here, in
-    // semi-char mode, which this leaves as it is.
-    in_terminal(ctx)
+    // semi-char mode, which this leaves as it is. An agent's question that waits opens instead,
+    // as `⚠ Agent asks · C-c C-j` says (ADR 0315).
+    if ctx.editor.waiting_prompts().is_empty() {
+        return Ok(());
+    }
+    crate::commands::agent::request_go(ctx, Args::NONE)
 }
 
 fn copy_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

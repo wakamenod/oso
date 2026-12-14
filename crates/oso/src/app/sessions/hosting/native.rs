@@ -105,7 +105,7 @@ pub(in crate::app) use self::adopt::CarriedNative;
 pub(in crate::app) use self::composer::Placeholder;
 use self::drawing::{draw, put_tail};
 use self::note::NativeState;
-pub(in crate::app) use self::permissions::{RequestWaits, Typing};
+pub(in crate::app) use self::permissions::RequestWaits;
 pub(crate) use self::usage_view::Probed;
 pub(in crate::app) use self::windows::with_transcripts_shown;
 use super::Begin;

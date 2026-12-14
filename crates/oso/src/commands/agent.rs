@@ -43,6 +43,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "request-go",
+        doc: "Go to what an agent asks you, as `⚠ Agent asks · C-c C-j` says: its question opens, and takes `y` or `n`.\n\nAn agent's question never opens by itself, and `C-g` puts it off: it waits until you come back to it. In a native session's transcript or composer, `C-c C-j` goes to that session's own request first; in a terminal in semi-char mode, it goes here while a question waits.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: request_go,
+        state: None,
+    },
+    Command {
         name: "agent-starts-ask",
         doc: "Make every session an agent starts ask you first, until oso restarts.\n\nWith `[sessions] agents_start_without_asking` in `config.toml`, a session you started may start sessions, and stop an idle one to archive it, without asking; this takes that back for now. `agent-starts-allow` gives it again.",
         args: ArgSpec::None,
@@ -120,6 +128,19 @@ fn question_details(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
+pub(super) fn request_go(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    match ctx.editor.open_waiting_prompt() {
+        Ok(_) => {
+            ctx.request_redraw();
+            Ok(())
+        }
+        Err(oso_core::minibuffer::PromptError::TooDeep) => Err(CommandError::new(
+            "Too many prompts are open: close one first",
+        )),
+        Err(_) => Err(CommandError::new("Nothing waits for you")),
+    }
+}
+
 fn start(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor.request_agent_channel(true);
     ctx.request_redraw();
@@ -173,6 +194,13 @@ mod tests {
                 ["allow", "refuse"],
             )
             .unwrap();
+        // It waits for the person until they go to it (ADR 0315).
+        assert!(
+            run(&mut editor, "agent-question-details", Args::NONE)
+                .0
+                .is_err()
+        );
+        assert_eq!(run(&mut editor, "request-go", Args::NONE).0, Ok(()));
         assert_eq!(
             run(&mut editor, "agent-question-details", Args::NONE).0,
             Ok(())
@@ -182,6 +210,25 @@ mod tests {
             [SessionRequest::QuestionDetails]
         );
         assert!(editor.prompt().is_some(), "the question stays open");
+    }
+
+    #[test]
+    fn request_go_opens_the_agents_question_that_waits() {
+        let mut editor = editor("");
+        let (result, _) = run(&mut editor, "request-go", Args::NONE);
+        assert!(result.is_err(), "nothing waits");
+        editor
+            .for_agent(|editor| editor.ask("Save over notes.md?", "save-buffer"))
+            .unwrap();
+        assert!(editor.prompt().is_none());
+        assert_eq!(run(&mut editor, "request-go", Args::NONE).0, Ok(()));
+        assert!(editor.prompt().is_some_and(|prompt| prompt.from_agent()));
+        assert!(editor.waiting_prompts().is_empty());
+        // `C-g` puts it off, and it comes back.
+        editor.quit();
+        assert_eq!(editor.waiting_prompts().len(), 1);
+        assert_eq!(run(&mut editor, "request-go", Args::NONE).0, Ok(()));
+        assert!(editor.prompt().is_some());
     }
 
     #[test]

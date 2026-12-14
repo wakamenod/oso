@@ -6,9 +6,9 @@
 //! Must not depend on: key presses or how a frame is drawn.
 //!
 //! A branch not merged asks the person each time, whatever their configuration (ADR 0220): the
-//! job removes nothing and says so, and the question opens once the person is free. Their `y`
+//! job removes nothing and says so, and the question waits for the person (ADR 0315). Their `y`
 //! starts a removal that runs every check again and refuses a branch or tip other than the one
-//! asked about; `n` or `C-g` refuses the same call for a minute. Only the person answers it.
+//! asked about; `n` refuses the same call for a minute. Only the person answers it.
 //!
 //! A removal of a worktree that holds a session of a space other than the caller's (of any
 //! space, for a caller in none) asks the same way, merged or not, naming each such session, its space and what the removal does to it

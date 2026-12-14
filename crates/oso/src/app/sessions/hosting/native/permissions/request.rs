@@ -26,8 +26,6 @@ mod place;
 mod point;
 mod read;
 
-pub(in crate::app) use point::Typing;
-
 use std::time::Instant;
 
 use oso_core::buffer::{BufferId, Mode};
@@ -53,8 +51,6 @@ pub(super) struct Requests {
     room: read::Room,
     /// The event under way drew a frame, and what it showed was looked at.
     drawn_now: bool,
-    /// Where point is, and what it came from.
-    point: point::Point,
     /// The session whose answered request had point on its line or in its answer input, as the
     /// one that waited behind it is to show.
     kept: Option<SessionKey>,
@@ -68,8 +64,6 @@ struct Waiting {
     /// When its block came: a question's next one comes as the one before it is answered.
     came: Instant,
     drawn: Drawn,
-    /// Whether point goes to its line or answer input by itself.
-    goes: point::Goes,
     /// The windows looked at for its block's head.
     heads: head::Heads,
     /// A question's choices and answer input: none of a call.
@@ -87,7 +81,6 @@ impl Waiting {
                 line: None,
                 stale: false,
             },
-            goes: point::Goes::default(),
             heads: head::Heads::default(),
             answering: question.then(answer::Answering::default),
         }
@@ -179,8 +172,6 @@ fn put_block(
 impl App {
     /// Session `key`'s call, just found, shows: its block and its line.
     pub(super) fn show_request(&mut self, key: SessionKey) {
-        // Where point is now was not chosen while it waited; what was, of another call, is noted.
-        self.note_point();
         let place = (1, self.hosting.natives.permissions.asks.count(key));
         let NativeSessions {
             map, permissions, ..
@@ -204,9 +195,8 @@ impl App {
         }
         // Its width is known once it is docked.
         self.draw_line(key);
-        if !self.point_kept(key) {
-            self.line_focus_at_once(key);
-        }
+        // Point goes there only as the person goes, unless they were answering (ADR 0315).
+        self.point_kept(key);
         self.show_heads(key);
         self.request_redraw();
     }
@@ -262,8 +252,6 @@ impl App {
         if requests.waiting.is_empty() {
             return;
         }
-        self.note_point();
-        self.point_back_if_japanese();
         self.note_current_card();
         for at in 0..self.hosting.natives.permissions.requests.waiting.len() {
             let Some(waiting) = self.hosting.natives.permissions.requests.waiting.get(at) else {

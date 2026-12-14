@@ -79,6 +79,7 @@ pub const ANSWERS: &[&str] = &[
     // A question's: an option taken or marked, those marked or the person's words given, or the
     // questions declined (ADR 0182).
     "native-request-take",
+    "native-request-pick",
     "native-request-mark",
     "native-request-answer",
     "native-request-decline",

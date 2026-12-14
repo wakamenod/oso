@@ -114,8 +114,8 @@ pub const REQUEST: &[(&str, &str)] = &[
 ];
 
 /// The keys of a question's answer input (ADR 0182), above the global ones in it: `C-n` and `C-p`
-/// move the mark, `RET` takes, `TAB` marks, `C-c C-c` gives the input's text, and a letter, a
-/// digit among them, is text.
+/// move the mark, `RET` takes, `TAB` marks, `C-c C-c` gives the input's text, a digit takes the
+/// option it numbers while nothing is typed there (ADR 0315), and a letter is text.
 pub const ANSWER: &[(&str, &str)] = &[
     ("C-n", "native-request-next-choice"),
     ("<down>", "native-request-next-choice"),
@@ -123,6 +123,15 @@ pub const ANSWER: &[(&str, &str)] = &[
     ("<up>", "native-request-previous-choice"),
     ("RET", "native-request-take"),
     ("TAB", "native-request-mark"),
+    ("1", "native-request-pick"),
+    ("2", "native-request-pick"),
+    ("3", "native-request-pick"),
+    ("4", "native-request-pick"),
+    ("5", "native-request-pick"),
+    ("6", "native-request-pick"),
+    ("7", "native-request-pick"),
+    ("8", "native-request-pick"),
+    ("9", "native-request-pick"),
     ("C-c C-c", "native-request-answer"),
     ("C-g", "native-request-answer-clear"),
     ("C-c C-k", "native-request-decline"),

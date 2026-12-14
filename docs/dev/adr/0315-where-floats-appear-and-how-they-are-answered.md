@@ -374,6 +374,16 @@ Each step is one pull request and changes what the person sees in one way.
    jejeje's own run command and `claude`'s `C-u` directory and name are not shown yet: the
    host works them out, where the prompt does not open.
 7. **Requests** (Q5, Q6, Q11): no key taken by itself, `C-g` leaves, digits.
+   As built (the author, 2026-12-14): point goes by itself to no request line, answer input or
+   plan card (0180 too). An agent's question waits off the prompts until the person goes to it
+   with `C-c C-j` (`request-go`, global; in a native session its own request comes first; a
+   terminal in semi-char mode opens a waiting question with it and otherwise keeps its own, and
+   org keeps its `C-c C-j`); the modeline starts with `⚠ Agent asks · C-c C-j` and
+   one echo line names the asker as it comes. `C-g` puts it back to wait; `n` refuses. What the
+   person's `y` runs asks at once. The agent channel lists a waiting question as before; the
+   dev state adds `agent_question.waits`. In an answer input, a digit 1 to 9 picks while the input
+   is empty (single-select takes as `RET` would, multi-select marks as `TAB`); after text it is
+   text. Menus have no digits.
 8. **Tells and cards:** 0301's toasts (B1) and the key list (0117 step 6) on the anchor (Q10).
    Amended 2026-12-14: two pull requests, 8a the toasts and 8b the key list, as each changes
    what the person sees in its own way. A tell's anchor is the buffer float's inner cells while

@@ -154,12 +154,9 @@ impl App {
     }
 
     /// When a native session's control layer, interrupt, mode switch, Remote Control request,
-    /// card or line focus, a request's reading or line, `get_usage` or a compaction's line in
-    /// sight is next due, if one is. A request that waits on a process that ended waits for
-    /// nothing.
+    /// a request's reading or line, `get_usage` or a compaction's line in sight is next due, if
+    /// one is. A request that waits on a process that ended waits for nothing.
     pub(in crate::app) fn natives_deadline(&self) -> Option<Instant> {
-        // A permission card that waits for point, too (step 2e-2).
-        let card = [self.card_focus_deadline(), self.line_focus_deadline()];
         (self.hosting.natives.map.values())
             .filter(|native| native.control.is_some())
             .flat_map(|native| {
@@ -170,7 +167,6 @@ impl App {
                     .chain(native.remote.deadline())
                     .chain(native.remote_control.deadline(&native.remote))
             })
-            .chain(card.into_iter().flatten())
             .chain(self.request_read_deadline())
             .chain(self.line_lit_deadline())
             .chain(self.usage_deadline())
@@ -181,11 +177,12 @@ impl App {
     }
 
     /// Carries out what is due of each native session's control layer, interrupt, mode switch,
-    /// Remote Control request, card or line focus, requests, `get_usage` and compaction's line
-    /// at `now`.
+    /// Remote Control request, where an answer may come from, requests, `get_usage` and
+    /// compaction's line at `now`.
     pub(in crate::app) fn natives_due(&mut self, now: Instant) {
-        self.card_focus_due(now);
-        self.line_focus_due(now);
+        // Where an answer may come from now: the person may have gone to a card, its composer
+        // or a line by any key or click since the last event (ADR 0315).
+        self.note_current_card();
         self.requests_due(now);
         self.usage_due(now);
         self.usage_view_due(now);

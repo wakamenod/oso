@@ -294,3 +294,23 @@ fn a_session_s_copy_takes_session_mode_s_keys_for_its_terminal() {
     );
     assert_eq!(editor.window().buffer(), copy, "the copy still shows");
 }
+
+/// In semi-char mode, `C-c C-j` opens an agent's question that waits, as the modeline's
+/// `⚠ Agent asks · C-c C-j` says (ADR 0315), in a terminal and in a session's; with none it
+/// changes nothing, and nothing goes to the program either way.
+#[test]
+fn c_c_c_j_opens_an_agents_question_that_waits() {
+    for (mut dispatcher, mut editor) in [in_terminal(), in_session()] {
+        send(&mut dispatcher, &mut editor, "C-c C-j");
+        assert!(editor.prompt().is_none());
+        editor
+            .for_agent(|editor| editor.ask("Save over notes.md?", "save-buffer"))
+            .unwrap();
+        assert!(editor.prompt().is_none(), "it waits");
+        send(&mut dispatcher, &mut editor, "C-c C-j");
+        assert!(editor.prompt().is_some_and(|prompt| prompt.from_agent()));
+        assert!(editor.waiting_prompts().is_empty());
+        assert!(sent(&mut dispatcher, &mut editor).is_empty());
+        assert!(copy_asks(&mut dispatcher, &mut editor).is_empty());
+    }
+}

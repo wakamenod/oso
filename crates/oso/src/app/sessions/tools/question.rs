@@ -1,7 +1,7 @@
-//! A session tool's question to the person (ADR 0121, step 6): put once the person is free,
-//! answered from the window only, `?` showing what it would run, and closed when its connection
-//! goes. `y` carries out its plan as the person's act; `n` or `C-g` refuses the same call from
-//! the same session for a minute.
+//! A session tool's question to the person (ADR 0121, step 6): put once the person is free, to
+//! wait for them until they go to it (ADR 0315), answered from the window only, `?` showing what it
+//! would run, and closed when its connection goes. `y` carries out its plan as the person's act;
+//! `n` refuses the same call from the same session for a minute, and `C-g` puts it off.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
@@ -145,7 +145,7 @@ impl App {
                 }
             }
             Some(id) => {
-                if self.editor.prompts().iter().any(|prompt| prompt.id() == id) {
+                if self.editor_asks(id) {
                     return;
                 }
                 let Some(question) = self.hosting.tools.question.take() else {
@@ -227,7 +227,7 @@ impl App {
 /// What `?` shows: who asks, the question, and `more`.
 pub(super) fn details(caller: &str, label: &str, more: &str) -> String {
     format!(
-        "Session {} asks:\n\n  {label}\n\ny allows it, n or C-g refuses it.\n\n{more}\n",
+        "Session {} asks:\n\n  {label}\n\ny allows it, n refuses it.\n\n{more}\n",
         rules::quoted(caller)
     )
 }

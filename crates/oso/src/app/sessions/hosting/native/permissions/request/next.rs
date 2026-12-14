@@ -7,9 +7,8 @@
 //! - A call takes its answer on its line, a question in its answer input, its choices in the line's
 //!   place.
 //! - Point at the line or the answer input of a request the person answered is at the next one's,
-//!   which waited behind it, whatever the input source: the person is answering. It is no move by
-//!   itself, so nothing typed next is a draft. Not after a space's orchestrator answered, nor after a
-//!   request went otherwise.
+//!   which waited behind it: the person is answering. Not after a space's orchestrator answered, nor
+//!   after a request went otherwise.
 
 use oso_core::window::DockSlot;
 
@@ -43,9 +42,8 @@ impl App {
     }
 
     /// As session `key`'s request shows in the place of one that was answered, point that was at
-    /// that one's line or answer input is at this one's, the person answering: whatever the source
-    /// (ADR 0182, "Several requests"). Not a move by itself: what is typed next is as at any.
-    /// Whether it was kept.
+    /// that one's line or answer input is at this one's, the person answering (ADR 0182, "Several
+    /// requests"). Whether it was kept.
     pub(super) fn point_kept(&mut self, key: SessionKey) -> bool {
         let requests = &mut self.hosting.natives.permissions.requests;
         if requests.kept.take_if(|kept| *kept == key).is_none() {
@@ -55,9 +53,6 @@ impl App {
             return false;
         }
         self.point_moved_by_oso();
-        if let Some(waiting) = self.hosting.natives.permissions.requests.waiting(key) {
-            waiting.goes.came();
-        }
         self.note_current_card();
         self.request_redraw();
         true
