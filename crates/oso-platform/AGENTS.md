@@ -12,8 +12,10 @@ zone's offset that a directory listing shows (ADR 0114, ADR 0134), and a directo
 volume UUID and inode, which a restart keeps (`file_meta::volume_identity`, ADR 0204). The
 control sockets' transport lives in `control`, in every build, for the dev socket,
 the agent channel (ADR 0085) and the sessions' socket (ADR 0165, step 2; its bridges' claims
-alone since ADR 0195); only the dev
-tooling and the agent channel listen. Passing descriptors over a connection (`control/unix/rights.rs`) and a PTY master
+alone since ADR 0195), and a native session's host's own socket (`Socket::Host`, ADR 0312);
+only the dev tooling, the agent channel and a session's host listen. `Peer::descends_from`
+tells whether the process at the other end descends from a given one, so that a session's host
+refuses its own `claude`'s descendants. Passing descriptors over a connection (`control/unix/rights.rs`) and a PTY master
 from a descriptor serve the restart of terminals, `oso dev`'s (ADR 0120, step 11) and
 `oso-restart`'s, whose socket pair `ControlStream::pair` makes and whose new instance takes it
 as descriptor 3 (`ControlStream::inherited`, `process::PassedFd`, ADR 0133; its number is
@@ -37,7 +39,9 @@ the helper's sandbox, never in oso's process. Process spawning lives in `process
 sent `SIGTERM` or `SIGKILL` with what it started (`Child::signal_group`, ADR 0127); a process oso
 did not start, handed over at `oso-restart`, is known by its ID and start time and signalled only
 while it still has that start (`process::Carried`, ADR 0281), and `pty::wait_readable` waits for
-any readable descriptor with a terminal's wakeup; and one
+any readable descriptor with a terminal's wakeup; `process::take_termination` takes `SIGTERM`
+from its default end, for a session's host to end its `claude` first, and ignores `SIGHUP` and
+`SIGINT`, while children still start with every signal's default (ADR 0312); and one
 started in a session of its own (`Spawn::own_session`, Unix only) has no controlling terminal
 to ask a passphrase on (ADR 0127, step 2). On macOS and Linux `process/unix.rs` starts each child
 with `posix_spawn`, which gets only the descriptors its file actions name; a terminal's child on

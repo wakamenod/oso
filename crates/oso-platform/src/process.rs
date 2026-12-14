@@ -51,6 +51,9 @@ pub mod pty;
 #[cfg(unix)]
 mod signal;
 mod started;
+// Taking `SIGTERM` from its default end, for a session's host (ADR 0312).
+#[cfg(unix)]
+mod termination;
 // A session's host's sandbox from the inside, with its children (ADR 0312).
 #[cfg(all(test, target_os = "macos"))]
 mod session_host_tests;
@@ -73,6 +76,8 @@ pub use opener::{
 };
 #[cfg(windows)]
 pub use sandboxed::{Sandboxed, SandboxedSpawn, spawn_sandboxed};
+#[cfg(unix)]
+pub use termination::{Termination, take_termination};
 
 use std::env;
 use std::ffi::{OsStr, OsString};

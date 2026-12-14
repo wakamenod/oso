@@ -1,0 +1,206 @@
+pub mod oso_session_host
+pub mod oso_session_host::limits
+pub const oso_session_host::limits::KEPT_STDERR: usize
+pub const oso_session_host::limits::LOG_BOUND: usize
+pub const oso_session_host::limits::MAX_BLOB: usize
+pub const oso_session_host::limits::MAX_FRAME: usize
+pub const oso_session_host::limits::MAX_ITEMS: usize
+pub const oso_session_host::limits::MAX_LINE: usize
+pub const oso_session_host::limits::MAX_PINS: usize
+pub const oso_session_host::limits::MAX_SESSION: usize
+pub const oso_session_host::limits::MAX_START: usize
+pub const oso_session_host::limits::ORPHAN_TIMEOUT: core::time::Duration
+pub const oso_session_host::limits::PENDING: usize
+pub const oso_session_host::limits::QUIET_PEER: core::time::Duration
+pub const oso_session_host::limits::STDERR_PIECE: usize
+pub const oso_session_host::limits::STOP_GRACE: core::time::Duration
+pub mod oso_session_host::wire
+pub enum oso_session_host::wire::Claude
+pub oso_session_host::wire::Claude::Ended(oso_session_host::wire::End)
+pub oso_session_host::wire::Claude::Running
+pub oso_session_host::wire::Claude::Running::pid: u32
+pub oso_session_host::wire::Claude::Running::started_ns: u64
+impl core::clone::Clone for oso_session_host::wire::Claude
+pub fn oso_session_host::wire::Claude::clone(&self) -> oso_session_host::wire::Claude
+impl core::cmp::Eq for oso_session_host::wire::Claude
+impl core::cmp::PartialEq for oso_session_host::wire::Claude
+pub fn oso_session_host::wire::Claude::eq(&self, &oso_session_host::wire::Claude) -> bool
+impl core::fmt::Debug for oso_session_host::wire::Claude
+pub fn oso_session_host::wire::Claude::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_session_host::wire::Claude
+impl core::marker::StructuralPartialEq for oso_session_host::wire::Claude
+pub enum oso_session_host::wire::End
+pub oso_session_host::wire::End::Code(i32)
+pub oso_session_host::wire::End::Signal(i32)
+pub oso_session_host::wire::End::Unknown
+impl core::clone::Clone for oso_session_host::wire::End
+pub fn oso_session_host::wire::End::clone(&self) -> oso_session_host::wire::End
+impl core::cmp::Eq for oso_session_host::wire::End
+impl core::cmp::PartialEq for oso_session_host::wire::End
+pub fn oso_session_host::wire::End::eq(&self, &oso_session_host::wire::End) -> bool
+impl core::fmt::Debug for oso_session_host::wire::End
+pub fn oso_session_host::wire::End::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_session_host::wire::End
+impl core::marker::StructuralPartialEq for oso_session_host::wire::End
+pub enum oso_session_host::wire::FromHost
+pub oso_session_host::wire::FromHost::Hello(oso_session_host::wire::Hello)
+pub oso_session_host::wire::FromHost::Line(oso_session_host::wire::Line)
+pub oso_session_host::wire::FromHost::Refused(oso_session_host::wire::Refusal)
+impl oso_session_host::wire::FromHost
+pub fn oso_session_host::wire::FromHost::from_body(&[u8]) -> std::io::error::Result<Self>
+pub fn oso_session_host::wire::FromHost::to_bytes(&self) -> alloc::vec::Vec<u8>
+impl core::clone::Clone for oso_session_host::wire::FromHost
+pub fn oso_session_host::wire::FromHost::clone(&self) -> oso_session_host::wire::FromHost
+impl core::cmp::Eq for oso_session_host::wire::FromHost
+impl core::cmp::PartialEq for oso_session_host::wire::FromHost
+pub fn oso_session_host::wire::FromHost::eq(&self, &oso_session_host::wire::FromHost) -> bool
+impl core::fmt::Debug for oso_session_host::wire::FromHost
+pub fn oso_session_host::wire::FromHost::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_session_host::wire::FromHost
+pub enum oso_session_host::wire::Kind
+pub oso_session_host::wire::Kind::End(oso_session_host::wire::End)
+pub oso_session_host::wire::Kind::Err
+pub oso_session_host::wire::Kind::Gap
+pub oso_session_host::wire::Kind::Gap::bytes: u64
+pub oso_session_host::wire::Kind::Gap::lines: u64
+pub oso_session_host::wire::Kind::In
+pub oso_session_host::wire::Kind::Out
+pub oso_session_host::wire::Kind::Skipped
+pub oso_session_host::wire::Kind::Skipped::bytes: u64
+impl core::clone::Clone for oso_session_host::wire::Kind
+pub fn oso_session_host::wire::Kind::clone(&self) -> oso_session_host::wire::Kind
+impl core::cmp::Eq for oso_session_host::wire::Kind
+impl core::cmp::PartialEq for oso_session_host::wire::Kind
+pub fn oso_session_host::wire::Kind::eq(&self, &oso_session_host::wire::Kind) -> bool
+impl core::fmt::Debug for oso_session_host::wire::Kind
+pub fn oso_session_host::wire::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_session_host::wire::Kind
+impl core::marker::StructuralPartialEq for oso_session_host::wire::Kind
+pub enum oso_session_host::wire::Refusal
+pub oso_session_host::wire::Refusal::Busy
+pub oso_session_host::wire::Refusal::Malformed
+pub oso_session_host::wire::Refusal::StateDir
+pub oso_session_host::wire::Refusal::Unverified
+pub oso_session_host::wire::Refusal::Version
+impl core::clone::Clone for oso_session_host::wire::Refusal
+pub fn oso_session_host::wire::Refusal::clone(&self) -> oso_session_host::wire::Refusal
+impl core::cmp::Eq for oso_session_host::wire::Refusal
+impl core::cmp::PartialEq for oso_session_host::wire::Refusal
+pub fn oso_session_host::wire::Refusal::eq(&self, &oso_session_host::wire::Refusal) -> bool
+impl core::fmt::Debug for oso_session_host::wire::Refusal
+pub fn oso_session_host::wire::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_session_host::wire::Refusal
+impl core::marker::StructuralPartialEq for oso_session_host::wire::Refusal
+pub enum oso_session_host::wire::Signal
+pub oso_session_host::wire::Signal::Interrupt
+pub oso_session_host::wire::Signal::Kill
+pub oso_session_host::wire::Signal::Terminate
+impl core::clone::Clone for oso_session_host::wire::Signal
+pub fn oso_session_host::wire::Signal::clone(&self) -> oso_session_host::wire::Signal
+impl core::cmp::Eq for oso_session_host::wire::Signal
+impl core::cmp::PartialEq for oso_session_host::wire::Signal
+pub fn oso_session_host::wire::Signal::eq(&self, &oso_session_host::wire::Signal) -> bool
+impl core::fmt::Debug for oso_session_host::wire::Signal
+pub fn oso_session_host::wire::Signal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_session_host::wire::Signal
+impl core::marker::StructuralPartialEq for oso_session_host::wire::Signal
+pub enum oso_session_host::wire::ToHost
+pub oso_session_host::wire::ToHost::Ack(u64)
+pub oso_session_host::wire::ToHost::Blob(alloc::vec::Vec<u8>)
+pub oso_session_host::wire::ToHost::CloseInput
+pub oso_session_host::wire::ToHost::Detach
+pub oso_session_host::wire::ToHost::Floor(u64)
+pub oso_session_host::wire::ToHost::Hello(oso_session_host::wire::Attach)
+pub oso_session_host::wire::ToHost::Input(alloc::vec::Vec<u8>)
+pub oso_session_host::wire::ToHost::Pin(u64)
+pub oso_session_host::wire::ToHost::Signal
+pub oso_session_host::wire::ToHost::Signal::group: bool
+pub oso_session_host::wire::ToHost::Signal::signal: oso_session_host::wire::Signal
+pub oso_session_host::wire::ToHost::Start(oso_session_host::wire::Spec)
+pub oso_session_host::wire::ToHost::Stop
+pub oso_session_host::wire::ToHost::Unpin(u64)
+impl oso_session_host::wire::ToHost
+pub fn oso_session_host::wire::ToHost::from_body(&[u8]) -> std::io::error::Result<Self>
+pub fn oso_session_host::wire::ToHost::to_bytes(&self) -> alloc::vec::Vec<u8>
+impl core::clone::Clone for oso_session_host::wire::ToHost
+pub fn oso_session_host::wire::ToHost::clone(&self) -> oso_session_host::wire::ToHost
+impl core::cmp::Eq for oso_session_host::wire::ToHost
+impl core::cmp::PartialEq for oso_session_host::wire::ToHost
+pub fn oso_session_host::wire::ToHost::eq(&self, &oso_session_host::wire::ToHost) -> bool
+impl core::fmt::Debug for oso_session_host::wire::ToHost
+pub fn oso_session_host::wire::ToHost::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_session_host::wire::ToHost
+pub struct oso_session_host::wire::Attach
+pub oso_session_host::wire::Attach::state_dir: oso_session_host::wire::StateDir
+pub oso_session_host::wire::Attach::versions: (u32, u32)
+impl core::clone::Clone for oso_session_host::wire::Attach
+pub fn oso_session_host::wire::Attach::clone(&self) -> oso_session_host::wire::Attach
+impl core::cmp::Eq for oso_session_host::wire::Attach
+impl core::cmp::PartialEq for oso_session_host::wire::Attach
+pub fn oso_session_host::wire::Attach::eq(&self, &oso_session_host::wire::Attach) -> bool
+impl core::fmt::Debug for oso_session_host::wire::Attach
+pub fn oso_session_host::wire::Attach::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_session_host::wire::Attach
+impl core::marker::StructuralPartialEq for oso_session_host::wire::Attach
+pub struct oso_session_host::wire::Hello
+pub oso_session_host::wire::Hello::blob: alloc::vec::Vec<u8>
+pub oso_session_host::wire::Hello::claude: oso_session_host::wire::Claude
+pub oso_session_host::wire::Hello::floor: u64
+pub oso_session_host::wire::Hello::orphaned_ms: u64
+pub oso_session_host::wire::Hello::pins: alloc::vec::Vec<u64>
+pub oso_session_host::wire::Hello::session: alloc::string::String
+pub oso_session_host::wire::Hello::versions: (u32, u32)
+impl core::clone::Clone for oso_session_host::wire::Hello
+pub fn oso_session_host::wire::Hello::clone(&self) -> oso_session_host::wire::Hello
+impl core::cmp::Eq for oso_session_host::wire::Hello
+impl core::cmp::PartialEq for oso_session_host::wire::Hello
+pub fn oso_session_host::wire::Hello::eq(&self, &oso_session_host::wire::Hello) -> bool
+impl core::fmt::Debug for oso_session_host::wire::Hello
+pub fn oso_session_host::wire::Hello::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_session_host::wire::Hello
+pub struct oso_session_host::wire::Line
+pub oso_session_host::wire::Line::bytes: alloc::vec::Vec<u8>
+pub oso_session_host::wire::Line::kind: oso_session_host::wire::Kind
+pub oso_session_host::wire::Line::seq: u64
+impl core::clone::Clone for oso_session_host::wire::Line
+pub fn oso_session_host::wire::Line::clone(&self) -> oso_session_host::wire::Line
+impl core::cmp::Eq for oso_session_host::wire::Line
+impl core::cmp::PartialEq for oso_session_host::wire::Line
+pub fn oso_session_host::wire::Line::eq(&self, &oso_session_host::wire::Line) -> bool
+impl core::fmt::Debug for oso_session_host::wire::Line
+pub fn oso_session_host::wire::Line::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_session_host::wire::Line
+pub struct oso_session_host::wire::Spec
+pub oso_session_host::wire::Spec::args: alloc::vec::Vec<alloc::vec::Vec<u8>>
+pub oso_session_host::wire::Spec::blob: alloc::vec::Vec<u8>
+pub oso_session_host::wire::Spec::cwd: alloc::vec::Vec<u8>
+pub oso_session_host::wire::Spec::env: alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<u8>)>
+pub oso_session_host::wire::Spec::oso: alloc::vec::Vec<u8>
+pub oso_session_host::wire::Spec::program: alloc::vec::Vec<u8>
+pub oso_session_host::wire::Spec::session: alloc::string::String
+pub oso_session_host::wire::Spec::state_dir: oso_session_host::wire::StateDir
+impl core::clone::Clone for oso_session_host::wire::Spec
+pub fn oso_session_host::wire::Spec::clone(&self) -> oso_session_host::wire::Spec
+impl core::cmp::Eq for oso_session_host::wire::Spec
+impl core::cmp::PartialEq for oso_session_host::wire::Spec
+pub fn oso_session_host::wire::Spec::eq(&self, &oso_session_host::wire::Spec) -> bool
+impl core::fmt::Debug for oso_session_host::wire::Spec
+pub fn oso_session_host::wire::Spec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_session_host::wire::Spec
+pub struct oso_session_host::wire::StateDir
+pub oso_session_host::wire::StateDir::device: u64
+pub oso_session_host::wire::StateDir::inode: u64
+impl core::clone::Clone for oso_session_host::wire::StateDir
+pub fn oso_session_host::wire::StateDir::clone(&self) -> oso_session_host::wire::StateDir
+impl core::cmp::Eq for oso_session_host::wire::StateDir
+impl core::cmp::PartialEq for oso_session_host::wire::StateDir
+pub fn oso_session_host::wire::StateDir::eq(&self, &oso_session_host::wire::StateDir) -> bool
+impl core::fmt::Debug for oso_session_host::wire::StateDir
+pub fn oso_session_host::wire::StateDir::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_session_host::wire::StateDir
+impl core::marker::StructuralPartialEq for oso_session_host::wire::StateDir
+pub const oso_session_host::wire::VERSIONS: (u32, u32)
+pub fn oso_session_host::wire::common_version((u32, u32)) -> core::option::Option<u32>
+pub fn oso_session_host::wire::read_frame(&mut impl std::io::Read) -> std::io::error::Result<core::option::Option<alloc::vec::Vec<u8>>>
+pub fn oso_session_host::wire::write_frame(&mut impl std::io::Write, &[u8]) -> std::io::error::Result<()>
+pub fn oso_session_host::run() -> std::process::ExitCode

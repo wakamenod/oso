@@ -49,6 +49,9 @@ pub enum Socket {
     /// 0195): there while a native session of the instance runs or starts, whether or not the
     /// agent channel is on.
     Session,
+    /// A native session's host, `<pid>-host.sock` (ADR 0312): there while the host runs, for
+    /// oso alone.
+    Host,
 }
 
 impl Socket {
@@ -58,6 +61,7 @@ impl Socket {
             Self::Dev => format!("{pid}.sock"),
             Self::Agent => format!("{pid}-agent.sock"),
             Self::Session => format!("{pid}-session.sock"),
+            Self::Host => format!("{pid}-host.sock"),
         }
     }
 
@@ -67,6 +71,7 @@ impl Socket {
             Self::Dev => "oso dev instance",
             Self::Agent => "oso instance with the agent channel on",
             Self::Session => "oso instance hosting a native session",
+            Self::Host => "native session's host",
         }
     }
 }
@@ -151,6 +156,9 @@ pub(crate) fn socket_of(name: &str) -> Option<(u32, Socket)> {
     if let Some(pid) = stem.strip_suffix("-session") {
         return Some((parse_pid(pid)?, Socket::Session));
     }
+    if let Some(pid) = stem.strip_suffix("-host") {
+        return Some((parse_pid(pid)?, Socket::Host));
+    }
     Some((parse_pid(stem)?, Socket::Dev))
 }
 
@@ -187,6 +195,8 @@ mod tests {
         assert_eq!(socket_of("123.sock"), Some((123, Socket::Dev)));
         assert_eq!(socket_of("123-agent.sock"), Some((123, Socket::Agent)));
         assert_eq!(socket_of("123-session.sock"), Some((123, Socket::Session)));
+        assert_eq!(socket_of("123-host.sock"), Some((123, Socket::Host)));
+        assert_eq!(Socket::Host.file_name(123), "123-host.sock");
         assert_eq!(socket_of("0123.sock"), None);
         assert_eq!(socket_of("abc.sock"), None);
         assert_eq!(socket_of("abc-agent.sock"), None);

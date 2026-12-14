@@ -1,7 +1,7 @@
 # 0312. A host per native session that outlives oso (ADR 0281's option B)
 
 - Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 4; step 1 as
-  built (2026-12-13)
+  built (2026-12-13); step 2 as built (2026-12-14)
 - Date: 2026-12-13
 
 ## Context
@@ -485,6 +485,58 @@ are marked.
 - **The certificate half of P2 moved to step 4 (the author's choice):** measured there with two
   real dist builds on the Mac mini, one replacing the other, with no throwaway signing and no
   use of the signing key outside the dist's own.
+
+## Step 2, as built
+
+Built on 2026-12-14: the crate `oso-session-host`, a library and the binary, whose `main` only
+calls the library's `run`. The author's choices, through oso-2's orchestrator, are marked.
+
+- **The wire** (`wire`, public, for oso's side in step 3): frames of a little-endian `u32`
+  length, a tag byte and the fields. oso sends `Start`, `Hello` (its versions and state
+  directory), `Input`, `Ack`, `Pin`, `Unpin`, `Floor`, `Blob`, `Signal`, `CloseInput`, `Stop`
+  and `Detach`; the host sends `Hello`, `Line` and `Refused`. A frame is read through a limit,
+  so a length alone allocates nothing, and every body must be used to its last byte. The
+  bounds both ends check are in `limits`. Version 1 is the only one.
+- **The log** (`log`): numbered lines of output, input, standard error and the end; an ack, a
+  floor and at most 64 pins; past 32 MiB, acked lines that are neither pinned nor the end
+  become gap markers, and the output is no longer read until acks make room. The last
+  64 KiB of standard error is kept.
+- **Threads, one deciding** (Q2, the author's choice): a thread blocks on each of `claude`'s
+  pipes, on the socket, on the owner's connection and on `SIGTERM`, and tells one thread that
+  owns the log, the owner and `claude`. A peer is judged on a thread of its own, at most four at
+  once, so a silent one holds up no one; the decider only takes or refuses one that proved
+  itself.
+- **Four peers judged at once, the system's backlog** (Q3, the author's choice): section 10's
+  "at most 4 pending connections" are the peers being judged; a connection past them is closed
+  unheard. The socket keeps the backlog `bind` gives it, so no `listen` call of the host's own,
+  and no exception in the listening guard.
+- **The start:** the first frame on descriptor 3 within 2 s; then the socket
+  `<pid>-host.sock` in the private directory oso's environment names; then `claude`, in its
+  own process group, with the start's environment on the base set and its arguments never
+  logged; then the sandbox, failing closed. `SIGTERM`,
+  `SIGHUP` and `SIGINT` are blocked before any thread starts, and only `SIGTERM` is waited for:
+  a closed terminal or a `C-c` in the shell that started oso leaves a host running.
+- **The first owner** is the oso that started the host, over the inherited pair, proven by it.
+  A later one is checked in this order: a version both speak, the same state directory, not
+  descended from `claude`, then its code (step 1's check; for an ad hoc build also ADR 0133
+  Q3's checks on the oso executable named in the start). It is refused while there is an
+  owner. On Linux no later peer is proven yet, and every one is refused until step 8.
+- **The end:** once the owner acks `claude`'s end, the host exits. After the orphan timeout,
+  or at `SIGTERM`, it ends `claude` as a stop does (its input closed, `SIGTERM` to its group,
+  `SIGKILL` after 5 s) and exits once it has reaped it. A signal from the owner is sent only
+  while `claude` is unreaped, as its ID could then be another's.
+- **`oso-platform`:** `control::Socket::Host`; `control::Peer::descends_from`;
+  `process::take_termination`, which blocks the three signals and returns what waits for
+  `SIGTERM`.
+- **Tests:** the wire's round trips and malformed bytes, with property tests; the log's rules;
+  and the host run as oso runs it: the test binary started again in the host's role, with
+  one end of a pair as descriptor 3, a scratch private directory, and `/bin/cat` or
+  `/bin/sh` standing in for `claude`. On macOS the host runs in its sandbox, and a second
+  connection of the test binary attaches as an ad hoc build's oso would.
+- **`guardrails/layers.txt`'s comment on `signature` and `sandbox`** names the host too (Q4,
+  the author's choice).
+- **Not yet:** the binary is not bundled or signed beside oso (Q1, the author's choice: step 3),
+  and nothing in oso starts a host.
 
 ## Changes to accepted ADRs
 

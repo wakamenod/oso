@@ -1,0 +1,24 @@
+[package]
+name = "oso-session-host"
+description = "A native session's host (ADR 0312): keeps a claude process and its stream while no oso runs, and the protocol oso speaks to it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The process, its pipes and signals, the socket in oso's private directory, the peer's proof
+# and the sandbox (ADR 0312, step 1).
+oso-platform.workspace = true
+
+[dev-dependencies]
+# The wire's frames read from any bytes as an error or a frame, never a panic.
+proptest.workspace = true
+
+[[bin]]
+name = "oso-session-host"
+path = "src/main.rs"
+
+[lints]
+workspace = true

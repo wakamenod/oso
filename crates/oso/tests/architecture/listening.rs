@@ -6,8 +6,9 @@
 //!
 //! - Only the allowed places name `ControlDir` at all, so no alias, type alias or qualified
 //!   path reaches its constructors from elsewhere, and none imports `control` by glob.
-//! - Of those, only the dev tooling and the agent channel use `listen`, `remove_stale` or `write_private_file`, in a
-//!   call, a path or a function pointer. The test harnesses only connect.
+//! - Of those, only the dev tooling, the agent channel and a native session's host use
+//!   `listen`, `remove_stale` or `write_private_file`, in a call, a path or a function pointer.
+//!   The test harnesses only connect.
 //! - The transport defines them, and only its tests use them.
 //! - Only the app's agent module starts the agent channel, `channel::start`, from the
 //!   person's command, in `app/agent/admit.rs`; and only the app's native sessions start the
@@ -20,8 +21,14 @@ use crate::parallel;
 /// The places that may listen, clean and write: the dev tooling, behind the `dev` feature,
 /// and the agent channel, which listens only once the person runs its start command
 /// (ADR 0085), and on the sessions' socket only while a native session runs or starts, for its
-/// bridge's permission questions (ADR 0165, step 2). Adding one needs an ADR.
-pub const ALLOWED: [&str; 2] = ["crates/oso/src/dev/", "crates/oso/src/channel/"];
+/// bridge's permission questions (ADR 0165, step 2); and a native session's host, which
+/// listens on its own socket while its `claude` runs, for oso alone (ADR 0312). Adding one
+/// needs an ADR.
+pub const ALLOWED: [&str; 3] = [
+    "crates/oso/src/dev/",
+    "crates/oso/src/channel/",
+    "crates/oso-session-host/src/",
+];
 
 /// The places that may also name `ControlDir`, to connect: the end-to-end harness and the
 /// benchmark harness, which drive a dev build and never ship.
@@ -274,7 +281,8 @@ mod tests {
         let found = problems(&[("crates/oso/src/app.rs".to_owned(), String::new())]);
         assert_eq!(
             found[0],
-            "the walk saw no use in crates/oso/src/dev/, crates/oso/src/channel/"
+            "the walk saw no use in crates/oso/src/dev/, crates/oso/src/channel/, \
+             crates/oso-session-host/src/"
         );
     }
 }
