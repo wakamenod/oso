@@ -24,6 +24,7 @@ mod input_source;
 mod key_text;
 mod keys;
 mod pointer;
+mod pointer_shape;
 #[cfg(feature = "dev")]
 mod posted;
 #[cfg(feature = "browser")]
@@ -193,6 +194,8 @@ enum Request {
     AsciiInput(bool),
     /// Whether the pointer's moves with no button held are reported (ADR 0120, step 4b-2).
     PointerMotion(bool),
+    /// The areas the pointer takes a shape over (ADR 0298).
+    PointerAreas(Vec<crate::window::PointerArea>),
     /// Whether the window shows what is behind it where oso draws a translucent background:
     /// while unfocused, with `[ui] unfocused_translucency` above 0 (ADR 0257).
     Translucent(bool),
@@ -244,6 +247,8 @@ struct State {
     reported_scale: Cell<f64>,
     /// A frame skipped because the window was hidden, owed until it is visible.
     hidden_frame: Cell<gate::HiddenFrame>,
+    /// The areas the pointer takes a shape over, which the view gives AppKit (ADR 0298).
+    pointer_areas: RefCell<Vec<crate::window::PointerArea>>,
     panic: RefCell<Option<Box<dyn Any + Send>>>,
     /// A live resize, whose steps are drawn at once (ADR 0077).
     live_resize: Cell<gate::LiveResize>,
@@ -284,6 +289,7 @@ impl State {
             reported_size: Cell::new((0, 0)),
             reported_scale: Cell::new(0.0),
             hidden_frame: Cell::new(gate::HiddenFrame::default()),
+            pointer_areas: RefCell::new(Vec::new()),
             panic: RefCell::new(None),
             live_resize: Cell::new(gate::LiveResize::default()),
             refresh: refresh::Refresh::default(),
@@ -476,6 +482,10 @@ impl State {
             }
             Request::DiscardComposition => view.discard_marked(),
             Request::PointerMotion(wanted) => window.setAcceptsMouseMovedEvents(wanted),
+            Request::PointerAreas(areas) => {
+                *self.pointer_areas.borrow_mut() = areas;
+                window.invalidateCursorRectsForView(view);
+            }
             Request::Translucent(translucent) => {
                 // All three go together: a window composites what is behind it only when it
                 // is not opaque and its background is clear, or the frame paints grey under

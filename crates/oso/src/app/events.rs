@@ -116,6 +116,8 @@ impl App {
         self.sync_completion_history();
         // At once, not at the next wait: a buffer that turned secret gets no slice after this.
         self.drop_syntax();
+        // After what may have changed the layout: the resize pointer's areas (ADR 0298).
+        self.show_edge_pointer();
     }
 
     /// A thread sent the event loop something.

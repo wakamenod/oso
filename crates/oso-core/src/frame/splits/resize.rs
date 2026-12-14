@@ -47,6 +47,12 @@ impl Splits {
             .move_edge(window, way, cells, (layout, gutter))
             .unwrap_or(0)
     }
+
+    /// Whether an edge follows `window` along `way` that [`Splits::move_edge`] would move: one
+    /// the pointer over the gap after it shows (ADR 0298).
+    pub(crate) fn has_edge(&self, window: WindowId, way: Way) -> bool {
+        self.root.has_edge(window, way)
+    }
 }
 
 impl Node {
@@ -93,6 +99,18 @@ impl Node {
         }
         let edge = run.way == way && !run.pair && index + 1 < run.children.len();
         edge.then(|| run.move_edge(index, cells, inner))
+    }
+
+    /// As [`Splits::has_edge`], in this node.
+    fn has_edge(&self, window: WindowId, way: Way) -> bool {
+        let Self::Run(run) = self else {
+            return false;
+        };
+        let Some(index) = run.children.iter().position(|c| c.node.contains(window)) else {
+            return false;
+        };
+        run.children[index].node.has_edge(window, way)
+            || (run.way == way && !run.pair && index + 1 < run.children.len())
     }
 }
 
@@ -238,6 +256,9 @@ mod tests {
     fn no_edge_follows_the_last_window_or_one_not_in_the_tree() {
         let mut splits = two(A, Way::Across, B, [20, 60]);
         let frame = laid(&splits, 20, 60);
+        assert!(splits.has_edge(A, Way::Across));
+        assert!(!splits.has_edge(B, Way::Across) && !splits.has_edge(A, Way::Down));
+        assert!(!splits.has_edge(C, Way::Across));
         assert_eq!(splits.move_edge(B, Way::Across, 2, &frame), 0, "B is last");
         assert_eq!(splits.move_edge(A, Way::Down, 2, &frame), 0, "no stack");
         assert_eq!(
@@ -267,6 +288,8 @@ mod tests {
         splits.split(A, Way::Down, B, &frame).unwrap();
         let frame = laid(&splits, 30, 80);
         let (a, c) = (columns(&frame, A), columns(&frame, C));
+        assert!(splits.has_edge(B, Way::Across) && splits.has_edge(A, Way::Down));
+        assert!(!splits.has_edge(B, Way::Down) && !splits.has_edge(C, Way::Across));
         assert_eq!(splits.move_edge(B, Way::Across, 5, &frame), 5);
         let frame = laid(&splits, 30, 80);
         assert_eq!(

@@ -94,10 +94,13 @@ top rows take clicks as any other row does
   and a page's view go through the same origins (`FrameLayout::cell_at`, `grid_of`). A left
   drag in the gap after a card, or on a divider without cards, moves that window's edge by
   whole cells (`FrameLayout::gap_at`, `Editor::move_split`): only the edge between it and the
-  unit after it in the innermost run of that way, in the tree or the browser area. Follow-ups:
-  a resize pointer over a gap; a drag on the tree's edges with the side window and the browser
-  area; and, without cards, a drag on the modeline between stacked windows. Tests without a
-  surface keep the one grid.
+  unit after it in the innermost run of that way, in the tree or the browser area. The pointer
+  shows the resize shape over the same places (`Editor::edge_areas`), and over the whole
+  window while a drag goes on: the app gives them to the window after each event when they
+  changed (`Window::set_pointer_areas`), as cursor rects on macOS, so the pointer's moves cost
+  nothing, and under winit as the shell looks them up on each move. Follow-ups: a drag on the
+  tree's edges with the side window and the browser area; and, without cards, a drag on the
+  modeline between stacked windows. Tests without a surface keep the one grid.
 - With `[ui] window_line = "header"` (ADR 0300, PR 1; the default is still `"modeline"`),
   each window's status row is its first row, `WindowRegions::header`, above its gutter and
   text, and docked windows lie under the host's text. Stacked windows are parted by the lower

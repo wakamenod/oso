@@ -339,7 +339,8 @@ kills it. Nothing is copied by the drag itself. A drag past the window's edge st
 row or column.
 
 A drag in the gap between two windows moves their edge, a whole column or row at a time, as far
-as each keeps its smallest; with `[ui] pane_cards = false`, a drag on the divider does. Only that
+as each keeps its smallest; with `[ui] pane_cards = false`, a drag on the divider does. Over such
+a gap or divider the pointer turns into a resize arrow, and keeps it while you drag. Only that
 edge moves, and no window is selected. The edges of the side window and of the browser area to
 the tree's do not move this way; `C-x }` and `C-x {` resize those.
 

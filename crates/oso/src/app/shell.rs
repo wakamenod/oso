@@ -19,16 +19,18 @@ use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, Ime, MouseButton as WinitButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
 use winit::keyboard::{self, ModifiersState};
-use winit::window::{UserAttentionType, WindowId};
+use winit::window::{CursorIcon, UserAttentionType, WindowId};
 
 use oso_platform::window::{
-    Event, Held, ImeEvent, KeyInput, Mouse, MouseAction, MouseButton, Position, SystemKey,
-    SystemNamed, Wheel,
+    Event, Held, ImeEvent, KeyInput, Mouse, MouseAction, MouseButton, PointerArea, PointerShape,
+    Position, SystemKey, SystemNamed, Wheel,
 };
 
 use super::{App, UserEvent};
 
 mod frames;
+mod pointer;
+use pointer::{Place, Shapes};
 
 /// winit cannot commit a composition, so turning the IME off waits for one to end
 /// (ADR 0069, ADR 0077).
@@ -112,6 +114,7 @@ impl Loop<'_> {
             pointer: Place::default(),
             buttons: Cell::new(0),
             motion: Cell::new(false),
+            shapes: Shapes::default(),
         }
     }
 }
@@ -125,16 +128,9 @@ pub(super) struct Window {
     buttons: Cell<u8>,
     /// Moves with no button held are reported too (ADR 0120, step 4b-2).
     motion: Cell<bool>,
+    /// The pointer's shapes over the app's areas (ADR 0298).
+    shapes: Shapes,
     frames: frames::Frames,
-}
-
-/// Where the pointer is over the window, and where it last was, kept after it left.
-#[derive(Default)]
-struct Place {
-    /// None once it left, so the wheel scrolls nothing.
-    over: Cell<Option<Position>>,
-    /// Where a release outside the window is placed, so a drag always gets its end.
-    last: Cell<Option<Position>>,
 }
 
 impl Window {
@@ -232,6 +228,11 @@ impl Window {
     /// (ADR 0120, step 4b-2). winit reports every move; the app sees only these.
     pub(super) fn set_pointer_motion(&self, wanted: bool) {
         self.motion.set(wanted);
+    }
+
+    /// The areas the pointer takes a shape over, looked up as winit reports moves (ADR 0298).
+    pub(super) fn set_pointer_areas(&self, areas: Vec<PointerArea>) {
+        self.shapes.set(areas);
     }
 
     /// Whether the window shows what is behind its translucent background (ADR 0257). Nothing
@@ -359,6 +360,15 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             WindowEvent::CursorMoved { .. } => {
+                if let Some(view) = &self.view
+                    && let Some(shape) = view.window.shapes.changed(view.window.pointer.over.get())
+                {
+                    view.window.window.set_cursor(match shape {
+                        Some(PointerShape::ResizeAcross) => CursorIcon::ColResize,
+                        Some(PointerShape::ResizeDown) => CursorIcon::RowResize,
+                        None => CursorIcon::Default,
+                    });
+                }
                 let at = (self.view.as_ref())
                     .filter(|view| view.window.buttons.get() != 0 || view.window.motion.get())
                     .and_then(|view| view.window.pointer.over.get());

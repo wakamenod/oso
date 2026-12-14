@@ -43,6 +43,8 @@ impl App {
         if self.dispatcher.menu_open() && !state["float"].is_null() {
             state["float"]["shown"] = json!(false);
         }
+        // Where the window shows the resize pointer, which a screenshot does not (ADR 0298).
+        state["pointer_areas"] = self.pointer_areas_state();
         // How each picture shows, which only the app's views know, as agents read it (ADR 0231).
         self.images.add_to_state(&self.editor, &mut state);
         // What the host hides until it is set up (ADR 0191).

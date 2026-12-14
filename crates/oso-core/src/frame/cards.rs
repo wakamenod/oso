@@ -7,8 +7,8 @@
 
 use super::splits::px::{Px, px_of, window_in};
 use super::{
-    AREA_LEAST, AreaColumns, CellRect, FrameLayout, FrameSize, MARGIN, Part, PixelGrid, SIDE_LEAST,
-    SideColumns, Splits, Way, WindowRegions,
+    AREA_LEAST, AreaColumns, CellRect, FrameLayout, FrameSize, MARGIN, Part, PixelGrid, PixelRect,
+    SIDE_LEAST, SideColumns, Splits, Way, WindowRegions,
 };
 use crate::window::WindowId;
 
@@ -392,6 +392,40 @@ impl FrameLayout {
                     distance(a).total_cmp(&distance(b))
                 })
                 .map(|(window, _)| (window, way))
+        })
+    }
+
+    /// The pixels from which a drag moves the edge after `window` along `way`, on the host's
+    /// `grid` (ADR 0298): under cards, the gap after its card, at its right or under it;
+    /// without them, its divider, across only. None for a window with no cells, a docked one,
+    /// or one with no divider. Whether an edge follows it is the tree's to say.
+    pub(crate) fn edge_area(
+        &self,
+        grid: PixelGrid,
+        window: WindowId,
+        way: Way,
+    ) -> Option<PixelRect> {
+        let regions = self.regions(window)?;
+        if !regions.has_cells() || self.is_docked(window) {
+            return None;
+        }
+        let Some(cards) = self.cards() else {
+            return (way == Way::Across).then_some(grid.rect(regions.divider?));
+        };
+        let card = self.card_box(regions, cards.padding);
+        let (x, y, w, h) = match way {
+            Way::Across => (card.x + card.w, card.y, cards.gap, card.h),
+            Way::Down => (card.x, card.y + card.h, card.w, cards.gap),
+        };
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a surface's pixels are far below f32's whole numbers"
+        )]
+        Some(PixelRect {
+            x: x as f32,
+            y: y as f32,
+            width: w as f32,
+            height: h as f32,
         })
     }
 
