@@ -43,8 +43,8 @@ pub(super) use loaded::SlotLoading;
 use continued::{Shown, continue_open};
 
 use windows::{
-    ask_takes_size, carried, fit_slot, in_slot, in_tree, jump_slot, layout_window, show_asked,
-    show_in_slot, shows_review, slot_of,
+    ask_takes_size, carried, fit_slot, in_slot, in_tree, jump_slot, layout_window, of_tree,
+    show_asked, show_in_slot, shows_review, slot_of,
 };
 
 /// The slot's share of the row it is in, in fifths: the review keeps three (ADR 0160, Q4).
@@ -361,10 +361,9 @@ fn swap_in_layout(
     let tree = editor.window_tree_showing(&[buffer, slot_buffer]);
     let before = editor.swap_window_tree(tree).ok()?;
     let window = editor.tiled().0.id();
-    let side = editor.side_window();
     let slot = (editor.frame().windows().iter())
         .map(|(id, _)| *id)
-        .find(|id| *id != window && Some(*id) != side);
+        .find(|id| *id != window && of_tree(editor, *id));
     let Some(slot) = slot else {
         // Not reached, as both buffers exist; the frame's tree comes back. The tree dropped is
         // of fresh windows, whose wraps are provisional, so it is cheap to drop here.

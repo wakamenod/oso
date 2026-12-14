@@ -1,5 +1,6 @@
 //! The review layout (ADR 0160): entered and restored exactly, the slot each jump replaces,
-//! found again after the person rearranged the windows, the key's choices, a zoom inside it,
+//! found again after the person rearranged the windows, its width beside the browser area
+//! (ADR 0234), the key's choices, a zoom inside it,
 //! a layout a restart carried, and a property that whatever is done inside it, restoring gives
 //! back the tree from before. The session `review-ask` shows below what the slot shows (ADR
 //! 0169) is tested in `ask`, a review shown over another's two panes in `panes`.
@@ -175,6 +176,62 @@ fn a_slot_deleted_or_moved_by_hand_is_found_or_made_again_at_the_review_s_right(
     editor.select_window(left);
     jump_window(&mut editor, &mut none, review).unwrap();
     assert_eq!(editor.window().id(), shown[1].0);
+}
+
+/// A page shown in the browser area at the right of a frame 200 columns wide, which takes 80
+/// of them and leaves the tree 120, as the frame of 120 columns the other tests lay out
+/// (ADR 0234). Returns the area's window.
+fn page_at_the_right(editor: &mut Editor) -> WindowId {
+    editor.set_frame_size(FrameSize {
+        rows: 40,
+        columns: 200,
+    });
+    let page = editor.add_page_buffer("*web: a*");
+    let window = editor.place_page(page).expect("a page").window();
+    assert_eq!(columns(editor, window), 80);
+    window
+}
+
+/// The tree's windows in its order, those of the browser area left out.
+fn tree_windows(editor: &Editor) -> Vec<WindowId> {
+    (windows(editor).into_iter())
+        .map(|(id, ..)| id)
+        .filter(|id| !editor.in_area(*id))
+        .collect()
+}
+
+#[test]
+fn beside_the_browser_area_the_slot_is_two_fifths_of_the_tree_s_row_and_the_files_pane_stays() {
+    let (mut editor, review, _, _) = editor();
+    let area = page_at_the_right(&mut editor);
+    let mut kept = Vec::new();
+    assert!(enter(&mut editor, &mut kept, review));
+    let [left, slot] = tree_windows(&editor)[..] else {
+        panic!("the review and the slot");
+    };
+    assert_eq!(windows(&editor).last().unwrap().0, area, "never the slot");
+    assert_eq!(kept::review(&kept).unwrap().slot, Some(slot));
+    // Two fifths of the tree's 120 columns, not of the 200 the area's are counted in.
+    assert_eq!((columns(&editor, left), columns(&editor, slot)), (72, 48));
+    assert_eq!(columns(&editor, area), 80, "the area keeps its columns");
+    assert_eq!(super::windows::slot_share(&editor, slot), Some(400));
+    // The files pane at the review's left, and the slot deleted: the jump makes the slot
+    // again at the tree's two fifths, taking from the review, the files pane left as it is.
+    let files = editor.show_review_files(review, left).unwrap();
+    let pane = columns(&editor, files);
+    editor.select_window(slot);
+    editor.delete_window().unwrap();
+    editor.select_window(left);
+    jump_window(&mut editor, &mut kept, review).unwrap();
+    let [first, review_window, made] = tree_windows(&editor)[..] else {
+        panic!("the files pane, the review and the slot");
+    };
+    assert_eq!((first, review_window), (files, left));
+    assert_eq!(editor.window().id(), made);
+    assert_eq!(columns(&editor, made), 48);
+    assert_eq!(columns(&editor, files), pane);
+    assert_eq!(columns(&editor, left), 72 - pane);
+    assert_eq!(columns(&editor, area), 80);
 }
 
 #[test]
