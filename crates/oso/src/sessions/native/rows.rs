@@ -318,6 +318,7 @@ impl Rows {
             }
             Event::Result(result) => self.result(result),
             Event::Unreadable { bytes } => vec![self.push(Kind::Unreadable(bytes), 0, false)],
+            Event::Wrote(text) => self.sent(&text).into_iter().collect(),
             Event::Init(_)
             | Event::Background { .. }
             | Event::RateLimit(_)

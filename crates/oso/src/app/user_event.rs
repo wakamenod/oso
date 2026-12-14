@@ -209,6 +209,10 @@ pub enum UserEvent {
         SessionKey,
         Box<Result<crate::sessions::stream::Stream, String>>,
     ),
+    /// The hosts of the native sessions stopped were looked for, and those found attached
+    /// (ADR 0312, step 4b).
+    #[cfg(unix)]
+    HostsFound(Vec<crate::sessions::stream::host::found::Looked>),
     /// A stopped native session's earlier turns were read, once it was shown (ADR 0165, 5c).
     StoppedPast(SessionKey, Box<crate::sessions::native::past::Past>),
     /// A terminal's copy is built, for copy mode (ADR 0203).

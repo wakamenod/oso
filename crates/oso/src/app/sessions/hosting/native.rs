@@ -50,6 +50,7 @@
 
 mod adding;
 mod adopt;
+mod attached;
 mod buffer;
 mod carrier;
 mod compacting;
@@ -459,6 +460,7 @@ impl App {
         match out {
             Out::Events(mut events) => {
                 self.drop_adopted_repeats(key, &mut events);
+                self.drop_attached_repeats(key, &mut events);
                 self.keep_native_pictures(key, pictures::of_events(&mut events));
                 self.native_background(key, &events);
                 self.native_pull_created(key, &events);

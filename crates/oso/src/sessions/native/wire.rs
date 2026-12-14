@@ -122,6 +122,9 @@ pub enum Event {
     /// `prompt_suggestion`: what the person might send next, once a turn ended (part 3f), cut
     /// to [`MAX_NAME`]; never empty.
     Suggestion(String),
+    /// A message oso wrote to the CLI, as the host's log gives it back to the oso that attached
+    /// it (ADR 0312, step 4b): never a line of the CLI's.
+    Wrote(String),
     /// A line of a known shape that shows nothing, named by its type and subtype.
     Other(String),
     /// A line that is not one JSON object: its length.

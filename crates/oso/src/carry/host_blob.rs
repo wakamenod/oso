@@ -69,11 +69,8 @@ pub fn write(blob: &HostBlob) -> Option<Vec<u8>> {
 /// What `bytes` say: each part that reads.
 #[must_use]
 #[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "an oso reads a host's blob as it attaches it, in step 4b"
-    )
+    not(any(unix, test)),
+    expect(dead_code, reason = "hosts run on Unix only")
 )]
 pub fn read(bytes: &[u8]) -> HostBlob {
     if bytes.len() > MAX_BLOB {

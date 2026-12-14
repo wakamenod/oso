@@ -2,7 +2,7 @@
 
 - Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 4; step 1 as
   built (2026-12-13); step 2 as built (2026-12-14); step 3 planned and 3a part 1 built
-  (2026-12-14); 3b built (2026-12-14); step 4 planned and 4a built (2026-12-14)
+  (2026-12-14); 3b built (2026-12-14); step 4 planned, 4a and 4b built (2026-12-14)
 - Date: 2026-12-13
 
 ## Context
@@ -647,6 +647,44 @@ Built on 2026-12-14. Nothing attaches yet:
   left, attached and replaying. The blob written and read back, a newer one, what does not
   read, the bound. The floor at each turn's first message only, the blob sent again, and the
   start's.
+
+## Step 4b, as built
+
+Built on 2026-12-14, in a dev build with `OSO_DEV_SESSION_HOST` set:
+
+- **When.** Once the record is read, oso looks on a thread of its own for the hosts of the
+  native sessions it has stopped, but not of those a restart resumes or carries. It attaches
+  each as 4a proves it, and keeps it only if its hello names one of those sessions: the hello
+  is where a host names its session, so the host of another is attached and let go at once,
+  which starts its orphan timeout again. A host not attached (another instance's, another
+  state directory's, unverified, a version this oso does not speak) is logged only.
+- **The replay is read before anything goes on:** what comes until the connection is quiet
+  for 250 ms between two frames, a frame begun read whole; the host writes it in one go
+  before any live line. Of the CLI's requests in it, only those still open go on: not one
+  before the floor, one an input line answered, one it withdrew, or one a result came after.
+  So nothing the oso before answered is answered again, and no card shows that was answered.
+- **The stream starts at once,** as a host lets go of an owner that does not read within
+  `QUIET_PEER`. What it reads waits behind a gate while the session's earlier turns are read
+  from the transcript, and goes on after them.
+- **Taken over as a carried session is,** by the same code: the note "Kept running while oso
+  was not (N min).", the mode, model, effort and Remote Control as the blob says (else as the
+  record has them), its turn running if the blob says one started, its next request after the
+  last its log holds, its bridge's slot bound as the blob says, and `claude` known by the id
+  and start its host reports. The follows record names the oso the blob says started it.
+- **Repeats.** Until the first message the transcript did not draw, the replay's messages are
+  dropped by their ids, as a carried stream's are, and the parts of streamed ones, which are
+  drawn whole. The person's messages come from the log's input lines: each is dropped with
+  its replay, and those left show as sent just before that first message.
+- **Said.** `*Messages*` names each session, and the echo area says "Reattached N sessions
+  that kept running while oso was not." A host whose `claude` ended is told its end was read,
+  and exits; the session says "claude ended while oso was not, with exit code N." and stays
+  stopped.
+- **Ended** by its id and start time, as it is no child of this oso's. A session no longer
+  stopped once its host is attached ends it, as a carried one does.
+- **Checks.** The replay: which requests were dealt with, the requests and messages oso wrote,
+  the quiet that ends it with a frame begun read whole. A stream over a played host's replay
+  hands on only the ask still open and the message written, and acks every line. The gate.
+  What the replay drops and holds back, and the note.
 
 ## Changes to accepted ADRs
 

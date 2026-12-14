@@ -197,6 +197,8 @@ impl App {
             UserEvent::SessionStart(report) => self.session_start_reported(report),
             UserEvent::NativeSession(key, out) => self.native_reported(key, out),
             UserEvent::NativeAdopted(key, stream) => self.native_adopted(key, *stream),
+            #[cfg(unix)]
+            UserEvent::HostsFound(looked) => self.hosts_found(looked),
             UserEvent::StoppedPast(key, past) => self.native_stopped_past(key, *past),
             UserEvent::RemoteLooked(looked) => self.remote_looked(looked),
             UserEvent::ImageKept(key, kept) => self.image_kept(key, *kept),
