@@ -1,11 +1,68 @@
-//! What the state reply says of a prompt's parts: a date prompt's calendar, a completion's rows
-//! and previews, and what the window behind the float shows (ADR 0076, ADR 0193, ADR 0233).
+//! What the state reply says of the open prompts and their parts: a date prompt's calendar, a
+//! completion's rows and previews, what the window behind the float shows (ADR 0076, ADR 0193,
+//! ADR 0233), and the default an empty answer takes (ADR 0315).
 //!
 //! Must not depend on: the host's window, threads or I/O.
 
 use oso_core::complete::Candidates;
 use oso_core::editor::{Editor, Preview};
 use serde_json::{Value, json};
+
+use super::{answer_text, region_state};
+
+/// The open prompts, the outermost first: each one's depth, kind, label, answer so far, cursor
+/// and message, its candidates for one that completes, a date prompt's selected day, today and
+/// default (ADR 0193), and the innermost's region, which alone shows. While a buffer that may
+/// hold secrets is shown, a passphrase's prompt among them, the label, the answer, the cursor,
+/// the message, the candidates and the days are null, as a search string or a line number can
+/// say something of the text, and which candidates match says what was typed (ADR 0076). So
+/// they are for a prompt that was open around one, or opened then, once it is gone.
+pub(super) fn prompts_state(editor: &Editor) -> Value {
+    let showing = !editor.shows_secret();
+    let layout = editor.prompt_layout();
+    let count = editor.prompts().len();
+    editor
+        .prompts()
+        .iter()
+        .zip(editor.prompt_windows())
+        .enumerate()
+        .map(|(index, (prompt, window))| {
+            let shown = showing && !prompt.around_secret();
+            let kind = crate::channel::state::kind(prompt.kind());
+            let buffer = editor.buffer(prompt.buffer()).filter(|_| shown);
+            let cursor = shown.then(|| window.selections.primary().cursor);
+            // Its size follows the label and the message, so it goes with them.
+            let region = layout
+                .filter(|_| shown && index + 1 == count)
+                .map(|layout| region_state(layout.regions.outer));
+            let line = line_place(editor).filter(|_| shown && index + 1 == count);
+            json!({
+                "depth": index + 1,
+                "kind": kind,
+                "prompt": shown.then(|| prompt.label()),
+                "text": buffer.map(|buffer| answer_text(buffer.text())),
+                "cursor": cursor,
+                "message": prompt.message().filter(|_| shown && !prompt.message_withheld()),
+                // What it shows dim while nothing is typed, which an empty answer takes, or
+                // says it stands for (ADR 0315).
+                "default": prompt.shown_default().filter(|_| shown),
+                "region": region,
+                // Only the innermost shows its rows and keeps them in view.
+                // `M-y`'s rows are kills, also another app's copy, and past prompts what the
+                // person sent: none of them (ADR 0091, ADR 0165).
+                "completion": prompt
+                    .candidates()
+                    .filter(|_| shown && index + 1 == count && !editor.kill_list_open())
+                    .map(|candidates| completion_state(editor, candidates)),
+                // A date prompt's calendar: the day it selects, today and the default (ADR 0193).
+                "date": date_state(prompt).filter(|_| shown),
+                // `consult-goto-line`'s place behind it, as a completion's (ADR 0233).
+                "behind_kind": line.map(|_| "place"),
+                "behind_at": line,
+            })
+        })
+        .collect()
+}
 
 /// While `consult-goto-line` reads (ADR 0233), the place its window behind shows; `None` for
 /// another prompt, or while it shows the window's own. No other prompt without rows shows one.

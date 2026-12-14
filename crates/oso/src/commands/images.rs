@@ -354,6 +354,12 @@ fn set_scale(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, ImageChange::Scale(scale))
 }
 
+/// The default `image-transform-set-percent`'s prompt offers, which an empty answer takes as
+/// well when the agent channel gives one (ADR 0315).
+pub(crate) fn prompt_default(name: &str) -> Option<String> {
+    (name == "image-transform-set-percent").then(|| "100".to_owned())
+}
+
 fn set_percent(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let typed = ctx.answer().unwrap_or_default();
     let percent = if typed.trim().is_empty() {

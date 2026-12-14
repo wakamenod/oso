@@ -72,8 +72,7 @@ impl App {
             return (self.editor).message("Cannot ask for the space now".to_owned());
         };
         if let Some(name) = offered {
-            self.editor.offer_prompt_default(prompt, name);
-            let _ = self.editor.walk_history(false);
+            self.editor.fill_prompt(prompt, name);
         }
         self.hosting.spaces.moves.asked = Some((prompt, moving));
     }

@@ -758,7 +758,10 @@ fn m_s_o_lists_the_lines_that_match_and_shows_a_match_in_the_pdf_s_window() {
 
     // The prompt offers the last pattern, which `RET` takes.
     app.send_keys("M-s o");
-    wait_for_prompt(&mut app, "List lines matching regexp (default word): ");
+    wait_for_prompt(&mut app, "List lines matching regexp: ");
+    app.wait_for("the last pattern shown", |state| {
+        state["prompts"][0]["default"] == "word"
+    });
     app.send_keys("RET");
     wait_for_list(&mut app, "2 matches");
     app.send_keys("C-x o q");

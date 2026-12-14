@@ -229,13 +229,13 @@ pub(crate) fn next_free(editor: &Editor) -> String {
         .unwrap_or_default()
 }
 
-/// `C-u`'s prompt's label, which says the number an empty answer takes.
-pub(crate) fn prompt_label(editor: &Editor, name: &str) -> Option<String> {
+/// `C-u`'s prompt's default: the number an empty answer takes, shown dim (ADR 0315).
+pub(crate) fn prompt_default(editor: &Editor, name: &str) -> Option<String> {
     let reads_a_name = matches!(
         name,
         "terminal-float-toggle" | "terminal-float-toggle-cd" | "terminal-float-window-toggle"
     );
-    reads_a_name.then(|| format!("New floating terminal (default {}): ", next_free(editor)))
+    reads_a_name.then(|| next_free(editor))
 }
 
 /// Whether the prompt over `list` keeps the order the host gave: the last one shown first.

@@ -104,7 +104,7 @@ pub fn get_state(editor: &Editor, pending: &[KeyPress], surface_size: Option<(u3
             .map(|(window, regions)| window_state(editor, window, regions))
             .collect::<Vec<_>>(),
         "keys": { "pending": keys_shown.then(|| display_keys(pending).to_string()) },
-        "prompts": prompts_state(editor),
+        "prompts": prompt::prompts_state(editor),
         "popup": popup::popup_state(editor),
         "isearch": isearch_state(editor),
         "jump": jump_state(editor),
@@ -219,60 +219,9 @@ fn replace_state(editor: &Editor) -> Value {
     })
 }
 
-/// The open prompts, the outermost first: each one's depth, kind, label, answer so far, cursor
-/// and message, its candidates for one that completes, a date prompt's selected day, today and
-/// default (ADR 0193), and the innermost's region, which alone shows. While a buffer that may
-/// hold secrets is shown, a passphrase's prompt among them, the label, the answer, the cursor,
-/// the message, the candidates and the days are null, as a search string or a line number can
-/// say something of the text, and which candidates match says what was typed (ADR 0076). So
-/// they are for a prompt that was open around one, or opened then, once it is gone.
-fn prompts_state(editor: &Editor) -> Value {
-    let showing = !editor.shows_secret();
-    let layout = editor.prompt_layout();
-    let count = editor.prompts().len();
-    editor
-        .prompts()
-        .iter()
-        .zip(editor.prompt_windows())
-        .enumerate()
-        .map(|(index, (prompt, window))| {
-            let shown = showing && !prompt.around_secret();
-            let kind = crate::channel::state::kind(prompt.kind());
-            let buffer = editor.buffer(prompt.buffer()).filter(|_| shown);
-            let cursor = shown.then(|| window.selections.primary().cursor);
-            // Its size follows the label and the message, so it goes with them.
-            let region = layout
-                .filter(|_| shown && index + 1 == count)
-                .map(|layout| region_state(layout.regions.outer));
-            let line = prompt::line_place(editor).filter(|_| shown && index + 1 == count);
-            json!({
-                "depth": index + 1,
-                "kind": kind,
-                "prompt": shown.then(|| prompt.label()),
-                "text": buffer.map(|buffer| answer_text(buffer.text())),
-                "cursor": cursor,
-                "message": prompt.message().filter(|_| shown && !prompt.message_withheld()),
-                "region": region,
-                // Only the innermost shows its rows and keeps them in view.
-                // `M-y`'s rows are kills, also another app's copy, and past prompts what the
-                // person sent: none of them (ADR 0091, ADR 0165).
-                "completion": prompt
-                    .candidates()
-                    .filter(|_| shown && index + 1 == count && !editor.kill_list_open())
-                    .map(|candidates| prompt::completion_state(editor, candidates)),
-                // A date prompt's calendar: the day it selects, today and the default (ADR 0193).
-                "date": prompt::date_state(prompt).filter(|_| shown),
-                // `consult-goto-line`'s place behind it, as a completion's (ADR 0233).
-                "behind_kind": line.map(|_| "place"),
-                "behind_at": line,
-            })
-        })
-        .collect()
-}
-
 /// What a prompt holds, cut on a character boundary to the longest answer a history keeps,
 /// since a yank can put a whole file there.
-fn answer_text(text: &oso_core::rope::Rope) -> String {
+pub(super) fn answer_text(text: &oso_core::rope::Rope) -> String {
     let mut out = String::new();
     for chunk in text.chunks() {
         let room = MAX_ENTRY_BYTES - out.len();
@@ -285,7 +234,7 @@ fn answer_text(text: &oso_core::rope::Rope) -> String {
     out
 }
 
-fn region_state(region: CellRect) -> Value {
+pub(super) fn region_state(region: CellRect) -> Value {
     json!({
         "row": region.row,
         "column": region.column,
@@ -1449,6 +1398,16 @@ mod tests {
     }
 
     #[test]
+    fn a_prompt_says_the_default_it_shows() {
+        let mut editor = editor("one", 10, 40);
+        let kind = oso_core::minibuffer::Kind::Text { history: None };
+        let prompt = editor.open_prompt("Say: ", kind).unwrap();
+        assert_eq!(state(&editor, &[])["prompts"][0]["default"], json!(null));
+        editor.offer_prompt_default(prompt, "hello");
+        assert_eq!(state(&editor, &[])["prompts"][0]["default"], "hello");
+    }
+
+    #[test]
     fn a_prompt_open_while_a_secret_was_shown_beneath_it_stays_out() {
         let mut editor = Editor::default();
         let plain = editor.window().buffer();
@@ -1465,7 +1424,7 @@ mod tests {
         show_buffer(&mut editor, secret.get()).unwrap();
         show_buffer(&mut editor, plain.get()).unwrap();
         let prompt = state(&editor, &[])["prompts"][0].clone();
-        for hidden in ["prompt", "text", "cursor", "message"] {
+        for hidden in ["prompt", "text", "cursor", "message", "default"] {
             assert_eq!(prompt[hidden], json!(null), "{hidden}");
         }
         assert_eq!(prompt["region"], json!(null), "its size follows the label");

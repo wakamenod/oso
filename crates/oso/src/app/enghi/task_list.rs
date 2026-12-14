@@ -146,8 +146,7 @@ impl App {
                     let prompt = editor.open_prompt(label, kind)?;
                     // It holds the default, `M-p` giving back an empty prompt.
                     if !default.is_empty() {
-                        editor.offer_prompt_default(prompt, default);
-                        let _ = editor.walk_history(false);
+                        editor.fill_prompt(prompt, default);
                     }
                     Ok(prompt)
                 }),

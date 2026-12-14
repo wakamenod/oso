@@ -106,6 +106,7 @@ impl Editor {
             low: false,
         });
         self.start_date_read();
+        self.offer_date_default();
         self.relayout_prompt();
         Ok(id)
     }
@@ -245,11 +246,7 @@ impl Editor {
         let Some(prompt) = self.prompts.last().filter(|p| !p.kind.is_question()) else {
             return Err(PromptError::NoPrompt);
         };
-        let text = selected.unwrap_or_else(|| {
-            self.buffer(prompt.buffer)
-                .map(|buffer| buffer.text().to_string())
-                .unwrap_or_default()
-        });
+        let text = self.answer_or_default(selected);
         if let Some(why) = self.answer_refused(prompt.id, prompt.kind, &text) {
             self.prompt_says(why);
             return Err(PromptError::Invalid);

@@ -44,8 +44,7 @@ impl App {
         let Some(prompt) = self.open_host_prompt(SESSION_RENAME_TO) else {
             return self.editor.message("Cannot ask for the name now");
         };
-        self.editor.offer_prompt_default(prompt, name);
-        let _ = self.editor.walk_history(false);
+        self.editor.fill_prompt(prompt, name);
         self.hosting.naming.set_asked(prompt, key);
     }
 

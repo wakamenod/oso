@@ -34,8 +34,7 @@ impl App {
                 .editor
                 .message("Cannot ask for the name now".to_owned());
         };
-        self.editor.offer_prompt_default(prompt, label);
-        let _ = self.editor.walk_history(false);
+        self.editor.fill_prompt(prompt, label);
         self.hosting.spaces.renaming = Some((prompt, id));
     }
 

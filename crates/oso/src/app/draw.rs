@@ -1090,6 +1090,46 @@ mod tests {
     }
 
     #[test]
+    fn a_prompt_s_default_has_a_pane_of_its_own_beside_the_answer() {
+        let mut editor = Editor::default();
+        editor.set_frame_size(FrameSize {
+            rows: 24,
+            columns: 80,
+        });
+        let prompt = (editor.open_prompt("Say: ", Kind::Text { history: None })).unwrap();
+        editor.offer_prompt_default(prompt, "hello");
+        with_panes(
+            &editor,
+            &statuses(&editor),
+            &mut Cells::default(),
+            |panes| {
+                let shows = |text: &str| {
+                    panes.iter().any(|pane| match &pane.content {
+                        PaneContent::Lines(rows) => rows
+                            .iter()
+                            .any(|row| row.iter().any(|span| span.text == text)),
+                        _ => false,
+                    })
+                };
+                assert!(shows("hello") && shows(" ↵"));
+                // As the renderer asks: no two panes share an id, nor overlap in one layer.
+                let overlap = |a: CellRect, b: CellRect| {
+                    a.row < b.row + b.rows
+                        && b.row < a.row + a.rows
+                        && a.column < b.column + b.columns
+                        && b.column < a.column + a.columns
+                };
+                for (i, a) in panes.iter().enumerate() {
+                    for b in &panes[..i] {
+                        assert_ne!(a.id, b.id);
+                        assert!(a.layer != b.layer || !overlap(a.region, b.region));
+                    }
+                }
+            },
+        );
+    }
+
+    #[test]
     fn with_headers_the_status_pane_is_the_window_s_first_row() {
         let mut editor = Editor::default();
         editor.set_frame_size(FrameSize {

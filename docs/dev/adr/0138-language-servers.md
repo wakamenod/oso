@@ -2215,8 +2215,8 @@ and `Server::cancel`.
     ask of its kind always did; it gets no answer.
 - **`oso-core`:**
   - `Editor::offer_prompt_default` gives an open prompt a default, which `M-n` shows from what
-    was typed and `M-p` gives back from, as Emacs's future history; it is never an answer by
-    itself, and a passphrase takes none (`editor/prompts/default.rs`).
+    was typed and `M-p` gives back from, as Emacs's future history; an empty `RET` takes it
+    (ADR 0315, step 6), and a passphrase takes none (`editor/prompts/default.rs`).
   - `ArgSpec::NewName` is read only in the prompt the host opens once the server checked the
     place, as `ArgSpec::Xref` and `CodeAction` are. `Mode::RenamePreview` gives `*lsp-rename*`
     its keys. `ServerRequest` gains `Rename`, `RenameTo`, `ApplyRename` and `CancelRename`,

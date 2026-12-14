@@ -260,12 +260,10 @@ fn c_u_on_each_key_asks_a_new_floating_terminal_s_name_offering_the_next_number(
         list(&mut editor, &["1"]);
         let mut dispatcher = Dispatcher::new();
         send(&mut dispatcher, &mut editor, &format!("C-u {key}"));
-        let label = editor.prompt().map(|prompt| prompt.label().to_owned());
-        assert_eq!(
-            label.as_deref(),
-            Some("New floating terminal (default 2): "),
-            "{key}"
-        );
+        // The number shows dim at the answer's right, not in the label (ADR 0315).
+        let prompt = editor.prompt().unwrap();
+        assert_eq!(prompt.label(), "New floating terminal: ", "{key}");
+        assert_eq!(prompt.shown_default(), Some("2"), "{key}");
         // `RET` takes the number offered.
         send(&mut dispatcher, &mut editor, "RET");
         assert!(editor.prompt().is_none());
