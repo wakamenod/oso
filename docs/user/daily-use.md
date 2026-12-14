@@ -338,6 +338,11 @@ pressed, as `C-SPC` there and a move would: the region shows, and `M-w` or `C-w`
 kills it. Nothing is copied by the drag itself. A drag past the window's edge stops at its last
 row or column.
 
+A drag in the gap between two windows moves their edge, a whole column or row at a time, as far
+as each keeps its smallest; with `[ui] pane_cards = false`, a drag on the divider does. Only that
+edge moves, and no window is selected. The edges of the side window and of the browser area to
+the tree's do not move this way; `C-x }` and `C-x {` resize those.
+
 A float that shows a buffer, such as the browser's page list, the calendar, the usage view or
 the side questions, takes the mouse as a window does: a click or a drag in it acts there and
 keeps it open, and the wheel over it scrolls it. A click outside it closes it, and then acts

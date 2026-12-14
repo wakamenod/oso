@@ -22,6 +22,7 @@ use crate::window::{ViewSize, Window, WindowId};
 mod area;
 mod beside;
 mod display;
+mod edge;
 mod pop_up;
 mod quit_restore;
 mod swap;

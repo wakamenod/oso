@@ -35,8 +35,17 @@ fn lay(splits: &Splits, surface: [u32; 2], cell: [u32; 2], cards: Cards) -> Fram
 
 /// The cell under the pixel at `x` and `y`, on a grid of the frame's cells without cards.
 fn at(frame: &FrameLayout, x: f64, y: f64) -> Option<(usize, usize)> {
-    let grid = PixelGrid::new(frame.cell_width as f32, frame.cell_height as f32);
-    frame.cell_at(grid, x, y)
+    frame.cell_at(grid(frame), x, y)
+}
+
+/// The host's grid for `frame`'s cells, which cards place on grids of their own.
+fn grid(frame: &FrameLayout) -> PixelGrid {
+    PixelGrid::new(frame.cell_width as f32, frame.cell_height as f32)
+}
+
+/// The window and way a drag from `x` and `y` moves an edge of.
+fn gap(frame: &FrameLayout, x: f64, y: f64) -> Option<(WindowId, Way)> {
+    frame.gap_at(grid(frame), x, y)
 }
 
 /// `A` with `splits` made in turn: each splits the `n`th window so far `way`, the new window
@@ -126,27 +135,49 @@ fn two_windows_side_by_side_are_a_gap_apart_and_each_has_its_own_origin() {
     // B's first cell starts inside its padding.
     let first = rb.outer().column;
     assert_eq!(rb.origin()[0] + first as u32 * 10, b.x + CARDS.padding);
-    // A pixel in the gap hits A's divider; one in B's padding, B's first cell.
+    // A drag from the gap moves A's right edge; one in B's padding is in B's first cell, and
+    // moves no edge.
     let y = f64::from(a.y + 100);
-    let gap = f64::from(a.x + a.w + 6);
-    let hit = frame.hit_at(gap, y).unwrap();
-    assert_eq!((hit.window, hit.part), (A, Part::Divider));
+    let between = f64::from(a.x + a.w + 6);
+    assert_eq!(gap(&frame, between, y), Some((A, Way::Across)));
     let padding = f64::from(b.x + 2);
     assert_eq!(at(&frame, padding, y).unwrap().1, first);
-    assert_eq!(frame.hit_at(padding, y).unwrap().window, B);
+    assert_eq!(gap(&frame, padding, y), None);
 }
 
 #[test]
-fn a_gap_between_stacked_windows_hits_the_upper_one() {
+fn a_drag_from_the_gap_between_stacked_windows_moves_the_upper_one_s_edge() {
     let splits = tree(&[(0, Way::Down)]);
     let frame = lay(&splits, [1000, 800], [10, 20], CARDS);
     let (a, b) = (card(&frame, A), card(&frame, B));
     assert_eq!(b.y, a.y + a.h + CARDS.gap);
-    let hit = frame
-        .hit_at(f64::from(a.x + 50), f64::from(a.y + a.h + 4))
-        .unwrap();
-    assert_eq!((hit.window, hit.part), (A, Part::Divider));
+    let between = gap(&frame, f64::from(a.x + 50), f64::from(a.y + a.h + 4));
+    assert_eq!(between, Some((A, Way::Down)));
     assert_eq!(at(&frame, 5.0, 5.0), None, "the frame's margin is no cell");
+}
+
+/// Without cards, a drag from a divider's column moves its window's right edge, and one from
+/// a window's text none.
+#[test]
+fn without_cards_a_divider_s_column_moves_its_window_s_edge() {
+    let splits = tree(&[(0, Way::Across)]);
+    let frame = layout(
+        FrameSize {
+            rows: 20,
+            columns: 81,
+        },
+        &splits,
+        A,
+        |_| 0,
+    );
+    let grid = PixelGrid::new(10.0, 20.0);
+    let divider = frame.regions(A).unwrap().divider.unwrap();
+    let [x, y] = grid.cell(2, divider.column as i64);
+    assert_eq!(
+        frame.gap_at(grid, f64::from(x) + 5.0, f64::from(y) + 5.0),
+        Some((A, Way::Across))
+    );
+    assert_eq!(frame.gap_at(grid, 25.0, 45.0), None, "A's text");
 }
 
 /// The side window at the tree's left and the browser area at its right are cards of their

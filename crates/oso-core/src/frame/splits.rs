@@ -229,23 +229,6 @@ impl Splits {
         self.root.balance();
     }
 
-    /// Makes `window` `cells` larger along `way`, or smaller when negative, as `layout` lays
-    /// it out. It grows into the windows after it in the nearest run of that way, then those
-    /// before it, and shrinks into the one after it, or before it when it is the last. None
-    /// goes below the smallest a split leaves. Returns how many cells it grew, negative for
-    /// how many it shrank.
-    pub(crate) fn resize(
-        &mut self,
-        window: WindowId,
-        way: Way,
-        cells: isize,
-        layout: &FrameLayout,
-    ) -> isize {
-        self.root
-            .resize(window, way, cells, (layout, self.gutter))
-            .unwrap_or(0)
-    }
-
     /// Divides `area` among the windows, the regions going into `out` in the tree's order,
     /// those at its right with a divider if `right`, as the browser area is there (ADR 0234).
     /// A window whose run cannot give it its smallest gets no cells, those last in the tree
@@ -351,28 +334,6 @@ impl Node {
                 child.node.balance();
             }
         }
-    }
-
-    fn resize(
-        &mut self,
-        window: WindowId,
-        way: Way,
-        cells: isize,
-        (layout, gutter): (&FrameLayout, usize),
-    ) -> Option<isize> {
-        // A pair resizes as one in the run around it, its windows kept the same (ADR 0122).
-        let Self::Run(run) = self else {
-            return None;
-        };
-        if run.pair {
-            return None;
-        }
-        let index = run.children.iter().position(|c| c.node.contains(window))?;
-        let inner = (layout, gutter);
-        if let Some(moved) = run.children[index].node.resize(window, way, cells, inner) {
-            return Some(moved);
-        }
-        (run.way == way).then(|| run.resize(index, cells, inner))
     }
 
     /// The cells it takes along `way` in `layout`: from the first of its windows' cells to
@@ -550,52 +511,13 @@ impl Run {
         }
         removed
     }
-
-    fn resize(
-        &mut self,
-        index: usize,
-        cells: isize,
-        (layout, gutter): (&FrameLayout, usize),
-    ) -> isize {
-        self.reset(layout);
-        let least: Vec<usize> = self
-            .children
-            .iter()
-            .map(|c| c.node.least(self.way, layout, gutter))
-            .collect();
-        let spare = |child: &Child, least: usize| child.weight.saturating_sub(least);
-        if cells >= 0 {
-            let mut wanted = cells.unsigned_abs();
-            let order = (index + 1..self.children.len()).chain((0..index).rev());
-            for other in order {
-                let given = wanted.min(spare(&self.children[other], least[other]));
-                self.children[other].weight -= given;
-                wanted -= given;
-            }
-            let grown = cells.unsigned_abs() - wanted;
-            self.children[index].weight += grown;
-            grown as isize
-        } else {
-            let Some(into) = (index + 1 < self.children.len())
-                .then_some(index + 1)
-                .or_else(|| index.checked_sub(1))
-            else {
-                return 0;
-            };
-            let given = cells
-                .unsigned_abs()
-                .min(spare(&self.children[index], least[index]));
-            self.children[index].weight -= given;
-            self.children[into].weight += given;
-            -(given as isize)
-        }
-    }
 }
 
 mod aside;
 pub(super) mod cells;
 mod pair;
 pub(super) mod px;
+mod resize;
 mod stack;
 #[cfg(test)]
 mod tests;

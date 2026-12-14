@@ -91,8 +91,13 @@ top rows take clicks as any other row does
   points of padding inside each edge, and each window's cells on a grid of its own,
   `WindowRegions::origin`. The renderer draws a pane at the origin of the cells it starts in,
   and every float at the selected window's, `Editor::float_origin`. Clicks, the wheel, the IME
-  and a page's view go through the same origins (`FrameLayout::cell_at`, `grid_of`). A drag in a
-  gap does not resize yet. Tests without a surface keep the one grid.
+  and a page's view go through the same origins (`FrameLayout::cell_at`, `grid_of`). A left
+  drag in the gap after a card, or on a divider without cards, moves that window's edge by
+  whole cells (`FrameLayout::gap_at`, `Editor::move_split`): only the edge between it and the
+  unit after it in the innermost run of that way, in the tree or the browser area. Follow-ups:
+  a resize pointer over a gap; a drag on the tree's edges with the side window and the browser
+  area; and, without cards, a drag on the modeline between stacked windows. Tests without a
+  surface keep the one grid.
 - With `[ui] window_line = "header"` (ADR 0300, PR 1; the default is still `"modeline"`),
   each window's status row is its first row, `WindowRegions::header`, above its gutter and
   text, and docked windows lie under the host's text. Stacked windows are parted by the lower

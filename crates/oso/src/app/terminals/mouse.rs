@@ -2,7 +2,9 @@
 //! at point (ADR 0138), and selects the window under it. A left press without Shift on a text
 //! buffer's text also moves point to the cell under it, on the row whose pixels hold it
 //! (ADR 0246), selected or not (ADR 0183), and a drag from it selects the region (ADR 0269);
-//! the first press on a terminal not selected does only select it. A press over the buffer
+//! the first press on a terminal not selected does only select it. A left press in the gap
+//! after a card, or on a divider, drags that window's edge instead (`edge`, ADR 0298). A press
+//! over the buffer
 //! float is its own, acts in it as in a tiled window, and reaches nothing beneath; a press
 //! elsewhere closes it (`float`, ADR 0269). `*Spaces*` in the side window takes a
 //! left press itself (ADR 0131). In the selected window's terminal, a program that asked for
@@ -60,6 +62,9 @@ enum Drag {
         buffer: BufferId,
         last: Option<At>,
     },
+    /// The press was in the gap after a window, or on its divider: the drag moves its edge
+    /// (ADR 0298).
+    Edge(edge::EdgeDrag),
 }
 
 /// The mouse as the app follows it.
@@ -148,6 +153,14 @@ impl App {
         // release that never came cannot hold a drag on.
         self.end_drag();
         self.clear_selections();
+        // A left press in a gap, or on a divider, drags the edge before it (ADR 0298).
+        if button == MouseButton::Left
+            && !self.oso_holds_input()
+            && let Some(drag) = self.edge_pressed(at)
+        {
+            self.terminals.pointer.begin(button, drag);
+            return;
+        }
         let Some((window, in_text)) = self.window_under(at) else {
             return;
         };
@@ -254,8 +267,8 @@ impl App {
                     PointerAction::Release(term_button(button)),
                 );
             }
-            // The region stays, and nothing is copied (ADR 0269).
-            Drag::Text { .. } | Drag::Nothing => {}
+            // The region stays, and nothing is copied (ADR 0269); an edge stays where it went.
+            Drag::Text { .. } | Drag::Edge(_) | Drag::Nothing => {}
         }
     }
 
@@ -298,6 +311,7 @@ impl App {
                 }
                 went
             }
+            Some((button, Drag::Edge(edge))) => self.drag_edge(button, edge, at),
             Some((_, Drag::Nothing)) => false,
             // With no button held, only for a program that asked for every motion (1003), in
             // the selected window, under the pointer.
@@ -326,6 +340,8 @@ impl App {
     fn drag_goes_on(&self, drag: Drag) -> bool {
         let (window, reporting) = match drag {
             Drag::Nothing => return true,
+            // An edge's drag selects no window: it goes on while oso holds no input.
+            Drag::Edge(_) => return !self.oso_holds_input(),
             Drag::Select { window, .. } | Drag::Text { window } => (window, None),
             Drag::Report { window, buffer, .. } => (window, Some(buffer)),
         };
@@ -561,6 +577,7 @@ fn term_button(button: MouseButton) -> Button {
     }
 }
 
+mod edge;
 mod float;
 mod link;
 mod place;

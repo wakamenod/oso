@@ -5056,6 +5056,8 @@ pub fn oso_core::editor::Editor::open_date_prompt(&mut self, impl core::convert:
 pub fn oso_core::editor::Editor::set_utc_offset(&mut self, core::option::Option<i32>)
 pub fn oso_core::editor::Editor::utc_offset(&self) -> core::option::Option<i32>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::move_split(&mut self, oso_core::window::WindowId, oso_core::frame::Way, isize) -> isize
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::name_prompt_agent(&mut self, oso_core::minibuffer::PromptId, &str)
 pub fn oso_core::editor::Editor::prompt_source(&self, oso_core::minibuffer::PromptId) -> core::option::Option<&str>
 pub fn oso_core::editor::Editor::set_prompt_source(&mut self, oso_core::minibuffer::PromptId, &str, &str)
@@ -6377,6 +6379,7 @@ impl oso_core::frame::FrameLayout
 pub fn oso_core::frame::FrameLayout::cards(&self) -> core::option::Option<oso_core::frame::Cards>
 pub fn oso_core::frame::FrameLayout::cell_at(&self, oso_core::frame::PixelGrid, f64, f64) -> core::option::Option<(usize, usize)>
 pub fn oso_core::frame::FrameLayout::fits(&self, oso_core::frame::FrameSize, (u32, u32)) -> bool
+pub fn oso_core::frame::FrameLayout::gap_at(&self, oso_core::frame::PixelGrid, f64, f64) -> core::option::Option<(oso_core::window::WindowId, oso_core::frame::Way)>
 pub fn oso_core::frame::FrameLayout::grid_of(&self, oso_core::frame::PixelGrid, oso_core::frame::CellRect) -> oso_core::frame::PixelGrid
 pub fn oso_core::frame::FrameLayout::origin_at(&self, usize, usize) -> [u32; 2]
 pub fn oso_core::frame::FrameLayout::origins(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::frame::CellRect, [u32; 2])> + '_
