@@ -1,6 +1,9 @@
 [package]
 name = "oso"
 description = "An Emacs-like GUI editor: the binary, commands, default keymaps and app glue"
+# The package's binaries are oso and the fakes the end-to-end flows start: `cargo run -p oso`,
+# as `just dev` and `just run-dev` run it, runs oso.
+default-run = "oso"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
