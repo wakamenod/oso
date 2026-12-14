@@ -296,6 +296,7 @@ impl App {
         self.ask_for_a_frame_if_status_changed();
         self.draw_flash_if_due();
         self.show_jump_labels_if_due();
+        self.show_key_list_if_due();
         self.diagnostic_at_point_if_due();
         self.xrefs_if_due();
         self.completion_if_due();
@@ -441,6 +442,7 @@ impl App {
             self.clipboard_exit_deadline(),
             self.flash.next_wake(),
             self.jump_timer.next_wake(),
+            self.key_list_timer.next_wake(),
             self.diagnostic_at_point_deadline(),
             self.xrefs_deadline(),
             self.completion_deadline(),

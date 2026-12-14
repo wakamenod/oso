@@ -3,11 +3,30 @@
 //! Must not depend on: `app` or winit.
 
 use oso_core::editor::Editor;
+use oso_core::key::KeyPress;
+use oso_core::keymap::{Layers, Resolution};
 
 use super::Dispatcher;
 
 /// What the dispatcher is reading now: a prefix key, a prefix argument, or text as typed.
 impl Dispatcher {
+    /// Picks up a prefix in progress, for a state handoff, and the echo area shows it.
+    /// Commands never run here: keys that are no longer a prefix in this build are
+    /// dropped.
+    pub fn restore_pending(&mut self, editor: &mut Editor, keys: &[KeyPress]) {
+        let layers = Layers {
+            user: self.keymaps.user(),
+            ..Layers::global(&self.keymaps.global)
+        };
+        for key in keys {
+            if !matches!(self.resolver.feed(&layers, *key), Resolution::Pending) {
+                self.resolver.reset();
+                break;
+            }
+        }
+        self.show_keys_in_progress(editor);
+    }
+
     /// The keys of the pending prefix, empty if none is pending.
     #[cfg(any(test, feature = "dev"))]
     pub fn pending(&self) -> &[oso_core::key::KeyPress] {

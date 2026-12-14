@@ -443,6 +443,13 @@ pub enum Face {
     /// An echo area's line that says something failed, and the mark before it (ADR 0301):
     /// the diagnostics' red, on the text's background.
     EchoError,
+    /// A key in the key list after a prefix key (ADR 0117, step 6), on a list's surface.
+    KeyListKey,
+    /// A key list's entry that is itself a prefix or opens a menu, `+prefix`, on a list's
+    /// surface (ADR 0117).
+    KeyListPrefix,
+    /// A key list's arrow and its page line (ADR 0117), on a list's surface.
+    KeyListDim,
     /// A card's edge, a tiled window's but the one in use's (ADR 0298): its foreground, the
     /// text's background mixed 15% toward the text's colour, is decoration with no floor.
     PaneEdge,

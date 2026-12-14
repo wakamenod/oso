@@ -14,7 +14,6 @@ use oso_core::command::{
 use oso_core::editor::{Editor, MacroEvent};
 use oso_core::key::Key;
 use oso_core::key::KeyPress;
-use oso_core::keymap::Layers;
 use oso_core::keymap::{KeyResolver, Keymap, Resolution};
 
 use crate::emergency::Publisher;
@@ -38,7 +37,9 @@ mod hidden;
 mod hold_all;
 mod host;
 pub use hold_all::{Cancelled, holds_input};
+pub use key_list::{KeyListEntry, KeyListShown};
 mod jump;
+mod key_list;
 mod keymaps;
 mod lossage;
 mod macros;
@@ -107,6 +108,8 @@ pub struct Dispatcher {
     replaced: Vec<Keymap>,
     /// The menus in force, which go in with the user's keymap (ADR 0117).
     menus: menus::MenuSet,
+    /// The key list after a prefix key (ADR 0117, step 6).
+    key_list: key_list::KeyList,
     /// The command that ran last, with no undefined or cancelled key since, and
     /// how many times in a row it had run before that.
     last: Option<(CommandId, usize)>,
@@ -223,6 +226,7 @@ impl Dispatcher {
             received: 0,
             describe,
             hidden: hidden::HiddenKeys::default(),
+            key_list: key_list::KeyList::default(),
             completion_held: None,
             view_jumped: None,
             not_input: false,
@@ -285,23 +289,6 @@ impl Dispatcher {
         self.take_waiting_user();
         self.show_keys_in_progress(editor);
         out
-    }
-
-    /// Picks up a prefix in progress, for a state handoff, and the echo area shows it.
-    /// Commands never run here: keys that are no longer a prefix in this build are
-    /// dropped.
-    pub fn restore_pending(&mut self, editor: &mut Editor, keys: &[KeyPress]) {
-        let layers = Layers {
-            user: self.keymaps.user(),
-            ..Layers::global(&self.keymaps.global)
-        };
-        for key in keys {
-            if !matches!(self.resolver.feed(&layers, *key), Resolution::Pending) {
-                self.resolver.reset();
-                break;
-            }
-        }
-        self.show_keys_in_progress(editor);
     }
 
     /// Handles key presses in order, as from the control socket's `send-keys`,
@@ -498,8 +485,9 @@ impl Dispatcher {
     }
 
     fn resolve_key(&mut self, editor: &mut Editor, key: KeyPress) -> Effects {
-        // An open menu's keys come first, as isearch's do (ADR 0117).
-        if let Some(effects) = self.menu_takes(editor, key) {
+        // An open menu's keys come first, as isearch's do, then the key list's (ADR 0117).
+        let menu = self.menu_takes(editor, key);
+        if let Some(effects) = menu.or_else(|| self.key_list_takes(editor, key)) {
             return effects;
         }
         self.resolve_usual(editor, key)
