@@ -90,7 +90,9 @@ pub fn state(
         "float": buffer_float_state(editor, menu.is_some()),
         // A menu's name is the configuration's, never a buffer's text.
         "menu": menu,
-        "prompts": editor.prompts().iter().map(|prompt| {
+        // An agent's question that waits for the person first, as it was before they went to it,
+        // so that what an agent reads of it stays as it was (ADR 0315).
+        "prompts": editor.waiting_prompts().iter().chain(editor.prompts()).map(|prompt| {
             // Only the questions the agent caused say what they ask; a person's prompt
             // may be about what they type (`sight::prompt`).
             let seen = sight::prompt(prompt);
@@ -940,10 +942,11 @@ mod tests {
         editor.ask("Exit?", "save-buffers-kill-terminal").unwrap();
         editor.for_agent(|editor| editor.ask("Save over notes.md?", "save-buffer").unwrap());
         let prompts = state(&editor, None, 0)["prompts"].clone();
-        assert_eq!(prompts[0], json!({ "kind": "question", "by": "person" }));
-        assert_eq!(prompts[1]["by"], "agent");
+        // The agent's waits for the person, listed first (ADR 0315).
+        assert_eq!(prompts[1], json!({ "kind": "question", "by": "person" }));
+        assert_eq!(prompts[0]["by"], "agent");
         assert!(
-            prompts[1]["label"]
+            prompts[0]["label"]
                 .as_str()
                 .unwrap()
                 .contains("Agent: Save over notes.md?")

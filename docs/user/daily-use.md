@@ -924,7 +924,7 @@ An agent's `worktree_remove` reaches a worktree of any repository oso trusts, no
 session's; a worktree outside its repository's root only while `*Worktrees*` lists that
 repository. It removes a worktree whose branch has landed with no question. For one
 whose branch has not landed, merged into an integration branch or not, it asks you each time, whatever your configuration lets agents do
-without asking, and only your `y` removes it; `n` or `C-g` refuses it. It asks you the same
+without asking, and only your `y` removes it; `n` refuses it. It asks you the same
 way, merged or not, when a session of a space other than the agent's own is in the worktree (for
 an agent in no space, a session of any space): the question names each one and its space, and
 says what `y` does to it. One that runs is stopped
@@ -1193,7 +1193,7 @@ tools besides oso's editing ones:
 | `draft_set` | Give back the commit message draft `C-c C-d` asked for. It goes in your message buffer; nothing is committed. |
 
 A tool that starts a session, or adds a repository to a space, asks you in oso first. The question names the session that asks
-and what would start. `y` allows it, `n` or `C-g` refuses it, and `?` shows the whole brief of a start. A refusal
+and what would start. `y` allows it, `n` refuses it, and `?` shows the whole brief of a start. A refusal
 holds for the same request for a minute. To let sessions you started start sessions without the question, see
 [Session settings](#session-settings).
 
@@ -1204,7 +1204,13 @@ limited.
 
 Claude Code run in a plain `M-x terminal`, or outside oso, is not a session. If you gave it
 `oso mcp` as an MCP server yourself, it reaches oso only after `M-x agent-channel-start`, and
-each connection asks you first. Of the session tools, it gets the reading ones, and
+each connection asks you first.
+
+A question an agent asks you never opens by itself: the modeline starts with
+`⚠ Agent asks · C-c C-j`, and the echo area says which session asks. `C-c C-j` opens it, wherever
+you are (in a session's conversation, that session's own request comes first; in a terminal, it
+opens the question in semi-char mode, and in char mode goes to the program). `C-g` puts it off,
+and it waits on; `n` refuses it. Of the session tools, it gets the reading ones, and
 `move_to_space`.
 
 ### Moving a session into a space
@@ -1560,13 +1566,10 @@ says why in its conversation and under its row in `*Spaces*`.
 
 When Claude asks to run something or to change a file, it asks at the end of the conversation: an
 amber title (`⚠ Bash asks to run`) over all of it, the whole command, or the change as a diff, with its
-tabs and full-width spaces marked. A line under the conversation has its keys. If the composer is empty, or you are at the
-conversation's end, you are put on the line, which takes the empty composer's place. What you type in
-the composer just then stays a draft there, and you with it; typed at the conversation's end it does
-nothing. With a draft, with the
-composer chosen (`i`) or with a Japanese input source you stay where you are, and the line says
-`Bash asks to run   C-c C-j  answers it`: `C-c C-j` goes there (`C-x o` and a click do too). Clear the
-draft, and half a second later you are put on the line. A long one shows its first rows. There `y` allows it once, but only once all of it was on screen, half a second
+tabs and full-width spaces marked. A line under the conversation says
+`Bash asks to run   C-c C-j  answers it`, and you stay where you are, so that what you type stays
+yours: `C-c C-j` goes there (`C-x o` and a click do too), and an empty composer gives the line its
+place. A long one shows its first rows. There `y` allows it once, but only once all of it was on screen, half a second
 each page: `SPC` goes on, and `y` before that shows what is left. `C-u y` allows it unread, after a
 question that says how much that is. `n` denies it, `N` denies it with a note Claude is told, `RET`
 shows its input, and `C-c C-o` leaves it waiting. The line takes keys once you have typed none for half a
@@ -1575,16 +1578,15 @@ second, so that what you were typing never answers it; its keys are dim until th
 When Claude asks you questions, they come at the end of the conversation too, one at a time: an amber
 title (`⚠ Claude asks`, or `Claude asks 2/3`), the header, the whole question and its options,
 numbered. The line under the conversation says `Claude asks   C-c C-j  answers it`, above the
-composer. As with a call, from an empty composer or the conversation's end you are put in its
-answer input half a second later, unless your input source is Japanese, you have a draft, or you
-chose the composer; what you type just as it comes goes to the composer. Else `C-c C-j` (or
+composer. As with a call, you stay where you are: `C-c C-j` (or
 `C-x o` or a click on the line) puts the choices in the line's place and an answer input,
 `*answer: NAME*`, in the composer's, over a draft too, which waits there as you left it. Once you
 answer, the next question, and the next request that was already waiting, keep you there. `C-n` and `C-p` (or the arrows) move the mark, and the
 conversation shows that option's rows; `RET` takes it, once the question and that option were on
-screen for half a second. Where several may be taken, `TAB` marks one (`[x]`) and `RET` gives those
-marked. To answer in your own words, type: the options dim, `RET` breaks the line, and `C-c C-c`
-gives what you wrote, once the question was read; a digit is text too. `C-p` goes back to the
+screen for half a second. A digit takes the option it numbers in the same way. Where several may be
+taken, `TAB` or the option's digit marks one (`[x]`) and `RET` gives those marked. To answer in your
+own words, type: the options dim, `RET` breaks the line, and `C-c C-c` gives what you wrote, once
+the question was read; once you typed, a digit is text too. `C-p` goes back to the
 options and keeps what you wrote, `C-g` clears it, and again goes back to the conversation; `M-p`
 and `M-n` bring back what you wrote before, kept in memory only. `C-c C-k` declines, and `C-c C-o`
 leaves the question waiting. Your draft comes back as the question is answered or as you leave.
@@ -1592,8 +1594,8 @@ What you type in the first half second after a question shows is refused, so tha
 you saw.
 
 A plan opens a framed card between the conversation and the composer, under the to-do
-line if there is one, and the cursor moves to it at once, unless you are writing
-in the composer (then `C-x o` from the conversation goes to it, past the to-do line): Claude's own
+line if there is one, and you stay where you are: `C-c C-j` goes to it (`C-x o` from the
+conversation does too, past the to-do line): Claude's own
 words are inside the frame, on rows that start with `│`, and the keys on its last row. The card
 takes the same half second. A plan is approved with `y`. A plan too long for the window shows a
 page and how many rows there are; `SPC` goes on and `DEL` back. In the composer, while it is empty,

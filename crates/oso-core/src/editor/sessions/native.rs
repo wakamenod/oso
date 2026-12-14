@@ -325,6 +325,9 @@ pub enum NativeAction {
     /// From a question's answer input: take the marked option, or give those marked; on the
     /// input, a line break.
     Take,
+    /// From a question's answer input with nothing typed in it: pick its option of this number,
+    /// from 1, as the mark on it and `RET` would, or `TAB` where several may be taken (ADR 0315).
+    Pick(usize),
     /// From the transcript or the composer: to the request that waits, its line or its card
     /// (ADR 0182).
     Request,

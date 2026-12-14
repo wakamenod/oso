@@ -117,8 +117,15 @@ fn session<'a>(state: &'a Value, name: &str) -> Option<&'a Value> {
         .find(|session| session["name"] == name)
 }
 
-/// Waits for the question that starts `start`, and answers it `y` after a quiet moment.
+/// Waits for the question that starts `start`, goes to it with `C-c C-j` as it waits for the
+/// person (ADR 0315), and answers it `y` after a quiet moment.
 fn allow(app: &mut crate::harness::App, start: &str) -> String {
+    app.wait_for("the question to wait", |state| {
+        state["agent_question"]["waits"]
+            .as_u64()
+            .is_some_and(|waits| waits > 0)
+    });
+    app.send_keys("C-c C-j");
     let state = app.wait_for(start, |state| {
         asks(state).is_some_and(|question| question.starts_with(start))
     });

@@ -412,11 +412,7 @@ fn place<'a>(spans: &mut [Span<'a>; HEADER_SPANS], segments: &[Segment<'a>], pla
 /// The frame's marks: `Agent`, a dictation's, and the sessions' that need the person or are
 /// done, each with its gap, as the modeline draws them (ADR 0085, ADR 0121, ADR 0175).
 fn frame_marks(status: &Status) -> [Span<'_>; 4] {
-    let agent = if status.agent_connected {
-        Face::Warning
-    } else {
-        Face::Prompt
-    };
+    let agent = super::modeline::agent_face(status);
     let dictation = if status.dictation.starts_with('●') {
         Face::Dictation
     } else {

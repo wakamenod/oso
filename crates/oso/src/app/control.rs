@@ -15,7 +15,6 @@ use oso_core::frame::CellRect;
 use oso_core::minibuffer::PromptId;
 
 use super::App;
-use super::sessions::Typing;
 use super::shell::Loop;
 use crate::dev;
 
@@ -64,9 +63,6 @@ impl App {
                 Err(why.into())
             }
             dev::UiOp::SendKeys(keys) => {
-                if self.dev_keys_dropped(&keys) {
-                    return Some((reply, Ok(json!({ "keys": 0 }))));
-                }
                 self.note_person_acted();
                 let count = keys.len();
                 let started = Instant::now();
@@ -258,9 +254,8 @@ impl App {
             true => InputSource::Japanese,
             false => InputSource::Other,
         };
-        self.ime.source.pin(source, Instant::now());
+        self.ime.source_pinned = true;
         self.note_source(source);
-        self.point_back_if_japanese();
         json!({ "japanese": japanese })
     }
 
@@ -323,12 +318,6 @@ impl App {
             let _ = at;
             Err("post-native-click needs oso's own macOS window layer".into())
         }
-    }
-
-    /// Whether `keys` do nothing: the first may be text typed as point came to a request's line, as
-    /// one from the window may (ADR 0182).
-    fn dev_keys_dropped(&mut self, keys: &[oso_core::key::KeyPress]) -> bool {
-        (keys.first()).is_some_and(|&key| self.typed_as_point_came(Typing::Key(key)))
     }
 
     /// What changes what the selected window shows: `show-buffer`, and `fold` and `unfold`

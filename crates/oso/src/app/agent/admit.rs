@@ -217,13 +217,8 @@ impl App {
             let _ = asking
                 .reply
                 .send(Err("the person turned the agent channel off".into()));
-            if let Some(question) = asking.question
-                && self
-                    .editor
-                    .prompt()
-                    .is_some_and(|prompt| prompt.id() == question)
-            {
-                self.editor.quit();
+            if let Some(question) = asking.question {
+                self.editor.withdraw_agent_question(question);
             }
         }
         self.agent.connected.clear();
@@ -247,7 +242,8 @@ impl App {
     /// Whether a question the agent causes may open now: no connection waits to be asked
     /// about, and the person is free as the connection's question needs them to be.
     pub(in crate::app) fn agent_question_may_open(&self) -> bool {
-        !self.agent_asks() && !self.person_busy()
+        // One of the agent's questions waits for the person at a time (ADR 0315).
+        !self.agent_asks() && !self.person_busy() && self.editor.waiting_prompts().is_empty()
     }
 
     /// Whether a question an agent causes must wait: a prompt is open, keys or a jump are under
@@ -300,7 +296,7 @@ impl App {
                 self.request_redraw();
             }
             Some(id) => {
-                if self.editor.prompts().iter().any(|prompt| prompt.id() == id) {
+                if self.editor_asks(id) {
                     return;
                 }
                 let Some(asking) = self.agent.asking.take() else {

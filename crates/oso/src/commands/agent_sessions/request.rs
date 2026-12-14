@@ -4,7 +4,8 @@
 //! ends, and `C-c C-o` and `C-g` leave it for the transcript. `C-c C-j`, in the transcript and the
 //! composer, goes to the request. A question's answer input: `C-n` and `C-p` move the mark, `RET`
 //! takes the option it is on or gives those `TAB` marked, `C-c C-c` gives the person's own words,
-//! `C-g` clears them, `C-c C-k` declines, and `M-p` and `M-n` walk the own answers given before.
+//! `C-g` clears them, `C-c C-k` declines, and `M-p` and `M-n` walk the own answers given before; a
+//! digit, with nothing typed there, takes the option it numbers (ADR 0315).
 //! Each asks the host, which holds the call and answers its bridge.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
@@ -117,6 +118,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "native-request-pick",
+        doc: "Take the option of a native session's question that the digit typed numbers, as the mark on it and `RET` would, once the question and that option were read; in a question that takes several, mark or unmark it, as `TAB` would.\n\nWith text in the answer input, the digit is text.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: pick,
+        state: None,
+    },
+    Command {
         name: "native-request-mark",
         doc: "Mark the option the mark is on of a native session's question that takes several, or unmark it.",
         args: ArgSpec::None,
@@ -166,7 +175,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-session-request",
-        doc: "Go to what waits for the person of the native session whose transcript or composer this is: its request's line, or its card.",
+        doc: "Go to what waits for the person of the native session whose transcript or composer this is: its request's line, or its card.\n\nWith none, go to an agent's question that waits for you, as `request-go` does.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: request,
@@ -236,6 +245,17 @@ fn previous_choice(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 
 fn take(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Take)
+}
+
+/// A digit in a question's answer input: with nothing typed there, it picks that option (ADR 0315);
+/// else it is text, as any other.
+fn pick(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let number = (ctx.key_char()).and_then(|typed| typed.to_digit(10));
+    let empty = ctx.editor.current().1.text().is_empty();
+    match number.and_then(|n| usize::try_from(n).ok()) {
+        Some(number) if empty && number > 0 => at_point(ctx, NativeAction::Pick(number)),
+        _ => super::super::edit::self_insert_command(ctx, args),
+    }
 }
 
 fn mark(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

@@ -245,8 +245,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   - **The keys:** the float that takes the keys names them on its bottom edge, at the left, as
     they are bound where the person types: `RET answer · C-g leave` for a prompt,
     `RET choose · TAB insert · C-g leave` for a list, `C-c C-c keep · C-g leave` for a draft,
-    `C-g leave` for a question, whose answers keep their chips, and `? details · C-g refuse`
-    for an agent's. A buffer float says `q close`, and the floating terminal `` C-` hide ``
+    `C-g leave` for a question, whose answers keep their chips, and `? details · C-g leave`
+    for an agent's, which `C-g` puts back to wait (step 7). A buffer float says `q close`, and the floating terminal `` C-` hide ``
     and `C-M-p move`. A key the person rebound shows as rebound, and a command no key runs is
     left out. They sit in a tab of the float's own fill, which its edge goes around.
   - **A view's title:** a buffer float's and the floating terminal's buffer name is on its top
@@ -2146,11 +2146,9 @@ a switch made with its command stands until that setting changes in the file
   oso's, white space marked. A line, `*request: NAME*`, is docked above the composer, or in its place: while point is
   elsewhere, ` Bash asks to run   C-c C-j  answers it`; on it, its keys on chips, dim while one would
   be refused, and what was read, `34 of 202 rows read`. Point goes there by `C-c C-j` (in the
-  transcript and the composer), `C-x o` or a click, and by itself as the call comes, from the empty
-  composer and the transcript's end, but not with a Japanese input source, a draft or the composer
-  chosen (`i`) while the call waits. The line then has the empty composer's place, until `i` or a text.
-  What is typed as point goes out of the composer is a draft there, with point; from the transcript it is
-  refused. A block taller than its window shows its head
+  transcript and the composer), `C-x o` or a click, never by itself (ADR 0315): what the person
+  types meanwhile is theirs. On it, the line has the empty composer's place, until `i` or a text.
+  A block taller than its window shows its head
   first. `y` allows once all of it was read, half a second each view; before that it shows what was
   not. `C-u y` asks `Allow Edit in proj unread: 168 of its 202 rows are not read? (y or n)`. `n` and
   `C-c C-k` deny, `N` with a note, `RET` shows the input as JSON in `*result: NAME*`; `SPC`, `DEL`,
@@ -2160,11 +2158,10 @@ a switch made with its command stands until that setting changes in the file
   block, `⚠ Claude asks` or `⚠ Claude asks 2/3` on the band, `1 of 2` at the right, the header in the
   quiet face, the whole question, and each option's number in column 0 and its whole label and
   description from column 2. The line says `Claude asks   C-c C-j  answers it` above the composer;
-  point goes there by `C-c C-j`, `C-x o` or a click, and by itself as to a call's line (R2c): from
-  the empty composer and the transcript's end, not with a Japanese input source, a draft or the
-  composer chosen, also from the transcript's end with a draft; any key pressed as point goes out of
-  the composer goes back there with it, `RET` doing nothing, and from the transcript none is taken. A call's next question, and a next request that waited
-  behind the one answered, keep point in the answer input, whatever the source. There the
+  point goes there by `C-c C-j`, `C-x o` or a click, never by itself (ADR 0315). A call's next
+  question, and a next request that waited behind the one answered, keep point in the answer input.
+  There a digit 1 to 9, while nothing is typed, takes the option it numbers as `RET` would, or marks
+  it as `TAB` does where several are taken; after text it is text. There the
   choices are written in the line's buffer: a title on the band that says the keys by what they do
   now (`RET  takes, or type your own answer`, `TAB  marks   RET  gives those marked`,
   `C-c C-c  answers in your words`, `C-c C-k  declines` at the right), then a row an option over

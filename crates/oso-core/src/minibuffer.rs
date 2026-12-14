@@ -218,6 +218,9 @@ pub struct Prompt {
     pub(crate) default: Option<Offer>,
     /// The agent channel caused it, and its label says so (ADR 0085).
     pub(crate) from_agent: bool,
+    /// For a question the agent channel caused, what it asks, before its label's depth, asker
+    /// and keys: it waits for the person and opens as they go to it, at any depth (ADR 0315).
+    pub(crate) asked: Option<Box<str>>,
     /// Its label quotes what no agent may read, so the agent channel's state leaves it out
     /// (ADR 0248).
     pub(crate) label_withheld: bool,
@@ -591,11 +594,7 @@ pub(crate) const QUESTION_END_THIRD: &str = " (y, n or w)";
 
 /// What ends a question's label, with a third answer or not.
 pub(crate) fn question_end(third: bool) -> &'static str {
-    if third {
-        QUESTION_END_THIRD
-    } else {
-        QUESTION_END
-    }
+    [QUESTION_END, QUESTION_END_THIRD][usize::from(third)]
 }
 
 #[cfg(test)]

@@ -145,6 +145,8 @@ fn keys_held_before_a_prompt_opened_never_answer_it() {
             ["allow", "refuse"],
         )
         .expect("a question");
+    // The person goes to it (ADR 0315).
+    editor.open_waiting_prompt().unwrap();
     finish(&mut d, &mut editor);
     assert!(editor.prompt().is_some(), "the held `y` did not answer it");
     assert!(!editor.take_agent_allowed());

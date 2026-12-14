@@ -483,6 +483,7 @@ fn an_agent_s_question_still_runs_nothing_on_n() {
     editor
         .ask_for_agent("Run it?", "exit-now", ["run", "skip"])
         .unwrap();
+    editor.open_waiting_prompt().unwrap();
     editor.answer_question(false).unwrap();
     assert!(editor.prompt().is_none());
     assert!(editor.take_prompt_outcome().is_none());
@@ -509,5 +510,6 @@ fn an_agent_s_question_fits_unless_the_frame_cuts_it() {
     assert!(!editor.agent_question_fits(&long, verbs));
     // As asked, it is cut the same.
     editor.ask_for_agent(&long, "exit-now", verbs).unwrap();
+    editor.open_waiting_prompt().unwrap();
     assert!(editor.prompt_layout().unwrap().label_cut);
 }

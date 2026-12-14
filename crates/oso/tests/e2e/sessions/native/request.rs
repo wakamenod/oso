@@ -29,13 +29,13 @@ pub(super) fn on_line(state: &Value) -> bool {
 }
 
 /// The input source a flow is told of, over the dev socket, and what the window system says of the
-/// machine's, which is left as it is, counts no more: it decides whether point goes to a request's line
-/// by itself, so every flow that shows a request chooses.
+/// machine's, which is left as it is, counts no more. Neither moves point, which goes to a request
+/// only with `C-c C-j` (ADR 0315).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Keyboard {
-    /// No Japanese one: point goes to the line by itself.
+    /// No Japanese one.
     Plain,
-    /// A Japanese one: point stays where it is until `C-c C-j`.
+    /// A Japanese one.
     Japanese,
 }
 
@@ -55,8 +55,7 @@ pub(super) fn asks(flow: &Flow, app: &mut App, file: &str, source: Keyboard) {
     flow.scratch.write(file, b"");
 }
 
-/// Waits until a request's line is docked, with point where it was, as a Japanese input source has
-/// it.
+/// Waits until a request's line is docked, with point where it was.
 pub(super) fn request(app: &mut App, what: &str) {
     keyboard(app, Keyboard::Japanese);
     app.wait_for(what, |state| {
@@ -83,23 +82,6 @@ pub(super) fn until(app: &mut App, what: &str, done: impl Fn(&Value) -> bool) ->
     panic!(
         "no {what}: request {}, buffer {}",
         state["request"], state["buffer"]["name"]
-    );
-}
-
-/// Waits until point went to the line by itself, as a plain input source has it.
-pub(super) fn comes(app: &mut App, what: &str) -> Value {
-    let mut state = Value::Null;
-    for _ in 0..80 {
-        keyboard(app, Keyboard::Plain);
-        thread::sleep(Duration::from_millis(250));
-        state = app.state();
-        if on_line(&state) {
-            return state;
-        }
-    }
-    panic!(
-        "no {what}: focused {}, request {}, buffer {}",
-        state["sessions"]["focused"], state["request"], state["buffer"]["name"]
     );
 }
 
@@ -237,9 +219,10 @@ fn held_while_it_waits(app: &mut App) {
 fn a_call_is_read_in_the_conversation_and_allowed_from_its_line() {
     let (flow, mut app) = asking("native-request");
     asks(&flow, &mut app, "ask", Keyboard::Plain);
-    // Point goes to its line from the transcript's end, and back with `C-g`; the block is the
-    // transcript's last text.
-    comes(&mut app, "point on the line");
+    // Point stays at the transcript's end, goes to its line with `C-c C-j`, and back with `C-g`;
+    // the block is the transcript's last text.
+    request(&mut app, "the edit's block");
+    go(&mut app);
     app.send_keys("C-g");
     let state = app.wait_for("the transcript", |state| {
         state["buffer"]["name"] == "*claude: proj*"

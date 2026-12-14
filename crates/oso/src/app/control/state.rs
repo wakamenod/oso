@@ -56,8 +56,7 @@ impl App {
             "fixes": self.dictation_fixes(),
             "watches": self.dictation_watches(),
         });
-        // Whether the agent's open question takes an answer yet, for flows that answer it.
-        state["agent_question"] = json!({ "takes_answer": self.agent_question_takes_answer() });
+        state["agent_question"] = self.agent_question_state();
         state["card"] = json!({
             "takes_answer": self.card_takes_answer(),
             "plan_takes_answer": self.plan_takes_answer(),
@@ -120,5 +119,12 @@ impl App {
             |(wanted, held, system)| json!({ "wanted": wanted, "held": held, "system_any": system }),
         );
         state
+    }
+
+    /// Whether the agent's open question takes an answer yet, and how many wait for the person to
+    /// go to them (ADR 0315), for flows that answer them.
+    fn agent_question_state(&self) -> serde_json::Value {
+        let waits = self.editor.waiting_prompts().len();
+        json!({ "takes_answer": self.agent_question_takes_answer(), "waits": waits })
     }
 }

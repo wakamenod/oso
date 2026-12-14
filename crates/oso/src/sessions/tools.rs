@@ -48,7 +48,7 @@ use crate::channel::protocol::sessions::RunMode;
 pub enum Asks {
     /// It acts, or only reads, with no question.
     No,
-    /// Each call asks, as an `Agent:` question; `n` or `C-g` refuses it.
+    /// Each call asks, as an `Agent:` question; `n` refuses it.
     Each,
     /// As [`Asks::Each`], unless the person's configuration lets the caller start sessions
     /// without asking, within [`starts_without_asking`]'s rules (ADR 0135).

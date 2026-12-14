@@ -26,7 +26,6 @@ use oso_term::{Button, Pointer, PointerAction};
 
 use super::super::App;
 use super::super::cards::{float_grid, text_grid};
-use super::super::sessions::Typing;
 use super::reads_a_password;
 use place::{text_place, whole};
 use route::{PressGoes, route_press};
@@ -117,11 +116,6 @@ impl App {
             self.person_typed("mouse");
             if let MouseAction::Press(button) = mouse.action {
                 self.key_after_composition();
-                let under = self.window_under(mouse.at).filter(|(_, in_text)| *in_text);
-                if self.pressed_as_point_came(under.map(|(window, _)| window)) {
-                    return true;
-                }
-                self.typed_as_point_came(Typing::Act);
                 // The completion popup and the description at point take a press over them;
                 // one elsewhere puts the popup's preview in and closes it (ADR 0269). A
                 // release closes neither.

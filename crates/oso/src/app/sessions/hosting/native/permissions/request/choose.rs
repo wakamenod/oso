@@ -73,6 +73,7 @@ impl App {
             NativeAction::Choice(_)
                 | NativeAction::Mark
                 | NativeAction::Take
+                | NativeAction::Pick(_)
                 | NativeAction::Send
                 | NativeAction::Cancel
                 | NativeAction::Deny
@@ -98,6 +99,7 @@ impl App {
             NativeAction::Choice(by) => self.choice(key, answer, by),
             NativeAction::Mark => self.mark_marked(key, answer),
             NativeAction::Take => self.take_marked(key, answer),
+            NativeAction::Pick(number) => self.pick_option(key, answer, number),
             NativeAction::Send => self.give_own(key, answer),
             NativeAction::Cancel => self.clear_or_leave(key, answer),
             NativeAction::Deny => {
@@ -314,6 +316,27 @@ impl App {
             return;
         }
         self.step_question(key, |questions| questions.take());
+    }
+
+    /// A digit with nothing typed in the answer input: option `number`, from 1, is picked, as the mark
+    /// on it and `RET` would take it, or `TAB` mark it in a question that takes several (ADR 0315).
+    fn pick_option(&mut self, key: SessionKey, answer: BufferId, number: usize) {
+        let shown = self.hosting.natives.permissions.asks.shown(key);
+        let Some(questions) = shown.and_then(|ask| ask.asking()).map(|a| a.questions()) else {
+            return;
+        };
+        let Some(asked) = questions.current() else {
+            return;
+        };
+        let multi = asked.multi;
+        if !(1..=asked.options.len()).contains(&number) {
+            return self.editor.message(format!("No option {number} here"));
+        }
+        self.mark_option(key, number - 1);
+        match multi {
+            true => self.mark_marked(key, answer),
+            false => self.take_marked(key, answer),
+        }
     }
 
     /// `RET` on the answer input: a line break there.

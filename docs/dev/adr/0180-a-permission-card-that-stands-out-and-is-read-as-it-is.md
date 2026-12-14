@@ -1,6 +1,6 @@
 # 0180. A permission card that stands out and is read as it is
 
-- Status: Accepted, amended by 0182
+- Status: Accepted, amended by 0182 and 0315 (point no longer goes to the card by itself)
 - Date: 2026-11-24
 
 ## Context

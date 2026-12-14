@@ -103,6 +103,9 @@ pub(super) struct Agent {
     /// When a key last came while a question the channel caused was innermost, or when it
     /// opened.
     quiet_since: Option<Instant>,
+    /// The agent's question innermost as the last event ended, and the newest that waited, told.
+    innermost: Option<PromptId>,
+    told: Option<PromptId>,
     /// When the person typed in the window.
     typed: questions::Typed,
     /// The files the channel is opening.
@@ -373,14 +376,10 @@ impl App {
             .as_ref()
             .is_some_and(|asking| asking.connection == connection)
         {
+            // Open or waiting, it closes: `C-g` would only put it off (ADR 0315).
             let asking = self.agent.asking.take();
-            if let Some(question) = asking.and_then(|asking| asking.question)
-                && self
-                    .editor
-                    .prompt()
-                    .is_some_and(|prompt| prompt.id() == question)
-            {
-                self.editor.quit();
+            if let Some(question) = asking.and_then(|asking| asking.question) {
+                self.editor.withdraw_agent_question(question);
             }
             self.agent_log("an agent left before the person answered");
         } else {
@@ -416,19 +415,7 @@ impl App {
                     self.dispatcher.commands(&self.editor),
                 ))
             }
-            Op::Cancel => {
-                let innermost = self.editor.prompt().map(|prompt| prompt.id());
-                let own = |id: &PromptId| self.agent.caused.contains(&(*id, connection));
-                match innermost.filter(own) {
-                    Some(_) => {
-                        self.editor.quit();
-                        self.request_redraw();
-                        self.agent_log("cancel: ok");
-                        Ok(json!({ "cancelled": true }))
-                    }
-                    None => Err("no question this agent caused is open".into()),
-                }
-            }
+            Op::Cancel => self.cancel_agents_question(connection),
             // Answered where they come in, as they reply later.
             Op::Text(_)
             | Op::Diagnostics(_)
@@ -550,7 +537,9 @@ impl App {
         let prompts = self.editor.prompts();
         waits(&Now {
             shows_secret: self.editor.shows_secret(),
-            agents_question: prompts.iter().any(|prompt| prompt.from_agent()),
+            // One that waits for the person too (ADR 0315).
+            agents_question: prompts.iter().any(|prompt| prompt.from_agent())
+                || !self.editor.waiting_prompts().is_empty(),
             persons_prompt: !prompts.is_empty(),
             in_menu: self.dispatcher.menu_open(),
             keys_in_progress: self.dispatcher.keys_in_progress(),
@@ -583,6 +572,7 @@ impl App {
         self.sync_session_tools();
         self.ask_about_a_connection();
         self.close_orphaned_questions();
+        self.note_agent_questions();
         self.progress_agent_opens();
         self.reply_to_long_saves();
         self.track_follow_up_questions();

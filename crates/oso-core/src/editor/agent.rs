@@ -69,6 +69,11 @@ pub(super) struct Agent {
     /// The person just answered `y` to a question the agent caused, so what the answer runs
     /// is the agent's too.
     answered: bool,
+    /// The dispatcher took that answer: the next run for the agent is what it runs, with the
+    /// person there, so its questions open at once.
+    follows: bool,
+    /// What runs for the agent now is what the person's `y` runs.
+    person_there: bool,
     log: Option<BufferId>,
     /// `*Browser log*`, once something was logged there.
     browser_log: Option<BufferId>,
@@ -118,8 +123,12 @@ impl Editor {
             .map(|(id, buffer)| (*id, buffer.revision()))
             .collect();
         let outer = std::mem::replace(&mut self.agent.running, true);
+        let follows = std::mem::take(&mut self.agent.follows);
+        let there = self.agent.person_there;
+        self.agent.person_there |= follows;
         let out = work(self);
         self.agent.running = outer;
+        self.agent.person_there = there;
         self.note_agent_sources();
         for (id, revision) in revisions {
             if let Some(buffer) = self.buffer_mut(id)
@@ -143,9 +152,18 @@ impl Editor {
     }
 
     /// Whether the question just answered `y` was the agent's, once, for the dispatcher to
-    /// run its command as the agent's.
+    /// run its command as the agent's. The next [`Self::for_agent`] runs it with the person
+    /// there: the questions it asks open at once.
     pub fn take_agents_answer(&mut self) -> bool {
-        std::mem::take(&mut self.agent.answered)
+        let answered = std::mem::take(&mut self.agent.answered);
+        self.agent.follows = answered;
+        answered
+    }
+
+    /// Whether what runs for the agent now is what the person's `y` to its question runs: they
+    /// are there, so a question it asks opens at once (ADR 0315).
+    pub(super) fn agent_answer_runs(&self) -> bool {
+        self.agent.person_there
     }
 
     /// Asks `question` for the agent channel, as [`Self::ask_with`] does, as a prompt that is
@@ -168,7 +186,8 @@ impl Editor {
     /// then says only that its label is withheld (ADR 0248). For a question whose label quotes
     /// what no agent may read.
     pub fn withhold_prompt_label_from_agents(&mut self, id: PromptId) {
-        if let Some(prompt) = self.prompts.iter_mut().find(|prompt| prompt.id == id) {
+        let mut asked = self.prompts.iter_mut().chain(&mut self.waiting.0);
+        if let Some(prompt) = asked.find(|prompt| prompt.id == id) {
             prompt.label_withheld = true;
         }
     }
@@ -247,7 +266,26 @@ impl Editor {
     pub(super) fn agent_log_buffer(&self) -> Option<BufferId> {
         self.agent.log
     }
+
+    /// What the frame's agent mark says where `frame_segments` show: an agent's question that waits
+    /// for the person first (ADR 0315), else `Agent` while the channel is on.
+    pub(super) fn agent_mark(
+        &self,
+        frame_segments: bool,
+        channel: super::AgentChannel,
+    ) -> &'static str {
+        match () {
+            () if !frame_segments => "",
+            () if !self.waiting_prompts().is_empty() => AGENT_ASKS,
+            () if channel == super::AgentChannel::Off => "",
+            () => super::status::AGENT,
+        }
+    }
 }
+
+/// What [`super::Status::agent`] says while an agent's question waits for the person, with the
+/// key that goes to it (ADR 0315).
+pub(crate) const AGENT_ASKS: &str = "⚠ Agent asks · C-c C-j  ";
 
 #[cfg(test)]
 mod tests {
@@ -298,6 +336,11 @@ mod tests {
     fn a_prompt_the_agent_caused_says_so_after_its_depth() {
         let mut editor = Editor::default();
         editor.for_agent(|editor| editor.ask("Save over notes.md?", "save-buffer").unwrap());
+        assert!(
+            editor.prompt().is_none(),
+            "it waits for the person (ADR 0315)"
+        );
+        editor.open_waiting_prompt().unwrap();
         let prompt = editor.prompt().unwrap();
         assert!(prompt.from_agent());
         assert_eq!(prompt.label(), "Agent: Save over notes.md? (y or n)");
@@ -307,6 +350,7 @@ mod tests {
         editor
             .ask_for_agent("Let it in?", "agent-channel-allow", ["allow", "refuse"])
             .unwrap();
+        editor.open_waiting_prompt().unwrap();
         assert_eq!(
             editor.prompt().unwrap().label(),
             "[3] Agent: Let it in? (y or n)"

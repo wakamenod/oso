@@ -1325,12 +1325,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     What is not shown, or was not read, is allowed by `C-u y` alone, after a question bound to the call,
     which closes as oso loses the front. The wait is 500 ms since the line was selected, the call
     shown, oso came in front and the key before, to a chord's or an argument's first key, longer after a
-    prompt an agent opened. No letter in the composer answers it. Point goes to the line by itself only
-    from the session's empty composer, its transcript's end or the head of its block, in the middle of nothing, with oso's
-    window in front and the input source, not a Japanese one, settled for 500 ms each; it goes back if the
-    source turns out Japanese before the person did anything. The line then takes no key before 500 ms
-    since a frame that shows point there was presented; till then text typed, where point came from the
-    composer, goes there and point with it, and else is refused, and a key held as oso moved point does nothing. An `ExitPlanMode` whose plan cannot be read is denied unasked, and said.
+    prompt an agent opened. No letter in the composer answers it. Point goes to the line only as the
+    person goes there (`C-c C-j`, `C-x o`, a click; ADR 0315), never by itself, so that no key meant
+    for the composer or the transcript answers it. The line then takes no key before 500 ms since a
+    frame that shows point there was presented. An `ExitPlanMode` whose plan cannot be read is denied unasked, and said.
   - **A space's orchestrator** ([ADR 0186](adr/0186-a-spaces-orchestrator-answers-its-workers-tool-calls.md))
     is listed, by `session_list`, `session_state` and `space_status`, the request each native
     worker of its own space shows now: oso's id for it, its tool, its input up to 8 KiB of JSON,
@@ -1374,10 +1372,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     once the question was read, 500 ms since the input was selected, since that question's block
     came, since a composition was committed and since a dictated text settled, never while a
     dictation or its fix is under way, nor since the key before. Text typed before a block is 500 ms
-    old is refused. Point goes to the answer input by itself by the line's rules (R2c), never over a
-    draft, and goes back likewise; any key but `RET` pressed as it came out of the composer goes to
-    the composer, as the input would take what a yank writes as the person's words, and from the
-    transcript no key is taken. Only a request that waited behind one the person answered keeps
+    old is refused. Point goes to the answer input only as the person goes there, as to the line
+    (ADR 0315). A digit 1 to 9 in the empty answer input takes the option it numbers through the same
+    gate as `RET`, or marks it as `TAB` does; with text there it is text. Only a request that waited behind one the person answered keeps
     point at its line or answer input, whatever the source; from one that went otherwise, or that a
     space's orchestrator answered, point goes to the composer. `y` and `C-u y` answer no question, however much of it was read. An answer that a
     yank made secret, or one over 64 KiB, is refused; the history of own answers is in memory only,
@@ -1495,7 +1492,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     `get-state` withholds, and never has keys in progress, prompt input, the kill ring or the
     clipboard.
   - A question it opens starts with `Agent:`, is answered by the person, and takes no answer
-    until 500 ms pass with no key. Its kills never reach the OS clipboard, and its text enters
+    until 500 ms pass with no key. It opens only as the person goes to it (`C-c C-j`, ADR 0315),
+    and the 500 ms count from then; till then it waits off the prompts, which the modeline says,
+    and no key reaches it. `C-g` puts it back to wait and refuses nothing; `n` refuses. What the
+    person's own `y` runs asks at once, as the person is there. Its kills never reach the OS clipboard, and its text enters
     no prompt history.
   - A picture of the window ([ADR 0259](adr/0259-a-picture-of-osos-window-for-agents.md))
     draws only the gutter and text area of the windows whose buffers `text` gives; every

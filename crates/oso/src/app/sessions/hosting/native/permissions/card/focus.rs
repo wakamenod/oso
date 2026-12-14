@@ -1,4 +1,4 @@
-//! When point moves to a native session's card, and since when the card, the
+//! Since when a native session's card, the
 //! session's empty composer, its plan's edit or a call's line is where an answer may come from (ADR
 //! 0165, step 2e-2 and part 3d; ADR 0180, ADR 0182): since it came in front, and since the person could
 //! see oso's window, as the loop says.
@@ -6,24 +6,19 @@
 //! Must not depend on: key presses or how a frame is drawn; the loop says when an event ended
 //! and what is due.
 //!
-//! - As a card appears, point moves to it at once, while the person is in its session's
-//!   transcript, or its composer with nothing in it, and in the middle of nothing: no key
-//!   sequence, prompt, search, menu, composition, macro or drag. The card takes no answer until
-//!   [`QUIET`] passed since, with no key, so a key typed as it appears never answers it.
-//! - A card that found the person elsewhere, or writing, waits: point moves once that is no
-//!   more and [`QUIET`] passed with no key, so that clearing a draft is not the move's moment.
-//! - A card cut by its window takes no point, as it takes no answer. The wait starts again as a
-//!   window comes to show all of a card, shows it at another size, or is in front again: it is
-//!   measured from when the person could see what they answer.
+//! - Point goes to a card only as the person goes there, by `C-c C-j`, `C-x o` or a click, never by
+//!   itself as it appears (ADR 0315). The card takes no answer until [`QUIET`] passed since, with no
+//!   key, so a key typed as point comes there never answers it.
+//! - A card cut by its window takes no answer. The wait starts again as a window comes to show all
+//!   of a card, shows it at another size, or is in front again: it is measured from when the person
+//!   could see what they answer.
 
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{BufferId, Mode};
-use oso_core::window::DockSlot;
 
 use super::Current;
 use crate::app::App;
-use crate::app::agent::QUIET;
 use crate::sessions::worker::SessionKey;
 
 /// How much longer a card waits once a prompt an agent opened closed.
@@ -177,63 +172,6 @@ impl App {
         }
     }
 
-    /// When point is next to move to a card, if one waits for it: [`QUIET`] after it was
-    /// shown and after the person's last key, later than the last look.
-    pub(in crate::app) fn card_focus_deadline(&self) -> Option<Instant> {
-        let permissions = &self.hosting.natives.permissions;
-        let typed = self.agent_person_typed();
-        let looked = permissions.looked;
-        (permissions.focus_pending.iter())
-            .map(|&(_, shown)| typed.map_or(shown, |typed| typed.max(shown)) + QUIET)
-            .filter(|&due| looked.is_none_or(|looked| due > looked))
-            .min()
-    }
-
-    /// Before the loop waits: point goes to a card that waits for it, once [`QUIET`] passed
-    /// with no key, while the person is in its session's transcript, or its composer with no
-    /// draft in it.
-    pub(in crate::app) fn card_focus_due(&mut self, now: Instant) {
-        self.note_current_card();
-        let permissions = &mut self.hosting.natives.permissions;
-        if permissions.focus_pending.is_empty() {
-            return;
-        }
-        permissions.looked = Some(now);
-        let typing = self
-            .agent_person_typed()
-            .is_some_and(|typed| now < typed + QUIET);
-        if typing || self.person_in_the_middle() {
-            return;
-        }
-        let Some(key) = self.session_in_front() else {
-            return;
-        };
-        let due = (self.hosting.natives.permissions.focus_pending.iter())
-            .any(|&(pending, shown)| pending == key && now >= shown + QUIET);
-        if due {
-            self.focus_card(key);
-        }
-    }
-
-    /// As session `key`'s card appears: point goes to it at once (ADR 0180), unless the person
-    /// is elsewhere or in the middle of something, where the card waits for them.
-    pub(super) fn focus_card_at_once(&mut self, key: SessionKey) {
-        if self.session_in_front() == Some(key) && !self.person_in_the_middle() {
-            self.focus_card(key);
-        }
-    }
-
-    /// The session whose transcript, or whose composer with nothing in it, is the selected
-    /// buffer: a draft in the composer keeps point there, and the card waits, and says so.
-    fn session_in_front(&self) -> Option<SessionKey> {
-        let selected = self.editor.window().buffer();
-        (self.hosting.natives.map.iter()).find_map(|(key, native)| {
-            let composer = native.composing.buffer == Some(selected);
-            let here = selected == native.buffer || (composer && self.composer_empty(*key));
-            here.then_some(*key)
-        })
-    }
-
     /// Whether the person is in the middle of what a move of point would break: the next key,
     /// or the button's release, is meant for where point is.
     pub(in crate::app::sessions::hosting::native) fn person_in_the_middle(&self) -> bool {
@@ -251,23 +189,6 @@ impl App {
             || self.dispatcher.waits_for_clipboard()
             || self.dispatcher.holds_paste()
             || crate::dispatch::holds_input(editor)
-    }
-
-    /// Point goes to session `key`'s card, if its window shows all of it.
-    fn focus_card(&mut self, key: SessionKey) {
-        let Some(native) = self.hosting.natives.map.get(&key) else {
-            return;
-        };
-        let Some(window) = self.editor.dock_window(native.buffer, DockSlot::Card) else {
-            return;
-        };
-        if !self.card_shows_all(key) {
-            return;
-        }
-        self.editor.select_window(window);
-        self.note_current_card();
-        (self.hosting.natives.permissions.focus_pending).retain(|&(pending, _)| pending != key);
-        self.request_redraw();
     }
 }
 

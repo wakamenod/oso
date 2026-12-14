@@ -221,8 +221,10 @@ impl App {
         (self.watch.spaces_mut()).end_visit(&mut self.editor, visit);
         let said = self.editor.put_back_echo(kept);
         // The questions closed with the visit are no one's now.
-        let open: Vec<_> = self.editor.prompts().iter().map(|p| p.id()).collect();
-        self.agent.caused.retain(|(id, _)| open.contains(id));
+        let caused = std::mem::take(&mut self.agent.caused);
+        self.agent.caused = (caused.into_iter())
+            .filter(|&(id, _)| self.editor_asks(id))
+            .collect();
         self.request_redraw();
         Ok((out, said))
     }
@@ -259,8 +261,16 @@ impl App {
                 return (Err(why.to_owned()), Vec::new());
             }
             let asked = app.editor.prompts().len();
+            let waited = app.editor.waiting_prompts().len();
             let ran = app.agent_run_now(event_loop, connection, name, arg, reach);
-            if app.editor.prompts().len() > asked {
+            // A question it asked waits for the person, and goes with the visit (ADR 0315).
+            let parked: Vec<_> = (app.editor.waiting_prompts().iter().skip(waited))
+                .map(|prompt| prompt.id())
+                .collect();
+            for &id in &parked {
+                app.editor.withdraw_agent_question(id);
+            }
+            if app.editor.prompts().len() > asked || !parked.is_empty() {
                 let why = format!("{name} asks the person, which needs space {space} in front");
                 return (Err(why), Vec::new());
             }

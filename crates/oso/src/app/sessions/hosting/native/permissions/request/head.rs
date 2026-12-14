@@ -121,15 +121,6 @@ impl App {
             heads.push((id, show(editor, native, id)));
         }
     }
-
-    /// Where oso put point in window `id` as it showed the head of session `key`'s call's block, as
-    /// that is now.
-    pub(super) fn head_of(&self, key: SessionKey, id: WindowId) -> Option<usize> {
-        let waiting = self.hosting.natives.permissions.requests.of(key)?;
-        let shown = (waiting.heads.seen.iter()).any(|&(window, shown)| shown && window == id);
-        let native = self.hosting.natives.map.get(&key).filter(|_| shown)?;
-        Some(first(native))
-    }
 }
 
 #[cfg(test)]

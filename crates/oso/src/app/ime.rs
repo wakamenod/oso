@@ -27,12 +27,10 @@ use oso_platform::window::{ImeEvent, InputSource};
 
 mod ends;
 mod made_in;
-mod source;
 
 use std::time::Instant;
 
 use super::App;
-use super::sessions::Typing;
 use super::shell::{ANSWERS_INPUT_METHOD, COMMITS_WHEN_TURNED_OFF, Loop};
 
 /// Whether oso wants the IME on in `buffer`: unless the next letter is a key, which
@@ -148,8 +146,10 @@ pub(super) struct ImeState {
     /// Whether isearch was on after the last event, as a composition made in it goes with it.
     searched: bool,
     made_in: made_in::MadeIn,
-    /// The kind of input source the person types with (ADR 0182).
-    pub(super) source: source::Source,
+    /// The dev socket said which input source the person types with: what the window system tells
+    /// is not looked at, so that a flow's does not change with the machine's.
+    #[cfg(feature = "dev")]
+    pub(super) source_pinned: bool,
     /// The tiled window selected after the last event, or the one beneath the prompts, so
     /// that a composition ends when another is selected, as keys go only there (ADR 0112).
     selected: Option<WindowId>,
@@ -170,26 +170,6 @@ impl App {
         let composing = self.composing();
         if self.ime.made_in.lost(&event, composing, searching) {
             return self.lost_composition(&event);
-        }
-        // Typed as point came to a request's line, it goes to the composer (ADR 0182).
-        let types = match &event {
-            ImeEvent::Preedit(text, _) | ImeEvent::Commit(text) => !text.is_empty(),
-            ImeEvent::Disabled => false,
-        };
-        if types && !self.composing() {
-            let before = self.editor.tiled().0.id();
-            let dropped = self.typed_as_point_came(Typing::Text);
-            let now = self.editor.tiled().0.id();
-            // It goes on there.
-            if now != before {
-                self.ime.selected = Some(now);
-            }
-            if dropped {
-                if let Some(view) = &self.view {
-                    view.window.discard_composition();
-                }
-                return true;
-            }
         }
         match event {
             ImeEvent::Preedit(text, range) if !text.is_empty() => {
@@ -305,7 +285,6 @@ impl App {
         if let Some(view) = &self.view {
             view.window.set_secure_input(secret);
         }
-        self.ime.source.secure(secret, Instant::now());
     }
 
     /// Asks the window for an ASCII input source while a prompt that follows the input source
@@ -317,7 +296,6 @@ impl App {
         if let Some(view) = &self.view {
             for &wanted in ascii_asks(self.ime.ascii, now, self.ime.japanese) {
                 view.window.set_ascii_input(wanted);
-                self.ime.source.ascii(wanted, Instant::now());
             }
             self.ime.ascii = now;
         }
@@ -375,11 +353,12 @@ impl App {
     /// search as taking Japanese (ADR 0158); anything else unmarks it. `after_event` then allows
     /// the IME or not.
     pub(super) fn input_source_chosen(&mut self, source: InputSource) {
-        if self.ime.source.told(source, Instant::now()) {
-            self.note_source(source);
+        #[cfg(feature = "dev")]
+        if self.ime.source_pinned {
+            return;
         }
+        self.note_source(source);
         log::debug!("input source: {source:?}");
-        self.point_back_if_japanese();
     }
 
     /// Marks what follows the input source as `source` has it.
@@ -390,12 +369,6 @@ impl App {
     /// When a composition was last committed, if one was.
     pub(super) fn composition_committed(&self) -> Option<Instant> {
         self.ime.committed
-    }
-
-    /// Whether the person's input source is a Japanese input mode, as far as oso was told, and
-    /// since when that is settled (ADR 0182, "Point" 2).
-    pub(super) fn types_japanese(&self) -> (bool, Option<Instant>) {
-        self.ime.source.japanese()
     }
 
     /// Whether oso wants the IME on now ([`wants_ime`]).

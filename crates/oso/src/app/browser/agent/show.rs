@@ -455,6 +455,7 @@ mod tests {
         editor
             .ask_for_agent(&keeps, "exit-now", KEEP_VERBS)
             .unwrap();
+        editor.open_waiting_prompt().unwrap();
         let layout = editor.prompt_layout().unwrap();
         assert_eq!(layout.regions.outer.columns, 59);
         assert!(!layout.label_cut);

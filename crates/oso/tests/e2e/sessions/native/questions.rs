@@ -1,9 +1,10 @@
 //! A native session's questions in its conversation (ADR 0182, "Questions"), with the cards' fake
 //! asking about two `AskUserQuestion`s its stream shows. A draft is in the composer: the line stands
 //! above it, `C-c C-j` puts the choices in the line's place and the answer input in the composer's;
-//! the mark moves with `C-n`, `RET` takes once the question and its option were read, `TAB` marks
-//! and `RET` gives those marked, one question at a time; the second request, which waited behind
-//! the first, has point in its answer input at once and is answered in the person's own words by
+//! a digit takes the option it numbers as `RET` would, once the question and that option were read
+//! (ADR 0315), the mark moves with `C-n`, `TAB` marks, a digit marks too, and `RET` gives those
+//! marked, one question at a time; the second request, which waited behind the first, has point in
+//! its answer input at once and is answered in the person's own words, a digit among them, by
 //! `C-c C-c`; the draft comes back with its text; the answers go back in the
 //! calls' inputs and the first one's row says them.
 //!
@@ -98,19 +99,16 @@ fn give(app: &mut App) {
 /// The first request's two questions: one option taken once it and the question were read, then two
 /// marked and given.
 fn answer_the_first(app: &mut App) {
-    // The first, one option taken once it and the question were read.
+    // The first, its second option taken by its digit once it and the question were read.
     read_whole(app, [1, 2], 2);
-    app.send_keys("C-n");
-    app.wait_for("the mark on Large", |state| question(state)["mark"] == 1);
-    take(app, "RET");
+    take(app, "2");
 
-    // The second, which takes several: two marked, then given.
+    // The second, which takes several: two marked, by `TAB` and by a digit, then given.
     read_whole(app, [2, 2], 3);
     take(app, "TAB");
     app.send_keys("C-n");
-    app.send_keys("C-n");
-    app.wait_for("the mark on Blue", |state| question(state)["mark"] == 2);
-    take(app, "TAB");
+    app.wait_for("the mark on Green", |state| question(state)["mark"] == 1);
+    take(app, "3");
     app.wait_for("two marked", |state| {
         question(state)["marked"] == json!([0, 2])
             && (question(state)["choices"].as_str())

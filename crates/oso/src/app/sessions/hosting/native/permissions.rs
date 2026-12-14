@@ -40,7 +40,6 @@ mod stdio;
 pub(in crate::app) use card::RequestWaits;
 pub(super) use card::Writing;
 use oso_platform::control::Peer;
-pub(in crate::app) use request::Typing;
 use serde_json::Value;
 use stdio::Gone;
 pub(super) use stdio::split;
@@ -80,11 +79,6 @@ pub(in crate::app) struct Permissions {
     wake_at: Option<Instant>,
     /// What each session's call that waits shows, as drawn.
     requests: request::Requests,
-    /// The sessions whose card point has not gone to since it was shown, and when that was
-    /// (step 2e-2, ADR 0180).
-    focus_pending: Vec<(SessionKey, Instant)>,
-    /// When the loop last looked for a card to move point to.
-    looked: Option<Instant>,
     /// Each shown card's width as drawn, and the rows it had if it grows.
     drawn: Vec<(SessionKey, (usize, usize))>,
     /// Whether the person can see oso's window.

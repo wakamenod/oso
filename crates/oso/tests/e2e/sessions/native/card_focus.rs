@@ -1,7 +1,8 @@
 //! A native session's plan's card waits for the person (ADR 0180), with the cards' fake asking about
 //! two plans: one that comes during a search in the transcript, and one during a composition in the
-//! empty composer, leave point where it is, however long the person pauses, and take it once that is
-//! over. An answer ends each. Questions have no card (ADR 0182).
+//! empty composer, leave point where it is, however long the person pauses, and once that is over
+//! too: point goes to no card by itself (ADR 0315), and `C-c C-j` goes to it. An answer ends each.
+//! Questions have no card (ADR 0182).
 //!
 //! Must not depend on: the app's internals; what a card waits for has its own tests.
 
@@ -27,7 +28,7 @@ fn stream() -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-/// Longer than a card waits with no key before point goes to it.
+/// Longer than a card once waited with no key before point went to it.
 const A_PAUSE: Duration = Duration::from_millis(1200);
 
 /// Waits until a card is docked, and then as long as one that could take point would.
@@ -64,7 +65,9 @@ fn a_card_waits_while_the_person_searches_or_composes() {
     assert_eq!(state["buffer"]["name"], "*claude: proj*");
     assert!(!state["isearch"].is_null(), "the search goes on");
     app.send_keys("RET");
-    card(&mut app, "the card, the search over");
+    let state = docked_and_paused(&mut app, "the search over");
+    assert_eq!(state["buffer"]["name"], "*claude: proj*", "point stays");
+    card(&mut app, "the card, the person gone to it");
     answer_after_quiet(&mut app, "n");
     app.wait_for("the first plan declined", in_composer);
 
@@ -76,7 +79,9 @@ fn a_card_waits_while_the_person_searches_or_composes() {
     assert!(in_composer(&state), "{state}");
     assert_eq!(state["ime"]["composing"], true, "the composition goes on");
     app.try_call("ime", Some(json!({ "preedit": "" }))).unwrap();
-    card(&mut app, "the card, the composition over");
+    let state = docked_and_paused(&mut app, "the composition over");
+    assert!(in_composer(&state), "point stays: {state}");
+    card(&mut app, "the card, the person gone to it");
     answer_after_quiet(&mut app, "n");
     flow.wait_for_file("answers");
     flow.scratch.write("go", b"0");

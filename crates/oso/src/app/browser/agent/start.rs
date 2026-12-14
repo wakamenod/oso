@@ -260,7 +260,7 @@ impl App {
             }
             return;
         };
-        if self.editor.prompts().iter().any(|open| open.id() == prompt) {
+        if self.editor_asks(prompt) {
             return;
         }
         let Some(Question { asked, .. }) = self.browser.agent.start.take() else {
