@@ -5939,6 +5939,7 @@ pub fn oso_core::editor::Status::name_parts(&self) -> (&str, &str)
 pub fn oso_core::editor::Status::state_parts(&self) -> [(&str, core::option::Option<oso_core::diagnostic::Severity>); 3]
 pub fn oso_core::editor::Status::state_split(&self) -> oso_core::editor::StateSplit<'_>
 impl oso_core::editor::Status
+pub fn oso_core::editor::Status::echo_is_message(&self) -> bool
 pub fn oso_core::editor::Status::echo_warnings(&self) -> &str
 pub fn oso_core::editor::Status::modeline(&self) -> alloc::string::String
 impl oso_core::editor::Status
@@ -6206,6 +6207,7 @@ impl core::marker::StructuralPartialEq for oso_core::frame::BadTiling
 pub enum oso_core::frame::FloatFamily
 pub oso_core::frame::FloatFamily::Ask
 pub oso_core::frame::FloatFamily::List
+pub oso_core::frame::FloatFamily::Tell
 pub oso_core::frame::FloatFamily::View
 impl core::clone::Clone for oso_core::frame::FloatFamily
 pub fn oso_core::frame::FloatFamily::clone(&self) -> oso_core::frame::FloatFamily

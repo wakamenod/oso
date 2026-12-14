@@ -41,6 +41,7 @@ mod pages;
 mod spaces;
 mod thumbs;
 mod tiled;
+mod toast;
 mod transcript;
 
 pub(super) use capture::NotCaptured;
@@ -182,7 +183,9 @@ pub(super) fn with_frame<R>(
     let edge_lines = edges.as_ref().map(edges::Edges::lines);
     let empty = Status::default();
     let status = tiled::tiled_status(editor, statuses).unwrap_or(&empty);
-    let echo = echo::spans(status);
+    // A message shows as a toast, not on the echo row, under `[ui] messages` (ADR 0301).
+    let toast = toast::Toast::of(editor, status, cells).map(|toast| toast.spans(&status.echo));
+    let echo = echo::spans(status, toast.is_some());
     let echo = echo::lines(&echo);
     let mut room = std::mem::take(&mut cells.room);
     let hints = tiled::placeholder::rows(editor, &cells.windows, natives, &mut room.hints);
@@ -269,6 +272,8 @@ pub(super) fn with_frame<R>(
     if let Some(lines) = &menu_lines {
         menu::panes(editor, &cells.menu, lines, &mut list);
     }
+    let toast_lines = toast.as_ref().map(toast::ToastSpans::lines);
+    toast::panes((toast.as_ref(), toast_lines.as_ref()), &mut list);
     let result = pages::then_draw(editor, (&cells.pages, &mut cells.covered), &list, draw);
     cells.panes = reuse(list);
     cells.copy_labels = reuse(copy_labels);

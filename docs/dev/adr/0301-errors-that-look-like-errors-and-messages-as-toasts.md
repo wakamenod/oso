@@ -3,7 +3,7 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0315 (over a
   selected page, messages go to the echo row; step B2 waits for live-page floats), 0313 (the
   same for a page, until floats draw over it) and 0314 (the same, as a page's window has no
-  header row)
+  header row). B1 built (2026-12-14, ADR 0315 step 8a)
 - Date: 2026-12-13
 
 ## Context
@@ -148,6 +148,31 @@ What oso does today:
 4. **B2:** the row removed under `"toast"`: the search float, the keys toast, warnings in the
    header. This touches the input path (isearch and IME), so its e2e flows run.
 5. **Docs:** `docs/user/ui.md`'s echo area section and `docs/user/daily-use.md`'s `[ui]`.
+
+## As built
+
+### B1: toasts (2026-12-14)
+
+Built as ADR 0315's step 8a, on its tell anchor. What differs from the decision above:
+
+- **Where:** the anchor is the buffer float's inner cells while it shows and holds the keys,
+  and otherwise the selected window's gutter and text, as an ask's anchor is, for 30 columns:
+  a window with fewer than 34 columns or 5 rows gives the editing area, and the tiled area
+  where that is too narrow too. The toast sits a column in from the anchor's right edge, on its
+  top row, and on its last row while the primary cursor's cells are under it. On the frame's
+  top row, where a panel would hang from the frame's edge, it floats a row lower. Its shadow is
+  cut to the anchor.
+- **Over a web page:** while the selected window shows a page and no buffer float holds the
+  keys, the message stays on the echo row (ADR 0315, Q7), in place of the header's right group.
+- **What the echo row keeps:** keys in progress, an undo's progress, a jump's line and
+  isearch's, which are not messages (`Status::echo_is_message`). While a toast shows a
+  message, the row shows only a small frame's warnings; a search's line comes back with the
+  next key, as on the echo row, where a message takes its place until then.
+- **Look:** the list's fill (`FloatFill::Surface`), the text in `Face::Text`, a column of
+  padding a side and none above or below, over every other float. A row ends after its last
+  space where the next word would not fit; a word longer than the row breaks inside it. The
+  error's mark is the text `✕` until part A2's sprite.
+- A theme test checks the text at 4.5:1 and the error's mark at 3:1 on the toast's fill.
 
 ## Verification without window runs on the MacBook
 

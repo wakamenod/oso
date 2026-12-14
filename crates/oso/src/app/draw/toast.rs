@@ -1,0 +1,343 @@
+//! A message as a toast under `[ui] messages = "toast"` (ADR 0301, B1): one small float at the
+//! top right of its anchor, the tell's (ADR 0315), or at its bottom right while the primary
+//! cursor's cell is under it, which shows what the echo row would say, wrapped to two rows.
+//! An error's edge and mark are in the error face. The echo row keeps what is not a message.
+//!
+//! Must not depend on: key presses or commands; a frame only reads the editor's state.
+
+use std::ops::Range;
+
+use oso_core::display_map::text_clusters;
+use oso_core::editor::{Editor, Status};
+use oso_core::frame::{CellRect, FloatFamily, cursor_rect};
+use oso_core::motion::cursor_cells;
+use oso_core::window::Screen;
+use oso_render::{
+    Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
+};
+
+use super::Cells;
+use super::echo::ERROR_MARK;
+
+/// The base of the toast's panes, a range of its own past the floats' edges'.
+const TOAST_PANES: u32 = 1 << 27;
+
+/// The toast's panel, over every other float and their contents (ADR 0301).
+const PANEL: Layer = Layer(Layer::FLOAT_CONTENT.0 + 2);
+/// Its text, over its panel.
+const TEXT: Layer = Layer(Layer::FLOAT_CONTENT.0 + 3);
+
+/// The fewest columns a toast takes where its anchor has them, as the tell's anchor makes room
+/// for (ADR 0301).
+const LEAST: usize = 30;
+
+/// The most rows a toast's text takes; the rest is cut with `…`, and the whole is in
+/// `*Messages*` (ADR 0301).
+const ROWS: usize = 2;
+
+/// What marks a toast's text as cut.
+const CUT: &str = "…";
+
+/// A toast to draw: where it goes and its rows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Toast {
+    /// The anchor its panel and shadow are cut to.
+    anchor: CellRect,
+    /// The cells its panel covers.
+    outer: CellRect,
+    /// The cells its text takes, a column in from each side.
+    inner: CellRect,
+    /// Its rows of the message, in bytes of it.
+    rows: [Range<usize>; ROWS],
+    /// How many of `rows` it has.
+    count: usize,
+    /// Whether the message goes on past its last row.
+    cut: bool,
+    /// Whether the message says something failed (ADR 0301, part A).
+    error: bool,
+}
+
+/// The toast's spans, row by row.
+pub(super) struct ToastSpans<'a> {
+    toast: Toast,
+    rows: [[Span<'a>; 3]; ROWS],
+}
+
+impl Toast {
+    /// The toast `status`'s message shows as, if one does: under `[ui] messages = "toast"`,
+    /// `toasts`, while the echo line is a message, unless the selected window shows a page,
+    /// which has no header and which a float would freeze, where the echo row says it
+    /// (ADR 0315, Q7). `cells` give the frame's looks, and the rows of the selected tiled
+    /// window and the buffer float, for where the cursor is.
+    pub(super) fn of(editor: &Editor, status: &Status, cells: &Cells) -> Option<Self> {
+        if !cells.looks.toasts || !status.echo_is_message() || on_echo_row(editor) {
+            return None;
+        }
+        let anchor = editor.float_anchor(FloatFamily::Tell);
+        let tiled = super::tiled::selected_screen(editor, &cells.windows);
+        let cursor = cursor_cell(editor, (tiled, &cells.beneath.buffer_float));
+        let mark = if status.echo_error { ERROR_MARK } else { "" };
+        Self::placed(anchor, (&status.echo, cells_of(mark)), cursor).map(|toast| Self {
+            error: status.echo_error,
+            ..toast
+        })
+    }
+
+    /// The toast of `text`, after a mark of `taken` cells, in `anchor`: as wide as it needs, at
+    /// most half the anchor's columns or [`LEAST`], whichever is more, at its top right, or its
+    /// bottom right where `cursor` is under that. `None` where the anchor has no room.
+    fn placed(
+        anchor: CellRect,
+        (text, taken): (&str, usize),
+        cursor: Option<CellRect>,
+    ) -> Option<Self> {
+        // A column of the anchor at its right, so the toast stands off the edge.
+        let most = (anchor.columns / 2)
+            .max(LEAST)
+            .min(anchor.columns.saturating_sub(1));
+        let room = most.checked_sub(2).filter(|&room| room > taken)?;
+        let (rows, count, cut, widest) = wrap(text, room, taken);
+        if count == 0 || anchor.rows < count {
+            return None;
+        }
+        let outer_columns = widest + 2;
+        let right = anchor.column + anchor.columns - 1;
+        // On the frame's top row a panel hangs from the frame's edge, as a prompt's does
+        // (ADR 0075); a toast floats a row lower, its edge whole, where the anchor has the rows.
+        let below_edge = usize::from(anchor.row == 0 && anchor.rows > count);
+        let top = CellRect {
+            row: anchor.row + below_edge,
+            column: right - outer_columns,
+            rows: count,
+            columns: outer_columns,
+        };
+        let outer = if cursor.is_some_and(|cursor| overlap(cursor, top)) {
+            CellRect {
+                row: anchor.row + anchor.rows - count,
+                ..top
+            }
+        } else {
+            top
+        };
+        let inner = CellRect {
+            column: outer.column + 1,
+            columns: widest,
+            ..outer
+        };
+        Some(Self {
+            anchor,
+            outer,
+            inner,
+            rows,
+            count,
+            cut,
+            error: false,
+        })
+    }
+
+    /// Its spans for `text`, the message it was made of: the mark, the row's text, and on the
+    /// last row of a message cut short, `…`.
+    pub(super) fn spans(self, text: &str) -> ToastSpans<'_> {
+        let mark = if self.error { ERROR_MARK } else { "" };
+        let row = |index: usize| text.get(self.rows[index].clone()).unwrap_or_default();
+        let tail = |index: usize| {
+            if self.cut && index + 1 == self.count {
+                CUT
+            } else {
+                ""
+            }
+        };
+        let span = |text, face| Span { text, face };
+        ToastSpans {
+            rows: [
+                [
+                    span(mark, Face::EchoError),
+                    span(row(0), Face::Text),
+                    span(tail(0), Face::Text),
+                ],
+                [
+                    span("", Face::Text),
+                    span(row(1), Face::Text),
+                    span(tail(1), Face::Text),
+                ],
+            ],
+            toast: self,
+        }
+    }
+}
+
+impl<'a> ToastSpans<'a> {
+    /// Its lines, one per row it shows.
+    pub(super) fn lines(&'a self) -> [&'a [Span<'a>]; ROWS] {
+        self.rows.each_ref().map(|row| &row[..])
+    }
+}
+
+/// The toast's panes into `list`, if one shows: its panel, cut to its anchor, and `lines`, its
+/// rows, over every other float (ADR 0301).
+pub(super) fn panes<'a>(
+    (spans, lines): (
+        Option<&'a ToastSpans<'a>>,
+        Option<&'a [&'a [Span<'a>]; ROWS]>,
+    ),
+    list: &mut Vec<Pane<'a>>,
+) {
+    let (Some(spans), Some(lines)) = (spans, lines) else {
+        return;
+    };
+    let toast = &spans.toast;
+    list.push(Pane {
+        id: PaneId(TOAST_PANES),
+        region: toast.anchor,
+        layer: PANEL,
+        background: None,
+        panel: Some(Panel {
+            cells: toast.outer,
+            field: None,
+            field_room: toast.outer,
+            keys: &[],
+            selected: None,
+            marked: None,
+            fill: FloatFill::Surface,
+            edge: if toast.error {
+                Face::EchoError
+            } else {
+                Face::FloatEdge
+            },
+            chips: &[],
+        }),
+        bands: Bands::NONE,
+        rules: Rules::NONE,
+        rows: PaneRows::Grid,
+        content: PaneContent::Lines(&[]),
+        dim: 0.0,
+    });
+    list.push(Pane {
+        id: PaneId(TOAST_PANES + 1),
+        region: toast.inner,
+        layer: TEXT,
+        background: None,
+        panel: None,
+        bands: Bands::NONE,
+        rules: Rules::NONE,
+        rows: PaneRows::Grid,
+        content: PaneContent::Lines(&lines[..toast.count]),
+        dim: 0.0,
+    });
+}
+
+/// Whether a message stays on the echo row though toasts are on: while the selected window
+/// shows a page and no buffer float holds the keys (ADR 0315, Q7).
+fn on_echo_row(editor: &Editor) -> bool {
+    editor.buffer_float_layout().is_none() && editor.tiled().1.is_page()
+}
+
+/// The primary cursor's cells, in the buffer float that holds the keys, or else in the selected
+/// tiled window: `screens` are their rows. `None` while it is out of view.
+fn cursor_cell(editor: &Editor, (tiled, float): (Option<&Screen>, &Screen)) -> Option<CellRect> {
+    let (text, screen) = match editor.buffer_float_layout() {
+        Some(regions) => (regions.inner, float),
+        None => (editor.tiled_regions().text, tiled?),
+    };
+    let (window, buffer) = editor.current();
+    let display = buffer.display();
+    let point = window.cursor_point(&display);
+    cursor_rect(text, screen, point, cursor_cells(&display, point))
+}
+
+/// Whether two rectangles share a cell.
+fn overlap(a: CellRect, b: CellRect) -> bool {
+    a.row < b.row + b.rows
+        && b.row < a.row + a.rows
+        && a.column < b.column + b.columns
+        && b.column < a.column + a.columns
+}
+
+/// The cells `text` takes.
+fn cells_of(text: &str) -> usize {
+    text_clusters(text, 0).map(|cluster| cluster.cells).sum()
+}
+
+/// `text` in rows of at most `columns` cells, the first after `taken` cells, each ending after
+/// its last space where a word would not fit, and at most [`ROWS`]: their byte ranges, how many,
+/// whether text is left out, and the widest row's cells, `taken` included. A last row that
+/// leaves text out keeps a cell for `…`.
+fn wrap(text: &str, columns: usize, taken: usize) -> ([Range<usize>; ROWS], usize, bool, usize) {
+    // A cluster: its bytes, its cells, and whether it is a space a row may end after.
+    struct Piece {
+        bytes: Range<usize>,
+        cells: usize,
+        space: bool,
+    }
+    // Only what two rows can hold is looked at, however long the message.
+    let mut seen = 0;
+    let room = ROWS * columns;
+    let pieces: Vec<Piece> = text_clusters(text, 0)
+        .take_while(|cluster| {
+            let fits = seen <= room;
+            seen += cluster.cells;
+            fits
+        })
+        .map(|cluster| Piece {
+            bytes: cluster.offset..cluster.offset + cluster.text.len(),
+            cells: cluster.cells,
+            space: cluster.text == " ",
+        })
+        .collect();
+    let looked = pieces.last().map_or(0, |piece| piece.bytes.end);
+    let mut spans = [0..0, 0..0];
+    let mut count = 0;
+    let mut next = 0;
+    while next < pieces.len() && count < ROWS {
+        let width = columns.saturating_sub(if count == 0 { taken } else { 0 });
+        let (first, mut end, mut used, mut after_space) = (next, next, 0, None);
+        while end < pieces.len() && used + pieces[end].cells <= width {
+            used += pieces[end].cells;
+            end += 1;
+            if pieces[end - 1].space {
+                after_space = Some(end);
+            }
+        }
+        // A word that would not fit goes to the next row, where there is one.
+        if end < pieces.len() && count + 1 < ROWS {
+            end = after_space.filter(|&at| at > first).unwrap_or(end);
+        }
+        // A cluster wider than the row goes in anyway, cut by the pane.
+        end = end.max(first + 1);
+        spans[count] = first..end;
+        count += 1;
+        next = end;
+    }
+    let cut = next < pieces.len() || looked < text.len();
+    if cut && count > 0 {
+        // Room for `…` on the last row.
+        let last = &mut spans[count - 1];
+        let width = columns.saturating_sub(if count == 1 { taken } else { 0 });
+        let row_cells =
+            |row: &Range<usize>| pieces[row.clone()].iter().map(|p| p.cells).sum::<usize>();
+        while last.end > last.start + 1 && row_cells(&*last) + 1 > width {
+            last.end -= 1;
+        }
+    }
+    let bytes = |row: &Range<usize>| match (pieces.get(row.start), row.end.checked_sub(1)) {
+        (Some(first), Some(last)) if row.end > row.start => {
+            first.bytes.start..pieces[last].bytes.end
+        }
+        _ => 0..0,
+    };
+    let widths = spans
+        .clone()
+        .map(|row| pieces[row].iter().map(|p| p.cells).sum::<usize>());
+    let widest = (0..count)
+        .map(|index| {
+            widths[index]
+                + if index == 0 { taken } else { 0 }
+                + usize::from(cut && index + 1 == count)
+        })
+        .max()
+        .unwrap_or(0);
+    (spans.clone().map(|row| bytes(&row)), count, cut, widest)
+}
+
+#[cfg(test)]
+mod tests;

@@ -107,6 +107,9 @@ pub struct InForce {
     pub pane_gap: u8,
     /// `[ui] window_line`: where each window's status row goes (ADR 0300).
     pub window_line: WindowLine,
+    /// `[ui] messages = "toast"`: messages show as a toast, not on the echo row (ADR 0301).
+    /// Read each frame, so that a change applies at once.
+    pub toasts: bool,
     /// Whether the agent channel starts at launch.
     pub agent_channel_start: bool,
     /// What a save cleans of whitespace: nothing, the lines edited since, or the whole buffer
@@ -221,6 +224,7 @@ impl InForce {
             // `[ui] pane_gap`'s default, in points (ADR 0298).
             pane_gap: 6,
             window_line: WindowLine::default(),
+            toasts: false,
             agent_channel_start: false,
             trim_whitespace: TrimOnSave::Off,
             indent_on_save: IndentOnSave::Off,
@@ -285,6 +289,7 @@ impl InForce {
             pane_cards: or(settings.ui.pane_cards, compiled.pane_cards),
             pane_gap: settings.ui.pane_gap.unwrap_or(compiled.pane_gap),
             window_line: settings.ui.window_line.unwrap_or(compiled.window_line),
+            toasts: or(settings.ui.toasts, compiled.toasts),
             agent_channel_start: settings
                 .agent_channel_start
                 .unwrap_or(compiled.agent_channel_start),
@@ -541,6 +546,7 @@ mod tests {
                 pane_cards: true,
                 pane_gap: 6,
                 window_line: WindowLine::Modeline,
+                toasts: false,
                 agent_channel_start: false,
                 trim_whitespace: TrimOnSave::Off,
                 indent_on_save: IndentOnSave::Off,
@@ -618,6 +624,7 @@ mod tests {
                 pane_cards: Some(false),
                 pane_gap: Some(10),
                 window_line: Some(WindowLine::Header),
+                toasts: Some(true),
             },
             agent_channel_start: Some(true),
             save: Save {
@@ -657,6 +664,7 @@ mod tests {
                 pane_cards: false,
                 pane_gap: 10,
                 window_line: WindowLine::Header,
+                toasts: true,
                 agent_channel_start: true,
                 trim_whitespace: TrimOnSave::All,
                 indent_on_save: IndentOnSave::Edited,

@@ -51,7 +51,7 @@ pub use float::{
     Bound, FloatFamily, FloatPlace, FloatRegions, MIN_LIST_COLUMNS, Percent, float_regions,
 };
 pub(crate) use float::{
-    FLOAT_EDGE, LIST_COLUMNS, PROMPT_COLUMNS, buffer_float_regions, float_regions_for,
+    FLOAT_EDGE, LIST_COLUMNS, PROMPT_COLUMNS, TELL_COLUMNS, buffer_float_regions, float_regions_for,
 };
 pub(crate) use regions::{Hit, Part};
 pub use regions::{WindowLine, WindowRegions};

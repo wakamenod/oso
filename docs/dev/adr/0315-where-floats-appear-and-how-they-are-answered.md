@@ -3,7 +3,7 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): every question as
   recommended, (a); Q7 as put again for a selected page with no header. Amended 2026-12-14
   (step 3): the window's gutter and text, a 5-row minimum, and the tiled area past a too
-  narrow editing area
+  narrow editing area; (step 8) two pull requests, and a tell's anchor
 - Date: 2026-12-13
 
 ## Context
@@ -369,6 +369,10 @@ Each step is one pull request and changes what the person sees in one way.
 6. **Defaults shown** (Q4).
 7. **Requests** (Q5, Q6, Q11): no key taken by itself, `C-g` leaves, digits.
 8. **Tells and cards:** 0301's toasts (B1) and the key list (0117 step 6) on the anchor (Q10).
+   Amended 2026-12-14: two pull requests, 8a the toasts and 8b the key list, as each changes
+   what the person sees in its own way. A tell's anchor is the buffer float's inner cells while
+   it shows and holds the keys, as 0301 places a toast; otherwise it is an ask's, for a toast's
+   30 columns.
 9. **A selected page's one-row asks and messages** on the echo row (Q7), with the browser's
    layout work.
 10. **0308 and 0310** are built on this scheme when their turn comes; they need no change to

@@ -1656,6 +1656,23 @@ pub(crate) mod tests {
         }
     }
 
+    /// A toast's text reads on its panel, and an error toast's mark and edge stand out on it
+    /// (ADR 0301): the text at 4.5:1, the mark and the edge at 3:1, as marks.
+    #[test]
+    fn a_toast_reads_on_its_panel() {
+        for theme in &themes() {
+            let name = theme.name();
+            let paper = theme.float_fill(FloatFill::Surface);
+            let text = contrast(over(theme.foreground(Face::Text), paper), paper);
+            assert!(text >= 4.5, "{name}: the text on a toast {text:.2}");
+            let error = contrast(over(theme.foreground(Face::EchoError), paper), paper);
+            assert!(
+                error >= 3.0,
+                "{name}: an error's mark on a toast {error:.2}"
+            );
+        }
+    }
+
     /// The bar at point in the spaces pane is a mark on the point's band and beside the text's
     /// background, at 3:1 (ADR 0140).
     #[test]

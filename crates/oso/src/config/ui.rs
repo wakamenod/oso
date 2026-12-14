@@ -2,7 +2,8 @@
 //! 0231); how translucent the background is while the window is unfocused (ADR 0257); and
 //! whether windows are cards, the gap between them, and how far a window not in use is dimmed
 //! (ADR 0298); and
-//! where each window's status row goes (ADR 0300).
+//! where each window's status row goes (ADR 0300); and whether messages show on the echo row
+//! or as toasts (ADR 0301).
 //!
 //! Must not depend on: `app` or the file system; nothing is looked at here.
 
@@ -46,6 +47,9 @@ pub struct Ui {
     /// `window_line`: `"header"` puts each window's status row at its top, and `"modeline"`
     /// at its bottom (ADR 0300).
     pub window_line: Option<WindowLine>,
+    /// `messages`: `Some(false)` for `"echo"`, the default, which shows messages on the echo
+    /// row; `Some(true)` for `"toast"`, which shows them as a toast (ADR 0301).
+    pub toasts: Option<bool>,
 }
 
 /// `[ui]`.
@@ -67,6 +71,10 @@ pub(super) fn ui(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Ui {
                     }
                 });
                 ui.window_line = line.or(ui.window_line);
+            }
+            "messages" => {
+                let echo = choice(value, ("messages", ["echo", "toast"]), found);
+                ui.toasts = echo.map(|echo| !echo).or(ui.toasts);
             }
             "unfocused_translucency" => {
                 let most = ("unfocused_translucency", MAX_TRANSLUCENCY);
@@ -93,7 +101,7 @@ pub(super) fn ui(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Ui {
 }
 
 /// `[ui] name`'s value, one of two words: `Some(true)` for the first, `Some(false)` for the
-/// second, as `marks` and `window_line` take.
+/// second, as `marks`, `window_line` and `messages` take.
 fn choice(
     value: &Spanned<DeValue<'_>>,
     (name, [first, second]): (&str, [&str; 2]),

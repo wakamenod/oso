@@ -153,6 +153,9 @@ pub struct Status {
     pub selected: bool,
     /// A frame has no modeline, so the echo row has its warnings.
     warnings_on_echo_row: bool,
+    /// [`Self::echo`] is a message, which a toast may show (ADR 0301): not keys in progress,
+    /// an undo's progress, a jump's line or isearch's.
+    echo_message: bool,
     /// `*Messages*` is in view at this revision, so that a message repeated there asks
     /// for a frame though the echo area stays the same.
     messages_in_view: Option<u64>,
@@ -187,6 +190,13 @@ impl Status {
         } else {
             ""
         }
+    }
+
+    /// Whether [`Self::echo`] is a message, which `[ui] messages = "toast"` shows as a toast
+    /// (ADR 0301): not keys in progress, an undo's progress, a jump's line or isearch's, which
+    /// stay on the echo row.
+    pub fn echo_is_message(&self) -> bool {
+        self.echo_message
     }
 }
 
@@ -490,14 +500,6 @@ impl Editor {
             (window.buffer() == self.messages_buffer).then(|| buffer.revision());
     }
 
-    /// Fills in the echo area's line, after the warnings that go first on its row.
-    fn echo_into(&self, status: &mut Status) {
-        let columns = (self.frame.echo.columns).saturating_sub(text_cells(status.echo_warnings()));
-        status.echo.clear();
-        status.composed = self.write_echo_line(columns, &mut status.echo);
-        status.echo_error = self.echo_line_is_error(&status.echo);
-    }
-
     /// Writes the name of the space in front, cut, with a gap after it, into `out` when the
     /// window's modeline says what is about the frame (ADR 0159); else leaves it empty.
     fn push_front_space(&self, out: &mut String, frame_segments: bool) {
@@ -546,50 +548,10 @@ impl Editor {
             });
         covered && bottom.is_some_and(|(bottom, _)| *bottom == id)
     }
-
-    /// What the echo area says: a message, or a jump's line or isearch's until a message
-    /// takes its place for a key (ADR 0082, ADR 0116), into `out`, in `columns` cells. While
-    /// text is composed in isearch, its line comes first, as it shows the composition. Returns
-    /// where in it that is, as [`Status::composed`].
-    fn write_echo_line(&self, columns: usize, out: &mut String) -> Option<Range<usize>> {
-        if self.preedit.is_some() && self.isearch.is_some() {
-            return self.write_isearch_line(columns, out);
-        }
-        // An undo's progress comes first while it goes on: what its command said shows once it
-        // ends (ADR 0119).
-        self.write_crossing_line(out);
-        if out.is_empty() {
-            out.push_str(self.echo_text());
-        }
-        if out.is_empty() {
-            self.write_jump_line(out);
-        }
-        if !out.is_empty() {
-            return None;
-        }
-        let composed = self.write_isearch_line(columns, out);
-        self.write_replace_line(out);
-        composed
-    }
-
-    /// The echo row's cell where text is composed in isearch: after the search string, or the
-    /// row's last one past it. `None` while the echo line is not isearch's.
-    pub(super) fn search_cell(&self) -> Option<CellRect> {
-        let mut status = Status::default();
-        self.status_into(self.tiled_id(), &mut status);
-        let before = status.echo.get(..status.composed.as_ref()?.start)?;
-        let echo = self.frame.echo;
-        let column = text_cells(status.echo_warnings()) + text_cells(before);
-        (echo.rows > 0 && echo.columns > 0).then(|| CellRect {
-            column: echo.column + column.min(echo.columns - 1),
-            rows: 1,
-            columns: 1,
-            ..echo
-        })
-    }
 }
 
 mod cut;
+mod echo;
 mod note;
 mod page;
 mod parts;

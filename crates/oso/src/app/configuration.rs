@@ -116,6 +116,11 @@ impl Configuration {
         self.in_force.pane_cards
     }
 
+    /// `[ui] messages = "toast"`: messages show as a toast (ADR 0301).
+    pub(super) fn toasts(&self) -> bool {
+        self.in_force.toasts
+    }
+
     /// `[ui] pane_gap`: the gap between cards and around them, in points (ADR 0298).
     pub(super) fn pane_gap(&self) -> u8 {
         self.in_force.pane_gap
