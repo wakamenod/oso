@@ -15,8 +15,13 @@
 //!   lines, at most [`MAX_CARD`]: its host breaks its rows at its width, and it never wraps
 //!   (ADR 0180). The composer's rows are given first, the card's next. A request's line, in the
 //!   card's slot, gives up none of its rows, as its keys are all shown (ADR 0182).
-//! - A composer has a row above and below its text, where there is room, which the host draws its
-//!   rules in; and a host whose buffer has a footer ([`Editor::set_footer`]) a row under its docks.
+//! - The composer floats over its host's text, above the other docks (ADR 0308): it takes none
+//!   of the host's rows. While the host's window follows its transcript's end, the view keeps as
+//!   many blank rows under the last as the float is high, or one for the pill a hidden composer
+//!   with a draft leaves, so the newest row shows above it.
+//! - The person may hide the composer ([`Editor::set_dock_hidden`]): it keeps its buffer,
+//!   selections and view, and is laid out nowhere until it is shown again.
+//! - A host whose buffer has a footer ([`Editor::set_footer`]) has a row under its carved docks.
 //! - A host no window of the tree shows, as a docked buffer is, hides what is docked under it.
 
 use super::super::Editor;
@@ -41,6 +46,13 @@ pub(in crate::editor) struct Docks {
     carried: Vec<(WindowId, WindowId)>,
     /// The rows each docked window wanted at the last layout.
     wanted: Vec<(WindowId, usize)>,
+    /// The docked windows the person hid (ADR 0308).
+    hidden: Vec<WindowId>,
+    /// The blank rows each window that carries a floating dock keeps under its transcript's last
+    /// row while it follows the end, at the last layout: the float's height, or the pill's row.
+    room: Vec<(WindowId, usize)>,
+    /// The windows whose room changed at the last layout, whose end is put in place again.
+    moved_room: Vec<WindowId>,
 }
 
 impl Editor {
@@ -91,6 +103,34 @@ impl Editor {
         self.dock_index(host, slot).map(|at| self.windows[at].id())
     }
 
+    /// Hides the window docked under `host` in `slot`, or shows it again (ADR 0308). A hidden
+    /// one keeps its buffer, selections, scroll and text, and is laid out nowhere; one that was
+    /// selected gives the selection to the tree's window. The frame is laid out again. Nothing
+    /// happens where no window is docked there, or it is already so.
+    pub fn set_dock_hidden(&mut self, host: BufferId, slot: DockSlot, hidden: bool) {
+        let Some(id) = self.dock_window(host, slot) else {
+            return;
+        };
+        let hidden_now = &mut self.sessions.docks.hidden;
+        if hidden_now.contains(&id) == hidden {
+            return;
+        }
+        if hidden {
+            hidden_now.push(id);
+            if self.tiled_id() == id {
+                self.leave_side();
+            }
+        } else {
+            hidden_now.retain(|other| *other != id);
+        }
+        self.lay_out(self.frame.size());
+    }
+
+    /// Whether the person hid the window docked under `host` in `slot` (ADR 0308).
+    pub fn dock_hidden(&self, host: BufferId, slot: DockSlot) -> bool {
+        (self.dock_window(host, slot)).is_some_and(|id| self.sessions.docks.hidden.contains(&id))
+    }
+
     fn dock_index(&self, host: BufferId, slot: DockSlot) -> Option<usize> {
         self.windows[..self.tiled_count()]
             .iter()
@@ -128,7 +168,11 @@ impl Editor {
     pub(in crate::editor) fn lay_out_docks(&mut self) {
         self.sessions.docks.carried.clear();
         self.sessions.docks.wanted.clear();
+        let before = std::mem::take(&mut self.sessions.docks.room);
         let count = self.tiled_count();
+        // Those of windows that went are forgotten.
+        let windows = &self.windows[..count];
+        (self.sessions.docks.hidden).retain(|id| windows.iter().any(|window| window.id() == *id));
         let mut hosts: Vec<BufferId> = Vec::new();
         for window in &self.windows[..count] {
             if let Some((host, _)) = window.docked()
@@ -144,9 +188,11 @@ impl Editor {
             let Some(area) = self.frame.regions(carrier).map(|regions| regions.area()) else {
                 continue;
             };
+            let hidden = &self.sessions.docks.hidden;
             let asks: Vec<DockAsk> = DockSlot::ALL
                 .iter()
                 .filter_map(|&slot| self.dock_index(host, slot).map(|at| (slot, at)))
+                .filter(|&(_, at)| !hidden.contains(&self.windows[at].id()))
                 .map(|(slot, at)| self.dock_ask(slot, at, area.columns))
                 .collect();
             self.sessions
@@ -158,7 +204,76 @@ impl Editor {
                 let carried = asks.iter().map(|ask| (ask.window, carrier));
                 self.sessions.docks.carried.extend(carried);
             }
+            let room = self.float_room(host, &asks);
+            if room > 0 {
+                self.sessions.docks.room.push((carrier, room));
+            }
         }
+        // Those whose room came, went or changed.
+        let docks = &mut self.sessions.docks;
+        docks.moved_room.clear();
+        let had = |id: WindowId, room: &[(WindowId, usize)]| {
+            room.iter()
+                .find_map(|&(of, rows)| (of == id).then_some(rows))
+        };
+        for &(id, _) in before.iter().chain(&docks.room) {
+            let changed = had(id, &before) != had(id, &docks.room);
+            if changed && !docks.moved_room.contains(&id) {
+                docks.moved_room.push(id);
+            }
+        }
+    }
+
+    /// Puts the end of each window whose room changed at the last layout in place, while it
+    /// follows its transcript's end: its last row as far down as the float leaves, as the float
+    /// grows, shrinks, comes or goes (ADR 0308). Returns whether a view moved.
+    pub(in crate::editor) fn place_ends(&mut self) -> bool {
+        let mut moved = false;
+        for id in std::mem::take(&mut self.sessions.docks.moved_room) {
+            let Some(index) = self.window_index(id) else {
+                continue;
+            };
+            if !self.at_native_end(index) {
+                continue;
+            }
+            let room = self.end_room(index);
+            let (window, buffer) = self.window_mut(index);
+            let display = buffer.display();
+            // A view of rows of other heights follows by pixels, as it was.
+            if window.rows(&display).has_tall_rows() {
+                continue;
+            }
+            let shown = window.size().rows.saturating_sub(room).max(1);
+            let row = window.row_count(&display).saturating_sub(shown);
+            let left = window.scroll().left;
+            moved |= window.set_view_top(crate::window::ViewTop { row, left }, &display);
+        }
+        moved
+    }
+
+    /// The blank rows the window that carries `host`'s docks, laid out from `asks`, keeps under
+    /// its transcript's last row while it follows the end (ADR 0308): the float's height, or one
+    /// for the pill of a composer hidden with a draft, by the person or by a short host.
+    fn float_room(&self, host: BufferId, asks: &[DockAsk]) -> usize {
+        let floated = asks.iter().find(|ask| ask.floats);
+        if let Some(cells) = floated.and_then(|ask| self.frame.floated(ask.window)) {
+            return cells.rows;
+        }
+        let composer = self.dock_index(host, DockSlot::Composer);
+        let draft = composer.filter(|&at| {
+            let window = &self.windows[at];
+            self.shown(window).mode() == Mode::Composer && !self.shown(window).text().is_empty()
+        });
+        usize::from(draft.is_some())
+    }
+
+    /// The blank rows the window at `index` keeps under its transcript's last row while it
+    /// follows the end, as its docks float over it (ADR 0308): none while it does not follow.
+    pub(in crate::editor) fn end_room(&self, index: usize) -> usize {
+        let id = self.windows[index].id();
+        let room =
+            (self.sessions.docks.room.iter()).find_map(|&(of, rows)| (of == id).then_some(rows));
+        room.filter(|_| self.at_native_end(index)).unwrap_or(0)
     }
 
     /// The window that carries `host`'s docks: the tree's window showing it that was selected
@@ -189,6 +304,13 @@ impl Editor {
             DockSlot::Strip => (MAX_STRIP, 0, 2),
         };
         let gutter = super::super::gutter::dock_gutter(slot);
+        let floats = slot == DockSlot::Composer && buffer.mode() == Mode::Composer;
+        // A float is a cell in from its anchor and from its own edge, on each side (ADR 0308).
+        let columns = if floats {
+            columns.saturating_sub(4)
+        } else {
+            columns
+        };
         let width = columns.saturating_sub(gutter).max(1);
         let rows = match slot {
             // A row a line: its host breaks its rows at its width, and fills them (ADR 0180).
@@ -209,7 +331,7 @@ impl Editor {
             least,
             rank,
             gutter,
-            padded: slot == DockSlot::Composer && buffer.mode() == Mode::Composer,
+            floats,
         }
     }
 
@@ -242,6 +364,19 @@ impl Editor {
             return;
         };
         let id = self.windows[changed].id();
+        // A hidden composer's draft comes or goes, and its pill with it (ADR 0308).
+        if self.sessions.docks.hidden.contains(&id) {
+            if let Some((host, _)) = self.windows[changed].docked()
+                && let Some(carrier) = self.carrier(host)
+            {
+                let room = (self.sessions.docks.room.iter())
+                    .find_map(|&(of, rows)| (of == carrier).then_some(rows));
+                if room.unwrap_or(0) != self.float_room(host, &[]) {
+                    self.lay_out(self.frame.size());
+                }
+            }
+            return;
+        }
         let Some(&(_, wanted)) =
             (self.sessions.docks.wanted.iter()).find(|(docked, _)| *docked == id)
         else {

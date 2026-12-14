@@ -7,7 +7,7 @@
 //! A card no window shows keeps the size it was drawn at: nothing is drawn again for a session
 //! the person is not in.
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::WindowRegions;
 use oso_core::window::{DockSlot, WindowId};
@@ -23,18 +23,26 @@ const TRANSCRIPT: usize = 4;
 /// The most rows a card that grows takes: what its dock gives it.
 const MOST: usize = 60;
 
-/// The rows a composer has around its text, and a session's footer: a card that grows leaves them,
-/// whether they show now or gave way to it, so that its room is the same either way.
-const AROUND: [usize; 2] = [2, 1];
+/// The rows of a session's footer: a card that grows leaves them, whether it shows now or gave way
+/// to it, so that its room is the same either way.
+const FOOTER: usize = 1;
+
+/// The rows of an empty composer's float, its text's row and its edges, which a card that grows
+/// leaves while the float is hidden by a short host, as it does the float's rows while it shows
+/// (ADR 0308).
+const FLOAT: usize = 3;
+
+/// The most rows the strip takes (ADR 0170).
+const STRIP: usize = 6;
 
 /// The rows a card that grows may take of a window that gives its transcript `transcript` rows
-/// now, the card `card`, and `around`, which of a composer's padding and the footer show.
-fn room(transcript: usize, card: usize, around: [bool; 2]) -> usize {
-    let hidden: usize = (AROUND.iter().zip(around))
-        .map(|(rows, shows)| if shows { 0 } else { *rows })
-        .sum();
+/// now, the composer's float over them among them, the card `card`, a float `float` rows high,
+/// whether the footer shows, and how many rows the strip wants that it does not have: it leaves
+/// those to the strip, as the composer's float leaves the host no rows of slack for it (ADR 0308).
+fn room(transcript: usize, card: usize, float: usize, (footer, strip): (bool, usize)) -> usize {
+    let hidden = if footer { 0 } else { FOOTER };
     (transcript + card)
-        .saturating_sub(TRANSCRIPT + hidden)
+        .saturating_sub(TRANSCRIPT + float + hidden + strip)
         .min(MOST)
 }
 
@@ -48,13 +56,22 @@ pub(in crate::app::sessions::hosting::native::permissions) fn room_of(
 ) -> usize {
     let frame = editor.frame();
     let composer = editor.dock_window(transcript, DockSlot::Composer);
-    // With no composer none is missing.
-    let padded = composer.is_none_or(|id| frame.padding(id).is_some());
-    room(
-        carrier.text.rows,
-        card,
-        [padded, frame.footer(id).is_some()],
-    )
+    // The rows of its float, or those it would have, unless the person hid it or it does not float.
+    let floats = composer.filter(|_| !editor.dock_hidden(transcript, DockSlot::Composer));
+    let floats = floats.and_then(|composer| editor.window_by_id(composer));
+    let floats = floats.filter(|window| editor.shown(window).mode() == Mode::Composer);
+    let float = floats.map_or(0, |window| {
+        frame.floated(window.id()).map_or(FLOAT, |cells| cells.rows)
+    });
+    // The rows the strip wants and gave to the card.
+    let strip = editor.dock_window(transcript, DockSlot::Strip);
+    let strip = strip.and_then(|id| Some((editor.window_by_id(id)?, editor.regions(id))));
+    let strip = strip.map_or(0, |(window, regions)| {
+        let wants = editor.shown(window).text().line_count().min(STRIP);
+        wants.saturating_sub(regions.map_or(0, |regions| regions.text.rows))
+    });
+    let footer = frame.footer(id).is_some();
+    room(carrier.text.rows, card, float, (footer, strip))
 }
 
 impl App {
@@ -105,18 +122,23 @@ mod tests {
     use super::{MOST, TRANSCRIPT, room, room_of};
 
     #[test]
-    fn a_card_takes_all_but_four_rows_of_its_window_at_most_sixty_and_stays_so_once_drawn() {
-        let shown = [true, true];
-        assert_eq!(room(35, 0, shown), 35 - TRANSCRIPT);
+    fn a_card_leaves_four_rows_and_the_float_at_most_sixty_and_stays_so_once_drawn() {
+        let shown = (true, 0);
+        assert_eq!(room(35, 0, 0, shown), 35 - TRANSCRIPT);
+        assert_eq!(
+            room(35, 0, 5, shown),
+            35 - TRANSCRIPT - 5,
+            "the float's rows"
+        );
         // Drawn, it has the rows it took: its room is the same.
         for card in [5, 12, 31] {
-            assert_eq!(room(35 - card, card, shown), room(35, 0, shown));
+            assert_eq!(room(35 - card, card, 3, shown), room(35, 0, 3, shown));
         }
-        assert_eq!(room(200, 0, shown), MOST);
-        assert_eq!(room(3, 0, shown), 0);
-        // What gave way to it is not its own: its room is as with them.
-        assert_eq!(room(36, 0, [true, false]), room(35, 0, shown));
-        assert_eq!(room(38, 0, [false, false]), room(35, 0, shown));
+        assert_eq!(room(200, 0, 3, shown), MOST);
+        assert_eq!(room(3, 0, 0, shown), 0);
+        // A footer or strip rows that gave way to it are not its own: its room is as with them.
+        assert_eq!(room(36, 0, 3, (false, 0)), room(35, 0, 3, shown));
+        assert_eq!(room(37, 0, 3, (true, 2)), room(35, 0, 3, shown));
     }
 
     /// A session whose card grows to its room, with a strip and a draft.
@@ -177,11 +199,11 @@ mod tests {
     }
 
     /// However the draft and the window change, the card's rows settle within the times it is drawn
-    /// again, and what is around the composer is there once they did, as before.
+    /// again, and the composer's float, the strip and the footer are there once they did.
     #[test]
-    fn a_card_that_grows_settles_beside_a_composers_padding_and_the_footer() {
-        for strip in [1, 6] {
-            let mut setup = Setup::new(45, strip);
+    fn a_card_that_grows_settles_beside_a_composers_float_and_the_footer() {
+        for strip_rows in [1, 6] {
+            let mut setup = Setup::new(45, strip_rows);
             let mut most = setup.settle().0;
             for (rows, draft) in [
                 (45, 4),
@@ -203,11 +225,14 @@ mod tests {
                 let composer = setup.editor.dock_window(setup.host, DockSlot::Composer);
                 let frame = setup.editor.frame();
                 if card > 1 {
-                    assert!(frame.padding(composer.unwrap()).is_some(), "{rows} {draft}");
+                    assert!(frame.floated(composer.unwrap()).is_some(), "{rows} {draft}");
                     assert!(frame.footer(id).is_some(), "{rows} {draft}");
+                    let strip = setup.editor.dock_window(setup.host, DockSlot::Strip);
+                    let shown = setup.editor.regions(strip.unwrap()).unwrap().text.rows;
+                    assert_eq!(shown, strip_rows, "{rows} {draft}");
                 }
             }
-            assert!(most < SETTLES, "{strip}: {most}");
+            assert!(most < SETTLES, "{strip_rows}: {most}");
         }
     }
 }

@@ -4,9 +4,10 @@
 //!
 //! Must not depend on: key presses. What is read of it is the reading's own to say.
 //!
-//! - Only of the window the session's line is laid out in, and only while it, or what is docked in
-//!   it, is selected, oso's window is in front and in sight, and nothing is open over the rows: a
-//!   prompt, a menu, a float, a jump's labels, or an input method's candidates.
+//! - Only of the window the session's line is laid out in, and of its rows the composer's float
+//!   leaves in view (ADR 0308), and only while it, or what is docked in it, is selected, oso's
+//!   window is in front and in sight, and nothing is open over the rows: a prompt, a menu, a
+//!   float, a jump's labels, or an input method's candidates.
 //! - A frame's view is taken as the frame was built, before it was drawn: what came after is another.
 //! - Rows are laid out only while the request may be read: else a look costs a few seeks.
 
@@ -80,7 +81,28 @@ pub(super) fn view_of(
     let wraps = (window.wrap_of(&display)).is_some_and(WrapSnapshot::wraps);
     view.wraps = wraps && window.scroll().left == 0;
     let body = native.part_place(Part::Body);
-    rows(screen, &display, regions.text.rows, &body, &mut view.rows);
+    rows(
+        screen,
+        &display,
+        uncovered(editor, native.buffer, regions),
+        &body,
+        &mut view.rows,
+    );
+}
+
+/// The rows of `regions`' text that the composer's float docked under `transcript` leaves in view,
+/// from its top: those above it, as it covers the rest (ADR 0308).
+fn uncovered(
+    editor: &Editor,
+    transcript: oso_core::buffer::BufferId,
+    regions: &oso_core::frame::WindowRegions,
+) -> usize {
+    let composer = editor.dock_window(transcript, DockSlot::Composer);
+    let float = composer.and_then(|id| editor.frame().floated(id));
+    let text = regions.text;
+    float
+        .filter(|float| (text.row..text.row + text.rows).contains(&float.row))
+        .map_or(text.rows, |float| float.row - text.row)
 }
 
 impl App {

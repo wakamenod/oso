@@ -19,9 +19,8 @@ pub(in crate::app::draw) enum Part {
     Divider = 3,
     Signs = 4,
     Placeholder = 5,
-    /// A composer's rules, above and below its text (ADR 0170).
-    RuleAbove = 6,
-    RuleBelow = 7,
+    /// A composer's float, its panel around its text (ADR 0308).
+    Float = 6,
     /// A session's footer, and the model at its right edge.
     Footer = 8,
     Model = 9,

@@ -160,7 +160,7 @@ pub(crate) enum Part {
     /// Its status row: its header, or its modeline (ADR 0300).
     Header,
     Divider,
-    /// The rows a docked window has around its text (ADR 0170).
+    /// A floating docked window's cells around its text: its edges (ADR 0308).
     Padding,
     /// The row under the windows docked in it.
     Footer,

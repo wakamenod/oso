@@ -149,6 +149,9 @@ pub struct Plan {
     pub copy: Rect,
     /// The areas drawn, on the surface. Everything else is painted over.
     pub shown: Vec<Rect>,
+    /// What is painted over within them: the floats of docked windows the agent may not see,
+    /// which lie over their hosts' text (ADR 0308), each with a cell's margin.
+    pub hidden: Vec<Rect>,
     pub windows: Vec<Listed>,
 }
 
@@ -179,11 +182,18 @@ pub fn plan(
     window: Option<u64>,
 ) -> Result<Plan, String> {
     let mut windows = Vec::new();
+    let mut hidden = Vec::new();
     for (id, regions) in editor.frame().windows() {
         let Some(shown) = editor.window_by_id(*id) else {
             continue;
         };
         let seen = sight::window(shown, editor.shown(shown));
+        // A composer floats over its host's text, which may be drawn: it is painted over, its
+        // frame too (ADR 0308).
+        if let Some(float) = editor.frame().floated(*id).filter(|_| seen != Seen::Read) {
+            let grid = editor.frame().grid_of(grid, float);
+            hidden.extend(Rect::of(margined(grid, float), surface));
+        }
         // A docked window of a buffer withheld is left out, as the state leaves it out: its
         // size says how much the person wrote (ADR 0170).
         if seen == Seen::LeftOut {
@@ -215,6 +225,7 @@ pub fn plan(
         return Ok(Plan {
             copy: area,
             shown: vec![area],
+            hidden,
             windows: vec![listed],
         });
     }
@@ -226,8 +237,27 @@ pub fn plan(
     Ok(Plan {
         copy,
         shown,
+        hidden,
         windows: windows.into_iter().map(|(listed, _)| listed).collect(),
     })
+}
+
+/// The pixels of `cells` on `grid`, with a cell's margin on each side, so that neither text nor
+/// a panel's edge or shadow near it shows.
+fn margined(grid: PixelGrid, cells: CellRect) -> PixelRect {
+    let at = grid.rect(cells);
+    let cell = grid.rect(CellRect {
+        row: 0,
+        column: 0,
+        rows: 1,
+        columns: 1,
+    });
+    PixelRect {
+        x: at.x - cell.width,
+        y: at.y - cell.height,
+        width: at.width + 2.0 * cell.width,
+        height: at.height + 2.0 * cell.height,
+    }
 }
 
 /// Where the floats of `panes` are, each with a cell's margin, so that neither their text nor
@@ -520,6 +550,7 @@ impl PictureJob {
         let started = Instant::now();
         let image = capture.wait().map_err(|_| FAILED.to_owned())?;
         let read = started.elapsed();
+        let covers: Vec<Rect> = covers.into_iter().chain(plan.hidden).collect();
         let rgb = painted(&image, plan.copy, &plan.shown, &covers)?;
         let size = (plan.copy.width, plan.copy.height);
         let picture = encoded(&rgb, size, MAX_BASE64)?;

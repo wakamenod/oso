@@ -923,18 +923,18 @@ mod tests {
             let says = if footer { beside } else { note };
             assert_eq!(theirs.state, format!("1:0  Session {says}"));
         }
-        // A short window has no room for it.
-        let mut short = footed_native(note, beside, (8, 120));
+        // A short window has no room for it. Wide, as its modeline says its docks are hidden.
+        let mut short = footed_native(note, beside, (8, 160));
         let id = short.window().id();
         let rows = (4..12).find(|rows| {
             short.set_frame_size(FrameSize {
                 rows: *rows,
-                columns: 120,
+                columns: 160,
             });
             short.frame().footer(id).is_some()
         });
         for (rows, says) in [(rows.unwrap(), beside), (rows.unwrap() - 1, note)] {
-            short.set_frame_size(FrameSize { rows, columns: 120 });
+            short.set_frame_size(FrameSize { rows, columns: 160 });
             assert_eq!(status(&short).state, format!("1:0  Session {says}"));
         }
         // With no footer, the whole again.
@@ -949,7 +949,9 @@ mod tests {
     #[test]
     fn a_footer_a_float_covers_leaves_nothing_to_itself() {
         let (note, beside) = ("Opus 5.5 · auto · ctx 3%", "ctx 3%");
-        let mut editor = footed_native(note, beside, (8, 60));
+        // Too narrow for a prompt's float, which is then on the editing area, over the footer too:
+        // the window's text, above its footer, holds a float on the window (ADR 0315).
+        let mut editor = footed_native(note, beside, (8, 40));
         let window = editor.window().id();
         let row = editor.frame().footer(window).unwrap();
         let says = |editor: &Editor| {

@@ -19,9 +19,6 @@ use super::{Part, WindowCells, pane_id};
 use crate::app::draw::reuse;
 use crate::app::sessions::{NativeSessions, Placeholder, empty_composer};
 
-/// Just over the tiled panes, as it goes over a composer's text pane, and under every float.
-const OVER_TILED: Layer = Layer(Layer::TILED.0 + 1);
-
 /// The fewest cells a suggestion is cut to, its `…` among them: with no room for them, it is not
 /// shown.
 const MIN_SUGGESTED: usize = 8;
@@ -128,18 +125,19 @@ fn texts<'a>(
     (fits.or(says.usual.last())).map(|text| [text.as_str(), "", ""])
 }
 
-/// The pane of a placeholder over its window's text, `line` its spans, between its window's `rules`.
-pub(super) fn pane<'a>((id, region, _): &Row<'_>, line: &'a Line<'a>, rules: Rules) -> Pane<'a> {
+/// The pane of a placeholder over its window's text, `line` its spans, in `layer`, just over its
+/// window's text and under every other float.
+pub(super) fn pane<'a>((id, region, _): &Row<'_>, line: &'a Line<'a>, layer: Layer) -> Pane<'a> {
     Pane {
         id: pane_id(*id, Part::Placeholder),
         region: *region,
-        layer: OVER_TILED,
+        layer,
         origin: None,
         // The current line's band and the flash show behind it, as behind text.
         background: None,
         panel: None,
         bands: Bands::NONE,
-        rules,
+        rules: Rules::NONE,
         rows: PaneRows::Grid,
         content: PaneContent::Lines(line),
         dim: 0.0,
