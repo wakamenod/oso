@@ -112,6 +112,9 @@ struct Open {
     /// 0122, step 11).
     choice: ReviewChoice,
     panes: Option<panes::Panes>,
+    /// The buffers of its panes dropped while a pair of a tree out of the frame (ADR 0121) may
+    /// still show them, the most recent last: such a tree coming back shows the panes again.
+    panes_gone: Vec<[BufferId; 2]>,
     /// The rows of panes dropped since, for the next leftover to take off the UI thread.
     spare: Vec<Rows>,
     /// Whether the host keeps the review across a restart, saving it as it changes (ADR 0122,
@@ -230,6 +233,7 @@ impl Editor {
             behind: BTreeSet::new(),
             choice: ReviewChoice::Auto,
             panes: None,
+            panes_gone: Vec::new(),
             spare: Vec::new(),
             kept: false,
             files: files::Files::default(),
