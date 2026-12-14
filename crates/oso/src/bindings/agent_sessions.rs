@@ -111,6 +111,8 @@ pub const REQUEST: &[(&str, &str)] = &[
     ("i", "native-session-compose"),
     ("C-c C-o", "native-request-leave"),
     ("C-g", "native-request-leave"),
+    // A call's questions open in their float from their line too, as it says (ADR 0310, ADR 0315).
+    ("C-c C-j", "native-session-request"),
 ];
 
 /// The keys of a call's questions' float (ADR 0310), above the global ones in it: `C-n` and `C-p`

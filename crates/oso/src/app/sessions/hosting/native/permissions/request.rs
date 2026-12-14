@@ -310,8 +310,11 @@ impl App {
     /// and its line go, unless the session's next request is to show in their place, with point at
     /// that one where it was at this one, if the person answered this one, else in the composer.
     pub(super) fn close_request(&mut self, key: SessionKey, by_person: bool) {
-        // Point in its questions' float goes back to the window beneath it as the float closes.
-        let in_answer = self.questions_shown(key);
+        // Point in its questions' float goes back to the window beneath it as the float closes, and
+        // so does point in the person's own answer's prompt over it, once that prompt closes.
+        let in_answer = (self.hosting.natives.map.get(&key))
+            .and_then(|native| native.questions)
+            .is_some_and(|id| self.editor.buffer_float() == Some(id));
         self.close_questions(key);
         let selected = self.editor.tiled().0.buffer();
         let on_line =

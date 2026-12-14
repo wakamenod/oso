@@ -60,9 +60,7 @@ fn card_shown(flow: &Flow) -> App {
             .is_some_and(|line| line.contains("Claude asks 2 questions"))
     });
     app.send_keys("C-c C-j");
-    app.wait_for("the float", |state| {
-        state["buffer"]["name"] == "*questions: proj*" && state["request"]["float"] == true
-    });
+    app.wait_for("the float", super::questions::in_float);
     // The first question's `Other` row, after its two options.
     app.send_keys("C-n C-n");
     app.wait_for("the mark on Other", |state| {

@@ -141,9 +141,7 @@ fn questions_are_declined_and_a_plan_waiting_behind_them_is_denied_with_a_note()
     });
     flow.scratch.write("ask2", b"");
     app.send_keys("C-c C-j");
-    app.wait_for("the float", |state| {
-        state["buffer"]["name"] == "*questions: proj*" && state["request"]["float"] == true
-    });
+    app.wait_for("the float", super::questions::in_float);
     for _ in 0..3 {
         until(&mut app, "the questions to take a decline", |state| {
             state["request"]["float"] == true && state["request"]["refusal"].is_null()

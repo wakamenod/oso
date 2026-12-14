@@ -53,9 +53,11 @@ fn stream() -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-/// Whether point is in the session's questions' float, and it shows.
+/// Whether point is in the session's questions' float, and it shows. The state's `buffer` is the
+/// tiled window's beneath it; its `float` says which buffer the float shows.
 pub(super) fn in_float(state: &Value) -> bool {
-    state["buffer"]["name"] == "*questions: proj*" && question(state)["float"] == true
+    state["float"] == json!({"buffer": "*questions: proj*", "shown": true})
+        && question(state)["float"] == true
 }
 
 /// The questions' dev state.
