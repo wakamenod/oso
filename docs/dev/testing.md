@@ -8,7 +8,11 @@
   coordinate mappings, where boundary cases are easy to miss.
 - `just ci` (check, lint, fmt-check, script-tests, test) must pass before every commit.
   `script-tests` runs the packaging scripts' tests on sample text
-  (`packaging/macos/*-test.sh`).
+  (`packaging/macos/*-test.sh`), and `page-scripts`: node evaluates each of the
+  scripts oso runs in a page (`crates/oso-browser/src/scripts/*.js`) and checks
+  that its object has the members `members.txt` there names, each a function.
+  `scripts.rs`'s tests check oso's calls against the same list. Without node
+  the check only says so, except on CI, where it fails.
 
 ## Test pyramid
 

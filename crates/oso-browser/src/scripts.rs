@@ -23,7 +23,8 @@ const TEXT: &str = include_str!("scripts/text.js");
 /// `submit`, `scroll`, `scrollPage` and `viewport`.
 const AGENT: &str = include_str!("scripts/agent.js");
 /// A find in the page ("Find in a page"): an object kept in the isolated world, with `set`,
-/// `step` and `end`.
+/// `step`, `at`, `tag`, `show` and `end`. Each script's members are named in
+/// `scripts/members.txt`, which the tests below and `just page-scripts` check.
 const FIND: &str = include_str!("scripts/find.js");
 
 /// jejeje's submit (ADR 0227): an object made anew at each call, with `languages`, called in an
@@ -661,5 +662,155 @@ mod tests {
         assert!(expression(&Call::FindEnd { keep: true }).ends_with(".end(true)"));
         assert!(on_element(&Call::FindEnd { keep: false }).is_none());
         assert_eq!(format!("{:?}", FindStrings(&strings)), "FindStrings(2)");
+    }
+
+    /// Each script's file and text, as a call writes it.
+    fn scripts() -> [(&'static str, &'static str); 6] {
+        use super::{AGENT, JUDGE, LEAVE, TEXT};
+        [
+            ("agent.js", AGENT),
+            ("find.js", FIND),
+            ("hints.js", HINTS),
+            ("judge.js", JUDGE),
+            ("leave.js", LEAVE),
+            ("text.js", TEXT),
+        ]
+        .map(|(file, script)| (file, script.trim_end().trim_end_matches(';')))
+    }
+
+    /// The script `written` holds and the member of it it calls, or `None` when it only makes
+    /// the object (`.constructor`).
+    fn named(written: &str) -> Option<(&'static str, String)> {
+        let (file, at) = scripts()
+            .into_iter()
+            .find_map(|(file, script)| Some((file, written.find(script)? + script.len())))
+            .unwrap_or_else(|| panic!("no script in {written}"));
+        let rest = written[at..].trim_start_matches(')');
+        let member: String = rest
+            .strip_prefix('.')
+            .unwrap_or_else(|| panic!("no member after {file}: {rest}"))
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$')
+            .collect();
+        (member != "constructor").then_some((file, member))
+    }
+
+    /// members.txt's (file, member) pairs, which `just page-scripts` checks the scripts
+    /// against with node.
+    fn listed() -> std::collections::BTreeSet<(&'static str, String)> {
+        let mut listed = std::collections::BTreeSet::new();
+        for line in include_str!("scripts/members.txt").lines() {
+            if line.trim().is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let (file, members) = line.split_once(':').expect("`name.js: member …`");
+            let file = scripts()
+                .into_iter()
+                .map(|(file, _)| file)
+                .find(|known| *known == file)
+                .unwrap_or_else(|| panic!("members.txt names {file}, which scripts.rs has not"));
+            for member in members.split_whitespace() {
+                assert!(
+                    listed.insert((file, member.to_owned())),
+                    "{file} {member} again"
+                );
+            }
+        }
+        listed
+    }
+
+    /// A call of each kind, with `strings` to find and `texts` to fill.
+    fn every_call<'a>(strings: &'a [Box<str>], texts: &'a [String]) -> [Call<'a>; 20] {
+        [
+            Call::HintsShow {
+                alphabet: "a",
+                links_only: false,
+                nonce: "n",
+            },
+            Call::HintsType("a"),
+            Call::HintsCancel,
+            Call::PageText { nonce: "n" },
+            Call::AgentClick { nonce: "n" },
+            Call::AgentFill {
+                text: "a",
+                guarded: false,
+                nonce: "n",
+            },
+            Call::AgentFillAll {
+                texts,
+                others: texts,
+                guarded: false,
+                click: false,
+                enter: false,
+                nonce: "n",
+            },
+            Call::AgentSubmit { nonce: "n" },
+            Call::AgentScroll { nonce: "n" },
+            Call::AgentScrollPage {
+                down: true,
+                nonce: "n",
+            },
+            Call::AgentViewport { nonce: "n" },
+            Call::AgentSettle {
+                quiet: 1,
+                first: 1,
+                most: 1,
+                nonce: "n",
+            },
+            Call::FindSet {
+                strings: FindStrings(strings),
+                ignore_case: false,
+                backward: false,
+                pick: true,
+                nonce: "n",
+            },
+            Call::FindAt {
+                index: 1,
+                nonce: "n",
+            },
+            Call::FindTag { key: 1, nonce: "n" },
+            Call::FindShow {
+                key: 1,
+                y: 0,
+                nonce: "n",
+            },
+            Call::FindStep {
+                backward: false,
+                nonce: "n",
+            },
+            Call::FindEnd { keep: false },
+            Call::LeaveField,
+            Call::JudgeLanguages {
+                origin: "o",
+                path: "p",
+                nonce: "n",
+            },
+        ]
+    }
+
+    #[test]
+    fn the_calls_name_exactly_the_members_members_txt_lists() {
+        use super::{JudgeFill, fill_on_document};
+        let strings: Vec<Box<str>> = vec!["a".into()];
+        let texts = ["a".to_owned()];
+        let mut called = std::collections::BTreeSet::new();
+        for call in &every_call(&strings, &texts) {
+            called.extend(named(&expression(call)));
+            if let Some((function, _)) = on_element(call) {
+                called.extend(named(&function));
+            }
+        }
+        let fill = JudgeFill {
+            origin: "o",
+            path: "p",
+            task: "t",
+            language: "l",
+            code: "c",
+            nonce: "n",
+        };
+        called.extend(named(&fill_on_document(&fill).0));
+        // A member no call names, or a call of a member not listed, fails here; a script whose
+        // object lacks a listed member fails `just page-scripts`.
+        assert_eq!(called, listed());
     }
 }
