@@ -1,6 +1,6 @@
 //! Scrolling a window on its own: the wheel and trackpad, `C-v` and `M-v` by screens or lines,
 //! and `C-l`, in the selected window or another tiled one (ADR 0040, ADR 0058, ADR 0112,
-//! ADR 0190). Where a window's rows have blocks among them, by pixels, with a `vscroll` into a
+//! ADR 0190), and the middle row a jump to a place out of view lands on (ADR 0317). Where a window's rows have blocks among them, by pixels, with a `vscroll` into a
 //! unit taller than the window (ADR 0246, PR 3; `window/vscroll.rs`).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's window. The rules for scrolling
@@ -217,6 +217,27 @@ impl Editor {
         self.in_other_window(index, |editor| editor.recenter_at(index, target))
     }
 
+    /// Follows the selected window's primary cursor after the host moved it to a place, as a
+    /// jump does (ADR 0317): `fresh` says the jump put in the window a buffer it did not show
+    /// before. Returns whether the view moved.
+    pub fn follow_jump(&mut self, fresh: bool) -> bool {
+        self.follow_jump_at(self.selected, fresh)
+    }
+
+    /// Follows the primary cursor of the window at `index` after a jump to a place (ADR 0317):
+    /// as little as shows it when it is in view, else, or when `fresh`, with its row in the
+    /// middle of the window, as far as the first row lets it. Sideways it follows as ever.
+    pub(in crate::editor) fn follow_jump_at(&mut self, index: usize, fresh: bool) -> bool {
+        let vertical = |window: &Window| (window.scroll().start, window.vscroll());
+        let before = vertical(&self.windows[index]);
+        let followed = self.follow_window(index);
+        if !fresh && vertical(&self.windows[index]) == before {
+            return followed;
+        }
+        let centered = self.recenter_at(index, Recenter::Middle);
+        followed | centered
+    }
+
     fn recenter_at(&mut self, index: usize, target: Recenter) -> bool {
         let heights = self.row_heights();
         let (window, buffer) = self.window_mut(index);
@@ -291,3 +312,7 @@ pub(in crate::editor) fn follow_px(
 #[cfg(test)]
 #[path = "scroll_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "jump_landing_tests.rs"]
+mod jump_landing_tests;

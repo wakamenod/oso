@@ -372,3 +372,18 @@ fn debug_shows_only_how_many_registers() {
         "Registers { held: 1, .. }"
     );
 }
+
+#[test]
+fn a_jump_to_a_place_out_of_view_centers_it() {
+    let text: String = (0..100).map(|line| format!("line {line}\n")).collect();
+    let mut editor = Editor::with_buffer(Buffer::from_text("a", &text));
+    editor.set_view_size(crate::window::ViewSize::new(10, 40));
+    let sixty = editor.current().1.text().line_start(60);
+    cursors_at(&mut editor, &[sixty]);
+    editor.point_to_register('r').unwrap();
+    cursors_at(&mut editor, &[0]);
+    editor.follow_cursor();
+    assert_eq!(editor.top_row(), 0);
+    editor.jump_to_register('r').unwrap();
+    assert_eq!(editor.top_row(), 55);
+}

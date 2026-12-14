@@ -248,7 +248,11 @@ impl App {
         if jump {
             self.editor.keep_xref_start();
         }
+        let was = self.editor.current().0;
+        let was = (was.id(), was.buffer());
         self.editor.show(buffer);
+        // Another buffer, or another window: as a jump into a buffer newly shown.
+        let fresh = was != (self.editor.current().0.id(), buffer);
         if let Some(line) = line {
             let line = isize::try_from(line).unwrap_or(isize::MAX);
             let _ = self.dispatcher.run_for_agent(
@@ -257,6 +261,10 @@ impl App {
                 Given::Count(line),
                 Reach::Look,
             );
+            // `goto-line` centers a line out of view; one in a buffer newly shown too (ADR 0317).
+            if fresh {
+                self.editor.follow_jump(true);
+            }
         }
         // Showing the buffer is no input of the dispatcher's, so it is compared here.
         let jumped = self.dispatcher.take_view_jumped() == Some(true)
