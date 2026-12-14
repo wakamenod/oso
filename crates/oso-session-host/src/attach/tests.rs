@@ -11,9 +11,11 @@ use std::path::{Path, PathBuf};
 use oso_platform::control::{ControlDir, Socket};
 
 use super::{NotAttached, attach_in};
-use crate::wire::{
-    Attach, Claude, FromHost, Hello, Refusal, StateDir, ToHost, VERSIONS, read_frame, write_frame,
-};
+use crate::wire::{Attach, StateDir, VERSIONS};
+// What only a host this test proves needs: a played host answers on macOS alone, where a peer
+// is proven.
+#[cfg(target_os = "macos")]
+use crate::wire::{Claude, FromHost, Hello, Refusal, ToHost, read_frame, write_frame};
 
 /// A scratch directory of its own, short enough for a socket path under it, removed at the end.
 struct Scratch(PathBuf);
@@ -50,6 +52,7 @@ fn attach() -> Attach {
     }
 }
 
+#[cfg(target_os = "macos")]
 fn hello() -> Hello {
     Hello {
         versions: VERSIONS,
@@ -70,6 +73,7 @@ fn this() -> PathBuf {
 }
 
 /// Plays a host in `dir` that takes one connection, checks oso's hello, and answers `answer`.
+#[cfg(target_os = "macos")]
 fn host(dir: &ControlDir, answer: Vec<u8>) -> std::thread::JoinHandle<()> {
     let listener = dir.listen(Socket::Host).unwrap();
     std::thread::spawn(move || {
