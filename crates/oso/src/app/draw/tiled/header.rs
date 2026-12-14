@@ -3,8 +3,8 @@
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
-//! - **Left:** the warnings, then the pill: the modified mark (`●`, or `%` while read-only, as
-//!   the lock waits for its picture), the name and the mode, dimmed.
+//! - **Left:** the warnings, then the pill: the modified mark (`●`, or `%` while read-only,
+//!   drawn as a lock where marks are images), the name and the mode, dimmed.
 //! - **Right:** the frame's marks, the position, the language server and its counts, a note
 //!   (a terminal's title, a session's usage), what waits for the person, the project, the
 //!   space, the encoding unless it is `UTF-8 LF`, and `Def`, two blanks between them.
@@ -108,6 +108,8 @@ pub(super) fn panes<'a>(
     }
     let marks = if looks.marks_as_text {
         &[][..]
+    } else if header.spans[AT_MARK].text.starts_with('%') {
+        LOCKED_HEADER_MARKS
     } else {
         HEADER_MARKS
     };
@@ -121,6 +123,10 @@ pub(super) const HEADER_SPANS: usize = AT_SEGMENTS + SEGMENTS * PER_SEGMENT;
 /// The spans of [`Header::spans`] that begin with a sessions' mark, as the modeline's do: each
 /// its row and its index.
 const HEADER_MARKS: &[(usize, usize)] = &[(0, AT_WAITING), (0, AT_DONE)];
+
+/// As [`HEADER_MARKS`], and the pill's mark, whose `%` draws as a lock, while the buffer is
+/// read-only. A modified buffer's `●` stays text: as a mark it is a session's done.
+const LOCKED_HEADER_MARKS: &[(usize, usize)] = &[(0, AT_MARK), (0, AT_WAITING), (0, AT_DONE)];
 
 /// Blanks to fill the row between the groups with, cut to the cells they take.
 const BLANKS: &str = concat!(
@@ -304,7 +310,7 @@ pub(super) fn header(status: &Status, columns: usize) -> Header<'_> {
 }
 
 /// The pill's mark for a status's `marker`, as Emacs's: `●` once modified, and `%` while
-/// read-only, until the lock has its picture (ADR 0300).
+/// read-only, which draws as a lock where marks draw as images (ADR 0300, ADR 0231).
 fn mark_of(marker: &str) -> &'static str {
     match marker {
         "**" => "● ",

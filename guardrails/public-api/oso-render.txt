@@ -408,6 +408,7 @@ pub oso_render::Sprite::Failed
 pub oso_render::Sprite::FoldClosed
 pub oso_render::Sprite::FoldOpen
 pub oso_render::Sprite::Idle
+pub oso_render::Sprite::Lock
 pub oso_render::Sprite::Placeholder
 pub oso_render::Sprite::Review
 pub oso_render::Sprite::Spinner(u8)
