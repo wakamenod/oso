@@ -1837,6 +1837,9 @@ pub oso_core::editor::BrowserRequest::Stop(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::UpdateCheck
 pub oso_core::editor::BrowserRequest::Version
 pub oso_core::editor::BrowserRequest::Version::insert: bool
+pub oso_core::editor::BrowserRequest::Zoom
+pub oso_core::editor::BrowserRequest::Zoom::by: oso_core::editor::PageZoom
+pub oso_core::editor::BrowserRequest::Zoom::page: oso_core::buffer::BufferId
 impl core::clone::Clone for oso_core::editor::BrowserRequest
 pub fn oso_core::editor::BrowserRequest::clone(&self) -> oso_core::editor::BrowserRequest
 impl core::cmp::Eq for oso_core::editor::BrowserRequest
@@ -2925,6 +2928,19 @@ impl core::fmt::Debug for oso_core::editor::PageScroll
 pub fn oso_core::editor::PageScroll::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::PageScroll
 impl core::marker::StructuralPartialEq for oso_core::editor::PageScroll
+pub enum oso_core::editor::PageZoom
+pub oso_core::editor::PageZoom::In
+pub oso_core::editor::PageZoom::Out
+pub oso_core::editor::PageZoom::Reset
+impl core::clone::Clone for oso_core::editor::PageZoom
+pub fn oso_core::editor::PageZoom::clone(&self) -> oso_core::editor::PageZoom
+impl core::cmp::Eq for oso_core::editor::PageZoom
+impl core::cmp::PartialEq for oso_core::editor::PageZoom
+pub fn oso_core::editor::PageZoom::eq(&self, &oso_core::editor::PageZoom) -> bool
+impl core::fmt::Debug for oso_core::editor::PageZoom
+pub fn oso_core::editor::PageZoom::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::PageZoom
+impl core::marker::StructuralPartialEq for oso_core::editor::PageZoom
 pub enum oso_core::editor::PdfChange
 pub oso_core::editor::PdfChange::Back(i64)
 pub oso_core::editor::PdfChange::First

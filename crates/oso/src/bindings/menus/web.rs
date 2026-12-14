@@ -8,7 +8,7 @@
 //!   browser area.
 //! - The page menu (ADR 0313, the key card), on `?` over a page outside a field: the page's
 //!   keys by what they do, each head running its command, under a line saying the page's
-//!   security, site and path. Zoom and downloads join it with their commands.
+//!   security, site and path. Downloads join it with their commands.
 
 use oso_core::buffer::PageSecurity;
 use oso_core::editor::Editor;
@@ -82,6 +82,14 @@ pub(super) const PAGE: BuiltInMenu = BuiltInMenu {
                 exit("D", "browser-bookmark-page", "bookmark"),
                 exit("T", "browser-list-pages", "pages"),
                 exit("a", "browser-lend-page", "lend"),
+            ],
+        ),
+        (
+            "Zoom",
+            &[
+                exit("C-+", "browser-zoom-in", "in"),
+                exit("C--", "browser-zoom-out", "out"),
+                exit("C-0", "browser-zoom-reset", "100%"),
             ],
         ),
     ],

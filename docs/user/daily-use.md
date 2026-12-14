@@ -2124,6 +2124,7 @@ letter is the page's.
 | `?` | The key card: these keys by what they do, under the page's security, site and path; each runs from there too |
 | `C-q` | Send the next key to the page as it is |
 | `M-c` `M-v` `C-w` `M-a` `M-z` `M-Z` | Copy, paste, cut, select all, undo, redo, in a field or not |
+| `C-+` (or `C-=`) / `C--` / `C-0` | Zoom in / out a step / back to 100%, in a field or not |
 
 The keys scroll what is under the middle of the page, as your mouse wheel would there: a column
 that scrolls on its own, or the whole page. A site's own keys on these letters, such as
@@ -2134,6 +2135,13 @@ The selected page's modeline ends with where your keys go: `field` while you typ
 the page, `page` while the keys above work, `oso` while a prompt, link hints, a menu or a key
 sequence of oso's takes them, and `C-q` after `C-q`. To leave a field, press `ESC`; if the page
 uses `ESC` itself there, as to close its own menu, press `C-g`.
+
+A zoom goes along Chromium's steps, from 25% to 500%, and the echo area says it: `Zoom 125%`.
+It is kept for the page's site, its exact host (`docs.example.com` apart from `example.com`):
+every open page of that site follows, and the site shows at that zoom when you come back, also
+after a quit. `C-0` forgets it. While a page is not at 100%, its modeline says how far, as
+`125%`. A page with no site, such as a `data:` page, zooms alone until it loads another address.
+An agent's page is always at 100%; a page you lend keeps your zoom.
 
 A page you used that would lose what you typed, such as a form half filled in, asks before you
 leave it or load it again: `Leave example.com? Changes you made may not be saved.` `y` leaves,

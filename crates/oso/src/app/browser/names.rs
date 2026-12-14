@@ -180,7 +180,7 @@ pub(super) fn page_line(page: &ShownPage<'_>) -> PageLine {
         title: note_title(page.title),
         loading: page.loading,
         keys: PageKeys::Unsaid,
-        // Their slots wait for zoom and downloads (ADR 0313, F5 and F6).
+        // The zoom is its caller's (`zoom`); downloads wait for theirs (ADR 0313, F6).
         zoom: None,
         downloads: None,
     }

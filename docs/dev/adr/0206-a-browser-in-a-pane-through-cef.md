@@ -2837,10 +2837,10 @@ stay as they were. In a field these letters are the page's, as B3a says.
   runs for these keys. As for the person's wheel, a page sees the `wheel` event, and a map
   under the middle of the view zooms instead.
 - **The amounts** (`wheel_delta` in `app/browser/input.rs`): a step is 60 CSS pixels; half the
-  view is half the height of the page's view, the window's text, in points, which are CSS
-  pixels as oso zooms no page; `g g` and `G` turn the wheel by 100,000,000 CSS pixels
-  (`devtools` bounds a turn to that), past the longest page Chromium lays out, so the scroll
-  stops at the end.
+  view is half the height of the page's view, the window's text, in CSS pixels: its points over
+  the page's zoom (ADR 0313, As built, "Zoom"); `g g` and `G` turn the wheel by 100,000,000 CSS
+  pixels (`devtools` bounds a turn to that), past the longest page Chromium lays out, so the
+  scroll stops at the end.
 - **`g` is a prefix** of the page buffer's keymap: `dispatch::page` takes it from the page, as
   it takes every key the keymap binds or starts, and the next key is oso's in a field or not,
   as any key of a sequence under way. The page keeps its focus meanwhile. `g g` goes to the

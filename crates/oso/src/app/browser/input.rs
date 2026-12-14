@@ -171,10 +171,11 @@ impl App {
             let engine = self.browser.engine.borrow();
             let page = (engine.pages.iter())
                 .find(|page| page.buffer == buffer && !page.gone && !page.closing)
-                .and_then(|page| Some((page.id?, page.frame()?)));
+                .and_then(|page| Some((page.id?, page.frame()?, page.zoom.factor())));
             match (&engine.cef, page) {
-                (Some(cef), Some((id, [_, _, width, height]))) if scale > 0.0 => {
-                    let (width, height) = (f64::from(width) / scale, f64::from(height) / scale);
+                (Some(cef), Some((id, [_, _, width, height], zoom))) if scale > 0.0 => {
+                    let (width, height) =
+                        css_view(f64::from(width), f64::from(height), scale, zoom);
                     let wheel = Request::Wheel {
                         x: width / 2.0,
                         y: height / 2.0,
@@ -260,6 +261,13 @@ impl App {
 /// A step of `j` or `k`, in CSS pixels: Vimium's `scrollStepSize`, about three lines.
 const SCROLL_STEP: f64 = 60.0;
 
+/// A view `width` by `height` physical pixels as CSS pixels, at `scale` physical pixels a
+/// point and the page's `zoom` (ADR 0313, "Zoom"): half a zoomed view is fewer CSS pixels.
+fn css_view(width: f64, height: f64, scale: f64, zoom: f64) -> (f64, f64) {
+    let per_css = scale * zoom;
+    (width / per_css, height / per_css)
+}
+
 /// How far the wheel turns to scroll `by` in a view `height` CSS pixels high, down if positive:
 /// a step, half the view, or as far as a turn goes, which reaches the end
 /// (`devtools::Request::Wheel` bounds it).
@@ -316,7 +324,18 @@ fn edit_refused(agent: bool, guarded: bool, edit: PageEdit) -> Option<&'static s
 mod tests {
     use oso_core::editor::{PageEdit, PageScroll};
 
-    use super::{KeyboardMoves, SCROLL_STEP, edit_refused, keyboard_moves, wheel_delta};
+    use super::{KeyboardMoves, SCROLL_STEP, css_view, edit_refused, keyboard_moves, wheel_delta};
+
+    #[test]
+    fn a_zoomed_view_is_fewer_css_pixels_so_half_of_it_scrolls_less() {
+        let close =
+            |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9;
+        assert!(close(css_view(800.0, 1056.0, 2.0, 1.0), (400.0, 528.0)));
+        // At 125%, as a page showed it: 422 CSS pixels high, half of it 211.
+        let (_, height) = css_view(1056.0, 1056.0, 2.0, 1.25);
+        assert!((wheel_delta(PageScroll::HalfDown, height) - 211.2).abs() < 1e-9);
+        assert!(close(css_view(500.0, 500.0, 1.0, 0.5), (1000.0, 1000.0)));
+    }
 
     #[test]
     fn a_scroll_turns_the_wheel_a_step_half_the_view_or_to_an_end() {

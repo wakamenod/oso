@@ -76,6 +76,8 @@ mod times;
 mod version;
 mod visits;
 mod world;
+mod zoom;
+mod zoom_file;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -202,6 +204,8 @@ pub(super) struct Browser {
     versions: version::Versions,
     /// The person's own extensions, as `config.toml` names them and the person let in (ADR 0311).
     own: own::OwnExtensions,
+    /// The zoom kept per site (ADR 0313, "Zoom").
+    zooms: zoom::SiteZooms,
 }
 
 impl Browser {
@@ -249,6 +253,13 @@ impl Browser {
                     .map(|state| state.join("browser")),
             ),
             versions: version::Versions::default(),
+            // Never a test's either.
+            zooms: zoom::SiteZooms::start(
+                (!cfg!(test))
+                    .then(oso_platform::privacy::state_dir)
+                    .flatten()
+                    .map(|state| state.join("browser")),
+            ),
         }
     }
 }
@@ -396,6 +407,7 @@ impl App {
                 | BrowserRequest::CopyAddress(_)
                 | BrowserRequest::Edit { .. }
                 | BrowserRequest::QuoteNext => self.page_request(&request),
+                BrowserRequest::Zoom { page, by } => self.zoom_page(page, by),
                 BrowserRequest::LeaveField(buffer) => self.leave_field_of(buffer),
                 BrowserRequest::OpenInBrave(buffer) => self.page_in_brave(buffer),
                 BrowserRequest::Lend(_)
@@ -571,6 +583,7 @@ impl App {
     fn page_moved_to(&mut self, id: PageId, address: String) {
         self.questions_page_moved(id);
         self.loan_moved(id, &address);
+        self.zoom_page_moved(id, &address);
         self.page_address(id, address);
     }
 }

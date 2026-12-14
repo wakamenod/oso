@@ -15,6 +15,7 @@ pub(crate) mod calendar;
 pub(crate) mod find;
 pub(crate) mod page;
 pub(crate) mod page_list;
+pub(crate) mod zoom;
 
 use oso_core::buffer::EditError;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};

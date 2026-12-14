@@ -96,6 +96,8 @@ pub(super) struct Page {
     pub(super) calendar: bool,
     /// Opened by a session in its space's area away, and not shown since (`background`).
     pub(super) unseen: bool,
+    /// The zoom oso set it to, and for which host (ADR 0313, "Zoom").
+    pub(super) zoom: super::zoom::Zoomed,
 }
 
 impl Page {
@@ -129,6 +131,7 @@ impl Page {
             owners: Vec::new(),
             calendar: false,
             unseen: false,
+            zoom: super::zoom::Zoomed::default(),
         }
     }
 
@@ -655,6 +658,7 @@ mod tests {
             owners: Vec::new(),
             calendar: false,
             unseen: false,
+            zoom: super::super::zoom::Zoomed::default(),
         }
     }
 

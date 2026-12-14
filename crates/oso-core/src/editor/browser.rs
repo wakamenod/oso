@@ -57,6 +57,9 @@ pub enum BrowserRequest {
     /// Scroll the page buffer's page `by` a step, half its view or to an end, as Vimium's keys
     /// do (`browser-scroll-down` and its kin).
     Scroll { page: BufferId, by: PageScroll },
+    /// Zoom the page buffer's page a step in or out, or back to 100% (`browser-zoom-in` and its
+    /// kin, ADR 0313).
+    Zoom { page: BufferId, by: PageZoom },
     /// Copy the address the page buffer's page shows (`browser-copy-address`).
     CopyAddress(BufferId),
     /// Open the address the page buffer's page shows in Brave (`browser-open-in-brave`, B4f).
@@ -186,6 +189,17 @@ pub enum PageScroll {
     Top,
     /// To the bottom.
     Bottom,
+}
+
+/// Which way [`BrowserRequest::Zoom`] zooms a page, along Chromium's steps (ADR 0313).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageZoom {
+    /// A step in.
+    In,
+    /// A step out.
+    Out,
+    /// Back to 100%.
+    Reset,
 }
 
 impl Editor {

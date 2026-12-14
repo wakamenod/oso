@@ -45,6 +45,7 @@ impl App {
                             .as_ref()
                             .map(super::super::failures::Failure::word),
                         withheld: page.withheld,
+                        zoom: page.zoom.shown(),
                     };
                     if page.noted == Some(noted) {
                         return None;
@@ -61,6 +62,7 @@ impl App {
                         withheld: page.withheld,
                     });
                     line.keys = keys;
+                    line.zoom = noted.zoom;
                     Some((page.buffer, line))
                 })
                 .collect()
@@ -103,4 +105,6 @@ pub(super) struct Noted {
     refused: bool,
     failed: Option<PageSecurity>,
     withheld: bool,
+    /// Its zoom in percent, while it is not 100 (ADR 0313).
+    zoom: Option<u16>,
 }
