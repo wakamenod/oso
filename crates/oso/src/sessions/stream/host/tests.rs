@@ -15,6 +15,7 @@ use oso_session_host::wire::{
 };
 
 use super::{ClaudeStart, Connected, Input, connect};
+use crate::sessions::native::wire::Event;
 use crate::sessions::stream::{Out, Stream};
 
 /// How long a test waits for a frame or an end.
@@ -68,7 +69,7 @@ fn played(first: Option<&str>) -> Played {
     let outs = Arc::new(Mutex::new(Vec::new()));
     let into = Arc::clone(&outs);
     let connected = Connected {
-        host: Arc::clone(&process),
+        host: super::Host::Child(Arc::clone(&process)),
         connection: ours,
         claude: CLAUDE,
     };
@@ -216,6 +217,76 @@ fn the_blob_is_kept_in_the_host() {
     assert_eq!(frames.last(), Some(&ToHost::Blob(b"later".to_vec())));
 }
 
+/// A stream over a host an earlier oso left, as `found` starts one: what the host played
+/// here replays, `lines`, is read before the stream starts, the log's floor `floor`.
+fn attached(lines: &[(u64, Kind, &str)], floor: u64) -> Played {
+    let (mut ours, mut host) = ControlStream::pair().unwrap();
+    host.set_read_timeout(Some(PATIENCE)).unwrap();
+    for (seq, kind, bytes) in lines {
+        line(&mut host, *seq, *kind, bytes);
+    }
+    let replay = super::replay::read(&mut ours, floor, Vec::new()).unwrap();
+    let process = Arc::new(Mutex::new(stand_in()));
+    let outs = Arc::new(Mutex::new(Vec::new()));
+    let into = Arc::clone(&outs);
+    let connected = Connected {
+        host: super::Host::Child(Arc::clone(&process)),
+        connection: ours,
+        claude: CLAUDE,
+    };
+    let deliver = Box::new(move |out| into.lock().unwrap().push(out));
+    let stream = Stream::start_through(connected, Some(replay), deliver).unwrap();
+    Played {
+        stream,
+        host,
+        process,
+        outs,
+    }
+}
+
+/// Of a replay, only the ask still open becomes a card, and the person's message the oso
+/// before wrote is handed on as written; every line is acked, nothing written to `claude`.
+#[test]
+fn a_replay_hands_on_only_what_is_still_open() {
+    use super::replay::tests::{answer, ask};
+    let message = crate::sessions::native::wire::user_message("first");
+    let (old, answered, open) = (ask("old"), ask("answered"), ask("open"));
+    let answer = answer("answered");
+    let mut played = attached(
+        &[
+            (1, Kind::Out, INIT),
+            (2, Kind::Out, &old),
+            (3, Kind::In, message.trim_end()),
+            (4, Kind::Out, &answered),
+            (5, Kind::In, &answer),
+            (6, Kind::Out, &open),
+        ],
+        3,
+    );
+    let frames = frames_until(&mut played.host, |frame| *frame == ToHost::Ack(6));
+    assert!(
+        !frames.iter().any(|frame| matches!(frame, ToHost::Input(_))),
+        "{frames:?}"
+    );
+    let outs = played.outs.lock().unwrap();
+    let asked: Vec<&str> = (outs.iter())
+        .filter_map(|out| match out {
+            Out::Asked(requested) => Some(requested.asked.request_id.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asked, ["open"]);
+    let wrote = (outs.iter())
+        .filter_map(|out| match out {
+            Out::Events(events) => Some(events),
+            _ => None,
+        })
+        .flatten()
+        .filter(|event| matches!(event, Event::Wrote(text) if text == "first"))
+        .count();
+    assert_eq!(wrote, 1);
+}
+
 /// An interrupt reaches `claude` alone, a stop closes its input and signals its group, the two
 /// in either order, as with a pipe; its end comes with its code, and is acked once handed on.
 #[test]
@@ -246,6 +317,17 @@ fn signals_go_as_frames_and_the_end_comes_with_its_code() {
     );
     line(&mut played.host, 7, Kind::End(End::Code(3)), "");
     let _ = frames_until(&mut played.host, |frame| *frame == ToHost::Ack(7));
+    // The batch that saw the end line may ack it on its deadline, just before the end goes,
+    // and the reader marks it reaped just after.
+    let until = Instant::now() + PATIENCE;
+    let ended = |played: &Played| {
+        let last = played.outs.lock().unwrap();
+        matches!(last.last(), Some(Out::Ended { .. })) && played.stream.pid().is_none()
+    };
+    while !ended(&played) {
+        assert!(Instant::now() < until, "no end");
+        std::thread::sleep(Duration::from_millis(10));
+    }
     assert!(matches!(
         played.outs.lock().unwrap().last(),
         Some(Out::Ended {

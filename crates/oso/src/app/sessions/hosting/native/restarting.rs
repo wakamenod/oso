@@ -55,6 +55,17 @@ pub(in crate::app) struct Resuming {
     pub(super) windows: super::windows::Carried,
     /// The sessions the state carries running, and their pipes (ADR 0281).
     pub(super) adopting: super::adopt::Adopting,
+    /// The sessions taken over from their hosts (ADR 0312, step 4b).
+    pub(super) attaching: super::attached::Attaching,
+}
+
+impl Resuming {
+    /// Whether session `id` is to resume or be taken over for a restart: no host of it is
+    /// attached (ADR 0312, step 4b).
+    #[cfg_attr(not(unix), expect(dead_code, reason = "hosts run on Unix only"))]
+    pub(super) fn restarts(&self, id: &str) -> bool {
+        self.adopting.holds(id) || self.resumes.iter().any(|resume| resume.id == id)
+    }
 }
 
 impl App {

@@ -1,0 +1,134 @@
+//! Native sessions whose `claude -p` ran on in its host while no oso ran (ADR 0312, step 4b):
+//! the oso that starts next takes each over from its host, as one carried over `oso-restart` is
+//! taken over (`adopt`).
+//!
+//! Must not depend on: sockets or the host's protocol; the stream's side attaches, on a
+//! thread of its own.
+//!
+//! - **When.** Once the record is read, a dev build with the switch on looks for the hosts of
+//!   the native sessions it has stopped, and not to resume for a restart. Any other oso leaves
+//!   every host to its orphan timeout.
+//! - **Taken over.** Its earlier rows are read again from the transcript first, then one note,
+//!   "Kept running while oso was not (N min).", then what its host replays and its live lines.
+//!   Its mode, model, effort, Remote Control, turn and bridge binding are as the host's blob
+//!   says; what the blob does not say is as the record has it. The bridge finds this oso
+//!   through the follows record, which names the oso the blob says started the session.
+//! - **Repeats.** Until the first message its transcript did not draw, what the replay says
+//!   again is dropped: messages by their ids, the parts of a streamed one, and the person's
+//!   messages the oso before wrote, by their text, once their replay is dropped. Those left
+//!   show as sent, just before that first message.
+//! - **Said.** `*Messages*` names each session taken over, and the echo area says how many.
+//!   A host whose `claude` ended says how in its session, which stays stopped.
+
+use std::collections::{HashMap, HashSet};
+use std::time::Duration;
+
+use crate::app::App;
+use crate::sessions::native::wire::Event;
+use crate::sessions::worker::SessionKey;
+
+/// The native sessions taken over from their hosts.
+#[derive(Debug, Default)]
+pub(in crate::app) struct Attaching {
+    /// Those taken over, until they end: their host says how.
+    attached: HashSet<SessionKey>,
+    /// Those whose replay may say again what their transcript drew.
+    replaying: HashMap<SessionKey, Replaying>,
+}
+
+impl Attaching {
+    /// Session `key` ended, or was not taken over: whether it had been, from its host.
+    pub(super) fn ended(&mut self, key: SessionKey) -> bool {
+        self.replaying.remove(&key);
+        self.attached.remove(&key)
+    }
+}
+
+/// What a session's replay holds back while it may say again what the transcript drew.
+#[derive(Debug, Default)]
+struct Replaying {
+    /// The ids of the messages its rows drew, once its first events came.
+    seen: Option<HashSet<String>>,
+    /// The person's messages the oso before wrote, not yet known to be drawn, oldest first.
+    wrote: Vec<String>,
+}
+
+impl App {
+    /// Drops from `events` of native session `key`, taken over from its host, what its
+    /// transcript drew already, until the first message it did not draw.
+    pub(super) fn drop_attached_repeats(&mut self, key: SessionKey, events: &mut Vec<Event>) {
+        let natives = &mut self.hosting.natives;
+        let Some(replaying) = natives.resuming.attaching.replaying.get_mut(&key) else {
+            return;
+        };
+        let Some(native) = natives.map.get(&key) else {
+            return;
+        };
+        // The past is drawn before the first events come: the gate holds them until then.
+        let seen =
+            (replaying.seen).get_or_insert_with(|| native.rows.kept_ids().into_iter().collect());
+        if drop_replayed(seen, &mut replaying.wrote, events) {
+            natives.resuming.attaching.replaying.remove(&key);
+        }
+    }
+}
+
+/// Drops from `events` those `seen` holds, and the parts of streamed messages, until the
+/// first message it does not hold; holds back in `wrote` the person's messages written, and
+/// drops each whose replay is dropped. Whether that first message came: those left in `wrote`
+/// go just before it, and nothing more is dropped.
+fn drop_replayed(seen: &HashSet<String>, wrote: &mut Vec<String>, events: &mut Vec<Event>) -> bool {
+    let mut kept = Vec::with_capacity(events.len());
+    let mut over = false;
+    for event in events.drain(..) {
+        if over {
+            kept.push(event);
+            continue;
+        }
+        match (super::adopt::uuid(&event), &event) {
+            (_, Event::Wrote(text)) => wrote.push(text.clone()),
+            // Its message is drawn whole once it comes.
+            (_, Event::Partial(_)) => {}
+            (Some(id), _) if seen.contains(id) => {
+                if let Event::User(message) = &event
+                    && message.replay
+                    && let Some(at) = (message.text.as_ref())
+                        .and_then(|text| wrote.iter().position(|wrote| wrote == text))
+                {
+                    wrote.remove(at);
+                }
+            }
+            (Some(_), _) => {
+                over = true;
+                kept.extend(wrote.drain(..).map(Event::Wrote));
+                kept.push(event);
+            }
+            (None, _) => kept.push(event),
+        }
+    }
+    *events = kept;
+    over
+}
+
+/// The note where a session taken over from its host begins, `orphaned` how long no oso was
+/// attached.
+#[cfg_attr(
+    not(any(unix, test)),
+    expect(dead_code, reason = "hosts run on Unix only")
+)]
+fn kept_running(orphaned: Duration) -> String {
+    let minutes = orphaned.as_secs().div_ceil(60).max(1);
+    format!("Kept running while oso was not ({minutes} min).")
+}
+
+// Hosts run on Unix only.
+#[cfg(not(unix))]
+impl App {
+    pub(in crate::app) fn attach_hosts(&mut self) {}
+}
+
+#[cfg(unix)]
+mod taking;
+
+#[cfg(test)]
+mod tests;

@@ -227,13 +227,6 @@ impl App {
         process: oso_platform::process::Carried,
         pipes: Pipes,
     ) {
-        let Some(buffer) = (self.hosting.natives.map.get(&key)).map(|native| native.buffer) else {
-            return;
-        };
-        // Its bridge asks the person's permission there (ADR 0165, step 2), and its oso tools
-        // reach this instance through the channel, as a carried terminal session's do.
-        self.start_sessions_socket();
-        self.turn_agent_channel_on_for_a_session();
         let CarriedNative {
             entry,
             init,
@@ -243,6 +236,54 @@ impl App {
             sent,
             rest,
         } = carried;
+        let note = "Carried over oso-restart.";
+        let Some(past) = self.taking_over(key, &entry, note, [init, control], asks) else {
+            return;
+        };
+        self.carried_lines(key, todo.as_deref(), &sent);
+        self.hosting
+            .natives
+            .resuming
+            .adopting
+            .repeats
+            .insert(key, None);
+        let directory = (self.hosting.table.get(key)).map(|session| session.directory.clone());
+        let (waker, adopted) = (self.waker.clone(), self.waker.clone());
+        let mut deliver: stream::Deliver = Box::new(move |out| {
+            waker.send(crate::app::UserEvent::NativeSession(key, out));
+        });
+        let started = std::thread::Builder::new()
+            .name("oso-native-adopt".into())
+            .spawn(move || {
+                if let (Some(ask), Some(directory)) = (&past, &directory) {
+                    let past = crate::sessions::past::read(ask, directory);
+                    deliver(stream::Out::Past(Box::new(past)));
+                }
+                let stream = adopt(process, pipes, rest, deliver);
+                adopted.send(crate::app::UserEvent::NativeAdopted(key, Box::new(stream)));
+            });
+        if started.is_err() {
+            self.native_adopted(key, Err("its thread did not start".into()));
+        }
+    }
+
+    /// Takes session `key`'s state over as `entry` says, its `claude` running on, and says
+    /// `note` where it begins, the CLI's `lines` (`system/init`, then its answer to
+    /// `initialize`) read again first; its open `asks` are made again once its stream is here.
+    /// What its earlier turns are to be read as, if they are; `None` if no buffer shows it.
+    pub(super) fn taking_over(
+        &mut self,
+        key: SessionKey,
+        entry: &NativeCarried,
+        note: &str,
+        lines: [Option<String>; 2],
+        asks: Vec<String>,
+    ) -> Option<Option<crate::sessions::native::past::PastAsk>> {
+        let buffer = (self.hosting.natives.map.get(&key)).map(|native| native.buffer)?;
+        // Its bridge asks the person's permission there (ADR 0165, step 2), and its oso tools
+        // reach this instance through the channel, as a carried terminal session's do.
+        self.start_sessions_socket();
+        self.turn_agent_channel_on_for_a_session();
         // Its conversation went on in the instance before: what follows its rows is read, the
         // turn under way left open, as its process runs it on.
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
@@ -254,9 +295,8 @@ impl App {
         }
         let id = (self.hosting.table.get(key)).map(|session| session.id.clone());
         let past = id.and_then(|id| self.native_wants_past(key, &id));
-        self.native_note_row(key, "Carried over oso-restart.");
-        self.carried_state(key, &entry, [init, control]);
-        self.carried_lines(key, todo.as_deref(), &sent);
+        self.native_note_row(key, note);
+        self.carried_state(key, entry, lines);
         let pid = entry.process.pid;
         if let Some(session) = self.hosting.table.get_mut(key) {
             session.buffer = Some(buffer);
@@ -279,32 +319,13 @@ impl App {
         if let Some(worker) = &self.sessions {
             worker.send(Job::StartStream(key, ran));
         }
-        let adopting = &mut self.hosting.natives.resuming.adopting;
-        adopting.repeats.insert(key, None);
         let under_way = UnderWay {
             resume: entry.resume.clone(),
             process: oso_platform::process::Carried::new(pid, entry.process.started),
             asks,
         };
-        adopting.under_way.insert(key, under_way);
-        let directory = (self.hosting.table.get(key)).map(|session| session.directory.clone());
-        let (waker, adopted) = (self.waker.clone(), self.waker.clone());
-        let mut deliver: stream::Deliver = Box::new(move |out| {
-            waker.send(crate::app::UserEvent::NativeSession(key, out));
-        });
-        let started = std::thread::Builder::new()
-            .name("oso-native-adopt".into())
-            .spawn(move || {
-                if let (Some(ask), Some(directory)) = (&past, &directory) {
-                    let past = crate::sessions::past::read(ask, directory);
-                    deliver(stream::Out::Past(Box::new(past)));
-                }
-                let stream = adopt(process, pipes, rest, deliver);
-                adopted.send(crate::app::UserEvent::NativeAdopted(key, Box::new(stream)));
-            });
-        if started.is_err() {
-            self.native_adopted(key, Err("its thread did not start".into()));
-        }
+        (self.hosting.natives.resuming.adopting.under_way).insert(key, under_way);
+        Some(past)
     }
 
     /// Its control layer, mode, model, effort, Remote Control, turn and background work, as
@@ -415,12 +436,15 @@ impl App {
                 for requested in asked.collect::<Vec<_>>() {
                     self.native_asked(key, requested);
                 }
+                // A host keeps what the next oso needs again (ADR 0312, step 4b).
+                self.keep_in_host(key);
                 self.request_redraw();
             }
             // It ended meanwhile, and said so.
             Ok(stream) => stream.stop(),
             Err(why) => {
                 self.hosting.natives.resuming.adopting.repeats.remove(&key);
+                self.hosting.natives.resuming.attaching.ended(key);
                 if let Some(native) = self.hosting.natives.map.get_mut(&key) {
                     native.control_gone();
                 }
@@ -445,7 +469,9 @@ impl App {
         if let Some(native) = self.hosting.natives.map.get_mut(&key).filter(|_| carried) {
             native.rows.turn_goes_on(false);
         }
-        if !carried || status.is_some() {
+        // Its host said how it ended (ADR 0312, step 4b).
+        let hosted = self.hosting.natives.resuming.attaching.ended(key);
+        if !carried || hosted || status.is_some() {
             return status;
         }
         self.native_note_row(
@@ -491,7 +517,7 @@ fn drop_repeats(seen: &HashSet<String>, events: &mut Vec<Event>) -> bool {
 }
 
 /// The id of the message `event` is, if it is one the transcript holds.
-fn uuid(event: &Event) -> Option<&str> {
+pub(super) fn uuid(event: &Event) -> Option<&str> {
     match event {
         Event::Assistant(message) => message.uuid.as_deref(),
         Event::User(message) => message.uuid.as_deref(),

@@ -218,6 +218,8 @@ impl App {
                 self.show_native_windows_carried();
                 // Those a restart resumes, if the instance before has gone (ADR 0165, part 4c).
                 self.resume_natives_carried();
+                // Those that ran on in their hosts while no oso ran (ADR 0312, step 4b).
+                self.attach_hosts();
             }
             Out::Changed(key, change) => {
                 log::debug!("session {key}: {}", change.state);

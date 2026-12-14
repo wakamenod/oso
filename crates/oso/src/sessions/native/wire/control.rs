@@ -144,7 +144,7 @@ fn request_id(id: u64) -> String {
 }
 
 /// The request of oso's that `request_id` names, if it names one.
-pub(super) fn id_of(request_id: &str) -> Option<u64> {
+pub fn id_of(request_id: &str) -> Option<u64> {
     request_id.strip_prefix(PREFIX)?.parse().ok()
 }
 

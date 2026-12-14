@@ -32,6 +32,9 @@
 //!   sends it again as it changes (`carry::host_blob`, step 4a). The reader sets the log's floor
 //!   at each turn's start: the line that wrote the person's message while no turn ran, so the
 //!   next owner sees the turn from there.
+//! - At its start, a dev build with the switch on attaches the hosts an earlier oso left
+//!   (`found`, step 4b). Such a host is no child of oso's: it is ended by its id and start time,
+//!   and the reader reads what it replays (`replay`) before its live lines.
 
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -53,6 +56,8 @@ use oso_session_host::wire::{
     write_frame,
 };
 
+use replay::{Replay, Settled};
+
 use super::batch::{self, Acks};
 use super::kept::Kept;
 use super::pause::Pausing;
@@ -69,6 +74,13 @@ const REAP_POLL: Duration = Duration::from_millis(200);
 /// A variable its host is started with, as `claude`'s private directory is the one oso's
 /// environment names.
 const HOST_INHERITS: [&str; 1] = ["XDG_RUNTIME_DIR"];
+
+/// Whether this oso attaches at its start the hosts an earlier one left (step 4b): a dev build
+/// on macOS, while `OSO_DEV_SESSION_HOST` is `1`. Nothing is read from disk to say so.
+pub fn may_attach() -> bool {
+    cfg!(all(feature = "dev", target_os = "macos"))
+        && std::env::var_os("OSO_DEV_SESSION_HOST").is_some_and(|on| on == "1")
+}
 
 /// The host to start sessions through, if any: in a dev build on macOS, while
 /// `OSO_DEV_SESSION_HOST` is `1`, the host beside oso's executable.
@@ -105,9 +117,33 @@ pub struct ClaudeStart<'a> {
 /// A host that started `claude` and said so.
 #[derive(Debug)]
 pub struct Connected {
-    host: Arc<Mutex<Child>>,
+    host: Host,
     connection: ControlStream,
     claude: u32,
+}
+
+/// A session's host: oso's child, or one an earlier oso started that this one attached.
+#[derive(Debug)]
+enum Host {
+    Child(Arc<Mutex<Child>>),
+    Attached(process::Carried),
+}
+
+impl Host {
+    /// Sends it `SIGTERM`, if it is still the one started then: it ends `claude` as a stop
+    /// does, then itself.
+    fn terminate(&self) {
+        match self {
+            Self::Child(child) => {
+                let _ = lock(child).terminate();
+            }
+            Self::Attached(host) => {
+                if host.runs().unwrap_or(false) {
+                    let _ = host.signal(Signal::Terminate);
+                }
+            }
+        }
+    }
 }
 
 /// Starts `host`, then `claude` through it as `claude` says, and reads its hello. On any
@@ -145,7 +181,7 @@ pub fn connect(host: &Executable, claude: &ClaudeStart<'_>) -> io::Result<Connec
         });
     match hello {
         Ok(claude) => Ok(Connected {
-            host,
+            host: Host::Child(host),
             connection: ours,
             claude,
         }),
@@ -216,7 +252,7 @@ fn lock(child: &Mutex<Child>) -> std::sync::MutexGuard<'_, Child> {
 /// A native session's `claude` through its host, as the stream's threads see it.
 #[derive(Debug)]
 pub(super) struct Hosted {
-    host: Arc<Mutex<Child>>,
+    host: Host,
     claude: u32,
     frames: Sender<Vec<u8>>,
     /// `claude` ended, or the connection did.
@@ -246,7 +282,7 @@ impl Hosted {
 
     /// Sends the host `SIGTERM`: it ends `claude` as a stop does, then itself.
     pub(super) fn kill(&self) {
-        let _ = lock(&self.host).terminate();
+        self.host.terminate();
     }
 
     /// Keeps `blob` in the host for the next oso, in place of what it held.
@@ -274,7 +310,7 @@ impl Stream {
         first: Option<&str>,
         deliver: Deliver,
     ) -> io::Result<Self> {
-        let stream = Self::start_through(connected, deliver)?;
+        let stream = Self::start_through(connected, None, deliver)?;
         let started = (stream.request(
             wire::control::INITIALIZE,
             wire::control::Request::Initialize,
@@ -287,7 +323,12 @@ impl Stream {
         Ok(stream)
     }
 
-    fn start_through(connected: Connected, deliver: Deliver) -> io::Result<Self> {
+    /// The threads over `connected`'s connection, the reader's first lines `replay`'s.
+    fn start_through(
+        connected: Connected,
+        replay: Option<Replay>,
+        deliver: Deliver,
+    ) -> io::Result<Self> {
         let Connected {
             host,
             connection,
@@ -335,7 +376,7 @@ impl Stream {
             let (hosted, pausing) = (Arc::clone(&hosted), Arc::clone(&pausing));
             named("oso-native-read", move || {
                 let mut reading = reading;
-                read(&mut reading, &queue, &hosted, &pins);
+                read(&mut reading, replay, &queue, &hosted, &pins);
                 reaped.store(true, Ordering::Release);
                 pausing.end();
             })
@@ -368,11 +409,12 @@ fn write_frames(mut connection: ControlStream, to_write: &Receiver<Vec<u8>>) {
     connection.shutdown();
 }
 
-/// Reads the host's lines from `connection` until `claude` ends or the connection does,
-/// handing on its output's events, each line's number after them, and its end with the end
-/// of its standard error; pinning in the log each line it keeps.
+/// Reads the host's lines, `replay`'s first, then from `connection`, until `claude` ends or the
+/// connection does, handing on its output's events, each line's number after them, and its
+/// end with the end of its standard error; pinning in the log each line it keeps.
 fn read(
     connection: &mut ControlStream,
+    replay: Option<Replay>,
     queue: &Sender<Item>,
     process: &Process,
     pins: &Sender<Vec<u8>>,
@@ -380,58 +422,106 @@ fn read(
     let Process::Hosted(hosted) = process else {
         return;
     };
-    let pid = hosted.id();
-    let mut kept = Kept::default();
-    let mut pinned: Vec<u64> = Vec::new();
-    let mut stderr: Vec<u8> = Vec::new();
-    let mut status = None;
-    // No turn runs before the first message, nor after a result.
-    let mut between_turns = true;
-    while let Ok(Some(body)) = read_frame(connection) {
+    let mut reader = Reader {
+        pid: hosted.id(),
+        kept: Kept::default(),
+        pinned: Vec::new(),
+        stderr: Vec::new(),
+        status: None,
+        // No turn runs before the first message, nor after a result.
+        between_turns: true,
+    };
+    let mut ended = false;
+    if let Some(replay) = replay {
+        reader.pinned.clone_from(&replay.pins);
+        let settled = replay.settled;
+        for replayed in replay.lines {
+            let event = replayed.event;
+            if !reader.line(replayed.line, event, Some(&settled), queue, pins) {
+                ended = true;
+                break;
+            }
+        }
+    }
+    while !ended && let Ok(Some(body)) = read_frame(connection) {
         let Ok(FromHost::Line(line)) = FromHost::from_body(&body) else {
             break;
         };
+        ended = !reader.line(line, None, None, queue, pins);
+    }
+    hosted.end(reader.status);
+    let stderr = String::from_utf8_lossy(&reader.stderr).into_owned();
+    let _ = queue.send(Item::Ended {
+        status: reader.status,
+        stderr,
+    });
+}
+
+/// What the reader holds between the host's lines.
+struct Reader {
+    pid: u32,
+    kept: Kept,
+    pinned: Vec<u64>,
+    stderr: Vec<u8>,
+    /// `claude`'s exit code, once its end came with one.
+    status: Option<i32>,
+    between_turns: bool,
+}
+
+impl Reader {
+    /// Hands on what `line` says, `event` its output read already, and then its number; of a
+    /// line replayed, nothing `settled` says the oso before dealt with. Whether to read on.
+    fn line(
+        &mut self,
+        line: oso_session_host::wire::Line,
+        event: Option<Event>,
+        settled: Option<&Settled>,
+        queue: &Sender<Item>,
+        pins: &Sender<Vec<u8>>,
+    ) -> bool {
         let handed = match line.kind {
             Kind::Out => {
-                let event = wire::parse(&line.bytes);
-                between_turns |= matches!(event, Event::Result(_));
-                kept.note(&line.bytes, &event, Some(line.seq));
-                pin(&kept, &mut pinned, pins);
-                Some(item(event, pid))
+                let event = event.unwrap_or_else(|| wire::parse(&line.bytes));
+                self.between_turns |= matches!(event, Event::Result(_));
+                self.kept.note(&line.bytes, &event, Some(line.seq));
+                pin(&self.kept, &mut self.pinned, pins);
+                let dealt = settled.is_some_and(|settled| settled.dealt_with(&event, line.seq));
+                (!dealt).then(|| item(event, self.pid))
             }
             Kind::Err => {
-                stderr.extend_from_slice(&line.bytes);
-                stderr.drain(..stderr.len().saturating_sub(MAX_ERR));
+                self.stderr.extend_from_slice(&line.bytes);
+                self.stderr
+                    .drain(..self.stderr.len().saturating_sub(MAX_ERR));
                 None
             }
             Kind::In => {
-                if between_turns && is_message(&line.bytes) {
-                    between_turns = false;
+                let message = is_message(&line.bytes);
+                if self.between_turns && message {
+                    self.between_turns = false;
                     let _ = pins.send(ToHost::Floor(line.seq).to_bytes());
                 }
-                None
+                // The oso before wrote it: the app shows it as sent, unless its transcript did.
+                (settled.is_some() && message)
+                    .then(|| replay::wrote(&line.bytes))
+                    .flatten()
+                    .map(|text| Item::Event(Event::Wrote(text)))
             }
             Kind::Gap { bytes, .. } | Kind::Skipped { bytes } => {
                 let bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
                 Some(Item::Event(Event::Unreadable { bytes }))
             }
             Kind::End(end) => {
-                status = match end {
+                self.status = match end {
                     oso_session_host::wire::End::Code(code) => Some(code),
                     _ => None,
                 };
                 let _ = queue.send(Item::Seen(line.seq));
-                break;
+                return false;
             }
         };
         let gone = handed.is_some_and(|handed| queue.send(handed).is_err());
-        if gone || queue.send(Item::Seen(line.seq)).is_err() {
-            break;
-        }
+        !gone && queue.send(Item::Seen(line.seq)).is_ok()
     }
-    hosted.end(status);
-    let stderr = String::from_utf8_lossy(&stderr).into_owned();
-    let _ = queue.send(Item::Ended { status, stderr });
 }
 
 /// Whether `line`, one oso wrote to `claude`, is a message of the person's (`wire::user_message`).
@@ -499,5 +589,7 @@ impl Drop for Input {
     }
 }
 
+pub mod found;
+mod replay;
 #[cfg(test)]
 mod tests;
