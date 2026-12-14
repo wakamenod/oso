@@ -21,10 +21,16 @@ pub enum FloatFamily {
     List,
     /// What the person's own command shows: a buffer float, a floating terminal.
     View,
+    /// What oso says: a message's toast (ADR 0301). It is placed on the float that holds the
+    /// keys, or else on the selected window while that has room for its 30 columns and 2 a side.
+    Tell,
 }
 
 /// The fewest columns a prompt's float takes, while its anchor allows (ADR 0315).
 pub(crate) const PROMPT_COLUMNS: usize = 44;
+
+/// The fewest columns a toast takes, while its anchor allows (ADR 0301, ADR 0315).
+pub(crate) const TELL_COLUMNS: usize = 30;
 
 /// The fewest columns a list's float takes, completion's or a date's, while its anchor allows
 /// (ADR 0315).

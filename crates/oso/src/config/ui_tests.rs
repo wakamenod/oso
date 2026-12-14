@@ -1,6 +1,6 @@
 //! The tests of `[ui]` in [`parse`](super::parse): `marks`' two values, and what is reported of
 //! a bad one (ADR 0231); `unfocused_translucency`'s range (ADR 0257) and `inactive_dim`'s
-//! (ADR 0298), `pane_cards`' switch and `pane_gap`'s points; `window_line`'s two values (ADR 0300).
+//! (ADR 0298), `pane_cards`' switch and `pane_gap`'s points; `window_line`'s two values (ADR 0300); `messages`' two (ADR 0301).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
@@ -194,5 +194,20 @@ fn ui_window_line_is_header_or_modeline() {
     assert_eq!(
         messages(&bad),
         [r#"2:15: [ui] window_line takes "header" or "modeline", not "top""#]
+    );
+}
+
+#[test]
+fn ui_messages_are_echo_or_toast() {
+    let f = Fixture::new();
+    let toasts = |text: &str| f.parse(text).settings.ui.toasts;
+    assert_eq!(toasts("[ui]\n"), None);
+    assert_eq!(toasts("[ui]\nmessages = \"echo\"\n"), Some(false));
+    assert_eq!(toasts("[ui]\nmessages = \"toast\"\n"), Some(true));
+    let bad = f.parse("[ui]\nmessages = \"popup\"\n");
+    assert_eq!(bad.settings.ui.toasts, None);
+    assert_eq!(
+        messages(&bad),
+        [r#"2:12: [ui] messages takes "echo" or "toast", not "popup""#]
     );
 }

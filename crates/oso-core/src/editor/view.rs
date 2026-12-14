@@ -12,7 +12,7 @@ use crate::display_map::wrap_map::RowHeights;
 use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
 use crate::frame::{
     self, Cards, CellRect, FLOAT_EDGE, FloatFamily, FrameLayout, FrameSize, LIST_COLUMNS,
-    PROMPT_COLUMNS, PixelGrid, WindowLine, WindowRegions,
+    PROMPT_COLUMNS, PixelGrid, TELL_COLUMNS, WindowLine, WindowRegions,
 };
 use crate::motion;
 use crate::selection::{MarkActive, SelectionSet};
@@ -223,12 +223,15 @@ impl Editor {
 
     /// The rectangle a float of `family` is placed in, its anchor (ADR 0315). An ask's is the
     /// selected window, or the one beneath the prompts, where it has room for the float; a
-    /// view's, or an ask's without that room, the editing area.
+    /// view's, or an ask's without that room, the editing area. A tell's is the buffer float's
+    /// inner cells while it shows and holds the keys, and otherwise as an ask's (ADR 0301).
     pub fn float_anchor(&self, family: FloatFamily) -> CellRect {
         match family {
             FloatFamily::Ask => self.ask_anchor(PROMPT_COLUMNS),
             FloatFamily::List => self.ask_anchor(LIST_COLUMNS),
             FloatFamily::View => self.editing_area(),
+            FloatFamily::Tell => (self.buffer_float_layout())
+                .map_or_else(|| self.ask_anchor(TELL_COLUMNS), |float| float.inner),
         }
     }
 

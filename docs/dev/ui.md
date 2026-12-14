@@ -1135,6 +1135,19 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)).
 - The minibuffer no longer lives there, so the line is for messages only, and for
   what is being typed: `C-x-` or `C-u 5-`, which comes ahead of any message.
+- Under `[ui] messages = "toast"`, a message shows as a toast instead: one float at the top
+  right of the selected window, under its header (a row down on the frame's top row), or of
+  the buffer float that holds the keys, and at the bottom right while the cursor is under that. It is at most half the window's
+  columns and at least 30, two rows at most, wrapped after a space and cut with `…`; the whole
+  message is in `*Messages*`. One shows at a time, until the next key, as the line. An error's
+  toast has an edge and a `✕` in the error face. A window with fewer than 34 columns or 5 rows
+  gives the editing area instead. The echo row stays and keeps keys in progress, isearch, a
+  jump's line and an undo's progress; while a message shows as a toast, the row says nothing
+  else. While the selected window shows a web page, which has no header and which a float
+  would freeze, messages stay on the echo row. The toast shows exactly what the line would, so
+  the control socket, the agent channel and secret buffers see no change
+  ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md),
+  [ADR 0315](adr/0315-where-floats-appear-and-how-they-are-answered.md)).
 - Every message is also appended to the `*Messages*` buffer, which `C-h e` shows, and until
   `C-x b` leaves. What a command says while a secret buffer is shown stays out of
   `*Messages*` and the log, and goes from the line once the window moves on. An

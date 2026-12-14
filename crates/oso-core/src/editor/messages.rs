@@ -410,11 +410,15 @@ impl Editor {
     /// (ADR 0301): not keys in progress, nor an undo's progress, a jump's or isearch's line
     /// shown in its place.
     pub(super) fn echo_line_is_error(&self, line: &str) -> bool {
-        self.keys_in_progress.is_empty()
-            && self
-                .echo
-                .as_ref()
-                .is_some_and(|echo| echo.error && echo.text == line)
+        self.echo_line_is_message(line) && self.echo.as_ref().is_some_and(|echo| echo.error)
+    }
+
+    /// Whether `line`, what the echo row says, is a message (ADR 0301): not empty, and not keys
+    /// in progress, an undo's progress, a jump's or isearch's line shown in its place.
+    pub(super) fn echo_line_is_message(&self, line: &str) -> bool {
+        !line.is_empty()
+            && self.keys_in_progress.is_empty()
+            && (self.echo.as_ref()).is_some_and(|echo| echo.text == line)
     }
 
     /// The internal buffer that keeps every message, one per row, oldest first, as the

@@ -26,11 +26,23 @@ fn composed(status: &Status) -> Option<std::ops::Range<usize>> {
 
 /// The mark before a line that says something failed, so that colour alone does not say it
 /// (ADR 0301).
-const ERROR_MARK: &str = "✕ ";
+pub(super) const ERROR_MARK: &str = "✕ ";
 
 /// What the echo area says, its warnings first, then an error's mark, and what comes after a
-/// composition last. An error is in [`Face::EchoError`], its mark too (ADR 0301).
-pub(super) fn spans(status: &Status) -> [Span<'_>; 4] {
+/// composition last. An error is in [`Face::EchoError`], its mark too (ADR 0301). While a toast
+/// shows the message, `toasted`, the row keeps only its warnings.
+pub(super) fn spans(status: &Status, toasted: bool) -> [Span<'_>; 4] {
+    if toasted {
+        let none = || Span {
+            text: "",
+            face: Face::Text,
+        };
+        let warnings = Span {
+            text: status.echo_warnings(),
+            face: Face::Warning,
+        };
+        return [warnings, none(), none(), none()];
+    }
     let end = status.echo.len();
     let (before, after) = composed(status).map_or((end, end), |range| (range.start, range.end));
     let span = |text, face| Span { text, face };
@@ -156,7 +168,8 @@ mod tests {
 
     #[test]
     fn an_error_is_drawn_in_the_error_face_after_its_mark() {
-        let faces = |status: &Status| spans(status).map(|span| (span.text.to_owned(), span.face));
+        let faces =
+            |status: &Status| spans(status, false).map(|span| (span.text.to_owned(), span.face));
         let mut status = Status::default();
         status.echo = "C-x C-z is undefined".into();
         status.echo_error = true;

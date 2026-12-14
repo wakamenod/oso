@@ -1,0 +1,201 @@
+//! The toast's place, its rows and its panes (ADR 0301, B1).
+//!
+//! Must not depend on: key presses or commands; these read what a frame draws.
+
+use oso_core::buffer::Buffer;
+use oso_core::editor::Editor;
+use oso_core::frame::{CellRect, FrameSize};
+use oso_render::{Face, PaneContent};
+
+use super::{TOAST_PANES, Toast};
+use crate::app::draw::echo::ECHO;
+use crate::app::draw::{Cells, statuses_into, with_panes};
+
+/// An anchor of 20 rows of 80 columns under a header row.
+const ANCHOR: CellRect = CellRect {
+    row: 1,
+    column: 0,
+    rows: 20,
+    columns: 80,
+};
+
+fn placed(text: &str, taken: usize, cursor: Option<CellRect>) -> Toast {
+    Toast::placed(ANCHOR, (text, taken), cursor).expect("room for it")
+}
+
+/// Its rows' text.
+fn rows<'a>(toast: &Toast, text: &'a str) -> Vec<&'a str> {
+    toast.rows[..toast.count]
+        .iter()
+        .map(|row| &text[row.clone()])
+        .collect()
+}
+
+#[test]
+fn a_short_message_sits_at_the_top_right_a_column_in() {
+    let toast = placed("Saved a.txt", 0, None);
+    assert_eq!(
+        toast.outer,
+        CellRect {
+            row: 1,
+            column: 79 - 13,
+            rows: 1,
+            columns: 13,
+        }
+    );
+    assert_eq!(
+        toast.inner,
+        CellRect {
+            column: 67,
+            columns: 11,
+            ..toast.outer
+        }
+    );
+    assert!(!toast.cut);
+}
+
+#[test]
+fn on_the_frames_top_row_it_floats_a_row_lower() {
+    let top = CellRect { row: 0, ..ANCHOR };
+    let toast = Toast::placed(top, ("Saved a.txt", 0), None).unwrap();
+    assert_eq!(toast.outer.row, 1);
+    let one = CellRect { rows: 1, ..top };
+    let toast = Toast::placed(one, ("Saved a.txt", 0), None).unwrap();
+    assert_eq!(toast.outer.row, 0, "no row to spare");
+}
+
+#[test]
+fn it_goes_to_the_bottom_right_while_the_cursor_is_under_it() {
+    let cursor = CellRect {
+        row: 1,
+        column: 70,
+        rows: 1,
+        columns: 1,
+    };
+    let toast = placed("Saved a.txt", 0, Some(cursor));
+    assert_eq!(toast.outer.row, 20, "the anchor's last row");
+    let elsewhere = CellRect {
+        column: 10,
+        ..cursor
+    };
+    assert_eq!(placed("Saved a.txt", 0, Some(elsewhere)).outer.row, 1);
+}
+
+#[test]
+fn a_long_message_wraps_after_a_space_into_half_the_columns() {
+    let text = "one two three four five six seven eight nine ten eleven";
+    let toast = placed(text, 0, None);
+    // Half of 80 columns, less a column of padding a side.
+    assert!(toast.inner.columns <= 38, "{:?}", toast.inner);
+    assert_eq!(
+        rows(&toast, text),
+        [
+            "one two three four five six seven ",
+            "eight nine ten eleven"
+        ]
+    );
+    assert_eq!(toast.outer.rows, 2);
+    assert!(!toast.cut);
+}
+
+#[test]
+fn past_two_rows_it_is_cut_and_keeps_a_cell_for_the_mark_of_the_cut() {
+    let text = "word ".repeat(40);
+    let toast = placed(&text, 0, None);
+    assert_eq!(toast.count, 2);
+    assert!(toast.cut);
+    let last = rows(&toast, &text)[1];
+    assert!(last.len() < 38, "{last:?}");
+    assert!(toast.inner.columns <= 38);
+}
+
+#[test]
+fn an_errors_mark_takes_cells_on_the_first_row() {
+    let text = "x".repeat(36);
+    let toast = placed(&text, 2, None);
+    // The mark's 2 cells and 36 fill the 38 a row holds; one more wraps.
+    assert_eq!(toast.count, 1);
+    assert_eq!(toast.inner.columns, 38);
+    let longer = "x".repeat(37);
+    assert_eq!(placed(&longer, 2, None).count, 2);
+}
+
+#[test]
+fn a_narrow_anchor_gives_it_all_but_a_column() {
+    let narrow = CellRect {
+        columns: 20,
+        ..ANCHOR
+    };
+    let toast = Toast::placed(narrow, ("a message of some length", 0), None).unwrap();
+    assert!(toast.outer.columns <= 19, "{:?}", toast.outer);
+    assert!(toast.outer.column >= narrow.column);
+}
+
+/// The toast's text and its panel's edge, and the echo row's text, as a frame draws them.
+fn drawn(editor: &Editor, toasts: bool) -> (Option<(String, Face)>, String) {
+    let mut statuses = Vec::new();
+    statuses_into(editor, &mut statuses);
+    let mut cells = Cells::default();
+    cells.looks.toasts = toasts;
+    with_panes(editor, &statuses, &mut cells, |panes| {
+        let text = |id| {
+            let pane = panes.iter().find(|pane| pane.id == id)?;
+            let PaneContent::Lines(lines) = &pane.content else {
+                panic!("lines");
+            };
+            Some(
+                lines
+                    .iter()
+                    .flat_map(|line| line.iter().map(|span| span.text))
+                    .collect::<String>(),
+            )
+        };
+        let edge = (panes.iter())
+            .find(|pane| pane.id.0 == TOAST_PANES)
+            .and_then(|pane| pane.panel.as_ref())
+            .map(|panel| panel.edge);
+        let toast = text(oso_render::PaneId(TOAST_PANES + 1)).zip(edge);
+        (toast, text(ECHO).unwrap_or_default())
+    })
+}
+
+fn editor() -> Editor {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "one\ntwo\n"));
+    editor.set_frame_size(FrameSize {
+        rows: 24,
+        columns: 80,
+    });
+    editor
+}
+
+#[test]
+fn a_message_shows_as_a_toast_and_leaves_the_echo_row_under_toasts_only() {
+    let mut editor = editor();
+    editor.message("Saved a.txt");
+    assert_eq!(
+        drawn(&editor, true),
+        (
+            Some(("Saved a.txt".to_owned(), Face::FloatEdge)),
+            String::new()
+        )
+    );
+    assert_eq!(drawn(&editor, false), (None, "Saved a.txt".to_owned()));
+}
+
+#[test]
+fn an_errors_toast_has_its_mark_and_the_error_edge() {
+    let mut editor = editor();
+    editor.echo_error("C-x C-z is undefined");
+    assert_eq!(
+        drawn(&editor, true).0,
+        Some(("✕ C-x C-z is undefined".to_owned(), Face::EchoError))
+    );
+}
+
+#[test]
+fn keys_in_progress_stay_on_the_echo_row() {
+    let mut editor = editor();
+    editor.message("Saved a.txt");
+    editor.set_keys_in_progress("C-x-");
+    assert_eq!(drawn(&editor, true), (None, "C-x-".to_owned()));
+}

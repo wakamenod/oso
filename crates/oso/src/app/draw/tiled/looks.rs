@@ -19,6 +19,8 @@ pub(in crate::app) struct Looks {
     /// `[ui] pane_cards`: each tiled window is a card with an edge, and no divider parts side
     /// by side windows (ADR 0298).
     pub(in crate::app) pane_cards: bool,
+    /// `[ui] messages = "toast"`: a message shows as a toast, not on the echo row (ADR 0301).
+    pub(in crate::app) toasts: bool,
     /// Whether oso's window has the keyboard's focus: while it has not, every edge is the
     /// inactive one (ADR 0298).
     pub(in crate::app) focused: bool,
@@ -39,6 +41,7 @@ impl Looks {
             marks_as_text: !configuration.marks_as_images(),
             inactive_dim: configuration.inactive_dim(),
             pane_cards: configuration.pane_cards(),
+            toasts: configuration.toasts(),
             focused,
         }
     }

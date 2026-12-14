@@ -1856,6 +1856,23 @@ The row says what it said at the bottom. A window that shows a web page has no h
 fills it. Floats and the minibuffer's completion stay clear of the headers on the top row. A
 change applies at once.
 
+## Messages as toasts
+
+Messages such as "Saved" and errors show on the echo row at the bottom of the frame. They can
+show as a toast instead: a small float at the top right of the window you type in, or at its
+bottom right while the cursor is under that spot.
+
+```toml
+[ui]
+messages = "toast"  # "echo", on the echo row, by default
+```
+
+A toast takes up to half the window's width and two rows; a longer message is cut with `…`,
+and `C-h e` shows it whole in `*Messages*`. An error's toast has its edge and a `✕` in the
+error colour. The next key clears it, as it clears the echo row. Keys you are typing, such as
+`C-x-`, and isearch stay on the echo row. While the window you type in shows a web page,
+messages stay on the echo row, so the page keeps working. A change applies at once.
+
 ## Windows not in use
 
 With two windows or more, every window but the one you type in dims a little: its text, line
