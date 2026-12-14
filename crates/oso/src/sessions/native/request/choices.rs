@@ -324,7 +324,7 @@ pub(super) fn osos(text: &str) -> bool {
 }
 
 /// `c` as a row shows it: escaped if it would break the row or turn it.
-fn escape(line: &mut String, c: char) {
+pub(super) fn escape(line: &mut String, c: char) {
     match c {
         '\t' => line.push_str("\\t"),
         '\r' => line.push_str("\\r"),
