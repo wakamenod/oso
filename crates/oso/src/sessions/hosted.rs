@@ -1105,6 +1105,61 @@ mod tests {
         );
     }
 
+    /// An update swapped the build aside at the restart: the bridge kept for still gets in,
+    /// though it no longer runs this program by its path; another process of that build is a
+    /// second claimant, and one refused only by its program, as none is kept for, is of
+    /// another build: the person is told of each.
+    #[test]
+    fn a_carried_sessions_bridge_from_the_build_before_an_update_gets_in() {
+        let mut table = Table::default();
+        let key = add(&mut table, 1, "/p", "p");
+        let id = table.get(key).unwrap().id.clone();
+        let carried_at = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(100);
+        let bridge_at = known().process.unwrap();
+        let session = table.get_mut(key).unwrap();
+        session.run = Run::Running { child: Some(77) };
+        session.carried = true;
+        session.started = Some(carried_at);
+        session.bridge_bound = Some(crate::sessions::bridge::Bound::carried(77, 9, bridge_at));
+        let starts = Starts {
+            process: Some(bridge_at),
+            parent: Some(carried_at),
+        };
+        let moved = |pid| Peer {
+            runs_this_program: false,
+            ..peer_of(pid, 77)
+        };
+        let connection = |number| Connection { run: 1, number };
+        let claim = |table: &mut Table, number, peer: &Peer| {
+            table.answer_claim(connection(number), peer, Some(&id), starts, |_| true)
+        };
+        assert_eq!(
+            claim(&mut table, 1, &moved(10)),
+            Claim::Held(key),
+            "another process of the build before"
+        );
+        assert!(table.by_connection(connection(1)).is_none());
+        assert_eq!(
+            claim(&mut table, 2, &moved(9)),
+            Claim::Holds(key),
+            "the one kept for"
+        );
+        assert_eq!(table.by_connection(connection(2)).unwrap().key, key);
+        table.bridge_gone(connection(2));
+        assert_eq!(
+            claim(&mut table, 3, &peer_of(10, 77)),
+            Claim::Held(key),
+            "another process of this build is a second claimant, as before"
+        );
+        table.get_mut(key).unwrap().bridge_bound = None;
+        assert_eq!(
+            claim(&mut table, 4, &moved(9)),
+            Claim::AnotherBuild(key),
+            "none kept for: refused only by its program"
+        );
+        assert!(table.by_connection(connection(4)).is_none());
+    }
+
     /// A table with one native session whose `claude` is 77: it, its key and its id.
     fn native_running() -> (Table, u64, SessionId) {
         let mut table = Table::default();

@@ -7,7 +7,11 @@
 //! `oso mcp` names its session with `OSO_SESSION` in its first request. The claim is believed
 //! only if all of these hold, else the connection has no session and asks as ADR 0085 has it:
 //!
-//! - the process that connected runs this program;
+//! - the process that connected runs this program, or it is the process the slot is bound
+//!   to (below) for this `claude`, its id and its start both said and the same: an instance
+//!   of oso proved it as it first held the slot, and a restart carries the binding, so an
+//!   update that moves the program it runs aside, as a dist's swap does, keeps it in. A claim
+//!   refused only by this is told to the person (`refused_only_by_program`);
 //! - its parent is the session's `claude`, whose process id oso holds as its child, so the id
 //!   cannot be reused while oso has not reaped it. Parent only: Claude Code starts a stdio MCP
 //!   server itself;
@@ -98,6 +102,13 @@ impl Bound {
             && (self.started).is_some_and(|then| started.is_some_and(|now| same_start(now, then)))
     }
 
+    /// Whether `peer`, which started at `started`, is the process bound for the `claude`
+    /// `child`: one an instance of oso proved its bridge as it first held the slot, which a
+    /// restart carries, so it still is though an update moved the program it runs.
+    fn proves(&self, child: u32, peer: &Peer, started: Option<SystemTime>) -> bool {
+        self.child == child && self.is(peer, started)
+    }
+
     /// Whether `peer` has the process id bound, as the system said it.
     fn same_pid(&self, peer: &Peer) -> bool {
         self.pid.is_some() && peer.process.as_ref().map(PeerProcess::pid) == self.pid
@@ -167,13 +178,13 @@ pub fn admit<'a>(
     sessions: impl IntoIterator<Item = Candidate<'a>>,
 ) -> Option<usize> {
     let claim = claim?;
-    if !peer.runs_this_program {
-        return None;
-    }
     let parent = peer.parent.as_ref().map(PeerProcess::pid)?;
     sessions.into_iter().position(|session| {
+        // The process bound was proved oso's as it first held the slot.
+        let bound = (session.bound).is_some_and(|b| b.proves(parent, peer, starts.process));
         session.id == claim
             && session.child == Some(parent)
+            && (peer.runs_this_program || bound)
             && !session.bridged
             && (session.bound).is_none_or(|bound| bound.lets(parent, peer, starts.process))
             && (session.tied).is_none_or(|tie| tie.lets(parent, peer, starts.process))
@@ -184,11 +195,31 @@ pub fn admit<'a>(
     })
 }
 
+/// The session among `sessions` that the connection of `peer`, claiming `claim`, would belong
+/// to if it ran this program, by its index: a claim refused only as `peer` runs another
+/// program, such as an `oso mcp` an update moved aside, whom the person is told of. `None` if
+/// it runs this program, or would be refused anyway.
+pub fn refused_only_by_program<'a>(
+    peer: &Peer,
+    claim: Option<&SessionId>,
+    starts: Starts,
+    sessions: impl IntoIterator<Item = Candidate<'a>>,
+) -> Option<usize> {
+    if peer.runs_this_program {
+        return None;
+    }
+    let as_ours = Peer {
+        runs_this_program: true,
+        ..peer.clone()
+    };
+    admit(&as_ours, claim, starts, sessions)
+}
+
 #[cfg(test)]
 mod tests {
     use oso_platform::control::{Peer, PeerProcess};
 
-    use super::{Bound, Candidate, Starts, Tie, admit};
+    use super::{Bound, Candidate, Starts, Tie, admit, refused_only_by_program};
     use crate::sessions::identity::SessionId;
 
     /// What a case is called, who connects, what it claims, the sessions, and the one let in.
@@ -313,6 +344,109 @@ mod tests {
         let admitted = |pid| admit(&bridge(pid), Some(&a), starts, held.iter().copied());
         assert_eq!(admitted(900), Some(0), "its process");
         assert_eq!(admitted(901), None, "another child of its claude");
+    }
+
+    /// An update that moves the build aside, as a dist's swap does, leaves the bridge from
+    /// before it running another program by its path: the process the slot is bound to is
+    /// still let in, and any other only if it runs this program. One refused only by its
+    /// program is told apart, for the person.
+    #[test]
+    fn the_bound_bridge_is_let_in_though_an_update_moved_its_program() {
+        use std::time::{Duration, SystemTime};
+        let a = SessionId::from_random([1; 16]);
+        let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let carried_at = then - Duration::from_secs(60);
+        let moved = |pid, parent| Peer {
+            runs_this_program: false,
+            ..bridge(pid, parent)
+        };
+        let carried = |bound| {
+            [Candidate {
+                id: &a,
+                child: Some(100),
+                bridged: false,
+                carried: true,
+                started: Some(carried_at),
+                bound,
+                tied: None,
+            }]
+        };
+        let at = |process| Starts {
+            process,
+            parent: Some(carried_at),
+        };
+        let bound = Some(Bound::carried(100, 900, then));
+        let admitted = |peer: &Peer, process, bound| {
+            admit(peer, Some(&a), at(process), carried(bound).iter().copied())
+        };
+        assert_eq!(
+            admitted(&moved(900, 100), Some(then), bound),
+            Some(0),
+            "the process bound"
+        );
+        assert_eq!(
+            admitted(&bridge(901, 100), Some(then), None),
+            Some(0),
+            "a new one that runs this program, none bound"
+        );
+        // Refused; by its program only where the binding would let a process of this
+        // program in.
+        for (case, peer, process, bound, only_by_program) in [
+            ("none bound", moved(900, 100), Some(then), None, true),
+            ("another process", moved(901, 100), Some(then), bound, false),
+            (
+                "a later start",
+                moved(900, 100),
+                Some(then + Duration::from_secs(1)),
+                bound,
+                false,
+            ),
+            ("a start not said", moved(900, 100), None, bound, false),
+            (
+                "bound for a former claude",
+                moved(900, 100),
+                Some(then),
+                Some(Bound::carried(101, 900, then)),
+                true,
+            ),
+        ] {
+            assert_eq!(admitted(&peer, process, bound), None, "{case}");
+            assert_eq!(
+                refused_only_by_program(&peer, Some(&a), at(process), carried(bound)),
+                only_by_program.then_some(0),
+                "{case}: refused only by its program"
+            );
+        }
+    }
+
+    /// A bridge of another program is refused where nothing is bound, and told apart only if
+    /// its program is all that refuses it.
+    #[test]
+    fn a_claim_refused_only_by_its_program_is_told_apart() {
+        let a = SessionId::from_random([1; 16]);
+        let moved = |pid, parent| Peer {
+            runs_this_program: false,
+            ..bridge(pid, parent)
+        };
+        let own_one = [own(&a, Some(100), false)];
+        let peer = moved(900, 100);
+        let unsaid = Starts::default();
+        assert_eq!(admit(&peer, Some(&a), unsaid, own_one), None);
+        assert_eq!(
+            refused_only_by_program(&peer, Some(&a), unsaid, own_one),
+            Some(0)
+        );
+        // Refused for more than its program, or not refused: nothing to tell.
+        assert_eq!(
+            refused_only_by_program(&moved(900, 101), Some(&a), unsaid, own_one),
+            None,
+            "not its claude's"
+        );
+        assert_eq!(
+            refused_only_by_program(&bridge(900, 100), Some(&a), unsaid, own_one),
+            None,
+            "it runs this program"
+        );
     }
 
     #[test]

@@ -258,6 +258,15 @@ impl App {
                 self.agent_log(&said);
                 self.editor.message(said);
             }
+            Claim::AnotherBuild(key) => {
+                let Some(name) = name(key) else { return };
+                let said = format!(
+                    "A process not of this oso build claimed session {name}'s permission bridge \
+                     and was refused: if its oso tools fail, end the session and resume it"
+                );
+                self.agent_log(&said);
+                self.editor.message(said);
+            }
             Claim::No => {}
         }
     }

@@ -1852,8 +1852,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     one conversation, looked up in the list its prompt showed. The resume is a resume, refused
     while the registry says the conversation runs.
   - A session's `oso mcp` names its session, and is let in without the question only if its
-    parent is the `claude` oso started and has not reaped, it runs oso's own program, and no
-    other connection holds that session. Such a bridge is outside the channel's cap of 2, one a
+    parent is the `claude` oso started and has not reaped, it runs oso's own program or is the
+    process its slot is bound to (below), and no other connection holds that session. Such a bridge is outside the channel's cap of 2, one a
     session, and keeps every rate limit. A claim that fails this asks as any connection does.
   - Each of a session's bridge slots, on the channel and on the sessions' socket, is bound to
     the process that first held it, by its id and when it started, until that session's
@@ -1865,6 +1865,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     holds a slot again. The cost: an MCP server that Claude Code itself starts again, as on a
     reconnect or after it crashed, is a new process, so it asks as any connection, has no
     session tools and asks no permission until the session is resumed.
+  - A dist's update moves the build before aside at `oso-restart`
+    ([ADR 0212](adr/0212-a-dist-updates-itself.md)), so a bridge started before it no longer
+    runs oso's own program by its path. The process a slot is bound to is let in without that
+    check, by its id and its start, both said and the same: an instance of oso proved that it
+    ran oso's own program as it first held the slot. Any other process must run oso's own
+    program. A claim refused only by that check is told to the person, who is asked to say n
+    ([ADR 0121](adr/0121-agent-sessions-and-spaces.md), "A bridge slot is kept for its first
+    process, as amended", 2026-12-14).
   - A session's bridge takes its slots as MCP's `initialize` comes (a native session's
     sessions' socket first, then the channel). That early connection is refused at once if
     it is not let in unasked, never asked about. A native session's channel slot is held only
