@@ -37,3 +37,4 @@ Tarball `lucide-static-1.88.0.tgz`, npm integrity
 | `coffee` | ISC | `○` idle: seen, waiting |
 | `circle-stop` | ISC | `■` stopped |
 | `loader-circle` | ISC | `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` the spinner's frames |
+| `lock` | MIT (Feather) | `%` a read-only buffer, in a header's pill |

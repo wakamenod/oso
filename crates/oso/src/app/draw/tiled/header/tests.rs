@@ -8,7 +8,7 @@ use oso_core::editor::{Editor, Status};
 use oso_core::frame::{FrameSize, Way, WindowLine};
 use oso_render::{Face, Layer, PaneContent};
 
-use super::{Header, header};
+use super::{AT_DONE, AT_MARK, AT_WAITING, Header, header};
 use crate::app::draw::tiled::modeline::statuses_into;
 use crate::app::draw::{Cells, with_panes};
 
@@ -234,4 +234,39 @@ fn a_header_draws_its_pill_and_hairline_under_its_text() {
             ("text".to_owned(), Layer(Layer::TILED.0 + 1), 0, None),
         ]
     );
+}
+
+/// A read-only buffer's pill marks its `%`, which draws as a lock (ADR 0231); a buffer that is
+/// not read-only marks only the sessions' marks, and with marks as text nothing is marked.
+#[test]
+fn a_read_only_buffer_s_pill_marks_its_lock() {
+    let marks = |buffer: Buffer, as_text: bool| {
+        let mut editor = editor(buffer, 80);
+        editor.set_window_line(WindowLine::Header);
+        let mut statuses = Vec::new();
+        statuses_into(&editor, &mut statuses);
+        let mut cells = Cells::default();
+        cells.looks.marks_as_text = as_text;
+        with_panes(&editor, &statuses, &mut cells, |panes| {
+            (panes.iter()).find_map(|pane| match &pane.content {
+                PaneContent::MarkedLines(marked) if pane.region.row == 0 => {
+                    Some(marked.marks.to_vec())
+                }
+                _ => None,
+            })
+        })
+    };
+    let locked = || Buffer::from_bytes("bad.txt", b"a\xff\n");
+    let status = status_of(&editor(locked(), 80));
+    assert_eq!(header(&status, 80).spans[AT_MARK].text, "% ");
+    assert_eq!(
+        marks(locked(), false),
+        Some(vec![(0, AT_MARK), (0, AT_WAITING), (0, AT_DONE)])
+    );
+    let plain = || Buffer::from_text("main.txt", "text\n");
+    assert_eq!(
+        marks(plain(), false),
+        Some(vec![(0, AT_WAITING), (0, AT_DONE)])
+    );
+    assert_eq!(marks(locked(), true), Some(vec![]));
 }

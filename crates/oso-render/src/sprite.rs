@@ -1,6 +1,7 @@
 //! Marks drawn as images (ADR 0231, step 2): the SVGs oso draws some one-cell marks with in
-//! place of their characters, such as `*Spaces*`' state marks and spinner and a fold's
-//! placeholder, which characters a view draws so, and their coverage at a size.
+//! place of their characters, such as `*Spaces*`' state marks and spinner, a fold's
+//! placeholder and a read-only buffer's lock, which characters a view draws so, and their
+//! coverage at a size.
 //!
 //! Must not depend on: anything else in this crate; it knows SVGs, characters and pixels.
 //!
@@ -46,6 +47,8 @@ pub enum Sprite {
     Spinner(u8),
     /// `▼`: a fold's placeholder (ADR 0229).
     Placeholder,
+    /// `%`: a read-only buffer, in a header's pill (ADR 0300).
+    Lock,
 }
 
 /// The spinner's frames as characters, in order (ADR 0131, Q12): each draws as
@@ -53,7 +56,7 @@ pub enum Sprite {
 pub(crate) const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 /// Each mark's SVG, by [`Sprite::source`]: Lucide's icon of the name.
-const SOURCES: [&[u8]; 10] = [
+const SOURCES: [&[u8]; 11] = [
     include_bytes!("sprite/lucide/chevron-down.svg"),
     include_bytes!("sprite/lucide/chevron-right.svg"),
     include_bytes!("sprite/lucide/triangle-alert.svg"),
@@ -64,6 +67,7 @@ const SOURCES: [&[u8]; 10] = [
     include_bytes!("sprite/lucide/coffee.svg"),
     include_bytes!("sprite/lucide/circle-stop.svg"),
     include_bytes!("sprite/lucide/loader-circle.svg"),
+    include_bytes!("sprite/lucide/lock.svg"),
 ];
 
 impl Sprite {
@@ -80,6 +84,7 @@ impl Sprite {
             '●' => Self::Done,
             '○' => Self::Idle,
             '■' => Self::Stopped,
+            '%' => Self::Lock,
             _ => {
                 let frame = SPINNER.iter().position(|&frame| frame == c)?;
                 Self::Spinner(u8::try_from(frame).ok()?)
@@ -105,13 +110,18 @@ impl Sprite {
             Self::Idle => 7,
             Self::Stopped => 8,
             Self::Spinner(_) => 9,
+            Self::Lock => 10,
         }
     }
 
     /// Whether it may spill into a plain space after it, larger (ADR 0231): a state mark or the
-    /// spinner may; a fold's chevron and placeholder keep their cell.
+    /// spinner may; a fold's chevron and placeholder, and the lock, which a name follows in its
+    /// pill, keep their cell.
     pub(crate) fn spills(self) -> bool {
-        !matches!(self, Self::FoldOpen | Self::FoldClosed | Self::Placeholder)
+        !matches!(
+            self,
+            Self::FoldOpen | Self::FoldClosed | Self::Placeholder | Self::Lock
+        )
     }
 
     /// How far its SVG is turned, clockwise, in degrees.
@@ -356,6 +366,7 @@ mod tests {
             Sprite::Idle,
             Sprite::Stopped,
             Sprite::Placeholder,
+            Sprite::Lock,
         ];
         all.extend((0..SPINNER.len() as u8).map(Sprite::Spinner));
         all
@@ -455,6 +466,9 @@ mod tests {
         assert_eq!(Sprite::of('⠋'), Some(Sprite::Spinner(0)));
         assert_eq!(Sprite::of('⠏'), Some(Sprite::Spinner(9)));
         assert_eq!(Sprite::of('a'), None);
+        // A read-only pill's `%` is a lock, and keeps its cell: its name follows.
+        assert_eq!(Sprite::of('%'), Some(Sprite::Lock));
+        assert!(!Sprite::Lock.spills() && Sprite::Review.spills());
         // `▼` is a placeholder's, not a row's.
         assert_eq!(Sprite::of('▼'), None);
         assert_eq!(Sprite::of_placeholder('▼'), Some(Sprite::Placeholder));
