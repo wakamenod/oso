@@ -162,6 +162,12 @@ impl Window {
         self.0.child_input()
     }
 
+    /// When the wheel last scrolled over a page's view, which tells oso nothing (ADR 0313).
+    #[cfg(all(feature = "browser", target_arch = "aarch64"))]
+    pub(super) fn child_wheeled(&self) -> Option<std::time::Instant> {
+        self.0.child_wheeled()
+    }
+
     /// Sets up the renderer for this window, `width` x `height` pixels, drawing text
     /// with `text_system`, and a scaled line's with `scaled` (ADR 0246).
     pub(super) fn start_renderer(

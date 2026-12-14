@@ -20,12 +20,19 @@
 //! - **Again** while hidden, when oso changed the page under the float: a find's marks and
 //!   scroll ("Find in a page") show in a snapshot taken after each of its answers.
 //! - **Kept** only while a window shows the page: a page shown nowhere, or closed, drops it.
+//! - **Warm** (ADR 0313, L4): a page shown, its view not hidden, is snapshot once it has been
+//!   still for [`IDLE`] after a change oso can see: a load's end, the person's key, click or
+//!   wheel on it, a scroll or edit by oso's command, an agent's act, or a new size. A float that covers a page whose snapshot is warm, nothing
+//!   changed since it was asked, hides the view at once over it, with no wait and no
+//!   background; a fresh one is still asked, for what the page changed on its own, and
+//!   replaces it when it comes.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use oso_browser::PageId;
 use oso_browser::devtools::{CaptureFormat, MAX_ANSWER, Request, screenshot_image};
+use oso_browser::{Cef, PageId};
+use oso_core::buffer::BufferId;
 use oso_core::window::WindowId;
 use oso_platform::image::Rgba;
 use oso_render::PaneImage;
@@ -48,6 +55,9 @@ const QUALITY: u8 = 90;
 /// The largest side a snapshot may have, past which it is not decoded.
 const LARGEST: u32 = 16_384;
 
+/// How long a page is still, after a change, before its snapshot is warmed (ADR 0313).
+const IDLE: Duration = Duration::from_secs(1);
+
 /// A page's snapshot, and whether its view is hidden for it.
 #[derive(Default)]
 pub(super) struct Shot {
@@ -67,6 +77,15 @@ pub(super) struct Shot {
     /// The page changed under the float, as a find marks and scrolls it: the snapshot is taken
     /// again while the view is hidden.
     again: bool,
+    /// When oso last saw the page change: a load ended, the person's input reached it, or its
+    /// view took another size.
+    touched: Option<Instant>,
+    /// The view's size, as the last frame had it.
+    size: Option<[u32; 2]>,
+    /// When the last snapshot was asked for, and the view's size then.
+    last_asked: Option<(Instant, [u32; 2])>,
+    /// When the snapshot in `image` was asked for, and the view's size then.
+    taken: Option<(Instant, [u32; 2])>,
 }
 
 impl Shot {
@@ -81,9 +100,56 @@ impl Shot {
         *self = Self::default();
     }
 
-    /// A load of the page ended: a snapshot shown elsewhere is taken again.
+    /// A load of the page ended: a snapshot shown elsewhere is taken again, and a warm one
+    /// once the page is still.
     pub(super) fn loaded(&mut self) {
         self.stale = true;
+        self.touch();
+    }
+
+    /// The person's input reached the page, or oso changed it: the warm snapshot is old.
+    pub(super) fn touch(&mut self) {
+        self.touched = Some(Instant::now());
+    }
+
+    /// Whether the snapshot shows the page as it is, as far as oso can see: asked for after
+    /// the last change, `wheeled` too, at the view's `size`.
+    fn is_warm(&self, size: [u32; 2], wheeled: Option<Instant>) -> bool {
+        self.image.is_some()
+            && self.taken.is_some_and(|(at, taken)| {
+                taken == size && after(at, self.touched) && after(at, wheeled)
+            })
+    }
+
+    /// When a warm snapshot is to be asked for, if one is: [`IDLE`] after the last change no
+    /// snapshot was asked after, while the view shows and none is awaited.
+    fn warms_at(&self, wheeled: Option<Instant>) -> Option<Instant> {
+        let changed = self.touched.max(wheeled)?;
+        let asked = self.last_asked.is_some_and(|(at, _)| at > changed);
+        (!asked && !self.hidden && !self.covered && self.asked.is_none()).then_some(changed + IDLE)
+    }
+
+    /// The frame shows the view at `size`: another size is a change.
+    fn sized(&mut self, size: [u32; 2]) {
+        if self.size != Some(size) {
+            self.size = Some(size);
+            self.touch();
+        }
+    }
+
+    /// Asks CEF for a snapshot of the page `id`, at the view's `size`; false if none can come.
+    fn ask(&mut self, cef: &Cef, id: PageId, size: [u32; 2]) -> bool {
+        let Some(asked) = cef.devtools(
+            id,
+            Request::Capture(CaptureFormat::Jpeg(QUALITY)),
+            MAX_ANSWER,
+        ) else {
+            return false;
+        };
+        let now = Instant::now();
+        self.asked = Some((asked, now));
+        self.last_asked = Some((now, size));
+        true
     }
 
     /// oso changed the page under a float covering it ("Find in a page"): the snapshot is
@@ -145,9 +211,10 @@ impl App {
     }
 
     /// After a frame: `covered` are the page windows a float covers part of. A page covered
-    /// is asked for a snapshot; one no longer covered shows its view again.
+    /// is asked for a snapshot, and its view hidden at once over a warm one; one no longer
+    /// covered shows its view again.
     pub(in crate::app) fn pages_covered(&mut self, covered: &[WindowId]) {
-        let now = Instant::now();
+        let wheeled = self.page_wheeled();
         let mut redraw = false;
         {
             let mut engine = self.browser.engine.borrow_mut();
@@ -156,27 +223,37 @@ impl App {
                 return;
             };
             for page in (engine.pages.iter_mut()).filter(|page| page.failure.is_none()) {
-                let (Some(id), Some(view), Some(window)) = (page.id, &page.view, page.window())
+                let (Some(id), Some(view), Some([_, _, width, height])) =
+                    (page.id, &page.view, page.frame())
                 else {
                     continue;
                 };
+                let Some(window) = page.window() else {
+                    continue;
+                };
+                let size = [width, height];
                 let elsewhere = (self.editor.windows())
                     .any(|other| other.buffer() == page.buffer && other.id() != window);
                 let shot = &mut page.shot;
+                shot.sized(size);
+                let was_covered = shot.covered;
                 shot.covered = covered.contains(&window);
+                // A float over a warm snapshot needs no wait (ADR 0313, L4).
+                if shot.covered && !was_covered && !shot.hidden && shot.is_warm(size, wheeled) {
+                    log::debug!("a float shows over the browser's page {id:?}'s warm snapshot");
+                    view.set_hidden(true);
+                    shot.hidden = true;
+                    // A fresh one still comes, for what the page changed on its own.
+                    shot.again = true;
+                    redraw = true;
+                }
                 shot.stale |= elsewhere && !shot.elsewhere;
                 shot.elsewhere = elsewhere;
                 let for_elsewhere = elsewhere && (shot.image.is_none() || shot.stale);
                 let fresh = !shot.hidden || shot.again;
                 if (shot.covered || for_elsewhere) && fresh && shot.asked.is_none() {
                     shot.again = false;
-                    if let Some(asked) = cef.devtools(
-                        id,
-                        Request::Capture(CaptureFormat::Jpeg(QUALITY)),
-                        MAX_ANSWER,
-                    ) {
-                        shot.asked = Some((asked, now));
-                    } else if shot.covered {
+                    if !shot.ask(cef, id, size) && shot.covered && !shot.hidden {
                         // No snapshot can come: the float shows over the background.
                         view.set_hidden(true);
                         shot.hidden = true;
@@ -244,7 +321,8 @@ impl App {
             else {
                 return;
             };
-            let waited = page.shot.asked.take().map(|(_, at)| at.elapsed());
+            let asked_at = page.shot.asked.take().map(|(_, at)| at);
+            let waited = asked_at.map(|at| at.elapsed());
             log::info!(
                 "the browser's page {:?} gave a snapshot of {} bytes {waited:?} after it was asked, read and decoded in {:?}",
                 decoded.page,
@@ -253,6 +331,7 @@ impl App {
             );
             if let Some(rgba) = decoded.image {
                 page.shot.stale = false;
+                page.shot.taken = (page.shot.last_asked).filter(|(at, _)| Some(*at) == asked_at);
                 page.shot.image = Some(PaneImage {
                     id: page.buffer.get(),
                     version: u64::from(decoded.id),
@@ -275,8 +354,10 @@ impl App {
     }
 
     /// Before the loop waits: a float that waited [`WAIT`] for its page's snapshot shows over
-    /// the page's background, and a snapshot awaited past [`GIVE_UP`] is no longer.
+    /// the page's background, a snapshot awaited past [`GIVE_UP`] is no longer, and a page
+    /// still for [`IDLE`] is asked for a warm one.
     pub(in crate::app) fn page_shots_due(&mut self) {
+        self.warm_page_shots();
         let mut redraw = false;
         {
             let mut engine = self.browser.engine.borrow_mut();
@@ -307,15 +388,86 @@ impl App {
 
     /// When [`App::page_shots_due`] has something to do next.
     pub(in crate::app) fn page_shots_deadline(&self) -> Option<Instant> {
+        let wheeled = self.page_wheeled();
         let engine = self.browser.engine.borrow();
-        (engine.pages.iter())
-            .filter_map(|page| {
-                let (_, at) = page.shot.asked?;
-                let waits = page.shot.covered && !page.shot.hidden;
-                Some(at + if waits { WAIT } else { GIVE_UP })
-            })
-            .min()
+        let awaited = (engine.pages.iter()).filter_map(|page| {
+            let (_, at) = page.shot.asked?;
+            let waits = page.shot.covered && !page.shot.hidden;
+            Some(at + if waits { WAIT } else { GIVE_UP })
+        });
+        let warms = (engine.pages.iter())
+            .filter(|page| warms(page))
+            .filter_map(|page| page.shot.warms_at(wheeled));
+        awaited.chain(warms).min()
     }
+
+    /// Asks each page still for [`IDLE`] since it last changed for a warm snapshot.
+    fn warm_page_shots(&mut self) {
+        let wheeled = self.page_wheeled();
+        let now = Instant::now();
+        let mut engine = self.browser.engine.borrow_mut();
+        let engine = &mut *engine;
+        let (Some(cef), true) = (&engine.cef, engine.ready) else {
+            return;
+        };
+        for page in (engine.pages.iter_mut()).filter(|page| warms(page)) {
+            let (Some(id), Some([_, _, width, height])) = (page.id, page.frame()) else {
+                continue;
+            };
+            if page.shot.warms_at(wheeled).is_some_and(|at| at <= now) {
+                log::debug!("the browser's page {id:?} is still: its snapshot is warmed");
+                page.shot.ask(cef, id, [width, height]);
+            }
+        }
+    }
+
+    /// The person's key, click or wheel came while the selected window shows a page: its warm
+    /// snapshot is old, and is taken again once the page is still.
+    pub(super) fn touch_selected_page(&self) {
+        let (window, buffer) = self.editor.current();
+        if !buffer.is_page() {
+            return;
+        }
+        let Ok(mut engine) = self.browser.engine.try_borrow_mut() else {
+            return;
+        };
+        let shown = (engine.pages.iter_mut())
+            .find(|page| page.buffer == window.buffer() && page.covers(window.id()));
+        if let Some(page) = shown {
+            page.shot.touch();
+        }
+    }
+
+    /// oso's own command scrolls `buffer`'s page or edits in it, or an agent acts on it: its
+    /// warm snapshot is old.
+    pub(super) fn touch_page(&self, buffer: BufferId) {
+        let Ok(mut engine) = self.browser.engine.try_borrow_mut() else {
+            return;
+        };
+        for page in (engine.pages.iter_mut()).filter(|page| page.buffer == buffer) {
+            page.shot.touch();
+        }
+    }
+
+    /// When the wheel last scrolled over a page's view, which tells oso nothing.
+    fn page_wheeled(&self) -> Option<Instant> {
+        (self.view.as_ref()).and_then(|view| view.window.child_wheeled())
+    }
+}
+
+/// Whether `page`'s snapshot is kept warm: its view shows, in a window, while it is not
+/// loading, which ends with a change anyway, and has not failed, which hides it.
+fn warms(page: &super::pages::Page) -> bool {
+    page.view.is_some()
+        && page.window().is_some()
+        && !page.gone
+        && page.loading.is_none()
+        && page.failure.is_none()
+}
+
+/// After `changed`, if anything changed: whether `at` came after it.
+fn after(at: Instant, changed: Option<Instant>) -> bool {
+    changed.is_none_or(|changed| at > changed)
 }
 
 /// Reads and decodes `answer` on a thread of its own, at most `bounds` pixels, and tells the
@@ -342,5 +494,82 @@ fn decode(waker: &Waker, page: PageId, id: u32, answer: Vec<u8>, (width, height)
         });
     if let Err(error) = spawned {
         log::warn!("no thread to decode a page's snapshot: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    use oso_render::PaneImage;
+
+    use super::{IDLE, Shot};
+
+    const SIZE: [u32; 2] = [800, 600];
+
+    /// A shot whose snapshot was asked for at `asked`, at [`SIZE`], and came.
+    fn taken_at(asked: Instant) -> Shot {
+        Shot {
+            image: Some(PaneImage {
+                id: 1,
+                version: 1,
+                keep: false,
+                width: 1,
+                height: 1,
+                pixels: Arc::from(vec![0; 4]),
+            }),
+            last_asked: Some((asked, SIZE)),
+            taken: Some((asked, SIZE)),
+            size: Some(SIZE),
+            ..Shot::default()
+        }
+    }
+
+    #[test]
+    fn a_snapshot_is_warm_until_the_page_changes_or_takes_another_size() {
+        let now = Instant::now();
+        let mut shot = taken_at(now);
+        shot.touched = now.checked_sub(Duration::from_secs(2));
+        assert!(shot.is_warm(SIZE, None));
+        // The wheel over a page, a key or click on it, or a load's end, after it was asked.
+        assert!(!shot.is_warm(SIZE, Some(now + Duration::from_millis(1))));
+        assert!(!shot.is_warm([801, 600], None));
+        shot.touched = Some(now + Duration::from_millis(1));
+        assert!(!shot.is_warm(SIZE, None));
+        assert!(!Shot::default().is_warm(SIZE, None));
+    }
+
+    #[test]
+    fn a_page_still_for_a_second_after_a_change_is_asked_once_for_a_warm_snapshot() {
+        let now = Instant::now();
+        let mut shot = Shot::default();
+        // Nothing changed that oso saw: nothing to warm.
+        assert_eq!(shot.warms_at(None), None);
+        shot.touched = Some(now);
+        assert_eq!(shot.warms_at(None), Some(now + IDLE));
+        // Asked after the change: not again, until the next change.
+        shot.last_asked = Some((now + IDLE, SIZE));
+        assert_eq!(shot.warms_at(None), None);
+        let wheeled = now + IDLE + Duration::from_millis(5);
+        assert_eq!(shot.warms_at(Some(wheeled)), Some(wheeled + IDLE));
+        // Not while a float covers the view, or a snapshot is awaited.
+        shot.covered = true;
+        assert_eq!(shot.warms_at(Some(wheeled)), None);
+        shot.covered = false;
+        shot.asked = Some((1, now));
+        assert_eq!(shot.warms_at(Some(wheeled)), None);
+    }
+
+    #[test]
+    fn another_size_is_a_change() {
+        let mut shot = Shot::default();
+        shot.sized(SIZE);
+        let first = shot.touched;
+        assert!(first.is_some());
+        shot.sized(SIZE);
+        assert_eq!(shot.touched, first);
+        shot.sized([400, 600]);
+        assert!(shot.touched >= first);
     }
 }

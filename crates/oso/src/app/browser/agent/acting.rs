@@ -142,6 +142,10 @@ impl App {
     ) {
         match self.agent_act_start(connection, page, act, reference) {
             Ok((id, buffer, act, context)) => {
+                // An act but a screenshot changes the page (ADR 0313, L4).
+                if !matches!(act, Act::Shot) {
+                    self.touch_page(buffer);
+                }
                 let lent = self.lent_buffer(id).is_some();
                 let first = context.map(|_| after_world(&act));
                 let before = self.agent_page_address(buffer);
