@@ -86,6 +86,9 @@ impl Editor {
         if !self.prompts.is_empty() {
             return Err(tree);
         }
+        // Made while every window in the frame shows a buffer that exists, as making a buffer
+        // looks at the selected one's.
+        let again = self.panes_again(&tree);
         // Its layouts go with it, a run of undos ended (ADR 0280).
         self.settle_layouts();
         self.isearch_exit();
@@ -141,7 +144,7 @@ impl Editor {
         let moved: Vec<usize> = back
             .iter()
             .copied()
-            .filter(|&index| self.settle_buffer(index))
+            .filter(|&index| self.settle_buffer(index, &again))
             .collect();
         for index in moved {
             let buffer = self.windows[index].buffer();
@@ -228,13 +231,19 @@ impl Editor {
     /// Moves the window at `index`, just put back, off a buffer killed while it was out, as a
     /// kill moves a window: to the user's buffer it showed before, or the most recent other one
     /// it may fall back to (ADR 0171), or `*scratch*`; or, off a review's files pane dropped
-    /// while it was out, to the pane made again (ADR 0122). Forgets its places in killed
-    /// buffers. Returns whether it moved to another buffer than a pane's.
-    pub(in crate::editor) fn settle_buffer(&mut self, index: usize) -> bool {
+    /// while it was out, to the pane made again (ADR 0122), as `again` pairs a buffer dropped
+    /// with the pane [`Editor::panes_again`] made for it. Forgets its places in killed buffers.
+    /// Returns whether it moved to another buffer than a pane's.
+    pub(in crate::editor) fn settle_buffer(
+        &mut self,
+        index: usize,
+        again: &[(BufferId, BufferId)],
+    ) -> bool {
         let shown = self.windows[index].buffer();
         let dead = self.buffer(shown).is_none();
-        // A review's files pane, dropped as no window in the frame showed it, shows again.
-        let pane = dead.then(|| self.review_files_again(shown)).flatten();
+        let pane = (again.iter())
+            .find(|(dropped, _)| dead && *dropped == shown)
+            .map(|(_, pane)| *pane);
         let back = (dead && pane.is_none()).then(|| self.kill_fallback(index, shown));
         let back = back
             .map(|back| back.unwrap_or_else(|| self.scratch()))
@@ -258,6 +267,23 @@ impl Editor {
             window.set_scroll(place.scroll);
         }
         dead && pane.is_none()
+    }
+
+    /// The panes made again for the windows of `tree`, about to come in, that show a review's
+    /// pane dropped while it was out, each paired with the buffer dropped. Made before it comes
+    /// in, as making a buffer looks at the buffer the selected window shows, which must exist.
+    fn panes_again(&mut self, tree: &WindowTree) -> Vec<(BufferId, BufferId)> {
+        let mut again: Vec<(BufferId, BufferId)> = Vec::new();
+        for window in &tree.windows {
+            let dropped = window.buffer();
+            if self.buffer(dropped).is_some() || again.iter().any(|(gone, _)| *gone == dropped) {
+                continue;
+            }
+            if let Some(pane) = self.review_files_again(dropped) {
+                again.push((dropped, pane));
+            }
+        }
+        again
     }
 
     /// Clips the cursors and the view of the window at `index`, just put back, to the text as
