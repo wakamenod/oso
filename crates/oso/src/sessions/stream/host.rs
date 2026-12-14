@@ -75,28 +75,6 @@ const REAP_POLL: Duration = Duration::from_millis(200);
 /// environment names.
 const HOST_INHERITS: [&str; 1] = ["XDG_RUNTIME_DIR"];
 
-/// Whether this oso attaches at its start the hosts an earlier one left (step 4b): a dev build
-/// on macOS, while `OSO_DEV_SESSION_HOST` is `1`. Nothing is read from disk to say so.
-pub fn may_attach() -> bool {
-    cfg!(all(feature = "dev", target_os = "macos"))
-        && std::env::var_os("OSO_DEV_SESSION_HOST").is_some_and(|on| on == "1")
-}
-
-/// The host to start sessions through, if any: in a dev build on macOS, while
-/// `OSO_DEV_SESSION_HOST` is `1`, the host beside oso's executable.
-pub fn wanted() -> Option<Executable> {
-    #[cfg(all(feature = "dev", target_os = "macos"))]
-    if std::env::var_os("OSO_DEV_SESSION_HOST").is_some_and(|on| on == "1") {
-        let oso = std::env::current_exe().ok()?.canonicalize().ok()?;
-        let host = oso.with_file_name("oso-session-host");
-        std::fs::metadata(&host)
-            .ok()
-            .filter(std::fs::Metadata::is_file)?;
-        return Executable::absolute(host).ok();
-    }
-    None
-}
-
 /// What `claude` is started with, as oso would spawn it.
 pub struct ClaudeStart<'a> {
     pub program: &'a Executable,
@@ -596,6 +574,9 @@ impl Drop for Input {
 }
 
 pub mod found;
+mod switch;
+
+pub use switch::{may_attach, wanted};
 mod replay;
 #[cfg(test)]
 mod tests;
