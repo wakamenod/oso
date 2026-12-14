@@ -127,6 +127,9 @@ fn a_requests_line_answers_its_call_pages_the_transcript_and_types_nothing() {
             NativeAction::Transcript,
         ]
     );
+    // `C-c C-j` goes to what waits, a call's questions' float, as from the transcript.
+    send(&mut d, &mut editor, "C-c C-j");
+    assert_eq!(actions(&mut editor), [NativeAction::Request]);
     // Any argument asks to allow it unread, and pages by its count.
     send(&mut d, &mut editor, "C-u y M-1 y C-u 3 SPC");
     assert_eq!(
