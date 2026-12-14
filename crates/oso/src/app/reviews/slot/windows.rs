@@ -269,11 +269,18 @@ pub(super) fn shows_review(editor: &Editor, id: WindowId) -> bool {
         && (editor.window_by_id(id)).is_some_and(|window| owner(editor, window.buffer()).is_some())
 }
 
-/// Whether window `id` is one of the frame's tree, laid out with room: not the side window.
+/// Whether window `id` is one of the frame's tree, laid out with room ([`of_tree`]).
 pub(super) fn in_tree(editor: &Editor, id: WindowId) -> bool {
-    Some(id) != editor.side_window()
+    of_tree(editor, id)
         && (editor.frame().windows().iter())
             .any(|(window, regions)| *window == id && tiled_with_room(editor, *window, regions))
+}
+
+/// Whether the frame's window `id` is the tree's: neither the side window at its left (ADR
+/// 0121) nor one of the browser area's at its right (ADR 0234), which the frame lists beside
+/// the tree's but whose columns no window of the tree can take.
+pub(super) fn of_tree(editor: &Editor, id: WindowId) -> bool {
+    Some(id) != editor.side_window() && !editor.in_area(id)
 }
 
 /// Whether `window`, laid out at `regions`, is a tiled window with room for a status row: not
@@ -309,16 +316,15 @@ pub(super) fn fit_slot_to(editor: &mut Editor, slot: WindowId, permille: Option<
     editor.select_window(selected);
 }
 
-/// The columns of the row the window `slot` is in, from the left edge of the windows beside it
-/// to the right edge, and the columns it takes itself.
+/// The columns of the row the window `slot` is in, from the left edge of the tree's windows
+/// beside it to the right edge, and the columns it takes itself.
 fn row_of(editor: &Editor, slot: WindowId) -> Option<((usize, usize), usize)> {
-    let side = editor.side_window();
     let windows = editor.frame().windows();
     let regions = (windows.iter()).find_map(|(id, r)| (*id == slot).then_some(r))?;
     let (top, bottom) = rows(regions);
     let (mut left, mut right) = span(regions);
     let own = right - left;
-    for (id, other) in windows.iter().filter(|(id, _)| Some(*id) != side) {
+    for (id, other) in windows.iter().filter(|(id, _)| of_tree(editor, *id)) {
         let (other_top, other_bottom) = rows(other);
         if other_top < bottom && top < other_bottom && tiled_with_room(editor, *id, other) {
             let (start, end) = span(other);
