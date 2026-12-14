@@ -4,7 +4,8 @@
 //! secrets beside the selected window keeps screenshots refused, with secure input following
 //! the selected window. The wheel scrolls the window under the pointer and selects none. A
 //! click on a window's text selects it and moves point to the cell (ADR 0183); on its gutter,
-//! it only selects it.
+//! it only selects it. A drag in the gap between two cards moves their edge, by whole columns,
+//! and selects neither (ADR 0298).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The tree, the
 //! commands and what each window draws have their own tests in oso-core, the dispatcher's
@@ -396,4 +397,74 @@ fn a_drag_selects_the_region_from_the_press_and_m_w_copies_it() {
     let state = app.state();
     assert_eq!(windows(&state)[0]["mark_active"], false);
     assert_eq!(cursor(&windows(&state)[0]), 21);
+}
+
+/// The pixel along x in the middle of the gap between the left window's cells and the right
+/// one's, on row `y`: each window's cells are on a grid of its own (ADR 0298), and the state
+/// gives the selected one's, so `C-x o` selects each in turn.
+fn gap_between(app: &mut App) -> (f64, f64, f64) {
+    let right = window_px(&app.state());
+    app.send_keys("C-x o");
+    let state = app.state();
+    let left = window_px(&state);
+    app.send_keys("C-x o");
+    let cell = state["grid"]["cell"][0].as_f64().expect("a cell's width");
+    let x = (f64::from(left.0.end) + f64::from(right.0.start)) / 2.0;
+    let y = f64::from(left.1.start + left.1.end) / 2.0;
+    (x, y, cell)
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_drag_in_the_gap_moves_the_edge_between_two_windows_and_selects_neither() {
+    let scratch = Scratch::new("windows-gap-drag");
+    let file = scratch.write("notes.md", b"agenda\nbudget\n");
+    let mut app = App::start(Some(&file), scratch.path());
+    app.visual_aids_off();
+    app.wait_until_ready();
+    app.send_keys("C-x 3");
+    let state = app.state();
+    let (left, right) = (columns(&windows(&state)[0]), columns(&windows(&state)[1]));
+    let (x, y, cell) = gap_between(&mut app);
+
+    // Three cells and a little to the right: three columns go from the right window to the
+    // left one, whose edge alone moved, and the right window stays selected.
+    let at = |x: f64| json!({ "x": x, "y": y });
+    app.call("mouse", Some(json!({ "press": "left", "at": at(x) })));
+    app.call(
+        "mouse",
+        Some(json!({ "move": true, "at": at(x + 3.3 * cell) })),
+    );
+    app.call(
+        "mouse",
+        Some(json!({ "release": "left", "at": at(x + 3.3 * cell) })),
+    );
+    let state = app.state();
+    let split = windows(&state);
+    assert_eq!(
+        (columns(&split[0]), columns(&split[1])),
+        (left + 3, right - 3)
+    );
+    assert_eq!(
+        split[1]["selected"], true,
+        "a drag in the gap selects no window"
+    );
+
+    // And back past where it started: the left window gives two.
+    let (x, y, cell) = gap_between(&mut app);
+    let at = |x: f64| json!({ "x": x, "y": y });
+    app.call("mouse", Some(json!({ "press": "left", "at": at(x) })));
+    app.call(
+        "mouse",
+        Some(json!({ "move": true, "at": at(x - 5.0 * cell) })),
+    );
+    app.call(
+        "mouse",
+        Some(json!({ "release": "left", "at": at(x - 5.0 * cell) })),
+    );
+    let split = windows(&app.state()).to_vec();
+    assert_eq!(
+        (columns(&split[0]), columns(&split[1])),
+        (left - 2, right + 2)
+    );
 }

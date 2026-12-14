@@ -7,8 +7,8 @@
 
 use super::splits::px::{Px, px_of, window_in};
 use super::{
-    AREA_LEAST, AreaColumns, CellRect, FrameLayout, FrameSize, Hit, MARGIN, Part, PixelGrid,
-    SIDE_LEAST, SideColumns, Splits, Way, WindowRegions,
+    AREA_LEAST, AreaColumns, CellRect, FrameLayout, FrameSize, MARGIN, Part, PixelGrid, SIDE_LEAST,
+    SideColumns, Splits, Way, WindowRegions,
 };
 use crate::window::WindowId;
 
@@ -337,22 +337,20 @@ impl FrameLayout {
         ))
     }
 
-    /// The window and part of it the physical pixel at `x` and `y` is in, as
-    /// [`FrameLayout::hit`] has a cell's: under cards a pixel in the gap after a card hits that
-    /// window's [`Part::Divider`], at its right or under it (ADR 0298).
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "a drag in a gap resizes by it, a follow-up to 0298 PR 3"
-        )
-    )]
-    pub(crate) fn hit_at(&self, x: f64, y: f64) -> Option<Hit> {
-        let grid = PixelGrid::new(self.cell_width as f32, self.cell_height as f32);
-        if let Some((row, column)) = self.cell_at(grid, x, y) {
-            return self.hit(row, column);
+    /// The window whose edge a drag from the physical pixel at `x` and `y` moves, on the host's
+    /// `grid`, and the way it moves it (ADR 0298): under cards, a pixel in the gap after a card
+    /// is that window's, [`Way::Across`] at its right and [`Way::Down`] under it; without them,
+    /// a divider's column is its window's, across. None anywhere else: a cell, a padding or the
+    /// frame's margin before the first card.
+    pub fn gap_at(&self, grid: PixelGrid, x: f64, y: f64) -> Option<(WindowId, Way)> {
+        let Some(cards) = self.cards() else {
+            let (row, column) = self.cell_at(grid, x, y)?;
+            let hit = self.hit(row, column)?;
+            return (hit.part == Part::Divider).then_some((hit.window, Way::Across));
+        };
+        if self.cell_at(grid, x, y).is_some() {
+            return None;
         }
-        let cards = self.cards()?;
         let tiled = (self.windows.iter())
             .filter(|(id, regions)| regions.has_cells() && !self.is_docked(*id))
             .map(|(id, regions)| (*id, self.card_box(regions, cards.padding)));
@@ -374,7 +372,8 @@ impl FrameLayout {
             };
             (if across { x } else { y }) - end <= gap
         };
-        let window = [true, false].into_iter().find_map(|across| {
+        [true, false].into_iter().find_map(|across| {
+            let way = if across { Way::Across } else { Way::Down };
             tiled
                 .clone()
                 .filter(|card| before(card, across) && near(card, across))
@@ -388,10 +387,7 @@ impl FrameLayout {
                     };
                     distance(a).total_cmp(&distance(b))
                 })
-        })?;
-        Some(Hit {
-            window: window.0,
-            part: Part::Divider,
+                .map(|(window, _)| (window, way))
         })
     }
 

@@ -56,6 +56,9 @@ What oso does today:
     region, ADR 0072). While oso's window is unfocused every edge is inactive.
 - **The divider column goes:** side by side windows are parted by the gap, and each regains its
   column. A drag in a gap resizes as a drag on a divider did, now between stacked windows too.
+  - Note (the author, 2026-12-14, through the orchestrator): a drag moves only the edge it
+    started on, between that window and the one after it, unlike `C-x }`, which takes from
+    windows further away.
 
 ### Pixel gaps (Q1)
 

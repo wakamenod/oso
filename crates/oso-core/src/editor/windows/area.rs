@@ -428,6 +428,21 @@ impl Editor {
         self.lay_out(self.frame.size());
     }
 
+    /// Moves the edge after `id` among the browser area's windows along `way` by `cells`, as
+    /// [`Editor::move_split`] does in the tree's (ADR 0298). Returns how many cells it moved.
+    pub(in crate::editor) fn move_area_edge(
+        &mut self,
+        id: WindowId,
+        way: Way,
+        cells: isize,
+    ) -> isize {
+        self.set_split_gutter();
+        let Some(stack) = &mut self.area.stack else {
+            return 0;
+        };
+        stack.splits.move_edge(id, way, cells, &self.frame)
+    }
+
     /// Makes the selected window of the browser area `cells` taller, or shorter when
     /// negative, among the area's own. With [`Way::Across`], as many columns wider or narrower
     /// among the area's columns while it is in one, as Emacs resizes a window inside its
