@@ -388,6 +388,12 @@ impl Stream {
         self.process.hosted()
     }
 
+    /// Keeps `blob` in the process's host for the next oso (`carry::host_blob`), in place of
+    /// what it held; nothing without a host (ADR 0312, step 4a).
+    pub fn keep_in_host(&self, blob: Vec<u8>) {
+        self.process.keep_in_host(blob);
+    }
+
     /// The process's id, until it is reaped, or, carried, has gone.
     pub fn pid(&self) -> Option<u32> {
         (!self.reaped.load(Ordering::Acquire)).then(|| self.process.id())

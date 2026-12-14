@@ -58,6 +58,7 @@ pub mod fds;
 mod format;
 pub mod going;
 mod handed;
+pub mod host_blob;
 mod internal;
 mod layout;
 mod op;

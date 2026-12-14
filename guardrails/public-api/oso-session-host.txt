@@ -1,4 +1,20 @@
 pub mod oso_session_host
+pub mod oso_session_host::attach
+pub enum oso_session_host::attach::NotAttached
+pub oso_session_host::attach::NotAttached::Malformed
+pub oso_session_host::attach::NotAttached::Refused(oso_session_host::wire::Refusal)
+pub oso_session_host::attach::NotAttached::Unproven
+pub oso_session_host::attach::NotAttached::Unreachable(std::io::error::Error)
+impl core::fmt::Debug for oso_session_host::attach::NotAttached
+pub fn oso_session_host::attach::NotAttached::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_session_host::attach::Attached
+pub oso_session_host::attach::Attached::connection: oso_platform::control::unix::ControlStream
+pub oso_session_host::attach::Attached::hello: oso_session_host::wire::Hello
+pub oso_session_host::attach::Attached::pid: u32
+impl core::fmt::Debug for oso_session_host::attach::Attached
+pub fn oso_session_host::attach::Attached::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn oso_session_host::attach::attach(u32, oso_session_host::wire::Attach, &std::path::Path) -> core::result::Result<oso_session_host::attach::Attached, oso_session_host::attach::NotAttached>
+pub fn oso_session_host::attach::hosts() -> std::io::error::Result<alloc::vec::Vec<u32>>
 pub mod oso_session_host::limits
 pub const oso_session_host::limits::KEPT_STDERR: usize
 pub const oso_session_host::limits::LOG_BOUND: usize

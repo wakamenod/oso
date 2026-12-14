@@ -179,7 +179,7 @@ impl ControlDir {
             return Ok((pid, ControlStream::verified(stream)?));
         }
         let mut live = Vec::new();
-        for pid in self.socket_pids(socket)? {
+        for pid in self.pids(socket)? {
             if let Ok(stream) = UnixStream::connect(self.path.join(socket.file_name(pid))) {
                 live.push((pid, stream));
             }
@@ -233,8 +233,14 @@ impl ControlDir {
         Ok(path)
     }
 
-    /// The process IDs of the directory's sockets of this kind, in ascending order.
-    fn socket_pids(&self, socket: Socket) -> io::Result<Vec<u32>> {
+    /// The process IDs of the directory's sockets of this kind, in ascending order, whether or
+    /// not each listens still: a native session's host's, for oso to look for its hosts
+    /// (ADR 0312, step 4).
+    ///
+    /// # Errors
+    ///
+    /// If the directory cannot be read.
+    pub fn pids(&self, socket: Socket) -> io::Result<Vec<u32>> {
         let mut pids: Vec<u32> = self
             .file_names()?
             .iter()
@@ -999,6 +1005,21 @@ mod tests {
         names.sort();
         assert_eq!(names, ["9-agent.sock", "9-notes"]);
         drop(live);
+    }
+
+    /// The hosts' process IDs, for oso to look for them (ADR 0312, step 4): of their kind
+    /// alone, in order, a socket that no longer listens too.
+    #[test]
+    fn the_pids_of_one_kind_of_socket_are_listed_in_order() {
+        let scratch = Scratch::new();
+        let dir = ControlDir::at(scratch.join("c")).unwrap();
+        let _live = UnixListener::bind(dir.path().join("12-host.sock")).unwrap();
+        drop(UnixListener::bind(dir.path().join("9-host.sock")).unwrap());
+        let _agent = UnixListener::bind(dir.path().join("10-agent.sock")).unwrap();
+        fs::write(dir.path().join("11-host.png"), b"").unwrap();
+        assert_eq!(dir.pids(Socket::Host).unwrap(), [9, 12]);
+        assert_eq!(dir.pids(Socket::Agent).unwrap(), [10]);
+        assert!(dir.pids(Socket::Session).unwrap().is_empty());
     }
 
     /// A session's host cannot remove its own socket: its sandbox writes nothing (ADR 0312).

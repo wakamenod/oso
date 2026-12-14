@@ -172,6 +172,50 @@ fn lines_are_acked_once_handed_on_and_kept_ones_pinned() {
     assert!(frames.contains(&ToHost::Unpin(1)), "{frames:?}");
 }
 
+/// The log's floor is the line that wrote a turn's first message: not `initialize`, not a
+/// message sent while the turn runs, and again once a result ended it (ADR 0312, step 4a).
+#[test]
+fn the_floor_is_each_turns_first_message() {
+    let mut played = played(None);
+    let _initialize = frame(&mut played.host);
+    let message = |text: &str| crate::sessions::native::wire::user_message(text);
+    line(
+        &mut played.host,
+        1,
+        Kind::In,
+        r#"{"type":"control_request"}"#,
+    );
+    line(&mut played.host, 2, Kind::In, message("first").trim_end());
+    line(
+        &mut played.host,
+        3,
+        Kind::In,
+        message("while it runs").trim_end(),
+    );
+    line(
+        &mut played.host,
+        4,
+        Kind::Out,
+        r#"{"type":"result","subtype":"success"}"#,
+    );
+    line(&mut played.host, 5, Kind::In, message("next").trim_end());
+    let frames = frames_until(&mut played.host, |frame| *frame == ToHost::Ack(5));
+    let floors: Vec<&ToHost> = (frames.iter())
+        .filter(|frame| matches!(frame, ToHost::Floor(_)))
+        .collect();
+    assert_eq!(floors, [&ToHost::Floor(2), &ToHost::Floor(5)], "{frames:?}");
+}
+
+/// What the app says of the session goes to its host as the blob, in place of the last.
+#[test]
+fn the_blob_is_kept_in_the_host() {
+    let mut played = played(None);
+    let _initialize = frame(&mut played.host);
+    played.stream.keep_in_host(b"later".to_vec());
+    let frames = frames_until(&mut played.host, |frame| matches!(frame, ToHost::Blob(_)));
+    assert_eq!(frames.last(), Some(&ToHost::Blob(b"later".to_vec())));
+}
+
 /// An interrupt reaches `claude` alone, a stop closes its input and signals its group, the two
 /// in either order, as with a pipe; its end comes with its code, and is acked once handed on.
 #[test]
@@ -283,7 +327,18 @@ fn start_for<'a>(program: &'a Executable, state_dir: &'a std::path::Path) -> Cla
         set: &[],
         session: "s",
         state_dir,
+        blob: b"blob",
     }
+}
+
+/// The start carries the blob, for the next oso (ADR 0312, step 4a).
+#[test]
+fn the_start_carries_the_blob() {
+    let scratch = scratch();
+    let cat = Executable::absolute("/bin/cat").unwrap();
+    let spec = super::spec(&start_for(&cat, &scratch)).unwrap();
+    assert_eq!(spec.blob, b"blob");
+    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// What is not a host, or ends before its hello, starts nothing: the session starts as

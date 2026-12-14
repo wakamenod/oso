@@ -86,6 +86,24 @@ impl App {
         }
     }
 
+    /// Adds a row of oso's saying `text` to native session `key`'s transcript, and asks for a
+    /// frame when the row is in sight.
+    pub(super) fn native_note_row(&mut self, key: SessionKey, text: &str) {
+        // After its earlier turns, while they are read (step 5).
+        if self.native_note_waits(key, text) {
+            return;
+        }
+        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
+            return;
+        };
+        let change = native.rows.note(text);
+        let buffer = native.buffer;
+        draw(&mut self.editor, native, [change]);
+        if (self.editor.windows()).any(|window| window.buffer() == buffer) {
+            self.request_redraw();
+        }
+    }
+
     /// Whether native session `key` waits for its earlier turns: then `text`, a note of oso's,
     /// waits with them.
     pub(super) fn native_note_waits(&mut self, key: SessionKey, text: &str) -> bool {

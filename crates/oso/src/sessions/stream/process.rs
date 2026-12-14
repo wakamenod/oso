@@ -54,6 +54,16 @@ impl Process {
         return false;
     }
 
+    /// Keeps `blob` in its host for the next oso, if a host runs it (ADR 0312, step 4a).
+    pub(super) fn keep_in_host(&self, blob: Vec<u8>) {
+        #[cfg(unix)]
+        if let Self::Hosted(hosted) = self {
+            hosted.keep(blob);
+        }
+        #[cfg(not(unix))]
+        let _ = blob;
+    }
+
     /// Interrupts the process alone with `SIGINT`.
     pub(super) fn interrupt(&self) {
         let _ = match self {

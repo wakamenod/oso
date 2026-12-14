@@ -4,6 +4,7 @@
 //! Must not depend on: `oso` or any crate but oso-platform. The host never parses the stream,
 //! writes a file, opens a network connection or starts a second process.
 //!
+//! - `attach`: oso's side of an attach: the hosts it finds, and the proof of one.
 //! - `limits`: the bounds both ends check.
 //! - `wire`: the frames oso and the host send each other, and their bytes.
 //! - `log`: the stream log, in memory.
@@ -11,6 +12,9 @@
 //! - `proof`: whether a peer may attach.
 //! - `serve`: the host's life, its threads and the one that decides.
 
+// oso attaches only on Unix, where hosts run.
+#[cfg(unix)]
+pub mod attach;
 pub mod limits;
 // Only the host keeps a log, and no host runs on Windows.
 #[cfg(any(unix, test))]

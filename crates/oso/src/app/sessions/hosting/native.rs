@@ -59,6 +59,7 @@ mod drawing;
 mod end;
 mod going;
 mod holds;
+mod host_blob;
 mod interrupting;
 mod keys;
 mod markdown;
@@ -422,6 +423,8 @@ impl App {
         // Its `initialize` may have been answered before its stream was here (part 3a).
         self.ask_usage(key, None);
         self.remote_settled(key, remote);
+        // Its host keeps the session's name and the rest the start did not know (ADR 0312).
+        self.keep_in_host(key);
         true
     }
 
@@ -483,24 +486,6 @@ impl App {
         }
     }
 
-    /// Adds a row of oso's saying `text` to native session `key`'s transcript, and asks for a
-    /// frame when the row is in sight.
-    fn native_note_row(&mut self, key: SessionKey, text: &str) {
-        // After its earlier turns, while they are read (step 5).
-        if self.native_note_waits(key, text) {
-            return;
-        }
-        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
-            return;
-        };
-        let change = native.rows.note(text);
-        let buffer = native.buffer;
-        draw(&mut self.editor, native, [change]);
-        if (self.editor.windows()).any(|window| window.buffer() == buffer) {
-            self.request_redraw();
-        }
-    }
-
     /// Folds `events` into session `key`'s rows, draws the rows that changed once each, and
     /// gives the worker what they say of its state.
     fn native_events(&mut self, key: SessionKey, events: Vec<Event>) {
@@ -514,6 +499,7 @@ impl App {
         let mut todo = false;
         let under_way = |native: &Native| (native.interrupt.interrupting(), native.mode.changing());
         let was_under_way = under_way(native);
+        let was_busy = native.composing.busy;
         let (mut noted, mut usage_id) = (false, None);
         let mut suggested = false;
         let (marked, mut stray) = (native.remote.mark(), None);
@@ -549,6 +535,7 @@ impl App {
         let noted = noted || was_under_way != under_way(native);
         let changed = draw(&mut self.editor, native, changes) || changed;
         let changed = self.draw_compacting(key) || changed;
+        self.keep_in_host_if_turned(key, was_busy);
         // A turn that ended lets the queue's first go, after the event (`send_waiting_queues`).
         for target in targets {
             self.tell_tracker(key, target);

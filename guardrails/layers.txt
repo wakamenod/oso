@@ -184,10 +184,12 @@ limits
 
 [oso-session-host]
 # A native session's host (ADR 0312): `serve` runs its life over the socket and `claude`'s
-# pipes; `start` reads its start and spawns `claude`; `proof` judges a peer; `log` keeps the
-# stream; `wire` holds the frames, within `limits`.
+# pipes; `attach` is oso's side of an attach (step 4a); `start` reads its start and spawns
+# `claude`; `proof` judges a peer; `log` keeps the stream; `wire` holds the frames, within
+# `limits`.
 crate
 serve
+attach
 start proof
 log
 wire

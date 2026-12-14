@@ -388,6 +388,40 @@ fn a_new_owner_gets_what_the_last_one_left() {
     assert!(written_and_echoed(&lines(&mut next, 2), b"two"));
 }
 
+/// oso's own attach (step 4) takes a real host its first owner left: the host proven, its hello
+/// read, and its replay next on the connection.
+#[cfg(target_os = "macos")]
+#[test]
+fn oso_attaches_a_host_its_first_owner_left() {
+    use crate::attach::attach_in;
+    use crate::wire::Attach;
+    use oso_platform::control::ControlDir;
+    let mut started = start_cat();
+    hello(&mut started.owner);
+    send(&mut started.owner, &ToHost::Input(b"one".to_vec()));
+    assert!(written_and_echoed(&lines(&mut started.owner, 2), b"one"));
+    send(&mut started.owner, &ToHost::Blob(b"blob".to_vec()));
+    send(&mut started.owner, &ToHost::Detach);
+    assert_eq!(recv(&mut started.owner), None);
+    let dir = ControlDir::at(started.scratch.join("oso")).unwrap();
+    let attach = Attach {
+        versions: VERSIONS,
+        state_dir: started.state_dir,
+    };
+    let mut attached = attach_in(&dir, started.host.id(), attach, &this()).unwrap();
+    assert_eq!(attached.pid, started.host.id());
+    assert_eq!(attached.hello.session, "session-1");
+    assert_eq!(attached.hello.blob, b"blob");
+    attached
+        .connection
+        .set_read_timeout(Some(PATIENCE))
+        .unwrap();
+    assert!(written_and_echoed(
+        &lines(&mut attached.connection, 2),
+        b"one"
+    ));
+}
+
 /// On Linux no peer is proven yet (ADR 0312, step 8): one that would be busy on macOS is
 /// unverified there.
 #[test]
