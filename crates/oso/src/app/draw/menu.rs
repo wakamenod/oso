@@ -472,6 +472,8 @@ pub(super) fn panes<'a>(
             selected: None,
             marked: cells.marked,
             fill: FloatFill::Surface,
+            edge: Face::FloatEdge,
+            chips: &[],
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,

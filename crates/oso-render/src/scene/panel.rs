@@ -8,7 +8,7 @@
 
 use oso_core::frame::{CellRect, PixelGrid, PixelRect};
 
-use crate::pane::{Face, Panel};
+use crate::pane::{Edge, EdgeChip, Face, Panel};
 use crate::shape::Rounded;
 use crate::theme::{FloatStyle, Theme};
 
@@ -105,7 +105,7 @@ pub(super) fn boxes(
         rect: corners(fill),
         radii: [top, top, radius, radius],
         fill: theme.float_fill(panel.fill),
-        outline: theme.foreground(Face::FloatEdge),
+        outline: theme.foreground(panel.edge),
         shadow,
         params: [EDGE, down, sigma, 0.0],
         bounds: [0.0; 4],
@@ -125,7 +125,13 @@ pub(super) fn boxes(
     let marked = panel
         .marked
         .and_then(|row| selected_box(row, Band::Past, &grid, pt, theme, fill, clip));
+    let colours = [theme.float_fill(panel.fill), theme.foreground(panel.edge)];
+    let chips = panel
+        .chips
+        .iter()
+        .filter_map(move |chip| edge_chip(chip, (&grid, pt, fill), (theme, colours), clip));
     body.into_iter()
+        .chain(chips)
         .chain(field)
         .chain(selected)
         .chain(marked)
@@ -134,6 +140,54 @@ pub(super) fn boxes(
 
 /// A float's edge, in device pixels (ADR 0299).
 const EDGE: f32 = 1.0;
+
+/// What goes behind `chip`'s words on a float's edge (ADR 0315), centred on the edge of the
+/// panel's `frame` as the words are, cut to `clip`: a pill as a header's is, in its face's
+/// background; or, with none, a tab in the panel's fill whose edge goes around the words, so that
+/// the panel's edge does too.
+fn edge_chip(
+    chip: &EdgeChip,
+    (grid, pt, frame): (&PixelGrid, f32, PixelRect),
+    (theme, [fill, edge]): (&Theme, [[f32; 4]; 2]),
+    clip: PixelRect,
+) -> Option<Rounded> {
+    if chip.cells.rows == 0 || chip.cells.columns == 0 {
+        return None;
+    }
+    let cells = grid.rect(chip.cells);
+    let half = (cells.height / 2.0).round();
+    let y = match chip.edge {
+        Edge::Top if chip.cells.row > 0 => cells.y - half,
+        Edge::Top => cells.y,
+        Edge::Bottom => cells.y + half,
+    };
+    let Some(face) = chip.pill else {
+        let tab = pill(PixelRect { y, ..cells }, fill, 16.0 * pt)?;
+        // Only its half outside the panel, and the panel's edge under the words.
+        let outside = match chip.edge {
+            Edge::Top => PixelRect {
+                height: (frame.y + EDGE - clip.y).max(0.0),
+                ..clip
+            },
+            Edge::Bottom => {
+                let top = frame.y + frame.height - EDGE;
+                PixelRect {
+                    y: top,
+                    height: (clip.y + clip.height - top).max(0.0),
+                    ..clip
+                }
+            }
+        };
+        let tab = Rounded {
+            outline: edge,
+            params: [EDGE, 0.0, 0.0, 0.0],
+            ..tab
+        };
+        return tab.cut(1.0, 0.0, cut(clip, outside)?);
+    };
+    let rounded = pill(PixelRect { y, ..cells }, theme.background(face), 16.0 * pt)?;
+    rounded.cut(1.0, 0.0, clip)
+}
 
 /// The answer's `field`, reaching past its cells only into `room`, cut to `clip` (ADR 0075).
 fn field_box(

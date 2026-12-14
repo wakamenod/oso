@@ -12,6 +12,7 @@
 
 use std::ops::Range;
 
+use super::edges::EdgeFrame;
 use oso_core::complete::{self, Candidates};
 use oso_core::editor::{Editor, Preview};
 use oso_core::frame::{CellRect, FloatRegions};
@@ -126,7 +127,7 @@ impl<'a> Parts<'a> {
             withheld_row,
             calendar: Calendar::of_prompt(prompt),
             layout,
-            label: prompt.label(),
+            label: editor.shown_label(prompt),
             kind: prompt.kind(),
             message: prompt.message(),
             mask,
@@ -342,7 +343,7 @@ pub(super) struct Screens<'a> {
 /// Adds the float's panes to `list`, after the tiled ones.
 pub(super) fn panes<'a>(
     editor: &'a Editor,
-    (parts, screens): (&'a Parts<'a>, Screens<'a>),
+    (parts, screens, (chips, edge)): (&'a Parts<'a>, Screens<'a>, EdgeFrame<'a>),
     lines: &'a Lines<'a>,
     list: &mut Vec<Pane<'a>>,
 ) {
@@ -386,6 +387,8 @@ pub(super) fn panes<'a>(
             selected: selected_row(parts).or_else(|| calendar::selected_day(parts)),
             marked: None,
             fill: fill(parts),
+            edge,
+            chips,
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,

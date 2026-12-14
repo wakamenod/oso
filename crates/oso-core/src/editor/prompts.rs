@@ -462,19 +462,19 @@ impl Editor {
                 // A prompt that completes floats at the center (ADR 0076).
                 Some(candidates) => minibuffer::completion_layout(
                     self.float_anchor(FloatFamily::List),
-                    &prompt.label,
+                    self.shown_label(prompt),
                     message,
                     (candidates.total(), cut),
                     candidates.previews(),
                 ),
                 // A draft's answer grows with its text (ADR 0122).
                 None if prompt.kind == Kind::Draft => {
-                    self.draft_prompt_layout(&prompt.label, message)
+                    self.draft_prompt_layout(self.shown_label(prompt), message)
                 }
                 // A date prompt floats at a completion's place, its calendar below (ADR 0193).
                 None if matches!(prompt.kind, Kind::Date { .. }) => minibuffer::date_layout(
                     self.float_anchor(FloatFamily::List),
-                    &prompt.label,
+                    self.shown_label(prompt),
                     message,
                 ),
                 None => self.text_prompt_layout(prompt, message),

@@ -1638,6 +1638,24 @@ pub(crate) mod tests {
         }
     }
 
+    /// The keys and words on a float's bottom edge read on every fill a float has, as they sit
+    /// in a tab of the float's own (ADR 0315).
+    #[test]
+    fn the_keys_on_a_float_s_edge_read_on_every_fill() {
+        const LABEL: f32 = 4.5;
+        for theme in &themes() {
+            let name = theme.name();
+            let fills = [FloatFill::Prompt, FloatFill::Surface, FloatFill::Content];
+            for fill in fills {
+                let paper = theme.float_fill(fill);
+                for face in [Face::Key, Face::Prompt] {
+                    let ratio = contrast(over(theme.foreground(face), paper), paper);
+                    assert!(ratio >= LABEL, "{name}: {face:?} on {fill:?} {ratio:.2}");
+                }
+            }
+        }
+    }
+
     /// The bar at point in the spaces pane is a mark on the point's band and beside the text's
     /// background, at 3:1 (ADR 0140).
     #[test]

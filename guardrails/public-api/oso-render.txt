@@ -74,6 +74,18 @@ impl core::fmt::Debug for oso_render::CursorStyle
 pub fn oso_render::CursorStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_render::CursorStyle
 impl core::marker::StructuralPartialEq for oso_render::CursorStyle
+pub enum oso_render::Edge
+pub oso_render::Edge::Bottom
+pub oso_render::Edge::Top
+impl core::clone::Clone for oso_render::Edge
+pub fn oso_render::Edge::clone(&self) -> oso_render::Edge
+impl core::cmp::Eq for oso_render::Edge
+impl core::cmp::PartialEq for oso_render::Edge
+pub fn oso_render::Edge::eq(&self, &oso_render::Edge) -> bool
+impl core::fmt::Debug for oso_render::Edge
+pub fn oso_render::Edge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::Edge
+impl core::marker::StructuralPartialEq for oso_render::Edge
 pub enum oso_render::Face
 pub oso_render::Face::Boxed
 pub oso_render::Face::CalendarDefault
@@ -358,6 +370,7 @@ pub oso_render::PaneContent::Signs(&'a [core::option::Option<oso_render::Face>])
 pub oso_render::PaneContent::Text(oso_render::TextView<'a>)
 pub enum oso_render::PaneRows<'a>
 pub oso_render::PaneRows::Grid
+pub oso_render::PaneRows::OnEdge(oso_render::Edge)
 pub oso_render::PaneRows::Screen(&'a oso_core::window::screen::Screen)
 pub oso_render::PaneRows::Shifted(i32)
 impl<'a> core::clone::Clone for oso_render::PaneRows<'a>
@@ -449,6 +462,19 @@ pub fn oso_render::Capture::wait(self) -> core::result::Result<oso_render::Image
 pub struct oso_render::Drawable
 impl core::fmt::Debug for oso_render::Drawable
 pub fn oso_render::Drawable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_render::EdgeChip
+pub oso_render::EdgeChip::cells: oso_core::frame::CellRect
+pub oso_render::EdgeChip::edge: oso_render::Edge
+pub oso_render::EdgeChip::pill: core::option::Option<oso_render::Face>
+impl core::clone::Clone for oso_render::EdgeChip
+pub fn oso_render::EdgeChip::clone(&self) -> oso_render::EdgeChip
+impl core::cmp::Eq for oso_render::EdgeChip
+impl core::cmp::PartialEq for oso_render::EdgeChip
+pub fn oso_render::EdgeChip::eq(&self, &oso_render::EdgeChip) -> bool
+impl core::fmt::Debug for oso_render::EdgeChip
+pub fn oso_render::EdgeChip::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::EdgeChip
+impl core::marker::StructuralPartialEq for oso_render::EdgeChip
 pub struct oso_render::FlashFill
 pub oso_render::FlashFill::cells: oso_core::frame::CellRect
 pub oso_render::FlashFill::strength: f32
@@ -657,6 +683,8 @@ impl core::clone::Clone for oso_render::PaneImage
 pub fn oso_render::PaneImage::clone(&self) -> oso_render::PaneImage
 pub struct oso_render::Panel<'a>
 pub oso_render::Panel::cells: oso_core::frame::CellRect
+pub oso_render::Panel::chips: &'a [oso_render::EdgeChip]
+pub oso_render::Panel::edge: oso_render::Face
 pub oso_render::Panel::field: core::option::Option<oso_core::frame::CellRect>
 pub oso_render::Panel::field_room: oso_core::frame::CellRect
 pub oso_render::Panel::fill: oso_render::FloatFill

@@ -9,6 +9,7 @@
 //!
 //! It shares the floats' layers with a prompt's, which hides it, as do isearch and a menu.
 
+use crate::app::draw::edges::EdgeFrame;
 use oso_core::buffer::Mode;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatFamily};
@@ -38,7 +39,7 @@ const BUFFER_FLOAT_PANES: u32 = 1 << 25;
 /// from `grids`; a terminal's copy with what `copy` draws behind and over it.
 pub(in crate::app::draw) fn buffer_float_panes<'a>(
     editor: &'a Editor,
-    (screen, grids, menu_shown): (&'a Screen, &Grids<'a>, bool),
+    (screen, grids, (menu_shown, frame)): (&'a Screen, &Grids<'a>, (bool, EdgeFrame<'a>)),
     (icons, copy): (&'a [Option<PaneImage>], CopyDrawn<'a>),
     list: &mut Vec<Pane<'a>>,
 ) {
@@ -55,7 +56,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
     let bar = listed
         .then(|| point_bar(window, buffer, screen, &regions))
         .flatten();
-    list.push(panel_pane(editor, &regions, bar));
+    list.push(panel_pane(editor, &regions, bar, frame));
     if buffer.is_terminal() {
         list.push(Pane {
             id: PaneId(BUFFER_FLOAT_PANES + 1),
@@ -123,11 +124,12 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
 }
 
 /// The float's panel over the tiled panes, with `bar` on a list's chosen row.
-fn panel_pane(
+fn panel_pane<'a>(
     editor: &Editor,
     regions: &oso_core::frame::FloatRegions,
     bar: Option<CellRect>,
-) -> Pane<'static> {
+    (chips, edge): EdgeFrame<'a>,
+) -> Pane<'a> {
     Pane {
         id: PaneId(BUFFER_FLOAT_PANES),
         region: editor.float_anchor(FloatFamily::View),
@@ -142,6 +144,8 @@ fn panel_pane(
             marked: None,
             // Its rows are a buffer's, on the text's background (ADR 0299).
             fill: FloatFill::Content,
+            edge,
+            chips,
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,

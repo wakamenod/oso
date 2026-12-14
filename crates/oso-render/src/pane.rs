@@ -16,10 +16,12 @@ use crate::sprite::Sprites;
 
 pub use face::Face;
 pub(crate) use look::Look;
+pub use panel::{Edge, EdgeChip, FloatFill, Panel};
 
 mod face;
 mod highlights;
 mod look;
+mod panel;
 
 /// Names a pane across frames, so that it keeps its own shaped rows. Each pane
 /// in a list needs its own. A pane missing from a frame's list loses them.
@@ -490,45 +492,6 @@ pub struct Masked<'a> {
     pub cursor: usize,
 }
 
-/// A float's panel (ADR 0075, ADR 0299): drawn in pixels around cells, its corners rounded, a
-/// one-pixel edge in [`Face::FloatEdge`] and a soft shadow, cut to its pane's region. On the
-/// frame's top row it also covers the margin above, where its corners stay square.
-pub struct Panel<'a> {
-    /// The cells it covers, in the fill of its role.
-    pub cells: CellRect,
-    /// Cells drawn as an input field, a little larger than they are, in [`Face::Field`]: its
-    /// fill in the background and its outline in the foreground.
-    pub field: Option<CellRect>,
-    /// The cells the field may reach into past its own, such as the padding around them. Its
-    /// box, outline included, is cut to them.
-    pub field_room: CellRect,
-    /// Cells drawn as key chips, each in its face's background: ` y ` and ` n ` in
-    /// [`Face::Key`], inside their cells, and a menu's keys in [`Face::MenuKey`],
-    /// [`Face::MenuKeyStay`] or [`Face::MenuKeySwitch`], reaching a little past theirs, as their
-    /// cells hold only the key (ADR 0117).
-    pub keys: &'a [(CellRect, Face)],
-    /// A row drawn as the selected candidate's rounded band in [`Face::CompletionSelected`],
-    /// inside the fill; beside a preview it ends at the dividing column (ADR 0088, ADR 0299).
-    pub selected: Option<CellRect>,
-    /// A row of cells marked as a menu's default head, the one `RET` runs: a box a little wider
-    /// than they are, in [`Face::CompletionSelected`], never stretched across the panel
-    /// (ADR 0117).
-    pub marked: Option<CellRect>,
-    /// What it is filled with, by the float's role.
-    pub fill: FloatFill,
-}
-
-/// What a float's panel is filled with, by its role (ADR 0299).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FloatFill {
-    /// A prompt's or a question's: lit apart from the text (ADR 0241).
-    Prompt,
-    /// A list's, a menu's, a popup's or a hover's: a step above the text's background.
-    Surface,
-    /// A buffer's or a terminal's float: the text's background, as its rows are a buffer's.
-    Content,
-}
-
 /// A region of the frame and what it shows. Nothing of it is drawn outside the
 /// region, and nothing of what is under it shows through its background. The
 /// exceptions are the frame's top row, whose glyphs keep the band above their row
@@ -574,6 +537,10 @@ pub enum PaneRows<'a> {
     /// cells, above if negative: a float at point whose row is off the grid
     /// ([`FloatRegions::shift`](oso_core::frame::FloatRegions::shift)).
     Shifted(i32),
+    /// Its one row centred on its cells' top or bottom edge, half a row up or down, as the words
+    /// on a float's edge are (ADR 0315). On the frame's top row, where a float hangs from the
+    /// surface's edge, it stays on its cells.
+    OnEdge(Edge),
     /// Each row at the top and the height of this screen's row of the same index, as a
     /// window's text is drawn: its gutter's numbers and signs ([`PaneContent::Lines`] and
     /// [`PaneContent::Signs`]). A row past the screen's is a row of text's height below it.
@@ -585,15 +552,18 @@ impl<'a> PaneRows<'a> {
     pub(crate) fn screen(self) -> Option<&'a Screen> {
         match self {
             Self::Screen(screen) => Some(screen),
-            Self::Grid | Self::Shifted(_) => None,
+            Self::Grid | Self::Shifted(_) | Self::OnEdge(_) => None,
         }
     }
 
-    /// How far below its cells it is drawn, in physical pixels.
-    pub(crate) fn down(self) -> f32 {
+    /// How far below its cells, the first on `row`, it is drawn, in physical pixels, for cells
+    /// `cell_height` pixels high.
+    pub(crate) fn down(self, row: usize, cell_height: f32) -> f32 {
         match self {
             Self::Shifted(down) => down as f32,
-            Self::Grid | Self::Screen(_) => 0.0,
+            Self::OnEdge(Edge::Top) if row > 0 => -(cell_height / 2.0).round(),
+            Self::OnEdge(Edge::Bottom) => (cell_height / 2.0).round(),
+            Self::OnEdge(_) | Self::Grid | Self::Screen(_) => 0.0,
         }
     }
 }

@@ -1,0 +1,483 @@
+//! The words on the edges of the float that takes the keys (ADR 0315): a view's title and a
+//! request's source on its top edge, and its keys on its bottom edge, each centred on the edge
+//! over a chip there. A view's title is its buffer's name in the selected header's pill
+//! (ADR 0300); a request's source is the request accent's pill, and its whole edge is in that
+//! accent; the keys sit in a tab of the float's own fill, which its edge goes around. Words go
+//! only where the float has a row of padding along the edge, which they half cover.
+//!
+//! Must not depend on: key presses or commands. The keys' words are worked out before a frame,
+//! when the float that takes the keys changes; a frame only reads them.
+
+use oso_core::buffer::BufferId;
+use oso_core::editor::Editor;
+use oso_core::frame::{CellRect, FloatFamily, FloatRegions};
+use oso_core::minibuffer::{Kind, PromptId, cells_of};
+use oso_render::{
+    Bands, Edge, EdgeChip, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Rules, Span,
+};
+
+use crate::dispatch::Dispatcher;
+
+/// The chips on a float's edges, and its edge's face, as its panel takes them.
+pub(in crate::app::draw) type EdgeFrame<'a> = (&'a [EdgeChip], Face);
+
+/// The float whose keys the words name.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Owner {
+    #[default]
+    None,
+    Prompt(PromptId),
+    Float(BufferId),
+}
+
+/// A key the edge names: its default binding, the command it runs, and what it does, in words.
+type Says = (&'static str, &'static str, &'static str);
+
+/// A prompt that reads an answer.
+const ANSWER: &[Says] = &[
+    ("RET", "exit-minibuffer", "answer"),
+    ("C-g", "keyboard-quit", "leave"),
+];
+/// A prompt that completes (ADR 0076).
+const LIST: &[Says] = &[
+    ("RET", "exit-minibuffer", "choose"),
+    ("TAB", "insert-completion", "insert"),
+    ("C-g", "keyboard-quit", "leave"),
+];
+/// A date prompt (ADR 0193).
+const DATE: &[Says] = &[
+    ("RET", "exit-minibuffer", "choose"),
+    ("C-g", "keyboard-quit", "leave"),
+];
+/// A review comment's draft (ADR 0122).
+const DRAFT: &[Says] = &[
+    ("C-c C-c", "review-keep-draft", "keep"),
+    ("C-g", "keyboard-quit", "leave"),
+];
+/// A question, whose answers are chips in its own row (ADR 0075).
+const QUESTION: &[Says] = &[("C-g", "keyboard-quit", "leave")];
+/// A question the agent channel caused, which `?` explains and `C-g` refuses (ADR 0121).
+const AGENT_QUESTION: &[Says] = &[
+    ("?", "agent-question-details", "details"),
+    ("C-g", "keyboard-quit", "refuse"),
+];
+/// A float that shows a buffer (ADR 0193).
+const VIEW: &[Says] = &[("q", "buffer-float-close", "close")];
+/// The floating terminal (ADR 0202).
+const TERMINAL: &[Says] = &[
+    ("C-`", "terminal-float-toggle", "hide"),
+    ("C-M-p", "terminal-float-cycle-position", "move"),
+];
+
+/// The most keys an edge names.
+const MAX_KEYS: usize = 3;
+
+/// The keys of the float that takes the keys, and what each does, kept from frame to frame.
+#[derive(Default)]
+pub(super) struct EdgeKeys {
+    owner: Owner,
+    keys: Vec<(String, &'static str)>,
+}
+
+impl EdgeKeys {
+    /// Works the keys out again when the float that takes the keys changed, as `dispatcher`
+    /// binds them where the person types now.
+    pub(super) fn update(&mut self, editor: &Editor, dispatcher: &Dispatcher) {
+        let (owner, says) = owner(editor);
+        if owner == self.owner {
+            return;
+        }
+        self.owner = owner;
+        self.keys.clear();
+        for &(key, command, verb) in says.iter().take(MAX_KEYS) {
+            if let Some(key) = dispatcher.edge_key(editor, key, command) {
+                self.keys.push((key, verb));
+            }
+        }
+    }
+}
+
+/// The float that takes the keys, and the keys its edge names.
+fn owner(editor: &Editor) -> (Owner, &'static [Says]) {
+    if let Some(prompt) = editor.prompt() {
+        let says = match prompt.kind() {
+            Kind::Question { .. } if prompt.from_agent() => AGENT_QUESTION,
+            Kind::Question { .. } => QUESTION,
+            Kind::Draft => DRAFT,
+            Kind::Date { .. } => DATE,
+            _ if prompt.candidates().is_some() => LIST,
+            _ => ANSWER,
+        };
+        return (Owner::Prompt(prompt.id()), says);
+    }
+    match editor.buffer_float() {
+        Some(id) if editor.buffer(id).is_some_and(|buffer| buffer.is_terminal()) => {
+            (Owner::Float(id), TERMINAL)
+        }
+        Some(id) => (Owner::Float(id), VIEW),
+        None => (Owner::None, &[]),
+    }
+}
+
+/// Which words a chip holds.
+#[derive(Clone, Copy)]
+enum Words {
+    Title,
+    Source,
+    Keys,
+}
+
+/// The words on the edges of the float that takes the keys, for one frame.
+pub(super) struct Edges<'a> {
+    /// Whether they are the prompt's float's, not the buffer float's.
+    prompt: bool,
+    /// The face of the float's edge.
+    edge: Face,
+    chips: [EdgeChip; 3],
+    words: [Words; 3],
+    count: usize,
+    title: [Span<'a>; 1],
+    source: [Span<'a>; 2],
+    keys: [Span<'a>; 4 * MAX_KEYS],
+    key_spans: usize,
+}
+
+/// Its edges' words as rows of spans, one a chip.
+pub(super) struct EdgeLines<'a> {
+    rows: [[&'a [Span<'a>]; 1]; 3],
+}
+
+/// What goes before a request's source on its chip.
+const SOURCE_MARK: &str = "◆ ";
+
+/// The columns words keep from the float's corners.
+const CORNER: usize = 2;
+
+impl<'a> Edges<'a> {
+    /// The words on the edges of the float that takes the keys, if one shows: the prompt's, or
+    /// else the buffer float's unless `menu_shown` hides it; with the keys `keys` names for it.
+    pub(super) fn of(editor: &'a Editor, keys: &'a EdgeKeys, menu_shown: bool) -> Option<Self> {
+        let blank = || Span {
+            text: "",
+            face: Face::Prompt,
+        };
+        let none = CellRect {
+            row: 0,
+            column: 0,
+            rows: 0,
+            columns: 0,
+        };
+        let mut edges = Self {
+            prompt: true,
+            edge: Face::FloatEdge,
+            chips: [EdgeChip {
+                cells: none,
+                edge: Edge::Top,
+                pill: None,
+            }; 3],
+            words: [Words::Keys; 3],
+            count: 0,
+            title: [blank()],
+            source: [blank(), blank()],
+            keys: std::array::from_fn(|_| blank()),
+            key_spans: 0,
+        };
+        let (regions, anchor, owner) = if let Some(prompt) = editor.prompt() {
+            let layout = editor.prompt_layout()?;
+            let regions = layout.regions;
+            if let Some(source) = editor.prompt_source(prompt.id()) {
+                edges.edge = Face::SessionAlert;
+                edges.source = [
+                    Span {
+                        text: SOURCE_MARK,
+                        face: Face::SessionAlertLit,
+                    },
+                    Span {
+                        text: source,
+                        face: Face::SessionAlertLit,
+                    },
+                ];
+            }
+            (regions, layout.anchor, Owner::Prompt(prompt.id()))
+        } else {
+            let id = editor.buffer_float().filter(|_| !menu_shown)?;
+            let regions = editor.buffer_float_layout()?;
+            edges.prompt = false;
+            edges.title = [Span {
+                text: editor.buffer(id)?.name(),
+                face: Face::Modeline,
+            }];
+            (
+                regions,
+                editor.float_anchor(FloatFamily::View),
+                Owner::Float(id),
+            )
+        };
+        if keys.owner == owner {
+            for (key, verb) in &keys.keys {
+                let at = edges.key_spans;
+                edges.keys[at] = Span {
+                    text: key,
+                    face: Face::Key,
+                };
+                edges.keys[at + 1] = Span {
+                    text: " ",
+                    face: Face::Prompt,
+                };
+                edges.keys[at + 2] = Span {
+                    text: verb,
+                    face: Face::Prompt,
+                };
+                edges.keys[at + 3] = Span {
+                    text: "  ",
+                    face: Face::Prompt,
+                };
+                edges.key_spans += 4;
+            }
+        }
+        edges.place(&regions, anchor);
+        Some(edges)
+    }
+
+    /// Places the chips along `regions`' rows of padding, where the words fit and `anchor`, which
+    /// the float's pane is cut to, has room for the half of a chip past the edge. On the frame's
+    /// top row a chip stays on its row.
+    fn place(&mut self, regions: &FloatRegions, anchor: CellRect) {
+        let outer = regions.outer;
+        let room = outer.columns.saturating_sub(2 * CORNER);
+        let above = outer.row == 0 || outer.row > anchor.row;
+        let below = outer.row + outer.rows < anchor.row + anchor.rows;
+        let top = above && regions.inner.row > outer.row;
+        let bottom = below && bottom_padded(regions);
+        let title = cells(&self.title);
+        if top && title > 0 && title <= room {
+            let cells = row_of(outer, outer.row, outer.column + CORNER, title);
+            self.push(cells, Edge::Top, Some(Face::Modeline), Words::Title);
+        }
+        let source = cells(&self.source);
+        if top && cells(&self.source[1..]) > 0 && title + source + 2 <= room {
+            let column = outer.column + outer.columns - CORNER - source;
+            let cells = row_of(outer, outer.row, column, source);
+            self.push(cells, Edge::Top, Some(Face::SessionAlertLit), Words::Source);
+        }
+        // The last key's gap after it is no part of the chip.
+        while self.key_spans > 0 && cells(&self.keys[..self.key_spans - 1]) > room {
+            self.key_spans -= 4;
+        }
+        if bottom && self.key_spans > 0 {
+            let width = cells(&self.keys[..self.key_spans - 1]);
+            let row = outer.row + outer.rows - 1;
+            let cells = row_of(outer, row, outer.column + CORNER, width);
+            self.push(cells, Edge::Bottom, None, Words::Keys);
+        }
+    }
+
+    fn push(&mut self, cells: CellRect, edge: Edge, pill: Option<Face>, words: Words) {
+        self.chips[self.count] = EdgeChip { cells, edge, pill };
+        self.words[self.count] = words;
+        self.count += 1;
+    }
+
+    /// The chips and the edge's face for the prompt's float, if `prompt`, or else for the
+    /// buffer float's: none, and [`Face::FloatEdge`], for a float the words are not on.
+    pub(super) fn frame(edges: Option<&'a Self>, prompt: bool) -> EdgeFrame<'a> {
+        match edges {
+            Some(edges) if edges.prompt == prompt => (&edges.chips[..edges.count], edges.edge),
+            _ => (&[], Face::FloatEdge),
+        }
+    }
+
+    /// Its words as rows.
+    pub(super) fn lines(&'a self) -> EdgeLines<'a> {
+        let keys = &self.keys[..self.key_spans.saturating_sub(1)];
+        let rows = self.words.map(|words| -> [&'a [Span<'a>]; 1] {
+            match words {
+                Words::Title => [&self.title[..]],
+                Words::Source => [&self.source[..]],
+                Words::Keys => [keys],
+            }
+        });
+        EdgeLines { rows }
+    }
+
+    /// Adds a pane for each chip's words to `list`, centred on its edge.
+    pub(super) fn panes(&'a self, lines: &'a EdgeLines<'a>, list: &mut Vec<Pane<'a>>) {
+        for (index, chip) in self.chips[..self.count].iter().enumerate() {
+            list.push(Pane {
+                id: PaneId(EDGE_PANES + index as u32),
+                region: chip.cells,
+                layer: Layer::FLOAT_CONTENT,
+                background: None,
+                panel: None,
+                bands: Bands::NONE,
+                rules: Rules::NONE,
+                rows: PaneRows::OnEdge(chip.edge),
+                content: PaneContent::Lines(&lines.rows[index]),
+                dim: 0.0,
+            });
+        }
+    }
+}
+
+/// The first id of an edge's panes.
+const EDGE_PANES: u32 = 1 << 26;
+
+/// Whether a row of padding runs along `regions`' bottom: below a list's candidates, a date
+/// prompt's calendar, a prompt's answer or a buffer float's text.
+fn bottom_padded(regions: &FloatRegions) -> bool {
+    if regions.candidates.rows > 0 {
+        regions.candidates_padded()
+    } else {
+        regions.padded_below()
+    }
+}
+
+/// The cells of `spans`.
+fn cells(spans: &[Span<'_>]) -> usize {
+    spans.iter().map(|span| cells_of(span.text)).sum()
+}
+
+/// `columns` cells on `row` from `column`, inside `outer`.
+fn row_of(outer: CellRect, row: usize, column: usize, columns: usize) -> CellRect {
+    CellRect {
+        row,
+        column,
+        rows: 1,
+        columns: columns.min(outer.column + outer.columns - column),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use oso_core::buffer::Mode;
+    use oso_core::complete::Candidate;
+    use oso_core::editor::Editor;
+    use oso_core::frame::{Bound, FloatPlace, FrameSize, Percent};
+    use oso_render::{Edge, Face};
+
+    use super::{EdgeKeys, Edges};
+    use crate::dispatch::Dispatcher;
+
+    fn editor() -> Editor {
+        let mut editor = Editor::default();
+        editor.set_frame_size(FrameSize {
+            rows: 42,
+            columns: 120,
+        });
+        editor
+    }
+
+    /// Each chip's words, its edge, its pill and its row.
+    type Chip = (String, Edge, Option<Face>, usize);
+
+    /// The words of each chip, and where each is, and the float's edge's face.
+    fn said(editor: &Editor) -> (Vec<Chip>, Face) {
+        let mut keys = EdgeKeys::default();
+        keys.update(editor, &Dispatcher::new());
+        let edges = Edges::of(editor, &keys, false).unwrap();
+        let lines = edges.lines();
+        let chips = (edges.chips[..edges.count].iter().zip(&lines.rows))
+            .map(|(chip, row)| {
+                let text: String = row[0].iter().map(|span| span.text).collect();
+                (text, chip.edge, chip.pill, chip.cells.row)
+            })
+            .collect();
+        (chips, edges.edge)
+    }
+
+    #[test]
+    fn a_list_says_its_keys_on_its_bottom_edge_in_a_tab_of_its_fill() {
+        let mut editor = editor();
+        let items: Arc<[Candidate]> = Arc::from([Candidate::new("undo", "", "")]);
+        editor.open_completion("M-x ", "commands", items).unwrap();
+        let outer = editor.prompt_layout().unwrap().regions.outer;
+        let (chips, edge) = said(&editor);
+        let bottom = outer.row + outer.rows - 1;
+        assert_eq!(
+            chips,
+            [(
+                "RET choose  TAB insert  C-g leave".to_owned(),
+                Edge::Bottom,
+                None,
+                bottom
+            )]
+        );
+        assert_eq!(edge, Face::FloatEdge);
+    }
+
+    #[test]
+    fn an_agent_s_question_names_its_asker_on_the_top_edge_in_the_request_accent() {
+        let mut editor = editor();
+        let id = editor
+            .ask_for_agent("Save over notes.md?", "save-buffer", ["save", "keep"])
+            .unwrap();
+        editor.name_prompt_agent(id, "worker-3");
+        let outer = editor.prompt_layout().unwrap().regions.outer;
+        let (chips, edge) = said(&editor);
+        assert_eq!(edge, Face::SessionAlert);
+        assert_eq!(
+            chips[0],
+            (
+                "◆ Agent worker-3".to_owned(),
+                Edge::Top,
+                Some(Face::SessionAlertLit),
+                outer.row
+            )
+        );
+        assert_eq!(chips[1].0, "? details  C-g refuse");
+        assert_eq!(chips[1].1, Edge::Bottom);
+    }
+
+    #[test]
+    fn a_view_has_its_name_on_its_top_edge_and_its_key_on_its_bottom_edge() {
+        let mut editor = editor();
+        let id = editor.add_internal_buffer("*results*", Mode::Fundamental);
+        let bound = |max| Bound {
+            max,
+            share: Percent::new(60),
+            least: 0,
+        };
+        let place = FloatPlace::Centred {
+            columns: bound(80),
+            rows: bound(20),
+        };
+        editor.open_buffer_float(id, place).unwrap();
+        let outer = editor.buffer_float_layout().unwrap().outer;
+        let (chips, edge) = said(&editor);
+        assert_eq!(edge, Face::FloatEdge);
+        assert_eq!(
+            chips,
+            [
+                (
+                    "*results*".to_owned(),
+                    Edge::Top,
+                    Some(Face::Modeline),
+                    outer.row
+                ),
+                (
+                    "q close".to_owned(),
+                    Edge::Bottom,
+                    None,
+                    outer.row + outer.rows - 1
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_keys_are_worked_out_again_only_when_the_float_changes() {
+        let mut editor = editor();
+        let mut keys = EdgeKeys::default();
+        let dispatcher = Dispatcher::new();
+        keys.update(&editor, &dispatcher);
+        assert!(keys.keys.is_empty(), "no float");
+        editor.ask("Revert notes.md?", "save-buffer").unwrap();
+        keys.update(&editor, &dispatcher);
+        assert_eq!(keys.keys, [("C-g".to_owned(), "leave")]);
+        keys.keys.clear();
+        keys.update(&editor, &dispatcher);
+        assert!(keys.keys.is_empty(), "the same float: kept as it was");
+    }
+}

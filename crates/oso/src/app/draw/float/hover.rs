@@ -9,7 +9,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules,
+    Bands, CursorStyle, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules,
     TextMarks, TextView,
 };
 
@@ -45,6 +45,8 @@ pub(in crate::app::draw) fn hover_panes<'a>(
             selected: None,
             marked: None,
             fill: FloatFill::Surface,
+            edge: Face::FloatEdge,
+            chips: &[],
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,

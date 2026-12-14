@@ -142,8 +142,8 @@ pub(crate) fn completion_regions(
     let text = area;
     let columns = float_columns(text.columns, (COMPLETION_HUNDREDTHS, 100), LIST_COLUMNS);
     let side = usize::from(columns >= 5);
-    let (row, rows) = completion_rows(text, candidates);
-    let shown = rows.saturating_sub(1);
+    let (row, rows, padded) = completion_rows(text, candidates);
+    let shown = rows.saturating_sub(1 + usize::from(padded));
     let outer = CellRect {
         row,
         column: text.column + (text.columns - columns) / 2,
@@ -187,11 +187,14 @@ pub(crate) fn completion_regions(
 }
 
 /// The row a completion's float with `candidates` rows below its answer starts on in the tiled
-/// area `text`, and its rows: centered, the candidates given up first where the area is short.
-fn completion_rows(text: CellRect, candidates: usize) -> (usize, usize) {
+/// area `text`, its rows, and whether a row of padding below them holds the keys on its bottom
+/// edge (ADR 0315): centered, the padding given up first where the area is short, then the
+/// candidates.
+fn completion_rows(text: CellRect, candidates: usize) -> (usize, usize, bool) {
     let shown = candidates.min(text.rows.saturating_sub(1));
-    let rows = (1 + shown).min(text.rows);
-    (text.row + (text.rows - rows) / 2, rows)
+    let padded = shown > 0 && text.rows > 1 + shown;
+    let rows = (1 + shown + usize::from(padded)).min(text.rows);
+    (text.row + (text.rows - rows) / 2, rows, padded)
 }
 
 /// A share of a float's anchor, in hundredths: at most 100 (ADR 0193).
@@ -248,7 +251,8 @@ pub enum FloatPlace {
 const BUFFER_FLOAT_EDGE_ROWS: usize = 1;
 
 /// Where a buffer float at `place` goes in `area`, its anchor (ADR 0193, ADR 0315): its text
-/// with a column of padding at each side, as a completion's float has, and no padding rows.
+/// with a column of padding at each side, as a completion's float has, and a row of padding
+/// above and below where they fit, for its title and keys on its edges.
 /// It never comes closer than 2 columns or 1 row to an edge, nor is it taller than the anchor;
 /// a small one gives up rows first. At the top or the bottom (ADR 0202), it keeps that
 /// one row from its edge. `candidates` and `preview` are empty.
@@ -273,7 +277,11 @@ pub(crate) fn buffer_float_regions(area: CellRect, place: FloatPlace) -> FloatRe
     };
     let room = text.rows.saturating_sub(2 * BUFFER_FLOAT_EDGE_ROWS);
     let room = if room == 0 { text.rows } else { room };
-    let rows = wanted_rows.min(room);
+    // A row of padding above its text and one below hold its title and keys on its edges
+    // (ADR 0315), given up first where the anchor is short.
+    let text_rows = wanted_rows.min(room);
+    let padded = text_rows + 2 <= room;
+    let rows = text_rows + 2 * usize::from(padded);
     let free = text.rows - rows;
     let above = match place {
         FloatPlace::Top { .. } => free.min(BUFFER_FLOAT_EDGE_ROWS),
@@ -287,9 +295,10 @@ pub(crate) fn buffer_float_regions(area: CellRect, place: FloatPlace) -> FloatRe
         columns,
     };
     let inner = CellRect {
+        row: outer.row + usize::from(padded),
         column: outer.column + side,
+        rows: text_rows,
         columns: columns - 2 * side,
-        ..outer
     };
     let none = CellRect {
         rows: 0,

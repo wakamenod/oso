@@ -73,9 +73,13 @@ impl App {
             .filter(|prompt| prompt.from_agent() && newest.is_none_or(|n| prompt.id() > n))
             .map(|prompt| prompt.id())
             .collect();
+        let name = (self.hosting.table().by_connection(connection)).map(|s| s.name.clone());
         for &id in &opened {
             self.agent.caused.push((id, connection));
             self.agent.quiet_since = Some(Instant::now());
+            if let Some(name) = &name {
+                self.editor.name_prompt_agent(id, name);
+            }
         }
         opened.last()?;
         self.editor.prompt().map(|prompt| prompt.label().to_owned())

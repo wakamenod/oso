@@ -230,6 +230,14 @@ impl App {
         };
         match prompt {
             Some(prompt) => {
+                // The float names the page on a chip, in place of the label's start (ADR 0315).
+                let (chip, said) = match &question.asked {
+                    Asked::Dialog { origin, .. } => {
+                        (source(origin, &page_host), says(origin, &page_host))
+                    }
+                    _ => (format!("Page {page_host}"), String::new()),
+                };
+                self.editor.set_prompt_source(prompt, &chip, &said);
                 self.dispatcher.set_page_question(Some(prompt));
                 self.browser.questions.open = Some(Open {
                     question,
@@ -412,9 +420,31 @@ fn says(origin: &str, page_host: &str) -> String {
     }
 }
 
+/// Who asks, as a float's chip names them (ADR 0315): the page at `page_host`, or the frame at
+/// `origin` in it when that is another site's.
+fn source(origin: &str, page_host: &str) -> String {
+    match host_of(origin) {
+        Some(frame) if frame != page_host => format!("Page {frame} in {page_host}"),
+        _ => format!("Page {page_host}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{leave_question, says};
+    use super::{leave_question, says, source};
+
+    #[test]
+    fn a_dialog_s_chip_names_its_frame_s_site_when_it_is_another_s() {
+        assert_eq!(
+            source("https://bank.example/x", "bank.example"),
+            "Page bank.example"
+        );
+        assert_eq!(
+            source("https://ads.example/", "bank.example"),
+            "Page ads.example in bank.example"
+        );
+        assert_eq!(source("", "bank.example"), "Page bank.example");
+    }
 
     #[test]
     fn a_question_before_leaving_names_the_page_s_host() {
