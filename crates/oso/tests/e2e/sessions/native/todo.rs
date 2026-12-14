@@ -140,8 +140,10 @@ fn the_to_do_strip_shows_opens_folds_and_goes_at_the_turns_end() {
             && strip(state).is_some_and(|strip| strip["area"]["rows"] == 1)
     });
     let folded = strip_text(&mut app, "the strip selected");
+    // The item is cut at the strip's width, which is the transcript's: under cards (ADR 0298)
+    // beside the sessions pane on CI's surface that cuts its last letters.
     assert!(
-        folded.starts_with("▸ Tasks (1/3)  [/] Run the auth tests"),
+        folded.starts_with("▸ Tasks (1/3)  [/] Run the auth te"),
         "{folded}"
     );
     assert!(folded.trim_end().ends_with("C-c C-t list"), "{folded}");

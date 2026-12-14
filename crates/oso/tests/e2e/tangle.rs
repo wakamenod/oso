@@ -69,7 +69,23 @@ fn asked(app: &mut App, keys: &str, label: &str, key: &str) -> Value {
         all.remove(at);
         all
     };
-    assert_eq!(others(&during), others(&before), "{state}");
+    // Each other window shows what it showed, as wide and where it was. Under cards (ADR 0298)
+    // the list's card takes its padding and a gap from the run's pixels, which the run's
+    // windows share by their weights, so one may give up a row, and one under it start a row
+    // earlier.
+    let (others_during, others_before) = (others(&during), others(&before));
+    assert_eq!(others_during.len(), others_before.len(), "{state}");
+    let cells = |area: &Value, key: &str| area[key].as_u64().unwrap();
+    for ((area, shown), (was, was_shown)) in others_during.iter().zip(&others_before) {
+        assert_eq!(shown, was_shown, "{state}");
+        for key in ["column", "columns"] {
+            assert_eq!(area[key], was[key], "{state}");
+        }
+        for key in ["row", "rows"] {
+            let (now, then) = (cells(area, key), cells(was, key));
+            assert!(now <= then && then - now <= 1, "{state}");
+        }
+    }
     app.send_keys(key);
     app.wait_for("the question closed", |state| {
         question(state).is_empty() && windows(state) == before
