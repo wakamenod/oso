@@ -884,7 +884,7 @@ mod tests {
 
     #[test]
     #[ignore = "needs a GPU"]
-    fn the_selected_candidate_is_a_box_on_its_row_inside_the_panel() {
+    fn the_selected_candidate_is_a_band_on_its_row_inside_the_panel() {
         let panes = [Pane {
             rows: PaneRows::Grid,
             panel: Some(Panel {
@@ -916,10 +916,17 @@ mod tests {
             ..pane(0, (0, 0, 6, 12), 16, None, &[])
         }];
         let pixels = draw(&panes);
-        // The row's cells are x 28..108 and y 68..88; the box reaches 8 px past their sides.
+        // The row's cells are x 28..108 and y 68..88, more than 6 points inside the panel:
+        // the band keeps to them (ADR 0299).
         let selected = theme().background(Face::CompletionSelected);
         assert_is(&pixels, (60, 78), selected, "on the row");
-        assert_is(&pixels, (24, 78), selected, "past the row's left cell");
+        assert_is(&pixels, (30, 78), selected, "the row's left cell");
+        assert_is(
+            &pixels,
+            (24, 78),
+            theme().panel().prompt,
+            "left of the row, inside the panel",
+        );
         assert_is(&pixels, (60, 66), theme().panel().prompt, "the row above");
         assert_is(&pixels, (60, 90), theme().panel().prompt, "the row below");
     }
