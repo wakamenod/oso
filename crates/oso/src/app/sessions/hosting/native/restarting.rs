@@ -276,6 +276,8 @@ impl App {
             self.hosting.natives.resuming.asked.push(key);
             self.resume_native_carried(key, &resume);
         }
+        // Then those the instance before left to their hosts (ADR 0312, step 5).
+        self.attach_hosts_left();
     }
 
     /// Resumes native session `key` as `resume` says; its transcript says so once it runs. The mode,

@@ -245,6 +245,7 @@ pub(super) fn read_hello(fields: &serde_json::Map<String, Value>) -> Result<Hell
         library: fields["terminal_library"].as_str().map(str::to_owned),
         // Only the number 1: any other is no, so that a later meaning is never misread.
         native_pipes: fields.get("native_pipes").and_then(Value::as_u64) == Some(1),
+        session_hosts: fields.get("session_hosts").and_then(Value::as_u64) == Some(1),
     })
 }
 

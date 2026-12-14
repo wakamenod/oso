@@ -85,11 +85,12 @@ pub(crate) enum CarryEvent {
 impl App {
     /// `export-state` with terminals: the state, once every running terminal has written
     /// its own, for the new instance reading `library`, and every native session it carries
-    /// has paused, if it said `native_pipes` (ADR 0281). Only the parent may ask. Returns the
+    /// has paused, if it said `native_pipes` (ADR 0281); those a host runs are let go at the
+    /// exit if it said `session_hosts` (ADR 0312, step 5). Only the parent may ask. Returns the
     /// reply if it is ready now.
     pub(in crate::app) fn export_with_terminals(
         &mut self,
-        (library, native_pipes): (&str, bool),
+        (library, native_pipes, session_hosts): (&str, bool, bool),
         parent: bool,
         reply: mpsc::Sender<Reply>,
     ) -> Option<(mpsc::Sender<Reply>, Reply)> {
@@ -101,7 +102,7 @@ impl App {
         if let Err(why) = self.terminals_may_go(&carried) {
             return Some((reply, Err(why)));
         }
-        if let Err(why) = self.natives_for_export(native_pipes) {
+        if let Err(why) = self.natives_for_export(native_pipes, session_hosts) {
             return Some((reply, Err(why)));
         }
         // As `export-state` without terminals saves them: what oso-restart always asks.

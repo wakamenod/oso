@@ -348,6 +348,8 @@ fn parse_carry(method: &str, params: &Map<String, Value>) -> Result<UiOp, String
         return Ok(UiOp::Restart(Op::ExportState {
             library: carry::terminals::library(params)?,
             native_pipes: params.get("native_pipes").and_then(Value::as_bool) == Some(true),
+            // `oso dev`'s order ends and resumes the sessions a host runs (ADR 0312, step 5).
+            session_hosts: false,
         }));
     }
     let (first, count) = carry::native_carried::batch(params)?;
@@ -1173,7 +1175,8 @@ mod tests {
             parsed(r#"{"method": "export-state", "params": {"native_pipes": true}}"#).method,
             restart(Op::ExportState {
                 library: None,
-                native_pipes: true
+                native_pipes: true,
+                session_hosts: false
             })
         );
         assert_eq!(
@@ -1207,20 +1210,19 @@ mod tests {
     fn parses_the_handoff_methods() {
         use crate::carry::Op;
         let restart = |op| Method::Ui(UiOp::Restart(op));
-        assert_eq!(
-            parsed(r#"{"method": "export-state"}"#).method,
+        // `oso dev`'s order never lets a host go (ADR 0312, step 5).
+        let export = |library: Option<&str>| {
             restart(Op::ExportState {
-                library: None,
-                native_pipes: false
+                library: library.map(str::to_owned),
+                native_pipes: false,
+                session_hosts: false,
             })
-        );
+        };
+        assert_eq!(parsed(r#"{"method": "export-state"}"#).method, export(None));
         assert_eq!(
             parsed(r#"{"method": "export-state", "params": {"terminals": {"library": "x"}}}"#)
                 .method,
-            restart(Op::ExportState {
-                library: Some("x".into()),
-                native_pipes: false
-            })
+            export(Some("x"))
         );
         assert_eq!(
             parsed(r#"{"method": "hand-over-terminals", "params": {"generation": 9}}"#).method,

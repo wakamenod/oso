@@ -383,7 +383,8 @@ impl Stream {
         self.pausing.end();
     }
 
-    /// Whether a host runs the process (ADR 0312, step 3b): a restart ends and resumes it.
+    /// Whether a host runs the process (ADR 0312, step 3b): a restart lets its host go for the
+    /// new instance to attach, or ends and resumes it (step 5).
     pub fn hosted(&self) -> bool {
         self.process.hosted()
     }
@@ -392,6 +393,13 @@ impl Stream {
     /// what it held; nothing without a host (ADR 0312, step 4a).
     pub fn keep_in_host(&self, blob: Vec<u8>) {
         self.process.keep_in_host(blob);
+    }
+
+    /// Lets the process's host go, as this oso exits for a restart whose new instance attaches
+    /// it: `claude` runs on with its input open, and nothing is signalled (ADR 0312, step 5).
+    /// Nothing without a host.
+    pub fn detach(&self) {
+        self.process.detach();
     }
 
     /// The process's id, until it is reaped, or, carried, has gone.

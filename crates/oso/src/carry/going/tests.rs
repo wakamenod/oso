@@ -21,16 +21,23 @@ struct FakeHere {
     /// How many pipes each hand-over of pipes gives short; whether it is refused.
     pipes_short: usize,
     refuse_pipes: bool,
-    /// What the export was told of the new instance's pipes.
+    /// What the export was told of the new instance's pipes, and of its hosts.
     native_pipes: Option<bool>,
+    session_hosts: Option<bool>,
 }
 
 impl Here for FakeHere {
     fn ask(&mut self, op: Op) -> Result<(Value, Vec<Fd>), String> {
         self.log
             .push(format!("here {op:?}").chars().take(40).collect());
-        if let Op::ExportState { native_pipes, .. } = op {
+        if let Op::ExportState {
+            native_pipes,
+            session_hosts,
+            ..
+        } = op
+        {
             self.native_pipes = Some(native_pipes);
+            self.session_hosts = Some(session_hosts);
         }
         match op {
             Op::ExportState { .. } if self.refuse_export => Err("a password is read".into()),
@@ -108,6 +115,7 @@ fn hello() -> Option<Hello> {
         versions: (2, STATE_VERSION),
         library: Some("lib".into()),
         native_pipes: false,
+        session_hosts: false,
     })
 }
 
@@ -195,6 +203,7 @@ fn a_new_instance_that_says_nothing_or_reads_older_states_is_stopped() {
             versions: (2, STATE_VERSION - 1),
             library: None,
             native_pipes: false,
+            session_hosts: false,
         }),
     ] {
         let mut here = FakeHere {
@@ -398,7 +407,7 @@ fn pipes_refused_short_or_not_taken_keep_this_instance() {
 #[cfg(unix)]
 #[test]
 fn this_builds_hello_says_it_takes_running_sessions_over_on_unix() {
-    let Value::Object(mut fields) = crate::carry::coming::hello() else {
+    let Value::Object(mut fields) = crate::carry::coming::hello(false) else {
         panic!("an object");
     };
     let hello = super::start::read_hello(&fields).unwrap();
@@ -410,5 +419,43 @@ fn this_builds_hello_says_it_takes_running_sessions_over_on_unix() {
             !super::start::read_hello(&fields).unwrap().native_pipes,
             "{other}"
         );
+    }
+}
+
+/// Only `session_hosts: 1` says that the new instance attaches the hosts the exit lets go, and
+/// the export is told what it said (ADR 0312, step 5); an older build says nothing, which is
+/// no.
+#[cfg(unix)]
+#[test]
+fn only_session_hosts_1_has_the_export_let_hosts_go() {
+    let Value::Object(mut fields) = crate::carry::coming::hello(false) else {
+        panic!("an object");
+    };
+    assert!(!super::start::read_hello(&fields).unwrap().session_hosts);
+    let Value::Object(hosts) = crate::carry::coming::hello(true) else {
+        panic!("an object");
+    };
+    assert!(super::start::read_hello(&hosts).unwrap().session_hosts);
+    fields.remove("session_hosts");
+    assert!(!super::start::read_hello(&fields).unwrap().session_hosts);
+    for (said, read) in [(json!(1), true), (json!(true), false), (json!(2), false)] {
+        fields.insert("session_hosts".into(), said.clone());
+        let hello = super::start::read_hello(&fields).unwrap();
+        assert_eq!(hello.session_hosts, read, "{said}");
+    }
+    for session_hosts in [false, true] {
+        let mut here = FakeHere {
+            state: state(&[], 0),
+            ..FakeHere::default()
+        };
+        let mut there = FakeThere {
+            hello: hello().map(|hello| Hello {
+                session_hosts,
+                ..hello
+            }),
+            ..FakeThere::default()
+        };
+        super::hand_over(&mut here, &mut there);
+        assert_eq!(here.session_hosts, Some(session_hosts));
     }
 }

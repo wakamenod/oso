@@ -2,7 +2,7 @@
 
 - Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 4; step 1 as
   built (2026-12-13); step 2 as built (2026-12-14); step 3 planned and 3a part 1 built
-  (2026-12-14); 3b built (2026-12-14); step 4 planned, 4a and 4b built (2026-12-14)
+  (2026-12-14); 3b built (2026-12-14); step 4 planned, 4a and 4b built (2026-12-14); step 5 built (2026-12-14)
 - Date: 2026-12-13
 
 ## Context
@@ -685,6 +685,52 @@ Built on 2026-12-14, in a dev build with `OSO_DEV_SESSION_HOST` set:
   the quiet that ends it with a frame begun read whole. A stream over a played host's replay
   hands on only the ask still open and the message written, and acks every line. The gate.
   What the replay drops and holds back, and the note.
+
+## Step 5, as built
+
+Built on 2026-12-14, in a dev build with `OSO_DEV_SESSION_HOST` set. The author's choices,
+through oso-2's orchestrator: the note is the one a carried session shows, a host the new
+instance cannot attach is left as after a crash, only `oso-restart` changes, and its hello
+gains the key below. It replaces step 3b's end and resume for these sessions.
+
+- **The capability.** On the restart's pair, the new instance's hello says `session_hosts: 1`
+  if it attaches hosts; only the number 1 counts. Nothing is written for it: no record, state
+  or `STATE_VERSION` changes, and an older build passes the key over. `oso dev`'s order never
+  says it, and ends and resumes the sessions a host runs, as before.
+- **The export** splits the native sessions that run. Those with no host are carried by their
+  pipes, as ADR 0281 has it. Those a host runs are left to their hosts if the new instance said
+  `session_hosts`: each keeps its blob in its host as it is then, the restart holds it as it
+  holds a carried one (refused while its mode changes or a session starts), and the state
+  neither resumes nor carries it. Otherwise the restart does as ADR 0281's skew does (section
+  6).
+- **The exit.** Only once the restart's exit is allowed does the instance going send each of
+  those hosts `Detach`. It signals nothing and leaves `claude`'s input open; if the frame is
+  not written before it has gone, the connection's close lets the host go the same way. What
+  it had not acked is replayed to the next owner, which drops it as a repeat (step 4b). A
+  restart that stays, at any point, forgets which hosts it left: they stay its own, and a
+  later quit ends them as before.
+- **The new instance** looks for hosts once the instance before has gone and the record is
+  read, after the sessions the state carries and resumes, not at its start; it looks for none
+  if the instance before stays. It waits for the instance before to go even when the state
+  carries no terminal and names no session, as a session left to its host is not in it. A
+  host whose connection to the instance before has not closed yet refuses as another oso's,
+  and is asked again every 50 ms for up to 2 s.
+- **Taken over as after a crash** (step 4b), but with the note "Carried over oso-restart.",
+  as a session carried by its pipes shows, and said in neither the echo area nor
+  `*Messages*`, as those are not. Shown meanwhile, its earlier turns were read as a stopped
+  session's, with how to resume it last; any session taken over, by its pipes or from its
+  host, hides that line as it hides the stopped note.
+- **Not attached** (gone, unproven, refused, or its replay not read): logged; the session
+  stays stopped and says so, as after a crash; the host is sent no signal, and ends at its
+  orphan timeout.
+- **Checks.** The hello's key, read only as 1, and the export told what the new instance
+  said. Which hosts the restart holds, lets go only at its exit, and forgets when it stays. A
+  stream through a played host sends `Detach` and no signal. A host another oso has, asked
+  again only within the time given. In the app, with a stand-in `claude` and scratch
+  directories: `oso-restart` during a turn; the same `claude` and host, now the new
+  instance's; the earlier turns, the note, and the turn's reply as it came, once each; a new
+  turn answered by the same process; `ctl exit` ending oso, the host and `claude`. The
+  restart flows of the end-to-end suite, which set no host, pass.
 
 ## Changes to accepted ADRs
 

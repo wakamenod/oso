@@ -88,6 +88,7 @@ fn pieces_go_to_the_ui_and_masters_before_a_state_are_refused() {
         generation: None,
         terminals: 0,
         natives: false,
+        hosts: false,
         masters: Vec::new(),
         pipes: Held::default(),
     };
@@ -111,6 +112,7 @@ fn held_masters_are_taken_only_once_the_parent_has_gone() {
         generation: Some(4),
         terminals: 1,
         natives: false,
+        hosts: false,
         masters: vec![writer.into()],
         pipes: Held::default(),
     };
@@ -134,6 +136,7 @@ fn masters_are_given_up_if_none_came_or_when_told_to_stay() {
         generation: Some(4),
         terminals: 2,
         natives: false,
+        hosts: false,
         masters: Vec::new(),
         pipes: Held::default(),
     };
@@ -143,6 +146,7 @@ fn masters_are_given_up_if_none_came_or_when_told_to_stay() {
         generation: Some(4),
         terminals: 2,
         natives: false,
+        hosts: false,
         masters: Vec::new(),
         pipes: Held::default(),
     };
@@ -161,6 +165,7 @@ fn named_native_sessions_resume_with_no_terminal_once_the_parent_has_gone() {
         generation: Some(4),
         terminals: 0,
         natives,
+        hosts: false,
         masters: Vec::new(),
         pipes: Held::default(),
     };
@@ -211,6 +216,7 @@ fn carrying<P>(post: P, taken: bool, carried: usize) -> Coming<P> {
         generation: taken.then_some(4),
         terminals: 0,
         natives: carried > 0,
+        hosts: false,
         masters: Vec::new(),
         pipes: Held {
             carried,
@@ -317,6 +323,7 @@ fn a_parent_that_lingers_past_the_notice_still_hands_everything_over() {
         generation: Some(4),
         terminals: 1,
         natives: true,
+        hosts: false,
         masters: vec![writer.into()],
         pipes: Held::default(),
     };
@@ -359,6 +366,7 @@ fn a_short_wait_reads_no_record() {
         generation: Some(4),
         terminals: 1,
         natives: false,
+        hosts: false,
         masters: vec![writer.into()],
         pipes: Held::default(),
     };
@@ -388,6 +396,7 @@ fn the_wait_ends_with_the_ui_thread() {
         generation: Some(4),
         terminals: 1,
         natives: false,
+        hosts: false,
         masters: vec![writer.into()],
         pipes: Held::default(),
     };

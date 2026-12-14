@@ -5,6 +5,9 @@
 //! - Only the host of a session the record has stopped is kept: `oso_session_host::attach`
 //!   proves each before it says anything, and a host lets in only an oso of its state
 //!   directory. One not attached, or let go, is logged only, and left to its orphan timeout.
+//!   One that refuses as another oso has it is asked again within the time the caller gives:
+//!   after a restart, the instance before has gone, and its connection's close is on its way
+//!   (ADR 0312, step 5).
 //! - A host whose `claude` ended is told that its end was read, so that it exits: the session
 //!   stays stopped, and says how it ended.
 //! - A host whose `claude` runs: what it replays is read, then its stream starts at once, as a
@@ -16,14 +19,20 @@ use std::fmt;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use oso_platform::process;
-use oso_session_host::attach::{Attached, attach, hosts};
-use oso_session_host::wire::{Attach, Claude, End, StateDir, ToHost, VERSIONS, write_frame};
+use oso_session_host::attach::{Attached, NotAttached, attach, hosts};
+use oso_session_host::wire::{
+    Attach, Claude, End, Refusal, StateDir, ToHost, VERSIONS, write_frame,
+};
 
 use super::{Connected, HOST_WRITE, Host, replay};
 use crate::sessions::stream::{Deliver, Out, Stream};
+
+/// How often a host that another oso has is asked again.
+const BUSY_AGAIN: Duration = Duration::from_millis(50);
 
 /// A host attached whose `claude` runs, its stream started.
 #[derive(Debug)]
@@ -56,8 +65,9 @@ pub enum Looked {
 }
 
 /// Attaches each host in the private directory whose session `sessions` names, as the host
-/// beside oso's executable proves it; the others are logged only.
-pub fn find(sessions: &HashSet<String>) -> Vec<Looked> {
+/// beside oso's executable proves it, asking again within `busy` one another oso has; the
+/// others are logged only.
+pub fn find(sessions: &HashSet<String>, busy: Duration) -> Vec<Looked> {
     let Some(program) = super::wanted() else {
         return Vec::new();
     };
@@ -76,8 +86,25 @@ pub fn find(sessions: &HashSet<String>) -> Vec<Looked> {
         }
     };
     (pids.into_iter())
-        .filter_map(|pid| look(pid, hello, program.path(), sessions))
+        .filter_map(|pid| look(pid, hello, (program.path(), busy), sessions))
         .collect()
+}
+
+/// What `attach` gives, asked again every [`BUSY_AGAIN`] within `busy` while the host
+/// refuses as another oso has it.
+fn attach_within<T>(
+    busy: Duration,
+    mut attach: impl FnMut() -> Result<T, NotAttached>,
+) -> Result<T, NotAttached> {
+    let until = Instant::now() + busy;
+    loop {
+        match attach() {
+            Err(NotAttached::Refused(Refusal::Busy)) if Instant::now() < until => {
+                thread::sleep(BUSY_AGAIN);
+            }
+            attached => return attached,
+        }
+    }
 }
 
 /// oso's hello to a host: its versions and its state directory.
@@ -93,13 +120,19 @@ fn attach_hello() -> std::io::Result<Attach> {
     })
 }
 
-/// Host `pid`, attached if it is one of `sessions`' and proven to run `program`.
-fn look(pid: u32, hello: Attach, program: &Path, sessions: &HashSet<String>) -> Option<Looked> {
+/// Host `pid`, attached if it is one of `sessions`' and proven to run `program`, asked again
+/// within `busy` if another oso has it.
+fn look(
+    pid: u32,
+    hello: Attach,
+    (program, busy): (&Path, Duration),
+    sessions: &HashSet<String>,
+) -> Option<Looked> {
     let Attached {
         hello,
         mut connection,
         ..
-    } = attach(pid, hello, program)
+    } = attach_within(busy, || attach(pid, hello, program))
         .inspect_err(|why| log::info!("session host {pid}: not attached: {why:?}"))
         .ok()?;
     if !sessions.contains(&hello.session) {

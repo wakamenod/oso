@@ -23,10 +23,13 @@ pub enum Op {
     /// Report what a new instance needs to take over; with `terminals`, the name of the
     /// terminal library the new instance reads, its terminals too. With `native_pipes`, the new
     /// instance said it takes running native sessions over with their pipes, and only then may
-    /// the state carry them (ADR 0281).
+    /// the state carry them (ADR 0281). With `session_hosts`, it said it attaches the hosts of
+    /// those a host runs, and only then does the exit let those hosts go (ADR 0312, step 5);
+    /// `oso dev`'s order never says so.
     ExportState {
         library: Option<String>,
         native_pipes: bool,
+        session_hosts: bool,
     },
     /// Give the masters of the terminals the latest export carries, if the generation is still
     /// this one; the exit that follows lets them go.

@@ -308,13 +308,22 @@ impl App {
     }
 
     /// As oso exits: every native session's process group is killed, as nothing else would
-    /// end it, and the record keeps none given no message.
+    /// end it, but those a restart carries or lets their hosts keep; and the record keeps none
+    /// given no message.
     pub(in crate::app) fn kill_native_sessions(&mut self) {
         let mut unspoken = Vec::new();
         for (key, native) in &mut self.hosting.natives.map {
             // One handed over runs on in the new instance, which reads it, as does every one
             // while a restart that carries them starts (ADR 0281).
             if self.hosting.natives.going.lets_go(*key) {
+                continue;
+            }
+            // One left to its host runs on there, for the new instance to attach (ADR 0312,
+            // step 5).
+            if self.hosting.natives.going.detaches(*key) {
+                if let Some(stream) = &native.stream {
+                    stream.detach();
+                }
                 continue;
             }
             // Nothing resumes as oso exits. Told as far as it is still read (ADR 0181).
