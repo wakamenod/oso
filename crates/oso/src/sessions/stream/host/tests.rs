@@ -6,7 +6,7 @@
 
 use std::io;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use oso_platform::control::ControlStream;
 use oso_platform::process::{self, Child, Executable, Sink, Source, Spawn};
@@ -85,6 +85,22 @@ fn played(first: Option<&str>) -> Played {
         process,
         outs,
     }
+}
+
+/// Whether `done` holds within [`PATIENCE`], looked at every 10 ms. The patience is counted in
+/// looks, not by the clock, so that a pause of the whole test process, as on a loaded machine,
+/// is not taken for the stream's own: its threads have their turn after it before the next
+/// look, and a stream that never gets there still fails.
+fn eventually(done: impl Fn() -> bool) -> bool {
+    const EVERY: Duration = Duration::from_millis(10);
+    let looks = PATIENCE.as_millis() / EVERY.as_millis();
+    for _ in 0..looks {
+        if done() {
+            return true;
+        }
+        std::thread::sleep(EVERY);
+    }
+    done()
 }
 
 fn frame(host: &mut ControlStream) -> ToHost {
@@ -319,15 +335,11 @@ fn signals_go_as_frames_and_the_end_comes_with_its_code() {
     let _ = frames_until(&mut played.host, |frame| *frame == ToHost::Ack(7));
     // The batch that saw the end line may ack it on its deadline, just before the end goes,
     // and the reader marks it reaped just after.
-    let until = Instant::now() + PATIENCE;
-    let ended = |played: &Played| {
+    let ended = || {
         let last = played.outs.lock().unwrap();
         matches!(last.last(), Some(Out::Ended { .. })) && played.stream.pid().is_none()
     };
-    while !ended(&played) {
-        assert!(Instant::now() < until, "no end");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    assert!(eventually(ended), "no end");
     assert!(matches!(
         played.outs.lock().unwrap().last(),
         Some(Out::Ended {
@@ -343,11 +355,8 @@ fn signals_go_as_frames_and_the_end_comes_with_its_code() {
 fn a_connection_gone_ends_the_stream() {
     let played = played(None);
     played.host.shutdown();
-    let until = Instant::now() + PATIENCE;
-    while !matches!(played.outs.lock().unwrap().last(), Some(Out::Ended { .. })) {
-        assert!(Instant::now() < until, "no end");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    let ended = || matches!(played.outs.lock().unwrap().last(), Some(Out::Ended { .. }));
+    assert!(eventually(ended), "no end");
     assert!(matches!(
         played.outs.lock().unwrap().last(),
         Some(Out::Ended { status: None, .. })
@@ -472,15 +481,9 @@ fn a_built_host_runs_claude() {
     )
     .unwrap();
     // `cat` writes `initialize` back, which reads as an event.
-    let until = Instant::now() + PATIENCE;
-    while events(&outs) == 0 {
-        assert!(Instant::now() < until, "nothing came back");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    assert!(eventually(|| events(&outs) > 0), "nothing came back");
     stream.stop();
-    while !matches!(outs.lock().unwrap().last(), Some(Out::Ended { .. })) {
-        assert!(Instant::now() < until + PATIENCE, "no end");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    let ended = || matches!(outs.lock().unwrap().last(), Some(Out::Ended { .. }));
+    assert!(eventually(ended), "no end");
     let _ = std::fs::remove_dir_all(&scratch);
 }
