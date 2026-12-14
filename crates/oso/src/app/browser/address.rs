@@ -13,9 +13,18 @@
 //!   the engine's address, so that they are never read as more of it.
 //! - The prompt gives what is typed, while anything is, until the person moves to a row: a
 //!   row a site's address made never stands in for typed text unasked. It keeps no history of
-//!   its own; the browser's history is its completion.
+//!   its own. Its rows are three groups, each under its title (ADR 0313): the person's open
+//!   pages, the most recently used first, then the bookmarks, then the browser's history, each
+//!   address once, in its first group. An agent's page and one withheld from agents are not
+//!   among them, nor, for `o`, the page it goes in.
+//! - An open page's address, chosen or typed whole, shows that page's buffer: it does not load
+//!   again, for `o` or `O`.
+
+use std::collections::HashSet;
+use std::sync::Arc;
 
 use oso_core::buffer::BufferId;
+use oso_core::complete::Candidate;
 use oso_core::editor::{BrowserRequest, CompletionStyle};
 
 use super::super::App;
@@ -25,6 +34,10 @@ use crate::commands::browser::{ADDRESS_HISTORY, OPEN_ANSWER};
 
 /// The most bytes of an address or a search that open.
 const MAX_TYPED: usize = 4096;
+/// The address prompt's groups' titles (ADR 0313).
+const OPEN_PAGES: &str = "Open pages";
+const BOOKMARKS: &str = "Bookmarks";
+const HISTORY: &str = "History";
 
 /// Whether a page may open `address`: a web address, an inline page or a blank one (ADR 0206,
 /// "Browsing").
@@ -123,6 +136,15 @@ fn is_ipv4(host: &str) -> bool {
             .all(|part| !part.is_empty() && part.len() <= 3 && part.parse::<u8>().is_ok())
 }
 
+/// The rows of `rows`, an address, its title and its group's title each, in their order: each
+/// address once, in its first group, and none empty.
+fn grouped<'a>(rows: impl Iterator<Item = (&'a str, &'a str, &'static str)>) -> Arc<[Candidate]> {
+    let mut seen = HashSet::new();
+    rows.filter(|(address, ..)| !address.is_empty() && seen.insert(*address))
+        .map(|(address, title, group)| Candidate::new(address, "", title).in_group(group))
+        .collect()
+}
+
 /// Whether a scheme is short and plain enough to name in the echo area.
 fn plain_scheme(scheme: &str) -> bool {
     scheme.len() <= 32
@@ -151,6 +173,9 @@ impl App {
             BrowserRequest::AddressPrompt { page } => self.read_address(page),
             BrowserRequest::Open(typed) => {
                 self.browser.reading_for = None;
+                if let Some(buffer) = self.open_page_at(&typed, None) {
+                    return self.go_to_page(buffer);
+                }
                 if let Some(address) = self.page_address_typed(&typed) {
                     self.open_page(address);
                 }
@@ -166,6 +191,9 @@ impl App {
                     self.editor
                         .echo("Another page is selected now: nothing was opened");
                     return;
+                }
+                if let Some(buffer) = self.open_page_at(&typed, Some(page)) {
+                    return self.go_to_page(buffer);
                 }
                 if let Some(address) = self.page_address_typed(&typed) {
                     self.go_page(page, address);
@@ -188,7 +216,7 @@ impl App {
     /// `None`, or for `page`, whose address `M-n` gives.
     fn read_address(&mut self, page: Option<BufferId>) {
         self.browser.history.take_read();
-        let items = self.browser.history.candidates();
+        let items = self.address_items(page);
         let (answer, label) = match page {
             Some(_) => (GO_ANSWER, "Go to URL or search: "),
             None => (OPEN_ANSWER, "Open URL or search: "),
@@ -214,6 +242,28 @@ impl App {
             self.editor.offer_prompt_default(prompt, current);
         }
         self.request_redraw();
+    }
+
+    /// The address prompt's rows, in their three groups, but the page of `except` (ADR 0313).
+    fn address_items(&self, except: Option<BufferId>) -> Arc<[Candidate]> {
+        let open = self.open_pages_by_recency();
+        let open = (open.iter())
+            .filter(|(buffer, ..)| Some(*buffer) != except)
+            .map(|(_, address, title)| (address.as_str(), title.as_str(), OPEN_PAGES));
+        let bookmarks =
+            (self.browser.bookmarks.entries()).map(|(address, title)| (address, title, BOOKMARKS));
+        let history = self.browser.history.candidates();
+        let history =
+            (history.iter()).map(|candidate| (candidate.text(), candidate.annotation(), HISTORY));
+        grouped(open.chain(bookmarks).chain(history))
+    }
+
+    /// The person's open page, but `except`'s, whose address is what was typed, if one is.
+    fn open_page_at(&self, typed: &str, except: Option<BufferId>) -> Option<BufferId> {
+        let typed = typed.trim();
+        (self.open_pages_by_recency().into_iter())
+            .find(|(buffer, address, _)| Some(*buffer) != except && address == typed)
+            .map(|(buffer, ..)| buffer)
     }
 
     /// Opens `address` in `buffer`'s page: at once if its browser is open, else once it opens.

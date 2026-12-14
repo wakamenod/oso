@@ -950,9 +950,19 @@ impl core::fmt::Debug for oso_core::complete::NameKind
 pub fn oso_core::complete::NameKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::complete::NameKind
 impl core::marker::StructuralPartialEq for oso_core::complete::NameKind
+pub enum oso_core::complete::ShownRow<'a>
+pub oso_core::complete::ShownRow::Candidate(usize, &'a oso_core::complete::Candidate)
+pub oso_core::complete::ShownRow::Title(&'a str)
+impl<'a> core::clone::Clone for oso_core::complete::ShownRow<'a>
+pub fn oso_core::complete::ShownRow<'a>::clone(&self) -> oso_core::complete::ShownRow<'a>
+impl<'a> core::fmt::Debug for oso_core::complete::ShownRow<'a>
+pub fn oso_core::complete::ShownRow<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for oso_core::complete::ShownRow<'a>
 pub struct oso_core::complete::Candidate
 impl oso_core::complete::Candidate
 pub fn oso_core::complete::Candidate::also_matching(self, impl core::convert::Into<alloc::boxed::Box<str>>) -> Self
+pub fn oso_core::complete::Candidate::group(&self) -> core::option::Option<&str>
+pub fn oso_core::complete::Candidate::in_group(self, impl core::convert::Into<alloc::boxed::Box<str>>) -> Self
 impl oso_core::complete::Candidate
 pub fn oso_core::complete::Candidate::annotation(&self) -> &str
 pub fn oso_core::complete::Candidate::binding(&self) -> &str
@@ -980,6 +990,9 @@ pub fn oso_core::complete::Candidates::shown(&self, usize) -> impl core::iter::t
 pub fn oso_core::complete::Candidates::takes_input(&self) -> bool
 pub fn oso_core::complete::Candidates::top(&self) -> usize
 pub fn oso_core::complete::Candidates::total(&self) -> usize
+impl oso_core::complete::Candidates
+pub fn oso_core::complete::Candidates::selected_row(&self, usize) -> core::option::Option<usize>
+pub fn oso_core::complete::Candidates::shown_rows(&self, usize) -> alloc::vec::Vec<oso_core::complete::ShownRow<'_>>
 impl core::fmt::Debug for oso_core::complete::Candidates
 pub fn oso_core::complete::Candidates::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::complete::CompletionJob

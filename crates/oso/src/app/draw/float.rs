@@ -510,8 +510,9 @@ fn selected_row(parts: &Parts<'_>) -> Option<CellRect> {
         ));
     }
     let rows = regions.candidates;
-    let place = candidates.selected()?.checked_sub(candidates.top())?;
-    (place < rows.rows).then(|| bar(regions, rows.row + place, true))
+    // A group's title takes a row of its own (ADR 0313).
+    let row = candidates.selected_row(rows.rows)?;
+    Some(bar(regions, rows.row + row, true))
 }
 
 /// What the float's panel is filled with: a completion's and a date prompt's are lists
