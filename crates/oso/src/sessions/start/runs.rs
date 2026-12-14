@@ -71,9 +71,11 @@ fn start_native(
     let set: Vec<(&str, &std::ffi::OsStr)> = (set.iter())
         .map(|(name, value)| (name.as_str(), value.as_os_str()))
         .collect();
+    #[cfg(unix)]
+    let blob = start_blob(&set, &given);
     let mut out = given.out;
     #[cfg(unix)]
-    let mut out = match through_host(launch, directory, project, (&inherit, &set)) {
+    let mut out = match through_host(launch, directory, project, (&inherit, &set), &blob) {
         Some(connected) => {
             if let Some(ask) = &given.past {
                 out(Out::Past(Box::new(past::read(ask, directory))));
@@ -108,6 +110,29 @@ fn start_native(
     Ok((given.buffer, Started::Native(stream)))
 }
 
+/// What a session's host keeps for the next oso from its start (ADR 0312, step 4a): this oso,
+/// and the session as it starts. The app says the rest once it runs.
+#[cfg(unix)]
+fn start_blob(set: &[(&str, &std::ffi::OsStr)], given: &NativeOrder) -> Vec<u8> {
+    use crate::carry::host_blob::{self, HostBlob};
+    use crate::carry::natives::NativeResume;
+    let id = (set.iter())
+        .find(|(name, _)| *name == super::super::command::SESSION_VARIABLE)
+        .and_then(|(_, id)| id.to_str());
+    host_blob::write(&HostBlob {
+        oso: Some(std::process::id()),
+        resume: id.map(|id| NativeResume {
+            id: id.to_owned(),
+            mode: given.permission_mode,
+            model: given.model.clone(),
+            effort: given.effort.map(str::to_owned),
+            remote: None,
+        }),
+        ..HostBlob::default()
+    })
+    .unwrap_or_default()
+}
+
 /// The host that started `claude`, in a dev build that starts sessions through their hosts
 /// (ADR 0312, step 3b); `None` if none did, and oso starts it.
 #[cfg(unix)]
@@ -116,6 +141,7 @@ fn through_host(
     directory: &Path,
     project: Option<&Path>,
     (inherit, set): (&[&str], &[(&str, &std::ffi::OsStr)]),
+    blob: &[u8],
 ) -> Option<super::super::stream::host::Connected> {
     use super::super::command::SESSION_VARIABLE;
     use super::super::stream::host;
@@ -131,6 +157,7 @@ fn through_host(
         set,
         session: session.and_then(|(_, id)| id.to_str()).unwrap_or_default(),
         state_dir: &state_dir,
+        blob,
     };
     host::connect(&host, &claude)
         .inspect_err(|e| log::warn!("the session's host did not start it, so oso does: {e}"))

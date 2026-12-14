@@ -2,7 +2,7 @@
 
 - Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 4; step 1 as
   built (2026-12-13); step 2 as built (2026-12-14); step 3 planned and 3a part 1 built
-  (2026-12-14); 3b built (2026-12-14)
+  (2026-12-14); 3b built (2026-12-14); step 4 planned and 4a built (2026-12-14)
 - Date: 2026-12-13
 
 ## Context
@@ -604,6 +604,49 @@ Built on 2026-12-14, behind a dev switch, with the author's three choices, each 
 - **Checks.** A host played in oso's tests: acks after the hand-on, pins, signals, the end and
   its code, a connection gone, the kill, no hello. A test run by hand starts a built host with
   scratch directories. The host's tests refuse a start in other versions, whole or cut.
+
+## Step 4, as planned
+
+The author's choices on 2026-12-14, through oso-2's orchestrator:
+
+- **Two parts.** 4a lays the ground and attaches nothing: oso's side of an attach in the host's
+  crate, the blob, and the floor. 4b attaches at start.
+- **Only a dev build with `OSO_DEV_SESSION_HOST` set attaches** at its start. Any other oso
+  leaves hosts alone, and each ends at its orphan timeout.
+- **The blob is JSON** (section 3), at most 64 KiB: `{"v": 1, "oso", "session": {"id", "name",
+  "mode", "model", "effort", "remote"}, "bridge": {"pid", "started"}, "turn": {"started"}}`. The
+  session is a restart's resume, read by its parser and limits; the bridge is a carried
+  terminal's; times are microseconds since the Unix epoch. It is additive, as the wire is: a key
+  not known is passed over, a newer `v` read for the keys known, a field that does not read left
+  out alone, and a blob that is not a JSON object read as one that says nothing. It lives in the
+  host's memory alone: no file, record or state changes, and `STATE_VERSION` stays.
+- **`ControlDir::pids`** in `oso-platform` lists the sockets of one kind, so that the naming
+  rule stays in one place.
+
+## Step 4a, as built
+
+Built on 2026-12-14. Nothing attaches yet:
+
+- **oso's side of an attach** is `oso_session_host::attach`, in the host's crate, which the
+  layer rules already let name the private directory, in a layer of its own between `serve`,
+  whose tests attach a real host, and `start` and `proof`. `hosts` lists the hosts' sockets.
+  `attach` connects to one and proves it before it says anything, then says its hello and reads
+  the host's: a hello, or a refusal. The proof is the host's own, from the other end: the
+  process listening is the one its socket names, and it runs the host's executable beside
+  oso's, signed as oso is, or, signed ad hoc, that very file, which only the person and root
+  can change. Each step has `QUIET_PEER`.
+- **The blob** is `carry::host_blob`. The start carries oso's id and the session as it starts.
+  The app says it again once the session runs, and as each turn starts and ends, with its name,
+  the mode in force, the bridge's binding and the turn's start. The bridge binds at its first
+  call, within a turn, so a crash before that turn ends leaves the blob without it, and the
+  first claim after an attach binds it.
+- **The floor** is set by the reader: the line that wrote the person's message while no turn
+  ran. A result ends the turn.
+- **Checks.** The client against a host played in its tests: attached, refused, not a hello,
+  another program, a socket under another's name, a host gone. A real host its first owner
+  left, attached and replaying. The blob written and read back, a newer one, what does not
+  read, the bound. The floor at each turn's first message only, the blob sent again, and the
+  start's.
 
 ## Changes to accepted ADRs
 

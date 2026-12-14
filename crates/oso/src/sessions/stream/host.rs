@@ -28,6 +28,10 @@
 //!   `SIGTERM`.
 //! - A stream through a host never pauses for `oso-restart`: a restart ends and resumes it
 //!   (question 2, (a)).
+//! - The start carries the blob, what the next oso needs back that no line says, and the app
+//!   sends it again as it changes (`carry::host_blob`, step 4a). The reader sets the log's floor
+//!   at each turn's start: the line that wrote the person's message while no turn ran, so the
+//!   next owner sees the turn from there.
 
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -94,6 +98,8 @@ pub struct ClaudeStart<'a> {
     pub session: &'a str,
     /// oso's state directory: the host lets in later only an oso of the same.
     pub state_dir: &'a Path,
+    /// What the next oso needs back that no line says (`carry::host_blob`).
+    pub blob: &'a [u8],
 }
 
 /// A host that started `claude` and said so.
@@ -170,7 +176,7 @@ fn spec(claude: &ClaudeStart<'_>) -> io::Result<Spec> {
             device: meta.dev(),
             inode: meta.ino(),
         },
-        blob: Vec::new(),
+        blob: claude.blob.to_vec(),
     })
 }
 
@@ -241,6 +247,11 @@ impl Hosted {
     /// Sends the host `SIGTERM`: it ends `claude` as a stop does, then itself.
     pub(super) fn kill(&self) {
         let _ = lock(&self.host).terminate();
+    }
+
+    /// Keeps `blob` in the host for the next oso, in place of what it held.
+    pub(super) fn keep(&self, blob: Vec<u8>) {
+        let _ = self.frames.send(ToHost::Blob(blob).to_bytes());
     }
 
     /// Its status, once it ended.
@@ -374,6 +385,8 @@ fn read(
     let mut pinned: Vec<u64> = Vec::new();
     let mut stderr: Vec<u8> = Vec::new();
     let mut status = None;
+    // No turn runs before the first message, nor after a result.
+    let mut between_turns = true;
     while let Ok(Some(body)) = read_frame(connection) {
         let Ok(FromHost::Line(line)) = FromHost::from_body(&body) else {
             break;
@@ -381,6 +394,7 @@ fn read(
         let handed = match line.kind {
             Kind::Out => {
                 let event = wire::parse(&line.bytes);
+                between_turns |= matches!(event, Event::Result(_));
                 kept.note(&line.bytes, &event, Some(line.seq));
                 pin(&kept, &mut pinned, pins);
                 Some(item(event, pid))
@@ -390,7 +404,13 @@ fn read(
                 stderr.drain(..stderr.len().saturating_sub(MAX_ERR));
                 None
             }
-            Kind::In => None,
+            Kind::In => {
+                if between_turns && is_message(&line.bytes) {
+                    between_turns = false;
+                    let _ = pins.send(ToHost::Floor(line.seq).to_bytes());
+                }
+                None
+            }
             Kind::Gap { bytes, .. } | Kind::Skipped { bytes } => {
                 let bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
                 Some(Item::Event(Event::Unreadable { bytes }))
@@ -412,6 +432,12 @@ fn read(
     hosted.end(status);
     let stderr = String::from_utf8_lossy(&stderr).into_owned();
     let _ = queue.send(Item::Ended { status, stderr });
+}
+
+/// Whether `line`, one oso wrote to `claude`, is a message of the person's (`wire::user_message`).
+fn is_message(line: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(line)
+        .is_ok_and(|line| line.get("type").and_then(serde_json::Value::as_str) == Some("user"))
 }
 
 /// Pins in the host's log each line `kept` keeps that is not `pinned` yet, then unpins those

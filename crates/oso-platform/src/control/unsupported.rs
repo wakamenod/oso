@@ -57,6 +57,11 @@ impl ControlDir {
     }
 
     /// Unreachable: no `ControlDir` exists.
+    pub fn pids(&self, _socket: Socket) -> io::Result<Vec<u32>> {
+        match self.never {}
+    }
+
+    /// Unreachable: no `ControlDir` exists.
     pub fn remove_stale(&self) {
         match self.never {}
     }

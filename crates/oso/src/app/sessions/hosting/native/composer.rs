@@ -407,6 +407,7 @@ impl App {
         }
         match stream.send(text) {
             Ok(()) => {
+                let starts = !native.composing.busy;
                 native.composing.note_turn(key, true, "oso wrote");
                 // The CLI replays no command it runs: the person's row is shown now (step 2d).
                 // Any other message shows as being sent, until its replay.
@@ -429,6 +430,10 @@ impl App {
                 // it too.
                 self.idle_quit.restart();
                 self.restart.wait.restart();
+                // Its host keeps the turn's start for the next oso (ADR 0312, step 4a).
+                if starts {
+                    self.keep_in_host(key);
+                }
                 true
             }
             Err(NotSent::Full) => {

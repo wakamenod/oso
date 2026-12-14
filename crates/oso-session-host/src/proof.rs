@@ -9,6 +9,7 @@
 //!   the oso executable the host was told at its start, and that file must be changeable by the
 //!   person and root alone, as must every directory on the way to it (ADR 0133, Q3).
 //! - Elsewhere no peer is proven yet, and none attaches: Linux's proof comes with its step.
+//! - oso proves its host the same way, from the other end (`attach`, step 4).
 
 use std::path::{Path, PathBuf};
 
@@ -40,26 +41,29 @@ pub(crate) fn judge(
     if stream.peer().descends_from(expected.claude) {
         return Err(Refusal::Unverified);
     }
-    runs_oso(stream, &expected.oso)?;
+    runs(stream, &expected.oso)?;
     Ok(version)
 }
 
+/// Whether the peer of `stream` runs `program`, oso's code: signed like this process, or, signed
+/// ad hoc, that very file, which only the person and root can change. The host judges oso so;
+/// oso judges its host so (`attach`).
 #[cfg(target_os = "macos")]
-fn runs_oso(stream: &ControlStream, oso: &Path) -> Result<(), Refusal> {
+pub(crate) fn runs(stream: &ControlStream, program: &Path) -> Result<(), Refusal> {
     use std::os::fd::AsFd as _;
 
     use oso_platform::signature::{Signer, check_peer_signed_like_this_app, own_signer};
-    check_peer_signed_like_this_app(stream.as_fd(), oso).map_err(|_| Refusal::Unverified)?;
+    check_peer_signed_like_this_app(stream.as_fd(), program).map_err(|_| Refusal::Unverified)?;
     // Signed ad hoc, the peer was judged by its program's path alone: that file must be one no
     // one else could have put there. A signature that cannot be read counts as ad hoc.
-    if !matches!(own_signer(), Ok(Signer::Certificate { .. })) && !kept_by_the_person(oso) {
+    if !matches!(own_signer(), Ok(Signer::Certificate { .. })) && !kept_by_the_person(program) {
         return Err(Refusal::Unverified);
     }
     Ok(())
 }
 
 #[cfg(not(target_os = "macos"))]
-fn runs_oso(_stream: &ControlStream, _oso: &Path) -> Result<(), Refusal> {
+pub(crate) fn runs(_stream: &ControlStream, _program: &Path) -> Result<(), Refusal> {
     Err(Refusal::Unverified)
 }
 

@@ -161,6 +161,7 @@ pub fn oso_platform::control::ControlDir::listen(&self, oso_platform::control::S
 pub fn oso_platform::control::ControlDir::open() -> std::io::error::Result<Self>
 pub fn oso_platform::control::ControlDir::open_existing() -> std::io::error::Result<Self>
 pub fn oso_platform::control::ControlDir::path(&self) -> &std::path::Path
+pub fn oso_platform::control::ControlDir::pids(&self, oso_platform::control::Socket) -> std::io::error::Result<alloc::vec::Vec<u32>>
 pub fn oso_platform::control::ControlDir::remove_stale(&self)
 pub fn oso_platform::control::ControlDir::write_private_file(&self, &str, &[u8]) -> std::io::error::Result<std::path::PathBuf>
 impl core::clone::Clone for oso_platform::control::ControlDir

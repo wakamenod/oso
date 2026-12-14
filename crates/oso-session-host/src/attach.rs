@@ -1,0 +1,103 @@
+//! oso's side of an attach (ADR 0312, section 4): the hosts in oso's private directory, and
+//! attaching one. oso proves the host before it says anything, then says its hello and reads
+//! the host's.
+//!
+//! Must not depend on: `serve`: this is the client, in oso's process, and no host runs there.
+//!
+//! - The host is proven as it proves oso (`proof`): the process listening is the one its socket
+//!   names, and it runs the host's executable beside oso's, signed as oso is, or, signed ad hoc,
+//!   that very file, which only the person and root can change. Same user is the socket's own
+//!   check.
+//! - Each step has [`QUIET_PEER`]: a host that does not answer in time is not attached.
+//! - Once attached the connection is oso's, its timeouts its own to set. Its first frames are
+//!   the host's replay (section 4), which this module does not read.
+
+use std::io;
+use std::path::Path;
+
+use oso_platform::control::{ControlDir, ControlStream, Socket};
+
+use crate::limits::QUIET_PEER;
+use crate::proof::runs;
+use crate::wire::{Attach, FromHost, Hello, Refusal, ToHost, read_frame, write_frame};
+
+#[cfg(test)]
+mod tests;
+
+/// A host attached: its process ID, its hello, and the connection, now oso's.
+#[derive(Debug)]
+pub struct Attached {
+    pub pid: u32,
+    pub hello: Hello,
+    pub connection: ControlStream,
+}
+
+/// Why a host was not attached.
+#[derive(Debug)]
+pub enum NotAttached {
+    /// Its socket did not take the connection: the host has gone, or it is not there.
+    Unreachable(io::Error),
+    /// The process listening is not the host its socket names, or does not run the host's code.
+    Unproven,
+    /// The host refused: another owner has it, another state directory's, no version shared.
+    Refused(Refusal),
+    /// It answered with neither a hello nor a refusal, or not within [`QUIET_PEER`].
+    Malformed,
+}
+
+/// The process IDs of the hosts in oso's private directory, whether or not each runs still.
+///
+/// # Errors
+///
+/// If the directory is not there, or cannot be read.
+pub fn hosts() -> io::Result<Vec<u32>> {
+    ControlDir::open_existing()?.pids(Socket::Host)
+}
+
+/// Attaches the host with process ID `pid`, which must run `program`, the host's executable
+/// beside oso's, saying `attach`.
+///
+/// # Errors
+///
+/// Why it was not attached.
+pub fn attach(pid: u32, attach: Attach, program: &Path) -> Result<Attached, NotAttached> {
+    let dir = ControlDir::open_existing().map_err(NotAttached::Unreachable)?;
+    attach_in(&dir, pid, attach, program)
+}
+
+/// [`attach`], in `dir`.
+pub(crate) fn attach_in(
+    dir: &ControlDir,
+    pid: u32,
+    attach: Attach,
+    program: &Path,
+) -> Result<Attached, NotAttached> {
+    let (_, mut connection) = dir
+        .connect(Socket::Host, Some(pid))
+        .map_err(NotAttached::Unreachable)?;
+    let listening = connection.peer().process.map(|process| process.pid());
+    if listening != Some(pid) || runs(&connection, program).is_err() {
+        return Err(NotAttached::Unproven);
+    }
+    connection
+        .set_read_timeout(Some(QUIET_PEER))
+        .and_then(|()| connection.set_write_timeout(Some(QUIET_PEER)))
+        .map_err(|_| NotAttached::Malformed)?;
+    write_frame(&mut connection, &ToHost::Hello(attach).to_bytes())
+        .map_err(|_| NotAttached::Malformed)?;
+    let body = (read_frame(&mut connection).ok().flatten()).ok_or(NotAttached::Malformed)?;
+    match FromHost::from_body(&body) {
+        Ok(FromHost::Hello(hello)) => {
+            connection
+                .set_read_timeout(None)
+                .map_err(|_| NotAttached::Malformed)?;
+            Ok(Attached {
+                pid,
+                hello,
+                connection,
+            })
+        }
+        Ok(FromHost::Refused(why)) => Err(NotAttached::Refused(why)),
+        _ => Err(NotAttached::Malformed),
+    }
+}
