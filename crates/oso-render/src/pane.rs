@@ -490,13 +490,11 @@ pub struct Masked<'a> {
     pub cursor: usize,
 }
 
-/// A float's panel (ADR 0075), drawn in pixels around cells, with its corners rounded, a
-/// hairline in [`Face::FloatBorder`] and a soft shadow, all cut to its pane's region. On the
-/// frame's top row it also covers the margin above, up to the surface's edge, where its
-/// corners stay square and it has no hairline.
+/// A float's panel (ADR 0075, ADR 0299): drawn in pixels around cells, its corners rounded, a
+/// one-pixel edge in [`Face::FloatEdge`] and a soft shadow, cut to its pane's region. On the
+/// frame's top row it also covers the margin above, where its corners stay square.
 pub struct Panel<'a> {
-    /// The cells it covers, in the theme's fill for a prompt's panel (ADR 0241), or in the
-    /// text's background for one with a `border`.
+    /// The cells it covers, in the fill of its role.
     pub cells: CellRect,
     /// Cells drawn as an input field, a little larger than they are, in [`Face::Field`]: its
     /// fill in the background and its outline in the foreground.
@@ -509,18 +507,26 @@ pub struct Panel<'a> {
     /// [`Face::MenuKeyStay`] or [`Face::MenuKeySwitch`], reaching a little past theirs, as their
     /// cells hold only the key (ADR 0117).
     pub keys: &'a [(CellRect, Face)],
-    /// A row of cells drawn as the selected candidate's box, a little wider than they are,
-    /// in [`Face::CompletionSelected`] (ADR 0076).
+    /// A row drawn as the selected candidate's rounded band in [`Face::CompletionSelected`],
+    /// inside the fill; beside a preview it ends at the dividing column (ADR 0088, ADR 0299).
     pub selected: Option<CellRect>,
     /// A row of cells marked as a menu's default head, the one `RET` runs: a box a little wider
     /// than they are, in [`Face::CompletionSelected`], never stretched across the panel
     /// (ADR 0117).
     pub marked: Option<CellRect>,
-    /// A completion's float (ADR 0076): filled with the text's background and framed by a
-    /// border in place of the hairline, with square corners and no shadow, and its selected row
-    /// a square bar on the cells `selected` gives: across the panel, or beside a preview only
-    /// as far as the column that divides them (ADR 0088).
-    pub border: bool,
+    /// What it is filled with, by the float's role.
+    pub fill: FloatFill,
+}
+
+/// What a float's panel is filled with, by its role (ADR 0299).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FloatFill {
+    /// A prompt's or a question's: lit apart from the text (ADR 0241).
+    Prompt,
+    /// A list's, a menu's, a popup's or a hover's: a step above the text's background.
+    Surface,
+    /// A buffer's or a terminal's float: the text's background, as its rows are a buffer's.
+    Content,
 }
 
 /// A region of the frame and what it shows. Nothing of it is drawn outside the

@@ -23,7 +23,8 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::Warning => (Warning, BgMain),
         Face::Preedit => (FgMain, FgMain),
         Face::Float => (FgMain, BgFloat),
-        Face::FloatBorder => (Hairline, Hairline),
+        // Derived from the fills when the theme is resolved (ADR 0299).
+        Face::FloatEdge => (BgFloat, BgFloat),
         Face::Prompt => (FgPrompt, BgFloat),
         Face::Question => (FgQuestion, BgFloat),
         Face::Field => (FieldOutline, BgMain),

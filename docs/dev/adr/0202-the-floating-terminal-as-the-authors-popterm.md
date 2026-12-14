@@ -95,9 +95,9 @@ They approved the public items below.
 
 - As oso's other floats: the text's background, the 5-point border in the border's colour,
   square corners, the shadow, a column of padding at each side. No modeline.
-- Erratum (2026-12-13, as built): a bordered panel draws no shadow
-  (`crates/oso-render/src/scene/panel.rs:53-57`), so the floating terminal has none. ADR 0299
-  gives every float the shadow, and ADR 0300 gives this one a name pill on its top edge.
+- Erratum (2026-12-13, as built): a bordered panel drew no shadow, so the floating terminal
+  had none. Since ADR 0299's one style (2026-12-14) it has the shadow, and the shared rounded
+  frame in place of the 5-point border. ADR 0300 gives it a name pill on its top edge.
 
 ### Its end (Q5)
 

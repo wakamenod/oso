@@ -148,7 +148,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   [ADR 0075](adr/0075-a-float-as-a-panel-attached-to-the-top-edge.md),
   [ADR 0241](adr/0241-the-prompt-float-opens-where-completion-does.md)). It is a panel in a
   fill of its own, clearly lighter than the text in the dark themes and darker in the light
-  one, with rounded corners, a soft shadow and a hairline.
+  one, with the frame every float has (ADR 0299): rounded corners, a one-pixel edge and a
+  soft shadow.
 - It takes **60% of its anchor's columns** (ADR 0315), at least 44 and never closer than 2 to
   an edge,
   with 2 columns of padding at its sides. It does not change while typing.
@@ -171,8 +172,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 
 - A float that does not fit below that row, such as a long question or a growing review
   draft, moves up as far as it must. In a frame of 20 text rows or fewer it reaches the top
-  row, where it hangs from the window's edge as before: square at the top, with no hairline
-  and no padding row there, its bottom corners rounded.
+  row, where it hangs from the window's edge as before: square at the top, with no padding
+  row there, its bottom corners rounded.
 
 - The answer is one row and scrolls sideways. A long label breaks after a space onto at most
   three rows. A message from a key typed in the prompt shows at the end of its row, in
@@ -212,18 +213,21 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   (configurable once configuration exists), however many match. The other prompts open with
   their top on its top row (ADR 0241). A count such as `3/57`, the label and the answer share
   the first row, with no field around the answer, and the candidates follow on the rows right
-  below it, with a column of padding at each side. The float is filled with the text's
-  background and framed by a 5-point border in the theme's border colour, with square corners
-  and no shadow. The selected candidate is a square bar across the float.
+  below it, with a column of padding at each side. Every float has the same frame
+  ([ADR 0299](adr/0299-one-float-style-with-motion.md)): rounded corners, a one-pixel edge
+  derived from the theme's fills, and the prompt's shadow. Completion, the date prompt, menus,
+  the popup at point and hover are filled a step above the text's background; buffer floats
+  and floating terminals keep the text's. The selected candidate is a rounded band across
+  the float, a little inside its edges.
 
 ```
-│Agenda   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓        │
-│- budget ┃ 2/2     M-x forw█                                          ┃        │
-│- hiring ┃▌forward-char (C-f)   Move point N characters forward (…   ▐┃        │
-│- office ┃ forward-word (M-f)   Move point to the end of the next…    ┃        │
-│         ┃                                                            ┃        │
-│Decisions┃                                                            ┃        │
-│- keep th┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛        │
+│Agenda   ╭────────────────────────────────────────────────────────────╮        │
+│- budget │ 2/2     M-x forw█                                          │        │
+│- hiring │(forward-char (C-f)   Move point N characters forward (…   )│        │
+│- office │ forward-word (M-f)   Move point to the end of the next…    │        │
+│         │                                                            │        │
+│Decisions│                                                            │        │
+│- keep th╰────────────────────────────────────────────────────────────╯        │
 ```
 
 - **Matching is orderless's:** words separated by spaces match in any order, each as

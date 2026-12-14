@@ -589,7 +589,9 @@ mod translucent_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pane::{Bands, FlashFill, Layer, Masked, PaneId, PaneRows, Panel, TextView};
+    use crate::pane::{
+        Bands, FlashFill, FloatFill, Layer, Masked, PaneId, PaneRows, Panel, TextView,
+    };
     use crate::rows::tests::Recorder;
     use oso_core::buffer::{Buffer, BufferId};
     use oso_core::display_map::{DisplayPoint, DisplaySnapshot};
@@ -1032,7 +1034,7 @@ mod tests {
                 keys: &keys,
                 marked: None,
                 selected: None,
-                border: false,
+                fill: FloatFill::Prompt,
             }),
             ..pane(0, rect(0, 0, 6, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1067,7 +1069,7 @@ mod tests {
         assert_eq!(field.outline, theme().foreground(Face::Field));
         assert_eq!(rounded[2].fill, theme().background(Face::Key));
         // A prompt's panel has a fill of its own, apart from the text's (ADR 0241).
-        assert_eq!(panel.fill, theme().panel().fill);
+        assert_eq!(panel.fill, theme().panel().prompt);
         assert_ne!(panel.fill, theme().background(Face::Text));
     }
 
@@ -1083,7 +1085,7 @@ mod tests {
                 keys: &[],
                 marked: None,
                 selected: None,
-                border: false,
+                fill: FloatFill::Prompt,
             }),
             ..pane(0, rect(0, 0, 12, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1093,7 +1095,7 @@ mod tests {
         // Cells are 10 x 20 px from (8, 8): row 3 starts at y 68, and 8 points are 10 px.
         assert_eq!(panel.rect, [28.0, 68.0, 100.0, 80.0]);
         assert_eq!(panel.radii, [10.0; 4]);
-        assert_eq!(panel.fill, theme().panel().fill);
+        assert_eq!(panel.fill, theme().panel().prompt);
         assert!(panel.params[0] > 0.0, "a hairline all round");
         assert!(panel.shadow[3] > 0.0 && panel.params[2] > 0.0);
     }
@@ -1111,7 +1113,7 @@ mod tests {
                 keys: &keys,
                 marked: None,
                 selected: None,
-                border: false,
+                fill: FloatFill::Prompt,
             }),
             ..pane(0, rect(0, 0, 2, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1126,7 +1128,7 @@ mod tests {
     }
 
     #[test]
-    fn the_selected_candidate_is_a_box_a_little_wider_than_its_row_inside_the_panel() {
+    fn the_selected_candidate_is_a_band_on_its_row_inside_the_panel() {
         let panes = [Pane {
             rows: PaneRows::Grid,
             panel: Some(Panel {
@@ -1136,7 +1138,7 @@ mod tests {
                 keys: &[],
                 marked: None,
                 selected: Some(rect(4, 2, 1, 8)),
-                border: false,
+                fill: FloatFill::Prompt,
             }),
             ..pane(0, rect(0, 0, 8, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1146,10 +1148,12 @@ mod tests {
         assert_eq!(rounded.len(), 2);
         let [panel, row] = [rounded[0], rounded[1]];
         assert_eq!(row.fill, theme().background(Face::CompletionSelected));
-        // The row's cells are x 28..108; the box reaches past them, and stays in the panel.
+        // The row's cells are x 28..108, more than 6 points inside the panel: the band keeps
+        // to them (ADR 0299).
         let [x, y, width, height] = row.rect;
         let [px, _, pwidth, _] = panel.rect;
-        assert!(x < 28.0 && x >= px && x + width > 108.0 && x + width <= px + pwidth);
+        assert_eq!((x, width), (28.0, 80.0));
+        assert!(x >= px + 8.0 && x + width <= px + pwidth - 8.0);
         assert_eq!((y, height), (8.0 + 4.0 * 20.0, 20.0));
     }
 
@@ -1165,7 +1169,7 @@ mod tests {
                 keys: &keys,
                 marked: Some(rect(3, 3, 1, 8)),
                 selected: None,
-                border: true,
+                fill: FloatFill::Surface,
             }),
             ..pane(0, rect(0, 0, 8, 40), 16, PaneContent::Lines(&[]))
         }];
@@ -1178,51 +1182,55 @@ mod tests {
         assert_eq!((chip.rect[0], chip.rect[2]), (34.0, 18.0));
         let marked = rounded[rounded.len() - 2];
         assert_eq!(marked.fill, theme().background(Face::CompletionSelected));
-        // The row's cells are x 38..118; under a border it is not stretched across the panel.
+        // The row's cells are x 38..118; it is not stretched across the panel.
         let [x, _, width, _] = marked.rect;
         assert!(x < 38.0 && x > 18.0 && x + width > 118.0 && x + width < 318.0);
     }
 
     #[test]
-    fn a_panel_with_a_border_has_it_in_place_of_the_hairline() {
-        let panes = [Pane {
-            rows: PaneRows::Grid,
-            panel: Some(Panel {
-                cells: rect(2, 2, 4, 8),
-                field: None,
-                field_room: rect(0, 0, 0, 0),
-                keys: &[],
-                marked: None,
-                selected: Some(rect(4, 2, 1, 8)),
-                border: true,
-            }),
-            ..pane(0, rect(0, 0, 8, 12), 16, PaneContent::Lines(&[]))
-        }];
-        let mut scene = Scene::new(LIMITS, theme());
-        build(&mut scene, &panes, &mut FakeAtlas::default());
-        let rounded = scene.rounded();
-        // The border is a square box behind the panel, 5 points of a 20 px cell: 6.25 px, in
-        // whole pixels, past it on every side.
-        let (frame, panel) = (rounded[0], rounded[1]);
-        assert_eq!(
-            (frame.fill, frame.radii),
-            (theme().panel().border, [0.0; 4])
-        );
-        assert_eq!(frame.rect[0], panel.rect[0] - 6.0);
-        assert_eq!(frame.rect[2], panel.rect[2] + 12.0);
-        // Square, on the text's background, with no shadow and no outline of its own.
-        assert_eq!(panel.radii, [0.0; 4]);
-        assert_eq!(panel.fill, theme().background(Face::Text));
-        assert_eq!((panel.shadow[3], panel.params[0]), (0.0, 0.0));
-        // The selected row, given across the panel, is a bar across it.
-        let bar = rounded[2];
-        assert_eq!(bar.fill, theme().background(Face::CompletionSelected));
-        assert_eq!((bar.rect[0], bar.rect[2]), (panel.rect[0], panel.rect[2]));
-        assert_eq!(bar.radii, [0.0; 4]);
+    fn every_float_has_one_frame_and_the_fill_of_its_role() {
+        let theme = theme();
+        let fills = [
+            (FloatFill::Prompt, theme.panel().prompt),
+            (FloatFill::Surface, theme.panel().surface),
+            (FloatFill::Content, theme.background(Face::Text)),
+        ];
+        for (fill, colour) in fills {
+            let panes = [Pane {
+                rows: PaneRows::Grid,
+                panel: Some(Panel {
+                    cells: rect(2, 2, 4, 8),
+                    field: None,
+                    field_room: rect(0, 0, 0, 0),
+                    keys: &[],
+                    marked: None,
+                    selected: Some(rect(4, 2, 1, 8)),
+                    fill,
+                }),
+                ..pane(0, rect(0, 0, 8, 12), 16, PaneContent::Lines(&[]))
+            }];
+            let mut scene = Scene::new(LIMITS, theme);
+            build(&mut scene, &panes, &mut FakeAtlas::default());
+            let rounded = scene.rounded();
+            // One box: rounded at 8 points of a 20 px cell, a one-pixel edge, the shadow.
+            let (panel, band) = (rounded[0], rounded[1]);
+            assert_eq!(panel.fill, colour, "{fill:?}");
+            assert_eq!(panel.radii, [10.0; 4]);
+            assert_eq!(panel.outline, theme.foreground(Face::FloatEdge));
+            assert_eq!(panel.params[0], 1.0);
+            assert_eq!(panel.shadow[..3], theme.panel().shadow[..3]);
+            assert!(panel.shadow[3] > 0.0 && panel.params[2] > 0.0);
+            // The selected row, given across the panel, is a rounded band 6 points (8 px)
+            // inside it.
+            assert_eq!(band.fill, theme.background(Face::CompletionSelected));
+            assert_eq!(band.rect[0], panel.rect[0] + 8.0);
+            assert_eq!(band.rect[2], panel.rect[2] - 16.0);
+            assert_eq!(band.radii, [5.0; 4]);
+        }
     }
 
     #[test]
-    fn a_bar_beside_a_preview_ends_where_its_cells_do() {
+    fn a_band_beside_a_preview_ends_where_its_cells_do() {
         let panes = [Pane {
             rows: PaneRows::Grid,
             panel: Some(Panel {
@@ -1233,20 +1241,20 @@ mod tests {
                 marked: None,
                 // The list's columns only, the preview right of them.
                 selected: Some(rect(4, 2, 1, 3)),
-                border: true,
+                fill: FloatFill::Surface,
             }),
             ..pane(0, rect(0, 0, 8, 12), 16, PaneContent::Lines(&[]))
         }];
         let mut scene = Scene::new(LIMITS, theme());
         build(&mut scene, &panes, &mut FakeAtlas::default());
         let rounded = scene.rounded();
-        let (panel, bar) = (rounded[1], rounded[2]);
-        assert_eq!(bar.fill, theme().background(Face::CompletionSelected));
-        // Cells of 10 px: from the panel's left edge, 3 cells and no further.
-        assert_eq!(bar.rect[0], panel.rect[0]);
-        assert_eq!(bar.rect[2], 30.0);
+        let (panel, band) = (rounded[0], rounded[1]);
+        assert_eq!(band.fill, theme().background(Face::CompletionSelected));
+        // Cells of 10 px: 8 px inside the panel's left edge, to the end of its 3 cells.
+        assert_eq!(band.rect[0], panel.rect[0] + 8.0);
+        assert_eq!(band.rect[0] + band.rect[2], panel.rect[0] + 30.0);
         assert!(
-            bar.rect[2] < panel.rect[2],
+            band.rect[0] + band.rect[2] < panel.rect[0] + panel.rect[2],
             "short of the preview's columns"
         );
     }
@@ -1262,7 +1270,7 @@ mod tests {
                 keys: &[],
                 marked: None,
                 selected: None,
-                border: false,
+                fill: FloatFill::Prompt,
             }),
             ..pane(0, rect(0, 0, 3, 12), 16, PaneContent::Lines(&[]))
         }];

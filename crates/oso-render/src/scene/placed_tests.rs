@@ -11,7 +11,8 @@ use oso_core::frame::CellRect;
 use oso_core::window::{Screen, ViewSize, ViewTop};
 
 use crate::pane::{
-    CursorStyle, Face, FlashFill, PaneContent, PaneRows, Panel, Span, TextMarks, TextView,
+    CursorStyle, Face, FlashFill, FloatFill, PaneContent, PaneRows, Panel, Span, TextMarks,
+    TextView,
 };
 use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, id, pane, rect, theme};
@@ -237,7 +238,7 @@ fn a_shifted_pane_is_drawn_that_many_pixels_below_its_cells() {
         keys: &[],
         selected: None,
         marked: None,
-        border: true,
+        fill: FloatFill::Surface,
     };
     let built = |rows| {
         let mut float = pane(0, rect(2, 1, 1, 5), 0, PaneContent::Lines(&lines));

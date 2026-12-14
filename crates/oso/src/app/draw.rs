@@ -606,7 +606,7 @@ mod tests {
     use oso_core::editor::AgentChannel;
     use oso_core::frame::{self, FrameSize};
     use oso_core::minibuffer::Kind;
-    use oso_render::{Layer, PaneContent, PaneId, Span};
+    use oso_render::{FloatFill, Layer, PaneContent, PaneId, Span};
 
     /// The rows of a pane of spans, some of whose marks may be drawn as images (ADR 0231).
     fn lines_of<'a>(content: &PaneContent<'a>) -> Option<&'a [&'a [Span<'a>]]> {
@@ -749,8 +749,9 @@ mod tests {
                     .iter()
                     .filter(|pane| matches!(pane.layer, Layer::FLOAT | Layer::FLOAT_CONTENT))
                     .map(|pane| {
-                        let framed = (pane.panel.as_ref())
-                            .is_some_and(|panel| panel.border && panel.cells == regions.outer);
+                        let framed = (pane.panel.as_ref()).is_some_and(|panel| {
+                            panel.fill == FloatFill::Content && panel.cells == regions.outer
+                        });
                         let grid = match &pane.content {
                             PaneContent::Grid(view) => Some(view.id),
                             _ => None,
@@ -803,10 +804,9 @@ mod tests {
                 panes
                     .iter()
                     .filter_map(|pane| {
-                        let framed = pane
-                            .panel
-                            .as_ref()
-                            .is_some_and(|panel| panel.border && panel.cells == regions.outer);
+                        let framed = pane.panel.as_ref().is_some_and(|panel| {
+                            panel.fill == FloatFill::Content && panel.cells == regions.outer
+                        });
                         let style = match &pane.content {
                             PaneContent::Text(view) if view.buffer == id => {
                                 Some((view.cursor_style, view.screen.rows().len()))

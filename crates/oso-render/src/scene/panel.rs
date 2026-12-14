@@ -1,6 +1,6 @@
 //! A float's panel as rounded boxes: the panel, its field, its selected candidate and its
 //! keys, in pixels around their cells, colored by their faces and sized by the theme's
-//! [`PanelStyle`] (ADR 0075, ADR 0089). Each box's quad is cut to the pane's region here, on
+//! [`FloatStyle`] (ADR 0075, ADR 0089, ADR 0299). Each box's quad is cut to the pane's region here, on
 //! the CPU, as everything else a frame draws is (ADR 0061), so the GPU draws nothing outside
 //! it.
 //!
@@ -10,7 +10,7 @@ use oso_core::frame::{CellRect, PixelGrid, PixelRect};
 
 use crate::pane::{Face, Panel};
 use crate::shape::Rounded;
-use crate::theme::{PanelStyle, Theme};
+use crate::theme::{FloatStyle, Theme};
 
 /// One point in pixels: the cell's height over 16, so that what is sized in points follows
 /// the font's size as well as the display's scale.
@@ -80,7 +80,8 @@ fn whole(size: f32, pt: f32) -> f32 {
 
 /// The rounded boxes of `panel`, in a pane over `region` with cells of `cell` pixels, on the grid
 /// at `origin` under cards (ADR 0298). On the frame's top row the panel and the region reach up
-/// to the surface's edge, over the margin.
+/// to the surface's edge, over the margin. Every float has the same frame (ADR 0299): corners
+/// rounded, a one-pixel edge, the shadow, and the fill of its role.
 pub(super) fn boxes(
     panel: &Panel<'_>,
     (region, down, origin): (CellRect, f32, Option<[u32; 2]>),
@@ -97,38 +98,19 @@ pub(super) fn boxes(
     let clip = to_edge(grid.rect(region), region.row == 0);
     let attached = panel.cells.row == 0;
     let fill = to_edge(grid.rect(panel.cells), attached);
-    // A completion's float is square, on the text's background, with a border and no shadow
-    // (ADR 0076).
-    let radius = if panel.border { 0.0 } else { style.radius * pt };
+    let radius = style.radius * pt;
     let top = if attached { 0.0 } else { radius };
-    let (outline, hairline, background) = if panel.border {
-        let width = whole(style.border_width, pt);
-        (style.border, width, theme.background(Face::Text))
-    } else {
-        let width = whole(style.hairline, pt);
-        // A prompt's panel, in a fill of its own (ADR 0241).
-        (theme.background(Face::FloatBorder), width, style.fill)
-    };
-    let (shadow, down, sigma) = if panel.border {
-        ([0.0; 4], 0.0, 0.0)
-    } else {
-        fit_shadow(style, pt, fill, clip)
-    };
-    let frame = panel
-        .border
-        .then(|| border_box(fill, hairline, outline, clip))
-        .flatten();
-    let outline_width = if panel.border { 0.0 } else { hairline };
+    let (shadow, down, sigma) = fit_shadow(style, pt, fill, clip);
     let body = Rounded {
         rect: corners(fill),
         radii: [top, top, radius, radius],
-        fill: background,
-        outline,
+        fill: theme.float_fill(panel.fill),
+        outline: theme.foreground(Face::FloatEdge),
         shadow,
-        params: [outline_width, down, sigma, 0.0],
+        params: [EDGE, down, sigma, 0.0],
         bounds: [0.0; 4],
     }
-    .cut(3.0 * sigma + hairline + 1.0, down, clip);
+    .cut(3.0 * sigma + EDGE + 1.0, down, clip);
     let field = panel
         .field
         .and_then(|field| field_box(field, panel.field_room, &grid, pt, theme, clip));
@@ -138,39 +120,20 @@ pub(super) fn boxes(
         .filter_map(move |&(key, face)| key_chip(key, face, &grid, pt, theme, clip));
     let selected = panel
         .selected
-        .and_then(|row| selected_box(row, panel.border, &grid, pt, theme, fill, clip));
+        .and_then(|row| selected_box(row, Band::Inside, &grid, pt, theme, fill, clip));
     // A menu's default head is marked in its own column only (ADR 0117).
     let marked = panel
         .marked
-        .and_then(|row| selected_box(row, false, &grid, pt, theme, fill, clip));
-    frame
-        .into_iter()
-        .chain(body)
+        .and_then(|row| selected_box(row, Band::Past, &grid, pt, theme, fill, clip));
+    body.into_iter()
         .chain(field)
         .chain(selected)
         .chain(marked)
         .chain(keys)
 }
 
-/// A border of `width` pixels in `color` around `fill`: a square box behind it, as an outline
-/// drawn outside the fill rounds its outer corners (ADR 0076).
-fn border_box(fill: PixelRect, width: f32, color: [f32; 4], clip: PixelRect) -> Option<Rounded> {
-    Rounded {
-        rect: [
-            fill.x - width,
-            fill.y - width,
-            fill.width + 2.0 * width,
-            fill.height + 2.0 * width,
-        ],
-        radii: [0.0; 4],
-        fill: color,
-        outline: [0.0; 4],
-        shadow: [0.0; 4],
-        params: [0.0; 4],
-        bounds: [0.0; 4],
-    }
-    .cut(1.0, 0.0, clip)
-}
+/// A float's edge, in device pixels (ADR 0299).
+const EDGE: f32 = 1.0;
 
 /// The answer's `field`, reaching past its cells only into `room`, cut to `clip` (ADR 0075).
 fn field_box(
@@ -253,12 +216,21 @@ fn key_chip(
     .cut(1.0, 0.0, clip)
 }
 
-/// The selected candidate's `row`, a little wider than its cells, kept inside the panel's
-/// `fill` and cut to `clip`, or, as a `bar`, square on its cells, which the caller makes as
-/// wide as the bar goes (ADR 0076).
+/// How a selected row's band sits across its cells.
+#[derive(Clone, Copy)]
+enum Band {
+    /// On its cells, which its caller makes as wide as it goes, kept a little inside the fill
+    /// (ADR 0299).
+    Inside,
+    /// A little past its cells, which hold only a menu's head (ADR 0117).
+    Past,
+}
+
+/// The selected candidate's `row` as a rounded band, placed across as `band` says, kept inside
+/// the panel's `fill` and cut to `clip`.
 fn selected_box(
     row: CellRect,
-    bar: bool,
+    band: Band,
     grid: &PixelGrid,
     pt: f32,
     theme: &Theme,
@@ -269,24 +241,30 @@ fn selected_box(
     if row.rows == 0 || row.columns == 0 {
         return None;
     }
-    let across = if bar {
-        0.0
-    } else {
-        (style.selected_reach * pt).round()
-    };
+    let reach = (style.selected_reach * pt).round();
     let cells = grid.rect(row);
+    let (across, within) = match band {
+        Band::Inside => (
+            0.0,
+            PixelRect {
+                x: fill.x + reach,
+                width: (fill.width - 2.0 * reach).max(0.0),
+                ..fill
+            },
+        ),
+        Band::Past => (reach, fill),
+    };
     let wide = cut(
         PixelRect {
             x: cells.x - across,
             width: cells.width + 2.0 * across,
             ..cells
         },
-        fill,
+        within,
     )?;
-    let radius = if bar { 0.0 } else { style.selected_radius * pt };
     Rounded {
         rect: corners(wide),
-        radii: [radius; 4],
+        radii: [style.selected_radius * pt; 4],
         fill: theme.background(Face::CompletionSelected),
         outline: [0.0; 4],
         shadow: [0.0; 4],
@@ -300,7 +278,7 @@ fn selected_box(
 /// bottom than it reaches, it shrinks and fades to fit, so it ends before the pane does rather
 /// than in a hard line along its edge.
 fn fit_shadow(
-    style: &PanelStyle,
+    style: &FloatStyle,
     pt: f32,
     fill: PixelRect,
     clip: PixelRect,

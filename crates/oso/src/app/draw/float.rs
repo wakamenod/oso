@@ -18,8 +18,8 @@ use oso_core::frame::{CellRect, FloatRegions};
 use oso_core::minibuffer::{self, Kind, PromptLayout};
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, Face, Layer, MarkedLines, Masked, Pane, PaneContent, PaneId, PaneRows,
-    Panel, Rules, Span, TextMarks, TextView,
+    Bands, CursorStyle, Face, FloatFill, Layer, MarkedLines, Masked, Pane, PaneContent, PaneId,
+    PaneRows, Panel, Rules, Span, TextMarks, TextView,
 };
 
 mod buffer;
@@ -385,9 +385,7 @@ pub(super) fn panes<'a>(
             keys,
             selected: selected_row(parts).or_else(|| calendar::selected_day(parts)),
             marked: None,
-            // A completion's float sits at the center, framed by a border (ADR 0076), and so
-            // does a date prompt's (ADR 0193).
-            border: parts.list.is_some() || parts.calendar.is_some(),
+            fill: fill(parts),
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,
@@ -514,6 +512,16 @@ fn selected_row(parts: &Parts<'_>) -> Option<CellRect> {
     let rows = regions.candidates;
     let place = candidates.selected()?.checked_sub(candidates.top())?;
     (place < rows.rows).then(|| bar(regions, rows.row + place, true))
+}
+
+/// What the float's panel is filled with: a completion's and a date prompt's are lists
+/// (ADR 0076, ADR 0193), on a surface's fill; a prompt's is lit (ADR 0241, ADR 0299).
+fn fill(parts: &Parts<'_>) -> FloatFill {
+    if parts.list.is_some() || parts.calendar.is_some() {
+        FloatFill::Surface
+    } else {
+        FloatFill::Prompt
+    }
 }
 
 /// The cells of a bar on `row` of the float: across the whole panel, padding and all, but on a
