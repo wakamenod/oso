@@ -29,6 +29,7 @@ mod git;
 mod in_force;
 mod indentation;
 mod jejeje;
+mod key_list;
 mod keys;
 mod launch_only;
 mod lsp;
@@ -73,6 +74,7 @@ pub use git::GitSettings;
 pub use in_force::{InForce, JUMP_TIMEOUT, Look};
 pub(crate) use jejeje::typed_run;
 pub use jejeje::{Jejeje, RunCommand};
+pub use key_list::{DELAY as KEY_LIST_DELAY, KeyList};
 pub use launch_only::{AgentStarts, LaunchOnly, next_launch};
 pub use lsp::{AlsoIn, Entry as LspEntry, Helper, InProject, Lsp, StartWhen};
 pub use modes::{MODE_COUNT, MODES};
@@ -252,6 +254,7 @@ fn apply(
             "save" => settings.save = save::save(value, found),
             "search" => settings.search = settings::search(value, found),
             "jump" => settings.jump = settings::jump(value, found),
+            "key-list" => settings.key_list = key_list::key_list(value, found),
             "editing" => settings.editing = editing::editing(value, found),
             "org" => settings.org = org::org(value, found),
             "indent" => settings.indent = indentation::indent(value, found),

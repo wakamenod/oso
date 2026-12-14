@@ -4,7 +4,7 @@
   recommended, (a); Q7 as put again for a selected page with no header. Amended 2026-12-14
   (step 3): the window's gutter and text, a 5-row minimum, and the tiled area past a too
   narrow editing area; (step 6) defaults filled, taken or said; (step 8) two pull requests,
-  and a tell's anchor
+  and a tell's and a card's anchor
 - Date: 2026-12-13
 
 ## Context
@@ -378,7 +378,8 @@ Each step is one pull request and changes what the person sees in one way.
    Amended 2026-12-14: two pull requests, 8a the toasts and 8b the key list, as each changes
    what the person sees in its own way. A tell's anchor is the buffer float's inner cells while
    it shows and holds the keys, as 0301 places a toast; otherwise it is an ask's, for a toast's
-   30 columns.
+   30 columns. A card's anchor is a tell's, so the key list sits under the toast's place, at the
+   bottom of the same window, and a toast goes over it.
 9. **A selected page's one-row asks and messages** on the echo row (Q7), with the browser's
    layout work.
 10. **0308 and 0310** are built on this scheme when their turn comes; they need no change to
@@ -432,6 +433,13 @@ Each holds as the author answered.
 - Requests never take a key the person meant for something else.
 - With windows split side by side, asks move with the selected window instead of sitting in the
   frame's middle; the eye follows the cursor's window.
+
+## Open questions
+
+- Under cards, a float on the editing area is drawn on the selected window's grid, so it can
+  be shifted and cut at the frame's edge when that window is not the leftmost: the key list
+  where the selected window is too narrow, and a toast in the same case (found in step 8b,
+  2026-12-14). A later step will fix it.
 
 ## Alternatives considered
 

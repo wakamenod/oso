@@ -22,10 +22,11 @@ use super::echo::ERROR_MARK;
 /// The base of the toast's panes, a range of its own past the floats' edges'.
 const TOAST_PANES: u32 = 1 << 27;
 
-/// The toast's panel, over every other float and their contents (ADR 0301).
-const PANEL: Layer = Layer(Layer::FLOAT_CONTENT.0 + 2);
+/// The toast's panel, over every other float and their contents, the key list's too
+/// (ADR 0301).
+const PANEL: Layer = Layer(super::key_list::PANEL.0 + 2);
 /// Its text, over its panel.
-const TEXT: Layer = Layer(Layer::FLOAT_CONTENT.0 + 3);
+const TEXT: Layer = Layer(PANEL.0 + 1);
 
 /// The fewest columns a toast takes where its anchor has them, as the tell's anchor makes room
 /// for (ADR 0301).

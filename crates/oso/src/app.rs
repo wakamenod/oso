@@ -43,6 +43,7 @@ mod inline_images;
 mod input;
 mod jejeje;
 mod jumps;
+mod key_list;
 mod loads;
 mod log_gate;
 mod migemo;
@@ -241,6 +242,7 @@ pub struct App {
     servers: servers::Servers,
     /// When a jump reading its string shows its labels (ADR 0116).
     jump_timer: jumps::JumpTimer,
+    key_list_timer: key_list::KeyListTimer,
     #[cfg(feature = "dev")]
     dev: Option<dev::DevState>,
     /// Key latency, startup and load times, for benchmarks (ADR 0025).
@@ -378,6 +380,7 @@ impl App {
             terminals: terminals::Host::new(),
             servers: servers::Servers::default(),
             jump_timer: jumps::JumpTimer::default(),
+            key_list_timer: key_list::KeyListTimer::default(),
             #[cfg(feature = "dev")]
             dev: None,
             #[cfg(feature = "dev")]
@@ -406,6 +409,7 @@ impl App {
         let effects = effects.union(self.sync_branch_wait());
         let input = self.flash_after_input();
         self.time_jump(input);
+        self.time_key_list(input);
         self.forget_killed();
         if let Some(freed) = self.editor.take_crossing_freed() {
             self.freer.free(freed);

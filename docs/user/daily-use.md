@@ -1873,6 +1873,26 @@ error colour. The next key clears it, as it clears the echo row. Keys you are ty
 `C-x-`, and isearch stay on the echo row. While the window you type in shows a web page,
 messages stay on the echo row, so the page keeps working. A change applies at once.
 
+## The keys after a prefix
+
+When you type a prefix key such as `C-x` and wait a second, a panel along the bottom of the
+window lists every key that may follow and the command it runs, as `C-f → find-file`. A key
+that leads to more keys shows as `+prefix`, and one that opens a menu as `+` and the menu's
+name. Type a key as usual and the list goes; a key such as `C-x r` shows its own list at once.
+
+`C-h` after a prefix shows the list without waiting. When the list does not fit, its last row
+says `1 of 3 · C-h for more`: `C-h` then asks on the echo row, and `n` shows the next page, `p`
+the previous one, `u` takes back the last key you typed, and `C-g` quits.
+
+```toml
+[key-list]
+delay = 0.5        # seconds before it shows, 0 to 10; 1 by default
+enabled = true     # false never shows it
+
+[key-list.labels]
+"C-x r" = "registers"   # shown as +registers in place of +prefix
+```
+
 ## Windows not in use
 
 With two windows or more, every window but the one you type in dims a little: its text, line

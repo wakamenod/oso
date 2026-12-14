@@ -56,8 +56,10 @@ pub(super) fn prefix_text(prefix: Option<Prefix>, out: &mut String) {
 impl Dispatcher {
     /// Tells the echo area the keys in progress: the prefix argument and the keys of a
     /// pending prefix (ADR 0058, ADR 0063). In an open menu, only the keys that begin a head
-    /// or a pending prefix: its title row shows the prefix argument (ADR 0117).
-    pub(super) fn show_keys_in_progress(&self, editor: &mut Editor) {
+    /// or a pending prefix: its title row shows the prefix argument (ADR 0117). The key list
+    /// follows the prefix, and while `C-h` asks which page, the row says so after the keys.
+    pub(super) fn show_keys_in_progress(&mut self, editor: &mut Editor) {
+        self.follow_key_list(editor);
         let mut keys = String::new();
         let pending = match self.menus.pending() {
             Some(in_menu) => {
@@ -77,6 +79,9 @@ impl Dispatcher {
         }
         if !keys.is_empty() {
             keys.push('-');
+        }
+        if self.key_list_asks() {
+            keys.push_str(super::key_list::ASKING);
         }
         editor.set_keys_in_progress(&keys);
     }

@@ -234,3 +234,28 @@ fn an_editing_area_too_narrow_too_gives_the_tiled_area() {
     let view = editor.float_anchor(FloatFamily::View);
     assert_eq!(view.column + view.columns, area.column);
 }
+
+#[test]
+fn a_tell_and_a_card_go_on_the_window_while_it_has_34_columns() {
+    let mut editor = editor(121);
+    let left = editor.window().id();
+    for family in [FloatFamily::Tell, FloatFamily::Card] {
+        assert_eq!(
+            editor.float_anchor(family),
+            body(&editor, left),
+            "{family:?}"
+        );
+    }
+    // Halved twice, the selected window is too narrow for a toast's 30 and 2 a side.
+    editor.split_window(Way::Across, false).unwrap();
+    editor.split_window(Way::Across, false).unwrap();
+    let narrow = body(&editor, left);
+    assert!(narrow.columns < 34, "{narrow:?}");
+    for family in [FloatFamily::Tell, FloatFamily::Card] {
+        assert_eq!(
+            editor.float_anchor(family),
+            editor.frame().tiled(),
+            "{family:?}"
+        );
+    }
+}

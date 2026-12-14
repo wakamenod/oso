@@ -223,6 +223,13 @@ impl Dispatcher {
         }
     }
 
+    /// Takes the last `count` keys back out of the current command's input, as the key list
+    /// took them and a replay must not see them (ADR 0117, step 6).
+    pub(super) fn macro_unkey(&mut self, count: usize) {
+        let group = &mut self.macros.group;
+        group.truncate(group.len().saturating_sub(count));
+    }
+
     /// Notes that the recording sent input to the terminal `buffer`'s program.
     pub(super) fn macro_typed_into(&mut self, editor: &Editor, buffer: BufferId) {
         if editor.macro_recording()

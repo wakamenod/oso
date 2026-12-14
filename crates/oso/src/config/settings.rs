@@ -38,6 +38,8 @@ pub struct Settings {
     pub search: Search,
     /// `[jump]`.
     pub jump: Jump,
+    /// `[key-list]` (ADR 0117, step 6).
+    pub key_list: super::KeyList,
     /// `[editing]` (ADR 0218).
     pub editing: super::editing::Editing,
     /// `[org]` (ADR 0237).

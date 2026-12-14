@@ -34,7 +34,9 @@ mod chip;
 mod echo;
 mod edges;
 mod float;
+mod grids;
 mod images;
+mod key_list;
 mod menu;
 mod origins;
 mod pages;
@@ -96,6 +98,8 @@ pub(super) struct Cells {
     origins: Vec<(CellRect, [u32; 2])>,
     /// The keys the edge of the float that takes the keys names (ADR 0315).
     edge_keys: edges::EdgeKeys,
+    /// The key list after a prefix key, which the host gives (ADR 0117, step 6).
+    pub(super) key_list: Option<std::sync::Arc<crate::dispatch::KeyListShown>>,
 }
 
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -197,7 +201,7 @@ pub(super) fn with_frame<R>(
     let rows = tiled::rows_of(&spans.0, &spans.1, &mut room);
     let mut grid_rows: Vec<GridRow<'_>> = reuse(std::mem::take(&mut cells.grid_rows));
     let mut grids = std::mem::take(&mut cells.grids);
-    shown_grids((editor, terminals), &mut grid_rows, &mut grids);
+    grids::shown_grids((editor, terminals), &mut grid_rows, &mut grids);
     let drawn = tiled::Drawn {
         terminals: tiled::Grids::new(terminals, &grid_rows, &grids),
         cells: &cells.windows,
@@ -272,6 +276,10 @@ pub(super) fn with_frame<R>(
     if let Some(lines) = &menu_lines {
         menu::panes(editor, &cells.menu, lines, &mut list);
     }
+    let (shown_keys, mut page) = (cells.key_list.clone(), String::new());
+    let keys = key_list::KeyListSpans::of(editor, (shown_keys.as_deref(), &mut page), menu_shown);
+    let key_lines = keys.as_ref().map(key_list::KeyListSpans::lines);
+    key_list::panes((keys.as_ref(), key_lines.as_deref()), &mut list);
     let toast_lines = toast.as_ref().map(toast::ToastSpans::lines);
     toast::panes((toast.as_ref(), toast_lines.as_ref()), &mut list);
     let result = pages::then_draw(editor, (&cells.pages, &mut cells.covered), &list, draw);
@@ -331,37 +339,6 @@ fn fill_float_screens(editor: &Editor, cells: &mut Cells) {
             columns: shown.label().min(regions.inner.columns),
             ..regions.inner
         });
-    }
-}
-
-/// Every terminal a window shows, its rows once however many windows show it, into `rows`,
-/// and which of them each one's are into `grids`, emptied first (ADR 0120): the floating
-/// terminal's too, while the float shows it (ADR 0202).
-fn shown_grids<'a>(
-    (editor, terminals): (&Editor, &'a Terminals),
-    rows: &mut Vec<GridRow<'a>>,
-    grids: &mut Vec<(oso_core::buffer::BufferId, std::ops::Range<usize>)>,
-) {
-    grids.clear();
-    let float = editor
-        .buffer_float_layout()
-        .and_then(|_| editor.buffer_float());
-    let tiled = editor.frame().windows().iter().filter_map(|(id, _)| {
-        editor
-            .window_by_id(*id)
-            .map(oso_core::window::Window::buffer)
-    });
-    // A terminal `C-x b` previews behind its float, as its program last drew it (ADR 0232).
-    let behind = editor.preview_behind().map(|(_, buffer)| buffer);
-    for buffer in tiled.chain(float).chain(behind) {
-        if grids.iter().any(|(shown, _)| *shown == buffer) {
-            continue;
-        }
-        if let Some(hosted) = terminals.get(buffer) {
-            let start = rows.len();
-            hosted.grid.rows_into(rows);
-            grids.push((buffer, start..rows.len()));
-        }
     }
 }
 
@@ -511,6 +488,7 @@ impl App {
         let cells = &mut view.cells;
         let flash = self.flash.strength(Instant::now());
         cells.looks = tiled::Looks::of(&self.configuration, flash, self.terminals.focused);
+        cells.key_list = self.dispatcher.key_list();
         let result = match acquired {
             Some(Ok(Acquired::Ready(drawable))) => {
                 let open_menu = self.dispatcher.menu();

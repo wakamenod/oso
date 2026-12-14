@@ -598,8 +598,8 @@ behind the float ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-autho
 
 Hydra/transient-style menus float at the **center** of their anchor (ADR 0315), as they do
 with hydra-posframe today ([ADR 0117](adr/0117-menus.md)). Steps 1 to 3 are built: menus
-from `config.toml`, the open menu with its float, and the built-in menus. The key list is
-planned.
+from `config.toml`, the open menu with its float, and the built-in menus, and so is the key
+list (step 6).
 
 - A head closes the menu unless it says `stay`; switches (`[x]`/`[ ]`) stay and are read by the
   head that runs. A key the menu does not bind is refused with `x is not in this menu: q to quit`
@@ -684,8 +684,22 @@ planned.
   "C-c w" = { menu = "windows" }
   "C-c b" = { menu = "buffers" }
   ```
-- Planned (step 6): after a prefix key waits 1.0 s, a panel along the bottom of the frame lists
-  the keys that may follow, as which-key does; `C-h` shows it at once and pages it.
+- **The key list** (step 6): after a prefix key waits `[key-list] delay` (1.0 s) with no next
+  key, a panel along the bottom of the card's anchor (ADR 0315: the selected window's gutter and
+  text, a column in from each side, or the editing area where the window has fewer than 34
+  columns or 5 rows; the buffer float's inside while it takes the keys) lists every key that may
+  follow as the dispatcher would resolve it now, `key → name`, plain keys first, then `C-`, then
+  `M-`, in columns down then across. A further prefix replaces it at once, and any other key
+  goes on as usual and closes it. A prefix shows as `+prefix` or its `[key-list.labels]` label,
+  a menu as `+<menu>`. It takes up to a quarter of the anchor's rows, at least 3, and what does
+  not fit goes on pages, its last row `1 of 3 · C-h for more`. `C-h` after a prefix that does
+  not bind it shows the list at once; while it shows, `C-h` asks on the echo row after the keys:
+  `n` next page, `p` previous (both go round), `u` takes back the prefix's last key, and `C-g`
+  quits. A macro records none of these keys. It is not shown with a prompt or a menu, during a
+  replay or `describe-key`, or while the keys in progress are withheld around a secret
+  (ADR 0044). Over a selected web page it is drawn, and the page is frozen while it shows. Its
+  faces are `KeyListKey`, `KeyListPrefix` and `KeyListDim`, on the list's fill; a toast goes
+  over it. `[key-list] enabled = false` turns it off.
 
 ## Reviews
 

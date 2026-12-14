@@ -6208,6 +6208,7 @@ impl core::marker::Copy for oso_core::frame::BadTiling
 impl core::marker::StructuralPartialEq for oso_core::frame::BadTiling
 pub enum oso_core::frame::FloatFamily
 pub oso_core::frame::FloatFamily::Ask
+pub oso_core::frame::FloatFamily::Card
 pub oso_core::frame::FloatFamily::List
 pub oso_core::frame::FloatFamily::Tell
 pub oso_core::frame::FloatFamily::View

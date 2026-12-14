@@ -126,6 +126,9 @@ pub struct InForce {
     pub migemo_dictionary: Option<String>,
     /// The jump's keys and timeout (ADR 0116). They have no run-time switch either.
     pub jump: JumpInForce,
+    /// `[key-list]`: whether a prefix key's list shows, after how long, and its labels
+    /// (ADR 0117, step 6).
+    pub key_list: super::KeyList,
     /// Whether `RET` and typed closers indent (`electric-indent-mode`, ADR 0115).
     pub electric_indent: bool,
     /// Whether typed brackets and quotes go in pairs (`electric-pair-mode`, ADR 0218).
@@ -234,6 +237,7 @@ impl InForce {
                 keys: Keys::default(),
                 timeout: JUMP_TIMEOUT,
             },
+            key_list: super::KeyList::default(),
             electric_indent: true,
             electric_pair: true,
             org_startup_indented: false,
@@ -304,6 +308,7 @@ impl InForce {
                 keys: (settings.jump.keys.clone()).unwrap_or(compiled.jump.keys),
                 timeout: settings.jump.timeout.unwrap_or(compiled.jump.timeout),
             },
+            key_list: settings.key_list.clone(),
             electric_indent: or(settings.indent.electric, compiled.electric_indent),
             electric_pair: or(settings.editing.auto_pair, compiled.electric_pair),
             org_startup_indented: or(settings.org.startup_indented, compiled.org_startup_indented),
@@ -556,6 +561,7 @@ mod tests {
                     keys: Keys::default(),
                     timeout: JUMP_TIMEOUT,
                 },
+                key_list: crate::config::KeyList::default(),
                 electric_indent: true,
                 electric_pair: true,
                 org_startup_indented: false,
@@ -674,6 +680,7 @@ mod tests {
                     keys: Keys::new("hjkl").unwrap(),
                     timeout: Duration::from_secs(1),
                 },
+                key_list: crate::config::KeyList::default(),
                 electric_indent: true,
                 electric_pair: true,
                 org_startup_indented: true,

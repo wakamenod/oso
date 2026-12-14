@@ -864,6 +864,37 @@ through the coordinator.
   default key opens the file's menu.
 - The sample `[menus]` is in [`ui.md`](../ui.md)'s Menus section.
 
+### Step 6: the key list (2026-12-14)
+
+Built as ADR 0315's step 8b, with the author's answers to its plan, through the orchestrator.
+
+- **Names:** the configuration's tables and the faces are renamed from 0117's earlier names:
+  `[key-list]` with `enabled` and `delay`, `[key-list.labels]`, and the faces `KeyListKey`,
+  `KeyListPrefix` and `KeyListDim`. `delay` takes 0 to 10 seconds; `[key-list.labels]` keeps
+  256 labels of at most 64 characters. A change applies on the next look of `config.toml`.
+- **Where (Q27, as ADR 0315 Q10 changes it):** along the bottom of the card's anchor, a column
+  in from each side. The card's anchor is a tell's: the selected window's gutter and text, or
+  the editing area where the window has fewer than 34 columns or 5 rows, or the buffer float's
+  inside while it shows and takes the keys. It takes up to a quarter of the anchor's rows and
+  at least 3 where the anchor has them. Its panel has the surface fill (ADR 0299) and the
+  float's edge; it is over every float but a toast, which moved two layers up.
+- **When it is not shown:** with a prompt or a menu open, during a replay or `describe-key`,
+  and while the keys in progress are withheld around a secret (ADR 0044). Over a selected web
+  page it is drawn, and the page is frozen while it shows, as under any float.
+- **What it lists (Q29):** each first key of the prefix's keymap in each active layer, resolved
+  through all of them, so the binding that wins is listed; a hidden command or menu and a key
+  bound to `false` are not. No public way to list a prefix's entries was needed in `keymap`.
+- **The question (Q28):** it shows on the echo row after the keys in progress,
+  `C-x- C-h: n next page, p previous page, u undo a key, C-g quit`. `n` and `p` go round the
+  pages; `C-h` asks again; any other key ends the question and goes on through the prefix.
+- **Recordings:** a macro records none of the keys the list takes, nor the key `u` takes back,
+  as a replay shows no list.
+- **Cost:** the entries are worked out when the list shows and when the prefix changes; the
+  panel is laid out each frame while it shows, as a toast's is, and costs nothing otherwise.
+- An end-to-end flow, `key_list.rs`, checks that `C-x C-h` shows the list at once and `C-g`
+  closes it, that `C-x` shows it after its delay, and that `h`, which runs `C-x h`, closes it.
+  Its pages and its question are in the dispatcher's tests.
+
 ## The author's choices
 
 The author answered every question on 2026-11-13, through the coordinator: (a) for each, but
