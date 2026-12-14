@@ -156,6 +156,16 @@ install dir="" app="":
             [ -f "$view_helper" ] || { echo "error: cargo reported no oso-view-helper binary"; exit 1; }
             ;;
     esac
+    # A native session's host (ADR 0312), in a cargo invocation of its own too, so that what oso
+    # asks of oso-platform never reaches it: on macOS alone, as nothing starts one on Linux
+    # before it has its sandbox (ADR 0312, step 8).
+    session_host=""
+    if [ "$os" = Darwin ]; then
+        session_host=$(cargo build --locked --release -p oso-session-host \
+            --message-format=json-render-diagnostics \
+            | sed -n 's|.*"executable":"\([^"]*/oso-session-host\)".*|\1|p' | tail -n 1)
+        [ -f "$session_host" ] || { echo "error: cargo reported no oso-session-host binary"; exit 1; }
+    fi
     commit=$(git describe --always --dirty 2>/dev/null || echo unknown)
     crate=$(cargo pkgid --locked -p oso | sed 's/.*[#@]//')
     mkdir -p "$dir"
@@ -170,7 +180,8 @@ install dir="" app="":
         trap 'rm -rf "$stage"' EXIT
         new=$stage/oso.app
         # Shared with `just dist` (ADR 0205).
-        packaging/macos/app-bundle.sh assemble "$new" "$bin" "$crate" "$stage" "$view_helper"
+        packaging/macos/app-bundle.sh assemble "$new" "$bin" "$crate" "$stage" "$view_helper" \
+            "$session_host"
         if [ -n "$browser" ]; then
             framework=""
             if [ -n "$cef" ]; then
@@ -203,6 +214,8 @@ install dir="" app="":
         # protocol changed between the two builds, the helper refuses or breaks off each request,
         # and oso shows no picture until it is started again (ADR 0231).
         mv -f "$new/Contents/MacOS/oso-view-helper" "$app/Contents/MacOS/oso-view-helper"
+        # A host already running keeps the file it started from; the next one starts from this.
+        mv -f "$new/Contents/MacOS/oso-session-host" "$app/Contents/MacOS/oso-session-host"
         mv -f "$new/Contents/MacOS/oso" "$app/Contents/MacOS/oso"
         mv -f "$new/Contents/Info.plist" "$app/Contents/Info.plist"
         for part in Resources Frameworks _CodeSignature; do
@@ -384,7 +397,12 @@ dist:
         --features oso-view-helper/helper --message-format=json-render-diagnostics \
         | sed -n 's|.*"executable":"\([^"]*/oso-view-helper\)".*|\1|p' | tail -n 1)
     [ -f "$view_helper" ] || { echo "error: cargo reported no oso-view-helper binary"; exit 1; }
-    for b in "$bin" "$helper" "$view_helper"; do
+    # The session host in a cargo invocation of its own too (ADR 0312).
+    session_host=$(cargo build --locked --release -p oso-session-host \
+        --message-format=json-render-diagnostics \
+        | sed -n 's|.*"executable":"\([^"]*/oso-session-host\)".*|\1|p' | tail -n 1)
+    [ -f "$session_host" ] || { echo "error: cargo reported no oso-session-host binary"; exit 1; }
+    for b in "$bin" "$helper" "$view_helper" "$session_host"; do
         [ "$(lipo -archs "$b")" = arm64 ] || { echo "error: $b is not for arm64 alone"; exit 1; }
     done
     [ -z "$(git status --porcelain)" ] \
@@ -392,7 +410,8 @@ dist:
     commit=$(git rev-parse --short HEAD)
     crate=$(cargo pkgid --locked -p oso | sed 's/.*[#@]//')
     app=$work/oso.app
-    packaging/macos/app-bundle.sh assemble "$app" "$bin" "$crate" "$work" "$view_helper"
+    packaging/macos/app-bundle.sh assemble "$app" "$bin" "$crate" "$work" "$view_helper" \
+        "$session_host"
     packaging/macos/browser-bundle.sh assemble "$app" "$helper" "$crate" "$framework"
     cef=$(cat "$app/Contents/Resources/cef-version")
     # Where that CEF came from, sealed with the bundle: `cdn`, or `self SHA256` (ADR 0266).
@@ -500,6 +519,10 @@ dev-bundle:
         --message-format=json-render-diagnostics \
         | sed -n 's|.*"executable":"\([^"]*/oso-view-helper\)".*|\1|p' | tail -n 1)
     [ -f "$view_helper" ] || { echo "error: cargo reported no oso-view-helper binary"; exit 1; }
+    # The session host in a cargo invocation of its own (ADR 0312).
+    session_host=$(cargo build --locked -p oso-session-host --message-format=json-render-diagnostics \
+        | sed -n 's|.*"executable":"\([^"]*/oso-session-host\)".*|\1|p' | tail -n 1)
+    [ -f "$session_host" ] || { echo "error: cargo reported no oso-session-host binary"; exit 1; }
     crate=$(cargo pkgid --locked -p oso | sed 's/.*[#@]//')
     cef=$(packaging/macos/browser-bundle.sh newest)
     want=""
@@ -525,7 +548,7 @@ dev-bundle:
         packaging/macos/browser-bundle.sh assemble "$app" "$helper" "$crate" ${verified:+"$verified"}
         rm -rf "$out/cef-work"
     fi
-    for part in "$view_helper:oso-view-helper" "$bin:oso"; do
+    for part in "$view_helper:oso-view-helper" "$session_host:oso-session-host" "$bin:oso"; do
         tmp=$(mktemp "$app/Contents/MacOS/.oso.XXXXXX")
         cp "${part%:*}" "$tmp"
         chmod 755 "$tmp"

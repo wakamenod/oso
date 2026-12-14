@@ -46,10 +46,12 @@
 #   browser-bundle.sh sign APP IDENTITY none|secure [keep-framework]
 #       Signs APP from the inside out with IDENTITY (`-` for ad hoc), with no timestamp or a
 #       secure one, the framework too unless told to keep its signature, and the view helper
-#       as app-bundle.sh does (ADR 0231), and prints the kind: ad-hoc, local or developer-id.
+#       and the session host as app-bundle.sh does (ADR 0231, ADR 0312), and prints the kind:
+#       ad-hoc, local or developer-id.
 #   browser-bundle.sh check APP
 #       Fails unless every Mach-O in APP has the hardened runtime and exactly the entitlements
-#       of the table for APP's kind of signature, and the view helper none (ADR 0231).
+#       of the table for APP's kind of signature, and the view helper and the session host none
+#       (ADR 0231, ADR 0312).
 #
 # The state directory is oso's (ADR 0146): $OSO_STATE_DIR when it is an absolute path, else
 # ~/Library/Application Support/oso. Nothing in it is trusted when signing: what is signed comes
@@ -543,8 +545,10 @@ sign() {
         ents=$(entitlements_of "$what" "$kind")
         sign_one ${ents:+--entitlements "$ents"} "$frameworks/$name.app"
     done
-    # The view helper beside oso, with no entitlements whatever the kind (ADR 0231).
+    # The view helper and the session host beside oso, with no entitlements whatever the kind
+    # (ADR 0231, ADR 0312).
     "$here/app-bundle.sh" sign-view-helper "$app" "$identity" "$3"
+    "$here/app-bundle.sh" sign-session-host "$app" "$identity" "$3"
     ents=$(entitlements_of app "$kind")
     sign_one --identifier "$id" ${ents:+--entitlements "$ents"} "$app"
     echo "$kind"
@@ -597,7 +601,8 @@ check() {
     local frameworks=$app/Contents/Frameworks
     local framework=$frameworks/$framework_name
     # Only the Mach-Os signed here, each checked below: nothing else of CEF's runs unchecked.
-    local signed=("$app/Contents/MacOS/oso" "$app/Contents/MacOS/oso-view-helper")
+    local signed=("$app/Contents/MacOS/oso" "$app/Contents/MacOS/oso-view-helper"
+        "$app/Contents/MacOS/oso-session-host")
     for name in "${helpers[@]}"; do
         signed+=("$frameworks/$name.app/Contents/MacOS/$name")
     done
@@ -624,6 +629,7 @@ $(comm -23 <(echo "$found") <(echo "$expected"))"
         done
     fi
     "$here/app-bundle.sh" check-view-helper "$app"
+    "$here/app-bundle.sh" check-session-host "$app"
 }
 
 command=${1:-}
