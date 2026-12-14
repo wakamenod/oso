@@ -365,6 +365,14 @@ decisions, and what it found:
     build, so a normal release asks for two things at its start: the signing key's touch or
     passphrase and the keychain password, with `sudo` between them only for a new CEF. A
     login key with a passphrase still works: it goes into ssh-agent for the run.
+- **The keychain held for the build (2026-12-14):** dist-6 failed at its first `codesign` with
+  `errSecInternalComponent`. The keychain, unlocked at the build's start, locked itself after
+  its 10 minutes without use while the compile took 16 minutes on a Mac loaded with other
+  builds (dist-4 and dist-5 took 5 to 8). `dist-build.sh` now sets it to lock after 2 hours
+  without use, and on sleep, right after the unlock, and puts the 10 minutes back before each
+  lock, its EXIT trap's too. The password is still asked at the start; compiling before
+  asking would ask minutes in. A build killed before its trap leaves the 2 hours until the
+  next build sets them back; the next build's lock at its start still holds.
 - **Not tried, as the author runs every admin step:** the setup as root, the daemon under
   launchd, Apple's sshd with `UsePAM` from this plist, the keychain steps, and a build with the
   Command Line Tools alone.

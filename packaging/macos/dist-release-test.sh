@@ -14,16 +14,19 @@ script=$here/dist-release.sh
 failed=0
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-unset OSO_DIST_HOST OSO_DIST_REPOSITORY OSO_DIST_ADMIN OSO_CEF_TARBALLS
+unset OSO_DIST_HOST OSO_DIST_REPOSITORY OSO_DIST_ADMIN OSO_CEF_TARBALLS OSO_DIST_SIGNING_KEY
 # A copy whose CEF folder is $tmp/fake/cef, beside dist-env.sh as the script needs,
 copy=$tmp/script
 mkdir "$copy"
 cp "$here/dist-env.sh" "$copy/"
 # and whose sudo is the stand-in below, never /usr/bin/sudo.
+# Its installed dist-build is $tmp/fake/dist-build.
 sed -e "s|^cef_dir=/usr/local/oso-dist/cef\$|cef_dir=$tmp/fake/cef|" \
+    -e "s|^installed_build=/usr/local/libexec/oso-dist/dist-build\$|installed_build=$tmp/fake/dist-build|" \
     -e "s|/usr/bin/sudo -k |sudo -k |" "$here/dist-release.sh" > "$copy/dist-release.sh"
-if ! grep -qx "cef_dir=$tmp/fake/cef" "$copy/dist-release.sh" || grep -q /usr/bin/sudo "$copy/dist-release.sh"; then
-    echo "FAIL setup: the copy's CEF folder or sudo"
+if ! grep -qx "cef_dir=$tmp/fake/cef" "$copy/dist-release.sh" || grep -q /usr/bin/sudo "$copy/dist-release.sh" \
+    || ! grep -qx "installed_build=$tmp/fake/dist-build" "$copy/dist-release.sh"; then
+    echo "FAIL setup: the copy's CEF folder, installed dist-build or sudo"
     exit 1
 fi
 
@@ -239,7 +242,10 @@ ssh-keygen -q -p -P '' -N 'a passphrase' -f "$tmp/key-enc" >/dev/null
 cat > "$tmp/sign" <<EOF
 #!/bin/bash
 args=()
-for a in "\$@"; do [ "\$a" = "$tmp/key-enc" ] && a=$tmp/key; args+=("\$a"); done
+for a in "\$@"; do
+    case \$a in "$tmp/key-enc") a=$tmp/key ;; "$tmp/key-enc.pub") a=$tmp/key.pub ;; esac
+    args+=("\$a")
+done
 exec ssh-keygen "\${args[@]}"
 EOF
 chmod +x "$tmp/sign"
@@ -248,6 +254,13 @@ printf 'test@example.com namespaces="git" %s\n' "$(cat "$tmp/key.pub")" > "$tmp/
 # and one with a passphrase, which goes into ssh-agent for the run.
 ssh-keygen -q -t ed25519 -N '' -C login -f "$tmp/login"
 ssh-keygen -q -t ed25519 -N 'a passphrase' -C login -f "$tmp/login-enc"
+# Another encrypted key, for commits when dist tags have a key of their own, and an
+# unencrypted one, not the signing key, which signs a tag the release must refuse.
+ssh-keygen -q -t ed25519 -N 'a passphrase' -C commits -f "$tmp/commit-enc"
+ssh-keygen -q -t ed25519 -N '' -C other -f "$tmp/other"
+# The person's allowed signers lists no key: the release checks the tag against the signing
+# key alone, never against this file.
+: > "$tmp/allowed_signers_none"
 cat > "$tmp/gitconfig" <<EOF
 [user]
     name = Test
@@ -257,7 +270,7 @@ cat > "$tmp/gitconfig" <<EOF
     format = ssh
 [gpg "ssh"]
     program = $tmp/sign
-    allowedSignersFile = $tmp/allowed_signers
+    allowedSignersFile = $tmp/allowed_signers_none
 [init]
     defaultBranch = main
 EOF
@@ -283,9 +296,12 @@ fresh() {
     echo "an older build" > "$fake/cef/$(name "$old")"
     git init -q --bare "$tmp/origin.git"
     git init -q "$tmp/work"
-    mkdir -p "$tmp/work/packaging/cef"
+    mkdir -p "$tmp/work/packaging/cef" "$tmp/work/packaging/macos"
     { echo "# the list"; self_line "$own" "$own_size" "$list_sha" 2999-12-31
       self_line "$gone" 1000 "$sha" 2026-12-01; } > "$tmp/work/packaging/cef/self-builds.txt"
+    # The commit's dist-build.sh, and the dist side's installed copy of it.
+    echo "# the build" > "$tmp/work/packaging/macos/dist-build.sh"
+    cp "$tmp/work/packaging/macos/dist-build.sh" "$fake/dist-build"
     git -C "$tmp/work" add -A
     git -C "$tmp/work" commit -q -m one
     git -C "$tmp/work" remote add origin "$tmp/origin.git"
@@ -327,6 +343,8 @@ check "a login key with no passphrase: no ssh-add, and it says so" \
     "! grep -q '^ssh-add' '$fake/calls' && grep -q 'the login key $tmp/login needs no passphrase' '$tmp/out'"
 check "the tag is signed first, before sudo asks" \
     "awk '/^signing dist-2/ { s = NR } /^Type your password, for sudo/ { p = NR } END { exit !(s && p && s < p) }' '$tmp/out'"
+check "the dist side's dist-build was checked against the commit's" \
+    "grep -q \"the dist side's dist-build is origin/main's\" '$tmp/out'"
 check "the key was checked, not asked about" \
     "grep -q 'with an encrypted key not in ssh-agent' '$tmp/out' && ! grep -q 'Type yes' '$tmp/out'"
 
@@ -384,13 +402,14 @@ check "refused before anything" \
 fresh
 git -C "$tmp/work" tag -s -m dist-2 dist-2 "$main" && git -C "$tmp/work" push -q origin dist-2
 expect "no N, dist-2 tagged but not published: resumed" 0 "released dist-2" "" release ""
-check "it said it resumes, and how to publish a dist built already" \
-    "grep -q 'resuming dist-2, whose tag' '$tmp/out' && grep -q 'just dist-release 2 publish' '$tmp/out' && grep -q '(resuming)' '$tmp/out'"
+check "it said it resumes, and that a dist built already goes on to the publish" \
+    "grep -q 'resuming dist-2, whose tag' '$tmp/out' && grep -q 'it goes on to the publish' '$tmp/out' && grep -q '(resuming)' '$tmp/out'"
 expect "publish with no N" 1 "" "publish needs the N" bash "$script" release publish
 check "the install went through sudo" "grep -q '^sudo -k /bin/bash -c SCRIPT' '$fake/calls'"
 check "the signed tag is on origin, at main" \
     "[ \"\$(git -C '$tmp/origin.git' rev-parse 'refs/tags/dist-2^{commit}')\" = '$main' ]"
-check "the tag verifies" "git -C '$tmp/work' verify-tag dist-2 2>/dev/null"
+check "the tag verifies" \
+    "git -C '$tmp/work' -c gpg.ssh.allowedSignersFile='$tmp/allowed_signers' verify-tag dist-2 2>/dev/null"
 check "the build and the publish ran" "grep -q '^ssh dist@host dist-2$' '$fake/calls' && grep -q '^just dist-publish 2$' '$fake/calls'"
 check "the outputs are kept" "[ -s '$tmp/work/target/dist-release/dist-2.build.log' ] && [ -s '$tmp/work/target/dist-release/dist-2.publish.log' ]"
 
@@ -412,11 +431,157 @@ echo "$tmp/login" > "$fake/login-key"
 
 fresh
 cut -d ' ' -f 1,2 "$tmp/key.pub" > "$fake/agent"
-expect "a key loaded in the agent" 1 "" "is loaded in ssh-agent, so it signs without you" release "" 2
-check "a refused key: no tag here" "! git -C '$tmp/work' rev-parse -q --verify refs/tags/dist-2 >/dev/null"
-check "a refused key: no tag on origin" "[ -z \"\$(git -C '$tmp/origin.git' tag)\" ]"
-check "a refused key: nothing built" "! grep -q '^ssh dist@' '$fake/calls'"
-check "a refused key: refused before the login key is loaded" "! grep -q '^ssh-add -t' '$fake/calls'"
+expect "the signing key in the agent: taken out, and the release goes on" 0 "released dist-2" \
+    "the signing key $tmp/key-enc was in ssh-agent, where it signs without you: taken out" release "" 2
+check "taken out once, by its public half, before it signs" \
+    "[ \"\$(grep -c '^ssh-add -d' '$fake/calls')\" = 1 ] && [ ! -s '$fake/agent' ] \
+        && grep -q 'signing dist-2 at $main with an encrypted key not in ssh-agent' '$tmp/out'"
+check "and says commits sign with it too, naming the setting" \
+    "grep -q 'git signs commits with it too (user.signingkey).*OSO_DIST_SIGNING_KEY' '$tmp/err'"
+check "the tag signed after it is on origin" \
+    "[ \"\$(git -C '$tmp/origin.git' rev-parse 'refs/tags/dist-2^{commit}')\" = '$main' ]"
+
+fresh
+git -C "$tmp/work" config user.signingkey "$tmp/commit-enc.pub"
+cut -d ' ' -f 1,2 "$tmp/commit-enc.pub" > "$fake/agent"
+export OSO_DIST_SIGNING_KEY=$tmp/key-enc.pub
+expect "OSO_DIST_SIGNING_KEY: dist tags have a key of their own" 0 "released dist-2" "" release "" 2
+check "the tag is signed with it, not with user.signingkey" \
+    "git -C '$tmp/work' -c gpg.ssh.allowedSignersFile='$tmp/allowed_signers' verify-tag dist-2 2>/dev/null"
+check "the commit key stays in the agent, and nothing is said of it" \
+    "[ -s '$fake/agent' ] && ! grep -q '^ssh-add -d' '$fake/calls' && ! grep -q 'note: the signing key' '$tmp/err'"
+cut -d ' ' -f 1,2 "$tmp/key.pub" >> "$fake/agent"
+git -C "$tmp/work" push -q origin :refs/tags/dist-2
+git -C "$tmp/work" tag -d dist-2 >/dev/null
+expect "OSO_DIST_SIGNING_KEY in the agent: taken out, the commit key left" 0 "released dist-2" \
+    "taken out" release "" 2
+check "only the dist key went, with no note on commits" \
+    "[ \"\$(cat '$fake/agent')\" = \"\$(cut -d ' ' -f 1,2 '$tmp/commit-enc.pub')\" ] \
+        && ! grep -q 'git signs commits with it too' '$tmp/err'"
+unset OSO_DIST_SIGNING_KEY
+
+fresh
+cut -d ' ' -f 1,2 "$tmp/key.pub" > "$fake/agent"
+OSO_DIST_SIGNING_KEY="key::$(cut -d ' ' -f 1,2 "$tmp/key.pub")"
+export OSO_DIST_SIGNING_KEY
+expect "a key in the agent with no private file: refused, kept" 1 "" "names no private key file" \
+    release "" 2
+check "the agent keeps it, and no tag is made" \
+    "[ -s '$fake/agent' ] && ! grep -q '^ssh-add -d' '$fake/calls' \
+        && ! git -C '$tmp/work' rev-parse -q --verify refs/tags/dist-2 >/dev/null"
+export OSO_DIST_SIGNING_KEY=$tmp/other
+cut -d ' ' -f 1,2 "$tmp/other.pub" > "$fake/agent"
+expect "an unencrypted key in the agent: refused, kept" 1 "" "is not encrypted, so it signs without you" \
+    release "" 2
+check "a refused key: no tag here or on origin, nothing built, the agent untouched" \
+    "! git -C '$tmp/work' rev-parse -q --verify refs/tags/dist-2 >/dev/null \
+        && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ] && ! grep -q '^ssh dist@\\|^ssh-add' '$fake/calls' \
+        && [ -s '$fake/agent' ]"
+unset OSO_DIST_SIGNING_KEY
+rm -f "$fake/agent"
+
+# A tag on GitHub signed by another key: checked against the signing key, not the person's
+# allowed signers, and refused.
+fresh
+git -C "$tmp/work" -c user.signingkey="$tmp/other" tag -s -m dist-2 dist-2 "$main"
+git -C "$tmp/work" push -q origin dist-2
+git -C "$tmp/work" tag -d dist-2 >/dev/null
+expect "GitHub's dist-2 signed by another key" 1 "" "the tag dist-2 on GitHub does not verify against the signing key" \
+    release ""
+check "another key's tag: nothing installed or built" "! grep -q '^sudo\\|^ssh dist@' '$fake/calls'"
+
+# A dist-N here that GitHub does not have: a run's that stopped before the push.
+fresh
+git -C "$tmp/work" tag -s -m dist-2 dist-2 "$main"
+echo two > "$tmp/work/two"
+git -C "$tmp/work" add two
+git -C "$tmp/work" commit -q -m two
+git -C "$tmp/work" push -q origin main
+old_main=$main
+main=$(git -C "$tmp/work" rev-parse HEAD)
+build_out 2 "$main" "$own (self-built, ADR 0266, SHA-256 $own_sha)" > "$fake/build.out"
+expect "dist-2 here, never pushed, at an older commit" 0 "released dist-2" "" release ""
+check "it is deleted and signed again at main, saying so" \
+    "grep -q 'dist-2 here, never pushed, is not an annotated tag of $main named dist-2: deleting it and signing it again' '$tmp/out' \
+        && [ \"\$(git -C '$tmp/origin.git' rev-parse 'refs/tags/dist-2^{commit}')\" = '$main' ] \
+        && [ '$old_main' != '$main' ]"
+
+fresh
+git -C "$tmp/work" -c user.signingkey="$tmp/other" tag -s -m dist-2 dist-2 "$main"
+expect "dist-2 here, never pushed, signed by another key" 0 "released dist-2" "" release "" 2
+check "it is signed again with the signing key" \
+    "grep -q 'does not verify against the signing key $tmp/key-enc: deleting it and signing it again' '$tmp/out' \
+        && grep -q '^signing dist-2 at $main' '$tmp/out' \
+        && git -C '$tmp/work' -c gpg.ssh.allowedSignersFile='$tmp/allowed_signers' verify-tag dist-2 2>/dev/null"
+
+fresh
+git -C "$tmp/work" tag -s -m dist-2 dist-2 "$main"
+expect "dist-2 here, never pushed, the tag to push" 0 "released dist-2" "" release "" 2
+check "it is taken as it is, signing nothing" \
+    "grep -q 'dist-2 here, never pushed, is signed at $main: taking it' '$tmp/out' && ! grep -q '^signing dist-2' '$tmp/out'"
+
+# A dist-N here other than GitHub's: GitHub's wins.
+fresh
+git -C "$tmp/work" tag -s -m dist-2 dist-2 "$main"
+git -C "$tmp/work" push -q origin dist-2
+git -C "$tmp/work" tag -d dist-2 >/dev/null
+git -C "$tmp/work" -c user.signingkey="$tmp/other" tag -s -m "another dist-2" dist-2 "$main"
+expect "dist-2 here other than GitHub's" 0 "released dist-2" "" release "" 2
+check "GitHub's replaces it" \
+    "[ \"\$(git -C '$tmp/work' rev-parse refs/tags/dist-2)\" = \"\$(git -C '$tmp/origin.git' rev-parse refs/tags/dist-2)\" ]"
+
+# The dist side's dist-build is not the commit's: stopped before anything asks.
+fresh
+echo "# an older build" > "$fake/dist-build"
+expect "the dist side's dist-build is not the commit's" 1 "" \
+    "$fake/dist-build is not the packaging/macos/dist-build.sh of origin/main ($main): do steps 1 and 2" release "" 2
+check "another dist-build: nothing signed, asked, installed or built" \
+    "! grep -q '^signing' '$tmp/out' && ! grep -q '^ssh-add\\|^sudo\\|^ssh \\|^just' '$fake/calls' \
+        && [ -z \"\$(git -C '$tmp/origin.git' tag)\" ] && ! git -C '$tmp/work' rev-parse -q --verify refs/tags/dist-2 >/dev/null"
+rm "$fake/dist-build"
+expect "no installed dist-build" 1 "" "no $fake/dist-build: the dist side is not set up" release "" 2
+cp "$tmp/work/packaging/macos/dist-build.sh" "$fake/dist-build"
+: > "$fake/calls"
+expect "publish alone does not check it" 0 "released dist-2" "" bash -c \
+    "rm '$fake/dist-build' && cd '$tmp/work' && PATH='$bin:$PATH' bash '$copy/dist-release.sh' release 2 publish < '$fake/stdin'"
+
+# A tag of an older commit, resumed after main's dist-build.sh changed and the dist side took
+# it: checked against main's, so it builds.
+fresh
+git -C "$tmp/work" tag -s -m dist-2 dist-2 "$main"
+git -C "$tmp/work" push -q origin dist-2
+tagged=$main
+echo "# the build, changed" > "$tmp/work/packaging/macos/dist-build.sh"
+git -C "$tmp/work" commit -q -am "dist-build changed"
+git -C "$tmp/work" push -q origin main
+cp "$tmp/work/packaging/macos/dist-build.sh" "$fake/dist-build"
+expect "a resumed tag of an older commit, the dist side at main's" 0 "released dist-2" "" release ""
+check "it builds the tag's commit" "grep -q 'dist-2 at commit $tagged (resuming)' '$tmp/out'"
+
+# A run that stopped after the build: the next one goes on to the publish.
+fresh
+echo 1 > "$fake/publish.rc"
+expect "a publish that failed" 1 "" "publishing dist-2 failed" release "" 2
+cp "$tmp/work/target/dist-release/dist-2.build.log" "$tmp/kept.log"
+printf 'error: /Users/dist/oso-dist/out/dist-2 is there already\r\n' > "$fake/build.out"
+echo 1 > "$fake/build.rc"
+echo 0 > "$fake/publish.rc"
+: > "$fake/calls"
+expect "run again with no N: dist-2 built already, published" 0 \
+    "released dist-2: the published zip is the one built" "" release ""
+check "it says so, and compares with the kept build output" \
+    "grep -q 'the dist user built dist-2 already: going on to the publish' '$tmp/out' \
+        && cmp -s '$tmp/kept.log' '$tmp/work/target/dist-release/dist-2.build.log' \
+        && grep -q '^just dist-publish 2$' '$fake/calls'"
+check "the refused attempt is kept apart" \
+    "grep -lq 'is there already' '$tmp/work/target/dist-release/'dist-2.attempt.*"
+
+fresh
+printf 'error: /Users/dist/oso-dist/out/dist-3 is there already\n' > "$fake/build.out"
+echo 1 > "$fake/build.rc"
+expect "another N's refusal is a failed build" 1 "" "the build of dist-2 failed; see" release "" 2
+check "a failed build: no build log, nothing published" \
+    "[ ! -e '$tmp/work/target/dist-release/dist-2.build.log' ] && ! grep -q '^just dist-publish' '$fake/calls'"
 
 # signing-key KEY on its own.
 key() { (cd "$tmp" && PATH="$bin:$PATH" bash "$script" signing-key "$@"); }
@@ -441,7 +606,7 @@ expect "signing-key: not encrypted, named by its .pub" 1 "" "is not encrypted" k
 expect "signing-key: a public key alone, not a security key's" 1 "" "names no private key file" \
     key "key::$(cut -d ' ' -f 1,2 "$tmp/key.pub")"
 expect "signing-key: a key that cannot be read" 1 "" "cannot read $tmp/none.pub" key "$tmp/none"
-expect "signing-key: not set" 1 "" "user.signingkey is not set" key ""
+expect "signing-key: not set" 1 "" "neither OSO_DIST_SIGNING_KEY nor git's user.signingkey is set" key ""
 printf 'not a key\n' > "$tmp/junk.pub"
 expect "signing-key: not a public key" 1 "" "is not an ssh public key" key "$tmp/junk.pub"
 
@@ -526,7 +691,7 @@ check "sudo refused: no tag, no build" \
 env_file=$tmp/config/oso/dist.env
 settings() {
     env -u OSO_DIST_HOST -u OSO_DIST_ADMIN -u OSO_DIST_REPOSITORY -u OSO_CEF_TARBALLS \
-        -u SSH_SK_PROVIDER HOME="$tmp/home" "$@" bash -c '
+        -u OSO_DIST_SIGNING_KEY -u SSH_SK_PROVIDER HOME="$tmp/home" "$@" bash -c '
         set -euo pipefail
         die() { echo "error: $*" >&2; exit 1; }
         . "$1"
@@ -540,10 +705,10 @@ expect "settings: no file, the environment's" 0 "OSO_DIST_HOST (environment)" ""
     settings OSO_DIST_HOST=dist@a
 dist_env_file "# the dist settings" "" "OSO_DIST_HOST=dist@b" "  # an indented comment" \
     "OSO_DIST_REPOSITORY=owner/dists" "OSO_CEF_TARBALLS=~/cef-build/dist" \
-    "SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib"
+    "OSO_DIST_SIGNING_KEY=~/.ssh/dist.pub" "SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib"
 expect "settings: from the file, ~/ expanded" 0 "OSO_CEF_TARBALLS=$tmp/home/cef-build/dist" "" settings
 check "settings: each from the file, said so" \
-    "grep -qF 'OSO_DIST_HOST ($env_file), OSO_DIST_REPOSITORY ($env_file), OSO_CEF_TARBALLS ($env_file), SSH_SK_PROVIDER ($env_file)' '$tmp/out' && grep -qx 'SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib' '$tmp/out'"
+    "grep -qF 'OSO_DIST_HOST ($env_file), OSO_DIST_REPOSITORY ($env_file), OSO_CEF_TARBALLS ($env_file), OSO_DIST_SIGNING_KEY ($env_file), SSH_SK_PROVIDER ($env_file)' '$tmp/out' && grep -qx 'SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib' '$tmp/out' && grep -qx 'OSO_DIST_SIGNING_KEY=$tmp/home/.ssh/dist.pub' '$tmp/out'"
 expect "settings: the environment wins" 0 "OSO_DIST_HOST (environment)" "" settings OSO_DIST_HOST=dist@a
 check "settings: the environment's value" "grep -qx 'OSO_DIST_HOST=dist@a' '$tmp/out'"
 expect "settings: an empty variable takes the file's" 0 "OSO_DIST_HOST=dist@b" "" settings OSO_DIST_HOST=

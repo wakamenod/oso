@@ -161,8 +161,27 @@ ssh oso-dist get dist-1 > /dev/null   # error: no build dist-1 on this Mac, and 
 
 The `sed` line changes the `oso-dist` Host's `IdentityFile` when it named
 `~/.ssh/id_ed25519_oso_dist`; otherwise edit that line by hand. The old key stays your signing
-key; take it out of ssh-agent if it is there (`ssh-add -d ~/.ssh/id_ed25519_oso_dist`). A
-later run of the setup writes `authorized_keys` from `--login-key` again.
+key; `just dist-release` takes it out of ssh-agent if it is there. A later run of the setup
+writes `authorized_keys` from `--login-key` again.
+
+### The signing key, for dist tags alone
+
+The key that signs dist tags must never sit in ssh-agent, where it would sign without you
+([ADR 0267](adr/0267-a-nightly-self-built-cef-and-a-one-command-release.md)). Commits are
+signed too (`commit.gpgsign`), and agent sessions that commit need their key in the agent, so
+commits need a key of their own. `just dist-release` signs with `OSO_DIST_SIGNING_KEY` from
+`dist.env`, and with git's `user.signingkey` only when that is unset. Once, as yourself, with
+`SIGNING_KEY` the key `allowed_signers` lists:
+
+```sh
+git config --unset user.signingkey   # in your checkout: commits take your global key
+echo 'OSO_DIST_SIGNING_KEY=~/.ssh/SIGNING_KEY.pub' >> ~/.config/oso/dist.env
+```
+
+Commits then use the `user.signingkey` of your `~/.gitconfig`; add that key to GitHub as a
+signing key so they show as verified. If the dist key is in ssh-agent at a release anyway, the
+release takes it out (`ssh-add -d`), says so, and signs with its passphrase; while commits use
+it too, it says that as well.
 
 **When `rust-toolchain.toml`, `dist-tools.lock` or `dist-build.sh` changes,** do steps 1 and 2
 again from the new commit (no `--last` needed). Until then a build of a tag with the new pin
@@ -226,8 +245,12 @@ zip, which `just dist` then unpacks afresh and smoke-runs (ADR 0205, amendment o
 its files and libraries checked, and `oso --help`, `oso shell-integration zsh` and the view
 helper started from no window, with scratch folders and no environment of the dist user's. A
 failed smoke leaves no zip to publish, and says which run failed and how. At the end it prints the commit, the zip's path in `~/oso-dist/out/dist-N/` and its
-SHA-256. Whatever ends it, the keychain is locked and the work directory goes. `caffeinate`
-keeps the Mac awake on power: sleep locks the keychain and fails the build.
+SHA-256. Between the password and the end, the keychain locks after 2 hours without use
+instead of its usual 10 minutes: the compile before the first `codesign` takes more than 10
+minutes on a loaded Mac, and a locked keychain fails `codesign` with `errSecInternalComponent`.
+Whatever ends the build, the keychain gets its 10 minutes back, is locked, and the work
+directory goes. `caffeinate` keeps the Mac awake on power: sleep locks the keychain and fails
+the build.
 
 Each build starts clean. Cargo's home, libghostty-vt's tarballs, Zig's caches and the
 temporary files are made in the build's work directory and go with it, a few GB while it runs.
@@ -295,7 +318,11 @@ below does. Make a new one before it expires, and revoke a token you no longer u
    Otherwise it takes the one above both. It prints `dist-N at commit X (new)` or
    `(resuming)`, and asks nothing. A typed N must be above `dists.txt`'s last (a build never
    published uses up its N). The commit is `origin/main`'s, or, when `dist-N` is on GitHub
-   already, its commit. Then, before anything is done, it checks that the login key (the
+   already, its commit. The dist side's installed `dist-build` must be `origin/main`'s
+   `packaging/macos/dist-build.sh`, as the build runs the installed copy, never the tag's, also
+   for a resumed tag of an older commit; when it is not, the release stops before anything
+   asks: do steps 1 and 2 again from `origin/main`.
+   Then, before anything is done, it checks that the login key (the
    first `IdentityFile` of the `oso-dist` Host, with its `.pub` beside it) is not the signing
    key, and signs the tag here (step 3), the first thing that asks. A login key with no
    passphrase needs nothing more. One with a passphrase goes into ssh-agent for an hour
@@ -311,14 +338,20 @@ below does. Make a new one before it expires, and revoke a token you no longer u
    cef-self-publish` for the same commit, which puts the tarball in the private repository for
    dev installs, as in "The self-built CEF for dev installs" below, unless it is there
    already. It asks nothing, and a failure stops the release before the tag is pushed.
-3. It has signed `dist-N` with your key in step 1, after checking that the key cannot sign
-   without you: a security key (`sk-*`), which asks for a touch, or an encrypted key file that
-   is not in ssh-agent, which asks for its passphrase. Any other key stops it before signing,
-   saying why. Now it pushes the tag and reads it back. A tag signed here but never pushed is
-   taken as it is; one of another commit stops it (`git tag -d dist-N`).
+3. It has signed `dist-N` with the dist key in step 1 (`OSO_DIST_SIGNING_KEY`, as in "The
+   signing key, for dist tags alone" above), after checking that the key cannot sign without
+   you: a security key (`sk-*`), which asks for a touch, or an encrypted key file, which asks
+   for its passphrase. An encrypted key file in ssh-agent is taken out of it first, saying so.
+   Any other key stops it before signing, saying why. The tag is checked against that key
+   alone, with an allowed-signers file of its own (your `gpg.ssh.allowedSignersFile` is not
+   read), then pushed and read back. GitHub's `dist-N` wins over one here. A tag here that
+   GitHub does not have was never pushed: it is taken when it is the tag to push, and
+   otherwise deleted and signed again, saying so.
 4. `caffeinate -i -s ssh -t OSO_DIST_HOST dist-N`: type the keychain password as in step 5,
    once the build has checked the tag and run `just ghostty-vt`. It checks that the build
-   names the commit and, for a self-built CEF, that line's SHA-256.
+   names the commit and, for a self-built CEF, that line's SHA-256. When the dist user built
+   dist-N already, the build refuses it before asking anything, and the release goes on to
+   the publish.
 5. `just dist-publish N`, as in step 6, whose SHA-256 must be the build's.
 
 It needs, besides step 6's two variables, where your tarballs are:
@@ -338,10 +371,11 @@ the environment wins. The first line they print says where each setting came fro
 OSO_DIST_HOST=dist@oso-dist
 OSO_DIST_REPOSITORY=OWNER/DISTS
 OSO_CEF_TARBALLS=~/cef-build/dist
+OSO_DIST_SIGNING_KEY=~/.ssh/SIGNING_KEY.pub   # the key for dist tags alone
 # SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib   # a Secure Enclave key's provider, if you use one
 ```
 
-The file is parsed, never run: only these four keys, each once, blank lines and `#`
+The file is parsed, never run: only these five keys, each once, blank lines and `#`
 comments, with a leading `~/` expanded. Anything else stops the command, saying which line;
 `OSO_DIST_ADMIN`, the Mac mini's admin, is no longer one.
 It must be a regular file of yours, not a link, with mode 600 or 644 (`chmod 600`).
@@ -353,8 +387,9 @@ Your password for `sudo` comes between them only when a new self-built CEF is to
 The build and the publish then ask nothing.
 The output of the build and the publish is kept in `target/dist-release/`. If it stops, read
 the error and run it again: with no N it resumes that dist, and it skips the tarball and the
-tag when they are done. When the dist user built dist-N already, `just dist-release N
-publish` runs the publish alone: the build refuses an N it has built. A
+tag when they are done. When the dist user built dist-N already, the build refuses it and the
+release goes on to the publish, comparing it with the build's output kept from the earlier
+run; `just dist-release N publish` still runs the publish alone. A
 build that failed leaves N unused, as in step 5.
 
 ## Another Mac
