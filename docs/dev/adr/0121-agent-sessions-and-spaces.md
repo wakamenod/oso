@@ -8,7 +8,7 @@
   directories, as amended" (2026-11-22); "Composed text, as amended" (2026-11-22, 2026-11-23); "An
   agent's brief, as amended" (2026-11-22); "A start's model, as amended" (2026-11-27); "A brief
   that a secret was yanked into, as amended" (2026-11-28); "A bridge slot is kept for its first
-  process, as amended" (2026-11-29, twice); the permission slot by 0195 (2026-11-29); "A
+  process, as amended" (2026-11-29, twice; 2026-12-14); the permission slot by 0195 (2026-11-29); "A
   scrolled-back terminal's state, as amended" (2026-11-29); "A page of `session_list`, as
   amended" (2026-12-09); "A start that shows no prompt, as amended" (2026-12-13)
 - Date: 2026-11-12
@@ -812,7 +812,8 @@ points:
   request, `version`, at most 64 bytes. A claim that fails proof is dropped, and the connection
   asks and has no session. (Amended 2026-11-29: a bridge's connection at MCP's `initialize`
   also says `"early": true`, and is refused at once instead of asking; see "A bridge slot is
-  kept for its first process, as amended".)
+  kept for its first process, as amended". Amended 2026-12-14: the process the slot is bound
+  to need not run oso's own program by its path; see the same section.)
 - **The command line** uses `--flag=value` for every option, and `--` before a brief, since
   `--mcp-config` takes several values and would take a brief as one. A fork passes oso's new id
   with `--session-id`, which the CLI accepts only together with `--fork-session`. A test keeps the
@@ -2062,6 +2063,32 @@ a restart carries the binding.
   first that claims it, as before. A native session carries none, as it is not carried
   running. The state's version is unchanged; an older reader ignores the field.
 - No public item changes.
+
+Amended a fourth time on 2026-12-14, the author's approval through the space's orchestrator:
+an update that moves the build aside keeps the bridge.
+
+- **What went wrong:** a dist's update swaps its bundle at `oso-restart` (ADR 0212). The
+  build before moves to `oso.app.new`, and the system then names that path for every process
+  still running it. A session's `oso mcp`, started from the build before, connected again
+  after the restart, and its claim was refused, as it no longer ran oso's own program. It
+  then asked as any connection, with nothing said of why; once the person let it in, it held
+  no session, so every session tool refused it until its `claude` ended.
+- **The process the slot is bound to need not run oso's own program by its path.** Its claim
+  is also believed when it is the process the binding names for that `claude`, its id and its
+  start both said and the same as the binding's (`Bound::proves`): an instance of oso proved
+  that it ran oso's own program as it first held the slot, and only the process with that id
+  and that start is it. Every other part of the proof holds as before. Any other process must
+  run oso's own program.
+- **The person is told of a claim refused only by its program,** one that would be let in
+  unasked if it ran oso's own program. Before the connection asks, the echo area and
+  `*Agent*` say "A process not of this oso build claimed session NAME's bridge: say n, and if
+  its oso tools fail, end the session and resume it". On the sessions' socket they say "A
+  process not of this oso build claimed session NAME's permission bridge and was refused: if
+  its oso tools fail, end the session and resume it". A process of another build whose slot
+  another process holds or held is a second claimant, and the person is told so, as above.
+- Where the system does not say when a process started, as on Windows, no binding is
+  carried, so a bridge of another build asks as before.
+- No public item changes; the state and the channel's protocol are unchanged.
 
 ## A scrolled-back terminal's state, as amended
 

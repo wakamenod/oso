@@ -72,6 +72,16 @@ impl App {
                 self.agent_log(&format!("pid {pid}: {said}"));
                 self.editor.message(said);
             }
+            // Its question follows: the person is told to say no (ADR 0121, as amended).
+            Claim::AnotherBuild(key) => {
+                let Some(name) = name(key) else { return };
+                let said = format!(
+                    "A process not of this oso build claimed session {name}'s bridge: say n, \
+                     and if its oso tools fail, end the session and resume it"
+                );
+                self.agent_log(&format!("pid {pid}: {said}"));
+                self.editor.message(said);
+            }
             Claim::No => {}
         }
     }

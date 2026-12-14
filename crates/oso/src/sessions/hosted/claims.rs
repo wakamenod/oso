@@ -80,6 +80,10 @@ pub enum Claim {
     /// The connection would be this session's bridge, but it holds another already, or
     /// another process held it while its `claude` runs.
     Held(SessionKey),
+    /// The connection would be this session's bridge, but it runs another program than this
+    /// oso, as an `oso mcp` from before an update that moved its build aside does, and is not
+    /// the process the slot is bound to.
+    AnotherBuild(SessionKey),
     No,
 }
 
@@ -87,6 +91,7 @@ pub enum Claim {
 enum Claimed {
     Holds(usize),
     Held(usize),
+    AnotherBuild(usize),
     No,
 }
 
@@ -182,6 +187,7 @@ impl Table {
         match claimed {
             Claimed::Holds(index) => Claim::Holds(self.sessions[index].key),
             Claimed::Held(index) => Claim::Held(self.sessions[index].key),
+            Claimed::AnotherBuild(index) => Claim::AnotherBuild(self.sessions[index].key),
             Claimed::No => Claim::No,
         }
     }
@@ -222,15 +228,33 @@ impl Table {
                 *self.sessions[index].slot_mut(slot) = None;
                 Claimed::No
             }
-            // The one it would have been, had the slot been free, if another holds or held it.
-            None => match bridge::admit(peer, claim.0, claim.1, self.candidates(slot, false)) {
-                Some(index)
-                    if self.sessions[index].held_by_another(slot, peer, claim.1.process) =>
-                {
-                    Claimed::Held(index)
-                }
-                _ => Claimed::No,
-            },
+            None => self.refused_why(slot, peer, claim),
+        }
+    }
+
+    /// Why a claim `bridge::admit` refused was refused, if the person is told: the one it
+    /// would have been, had `peer` run this program; else the one it would have been, had the
+    /// slot been free, if another holds or held it, whatever program `peer` runs.
+    fn refused_why(
+        &self,
+        slot: Slot,
+        peer: &oso_platform::control::Peer,
+        (claim, starts): (Option<&SessionId>, Starts),
+    ) -> Claimed {
+        let by_program =
+            bridge::refused_only_by_program(peer, claim, starts, self.candidates(slot, true));
+        if let Some(index) = by_program {
+            return Claimed::AnotherBuild(index);
+        }
+        let as_ours = oso_platform::control::Peer {
+            runs_this_program: true,
+            ..peer.clone()
+        };
+        match bridge::admit(&as_ours, claim, starts, self.candidates(slot, false)) {
+            Some(index) if self.sessions[index].held_by_another(slot, peer, starts.process) => {
+                Claimed::Held(index)
+            }
+            _ => Claimed::No,
         }
     }
 
