@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): every question as
   recommended, (a); Q7 as put again for a selected page with no header. Amended 2026-12-14
   (step 3): the window's gutter and text, a 5-row minimum, and the tiled area past a too
-  narrow editing area; (step 8) two pull requests, and a tell's anchor
+  narrow editing area; (step 6) defaults filled, taken or said; (step 8) two pull requests,
+  and a tell's anchor
 - Date: 2026-12-13
 
 ## Context
@@ -366,7 +367,12 @@ Each step is one pull request and changes what the person sees in one way.
 5. **Edges:** a view's title, a request's source chip, the keys on the bottom edge (Q8, Q9).
    Amended 2026-12-14: the words sit on a row of padding along the edge, so completion grows
    to 20 rows, the date prompt by 1, and buffer floats and the floating terminal grow by 2.
-6. **Defaults shown** (Q4).
+6. **Defaults shown** (Q4). As built: an offered default shows dim and an empty `RET` takes
+   it; a prompt that opens filled holds a value to edit; query-replace's pair is shown only,
+   its empty answer reusing the pair as before. The date prompt's day, the floating
+   terminal's number, `100` for an image's percentage and pdf-occur's pattern are offered.
+   jejeje's own run command and `claude`'s `C-u` directory and name are not shown yet: the
+   host works them out, where the prompt does not open.
 7. **Requests** (Q5, Q6, Q11): no key taken by itself, `C-g` leaves, digits.
 8. **Tells and cards:** 0301's toasts (B1) and the key list (0117 step 6) on the anchor (Q10).
    Amended 2026-12-14: two pull requests, 8a the toasts and 8b the key list, as each changes
@@ -402,6 +408,10 @@ Each holds as the author answered.
 - **0301**, otherwise: its toast place, under the selected window's header, is already this
   ADR's tell place.
 - **0314** (proposed): this ADR keeps its rule that floats leave the top row's headers in view.
+- **0113, 0138 step 14, 0193, 0206, 0231 6c, 0297** (Q4): a prompt's default shows dim at the
+  field's right with `↵` while the field is empty, and leaves the label; an empty `RET` takes
+  it (query-replace's pair as before). A prompt that opens holding a value to edit has no
+  default: an empty answer stays empty.
 
 ## REVIEW.md gates
 

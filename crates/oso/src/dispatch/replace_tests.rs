@@ -56,10 +56,10 @@ fn an_empty_first_answer_takes_the_last_pair() {
     send(&mut d, &mut editor, "M-% a RET b RET q");
     // It runs from the cursor, which the first left after its first match.
     send(&mut d, &mut editor, "M-< M-%");
-    assert_eq!(
-        editor.prompt().unwrap().label(),
-        "Query replace (default a → b): "
-    );
+    // The pair shows dim at the answer's right, not in the label (ADR 0315).
+    let prompt = editor.prompt().unwrap();
+    assert_eq!(prompt.label(), "Query replace: ");
+    assert_eq!(prompt.shown_default(), Some("a → b"));
     send(&mut d, &mut editor, "RET !");
     finish_bang(&mut d, &mut editor);
     assert_eq!(text(&editor), "b b b\n");

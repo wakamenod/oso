@@ -1286,7 +1286,7 @@ pdf-tools' `pdf-isearch.el` and `pdf-occur.el` were read for what they do, nothi
 - **6c, `M-s o`:** in pdf-view-mode `pdf-occur` lists each match in the PDF's text, with the
   line it is on, in `*PDF-Occur*`, as pdf-tools' `pdf-occur` does.
   - **The prompt:** the host opens it, as the search's, so that it can offer the last
-    pattern: "List lines matching regexp: ", or "List lines matching regexp (default X): ",
+    pattern: "List lines matching regexp: ", the last pattern dim at the right (ADR 0315),
     which `RET` with nothing typed takes; with a prefix argument "List lines containing
     string: ", matched as it is. Its history is `pdf-occur`. The regexp is the regex crate's,
     compiled as query-replace's, with its limits and smart case, so the prompt says "regexp"

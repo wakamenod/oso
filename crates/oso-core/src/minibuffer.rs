@@ -22,6 +22,7 @@ pub(crate) use completion::CALENDAR_ROWS;
 pub(crate) use completion::{completion_layout, date_layout};
 use cut::rows_of;
 pub use cut::{cells_of, cut_middle, cut_to, fit_message};
+pub(crate) use read::{DateRead, Offer, OfferedBy};
 
 use crate::buffer::BufferId;
 use crate::complete::Candidates;
@@ -35,6 +36,7 @@ mod completion;
 mod cut;
 mod draft;
 mod history;
+mod read;
 mod redacted;
 
 pub(crate) use draft::{MAX_DRAFT_ROWS, draft_layout, draft_rows};
@@ -212,9 +214,8 @@ pub struct Prompt {
     pub(crate) walk: Option<usize>,
     /// What was typed before the walk began, for `M-n` past the newest.
     pub(crate) typed: Option<String>,
-    /// What `M-n` gives from what was typed, the host's default (`Editor::offer_prompt_default`),
-    /// and whether it is shown.
-    pub(crate) default: Option<(Box<str>, bool)>,
+    /// Its default, which the host offered, filled or said (ADR 0138, step 14; ADR 0315).
+    pub(crate) default: Option<Offer>,
     /// The agent channel caused it, and its label says so (ADR 0085).
     pub(crate) from_agent: bool,
     /// Its label quotes what no agent may read, so the agent channel's state leaves it out
@@ -233,17 +234,6 @@ pub struct Prompt {
     pub(crate) date: Option<DateRead>,
     /// It floats at the tiled area's bottom, as its owner asked (ADR 0241, as amended).
     pub(crate) low: bool,
-}
-
-/// What a date prompt's answer was last read as (ADR 0193).
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct DateRead {
-    /// The day its calendar selects: the last its answer named, or one a key moved to.
-    pub(crate) selected: Date,
-    /// The revision of its buffer that was read.
-    pub(crate) read_at: u64,
-    /// Whether the answer named a date then.
-    pub(crate) named: bool,
 }
 
 impl Prompt {
@@ -270,6 +260,14 @@ impl Prompt {
     /// The buffer that holds the answer.
     pub fn buffer(&self) -> BufferId {
         self.buffer
+    }
+
+    /// The default it shows dim at its answer's right while the answer is empty, if any
+    /// (ADR 0315): one offered or said, in a prompt with no list, whose selected row is its
+    /// default.
+    pub fn shown_default(&self) -> Option<&str> {
+        let offer = self.default.as_ref()?;
+        (offer.by != OfferedBy::Fill && self.completion.is_none()).then_some(&*offer.text)
     }
 
     /// What a key typed in it said, until the next key.

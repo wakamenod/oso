@@ -1,11 +1,11 @@
-//! query-replace's two prompts, before it begins (ADR 0113): the string to replace, offering
-//! the last pair as the default, then its replacement.
+//! query-replace's two prompts, before it begins (ADR 0113): the string to replace, showing
+//! the last pair dim as what an empty answer takes (ADR 0315), then its replacement.
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
 
 use oso_core::command::{Args, CommandId, Effects, ExecuteError, Invocation, Prefix};
 use oso_core::editor::Editor;
-use oso_core::minibuffer::{self, Kind};
+use oso_core::minibuffer::{self, Kind, PromptId};
 
 use crate::commands::replace::refuse_secret;
 
@@ -25,7 +25,8 @@ pub(super) enum ReplaceStage {
     },
 }
 
-/// The most cells of the string to replace that the second prompt's label shows.
+/// The most cells of the string to replace that the second prompt's label shows, and of each
+/// string of the last pair the first shows dim.
 const REPLACE_LABEL_CELLS: usize = 40;
 
 /// The history query-replace's prompts share, one for each kind.
@@ -38,7 +39,7 @@ fn replace_history(regexp: bool) -> &'static str {
 }
 
 impl Dispatcher {
-    /// Opens query-replace's first prompt, offering the last pair as the default, unless the
+    /// Opens query-replace's first prompt, showing the last pair as its default, unless the
     /// selected buffer is read-only, which it says before anything is read (ADR 0113).
     pub(super) fn read_replace(
         &mut self,
@@ -56,16 +57,18 @@ impl Dispatcher {
             return (redraw, Ok(()));
         }
         let kind = if regexp { " regexp" } else { "" };
-        let label = match editor.last_replace(regexp) {
-            Some((from, to)) => {
-                let (from, from_cut) = minibuffer::cut_to(from, REPLACE_LABEL_CELLS);
-                let (to, to_cut) = minibuffer::cut_to(to, REPLACE_LABEL_CELLS);
-                format!("Query replace{kind} (default {from}{from_cut} → {to}{to_cut}): ")
-            }
-            None => format!("Query replace{kind}: "),
-        };
+        // The last pair shows dim at the answer's right, which an empty answer takes (ADR 0315).
+        let said = editor.last_replace(regexp).map(|(from, to)| {
+            let (from, from_cut) = minibuffer::cut_to(from, REPLACE_LABEL_CELLS);
+            let (to, to_cut) = minibuffer::cut_to(to, REPLACE_LABEL_CELLS);
+            format!("{from}{from_cut} → {to}{to_cut}")
+        });
+        let label = format!("Query replace{kind}: ");
         let stage = ReplaceStage::From { regexp };
-        self.open_replace_prompt(editor, id, prefix, label, stage);
+        let opened = self.open_replace_prompt(editor, id, prefix, label, stage);
+        if let (Some(prompt), Some(said)) = (opened, said) {
+            editor.say_prompt_default(prompt, said);
+        }
         if regexp {
             // A regexp that does not compile keeps the prompt open, saying why (ADR 0113).
             editor.prompt_takes_regexp();
@@ -80,7 +83,7 @@ impl Dispatcher {
         prefix: Option<Prefix>,
         label: String,
         stage: ReplaceStage,
-    ) {
+    ) -> Option<PromptId> {
         let regexp = match &stage {
             ReplaceStage::From { regexp } | ReplaceStage::To { regexp, .. } => *regexp,
         };
@@ -88,15 +91,21 @@ impl Dispatcher {
             history: Some(replace_history(regexp)),
         };
         match editor.open_prompt(label, kind) {
-            Ok(prompt) => self.reading.push(Reading {
-                id,
-                prefix,
-                prompt,
-                passphrase: false,
-                then: Then::Replace(stage),
-                switches: Vec::new(),
-            }),
-            Err(error) => editor.prompt_says(error.to_string()),
+            Ok(prompt) => {
+                self.reading.push(Reading {
+                    id,
+                    prefix,
+                    prompt,
+                    passphrase: false,
+                    then: Then::Replace(stage),
+                    switches: Vec::new(),
+                });
+                Some(prompt)
+            }
+            Err(error) => {
+                editor.prompt_says(error.to_string());
+                None
+            }
         }
     }
 

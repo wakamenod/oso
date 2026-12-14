@@ -201,8 +201,7 @@ impl App {
         // The repository's prompt reads no target, but its answer goes on with the start.
         self.reviews.starting.head_prompt = Some(prompt);
         if let Some(name) = default {
-            self.editor.offer_prompt_default(prompt, name);
-            let _ = self.editor.walk_history(false);
+            self.editor.fill_prompt(prompt, name);
         }
         true
     }

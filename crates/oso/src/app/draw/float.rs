@@ -19,10 +19,11 @@ use oso_core::frame::{CellRect, FloatRegions};
 use oso_core::minibuffer::{self, Kind, PromptLayout};
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, Face, FloatFill, Layer, MarkedLines, Masked, Pane, PaneContent, PaneId,
-    PaneRows, Panel, Rules, Span, TextMarks, TextView,
+    Bands, Face, FloatFill, Layer, MarkedLines, Pane, PaneContent, PaneId, PaneRows, Panel, Rules,
+    Span,
 };
 
+mod answer;
 mod buffer;
 mod calendar;
 mod hover;
@@ -30,6 +31,7 @@ pub(super) mod popup;
 mod preview;
 mod row;
 
+use answer::{DEFAULT_AROUND, answer_row_panes, shown_default};
 pub(super) use buffer::{CopyDrawn, buffer_float_panes};
 pub(super) use hover::hover_panes;
 
@@ -43,6 +45,8 @@ pub(super) struct Parts<'a> {
     label: &'a str,
     kind: Kind,
     message: Option<&'a str>,
+    /// Its default, dim at the answer's right while nothing is typed, and where (ADR 0315).
+    default: Option<(&'a str, CellRect)>,
     /// For a passphrase: one `*` per character in view, and the cursor's column among them.
     mask: Option<(String, usize)>,
     /// For a prompt that completes: its candidates, and its count, such as `3/57`.
@@ -123,7 +127,9 @@ impl<'a> Parts<'a> {
                 .collect()
         });
         let withheld_row = preview::withheld_row(editor, layout, list.as_ref().map(|list| list.0));
+        let default = shown_default(editor, layout);
         Some(Self {
+            default,
             withheld_row,
             calendar: Calendar::of_prompt(prompt),
             layout,
@@ -171,6 +177,13 @@ impl<'a> Parts<'a> {
             text,
             face: Face::Float,
         });
+        let (shown, cut) = self.default.map_or(("", ""), |(text, at)| {
+            minibuffer::cut_to(text, at.columns.saturating_sub(DEFAULT_AROUND))
+        });
+        let default = [" ", shown, cut, " ↵"].map(|text| Span {
+            text,
+            face: Face::CompletionAnnotation,
+        });
         let (candidates, marks, count) = self.list_spans(marks_as_text);
         let divider = [Span {
             text: DIVIDER,
@@ -192,6 +205,7 @@ impl<'a> Parts<'a> {
                 .unwrap_or_default(),
             label,
             message,
+            default,
             keys: self.keys(),
             candidates,
             marks,
@@ -273,6 +287,7 @@ fn blank<'a>() -> Span<'a> {
 pub(super) struct Spans<'a> {
     label: Vec<[Span<'a>; 2]>,
     message: [Span<'a>; 4],
+    default: [Span<'a>; 4],
     keys: [Span<'a>; 18],
     candidates: Vec<Vec<Span<'a>>>,
     /// The candidates' marks drawn as images: each its row and span (ADR 0231).
@@ -297,6 +312,7 @@ impl<'a> Spans<'a> {
         Lines {
             label: self.label.iter().map(|row| &row[..]).collect(),
             message: [&self.message],
+            default: [&self.default],
             keys: [&self.keys],
             candidates: self.candidates.iter().map(|row| &row[..]).collect(),
             marks: &self.marks,
@@ -315,6 +331,7 @@ impl<'a> Spans<'a> {
 pub(super) struct Lines<'a> {
     label: Vec<&'a [Span<'a>]>,
     message: [&'a [Span<'a>]; 1],
+    default: [&'a [Span<'a>]; 1],
     keys: [&'a [Span<'a>]; 1],
     candidates: Vec<&'a [Span<'a>]>,
     marks: &'a [(usize, usize)],
@@ -354,18 +371,7 @@ pub(super) fn panes<'a>(
     if inner.rows == 0 {
         return;
     }
-    let content = |id, region: CellRect, content| Pane {
-        id: PaneId(id),
-        region,
-        layer: Layer::FLOAT_CONTENT,
-        background: None,
-        panel: None,
-        bands: content_bands(layout, region),
-        rules: Rules::NONE,
-        rows: PaneRows::Grid,
-        content,
-        dim: 0.0,
-    };
+    let content = |id, region, content| content_pane(layout, id, region, content);
     let field = Some(layout.field).filter(|field| field.columns > 0);
     let keys: &[(CellRect, Face)] = if parts.kind.is_question() {
         &parts.chips
@@ -412,23 +418,31 @@ pub(super) fn panes<'a>(
         };
         list.push(content(5, region, PaneContent::Lines(&lines.keys)));
     }
-    if layout.input.columns > 0 {
-        list.push(content(
-            6,
-            layout.input,
-            answer(editor, (parts, screens.answer), lines),
-        ));
-    }
-    if parts.message.is_some() && layout.message.columns > 0 {
-        list.push(content(
-            7,
-            layout.message,
-            PaneContent::Lines(&lines.message),
-        ));
-    }
+    answer_row_panes(editor, (parts, screens.answer), lines, list);
     list_panes(parts, lines, list);
     preview_panes(editor, (parts, screens), lines, list);
     calendar::pane(parts, lines, list);
+}
+
+/// A pane of what the float shows, numbered `id`, at `region`.
+fn content_pane<'a>(
+    layout: &PromptLayout,
+    id: u32,
+    region: CellRect,
+    content: PaneContent<'a>,
+) -> Pane<'a> {
+    Pane {
+        id: PaneId(id),
+        region,
+        layer: Layer::FLOAT_CONTENT,
+        background: None,
+        panel: None,
+        bands: content_bands(layout, region),
+        rules: Rules::NONE,
+        rows: PaneRows::Grid,
+        content,
+        dim: 0.0,
+    }
 }
 
 /// The bands of a pane of what the float shows, at `region`. A pane's glyphs keep a band only
@@ -545,46 +559,6 @@ fn bar(regions: &FloatRegions, row: usize, candidate: bool) -> CellRect {
         column: outer.column,
         columns: end - outer.column,
     }
-}
-
-/// What the answer's pane shows: the prompt's window, or one `*` per character of a
-/// passphrase.
-fn answer<'a>(
-    editor: &'a Editor,
-    (parts, screen): (&'a Parts<'a>, &'a Screen),
-    lines: &'a Lines<'a>,
-) -> PaneContent<'a> {
-    if let Some((text, cursor)) = &parts.mask {
-        return PaneContent::Masked(Masked {
-            text,
-            cursor: *cursor,
-        });
-    }
-    let (window, buffer) = editor.current();
-    let display = buffer.display();
-    let cursor = window.cursor_point(&display);
-    PaneContent::Text(TextView {
-        display,
-        buffer: window.buffer(),
-        revision: buffer.revision(),
-        screen,
-        cursor,
-        cursor_style: CursorStyle::Box,
-        others: &[],
-        // Where the answer's rows were laid out with it (ADR 0104).
-        preedit: editor.preedit().filter(|_| screen.preedit().is_some()),
-        fills: &lines.fills,
-        labels: &[],
-        whitespace: false,
-        flash: None,
-        highlights: None,
-        marks: TextMarks::NONE,
-        styled: false,
-        sprites: Default::default(),
-        pictures: &[],
-        secret: buffer.is_secret(),
-        looks: &[],
-    })
 }
 
 #[cfg(test)]

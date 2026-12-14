@@ -335,8 +335,11 @@ impl Dispatcher {
                 if let Some(text) =
                     command.and_then(|name| crate::commands::prompt_text(editor, name))
                 {
+                    editor.fill_prompt(prompt, text);
+                } else if let Some(text) =
+                    command.and_then(|name| crate::commands::prompt_default(editor, name))
+                {
                     editor.offer_prompt_default(prompt, text);
-                    let _ = editor.walk_history(false);
                 }
                 self.reading.push(Reading {
                     id,

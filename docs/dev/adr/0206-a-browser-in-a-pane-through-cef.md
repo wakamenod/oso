@@ -2035,7 +2035,7 @@ of several asks whether to choose another; an embedded page's dialog names its o
   says: MESSAGE" when the frame that asks is another site's; the hosts in ASCII, MESSAGE a
   site's text on one line, without control, bidi or invisible characters, at most 300
   characters. `alert` is dismissed by RET or `C-g`; `confirm` is a `y`/`n` question, `n` and
-  `C-g` saying no; `prompt` reads a text, `M-n` giving the page's default, `C-g` cancelling. An
+  `C-g` saying no; `prompt` reads a text, filled with the page's default, `C-g` cancelling. An
   authentication reads a user name, "Page HOST (not encrypted) asks for a user name (REALM): ",
   the marker there when the address that asks is `http:`, then a password as a passphrase; `C-g`
   at either cancels it. A chooser reads a path as `C-x C-f` does, from `~/`, RET giving what is

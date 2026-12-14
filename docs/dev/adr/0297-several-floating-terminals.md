@@ -171,8 +171,9 @@ As the answers above.
 
 - **One list for now.** Step 1 has no sides yet: every floating terminal is in one list, as with
   spaces off. Step 2 gives each side its own.
-- **The commands.** The three keys read `C-u`'s name with `ArgSpec::TextOnPrefix`. The prompt's
-  label says the number an empty answer takes, `New floating terminal (default 2): `.
+- **The commands.** The three keys read `C-u`'s name with `ArgSpec::TextOnPrefix`. The prompt,
+  `New floating terminal: `, shows the number an empty answer takes dim at the field's right
+  (ADR 0315).
   `terminal-float-find` reads `ArgSpec::Listed` over the list the host keeps (`float-terminals`),
   in the order given. With several hidden, the host opens that command's prompt itself, as a
   key would (`Dispatcher::run_from_host`). It also remembers where the key that asked shows the

@@ -76,8 +76,7 @@ impl App {
                 .editor
                 .message("Cannot ask for the issue now".to_owned());
         };
-        self.editor.offer_prompt_default(prompt, issue);
-        let _ = self.editor.walk_history(false);
+        self.editor.fill_prompt(prompt, issue);
         self.hosting.spaces.issue.asked = Some((prompt, IssueFor::Space(id)));
     }
 

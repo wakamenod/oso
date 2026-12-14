@@ -64,8 +64,8 @@ coordinator.
 - **Two prompts,** as Emacs: `Query replace: ` reads the string, then `Query replace foo with: `
   reads the replacement. Both are ADR 0072's prompts with an `ArgSpec::Text`.
 - **One history, `query-replace`,** holds both. An empty first answer reuses the last pair, which
-  the first prompt shows: `Query replace (default foo → bar): `. With no last pair, an empty
-  string signals "Empty search string".
+  the first prompt shows dim at the field's right (ADR 0315): `foo → bar ↵`. With no last
+  pair, an empty string signals "Empty search string".
 - **The regexp command has its own history pair,** `query-replace-regexp`, so a regexp is never
   reused as a literal string.
 - **Both prompts take Japanese, as the prompt for a file's name does (Q5).** A Japanese input mode

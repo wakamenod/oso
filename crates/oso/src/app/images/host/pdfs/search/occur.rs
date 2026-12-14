@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{OccurAct, compile_regex};
-use oso_core::minibuffer::{Kind, PromptId, cut_to};
+use oso_core::minibuffer::{Kind, PromptId};
 use oso_core::selection::SelectionSet;
 use oso_core::syntax::{Highlight, Highlights};
 use oso_core::window::WindowId;
@@ -45,8 +45,6 @@ use lines::Listed;
 const MOST_HITS: usize = 10_000;
 /// The least time between two writes of the list while its pages are searched.
 const WRITE_EVERY: Duration = Duration::from_millis(200);
-/// The most cells of the last pattern the prompt says it offers.
-const DEFAULT_CELLS: usize = 40;
 
 /// The occur list, if any, and what `M-s o` reads.
 #[derive(Default)]
@@ -181,17 +179,11 @@ impl App {
     /// Opens `M-s o`'s prompt over `window`'s view of `pdf`, offering the last pattern.
     fn read_occur(&mut self, window: WindowId, pdf: BufferId, literal: bool) {
         let occurs = &self.images.kept.searches.occur;
+        // The last pattern shows dim at the answer's right, not in the label (ADR 0315).
         let label = if literal {
-            "List lines containing string"
+            "List lines containing string: "
         } else {
-            "List lines matching regexp"
-        };
-        let label = match &occurs.last {
-            Some(last) => {
-                let (shown, cut) = cut_to(last, DEFAULT_CELLS);
-                format!("{label} (default {shown}{cut}): ")
-            }
-            None => format!("{label}: "),
+            "List lines matching regexp: "
         };
         let default = occurs.last.clone();
         let kind = Kind::Text {

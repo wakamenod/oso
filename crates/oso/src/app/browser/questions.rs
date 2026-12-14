@@ -273,7 +273,9 @@ impl App {
                 let kind = PromptKind::Text { history: None };
                 let prompt = self.read_for_question(ANSWER, label, kind);
                 if let Some(prompt) = prompt {
-                    self.editor.offer_prompt_default(prompt, one_line(default));
+                    // It opens holding the page's default, as a browser's does, so an empty
+                    // answer is the page's to have (ADR 0315, step 6).
+                    self.editor.fill_prompt(prompt, one_line(default));
                 }
                 prompt
             }

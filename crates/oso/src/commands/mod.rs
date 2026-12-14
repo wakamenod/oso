@@ -290,12 +290,17 @@ pub(crate) fn prompt_text(editor: &oso_core::editor::Editor, name: &str) -> Opti
         .or_else(|| vcs::graph::filters::prompt_text(editor, name))
 }
 
+/// The default the prompt of the command `name` offers, shown dim while nothing is typed and
+/// taken by an empty `RET` (ADR 0315): the number `C-u` on a floating terminal's key gives an
+/// empty name (ADR 0297), and the percentage an image is shown at (ADR 0231).
+pub(crate) fn prompt_default(editor: &oso_core::editor::Editor, name: &str) -> Option<String> {
+    terminal::float::prompt_default(editor, name).or_else(|| images::prompt_default(name))
+}
+
 /// The label of the prompt the command `name` opens, where it says more than the command's
-/// own: `M-!`'s and `M-&`'s name the directory the command runs in (ADR 0261), and `C-u` on
-/// a floating terminal's key the number an empty name takes (ADR 0297).
+/// own: `M-!`'s and `M-&`'s name the directory the command runs in (ADR 0261).
 pub(crate) fn prompt_label(editor: &oso_core::editor::Editor, name: &str) -> Option<String> {
     shell_command::prompt_label(editor, name)
-        .or_else(|| terminal::float::prompt_label(editor, name))
 }
 
 /// `place` as the person reads it in a question or a message: under `home` as `~`, and only its
