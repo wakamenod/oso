@@ -1,7 +1,8 @@
 # 0312. A host per native session that outlives oso (ADR 0281's option B)
 
 - Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 4; step 1 as
-  built (2026-12-13); step 2 as built (2026-12-14)
+  built (2026-12-13); step 2 as built (2026-12-14); step 3 planned and 3a part 1 built
+  (2026-12-14)
 - Date: 2026-12-13
 
 ## Context
@@ -537,6 +538,33 @@ calls the library's `run`. The author's choices, through oso-2's orchestrator, a
   the author's choice).
 - **Not yet:** the binary is not bundled or signed beside oso (Q1, the author's choice: step 3),
   and nothing in oso starts a host.
+
+## Step 3, as planned
+
+The author's choices on 2026-12-14, through oso-2's orchestrator, each the recommended (a):
+
+- **Two parts (Q1):** 3a bundles the host beside oso; 3b starts native sessions through it,
+  behind `OSO_DEV_SESSION_HOST`.
+- **The updater first (Q2):** a dist checks a newer one's every Mach-O against its own list
+  (ADR 0212), and refuses one it does not know. So 3a's first part teaches that check a host
+  that may be there or not, and the bundle gains the host only once a dist with that check is
+  installed, in a follow-up. The host runs nothing before step 7, so the wait costs nothing.
+- **No host on Linux before step 8 (Q3):** `just install` puts none beside oso there.
+- **Versions in the start (Q4):** `Start` names the versions oso speaks, so that a host of
+  another version refuses before it spawns `claude`. Wire version 1 has not shipped.
+- **A real dist (Q5):** checked by the next regular dist after the bundle gains the host: its
+  signatures, notarization and smoke run, and the in-app update to it.
+
+## Step 3a, part 1, as built
+
+Built on 2026-12-14, in `oso-browser`'s updater (`update/sign.rs`):
+
+- `Contents/MacOS/oso-session-host` may be in a bundle or not. Where it is, it must be a file
+  of its own, neither a link nor a folder, and a Mach-O; it is signed after the view helper with
+  its own identifier, `io.github.wakamenod.oso.session-host`, and no entitlements, and checked
+  so: by a dist, with the team and notarization, as the view helper is.
+- A CEF update signs the host again with the rest of the bundle, so that the host and oso keep
+  one signer: step 4's check of a peer "signed like this app" depends on it.
 
 ## Changes to accepted ADRs
 
