@@ -122,7 +122,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use harness::{App, FAKE_SECRET, Scratch, emergency_dir, process_exists};
+use harness::{App, FAKE_SECRET, Scratch, emergency_dir, process_exists, window_px};
 use png::Foreground;
 use serde_json::{Value, json};
 
@@ -267,7 +267,9 @@ fn a_screenshot_is_a_png_of_the_window_with_the_cursor_and_the_text() {
         state["surface"],
         "the image has the window's size",
     );
-    let Some(top_cursor) = shot.foreground() else {
+    // The window's cells, inside its card's edge (ADR 0298).
+    let (columns, rows) = window_px(&state);
+    let Some(top_cursor) = shot.foreground_in(columns.clone(), rows.clone()) else {
         panic!("the screenshot is blank");
     };
     let window_pixels = u64::from(shot.width) * u64::from(shot.height);
@@ -278,7 +280,10 @@ fn a_screenshot_is_a_png_of_the_window_with_the_cursor_and_the_text() {
 
     // A key changes the pixels, by one row of cells.
     app.send_keys("C-n");
-    let moved = app.screenshot().foreground().expect("the cursor is drawn");
+    let moved = app
+        .screenshot()
+        .foreground_in(columns.clone(), rows.clone())
+        .expect("the cursor is drawn");
     assert_eq!(
         moved,
         Foreground {
@@ -292,7 +297,10 @@ fn a_screenshot_is_a_png_of_the_window_with_the_cursor_and_the_text() {
     // one this fails, and this line should change with it.
     app.open_file(&text);
     app.wait_until_ready();
-    let with_text = app.screenshot().foreground().expect("the cursor is drawn");
+    let with_text = app
+        .screenshot()
+        .foreground_in(columns.clone(), rows.clone())
+        .expect("the cursor is drawn");
     assert_eq!(
         with_text.pixels > top_cursor.pixels,
         cfg!(target_os = "macos"),

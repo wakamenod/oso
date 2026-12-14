@@ -12,7 +12,7 @@
 
 use serde_json::{Value, json};
 
-use super::harness::{App, FAKE_SECRET, Scratch};
+use super::harness::{App, FAKE_SECRET, Scratch, window_px};
 use super::png::Png;
 
 fn windows(state: &Value) -> &[Value] {
@@ -25,15 +25,25 @@ fn columns(window: &Value) -> u64 {
 
 /// The pixels drawn at the top of the frame's right part, where only a right window's first
 /// rows of text are: clear of the cards' edges in the middle and of the modelines at the bottom.
-fn drawn_at_the_top_right(shot: &Png) -> usize {
-    shot.drawn_in(shot.width * 53 / 100..shot.width, 0..shot.height / 10)
+///
+/// From the selected window's first row of cells down and to the end of its last column, as
+/// the window draws them in `state`, so the top and right of its card's edge (ADR 0298) are
+/// left out.
+fn drawn_at_the_top_right(shot: &Png, state: &Value) -> usize {
+    let (columns, rows) = window_px(state);
+    shot.drawn_in(
+        shot.width * 53 / 100..columns.end,
+        rows.start..shot.height / 10,
+    )
 }
 
-/// The pixels drawn at the top of the frame's middle, where the edges of two halves' cards are.
-fn drawn_at_the_top_middle(shot: &Png) -> usize {
+/// The pixels drawn at the top of the frame's middle, where the edges of two halves' cards are,
+/// from the selected window's first row of cells down in `state`, below the cards' top edges.
+fn drawn_at_the_top_middle(shot: &Png, state: &Value) -> usize {
+    let (_, rows) = window_px(state);
     shot.drawn_in(
         shot.width * 49 / 100..shot.width * 51 / 100,
-        0..shot.height / 10,
+        rows.start..shot.height / 10,
     )
 }
 
@@ -47,8 +57,8 @@ fn c_x_3_draws_both_windows_and_a_key_goes_to_the_selected_one() {
     let state = app.wait_until_ready();
     let whole = columns(&state["window"]);
     let one = app.screenshot();
-    assert_eq!(drawn_at_the_top_right(&one), 0, "short lines");
-    assert_eq!(drawn_at_the_top_middle(&one), 0, "no divider");
+    assert_eq!(drawn_at_the_top_right(&one, &state), 0, "short lines");
+    assert_eq!(drawn_at_the_top_middle(&one, &state), 0, "no divider");
 
     app.send_keys("C-x 3");
     let state = app.state();
@@ -63,13 +73,13 @@ fn c_x_3_draws_both_windows_and_a_key_goes_to_the_selected_one() {
     );
     let two = app.screenshot();
     assert!(
-        drawn_at_the_top_middle(&two) > 0,
+        drawn_at_the_top_middle(&two, &state) > 0,
         "the cards' edges are drawn"
     );
     // Only a system with a text backend draws text (ADR 0036): when Linux gets one this fails,
     // and this line should change with it.
     assert_eq!(
-        drawn_at_the_top_right(&two) > 0,
+        drawn_at_the_top_right(&two, &state) > 0,
         cfg!(target_os = "macos"),
         "the right window draws its text on macOS and only there"
     );

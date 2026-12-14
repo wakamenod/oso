@@ -175,21 +175,34 @@ impl Png {
     /// empty rows, do not count. The background is taken to be the bottom right
     /// corner: nothing is drawn there unless the window is full to its last cell.
     pub fn foreground(&self) -> Option<Foreground> {
+        self.foreground_in(0..self.width, 0..self.height)
+    }
+
+    /// As [`Self::foreground`], of the pixels in `columns` and `rows` only, as a window's cells
+    /// inside its card's edge (ADR 0298). The background is still the whole picture's bottom
+    /// right corner, and the box is in the whole picture's pixels.
+    pub fn foreground_in(
+        &self,
+        columns: std::ops::Range<u32>,
+        rows: std::ops::Range<u32>,
+    ) -> Option<Foreground> {
         let background = self.rgba.last_chunk::<4>()?;
-        let stride = self.width as usize * 4;
-        let drawn = |row: &[u8]| row.chunks_exact(4).any(|pixel| pixel != background);
-        let mut rows = self.rgba.chunks_exact(stride);
-        let skipped = rows.by_ref().take_while(|row| !drawn(row)).count();
-        let held = 1 + rows.take_while(|row| drawn(row)).count();
-        let end = (skipped + held).saturating_mul(stride).min(self.rgba.len());
-        let top = &self.rgba[..end];
+        let columns = columns.start.min(self.width)..columns.end.min(self.width);
+        let rows = rows.start.min(self.height)..rows.end.min(self.height);
+        let pixel = |x: u32, y: u32| {
+            let at = (y as usize * self.width as usize + x as usize) * 4;
+            &self.rgba[at..at + 4]
+        };
+        let drawn = |y: u32| columns.clone().any(|x| pixel(x, y) != background);
+        let mut ys = rows.clone();
+        let first = ys.by_ref().find(|&y| drawn(y))?;
+        let end = ys.find(|&y| !drawn(y)).unwrap_or(rows.end);
         let mut found: Option<Foreground> = None;
-        for (index, pixel) in top.chunks_exact(4).enumerate() {
-            if pixel == background {
+        let drawn_pixels = (first..end).flat_map(|y| columns.clone().map(move |x| (x, y)));
+        for (x, y) in drawn_pixels {
+            if pixel(x, y) == background {
                 continue;
             }
-            let index = u32::try_from(index).expect("a screenshot has few pixels");
-            let (x, y) = (index % self.width, index / self.width);
             found = Some(found.map_or(
                 Foreground {
                     pixels: 1,

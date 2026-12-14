@@ -7,7 +7,7 @@
 
 use serde_json::Value;
 
-use super::harness::{App, FAKE_SECRET, Scratch};
+use super::harness::{App, FAKE_SECRET, Scratch, window_px};
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
@@ -19,7 +19,13 @@ fn a_region_from_shifted_keys_is_drawn_and_a_secret_buffer_shows_none_of_it() {
     app.visual_aids_off();
     let state = app.wait_until_ready();
     let notes = state["buffer"]["id"].clone();
-    let before = app.screenshot().foreground().expect("the text is drawn");
+    // The window's cells, inside its card's edge (ADR 0298).
+    let (columns, rows) = window_px(&state);
+    let text = |app: &mut App| {
+        app.screenshot()
+            .foreground_in(columns.clone(), rows.clone())
+    };
+    let before = text(&mut app).expect("the text is drawn");
 
     // `S-<down>` and `C-F` are bound to nothing, so they run `next-line` and
     // `forward-char` as shifted.
@@ -29,7 +35,7 @@ fn a_region_from_shifted_keys_is_drawn_and_a_secret_buffer_shows_none_of_it() {
     assert_eq!(state["cursor"]["mark"]["offset"], 0);
     assert_eq!(state["cursor"]["offset"], 5);
     // The first row is filled to the window's edge, behind its text.
-    let shown = app.screenshot().foreground().expect("the text is drawn");
+    let shown = text(&mut app).expect("the text is drawn");
     assert!(
         shown.pixels > before.pixels && shown.width > before.width,
         "{shown:?} against {before:?}"
@@ -37,7 +43,7 @@ fn a_region_from_shifted_keys_is_drawn_and_a_secret_buffer_shows_none_of_it() {
 
     app.send_keys("C-g");
     assert_eq!(app.state()["windows"][0]["mark_active"], false);
-    let hidden = app.screenshot().foreground().expect("the text is drawn");
+    let hidden = text(&mut app).expect("the text is drawn");
     assert!(hidden.width < shown.width, "{hidden:?} against {shown:?}");
 
     app.open_file(&env);

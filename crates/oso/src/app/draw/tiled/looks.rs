@@ -5,6 +5,8 @@
 
 use oso_render::Sprites;
 
+use crate::app::configuration::Configuration;
+
 /// What every pane of a frame draws alike, which the app sets each frame.
 #[derive(Debug, Clone, Copy, Default)]
 pub(in crate::app) struct Looks {
@@ -22,6 +24,26 @@ pub(in crate::app) struct Looks {
     pub(in crate::app) focused: bool,
 }
 
+impl Looks {
+    /// What `configuration` has every pane of a frame draw alike, with the cursor flash's
+    /// `flash` and whether oso's window is `focused`. The window's frames and its captures both
+    /// take theirs here, so a capture draws the cards, edges and dimming the window draws
+    /// (ADR 0298).
+    pub(in crate::app) fn of(
+        configuration: &Configuration,
+        flash: Option<f32>,
+        focused: bool,
+    ) -> Self {
+        Self {
+            flash,
+            marks_as_text: !configuration.marks_as_images(),
+            inactive_dim: configuration.inactive_dim(),
+            pane_cards: configuration.pane_cards(),
+            focused,
+        }
+    }
+}
+
 /// Which marks a window draws as images (ADR 0231): a fold's placeholder in every buffer, and
 /// `marks`, the bytes of those `*Spaces*` placed, in its window; none with `[ui] marks =
 /// "text"`.
@@ -32,5 +54,24 @@ pub(super) fn sprites(as_text: bool, marks: &[usize]) -> Sprites<'_> {
     Sprites {
         placeholders: true,
         marks,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_frame_takes_the_configuration_s_cards_dimming_and_marks() {
+        let configuration = Configuration::new(&[]);
+        let looks = Looks::of(&configuration, Some(0.5), false);
+        assert!(looks.pane_cards, "cards are on by default");
+        assert!(
+            (looks.inactive_dim - 0.12).abs() < 1e-6,
+            "{}",
+            looks.inactive_dim
+        );
+        assert!(!looks.marks_as_text, "marks draw as images by default");
+        assert_eq!((looks.flash, looks.focused), (Some(0.5), false));
     }
 }
