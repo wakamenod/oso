@@ -9,7 +9,8 @@
 //! - The pane is made when a window first shows it, at the left of a window showing the review
 //!   or of the whole pair of its panes, and goes, its columns given back to the area at its
 //!   right, when it is hidden, after a command once no window shows it, or once no window shows
-//!   its review.
+//!   its review. A window of a tree out of the frame (ADR 0121) that showed it shows it again,
+//!   made again, as the tree comes back.
 //! - Each of its rows is a file's, a section of the pane's rows holding the file's header
 //!   alone, under a title: a text put in keeps each window's row by its file's path.
 //! - After a command, the pane's cursor follows the file of the review's cursor, when the
@@ -30,6 +31,9 @@ use crate::window::WindowId;
 /// The columns the pane takes when it is made, its divider included.
 const COLUMNS: usize = 40;
 
+/// The most panes' buffers a review remembers it dropped, for trees out of the frame.
+const GONE: usize = 8;
+
 /// What a review keeps of its files pane and its filter.
 #[derive(Debug, Default)]
 pub(in crate::editor) struct Files {
@@ -40,6 +44,9 @@ pub(in crate::editor) struct Files {
     followed: Option<Box<[u8]>>,
     /// The window the pane was last shown beside, which its first text follows.
     beside: Option<WindowId>,
+    /// The buffers of its panes dropped while a window of a tree out of the frame (ADR 0121)
+    /// may still show them, the most recent last: such a tree coming back shows the pane again.
+    gone: Vec<BufferId>,
 }
 
 /// What the files panes keep beside every review.
@@ -307,7 +314,26 @@ impl Editor {
         };
         open.spare.push(pane.rows);
         open.files.followed = None;
+        if open.files.gone.len() == GONE {
+            open.files.gone.remove(0);
+        }
+        open.files.gone.push(pane.buffer);
         self.drop_internal_buffer(pane.buffer);
+    }
+
+    /// The files pane a window of a tree just put back shows in place of `dropped`, a pane's
+    /// buffer dropped while the tree was out of the frame, as no window in it showed the pane:
+    /// its review's pane, made again if it has none, which the host then fills. None where
+    /// `dropped` was no pane of a review still open.
+    pub(in crate::editor) fn review_files_again(&mut self, dropped: BufferId) -> Option<BufferId> {
+        let open =
+            (self.reviews.open.iter_mut()).find(|open| open.files.gone.contains(&dropped))?;
+        open.files.gone.retain(|gone| *gone != dropped);
+        let id = open.id;
+        Some(match self.review_files(id) {
+            Some(pane) => pane,
+            None => self.make_review_files(id),
+        })
     }
 
     /// The line the primary cursor of the window at `index` is on.

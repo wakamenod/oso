@@ -314,3 +314,32 @@ fn a_review_closed_beneath_a_prompt_closes_its_panes_window_once_the_prompt_ends
     assert_eq!(editor.frame().windows().len(), 1);
     assert_eq!(columns_of(&editor, window), 120);
 }
+
+#[test]
+fn a_pane_dropped_while_its_tree_is_out_is_made_again_as_the_tree_comes_back() {
+    let (mut editor, id, window) = editor_with_review(120);
+    let pane = editor.show_review_files(id, window).unwrap();
+    put_pane(&mut editor, id, &PANE);
+    // The tree goes out, as a space switch or spaces-mode off takes it (ADR 0121, ADR 0194),
+    // and a command ends while it is out: no window in the frame shows the pane.
+    let other = editor.add_buffer(crate::buffer::Buffer::from_text("notes", "x"));
+    let away = editor.window_tree_showing(&[other]);
+    let tree = editor.swap_window_tree(away).unwrap();
+    editor.follow_cursor();
+    assert_eq!(editor.review_files(id), None, "dropped while out");
+
+    editor.swap_window_tree(tree).unwrap();
+    editor.follow_cursor();
+    let buffer = editor.review_files(id).expect("made again");
+    let shown = editor.window_by_id(pane).unwrap();
+    assert_eq!(
+        shown.buffer(),
+        buffer,
+        "the pane's window shows the pane, not *scratch*"
+    );
+    assert_eq!(columns_of(&editor, pane), 40);
+    assert_eq!(
+        editor.window_by_id(window).unwrap().buffer(),
+        editor.review_buffer(id).unwrap()
+    );
+}

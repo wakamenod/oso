@@ -7,8 +7,9 @@
 //! A tree moves whole: its windows keep their cursors, views, places and the pair they are in
 //! (ADR 0122), and the tree keeps which window was selected last. The side window stays where
 //! it is. What changed while a tree was out is settled when it comes back: a window whose
-//! buffer was killed shows what a kill would have shown, places in killed buffers are
-//! forgotten, and cursors are clipped to the text as it is now.
+//! buffer was killed shows what a kill would have shown, one whose review's files pane was
+//! dropped shows the pane made again, places in killed buffers are forgotten, and cursors are
+//! clipped to the text as it is now.
 
 use std::fmt;
 
@@ -226,13 +227,18 @@ impl Editor {
 
     /// Moves the window at `index`, just put back, off a buffer killed while it was out, as a
     /// kill moves a window: to the user's buffer it showed before, or the most recent other one
-    /// it may fall back to (ADR 0171), or `*scratch*`. Forgets its places in killed buffers.
-    /// Returns whether it moved.
+    /// it may fall back to (ADR 0171), or `*scratch*`; or, off a review's files pane dropped
+    /// while it was out, to the pane made again (ADR 0122). Forgets its places in killed
+    /// buffers. Returns whether it moved to another buffer than a pane's.
     pub(in crate::editor) fn settle_buffer(&mut self, index: usize) -> bool {
         let shown = self.windows[index].buffer();
         let dead = self.buffer(shown).is_none();
-        let back = dead.then(|| self.kill_fallback(index, shown));
-        let back = back.map(|back| back.unwrap_or_else(|| self.scratch()));
+        // A review's files pane, dropped as no window in the frame showed it, shows again.
+        let pane = dead.then(|| self.review_files_again(shown)).flatten();
+        let back = (dead && pane.is_none()).then(|| self.kill_fallback(index, shown));
+        let back = back
+            .map(|back| back.unwrap_or_else(|| self.scratch()))
+            .or(pane);
         let place = back.and_then(|back| self.windows[index].show(back));
         let gone: Vec<BufferId> = self.windows[index]
             .places()
@@ -251,7 +257,7 @@ impl Editor {
             window.selections = place.selections;
             window.set_scroll(place.scroll);
         }
-        dead
+        dead && pane.is_none()
     }
 
     /// Clips the cursors and the view of the window at `index`, just put back, to the text as
