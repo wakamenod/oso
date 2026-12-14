@@ -33,6 +33,11 @@ pub const STOP_GRACE: Duration = Duration::from_secs(5);
 /// How long a peer may take to send its hello, and a write to a peer may block.
 pub const QUIET_PEER: Duration = Duration::from_secs(2);
 
+/// How long a long-lived reader of a connection waits before it reads again, through
+/// [`Rereading`](crate::wire::Rereading). macOS may not wake a read already waiting when the
+/// other end is shut down while a write races it; a read begun after sees the end.
+pub const LOOK_AGAIN: Duration = Duration::from_millis(500);
+
 /// The peers judged at once: a connection past them is closed unheard, so peers that never
 /// speak cost at most this many threads, each for at most [`QUIET_PEER`].
 pub const PENDING: usize = 4;
