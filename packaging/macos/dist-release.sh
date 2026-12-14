@@ -6,11 +6,19 @@
 #       In order, stopping at the first mismatch, with every prompt in the first minute or so:
 #       1. Preflight: N above dists.txt's last; the commit is origin/main's (or, when the
 #          tag dist-N exists already, its commit); the self-built CEF lines of that commit's
-#          packaging/cef/self-builds.txt that have not expired, read with `git show`. With no
+#          packaging/cef/self-builds.txt that have not expired, read with `git show`; and the
+#          dist side's installed dist-build (/usr/local/libexec/oso-dist), which must be
+#          origin/main's packaging/macos/dist-build.sh, as its sshd runs it, never the tag's,
+#          also for a resumed tag of an older commit. With no
 #          N, it picks one (see pick-n) and says which and why, in one line, asking nothing.
 #          Before anything else: the login key (the first IdentityFile `ssh -G OSO_DIST_HOST`
-#          names) must not be the signing key. Then the signing key is checked (signing-key)
-#          and the tag signed here, its touch or passphrase asked first. A login key with no
+#          names) must not be the signing key. The signing key is OSO_DIST_SIGNING_KEY, a key
+#          for dist tags alone, or git's user.signingkey when that is unset. It is checked
+#          (signing-key), and taken out of ssh-agent if the agent holds it, so that it asks
+#          again. Then the tag is signed here, its touch or passphrase asked first. A dist-N
+#          here that GitHub does not have and that is not the tag to push (another commit, or
+#          not verifying against the signing key) is a run's that stopped before the push: it
+#          is deleted and signed again. A login key with no
 #          passphrase, as dist-build.md has it, needs nothing more; one with a passphrase goes
 #          into ssh-agent for an hour (`ssh-add -t`), unless the agent holds it, and is removed
 #          (`ssh-add -d`) however this ends, so that no ssh asks mid-way and times out.
@@ -24,18 +32,22 @@
 #          tarballs in the private repository for dev installs (ADR 0271), skipping those it
 #          lists already; it asks nothing.
 #       3. The tag, signed in step 1 with `git tag -s` and the author's own key, once
-#          signing-key has found that the key cannot sign without the author: pushed, and read
-#          back from GitHub.
+#          signing-key has found that the key cannot sign without the author, or fetched from
+#          GitHub, whose tag wins over one here: checked against the signing key alone (an
+#          allowed-signers file of its own, never the person's), pushed, and read back.
 #       4. `ssh -t OSO_DIST_HOST dist-N`, under caffeinate so the Mac does not sleep on power
 #          (sleep locks the keychain): the author types the keychain password. Its output
-#          must name the commit and, for a self-built CEF, that line's SHA-256.
+#          must name the commit and, for a self-built CEF, that line's SHA-256. When the dist
+#          user built dist-N already (a run that stopped after the build), the build says so
+#          and refuses: the run goes on to step 5, as `publish` does.
 #       5. `just dist-publish N`, whose SHA-256 must be step 4's.
 #       With `publish`, it starts at step 5, for a dist-N the dist user built already. Run
 #       again with the same N, it skips what is done (the tarball installed, the tag pushed).
 #       No password or key is stored or passed: each is typed at the prompt that asks for it
 #       (the signing key's, ssh-add's for a login key with a passphrase, sudo's, and the
 #       keychain's, at the build's start).
-#       The output of steps 4 and 5 is kept in target/dist-release/.
+#       The output of steps 4 and 5 is kept in target/dist-release/: a build's as
+#       dist-N.build.log once it succeeded, a failed attempt's in a file of its own.
 #   dist-release.sh self-lines FILE TODAY
 #       The lines of the self-built list FILE that have not expired on TODAY (YYYY-MM-DD), as
 #       `version file size sha256`, each checked as browser-bundle.sh checks them.
@@ -46,6 +58,7 @@
 #       `key::` and a public key), cannot sign without the author: a security key's (`sk-*`),
 #       which asks for a touch itself, or a file key that is encrypted and not loaded in
 #       ssh-agent, which needs its passphrase. Prints which; anything else stops, with why.
+#       It changes nothing: only a release takes the key out of the agent.
 #   dist-release.sh login-key HOST
 #       The login key's private file for HOST: the first IdentityFile of `ssh -G HOST` that is
 #       there with its .pub beside it.
@@ -61,7 +74,9 @@
 #       From the output of `just dist-publish N` in FILE: the zip's SHA-256.
 #
 # OSO_DIST_HOST (dist@oso-dist, the Host of ~/.ssh/config that reaches the build's own sshd on
-# 127.0.0.1) and OSO_DIST_REPOSITORY (OWNER/DISTS) are dist-publish.sh's. Neither is in this
+# 127.0.0.1) and OSO_DIST_REPOSITORY (OWNER/DISTS) are dist-publish.sh's. OSO_DIST_SIGNING_KEY
+# is the key that signs dist tags, named as user.signingkey names one: a key of its own, so that
+# commits, signed with git's user.signingkey, never need it in ssh-agent. None is in this
 # repository. Each the environment leaves unset or empty is taken from
 # ~/.config/oso/dist.env, if there (dist-env.sh).
 set -euo pipefail
@@ -76,6 +91,8 @@ die() {
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dist-env.sh"
 
 cef_dir=/usr/local/oso-dist/cef
+# The dist side's copy of dist-build.sh, which its sshd runs: dist-setup.sh installs it, root's.
+installed_build=/usr/local/libexec/oso-dist/dist-build
 version_re='[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\+g[0-9a-f]{7,40}\+chromium-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,5}'
 time_re='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
 # As browser-bundle.sh's self_re and list.py's SELF_LINE_RE.
@@ -242,35 +259,75 @@ ls -l "$dir"'
     echo "installed CEF $version in $cef_dir: SHA-256 $sha"
 }
 
-# Step 3: dist-N signed, pushed and read back, at `commit`.
-# Signs dist-N here, unless GitHub or this checkout has it: the first thing that asks.
+# Step 3: dist-N signed, pushed and read back, at `commit`, with `key` (OSO_DIST_SIGNING_KEY,
+# or git's user.signingkey).
+# Signs dist-N here, unless GitHub has it: the first thing that asks. GitHub's wins over one
+# here, and tag checks it. One here that GitHub does not have was never pushed, so nothing
+# names it: unless it is the tag to push, it is deleted and signed again.
 sign_tag() {
-    local n=$1 commit=$2 kind
+    local n=$1 commit=$2 key=$3 kind fault
     if [ -n "$(git ls-remote origin "refs/tags/dist-$n")" ]; then
-        git fetch -q origin "refs/tags/dist-$n:refs/tags/dist-$n" \
+        git fetch -q origin "+refs/tags/dist-$n:refs/tags/dist-$n" \
             || die "could not fetch the tag dist-$n"
-    elif ! git rev-parse -q --verify "refs/tags/dist-$n" >/dev/null; then
-        [ "$(git config gpg.format || true)" = ssh ] \
-            || die "git's gpg.format is not ssh: the dist build checks ssh signatures alone"
-        kind=$(signing_key "$(git config user.signingkey || true)")
-        echo "signing dist-$n at $commit with $kind"
-        git tag -s -m "dist-$n" "dist-$n" "$commit" || die "could not sign dist-$n"
+        # Checked now, before sudo asks: tag checks it again before the build.
+        fault=$(tag_fault "$n" "$commit" "$key")
+        [ -z "$fault" ] || die "the tag dist-$n on GitHub $fault"
+        return
     fi
+    if git rev-parse -q --verify "refs/tags/dist-$n" >/dev/null; then
+        fault=$(tag_fault "$n" "$commit" "$key")
+        if [ -z "$fault" ]; then
+            echo "dist-$n here, never pushed, is signed at $commit: taking it"
+            return
+        fi
+        echo "dist-$n here, never pushed, $fault: deleting it and signing it again"
+        git tag -d "dist-$n" >/dev/null || die "could not delete the tag dist-$n here"
+    fi
+    kind=$(signing_key "$key" unload)
+    echo "signing dist-$n at $commit with $kind"
+    git -c gpg.format=ssh -c user.signingkey="$(home_path "$key")" \
+        tag -s -m "dist-$n" "dist-$n" "$commit" || die "could not sign dist-$n"
 }
 
-# Checks dist-N, signed by sign_tag, pushes it unless GitHub has it, and reads it back.
-tag() {
-    local n=$1 commit=$2 local_id remote object
-    remote=$(git ls-remote origin "refs/tags/dist-$n" | cut -f 1)
-    object=$(git cat-file -p "refs/tags/dist-$n")
-    grep -qx "object $commit" <<< "$object" && grep -qx 'type commit' <<< "$object" \
-        && grep -qx "tag dist-$n" <<< "$object" \
-        || die "the tag dist-$n is not an annotated tag of $commit named dist-$n; if it is an" \
-            "old one here that GitHub does not have, remove it (git tag -d dist-$n)"
-    grep -qx -- '-----BEGIN SSH SIGNATURE-----' <<< "$object" || die "the tag dist-$n is not signed"
-    if [ -n "$(git config gpg.ssh.allowedSignersFile || true)" ]; then
-        git verify-tag "dist-$n" 2>/dev/null || die "the tag dist-$n does not verify"
+# Why dist-N here is not the tag to push, or nothing when it is: an annotated tag named dist-N
+# of `commit`, with an ssh signature that verifies against `key` alone. The allowed-signers
+# file is one of its own, a line of the tagger's email and the key, so neither the person's
+# gpg.ssh.allowedSignersFile nor any file in ~/.ssh is read or needed.
+tag_fault() {
+    local n=$1 commit=$2 key=$3 object header email signers public="" private="" type blob
+    object=$(git cat-file -p "refs/tags/dist-$n" 2>/dev/null) || { echo "is not there"; return; }
+    header=$(sed '/^$/q' <<< "$object")
+    if ! grep -qx "object $commit" <<< "$header" || ! grep -qx 'type commit' <<< "$header" \
+        || ! grep -qx "tag dist-$n" <<< "$header"; then
+        echo "is not an annotated tag of $commit named dist-$n"
+        return
     fi
+    if ! grep -qx -- '-----BEGIN SSH SIGNATURE-----' <<< "$object"; then
+        echo "is not signed"
+        return
+    fi
+    email=$(sed -n 's/^tagger .* <\([^<>]*\)> [0-9]* [-+][0-9]*$/\1/p' <<< "$header")
+    if [[ ! "$email" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]]; then
+        echo "names no tagger with a plain email"
+        return
+    fi
+    key_halves "$key"
+    read -r type blob _ <<< "$public"
+    signers=$(mktemp "${TMPDIR:-/tmp}/oso-dist-signers.XXXXXX")
+    printf '%s namespaces="git" %s %s\n' "$email" "$type" "$blob" > "$signers"
+    if ! git -c gpg.ssh.allowedSignersFile="$signers" verify-tag "dist-$n" >/dev/null 2>&1; then
+        echo "does not verify against the signing key $key"
+    fi
+    rm -f "$signers"
+}
+
+# Checks dist-N, signed or fetched by sign_tag, pushes it unless GitHub has it, and reads it
+# back.
+tag() {
+    local n=$1 commit=$2 key=$3 local_id remote fault
+    remote=$(git ls-remote origin "refs/tags/dist-$n" | cut -f 1)
+    fault=$(tag_fault "$n" "$commit" "$key")
+    [ -z "$fault" ] || die "the tag dist-$n $fault"
     local_id=$(git rev-parse "refs/tags/dist-$n")
     if [ -z "$remote" ]; then
         git push -q origin "refs/tags/dist-$n" || die "could not push dist-$n"
@@ -280,10 +337,11 @@ tag() {
     echo "dist-$n is signed and on GitHub, at $commit"
 }
 
-# Whether the key `key` (git's user.signingkey) cannot sign without the author: see the
-# comment at the top. It replaces asking the author whether the key asked (ADR 0267).
+# Whether the key `key` (OSO_DIST_SIGNING_KEY, or git's user.signingkey) cannot sign without
+# the author: see the comment at the top. It replaces asking the author whether the key asked
+# (ADR 0267). With `unload`, an encrypted key file the agent holds is taken out of it first.
 signing_key() {
-    local key=$1 public="" private="" type blob
+    local key=$1 unload=${2:-} public="" private="" type blob
     key_halves "$key"
     read -r type blob _ <<< "$public"
     [[ "$type" =~ ^(sk-)?(ssh|ecdsa)-[A-Za-z0-9@.-]+$ ]] && [[ "$blob" =~ ^[A-Za-z0-9+/]+=*$ ]] \
@@ -292,12 +350,7 @@ signing_key() {
         echo "a security key ($type): it asks for a touch itself"
         return
     fi
-    # An agent signs with no passphrase: the key must not be in it. No agent, or an empty one,
-    # lists nothing.
-    if in_agent "$type" "$blob"; then
-        die "the signing key $key is loaded in ssh-agent, so it signs without you; remove it" \
-            "(ssh-add -d) or sign with a security key (ADR 0267)"
-    fi
+    # The agent may hold the only copy of a key with no file: it is never taken out.
     [ -n "$private" ] || die "the signing key $key names no private key file, so only an agent" \
         "could sign with it (ADR 0267)"
     [ -f "$private" ] && [ -r "$private" ] || die "cannot read the signing key's private key $private"
@@ -305,7 +358,43 @@ signing_key() {
         die "the signing key $private is not encrypted, so it signs without you; give it a" \
             "passphrase (ssh-keygen -p -f $private) (ADR 0267)"
     fi
+    # An agent signs with no passphrase: the key must not be in it. No agent, or an empty one,
+    # lists nothing.
+    if in_agent "$type" "$blob"; then
+        [ -n "$unload" ] || die "the signing key $key is loaded in ssh-agent, so it signs" \
+            "without you; remove it (ssh-add -d) or sign with a security key (ADR 0267)"
+        unload_key "$key" "$type" "$blob"
+    fi
     echo "an encrypted key not in ssh-agent ($type): it asks for its passphrase"
+}
+
+# Takes the public key `type blob` out of ssh-agent, by a file of its public half alone, and
+# checks that the agent lists it no more. Notes on stderr: stdout is signing_key's answer.
+unload_key() {
+    local key=$1 type=$2 blob=$3 file commit_key commit_public
+    file=$(mktemp "${TMPDIR:-/tmp}/oso-dist-key.XXXXXX")
+    printf '%s %s\n' "$type" "$blob" > "$file"
+    ssh-add -d "$file" >/dev/null 2>&1 || true
+    rm -f "$file"
+    ! in_agent "$type" "$blob" || die "the signing key $key is loaded in ssh-agent, so it signs" \
+        "without you, and ssh-add -d could not take it out (ADR 0267)"
+    echo "note: the signing key $key was in ssh-agent, where it signs without you: taken out," \
+        "so it asks for its passphrase (ADR 0267)" >&2
+    commit_key=$(git config user.signingkey 2>/dev/null || true)
+    [ -n "$commit_key" ] || return 0
+    # In a subshell: key_halves stops the script on a key it cannot read.
+    commit_public=$(public="" private="" && key_halves "$commit_key" 2>/dev/null \
+        && printf '%s\n' "$public") || return 0
+    if [ "$(cut -d ' ' -f 1,2 <<< "$commit_public")" = "$type $blob" ]; then
+        echo "note: git signs commits with it too (user.signingkey), which is why it was there:" \
+            "give dist tags a key of their own, OSO_DIST_SIGNING_KEY (docs/dev/dist-build.md)" >&2
+    fi
+}
+
+# `path`, with a leading ~/ expanded, as git's config may write it.
+home_path() {
+    # shellcheck disable=SC2088 # a literal ~/ from git's config or dist.env, expanded here
+    case $1 in "~/"*) echo "$HOME/${1#"~/"}" ;; *) echo "$1" ;; esac
 }
 
 # Whether ssh-agent holds the public key `type blob`.
@@ -317,7 +406,7 @@ in_agent() {
 key_halves() {
     local key=$1
     case $key in
-        "") die "git's user.signingkey is not set" ;;
+        "") die "no signing key: neither OSO_DIST_SIGNING_KEY nor git's user.signingkey is set" ;;
         key::*) public=${key#key::} ;;
         ssh-* | sk-* | ecdsa-*) public=$key ;;
         *)
@@ -387,6 +476,31 @@ load_login_key() {
     ssh-add -t 3600 "$file" || die "could not load the login key $file into ssh-agent"
 }
 
+# The dist side runs its installed dist-build.sh, never the tag's, and it must be main's: one
+# that is not stops the release before anything asks, rather than a build after it. Main's, not
+# the tag's, so that a resumed tag of an older commit builds with today's. Only root installs
+# it, from a checked clone (docs/dev/dist-build.md, steps 1 and 2).
+installed_build_check() {
+    local work=$1 main
+    main=$(git rev-parse "refs/remotes/origin/main^{commit}") || die "no origin/main"
+    git show "$main:packaging/macos/dist-build.sh" > "$work/dist-build.sh" 2>/dev/null \
+        || die "origin/main ($main) has no packaging/macos/dist-build.sh"
+    [ -f "$installed_build" ] || die "no $installed_build: the dist side is not set up" \
+        "(docs/dev/dist-build.md, steps 1 and 2)"
+    cmp -s "$work/dist-build.sh" "$installed_build" \
+        || die "the dist side's $installed_build is not the packaging/macos/dist-build.sh of" \
+            "origin/main ($main): do steps 1 and 2 of docs/dev/dist-build.md again from that" \
+            "commit, then run this again"
+    echo "the dist side's dist-build is origin/main's"
+}
+
+# Whether the build's output in `file` is dist-build.sh refusing dist-N as built already: its
+# output folder is there, so the zip is ready for the publish.
+built_already() {
+    local file=$1 n=$2
+    tr -d '\r' < "$file" | grep -qx "error: /[^ ]*/oso-dist/out/dist-$n is there already"
+}
+
 # The N to release when none is typed: see the comment at the top.
 pick_n() {
     local tags=$1 last=$2 top
@@ -402,8 +516,8 @@ pick_n() {
 
 release() {
     local n=${1:-} from=${2:-} host=${OSO_DIST_HOST:-} repo=${OSO_DIST_REPOSITORY:-}
-    local work commit index last lines keep="" line built published
-    local result b_commit b_sum b_cef b_source p_sum picked="" how
+    local work commit="" index last lines keep="" line built published
+    local result b_commit b_sum b_cef b_source p_sum picked="" how attempt resumed=""
     [ -z "$n" ] || number "$n"
     case "$from" in "" | publish) ;; *) die "the step to start from is 'publish' or none" ;; esac
     [[ "$host" =~ $login_re ]] || die "OSO_DIST_HOST is not set as dist@oso-dist (USER@HOST)"
@@ -431,8 +545,7 @@ release() {
             read -r n picked < <(pick_n "$work/tags" "$last")
             if [ "$picked" = resuming ]; then
                 echo "no N typed: resuming dist-$n, whose tag is on GitHub but not in dists.txt" \
-                    "(last dist-$last). If the dist user built it already, the build refuses it:" \
-                    "then run just dist-release $n publish"
+                    "(last dist-$last); if the dist user built it already, it goes on to the publish"
             else
                 echo "no N typed: dist-$n, one above dists.txt's last (dist-$last) and every dist tag"
             fi
@@ -451,6 +564,7 @@ release() {
         how=new
         [ -z "$(git ls-remote origin "refs/tags/dist-$n")" ] || how=resuming
         echo "dist-$n at commit $commit ($how)"
+        installed_build_check "$work"
 
         built=$work/dist-$n.build.log
     fi
@@ -459,12 +573,12 @@ release() {
     # signing key, the tag signed (its touch or passphrase), then a login key with a
     # passphrase into ssh-agent for the run.
     local sign_key sign_type="" sign_blob=""
-    sign_key=$(git config user.signingkey || true)
+    sign_key=${OSO_DIST_SIGNING_KEY:-$(git config user.signingkey || true)}
     if [ -n "$sign_key" ]; then
         read -r sign_type sign_blob _ < <(key_halves "$sign_key" 2>/dev/null && printf '%s\n' "$public" || true)
     fi
     load_login_key "$host" "$sign_type" "$sign_blob" check
-    [ "$from" = publish ] || sign_tag "$n" "$commit"
+    [ "$from" = publish ] || sign_tag "$n" "$commit" "$sign_key"
     load_login_key "$host" "$sign_type" "$sign_blob"
 
     if [ "$from" != publish ]; then
@@ -488,23 +602,34 @@ release() {
         fi
 
         # 3. The tag.
-        tag "$n" "$commit"
+        tag "$n" "$commit" "$sign_key"
 
         # 4. The build.
         echo "building dist-$n as $host; type the dist user's keychain password when asked"
+        # A new file each attempt: dist-N.build.log is a build that succeeded, kept for the
+        # publish to compare with, also when a later run finds dist-N built already.
+        attempt=$(mktemp "$work/dist-$n.attempt.XXXXXX")
         # caffeinate: a Mac that sleeps mid-build locks the keychain, and the build fails.
-        caffeinate -i -s ssh -t "$host" "dist-$n" | tee "$built" \
-            || die "the build of dist-$n failed; see $built"
-        result=$(build_result "$built" "$n")
-        read -r b_commit b_sum b_cef b_source <<< "$result"
-        [ "$b_commit" = "$commit" ] || die "dist-$n was built from $b_commit, not $commit"
-        if [ "$b_source" = cdn ]; then
-            echo "dist-$n took the CDN's CEF $b_cef"
+        if caffeinate -i -s ssh -t "$host" "dist-$n" | tee "$attempt"; then
+            mv "$attempt" "$built"
+        elif built_already "$attempt" "$n"; then
+            echo "the dist user built dist-$n already: going on to the publish"
+            resumed=1
         else
-            line=$(grep -F " $b_source" <<< "$lines" || true)
-            [ -n "$line" ] && [ "${line%% *}" = "$b_cef" ] \
-                || die "dist-$n took a self-built CEF $b_cef that is not the commit's line"
-            echo "dist-$n took the self-built CEF $b_cef, SHA-256 $b_source"
+            die "the build of dist-$n failed; see $attempt"
+        fi
+        if [ -z "$resumed" ]; then
+            result=$(build_result "$built" "$n")
+            read -r b_commit b_sum b_cef b_source <<< "$result"
+            [ "$b_commit" = "$commit" ] || die "dist-$n was built from $b_commit, not $commit"
+            if [ "$b_source" = cdn ]; then
+                echo "dist-$n took the CDN's CEF $b_cef"
+            else
+                line=$(grep -F " $b_source" <<< "$lines" || true)
+                [ -n "$line" ] && [ "${line%% *}" = "$b_cef" ] \
+                    || die "dist-$n took a self-built CEF $b_cef that is not the commit's line"
+                echo "dist-$n took the self-built CEF $b_cef, SHA-256 $b_source"
+            fi
         fi
     fi
 
@@ -514,7 +639,9 @@ release() {
     p_sum=$(publish_result "$published" "$n")
     if [ -f "$built" ]; then
         result=$(build_result "$built" "$n")
-        read -r _ b_sum _ _ <<< "$result"
+        read -r b_commit b_sum _ _ <<< "$result"
+        [ -z "$commit" ] || [ "$b_commit" = "$commit" ] \
+            || die "dist-$n's kept build output names $b_commit, not $commit"
         [ "$p_sum" = "$b_sum" ] || die "the published zip's SHA-256 $p_sum is not the built $b_sum"
         echo "released dist-$n: the published zip is the one built, SHA-256 $p_sum"
     else

@@ -388,6 +388,44 @@ typed at the prompt of the tool that asks for it, on a terminal. The log keeps o
   `KEY=VALUE` lines with no quotes, comments and blank lines, each key once, a leading `~/`
   expanded. The file must be a regular file of the user's, mode 600 or 644. Anything else
   stops the command, naming the line.
+- **One command, with no step by hand before or between runs (2026-12-14, the author's
+  request):** two releases stopped and had the author run commands by hand. The dist key was
+  in ssh-agent because the checkout's `user.signingkey` named it and every commit is signed,
+  so agent sessions' commits needed it there; while it was, the gate above did not hold. And
+  `git verify-tag` failed once the person's `gpg.ssh.allowedSignersFile` named a file with no
+  line for it. Now:
+  - **A key for dist tags alone:** `OSO_DIST_SIGNING_KEY` in `dist.env` (named as
+    `user.signingkey` names a key) signs the tag, through `git -c user.signingkey`, and
+    `-c gpg.format=ssh` replaces the refusal of another `gpg.format`. Unset, git's
+    `user.signingkey` is used, as before. Commits take a key of their own, which may sit in
+    the agent; the dist key may not.
+  - **The key taken out of the agent:** an encrypted key file that `ssh-add -L` lists is
+    removed (`ssh-add -d` with a file of its public half), checked to be gone, and the release
+    goes on, saying so; the passphrase is then asked as for any encrypted key. When commits are
+    signed with the same key, it says so and names the setting. A key with no private file
+    (the agent may hold its only copy), an unencrypted key and a security key are not removed:
+    the first two still stop the release, the last needs nothing. `signing-key KEY` stays a
+    check that changes nothing.
+  - **The tag checked against the signing key alone:** always, not only when
+    `gpg.ssh.allowedSignersFile` is set. A temporary allowed-signers file holds one line, the
+    tag's tagger email and the signing key, passed with `git -c
+    gpg.ssh.allowedSignersFile`; no file of the person's is read or changed. A tag fetched from
+    GitHub is checked so before sudo asks.
+  - **A tag here never pushed:** one GitHub does not have, left by a run that stopped before
+    the push, is taken when it is the tag to push and otherwise deleted and signed again,
+    saying so. **GitHub's wins** over a different one here (`+` on the fetch).
+  - **A dist built already:** when the build refuses dist-N because its output folder is there
+    (a run that stopped after the build), the release goes on to the publish, as `N publish`
+    does, comparing with the build's output kept from the earlier run, which is now replaced
+    only by a build that succeeded. `N publish` remains.
+  - **The installed `dist-build` checked first:** the dist side runs its copy of
+    `dist-build.sh`, installed by `dist-setup.sh`, never the tag's. Preflight compares it with
+    `origin/main`'s (not the tag's, so that a resumed tag of an older commit builds with
+    today's) and stops before anything asks when they differ, naming setup steps 1 and 2,
+    rather than a build failing after the prompts. It installs nothing: that stays root's,
+    from a checked clone.
+  - Not folded: a build lock left on the dist side by a reboot mid-build, which only the dist
+    user or root can remove.
 
 ## As built: decisions 1 to 4 (2026-12-11)
 

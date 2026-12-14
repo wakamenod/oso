@@ -148,6 +148,13 @@ cef_self_dir() {
     echo "$dir"
 }
 
+# The keychain locks on sleep, and after `seconds` without use. Changed only while it is
+# unlocked, by this build; a failure is said, not fatal: the lock that follows still holds.
+keychain_timeout() {
+    security set-keychain-settings -l -u -t "$1" "$keychain" < /dev/null \
+        || echo "warning: could not set the keychain to lock after $1 seconds without use" >&2
+}
+
 build() {
     # Nothing from Homebrew or /usr/local/bin: on the author's Mac the author's user can change
     # them (ADR 0272).
@@ -191,8 +198,10 @@ build() {
     mkdir "$state/lock" 2>/dev/null \
         || die "another build holds $state/lock; remove it if none runs"
     work=""
-    # Whatever ends the build, the keychain is locked and the work directory goes.
-    trap 'security lock-keychain "$keychain" || true; [ -z "$work" ] || rm -rf "$work"; rmdir "$state/lock"' EXIT
+    held=""
+    # Whatever ends the build, the keychain is locked, with its own timeout back if the build
+    # changed it, and the work directory goes.
+    trap '[ -z "$held" ] || keychain_timeout 600; security lock-keychain "$keychain" || true; [ -z "$work" ] || rm -rf "$work"; rmdir "$state/lock"' EXIT
     trap 'exit 130' INT TERM HUP
     security lock-keychain "$keychain"
     last=0
@@ -226,9 +235,17 @@ build() {
     just ghostty-vt
     echo "Type the dist user's keychain password, to sign and notarize:"
     security unlock-keychain "$keychain"
+    # The keychain locks itself after 10 minutes without use (dist-keychain-setup), and the
+    # compile between the unlock and codesign can take longer on a loaded Mac: 2 hours while the
+    # build holds it, still locked on sleep. A build killed before its trap leaves the 2 hours,
+    # which the next build's lock at its start and the 10 minutes it puts back again bound.
+    held=1
+    keychain_timeout 7200
     # Set or empty, never the caller's: just dist takes a self-built CEF from it alone.
     OSO_CEF_SELF_DIR=$cef_dir OSO_SIGN_IDENTITY=$identity OSO_NOTARY_PROFILE=$profile \
         OSO_DIST_NUMBER=$n just dist
+    keychain_timeout 600
+    held=""
     security lock-keychain "$keychain"
 
     zips=(target/dist/oso-*-arm64.zip)

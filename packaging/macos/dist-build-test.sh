@@ -191,5 +191,22 @@ else
     echo "FAIL the build does not set DEVELOPER_DIR to the Command Line Tools"
     failed=1
 fi
+# The keychain held for 2 hours between the unlock and the lock, as a compile on a loaded Mac
+# outlasts its 10 minutes, and its 10 minutes back before each lock, the trap's too. Read from
+# the script's text: the build runs only as the dist user.
+# shellcheck disable=SC2016 # the script's text, not this shell's
+if awk '/^    security unlock-keychain "\$keychain"$/ { u = NR }
+        /^    keychain_timeout 7200$/ && u && !h { h = NR }
+        /OSO_DIST_NUMBER=\$n just dist$/ && h && !d { d = NR }
+        /^    keychain_timeout 600$/ && d && !r { r = NR }
+        /^    security lock-keychain "\$keychain"$/ && r && !l { l = NR }
+        END { exit !(u && h && d && r && l) }' "$here/dist-build.sh" \
+    && grep -qF "trap '[ -z \"\$held\" ] || keychain_timeout 600; security lock-keychain \"\$keychain\" || true;" \
+        "$here/dist-build.sh"; then
+    echo "ok   the build holds the keychain for 2 hours, and puts its 10 minutes back before each lock"
+else
+    echo "FAIL the build's keychain timeout around just dist, or in its trap"
+    failed=1
+fi
 
 exit "$failed"

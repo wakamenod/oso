@@ -10,7 +10,7 @@
 # `~/` expanded. Only the keys of dist_env_keys are taken, each once. It must be a regular
 # file of the user's, mode 600 or 644. Anything else stops the script with why.
 
-dist_env_keys="OSO_DIST_HOST OSO_DIST_REPOSITORY OSO_CEF_TARBALLS SSH_SK_PROVIDER"
+dist_env_keys="OSO_DIST_HOST OSO_DIST_REPOSITORY OSO_CEF_TARBALLS OSO_DIST_SIGNING_KEY SSH_SK_PROVIDER"
 
 dist_env() {
     local config file line n=0 key value owner mode k from said="" taken=" "
