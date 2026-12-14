@@ -221,11 +221,12 @@ fn questions_are_answered_from_their_choices_and_in_own_words_over_a_draft() {
 
     check_answers(&flow);
 
-    // The first's row says its answers.
+    // The first's row says its answers, cut at the transcript's width: under cards (ADR 0298)
+    // beside the sessions pane on CI's surface that cuts the last of them.
     app.send_keys("C-c C-o");
     app.wait_for("the answered row", |state| {
         state["buffer"]["name"] == "*claude: proj*"
-            && text(state).contains("? AskUserQuestion · Size → Large · Hue → Red, Blue")
+            && text(state).contains("? AskUserQuestion · Size → Large · Hue → Red")
     });
     let _ = fs::remove_file(flow.scratch.path().join("go"));
     flow.scratch.write("go", b"0");

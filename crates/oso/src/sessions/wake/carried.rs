@@ -144,7 +144,10 @@ mod tests {
     /// `MAX_WORKERS`, and only the last hour's wakes, at most `IN_AN_HOUR`.
     #[test]
     fn what_comes_back_is_bounded() {
-        let now = Instant::now();
+        // Past the clock's start by more than the oldest `ago`: an `Instant` cannot go before
+        // it, and Windows starts it at boot, so a runner up for less than an hour would drop
+        // the older wakes.
+        let now = Instant::now() + HOUR * 3;
         let one = |n: u8| Waiting {
             ending: ending(n, "w"),
             ends: 0,
