@@ -238,6 +238,26 @@ pub struct CursorArea {
     pub height: f32,
 }
 
+/// The pointer's shape over an area of the window (ADR 0298).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PointerShape {
+    /// Over what moves the edge between windows side by side.
+    ResizeAcross,
+    /// Over what moves the edge between stacked windows.
+    ResizeDown,
+}
+
+/// An area of the window's drawable, in physical pixels from its top left, over which the
+/// pointer takes `shape` (ADR 0298).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PointerArea {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub shape: PointerShape,
+}
+
 /// Why the OS asks oso to end (ADR 0070, ADR 0084). Only oso's own macOS layer asks today;
 /// this and [`QuitAnswer`] are here for every system, as its Windows layer will ask the same at
 /// the end of a session (`WM_QUERYENDSESSION`).

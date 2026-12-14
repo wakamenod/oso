@@ -6,7 +6,7 @@
 
 use oso_core::frame::Way;
 use oso_core::window::WindowId;
-use oso_platform::window::{MouseButton, Position};
+use oso_platform::window::{MouseButton, PointerArea, PointerShape, Position};
 
 use super::super::super::App;
 use super::Drag;
@@ -65,6 +65,75 @@ impl App {
             self.request_redraw();
         }
         step != 0
+    }
+}
+
+impl App {
+    /// Gives the window the areas the pointer takes the resize shape over, when they changed
+    /// (ADR 0298): the gaps, or dividers, a drag moves an edge from; and while an edge's drag
+    /// goes on, the whole drawable, in its way's shape, so that the pointer keeps it as it
+    /// runs ahead of the gap.
+    pub(in crate::app) fn show_edge_pointer(&mut self) {
+        let Some(view) = self.view.as_ref() else {
+            return;
+        };
+        let areas = if let Some((_, Drag::Edge(drag))) = self.terminals.pointer.pressed {
+            let (width, height) = view.window.inner_size();
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "a surface's pixels are far below f32's whole numbers"
+            )]
+            let (width, height) = (width as f32, height as f32);
+            let shape = shape(drag.way);
+            vec![PointerArea {
+                x: 0.0,
+                y: 0.0,
+                width,
+                height,
+                shape,
+            }]
+        } else {
+            let grid = view.render_state.pixel_grid();
+            let areas = self.editor.edge_areas(grid).into_iter();
+            areas
+                .map(|(r, way)| PointerArea {
+                    x: r.x,
+                    y: r.y,
+                    width: r.width,
+                    height: r.height,
+                    shape: shape(way),
+                })
+                .collect()
+        };
+        if areas != self.terminals.pointer.areas {
+            view.window.set_pointer_areas(areas.clone());
+            self.terminals.pointer.areas = areas;
+        }
+    }
+}
+
+impl App {
+    /// The areas the window was last given for the resize pointer, for the dev state: each
+    /// one's pixels and its shape, `across` or `down`.
+    #[cfg(feature = "dev")]
+    pub(in crate::app) fn pointer_areas_state(&self) -> serde_json::Value {
+        let areas = self.terminals.pointer.areas.iter().map(|area| {
+            let shape = match area.shape {
+                PointerShape::ResizeAcross => "across",
+                PointerShape::ResizeDown => "down",
+            };
+            let (x, y, width, height) = (area.x, area.y, area.width, area.height);
+            serde_json::json!({ "x": x, "y": y, "width": width, "height": height, "shape": shape })
+        });
+        serde_json::Value::from(areas.collect::<Vec<_>>())
+    }
+}
+
+/// The pointer's shape over what moves an edge along `way`.
+fn shape(way: Way) -> PointerShape {
+    match way {
+        Way::Across => PointerShape::ResizeAcross,
+        Way::Down => PointerShape::ResizeDown,
     }
 }
 

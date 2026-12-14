@@ -265,6 +265,11 @@ impl Window {
         self.0.set_pointer_motion(wanted);
     }
 
+    /// The areas the pointer takes a shape over (ADR 0298).
+    pub(super) fn set_pointer_areas(&self, areas: Vec<oso_platform::window::PointerArea>) {
+        self.0.set_pointer_areas(areas);
+    }
+
     /// Whether the window shows what is behind its translucent background (ADR 0257).
     pub(super) fn set_translucent(&self, translucent: bool) {
         self.0.set_translucent(translucent);

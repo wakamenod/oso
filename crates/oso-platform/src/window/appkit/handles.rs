@@ -22,7 +22,7 @@ use super::runloop::Wake;
 use super::title_bar;
 use super::view::OsoView;
 use super::{FIRST_SIZE, Request, State, primary_screen_height};
-use crate::window::CursorArea;
+use crate::window::{CursorArea, PointerArea};
 
 /// The running loop, lent to the handler with each call.
 pub struct Control {
@@ -160,6 +160,16 @@ impl Window {
             .requests
             .borrow_mut()
             .push(Request::PointerMotion(wanted));
+    }
+
+    /// The areas of the drawable over which the pointer takes a shape, each call's replacing
+    /// the last (ADR 0298). AppKit shows the shape as the pointer enters one, so the pointer's
+    /// moves cost nothing.
+    pub fn set_pointer_areas(&self, areas: Vec<PointerArea>) {
+        self.state
+            .requests
+            .borrow_mut()
+            .push(Request::PointerAreas(areas));
     }
 
     /// Whether the window shows what is behind it: not opaque, with a clear background, so

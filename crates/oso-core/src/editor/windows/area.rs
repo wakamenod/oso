@@ -428,6 +428,12 @@ impl Editor {
         self.lay_out(self.frame.size());
     }
 
+    /// Whether an edge follows `id` among the browser area's windows along `way`, as
+    /// [`Editor::edge_areas`] asks.
+    pub(in crate::editor) fn area_has_edge(&self, id: WindowId, way: Way) -> bool {
+        (self.area.stack.as_ref()).is_some_and(|stack| stack.splits.has_edge(id, way))
+    }
+
     /// Moves the edge after `id` among the browser area's windows along `way` by `cells`, as
     /// [`Editor::move_split`] does in the tree's (ADR 0298). Returns how many cells it moved.
     pub(in crate::editor) fn move_area_edge(

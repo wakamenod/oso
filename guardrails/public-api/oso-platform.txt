@@ -890,6 +890,18 @@ impl core::fmt::Debug for oso_platform::window::MouseButton
 pub fn oso_platform::window::MouseButton::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::window::MouseButton
 impl core::marker::StructuralPartialEq for oso_platform::window::MouseButton
+pub enum oso_platform::window::PointerShape
+pub oso_platform::window::PointerShape::ResizeAcross
+pub oso_platform::window::PointerShape::ResizeDown
+impl core::clone::Clone for oso_platform::window::PointerShape
+pub fn oso_platform::window::PointerShape::clone(&self) -> oso_platform::window::PointerShape
+impl core::cmp::Eq for oso_platform::window::PointerShape
+impl core::cmp::PartialEq for oso_platform::window::PointerShape
+pub fn oso_platform::window::PointerShape::eq(&self, &oso_platform::window::PointerShape) -> bool
+impl core::fmt::Debug for oso_platform::window::PointerShape
+pub fn oso_platform::window::PointerShape::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::window::PointerShape
+impl core::marker::StructuralPartialEq for oso_platform::window::PointerShape
 pub enum oso_platform::window::QuitAnswer
 pub oso_platform::window::QuitAnswer::Cancel
 pub oso_platform::window::QuitAnswer::Later
@@ -1064,6 +1076,20 @@ impl core::fmt::Debug for oso_platform::window::Mouse
 pub fn oso_platform::window::Mouse::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::window::Mouse
 impl core::marker::StructuralPartialEq for oso_platform::window::Mouse
+pub struct oso_platform::window::PointerArea
+pub oso_platform::window::PointerArea::height: f32
+pub oso_platform::window::PointerArea::shape: oso_platform::window::PointerShape
+pub oso_platform::window::PointerArea::width: f32
+pub oso_platform::window::PointerArea::x: f32
+pub oso_platform::window::PointerArea::y: f32
+impl core::clone::Clone for oso_platform::window::PointerArea
+pub fn oso_platform::window::PointerArea::clone(&self) -> oso_platform::window::PointerArea
+impl core::cmp::PartialEq for oso_platform::window::PointerArea
+pub fn oso_platform::window::PointerArea::eq(&self, &oso_platform::window::PointerArea) -> bool
+impl core::fmt::Debug for oso_platform::window::PointerArea
+pub fn oso_platform::window::PointerArea::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::window::PointerArea
+impl core::marker::StructuralPartialEq for oso_platform::window::PointerArea
 pub struct oso_platform::window::Position
 pub oso_platform::window::Position::x: f64
 pub oso_platform::window::Position::y: f64

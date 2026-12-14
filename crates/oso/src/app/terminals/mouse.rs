@@ -76,6 +76,8 @@ pub(in crate::app) struct Pointing {
     reported: Option<(BufferId, u16, u16)>,
     /// Whether the window was asked to report moves with no button held.
     motion: bool,
+    /// The areas the window was last given for the resize pointer (`edge`, ADR 0298).
+    areas: Vec<oso_platform::window::PointerArea>,
 }
 
 impl Pointing {

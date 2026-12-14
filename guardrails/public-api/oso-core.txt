@@ -4825,6 +4825,9 @@ pub fn oso_core::editor::Editor::drawn_window(&self, oso_core::window::WindowId)
 pub fn oso_core::editor::Editor::preview_behind(&self) -> core::option::Option<(oso_core::window::WindowId, oso_core::buffer::BufferId)>
 pub fn oso_core::editor::Editor::window_behind(&self) -> core::option::Option<oso_core::window::WindowId>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::edge_areas(&self, oso_core::frame::PixelGrid) -> alloc::vec::Vec<(oso_core::frame::PixelRect, oso_core::frame::Way)>
+pub fn oso_core::editor::Editor::move_split(&mut self, oso_core::window::WindowId, oso_core::frame::Way, isize) -> isize
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::edit_lines(&mut self) -> core::result::Result<(), oso_core::editor::CursorError>
 pub fn oso_core::editor::Editor::isearch_mark(&mut self, core::option::Option<oso_core::editor::Toward>) -> core::result::Result<(), oso_core::editor::CursorError>
 pub fn oso_core::editor::Editor::mark_all_like_this(&mut self) -> core::result::Result<(), oso_core::editor::CursorError>
@@ -5055,8 +5058,6 @@ pub fn oso_core::editor::Editor::move_date(&mut self, i64, i64) -> core::result:
 pub fn oso_core::editor::Editor::open_date_prompt(&mut self, impl core::convert::Into<alloc::string::String>, oso_core::date::Date, oso_core::date::Date) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::set_utc_offset(&mut self, core::option::Option<i32>)
 pub fn oso_core::editor::Editor::utc_offset(&self) -> core::option::Option<i32>
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::move_split(&mut self, oso_core::window::WindowId, oso_core::frame::Way, isize) -> isize
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::name_prompt_agent(&mut self, oso_core::minibuffer::PromptId, &str)
 pub fn oso_core::editor::Editor::prompt_source(&self, oso_core::minibuffer::PromptId) -> core::option::Option<&str>

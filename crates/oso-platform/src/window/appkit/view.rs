@@ -98,6 +98,12 @@ define_class!(
             }
         }
 
+        /// The pointer's shapes over the areas the app gave (ADR 0298).
+        #[unsafe(method(resetCursorRects))]
+        fn reset_cursor_rects(&self) {
+            self.add_pointer_areas();
+        }
+
         /// Places count from the top left, as the app's do.
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
