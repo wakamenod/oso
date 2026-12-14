@@ -7,9 +7,9 @@
 //! A tree moves whole: its windows keep their cursors, views, places and the pair they are in
 //! (ADR 0122), and the tree keeps which window was selected last. The side window stays where
 //! it is. What changed while a tree was out is settled when it comes back: a window whose
-//! buffer was killed shows what a kill would have shown, one whose review's files pane was
-//! dropped shows the pane made again, places in killed buffers are forgotten, and cursors are
-//! clipped to the text as it is now.
+//! buffer was killed shows what a kill would have shown, one whose review's files pane or
+//! one of its two panes was dropped shows the pane made again, places in killed buffers are
+//! forgotten, and cursors are clipped to the text as it is now.
 
 use std::fmt;
 
@@ -230,10 +230,11 @@ impl Editor {
 
     /// Moves the window at `index`, just put back, off a buffer killed while it was out, as a
     /// kill moves a window: to the user's buffer it showed before, or the most recent other one
-    /// it may fall back to (ADR 0171), or `*scratch*`; or, off a review's files pane dropped
-    /// while it was out, to the pane made again (ADR 0122), as `again` pairs a buffer dropped
-    /// with the pane [`Editor::panes_again`] made for it. Forgets its places in killed buffers.
-    /// Returns whether it moved to another buffer than a pane's.
+    /// it may fall back to (ADR 0171), or `*scratch*`; or, off a review's files pane or one
+    /// of its two panes dropped while it was out, to the pane made again (ADR 0122), as
+    /// `again` pairs a buffer dropped with the pane [`Editor::panes_again`] made for it.
+    /// Forgets its places in killed buffers. Returns whether it moved to another buffer than a
+    /// pane's.
     pub(in crate::editor) fn settle_buffer(
         &mut self,
         index: usize,
@@ -279,7 +280,9 @@ impl Editor {
             if self.buffer(dropped).is_some() || again.iter().any(|(gone, _)| *gone == dropped) {
                 continue;
             }
-            if let Some(pane) = self.review_files_again(dropped) {
+            let pane =
+                (self.review_files_again(dropped)).or_else(|| self.review_pane_again(dropped));
+            if let Some(pane) = pane {
                 again.push((dropped, pane));
             }
         }

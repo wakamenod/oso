@@ -534,3 +534,57 @@ fn a_panes_filler_rows_are_listed_but_one_that_shows_text_is_not() {
     );
     assert_eq!(filler_rows(&editor, old_window), [4, 6]);
 }
+
+#[test]
+fn panes_dropped_while_their_tree_is_out_come_back_as_its_pair() {
+    let (mut editor, id, window) = editor_with_review(200);
+    // `+new three`.
+    go(&mut editor, 7);
+    switch(&mut editor, id, window, Way::Across).unwrap();
+    let other = editor.pair_of(window).unwrap();
+    // The tree goes out, as a space switch or spaces-mode off takes it (ADR 0121, ADR 0194),
+    // and a command ends while it is out: no window in the frame shows the panes.
+    let notes = editor.add_buffer(crate::buffer::Buffer::from_text("notes", "x"));
+    let away = editor.window_tree_showing(&[notes]);
+    let tree = editor.swap_window_tree(away).unwrap();
+    editor.follow_cursor();
+    assert_eq!(editor.review_panes(id), None, "dropped while out");
+
+    editor.swap_window_tree(tree).unwrap();
+    editor.follow_cursor();
+    let (old, new) = editor.review_panes(id).expect("the panes are back");
+    assert_eq!(editor.window_by_id(window).unwrap().buffer(), old);
+    assert_eq!(editor.window_by_id(other).unwrap().buffer(), new);
+    assert_eq!(editor.pair_of(window), Some(other), "still a pair");
+    assert_eq!(editor.window().id(), other, "the new pane stays selected");
+}
+
+#[test]
+fn panes_made_again_for_a_tree_take_their_first_text_whole() {
+    let (mut editor, id, window) = editor_with_review(200);
+    switch(&mut editor, id, window, Way::Across).unwrap();
+    let notes = editor.add_buffer(crate::buffer::Buffer::from_text("notes", "x"));
+    let away = editor.window_tree_showing(&[notes]);
+    let tree = editor.swap_window_tree(away).unwrap();
+    editor.follow_cursor();
+    editor.swap_window_tree(tree).unwrap();
+    let (old_buffer, new_buffer) = editor.review_panes(id).unwrap();
+    assert!(
+        editor.buffer(old_buffer).unwrap().text().is_empty(),
+        "empty until the host fills them"
+    );
+    // The view compares its next text with its last one, which the panes held: no change in it.
+    let ((old, old_rows), (new, new_rows)) = panes();
+    let same = |text: &str| {
+        decode_all(text.as_bytes(), TabWidth::default()).compared_with(&loaded_rope(text))
+    };
+    let _ = editor.set_review_panes(
+        id,
+        (same(old), old_rows, Highlights::new(old.len())),
+        (same(new), new_rows, Highlights::new(new.len())),
+        &|_, _, number| Some(number),
+    );
+    assert_eq!(editor.review_panes(id), Some((old_buffer, new_buffer)));
+    assert_eq!(editor.buffer(old_buffer).unwrap().text().to_string(), old);
+    assert_eq!(editor.buffer(new_buffer).unwrap().text().to_string(), new);
+}

@@ -11,7 +11,8 @@
 //!   or a search acts on changes window under it.
 //! - An area too small for two panes stays unified, said once, until its width changes, and
 //!   holds no panes built for it.
-//! - Panes the editor dropped while still wanted are asked for again, once.
+//! - Panes the editor dropped while still wanted, or made again empty as a tree that showed
+//!   them came back (ADR 0121), are asked for again, once.
 //!
 //! [`Editor::review_choice`]: oso_core::editor::Editor::review_choice
 //! [`Editor::review_waits`]: oso_core::editor::Editor::review_waits
@@ -139,13 +140,16 @@ impl App {
     }
 
     /// Tells the view of the review at `index` to build the panes or not, as it takes them, and
-    /// asks for them again once when the editor dropped them meanwhile.
+    /// asks for them again once when the editor dropped them meanwhile, or made them again
+    /// empty.
     fn tell_review_panes(&mut self, index: usize) {
         let build = self.takes_review_panes(index);
-        let dropped = self
-            .editor
-            .review_panes(self.reviews.open[index].id)
-            .is_none();
+        // Dropped, or made again empty for a tree put back (ADR 0121): a pane's text, which
+        // always holds its title, never went in.
+        let dropped = match self.editor.review_panes(self.reviews.open[index].id) {
+            None => true,
+            Some((old, _)) => (self.editor.buffer(old)).is_some_and(|pane| pane.text().is_empty()),
+        };
         let layout = &mut self.reviews.open[index].layout;
         let again = build && layout.told && dropped && !layout.asked_again;
         if build != layout.told || again {

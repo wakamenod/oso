@@ -7,7 +7,8 @@
 //! and judges each area's width.
 //!
 //! - The panes are made by the first texts the host puts in, and dropped after a command once
-//!   no window shows either.
+//!   no window shows either. A pair of a tree out of the frame (ADR 0121) that showed them
+//!   shows them again as the tree comes back, made again empty for the host to fill.
 //! - A switch carries the cursor and each window's top by place: a line of a side, or the same
 //!   row of a file's header, a hunk's header, a note or a card. A filler row is placed by the
 //!   other pane's row beside it. A hunk's header the panes do not show, as whole files have
@@ -30,6 +31,8 @@ use crate::sum_tree::Bias;
 use crate::syntax::Highlights;
 use crate::window::{RowMap, WindowId};
 
+mod again;
+
 /// Which of `buffers` and `rows` is the old side's.
 const OLD: usize = 0;
 /// Which is the new side's.
@@ -44,6 +47,8 @@ pub(super) struct Panes {
     /// The selected pane's window and its primary cursor's line after the last command, so that
     /// a cursor on a filler row moves on the way it went.
     last: Option<(WindowId, usize)>,
+    /// Made again empty for a tree put back, so that the host's next texts go in whole.
+    fresh: bool,
 }
 
 /// How a review shows in an area of the frame.
@@ -119,8 +124,11 @@ impl Editor {
                 ..ReviewLeftover::none()
             };
         }
-        let (buffers, fresh) = match self.review_panes(id) {
-            Some((old, new)) => ([old, new], false),
+        let made = (self.reviews.get_mut(id))
+            .and_then(|open| open.panes.as_mut())
+            .map(|panes| (panes.buffers, std::mem::take(&mut panes.fresh)));
+        let (buffers, fresh) = match made {
+            Some(made) => made,
             None => (self.make_review_panes(id), true),
         };
         // A new pane takes its first text whole, whatever the view compared it with.
@@ -237,6 +245,7 @@ impl Editor {
                 buffers,
                 rows: [Rows::default(), Rows::default()],
                 last: None,
+                fresh: false,
             });
         }
         buffers
@@ -416,6 +425,7 @@ impl Editor {
                     open.spare.extend(panes.rows);
                 }
             }
+            self.note_panes_gone(id, buffers);
             for buffer in buffers {
                 self.drop_internal_buffer(buffer);
             }
