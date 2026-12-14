@@ -20,8 +20,9 @@
 oso oso-browser-helper oso-view-helper
 # `oso-term` holds the terminal model (ADR 0120), `oso-lsp` the language server client
 # (ADR 0138), and `oso-browser` the browser in a pane through CEF (ADR 0206). `oso-view` holds
-# the view helper's protocol (ADR 0231).
-oso-render oso-syntax oso-term oso-lsp oso-browser oso-view
+# the view helper's protocol (ADR 0231). `oso-session-host` is a native session's host, its
+# binary, and the protocol oso speaks to it (ADR 0312).
+oso-render oso-syntax oso-term oso-lsp oso-browser oso-view oso-session-host
 oso-core oso-platform
 
 [oso-core]
@@ -57,11 +58,12 @@ privacy shared_map
 # `process` and `shared_map` (ADR 0251).
 file_meta random host thread_time helper_pipe
 # `library` loads a library by its path, and `signature` checks that code is signed as this app
-# is, for CEF's framework, and hashes a CEF download (ADR 0206). `image` decodes a web page's
-# snapshot (ADR 0206, B3c). `keychain` reads a generic password, a dist's token (ADR 0212).
-# `sandbox` shuts the view helper into the system's sandbox, and `image_io` holds its ImageIO
-# decoders and `pdf` its PDF drawing, outline and labels, with the `view-decoders` feature
-# (ADR 0231).
+# is, for CEF's framework, and hashes a CEF download (ADR 0206); it also judges a running peer's
+# code by its audit token, for a native session's host and oso (ADR 0312). `image` decodes a
+# web page's snapshot (ADR 0206, B3c). `keychain` reads a generic password, a dist's token (ADR
+# 0212). `sandbox` shuts the view helper (ADR 0231) and a native session's host (ADR 0312) into
+# the system's sandbox, and `image_io` holds the view helper's ImageIO decoders and `pdf` its
+# PDF drawing, outline and labels, with the `view-decoders` feature (ADR 0231).
 library signature image keychain sandbox image_io pdf
 
 [oso-render]
@@ -178,6 +180,17 @@ crate
 server
 protocol
 framing json position uri
+limits
+
+[oso-session-host]
+# A native session's host (ADR 0312): `serve` runs its life over the socket and `claude`'s
+# pipes; `start` reads its start and spawns `claude`; `proof` judges a peer; `log` keeps the
+# stream; `wire` holds the frames, within `limits`.
+crate
+serve
+start proof
+log
+wire
 limits
 
 [oso-view]

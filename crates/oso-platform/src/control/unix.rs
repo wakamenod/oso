@@ -115,8 +115,8 @@ impl ControlDir {
 
     /// Listens on `socket` for this process. For the dev socket, files left by
     /// an earlier process with the same ID are removed first; for the agent
-    /// channel and the sessions' socket, only its own socket. Other stale files are left to
-    /// [`Self::remove_stale`], which may block.
+    /// channel, the sessions' socket and a session's host's, only its own socket. Other stale
+    /// files are left to [`Self::remove_stale`], which may block.
     pub fn listen(&self, socket: Socket) -> io::Result<ControlListener> {
         let pid = std::process::id();
         let name = socket.file_name(pid);
@@ -128,13 +128,15 @@ impl ControlDir {
                 only: None,
             }),
             // This process's own listener may be there: it is never unlinked.
-            Socket::Agent | Socket::Session if UnixStream::connect(&path).is_ok() => {
+            Socket::Agent | Socket::Session | Socket::Host
+                if UnixStream::connect(&path).is_ok() =>
+            {
                 return Err(io::Error::new(
                     io::ErrorKind::AlreadyExists,
                     format!("{} is listening already", path.display()),
                 ));
             }
-            Socket::Agent | Socket::Session => {
+            Socket::Agent | Socket::Session | Socket::Host => {
                 let _ = fs::remove_file(&path);
             }
         }
@@ -144,7 +146,7 @@ impl ControlDir {
         // Only this listener's guard removes this socket: by the file it bound, not its name.
         let only = match socket {
             Socket::Dev => None,
-            Socket::Agent | Socket::Session => {
+            Socket::Agent | Socket::Session | Socket::Host => {
                 let meta = fs::symlink_metadata(&path)?;
                 Some(Only {
                     name,
@@ -392,7 +394,8 @@ impl Drop for CleanupGuard {
             return;
         };
         // The agent channel's socket and the sessions' have guards of their own.
-        let kept = [Socket::Agent, Socket::Session].map(|socket| socket.file_name(self.pid));
+        let kept =
+            [Socket::Agent, Socket::Session, Socket::Host].map(|socket| socket.file_name(self.pid));
         for entry in entries.flatten() {
             if let Some(name) = entry.file_name().to_str()
                 && owner_pid(name) == Some(self.pid)
@@ -515,6 +518,17 @@ pub const INHERITED_FD: RawFd = crate::privacy::inheritance::INHERITED_FD;
 impl AsFd for ControlStream {
     fn as_fd(&self) -> BorrowedFd<'_> {
         self.0.as_fd()
+    }
+}
+
+impl Peer {
+    /// Whether the process at the other end is `ancestor` or descends from it, by the parents
+    /// the system names: a session's host refuses its own `claude` and what that started
+    /// (ADR 0312). False when the system names no process.
+    pub fn descends_from(&self, ancestor: u32) -> bool {
+        self.process
+            .as_ref()
+            .is_some_and(|process| peer::descends(process.pid(), ancestor))
     }
 }
 
@@ -1041,6 +1055,34 @@ mod tests {
         let dir = ControlDir::at(scratch.join("c")).unwrap();
         let err = dir.write_private_file("../x.png", b"x").unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidInput);
+    }
+
+    /// A session's host refuses its own `claude` and what that started (ADR 0312): this test
+    /// is the other end of its own pair, so it descends from itself and its parents only.
+    #[test]
+    fn a_peer_descends_from_itself_and_its_parents_only() {
+        let (ours, _theirs) = ControlStream::pair().unwrap();
+        let peer = ours.peer();
+        assert!(peer.descends_from(std::process::id()));
+        assert!(peer.descends_from(std::os::unix::process::parent_id()));
+        assert!(!peer.descends_from(u32::MAX));
+        assert!(!super::Peer::default().descends_from(std::process::id()));
+    }
+
+    /// A session's host's socket is named for its process, and is its own.
+    #[test]
+    fn a_hosts_socket_is_named_for_its_pid_and_listens() {
+        let scratch = Scratch::new();
+        let dir = ControlDir::at(scratch.join("c")).unwrap();
+        let listener = dir.listen(Socket::Host).unwrap();
+        assert_eq!(
+            listener.socket_path().file_name().unwrap(),
+            OsString::from(format!("{}-host.sock", std::process::id())).as_os_str()
+        );
+        let (pid, _stream) = dir.connect(Socket::Host, None).unwrap();
+        assert_eq!(pid, std::process::id());
+        listener.accept().unwrap();
+        assert!(dir.listen(Socket::Host).is_err(), "listening already");
     }
 
     /// A session's host and oso check each other's code over their socket (ADR 0312). `cargo

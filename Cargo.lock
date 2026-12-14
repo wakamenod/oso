@@ -1674,6 +1674,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "oso-session-host"
+version = "0.1.0"
+dependencies = [
+ "oso-platform",
+ "proptest",
+]
+
+[[package]]
 name = "oso-syntax"
 version = "0.1.0"
 dependencies = [

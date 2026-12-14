@@ -1,0 +1,373 @@
+//! A host run as oso runs it: this test binary, started again in a host's role with one end of
+//! a pair as descriptor 3, its private directory a scratch one, and `cat` standing in for
+//! `claude`. The test speaks oso's side of the wire. On macOS the host is in its sandbox, and a
+//! later peer is this test binary, proven as an ad hoc build's.
+//!
+//! Must not depend on: the person's own private directory or state: every path is a scratch
+//! one, removed at the end.
+
+use std::os::fd::AsFd as _;
+use std::os::unix::ffi::OsStrExt as _;
+use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use oso_platform::control::ControlStream;
+use oso_platform::process::{Child, Executable, PassedFd, Sink, Source, Spawn, spawn};
+
+use crate::wire::{
+    Attach, Claude, End, FromHost, Hello, Kind, Line, Spec, StateDir, ToHost, VERSIONS, read_frame,
+    write_frame,
+};
+
+/// Set in the host this test starts, to its role.
+const ROLE: &str = "OSO_SESSION_HOST_TEST_ROLE";
+/// Set in a host to make its orphan timeout so many milliseconds.
+pub(super) const ORPHAN_MS: &str = "OSO_SESSION_HOST_TEST_ORPHAN_MS";
+/// `SIGTERM`'s number, on macOS and Linux alike.
+const SIGTERM: i32 = 15;
+/// How long a test waits for a frame or an exit.
+const PATIENCE: Duration = Duration::from_secs(10);
+
+/// What the host this test starts runs. Nothing without [`ROLE`].
+#[test]
+#[ignore = "run only as the host the other tests start"]
+fn session_host_role() {
+    if std::env::var(ROLE).as_deref() == Ok("host") {
+        std::process::exit(i32::from(super::run()));
+    }
+}
+
+/// A host started for one test, with its scratch directory, and the first owner's connection.
+struct Started {
+    host: Child,
+    owner: ControlStream,
+    scratch: PathBuf,
+    state_dir: StateDir,
+}
+
+impl Drop for Started {
+    fn drop(&mut self) {
+        let _ = self.host.kill();
+        let _ = self.host.wait();
+        let _ = std::fs::remove_dir_all(&self.scratch);
+    }
+}
+
+fn this() -> PathBuf {
+    std::env::current_exe().unwrap()
+}
+
+/// A scratch directory of its own, short enough for a socket path under it: the first name
+/// not taken, made at once, so tests running together never share one.
+fn scratch() -> PathBuf {
+    (0..)
+        .map(|n| std::env::temp_dir().join(format!("osh-{}-{n}", std::process::id())))
+        .find(|path| std::fs::DirBuilder::new().mode(0o700).create(path).is_ok())
+        .unwrap()
+}
+
+/// Starts a host with `program` and `args` as its `claude`, `more` set in its environment,
+/// and sends it its start.
+fn start_with(program: &str, args: &[&str], more: &[(&str, &str)]) -> Started {
+    let scratch = scratch();
+    let meta = std::fs::metadata(&scratch).unwrap();
+    let state_dir = StateDir {
+        device: meta.dev(),
+        inode: meta.ino(),
+    };
+    let (mut owner, theirs) = ControlStream::pair().unwrap();
+    let test = Executable::absolute(this()).unwrap();
+    let mut set = vec![(ROLE, std::ffi::OsStr::new("host"))];
+    set.push(("XDG_RUNTIME_DIR", scratch.as_os_str()));
+    for (name, value) in more {
+        set.push((name, std::ffi::OsStr::new(value)));
+    }
+    let host = spawn(&Spawn {
+        executable: &test,
+        args: &[
+            "serve::tests::session_host_role".into(),
+            "--exact".into(),
+            "--ignored".into(),
+            "--test-threads=1".into(),
+        ],
+        cwd: None,
+        project: None,
+        inherit: &[],
+        stdin: Source::Closed,
+        stdout: Sink::Null,
+        stderr: Sink::Inherit,
+        own_process_group: false,
+        own_session: false,
+        set: &set,
+        terminal: None,
+        pass_fd: Some(PassedFd::new(theirs.as_fd())),
+        args_logged: true,
+    })
+    .unwrap();
+    drop(theirs);
+    owner.set_read_timeout(Some(PATIENCE)).unwrap();
+    send(
+        &mut owner,
+        &ToHost::Start(Spec {
+            program: program.as_bytes().to_vec(),
+            args: args.iter().map(|arg| arg.as_bytes().to_vec()).collect(),
+            env: Vec::new(),
+            cwd: b"/".to_vec(),
+            session: "session-1".to_owned(),
+            oso: this().as_os_str().as_bytes().to_vec(),
+            state_dir,
+            blob: b"blob".to_vec(),
+        }),
+    );
+    Started {
+        host,
+        owner,
+        scratch,
+        state_dir,
+    }
+}
+
+fn start_cat() -> Started {
+    start_with("/bin/cat", &[], &[])
+}
+
+fn send(stream: &mut ControlStream, frame: &ToHost) {
+    write_frame(stream, &frame.to_bytes()).unwrap();
+}
+
+fn recv(stream: &mut ControlStream) -> Option<FromHost> {
+    let body = read_frame(stream).ok()??;
+    Some(FromHost::from_body(&body).unwrap())
+}
+
+fn hello(stream: &mut ControlStream) -> Hello {
+    match recv(stream) {
+        Some(FromHost::Hello(hello)) => hello,
+        other => panic!("not a hello: {other:?}"),
+    }
+}
+
+fn line(stream: &mut ControlStream) -> Line {
+    match recv(stream) {
+        Some(FromHost::Line(line)) => line,
+        other => panic!("not a line: {other:?}"),
+    }
+}
+
+/// The next `n` lines, in the order they came.
+fn lines(stream: &mut ControlStream, n: usize) -> Vec<Line> {
+    (0..n).map(|_| line(stream)).collect()
+}
+
+/// Waits for `child` to end, within the patience; its status.
+fn exits(child: &mut Child) -> std::process::ExitStatus {
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            return status;
+        }
+        assert!(Instant::now() < deadline, "the host never ended");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// A line written and its echo, whichever came first, by kind.
+fn written_and_echoed(lines: &[Line], text: &[u8]) -> bool {
+    let has = |kind| {
+        lines
+            .iter()
+            .any(|line| line.kind == kind && line.bytes == text)
+    };
+    has(Kind::In) && has(Kind::Out)
+}
+
+#[test]
+fn a_host_starts_claude_and_moves_whole_lines_both_ways() {
+    let mut started = start_cat();
+    let first = hello(&mut started.owner);
+    assert_eq!(first.versions, VERSIONS);
+    assert_eq!(first.session, "session-1");
+    assert_eq!(first.blob, b"blob");
+    assert_eq!(first.orphaned_ms, 0);
+    assert!(matches!(first.claude, Claude::Running { pid, .. } if pid > 0));
+    send(&mut started.owner, &ToHost::Input(b"{\"a\":1}".to_vec()));
+    let got = lines(&mut started.owner, 2);
+    assert!(written_and_echoed(&got, b"{\"a\":1}"), "{got:?}");
+    let mut seqs: Vec<u64> = got.iter().map(|line| line.seq).collect();
+    seqs.sort_unstable();
+    assert_eq!(seqs, [1, 2], "one count");
+}
+
+#[test]
+fn a_stop_ends_claude_and_the_host_ends_once_the_end_is_acked() {
+    let mut started = start_cat();
+    hello(&mut started.owner);
+    send(&mut started.owner, &ToHost::Stop);
+    let end = line(&mut started.owner);
+    assert_eq!(end.kind, Kind::End(End::Signal(SIGTERM)));
+    // Not before the ack.
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(started.host.try_wait().unwrap().is_none());
+    send(&mut started.owner, &ToHost::Ack(end.seq));
+    assert!(exits(&mut started.host).success());
+}
+
+#[test]
+fn claude_ending_by_itself_is_logged_with_its_code() {
+    let mut started = start_with("/bin/sh", &["-c", "echo out; echo err >&2; exit 3"], &[]);
+    hello(&mut started.owner);
+    let mut got = Vec::new();
+    while !got
+        .iter()
+        .any(|line: &Line| matches!(line.kind, Kind::End(_)))
+    {
+        got.push(line(&mut started.owner));
+    }
+    let kinds: Vec<Kind> = got.iter().map(|line| line.kind).collect();
+    assert!(
+        kinds.contains(&Kind::Out) && kinds.contains(&Kind::Err),
+        "{got:?}"
+    );
+    assert_eq!(got.last().unwrap().kind, Kind::End(End::Code(3)));
+    send(&mut started.owner, &ToHost::Ack(got.last().unwrap().seq));
+    assert!(exits(&mut started.host).success());
+}
+
+#[test]
+fn an_orphaned_host_ends_claude_after_its_timeout_and_exits() {
+    let mut started = start_with("/bin/cat", &[], &[(ORPHAN_MS, "300")]);
+    hello(&mut started.owner);
+    started.owner.shutdown();
+    assert!(exits(&mut started.host).success());
+}
+
+#[test]
+fn a_start_that_is_not_one_is_refused() {
+    let scratch = scratch();
+    let (mut owner, theirs) = ControlStream::pair().unwrap();
+    let test = Executable::absolute(this()).unwrap();
+    let mut host = spawn(&Spawn {
+        executable: &test,
+        args: &[
+            "serve::tests::session_host_role".into(),
+            "--exact".into(),
+            "--ignored".into(),
+        ],
+        cwd: None,
+        project: None,
+        inherit: &[],
+        stdin: Source::Closed,
+        stdout: Sink::Null,
+        stderr: Sink::Inherit,
+        own_process_group: false,
+        own_session: false,
+        set: &[
+            (ROLE, std::ffi::OsStr::new("host")),
+            ("XDG_RUNTIME_DIR", scratch.as_os_str()),
+        ],
+        terminal: None,
+        pass_fd: Some(PassedFd::new(theirs.as_fd())),
+        args_logged: true,
+    })
+    .unwrap();
+    drop(theirs);
+    owner.set_read_timeout(Some(PATIENCE)).unwrap();
+    send(&mut owner, &ToHost::Ack(1));
+    assert_eq!(
+        recv(&mut owner),
+        Some(FromHost::Refused(crate::wire::Refusal::Malformed))
+    );
+    assert_eq!(exits(&mut host).code(), Some(4));
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
+/// The host's socket, in its scratch private directory.
+fn connect(started: &Started) -> ControlStream {
+    use oso_platform::control::{ControlDir, Socket};
+    let dir = ControlDir::at(started.scratch.join("oso")).unwrap();
+    let (_, stream) = dir.connect(Socket::Host, Some(started.host.id())).unwrap();
+    stream.set_read_timeout(Some(PATIENCE)).unwrap();
+    stream
+}
+
+fn attach_hello(state_dir: StateDir) -> ToHost {
+    ToHost::Hello(Attach {
+        versions: VERSIONS,
+        state_dir,
+    })
+}
+
+/// A detached host keeps its lines, and the next owner gets the hello and every line kept.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_new_owner_gets_what_the_last_one_left() {
+    let mut started = start_cat();
+    hello(&mut started.owner);
+    send(&mut started.owner, &ToHost::Input(b"one".to_vec()));
+    let first = lines(&mut started.owner, 2);
+    assert!(written_and_echoed(&first, b"one"), "{first:?}");
+    send(&mut started.owner, &ToHost::Pin(1));
+    send(&mut started.owner, &ToHost::Blob(b"later".to_vec()));
+    send(&mut started.owner, &ToHost::Detach);
+    // The detach is taken before the hello is heard: frames are applied in order.
+    assert_eq!(recv(&mut started.owner), None);
+    let mut next = connect(&started);
+    send(&mut next, &attach_hello(started.state_dir));
+    let again = hello(&mut next);
+    assert_eq!(again.blob, b"later");
+    assert_eq!(again.pins, [1]);
+    let replayed = lines(&mut next, 2);
+    assert_eq!(
+        replayed.iter().map(|line| line.seq).collect::<Vec<_>>(),
+        [1, 2]
+    );
+    assert!(written_and_echoed(&replayed, b"one"));
+    // The new owner drives it as the first did.
+    send(&mut next, &ToHost::Input(b"two".to_vec()));
+    assert!(written_and_echoed(&lines(&mut next, 2), b"two"));
+}
+
+/// On Linux no peer is proven yet (ADR 0312, step 8): one that would be busy on macOS is
+/// unverified there.
+#[test]
+fn a_second_peer_another_state_directory_and_another_version_are_refused() {
+    use crate::wire::Refusal;
+    let mut started = start_cat();
+    hello(&mut started.owner);
+    let mut busy = connect(&started);
+    send(&mut busy, &attach_hello(started.state_dir));
+    let second = if cfg!(target_os = "macos") {
+        Refusal::Busy
+    } else {
+        Refusal::Unverified
+    };
+    assert_eq!(recv(&mut busy), Some(FromHost::Refused(second)));
+    let mut other = connect(&started);
+    send(
+        &mut other,
+        &attach_hello(StateDir {
+            device: started.state_dir.device,
+            inode: started.state_dir.inode + 1,
+        }),
+    );
+    assert_eq!(recv(&mut other), Some(FromHost::Refused(Refusal::StateDir)));
+    let mut newer = connect(&started);
+    send(
+        &mut newer,
+        &ToHost::Hello(Attach {
+            versions: (VERSIONS.1 + 1, VERSIONS.1 + 2),
+            state_dir: started.state_dir,
+        }),
+    );
+    assert_eq!(recv(&mut newer), Some(FromHost::Refused(Refusal::Version)));
+    let mut silent = connect(&started);
+    send(&mut silent, &ToHost::Ack(1));
+    assert_eq!(
+        recv(&mut silent),
+        Some(FromHost::Refused(Refusal::Malformed))
+    );
+    // The owner is still the owner.
+    send(&mut started.owner, &ToHost::Input(b"still".to_vec()));
+    assert!(written_and_echoed(&lines(&mut started.owner, 2), b"still"));
+}

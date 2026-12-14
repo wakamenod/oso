@@ -1,0 +1,72 @@
+//! Whether a peer that asks to attach may (ADR 0312, section 4): it speaks a version the host
+//! does, names the host's state directory, does not descend from the host's `claude`, and runs
+//! oso's own code. The same user is the socket's own check, at every accept.
+//!
+//! Must not depend on: `serve`; it judges one connection, and changes nothing.
+//!
+//! - On macOS the peer's code is judged on the running process by its audit token: signed by
+//!   the certificate that signed the host. A host signed ad hoc has none: the peer must then run
+//!   the oso executable the host was told at its start, and that file must be changeable by the
+//!   person and root alone, as must every directory on the way to it (ADR 0133, Q3).
+//! - Elsewhere no peer is proven yet, and none attaches: Linux's proof comes with its step.
+
+use std::path::{Path, PathBuf};
+
+use oso_platform::control::ControlStream;
+
+use crate::wire::{Attach, Refusal, StateDir, common_version};
+
+/// What a peer must match: the host's start, as its first owner gave it.
+#[derive(Debug, Clone)]
+pub(crate) struct Expected {
+    /// oso's executable, which an ad hoc peer must run.
+    pub(crate) oso: PathBuf,
+    /// `claude`'s process ID, which the host holds unreaped, so no other process has it.
+    pub(crate) claude: u32,
+    pub(crate) state_dir: StateDir,
+}
+
+/// The version the host and the peer of `stream`, whose hello is `attach`, speak, or why it is
+/// refused. The cheap checks come first.
+pub(crate) fn judge(
+    stream: &ControlStream,
+    attach: &Attach,
+    expected: &Expected,
+) -> Result<u32, Refusal> {
+    let version = common_version(attach.versions).ok_or(Refusal::Version)?;
+    if attach.state_dir != expected.state_dir {
+        return Err(Refusal::StateDir);
+    }
+    if stream.peer().descends_from(expected.claude) {
+        return Err(Refusal::Unverified);
+    }
+    runs_oso(stream, &expected.oso)?;
+    Ok(version)
+}
+
+#[cfg(target_os = "macos")]
+fn runs_oso(stream: &ControlStream, oso: &Path) -> Result<(), Refusal> {
+    use std::os::fd::AsFd as _;
+
+    use oso_platform::signature::{Signer, check_peer_signed_like_this_app, own_signer};
+    check_peer_signed_like_this_app(stream.as_fd(), oso).map_err(|_| Refusal::Unverified)?;
+    // Signed ad hoc, the peer was judged by its program's path alone: that file must be one no
+    // one else could have put there. A signature that cannot be read counts as ad hoc.
+    if !matches!(own_signer(), Ok(Signer::Certificate { .. })) && !kept_by_the_person(oso) {
+        return Err(Refusal::Unverified);
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn runs_oso(_stream: &ControlStream, _oso: &Path) -> Result<(), Refusal> {
+    Err(Refusal::Unverified)
+}
+
+/// Whether only the person and root can change `path` and the way to it.
+#[cfg(target_os = "macos")]
+fn kept_by_the_person(path: &Path) -> bool {
+    use oso_platform::privacy::{Writers, who_can_change};
+    who_can_change(path)
+        .is_ok_and(|who| matches!((who.file, who.way), (Writers::Nobody, Writers::Nobody)))
+}

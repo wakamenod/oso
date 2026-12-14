@@ -120,6 +120,25 @@ pub fn of(stream: &UnixStream) -> Peer {
     }
 }
 
+/// The most parents [`descends`] walks: past it, a chain this deep is taken as not descending.
+const MOST_ANCESTORS: usize = 256;
+
+/// Whether the process `pid` is `ancestor` or descends from it, by the parents the system
+/// names. A parent the system does not name ends the walk: not descending.
+pub fn descends(pid: u32, ancestor: u32) -> bool {
+    let mut pid = pid;
+    for _ in 0..MOST_ANCESTORS {
+        if pid == ancestor {
+            return true;
+        }
+        match describe(pid).1 {
+            Some(parent) if parent != 0 && parent != pid => pid = parent,
+            _ => return false,
+        }
+    }
+    false
+}
+
 /// Whether the process `pid` runs this process's own program.
 #[cfg(target_os = "macos")]
 fn runs_this_program(pid: u32) -> bool {
