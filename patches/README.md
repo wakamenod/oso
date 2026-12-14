@@ -9,6 +9,23 @@ stay their own. Each copy's files are listed with their SHA-256 in `patches/<cra
 here, one for one; `patches/` needs approval as dependencies do (AGENTS.md), and is stored as
 bytes (`.gitattributes`), never with its line breaks converted.
 
+## tree-sitter 0.27.1
+
+- **Source:** `tree-sitter-0.27.1.crate` from crates.io, sha256
+  `a5129de2ccc97808c4583d48f1fb44576d015cf241e432800572bda11ef30c3b` (the checksum crates.io's
+  index gives it), from upstream commit `10eb5ac119eec9cb4267a8e035066473983f5f3a`
+  (`.cargo_vcs_info.json`, path `lib`). MIT, whose text in `LICENSE` is unchanged. The
+  package's own `Cargo.lock` is kept as published; a path dependency's lock file is not read.
+- **oso's change** (ADR 0111), in `src/stack.c`, marked `oso:` there: `stack_node_release`
+  keeps the nodes of a node's links after the first in an array on the heap, where it released
+  each by a recursive call. A chain of nodes with two links each, as nesting that a grammar reads
+  two ways builds, took a stack frame per node: 512 KiB of `[{` lines in a Go file overflowed
+  the syntax worker's 8 MiB stack in a release build, and aborted oso.
+- **At a bump:** as for tree-sitter-yaml below, after reading the new release's `stack.c` for
+  other recursion over the parse stack. Upstream has not made the change as of 2026-12-14.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter` by hand, as
+  for tree-sitter-yaml.
+
 ## tree-sitter-yaml 0.7.2
 
 - **Source:** `tree-sitter-yaml-0.7.2.crate` from crates.io, sha256

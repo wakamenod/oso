@@ -250,6 +250,16 @@ fn deeply_nested_yaml_parses_safely() {
     assert_eq!(document.highlights().at(x), Some(Highlight::String));
 }
 
+/// Nesting that a grammar reads two ways, Go's `[{` a line, highlights on a small stack: the
+/// parser's stack nodes then have two links each, which tree-sitter released with a frame of the
+/// stack per node until oso's copy of it (`patches/README.md`). 64 KiB of it overflowed this
+/// stack in a debug build; the property test below found 16 KiB of it on Linux.
+#[test]
+fn nesting_read_two_ways_releases_on_a_small_stack() {
+    let text = repeated(&[27, 17], 64 << 10);
+    highlight_on_a_small_stack(Language::Go, text, LONG).unwrap();
+}
+
 /// Ruby's heredocs crafted against what its scanner serializes (ADR 0192, oso's copy of
 /// tree-sitter-ruby): long words, one and two at once at every length around what its state
 /// holds, a few and many open at once, and as many as one line of 16 KiB opens, each

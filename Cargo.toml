@@ -3,6 +3,7 @@ members = ["crates/*"]
 # Third-party crates oso builds from its own patched copy (`[patch.crates-io]`, below); not
 # members, so they keep their own manifests and are not linted, formatted or tested here.
 exclude = [
+    "patches/tree-sitter",
     "patches/tree-sitter-bash",
     "patches/tree-sitter-lua",
     "patches/tree-sitter-ruby",
@@ -115,6 +116,7 @@ ignore = "0.4.34"
 # The grammars are C that parses untrusted files, so every version is exact, and each build.rs
 # and external scanner is read before a bump. No `wasm` (wasmtime) and no `bindgen`; `std`
 # brings `regex` for `#match?`, already in the tree. tree-sitter-md's `parser` stays off.
+# Built from oso's copy in `patches/` (see `[patch.crates-io]`).
 tree-sitter = { version = "=0.27.1", default-features = false, features = ["std"] }
 tree-sitter-rust = "=0.24.2"
 tree-sitter-md = { version = "=0.5.4", default-features = false }
@@ -195,6 +197,7 @@ codegen-units = 1
 # Crates oso builds from its own copy: the released crate unpacked, with oso's change on top
 # (ADR 0157, ADR 0192, `patches/README.md`). Remove an entry once a release carries its change.
 [patch.crates-io]
+tree-sitter = { path = "patches/tree-sitter" }
 tree-sitter-bash = { path = "patches/tree-sitter-bash" }
 tree-sitter-lua = { path = "patches/tree-sitter-lua" }
 tree-sitter-ruby = { path = "patches/tree-sitter-ruby" }
