@@ -343,3 +343,20 @@ fn a_pane_dropped_while_its_tree_is_out_is_made_again_as_the_tree_comes_back() {
         editor.review_buffer(id).unwrap()
     );
 }
+
+#[test]
+fn a_pane_selected_as_its_tree_went_out_comes_back_selected() {
+    let (mut editor, id, window) = editor_with_review(120);
+    let pane = editor.show_review_files(id, window).unwrap();
+    editor.select_window(pane);
+    let other = editor.add_buffer(crate::buffer::Buffer::from_text("notes", "x"));
+    let away = editor.window_tree_showing(&[other]);
+    let tree = editor.swap_window_tree(away).unwrap();
+    editor.follow_cursor();
+
+    // Made again as the tree comes in, while the window selected shows the pane dropped.
+    editor.swap_window_tree(tree).unwrap();
+    editor.follow_cursor();
+    assert_eq!(editor.window().id(), pane);
+    assert_eq!(Some(editor.window().buffer()), editor.review_files(id));
+}

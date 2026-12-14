@@ -302,7 +302,8 @@ impl Editor {
             }
         }
         for &index in &back {
-            self.settle_buffer(index);
+            // No pane is made again here: the window selected may show a buffer that went.
+            self.settle_buffer(index, &[]);
         }
         for &(id, buffer) in &entry.leaves {
             if let Some(index) = self.window_index(id)
