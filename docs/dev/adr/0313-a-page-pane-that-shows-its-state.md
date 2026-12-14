@@ -560,3 +560,45 @@ page that shows its content in a frame found nothing. It is built in two steps, 
 - **Public API:** in oso-browser, `devtools::Request::FrameOwner`; in `scripts::Call`,
   `FindAt`, `FindTag`, `FindShow` and `FindSet`'s `pick`. No new `unsafe`, dependency or file
   writing.
+
+### Zoom (2026-12-15, the author's answers through the orchestrator)
+
+Section 10 as planned, with what the check in a scratch instance found:
+
+- **Keys and steps:** `C-+` (and `C-=`), `C--` and `C-0` run `browser-zoom-in`, `-out` and
+  `-reset` (all `Person`), along Chromium's 17 steps. The level is `ln(percent / 100) / ln 1.2`,
+  through `CefBrowserHost::SetZoomLevel` (new `unsafe`, approved). At 110% and 125% the page's
+  `devicePixelRatio` was 1.1 and 1.25 times the display's.
+- **Per site:** a page's exact host, `http` or `https` only. A zoom changes every open page of
+  the person's at that host. A page that comes to another host shows that host's zoom, or 100%,
+  and shows its own again when it comes back. An agent's page is always at 100% and keeps
+  nothing; this has unit tests, and no window check, as the agent channel was off.
+- **Kept:** `browser/zoom.json` under the state directory, mode `0600`, one JSON object of
+  version 1 (new file writing, approved). It is read once at start on a thread of its own, and a
+  host this instance chose wins over what was read. The writer waits 1 s after the last change,
+  and is flushed within `flush_records`' wait before oso goes or restarts. A reset to 100% takes
+  the host out. With another instance's file, for each host this instance changed, the newer
+  change wins. Changes are timed in whole seconds, so two instances that change one host within
+  the same second keep this instance's on its next write, whichever came last. There are no
+  tombstones: a host another instance reset can come back from an instance that had it zoomed
+  and writes later.
+- **Chromium keeps its own:** the profile's `Preferences` records each host's level too
+  (`partition.per_host_zoom_levels`), and Chromium applies it to every page of that host by
+  itself. So oso sets the host's level on every move to another host, also when it thinks the
+  page shows it already, and oso's record is the one that counts. With `zoom.json` removed and
+  the profile's 125% left, a page of that host came back at 100%.
+- **Shown:** the page line's zoom segment, `125%`, while the zoom is not 100%, and `Zoom 125%`
+  in the echo area. In a narrow window the segment gives way after the site is cut, by L2's
+  drop order.
+- **What zoom changed in oso** (section 10's list, checked at 125%):
+  - The page keys' half-page amount (ADR 0206) is now the view's height in CSS pixels, its
+    height in points over the zoom. Before the fix, `d` scrolled 264 CSS pixels in a view 422
+    high; with it, 211.
+  - B4b's hint clicks needed nothing: a small link 180 CSS pixels from the left took the
+    click at 125%, as Chromium takes `Input.dispatchMouseEvent`'s place in CSS pixels under
+    zoom.
+  - Find's boxes needed nothing: they are drawn in the page's own CSS pixels.
+  - The snapshot needed nothing: a page's snapshot is the view's surface, and the clipped one
+    (B6b) is only for an agent's page, which is never zoomed.
+- **Public API:** in oso-core, `editor::PageZoom` and `BrowserRequest::Zoom`; in
+  oso-browser, `Cef::zoom_level` and `Cef::set_zoom`.

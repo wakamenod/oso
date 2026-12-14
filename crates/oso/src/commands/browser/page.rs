@@ -6,7 +6,9 @@
 //! page (B4a). `f` and `F` label its links for link hints (B4b), whose own keys follow while
 //! they are up. `t` reads its text into a buffer of its own (B4c), whose `RET` follows a link
 //! mark. `&` opens it in Brave (B4f). `a` lends the page to an agent, or ends its loan (B6c).
-//! `D` bookmarks it (ADR 0253, whose commands are in [`super::bookmarks`]).
+//! `D` bookmarks it (ADR 0253, whose commands are in [`super::bookmarks`]). `C-+` (and `C-=`),
+//! `C--` and `C-0` zoom it in, out and back to 100%, in a field too (ADR 0313, whose commands
+//! are in [`super::zoom`]).
 //! `/` and `C-s` find a string in it as it is typed, `C-r` backward, `C-s` and `C-r` in a field
 //! too ("Find in a page", whose commands are in [`super::find`]).
 //! The Edit menu's items have the Mac's keys, Command being Meta, in a field or not: `M-c`
@@ -73,6 +75,11 @@ pub const KEYS: &[(&str, &str)] = &[
     ("C-s", "browser-find"),
     ("C-r", "browser-find-backward"),
     ("C-q", "browser-quote-key"),
+    // Zoom, in a field or not (ADR 0313, "Zoom"; whose commands are in [`super::zoom`]).
+    ("C-+", "browser-zoom-in"),
+    ("C-=", "browser-zoom-in"),
+    ("C--", "browser-zoom-out"),
+    ("C-0", "browser-zoom-reset"),
     ("M-c", "browser-copy"),
     ("C-w", "browser-cut"),
     ("M-v", "browser-paste"),

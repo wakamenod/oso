@@ -14,6 +14,8 @@
 //!   page buffer's keymap runs them in the page (ADR 0206, "Copy and paste on a page").
 //! - `C-s` and `C-r`, which start a find in the page as isearch, are oso's in a field or not
 //!   ([`find_key`]), as Chromium's own find is its Command-F (ADR 0206, "Find in a page").
+//! - `C-+`, `C-=`, `C--` and `C-0`, which zoom the page, are oso's in a field or not
+//!   ([`zoom_key`]), as a browser's Command-+, Command-- and Command-0 are (ADR 0313, "Zoom").
 //! - Outside a field one types in, the keys a page buffer's keymap binds or starts are oso's
 //!   too: the letters for link hints, history, reloading, copying the address and Brave (Q11),
 //!   for reading an address (B4a), and Vimium's for scrolling, `g` being the prefix of `g g`.
@@ -34,6 +36,7 @@ impl Dispatcher {
             || oso_keeps(key)
             || edit_key(key)
             || find_key(key)
+            || zoom_key(key)
             || (!text_field && self.keymaps.page().lookup(&[key]).is_some())
     }
 
@@ -137,6 +140,12 @@ pub(crate) fn oso_keeps(key: KeyPress) -> bool {
 /// not: `C-s` and `C-r` ("Find in a page").
 pub(crate) fn find_key(key: KeyPress) -> bool {
     key.modifiers == Modifiers::CONTROL && matches!(key.key, Key::Char('s' | 'r'))
+}
+
+/// The keys that zoom a page, which oso takes in a page, in a field or not: `C-+` and `C-=` in,
+/// `C--` out and `C-0` back to 100% (ADR 0313, "Zoom").
+pub(crate) fn zoom_key(key: KeyPress) -> bool {
+    key.modifiers == Modifiers::CONTROL && matches!(key.key, Key::Char('+' | '=' | '-' | '0'))
 }
 
 /// The keys of a browser's Edit menu, which oso takes in a page, in a field or not, for the
@@ -407,6 +416,33 @@ mod tests {
         d.set_page_hints(false);
         assert!(!d.page_kept_from_keys(&editor));
         assert!(!d.page_takes(&editor, key("b"), false));
+    }
+
+    #[test]
+    fn the_zoom_keys_are_oso_s_in_a_field_or_not_and_ask_to_zoom() {
+        use oso_core::editor::{BrowserRequest, PageZoom};
+        let mut d = Dispatcher::new();
+        let mut editor = Editor::default();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        for (name, by) in [
+            ("C-+", PageZoom::In),
+            ("C-=", PageZoom::In),
+            ("C--", PageZoom::Out),
+            ("C-0", PageZoom::Reset),
+        ] {
+            assert!(super::zoom_key(key(name)), "{name}");
+            assert!(d.page_takes(&editor, key(name), true), "{name} in a field");
+            let _ = d.handle_key(&mut editor, key(name));
+            assert_eq!(
+                editor.take_browser_requests(),
+                [BrowserRequest::Zoom { page, by }],
+                "{name}"
+            );
+        }
+        for name in ["+", "=", "-", "0", "M--", "M-0", "C-M-0", "C-1"] {
+            assert!(!super::zoom_key(key(name)), "{name}");
+        }
     }
 
     #[test]

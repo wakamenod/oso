@@ -27,6 +27,7 @@ mod favicons;
 mod files;
 mod navigate;
 mod questions;
+mod zoom;
 
 use crate::capi::{
     CEF_RUNTIME_STYLE_ALLOY, LOGSEVERITY_WARNING, STATE_DISABLED, cef_browser_host_t,

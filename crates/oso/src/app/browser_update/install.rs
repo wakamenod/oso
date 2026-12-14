@@ -246,6 +246,7 @@ impl App {
                 | BrowserRequest::Back(_)
                 | BrowserRequest::Forward(_)
                 | BrowserRequest::Scroll { .. }
+                | BrowserRequest::Zoom { .. }
                 | BrowserRequest::CopyAddress(_)
                 | BrowserRequest::Edit { .. }
                 | BrowserRequest::OpenInBrave(_)

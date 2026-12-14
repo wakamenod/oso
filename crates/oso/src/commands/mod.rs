@@ -137,6 +137,8 @@ const TABLES: &[&[Command]] = &[
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::find::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser::zoom::COMMANDS,
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::page_list::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::answers::COMMANDS,
@@ -1167,6 +1169,10 @@ mod tests {
         "browser-calendar",
     ];
 
+    /// A page's zoom (ADR 0313, "Zoom").
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    const BROWSER_ZOOM: [&str; 3] = ["browser-zoom-in", "browser-zoom-out", "browser-zoom-reset"];
+
     /// The commands the agent channel refuses (ADR 0085). A change here is a change to what an
     /// agent may do in a person's editor, so it shows in review.
     #[test]
@@ -1251,7 +1257,7 @@ mod tests {
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         expected.extend(BROWSER_FIND.into_iter().chain(BROWSER_EXTENSIONS));
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        expected.extend(BROWSER_SITES.into_iter().chain(BROWSER_BOOKMARKS));
+        expected.extend((BROWSER_SITES.into_iter().chain(BROWSER_BOOKMARKS)).chain(BROWSER_ZOOM));
         expected.sort_unstable();
         assert_eq!(person, expected);
     }
