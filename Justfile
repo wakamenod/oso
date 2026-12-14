@@ -695,8 +695,8 @@ snapshots-pending:
 # temporary files, the one-command release runs against stand-in ssh, sudo, caffeinate, gh and
 # just and a temporary repository, the nightly CEF job runs against a stand-in host and loads
 # nothing into launchd, and the CEF lists' tests and a self-built CEF's choice fetch nothing
-# Test the bundle's signing, check and smoke run, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists and the nightly CEF job, a self-built CEF's choice and the pre-commit hook's match for git commit and its check of the work tree
-script-tests:
+# Test the bundle's signing, check and smoke run, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists and the nightly CEF job, a self-built CEF's choice, the pre-commit hook's match for git commit and its check of the work tree, and the page scripts' objects
+script-tests: page-scripts
     bash .claude/hooks/git-commit-test.sh
     bash .claude/hooks/pre-commit-test.sh
     bash packaging/macos/app-bundle-test.sh
@@ -710,6 +710,20 @@ script-tests:
     bash packaging/macos/dist-release-test.sh
     bash packaging/cef/nightly/nightly-test.sh
     bash packaging/macos/dist-setup-test.sh
+
+# The scripts oso runs in a page (crates/oso-browser/src/scripts) are text to Rust, so no build
+# reads them. node evaluates each one, in an empty context, and checks that its object has the
+# members scripts/members.txt names, each a function; scripts.rs's tests check the calls against
+# the same list. Without node it only says so, except on CI (`CI` set), where that fails.
+# Evaluate the page scripts with node and check each object's members
+page-scripts:
+    @if command -v node >/dev/null 2>&1; then \
+        node crates/oso-browser/tools/check-page-scripts.mjs; \
+    elif [ -n "${CI:-}" ]; then \
+        echo "error: no node, which CI needs to check the page scripts"; exit 1; \
+    else \
+        echo "note: no node, so the page scripts are not checked"; \
+    fi
 
 # Rewrite the text-grid snapshots; review the result with `git diff`, like code
 snapshots:
