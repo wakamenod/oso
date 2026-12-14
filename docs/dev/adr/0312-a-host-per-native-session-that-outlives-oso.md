@@ -598,6 +598,9 @@ Built on 2026-12-14, behind a dev switch, with the author's three choices, each 
   it ends and resumes the native sessions, as with a new instance that cannot take them.
 - **Exit** (question 3). As oso exits, or a stream is killed, the host is sent `SIGTERM`, and
   ends `claude` as a stop does; a thread of oso's reaps it.
+- **The host's socket** (2026-12-14). A host that ends leaves its `<pid>-host.sock`, as its
+  sandbox forbids the unlink; the sweep of gone instances' files, run as each native session
+  starts, removes it, and so also covers a host ended by `SIGKILL`.
 - **Checks.** A host played in oso's tests: acks after the hand-on, pins, signals, the end and
   its code, a connection gone, the kill, no hello. A test run by hand starts a built host with
   scratch directories. The host's tests refuse a start in other versions, whole or cut.

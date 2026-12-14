@@ -1001,6 +1001,19 @@ mod tests {
         drop(live);
     }
 
+    /// A session's host cannot remove its own socket: its sandbox writes nothing (ADR 0312).
+    /// The sweep does, once the host is gone, however it ended; a running host's stays.
+    #[test]
+    fn a_gone_hosts_socket_is_swept_and_a_running_ones_kept() {
+        let scratch = Scratch::new();
+        let dir = ControlDir::at(scratch.join("c")).unwrap();
+        let running = UnixListener::bind(dir.path().join("9-host.sock")).unwrap();
+        drop(UnixListener::bind(dir.path().join("7-host.sock")).unwrap());
+        dir.remove_stale();
+        assert_eq!(dir.file_names().unwrap(), ["9-host.sock"]);
+        drop(running);
+    }
+
     #[test]
     fn a_peer_is_named_by_the_system() {
         let (a, _b) = ControlStream::pair().unwrap();
