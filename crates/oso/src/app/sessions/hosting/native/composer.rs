@@ -216,6 +216,7 @@ impl App {
             | NativeAction::Deny
             | NativeAction::Note
             | NativeAction::Choice(_)
+            | NativeAction::Question(_)
             | NativeAction::Mark
             | NativeAction::Take
             | NativeAction::Pick(_)

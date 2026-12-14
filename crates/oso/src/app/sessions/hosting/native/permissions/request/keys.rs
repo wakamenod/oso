@@ -1,6 +1,6 @@
 //! The keys of a request's line carried out (ADR 0182, "The line"): `y` allows the call once all of
 //! it was read, `n` and `N` deny it, `C-u y` asks about what was not read, and the others show more of
-//! it or leave it. And `C-c C-j`, which goes to it.
+//! it or leave it. And `C-c C-j`, which goes to it, or opens a call's questions' float (ADR 0310).
 //!
 //! Must not depend on: key presses or how a frame is drawn; the commands ask, and this carries out.
 //!
@@ -56,11 +56,10 @@ impl App {
             self.editor.message("No call waits for you here");
             return true;
         }
-        // A question is answered from its answer input, which its line's keys go to.
-        if self.asks_question(key) {
-            if !self.go_to_answer_input(key) {
-                self.editor.message(HIDDEN);
-            }
+        // Questions are answered in their float, which only `C-c C-j` opens.
+        if answers && self.asks_question(key) {
+            self.editor
+                .message("Questions are answered in their float: C-c C-j opens it");
             return true;
         }
         match action {
@@ -94,10 +93,10 @@ impl App {
     fn allow_request(&mut self, key: SessionKey, pressed: Pressed) {
         self.look_at_request(key, pressed.at);
         let shown = self.hosting.natives.permissions.asks.shown(key);
-        // A question's block is no call's: its choices alone answer it.
+        // A questions' block is no call's: their float alone answers them.
         let Some(request) = shown
             .and_then(|ask| ask.request())
-            .filter(|r| r.block.asked().is_none())
+            .filter(|r| r.block.questions_asked().is_none())
         else {
             return;
         };
@@ -138,7 +137,7 @@ impl App {
         let shown = self.hosting.natives.permissions.asks.shown(key);
         let Some(request) = shown
             .and_then(|ask| ask.request())
-            .filter(|r| r.block.asked().is_none())
+            .filter(|r| r.block.questions_asked().is_none())
         else {
             return;
         };
@@ -247,8 +246,8 @@ impl App {
         self.show_request_input(key, &name, &text);
     }
 
-    /// `C-c C-j`: point goes to session `key`'s request, its line, a question's answer input, or its
-    /// card; with none, to an agent's question that waits (ADR 0315).
+    /// `C-c C-j`: point goes to session `key`'s request, its line, a call's questions' float, which
+    /// opens, or its card; with none, to an agent's question that waits (ADR 0315).
     pub(in crate::app::sessions::hosting::native) fn go_to_request(&mut self, key: SessionKey) {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return;
@@ -262,9 +261,7 @@ impl App {
         }
         let shown = self.hosting.natives.permissions.asks.shown(key);
         if self.asks_question(key) {
-            if !self.go_to_answer_input(key) {
-                self.editor.message(HIDDEN);
-            }
+            self.open_questions(key);
             return;
         }
         if shown.is_some_and(|ask| ask.request().is_some()) {

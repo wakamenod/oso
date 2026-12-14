@@ -334,14 +334,14 @@ fn a_tools_whole_name_is_in_its_block() {
     );
 }
 
-/// A question's block read whole allows nothing: `y` and `C-u y` are a call's, and a question is
-/// answered by its choices alone (ADR 0182, "Questions").
+/// A question's block read whole allows nothing: `y` and `C-u y` are a call's, and questions are
+/// answered in their float alone (ADR 0310).
 #[test]
 fn a_question_read_whole_is_allowed_by_no_y() {
     use super::reading::{Row, View};
     let input = json!({"questions": [{"question": "Which?", "options": [{"label": "A"}]}]});
-    let (_, blocks) = questions::read(Some(&input)).unwrap();
-    let mut request = Request::new(blocks[0].clone());
+    let (_, asked) = questions::read(Some(&input)).unwrap();
+    let mut request = Request::new(asked);
     let len = request.block.body().text.len();
     let view = View {
         window: None,

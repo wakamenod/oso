@@ -526,21 +526,44 @@ fn an_argument_chosen_after_the_command_takes_no_word_the_composer_held() {
     );
 }
 
+/// In a call's questions' float a digit picks the option it numbers, `M-n` jumps a question and
+/// `q` hides it; a key or text it does not bind leaves it open and says so (ADR 0310).
 #[test]
-fn a_digit_picks_a_questions_option_until_something_is_typed_in_its_answer_input() {
+fn a_digit_picks_in_a_questions_float_and_a_stray_key_keeps_it() {
+    use oso_core::frame::{Bound, FloatPlace, Percent};
     let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
-    let answer = editor.add_buffer(Buffer::from_text("*answer: s*", ""));
-    assert!(editor.buffer_mut(answer).unwrap().set_mode(Mode::Answer));
-    editor.show(answer);
-    // With nothing typed, a digit takes the option it numbers (ADR 0315).
-    send(&mut d, &mut editor, "2 9");
+    let float = editor.add_internal_buffer("*questions: s*", Mode::Questions);
+    editor.set_internal_text(float, " Which?\n› ○ 1 A\n  ○ 2 B\n");
+    let bound = Bound {
+        max: 40,
+        share: Percent::new(100),
+        least: 1,
+    };
+    let place = FloatPlace::Centred {
+        columns: bound,
+        rows: bound,
+    };
+    editor.open_request_float(float, place).unwrap();
+    send(&mut d, &mut editor, "2 9 M-n C-n SPC RET C-c C-c C-c C-k");
     assert_eq!(
         actions(&mut editor),
-        [NativeAction::Pick(2), NativeAction::Pick(9)]
+        [
+            NativeAction::Pick(2),
+            NativeAction::Pick(9),
+            NativeAction::Question(1),
+            NativeAction::Choice(1),
+            NativeAction::Take,
+            NativeAction::Take,
+            NativeAction::Send,
+            NativeAction::Deny,
+        ]
     );
-    assert_eq!(text(&editor), "");
-    // Once the person's own words began, a digit is text.
-    send(&mut d, &mut editor, "a 2 0");
+    // Neither a letter nor a key it does not bind closes it.
+    send(&mut d, &mut editor, "a C-t");
+    d.insert_text(&mut editor, "typed");
     assert_eq!(actions(&mut editor), []);
-    assert_eq!(text(&editor), "a20");
+    assert_eq!(editor.buffer_float(), Some(float));
+    assert!(editor.buffer_float_layout().is_some(), "it still shows");
+    send(&mut d, &mut editor, "q");
+    assert_eq!(actions(&mut editor), [NativeAction::Transcript]);
 }

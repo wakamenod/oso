@@ -171,12 +171,6 @@ impl Reading {
         (self.read.get(at)).is_some_and(|read| read.start <= bytes.start && bytes.end <= read.end)
     }
 
-    /// Whether all of `bytes` of the body was read: an option's rows and its question's, before
-    /// it is taken. None of nothing.
-    pub fn read(&self, bytes: Range<usize>) -> bool {
-        !bytes.is_empty() && self.covers(&bytes)
-    }
-
     /// Whether all of `bytes` of the body is in view, where it can be read: an option's rows as the
     /// mark comes to it. None of nothing.
     pub fn in_view(&self, bytes: Range<usize>) -> bool {

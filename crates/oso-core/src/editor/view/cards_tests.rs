@@ -189,6 +189,24 @@ fn a_float_on_a_window_wide_enough_is_on_its_grid_and_a_view_on_the_top_left_s()
 }
 
 #[test]
+fn a_calls_questions_float_and_what_is_inside_it_are_on_a_requests_grid() {
+    let mut editor = three_cards(3000);
+    let selected = editor.tiled_regions().origin();
+    assert_eq!(editor.buffer_float_family(), FloatFamily::View, "none open");
+    let id = editor.add_internal_buffer("*questions: s*", Mode::Fundamental);
+    let place = FloatPlace::CompletionPlace { rows: 10 };
+    editor.open_request_float(id, place).unwrap();
+    assert_eq!(editor.buffer_float_family(), FloatFamily::Request);
+    // A request's anchor is an ask's: on the selected window, wide enough here.
+    assert_eq!(editor.float_origin(FloatFamily::Request), selected);
+    for family in [FloatFamily::Tell, FloatFamily::Card] {
+        assert_eq!(editor.float_origin(family), selected, "{family:?}");
+    }
+    assert_eq!(editor.selected_origin(), selected);
+    assert_ne!(editor.float_origin(FloatFamily::View), selected);
+}
+
+#[test]
 fn a_prompt_and_its_cursor_are_on_the_grid_of_the_anchor_it_was_placed_in() {
     let mut editor = three_cards(1000);
     let grid = PixelGrid::new(10.0, 20.0);

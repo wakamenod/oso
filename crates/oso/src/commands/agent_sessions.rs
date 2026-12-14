@@ -43,7 +43,7 @@ pub use list::{FOLDS, GUIDES, OPEN_MARK, ROW_MARKS, SESSION_RENAME_TO, row_mark}
 pub use mode::{ARCHIVE_LABEL, COMMANDS as MODE_COMMANDS, PIN_LABEL, SESSION_HELP, agents_menu};
 pub use native::{COMMANDS as NATIVE_COMMANDS, REMOTE_CONFIRMED, VISIT_PICK};
 pub use pulls::{COMMANDS as PULL_COMMANDS, KEYS as PULL_KEYS};
-pub use request::COMMANDS as REQUEST_COMMANDS;
+pub use request::{COMMANDS as REQUEST_COMMANDS, OWN_TEXT};
 pub use search::COMMANDS as SEARCH_COMMANDS;
 pub use send::{
     COMMANDS as SEND_COMMANDS, MAX_SEND_BYTES, MENTION_LIST, SEND_LIST, YANK_IMAGE, too_large,
@@ -76,11 +76,10 @@ pub const ANSWERS: &[&str] = &[
     "native-request-allow",
     "native-request-deny",
     "native-request-note",
-    // A question's: an option taken or marked, those marked or the person's words given, or the
-    // questions declined (ADR 0182).
+    // A call's questions' float's: an option taken or toggled, or picked by its digit, every answer
+    // sent, or the questions declined (ADR 0310).
     "native-request-take",
     "native-request-pick",
-    "native-request-mark",
     "native-request-answer",
     "native-request-decline",
     // The yes that connects a session to claude.ai (ADR 0181).
@@ -88,7 +87,7 @@ pub const ANSWERS: &[&str] = &[
 ];
 
 /// The commands that take what was written for such an answer in its prompt.
-pub const WRITTEN: &[&str] = &[CARD_NOTE];
+pub const WRITTEN: &[&str] = &[CARD_NOTE, OWN_TEXT];
 
 /// The list `session-switch` completes over: each session's buffer name.
 pub const SESSIONS_LIST: &str = "sessions";

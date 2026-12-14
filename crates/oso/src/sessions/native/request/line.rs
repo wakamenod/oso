@@ -72,6 +72,8 @@ enum Key {
     Input,
     Write,
     Go,
+    /// `C-c C-j` to a call's several questions (ADR 0310).
+    GoThem,
 }
 
 impl Key {
@@ -86,6 +88,7 @@ impl Key {
             Self::Input => ("RET", "its input", "input"),
             Self::Write => ("i", "write", "write"),
             Self::Go => ("C-c C-j", "answers it", "answers"),
+            Self::GoThem => ("C-c C-j", "answers them", "answers"),
         }
     }
 }
@@ -99,8 +102,8 @@ impl Keys {
         if width < NARROWEST {
             return Self::Narrow;
         }
-        // A question's choices stand in its line's place once point goes there.
-        if !says.here || block.asked().is_some() {
+        // Questions are answered in their float (ADR 0310).
+        if !says.here || block.questions_asked().is_some() {
             return Self::Go;
         }
         let soon = reading.shown_read() || reading.unread_in_view();
@@ -218,7 +221,11 @@ pub(super) fn cells(row: &[(String, Face)]) -> usize {
 fn go(block: &Block, width: usize) -> Vec<Pieces> {
     let words = said(block, "", width);
     let chip = |short| {
-        let rows = rows_of(Keys::Go.keys(), short, |_| true, width);
+        let keys: &[Key] = match block.questions_asked() {
+            Some(of) if of > 1 => &[Key::GoThem],
+            _ => Keys::Go.keys(),
+        };
+        let rows = rows_of(keys, short, |_| true, width);
         rows.into_iter().flatten()
     };
     for short in [false, true] {

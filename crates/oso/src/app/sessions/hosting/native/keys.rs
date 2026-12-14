@@ -94,9 +94,9 @@ impl App {
         if let Some(key) = self.side_session_of(buffer) {
             return self.side_key(key, action);
         }
-        // From a question's answer input, the session it is of (ADR 0182).
-        if let Some(key) = self.answer_session(buffer) {
-            if !self.answer_key(key, buffer, action) && action == NativeAction::Request {
+        // From a call's questions' float, the session it is of (ADR 0310).
+        if let Some(key) = self.questions_session(buffer) {
+            if !self.questions_key(key, buffer, action) && action == NativeAction::Request {
                 self.go_to_request(key);
             }
             return;

@@ -2,10 +2,10 @@
 //! read, `C-u y` asks to allow it unread, `n` and `C-c C-k` deny it, `N` with a note, `RET` shows
 //! its input, `SPC`, `DEL`, `C-v` and `M-v` page the transcript and `M-<` and `M->` go to its block's
 //! ends, and `C-c C-o` and `C-g` leave it for the transcript. `C-c C-j`, in the transcript and the
-//! composer, goes to the request. A question's answer input: `C-n` and `C-p` move the mark, `RET`
-//! takes the option it is on or gives those `TAB` marked, `C-c C-c` gives the person's own words,
-//! `C-g` clears them, `C-c C-k` declines, and `M-p` and `M-n` walk the own answers given before; a
-//! digit, with nothing typed there, takes the option it numbers (ADR 0315).
+//! composer, goes to the request, and opens a call's questions' float. In the float (ADR 0310):
+//! `C-n` and `C-p` move the mark, `M-n` and `M-p` jump between questions, `RET` and `SPC` take or
+//! toggle the option it is on, write `Other`'s words or send, a digit picks the option it numbers,
+//! `C-c C-c` sends every answer, `C-c C-k` declines, and `q` and `C-g` hide it.
 //! Each asks the host, which holds the call and answers its bridge.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
@@ -15,11 +15,15 @@
 //! and what it shows is what the person read of it.
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::NativeAction;
+use oso_core::editor::{NativeAction, SessionRequest};
 
 use super::native::at_point;
 
-/// The commands of a native session's request's line.
+/// The command whose prompt reads a question's own words, which the host opens as `RET` takes the
+/// `Other` row of a questions' float (ADR 0310).
+pub const OWN_TEXT: &str = "native-request-own-text";
+
+/// The commands of a native session's request's line, and of its questions' float.
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "native-request-allow",
@@ -95,7 +99,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-request-next-choice",
-        doc: "Move the mark of a native session's question to its next option, times the count; past the last, to the answer input. In an answer of several lines, a line down.",
+        doc: "Move the mark of a native session's questions' float to the next row, times the count: across every option and `Other` row of every question, to `Send`.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: next_choice,
@@ -103,15 +107,31 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-request-previous-choice",
-        doc: "Move the mark of a native session's question to its option before, times the count; from the answer input, to the last option. In an answer of several lines, a line up, and from its first line to the options.",
+        doc: "Move the mark of a native session's questions' float to the row before, times the count.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: previous_choice,
         state: None,
     },
     Command {
+        name: "native-request-next-question",
+        doc: "Move the mark of a native session's questions' float to the first option of the next question, times the count.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: next_question,
+        state: None,
+    },
+    Command {
+        name: "native-request-previous-question",
+        doc: "Move the mark of a native session's questions' float to the first option of the question before, times the count; from `Send`, to the last question.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: previous_question,
+        state: None,
+    },
+    Command {
         name: "native-request-take",
-        doc: "Answer a native session's question with the option the mark is on, once the question and that option were read; in a question that takes several, with those marked. On the answer input, a line break.",
+        doc: "Take the option the mark of a native session's questions' float is on; in a question that takes several, mark or unmark it. On `Other`, write your own words in a prompt; on `Send`, send every answer.\n\nIn a call of one question that takes one option, taking it sends it, once it was read and the quiet wait passed.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: take,
@@ -119,34 +139,18 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-request-pick",
-        doc: "Take the option of a native session's question that the digit typed numbers, as the mark on it and `RET` would, once the question and that option were read; in a question that takes several, mark or unmark it, as `TAB` would.\n\nWith text in the answer input, the digit is text.",
+        doc: "Take the option the digit typed numbers of the question at the mark of a native session's questions' float, as `RET` on it would.\n\nIt picks nothing in the float's first half second, nor from a macro.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: pick,
         state: None,
     },
     Command {
-        name: "native-request-mark",
-        doc: "Mark the option the mark is on of a native session's question that takes several, or unmark it.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: mark,
-        state: None,
-    },
-    Command {
         name: "native-request-answer",
-        doc: "Answer a native session's question in your own words, the answer input's text, once the question was read. Options marked are not given.",
+        doc: "Send every answer of a native session's questions' float in the call's one reply, once each question has one and was read, and the quiet wait passed since the float showed and the picks last changed.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: answer,
-        state: None,
-    },
-    Command {
-        name: "native-request-answer-clear",
-        doc: "Clear a native session's question's answer input, its text kept in the history of own answers; empty, go to the transcript: the question waits on.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: answer_clear,
         state: None,
     },
     Command {
@@ -158,24 +162,16 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
-        name: "native-request-previous-answer",
-        doc: "Put the own answer given before, times the count, in a native session's question's answer input, from the session's history of own answers, kept in memory only.",
-        args: ArgSpec::Count,
+        name: OWN_TEXT,
+        doc: "Give a question of a native session's questions' float the words read in the prompt `RET` on its `Other` row opened: they stand in for its picks, and blank ones take them away.",
+        args: ArgSpec::None,
         reach: Reach::Person,
-        run: previous_answer,
-        state: None,
-    },
-    Command {
-        name: "native-request-next-answer",
-        doc: "Put the own answer given after the one shown, times the count, in a native session's question's answer input.",
-        args: ArgSpec::Count,
-        reach: Reach::Person,
-        run: next_answer,
+        run: own_text,
         state: None,
     },
     Command {
         name: "native-session-request",
-        doc: "Go to what waits for the person of the native session whose transcript or composer this is: its request's line, or its card.\n\nWith none, go to an agent's question that waits for you, as `request-go` does.",
+        doc: "Go to what waits for the person of the native session whose transcript or composer this is: its request's line, its questions' float, which opens, or its card.\n\nWith none, go to an agent's question that waits for you, as `request-go` does.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: request,
@@ -243,41 +239,47 @@ fn previous_choice(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Choice(args.count().saturating_neg()))
 }
 
+fn next_question(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::Question(args.count()))
+}
+
+fn previous_question(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::Question(args.count().saturating_neg()))
+}
+
 fn take(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Take)
 }
 
-/// A digit in a question's answer input: with nothing typed there, it picks that option (ADR 0315);
-/// else it is text, as any other.
-fn pick(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+/// A digit in a questions' float: it picks the option it numbers (ADR 0310).
+fn pick(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let number = (ctx.key_char()).and_then(|typed| typed.to_digit(10));
-    let empty = ctx.editor.current().1.text().is_empty();
     match number.and_then(|n| usize::try_from(n).ok()) {
-        Some(number) if empty && number > 0 => at_point(ctx, NativeAction::Pick(number)),
-        _ => super::super::edit::self_insert_command(ctx, args),
+        Some(number) if number > 0 => at_point(ctx, NativeAction::Pick(number)),
+        _ => Err(CommandError::new("A digit from 1 to 9 picks an option")),
     }
-}
-
-fn mark(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::Mark)
 }
 
 fn answer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Send)
 }
 
-fn answer_clear(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::Cancel)
-}
-
 fn decline(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Deny)
 }
 
-fn previous_answer(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::History(args.count()))
-}
-
-fn next_answer(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::History(args.count().saturating_neg()))
+/// The answer of [`OWN_TEXT`]'s prompt, for the question the host asked about.
+fn own_text(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::super::not_in_prompt(ctx)?;
+    // A yank of a secret entry turns it secret: it never goes to the session.
+    super::super::refuse_secret_answer(
+        ctx,
+        "The answer holds secret text, which is not sent: write it again without it",
+    )?;
+    let Some(text) = ctx.answer() else {
+        return Err(CommandError::new("No question asked for your words"));
+    };
+    let text = text.to_owned();
+    ctx.editor.request_session(SessionRequest::CardText(text));
+    Ok(())
 }

@@ -100,7 +100,7 @@ impl std::fmt::Display for RequestId {
     }
 }
 
-/// What is made of a request off the UI thread as it came: a call's block, or a question's blocks,
+/// What is made of a request off the UI thread as it came: a call's block, or its questions' block,
 /// or why its questions are not asked; nothing of a plan.
 #[derive(Debug, Default)]
 pub enum Made {
@@ -113,17 +113,14 @@ pub enum Made {
 }
 
 impl Made {
-    /// What a request about `tool` with `input` shows: a call's block, an `AskUserQuestion`'s blocks
+    /// What a request about `tool` with `input` shows: a call's block, an `AskUserQuestion`'s block
     /// or why it is not asked, and nothing of a plan, which its card shows. Made off the UI thread, by
     /// whichever route the request came, as a change is compared for a call until a deadline and a
     /// question's input may be 64 KiB.
     pub fn of(tool: &str, input: Option<&Value>) -> Self {
         match tool {
             "AskUserQuestion" => match questions::read(input) {
-                Ok((asked, blocks)) => match Asking::new(asked, blocks) {
-                    Some(asking) => Self::Questions(Box::new(asking)),
-                    None => Self::Unasked(Unasked::Unread),
-                },
+                Ok((picks, block)) => Self::Questions(Box::new(Asking::new(picks, block))),
                 Err(why) => Self::Unasked(why),
             },
             tool if is_call(tool) => {
@@ -166,8 +163,8 @@ pub enum Asked {
     Card(Question),
     /// A call, by its block in the conversation and its line.
     Request(Box<Request>),
-    /// Questions, by the block of the one answered now, its line, its choices and its answer
-    /// input.
+    /// A call's questions, by the block of all of them, its line, and the float they are answered
+    /// in (ADR 0310).
     Questions(Box<Asking>),
 }
 

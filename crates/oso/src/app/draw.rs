@@ -329,9 +329,13 @@ fn floats_beneath_prompt<'a>(
     });
     let frame = edges::Edges::frame(edges, false);
     let shown = (&beneath.buffer_float, &drawn.terminals, (menu_shown, frame));
-    on_grid(list, editor.float_origin(FloatFamily::View), |list| {
-        float::buffer_float_panes(editor, shown, (&beneath.icons, copy_float), list);
-    });
+    on_grid(
+        list,
+        editor.float_origin(editor.buffer_float_family()),
+        |list| {
+            float::buffer_float_panes(editor, shown, (&beneath.icons, copy_float), list);
+        },
+    );
 }
 
 /// What a frame's first footer says, for the dev socket (ADR 0170).

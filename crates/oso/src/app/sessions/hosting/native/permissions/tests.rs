@@ -58,7 +58,7 @@ fn made(tool: &str, input: serde_json::Value) -> Made {
     Made::of(tool, Some(&input))
 }
 
-/// Questions are read and made blocks of on the stream's reader thread, or denied unasked over a
+/// Questions are read and made a block of on the stream's reader thread, or denied unasked over a
 /// bound, whole or not at all: none is cut; a call has its block, and a plan its card.
 #[test]
 fn questions_are_made_off_the_ui_thread_or_denied_unasked_over_a_bound() {
@@ -68,7 +68,7 @@ fn questions_are_made_off_the_ui_thread_or_denied_unasked_over_a_bound() {
     let Made::Questions(asking) = made_four else {
         panic!("{made_four:?}");
     };
-    assert_eq!(asking.questions().place(), (1, 4));
+    assert_eq!(asking.picks().asked().len(), 4);
     let five: Vec<_> = (0..5).map(question).collect();
     let made_five = made("AskUserQuestion", json!({ "questions": five }));
     assert!(

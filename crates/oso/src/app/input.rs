@@ -65,11 +65,9 @@ fn answers_once(mode: Mode, question: bool, sequence: bool, key: KeyPress) -> bo
                     || sequence
             }
             Mode::Plan => sequence,
-            Mode::Answer => {
-                key.key == Key::Named(NamedKey::Return)
-                    || key.key == Key::Named(NamedKey::Tab)
-                    || sequence
-            }
+            // A questions' float: a digit, `RET`, `SPC` and its chords pick, send or decline, and
+            // `q` hides it (ADR 0310). The mark moves on.
+            Mode::Questions => letter || key.key == Key::Named(NamedKey::Return) || sequence,
             mode => mode.shows_copies() && letter,
         }
 }
@@ -117,13 +115,6 @@ impl App {
             // The CEF install's question, and a page's, drop what was typed as they opened
             // (ADR 0206, B7b, B4e).
             if self.install_question_drops(input.repeat) {
-                return;
-            }
-            // Text typed in a question's answer input before its block was there long enough is
-            // refused: a question is answered by what is typed once it shows (ADR 0182).
-            if key.text().is_some() && self.answer_typed_too_soon() {
-                self.note_key_for_agent(key);
-                self.held_key.pressed(key, true);
                 return;
             }
             let mode = self.editor.current().1.mode();
@@ -228,7 +219,7 @@ impl App {
     fn handle_text(&mut self, event_loop: &Loop<'_>, text: &str) {
         self.person_typed("text");
         self.key_after_composition();
-        if self.answer_typed_too_soon() || self.install_question_drops(false) {
+        if self.install_question_drops(false) {
             return;
         }
         self.note_person_acted();
@@ -547,10 +538,12 @@ mod tests {
             (Mode::Card, false, false, "y"),
             (Mode::Card, false, false, "RET"),
             (Mode::Card, false, false, "S-RET"),
-            // A question's answer input: `RET` takes, `TAB` marks, a chord gives or declines.
-            (Mode::Answer, false, false, "RET"),
-            (Mode::Answer, false, false, "TAB"),
-            (Mode::Answer, false, true, "C-c"),
+            // A questions' float: a digit picks, `RET` and `SPC` take, a chord sends or declines.
+            (Mode::Questions, false, false, "3"),
+            (Mode::Questions, false, false, "RET"),
+            (Mode::Questions, false, false, "SPC"),
+            (Mode::Questions, false, false, "q"),
+            (Mode::Questions, false, true, "C-c"),
             // A request's line's, its chord and an argument's key among them.
             (Mode::Request, false, false, "y"),
             (Mode::Request, false, false, "n"),
@@ -580,12 +573,11 @@ mod tests {
             (Mode::Request, false, false, "SPC"),
             (Mode::Request, false, false, "DEL"),
             (Mode::Request, false, false, "C-v"),
-            // Its letters and digits are text, and the mark moves.
-            (Mode::Answer, false, false, "x"),
-            (Mode::Answer, false, false, "3"),
-            (Mode::Answer, false, false, "C-n"),
-            (Mode::Answer, false, false, "<up>"),
-            (Mode::Answer, false, false, "DEL"),
+            // Its mark moves, and it scrolls.
+            (Mode::Questions, false, false, "C-n"),
+            (Mode::Questions, false, false, "<up>"),
+            (Mode::Questions, false, false, "M-n"),
+            (Mode::Questions, false, false, "C-v"),
             (Mode::Plan, false, false, "x"),
             (Mode::Plan, false, false, "RET"),
             (Mode::Plan, false, false, "C-k"),

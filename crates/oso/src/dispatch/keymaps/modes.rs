@@ -93,12 +93,12 @@ pub(super) struct Modes {
     session: Keymap,
     /// A native session's buffer's own keys and session mode's (ADR 0165).
     native: Keymap,
-    /// A native session's composer's keys, its card's (ADR 0165, step 2), its request's line's and
-    /// a question's answer input's (ADR 0182), and its plan's edit's (part 3d).
+    /// A native session's composer's keys, its card's (ADR 0165, step 2), its request's line's (ADR
+    /// 0182), its questions' float's (ADR 0310), and its plan's edit's (part 3d).
     composer: Keymap,
     card: Keymap,
     request: Keymap,
-    answer: Keymap,
+    questions: Keymap,
     plan: Keymap,
     /// enghi's task list's keys, in its float (ADR 0191, E3).
     enghi: Keymap,
@@ -165,7 +165,7 @@ impl Modes {
             composer: bindings::composer_keymap(registry),
             card: bindings::card_keymap(registry),
             request: bindings::request_keymap(registry),
-            answer: bindings::answer_keymap(registry),
+            questions: bindings::questions_keymap(registry),
             plan: bindings::plan_keymap(registry),
             enghi: bindings::enghi_keymap(registry),
             help: bindings::help_keymap(registry),
@@ -220,7 +220,7 @@ impl Modes {
             composer,
             card,
             request,
-            answer,
+            questions,
             plan,
             enghi,
             help,
@@ -275,7 +275,7 @@ impl Modes {
             composer,
             card,
             request,
-            answer,
+            questions,
             plan,
             enghi,
             help,
@@ -314,6 +314,7 @@ impl Modes {
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::SessionMove
+            | Mode::Answer
             | Mode::Todo => None,
             Mode::Pdf => Some(&self.pdf[0]),
             Mode::PdfOutline => Some(&self.pdf[1]),
@@ -324,7 +325,7 @@ impl Modes {
             Mode::Composer => Some(&self.composer),
             Mode::Card => Some(&self.card),
             Mode::Request => Some(&self.request),
-            Mode::Answer => Some(&self.answer),
+            Mode::Questions => Some(&self.questions),
             Mode::Plan => Some(&self.plan),
             Mode::Enghi => Some(&self.enghi),
             Mode::Review => Some(&self.review),

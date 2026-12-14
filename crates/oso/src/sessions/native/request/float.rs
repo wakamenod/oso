@@ -21,15 +21,17 @@ mod fuzz_tests;
 mod tests;
 
 use std::borrow::Cow;
+use std::fmt::Write as _;
 use std::ops::Range;
 
 use oso_core::display_map::text_clusters;
 use oso_core::minibuffer::cells_of;
 
 use super::body::{BASE, joins};
-use super::choices::{escape, escaped, osos};
 use super::picks::{Picks, Spot};
+use super::title::cut;
 use crate::sessions::native::render::{Face, Rendered};
+use crate::sessions::native::wire::card::Asked;
 
 /// What stands before the row the mark is on, in oso's face.
 pub const MARK: &str = "›";
@@ -401,4 +403,54 @@ pub fn float(picks: &Picks, says: Says, width: usize) -> Float {
         shown: writer.shown,
         rows: writer.rows,
     }
+}
+
+/// The most cells of a question's name in oso's words.
+const NAME_CELLS: usize = 32;
+
+/// How oso's words name `asked`, as the prompt for its own words does: its header, else the first
+/// line of its text, escaped and cut to [`NAME_CELLS`] cells.
+pub fn named(asked: &Asked) -> String {
+    let text = match asked.header.trim().is_empty() {
+        true => &asked.question,
+        false => &asked.header,
+    };
+    let first = text.lines().map(str::trim).find(|line| !line.is_empty());
+    let mut line = String::new();
+    for c in first.unwrap_or_default().chars() {
+        escape(&mut line, c);
+    }
+    cut(&line, NAME_CELLS)
+}
+
+/// Whether Claude's `text` starts as oso's mark or box does on a row: `›`, `[x]`, `[ ]`.
+pub(super) fn osos(text: &str) -> bool {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some('›') => true,
+        Some('[') => matches!(chars.next(), Some(' ' | 'x' | 'X')) && chars.next() == Some(']'),
+        _ => false,
+    }
+}
+
+/// `c` as a row shows it: escaped if it would break the row or turn it.
+pub(super) fn escape(line: &mut String, c: char) {
+    match c {
+        '\t' => line.push_str("\\t"),
+        '\r' => line.push_str("\\r"),
+        c if escaped(c) => {
+            let _ = write!(line, "\\u{{{:x}}}", u32::from(c));
+        }
+        c => line.push(c),
+    }
+}
+
+/// Whether `c` would break a row, or turn what is around it.
+pub(super) fn escaped(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{2028}' | '\u{2029}' | '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}'
+                | '\u{2066}'..='\u{2069}'
+        )
 }

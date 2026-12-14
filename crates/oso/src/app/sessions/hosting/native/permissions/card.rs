@@ -31,7 +31,6 @@ mod size;
 
 pub(in crate::app) use front::RequestWaits;
 pub(super) use plan::Plans;
-pub(super) use size::room_of;
 
 /// The width what is docked is drawn at while no window shows its session.
 pub(super) const UNSHOWN_WIDTH: usize = size::UNSHOWN.0;
@@ -62,13 +61,15 @@ pub(super) const BY_THE_PERSON: &str = "by the person";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::app::sessions::hosting::native) enum Writing {
     Note(SessionKey),
+    /// The person's own words for a question of a call's, by its index (ADR 0310).
+    Own(SessionKey, usize),
 }
 
 impl Writing {
     /// Whose request it is for.
     pub(super) fn session(self) -> SessionKey {
         match self {
-            Self::Note(key) => key,
+            Self::Note(key) | Self::Own(key, _) => key,
         }
     }
 }
@@ -326,6 +327,8 @@ impl App {
     pub(super) fn write_for_card(&mut self, writing: Writing) {
         let command = match writing {
             Writing::Note(_) => CARD_NOTE,
+            // Its prompt is opened as the float's `Other` is taken, labelled with the question.
+            Writing::Own(..) => return,
         };
         let shown = self
             .hosting
@@ -365,6 +368,7 @@ impl App {
                 let said = format!("The person denied this in oso, saying: {note}");
                 self.answer_card(key, Answer::Deny(said, note, By::Person));
             }
+            Writing::Own(key, question) => self.own_written(key, question, text),
         }
     }
 

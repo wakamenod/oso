@@ -716,16 +716,15 @@ mod tests {
         "native-request-read-back",
         "native-request-read-on",
         "native-session-request",
-        // A question's answer input (ADR 0182).
+        // A call's questions' float (ADR 0310).
         "native-request-answer",
-        "native-request-answer-clear",
         "native-request-decline",
-        "native-request-mark",
-        "native-request-next-answer",
         "native-request-next-choice",
-        "native-request-previous-answer",
+        "native-request-next-question",
+        "native-request-own-text",
         "native-request-pick",
         "native-request-previous-choice",
+        "native-request-previous-question",
         "native-request-take",
         // A plan's approvals with a mode, and its edit (part 3d).
         "native-card-approve-accept-edits",

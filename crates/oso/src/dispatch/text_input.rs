@@ -65,6 +65,15 @@ impl Dispatcher {
         }
         let mut reading = self.keymaps.reading(editor);
         let mut text_command = (self.keymaps.active(&reading, self.prefix, editor)).text_command();
+        // A call's questions' float takes no text and stays, as for a key it does not bind
+        // (ADR 0310).
+        if text_command.is_none() && super::keymaps::float_keeps_unbound(editor) {
+            editor.echo(super::unbound::questions_hint("Text"));
+            return Effects {
+                redraw: true,
+                ..Effects::default()
+            };
+        }
         // A buffer float whose mode takes no text closes, and the text goes beneath, as a key
         // does (ADR 0193).
         if text_command.is_none() && editor.buffer_float_layout().is_some() {

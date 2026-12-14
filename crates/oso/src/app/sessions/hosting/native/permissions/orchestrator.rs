@@ -193,8 +193,8 @@ mod tests {
     #[test]
     fn questions_and_plans_stay_the_persons_whatever_form_they_show_in() {
         let input = json!({"questions": [{"question": "Which?", "options": [{"label": "A"}]}]});
-        let (asked, blocks) = questions::read(Some(&input)).unwrap();
-        let asking = Asking::new(asked, blocks).unwrap();
+        let (picks, block) = questions::read(Some(&input)).unwrap();
+        let asking = Asking::new(picks, block);
         let question = ask("AskUserQuestion", Asked::Questions(Box::new(asking)));
         assert!(the_persons(&question), "a question in the conversation");
         let plan = Question::new(Card::Plan {

@@ -10,24 +10,14 @@
 //! - `title`: the words on the title's band, the only text of a block drawn again.
 //! - `line`: the text of the dock that says the keys.
 //! - `reading`: what of the body was shown long enough, as ranges of its bytes.
-//! - `questions`: a question's blocks, its answers as the person gives them, and the history of
-//!   their own; `choices`: the text of the dock its options are taken in.
-//! - `picks` and `float`: a call's questions answered together, and the text of their float
-//!   (ADR 0310).
+//! - `questions`: a call's questions read, their block, and the history of the person's own
+//!   answers; `picks` and `float`: their answers as the person picks them, and the text of the
+//!   float they are picked in (ADR 0310).
 
 pub mod body;
-pub mod choices;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the float is shown once the dock goes (ADR 0310)")
-)]
 pub mod float;
 pub mod input;
 pub mod line;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the float is shown once the dock goes (ADR 0310)")
-)]
 pub mod picks;
 pub mod questions;
 pub mod reading;
@@ -79,18 +69,19 @@ impl Request {
     }
 
     /// Whether `y` allows its call, the wait aside: all of the call's block read, its last row in
-    /// view. Never a question's, which its choices alone answer.
+    /// view. Never questions', which their float alone answers.
     pub fn allows_call(&self) -> bool {
-        self.block.asked().is_none() && self.reading.allows()
+        self.block.questions_asked().is_none() && self.reading.allows()
     }
 
     /// Whether `C-u y` may ask to allow its call unread, the wait aside: never a question's.
     pub fn may_ask_unread(&self) -> bool {
-        self.block.asked().is_none() && self.reading.may_ask()
+        self.block.questions_asked().is_none() && self.reading.may_ask()
     }
 }
 
-/// Where a question's block holds what is read before an answer, in bytes of its body.
+/// Where a call's block holds one of its questions, in bytes of its body: what the transcript
+/// shows as the float's mark moves (ADR 0310).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Places {
     /// Its header and its text.
@@ -104,12 +95,8 @@ pub struct Places {
 enum Kind {
     /// To run a call, which changes a file or not.
     Call { changes: bool },
-    /// Question `at` of the `of` of one call, from 1, and where its block holds what.
-    Question {
-        at: usize,
-        of: usize,
-        places: Box<Places>,
-    },
+    /// A call's questions, all of them (ADR 0310), and where its block holds each.
+    Questions { places: Box<[Places]> },
 }
 
 /// The block of a request that waits: its text under the title, which never changes, and what its
@@ -146,16 +133,14 @@ impl Block {
         }
     }
 
-    /// The block of question `at` of the `of` that `asked` is one of, from 1; `None` if it is
-    /// over [`body::MAX_LINES`], as a question is shown whole or not asked.
-    pub fn question(asked: &Asked, (at, of): (usize, usize)) -> Option<Self> {
-        let (body, places) = body::question(asked)?;
+    /// The block of a call's questions, `asked`, all of them (ADR 0310); `None` if it is over
+    /// [`body::MAX_LINES`], as questions are shown whole or not asked.
+    pub fn questions(asked: &[Asked]) -> Option<Self> {
+        let (body, places) = body::questions(asked)?;
         Some(Self {
             tool: "Claude".to_owned(),
-            kind: Kind::Question {
-                at,
-                of,
-                places: Box::new(places),
+            kind: Kind::Questions {
+                places: places.into_boxed_slice(),
             },
             count: None,
             body,
@@ -174,10 +159,15 @@ impl Block {
         &self.tool
     }
 
-    /// Where a question's block holds the question, and each option.
-    pub fn asked(&self) -> Option<&Places> {
+    /// How many questions it asks, if it is a call's questions' block.
+    pub fn questions_asked(&self) -> Option<usize> {
+        self.places().map(<[Places]>::len)
+    }
+
+    /// Where it holds each question and option, if it is a call's questions' block.
+    pub fn places(&self) -> Option<&[Places]> {
         match &self.kind {
-            Kind::Question { places, .. } => Some(places),
+            Kind::Questions { places } => Some(places),
             Kind::Call { .. } => None,
         }
     }
@@ -199,8 +189,10 @@ impl Block {
         match self.kind {
             Kind::Call { changes: true } => Cow::Borrowed("asks to change a file"),
             Kind::Call { changes: false } => Cow::Borrowed("asks to run"),
-            Kind::Question { of: 0 | 1, .. } => Cow::Borrowed("asks"),
-            Kind::Question { at, of, .. } => Cow::Owned(format!("asks {at}/{of}")),
+            Kind::Questions { ref places } if places.len() < 2 => Cow::Borrowed("asks"),
+            Kind::Questions { ref places } => {
+                Cow::Owned(format!("asks {} questions", places.len()))
+            }
         }
     }
 }

@@ -1,20 +1,11 @@
-//! What a native session's request waits at, and oso's own moves of point to it (ADR 0182, as ADR
-//! 0315 amends "Point"): point goes to a request's line or answer input only as the person goes there,
-//! by `C-c C-j`, `C-x o` or a click, or where it was kept for the next request as the person answered
-//! the one before; never by itself as the request comes.
+//! oso's own moves of point to a native session's request (ADR 0182, as ADR 0315 amends "Point"):
+//! point goes to a request's line, or a call's questions' float, only as the person goes there, by
+//! `C-c C-j`, `C-x o` or a click, or to the line where it was kept for the next request as the
+//! person answered the one before; never by itself as the request comes (ADR 0310).
 //!
 //! Must not depend on: how a frame is drawn.
 
 use crate::app::{App, UserEvent};
-
-/// What waits for an answer at a request's place.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::app::sessions::hosting::native::permissions::request) enum Kind {
-    /// A call's line, which takes keys, not text.
-    Call,
-    /// A question's choices and answer input, where what types is an answer of one's own.
-    Question,
-}
 
 impl App {
     /// oso moved point: a key held down does nothing more where it went.

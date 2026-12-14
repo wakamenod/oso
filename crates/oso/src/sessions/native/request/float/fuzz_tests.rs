@@ -11,9 +11,8 @@
 
 use proptest::prelude::*;
 
-use super::{MARK, OSOS, Row, Says, float};
+use super::{MARK, OSOS, Row, Says, escaped, float, osos};
 use crate::sessions::native::render::Face;
-use crate::sessions::native::request::choices::{escaped, osos};
 use crate::sessions::native::request::fuzz_tests::face_at;
 use crate::sessions::native::request::picks::{Picks, Spot};
 use crate::sessions::native::request::questions::fuzz_tests::asks;
@@ -53,8 +52,7 @@ proptest! {
         width in 0usize..140,
         unread in any::<bool>(),
     ) {
-        let Ok((questions, _)) = read(Some(&input)) else { return Ok(()) };
-        let mut picks = Picks::new(questions.asked().to_vec());
+        let Ok((mut picks, _)) = read(Some(&input)) else { return Ok(()) };
         for key in keys {
             pick(&mut picks, key);
         }

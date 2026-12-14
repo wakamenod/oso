@@ -133,19 +133,20 @@ fn questions_are_declined_and_a_plan_waiting_behind_them_is_denied_with_a_note()
     super::request::keyboard(&mut app, super::request::Keyboard::Japanese);
     flow.scratch.write("ask", b"");
 
-    // The questions, in the conversation: declined from their answer input. The plan's call is
-    // asked meanwhile, as it was on a slow runner: it waits behind them.
+    // The questions, in the conversation: declined from their float. The plan's call is asked
+    // meanwhile, as it was on a slow runner: it waits behind them.
     app.wait_for("the questions' line", |state| {
-        (state["request"]["line"].as_str()).is_some_and(|line| line.contains("Claude asks 1/2"))
+        (state["request"]["line"].as_str())
+            .is_some_and(|line| line.contains("Claude asks 2 questions"))
     });
     flow.scratch.write("ask2", b"");
     app.send_keys("C-c C-j");
-    app.wait_for("the answer input", |state| {
-        state["buffer"]["name"] == "*answer: proj*"
+    app.wait_for("the float", |state| {
+        state["buffer"]["name"] == "*questions: proj*" && state["request"]["float"] == true
     });
     for _ in 0..3 {
-        until(&mut app, "the questions to take an answer", |state| {
-            state["request"]["takes"] == true
+        until(&mut app, "the questions to take a decline", |state| {
+            state["request"]["float"] == true && state["request"]["refusal"].is_null()
         });
         app.send_keys("C-c C-k");
         if app.state()["echo"] != "Wait a moment, then answer the request" {

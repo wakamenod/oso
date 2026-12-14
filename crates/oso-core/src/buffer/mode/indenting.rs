@@ -1,0 +1,188 @@
+//! How a mode's lines are indented (ADR 0115, ADR 0164): the indentation it takes when nothing
+//! gives one, and the rules its lines are indented by.
+//!
+//! Must not depend on: `window`, `editor` or `command`.
+
+use super::Mode;
+use crate::indent::{self, Answer, Budget, Line, Settings, Style};
+use crate::rope::Rope;
+
+impl Mode {
+    /// The indentation a buffer in this mode takes when neither the configuration nor
+    /// EditorConfig gives one (ADR 0115, ADR 0164): two spaces in HTML, CSS, JSON, YAML,
+    /// JavaScript and TypeScript, as Prettier writes them, in Ruby and Bash (ADR 0192), in
+    /// C and C++, as Emacs's Stroustrup style at two (ADR 0215), and in Emacs Lisp and Lua (ADR
+    /// 0228); a tab a level in Go, as gofmt
+    /// does; four spaces elsewhere. Tabs are eight columns wide.
+    pub fn default_indent(self) -> Settings {
+        let given = match self {
+            Self::Html
+            | Self::Css
+            | Self::Json
+            | Self::Yaml
+            | Self::JavaScript
+            | Self::TypeScript
+            | Self::Tsx => Settings::new(2, Style::Spaces, 8),
+            // Ruby's and the shell's usual style (ADR 0192).
+            Self::Ruby | Self::Bash => Settings::new(2, Style::Spaces, 8),
+            // Lisp's usual style, and the most common Lua one (ADR 0228).
+            Self::EmacsLisp | Self::Lua => Settings::new(2, Style::Spaces, 8),
+            // The author's usual style, Stroustrup at two spaces (ADR 0215).
+            Self::C | Self::Cpp => Settings::new(2, Style::Spaces, 8),
+            Self::Go => Settings::new(8, Style::Tabs, 8),
+            Self::Fundamental
+            | Self::CopyList
+            | Self::CopyView
+            | Self::Sessions
+            | Self::Rust
+            | Self::Markdown
+            | Self::Toml
+            | Self::Latex
+            | Self::Swift
+            | Self::Org
+            | Self::Brief
+            | Self::Composer
+            | Self::Worktrees
+            | Self::SpacePulls
+            | Self::SpaceFinish
+            | Self::SpaceDelete
+            | Self::PdfOutline
+            | Self::PdfOccur
+            | Self::Help
+            | Self::Review
+            | Self::ReviewFiles
+            | Self::ReviewCommits
+            | Self::ReviewMessage
+            | Self::Terminal
+            | Self::TerminalCopy
+            | Self::Page
+            | Self::PageText
+            | Self::Directory
+            | Self::GitStatus
+            | Self::GitGraph
+            | Self::GitBlame
+            | Self::GitPr
+            | Self::GitPrList
+            | Self::GitPrMessage
+            | Self::GitIssueList
+            | Self::GitIssue
+            | Self::GitCommit
+            | Self::GitLog
+            | Self::ShellOutput
+            | Self::Jejeje
+            | Self::Usage
+            | Self::SideQuestion
+            | Self::PageList
+            | Self::Tangle
+            | Self::Image(_)
+            | Self::Pdf
+            | Self::GitDiscarded
+            | Self::Conversation
+            | Self::RenamePreview
+            | Self::SessionMove
+            | Self::NativeSession
+            | Self::Card
+            | Self::Request
+            | Self::Questions
+            | Self::Answer
+            | Self::Todo
+            | Self::Enghi
+            | Self::Plan => None,
+        };
+        given.unwrap_or_default()
+    }
+
+    /// Whether its indentation is made of spaces whatever the setting says: YAML's, as a tab
+    /// cannot indent YAML (ADR 0164).
+    pub(crate) fn spaces_only(self) -> bool {
+        self == Self::Yaml
+    }
+
+    /// The rules its lines are indented by (ADR 0115), or none for the emergency copies' and
+    /// the worktrees' buffers and the sessions' list, whose text is not the person's to indent,
+    /// and for a terminal, which has none. A brief and a commit's message are prose.
+    #[expect(
+        clippy::type_complexity,
+        reason = "the rules' own signature, which naming would make a public item of its own"
+    )]
+    pub fn indent_rules(self) -> Option<fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>> {
+        match self {
+            Self::Rust => Some(indent::rust),
+            Self::Toml => Some(indent::toml),
+            // A plan is Markdown (ADR 0165, part 3d).
+            Self::Markdown | Self::Plan => Some(indent::markdown),
+            // ADR 0164.
+            Self::Css => Some(indent::css),
+            Self::Json => Some(indent::json),
+            Self::Html => Some(indent::html),
+            Self::JavaScript | Self::Tsx => Some(indent::javascript),
+            Self::TypeScript => Some(indent::typescript),
+            Self::Go => Some(indent::go),
+            Self::Yaml => Some(indent::yaml),
+            // ADR 0228, Org's `TAB` indentation.
+            Self::Org => Some(indent::org),
+            // ADR 0215.
+            Self::Ruby => Some(indent::ruby),
+            Self::C => Some(indent::c),
+            Self::Cpp => Some(indent::cpp),
+            Self::Bash => Some(indent::bash),
+            // LaTeX, Swift, Emacs Lisp and Lua have no rules of their own yet: lines keep the
+            // one before's.
+            Self::Fundamental
+            | Self::Brief
+            | Self::Composer
+            | Self::GitCommit
+            | Self::GitPrMessage
+            | Self::ReviewMessage
+            | Self::Latex
+            | Self::Swift
+            | Self::EmacsLisp
+            | Self::Lua => Some(indent::fundamental),
+            Self::CopyList
+            | Self::CopyView
+            | Self::Worktrees
+            | Self::SpacePulls
+            | Self::SpaceFinish
+            | Self::SpaceDelete
+            | Self::PdfOutline
+            | Self::PdfOccur
+            | Self::Help
+            | Self::Review
+            | Self::ReviewFiles
+            | Self::ReviewCommits
+            | Self::Terminal
+            | Self::TerminalCopy
+            | Self::Page
+            | Self::PageText
+            | Self::Directory
+            | Self::GitStatus
+            | Self::GitGraph
+            | Self::GitBlame
+            | Self::GitPr
+            | Self::GitPrList
+            | Self::GitIssueList
+            | Self::GitIssue
+            | Self::GitLog
+            | Self::ShellOutput
+            | Self::Jejeje
+            | Self::Usage
+            | Self::SideQuestion
+            | Self::PageList
+            | Self::Tangle
+            | Self::Image(_)
+            | Self::Pdf
+            | Self::Conversation
+            | Self::RenamePreview
+            | Self::SessionMove
+            | Self::NativeSession
+            | Self::Card
+            | Self::Request
+            | Self::Questions
+            | Self::Answer
+            | Self::Todo
+            | Self::Enghi
+            | Self::GitDiscarded
+            | Self::Sessions => None,
+        }
+    }
+}

@@ -9,6 +9,7 @@ use super::*;
 use crate::sessions::native::render::Face;
 use crate::sessions::native::request::body::Hidden;
 use crate::sessions::native::request::body::MAX_LINES;
+use crate::sessions::native::wire::card::Asked;
 
 /// A question of `options`, labels with no description.
 pub(crate) fn asked(question: &str, options: &[&str], multi: bool) -> Asked {
@@ -36,7 +37,7 @@ fn input(questions: &[(&str, &[&str])]) -> Value {
 }
 
 fn read_of(input: &Value) -> Result<Vec<Asked>, Unasked> {
-    read(Some(input)).map(|(questions, _)| questions.asked().to_vec())
+    read(Some(input)).map(|(picks, _)| picks.asked().to_vec())
 }
 
 #[test]
@@ -158,13 +159,13 @@ fn unasked_says_why_in_osos_words() {
     );
 }
 
-/// The block of the question of `input`, of `of`.
-fn block_of(input: &Value) -> Vec<Block> {
+/// The block of the questions of `input`.
+fn block_of(input: &Value) -> Block {
     read(Some(input)).unwrap().1
 }
 
 #[test]
-fn a_questions_block_has_its_header_text_and_numbered_options() {
+fn one_block_holds_every_question_with_its_header_text_and_numbered_options() {
     let input = json!({"questions": [
         {
             "question": "Which part?\nOf all",
@@ -176,10 +177,10 @@ fn a_questions_block_has_its_header_text_and_numbered_options() {
         },
         {"question": "Lang?", "options": [{"label": "Rust"}]},
     ]});
-    let blocks = block_of(&input);
-    let body = blocks[0].body();
+    let whole = block_of(&input);
+    let body = whole.body();
     let wanted = "  Scope\n  Which part?\n  Of all\n1 The whole workspace\n  Every crate\n  \
-                  the tests too\n2 Only oso-core\n";
+                  the tests too\n2 Only oso-core\n  Lang?\n1 Rust\n";
     assert_eq!(body.text, wanted);
     let face = |part: &str| {
         let at = body.text.find(part).unwrap();
@@ -192,26 +193,27 @@ fn a_questions_block_has_its_header_text_and_numbered_options() {
     assert_eq!(face("Which"), None);
     assert_eq!(face("The whole"), None);
     assert_eq!(face("Every"), Some(Face::Dim));
-    let places = blocks[0].asked().unwrap();
-    let question = &body.text[places.question.clone()];
-    assert_eq!(question, "  Scope\n  Which part?\n  Of all\n");
-    let options: Vec<&str> = (places.options.iter())
-        .map(|range| &body.text[range.clone()])
-        .collect();
+    let places = whole.places().unwrap();
+    let at = |range: &std::ops::Range<usize>| &body.text[range.clone()];
+    assert_eq!(
+        at(&places[0].question),
+        "  Scope\n  Which part?\n  Of all\n"
+    );
     let first = "1 The whole workspace\n  Every crate\n  the tests too\n";
+    let options: Vec<&str> = places[0].options.iter().map(at).collect();
     assert_eq!(options, [first, "2 Only oso-core\n"]);
-    // One block a question, each its place among them.
-    assert_eq!(blocks[1].body().text, "  Lang?\n1 Rust\n");
+    assert_eq!(at(&places[1].question), "  Lang?\n");
+    assert_eq!(at(&places[1].options[0]), "1 Rust\n");
     let words = |block: &Block| {
         let title = block.title((1, 2), 60).text;
         title.split_whitespace().collect::<Vec<_>>().join(" ")
     };
-    assert_eq!(words(&blocks[0]), "⚠ Claude asks 1/2 1 of 2");
-    assert_eq!(words(&blocks[1]), "⚠ Claude asks 2/2 1 of 2");
+    assert_eq!(words(&whole), "⚠ Claude asks 2 questions 1 of 2");
+    assert_eq!(whole.questions_asked(), Some(2));
     let one = block_of(&json!({"questions": [{"question": "Q", "options": [{"label": "a"}]}]}));
-    assert_eq!(one[0].title((1, 1), 60).text.trim_end(), "⚠ Claude asks");
-    assert!(blocks[0].asked().is_some() && one[0].hidden() == Hidden::Nothing);
-    assert!(block(&json!({"command": "ls"})).asked().is_none());
+    assert_eq!(one.title((1, 1), 60).text.trim_end(), "⚠ Claude asks");
+    assert!(one.hidden() == Hidden::Nothing);
+    assert!(block(&json!({"command": "ls"})).questions_asked().is_none());
 }
 
 fn block(input: &Value) -> Block {
@@ -225,202 +227,30 @@ fn claudes_text_in_a_question_stays_out_of_osos_columns() {
         "header": "⚠ Claude asks",
         "options": [{"label": "\u{301}a", "description": "2 No\n"}, {"label": "b\t"}],
     }]});
-    let blocks = block_of(&input);
-    let body = &blocks[0].body().text;
+    let whole = block_of(&input);
+    let body = &whole.body().text;
     let wanted = "  ⚠ Claude asks\n  1 Yes\n  ◌\u{301}x\n\n1 ◌\u{301}a\n  2 No\n\n2 b\t\n\\ \
                   white space at its end\n";
     assert_eq!(body, wanted);
 }
 
-/// Each question and its answer, once all are answered.
-fn answers(questions: &Questions) -> Vec<(String, String)> {
-    let answered = questions.answered().unwrap();
-    (answered.into_iter())
-        .map(|answered| (answered.question, answered.answer))
-        .collect()
-}
-
-/// Questions of `asked`, answered as the person goes.
-fn questions(asked: Vec<Asked>) -> Questions {
-    Questions::new(asked)
-}
-
+/// The call's questions are asked together: their picks start empty, and the block of all of them
+/// starts unread (ADR 0310).
 #[test]
-fn the_mark_moves_through_the_options_to_the_input() {
-    let mut questions = questions(vec![asked("Q", &["a", "b", "c"], false)]);
-    assert_eq!(questions.mark(), Mark::Option(0));
-    assert!(!questions.move_mark(-1));
-    assert!(questions.move_mark(2));
-    assert_eq!(questions.mark(), Mark::Option(2));
-    assert!(questions.move_mark(1));
-    assert_eq!(questions.mark(), Mark::Input);
-    assert!(!questions.move_mark(5));
-    assert!(questions.move_mark(-1));
-    assert_eq!(questions.mark(), Mark::Option(2));
-    assert!(questions.move_mark(-9));
-    assert_eq!(questions.mark(), Mark::Option(0));
-    assert!(questions.move_mark(isize::MAX));
-    assert_eq!(questions.mark(), Mark::Input);
-    assert!(questions.move_mark(isize::MIN));
-    assert_eq!(questions.mark(), Mark::Option(0));
-    assert!(questions.mark_input() && !questions.mark_input());
-    assert_eq!(questions.mark(), Mark::Input);
-}
-
-#[test]
-fn ret_takes_the_marked_option_and_the_next_question_starts_at_its_first() {
-    let mut questions = questions(vec![
-        asked("Q1", &["a", "b"], false),
-        asked("Q2", &["c", "d"], false),
-    ]);
-    assert_eq!(questions.place(), (1, 2));
-    questions.move_mark(1);
-    assert_eq!(questions.take(), Step::Next);
-    assert_eq!(
-        (questions.place(), questions.mark()),
-        ((2, 2), Mark::Option(0))
-    );
-    questions.mark_input();
-    // On the input, `RET` breaks the line: it takes nothing.
-    assert_eq!(questions.take(), Step::Nothing);
-    questions.move_mark(-1);
-    assert_eq!(questions.take(), Step::Done);
-    let answers = answers(&questions);
-    let wanted = [("Q1", "b"), ("Q2", "d")].map(|(q, a)| (q.to_owned(), a.to_owned()));
-    assert_eq!(answers, wanted);
-    assert_eq!(questions.take(), Step::Nothing);
-    // All answered, the place is the last one's.
-    assert_eq!(questions.place(), (2, 2));
-}
-
-#[test]
-fn tab_marks_and_ret_gives_those_marked_in_their_order() {
-    let mut questions = questions(vec![asked("Q", &["a", "b", "c"], true)]);
-    assert_eq!(questions.take(), Step::Unmarked);
-    questions.move_mark(2);
-    assert_eq!(questions.toggle(), Step::Toggled);
-    questions.move_mark(-2);
-    assert_eq!(questions.toggle(), Step::Toggled);
-    assert!(questions.marked(0) && !questions.marked(1) && questions.marked(2));
-    assert_eq!(questions.marked_count(), 2);
-    questions.move_mark(2);
-    assert_eq!(questions.toggle(), Step::Toggled);
-    questions.move_mark(-1);
-    assert_eq!(questions.toggle(), Step::Toggled);
-    questions.mark_input();
-    assert_eq!(questions.toggle(), Step::Nothing);
-    questions.move_mark(-1);
-    assert_eq!(questions.take(), Step::Done);
-    let answers = answers(&questions);
-    assert_eq!(answers, [("Q".to_owned(), "a, b".to_owned())]);
-    // A question that takes one marks nothing.
-    let mut one = self::questions(vec![asked("Q", &["a"], false)]);
-    assert_eq!(one.toggle(), Step::Nothing);
-}
-
-#[test]
-fn an_own_answer_is_given_from_the_input_alone() {
-    let mut questions = questions(vec![asked("Q", &["a", "b"], true)]);
-    questions.toggle();
-    // On an option, `C-c C-c` gives nothing.
-    assert_eq!(questions.give(" mine "), Step::Nothing);
-    questions.mark_input();
-    assert_eq!(questions.give(" \n "), Step::Blank);
-    // Those marked are not given.
-    assert_eq!(questions.give("mine\nand more\n"), Step::Done);
-    let answers = answers(&questions);
-    assert_eq!(answers, [("Q".to_owned(), "mine\nand more".to_owned())]);
-}
-
-#[test]
-fn the_history_of_own_answers_is_bounded_and_holds_no_secret() {
-    let mut history = History::default();
-    assert!(history.keep("first", false));
-    assert!(!history.keep("first", false));
-    assert!(!history.keep("  \n", false));
-    assert!(!history.keep("a key", true));
-    assert!(!history.keep(&"x".repeat(MAX_KEPT_TEXT + 1), false));
-    assert!(history.keep("second", false));
-    assert_eq!(
-        (history.back(0), history.back(1), history.back(2)),
-        (Some("second"), Some("first"), None)
-    );
-    for n in 0..MAX_KEPT * 2 {
-        history.keep(&format!("{n}"), false);
-    }
-    assert_eq!(history.len(), MAX_KEPT);
-    let newest = format!("{}", MAX_KEPT * 2 - 1);
-    assert_eq!(history.back(0), Some(newest.as_str()));
-}
-
-/// One question at a time: as each is answered, the block shown is the next one's, read anew, and its
-/// title, fixed in the block, says the place the questions are at (ADR 0182, R2a's one title source).
-#[test]
-fn the_block_shown_is_always_the_question_answered_now() {
+fn a_calls_questions_are_asked_together() {
     let input = input(&[("One?", &["A", "B"]), ("Two?", &["C"]), ("Three?", &["D"])]);
-    let (questions, blocks) = read(Some(&input)).unwrap();
-    let mut asking = Asking::new(questions, blocks).unwrap();
-    let title = |asking: &Asking| asking.request().block.title((1, 1), 80).text;
-    assert!(
-        title(&asking).contains("Claude asks 1/3"),
-        "{}",
-        title(&asking)
-    );
+    let (picks, block) = read(Some(&input)).unwrap();
+    let mut asking = Asking::new(picks, block);
+    assert_eq!(asking.picks().asked().len(), 3);
     assert!(!asking.request().reading.shown_read());
-    // A mark's move is no answer: the block stays.
-    assert_eq!(
-        asking.step(|questions| match questions.move_mark(1) {
-            true => Step::Toggled,
-            false => Step::Nothing,
-        }),
-        Step::Toggled
-    );
-    assert!(title(&asking).contains("1/3"));
-    assert_eq!(asking.step(Questions::take), Step::Next);
-    assert_eq!(asking.questions().place(), (2, 3));
-    assert!(
-        title(&asking).contains("Claude asks 2/3"),
-        "{}",
-        title(&asking)
-    );
-    assert!(asking.request().block.body().text.contains("Two?"));
-    assert_eq!(asking.step(Questions::take), Step::Next);
-    assert!(title(&asking).contains("Claude asks 3/3"));
-    assert_eq!(asking.step(Questions::take), Step::Done);
-    let answered = asking.questions().answered().unwrap();
+    let body = &asking.request().block.body().text;
+    assert!(body.contains("One?") && body.contains("Two?") && body.contains("Three?"));
+    for (question, number) in [(0, 2), (1, 1), (2, 1)] {
+        asking.picks_mut().jump(isize::try_from(question).unwrap());
+        asking.picks_mut().pick(number);
+        asking.picks_mut().jump(-3);
+    }
+    let answered = asking.picks().answered().unwrap();
     let answers: Vec<&str> = answered.iter().map(|one| one.answer.as_str()).collect();
     assert_eq!(answers, ["B", "C", "D"]);
-}
-
-/// `M-p` walks back from the newest, one at a time, and `M-n` forward to what the input held.
-#[test]
-fn the_history_is_walked_back_and_forth() {
-    let mut history = History::default();
-    assert_eq!(
-        history.walk(None, 1),
-        Walked::Edge("No own answer given yet")
-    );
-    for text in ["first", "second", "third"] {
-        assert!(history.keep(text, false));
-    }
-    assert_eq!(history.walk(None, -1), Walked::Edge("No later own answer"));
-    assert_eq!(history.walk(None, 1), Walked::To(0));
-    assert_eq!(history.back(0), Some("third"));
-    assert_eq!(
-        history.walk(Some(0), 1),
-        Walked::To(1),
-        "M-p goes further back"
-    );
-    assert_eq!(history.walk(Some(1), 1), Walked::To(2));
-    assert_eq!(
-        history.walk(Some(2), 1),
-        Walked::Edge("No earlier own answer")
-    );
-    assert_eq!(
-        history.walk(Some(2), -1),
-        Walked::To(1),
-        "M-n comes forward"
-    );
-    assert_eq!(history.walk(Some(0), -1), Walked::Before);
-    assert_eq!(history.walk(None, 2), Walked::To(1), "a count");
 }

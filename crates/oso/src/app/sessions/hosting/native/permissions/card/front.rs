@@ -72,7 +72,7 @@ fn session_at(natives: &NativeSessions, window: &Window) -> Option<SessionKey> {
             || native.composing.buffer == Some(shown)
             || native.card == Some(shown)
             || native.line == Some(shown)
-            || native.answer == Some(shown)
+            || native.questions == Some(shown)
             // A call's whole input, as its line shows it, in the transcript's place.
             || native.result == Some(shown);
         here.then_some(*key)

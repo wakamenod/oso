@@ -90,6 +90,13 @@ fn a_jump_goes_to_a_questions_first_option() {
     // Forward from Send goes nowhere.
     picks.move_spot(100);
     assert!(!picks.jump(1));
+    // Straight to a question, as a send refused for it shows it.
+    assert!(picks.go_to(1));
+    assert_eq!(picks.spot(), option(1, 0));
+    assert!(!picks.go_to(1) && !picks.go_to(2));
+    // A press on a row puts it there, on no spot that is not the float's.
+    assert!(picks.mark(option(0, 1)) && picks.spot() == option(0, 1));
+    assert!(!picks.mark(option(0, 1)) && !picks.mark(option(0, 9)));
 }
 
 #[test]

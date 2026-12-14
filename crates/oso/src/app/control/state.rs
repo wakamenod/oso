@@ -69,8 +69,9 @@ impl App {
             let natives = &self.hosting.natives;
             state["footer"] = json!(crate::app::draw::footer_said(&self.editor, natives));
         }
-        // A call that waits (ADR 0182).
+        // A call that waits (ADR 0182), and whether a call's questions' float sends (ADR 0310).
         state["request"] = json!(self.request_state());
+        state["card"]["takes_send"] = state["request"]["takes_send"].clone();
         // The menu open, as the channel's state names it (ADR 0117).
         state["menu"] = json!(self.dispatcher.menu_name());
         // Each terminal, for end-to-end flows (ADR 0120). The dev socket trusts the same user

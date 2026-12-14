@@ -300,8 +300,9 @@ fn docked_refusal(editor: &Editor, reach: Reach) -> Option<&'static str> {
     }
     match editor.current().1.mode() {
         Mode::Plan => return Some(PLAN_REFUSED),
-        // A question's answer input is the person's to write, and its choices theirs to read.
-        Mode::Answer => return Some(CARD_REFUSED),
+        // A question's answer input is the person's to write, and its choices theirs to read; a
+        // call's questions' float theirs to pick in and send (ADR 0310).
+        Mode::Answer | Mode::Questions => return Some(CARD_REFUSED),
         _ => {}
     }
     match editor.tiled().0.docked()? {
@@ -507,6 +508,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Card
         | Mode::Request
         | Mode::Answer
+        | Mode::Questions
         | Mode::Plan
         | Mode::Enghi
         | Mode::Sessions => true,
@@ -705,6 +707,43 @@ mod tests {
         let text = editor.buffer(answer).unwrap().text().to_string();
         assert_eq!(text, "my own", "nothing typed");
         assert!(super::has_own_keys(Mode::Answer));
+    }
+
+    /// A call's questions' float (ADR 0310) takes no command of an agent's, a look included: its
+    /// picks are the person's, and a mark or a scroll moved there would steer what they send.
+    #[test]
+    fn no_command_of_an_agents_runs_while_a_questions_float_is_selected() {
+        use oso_core::buffer::Mode;
+        use oso_core::frame::{Bound, FloatPlace, Percent};
+        let (mut dispatcher, mut editor) = (Dispatcher::new(), editor(""));
+        let host = editor.add_native_session_buffer("*claude: s*");
+        editor.show(host);
+        let float = editor.add_internal_buffer("*questions: s*", Mode::Questions);
+        editor.set_internal_text(float, " Which?\n› ○ 1 A\n");
+        let bound = Bound {
+            max: 40,
+            share: Percent::new(100),
+            least: 1,
+        };
+        let place = FloatPlace::Centred {
+            columns: bound,
+            rows: bound,
+        };
+        editor.open_request_float(float, place).unwrap();
+        assert_eq!(editor.window().buffer(), float);
+        for (name, given, reach) in [
+            ("forward-char", Given::Nothing, Reach::Look),
+            ("set-mark-command", Given::Nothing, Reach::Look),
+            ("insert", Given::Text("y"), Reach::Change),
+        ] {
+            let why = refusal(&mut dispatcher, &mut editor, name, given, reach);
+            assert!(
+                why.contains("the person's to read and answer"),
+                "{name}: {why}"
+            );
+        }
+        assert_eq!(editor.window().buffer(), float, "it is still selected");
+        assert!(super::has_own_keys(Mode::Questions));
     }
 
     /// A plan's edit (ADR 0165, part 3d) takes no command of an agent's, a look included, as

@@ -1,0 +1,361 @@
+//! A call's questions' float in the app (ADR 0310, ADR 0315): `*questions: NAME*`, a buffer float
+//! over the session's window, in a request's anchor. This opens it, writes it as the picks change,
+//! notes what of it was read, and hides and closes it. Its text is
+//! `sessions::native::request::float`'s; its keys are `picking`'s.
+//!
+//! Must not depend on: key presses or how a frame is drawn; the float's commands ask, and this and
+//! `picking` carry out.
+//!
+//! - It opens only as the person goes to the questions, by `C-c C-j` or a key of their line: never
+//!   by itself as they come.
+//! - Its buffer is internal, read-only, withheld from agents, and does not wrap: its rows are the
+//!   float's text's, written at the float's width, which is fixed as it opens.
+//! - A question is read once each of its rows was in the float's view, oso's window in front.
+//! - Hidden, by `q` or `C-g`, it keeps the picks; the request going closes it.
+
+use std::time::Instant;
+
+use oso_core::buffer::{BufferId, Mode};
+use oso_core::frame::{Bound, FloatPlace, Percent};
+use oso_core::syntax::Highlights;
+use oso_core::window::DockSlot;
+
+use super::runs;
+use crate::app::App;
+use crate::app::sessions::hosting::native::carrier::carrier;
+use crate::sessions::native::request::float::{Float, Says, float};
+use crate::sessions::worker::SessionKey;
+
+/// The most columns of the float's text, its padding aside: 80 in all (ADR 0310).
+const COLUMNS: usize = 78;
+
+/// A call's questions' float, as the app holds it while the questions wait.
+#[derive(Debug, Default)]
+pub(super) struct Floated {
+    /// When it last came to show: a digit picks nothing for the quiet wait after.
+    pub(super) opened: Option<Instant>,
+    /// When the picks last changed: the send waits the quiet wait after.
+    pub(super) changed: Option<Instant>,
+    /// Each question was read: its rows were all in view.
+    read: Vec<bool>,
+    /// Each of its rows, as written now, was in view.
+    seen: Vec<bool>,
+    /// What it was written for and as: what it says, its width, and its rows.
+    drawn: Option<(Says, usize, Float)>,
+}
+
+impl Floated {
+    /// Whether every one of `count` questions was read.
+    pub(super) fn all_read(&self, count: usize) -> bool {
+        (0..count).all(|question| self.read(question))
+    }
+
+    /// The first of `count` questions not read yet.
+    pub(super) fn unread(&self, count: usize) -> Option<usize> {
+        (0..count).find(|&question| !self.read(question))
+    }
+
+    /// Whether `question` was read.
+    pub(super) fn read(&self, question: usize) -> bool {
+        self.read.get(question).copied().unwrap_or(false)
+    }
+
+    /// The float as written last.
+    pub(super) fn drawn(&self) -> Option<&Float> {
+        self.drawn.as_ref().map(|(_, _, float)| float)
+    }
+
+    /// The float was written as `written`, for `says` at `width`: what was seen of it is forgotten
+    /// if its rows are not as many as before.
+    pub(super) fn wrote(&mut self, says: Says, width: usize, written: Float) {
+        if (self.drawn()).is_none_or(|before| before.rows.len() != written.rows.len()) {
+            self.seen = vec![false; written.rows.len()];
+        }
+        self.drawn = Some((says, width, written));
+    }
+
+    /// Rows `top..top + rows` of the float as written last are in view, oso's window in front: each
+    /// of `count` questions all of whose rows have been in view is read. Whether one came to be.
+    pub(super) fn look(&mut self, top: usize, rows: usize, count: usize) -> bool {
+        let end = (top + rows).min(self.seen.len());
+        for seen in self.seen.get_mut(top..end).into_iter().flatten() {
+            *seen = true;
+        }
+        self.read.resize(count, false);
+        let mut came = false;
+        for question in 0..count {
+            let rows = self.drawn().map(|drawn| drawn.rows_of(question));
+            let seen = rows.is_some_and(|rows| {
+                !rows.is_empty()
+                    && (self.seen.get(rows)).is_some_and(|rows| rows.iter().all(|s| *s))
+            });
+            if seen && !self.read[question] {
+                self.read[question] = true;
+                came = true;
+            }
+        }
+        came
+    }
+
+    /// The picks changed at `now`: the float is written again, and the send waits.
+    pub(super) fn changed(&mut self, now: Instant) {
+        self.changed = Some(now);
+        self.drawn = None;
+    }
+}
+
+/// Where the float goes, `rows` rows of text tall at most.
+fn place(rows: usize) -> FloatPlace {
+    FloatPlace::Centred {
+        columns: Bound {
+            max: COLUMNS,
+            share: Percent::new(100),
+            least: 1,
+        },
+        rows: Bound {
+            max: rows.max(1),
+            share: Percent::new(100),
+            least: 1,
+        },
+    }
+}
+
+/// The byte where row `row` of `text` starts, its end past its last.
+fn row_start(text: &str, row: usize) -> usize {
+    (text.split_inclusive('\n').take(row)).map(str::len).sum()
+}
+
+impl App {
+    /// Session `key`'s questions' float's buffer, made the first time.
+    fn questions_buffer(&mut self, key: SessionKey) -> Option<BufferId> {
+        let native = self.hosting.natives.map.get(&key)?;
+        if let Some(id) = native
+            .questions
+            .filter(|&id| self.editor.buffer(id).is_some())
+        {
+            return Some(id);
+        }
+        let name = self.hosting.table.get(key).map_or("", |s| s.name.as_str());
+        let id = self
+            .editor
+            .add_internal_buffer(format!("*questions: {name}*"), Mode::Questions);
+        if let Some(buffer) = self.editor.buffer_mut(id) {
+            buffer.withhold_from_agents();
+        }
+        self.editor.set_wraps(id, false);
+        self.hosting.natives.map.get_mut(&key)?.questions = Some(id);
+        Some(id)
+    }
+
+    /// The session whose questions' float's buffer `buffer` is.
+    pub(in crate::app::sessions::hosting::native) fn questions_session(
+        &self,
+        buffer: BufferId,
+    ) -> Option<SessionKey> {
+        (self.hosting.natives.map.iter())
+            .find_map(|(key, native)| (native.questions == Some(buffer)).then_some(*key))
+    }
+
+    /// Whether session `key`'s questions' float shows, and so takes the keys.
+    pub(in crate::app::sessions::hosting::native) fn questions_shown(
+        &self,
+        key: SessionKey,
+    ) -> bool {
+        let questions = self.hosting.natives.map.get(&key).and_then(|n| n.questions);
+        questions.is_some_and(|id| self.editor.buffer_float() == Some(id))
+            && self.editor.buffer_float_layout().is_some()
+    }
+
+    /// `C-c C-j` to session `key`'s questions: their float opens over the session's window, or
+    /// shows again as it was. Whether it shows.
+    pub(super) fn open_questions(&mut self, key: SessionKey) -> bool {
+        if !self.asks_question(key) {
+            return false;
+        }
+        if self.questions_shown(key) {
+            return true;
+        }
+        let Some(transcript) = self.hosting.natives.map.get(&key).map(|n| n.buffer) else {
+            return false;
+        };
+        // The window it is about is the one beneath it, whose anchor it takes.
+        if let Some((window, _)) = carrier(&self.editor, transcript, DockSlot::Card) {
+            self.editor.select_window(window);
+        }
+        let Some(buffer) = self.questions_buffer(key) else {
+            return false;
+        };
+        // Its width is known once it is open; then it is as tall as its rows, as there is room.
+        if let Err(why) = self.editor.open_request_float(buffer, place(1)) {
+            self.editor.message(why.to_string());
+            return false;
+        }
+        let rows = self.write_questions(key, true).unwrap_or(1);
+        if let Err(why) = self.editor.open_request_float(buffer, place(rows)) {
+            self.editor.message(why.to_string());
+            return false;
+        }
+        if let Some(floated) = self.hosting.natives.permissions.requests.floated(key) {
+            floated.opened = Some(Instant::now());
+            floated.drawn = None;
+        }
+        self.draw_questions(key);
+        self.note_current_card();
+        self.request_redraw();
+        true
+    }
+
+    /// Writes session `key`'s questions' float, if it shows and says another thing than as written
+    /// last, and puts its cursor on the mark's row if `to_mark`. Its rows, if it shows.
+    fn write_questions(&mut self, key: SessionKey, to_mark: bool) -> Option<usize> {
+        let width = self.editor.buffer_float_layout()?.inner.columns;
+        let buffer = self.hosting.natives.map.get(&key)?.questions?;
+        let permissions = &mut self.hosting.natives.permissions;
+        let asking = permissions.asks.shown(key)?.asking()?;
+        let floated = permissions.requests.floated(key)?;
+        let count = asking.picks().asked().len();
+        let says = Says {
+            unread: !floated.all_read(count),
+        };
+        let same = (floated.drawn.as_ref()).is_some_and(|(s, w, _)| (*s, *w) == (says, width));
+        if !same {
+            let written = float(asking.picks(), says, width);
+            let shown = &written.shown;
+            self.editor.set_internal_text(buffer, &shown.text);
+            let mut highlights = Highlights::new(shown.text.len());
+            highlights.replace(0..shown.text.len(), runs(shown));
+            let _ = self.editor.set_internal_highlights(buffer, highlights);
+            let floated = self.hosting.natives.permissions.requests.floated(key)?;
+            floated.wrote(says, width, written);
+            self.request_redraw();
+        }
+        let permissions = &self.hosting.natives.permissions;
+        let spot = permissions.asks.shown(key)?.asking()?.picks().spot();
+        let (_, _, drawn) = permissions
+            .requests
+            .of(key)?
+            .floated
+            .as_ref()?
+            .drawn
+            .as_ref()?;
+        let rows = drawn.rows.len();
+        let at = row_start(&drawn.shown.text, drawn.row_of(spot)?);
+        // Its cursor is on the mark's row, which it follows.
+        if to_mark && self.editor.window().buffer() == buffer {
+            let (window, _) = self.editor.current_mut();
+            window.selections.keep_primary();
+            window.selections.move_primary(at);
+            self.editor.follow_cursor();
+        }
+        Some(rows)
+    }
+
+    /// Writes session `key`'s questions' float again, if it shows, its cursor on the mark's row, as
+    /// a key moved the mark or changed the picks; and notes what of it is in view.
+    pub(super) fn draw_questions(&mut self, key: SessionKey) {
+        if !self.questions_shown(key) {
+            return;
+        }
+        self.write_questions(key, true);
+        if self.look_at_questions(key) {
+            self.write_questions(key, true);
+        }
+    }
+
+    /// After each event: the mark of session `key`'s questions' float goes to the row point is on,
+    /// as a press put it there, if that row is one the mark goes to; the float is written again if
+    /// it says another thing, point left where it is, and what of it is in view is noted.
+    pub(super) fn sync_questions_float(&mut self, key: SessionKey) {
+        if !self.questions_shown(key) {
+            return;
+        }
+        let window = self.editor.window();
+        let shown = self.editor.shown(window);
+        let row = shown
+            .text()
+            .offset_to_point(window.selections.primary().cursor)
+            .row;
+        let waiting = self.hosting.natives.permissions.requests.of(key);
+        let drawn = waiting
+            .and_then(|w| w.floated.as_ref())
+            .and_then(|f| f.drawn());
+        if let Some(spot) = drawn.and_then(|drawn| drawn.spot_at(row))
+            && self.picks_mut(key).is_some_and(|picks| picks.mark(spot))
+        {
+            if let Some(floated) = self.hosting.natives.permissions.requests.floated(key) {
+                floated.drawn = None;
+            }
+            self.show_marked(key);
+        }
+        self.write_questions(key, false);
+        if self.look_at_questions(key) {
+            self.write_questions(key, false);
+        }
+    }
+
+    /// The rows of session `key`'s questions' float in view are seen, while oso's window is in
+    /// front: each question whose rows all were is read. Whether one came to be read.
+    fn look_at_questions(&mut self, key: SessionKey) -> bool {
+        if !self.questions_shown(key) || self.window_seen_since().is_none() {
+            return false;
+        }
+        let Some(rows) = self.editor.buffer_float_layout().map(|l| l.inner.rows) else {
+            return false;
+        };
+        let window = self.editor.window();
+        let top = window.top_row(&self.editor.shown(window).display());
+        let count = (self.hosting.natives.permissions.asks.shown(key))
+            .and_then(|ask| Some(ask.asking()?.picks().asked().len()))
+            .unwrap_or(0);
+        let Some(floated) = self.hosting.natives.permissions.requests.floated(key) else {
+            return false;
+        };
+        let came = floated.look(top, rows, count);
+        // Its Send row says so: it is written again.
+        if came {
+            floated.drawn = None;
+        }
+        came
+    }
+
+    /// `q` or `C-g` in session `key`'s questions' float: it hides, the picks kept, and point is
+    /// in the window beneath it. `C-c C-j` shows it again.
+    pub(super) fn hide_questions(&mut self, key: SessionKey) {
+        let questions = self.hosting.natives.map.get(&key).and_then(|n| n.questions);
+        if questions.is_some_and(|id| self.editor.buffer_float() == Some(id)) {
+            self.editor.close_buffer_float();
+        }
+        self.note_current_card();
+        self.request_redraw();
+    }
+
+    /// Session `key`'s questions went: their float closes, and its buffer is emptied.
+    pub(super) fn close_questions(&mut self, key: SessionKey) {
+        let Some(id) = self.hosting.natives.map.get(&key).and_then(|n| n.questions) else {
+            return;
+        };
+        if self.editor.buffer_float() == Some(id) {
+            self.editor.close_buffer_float();
+        }
+        self.editor.set_internal_text(id, "");
+    }
+
+    /// Scrolls session `key`'s questions' float by `pages` of its rows, toward its end if more than
+    /// 0: what is below comes in view to be read.
+    pub(super) fn scroll_questions(&mut self, key: SessionKey, pages: isize) {
+        let Some(rows) = self.editor.buffer_float_layout().map(|l| l.inner.rows) else {
+            return;
+        };
+        let rows = isize::try_from(rows)
+            .unwrap_or(isize::MAX)
+            .saturating_mul(pages);
+        if !self.editor.scroll_buffer_float(rows) {
+            self.editor.message("No more rows that way");
+        }
+        // Its cursor stays where the scroll left it, in view, until the mark moves.
+        if self.look_at_questions(key) {
+            self.write_questions(key, false);
+        }
+        self.request_redraw();
+    }
+}

@@ -113,16 +113,18 @@ pub const REQUEST: &[(&str, &str)] = &[
     ("C-g", "native-request-leave"),
 ];
 
-/// The keys of a question's answer input (ADR 0182), above the global ones in it: `C-n` and `C-p`
-/// move the mark, `RET` takes, `TAB` marks, `C-c C-c` gives the input's text, a digit takes the
-/// option it numbers while nothing is typed there (ADR 0315), and a letter is text.
-pub const ANSWER: &[(&str, &str)] = &[
+/// The keys of a call's questions' float (ADR 0310), above the global ones in it: `C-n` and `C-p`
+/// move the mark, `M-n` and `M-p` jump between questions, `RET` and `SPC` take, a digit picks the
+/// option it numbers, `C-c C-c` sends, `C-c C-k` declines, and `q` and `C-g` hide it.
+pub const QUESTIONS: &[(&str, &str)] = &[
     ("C-n", "native-request-next-choice"),
     ("<down>", "native-request-next-choice"),
     ("C-p", "native-request-previous-choice"),
     ("<up>", "native-request-previous-choice"),
+    ("M-n", "native-request-next-question"),
+    ("M-p", "native-request-previous-question"),
     ("RET", "native-request-take"),
-    ("TAB", "native-request-mark"),
+    ("SPC", "native-request-take"),
     ("1", "native-request-pick"),
     ("2", "native-request-pick"),
     ("3", "native-request-pick"),
@@ -133,12 +135,11 @@ pub const ANSWER: &[(&str, &str)] = &[
     ("8", "native-request-pick"),
     ("9", "native-request-pick"),
     ("C-c C-c", "native-request-answer"),
-    ("C-g", "native-request-answer-clear"),
     ("C-c C-k", "native-request-decline"),
-    ("M-p", "native-request-previous-answer"),
-    ("M-n", "native-request-next-answer"),
     ("C-v", "native-request-read-on"),
     ("M-v", "native-request-read-back"),
+    ("q", "native-request-leave"),
+    ("C-g", "native-request-leave"),
     ("C-c C-o", "native-request-leave"),
 ];
 

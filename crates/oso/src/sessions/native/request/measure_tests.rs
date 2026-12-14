@@ -301,57 +301,28 @@ pub(crate) fn asks() -> Vec<(&'static str, Value)> {
 #[ignore = "a timing to read, run by hand in release"]
 #[expect(clippy::disallowed_macros, reason = "the timing is printed to be read")]
 fn what_a_question_costs() {
-    use super::choices::{Says, choices};
+    use super::float::{Says, float};
     use super::questions::read;
     for (what, input) in &asks() {
         let size = input.to_string().len();
         let made = times(|| drop(read(Some(input))));
-        let (mut questions, blocks) = read(Some(input)).unwrap();
-        let body = blocks[0].body();
+        let (mut picks, block) = read(Some(input)).unwrap();
+        let body = block.body();
         eprintln!(
             "{what}: {size} bytes of input, a block of {} bytes and {} lines, read and made in {made}",
             body.text.len(),
             body.text.lines().count()
         );
-        let reading = Reading::new(&blocks[0]);
-        let places = blocks[0].asked().unwrap().clone();
-        eprintln!(
-            "  an option's reading {}",
-            times(|| {
-                std::hint::black_box(
-                    reading.read(places.options[places.options.len() - 1].clone()),
-                );
-            })
-        );
-        let writes = Says {
-            answers: true,
-            text: false,
-        };
-        let sizes = [
-            (20, 6),
-            (62, 6),
-            (100, 6),
-            (100, 14),
-            (200, 14),
-            (300, 14),
-            (400, 14),
-        ];
-        for (width, room) in sizes {
-            let mut top = 0;
+        for width in [20, 62, 80, 100, 200] {
             let mut by = 1;
             let per_key = times(|| {
-                if !questions.move_mark(by) {
+                if !picks.move_spot(by) {
                     by = -by;
                 }
-                top = choices(&questions, writes, top, width, room).top;
+                std::hint::black_box(float(&picks, Says::default(), width));
             });
-            let bytes = choices(&questions, writes, top, width, room)
-                .shown
-                .text
-                .len();
-            eprintln!(
-                "  a key and the choices, {width} cells, {room} rows {per_key}, {bytes} bytes"
-            );
+            let bytes = float(&picks, Says::default(), width).shown.text.len();
+            eprintln!("  a key and the float, {width} cells {per_key}, {bytes} bytes");
         }
     }
 }

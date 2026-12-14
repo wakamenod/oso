@@ -105,28 +105,26 @@ impl App {
     }
 
     /// The buffers of session `key` the person may have open: its terminal or transcript,
-    /// and a native session's composer and answer.
+    /// and a native session's composer.
     fn archived_session_buffers(&self, key: SessionKey) -> Vec<BufferId> {
         let mut buffers: Vec<BufferId> = (self.hosting.table().get(key))
             .and_then(|session| session.buffer)
             .filter(|&buffer| self.editor.buffer(buffer).is_some())
             .into_iter()
             .collect();
-        if let Some(drafts) = self.hosting.natives.draft_buffers(key) {
-            buffers.extend(drafts.into_iter().flatten());
+        if let Some(draft) = self.hosting.natives.draft_buffer(key) {
+            buffers.extend(draft);
         }
         buffers
     }
 
     /// Whether session `key` holds the person's draft: in a terminal's input box, or one
-    /// scrolled back, which may hide it; in a native composer or answer.
+    /// scrolled back, which may hide it; in a native composer.
     pub(in crate::app) fn holds_draft(&self, key: SessionKey) -> bool {
-        if let Some(drafts) = self.hosting.natives.draft_buffers(key) {
-            return drafts
-                .into_iter()
-                .flatten()
-                .filter_map(|id| self.editor.buffer(id))
-                .any(|buffer| !buffer.text().is_empty());
+        if let Some(draft) = self.hosting.natives.draft_buffer(key) {
+            return draft
+                .and_then(|id| self.editor.buffer(id))
+                .is_some_and(|buffer| !buffer.text().is_empty());
         }
         let Some(buffer) = self.hosting.table().get(key).and_then(|s| s.buffer) else {
             return false;

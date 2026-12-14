@@ -159,11 +159,11 @@ impl Editor {
     /// selected window's anchor, its own grid; for the editing area's or the tiled area's, the
     /// top-left window's, which every other window's is right of and below, so that a float
     /// across them stays inside the frame. A tell or card inside the buffer float is on the
-    /// float's grid, a view's. The frame's margin without cards.
+    /// float's grid, that of [`Self::buffer_float_family`]. The frame's margin without cards.
     pub fn float_origin(&self, family: FloatFamily) -> [u32; 2] {
         let family = match family {
             FloatFamily::Tell | FloatFamily::Card if self.buffer_float_layout().is_some() => {
-                FloatFamily::View
+                self.buffer_float_family()
             }
             family => family,
         };
@@ -178,7 +178,7 @@ impl Editor {
     pub fn selected_origin(&self) -> [u32; 2] {
         match (self.prompt_family(), self.buffer_float_layout()) {
             (Some(family), _) => self.float_origin(family),
-            (None, Some(_)) => self.float_origin(FloatFamily::View),
+            (None, Some(_)) => self.float_origin(self.buffer_float_family()),
             (None, None) => {
                 let text = self.tiled_regions().text;
                 self.frame.origin_at(text.row, text.column)
