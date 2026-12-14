@@ -88,9 +88,8 @@ fn played(first: Option<&str>) -> Played {
 }
 
 /// Whether `done` holds within [`PATIENCE`], looked at every 10 ms. The patience is counted in
-/// looks, not by the clock, so that a pause of the whole test process, as on a loaded machine,
-/// is not taken for the stream's own: its threads have their turn after it before the next
-/// look, and a stream that never gets there still fails.
+/// looks, not by the clock, so that a pause of the whole test process is not taken for the
+/// stream's: its threads have their turn after it before the next look.
 fn eventually(done: impl Fn() -> bool) -> bool {
     const EVERY: Duration = Duration::from_millis(10);
     let looks = PATIENCE.as_millis() / EVERY.as_millis();
@@ -350,7 +349,9 @@ fn signals_go_as_frames_and_the_end_comes_with_its_code() {
     assert_eq!(played.stream.pid(), None, "the host reaped it");
 }
 
-/// A connection that ends with no end says one with no status.
+/// A connection that ends with no end says one with no status. The host's end is shut down
+/// while the stream may still write its `initialize`: macOS then sometimes does not wake the
+/// read already waiting, and the stream sees the end at its next read, `LOOK_AGAIN` later.
 #[test]
 fn a_connection_gone_ends_the_stream() {
     let played = played(None);

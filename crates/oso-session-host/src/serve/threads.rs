@@ -15,9 +15,9 @@ use std::time::Duration;
 use oso_platform::control::{ControlListener, ControlStream};
 use oso_platform::process::Termination;
 
-use crate::limits::{MAX_LINE, PENDING, QUIET_PEER, STDERR_PIECE};
+use crate::limits::{LOOK_AGAIN, MAX_LINE, PENDING, QUIET_PEER, STDERR_PIECE};
 use crate::proof::{Expected, judge};
-use crate::wire::{FromHost, Refusal, ToHost, read_frame, write_frame};
+use crate::wire::{FromHost, Refusal, Rereading, ToHost, read_frame, write_frame};
 
 /// What a thread tells the decider.
 pub(super) enum Event {
@@ -266,8 +266,13 @@ fn hear(mut stream: ControlStream, expected: &Expected) -> Option<Event> {
 }
 
 /// Reads the owner's frames from `stream`, the connection `id`, until it ends.
-pub(super) fn read_owner(id: u64, mut stream: ControlStream, events: SyncSender<Event>) {
+pub(super) fn read_owner(id: u64, stream: ControlStream, events: SyncSender<Event>) {
     start("oso-host-owner", move || {
+        // Read again every `LOOK_AGAIN`: macOS may not wake the read when the host shuts the
+        // connection down (`orphan`) while the owner writes a frame. Without the timeout, the
+        // read still ends once the owner's end closes.
+        let _ = stream.set_read_timeout(Some(LOOK_AGAIN));
+        let mut stream = Rereading(stream);
         loop {
             let frame = read_frame(&mut stream)
                 .ok()

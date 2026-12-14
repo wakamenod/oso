@@ -50,10 +50,10 @@ use std::time::Duration;
 
 use oso_platform::control::ControlStream;
 use oso_platform::process::{self, Child, Executable, PassedFd, Signal, Sink, Source, Spawn};
-use oso_session_host::limits::{MAX_LINE, QUIET_PEER};
+use oso_session_host::limits::{LOOK_AGAIN, MAX_LINE, QUIET_PEER};
 use oso_session_host::wire::{
-    Claude, FromHost, Kind, Signal as HostSignal, Spec, StateDir, ToHost, VERSIONS, read_frame,
-    write_frame,
+    Claude, FromHost, Kind, Rereading, Signal as HostSignal, Spec, StateDir, ToHost, VERSIONS,
+    read_frame, write_frame,
 };
 
 use replay::{Replay, Settled};
@@ -326,7 +326,13 @@ impl Stream {
             ended: AtomicBool::new(false),
             status: Mutex::new(None),
         }));
-        let reading = match connection.try_clone() {
+        // Read again every `LOOK_AGAIN`: macOS may not wake the read when the connection is
+        // shut down, by either end, while a frame is written.
+        let reading = connection.try_clone().and_then(|reading| {
+            reading.set_read_timeout(Some(LOOK_AGAIN))?;
+            Ok(Rereading(reading))
+        });
+        let reading = match reading {
             Ok(reading) => reading,
             Err(e) => {
                 hosted.kill();
@@ -397,7 +403,7 @@ fn write_frames(mut connection: ControlStream, to_write: &Receiver<Vec<u8>>) {
 /// connection does, handing on its output's events, each line's number after them, and its
 /// end with the end of its standard error; pinning in the log each line it keeps.
 fn read(
-    connection: &mut ControlStream,
+    connection: &mut Rereading<ControlStream>,
     replay: Option<Replay>,
     queue: &Sender<Item>,
     process: &Process,

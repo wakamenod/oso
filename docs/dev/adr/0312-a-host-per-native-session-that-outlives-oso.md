@@ -2,7 +2,8 @@
 
 - Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 4; step 1 as
   built (2026-12-13); step 2 as built (2026-12-14); step 3 planned and 3a part 1 built
-  (2026-12-14); 3b built (2026-12-14); step 4 planned, 4a and 4b built (2026-12-14); step 5 built (2026-12-14)
+  (2026-12-14); 3b built (2026-12-14); step 4 planned, 4a and 4b built (2026-12-14); step 5 built (2026-12-14);
+  "Reading a connection, as amended" (2026-12-15)
 - Date: 2026-12-13
 
 ## Context
@@ -731,6 +732,25 @@ gains the key below. It replaces step 3b's end and resume for these sessions.
   instance's; the earlier turns, the note, and the turn's reply as it came, once each; a new
   turn answered by the same process; `ctl exit` ending oso, the host and `claude`. The
   restart flows of the end-to-end suite, which set no host, pass.
+
+## Reading a connection, as amended
+
+Amended on 2026-12-15, the orchestrator's choice on the author's delegation. It fixes a test
+of the stream that failed about once in 200 runs under load, and the same risk in oso.
+
+- macOS sometimes does not wake a read already waiting on one end of a connection when the
+  other end is shut down while a write into the connection races it. In a plain C probe under
+  load, 375 of 48,000 such shutdowns were missed; none of 48,000 closes, nor of 48,000 exits of
+  the process holding the end. A read begun after the shutdown sees the end.
+- So the two readers that run for a connection's life, oso's reader of its host (step 3b)
+  and the host's reader of its owner, read with a timeout of `LOOK_AGAIN` (500 ms, in
+  `limits`) and read again after each (`wire::Rereading`). No timeout reaches either, and a
+  frame begun is read whole. An end said by a shutdown is seen within `LOOK_AGAIN` at worst;
+  the exit of a host, or of oso, still ends the read at once.
+- The hello and the replay keep `QUIET_PEER` and the replay's settling time: there a timeout
+  drops a quiet peer, or ends the replay.
+- The agent channel, the bridge and the restart's pair also end a reader by a shutdown. They
+  are left for later.
 
 ## Changes to accepted ADRs
 

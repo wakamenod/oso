@@ -447,6 +447,29 @@ impl FromHost {
     }
 }
 
+/// A connection's reader that reads again when a read times out, so that no timeout reaches the
+/// caller and a frame begun is read whole. Its connection's read timeout is
+/// [`LOOK_AGAIN`](crate::limits::LOOK_AGAIN): macOS may not wake a read already waiting when
+/// the other end is shut down while a write into the connection races it, and the read begun
+/// after the timeout sees the end.
+#[derive(Debug)]
+pub struct Rereading<R>(pub R);
+
+impl<R: Read> Read for Rereading<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        loop {
+            match self.0.read(buf) {
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                    ) => {}
+                read => return read,
+            }
+        }
+    }
+}
+
 /// Reads one frame's body, its tag first: `None` if the stream ended before a frame began.
 ///
 /// # Errors

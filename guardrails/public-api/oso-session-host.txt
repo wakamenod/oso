@@ -18,6 +18,7 @@ pub fn oso_session_host::attach::hosts() -> std::io::error::Result<alloc::vec::V
 pub mod oso_session_host::limits
 pub const oso_session_host::limits::KEPT_STDERR: usize
 pub const oso_session_host::limits::LOG_BOUND: usize
+pub const oso_session_host::limits::LOOK_AGAIN: core::time::Duration
 pub const oso_session_host::limits::MAX_BLOB: usize
 pub const oso_session_host::limits::MAX_FRAME: usize
 pub const oso_session_host::limits::MAX_ITEMS: usize
@@ -186,6 +187,11 @@ pub fn oso_session_host::wire::Line::eq(&self, &oso_session_host::wire::Line) ->
 impl core::fmt::Debug for oso_session_host::wire::Line
 pub fn oso_session_host::wire::Line::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_session_host::wire::Line
+pub struct oso_session_host::wire::Rereading<R>(pub R)
+impl<R: core::fmt::Debug> core::fmt::Debug for oso_session_host::wire::Rereading<R>
+pub fn oso_session_host::wire::Rereading<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<R: std::io::Read> std::io::Read for oso_session_host::wire::Rereading<R>
+pub fn oso_session_host::wire::Rereading<R>::read(&mut self, &mut [u8]) -> std::io::error::Result<usize>
 pub struct oso_session_host::wire::Spec
 pub oso_session_host::wire::Spec::args: alloc::vec::Vec<alloc::vec::Vec<u8>>
 pub oso_session_host::wire::Spec::blob: alloc::vec::Vec<u8>
